@@ -13,8 +13,9 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "boundaries": "depcruise apps packages --config .dependency-cruiser.cjs",
-    "verify": "pnpm lint && pnpm boundaries && pnpm typecheck && pnpm test",
-    "verify:changed": "biome check --changed --no-errors-on-unmatched && pnpm boundaries && turbo run typecheck test --affected",
+    "structure": "node scripts/check-structure.mjs",
+    "verify": "pnpm lint && pnpm structure && pnpm boundaries && pnpm typecheck && pnpm test",
+    "verify:changed": "biome check --changed --no-errors-on-unmatched && pnpm structure && pnpm boundaries && turbo run typecheck test --affected",
     "prepare": "lefthook install || true"
   },
   "devDependencies": {

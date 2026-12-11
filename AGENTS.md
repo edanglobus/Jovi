@@ -38,6 +38,7 @@ pnpm test             # all tests      | pnpm --filter @jovi/api test
 pnpm typecheck        # all types
 pnpm lint             # Biome          | pnpm format to fix
 pnpm boundaries       # module boundary rules
+pnpm structure        # folder structure rules
 pnpm verify           # all of the above, run before every PR
 ```
 
@@ -47,7 +48,10 @@ pnpm verify           # all of the above, run before every PR
   Never import another module's internals (CI fails)
 - **Reuse**: search `@jovi/shared`, `@jovi/ui` and `platform/` before writing. Shared code moves
   down a level, never sideways
-- **Simple words** in names and comments. Use the glossary. Comments are short and say why
+- **Simple words** in names and comments. Use the glossary and `standards/global/naming.md`.
+  Comments are short and say why
+- **Folders** follow `standards/global/folder-structure.md`. Branches are `<type>/<short-name>`.
+  Git hooks (`lefthook.yml`) check both; see `standards/git/hooks.md`
 - **Money** is integer cents (`Cents`). **Time** is UTC. **Ledger and audit log** are append-only
 - **Every table** has `business_id` and RLS. Permissions check actions, not roles
 - **Vendors** only behind ports in `apps/api/src/integrations`, each with a fake

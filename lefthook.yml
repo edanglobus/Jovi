@@ -1,13 +1,38 @@
 # Git hooks for people and agents. Never skip with --no-verify.
+# Standard: agent-os/standards/git/hooks.md
+
 pre-commit:
   parallel: true
   commands:
+    branch-name:
+      run: node scripts/check-branch.mjs
+    no-commit-to-main:
+      run: test "$(git branch --show-current)" != "main" || (echo "Create a branch first" && exit 1)
     format-and-lint:
       glob: "*.{ts,tsx,js,mjs,cjs,json,jsonc,css}"
       run: pnpm exec biome check --write --no-errors-on-unmatched {staged_files}
       stage_fixed: true
-    no-commit-to-main:
-      run: test "$(git branch --show-current)" != "main" || (echo "Create a branch first" && exit 1)
+    secrets:
+      run: sh scripts/check-staged-secrets.sh
+    no-env-files:
+      glob: "**/.env*"
+      exclude: "**/.env.example"
+      run: echo "Do not commit .env files" && exit 1
+    lockfile-in-sync:
+      glob: "**/package.json"
+      run: >-
+        pnpm install --frozen-lockfile --lockfile-only >/dev/null
+        || (echo "Lockfile is out of date. Run pnpm install and stage pnpm-lock.yaml" && exit 1)
+    folder-structure:
+      run: node scripts/check-structure.mjs
+    boundaries:
+      glob: "{apps,packages}/**/*.{ts,tsx}"
+      run: pnpm boundaries
+    typecheck:
+      glob: "{apps,packages}/**/*.{ts,tsx}"
+      run: pnpm exec turbo run typecheck --affected
+      env:
+        TURBO_TELEMETRY_DISABLED: "1"
 
 commit-msg:
   commands:
@@ -16,7 +41,19 @@ commit-msg:
 
 pre-push:
   commands:
+    branch-name:
+      run: node scripts/check-branch.mjs
     verify-changed:
       run: pnpm verify:changed
       env:
         TURBO_TELEMETRY_DISABLED: "1"
+
+post-merge:
+  commands:
+    install:
+      run: sh scripts/install-if-lockfile-changed.sh
+
+post-checkout:
+  commands:
+    install:
+      run: sh scripts/install-if-lockfile-changed.sh {1} {2}

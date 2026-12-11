@@ -31,6 +31,8 @@ jobs:
         run: pnpm exec biome ci .
       - name: Module boundaries
         run: pnpm boundaries
+      - name: Folder structure
+        run: node scripts/check-structure.mjs
       - name: Types
         run: pnpm typecheck
       - name: Tests with coverage floor
@@ -52,6 +54,10 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Branch name
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: node scripts/check-branch.mjs "$BRANCH"
       - name: PR title is a Conventional Commit
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}

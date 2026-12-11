@@ -29,6 +29,8 @@ git:
     description: Trunk-based branches, branch names, Conventional Commits and scopes
   code-review:
     description: Review order, what to check, comment prefixes, merge rules
+  hooks:
+    description: Lefthook checks before and after commits, push and merge, and why
   pull-requests:
     description: PR size, title, spec link, tests required, squash merge
 
@@ -41,8 +43,10 @@ global:
     description: One door per module, small exports, inject dependencies
   errors:
     description: Result objects for expected failures, error codes, safe HTTP errors
+  folder-structure:
+    description: Allowed folders, module/integration/feature layout, tests next to code
   naming:
-    description: Simple words, glossary terms, file and field naming, Figma names for UI
+    description: Naming table for files, functions, types, fields, events, permissions, branches
   reuse:
     description: Search before writing, rule of three, where shared code goes
 

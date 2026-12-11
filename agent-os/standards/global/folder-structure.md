@@ -1,0 +1,26 @@
+# Folder Structure
+
+Checked by `scripts/check-structure.mjs` (pre-commit + CI) and `pnpm boundaries`.
+
+```
+apps/<app>/                 runnable apps only: api, mobile
+packages/<pkg>/src/         shared code, index.ts is the door
+supabase/                   migrations/, tests/
+agent-os/                   product/, standards/, specs/, decisions/, learnings.md
+scripts/                    repo tooling (CI and hook scripts)
+.claude/  .github/          agent and CI config
+```
+
+- No new top-level folder without updating this standard and the script
+- `apps/api/src/` holds only `platform/`, `modules/`, `integrations/` and entry files
+  (`app.ts`, `server.ts`)
+- Module: `apps/api/src/modules/<module>/` with `index.ts`, `<module>.service.ts`,
+  `<module>.rules.ts`, `<module>.repo.ts`, `<module>.routes.ts`, tests next to each
+- Integration: `apps/api/src/integrations/<kind>/` with `index.ts`, `port.ts`, `fake.ts`,
+  `<vendor>.ts`
+- App: `apps/mobile/src/app/` routes only; `src/features/<feature>/` with `index.ts`,
+  `screens/`, `components/`, `hooks/`, `api.ts`
+- Tests sit next to their code as `*.test.ts(x)`. No `__tests__/` folders
+- Every module, integration, feature and package has an `index.ts`. Missing door = CI fails
+- Folder names: kebab-case, singular for a kind of thing (`integrations/sms`), plural for a
+  list of them (`modules/`, `features/`)
