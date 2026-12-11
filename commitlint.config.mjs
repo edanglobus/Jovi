@@ -1,0 +1,31 @@
+// Conventional Commits. Scopes match the repo areas, see docs/git-workflow.md.
+export default {
+  extends: ["@commitlint/config-conventional"],
+  rules: {
+    "scope-enum": [
+      2,
+      "always",
+      [
+        "api",
+        "mobile",
+        "shared",
+        "ui",
+        "db",
+        "ci",
+        "docker",
+        "agents",
+        "docs",
+        "deps",
+        "identity",
+        "customers",
+        "jobs",
+        "dispatch",
+        "ledger",
+        "messaging",
+        "analytics",
+      ],
+    ],
+    "subject-case": [2, "always", "lower-case"],
+    "header-max-length": [2, "always", 72],
+  },
+};

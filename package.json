@@ -1,0 +1,29 @@
+{
+  "name": "jovi",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "boundaries": "depcruise apps packages --config .dependency-cruiser.cjs",
+    "verify": "pnpm lint && pnpm boundaries && pnpm typecheck && pnpm test",
+    "verify:changed": "biome check --changed --no-errors-on-unmatched && pnpm boundaries && turbo run typecheck test --affected",
+    "prepare": "lefthook install || true"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "dependency-cruiser": "^18.9.1",
+    "lefthook": "^2.3.2",
+    "turbo": "^2.11.14",
+    "typescript": "~6.0.3"
+  }
+}

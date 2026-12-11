@@ -1,0 +1,11 @@
+# Skills and Subagents
+
+- Skills (`.claude/skills/<name>/SKILL.md`) are repeatable procedures. Subagents
+  (`.claude/agents/<name>.md`) are focused helpers with their own context, for review or research
+- Make a skill when the same steps happened twice. Make a subagent when a job needs a clean context
+  or a narrow tool set (a reviewer should not edit)
+- Frontmatter `description` says **when** to use it, in one line. That line decides if it runs
+- Body: short numbered steps, links to standards with `@agent-os/standards/...`, not copies
+- Keep each under 100 lines. One job per skill
+- Do not edit `.claude/commands/agent-os/` (upstream). Extend with skills
+- When you change a skill or agent, say why in the PR

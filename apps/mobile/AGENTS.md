@@ -1,0 +1,37 @@
+# Mobile app (apps/mobile)
+
+Expo app for iOS, Android and the owner web. Owner and technician share one app with 4 tabs:
+Today, Jobs, Money, Me.
+
+## Expo changes fast: do not trust your training data
+
+Before writing code that touches an Expo, EAS or React Native API:
+
+1. Read the `expo` major version in `package.json` (now 58)
+2. Read the matching docs: `https://docs.expo.dev/versions/v58.0.0/`
+3. For anything else, start at https://docs.expo.dev/llms.txt
+
+## Layout
+
+- `src/app/`: routes only (Expo Router). `_layout.tsx` files define navigators. A route renders a
+  screen from a feature, nothing more
+- `src/features/<f>/`: screens, hooks, API calls of one feature. `index.ts` is the door
+- UI from `@jovi/ui` only. Types and schemas from `@jovi/shared`
+- Standards: `@agent-os/standards/mobile/features.md`, `components.md`, `ui-and-design.md`
+
+## Commands
+
+```bash
+npx expo install <package>   # ALWAYS, instead of pnpm add: picks SDK-compatible versions
+pnpm --filter @jovi/mobile dev
+pnpm --filter @jovi/mobile typecheck
+npx expo-doctor              # diagnose dependency and config issues
+```
+
+## Rules
+
+- `ios/` and `android/` are generated. Never edit them. Configure in `app.json` or config plugins
+- Expo Go has only its bundled native modules. A new native library needs a dev build
+  (`eas build --profile development`)
+- Prefer Expo modules over third-party libraries
+- Tokens are stored with `expo-secure-store`, never AsyncStorage

@@ -1,0 +1,69 @@
+agents:
+  context-upkeep:
+    description: How agents keep learnings, standards and docs up to date after each task
+  skills-and-agents:
+    description: When and how to write skills and subagents, length, frontmatter
+
+api:
+  events:
+    description: Domain event naming, payload, outbox and idempotent listeners
+  http-contract:
+    description: /v1 routes, shared zod schemas, input validation, permission per route
+  integrations:
+    description: Ports and adapters for vendors, fakes, webhook entry point
+  modules:
+    description: API module folder layout, public index.ts door, thin routes
+
+database:
+  audit-and-delete:
+    description: Soft delete, audit log triggers, append-only tables, never lose data
+  migrations:
+    description: Migration files, schema per module, required columns, safe changes, CI only
+  money-and-time:
+    description: Money as integer cents, UTC times, append-only ledger
+  rls:
+    description: Row Level Security policies per business and tech, service role limits
+
+git:
+  branches-and-commits:
+    description: Trunk-based branches, branch names, Conventional Commits and scopes
+  code-review:
+    description: Review order, what to check, comment prefixes, merge rules
+  pull-requests:
+    description: PR size, title, spec link, tests required, squash merge
+
+global:
+  coding-style:
+    description: Small functions, no any, early return, pure rules, Biome formatting
+  comments:
+    description: Short comments that say why, module headers, no dead code
+  encapsulation:
+    description: One door per module, small exports, inject dependencies
+  errors:
+    description: Result objects for expected failures, error codes, safe HTTP errors
+  naming:
+    description: Simple words, glossary terms, file and field naming, Figma names for UI
+  reuse:
+    description: Search before writing, rule of three, where shared code goes
+
+mobile:
+  components:
+    description: When to make a component, where it lives, props and variants
+  features:
+    description: Routes vs features folders, TanStack Query, screen states, tabs
+  ui-and-design:
+    description: Build from @jovi/ui, tokens only, Figma names, accessibility
+
+security:
+  input-and-data:
+    description: zod at the edge, safe SQL, webhook signatures, rate limits, private files
+  permissions:
+    description: Action-based permission checks, three enforcement layers, tests
+  secrets:
+    description: No secrets in code, env handling, Secret Manager, gitleaks
+
+testing:
+  tdd:
+    description: Red-green-refactor, tests from acceptance.md, never skip tests
+  test-types:
+    description: Unit, module, HTTP, DB and E2E tests, naming, fakes, coverage

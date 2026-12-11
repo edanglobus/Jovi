@@ -1,0 +1,84 @@
+// Module boundary rules. Run with `pnpm boundaries`. CI fails on any error.
+// Why: each module and integration is a box with one door (its index.ts).
+// See docs/architecture.md before changing a rule.
+
+/** @type {import('dependency-cruiser').IConfiguration} */
+module.exports = {
+  forbidden: [
+    {
+      name: "no-circular",
+      severity: "error",
+      comment: "Circular imports hide bad boundaries. Move the shared part down a level.",
+      from: {},
+      to: { circular: true },
+    },
+    {
+      name: "api-module-only-through-index",
+      severity: "error",
+      comment: "A module may use another module only through its index.ts (or through events).",
+      from: { path: "^apps/api/src/modules/([^/]+)/" },
+      to: {
+        path: "^apps/api/src/modules/([^/]+)/",
+        pathNot: ["^apps/api/src/modules/$1/", "^apps/api/src/modules/[^/]+/index\\.ts$"],
+      },
+    },
+    {
+      name: "api-integration-only-through-index",
+      severity: "error",
+      comment: "Use an integration through its index.ts. Never import a vendor adapter directly.",
+      from: { path: "^apps/api/src/", pathNot: "^apps/api/src/integrations/([^/]+)/" },
+      to: {
+        path: "^apps/api/src/integrations/[^/]+/",
+        pathNot: "^apps/api/src/integrations/[^/]+/index\\.ts$",
+      },
+    },
+    {
+      name: "api-platform-stays-generic",
+      severity: "error",
+      comment: "platform/ is shared plumbing. It must not know about business modules.",
+      from: { path: "^apps/api/src/platform/" },
+      to: { path: "^apps/api/src/modules/" },
+    },
+    {
+      name: "mobile-feature-only-through-index",
+      severity: "error",
+      comment: "A mobile feature may use another feature only through its index.ts.",
+      from: { path: "^apps/mobile/src/features/([^/]+)/" },
+      to: {
+        path: "^apps/mobile/src/features/([^/]+)/",
+        pathNot: ["^apps/mobile/src/features/$1/", "^apps/mobile/src/features/[^/]+/index\\.tsx?$"],
+      },
+    },
+    {
+      name: "packages-do-not-import-apps",
+      severity: "error",
+      comment: "Shared packages must not depend on apps.",
+      from: { path: "^packages/" },
+      to: { path: "^apps/" },
+    },
+    {
+      name: "no-app-to-app",
+      severity: "error",
+      comment: "Apps share code only through packages/.",
+      from: { path: "^apps/([^/]+)/" },
+      to: { path: "^apps/", pathNot: "^apps/$1/" },
+    },
+    {
+      name: "no-dev-deps-in-prod-code",
+      severity: "error",
+      from: { path: "^(apps|packages)/[^/]+/src/", pathNot: "\\.test\\.tsx?$" },
+      to: { dependencyTypes: ["npm-dev"], pathNot: "node_modules/@types/" },
+    },
+  ],
+  options: {
+    doNotFollow: { path: "node_modules" },
+    exclude: { path: ["dist", "\\.expo", "coverage"] },
+    tsPreCompilationDeps: true,
+    combinedDependencies: true,
+    enhancedResolveOptions: {
+      exportsFields: ["exports"],
+      conditionNames: ["import", "require", "node", "default", "types"],
+    },
+    tsConfig: { fileName: "tsconfig.base.json" },
+  },
+};

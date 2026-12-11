@@ -1,0 +1,62 @@
+# Jovi
+
+Field service app for locksmith businesses: owner and technicians in one phone app, jobs,
+dispatch, automatic money split. Pilot: one US business with 2-3 techs.
+
+## How we work: spec first, test first
+
+No code without a spec. No production code without a failing test.
+
+1. **Spec**: find the spec in `agent-os/specs/`. None? Run `/agent-os:shape-spec` in plan mode,
+   then the `spec-first` skill. Get the person's approval before coding
+2. **Red**: write tests from the spec's `acceptance.md`. See them fail
+3. **Green, refactor**: smallest code that passes, then clean up
+4. **Verify**: `pnpm verify` (the Stop hook runs the changed part for you)
+5. **Retro**: run the `retro` skill. Update learnings, standards and docs you found wrong
+6. **PR**: branch `<type>/<name>`, Conventional Commit title, `Spec:` link, use the `ship-pr` skill
+
+Full loop: `agent-os/README.md`. Tiny chores (`chore`, `ci`, `docs`, `deps`) may skip the spec.
+
+## Where things are
+
+| Need                          | Read                                                                   |
+| ----------------------------- | ---------------------------------------------------------------------- |
+| What we build and why         | `agent-os/product/mission.md`, `roadmap.md`                            |
+| Code layout, modules, events  | `agent-os/product/architecture.md`                                     |
+| Words to use in code and UI   | `agent-os/product/glossary.md`                                         |
+| Rules for code (index of all) | `agent-os/standards/index.yml`, or `/agent-os:inject-standards`        |
+| Past surprises                | `agent-os/learnings.md`                                                |
+| Why we chose X                | `agent-os/decisions/`                                                  |
+| Area-specific rules           | `AGENTS.md` inside `apps/api`, `apps/mobile`, `packages/*`, `supabase` |
+
+## Commands
+
+```bash
+pnpm install          # once
+pnpm dev              # api + app
+pnpm test             # all tests      | pnpm --filter @jovi/api test
+pnpm typecheck        # all types
+pnpm lint             # Biome          | pnpm format to fix
+pnpm boundaries       # module boundary rules
+pnpm verify           # all of the above, run before every PR
+```
+
+## Rules that matter most
+
+- **Encapsulation**: every module, feature, integration and package has one door, `index.ts`.
+  Never import another module's internals (CI fails)
+- **Reuse**: search `@jovi/shared`, `@jovi/ui` and `platform/` before writing. Shared code moves
+  down a level, never sideways
+- **Simple words** in names and comments. Use the glossary. Comments are short and say why
+- **Money** is integer cents (`Cents`). **Time** is UTC. **Ledger and audit log** are append-only
+- **Every table** has `business_id` and RLS. Permissions check actions, not roles
+- **Vendors** only behind ports in `apps/api/src/integrations`, each with a fake
+- **Business logic** lives in the API only. The app shows, the API decides
+- **Never**: commit to `main`, skip hooks, skip or weaken a test, read `.env`, edit a merged
+  migration, put a secret in code
+
+## Keep this context alive
+
+You are expected to improve the repo's context as you work (`agent-os/standards/agents/context-upkeep.md`):
+add surprises to `agent-os/learnings.md`, fix wrong docs in the same PR, promote repeated
+learnings to standards, and propose a lint rule or hook for repeated mistakes. Keep files short.

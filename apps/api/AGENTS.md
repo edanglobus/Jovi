@@ -1,0 +1,14 @@
+# API (apps/api)
+
+Hono on Node 22. One Docker image on Cloud Run. Read `agent-os/product/architecture.md` first.
+
+- `src/app.ts` builds the app (tests call `createApp().request()`), `src/server.ts` starts it
+- `src/platform/`: config (only place that reads env), logger, events. No business rules here
+- `src/modules/<m>/`: business modules. `index.ts` is the only door. Scaffold with `new-api-module`
+- `src/integrations/<kind>/`: port + vendor adapter + fake. Scaffold with `new-integration`
+- Routes under `/v1`, validated with zod schemas from `@jovi/shared`, permission declared per route
+- Log with the logger (JSON), never `console.log`
+- Standards: `@agent-os/standards/api/modules.md`, `events.md`, `integrations.md`, `http-contract.md`
+
+Test: `pnpm --filter @jovi/api test`. Run locally: `pnpm --filter @jovi/api dev`.
+Docker: `docker build -f apps/api/Dockerfile .` from the repo root.

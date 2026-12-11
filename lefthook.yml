@@ -1,0 +1,22 @@
+# Git hooks for people and agents. Never skip with --no-verify.
+pre-commit:
+  parallel: true
+  commands:
+    format-and-lint:
+      glob: "*.{ts,tsx,js,mjs,cjs,json,jsonc,css}"
+      run: pnpm exec biome check --write --no-errors-on-unmatched {staged_files}
+      stage_fixed: true
+    no-commit-to-main:
+      run: test "$(git branch --show-current)" != "main" || (echo "Create a branch first" && exit 1)
+
+commit-msg:
+  commands:
+    conventional-commit:
+      run: pnpm exec commitlint --edit {1}
+
+pre-push:
+  commands:
+    verify-changed:
+      run: pnpm verify:changed
+      env:
+        TURBO_TELEMETRY_DISABLED: "1"
