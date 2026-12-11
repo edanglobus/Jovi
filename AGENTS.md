@@ -13,7 +13,8 @@ No code without a spec. No production code without a failing test.
 3. **Green, refactor**: smallest code that passes, then clean up
 4. **Verify**: `pnpm verify` (the Stop hook runs the changed part for you)
 5. **Retro**: run the `retro` skill. Update learnings, standards and docs you found wrong
-6. **PR**: branch `<type>/<name>`, Conventional Commit title, `Spec:` link, use the `ship-pr` skill
+6. **PR**: branch `<type>/<name>` from `develop`, PR back into `develop`, Conventional Commit
+   title, `Spec:` link, use the `ship-pr` skill. An AI review runs on every PR
 
 Full loop: `agent-os/README.md`. Tiny chores (`chore`, `ci`, `docs`, `deps`) may skip the spec.
 
@@ -56,7 +57,7 @@ pnpm verify           # all of the above, run before every PR
 - **Every table** has `business_id` and RLS. Permissions check actions, not roles
 - **Vendors** only behind ports in `apps/api/src/integrations`, each with a fake
 - **Business logic** lives in the API only. The app shows, the API decides
-- **Never**: commit to `main`, skip hooks, skip or weaken a test, read `.env`, edit a merged
+- **Never**: commit to `main` or `develop`, skip hooks, skip or weaken a test, read `.env`, edit a merged
   migration, put a secret in code
 
 ## Keep this context alive

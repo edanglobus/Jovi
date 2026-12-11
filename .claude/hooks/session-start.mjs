@@ -5,7 +5,9 @@ import { sh } from "./lib.mjs";
 const branch = sh("git branch --show-current");
 const lines = [
   `Branch: ${branch || "(detached)"}`,
-  branch === "main" ? "You are on main. Create a branch before you change anything." : "",
+  ["main", "develop"].includes(branch)
+    ? `You are on ${branch}. Create a branch from develop before you change anything.`
+    : "",
   `Changed files:\n${sh("git status --short") || "(none)"}`,
   `Recent commits:\n${sh("git log --oneline -5")}`,
 ];

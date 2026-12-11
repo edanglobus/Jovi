@@ -20,8 +20,8 @@ if (/(^|\/)dist\//.test(path)) {
   block("Blocked: dist/ is build output. Change the source.");
 }
 if (/^supabase\/migrations\/.+\.sql$/.test(path)) {
-  const onMain = sh(`git cat-file -e origin/main:${path} && echo yes`);
+  const onMain = sh(`git cat-file -e origin/develop:${path} && echo yes`);
   if (onMain === "yes") {
-    block("Blocked: this migration is already on main. Write a new migration instead.");
+    block("Blocked: this migration is already merged. Write a new migration instead.");
   }
 }

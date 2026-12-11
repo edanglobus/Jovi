@@ -1,5 +1,5 @@
 # Weekly: an agent tidies the repo's agent context (learnings, standards, AGENTS.md) and opens a PR.
-# Off until you add the ANTHROPIC_API_KEY secret and set repo variable ENABLE_CLAUDE=true.
+# Needs CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY (same as claude-review.yml). Off without one.
 name: Weekly context review
 
 on:
@@ -14,17 +14,22 @@ permissions:
 
 jobs:
   review:
-    if: vars.ENABLE_CLAUDE == 'true'
     runs-on: ubuntu-latest
+    env:
+      HAS_CREDENTIAL: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '' }}
     steps:
       - uses: actions/checkout@v7
+        if: env.HAS_CREDENTIAL == 'true'
         with:
+          ref: develop
           fetch-depth: 0
       - uses: anthropics/claude-code-action@v1
+        if: env.HAS_CREDENTIAL == 'true'
         with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           prompt: |
             Act as the context-keeper subagent in .claude/agents/context-keeper.md.
             Review the last week of merged work and the agent context files.
-            Make the changes on a branch chore/context-review-<date> and open a PR
+            Make the changes on a branch chore/context-review-<date> and open a PR into develop
             titled "chore(agents): weekly context review".

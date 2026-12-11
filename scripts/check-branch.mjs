@@ -2,9 +2,21 @@
 // Used by lefthook (pre-commit, pre-push) and CI. See agent-os/standards/git/branches-and-commits.md.
 import { execSync } from "node:child_process";
 
-const TYPES = ["feat", "fix", "refactor", "test", "docs", "chore", "ci", "build", "perf"];
+const TYPES = [
+  "feat",
+  "fix",
+  "hotfix",
+  "release",
+  "refactor",
+  "test",
+  "docs",
+  "chore",
+  "ci",
+  "build",
+  "perf",
+];
 const PATTERN = new RegExp(`^(${TYPES.join("|")})/[a-z0-9]+(-[a-z0-9]+)*$`);
-const ALLOWED = [/^main$/, /^dependabot\//, /^release-please--/];
+const ALLOWED = [/^main$/, /^develop$/, /^dependabot\//, /^release-please--/];
 
 export function checkBranch(name) {
   if (ALLOWED.some((rule) => rule.test(name))) return null;

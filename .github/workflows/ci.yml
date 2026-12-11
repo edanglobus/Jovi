@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, develop]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -54,10 +54,15 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Branch name
+      - name: Branch name and target
         env:
           BRANCH: ${{ github.head_ref }}
-        run: node scripts/check-branch.mjs "$BRANCH"
+          BASE: ${{ github.base_ref }}
+        run: |
+          node scripts/check-branch.mjs "$BRANCH"
+          if [ "$BASE" = "main" ] && [ "$BRANCH" != "develop" ] && ! echo "$BRANCH" | grep -qE '^(hotfix|release)/'; then
+            echo "Only develop, release/* or hotfix/* may merge into main. Target develop instead."; exit 1
+          fi
       - name: PR title is a Conventional Commit
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}

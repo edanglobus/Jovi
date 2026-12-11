@@ -1,6 +1,7 @@
 # Code Review
 
-Every PR gets an agent review (`code-reviewer` agent) before the person reviews it.
+Every PR gets an agent review: locally with the `code-reviewer` agent before opening it, and
+automatically on GitHub by `.github/workflows/claude-review.yml` once it is open.
 Security-sensitive PRs (RLS, permissions, auth, money, secrets) also get `security-reviewer`.
 
 Check in this order. Stop at the first level that fails:

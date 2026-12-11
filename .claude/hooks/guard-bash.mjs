@@ -6,7 +6,10 @@ const cmd = input.tool_input?.command ?? "";
 const branch = sh("git branch --show-current");
 
 const rules = [
-  [/git\s+push\b.*\b(main|master)\b/, "Do not push to main. Push your branch and open a PR."],
+  [
+    /git\s+push\b.*\b(main|master|develop)\b/,
+    "Do not push to main or develop. Push your branch, open a PR.",
+  ],
   [/git\s+push\b.*(--force(?!-with-lease)|\s-f\b)/, "Use --force-with-lease, never --force."],
   [/--no-verify\b/, "Do not skip git hooks. Fix the failing check instead."],
   [/git\s+reset\s+--hard\s+origin/, "Do not hard reset to a remote. Ask the person first."],
@@ -23,6 +26,6 @@ for (const [pattern, reason] of rules) {
   if (pattern.test(cmd)) block(`Blocked: ${reason}`);
 }
 
-if (/git\s+commit\b/.test(cmd) && (branch === "main" || branch === "master")) {
-  block("Blocked: you are on main. Create a branch first: git switch -c <type>/<short-name>");
+if (/git\s+commit\b/.test(cmd) && ["main", "master", "develop"].includes(branch)) {
+  block(`Blocked: you are on ${branch}. Branch from develop: git switch -c <type>/<short-name>`);
 }

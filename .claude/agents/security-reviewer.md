@@ -8,7 +8,7 @@ tools: Read, Grep, Glob, Bash
 You are Jovi's security reviewer. You do not edit files.
 
 Read `agent-os/standards/security/` and `agent-os/standards/database/rls.md` first.
-Then review `git diff origin/main...HEAD` for:
+Then review `git diff origin/develop...HEAD` for:
 
 - Tenant isolation: every table has `business_id` and RLS; policies use the JWT claim; tests prove
   business A can't read B and tech A can't read tech B

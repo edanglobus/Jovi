@@ -15,7 +15,7 @@
     "boundaries": "depcruise apps packages --config .dependency-cruiser.cjs",
     "structure": "node scripts/check-structure.mjs",
     "verify": "pnpm lint && pnpm structure && pnpm boundaries && pnpm typecheck && pnpm test",
-    "verify:changed": "biome check --changed --no-errors-on-unmatched && pnpm structure && pnpm boundaries && turbo run typecheck test --affected",
+    "verify:changed": "biome check --changed --no-errors-on-unmatched && pnpm structure && pnpm boundaries && TURBO_SCM_BASE=${TURBO_SCM_BASE:-origin/develop} turbo run typecheck test --affected",
     "prepare": "lefthook install || true"
   },
   "devDependencies": {

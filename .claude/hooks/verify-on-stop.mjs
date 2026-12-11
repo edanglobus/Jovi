@@ -5,9 +5,10 @@ import { readInput, sh } from "./lib.mjs";
 
 const input = await readInput();
 if (input.stop_hook_active) process.exit(0); // Already retried once. Let it stop.
+if (process.env.GITHUB_ACTIONS === "true") process.exit(0); // CI runs the checks itself.
 
 const changed = sh("git status --porcelain");
-const ahead = sh("git rev-list --count origin/main..HEAD 2>/dev/null");
+const ahead = sh("git rev-list --count origin/develop..HEAD 2>/dev/null");
 if (!changed && (!ahead || ahead === "0")) process.exit(0);
 
 try {
@@ -15,7 +16,7 @@ try {
     cwd: input.cwd ?? process.cwd(),
     stdio: ["ignore", "pipe", "pipe"],
     encoding: "utf8",
-    env: { ...process.env, TURBO_TELEMETRY_DISABLED: "1" },
+    env: { ...process.env, TURBO_TELEMETRY_DISABLED: "1", TURBO_SCM_BASE: "origin/develop" },
   });
 } catch (error) {
   const output = `${error.stdout ?? ""}${error.stderr ?? ""}`.split("\n").slice(-60).join("\n");

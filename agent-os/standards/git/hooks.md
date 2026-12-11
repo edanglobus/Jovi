@@ -4,7 +4,7 @@ Lefthook runs these for people and agents (`lefthook.yml`). Never skip with `--n
 
 | When                      | Check                                                               | Why                         |
 | ------------------------- | ------------------------------------------------------------------- | --------------------------- |
-| pre-commit                | branch name, not on `main`                                          | keep `main` PR-only         |
+| pre-commit                | branch name, not on `main` or `develop`                             | both are PR-only            |
 | pre-commit                | Biome format + lint on staged files (auto-fixed and re-staged)      | same style everywhere       |
 | pre-commit                | gitleaks on staged changes, no `.env` files                         | no secrets in git           |
 | pre-commit                | lockfile matches `package.json`                                     | CI installs the same deps   |

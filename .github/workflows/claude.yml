@@ -1,5 +1,5 @@
 # Lets you write "@claude ..." in a PR or issue comment to get an agent to answer or fix.
-# Off until you add the ANTHROPIC_API_KEY secret and set repo variable ENABLE_CLAUDE=true.
+# Needs CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY (same as claude-review.yml). Off without one.
 name: Claude
 
 on:
@@ -16,10 +16,15 @@ permissions:
 
 jobs:
   claude:
-    if: vars.ENABLE_CLAUDE == 'true' && contains(github.event.comment.body, '@claude')
+    if: contains(github.event.comment.body, '@claude')
     runs-on: ubuntu-latest
+    env:
+      HAS_CREDENTIAL: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '' }}
     steps:
       - uses: actions/checkout@v7
+        if: env.HAS_CREDENTIAL == 'true'
       - uses: anthropics/claude-code-action@v1
+        if: env.HAS_CREDENTIAL == 'true'
         with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}

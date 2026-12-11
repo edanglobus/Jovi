@@ -23,7 +23,7 @@ development (SDD) and test-driven development (TDD).
 4. **Refactor**: clean up with tests green. Hooks format, lint and check boundaries.
 5. **Verify**: `pnpm verify`. The Stop hook runs it for you.
 6. **Retro**: the `retro` skill updates `learnings.md`, standards and this repo's AGENTS.md files.
-7. **PR**: link the spec folder. CI blocks `feat`/`fix` PRs with no spec link or no tests.
+7. **PR** into `develop`: link the spec folder. CI blocks `feat`/`fix` PRs with no spec link or no tests.
 
 ## What Jovi adds on top of Agent OS
 

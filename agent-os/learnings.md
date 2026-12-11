@@ -6,6 +6,9 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-11 [tooling] Biome 2.6 also formats Markdown (it re-aligns tables). Edit docs with that in
+  mind: exact-match edits on table rows break after a format
+
 - 2026-12-11 [ui] `packages/ui/src/tokens.ts` has only background, accent and font from Figma v3.
   Status colors, spacing and radius are placeholders. Sync from Figma variables before the first
   real screen
