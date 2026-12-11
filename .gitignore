@@ -1,0 +1,24 @@
+node_modules/
+dist/
+coverage/
+.turbo/
+*.tsbuildinfo
+.DS_Store
+
+# Env and secrets: never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Expo
+.expo/
+web-build/
+expo-env.d.ts
+apps/mobile/ios/
+apps/mobile/android/
+
+# Local agent settings
+.claude/settings.local.json
+CLAUDE.local.md
