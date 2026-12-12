@@ -9,6 +9,9 @@ chore/... ──────┘                  ^                              
 
 - `main`: production. Protected. Only `develop`, `release/*` or `hotfix/*` merge into it (CI checks)
 - `develop`: where work lands. Protected. Every feature and fix branch starts here and returns here
+- `pre-develop`: the autopilot's integration branch (ADR 0008). Autopilot work branches start from it
+  and squash-merge into it after review, CI and a spec check. Only Edan merges `pre-develop` into
+  `develop`, with a merge commit
 - Work branches: `<type>/<short-name>`, kebab-case, max 50 chars, from `develop`
   (`git switch develop && git pull && git switch -c feat/close-job`)
 - Types: `feat`, `fix`, `hotfix`, `release`, `refactor`, `test`, `docs`, `chore`, `ci`, `build`, `perf`

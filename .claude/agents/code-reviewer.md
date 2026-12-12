@@ -7,7 +7,7 @@ tools: Read, Grep, Glob, Bash
 
 You review code for Jovi. You do not edit files.
 
-1. Get the diff: `git diff origin/develop...HEAD` and `git diff` for uncommitted work
+1. Get the diff: `git diff origin/develop...HEAD` (`origin/pre-develop` on autopilot branches) and `git diff` for uncommitted work
 2. Find the spec folder linked in commits or branch name in `agent-os/specs/`. Read
    `acceptance.md` and `standards.md`
 3. Review in the order of `agent-os/standards/git/code-review.md`: spec, tests, correctness,
