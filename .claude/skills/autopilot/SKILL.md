@@ -49,8 +49,10 @@ Edan is not watching. Flow and merge rules: `agent-os/decisions/0008-autopilot-p
   titles for its ID). Nothing to pick: stop
 - Branch from `origin/pre-develop` (your session branch is fine, it is a `claude/` branch)
 - Open a **draft** PR into `pre-develop` right away, title `feat(<scope>): <slice> [b07]`
-  (lower case: commitlint checks PR titles), label `autopilot`, row set to `in progress`, so the
-  next run skips it
+  (lower case: commitlint checks PR titles; scope from the commitlint `scope-enum`), label
+  `autopilot`, row set to `in progress`, so the next run skips it. Put the planned
+  `Spec: agent-os/specs/<folder>` line in the draft body from the start: CI reads the body from
+  the push event, so a body fixed later stays red until the next push
 - Run `spec-first`. Approval rule for autopilot: if every acceptance line traces to
   `reference/v0-acceptance.md` or `reference/product-spec.md`, write
   `Spec approved by: Edan (V0 acceptance, derived by autopilot) on <date>`. A line that needs a

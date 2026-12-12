@@ -13,6 +13,9 @@
   `has_permission(key)` (read the token claims) and the `set_updated_at()` trigger. Use them in
   every policy, wrapped in `select`
 - The app only reads (`authenticated` gets `select`); `anon` gets nothing
+- `identity.custom_access_token_hook` puts `business_id` and `permissions` into each access token
+  from the person's one active membership. Only `supabase_auth_admin` may run it. Turn it on in
+  the project's Auth Hooks settings (hosted) or `config.toml` (local)
 - Real databases get migrations only through CI
 - Use the `db-migration` skill. Standards: `@agent-os/standards/database/`
 - The Supabase MCP in `.mcp.json` is read-only. Once the dev project exists, add
