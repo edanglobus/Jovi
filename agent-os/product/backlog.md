@@ -11,7 +11,7 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | ID  | Slice                                                                                           | Feature  | Needs         | Status      | Blocked on                                   |
 | --- | ----------------------------------------------------------------------------------------------- | -------- | ------------- | ----------- | -------------------------------------------- |
 | B01 | Money split domain: cents, rounding, percent precedence, cash vs card balance direction         | F4       | none          | done        |                                              |
-| B02 | Phone to E.164 normalizer in `packages/shared`                                                  | F1       | none          | in progress |                                              |
+| B02 | Phone to E.164 normalizer in `packages/shared`                                                  | F1       | none          | done        |                                              |
 | B03 | DB baseline: businesses, users, memberships, roles, RLS helpers, local test DB harness          | Security | none          | ready       |                                              |
 | B04 | API auth middleware: verify Supabase JWT, load membership, permission check per route           | Security | B03           | ready       |                                              |
 | B05 | Business isolation and permission matrix test suite (8.6), grows with each module               | Security | B04           | ready       |                                              |
