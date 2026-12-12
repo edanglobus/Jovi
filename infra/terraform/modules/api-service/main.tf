@@ -175,9 +175,9 @@ resource "google_service_account_iam_member" "deployer_acts_as_runtime" {
   member             = google_service_account.deployer.member
 }
 
-# Only workflow jobs in the GitHub environment of the same name can deploy.
+# Only a job in the GitHub environment of the same name, from that environment's branch.
 resource "google_service_account_iam_member" "deployer_wif" {
   service_account_id = google_service_account.deployer.name
   role               = "roles/iam.workloadIdentityUser"
-  member             = "principalSet://iam.googleapis.com/${var.github_wif_pool}/attribute.environment/${var.environment}"
+  member             = "principalSet://iam.googleapis.com/${var.github_wif_pool}/attribute.env_ref/${var.environment}:refs/heads/${var.deploy_branch}"
 }

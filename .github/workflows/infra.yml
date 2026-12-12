@@ -1,14 +1,14 @@
 # Terraform plan on pull requests, apply after merge. Docs: infra/README.md.
 # Off until the GitHub variable TF_ENABLED is "true" (set it after the bootstrap step).
-# develop -> dev. main -> staging, then prod (the "prod" environment should require a reviewer).
+# develop -> dev. main -> staging, then prod (the "prod" environment requires a reviewer).
 name: Infra
 
 on:
   pull_request:
-    paths: ["infra/terraform/**", ".github/workflows/infra.yml"]
+    paths: ["infra/terraform/**", ".github/workflows/infra*.yml"]
   push:
     branches: [develop, main]
-    paths: ["infra/terraform/**", ".github/workflows/infra.yml"]
+    paths: ["infra/terraform/**", ".github/workflows/infra*.yml"]
   workflow_dispatch:
     inputs:
       environment:
@@ -18,25 +18,29 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 env:
   TF_IN_AUTOMATION: "1"
   TF_INPUT: "0"
-  SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
-  plan:
-    name: plan (${{ matrix.env }})
+  # PR code is untrusted, so PRs plan dev only, with a read-only identity and the dev token.
+  plan-pr:
+    name: plan (dev)
     if: github.event_name == 'pull_request' && vars.TF_ENABLED == 'true'
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        env: [dev, staging, prod]
+    permissions:
+      contents: read
+      id-token: write
     concurrency:
-      group: tf-${{ matrix.env }}
-      cancel-in-progress: false
+      group: tf-plan-dev-${{ github.ref }}
+      cancel-in-progress: true
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN_DEV }}
     defaults:
       run:
         working-directory: infra/terraform
@@ -45,54 +49,64 @@ jobs:
       - uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
-          service_account: ${{ vars[format('TF_PLAN_SA_{0}', matrix.env)] }}
+          service_account: ${{ vars.TF_PLAN_SA_dev }}
       - id: tf-version
         run: echo "value=$(cat .terraform-version)" >> "$GITHUB_OUTPUT"
       - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: ${{ steps.tf-version.outputs.value }}
           terraform_wrapper: false
-      - run: terraform -chdir=stack init -backend-config=../envs/${{ matrix.env }}.gcs.tfbackend
+      - run: terraform -chdir=stack init -backend-config=../envs/dev.gcs.tfbackend
+      # Plan output can hold secret values, so only addresses and actions are shown.
       - name: Plan
         run: |
-          terraform -chdir=stack plan -lock-timeout=5m -var-file=../envs/${{ matrix.env }}.tfvars \
-            -no-color -out=tfplan | tee plan.txt
+          terraform -chdir=stack plan -lock=false -var-file=../envs/dev.tfvars -no-color -out=tfplan > /dev/null
           {
-            echo "### Terraform plan: ${{ matrix.env }}"
+            echo "### Terraform plan: dev"
             echo '```'
-            grep -E '^(Plan:|No changes|  # )' plan.txt || true
+            terraform -chdir=stack show -json tfplan |
+              jq -r '(.resource_changes // [])[] | select(.change.actions != ["no-op"]) | "\(.change.actions | join(",")) \(.address)"'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
   apply-dev:
-    name: apply (dev)
+    name: dev
     if: >-
       vars.TF_ENABLED == 'true' &&
       ((github.event_name == 'push' && github.ref == 'refs/heads/develop') ||
        (github.event_name == 'workflow_dispatch' && inputs.environment == 'dev'))
+    permissions:
+      contents: read
+      id-token: write
     uses: ./.github/workflows/infra-apply.yml
     with:
       environment: dev
     secrets: inherit
 
   apply-staging:
-    name: apply (staging)
+    name: staging
     if: >-
       vars.TF_ENABLED == 'true' &&
       ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
        (github.event_name == 'workflow_dispatch' && inputs.environment == 'staging'))
+    permissions:
+      contents: read
+      id-token: write
     uses: ./.github/workflows/infra-apply.yml
     with:
       environment: staging
     secrets: inherit
 
   apply-prod:
-    name: apply (prod)
+    name: prod
     needs: apply-staging
     if: >-
       always() && vars.TF_ENABLED == 'true' &&
       ((github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.apply-staging.result == 'success') ||
        (github.event_name == 'workflow_dispatch' && inputs.environment == 'prod'))
+    permissions:
+      contents: read
+      id-token: write
     uses: ./.github/workflows/infra-apply.yml
     with:
       environment: prod

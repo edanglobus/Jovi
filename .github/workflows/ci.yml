@@ -63,7 +63,9 @@ jobs:
           if [ "$BASE" = "main" ] && [ "$BRANCH" != "develop" ] && ! echo "$BRANCH" | grep -qE '^(hotfix|release)/'; then
             echo "Only develop, release/* or hotfix/* may merge into main. Target develop instead."; exit 1
           fi
+      # Dependabot writes its own long titles; its commits are checked by review instead.
       - name: PR title is a Conventional Commit
+        if: github.actor != 'dependabot[bot]'
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: echo "$PR_TITLE" | pnpm exec commitlint
@@ -122,7 +124,7 @@ jobs:
             terraform -chdir="$dir" validate
           done
       - name: Lint
-        run: tflint --init && tflint --recursive
+        run: tflint --init --config "$PWD/.tflint.hcl" && tflint --recursive --config "$PWD/.tflint.hcl"
 
   visual:
     name: visual

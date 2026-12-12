@@ -19,15 +19,17 @@ infra/terraform/
 | Images                  | Artifact Registry `jovi` (keeps 20 newest, deletes older than 30 days)    |
 | Secrets                 | Secret Manager containers; values added by a person, never in code        |
 | Database, auth, storage | Supabase project `jovi-<env>` (us-east-1), phone login settings           |
-| Backups                 | Versioned GCS bucket in us-central1, create-only writer, hourly job later |
-| CI access               | Workload Identity Federation (no JSON keys), apply only from its env      |
+| Backups                 | Retention-locked GCS bucket in us-central1, create-only writer, job later |
+| CI access               | Workload Identity Federation (no JSON keys), bound to env + branch        |
 
 ## Flow
 
 - Pull request touching `infra/terraform/**`: CI job `infra` runs fmt, validate, tflint (no cloud
-  access). Once enabled, the Infra workflow also posts a plan for dev, staging and prod.
-- Merge into `develop`: apply to **dev**. Merge into `main`: apply to **staging**, then **prod**
-  (set the GitHub environment `prod` to require your approval).
+  access). Once enabled, the Infra workflow also posts a **dev** plan (read-only identity, dev
+  Supabase token, no state lock). PR code is untrusted, so PRs never touch staging or prod.
+- Merge into `develop`: apply to **dev**. Merge into `main`: apply to **staging**, then **prod**.
+  Each apply runs a plan job in `<env>-plan`, then an apply job in `<env>` that re-plans and stops
+  if the changes differ. Plan output is never printed in full (it can hold secrets).
 - The API image is deployed by CI with `gcloud run deploy --image`; Terraform ignores only the
   image tag and owns all other settings.
 
@@ -42,7 +44,10 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    gcloud auth application-default login
    cd infra/terraform/bootstrap
    cp terraform.tfvars.example terraform.tfvars   # fill billing account and 3 project ids
-   terraform init && terraform apply
+   terraform init
+   # Projects first: the google provider bills API calls to the prod project.
+   terraform apply -target=google_project.env -target=google_project_service.env
+   terraform apply
    ```
 
    Keep `terraform.tfstate` from this folder in your password manager. It is git-ignored.
@@ -52,8 +57,13 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
 3. **GitHub settings** (Settings > Secrets and variables > Actions):
    - Variables: `GCP_WIF_PROVIDER`, `TF_PLAN_SA_dev|staging|prod`, `TF_APPLY_SA_dev|staging|prod`
      (from the bootstrap output), then `TF_ENABLED=true`
-   - Secret: `SUPABASE_ACCESS_TOKEN` (Supabase > Account > Access tokens)
-   - Environments: create `dev`, `staging`, `prod`; on `prod` add yourself as required reviewer
+   - Environments (Settings > Environments), each with a deployment branch rule:
+     `dev` and `dev-plan` only `develop`; `staging`, `staging-plan`, `prod`, `prod-plan` only
+     `main`. On `prod` add yourself as required reviewer. Cloud identities trust only this
+     environment + branch pair, so a different branch can't get them
+   - Secret `SUPABASE_ACCESS_TOKEN` in **each environment** (not the repo), and the repo secret
+     `SUPABASE_ACCESS_TOKEN_DEV` for PR plans. A Supabase token reaches every project in its
+     account, so keep dev in a separate Supabase account or org and use its token there
 4. **Secret values** after the first apply, for example:
 
    ```bash
@@ -61,6 +71,8 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    ```
 
    Then list it under `api.secret_env` in that env's tfvars, so Cloud Run mounts it.
+   Never put a secret value (for example the Twilio auth token) in `supabase_settings` or any
+   tfvars: those go to git. Set it in the Supabase dashboard or Secret Manager.
 
 ## Local checks
 
@@ -68,15 +80,18 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
 cd infra/terraform
 terraform fmt -recursive
 terraform -chdir=stack init -backend=false && terraform -chdir=stack validate
-tflint --init && tflint --recursive
+tflint --init --config "$PWD/.tflint.hcl" && tflint --recursive --config "$PWD/.tflint.hcl"
 ```
 
-Lock files hold linux_amd64 hashes (what CI uses). On a Mac run
-`terraform -chdir=stack providers lock -platform=linux_amd64 -platform=darwin_arm64` once.
+Lock files in `bootstrap/` and `stack/` hold hashes for linux_amd64, darwin_arm64 and darwin_amd64.
+After a provider upgrade run, in both folders,
+`terraform providers lock -platform=linux_amd64 -platform=darwin_arm64 -platform=darwin_amd64`.
 
 ## Not yet in code (next steps)
 
 - Backup job image (pg_dump + upload) and nightly photo sync; then set `backup.image`
 - API deploy workflow (build, push to Artifact Registry, `gcloud run deploy`)
 - Custom domain and Cloudflare DNS, Sentry project, Twilio number (A2P 10DLC), EAS projects
+- Migrations CI (apply `supabase/migrations` to each env); until then no real DB gets migrations
+- Backups in a separate GCP project, so losing a project can't take its backups with it
 - Helm chart: only when we move to GKE (stage 3). Cloud Run does not use Helm

@@ -20,7 +20,7 @@ FEATURES={ # section number -> spec features
  '08':'F10','09':'F15, F17, F18','10':'F12','11':'F14 (V1)','12':'F18, spec 8.5 Trade Packs',
  'W1':'F7, F9','W2':'F11','W3':'F1, F10','W4':'F5','W5':'F9, F12','W6':'F8','W7':'F18, spec 8.6','W8':'F12 import (V1)','W9':'later version','W10':'F14 (V1)'}
 def texts(node): return [t.attrib['name'] for t in node.iter('text')]
-manifest={'figmaFile':f'https://www.figma.com/design/{FILE}','exportedAt':'2026-12-12','scale':2,'groups':[]}
+manifest={'figmaFile':f'https://www.figma.com/design/{FILE}','exportedAt':__import__('datetime').date.today().isoformat(),'scale':2,'groups':[]}
 for kind,xmlf in [('app','app.xml'),('web','web.xml')]:
     x=open(xmlf).read(); root=ET.fromstring(x[x.find('<'):x.rfind('>')+1])
     for sec in root:

@@ -41,6 +41,12 @@ for (const file of files) {
     errors.push(`${file}: a module holds only domain/, application/, adapters/ and index.ts.`);
   }
 
+  // Loose files at the module root: only the index.ts door.
+  const moduleRoot = file.match(/^apps\/api\/src\/modules\/[^/]+\/([^/]+)$/);
+  if (moduleRoot && !["index.ts", "AGENTS.md", "README.md"].includes(moduleRoot[1])) {
+    errors.push(`${file}: a module root holds only index.ts. Put code in a layer folder.`);
+  }
+
   // Every module, integration, feature and package has an index.ts door.
   const door = file.match(
     /^(apps\/api\/src\/(?:modules|integrations)\/[^/]+|apps\/mobile\/src\/features\/[^/]+|packages\/[^/]+\/src)\//,

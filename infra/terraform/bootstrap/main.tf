@@ -1,7 +1,7 @@
 # One-time setup, run by a human with `gcloud auth application-default login`.
 # Creates what CI needs before it can run Terraform itself: projects, APIs, a state bucket,
 # GitHub OIDC trust (no JSON keys) and two CI identities per environment.
-# State stays local (bootstrap.tfstate is git-ignored): keep a copy in a password manager.
+# State stays local (terraform.tfstate here, git-ignored): keep a copy in a password manager.
 
 locals {
   services = [
@@ -126,6 +126,10 @@ resource "google_storage_bucket" "state" {
     }
   }
 
+  lifecycle {
+    prevent_destroy = true
+  }
+
   depends_on = [google_project_service.env]
 }
 
@@ -144,14 +148,18 @@ resource "google_iam_workload_identity_pool_provider" "github" {
   display_name                       = "GitHub OIDC"
 
   attribute_mapping = {
-    "google.subject"        = "assertion.sub"
-    "attribute.repository"  = "assertion.repository"
-    "attribute.ref"         = "assertion.ref"
-    "attribute.environment" = "assertion.environment"
+    "google.subject"       = "assertion.sub"
+    "attribute.repository" = "assertion.repository"
+    "attribute.ref"        = "assertion.ref"
+    # "<environment>:<ref>", e.g. "prod:refs/heads/main". A job gets an identity only in the right
+    # GitHub environment AND from the right branch, whatever the environment's settings say.
+    "attribute.env_ref" = "has(assertion.environment) ? assertion.environment + ':' + assertion.ref : 'none'"
+    # "yes" only for pull request plans from the Infra workflow itself.
+    "attribute.pr_plan" = "assertion.event_name == 'pull_request' && assertion.workflow_ref.startsWith('${var.github_repository}/.github/workflows/infra.yml@') ? 'yes' : 'no'"
   }
 
-  # Tokens from any other repo are refused.
-  attribute_condition = "assertion.repository == '${var.github_repository}'"
+  # Tokens from any other repo or owner are refused.
+  attribute_condition = "assertion.repository_id == '${var.github_repository_id}' && assertion.repository_owner_id == '${var.github_owner_id}'"
 
   oidc {
     issuer_uri = "https://token.actions.githubusercontent.com"
@@ -194,33 +202,47 @@ resource "google_project_iam_member" "tf_plan" {
   member  = google_service_account.tf_plan[each.value.env].member
 }
 
-# Plan needs to write the state lock file, so both identities can edit state objects.
-resource "google_storage_bucket_iam_member" "state" {
-  for_each = { for pair in setproduct(keys(var.environments), ["apply", "plan"]) :
-  "${pair[0]}/${pair[1]}" => { env = pair[0], who = pair[1] } }
+# Apply writes state. Plan only reads it (plans run with -lock=false), so a plan job can never
+# change or delete state.
+resource "google_storage_bucket_iam_member" "state_apply" {
+  for_each = var.environments
 
-  bucket = google_storage_bucket.state[each.value.env].name
+  bucket = google_storage_bucket.state[each.key].name
   role   = "roles/storage.objectAdmin"
-  member = (each.value.who == "apply"
-    ? google_service_account.tf_apply[each.value.env].member
-  : google_service_account.tf_plan[each.value.env].member)
+  member = google_service_account.tf_apply[each.key].member
 }
 
-# Apply runs only in a GitHub environment of the same name, so its protection rules
-# (required reviewers for prod) gate every change.
+resource "google_storage_bucket_iam_member" "state_plan" {
+  for_each = var.environments
+
+  bucket = google_storage_bucket.state[each.key].name
+  role   = "roles/storage.objectViewer"
+  member = google_service_account.tf_plan[each.key].member
+}
+
+# Apply: only a job in GitHub environment "<env>" running from that env's branch.
+# The environment's protection rules (a required reviewer on prod) gate every change.
 resource "google_service_account_iam_member" "tf_apply_wif" {
   for_each = var.environments
 
   service_account_id = google_service_account.tf_apply[each.key].name
   role               = "roles/iam.workloadIdentityUser"
-  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.environment/${each.key}"
+  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.env_ref/${each.key}:refs/heads/${each.value.branch}"
 }
 
-# Plan may run from any pull request in this repo.
+# Plan after merge: a job in environment "<env>-plan" from that env's branch.
 resource "google_service_account_iam_member" "tf_plan_wif" {
   for_each = var.environments
 
   service_account_id = google_service_account.tf_plan[each.key].name
   role               = "roles/iam.workloadIdentityUser"
-  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.repository/${var.github_repository}"
+  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.env_ref/${each.key}-plan:refs/heads/${each.value.branch}"
+}
+
+# Pull request plans: dev only, and only from the Infra workflow. Staging and prod are planned
+# after merge, so their details never show in a public PR log.
+resource "google_service_account_iam_member" "tf_plan_pr_wif" {
+  service_account_id = google_service_account.tf_plan["dev"].name
+  role               = "roles/iam.workloadIdentityUser"
+  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.pr_plan/yes"
 }

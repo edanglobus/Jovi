@@ -33,3 +33,5 @@ jobs:
             Review the last week of merged work and the agent context files.
             Make the changes on a branch chore/context-review-<date> and open a PR into develop
             titled "chore(agents): weekly context review".
+          claude_args: >-
+            --allowedTools "Read,Glob,Grep,Edit,Write,Bash(git:*),Bash(gh pr create:*),Bash(pnpm verify),Bash(pnpm lint),Bash(pnpm format)"

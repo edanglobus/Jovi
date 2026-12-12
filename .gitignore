@@ -28,6 +28,10 @@ CLAUDE.local.md
 *.tfstate
 *.tfstate.*
 *.tfplan
+tfplan
+plan.txt
+changes.txt
+apply.txt
 infra/terraform/bootstrap/terraform.tfvars
 
 # Storybook and Playwright output

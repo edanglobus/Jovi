@@ -1,4 +1,4 @@
-# Off-site backups: a locked, versioned bucket in another region and another cloud than
+# Off-site backups: a retention-locked bucket in another region and another cloud than
 # Supabase (AWS us-east-1). The writer can add objects but never delete or overwrite them.
 # Plan: agent-os/product/reference/infrastructure.md#backups
 
@@ -12,10 +12,8 @@ resource "google_storage_bucket" "backups" {
   force_destroy               = false
   labels                      = var.labels
 
-  versioning {
-    enabled = true
-  }
-
+  # No object versioning: GCS does not allow it together with a retention policy, and the
+  # writer can't overwrite or delete anyway.
   # Nothing can be deleted for this long, not even by an admin, once is_locked is true.
   retention_policy {
     retention_period = var.retention_days * 86400
@@ -35,14 +33,8 @@ resource "google_storage_bucket" "backups" {
     }
   }
 
-  lifecycle_rule {
-    condition {
-      with_state                 = "ARCHIVED"
-      days_since_noncurrent_time = 30
-    }
-    action {
-      type = "Delete"
-    }
+  lifecycle {
+    prevent_destroy = true
   }
 }
 
@@ -72,7 +64,7 @@ resource "google_cloud_run_v2_job" "pg_dump" {
   project             = var.project_id
   name                = "backup-pg-dump"
   location            = var.job_region
-  deletion_protection = false
+  deletion_protection = var.deletion_protection
   labels              = var.labels
 
   template {

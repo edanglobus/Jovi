@@ -36,6 +36,7 @@ module "api" {
   region              = var.region
   environment         = var.environment
   github_wif_pool     = var.github_wif_pool
+  deploy_branch       = var.branch
   min_instances       = var.api.min_instances
   max_instances       = var.api.max_instances
   deletion_protection = var.api.deletion_protection
@@ -60,4 +61,5 @@ module "backup" {
   database_url_secret = module.secrets.ids["database-url-direct"]
   lock_retention      = var.backup.lock_retention
   backup_image        = var.backup.image
+  deletion_protection = var.environment == "prod"
 }

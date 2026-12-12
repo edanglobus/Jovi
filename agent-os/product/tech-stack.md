@@ -17,7 +17,7 @@
 
 - Supabase: Postgres, Auth (phone + SMS code), Realtime, Storage
 - Row Level Security on every table, keyed by `business_id`
-- SQL migrations in `supabase/migrations`, applied only through CI
+- SQL migrations in `supabase/migrations`, applied only through CI (that CI job is not built yet)
 
 ## Vendors (behind adapters)
 

@@ -16,7 +16,8 @@ const TYPES = [
   "perf",
 ];
 const PATTERN = new RegExp(`^(${TYPES.join("|")})/[a-z0-9]+(-[a-z0-9]+)*$`);
-const ALLOWED = [/^main$/, /^develop$/, /^dependabot\//, /^release-please--/];
+// claude/ branches come from the Claude GitHub App and Claude Code web sessions.
+const ALLOWED = [/^main$/, /^develop$/, /^dependabot\//, /^release-please--/, /^claude\//];
 
 export function checkBranch(name) {
   if (ALLOWED.some((rule) => rule.test(name))) return null;

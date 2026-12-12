@@ -19,6 +19,11 @@ variable "region" {
   default     = "us-east1"
 }
 
+variable "branch" {
+  description = "The only branch that may change this environment (same as in bootstrap)."
+  type        = string
+}
+
 variable "github_wif_pool" {
   description = "Workload Identity pool name (bootstrap output workload_identity_pool)."
   type        = string

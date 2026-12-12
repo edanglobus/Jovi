@@ -30,7 +30,7 @@ variable "keep_days" {
   description = "Delete objects under each prefix after this many days."
   type        = map(number)
   default = {
-    hourly  = 7
+    hourly  = 30 # retention keeps them 30 days anyway
     daily   = 90
     monthly = 2555 # 7 years
     photos  = 2555
@@ -58,4 +58,10 @@ variable "labels" {
   description = "Labels on every resource."
   type        = map(string)
   default     = {}
+}
+
+variable "deletion_protection" {
+  description = "Block terraform destroy of the backup job."
+  type        = bool
+  default     = true
 }

@@ -1,6 +1,9 @@
 # Git hooks for people and agents. Never skip with --no-verify.
 # Standard: agent-os/standards/git/hooks.md
 
+# doublestar: "**/x" also matches x at the root (the default matcher needs a folder first).
+glob_matcher: doublestar
+
 pre-commit:
   parallel: true
   commands:
@@ -12,7 +15,7 @@ pre-commit:
         test "$b" != "main" && test "$b" != "develop"
         || (echo "Do not commit on $b. Create a branch from develop first" && exit 1)
     format-and-lint:
-      glob: "*.{ts,tsx,js,mjs,cjs,json,jsonc,css}"
+      glob: "**/*.{ts,tsx,js,mjs,cjs,json,jsonc,css}"
       run: pnpm exec biome check --write --no-errors-on-unmatched {staged_files}
       stage_fixed: true
     secrets:

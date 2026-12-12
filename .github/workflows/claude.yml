@@ -12,11 +12,14 @@ permissions:
   contents: write
   pull-requests: write
   issues: write
-  id-token: write
+  id-token: write # claude-code-action trades it for a GitHub App token
 
 jobs:
   claude:
-    if: contains(github.event.comment.body, '@claude')
+    # Only people with write access can wake the agent; outsiders' comments are ignored.
+    if: >-
+      contains(github.event.comment.body, '@claude') &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
     runs-on: ubuntu-latest
     env:
       HAS_CREDENTIAL: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '' }}

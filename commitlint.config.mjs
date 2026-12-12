@@ -1,4 +1,4 @@
-// Conventional Commits. Scopes match the repo areas, see docs/git-workflow.md.
+// Conventional Commits. Scopes match the repo areas, see agent-os/standards/git/branches-and-commits.md.
 export default {
   extends: ["@commitlint/config-conventional"],
   rules: {
@@ -18,6 +18,7 @@ export default {
         "agents",
         "docs",
         "deps",
+        "deps-dev",
         "identity",
         "customers",
         "jobs",

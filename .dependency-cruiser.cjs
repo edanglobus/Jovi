@@ -89,6 +89,15 @@ module.exports = {
       },
     },
     {
+      name: "api-vendor-sdk-only-in-integrations",
+      severity: "error",
+      comment: "Vendor SDKs live behind a port in apps/api/src/integrations/, each with a fake.",
+      from: { path: "^apps/api/src/", pathNot: "^apps/api/src/integrations/" },
+      to: {
+        path: "node_modules/(twilio|stripe|@sentry|expo-server-sdk|@googlemaps|@anthropic-ai)/",
+      },
+    },
+    {
       name: "packages-do-not-import-apps",
       severity: "error",
       comment: "Shared packages must not depend on apps.",

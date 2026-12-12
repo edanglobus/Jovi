@@ -1,5 +1,6 @@
 # Prod: changes only through a PR into main and an approved apply.
 environment              = "prod"
+branch                   = "main"
 project_id               = "REPLACE-jovi-prod-project-id"
 github_wif_pool          = "REPLACE-from-bootstrap-output"
 supabase_organization_id = "REPLACE-supabase-org-slug"
@@ -8,7 +9,7 @@ site_url                 = "https://app.REPLACE-domain"
 api = {
   min_instances = 0
   max_instances = 3
-  sms_provider  = "twilio"
+  sms_provider  = "fake" # "twilio" once the adapter and its secret exist
   # Uncomment each line after its secret has a value (infra/README.md, step 4).
   # secret_env = {
   #   DATABASE_URL = "database-url"

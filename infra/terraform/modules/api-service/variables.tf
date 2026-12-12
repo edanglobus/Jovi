@@ -13,6 +13,11 @@ variable "environment" {
   type        = string
 }
 
+variable "deploy_branch" {
+  description = "The only branch that may deploy this environment (develop for dev, main otherwise)."
+  type        = string
+}
+
 variable "github_wif_pool" {
   description = "Full Workload Identity pool name from the bootstrap output."
   type        = string
