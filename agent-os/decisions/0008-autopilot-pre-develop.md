@@ -16,6 +16,7 @@ keeping `develop` under his control.
   when money, auth, RLS or secrets change, and `spec-verifier` saying the code matches the spec
 - The agent keeps one open PR `pre-develop` -> `develop`. Only Edan merges it, with a merge commit
 - When `develop` moves ahead (Edan's own work), the agent merges `develop` into `pre-develop`
+  through a `chore/sync-develop-<date>` PR merged with a merge commit, not squash
 - Specs derived only from the approved V0 acceptance list count as approved; new product
   decisions go to Edan as `needs-edan` issues
 
