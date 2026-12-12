@@ -41,6 +41,7 @@ describe("toE164: reject", () => {
     expect(normalized("555#123#4567")).toBe("phone_invalid");
     expect(normalized("+")).toBe("phone_invalid");
     expect(normalized("1+5551234567")).toBe("phone_invalid");
+    expect(normalized("()")).toBe("phone_invalid");
   });
 
   it('Given a number without "+" that is not 10 digits or 11 digits starting with 1, when it is normalized, then it fails with `phone_invalid`', () => {
@@ -69,7 +70,9 @@ describe("phoneSchema", () => {
     expect(phoneSchema.parse("(555) 123-4567")).toBe("+15551234567");
     const bad = phoneSchema.safeParse("555-CALL-NOW");
     expect(bad.success).toBe(false);
-    expect(bad.error?.issues[0]?.message).toBe("phone_invalid");
+    const issue = bad.error?.issues[0];
+    expect(issue?.message).toBe("Enter a valid phone number");
+    expect(issue?.code === "custom" && issue.params?.code).toBe("phone_invalid");
     expect(phoneSchema.safeParse(5551234567).success).toBe(false);
   });
 });

@@ -6,6 +6,12 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-12 [git] The pre-commit hook typechecks, so a red test that imports a missing export
+  can't be committed alone. See it fail locally, then commit test and code in one `feat(...)`
+- 2026-12-12 [github] The agent proxy refuses `POST repos/.../merges` (403). Autopilot syncs
+  develop into pre-develop with a `chore/sync-develop-<date>` PR instead
+- 2026-12-12 [domain] The V0 phone example "(555) 123-4567" has an exchange starting with 1,
+  which real US numbering forbids. `toE164` checks only the area code
 - 2026-12-12 [git] commitlint `subject-case` fails on upper case like `[B01]` in commit and PR
   titles. Write backlog ids lower case (`[b01]`)
 - 2026-12-12 [infra] GCS buckets can't have both object versioning and a retention policy. Backups
