@@ -29,3 +29,8 @@ CLAUDE.local.md
 *.tfstate.*
 *.tfplan
 infra/terraform/bootstrap/terraform.tfvars
+
+# Storybook and Playwright output
+storybook-static/
+test-results/
+playwright-report/

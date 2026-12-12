@@ -9,9 +9,10 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-11 [tooling] Biome 2.6 also formats Markdown (it re-aligns tables). Edit docs with that in
   mind: exact-match edits on table rows break after a format
 
-- 2026-12-11 [ui] `packages/ui/src/tokens.ts` has only background, accent and font from Figma v3.
-  Status colors, spacing and radius are placeholders. Sync from Figma variables before the first
-  real screen
+- 2026-12-12 [ui] Tokens are synced from Figma (colors, space, radius, text styles). Figma's
+  get_variable_defs needs a section node id (e.g. 41:309), not the page id
+- 2026-12-12 [ui] react-native-web ignores CSS fonts unless the style names the family: every
+  `textStyles` entry carries `fontFamily: "Geist"`, and Storybook registers "Geist" in `.storybook/fonts.css`
 
 - 2026-12-11 [mobile] `npx expo install` needs api.expo.dev. In a sandbox with no access, run
   `EXPO_OFFLINE=1 npx expo install <pkg>` to use the versions bundled with the SDK

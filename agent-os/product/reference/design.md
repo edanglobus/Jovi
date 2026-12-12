@@ -14,7 +14,7 @@ glass sheets and a floating tab bar. Not "AI-looking" decoration, simple and cal
   accepted in Figma)
 - Colors: background `#F2F2F4`, accent blue `#2F5BEA`; color only for status and money.
   Tokens live in `packages/ui/src/tokens.ts` and mirror the Figma variables `Jovi v3/Color` and
-  `Jovi/Space & Radius`; placeholders there must be replaced from Figma before UI work
+  `Jovi/Space & Radius` (synced 2026-12-12). Storybook shows them: `pnpm --filter @jovi/ui storybook`
 - UI language: US English
 - Taps at least 44 px; every screen has a title and a subtitle that says what it does
 - Sample data: business "Key Pro Locksmith", owner Avi, techs Dani, Mike, Carlos. Every section is

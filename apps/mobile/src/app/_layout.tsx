@@ -32,7 +32,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: space.md,
-    padding: space.xl,
+    padding: space.xxl,
     backgroundColor: colors.background,
   },
   title: { fontSize: 20, fontWeight: "600", color: colors.ink },
@@ -40,7 +40,7 @@ const styles = StyleSheet.create({
   button: {
     minHeight: 44,
     justifyContent: "center",
-    paddingHorizontal: space.xl,
+    paddingHorizontal: space.xxl,
     borderRadius: 12,
     backgroundColor: colors.accent,
   },

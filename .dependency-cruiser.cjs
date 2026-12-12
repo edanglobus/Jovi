@@ -105,14 +105,24 @@ module.exports = {
     {
       name: "no-dev-deps-in-prod-code",
       severity: "error",
-      from: { path: "^(apps|packages)/[^/]+/src/", pathNot: "\\.test\\.tsx?$" },
-      to: { dependencyTypes: ["npm-dev"], pathNot: "node_modules/@types/" },
+      comment:
+        "Shipped code may use dependencies and peers, not devDependencies. Stories are dev only.",
+      from: { path: "^(apps|packages)/[^/]+/src/", pathNot: "\\.(test|stories)\\.tsx?$" },
+      to: {
+        dependencyTypes: ["npm-dev"],
+        dependencyTypesNot: ["npm-peer"],
+        pathNot: "node_modules/@types/",
+      },
     },
   ],
   options: {
     doNotFollow: { path: "node_modules" },
     // Anchored: a bare "dist" would also hide every npm package (their code lives in dist/).
-    exclude: { path: ["^(apps|packages)/[^/]+/(dist|coverage|\\.expo)/"] },
+    exclude: {
+      path: [
+        "^(apps|packages)/[^/]+/(dist|coverage|\\.expo|storybook-static|test-results|playwright-report)/",
+      ],
+    },
     tsPreCompilationDeps: true,
     combinedDependencies: true,
     enhancedResolveOptions: {
