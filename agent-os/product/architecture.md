@@ -18,6 +18,8 @@ packages/
   shared/              zod schemas, API contract types, money and time helpers, permissions
   ui/                  Design tokens + components, names match Figma
 supabase/migrations/   SQL migrations (one schema per module)
+infra/terraform/       All cloud resources as code (Cloud Run, Supabase, secrets, backups)
+design/                Figma exports per feature, the picture an agent checks before UI work
 agent-os/              Product, standards, specs, decisions, learnings
 ```
 
@@ -32,6 +34,11 @@ agent-os/              Product, standards, specs, decisions, learnings
 | ledger    | split, balances, settlements (append-only) | SettlementClosed                        |
 | messaging | push, SMS, WhatsApp, templates             | MessageDelivered                        |
 | analytics | monthly totals, insights, export           | nothing (listens only)                  |
+
+Later modules, added when their feature starts: `import` (F12, `ImportCompleted`), `billing`
+(F13, `SubscriptionChanged`), `inventory` (F14, `StockLow`), `documents` (F16), `trade-packs`
+(job types and custom fields as data). Data model and storage buckets:
+`reference/product-spec.md` section 8.
 
 ## Rules (checked by `pnpm boundaries`)
 

@@ -30,5 +30,6 @@
 - pnpm workspaces + Turborepo, Biome (format + lint), dependency-cruiser (module boundaries),
   Vitest, Lefthook + commitlint (Conventional Commits), gitleaks, Dependabot
 - Sentry for errors, structured JSON logs
+- Terraform 1.17 for every cloud resource, one stack for dev, staging, prod (`infra/`)
 
-DevOps plan: https://claude.ai/artifact/3sgovsHFdHLTUHU7fRHEgm
+DevOps plan: `reference/infrastructure.md`.

@@ -21,4 +21,5 @@ parts. The split and the running balance are worked out automatically in an appe
 What makes it different: simple enough for a busy owner, built for subcontractor money splits and
 cash, and later lets businesses pass jobs to each other for a commission.
 
-Source spec (Hebrew): https://claude.ai/artifact/FMVYZHByWXbLzJ483TDCV3
+Full spec in English: `reference/product-spec.md` (source: Hebrew Claude Doc linked there).
+The product is trade-neutral (Trade Packs); locksmiths are the first trade and the marketing focus.

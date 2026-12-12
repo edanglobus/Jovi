@@ -23,6 +23,8 @@ Full loop: `agent-os/README.md`. Tiny chores (`chore`, `ci`, `docs`, `deps`) may
 | Need                          | Read                                                                   |
 | ----------------------------- | ---------------------------------------------------------------------- |
 | What we build and why         | `agent-os/product/mission.md`, `roadmap.md`                            |
+| Full spec, acceptance, costs  | `agent-os/product/reference/` (English copies of the source docs)      |
+| Cloud resources               | `infra/README.md`, `standards/infra/terraform.md`                      |
 | Code layout, modules, events  | `agent-os/product/architecture.md`                                     |
 | Words to use in code and UI   | `agent-os/product/glossary.md`                                         |
 | Rules for code (index of all) | `agent-os/standards/index.yml`, or `/agent-os:inject-standards`        |

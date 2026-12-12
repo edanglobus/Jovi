@@ -1,22 +1,34 @@
 # Glossary
 
-Use these words in code, UI and docs. One name per idea. If you need a new term, add it here first.
+Use these words in code, UI and docs. One name per idea. If you need a new term, add it here
+first. Source of truth for behavior: `reference/product-spec.md`.
 
-| Term              | Meaning                                                                     | Code name                                 |
-| ----------------- | --------------------------------------------------------------------------- | ----------------------------------------- |
-| Business          | A locksmith company using Jovi. Every row belongs to one                    | `business`, `businessId`                  |
-| Owner             | Person who runs the business. Full access                                   | role `owner`                              |
-| Technician (tech) | Does the jobs. Usually a subcontractor                                      | `technician` (never "worker", "employee") |
-| Customer          | Person who needs the locksmith. Gets SMS, has no account                    | `customer`                                |
-| Job               | One service call at an address                                              | `job` (never "task", "order", "ticket")   |
-| Job type          | Kind of job (lockout, rekey...). Defines fields and default duration        | `jobType`                                 |
-| Offer             | A job sent to a tech who can accept or decline                              | `jobOffer`                                |
-| Dispatch          | Choosing a tech and sending the offer                                       | `dispatch`                                |
-| Status            | Where a job is: new, offered, accepted, on_the_way, started, done, canceled | `JobStatus`                               |
-| Close             | Finish a job with price, parts and payment method                           | `closeJob`                                |
-| Parts cost        | Money spent on parts. Goes back to whoever paid, before the split           | `partsCents`                              |
-| Split             | How the job money is divided between business and tech (e.g. 65/35)         | `split`, `SplitRule`                      |
-| Ledger entry      | One money line for a tech. Never edited, only added                         | `ledgerEntry`                             |
-| Balance           | What the business owes the tech or the tech owes the business               | `balanceCents`                            |
-| Settlement        | Paying off a balance for a period                                           | `settlement`                              |
-| Cents             | All money is a whole number of cents                                        | `Cents`, fields end in `Cents`            |
+| Term              | Meaning                                                                                                                                     | Code name                                      |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Business          | A service company using Jovi (first: locksmiths). Every row belongs to one                                                                  | `business`, `businessId`                       |
+| User              | One person with a phone and name. Not tied to a business                                                                                    | `user`, `userId`                               |
+| Membership        | A user's role in one business, with split percent and active flag. A tech can have several                                                  | `membership`                                   |
+| Owner             | Runs the business. Full access                                                                                                              | role `owner`                                   |
+| Partner           | Second owner-like role (V1), no tech or settings management                                                                                 | role `partner`                                 |
+| Dispatcher        | Office role (V2): creates and assigns jobs, no money                                                                                        | role `dispatcher`                              |
+| Technician (tech) | Does the jobs. Usually a subcontractor                                                                                                      | role `technician` (never "worker", "employee") |
+| Customer          | Person who needs the service. Gets SMS, has no account                                                                                      | `customer`                                     |
+| Job               | One service call at an address                                                                                                              | `job` (never "task", "order", "ticket")        |
+| Job type          | Kind of job (lockout, rekey...). Defines custom fields, duration, price range                                                               | `jobType`                                      |
+| Trade pack        | Data bundle for one trade: job types, fields, parts catalog, terms, templates                                                               | `tradePack`                                    |
+| Custom field      | A per-trade field defined as data, value stored in `custom_fields`                                                                          | `fieldDefinition`, `customFields`              |
+| Offer             | A job sent to a tech who can accept or decline                                                                                              | `jobOffer`                                     |
+| Dispatch          | Choosing techs and sending offers. Direct assign skips the accept step                                                                      | `dispatch`                                     |
+| Status            | `new`, `offered`, `accepted`, `on_the_way`, `arrived`, `done`, `canceled`                                                                   | `JobStatus`                                    |
+| Stuck job         | Not accepted in X minutes, or on the way for more than 60 minutes                                                                           | `isStuck`                                      |
+| Close             | Finish a job with amount, parts, payment method, photo (or canceled with reason)                                                            | `closeJob`                                     |
+| Part line         | One part used on a job: name or catalog item, quantity, cost, who paid                                                                      | `jobPart`                                      |
+| Parts cost        | Paid back to whoever paid for the parts, before the split                                                                                   | `partsCents`                                   |
+| Split             | Division of the rest between business and tech. Job percent beats tech percent beats business default; a leftover cent goes to the business | `split`, `SplitRule`                           |
+| Ledger entry      | One signed money line for a tech. Never edited or deleted; fixes are new entries                                                            | `ledgerEntry`                                  |
+| Balance           | Sum of a tech's ledger entries since the last settlement. Never stored                                                                      | `balanceCents`                                 |
+| Settlement        | Closing a period with a tech: records payment, resets balance, locks its jobs                                                               | `settlement`                                   |
+| Attachment        | A stored file (photo, receipt, signature) with path, size, MIME, hash                                                                       | `attachment`                                   |
+| Lead source       | Where the customer came from: Google, Yelp, repeat, referral, other                                                                         | `leadSource`                                   |
+| Entitlement       | What the subscription allows (e.g. `jobs.create` needs an active plan)                                                                      | `entitlement`                                  |
+| Cents             | All money is a whole number of cents                                                                                                        | `Cents`, fields end in `Cents`                 |
