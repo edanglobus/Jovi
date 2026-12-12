@@ -11,4 +11,11 @@ describe("loadConfig", () => {
   it("fails fast on an unknown SMS provider", () => {
     expect(() => loadConfig({ SMS_PROVIDER: "carrier-pigeon" })).toThrow();
   });
+
+  it("treats empty values from .env.example as not set", () => {
+    const config = loadConfig({ SENTRY_DSN: "", GCP_PROJECT_ID: "" });
+
+    expect(config.SENTRY_DSN).toBeUndefined();
+    expect(config.GCP_PROJECT_ID).toBeUndefined();
+  });
 });

@@ -35,7 +35,7 @@ function toBody(error: AppError, requestId: string): ApiError {
       code: error.code,
       message: error.isExpected ? error.message : "Something went wrong",
       requestId,
-      ...(error.details ? { details: error.details } : {}),
+      ...(error.isExpected && error.details ? { details: error.details } : {}),
     },
   };
 }

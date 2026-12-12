@@ -74,4 +74,59 @@ describe("redact", () => {
       apiKey: "[redacted]",
     });
   });
+
+  it("never lets caller fields replace severity, message or time", () => {
+    const { logger, lines } = capture();
+
+    logger.info("job closed", { message: "other", severity: "DEBUG", time: "x" });
+
+    expect(lines[0]).toMatchObject({ severity: "INFO", message: "job closed" });
+    expect(lines[0]?.time).not.toBe("x");
+  });
+
+  it("keeps dates readable", () => {
+    const { logger, lines } = capture();
+
+    logger.info("scheduled", { at: new Date("2026-12-12T10:00:00Z") });
+
+    expect(lines[0]?.at).toBe("2026-12-12T10:00:00.000Z");
+  });
+});
+
+describe("redact", () => {
+  it("hides secret and personal keys", () => {
+    expect(
+      redact({
+        serviceRoleKey: "k",
+        dsn: "d",
+        databaseUrl: "u",
+        otp: "1",
+        phone: "+1",
+        jobId: "j",
+      }),
+    ).toEqual({
+      serviceRoleKey: "[redacted]",
+      dsn: "[redacted]",
+      databaseUrl: "[redacted]",
+      otp: "[redacted]",
+      phone: "[redacted]",
+      jobId: "j",
+    });
+  });
+
+  it("cuts very deep objects instead of logging them raw", () => {
+    const deep = { a: { b: { c: { d: { e: { phone: "+15550001111" } } } } } };
+
+    expect(JSON.stringify(redact(deep))).not.toContain("+1555");
+  });
+
+  it("scrubs phones, emails and credentials inside error messages", () => {
+    const error = new Error(
+      'bad uuid: "+15550001111" for dana@example.com password=hunter2 postgres://u:pw@db/x',
+    );
+
+    const message = String((redact(error) as { message: string }).message);
+
+    expect(message).not.toMatch(/15550001111|dana@example\.com|hunter2|u:pw/);
+  });
 });

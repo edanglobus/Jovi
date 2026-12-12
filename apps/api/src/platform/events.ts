@@ -1,5 +1,5 @@
 // Domain events. Modules talk to each other through events or through each
-// other's public index.ts. See docs/architecture.md.
+// other's public index.ts. See agent-os/product/architecture.md.
 
 export interface DomainEvent<TName extends string = string, TPayload = unknown> {
   name: TName;

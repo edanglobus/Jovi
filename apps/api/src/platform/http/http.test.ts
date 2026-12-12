@@ -29,6 +29,16 @@ function setup() {
 }
 
 describe("request context", () => {
+  it("replaces a request id that is too long or has odd characters", async () => {
+    const { app } = setup();
+
+    const response = await app.request("/ok", {
+      headers: { "x-request-id": `${"x".repeat(200)} <script>` },
+    });
+
+    expect(response.headers.get("x-request-id")).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
   it("reuses the caller's request id and returns it", async () => {
     const { app, lines } = setup();
 
@@ -99,7 +109,7 @@ describe("error handler", () => {
     expect(lines.find((line) => line.message === "unexpected error")).toMatchObject({
       severity: "ERROR",
       requestId: "r9",
-      error: { message: "db password=hunter2 leaked in message" },
+      error: { message: "db password=[redacted] leaked in message" },
     });
     expect(reporter.captured[0]?.context).toMatchObject({ requestId: "r9", route: "/boom" });
   });

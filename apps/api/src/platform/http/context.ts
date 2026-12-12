@@ -7,10 +7,13 @@ export interface AppEnv {
 }
 
 const REQUEST_ID_HEADER = "x-request-id";
+// A caller's id is logged and echoed back, so only short, plain ids are kept.
+const SAFE_ID = /^[\w-]{1,128}$/;
 
 /** Cloud Run sends "TRACE_ID/SPAN;o=1". Reusing the trace id links our logs to its request log. */
 function readTraceId(header: string | undefined): string | undefined {
-  return header?.split("/")[0] || undefined;
+  const id = header?.split("/")[0];
+  return id && SAFE_ID.test(id) ? id : undefined;
 }
 
 /**
@@ -20,7 +23,9 @@ function readTraceId(header: string | undefined): string | undefined {
 export function requestContext(logger: Logger, projectId?: string): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const traceId = readTraceId(c.req.header("x-cloud-trace-context"));
-    const requestId = c.req.header(REQUEST_ID_HEADER) ?? traceId ?? crypto.randomUUID();
+    const callerId = c.req.header(REQUEST_ID_HEADER);
+    const requestId =
+      (callerId && SAFE_ID.test(callerId) ? callerId : undefined) ?? traceId ?? crypto.randomUUID();
     const trace = traceId && projectId ? `projects/${projectId}/traces/${traceId}` : undefined;
     const requestLogger = logger.child({
       requestId,

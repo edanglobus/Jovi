@@ -2,7 +2,7 @@
 
 Hono on Node 22. One Docker image on Cloud Run. Read `agent-os/product/architecture.md` first.
 
-- `src/app.ts` builds the app (tests call `createApp().request()`), `src/server.ts` starts it
+- `src/app.ts` builds the app (tests call `createApp(deps).request()` with fakes), `src/server.ts` starts it
 - `src/platform/`: config (only place that reads env), logger, events. No business rules here
 - `src/modules/<m>/`: business modules. `index.ts` is the only door. Scaffold with `new-api-module`
 - `src/integrations/<kind>/`: port + vendor adapter + fake. Scaffold with `new-integration`
