@@ -21,7 +21,9 @@ Edan is not watching. Flow and merge rules: `agent-os/decisions/0008-autopilot-p
 
 - `develop` has file changes `pre-develop` lacks (`git diff --quiet origin/pre-develop...origin/develop`
   fails): merge `origin/develop` into a `chore/sync-develop-<date>` branch cut from `pre-develop`,
-  fix any conflict, and PR it into `pre-develop`. The merges API is refused by the proxy (403).
+  fix any conflict, and PR it into `pre-develop`. Merge that PR with a **merge commit**
+  (`merge_method=merge`), never squash, so the merge base moves and the check passes next run.
+  The merges API is refused by the proxy (403).
   No file changes (only merge commits): skip
 - `pre-develop` is ahead of `develop` and no promotion PR is open: open one, head `pre-develop`,
   base `develop`, title `chore(release): promote pre-develop <yyyy-mm-dd>`, label `autopilot`,

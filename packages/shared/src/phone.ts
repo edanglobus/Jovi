@@ -21,6 +21,7 @@ export function toE164(input: string): Result<PhoneE164, PhoneError> {
 
   if (compact.startsWith("+")) {
     // Brackets after "+" hide a typo, like "+(555)" for a US number. Don't guess a country.
+    // Reads `input`, not `compact`: the separators step already removed the brackets.
     if (/[()]/.test(input)) return err("phone_invalid");
     const digits = compact.slice(1);
     if (!internationalNumber.test(digits)) return err("phone_invalid");
