@@ -8,8 +8,14 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 - 2026-12-12 [db] An audit trigger that stores whole rows in an append-only table keeps personal
   data forever. Decide which columns it may keep before attaching it to customer tables (#21)
-- 2026-12-12 [db] Zod 4 `z.uuid()` rejects ids like `00000000-0000-0000-0000-0000000000a1`
-  (version nibble 0). pgTAP fixtures use them; API tests need real v4/v7-shaped ids
+- 2026-12-12 [auth] jose throws the plain `JOSEError` (not a subclass) when the JWKS endpoint
+  answers non-200 or non-JSON. Treat that class, `JWKSTimeout` and `JWKSInvalid` as an outage
+  (503), never as a bad token, or a Supabase blip signs everyone out
+- 2026-12-12 [api] zod 4 `z.uuid()` refuses ids like `00000000-...-0000000000a1` (bad version
+  nibble). API tests need real-looking v4/v7 ids; pgTAP fixtures don't care
+- 2026-12-12 [auth] The API accepts only ES256/RS256 Supabase tokens (JWKS). A local or hosted
+  project still on the legacy HS256 secret gets 401 on every /v1 call: turn on asymmetric JWT
+  signing keys in the project first
 - 2026-12-12 [db] Sandboxes have no Docker daemon, and GitHub/PGXN downloads of pgTAP are blocked.
   `apt-get update && apt-get install postgresql-16-pgtap libtap-parser-sourcehandler-pgtap-perl`
   works; then run `scripts/db-test.sh`

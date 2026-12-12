@@ -13,7 +13,7 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | B01 | Money split domain: cents, rounding, percent precedence, cash vs card balance direction         | F4       | none               | done        |                                              |
 | B02 | Phone to E.164 normalizer in `packages/shared`                                                  | F1       | none               | done        |                                              |
 | B03 | DB baseline: businesses, users, memberships, roles, RLS helpers, local test DB harness          | Security | none               | done        |                                              |
-| B04 | API auth middleware: verify Supabase JWT, load membership, permission check per route           | Security | B03                | ready       |                                              |
+| B04 | API auth middleware: verify Supabase JWT, load membership, permission check per route           | Security | B03                | done        |                                              |
 | B05 | Business isolation and permission matrix test suite (8.6), grows with each module               | Security | B04                | ready       |                                              |
 | B06 | Audit log: append-only table and `audit.record()` port                                          | Security | B03                | in progress |                                              |
 | B07 | Owner onboarding API: create business, locksmith trade pack job types, default split            | F18      | B04                | ready       |                                              |
@@ -42,6 +42,7 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | B30 | Customer SMS: on the way, receipt link, review request (Twilio adapter)                         | F6       | B14                | blocked     | Twilio account and number (Edan)             |
 | B31 | Real phone login with SMS code on a hosted Supabase project                                     | F18      | B11                | blocked     | Supabase dev project and SMS provider (Edan) |
 | B32 | Parts above job amount: split the loss by percent (change B01 domain, issue #6)                 | F4       | B01                | ready       |                                              |
+| B33 | Unique live phone on `identity.users` with a test, before invites find users by phone           | Security | B03                | ready       |                                              |
 
 Rules for editing this file:
 

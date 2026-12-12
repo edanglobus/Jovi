@@ -6,7 +6,9 @@ Hono on Node 22. One Docker image on Cloud Run. Read `agent-os/product/architect
 - `src/platform/`: config (only place that reads env), logger, events. No business rules here
 - `src/modules/<m>/`: business modules. `index.ts` is the only door. Scaffold with `new-api-module`
 - `src/integrations/<kind>/`: port + vendor adapter + fake. Scaffold with `new-integration`
-- Routes under `/v1`, validated with zod schemas from `@jovi/shared`, permission declared per route
+- Routes under `/v1`, validated with zod schemas from `@jovi/shared`. `auth` runs on all of `/v1`;
+  each route adds `requirePermission("job.close")` (keys: `PermissionKey` in `@jovi/shared`) and
+  reads `c.get("caller")` for `userId`, `businessId`, `permissions`
 - Log with `c.get("logger")` (JSON, has the request id), never `console.*`. Throw `AppError` for
   expected HTTP errors; let unexpected ones bubble to the error handler
 - Standards: `@agent-os/standards/global/logging.md`, `@agent-os/standards/global/errors.md`

@@ -12,6 +12,9 @@ const configSchema = z.object({
   GCP_PROJECT_ID: optional(z.string()),
   SENTRY_DSN: optional(z.url()),
   SMS_PROVIDER: z.enum(["fake", "twilio"]).default("fake"),
+  // Not set: every /v1 request is refused (deny by default). The trailing slash is dropped so
+  // the token issuer matches exactly.
+  SUPABASE_URL: optional(z.url().transform((url) => url.replace(/\/+$/, ""))),
 });
 
 export type Config = z.infer<typeof configSchema>;
