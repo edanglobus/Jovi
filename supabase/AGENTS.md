@@ -1,9 +1,18 @@
 # Supabase (database)
 
-- `migrations/`: SQL, one Postgres schema per API module. Create with
-  `supabase migration new <name>`. Never edit a migration that is on main
-- `tests/`: pgTAP tests for RLS and triggers (`supabase test db`)
-- Local DB: `supabase start` (Docker), then `supabase db reset` to apply migrations
+- `migrations/`: SQL, one Postgres schema per API module. Name files
+  `<yyyymmddhhmmss>_<name>.sql` (or `supabase migration new <name>`). Never edit a merged migration
+- `tests/`: pgTAP tests for RLS, constraints and triggers. One assertion per acceptance line
+- Run them: `scripts/db-test.sh` (plain Postgres + pgTAP, no Docker; CI job `db` runs it). It
+  makes a throwaway database, adds `scripts/db/supabase-stub.sql` (roles, `auth.uid()`,
+  `auth.jwt()`), applies every migration and runs `pg_prove`. Needs a local Postgres superuser:
+  `apt-get install postgresql-16-pgtap libtap-parser-sourcehandler-pgtap-perl`, start Postgres,
+  `createuser -s $USER` as the postgres user
+- With Docker you can also use `supabase start` then `supabase test db`
+- RLS helpers live in schema `platform`: `current_user_id()`, `current_business_id()`,
+  `has_permission(key)` (read the token claims) and the `set_updated_at()` trigger. Use them in
+  every policy, wrapped in `select`
+- The app only reads (`authenticated` gets `select`); `anon` gets nothing
 - Real databases get migrations only through CI
 - Use the `db-migration` skill. Standards: `@agent-os/standards/database/`
 - The Supabase MCP in `.mcp.json` is read-only. Once the dev project exists, add

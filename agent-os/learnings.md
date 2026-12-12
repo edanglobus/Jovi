@@ -6,6 +6,12 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-12 [db] Sandboxes have no Docker daemon, and GitHub/PGXN downloads of pgTAP are blocked.
+  `apt-get update && apt-get install postgresql-16-pgtap libtap-parser-sourcehandler-pgtap-perl`
+  works; then run `scripts/db-test.sh`
+- 2026-12-12 [db] After `set local role authenticated` in a pgTAP test, pgTAP calls fail with
+  "function is(...) does not exist" unless the role has usage on schema `extensions` (Supabase
+  grants it; the stub does too)
 - 2026-12-12 [git] The pre-commit hook typechecks, so a red test that imports a missing export
   can't be committed alone. See it fail locally, then commit test and code in one `feat(...)`
 - 2026-12-12 [github] The agent proxy refuses `POST repos/.../merges` (403). Autopilot syncs
