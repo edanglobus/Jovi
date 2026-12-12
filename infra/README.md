@@ -42,7 +42,8 @@ Workflow `deploy.yml`, why in `agent-os/decisions/0009-build-once-promote.md`.
   this code was never built, it builds, smoke tests `/health` and pushes. Then dev deploys it
 - Merge `develop` into `main` (merge commit, same code, same tree): no build. The **same image by
   digest** goes to staging, then to prod after your approval on the `prod` environment. Prod
-  images get a `release-<sha>` tag and are kept; others expire after 90 days
+  images get a `release-<sha>` tag and are kept forever. Other images live 90 days (the 30
+  newest always stay), so roll back only to a version that reached prod, or a recent one
 - A hotfix whose code was never built is built once on `main`, then goes the same way
 - Rollback: Actions > Deploy > Run workflow, on `main` (or `develop` for dev), pick the
   environment and give an older commit sha. It reuses that image and never builds
@@ -82,6 +83,8 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
      `main`; `build` both `develop` and `main` (it may push images). On `prod` add yourself as
      required reviewer. Cloud identities trust only this
      environment + branch pair, so a different branch can't get them
+   - Branch protection on `develop` like on `main` (PR only, required checks): `develop` builds
+     the images prod runs, and only the Deploy workflow in environment `build` may push them
    - Secret `SUPABASE_ACCESS_TOKEN` in **each environment** (not the repo), and the repo secret
      `SUPABASE_ACCESS_TOKEN_DEV` for PR plans. A Supabase token reaches every project in its
      account, so keep dev in a separate Supabase account or org and use its token there

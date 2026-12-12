@@ -24,6 +24,7 @@ moved between builds), and rolling back means building again. Edan approved the 
 - One identity (`image-builder`, GitHub environment `build`) may push. Deployers only deploy;
   each Cloud Run service agent may read the registry
 - Images that reached prod are tagged `release-<sha>` and kept; others expire after 90 days
+  (the 30 newest always stay), so a rollback targets a released or recent version
 
 ## Consequences
 
