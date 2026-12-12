@@ -17,7 +17,8 @@ moved between builds), and rolling back means building again. Edan approved the 
 - Tag images by git tree hash (`code-<tree>`), plus `commit-<sha>` for people. The tree is the
   code itself, so the merge commit on `main` finds the image built on `develop`
 - Tags are immutable. CI builds only when no image exists for the code (once per code version);
-  every environment deploys that image by digest
+  every environment deploys that image by digest. Normally `develop` builds and `main` reuses;
+  `main` builds only code `develop` never built (a hotfix, or a develop run that failed)
 - `develop` deploys dev. `main` deploys staging, then prod after the `prod` reviewer approves
 - Environment differences live only in Terraform config and Secret Manager
 - One identity (`image-builder`, GitHub environment `build`) may push. Deployers only deploy;

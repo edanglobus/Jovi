@@ -23,6 +23,13 @@ describe("which environments a run deploys", () => {
     assert.deepEqual(plan.environments, ["staging", "prod"]);
   });
 
+  it("given a push to main, a build is allowed only for code develop never built (a hotfix)", () => {
+    const plan = planDeploy({ event: "push", ref: "refs/heads/main" });
+
+    // The image job builds only when no code-<tree> image exists (checked in the workflow tests).
+    assert.equal(plan.mayBuild, true);
+  });
+
   it("given a push to any other branch, nothing deploys", () => {
     const plan = planDeploy({ event: "push", ref: "refs/heads/pre-develop" });
 

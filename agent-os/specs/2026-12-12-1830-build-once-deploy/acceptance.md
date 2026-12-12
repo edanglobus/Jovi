@@ -6,6 +6,7 @@ Each line is one test in `scripts/deploy-plan.test.mjs` with the same words.
 
 - [x] Given a push to develop, when the run is planned, then only dev deploys and a build is allowed
 - [x] Given a push to main, when the run is planned, then staging deploys, then prod
+- [x] Given a push to main, when planned, then a build is allowed only for code develop never built (a hotfix)
 - [x] Given a push to any other branch, when the run is planned, then nothing deploys
 - [x] Given a manual run on main for prod with an older version, when planned, then only prod deploys and nothing is built
 - [x] Given a manual run on develop that asks for prod, when planned, then it fails

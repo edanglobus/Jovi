@@ -1,5 +1,5 @@
 # Ships the API. The image is built ONCE per code version and the same image (by digest) moves
-# dev -> staging -> prod. Why: agent-os/decisions/0009-build-once-promote.md. Setup: infra/README.md.
+# dev -> staging -> prod. main builds only code that develop never built (a hotfix). Why: agent-os/decisions/0009-build-once-promote.md. Setup: infra/README.md.
 # Off until the GitHub variable DEPLOY_ENABLED is "true".
 # develop -> dev. main -> staging, then prod (the "prod" environment requires a reviewer).
 # Rollback: run by hand on main (or develop for dev) with an older commit sha of that branch.
@@ -104,12 +104,15 @@ jobs:
             exit 1
           fi
           docker build -f apps/api/Dockerfile -t "$REPO:$CODE_TAG" -t "$REPO:$COMMIT_TAG" .
+          # No env on purpose: /health must stay config-free, so this proves the image boots.
           docker run -d --name api -p 8080:8080 "$REPO:$CODE_TAG"
           ok=""
           for i in $(seq 1 20); do curl -fsS localhost:8080/health && ok=1 && break; sleep 1; done
           if [ -z "$ok" ]; then docker logs api; exit 1; fi
           gcloud auth configure-docker "${REPO%%/*}" --quiet
-          docker push --all-tags "$REPO"
+          # code- last: it marks the build as done, so a failed run before it can safely re-run.
+          docker push "$REPO:$COMMIT_TAG" || echo "::warning::$COMMIT_TAG not pushed (exists?)."
+          docker push "$REPO:$CODE_TAG"
       - id: out
         name: Image by digest
         run: |
