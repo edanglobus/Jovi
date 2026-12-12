@@ -20,3 +20,19 @@ output "ci_service_accounts" {
     plan  = google_service_account.tf_plan[env].email
   } }
 }
+
+output "api_deployer_service_accounts" {
+  description = "Set as GitHub variables API_DEPLOYER_SA_<env>."
+  value       = { for env, sa in google_service_account.api_deployer : env => sa.email }
+}
+
+# Artifact Registry needs an image name inside the repository: <host>/<project>/<repo>/<image>.
+output "api_image" {
+  description = "Set as GitHub variable API_IMAGE (shared by all environments)."
+  value       = "${var.region}-docker.pkg.dev/${local.wif_project}/${google_artifact_registry_repository.api_images.repository_id}/api"
+}
+
+output "image_builder_service_account" {
+  description = "Set as GitHub variable IMAGE_BUILDER_SA."
+  value       = google_service_account.image_builder.email
+}

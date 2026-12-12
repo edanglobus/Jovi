@@ -1,0 +1,64 @@
+# Reusable: deploy one environment with an image that is already built. Never builds.
+# The job runs in GitHub environment "<env>" (protection rules such as the prod reviewer).
+name: Deploy environment
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      image:
+        description: Image by digest, <repo>@sha256:...
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    name: deploy
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    # One deploy per environment at a time. A newer pending deploy replaces an older pending
+    # one (GitHub keeps one): the older shows as cancelled, and the newest code wins.
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    env:
+      IMAGE: ${{ inputs.image }}
+      PROJECT: ${{ vars[format('GCP_PROJECT_{0}', inputs.environment)] }}
+      REGION: us-east1
+      ENV_NAME: ${{ inputs.environment }}
+    steps:
+      - name: Settings are in place
+        env:
+          DEPLOYER: ${{ vars[format('API_DEPLOYER_SA_{0}', inputs.environment)] }}
+        run: |
+          if [ -z "$PROJECT" ] || [ -z "$DEPLOYER" ]; then
+            echo "::error::Set GitHub variables GCP_PROJECT_$ENV_NAME and API_DEPLOYER_SA_$ENV_NAME (infra/README.md)."
+            exit 1
+          fi
+      - name: Image is pinned by digest
+        run: |
+          case "$IMAGE" in
+            *@sha256:*) ;;
+            *) echo "::error::Expected an image by digest (@sha256:), got '$IMAGE'."; exit 1 ;;
+          esac
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars[format('API_DEPLOYER_SA_{0}', inputs.environment)] }}
+      # Changes only the image. Every other setting is Terraform's (modules/api-service).
+      - name: Deploy
+        run: |
+          gcloud run deploy jovi-api --image="$IMAGE" --project="$PROJECT" --region="$REGION" --quiet
+          echo "### $ENV_NAME: \`$IMAGE\`" >> "$GITHUB_STEP_SUMMARY"
+      - name: Smoke test /health
+        run: |
+          url=$(gcloud run services describe jovi-api --project="$PROJECT" --region="$REGION" --format='value(status.url)')
+          for i in $(seq 1 10); do curl -fsS "$url/health" && exit 0; sleep 3; done
+          echo "::error::$url/health did not answer. Roll back: run Deploy by hand with the previous commit."
+          exit 1
