@@ -20,6 +20,10 @@ const rules = [
     /supabase\s+db\s+push\b/,
     "Migrations reach real DBs only through CI. Use `supabase db reset` locally.",
   ],
+  [
+    /(^|[;&|(]\s*)terraform(\s+-chdir=\S+)?\s+(apply|destroy|import|taint|untaint|state\s+(rm|mv|push))\b/,
+    "Real infra changes only through a PR and the Infra workflow. Use plan, fmt, validate locally.",
+  ],
 ];
 
 for (const [pattern, reason] of rules) {

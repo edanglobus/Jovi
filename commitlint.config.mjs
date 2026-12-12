@@ -13,6 +13,7 @@ export default {
         "db",
         "ci",
         "docker",
+        "infra",
         "agents",
         "docs",
         "deps",

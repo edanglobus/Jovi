@@ -16,6 +16,9 @@ if (path.endsWith("pnpm-lock.yaml")) {
 if (/^apps\/mobile\/(ios|android)\//.test(path)) {
   block("Blocked: ios/ and android/ are generated. Change app.json or a config plugin.");
 }
+if (/\.tfstate(\.|$)|\.terraform\.lock\.hcl$/.test(path)) {
+  block("Blocked: Terraform state and lock files are generated. Use terraform init / plan.");
+}
 if (/(^|\/)dist\//.test(path)) {
   block("Blocked: dist/ is build output. Change the source.");
 }

@@ -1,0 +1,22 @@
+# Prod: changes only through a PR into main and an approved apply.
+environment              = "prod"
+project_id               = "REPLACE-jovi-prod-project-id"
+github_wif_pool          = "REPLACE-from-bootstrap-output"
+supabase_organization_id = "REPLACE-supabase-org-slug"
+site_url                 = "https://app.REPLACE-domain"
+
+api = {
+  min_instances = 0
+  max_instances = 3
+  sms_provider  = "twilio"
+  # Uncomment each line after its secret has a value (infra/README.md, step 4).
+  # secret_env = {
+  #   DATABASE_URL = "database-url"
+  #   SENTRY_DSN   = "sentry-dsn"
+  # }
+}
+
+backup = {
+  # Turn on only after the first restore test passes. Locking cannot be undone.
+  lock_retention = false
+}

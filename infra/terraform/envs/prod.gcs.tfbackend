@@ -1,0 +1,3 @@
+# terraform -chdir=stack init -backend-config=../envs/prod.gcs.tfbackend
+bucket = "REPLACE-jovi-prod-project-id-tfstate"
+prefix = "stack"

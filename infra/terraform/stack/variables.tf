@@ -1,0 +1,64 @@
+variable "environment" {
+  description = "dev, staging or prod."
+  type        = string
+
+  validation {
+    condition     = contains(["dev", "staging", "prod"], var.environment)
+    error_message = "environment must be dev, staging or prod."
+  }
+}
+
+variable "project_id" {
+  description = "GCP project of this environment (from bootstrap)."
+  type        = string
+}
+
+variable "region" {
+  description = "Main GCP region."
+  type        = string
+  default     = "us-east1"
+}
+
+variable "github_wif_pool" {
+  description = "Workload Identity pool name (bootstrap output workload_identity_pool)."
+  type        = string
+}
+
+variable "supabase_organization_id" {
+  description = "Supabase organization slug."
+  type        = string
+}
+
+variable "supabase_instance_size" {
+  description = "Supabase compute size."
+  type        = string
+  default     = "micro"
+}
+
+variable "site_url" {
+  description = "Base URL the auth flow redirects to."
+  type        = string
+}
+
+variable "api" {
+  description = "Cloud Run sizing and settings."
+  type = object({
+    min_instances       = optional(number, 0)
+    max_instances       = optional(number, 3)
+    log_level           = optional(string, "info")
+    sms_provider        = optional(string, "fake")
+    deletion_protection = optional(bool, true)
+    # Secret env vars to mount. Add a name only after its secret has a version.
+    secret_env = optional(map(string), {})
+  })
+  default = {}
+}
+
+variable "backup" {
+  description = "Off-site backup settings."
+  type = object({
+    lock_retention = optional(bool, false)
+    image          = optional(string, "")
+  })
+  default = {}
+}

@@ -6,6 +6,7 @@ Checked by `scripts/check-structure.mjs` (pre-commit + CI) and `pnpm boundaries`
 apps/<app>/                 runnable apps only: api, mobile
 packages/<pkg>/src/         shared code, index.ts is the door
 supabase/                   migrations/, tests/
+infra/terraform/            bootstrap/, stack/, modules/<name>/, envs/<env>.*
 agent-os/                   product/, standards/, specs/, decisions/, learnings.md
 scripts/                    repo tooling (CI and hook scripts)
 .claude/  .github/          agent and CI config

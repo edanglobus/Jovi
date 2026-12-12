@@ -13,6 +13,7 @@ const TOP_LEVEL = new Set([
   ".github",
   "agent-os",
   "apps",
+  "infra",
   "packages",
   "scripts",
   "supabase",

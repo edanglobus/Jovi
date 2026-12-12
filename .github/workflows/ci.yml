@@ -97,3 +97,29 @@ jobs:
           docker run -d --name api -p 8080:8080 jovi-api:ci
           for i in $(seq 1 20); do curl -fsS localhost:8080/health && exit 0; sleep 1; done
           docker logs api; exit 1
+
+  infra:
+    name: infra
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - uses: actions/checkout@v7
+      - id: tf-version
+        run: echo "value=$(cat .terraform-version)" >> "$GITHUB_OUTPUT"
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ steps.tf-version.outputs.value }}
+          terraform_wrapper: false
+      - uses: terraform-linters/setup-tflint@v6
+      - name: Format
+        run: terraform fmt -recursive -check -diff
+      - name: Validate
+        run: |
+          for dir in bootstrap stack; do
+            terraform -chdir="$dir" init -backend=false -input=false
+            terraform -chdir="$dir" validate
+          done
+      - name: Lint
+        run: tflint --init && tflint --recursive

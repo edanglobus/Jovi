@@ -52,6 +52,10 @@ global:
   reuse:
     description: Search before writing, rule of three, where shared code goes
 
+infra:
+  terraform:
+    description: Terraform layout, one stack for all envs, state, secrets, least privilege, CI-only apply
+
 mobile:
   components:
     description: When to make a component, where it lives, props and variants

@@ -1,0 +1,8 @@
+# Copy to terraform.tfvars (git-ignored) and fill in. Project ids must be globally unique.
+billing_account_id = "000000-000000-000000"
+
+environments = {
+  dev     = { project_id = "jovi-dev-xxxx", budget_usd = 10 }
+  staging = { project_id = "jovi-staging-xxxx", budget_usd = 10 }
+  prod    = { project_id = "jovi-prod-xxxx", budget_usd = 60 }
+}
