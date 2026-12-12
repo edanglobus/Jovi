@@ -1,6 +1,7 @@
 // Module boundary rules. Run with `pnpm boundaries`. CI fails on any error.
 // Why: each module and integration is a box with one door (its index.ts).
-// See docs/architecture.md before changing a rule.
+// Inside a module: hexagonal layers (domain <- application <- adapters).
+// See agent-os/standards/api/modules.md before changing a rule.
 
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
@@ -50,6 +51,44 @@ module.exports = {
       },
     },
     {
+      name: "hex-domain-is-pure",
+      severity: "error",
+      comment:
+        "domain/ holds pure business rules. It imports only other domain files and @jovi/shared. No I/O, no framework.",
+      from: { path: "^apps/api/src/modules/([^/]+)/domain/", pathNot: "\\.test\\.ts$" },
+      to: {
+        pathNot: [
+          "^apps/api/src/modules/$1/domain/",
+          "^packages/shared/",
+          "node_modules/(zod|@jovi/shared)/",
+        ],
+      },
+    },
+    {
+      name: "hex-application-does-not-touch-adapters",
+      severity: "error",
+      comment:
+        "application/ (use cases + ports) depends on domain/ and ports only. Adapters plug in from outside.",
+      from: { path: "^apps/api/src/modules/([^/]+)/application/" },
+      to: {
+        path: [
+          "^apps/api/src/modules/$1/adapters/",
+          "^apps/api/src/integrations/",
+          "node_modules/(hono|@hono|@supabase|postgres|pg|twilio|stripe)/",
+        ],
+      },
+    },
+    {
+      name: "hex-adapters-do-not-cross",
+      severity: "error",
+      comment: "An adapter (http, db) talks to the application layer, not to another adapter.",
+      from: { path: "^apps/api/src/modules/([^/]+)/adapters/([^/]+)/" },
+      to: {
+        path: "^apps/api/src/modules/$1/adapters/",
+        pathNot: "^apps/api/src/modules/$1/adapters/$2/",
+      },
+    },
+    {
       name: "packages-do-not-import-apps",
       severity: "error",
       comment: "Shared packages must not depend on apps.",
@@ -72,7 +111,8 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: "node_modules" },
-    exclude: { path: ["dist", "\\.expo", "coverage"] },
+    // Anchored: a bare "dist" would also hide every npm package (their code lives in dist/).
+    exclude: { path: ["^(apps|packages)/[^/]+/(dist|coverage|\\.expo)/"] },
     tsPreCompilationDeps: true,
     combinedDependencies: true,
     enhancedResolveOptions: {

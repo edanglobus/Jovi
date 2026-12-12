@@ -7,6 +7,7 @@ apps/<app>/                 runnable apps only: api, mobile
 packages/<pkg>/src/         shared code, index.ts is the door
 supabase/                   migrations/, tests/
 infra/terraform/            bootstrap/, stack/, modules/<name>/, envs/<env>.*
+design/                     Figma exports: app/<NN-feature>/, web/<wN-area>/, components/, manifest.json
 agent-os/                   product/, standards/, specs/, decisions/, learnings.md
 scripts/                    repo tooling (CI and hook scripts)
 .claude/  .github/          agent and CI config
@@ -15,8 +16,8 @@ scripts/                    repo tooling (CI and hook scripts)
 - No new top-level folder without updating this standard and the script
 - `apps/api/src/` holds only `platform/`, `modules/`, `integrations/` and entry files
   (`app.ts`, `server.ts`)
-- Module: `apps/api/src/modules/<module>/` with `index.ts`, `<module>.service.ts`,
-  `<module>.rules.ts`, `<module>.repo.ts`, `<module>.routes.ts`, tests next to each
+- Module: `apps/api/src/modules/<module>/` with `index.ts`, `domain/`, `application/`,
+  `adapters/http|db/` (hexagonal, see `standards/api/modules.md`), tests next to each file
 - Integration: `apps/api/src/integrations/<kind>/` with `index.ts`, `port.ts`, `fake.ts`,
   `<vendor>.ts`
 - App: `apps/mobile/src/app/` routes only; `src/features/<feature>/` with `index.ts`,

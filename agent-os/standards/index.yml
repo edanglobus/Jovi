@@ -12,7 +12,7 @@ api:
   integrations:
     description: Ports and adapters for vendors, fakes, webhook entry point
   modules:
-    description: API module folder layout, public index.ts door, thin routes
+    description: Hexagonal module layout (domain, application, adapters), dependency direction, middleware order
 
 database:
   audit-and-delete:

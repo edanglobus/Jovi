@@ -18,3 +18,5 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-11 [tooling] Biome 2.6 renamed `linter.rules.recommended` to `preset`. Run
   `npx biome migrate --write` after a Biome upgrade
 - 2026-12-11 [tooling] Turbo sends telemetry. Set `TURBO_TELEMETRY_DISABLED=1` (CI does)
+- 2026-12-12 [tooling] dependency-cruiser: `exclude: "dist"` silently hid every npm package (their code is in `dist/`), so rules about npm imports never fired. Anchor excludes to our own folders.
+- 2026-12-12 [design] Figma MCP exports add 40 px (1x) padding around a section. `scripts/design-export.py` relies on it.

@@ -9,7 +9,7 @@ any module can move to its own service later without rewriting the rest.
 apps/
   api/                 Hono API (one Docker image on Cloud Run)
     src/platform/      Generic plumbing: config, logger, events, http. Knows no business rules
-    src/modules/<m>/   One folder per business module. index.ts is the only door
+    src/modules/<m>/   One folder per business module: domain/, application/, adapters/. index.ts is the only door
     src/integrations/<vendor-kind>/   Port + adapters + fake. index.ts is the only door
   mobile/              Expo app (iOS, Android, owner web)
     src/app/           Routes only (Expo Router). Thin: they compose features
@@ -51,8 +51,9 @@ Later modules, added when their feature starts: `import` (F12, `ImportCompleted`
 ## Flow of one action
 
 ```
-App -> HTTP /v1/... -> route (validate with zod, check permission)
-    -> module service -> DB write + outbox event (same transaction)
+App -> HTTP /v1/... -> middleware: requestContext -> auth -> requirePermission
+    -> adapters/http route (zod) -> application use case -> domain rules
+    -> adapters/db repo write + outbox event (same transaction)
     -> event bus -> listeners in other modules (ledger, messaging, analytics)
 ```
 
