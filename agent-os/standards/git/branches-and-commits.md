@@ -19,7 +19,7 @@ chore/... ──────┘                  ^                              
   **merge commit** (not squash, or the branches drift apart)
 - Hotfix: `hotfix/<name>` from `main`, PR into `main`, then merge `main` back into `develop`
 - Commits follow Conventional Commits: `feat(jobs): close a job with parts cost`
-- Scopes: `api mobile shared ui db ci docker agents docs deps deps-dev infra design` or a module name
+- Scopes: `api mobile shared ui db ci docker agents docs deps deps-dev infra design release` or a module name
 - Agent branches `claude/<topic>` (made by the Claude GitHub app) are also allowed
 - Lower case subject, imperative, max 72 chars. Body says why
 - Never commit to `main` or `develop`, never `--no-verify`, never `--force` (use `--force-with-lease`)
