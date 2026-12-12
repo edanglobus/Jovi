@@ -93,7 +93,7 @@ describe("redact", () => {
   });
 });
 
-describe("redact", () => {
+describe("redact keys", () => {
   it("hides secret and personal keys", () => {
     expect(
       redact({
