@@ -11,7 +11,8 @@ become the same customer (V0 acceptance F1).
 - Lives in `packages/shared`: the app formats while typing and the API stores and looks up, and
   both must agree. Pure, no I/O
 - Hand-written, no phone library: the pilot is US only and the rules are short (10 digits, or 11
-  starting with 1; area code and exchange start with 2-9). A library is a later swap behind the
+  starting with 1; area code starts with 2-9). The exchange is not checked, because the V0
+  example "(555) 123-4567" has an exchange starting with 1. A library is a later swap behind the
   same function if more countries come
 - A number that starts with `+` is taken as already international: digits only, 8 to 15, first
   digit not 0. `+1` numbers also pass the US rules

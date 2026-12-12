@@ -1,0 +1,39 @@
+import { z } from "zod";
+import { err, ok, type Result } from "./errors";
+
+/** A phone in E.164, like "+15551234567". Customers, invites and login all key on it. */
+export type PhoneE164 = string & { readonly __brand: "PhoneE164" };
+
+export type PhoneError = "phone_missing" | "phone_invalid";
+
+// People type these between digits; anything else is a mistake we should not guess at.
+const separators = /[\s().-]/g;
+// US: area codes start with 2-9. Exchanges are not checked: the V0 example "(555) 123-4567" must pass.
+const usNumber = /^[2-9]\d{9}$/;
+// E.164 allows 15 digits at most; 8 is the shortest real number we accept.
+const internationalNumber = /^[1-9]\d{7,14}$/;
+
+/** Turns a typed phone into E.164. National formats are US only for now (pilot market). */
+export function toE164(input: string): Result<PhoneE164, PhoneError> {
+  const compact = input.replace(separators, "");
+  if (compact === "") return err("phone_missing");
+
+  if (compact.startsWith("+")) {
+    const digits = compact.slice(1);
+    if (!internationalNumber.test(digits)) return err("phone_invalid");
+    if (digits.startsWith("1") && !usNumber.test(digits.slice(1))) return err("phone_invalid");
+    return ok(`+${digits}` as PhoneE164);
+  }
+
+  const national = compact.length === 11 && compact.startsWith("1") ? compact.slice(1) : compact;
+  if (!usNumber.test(national)) return err("phone_invalid");
+  return ok(`+1${national}` as PhoneE164);
+}
+
+/** Phone field for API bodies: parses to E.164, or fails with the phone error code as message. */
+export const phoneSchema = z.string().transform((value, ctx) => {
+  const result = toE164(value);
+  if (result.ok) return result.value;
+  ctx.addIssue({ code: "custom", message: result.error });
+  return z.NEVER;
+});

@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import { phoneSchema, toE164 } from "./index";
+
+const normalized = (input: string) => {
+  const result = toE164(input);
+  return result.ok ? result.value : result.error;
+};
+
+describe("toE164: normalize", () => {
+  it('Given "(555) 123-4567", when it is normalized, then it is "+15551234567"', () => {
+    expect(normalized("(555) 123-4567")).toBe("+15551234567");
+  });
+
+  it('Given "5551234567", when it is normalized, then it is the same as "(555) 123-4567"', () => {
+    expect(normalized("5551234567")).toBe(normalized("(555) 123-4567"));
+  });
+
+  it('Given "1-555-123-4567" or "+1 555 123 4567", when it is normalized, then it is "+15551234567"', () => {
+    expect(normalized("1-555-123-4567")).toBe("+15551234567");
+    expect(normalized("+1 555 123 4567")).toBe("+15551234567");
+  });
+
+  it('Given "555.123.4567" with spaces around it, when it is normalized, then it is "+15551234567"', () => {
+    expect(normalized("  555.123.4567 ")).toBe("+15551234567");
+  });
+
+  it('Given an international number "+972 50-123-4567", when it is normalized, then it is "+972501234567"', () => {
+    expect(normalized("+972 50-123-4567")).toBe("+972501234567");
+  });
+});
+
+describe("toE164: reject", () => {
+  it("Given an empty phone or only spaces, when it is normalized, then it fails with `phone_missing`", () => {
+    expect(normalized("")).toBe("phone_missing");
+    expect(normalized("   ")).toBe("phone_missing");
+  });
+
+  it('Given letters or other signs like "555-CALL-NOW" or "555 123 4567 x2", when it is normalized, then it fails with `phone_invalid`', () => {
+    expect(normalized("555-CALL-NOW")).toBe("phone_invalid");
+    expect(normalized("555 123 4567 x2")).toBe("phone_invalid");
+    expect(normalized("555#123#4567")).toBe("phone_invalid");
+    expect(normalized("+")).toBe("phone_invalid");
+    expect(normalized("1+5551234567")).toBe("phone_invalid");
+  });
+
+  it('Given a number without "+" that is not 10 digits or 11 digits starting with 1, when it is normalized, then it fails with `phone_invalid`', () => {
+    expect(normalized("555123456")).toBe("phone_invalid");
+    expect(normalized("25551234567")).toBe("phone_invalid");
+    expect(normalized("155512345678")).toBe("phone_invalid");
+  });
+
+  it("Given a US number whose area code starts with 0 or 1, when it is normalized, then it fails with `phone_invalid`", () => {
+    expect(normalized("0551234567")).toBe("phone_invalid");
+    expect(normalized("1551234567")).toBe("phone_invalid");
+    expect(normalized("+1 155 123 4567")).toBe("phone_invalid");
+  });
+
+  it('Given a "+" number with fewer than 8 or more than 15 digits, or starting with 0, when it is normalized, then it fails with `phone_invalid`', () => {
+    expect(normalized("+4412345")).toBe("phone_invalid");
+    expect(normalized("+44123456")).toBe("+44123456");
+    expect(normalized("+4412345678901234")).toBe("phone_invalid");
+    expect(normalized("+441234567890123")).toBe("+441234567890123");
+    expect(normalized("+0123456789")).toBe("phone_invalid");
+  });
+});
+
+describe("phoneSchema", () => {
+  it("Given a phone field in an API body, when it is parsed with `phoneSchema`, then the value is E.164 and a bad phone fails validation", () => {
+    expect(phoneSchema.parse("(555) 123-4567")).toBe("+15551234567");
+    const bad = phoneSchema.safeParse("555-CALL-NOW");
+    expect(bad.success).toBe(false);
+    expect(bad.error?.issues[0]?.message).toBe("phone_invalid");
+    expect(phoneSchema.safeParse(5551234567).success).toBe(false);
+  });
+});
