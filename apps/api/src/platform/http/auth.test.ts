@@ -143,10 +143,15 @@ describe("token check", () => {
       throw new TypeError("fetch failed");
     });
 
+    const serverError = createSupabaseTokenVerifier(SUPABASE_URL, () => {
+      throw new errors.JOSEError("Expected 200 OK from the JSON Web Key Set HTTP response");
+    });
+
     const first = await setup(timeout).call("/v1/me", await sign());
     const second = await setup(offline).call("/v1/me", await sign());
+    const third = await setup(serverError).call("/v1/me", await sign());
 
-    expect([first.status, second.status]).toEqual([503, 503]);
+    expect([first.status, second.status, third.status]).toEqual([503, 503, 503]);
     expect(await errorCode(first)).toBe("auth_unavailable");
   });
 

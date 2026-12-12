@@ -10,7 +10,7 @@ export interface Caller {
   permissions: PermissionKey[];
 }
 
-/** Checks an access token and returns the caller, or throws 401 token_invalid. */
+/** Returns the caller, or throws 401 token_invalid (bad token) or 503 auth_unavailable (keys unreachable). */
 export type TokenVerifier = (token: string) => Promise<Caller>;
 
 export const tokenInvalid = (cause?: unknown) =>
@@ -22,8 +22,9 @@ export const tokenInvalid = (cause?: unknown) =>
  */
 function isBadToken(error: unknown) {
   if (error instanceof z.ZodError) return true;
-  if (error instanceof errors.JWKSTimeout || error instanceof errors.JWKSInvalid) return false;
-  return error instanceof errors.JOSEError;
+  // jose throws the plain JOSEError when the key endpoint answers badly (not 200, not JSON).
+  if (!(error instanceof errors.JOSEError) || error.constructor === errors.JOSEError) return false;
+  return !(error instanceof errors.JWKSTimeout || error instanceof errors.JWKSInvalid);
 }
 
 const claimsSchema = z.object({
