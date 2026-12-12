@@ -1,0 +1,1026 @@
+{
+  "figmaFile": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk",
+  "exportedAt": "2026-12-12",
+  "scale": 2,
+  "groups": [
+    {
+      "kind": "app",
+      "id": "02",
+      "title": "Job offer & dispatch",
+      "folder": "app/02-job-offer-and-dispatch",
+      "features": "F2, F3, F17",
+      "sectionNodeId": "40:287",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=40-287",
+      "summary": "Technician \u00b7 A job arrives as a push offer. The tech accepts, drives, and updates the status with one button.",
+      "screens": [
+        {
+          "id": "2.1",
+          "title": "New job offer",
+          "nodeId": "15:177",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=15-177",
+          "image": "app/02-job-offer-and-dispatch/2.1-new-job-offer.png",
+          "size": [390, 844],
+          "notes": "Only the area is shown until you accept."
+        },
+        {
+          "id": "2.2",
+          "title": "On the way",
+          "nodeId": "15:229",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=15-229",
+          "image": "app/02-job-offer-and-dispatch/2.2-on-the-way.png",
+          "size": [390, 844],
+          "notes": "The address and a route. One next step."
+        },
+        {
+          "id": "2.3",
+          "title": "Turn on notifications",
+          "nodeId": "20:685",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=20-685",
+          "image": "app/02-job-offer-and-dispatch/2.3-turn-on-notifications.png",
+          "size": [390, 844],
+          "notes": "Shown before the iPhone system prompt, so the tech knows why."
+        }
+      ]
+    },
+    {
+      "kind": "app",
+      "id": "03",
+      "title": "Close the job",
+      "folder": "app/03-close-the-job",
+      "features": "F4, F6",
+      "sectionNodeId": "40:305",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=40-305",
+      "summary": "Technician \u00b7 Closing asks one thing per step, then shows the split and sends the customer a receipt.",
+      "screens": [
+        {
+          "id": "3.1",
+          "title": "Enter the amount",
+          "nodeId": "16:43",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=16-43",
+          "image": "app/03-close-the-job/3.1-enter-the-amount.png",
+          "size": [390, 844],
+          "notes": "One question, a number pad."
+        },
+        {
+          "id": "3.2",
+          "title": "Job summary",
+          "nodeId": "16:116",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=16-116",
+          "image": "app/03-close-the-job/3.2-job-summary.png",
+          "size": [390, 844],
+          "notes": "Two numbers that matter."
+        },
+        {
+          "id": "3.3",
+          "title": "Sent, with a toast",
+          "nodeId": "20:109",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=20-109",
+          "image": "app/03-close-the-job/3.3-sent-with-a-toast.png",
+          "size": [390, 844],
+          "notes": "Short, at the top, disappears after 4 s. Undo when it makes sense."
+        }
+      ]
+    },
+    {
+      "kind": "app",
+      "id": "04",
+      "title": "Owner: today & dispatch",
+      "folder": "app/04-owner-today-and-dispatch",
+      "features": "F7, F2",
+      "sectionNodeId": "40:323",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=40-323",
+      "summary": "Owner \u00b7 What is happening today, who to send, and the actions on a job.",
+      "screens": [
+        {
+          "id": "4.1",
+          "title": "Today",
+          "nodeId": "16:168",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=16-168",
+          "image": "app/04-owner-today-and-dispatch/4.1-today.png",
+          "size": [390, 844],
+          "notes": "What needs you, then what is moving."
+        },
+        {
+          "id": "4.2",
+          "title": "Choose a tech",
+          "nodeId": "15:291",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=15-291",
+          "image": "app/04-owner-today-and-dispatch/4.2-choose-a-tech.png",
+          "size": [390, 844],
+          "notes": "Free techs on the map, closest first."
+        },
+        {
+          "id": "4.3",
+          "title": "Job actions",
+          "nodeId": "20:420",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=20-420",
+          "image": "app/04-owner-today-and-dispatch/4.3-job-actions.png",
+          "size": [390, 844],
+          "notes": "Long-press or tap a job. Each option says what will happen."
+        },
+        {
+          "id": "4.4",
+          "title": "Confirm dialog",
+          "nodeId": "20:311",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=20-311",
+          "image": "app/04-owner-today-and-dispatch/4.4-confirm-dialog.png",
+          "size": [390, 844],
+          "notes": "Says what will happen. The safe choice is always there."
+        },
+        {
+          "id": "4.5",
+          "title": "Cancel reason",
+          "nodeId": "20:541",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=20-541",
+          "image": "app/04-owner-today-and-dispatch/4.5-cancel-reason.png",
+          "size": [390, 844],
+          "notes": "Quick choices first. Typing is optional."
+        }
+      ]
+    },
+    {
+      "kind": "app",
+      "id": "05",
+      "title": "Money & balances",
+      "folder": "app/05-money-and-balances",
+      "features": "F5",
+      "sectionNodeId": "40:351",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=40-351",
+      "summary": "Owner + Technician \u00b7 Who owes whom, settled in cash. A tech who works for two businesses sees each balance apart.",
+      "screens": [
+        {
+          "id": "5.1",
+          "title": "Balances",
+          "nodeId": "16:226",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=16-226",
+          "image": "app/05-money-and-balances/5.1-balances.png",
+          "size": [390, 844],
+          "notes": "One total, then one line per tech."
+        },
+        {
+          "id": "5.2",
+          "title": "Tech with two employers",
+          "nodeId": "16:285",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=16-285",
+          "image": "app/05-money-and-balances/5.2-tech-with-two-employers.png",
+          "size": [390, 844],
+          "notes": "One inbox. Each job shows who sent it."
+        }
+      ]
+    },
+    {
+      "kind": "app",
+      "id": "07",
+      "title": "Monthly insights",
+      "folder": "app/07-monthly-insights",
+      "features": "F9 (Ask Jovi is V1)",
+      "sectionNodeId": "40:364",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=40-364",
+      "summary": "Owner + Technician \u00b7 A month in numbers, highlights first. Owners can ask questions in plain words.",
+      "screens": [
+        {
+          "id": "7.1",
+          "title": "This month (owner)",
+          "nodeId": "35:222",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=35-222",
+          "image": "app/07-monthly-insights/7.1-this-month.png",
+          "size": [390, 2994],
+          "notes": "Highlights first, then every number behind them. Tap any bar to open those jobs."
+        },
+        {
+          "id": "7.2",
+          "title": "Ask Jovi",
+          "nodeId": "31:377",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=31-377",
+          "image": "app/07-monthly-insights/7.2-ask-jovi.png",
+          "size": [390, 844],
+          "notes": "Like a chat: plain question, short answer with the numbers, next questions to tap."
+        },
+        {
+          "id": "7.3",
+          "title": "My month (tech)",
+          "nodeId": "35:598",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=35-598",
+          "image": "app/07-monthly-insights/7.3-my-month-tech.png",
+          "size": [390, 1249],
+          "notes": "Only your own numbers. A goal ring makes progress obvious."
+        }
+      ]
+    },
+    {
+      "kind": "app",
+      "id": "08",
+      "title": "Search & filters",
+      "folder": "app/08-search-and-filters",
+      "features": "F10",
+      "sectionNodeId": "40:382",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=40-382",
+      "summary": "Everyone \u00b7 One search for customers, jobs and notes. Filters stay visible as chips and can be saved.",
+      "screens": [
+        {
+          "id": "8.1",
+          "title": "Jobs, filtered",
+          "nodeId": "36:340",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=36-340",
+          "image": "app/08-search-and-filters/8.1-jobs-filtered.png",
+          "size": [390, 844],
+          "notes": "Active filters stay visible as chips. Save a set to reuse it here and in insights."
+        },
+        {
+          "id": "8.2",
+          "title": "Search everything",
+          "nodeId": "36:233",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=36-233",
+          "image": "app/08-search-and-filters/8.2-search-everything.png",
+          "size": [390, 844],
+          "notes": "Name, partial phone, address, job # or notes. Results grouped by type."
+        },
+        {
+          "id": "8.3",
+          "title": "Filter sheet",
+          "nodeId": "36:438",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=36-438",
+          "image": "app/08-search-and-filters/8.3-filter-sheet.png",
+          "size": [390, 844],
+          "notes": "Each group is a row of choices. The button shows how many jobs match."
+        }
+      ]
+    },
+    {
+      "kind": "app",
+      "id": "09",
+      "title": "Guidance & states",
+      "folder": "app/09-guidance-and-states",
+      "features": "F15, F17, F18",
+      "sectionNodeId": "40:400",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=40-400",
+      "summary": "Everyone \u00b7 First-visit tips, and what an empty or offline screen says.",
+      "screens": [
+        {
+          "id": "9.1",
+          "title": "Tooltip, first visit",
+          "nodeId": "20:208",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=20-208",
+          "image": "app/09-guidance-and-states/9.1-tooltip-first-visit.png",
+          "size": [390, 844],
+          "notes": "Shown once per new user. Points at the thing it explains."
+        },
+        {
+          "id": "9.2",
+          "title": "Empty and offline",
+          "nodeId": "20:630",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=20-630",
+          "image": "app/09-guidance-and-states/9.2-empty-and-offline.png",
+          "size": [390, 844],
+          "notes": "Says why it\u2019s empty and what will happen next."
+        }
+      ]
+    },
+    {
+      "kind": "app",
+      "id": "01",
+      "title": "Create a job",
+      "folder": "app/01-create-a-job",
+      "features": "F1",
+      "sectionNodeId": "50:785",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=50-785",
+      "summary": "Owner \u00b7 One full-height sheet, aiming for a job sent in 30 seconds. Opens from + in the command bar, \u201cNew job\u201d on a customer, or \u201cDuplicate\u201d on a past job. Built only from library components.",
+      "screens": [
+        {
+          "id": "1.1",
+          "title": "Phone first",
+          "nodeId": "50:344",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=50-344",
+          "image": "app/01-create-a-job/1.1-phone-first.png",
+          "size": [390, 844],
+          "notes": "Phone is the first field. A known customer fills in name and last address, with a chip showing past jobs."
+        },
+        {
+          "id": "1.2",
+          "title": "The whole form",
+          "nodeId": "50:418",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=50-418",
+          "image": "app/01-create-a-job/1.2-the-whole-form.png",
+          "size": [390, 1910],
+          "notes": "Everything in one scroll: address + apt note, job type (adds car fields and a usual price), when, urgent, price, source, notes, who gets it."
+        },
+        {
+          "id": "1.3",
+          "title": "Duplicate warning",
+          "nodeId": "50:589",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=50-589",
+          "image": "app/01-create-a-job/1.3-duplicate-warning.png",
+          "size": [390, 844],
+          "notes": "Same phone already has an open job. Open it, or create anyway."
+        },
+        {
+          "id": "1.4",
+          "title": "Pick techs",
+          "nodeId": "50:647",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=50-647",
+          "image": "app/01-create-a-job/1.4-pick-techs.png",
+          "size": [390, 844],
+          "notes": "\u201cPick techs\u201d option: choose who gets the offer."
+        },
+        {
+          "id": "1.5",
+          "title": "Sent",
+          "nodeId": "50:706",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=50-706",
+          "image": "app/01-create-a-job/1.5-sent.png",
+          "size": [390, 844],
+          "notes": "Back on Today. The toast and job card show \u201cOffered to 3 \u00b7 waiting\u201d."
+        }
+      ]
+    },
+    {
+      "kind": "app",
+      "id": "06",
+      "title": "Calendar",
+      "folder": "app/06-calendar",
+      "features": "F11",
+      "sectionNodeId": "51:1166",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=51-1166",
+      "summary": "Owner + Technician \u00b7 In-app calendar (V0). The owner sees one column per tech plus Unassigned; the tech sees an agenda. Later: drag to reschedule, time-off blocks (V1), Google Calendar sync (V2).",
+      "screens": [
+        {
+          "id": "6.1",
+          "title": "Day by tech",
+          "nodeId": "51:492",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=51-492",
+          "image": "app/06-calendar/6.1-day-by-tech.png",
+          "size": [390, 844],
+          "notes": "A column per tech plus Unassigned (waiting for accept). Colors = status. Red line = now."
+        },
+        {
+          "id": "6.2",
+          "title": "Tap an empty slot",
+          "nodeId": "51:650",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=51-650",
+          "image": "app/06-calendar/6.2-tap-an-empty-slot.png",
+          "size": [390, 844],
+          "notes": "Opens New job with the time and tech already filled in."
+        },
+        {
+          "id": "6.3",
+          "title": "Overlap warning",
+          "nodeId": "51:776",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=51-776",
+          "image": "app/06-calendar/6.3-overlap-warning.png",
+          "size": [390, 844],
+          "notes": "Assigning a busy tech warns first. Job length comes from the job type."
+        },
+        {
+          "id": "6.4",
+          "title": "Week",
+          "nodeId": "51:900",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=51-900",
+          "image": "app/06-calendar/6.4-week.png",
+          "size": [390, 844],
+          "notes": "Seven days at a glance. Tap a day to open it."
+        },
+        {
+          "id": "6.5",
+          "title": "My schedule (tech)",
+          "nodeId": "51:1044",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=51-1044",
+          "image": "app/06-calendar/6.5-my-schedule-tech.png",
+          "size": [390, 844],
+          "notes": "Agenda for today and the week, with time, address and a 30-min reminder."
+        }
+      ]
+    },
+    {
+      "kind": "app",
+      "id": "10",
+      "title": "History & export",
+      "folder": "app/10-history-and-export",
+      "features": "F12",
+      "sectionNodeId": "73:4490",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=73-4490",
+      "summary": "Owner + Technician \u00b7 Look back at every month, settle-up and closed job, compare periods, and export to Excel. Import from Excel is web-only (V1).",
+      "screens": [
+        {
+          "id": "10.1",
+          "title": "History (owner)",
+          "nodeId": "73:3972",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=73-3972",
+          "image": "app/10-history-and-export/10.1-history.png",
+          "size": [390, 844],
+          "notes": "Months newest first: revenue, profit, jobs and a Closed/Open pill. Months | Settle-ups switch."
+        },
+        {
+          "id": "10.2",
+          "title": "Month detail",
+          "nodeId": "73:4068",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=73-4068",
+          "image": "app/10-history-and-export/10.2-month-detail.png",
+          "size": [390, 844],
+          "notes": "The month\u2019s numbers plus its closed jobs, with the same filter chips as search. Export top-right."
+        },
+        {
+          "id": "10.3",
+          "title": "Past job (read-only)",
+          "nodeId": "73:4165",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=73-4165",
+          "image": "app/10-history-and-export/10.3-past-job-read-only.png",
+          "size": [390, 844],
+          "notes": "Photos, parts, the split and the status timeline. Closed jobs can\u2019t be edited."
+        },
+        {
+          "id": "10.4",
+          "title": "My settle-ups (tech)",
+          "nodeId": "73:4251",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=73-4251",
+          "image": "app/10-history-and-export/10.4-my-settle-ups-tech.png",
+          "size": [390, 844],
+          "notes": "A tech sees only their own settle-ups and months."
+        },
+        {
+          "id": "10.5",
+          "title": "Compare",
+          "nodeId": "73:4349",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=73-4349",
+          "image": "app/10-history-and-export/10.5-compare.png",
+          "size": [390, 844],
+          "notes": "Two months or same month last year, side by side, with the change."
+        },
+        {
+          "id": "10.6",
+          "title": "Export to Excel",
+          "nodeId": "73:4419",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=73-4419",
+          "image": "app/10-history-and-export/10.6-export-to-excel.png",
+          "size": [390, 844],
+          "notes": "Exports exactly what\u2019s on screen. Phone: system share sheet. Web: a download."
+        }
+      ]
+    },
+    {
+      "kind": "app",
+      "id": "11",
+      "title": "Inventory (V1)",
+      "folder": "app/11-inventory",
+      "features": "F14 (V1)",
+      "sectionNodeId": "79:3223",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=79-3223",
+      "summary": "Owner + Technician \u00b7 Warehouse and every van. Feeds Close job (parts used \u2192 split), Money (parts paid back first), Insights (parts cost, margin, dead stock) and History (movements, export). Techs see only their van and never warehouse costs.",
+      "screens": [
+        {
+          "id": "11.1",
+          "title": "Inventory (owner)",
+          "nodeId": "78:1696",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=78-1696",
+          "image": "app/11-inventory/11.1-inventory.png",
+          "size": [390, 844],
+          "notes": "Low stock first with red counts, then every item. Location picker, scan and + at the top. Reached from Me \u203a Business."
+        },
+        {
+          "id": "11.2",
+          "title": "Item detail",
+          "nodeId": "78:2640",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=78-2640",
+          "image": "app/11-inventory/11.2-item-detail.png",
+          "size": [390, 844],
+          "notes": "Photo, prices and margin, stock per place with min levels, and every movement."
+        },
+        {
+          "id": "11.3",
+          "title": "Add item",
+          "nodeId": "78:2748",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=78-2748",
+          "image": "app/11-inventory/11.3-add-item.png",
+          "size": [390, 844],
+          "notes": "Bottom sheet. Scan first: a known barcode fills the name and SKU."
+        },
+        {
+          "id": "11.4",
+          "title": "Receive stock",
+          "nodeId": "78:2825",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=78-2825",
+          "image": "app/11-inventory/11.4-receive-stock.png",
+          "size": [390, 844],
+          "notes": "Supplier, items with steppers, receipt photo. Cost feeds the average."
+        },
+        {
+          "id": "11.5",
+          "title": "Restock requests",
+          "nodeId": "78:2921",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=78-2921",
+          "image": "app/11-inventory/11.5-restock-requests.png",
+          "size": [390, 844],
+          "notes": "Approvals queue. Edit the quantity, then approve or decline."
+        },
+        {
+          "id": "11.6",
+          "title": "My van (tech)",
+          "nodeId": "79:1981",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=79-1981",
+          "image": "app/11-inventory/11.6-my-van-tech.png",
+          "size": [390, 844],
+          "notes": "The tech\u2019s own stock only. Low items on top, Request restock, I bought a part."
+        },
+        {
+          "id": "11.7",
+          "title": "Parts used (close job)",
+          "nodeId": "79:2894",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=79-2894",
+          "image": "app/11-inventory/11.7-parts-used-close-job.png",
+          "size": [390, 844],
+          "notes": "New step 2 of 3 in Close job. Pick, scan or recent; paid-by set for you; split updates live."
+        },
+        {
+          "id": "11.8",
+          "title": "Stock count",
+          "nodeId": "79:3007",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=79-3007",
+          "image": "app/11-inventory/11.8-stock-count.png",
+          "size": [390, 844],
+          "notes": "Count per place. Differences are highlighted and summed before confirming."
+        },
+        {
+          "id": "11.9",
+          "title": "Movements",
+          "nodeId": "79:3123",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=79-3123",
+          "image": "app/11-inventory/11.9-movements.png",
+          "size": [390, 844],
+          "notes": "Every in, out and move with search, filter chips and Excel export."
+        }
+      ]
+    },
+    {
+      "kind": "app",
+      "id": "12",
+      "title": "Trade Packs (V0 setup)",
+      "folder": "app/12-trade-packs",
+      "features": "F18, spec 8.5 Trade Packs",
+      "sectionNodeId": "87:2717",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=87-2717",
+      "summary": "Owner \u00b7 Jovi works for any service trade. Onboarding asks what you do (multi-select); the pack fills job types, job fields, parts catalog, price hints and text wording. Owners add their own fields from the same Field components. 12.5 is the same Create job with the Garage doors pack.",
+      "screens": [
+        {
+          "id": "12.1",
+          "title": "What do you do?",
+          "nodeId": "87:2242",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=87-2242",
+          "image": "app/12-trade-packs/12.1-what-do-you-do.png",
+          "size": [390, 844],
+          "notes": "First run. Trade cards, pick all that apply. Coming-soon trades are visible but can\u2019t be picked."
+        },
+        {
+          "id": "12.2",
+          "title": "Your setup",
+          "nodeId": "87:2329",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=87-2329",
+          "image": "app/12-trade-packs/12.2-your-setup.png",
+          "size": [390, 844],
+          "notes": "What the packs created, in plain words. Edit now or later."
+        },
+        {
+          "id": "12.3",
+          "title": "Trade packs & fields",
+          "nodeId": "87:2414",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=87-2414",
+          "image": "app/12-trade-packs/12.3-trade-packs-and-fields.png",
+          "size": [390, 844],
+          "notes": "Me \u203a Business. Turn trades on or off, see and add custom fields."
+        },
+        {
+          "id": "12.4",
+          "title": "Add a field",
+          "nodeId": "87:2529",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=87-2529",
+          "image": "app/12-trade-packs/12.4-add-a-field.png",
+          "size": [390, 844],
+          "notes": "Bottom sheet. Name, type, where it shows, required, live preview."
+        },
+        {
+          "id": "12.5",
+          "title": "New job \u00b7 Garage doors pack",
+          "nodeId": "87:2612",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=87-2612",
+          "image": "app/12-trade-packs/12.5-new-job-garage-doors-pack.png",
+          "size": [390, 1189],
+          "notes": "Same Create job form, different pack: job types, price hint and fields change, the screen doesn\u2019t."
+        }
+      ]
+    },
+    {
+      "kind": "web",
+      "id": "W9",
+      "title": "iPad (owner)",
+      "folder": "web/w9-ipad",
+      "features": "later version",
+      "sectionNodeId": "63:1088",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=63-1088",
+      "summary": "Owner (later version) \u00b7 Same destinations as the phone tabs, in a sidebar. List and details side by side, so an owner with many techs never loses their place.",
+      "screens": [
+        {
+          "id": "W9.1",
+          "title": "Today, three columns",
+          "nodeId": "63:875",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=63-875",
+          "image": "web/w9-ipad/W9.1-today-three-columns.png",
+          "size": [1194, 834],
+          "notes": "Sidebar \u2192 list \u2192 details. Uses SidebarItem, Banner, ListRow, SectionHeader, Tooltip from the library."
+        }
+      ]
+    },
+    {
+      "kind": "web",
+      "id": "W1",
+      "title": "Dashboard",
+      "folder": "web/w1-dashboard",
+      "features": "F7, F9",
+      "sectionNodeId": "70:2721",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=70-2721",
+      "summary": "Owner \u00b7 The first screen at the desk: today\u2019s numbers, what needs you, who is free, who owes what.",
+      "screens": [
+        {
+          "id": "W1.1",
+          "title": "Dashboard",
+          "nodeId": "70:1553",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=70-1553",
+          "image": "web/w1-dashboard/W1.1-dashboard.png",
+          "size": [1440, 900],
+          "notes": "Stats on top, then the two lists that need action. Team and balances on the right. \u2318K bar for search and questions."
+        }
+      ]
+    },
+    {
+      "kind": "web",
+      "id": "W2",
+      "title": "Calendar",
+      "folder": "web/w2-calendar",
+      "features": "F11",
+      "sectionNodeId": "70:2729",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=70-2729",
+      "summary": "Owner \u00b7 The whole team\u2019s day on one screen. Wider than the phone, so every tech gets a real column.",
+      "screens": [
+        {
+          "id": "W2.1",
+          "title": "Day by tech",
+          "nodeId": "70:2508",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=70-2508",
+          "image": "web/w2-calendar/W2.1-day-by-tech.png",
+          "size": [1440, 900],
+          "notes": "Unassigned column first. Hover an empty slot to create a job there. Red line = now."
+        }
+      ]
+    },
+    {
+      "kind": "web",
+      "id": "W3",
+      "title": "Jobs",
+      "folder": "web/w3-jobs",
+      "features": "F1, F10",
+      "sectionNodeId": "71:3327",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=71-3327",
+      "summary": "Owner \u00b7 A real table: sort, filter chips, saved views, export. Details and New job open in a drawer so the list stays in view.",
+      "screens": [
+        {
+          "id": "W3.1",
+          "title": "Jobs table + details",
+          "nodeId": "71:1934",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=71-1934",
+          "image": "web/w3-jobs/W3.1-jobs-table-details.png",
+          "size": [1440, 900],
+          "notes": "Click a row: the drawer shows customer, timeline and actions. Esc closes."
+        },
+        {
+          "id": "W3.2",
+          "title": "New job (drawer)",
+          "nodeId": "71:2851",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=71-2851",
+          "image": "web/w3-jobs/W3.2-new-job-drawer.png",
+          "size": [1440, 900],
+          "notes": "Same fields and order as the phone sheet, in two columns where it fits. Aiming for 30 seconds."
+        }
+      ]
+    },
+    {
+      "kind": "web",
+      "id": "W4",
+      "title": "Money",
+      "folder": "web/w4-money",
+      "features": "F5",
+      "sectionNodeId": "71:3340",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=71-3340",
+      "summary": "Owner \u00b7 Balances per tech and the full settlement history. Everything exports to Excel.",
+      "screens": [
+        {
+          "id": "W4.1",
+          "title": "Balances + settlement history",
+          "nodeId": "71:3127",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=71-3127",
+          "image": "web/w4-money/W4.1-balances-settlement-history.png",
+          "size": [1440, 900],
+          "notes": "The table answers \u201cwho owes what\u201d. History below: open a closing to see its jobs (read-only)."
+        }
+      ]
+    },
+    {
+      "kind": "web",
+      "id": "W5",
+      "title": "Insights & history",
+      "folder": "web/w5-insights-and-history",
+      "features": "F9, F12",
+      "sectionNodeId": "72:4251",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=72-4251",
+      "summary": "Owner \u00b7 The month in numbers, every past month, and side-by-side comparison. Every view exports to Excel.",
+      "screens": [
+        {
+          "id": "W5.1",
+          "title": "This month",
+          "nodeId": "72:2594",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=72-2594",
+          "image": "web/w5-insights-and-history/W5.1-this-month.png",
+          "size": [1440, 900],
+          "notes": "Highlights, six numbers, then the breakdowns. Click a bar to open the filtered jobs."
+        },
+        {
+          "id": "W5.2",
+          "title": "Monthly archive",
+          "nodeId": "72:3368",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=72-3368",
+          "image": "web/w5-insights-and-history/W5.2-monthly-archive.png",
+          "size": [1440, 900],
+          "notes": "Newest first. Revenue, profit, jobs and whether the month is settled. Click to open the month."
+        },
+        {
+          "id": "W5.3",
+          "title": "Compare periods",
+          "nodeId": "72:3535",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=72-3535",
+          "image": "web/w5-insights-and-history/W5.3-compare-periods.png",
+          "size": [1440, 900],
+          "notes": "Two months, or the same month last year. The difference column says what changed."
+        }
+      ]
+    },
+    {
+      "kind": "web",
+      "id": "W6",
+      "title": "Customers",
+      "folder": "web/w6-customers",
+      "features": "F8",
+      "sectionNodeId": "72:4269",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=72-4269",
+      "summary": "Owner \u00b7 Who your customers are and how they found you.",
+      "screens": [
+        {
+          "id": "W6.1",
+          "title": "Customers table",
+          "nodeId": "72:3687",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=72-3687",
+          "image": "web/w6-customers/W6.1-customers-table.png",
+          "size": [1440, 900],
+          "notes": "Repeat customers and lead sources at a glance. Click a name for their job history."
+        }
+      ]
+    },
+    {
+      "kind": "web",
+      "id": "W7",
+      "title": "Team & settings",
+      "folder": "web/w7-team-and-settings",
+      "features": "F18, spec 8.6",
+      "sectionNodeId": "72:4277",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=72-4277",
+      "summary": "Owner \u00b7 Techs, splits, customer texts and prices in one place.",
+      "screens": [
+        {
+          "id": "W7.1",
+          "title": "Team & settings",
+          "nodeId": "72:3848",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=72-3848",
+          "image": "web/w7-team-and-settings/W7.1-team-and-settings.png",
+          "size": [1440, 900],
+          "notes": "Invite by phone. Split per tech. Customer texts are on/off switches."
+        }
+      ]
+    },
+    {
+      "kind": "web",
+      "id": "W8",
+      "title": "Import from Excel (V1)",
+      "folder": "web/w8-import-from-excel",
+      "features": "F12 import (V1)",
+      "sectionNodeId": "72:4285",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=72-4285",
+      "summary": "Owner \u00b7 Later version, web only. Template \u2192 upload \u2192 match columns \u2192 check and confirm.",
+      "screens": [
+        {
+          "id": "W8.1",
+          "title": "Check & confirm",
+          "nodeId": "72:4070",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=72-4070",
+          "image": "web/w8-import-from-excel/W8.1-check-and-confirm.png",
+          "size": [1440, 900],
+          "notes": "Problem rows are flagged and can be filtered. Duplicates by phone are merged. Nothing saves until you confirm."
+        }
+      ]
+    },
+    {
+      "kind": "web",
+      "id": "W10",
+      "title": "Inventory (V1)",
+      "folder": "web/w10-inventory",
+      "features": "F14 (V1)",
+      "sectionNodeId": "80:5685",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=80-5685",
+      "summary": "Owner \u00b7 The desk view of stock: full table, approvals next to the movement log, and inventory numbers for Insights. Same components as the app.",
+      "screens": [
+        {
+          "id": "W10.1",
+          "title": "Inventory table + item",
+          "nodeId": "80:4462",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=80-4462",
+          "image": "web/w10-inventory/W10.1-inventory-table-item.png",
+          "size": [1440, 900],
+          "notes": "Location picker and filter chips; status says where an item is low. Click a row: stock per place and movements in the drawer."
+        },
+        {
+          "id": "W10.2",
+          "title": "Restock requests + movements",
+          "nodeId": "80:5210",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=80-5210",
+          "image": "web/w10-inventory/W10.2-restock-requests-movements.png",
+          "size": [1440, 900],
+          "notes": "Approve with edited quantities on the left; the full movement log with filters and export on the right."
+        },
+        {
+          "id": "W10.3",
+          "title": "Inventory insights",
+          "nodeId": "80:5437",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=80-5437",
+          "image": "web/w10-inventory/W10.3-inventory-insights.png",
+          "size": [1440, 900],
+          "notes": "Stock value by place, parts cost by job type, margin, top items, dead stock, count variance by van."
+        }
+      ]
+    }
+  ],
+  "components": [
+    {
+      "id": "00",
+      "title": "How to use",
+      "nodeId": "41:301",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=41-301",
+      "image": "components/00-how-to-use.png",
+      "components": []
+    },
+    {
+      "id": "01",
+      "title": "Color",
+      "nodeId": "41:309",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=41-309",
+      "image": "components/01-color.png",
+      "components": []
+    },
+    {
+      "id": "02",
+      "title": "Type",
+      "nodeId": "41:363",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=41-363",
+      "image": "components/02-type.png",
+      "components": []
+    },
+    {
+      "id": "03",
+      "title": "Spacing & radius",
+      "nodeId": "41:388",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=41-388",
+      "image": "components/03-spacing-and-radius.png",
+      "components": []
+    },
+    {
+      "id": "04",
+      "title": "Icons",
+      "nodeId": "41:415",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=41-415",
+      "image": "components/04-icons.png",
+      "components": ["49 icons (Icon/*)"]
+    },
+    {
+      "id": "05",
+      "title": "Buttons",
+      "nodeId": "42:270",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=42-270",
+      "image": "components/05-buttons.png",
+      "components": ["Button"]
+    },
+    {
+      "id": "06",
+      "title": "Icon buttons",
+      "nodeId": "42:418",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=42-418",
+      "image": "components/06-icon-buttons.png",
+      "components": ["IconButton"]
+    },
+    {
+      "id": "07",
+      "title": "Inputs & search",
+      "nodeId": "42:446",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=42-446",
+      "image": "components/07-inputs-and-search.png",
+      "components": ["Input", "SearchField"]
+    },
+    {
+      "id": "08",
+      "title": "Chips, toggles, badges",
+      "nodeId": "42:488",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=42-488",
+      "image": "components/08-chips-toggles-badges.png",
+      "components": ["Chip", "Segmented", "StatusBadge", "Toggle"]
+    },
+    {
+      "id": "09",
+      "title": "Rows & cards",
+      "nodeId": "45:283",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=45-283",
+      "image": "components/09-rows-and-cards.png",
+      "components": [
+        "Avatar",
+        "BarRow",
+        "Card",
+        "InsightCard",
+        "ListRow",
+        "SectionHeader",
+        "StatTile"
+      ]
+    },
+    {
+      "id": "10",
+      "title": "Navigation & feedback",
+      "nodeId": "45:355",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=45-355",
+      "image": "components/10-navigation-and-feedback.png",
+      "components": [
+        "BottomSheet",
+        "CommandBar",
+        "SheetHeader",
+        "SidebarItem",
+        "StepProgress",
+        "TabBar",
+        "Toast",
+        "TopBar"
+      ]
+    },
+    {
+      "id": "11",
+      "title": "System bars",
+      "nodeId": "61:698",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=61-698",
+      "image": "components/11-system-bars.png",
+      "components": [
+        "Home indicator",
+        "Status bar / Dark",
+        "Status bar / Light",
+        "v3/Button/Accent",
+        "v3/Button/Tinted"
+      ]
+    },
+    {
+      "id": "12",
+      "title": "Messages & overlays",
+      "nodeId": "62:842",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=62-842",
+      "image": "components/12-messages-and-overlays.png",
+      "components": ["Banner", "Dialog", "EmptyState", "Tooltip"]
+    },
+    {
+      "id": "13",
+      "title": "Patterns & conventions",
+      "nodeId": "62:943",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=62-943",
+      "image": "components/13-patterns-and-conventions.png",
+      "components": []
+    },
+    {
+      "id": "14",
+      "title": "Web",
+      "nodeId": "69:1961",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=69-1961",
+      "image": "components/14-web.png",
+      "components": ["Drawer", "PageHeader", "TableRow", "WebSidebar"]
+    },
+    {
+      "id": "15",
+      "title": "Inventory",
+      "nodeId": "77:2446",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=77-2446",
+      "image": "components/15-inventory.png",
+      "components": ["ItemRow", "LocationPicker", "Stepper"]
+    },
+    {
+      "id": "16",
+      "title": "Trade Packs & fields",
+      "nodeId": "85:3039",
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=85-3039",
+      "image": "components/16-trade-packs-and-fields.png",
+      "components": ["Field", "PackTag", "TradeCard"]
+    }
+  ]
+}

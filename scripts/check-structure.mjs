@@ -13,6 +13,7 @@ const TOP_LEVEL = new Set([
   ".github",
   "agent-os",
   "apps",
+  "design",
   "infra",
   "packages",
   "scripts",
@@ -32,6 +33,12 @@ for (const file of files) {
   // apps/api/src only has platform/, modules/, integrations/ and the entry files.
   if (file.startsWith("apps/api/src/") && parts.length > 4 && !API_SRC.has(parts[3])) {
     errors.push(`${file}: apps/api/src/ only holds platform/, modules/, integrations/.`);
+  }
+
+  // Inside a module only the hexagon layers: domain/, application/, adapters/<kind>/.
+  const inModule = file.match(/^apps\/api\/src\/modules\/[^/]+\/([^/]+)\//);
+  if (inModule && !["domain", "application", "adapters"].includes(inModule[1])) {
+    errors.push(`${file}: a module holds only domain/, application/, adapters/ and index.ts.`);
   }
 
   // Every module, integration, feature and package has an index.ts door.

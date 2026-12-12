@@ -14,6 +14,7 @@ export default {
         "ci",
         "docker",
         "infra",
+        "design",
         "agents",
         "docs",
         "deps",
