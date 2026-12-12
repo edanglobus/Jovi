@@ -6,6 +6,12 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-12 [db] Sandboxes have no Docker daemon, and GitHub/PGXN downloads of pgTAP are blocked.
+  `apt-get update && apt-get install postgresql-16-pgtap libtap-parser-sourcehandler-pgtap-perl`
+  works; then run `scripts/db-test.sh`
+- 2026-12-12 [db] After `set local role authenticated` in a pgTAP test, pgTAP calls fail with
+  "function is(...) does not exist" unless the role has usage on schema `extensions` (Supabase
+  grants it; the stub does too)
 - 2026-12-12 [git] commitlint `subject-case` fails on upper case like `[B01]` in commit and PR
   titles. Write backlog ids lower case (`[b01]`)
 - 2026-12-12 [infra] GCS buckets can't have both object versioning and a retention policy. Backups

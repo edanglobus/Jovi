@@ -9,14 +9,15 @@ description: Use when adding or changing database tables, RLS policies, triggers
 1. `supabase migration new <short_name>` (never edit a migration that is on main)
 2. Tables go in the module's schema. Required columns: `id uuid primary key default
    gen_random_uuid()`, `business_id uuid not null`, `created_at`, `updated_at`, `deleted_at`
-3. `alter table ... enable row level security` and policies keyed by `business_id` from the JWT.
-   Techs: only their own rows where the spec says so
+3. `alter table ... enable row level security` and policies keyed by
+   `(select platform.current_business_id())`, actions by `platform.has_permission(key)`.
+   Techs: only their own rows where the spec says so. Grant `authenticated` only `select`
 4. Add the audit trigger. Ledger-like tables: revoke update and delete
 5. Money columns `bigint` ending in `_cents`. Times `timestamptz`
 6. Destructive change (drop, rename, type change)? Expand -> migrate data -> contract, in separate
    PRs, and write it in the PR body
 7. pgTAP tests in `supabase/tests/` proving the policies (tech A can't read tech B, business A
-   can't read business B). `supabase db reset && supabase test db`
+   can't read business B). Run `scripts/db-test.sh` (no Docker needed; see `supabase/AGENTS.md`)
 8. Ask the `security-reviewer` subagent to review
 
 Standards: @agent-os/standards/database/migrations.md @agent-os/standards/database/rls.md
