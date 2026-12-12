@@ -22,6 +22,8 @@ jobs:
     name: deploy
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
+    # One deploy per environment at a time. A newer pending deploy replaces an older pending
+    # one (GitHub keeps one): the older shows as cancelled, and the newest code wins.
     concurrency:
       group: deploy-${{ inputs.environment }}
       cancel-in-progress: false

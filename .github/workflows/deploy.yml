@@ -24,7 +24,7 @@ permissions:
   contents: read
 
 # No run-level concurrency: a run waiting days for the prod reviewer must not block or cancel
-# later runs. Jobs lock per environment (deploy-env.yml) and for the image (below).
+# later runs. Jobs lock per environment (deploy-env.yml).
 
 env:
   REGION: us-east1
@@ -64,10 +64,9 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    # One image job at a time, so develop and main never push the same tag at once.
-    concurrency:
-      group: deploy-image
-      cancel-in-progress: false
+    # No concurrency group: GitHub keeps only one pending job per group and cancels older ones,
+    # which would silently skip a deploy. Two runs racing on the same code is safe instead:
+    # tags are immutable, so the loser's push fails and it uses the winner's image.
     outputs:
       image: ${{ steps.out.outputs.image }}
     env:
@@ -87,6 +86,9 @@ jobs:
         name: Find image for this code
         # Only "not found" means missing. Any other error (auth, wrong repo) stops the run.
         run: |
+          # The registry must exist and be readable first, so "not found" below can only mean the image.
+          gcloud artifacts repositories describe "${REPO##*/}" \
+            --project="$(echo "$REPO" | cut -d/ -f2)" --location="${REPO%%-docker.pkg.dev*}" > /dev/null
           if digest=$(gcloud artifacts docker images describe "$REPO:$CODE_TAG" \
             --format='value(image_summary.digest)' 2>err.txt); then
             echo "Reusing $REPO:$CODE_TAG ($digest). No build."
@@ -111,8 +113,13 @@ jobs:
           if [ -z "$ok" ]; then docker logs api; exit 1; fi
           gcloud auth configure-docker "${REPO%%/*}" --quiet
           # code- last: it marks the build as done, so a failed run before it can safely re-run.
-          docker push "$REPO:$COMMIT_TAG" || echo "::warning::$COMMIT_TAG not pushed (exists?)."
-          docker push "$REPO:$CODE_TAG"
+          # A push may fail only because the tag exists (immutable: a re-run, or another run built
+          # this code first). Then we use that image. Any other failure stops the run.
+          for tag in "$COMMIT_TAG" "$CODE_TAG"; do
+            docker push "$REPO:$tag" && continue
+            gcloud artifacts docker images describe "$REPO:$tag" > /dev/null || exit 1
+            echo "::warning::$tag already existed. Using that image (same code)."
+          done
       - id: out
         name: Image by digest
         run: |
