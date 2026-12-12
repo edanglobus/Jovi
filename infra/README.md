@@ -68,6 +68,9 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    terraform apply
    ```
 
+   If the second apply says a `serverless-robot-prod` service account does not exist, wait a
+   minute and run it again (Google creates the Cloud Run agent shortly after the API is on).
+
    Keep `terraform.tfstate` from this folder in your password manager. It is git-ignored.
 2. **Fill the env files** from the outputs: project ids and `github_wif_pool` in
    `envs/<env>.tfvars`, bucket names in `envs/<env>.gcs.tfbackend`, your Supabase org slug.

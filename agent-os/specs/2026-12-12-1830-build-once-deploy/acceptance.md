@@ -22,7 +22,7 @@ Each line is one test in `scripts/deploy-plan.test.mjs` with the same words.
 
 - [x] Given the deploy workflows, when read, then docker build and push appear only in the image job
 - [x] Given the deploy workflows, when read, then every environment deploys the image digest from the image job
-- [x] Given the deploy workflows, when read, then prod runs only after staging and in the prod environment
+- [x] Given the deploy workflows, when read, then prod runs only after staging and calls the prod environment
 - [x] Given the deploy workflows, when read, then the image job builds only when the image is missing and building is allowed
 - [x] Given the docker build context, when read, then cloud credentials are kept out of it
 

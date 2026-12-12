@@ -169,7 +169,8 @@ describe("the workflow never rebuilds per environment", () => {
     assert.match(deployEnv, /@sha256:/);
   });
 
-  it("given the deploy workflows, prod runs only after staging and in the prod environment", () => {
+  // The prod reviewer itself is a GitHub environment setting (infra/README.md), not in this file.
+  it("given the deploy workflows, prod runs only after staging and calls the prod environment", () => {
     assert.match(deployJobs.prod, /needs: \[plan, image, staging\]/);
     assert.match(deployJobs.prod, /environment: prod/);
     assert.match(deployEnv, /environment: \$\{\{ inputs\.environment \}\}/);
