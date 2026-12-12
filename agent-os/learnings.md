@@ -6,6 +6,9 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-12 [auth] jose throws the plain `JOSEError` (not a subclass) when the JWKS endpoint
+  answers non-200 or non-JSON. Treat that class, `JWKSTimeout` and `JWKSInvalid` as an outage
+  (503), never as a bad token, or a Supabase blip signs everyone out
 - 2026-12-12 [api] zod 4 `z.uuid()` refuses ids like `00000000-...-0000000000a1` (bad version
   nibble). API tests need real-looking v4/v7 ids; pgTAP fixtures don't care
 - 2026-12-12 [auth] The API accepts only ES256/RS256 Supabase tokens (JWKS). A local or hosted
