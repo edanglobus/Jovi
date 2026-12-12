@@ -14,7 +14,9 @@ description: Use when adding or changing database tables, RLS policies, triggers
    Techs: only their own rows where the spec says so. Grant `authenticated` only `select`.
    New schema: `alter default privileges in schema <s> revoke execute on functions from public`
 4. Add the audit trigger (`create trigger audit after insert or update or delete on <t> for each
-   row execute function audit.capture_change()`; a pgTAP test fails without it). Ledger-like tables: revoke update and delete
+   row execute function audit.capture_change()`; a pgTAP test fails without it). Table holds
+   personal data (customer name, phone, address)? Stop: it needs the issue #21 decision first.
+   Ledger-like tables: revoke update and delete
 5. Money columns `bigint` ending in `_cents`. Times `timestamptz`
 6. Destructive change (drop, rename, type change)? Expand -> migrate data -> contract, in separate
    PRs, and write it in the PR body

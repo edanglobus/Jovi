@@ -7,11 +7,11 @@ const json = z.json();
 
 /** Lower case dotted words, the same rule the database checks: `export.run`. */
 export const auditEntrySchema = z.object({
-  businessId: z.uuid(),
-  actorUserId: z.uuid().nullable(),
+  businessId: z.guid(),
+  actorUserId: z.guid().nullable(),
   action: z.string().regex(/^[a-z0-9_]+(\.[a-z0-9_]+)+$/),
   tableName: z.string().min(1),
-  rowId: z.uuid(),
+  rowId: z.guid(),
   before: json.nullable(),
   after: json.nullable(),
   device: z.string().nullable(),
