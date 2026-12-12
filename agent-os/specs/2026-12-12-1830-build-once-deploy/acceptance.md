@@ -10,6 +10,7 @@ Each line is one test in `scripts/deploy-plan.test.mjs` with the same words.
 - [x] Given a manual run on main for prod with an older version, when planned, then only prod deploys and nothing is built
 - [x] Given a manual run on develop that asks for prod, when planned, then it fails
 - [x] Given a manual run with a version that is not a commit sha, when planned, then it fails
+- [x] Given a rollback on main to a commit that is only on develop, when planned, then it fails
 
 ## One image per code
 
@@ -22,6 +23,7 @@ Each line is one test in `scripts/deploy-plan.test.mjs` with the same words.
 - [x] Given the deploy workflows, when read, then every environment deploys the image digest from the image job
 - [x] Given the deploy workflows, when read, then prod runs only after staging and in the prod environment
 - [x] Given the deploy workflows, when read, then the image job builds only when the image is missing and building is allowed
+- [x] Given the docker build context, when read, then cloud credentials are kept out of it
 
 ## Out of scope
 

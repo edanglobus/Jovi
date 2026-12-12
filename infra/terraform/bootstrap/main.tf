@@ -155,6 +155,9 @@ resource "google_iam_workload_identity_pool_provider" "github" {
     "attribute.env_ref" = "has(assertion.environment) ? assertion.environment + ':' + assertion.ref : 'none'"
     # "yes" only for pull request plans from the Infra workflow itself.
     "attribute.pr_plan" = "assertion.event_name == 'pull_request' && assertion.workflow_ref.startsWith('${var.github_repository}/.github/workflows/infra.yml@') ? 'yes' : 'no'"
+    # The branch, only for jobs in environment "build" of the Deploy workflow itself. Images are
+    # reused by code hash, so no other workflow may push one.
+    "attribute.image_build" = "has(assertion.environment) && assertion.environment == 'build' && assertion.workflow_ref.startsWith('${var.github_repository}/.github/workflows/deploy.yml@') ? assertion.ref : 'none'"
   }
 
   # Tokens from any other repo or owner are refused.
@@ -308,13 +311,14 @@ resource "google_artifact_registry_repository_iam_member" "image_builder" {
   member     = google_service_account.image_builder.member
 }
 
-# Only a job in GitHub environment "build" from an environment branch (develop or main).
+# Only the Deploy workflow, in GitHub environment "build", from develop or main. develop builds
+# the images prod runs, so develop needs the same protection as main.
 resource "google_service_account_iam_member" "image_builder_wif" {
   for_each = toset(distinct([for env in var.environments : env.branch]))
 
   service_account_id = google_service_account.image_builder.name
   role               = "roles/iam.workloadIdentityUser"
-  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.env_ref/build:refs/heads/${each.value}"
+  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.image_build/refs/heads/${each.value}"
 }
 
 data "google_project" "env" {

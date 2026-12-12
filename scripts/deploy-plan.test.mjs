@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { imageTags, planDeploy, treeOf } from "./deploy-plan.mjs";
+import { assertOnBranch, imageTags, planDeploy, treeOf } from "./deploy-plan.mjs";
 
 const SHA = "a".repeat(40);
 
@@ -103,6 +103,16 @@ describe("one image per code", () => {
     assert.notEqual(before.code, after.code);
   });
 
+  it("given a rollback on main to a commit that is only on develop, it fails", () => {
+    const { dir, mainSha } = repoWithMergedDevelop();
+    git(dir, "switch", "-q", "develop");
+    execFileSync("sh", ["-c", "echo two > a.txt && git commit -q -am two"], { cwd: dir });
+    const developOnly = git(dir, "rev-parse", "HEAD");
+
+    assert.throws(() => assertOnBranch(developOnly, "main", dir), /not on this branch/);
+    assert.doesNotThrow(() => assertOnBranch(git(dir, "rev-parse", `${mainSha}^2`), "main", dir));
+  });
+
   it("gives each tag a readable prefix", () => {
     const tags = imageTags({ tree: "b".repeat(40), sha: SHA });
 
@@ -164,5 +174,11 @@ describe("the workflow never rebuilds per environment", () => {
     assert.match(image, /environment: build/);
     assert.match(image, /if: steps\.find\.outputs\.digest == ''/);
     assert.match(image, /MAY_BUILD/);
+  });
+
+  it("keeps cloud credentials out of the docker build context", () => {
+    const ignore = readFileSync(new URL("../.dockerignore", import.meta.url), "utf8");
+
+    assert.match(ignore, /^gha-creds-\*\.json$/m);
   });
 });

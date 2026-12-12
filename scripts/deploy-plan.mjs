@@ -34,6 +34,18 @@ export function treeOf(commit, cwd = process.cwd()) {
   return execFileSync("git", ["rev-parse", `${commit}^{tree}`], { cwd, encoding: "utf8" }).trim();
 }
 
+// A rollback may only use a commit already on this branch, so prod never gets code that skipped
+// main (and staging).
+export function assertOnBranch(sha, branchTip = "HEAD", cwd = process.cwd()) {
+  try {
+    execFileSync("git", ["merge-base", "--is-ancestor", sha, branchTip], { cwd, stdio: "ignore" });
+  } catch {
+    throw new Error(
+      `Commit ${sha} is not on this branch. Roll back only to a commit it already has.`,
+    );
+  }
+}
+
 function shaOf(commit) {
   return execFileSync("git", ["rev-parse", `${commit}^{commit}`], { encoding: "utf8" }).trim();
 }
@@ -48,6 +60,7 @@ if (isMain) {
       version: process.env.INPUT_VERSION,
     });
     const sha = shaOf(plan.version ?? "HEAD");
+    if (plan.version) assertOnBranch(sha);
     const tags = imageTags({ tree: treeOf(sha), sha });
     const outputs = {
       dev: plan.environments.includes("dev"),

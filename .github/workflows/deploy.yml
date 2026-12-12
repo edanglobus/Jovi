@@ -2,7 +2,8 @@
 # dev -> staging -> prod. Why: agent-os/decisions/0009-build-once-promote.md. Setup: infra/README.md.
 # Off until the GitHub variable DEPLOY_ENABLED is "true".
 # develop -> dev. main -> staging, then prod (the "prod" environment requires a reviewer).
-# Rollback: run by hand on main (or develop for dev) with an older commit sha. It never builds.
+# Rollback: run by hand on main (or develop for dev) with an older commit sha of that branch.
+# It never builds.
 name: Deploy
 
 on:
@@ -22,9 +23,8 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: deploy-${{ github.ref }}
-  cancel-in-progress: false
+# No run-level concurrency: a run waiting days for the prod reviewer must not block or cancel
+# later runs. Jobs lock per environment (deploy-env.yml) and for the image (below).
 
 env:
   REGION: us-east1
@@ -85,11 +85,17 @@ jobs:
           service_account: ${{ vars.IMAGE_BUILDER_SA }}
       - id: find
         name: Find image for this code
+        # Only "not found" means missing. Any other error (auth, wrong repo) stops the run.
         run: |
-          digest=$(gcloud artifacts docker images describe "$REPO:$CODE_TAG" \
-            --format='value(image_summary.digest)' 2>/dev/null || true)
+          if digest=$(gcloud artifacts docker images describe "$REPO:$CODE_TAG" \
+            --format='value(image_summary.digest)' 2>err.txt); then
+            echo "Reusing $REPO:$CODE_TAG ($digest). No build."
+          elif grep -qiE 'NOT_FOUND|not found' err.txt; then
+            digest=""
+          else
+            cat err.txt; exit 1
+          fi
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
-          if [ -n "$digest" ]; then echo "Reusing $REPO:$CODE_TAG ($digest). No build."; fi
       - name: Build, check and push (first time this code ships)
         if: steps.find.outputs.digest == ''
         run: |
@@ -140,7 +146,7 @@ jobs:
     name: prod
     needs: [plan, image, staging]
     if: >-
-      always() && needs.plan.outputs.prod == 'true' && needs.image.result == 'success' &&
+      !cancelled() && needs.plan.outputs.prod == 'true' && needs.image.result == 'success' &&
       (needs.staging.result == 'success' || needs.staging.result == 'skipped')
     permissions:
       contents: read
@@ -154,7 +160,7 @@ jobs:
   release-tag:
     name: release tag
     needs: [plan, image, prod]
-    if: always() && needs.prod.result == 'success'
+    if: ${{ !cancelled() && needs.prod.result == 'success' }}
     runs-on: ubuntu-latest
     environment: build
     permissions:
@@ -171,7 +177,8 @@ jobs:
           service_account: ${{ vars.IMAGE_BUILDER_SA }}
       # Tags are immutable, so a re-run finds the tag and stops.
       - run: |
-          if gcloud artifacts docker images describe "$REPO:$RELEASE_TAG" > /dev/null 2>&1; then
+          if gcloud artifacts docker images describe "$REPO:$RELEASE_TAG" > /dev/null 2>err.txt; then
             echo "$RELEASE_TAG already set."; exit 0
           fi
+          grep -qiE 'NOT_FOUND|not found' err.txt || { cat err.txt; exit 1; }
           gcloud artifacts docker tags add "$IMAGE" "$REPO:$RELEASE_TAG" --quiet

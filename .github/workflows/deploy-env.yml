@@ -31,6 +31,14 @@ jobs:
       REGION: us-east1
       ENV_NAME: ${{ inputs.environment }}
     steps:
+      - name: Settings are in place
+        env:
+          DEPLOYER: ${{ vars[format('API_DEPLOYER_SA_{0}', inputs.environment)] }}
+        run: |
+          if [ -z "$PROJECT" ] || [ -z "$DEPLOYER" ]; then
+            echo "::error::Set GitHub variables GCP_PROJECT_$ENV_NAME and API_DEPLOYER_SA_$ENV_NAME (infra/README.md)."
+            exit 1
+          fi
       - name: Image is pinned by digest
         run: |
           case "$IMAGE" in

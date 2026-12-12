@@ -47,6 +47,8 @@ Workflow `deploy.yml`, why in `agent-os/decisions/0009-build-once-promote.md`.
 - Rollback: Actions > Deploy > Run workflow, on `main` (or `develop` for dev), pick the
   environment and give an older commit sha. It reuses that image and never builds
 - Environments differ only in Terraform config and Secret Manager, never in the image
+- `develop` builds the images prod runs, so protect it like `main` (PR only, required checks).
+  Only the Deploy workflow in environment `build` may push images
 
 ## First-time setup (once, about 30 minutes)
 
