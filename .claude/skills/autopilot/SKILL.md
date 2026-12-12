@@ -44,8 +44,9 @@ Edan is not watching. Flow and merge rules: `agent-os/decisions/0008-autopilot-p
 - Take the first `ready` row whose `Needs` are all `done` and that has no open PR (search PR
   titles for its ID). Nothing to pick: stop
 - Branch from `origin/pre-develop` (your session branch is fine, it is a `claude/` branch)
-- Open a **draft** PR into `pre-develop` right away, title `feat(<scope>): <slice> [B07]`, label
-  `autopilot`, row set to `in progress`, so the next run skips it
+- Open a **draft** PR into `pre-develop` right away, title `feat(<scope>): <slice> [b07]`
+  (lower case: commitlint checks PR titles), label `autopilot`, row set to `in progress`, so the
+  next run skips it
 - Run `spec-first`. Approval rule for autopilot: if every acceptance line traces to
   `reference/v0-acceptance.md` or `reference/product-spec.md`, write
   `Spec approved by: Edan (V0 acceptance, derived by autopilot) on <date>`. A line that needs a

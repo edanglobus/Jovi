@@ -1,3 +1,11 @@
 // Module: ledger. Money split, balances, settlements. Append-only. Publishes: SettlementClosed.
 // This file is the only public door into the module. Other modules import from here only.
-export {};
+export {
+  balanceChange,
+  type JobSplit,
+  type Party,
+  pickSplitPercent,
+  type SplitError,
+  type SplitInput,
+  splitJob,
+} from "./domain/split";
