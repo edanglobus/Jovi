@@ -10,4 +10,5 @@ export {
   type Result,
 } from "./errors";
 export { type Cents, centsSchema, formatCents, toCents } from "./money";
+export { type PermissionKey, permissionKeySchema, permissionKeys } from "./permissions";
 export { type PhoneE164, type PhoneError, phoneSchema, toE164 } from "./phone";

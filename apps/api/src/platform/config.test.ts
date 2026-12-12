@@ -18,4 +18,12 @@ describe("loadConfig", () => {
     expect(config.SENTRY_DSN).toBeUndefined();
     expect(config.GCP_PROJECT_ID).toBeUndefined();
   });
+
+  it("reads the Supabase project URL without a trailing slash", () => {
+    expect(loadConfig({ SUPABASE_URL: "https://abc.supabase.co/" }).SUPABASE_URL).toBe(
+      "https://abc.supabase.co",
+    );
+    expect(loadConfig({ SUPABASE_URL: "" }).SUPABASE_URL).toBeUndefined();
+    expect(() => loadConfig({ SUPABASE_URL: "not a url" })).toThrow();
+  });
 });
