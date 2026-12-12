@@ -1,7 +1,7 @@
 -- B03 acceptance: Tables and rules. Spec: agent-os/specs/2026-12-12-1540-db-baseline
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(25);
+select plan(27);
 
 select tables_are(
   'identity',
@@ -17,7 +17,7 @@ select is(
 );
 
 select has_column('identity', t, c,
-  format('Given a business table in identity, when its columns are checked, then %s has %s', t, c))
+  format('Given a business table in identity, when its columns are checked, then it has id, business_id, created_at, updated_at and deleted_at (%s.%s)', t, c))
 from unnest(array['memberships', 'roles', 'role_permissions']) t,
      unnest(array['id', 'business_id', 'created_at', 'updated_at', 'deleted_at']) c;
 
@@ -37,32 +37,44 @@ insert into identity.roles (id, business_id, key, name) values
 insert into identity.memberships (business_id, user_id, role_id, tech_percent) values
   ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000ae', 35);
 
-update identity.businesses set updated_at = now() - interval '1 day'
-  where id = '00000000-0000-0000-0000-00000000000a';
-update identity.businesses set name = 'A Locks LLC'
-  where id = '00000000-0000-0000-0000-00000000000a';
+-- Inserts don't fire the trigger, so an old updated_at stays until the update.
+insert into identity.businesses (id, name, time_zone, updated_at) values
+  ('00000000-0000-0000-0000-00000000000c', 'C Locks', 'UTC', '2020-01-01');
+update identity.businesses set name = 'C Locks LLC'
+  where id = '00000000-0000-0000-0000-00000000000c';
 select ok(
-  (select updated_at > now() - interval '1 minute' from identity.businesses
-    where id = '00000000-0000-0000-0000-00000000000a'),
+  (select updated_at > '2020-01-01' from identity.businesses
+    where id = '00000000-0000-0000-0000-00000000000c'),
   'Given a row, when it is updated, then updated_at moves forward'
 );
 
 select throws_ok(
   $$insert into identity.users (id, phone, name) values ('00000000-0000-0000-0000-0000000000b1', '5551234567', 'X')$$,
   '23514', null,
-  'Given a phone that is not E.164, when a user is saved with it, then the database rejects it'
+  'Given a phone that is not E.164, when a user or business is saved with it, then the database rejects it (user)'
 );
 select throws_ok(
   $$insert into identity.businesses (name, phone, time_zone) values ('C', '(555) 123-4567', 'UTC')$$,
   '23514', null,
-  'Given a phone that is not E.164, when a business is saved with it, then the database rejects it'
+  'Given a phone that is not E.164, when a user or business is saved with it, then the database rejects it (business)'
 );
 
 select throws_ok(
   $$insert into identity.memberships (business_id, user_id, role_id, tech_percent) values
     ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000be', 101)$$,
   '23514', null,
-  'Given a tech percent outside 0 to 100, when a membership is saved with it, then the database rejects it'
+  'Given a tech percent outside 0 to 100, when a membership is saved with it, then the database rejects it (101)'
+);
+select throws_ok(
+  $$insert into identity.memberships (business_id, user_id, role_id, tech_percent) values
+    ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000be', -1)$$,
+  '23514', null,
+  'Given a tech percent outside 0 to 100, when a membership is saved with it, then the database rejects it (-1)'
+);
+select throws_ok(
+  $$update identity.businesses set default_tech_percent = 101 where id = '00000000-0000-0000-0000-00000000000b'$$,
+  '23514', null,
+  'Given a tech percent outside 0 to 100, when a business default is saved with it, then the database rejects it'
 );
 
 select throws_ok(

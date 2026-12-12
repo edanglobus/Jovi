@@ -14,10 +14,15 @@ language sql stable set search_path = '' as $$
   select nullif(auth.jwt() ->> 'business_id', '')::uuid
 $$;
 
--- True when the token's permissions claim lists the key. Code checks actions, not roles (8.6).
+-- True when the token's permissions claim is a list holding the key. Code checks actions, not
+-- roles (8.6). Only a JSON array counts: `?` would also match an object key or a plain string.
 create function platform.has_permission(permission_key text) returns boolean
 language sql stable set search_path = '' as $$
-  select coalesce(auth.jwt() -> 'permissions' ? permission_key, false)
+  select coalesce(
+    jsonb_typeof(auth.jwt() -> 'permissions') = 'array'
+      and auth.jwt() -> 'permissions' ? permission_key,
+    false
+  )
 $$;
 
 create function platform.set_updated_at() returns trigger
@@ -28,6 +33,8 @@ begin
 end
 $$;
 
+-- Postgres lets everyone run new functions. Here only the roles named below may, now and later.
 revoke execute on all functions in schema platform from public;
+alter default privileges in schema platform revoke execute on functions from public;
 grant execute on function platform.current_user_id(), platform.current_business_id(),
   platform.has_permission(text) to authenticated, service_role;

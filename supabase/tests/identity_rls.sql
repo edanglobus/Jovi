@@ -1,7 +1,7 @@
 -- B03 acceptance: Permissions (business isolation). Spec: agent-os/specs/2026-12-12-1540-db-baseline
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(23);
 
 -- Fixtures, written as the database owner. Business A: owner Olive, techs Ann and Al.
 -- Business B: owner Bob, tech Ben.
@@ -36,6 +36,12 @@ insert into identity.memberships (business_id, user_id, role_id, tech_percent) v
   ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000000b0', '00000000-0000-0000-0000-0000000000bd', null),
   ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000be', 35);
 
+-- A removed membership in business A: tech Rae.
+insert into auth.users (id, phone) values ('00000000-0000-0000-0000-0000000000a3', '+15550000013');
+insert into identity.users (id, phone, name) values ('00000000-0000-0000-0000-0000000000a3', '+15550000013', 'Rae');
+insert into identity.memberships (business_id, user_id, role_id, tech_percent, deleted_at) values
+  ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-0000000000ae', 35, now());
+
 -- As tech Ann of business A.
 select set_config('request.jwt.claims',
   '{"sub":"00000000-0000-0000-0000-0000000000a1","business_id":"00000000-0000-0000-0000-00000000000a","permissions":["job.accept"]}',
@@ -46,11 +52,15 @@ select results_eq('select id from identity.businesses',
   array['00000000-0000-0000-0000-00000000000a'::uuid],
   'Given users of business A and B, when user A reads businesses, then they get only business A');
 select is((select count(*)::int from identity.roles where business_id <> '00000000-0000-0000-0000-00000000000a'), 0,
-  'Given users of business A and B, when user A reads roles, then they get only rows of business A');
+  'Given users of business A and B, when user A reads memberships, roles and role_permissions, then they get only rows of business A (no roles of B)');
 select is((select count(*)::int from identity.roles), 2,
-  'Given users of business A and B, when user A reads roles, then they get the roles of business A');
+  'Given users of business A and B, when user A reads memberships, roles and role_permissions, then they get only rows of business A (roles of A)');
 select is((select count(*)::int from identity.role_permissions where business_id <> '00000000-0000-0000-0000-00000000000a'), 0,
-  'Given users of business A and B, when user A reads role_permissions, then they get only rows of business A');
+  'Given users of business A and B, when user A reads memberships, roles and role_permissions, then they get only rows of business A (no role_permissions of B)');
+select is((select count(*)::int from identity.role_permissions), 2,
+  'Given users of business A and B, when user A reads memberships, roles and role_permissions, then they get only rows of business A (role_permissions of A)');
+select is((select count(*)::int from identity.memberships where business_id <> '00000000-0000-0000-0000-00000000000a'), 0,
+  'Given users of business A and B, when user A reads memberships, roles and role_permissions, then they get only rows of business A (no memberships of B)');
 select results_eq('select user_id from identity.memberships',
   array['00000000-0000-0000-0000-0000000000a1'::uuid],
   'Given a tech of business A, when they read memberships, then they get only their own');
@@ -60,13 +70,13 @@ select results_eq('select id from identity.users',
 
 select throws_ok($$insert into identity.roles (business_id, key, name) values ('00000000-0000-0000-0000-00000000000a', 'x', 'X')$$,
   '42501', null,
-  'Given a signed-in user, when they insert in identity, then they are denied');
+  'Given a signed-in user, when they insert, update or delete in identity, then they are denied (insert)');
 select throws_ok($$update identity.businesses set name = 'Mine'$$,
   '42501', null,
-  'Given a signed-in user, when they update in identity, then they are denied');
+  'Given a signed-in user, when they insert, update or delete in identity, then they are denied (update)');
 select throws_ok($$delete from identity.memberships$$,
   '42501', null,
-  'Given a signed-in user, when they delete in identity, then they are denied');
+  'Given a signed-in user, when they insert, update or delete in identity, then they are denied (delete)');
 
 -- As owner Olive of business A.
 reset role;
@@ -82,17 +92,21 @@ select set_eq('select id from identity.users',
   array['00000000-0000-0000-0000-0000000000a0', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a2']::uuid[],
   'Given an owner of business A, when they read users, then they get the users of business A and not a user only in business B');
 
+select is((select count(*)::int from identity.memberships where user_id = '00000000-0000-0000-0000-0000000000a3')
+  + (select count(*)::int from identity.users where id = '00000000-0000-0000-0000-0000000000a3'), 0,
+  'Given a soft-deleted membership, when the owner reads memberships and users, then that membership and its user are hidden');
+
 -- A signed-in token with no business claim.
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true);
 set local role authenticated;
 
 select is((select count(*)::int from identity.businesses), 0,
-  'Given a token without a business_id claim, when it reads businesses, then it gets no rows');
+  'Given a token without a business_id claim, when it reads any identity table, then it gets no business rows (businesses)');
 select is((select count(*)::int from identity.memberships), 0,
-  'Given a token without a business_id claim, when it reads memberships, then it gets no rows');
+  'Given a token without a business_id claim, when it reads any identity table, then it gets no business rows (memberships)');
 select is((select count(*)::int from identity.roles) + (select count(*)::int from identity.role_permissions), 0,
-  'Given a token without a business_id claim, when it reads roles and role_permissions, then it gets no rows');
+  'Given a token without a business_id claim, when it reads any identity table, then it gets no business rows (roles, role_permissions)');
 
 -- Not signed in.
 reset role;
@@ -100,15 +114,17 @@ select set_config('request.jwt.claims', '', true);
 set local role anon;
 
 select throws_ok('select * from identity.businesses', '42501', null,
-  'Given the anon role, when it reads businesses, then it is denied');
+  'Given the anon role, when it reads any identity table, then it is denied (businesses)');
 select throws_ok('select * from identity.users', '42501', null,
-  'Given the anon role, when it reads users, then it is denied');
+  'Given the anon role, when it reads any identity table, then it is denied (users)');
 select throws_ok('select * from identity.memberships', '42501', null,
-  'Given the anon role, when it reads memberships, then it is denied');
+  'Given the anon role, when it reads any identity table, then it is denied (memberships)');
 select throws_ok('select * from identity.roles', '42501', null,
-  'Given the anon role, when it reads roles, then it is denied');
+  'Given the anon role, when it reads any identity table, then it is denied (roles)');
+select throws_ok('select * from identity.role_permissions', '42501', null,
+  'Given the anon role, when it reads any identity table, then it is denied (role_permissions)');
 select throws_ok('select * from identity.permissions', '42501', null,
-  'Given the anon role, when it reads permissions, then it is denied');
+  'Given the anon role, when it reads any identity table, then it is denied (permissions)');
 
 reset role;
 select * from finish();

@@ -2,6 +2,10 @@
 
 - RLS on every table, no exceptions. Policy: `business_id = (select platform.current_business_id())`
   (reads the token's `business_id` claim; no claim = no rows). Actions: `platform.has_permission(key)`
+- Tables with no `business_id`, on purpose: `identity.businesses` (policy on `id`),
+  `identity.users` (self, or `team.manage` over members) and global catalogs like
+  `identity.permissions` (read-only for everyone signed in)
+- Hide soft-deleted rows in policies (`deleted_at is null`)
 - Techs see only their own jobs and balances. Write the policy and a test that proves it
 - The API uses a limited DB role, not the service role key
 - Service role only in named background jobs. Never in the app

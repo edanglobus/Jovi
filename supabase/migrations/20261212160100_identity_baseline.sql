@@ -1,7 +1,9 @@
 -- Identity: businesses, users, memberships, roles and permissions (product-spec 8.4, 8.6).
 -- Spec: agent-os/specs/2026-12-12-1540-db-baseline
+-- Ids: the app makes UUIDv7 ids on the device (8.4); the default is only a fallback.
 create schema identity;
 grant usage on schema identity to authenticated, service_role;
+alter default privileges in schema identity revoke execute on functions from public;
 
 create table identity.businesses (
   id uuid primary key default gen_random_uuid(),
@@ -72,6 +74,7 @@ create table identity.memberships (
 -- One membership per user per business; a tech can still serve many businesses.
 create unique index memberships_business_user on identity.memberships (business_id, user_id)
   where deleted_at is null;
+-- Not led by business_id on purpose: the users policy and "my businesses" look up by user.
 create index memberships_user on identity.memberships (user_id);
 
 create trigger set_updated_at before update on identity.businesses
@@ -104,6 +107,7 @@ insert into identity.permissions (key, description) values
   ('business.manage', 'Change business settings and permissions');
 
 -- RLS: the last net (8.6). The app only reads; writes come from the API in later items.
+-- Soft-deleted rows are hidden from the app; restore (30 days) is an API action.
 alter table identity.businesses enable row level security;
 alter table identity.users enable row level security;
 alter table identity.permissions enable row level security;
@@ -115,32 +119,39 @@ grant select on all tables in schema identity to authenticated;
 grant select, insert, update, delete on all tables in schema identity to service_role;
 
 create policy businesses_read on identity.businesses for select to authenticated
-  using (id = (select platform.current_business_id()));
+  using (id = (select platform.current_business_id()) and deleted_at is null);
 
 create policy permissions_read on identity.permissions for select to authenticated
   using (true);
 
 create policy roles_read on identity.roles for select to authenticated
-  using (business_id = (select platform.current_business_id()));
+  using (business_id = (select platform.current_business_id()) and deleted_at is null);
 
 create policy role_permissions_read on identity.role_permissions for select to authenticated
-  using (business_id = (select platform.current_business_id()));
+  using (business_id = (select platform.current_business_id()) and deleted_at is null);
 
--- A tech sees only their own membership; split percents of others are owner business (8.6).
+-- A tech sees only their own membership; only the owner manages split percents (8.6).
 create policy memberships_read on identity.memberships for select to authenticated
   using (
     business_id = (select platform.current_business_id())
+    and deleted_at is null
     and (user_id = (select platform.current_user_id()) or (select platform.has_permission('team.manage')))
   );
 
+-- An owner still sees disabled techs (history stays), but not removed ones.
 create policy users_read on identity.users for select to authenticated
   using (
-    id = (select platform.current_user_id())
-    or (
-      (select platform.has_permission('team.manage'))
-      and exists (
-        select 1 from identity.memberships m
-        where m.user_id = users.id and m.business_id = (select platform.current_business_id())
+    deleted_at is null
+    and (
+      id = (select platform.current_user_id())
+      or (
+        (select platform.has_permission('team.manage'))
+        and exists (
+          select 1 from identity.memberships m
+          where m.user_id = users.id
+            and m.business_id = (select platform.current_business_id())
+            and m.deleted_at is null
+        )
       )
     )
   );

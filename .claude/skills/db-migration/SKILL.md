@@ -11,7 +11,8 @@ description: Use when adding or changing database tables, RLS policies, triggers
    gen_random_uuid()`, `business_id uuid not null`, `created_at`, `updated_at`, `deleted_at`
 3. `alter table ... enable row level security` and policies keyed by
    `(select platform.current_business_id())`, actions by `platform.has_permission(key)`.
-   Techs: only their own rows where the spec says so. Grant `authenticated` only `select`
+   Techs: only their own rows where the spec says so. Grant `authenticated` only `select`.
+   New schema: `alter default privileges in schema <s> revoke execute on functions from public`
 4. Add the audit trigger. Ledger-like tables: revoke update and delete
 5. Money columns `bigint` ending in `_cents`. Times `timestamptz`
 6. Destructive change (drop, rename, type change)? Expand -> migrate data -> contract, in separate
