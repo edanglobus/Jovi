@@ -1,7 +1,53 @@
 # Errors
 
-- Expected failures are results, not throws: `{ ok: false, error: "job_already_closed" }`
-- Throw only for bugs and broken infra. Let the HTTP layer turn them into 500 + Sentry
-- Error codes are snake_case strings, listed next to the function that returns them
-- HTTP errors: `{ error: { code, message } }`. Never leak stack traces or SQL to the client
-- Log the full error server-side with `businessId` and request id
+Code: `apps/api/src/platform/errors.ts`, `platform/http/errors.ts`, `@jovi/shared` (`Result`,
+`apiErrorSchema`, `parseApiError`).
+
+## Two kinds of failure
+
+| Kind                                             | Example            | How                                                                             |
+| ------------------------------------------------ | ------------------ | ------------------------------------------------------------------------------- |
+| Expected (business rule, bad input, not allowed) | job already closed | Return `Result` in rules and services; throw `AppError` (4xx) at the route edge |
+| Unexpected (bug, DB down, vendor down)           | DB timeout         | Let it throw. The error handler logs it, reports it, returns a hidden 500       |
+
+- Pure rules return `Result`: `err("job_already_closed")`. They never throw for expected cases
+- Routes turn a failed `Result` into an `AppError`: `throw conflict("job_already_closed", "...")`
+- Throw only `Error` subclasses (Biome `useThrowOnlyError`), always with a message
+  (`useErrorMessage`)
+- Wrap a low-level error with context and keep it as `cause`:
+  `throw new AppError({ kind: "unavailable", code: "sms_unavailable", message, cause })`
+
+## Codes and HTTP
+
+- Codes are snake_case, stable, and documented next to the function that returns them. The app
+  switches on codes, never on messages
+- Kinds map to status: validation 400, unauthorized 401, forbidden 403, not_found 404,
+  conflict 409, rate_limited 429, unavailable 503, internal 500
+- A tech asking for another tech's job gets 404, not 403 (don't reveal it exists)
+- Every error body: `{ error: { code, message, requestId, details? } }` (`apiErrorSchema`)
+- 4xx messages are short, plain and safe to show. 5xx always say "Something went wrong"; the
+  real reason is only in logs and Sentry
+
+## Never
+
+- Swallow an error: no empty `catch` (Biome `noEmptyBlockStatements`). If you catch, you handle
+  it (retry, fallback, map to a code) and log it, or you rethrow
+- Leave a promise floating (Biome `noFloatingPromises`, `noMisusedPromises`). Await it or
+  handle `.catch`
+- Leak stack traces, SQL, vendor errors or personal data to the client
+- Catch just to log and rethrow at every layer. Log once, at the edge (error handler)
+
+## Retries and vendors
+
+- Retry only idempotent calls, with backoff and a cap (3). Queue jobs retry via the queue
+- Vendor adapters map vendor errors to our codes. Business code never sees a vendor error type
+- Listeners must be idempotent so a retry can't double a ledger entry
+
+## App (mobile)
+
+- The root `ErrorBoundary` in `src/app/_layout.tsx` catches render crashes: friendly screen,
+  "Try again", report to Sentry
+- API calls parse failures with `parseApiError` and show the message for 4xx, a generic message
+  and the `requestId` for 5xx
+- Offline is not an error: queue the action and show it as pending (F15)
+- Every screen has an error state with a retry action

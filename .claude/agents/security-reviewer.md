@@ -18,7 +18,7 @@ Then review `git diff origin/develop...HEAD` for:
 - Secrets: none in code, app bundle or logs; env read only in `platform/config.ts`
 - Service role key: never in the app, only named background jobs
 - Money: integer cents, ledger append-only, audit trail for changes
-- Logs: no phone numbers, tokens or addresses in plain text
+- Logs: no phone numbers, tokens or addresses in plain text; 5xx bodies hide the real reason
 
 Output `blocker:` / `suggest:` items with `file:line` and the fix, then
 "Security OK: yes/no".

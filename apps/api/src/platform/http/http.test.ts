@@ -1,0 +1,106 @@
+import type { ApiError } from "@jovi/shared";
+import { Hono } from "hono";
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { conflict } from "../errors";
+import { createLogger } from "../logger";
+import { createFakeErrorReporter } from "../monitoring";
+import { type AppEnv, createErrorHandler, requestContext } from "./index";
+
+function setup() {
+  const lines: Record<string, unknown>[] = [];
+  const logger = createLogger("debug", {}, (line) => lines.push(JSON.parse(line)));
+  const reporter = createFakeErrorReporter();
+  const app = new Hono<AppEnv>();
+  app.use(requestContext(logger, "jovi-prod"));
+  app.onError(createErrorHandler(reporter));
+  app.get("/ok", (c) => c.json({ ok: true }));
+  app.get("/closed", () => {
+    throw conflict("job_already_closed", "This job is already closed");
+  });
+  app.get("/bad-input", () => {
+    z.object({ priceCents: z.number().int() }).parse({ priceCents: 1.5 });
+    return new Response();
+  });
+  app.get("/boom", () => {
+    throw new Error("db password=hunter2 leaked in message");
+  });
+  return { app, lines, reporter };
+}
+
+describe("request context", () => {
+  it("reuses the caller's request id and returns it", async () => {
+    const { app, lines } = setup();
+
+    const response = await app.request("/ok", { headers: { "x-request-id": "abc" } });
+
+    expect(response.headers.get("x-request-id")).toBe("abc");
+    expect(lines.at(-1)).toMatchObject({ message: "request", requestId: "abc", status: 200 });
+  });
+
+  it("links logs to the Cloud Run trace", async () => {
+    const { app, lines } = setup();
+
+    await app.request("/ok", { headers: { "x-cloud-trace-context": "t123/456;o=1" } });
+
+    expect(lines.at(-1)).toMatchObject({
+      requestId: "t123",
+      "logging.googleapis.com/trace": "projects/jovi-prod/traces/t123",
+    });
+  });
+
+  it("logs the route pattern, never the raw URL", async () => {
+    const { app, lines } = setup();
+
+    await app.request("/ok?phone=5550001111");
+
+    expect(JSON.stringify(lines)).not.toContain("5550001111");
+  });
+});
+
+describe("error handler", () => {
+  it("returns an expected error with its code and message", async () => {
+    const { app, reporter } = setup();
+
+    const response = await app.request("/closed");
+    const body = (await response.json()) as ApiError;
+
+    expect(response.status).toBe(409);
+    expect(body.error).toMatchObject({
+      code: "job_already_closed",
+      message: "This job is already closed",
+    });
+    expect(reporter.captured).toHaveLength(0);
+  });
+
+  it("turns a zod error into validation_failed with field details", async () => {
+    const { app } = setup();
+
+    const response = await app.request("/bad-input");
+    const body = (await response.json()) as ApiError;
+
+    expect(response.status).toBe(400);
+    expect(body.error.code).toBe("validation_failed");
+    expect(body.error.details?.[0]?.path).toBe("priceCents");
+  });
+
+  it("hides unexpected errors, logs them in full and reports them", async () => {
+    const { app, lines, reporter } = setup();
+
+    const response = await app.request("/boom", { headers: { "x-request-id": "r9" } });
+    const body = (await response.json()) as ApiError;
+
+    expect(response.status).toBe(500);
+    expect(body.error).toEqual({
+      code: "internal_error",
+      message: "Something went wrong",
+      requestId: "r9",
+    });
+    expect(lines.find((line) => line.message === "unexpected error")).toMatchObject({
+      severity: "ERROR",
+      requestId: "r9",
+      error: { message: "db password=hunter2 leaked in message" },
+    });
+    expect(reporter.captured[0]?.context).toMatchObject({ requestId: "r9", route: "/boom" });
+  });
+});

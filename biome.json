@@ -48,7 +48,9 @@
           "options": {
             "allow": ["error", "warn"]
           }
-        }
+        },
+        "noEmptyBlockStatements": "error",
+        "useErrorMessage": "error"
       },
       "style": {
         "noDefaultExport": "error",
@@ -61,11 +63,16 @@
             "requireAscii": true,
             "filenameCases": ["kebab-case", "PascalCase"]
           }
-        }
+        },
+        "useThrowOnlyError": "error"
       },
       "correctness": {
         "noUnusedImports": "error",
         "noUnusedVariables": "error"
+      },
+      "nursery": {
+        "noFloatingPromises": "error",
+        "noMisusedPromises": "error"
       }
     }
   },

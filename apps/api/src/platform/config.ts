@@ -4,7 +4,9 @@ import { z } from "zod";
 const configSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().default(8080),
-  LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
+  LOG_LEVEL: z.enum(["debug", "info", "warn", "error", "fatal"]).default("info"),
+  GCP_PROJECT_ID: z.string().optional(),
+  SENTRY_DSN: z.string().url().optional(),
   SMS_PROVIDER: z.enum(["fake", "twilio"]).default("fake"),
 });
 

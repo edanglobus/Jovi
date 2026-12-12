@@ -1,0 +1,71 @@
+import type { ApiError } from "@jovi/shared";
+import type { Context, ErrorHandler, NotFoundHandler } from "hono";
+import { routePath } from "hono/route";
+import { ZodError } from "zod";
+import { AppError } from "../errors";
+import { serializeError } from "../logger";
+import type { ErrorReporter } from "../monitoring";
+import type { AppEnv } from "./context";
+
+/** Turns any thrown value into an AppError. Unknown errors become a hidden 500. */
+export function toAppError(error: unknown): AppError {
+  if (error instanceof AppError) return error;
+  if (error instanceof ZodError) {
+    return new AppError({
+      kind: "validation",
+      code: "validation_failed",
+      message: "Check the fields",
+      details: error.issues.map((issue) => ({
+        path: issue.path.join("."),
+        message: issue.message,
+      })),
+    });
+  }
+  return new AppError({
+    kind: "internal",
+    code: "internal_error",
+    message: "Something went wrong",
+    cause: error,
+  });
+}
+
+function toBody(error: AppError, requestId: string): ApiError {
+  return {
+    error: {
+      code: error.code,
+      message: error.isExpected ? error.message : "Something went wrong",
+      requestId,
+      ...(error.details ? { details: error.details } : {}),
+    },
+  };
+}
+
+/** One place where errors become HTTP responses, logs and error-tracker events. */
+export function createErrorHandler(reporter: ErrorReporter): ErrorHandler<AppEnv> {
+  return (thrown, c: Context<AppEnv>) => {
+    const error = toAppError(thrown);
+    const requestId = c.get("requestId");
+    const logger = c.get("logger");
+    const route = routePath(c, -1);
+
+    if (error.isExpected) {
+      logger.warn("expected error", { code: error.code, route });
+    } else {
+      const original = error.cause instanceof Error ? error.cause : error;
+      logger.error("unexpected error", {
+        code: error.code,
+        route,
+        error: serializeError(original),
+      });
+      reporter.capture(error.cause ?? error, { requestId, route });
+    }
+
+    return c.json(toBody(error, requestId), error.status);
+  };
+}
+
+export const notFoundHandler: NotFoundHandler<AppEnv> = (c) =>
+  c.json(
+    { error: { code: "not_found", message: "No such route", requestId: c.get("requestId") } },
+    404,
+  );

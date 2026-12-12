@@ -49,5 +49,9 @@ App -> HTTP /v1/... -> route (validate with zod, check permission)
     -> event bus -> listeners in other modules (ledger, messaging, analytics)
 ```
 
+Errors and logs: every request gets a `requestId` and a request logger; one error handler maps
+errors to `{ error: { code, message, requestId } }`, logs them and reports 5xx to Sentry. See
+`standards/global/errors.md` and `logging.md`.
+
 Example: `JobClosed` makes ledger write the split, messaging send the receipt and review request,
 and analytics update the month. A new feature is a new listener, not a change to jobs.

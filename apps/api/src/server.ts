@@ -2,11 +2,28 @@ import { serve } from "@hono/node-server";
 import { createApp } from "./app";
 import { loadConfig } from "./platform/config";
 import { createLogger } from "./platform/logger";
+import { createNoopErrorReporter } from "./platform/monitoring";
 
 const config = loadConfig();
-const logger = createLogger(config.LOG_LEVEL);
-const app = createApp();
+const logger = createLogger(config.LOG_LEVEL, { service: "api", env: config.NODE_ENV });
+const errorReporter = createNoopErrorReporter(); // Sentry adapter replaces this (see ADR 0005)
 
-serve({ fetch: app.fetch, port: config.PORT }, (info) => {
-  logger.info("api started", { port: info.port, env: config.NODE_ENV });
+// Last line of defense: log, report, and exit so Cloud Run starts a clean instance.
+const crash = (kind: string) => (error: unknown) => {
+  logger.fatal(kind, { error });
+  errorReporter.capture(error, { kind });
+  process.exit(1);
+};
+process.on("uncaughtException", crash("uncaught exception"));
+process.on("unhandledRejection", crash("unhandled rejection"));
+
+const app = createApp({ logger, errorReporter, gcpProjectId: config.GCP_PROJECT_ID });
+const server = serve({ fetch: app.fetch, port: config.PORT }, (info) => {
+  logger.info("api started", { port: info.port });
+});
+
+// Cloud Run sends SIGTERM before stopping an instance. Finish open requests first.
+process.on("SIGTERM", () => {
+  logger.info("api stopping");
+  server.close(() => process.exit(0));
 });

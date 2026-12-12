@@ -42,9 +42,11 @@ global:
   encapsulation:
     description: One door per module, small exports, inject dependencies
   errors:
-    description: Result objects for expected failures, error codes, safe HTTP errors
+    description: Expected vs unexpected errors, AppError, codes, HTTP mapping, no swallowed errors, app error states
   folder-structure:
     description: Allowed folders, module/integration/feature layout, tests next to code
+  logging:
+    description: Structured JSON logs, levels, request id and trace, no PII, Sentry and alerts
   naming:
     description: Naming table for files, functions, types, fields, events, permissions, branches
   reuse:
