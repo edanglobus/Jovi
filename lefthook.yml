@@ -12,7 +12,7 @@ pre-commit:
     no-commit-to-main-or-develop:
       run: >-
         b="$(git branch --show-current)";
-        test "$b" != "main" && test "$b" != "develop"
+        test "$b" != "main" && test "$b" != "develop" && test "$b" != "pre-develop"
         || (echo "Do not commit on $b. Create a branch from develop first" && exit 1)
     format-and-lint:
       glob: "**/*.{ts,tsx,js,mjs,cjs,json,jsonc,css}"

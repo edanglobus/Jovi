@@ -8,7 +8,7 @@
 - **Agent OS commands**: `/agent-os:plan-product`, `/agent-os:shape-spec` (plan mode),
   `/agent-os:inject-standards`, `/agent-os:discover-standards`, `/agent-os:index-standards`
 - **Skills**: `spec-first`, `tdd`, `implement-spec`, `retro`, `ship-pr`, `new-api-module`,
-  `new-integration`, `db-migration`, `new-screen`
-- **Subagents**: `code-reviewer` and `security-reviewer` (read-only, run before every PR),
+  `new-integration`, `db-migration`, `new-screen`, `autopilot` (scheduled runs)
+- **Subagents**: `code-reviewer`, `security-reviewer` and `spec-verifier` (read-only, run before every PR),
   `test-writer` (red step), `context-keeper` (after a task, tidies learnings and standards)
 - Use plan mode for anything bigger than a small fix
