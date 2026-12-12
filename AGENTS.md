@@ -63,6 +63,20 @@ pnpm verify           # all of the above, run before every PR
 - **Never**: commit to `main` or `develop`, skip hooks, skip or weaken a test, read `.env`, edit a merged
   migration, put a secret in code
 
+## When a decision is hard: open an issue, keep going
+
+If a choice is a product, money or legal call (who owes whom, pricing, what a user sees on an
+edge case), or you cannot pick between options with the spec, standards and glossary, do not
+guess and do not stop the whole task.
+
+1. Build the part that does not depend on the answer. Put the open point under "Out of scope"
+2. Open a GitHub issue labeled `needs-edan`: what you found, the options with a short
+   trade-off for each, your recommendation, and what is blocked until it is answered
+3. Link the issue in the PR body and in your final message
+4. One issue per decision. Search open `needs-edan` issues first so you do not repeat one
+
+Technical choices that standards and decisions already answer are not issues: follow them.
+
 ## Keep this context alive
 
 You are expected to improve the repo's context as you work (`agent-os/standards/agents/context-upkeep.md`):
