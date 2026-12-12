@@ -9,7 +9,7 @@ const json = z.json();
 export const auditEntrySchema = z.object({
   businessId: z.uuid(),
   actorUserId: z.uuid().nullable(),
-  action: z.string().regex(/^[a-z_]+(\.[a-z_]+)+$/),
+  action: z.string().regex(/^[a-z0-9_]+(\.[a-z0-9_]+)+$/),
   tableName: z.string().min(1),
   rowId: z.uuid(),
   before: json.nullable(),

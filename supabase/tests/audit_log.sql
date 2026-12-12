@@ -1,7 +1,7 @@
 -- B06 acceptance: Audit log. Spec: agent-os/specs/2026-12-12-2315-audit-log
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(23);
+select plan(24);
 
 -- Table and trigger
 
@@ -26,6 +26,20 @@ select is(
                          and t.tgfoid = 'audit.capture_change()'::regprocedure)),
   '{}'::text[],
   'Given any table with a business_id column, when its triggers are checked, then it has the audit trigger'
+);
+
+-- The trigger stores the row's id as a uuid, so an audited table without one would refuse writes.
+select is(
+  (select coalesce(array_agg(format('%s.%s', n.nspname, c.relname) order by 1), '{}')
+     from pg_trigger t
+     join pg_class c on c.oid = t.tgrelid
+     join pg_namespace n on n.oid = c.relnamespace
+    where t.tgfoid = 'audit.capture_change()'::regprocedure
+      and not exists (select 1 from pg_attribute a
+                       where a.attrelid = c.oid and a.attname = 'id' and not a.attisdropped
+                         and a.atttypid = 'uuid'::regtype)),
+  '{}'::text[],
+  'Given any table with the audit trigger, when its columns are checked, then it has a uuid id'
 );
 
 -- Fixtures, written as the database owner with no token.
@@ -130,7 +144,7 @@ select throws_ok(
 select throws_ok($$insert into audit.log (business_id, action, table_name, row_id) values
     ('00000000-0000-0000-0000-00000000000a', 'x.y', 'jobs.jobs', '00000000-0000-0000-0000-0000000000c1')$$,
   '42501', null,
-  'Given a signed-in user, when they call record(), then they are denied (direct insert)');
+  'Given a signed-in user, when they insert into the log directly, then they are denied');
 reset role;
 
 set local role anon;
@@ -140,16 +154,16 @@ select throws_ok(
   $$select audit.record('00000000-0000-0000-0000-00000000000a', null, 'export.run', 'jobs.jobs',
       '00000000-0000-0000-0000-0000000000c1', null, null, null)$$,
   '42501', null,
-  'Given a signed-in user, when they call record(), then they are denied (anon)');
+  'Given the anon role, when it calls record(), then it is denied');
 reset role;
 
 -- The trigger refuses even when grants are given by mistake.
 grant update, delete on audit.log to service_role;
 set local role service_role;
 select throws_ok($$update audit.log set action = 'x.y'$$, 'P0001', null,
-  'Given a log row, when anyone updates it, then the database refuses, even the table owner (service role with a grant)');
+  'Given a log row, when anyone updates it, then the database refuses, (a grant given by mistake)');
 select throws_ok($$delete from audit.log$$, 'P0001', null,
-  'Given a log row, when anyone deletes it, then the database refuses, even the table owner (service role with a grant)');
+  'Given a log row, when anyone deletes it, then the database refuses, (a grant given by mistake)');
 reset role;
 
 select is((select count(*)::int from audit.log where action = 'identity.memberships.update'), 1,

@@ -6,6 +6,10 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-12 [db] An audit trigger that stores whole rows in an append-only table keeps personal
+  data forever. Decide which columns it may keep before attaching it to customer tables (#21)
+- 2026-12-12 [db] Zod 4 `z.uuid()` rejects ids like `00000000-0000-0000-0000-0000000000a1`
+  (version nibble 0). pgTAP fixtures use them; API tests need real v4/v7-shaped ids
 - 2026-12-12 [db] Sandboxes have no Docker daemon, and GitHub/PGXN downloads of pgTAP are blocked.
   `apt-get update && apt-get install postgresql-16-pgtap libtap-parser-sourcehandler-pgtap-perl`
   works; then run `scripts/db-test.sh`

@@ -10,7 +10,7 @@ create table audit.log (
   -- Null when no one is signed in, e.g. a scheduled job.
   actor_user_id uuid,
   -- Lower case dotted words: `identity.memberships.update`, `export.run`.
-  action text not null check (action ~ '^[a-z_]+(\.[a-z_]+)+$'),
+  action text not null check (action ~ '^[a-z0-9_]+(\.[a-z0-9_]+)+$'),
   table_name text not null,
   row_id uuid not null,
   before jsonb,
@@ -47,8 +47,9 @@ declare
 begin
   insert into audit.log (business_id, actor_user_id, action, table_name, row_id, before, after)
   values (
-    -- A business row is its own business.
-    coalesce((changed ->> 'business_id')::uuid, (changed ->> 'id')::uuid),
+    -- A business row is its own business. Any other table must have business_id, or this fails.
+    case when (tg_table_schema, tg_table_name) = ('identity', 'businesses')
+      then (changed ->> 'id')::uuid else (changed ->> 'business_id')::uuid end,
     platform.current_user_id(),
     format('%s.%s.%s', tg_table_schema, tg_table_name, lower(tg_op)),
     format('%s.%s', tg_table_schema, tg_table_name),
@@ -81,6 +82,7 @@ $$;
 revoke execute on all functions in schema audit from public;
 alter default privileges in schema audit revoke execute on functions from public;
 grant usage on schema audit to service_role;
+revoke execute on function audit.record(uuid, uuid, text, text, uuid, jsonb, jsonb, text) from anon, authenticated;
 grant execute on function audit.record(uuid, uuid, text, text, uuid, jsonb, jsonb, text) to service_role;
 
 create trigger audit after insert or update or delete on identity.businesses

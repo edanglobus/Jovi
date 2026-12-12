@@ -10,6 +10,7 @@ business tables).
 
 - [ ] Given the audit schema, when it is listed, then it has the table log with business, who, action, table, row, before, after, device and time
 - [ ] Given any table with a business_id column, when its triggers are checked, then it has the audit trigger
+- [ ] Given any table with the audit trigger, when its columns are checked, then it has a uuid id
 - [ ] Given a token for a user, when a membership is updated, then the log holds a row with the business, the user, the action, the before row and the after row
 - [ ] Given a business row, when it is inserted, then the log holds a row for that business with no before row
 - [ ] Given a row, when it is deleted, then the log holds its before row and no after row
@@ -19,6 +20,7 @@ business tables).
 
 - [ ] Given a log row, when anyone updates it, then the database refuses, even the table owner
 - [ ] Given a log row, when anyone deletes it, then the database refuses, even the table owner
+- [ ] Given a log row, when anyone updates or deletes it, then the database refuses, even the table owner (a grant given by mistake)
 - [ ] Given the log, when anyone truncates it, then the database refuses
 - [ ] Given the service role, when it updates or deletes a log row, then it is denied
 
@@ -36,6 +38,8 @@ business tables).
 ## Permissions
 
 - [ ] Given a signed-in user of business A, when they read the log, then they are denied
+- [ ] Given a signed-in user, when they insert into the log directly, then they are denied
+- [ ] Given the anon role, when it calls record(), then it is denied
 - [ ] Given the anon role, when it reads the log, then it is denied
 - [ ] Given a signed-in user, when they call record(), then they are denied
 
@@ -46,4 +50,14 @@ business tables).
 - Activity screen and who may read the log (later, with that screen)
 - Audit rows for amount change, cancel and period close: they come from the triggers on the jobs,
   ledger and settlement tables (B16, B17, B18), checked by the trigger test above
+- Which columns are kept: rows are stored whole today (a business phone too). Before the trigger
+  goes on customer and job tables, decide what personal data the log may keep (issue #21)
+- `device` on trigger rows (only `record()` takes one). The API can pass it in a session setting
+  when it gets its DB client (B07)
+- `record()` is granted to `service_role` only. The API's limited DB role (rls standard) gets the
+  grant when it is created with the DB client (B07)
+- `identity.users` has no `business_id`, so phone or name changes get no trigger row. The API
+  records them with `record()` when it changes them
+- Truncate of a business table writes no audit row; only CI migrations could run one
+- The owner can still drop or disable the triggers in a migration; only CI runs migrations
 - Partitions by month and cold storage (above 1,000 businesses, 8.4)
