@@ -16,7 +16,7 @@ because `phone.ts` does not exist.
 `packages/shared/src/phone.ts`:
 
 - `type E164Phone`: branded string
-- `toE164(input)`: `Result<E164Phone, "phone_invalid">`
+- `toE164(input)`: `Result<E164Phone, PhoneError>`, where `PhoneError` is `"phone_invalid"`
 - `e164PhoneSchema`: zod string that transforms to `E164Phone`
 
 Export them from `src/index.ts`.

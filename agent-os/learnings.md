@@ -6,6 +6,8 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-12 [agents] The session proxy refuses `POST repos/.../merges` (sync develop into pre-develop).
+  When develop only has an empty merge commit, leave it: merging the promotion PR levels them
 - 2026-12-12 [git] commitlint `subject-case` fails on upper case like `[B01]` in commit and PR
   titles. Write backlog ids lower case (`[b01]`)
 - 2026-12-12 [infra] GCS buckets can't have both object versioning and a retention policy. Backups

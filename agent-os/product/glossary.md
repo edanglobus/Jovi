@@ -7,6 +7,7 @@ first. Source of truth for behavior: `reference/product-spec.md`.
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
 | Business          | A service company using Jovi (first: locksmiths). Every row belongs to one                                                                  | `business`, `businessId`                       |
 | User              | One person with a phone and name. Not tied to a business                                                                                    | `user`, `userId`                               |
+| Phone             | Always stored as E.164, like `+15551234567`. A number without `+` is read as US                                                             | `E164Phone`, `toE164`, `e164PhoneSchema`       |
 | Membership        | A user's role in one business, with split percent and active flag. A tech can have several                                                  | `membership`                                   |
 | Owner             | Runs the business. Full access                                                                                                              | role `owner`                                   |
 | Partner           | Second owner-like role (V1), no tech or settings management                                                                                 | role `partner`                                 |
