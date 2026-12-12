@@ -1,0 +1,9 @@
+# Components
+
+- Before a new component, check `@jovi/ui` and the Figma library. Most screens need none
+- A component lives in `packages/ui` if two features use it, or it exists in the Figma library
+- Feature-only components stay in `features/<f>/components/`
+- Props are small and typed. Variants as a union prop (`variant: "primary" | "ghost"`), like Figma
+- Components show data, they don't fetch it. Data comes from the feature's hooks
+- Each `@jovi/ui` component: one file, one export, named like Figma, a11y label support
+- Change a shared component carefully: check every screen that uses it

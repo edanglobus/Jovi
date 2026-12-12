@@ -1,0 +1,65 @@
+# Everything one environment needs. The same code runs for dev, staging and prod;
+# only envs/<env>.tfvars differs, so environments cannot drift apart.
+
+locals {
+  # Secret containers. Values are added by hand once (infra/README.md), never in code.
+  secret_names = [
+    "database-url",        # pooled (Supavisor, transaction mode) for the API
+    "database-url-direct", # direct, for pg_dump and migrations
+    "sentry-dsn",
+    "supabase-service-role-key",
+    "twilio-auth-token",
+  ]
+}
+
+module "secrets" {
+  source = "../modules/secrets"
+
+  project_id = var.project_id
+  names      = local.secret_names
+}
+
+module "supabase" {
+  source = "../modules/supabase-project"
+
+  organization_id = var.supabase_organization_id
+  name            = "jovi-${var.environment}"
+  instance_size   = var.supabase_instance_size
+  site_url        = var.site_url
+  gcp_project_id  = var.project_id
+}
+
+module "api" {
+  source = "../modules/api-service"
+
+  project_id          = var.project_id
+  region              = var.region
+  environment         = var.environment
+  github_wif_pool     = var.github_wif_pool
+  deploy_branch       = var.branch
+  min_instances       = var.api.min_instances
+  max_instances       = var.api.max_instances
+  deletion_protection = var.api.deletion_protection
+
+  env = {
+    NODE_ENV       = "production"
+    APP_ENV        = var.environment
+    LOG_LEVEL      = var.api.log_level
+    GCP_PROJECT_ID = var.project_id
+    SMS_PROVIDER   = var.api.sms_provider
+    SUPABASE_URL   = module.supabase.api_url
+  }
+
+  secret_env = { for env_name, secret in var.api.secret_env : env_name => module.secrets.ids[secret] }
+}
+
+module "backup" {
+  source = "../modules/backup"
+
+  project_id          = var.project_id
+  job_region          = var.region
+  database_url_secret = module.secrets.ids["database-url-direct"]
+  lock_retention      = var.backup.lock_retention
+  backup_image        = var.backup.image
+  deletion_protection = var.environment == "prod"
+}

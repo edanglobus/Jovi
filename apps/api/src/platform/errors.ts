@@ -1,0 +1,76 @@
+// Errors the API throws on purpose. Each has a kind (sets the HTTP status) and a code
+// (tells the app what happened). See agent-os/standards/global/errors.md.
+
+export type ErrorKind =
+  | "validation"
+  | "unauthorized"
+  | "forbidden"
+  | "not_found"
+  | "conflict"
+  | "rate_limited"
+  | "unavailable"
+  | "internal";
+
+export const HTTP_STATUS: Record<ErrorKind, 400 | 401 | 403 | 404 | 409 | 429 | 503 | 500> = {
+  validation: 400,
+  unauthorized: 401,
+  forbidden: 403,
+  not_found: 404,
+  conflict: 409,
+  rate_limited: 429,
+  unavailable: 503,
+  internal: 500,
+};
+
+export interface ErrorDetail {
+  path: string;
+  message: string;
+}
+
+interface AppErrorInput {
+  kind: ErrorKind;
+  code: string;
+  message: string;
+  details?: ErrorDetail[];
+  cause?: unknown;
+}
+
+export class AppError extends Error {
+  override readonly name = "AppError";
+  readonly kind: ErrorKind;
+  readonly code: string;
+  readonly details: ErrorDetail[] | undefined;
+
+  constructor({ kind, code, message, details, cause }: AppErrorInput) {
+    super(message, { cause });
+    this.kind = kind;
+    this.code = code;
+    this.details = details;
+  }
+
+  get status() {
+    return HTTP_STATUS[this.kind];
+  }
+
+  /** 4xx errors are the caller's fault and safe to show. 5xx messages stay hidden. */
+  get isExpected() {
+    return this.status < 500;
+  }
+}
+
+/** Short helpers so call sites read like sentences: throw notFound("job_not_found", "...") */
+export const notFound = (code: string, message: string) =>
+  new AppError({ kind: "not_found", code, message });
+export const forbidden = (code: string, message: string) =>
+  new AppError({ kind: "forbidden", code, message });
+export const conflict = (code: string, message: string) =>
+  new AppError({ kind: "conflict", code, message });
+export const unauthorized = (message = "Sign in again") =>
+  new AppError({ kind: "unauthorized", code: "unauthorized", message });
+export const validationFailed = (details: ErrorDetail[]) =>
+  new AppError({
+    kind: "validation",
+    code: "validation_failed",
+    message: "Check the fields",
+    details,
+  });

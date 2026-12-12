@@ -1,0 +1,35 @@
+# Tech Stack
+
+## App (owner + technician, phone and web)
+
+- Expo SDK 58, React Native 0.88, React 19, Expo Router (file routes in `apps/mobile/src/app`)
+- TanStack Query for server data
+- Design tokens and components in `packages/ui`, named like the Figma library
+
+## API
+
+- TypeScript modular monolith on Hono (`apps/api`), Node 22
+- zod for every input and for the shared API contract (`packages/shared`)
+- Events with an outbox table, job queue on Postgres (pg-boss) when needed
+- Ports and adapters for every vendor (SMS, push, WhatsApp, maps, payments, LLM)
+
+## Data
+
+- Supabase: Postgres, Auth (phone + SMS code), Realtime, Storage
+- Row Level Security on every table, keyed by `business_id`
+- SQL migrations in `supabase/migrations`, applied only through CI (that CI job is not built yet)
+
+## Vendors (behind adapters)
+
+- Twilio SMS, Expo Push, Google Places. Later: Meta WhatsApp Cloud API, Stripe, Claude
+
+## Infra and tooling
+
+- Docker image of the API on Google Cloud Run (us-east1). GitHub Actions with Workload Identity
+  Federation, Artifact Registry, Secret Manager. EAS Build and EAS Update for the app
+- pnpm workspaces + Turborepo, Biome (format + lint), dependency-cruiser (module boundaries),
+  Vitest, Lefthook + commitlint (Conventional Commits), gitleaks, Dependabot
+- Sentry for errors, structured JSON logs
+- Terraform 1.17 for every cloud resource, one stack for dev, staging, prod (`infra/`)
+
+DevOps plan: `reference/infrastructure.md`.

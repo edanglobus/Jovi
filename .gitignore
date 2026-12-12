@@ -22,3 +22,19 @@ apps/mobile/android/
 # Local agent settings
 .claude/settings.local.json
 CLAUDE.local.md
+
+# Terraform: state and real tfvars never go in git
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+plan.txt
+changes.txt
+apply.txt
+infra/terraform/bootstrap/terraform.tfvars
+
+# Storybook and Playwright output
+storybook-static/
+test-results/
+playwright-report/

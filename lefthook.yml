@@ -1,0 +1,67 @@
+# Git hooks for people and agents. Never skip with --no-verify.
+# Standard: agent-os/standards/git/hooks.md
+
+# doublestar: "**/x" also matches x at the root (the default matcher needs a folder first).
+glob_matcher: doublestar
+
+pre-commit:
+  parallel: true
+  commands:
+    branch-name:
+      run: node scripts/check-branch.mjs
+    no-commit-to-main-or-develop:
+      run: >-
+        b="$(git branch --show-current)";
+        test "$b" != "main" && test "$b" != "develop"
+        || (echo "Do not commit on $b. Create a branch from develop first" && exit 1)
+    format-and-lint:
+      glob: "**/*.{ts,tsx,js,mjs,cjs,json,jsonc,css}"
+      run: pnpm exec biome check --write --no-errors-on-unmatched {staged_files}
+      stage_fixed: true
+    secrets:
+      run: sh scripts/check-staged-secrets.sh
+    no-env-files:
+      glob: "**/.env*"
+      exclude: "**/.env.example"
+      run: echo "Do not commit .env files" && exit 1
+    lockfile-in-sync:
+      glob: "**/package.json"
+      run: >-
+        pnpm install --frozen-lockfile --lockfile-only >/dev/null
+        || (echo "Lockfile is out of date. Run pnpm install and stage pnpm-lock.yaml" && exit 1)
+    folder-structure:
+      run: node scripts/check-structure.mjs
+    boundaries:
+      glob: "{apps,packages}/**/*.{ts,tsx}"
+      run: pnpm boundaries
+    typecheck:
+      glob: "{apps,packages}/**/*.{ts,tsx}"
+      run: pnpm exec turbo run typecheck --affected
+      env:
+        TURBO_TELEMETRY_DISABLED: "1"
+        TURBO_SCM_BASE: origin/develop
+
+commit-msg:
+  commands:
+    conventional-commit:
+      run: pnpm exec commitlint --edit {1}
+
+pre-push:
+  commands:
+    branch-name:
+      run: node scripts/check-branch.mjs
+    verify-changed:
+      run: pnpm verify:changed
+      env:
+        TURBO_TELEMETRY_DISABLED: "1"
+        TURBO_SCM_BASE: origin/develop
+
+post-merge:
+  commands:
+    install:
+      run: sh scripts/install-if-lockfile-changed.sh
+
+post-checkout:
+  commands:
+    install:
+      run: sh scripts/install-if-lockfile-changed.sh {1} {2}
