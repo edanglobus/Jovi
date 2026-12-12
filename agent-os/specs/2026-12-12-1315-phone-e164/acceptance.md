@@ -18,7 +18,8 @@ Source: `reference/v0-acceptance.md` F1 and `reference/product-spec.md` F1.
 - [x] Given a number without "+" that is not 10 digits or 11 digits starting with 1, when it is normalized, then it fails with `phone_invalid`
 - [x] Given a US number whose area code starts with 0 or 1, when it is normalized, then it fails with `phone_invalid`
 - [x] Given a "+" number with fewer than 8 or more than 15 digits, or starting with 0, when it is normalized, then it fails with `phone_invalid`
-- [x] Given "+" with brackets like "+(555) 123-4567", when it is normalized, then it fails with `phone_invalid`
+- [x] Given a bracket right after "+" like "+(555) 123-4567", when it is normalized, then it fails with `phone_invalid`
+- [x] Given "+1 (555) 123-4567" pasted from contacts, when it is normalized, then it is "+15551234567"
 
 ## API schema
 

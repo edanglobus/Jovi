@@ -15,8 +15,9 @@ become the same customer (V0 acceptance F1).
   example "(555) 123-4567" has an exchange starting with 1. A library is a later swap behind the
   same function if more countries come
 - A number that starts with `+` is taken as already international: digits only, 8 to 15, first
-  digit not 0. `+1` numbers also pass the US rules. Brackets are not allowed after `+`:
-  "+(555) 123-4567" is most likely a US typo, and guessing would store a wrong phone (AI review)
+  digit not 0. `+1` numbers also pass the US rules. A bracket right after `+` fails:
+  "+(555) 123-4567" is most likely a US typo, and guessing would store a wrong phone. "+1 (555)
+  123-4567", as contacts apps paste it, passes (AI review)
 - Spaces, dashes, dots and parentheses are ignored. Anything else (letters, `#`, `x`) fails. Input
   made only of separators, like "()", is `phone_invalid`, not missing
 - Returns `Result<PhoneE164, PhoneError>` with codes `phone_missing` and `phone_invalid`
