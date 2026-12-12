@@ -21,6 +21,11 @@ output "ci_service_accounts" {
   } }
 }
 
+output "api_deployer_service_accounts" {
+  description = "Set as GitHub variables API_DEPLOYER_SA_<env>."
+  value       = { for env, sa in google_service_account.api_deployer : env => sa.email }
+}
+
 output "image_repository" {
   description = "Set as GitHub variable IMAGE_REPOSITORY (shared by all environments)."
   value       = "${var.region}-docker.pkg.dev/${local.wif_project}/${google_artifact_registry_repository.api_images.repository_id}"

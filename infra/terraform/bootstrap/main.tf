@@ -321,6 +321,28 @@ resource "google_service_account_iam_member" "image_builder_wif" {
   member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.image_build/refs/heads/${each.value}"
 }
 
+# Deploys the API in its environment (rights in that project come from the stack). Made here
+# so it can read the shared registry: gcloud run deploy checks the image as the caller too.
+resource "google_service_account" "api_deployer" {
+  for_each = var.environments
+
+  project      = each.value.project_id
+  account_id   = "api-deployer"
+  display_name = "API deployer (CI, ${each.key})"
+
+  depends_on = [google_project_service.env]
+}
+
+resource "google_artifact_registry_repository_iam_member" "api_deployer" {
+  for_each = var.environments
+
+  project    = local.wif_project
+  location   = var.region
+  repository = google_artifact_registry_repository.api_images.name
+  role       = "roles/artifactregistry.reader"
+  member     = google_service_account.api_deployer[each.key].member
+}
+
 data "google_project" "env" {
   for_each = var.environments
 

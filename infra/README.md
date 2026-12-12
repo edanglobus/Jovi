@@ -79,7 +79,7 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    - Variables: `GCP_WIF_PROVIDER`, `TF_PLAN_SA_dev|staging|prod`, `TF_APPLY_SA_dev|staging|prod`
      (from the bootstrap output), then `TF_ENABLED=true`
    - Deploy variables: `IMAGE_REPOSITORY` and `IMAGE_BUILDER_SA` (bootstrap output),
-     `API_DEPLOYER_SA_dev|staging|prod` (stack output `api_deployer_email`),
+     `API_DEPLOYER_SA_dev|staging|prod` (bootstrap output `api_deployer_service_accounts`),
      `GCP_PROJECT_dev|staging|prod`, then `DEPLOY_ENABLED=true` after the first apply
    - Environments (Settings > Environments), each with a deployment branch rule:
      `dev` and `dev-plan` only `develop`; `staging`, `staging-plan`, `prod`, `prod-plan` only

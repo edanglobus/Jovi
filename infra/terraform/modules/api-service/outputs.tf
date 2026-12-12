@@ -10,7 +10,7 @@ output "service_name" {
 
 output "deployer_email" {
   description = "Service account CI impersonates to deploy (GitHub variable API_DEPLOYER_SA)."
-  value       = google_service_account.deployer.email
+  value       = data.google_service_account.deployer.email
 }
 
 output "runtime_email" {

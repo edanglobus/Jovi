@@ -7,10 +7,11 @@ resource "google_service_account" "runtime" {
   display_name = "API runtime (Cloud Run)"
 }
 
-resource "google_service_account" "deployer" {
-  project      = var.project_id
-  account_id   = "api-deployer"
-  display_name = "API deployer (CI)"
+# Made in bootstrap, because it also needs read access to the shared image registry, which
+# lives in another project (ADR 0009). Everything it may do in this project is granted here.
+data "google_service_account" "deployer" {
+  project    = var.project_id
+  account_id = "api-deployer"
 }
 
 resource "google_project_iam_member" "runtime" {
@@ -133,19 +134,19 @@ resource "google_cloud_run_v2_service_iam_member" "deployer" {
   location = var.region
   name     = google_cloud_run_v2_service.api.name
   role     = "roles/run.developer"
-  member   = google_service_account.deployer.member
+  member   = "serviceAccount:${data.google_service_account.deployer.email}"
 }
 
 # Deploying a revision means acting as the runtime identity.
 resource "google_service_account_iam_member" "deployer_acts_as_runtime" {
   service_account_id = google_service_account.runtime.name
   role               = "roles/iam.serviceAccountUser"
-  member             = google_service_account.deployer.member
+  member             = "serviceAccount:${data.google_service_account.deployer.email}"
 }
 
 # Only a job in the GitHub environment of the same name, from that environment's branch.
 resource "google_service_account_iam_member" "deployer_wif" {
-  service_account_id = google_service_account.deployer.name
+  service_account_id = data.google_service_account.deployer.name
   role               = "roles/iam.workloadIdentityUser"
   member             = "principalSet://iam.googleapis.com/${var.github_wif_pool}/attribute.env_ref/${var.environment}:refs/heads/${var.deploy_branch}"
 }
