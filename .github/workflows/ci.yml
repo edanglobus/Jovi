@@ -37,6 +37,8 @@ jobs:
         run: pnpm typecheck
       - name: Tests with coverage floor
         run: pnpm test
+      - name: Repo script tests (deploy plan, workflow rules)
+        run: pnpm test:scripts
       - name: Build
         run: pnpm build
 

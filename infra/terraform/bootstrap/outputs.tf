@@ -20,3 +20,13 @@ output "ci_service_accounts" {
     plan  = google_service_account.tf_plan[env].email
   } }
 }
+
+output "image_repository" {
+  description = "Set as GitHub variable IMAGE_REPOSITORY (shared by all environments)."
+  value       = "${var.region}-docker.pkg.dev/${local.wif_project}/${google_artifact_registry_repository.api_images.repository_id}"
+}
+
+output "image_builder_service_account" {
+  description = "Set as GitHub variable IMAGE_BUILDER_SA."
+  value       = google_service_account.image_builder.email
+}

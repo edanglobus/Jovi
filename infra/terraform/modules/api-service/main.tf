@@ -1,29 +1,5 @@
-# The API: one Docker image on Cloud Run, its registry, its runtime identity and the
-# identity CI uses to ship new images. Terraform owns the config; CI only swaps the image.
-
-resource "google_artifact_registry_repository" "images" {
-  project       = var.project_id
-  location      = var.region
-  repository_id = "jovi"
-  format        = "DOCKER"
-  labels        = var.labels
-
-  cleanup_policies {
-    id     = "keep-recent"
-    action = "KEEP"
-    most_recent_versions {
-      keep_count = 20
-    }
-  }
-
-  cleanup_policies {
-    id     = "delete-old"
-    action = "DELETE"
-    condition {
-      older_than = "2592000s" # 30 days
-    }
-  }
-}
+# The API on Cloud Run, its runtime identity and the identity CI deploys with. Terraform owns
+# the config; CI only swaps the image, which comes from the shared registry (bootstrap, ADR 0009).
 
 resource "google_service_account" "runtime" {
   project      = var.project_id
@@ -150,14 +126,6 @@ resource "google_cloud_run_v2_service_iam_member" "public" {
   name     = google_cloud_run_v2_service.api.name
   role     = "roles/run.invoker"
   member   = "allUsers"
-}
-
-resource "google_artifact_registry_repository_iam_member" "deployer" {
-  project    = var.project_id
-  location   = var.region
-  repository = google_artifact_registry_repository.images.name
-  role       = "roles/artifactregistry.writer"
-  member     = google_service_account.deployer.member
 }
 
 resource "google_cloud_run_v2_service_iam_member" "deployer" {

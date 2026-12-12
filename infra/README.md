@@ -5,9 +5,10 @@ Plan and costs: `agent-os/product/reference/infrastructure.md`. Why: `agent-os/d
 
 ```
 infra/terraform/
-  bootstrap/   one-time, run by a person: projects, APIs, budgets, state buckets, GitHub OIDC, CI identities
+  bootstrap/   one-time, run by a person: projects, APIs, budgets, state buckets, GitHub OIDC, CI identities,
+               the shared API image registry
   stack/       everything one environment needs (same code for dev, staging, prod)
-  modules/     api-service (Cloud Run + Artifact Registry + deployer), secrets, backup, supabase-project
+  modules/     api-service (Cloud Run + deployer), secrets, backup, supabase-project
   envs/        <env>.tfvars (non-secret values) and <env>.gcs.tfbackend (where state lives)
 ```
 
@@ -16,7 +17,7 @@ infra/terraform/
 | Piece                   | Resource                                                                  |
 | ----------------------- | ------------------------------------------------------------------------- |
 | API                     | Cloud Run `jovi-api` (us-east1, scale to zero, max instances capped)      |
-| Images                  | Artifact Registry `jovi` (keeps 20 newest, deletes older than 30 days)    |
+| Images                  | One shared registry `jovi-api` in the prod project (see Deploy below)     |
 | Secrets                 | Secret Manager containers; values added by a person, never in code        |
 | Database, auth, storage | Supabase project `jovi-<env>` (us-east-1), phone login settings           |
 | Backups                 | Retention-locked GCS bucket in us-central1, create-only writer, job later |
@@ -32,6 +33,20 @@ infra/terraform/
   if the changes differ. Plan output is never printed in full (it can hold secrets).
 - The API image is deployed by CI with `gcloud run deploy --image`; Terraform ignores only the
   image tag and owns all other settings.
+
+## Deploy (API image): build once, promote
+
+Workflow `deploy.yml`, why in `agent-os/decisions/0009-build-once-promote.md`.
+
+- Merge into `develop`: job `image` looks for `code-<git tree hash>` in the shared registry. If
+  this code was never built, it builds, smoke tests `/health` and pushes. Then dev deploys it
+- Merge `develop` into `main` (merge commit, same code, same tree): no build. The **same image by
+  digest** goes to staging, then to prod after your approval on the `prod` environment. Prod
+  images get a `release-<sha>` tag and are kept; others expire after 90 days
+- A hotfix whose code was never built is built once on `main`, then goes the same way
+- Rollback: Actions > Deploy > Run workflow, on `main` (or `develop` for dev), pick the
+  environment and give an older commit sha. It reuses that image and never builds
+- Environments differ only in Terraform config and Secret Manager, never in the image
 
 ## First-time setup (once, about 30 minutes)
 
@@ -57,9 +72,13 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
 3. **GitHub settings** (Settings > Secrets and variables > Actions):
    - Variables: `GCP_WIF_PROVIDER`, `TF_PLAN_SA_dev|staging|prod`, `TF_APPLY_SA_dev|staging|prod`
      (from the bootstrap output), then `TF_ENABLED=true`
+   - Deploy variables: `IMAGE_REPOSITORY` and `IMAGE_BUILDER_SA` (bootstrap output),
+     `API_DEPLOYER_SA_dev|staging|prod` (stack output `api_deployer_email`),
+     `GCP_PROJECT_dev|staging|prod`, then `DEPLOY_ENABLED=true` after the first apply
    - Environments (Settings > Environments), each with a deployment branch rule:
      `dev` and `dev-plan` only `develop`; `staging`, `staging-plan`, `prod`, `prod-plan` only
-     `main`. On `prod` add yourself as required reviewer. Cloud identities trust only this
+     `main`; `build` both `develop` and `main` (it may push images). On `prod` add yourself as
+     required reviewer. Cloud identities trust only this
      environment + branch pair, so a different branch can't get them
    - Secret `SUPABASE_ACCESS_TOKEN` in **each environment** (not the repo), and the repo secret
      `SUPABASE_ACCESS_TOKEN_DEV` for PR plans. A Supabase token reaches every project in its
@@ -90,7 +109,6 @@ After a provider upgrade run, in both folders,
 ## Not yet in code (next steps)
 
 - Backup job image (pg_dump + upload) and nightly photo sync; then set `backup.image`
-- API deploy workflow (build, push to Artifact Registry, `gcloud run deploy`)
 - Custom domain and Cloudflare DNS, Sentry project, Twilio number (A2P 10DLC), EAS projects
 - Migrations CI (apply `supabase/migrations` to each env); until then no real DB gets migrations
 - Backups in a separate GCP project, so losing a project can't take its backups with it

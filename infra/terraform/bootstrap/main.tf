@@ -25,7 +25,6 @@ locals {
 
   # Apply identity: can change anything Terraform owns in its project. Nothing else.
   apply_roles = [
-    "roles/artifactregistry.admin",
     "roles/cloudscheduler.admin",
     "roles/iam.serviceAccountAdmin",
     "roles/iam.serviceAccountUser",
@@ -245,4 +244,96 @@ resource "google_service_account_iam_member" "tf_plan_pr_wif" {
   service_account_id = google_service_account.tf_plan["dev"].name
   role               = "roles/iam.workloadIdentityUser"
   member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.pr_plan/yes"
+}
+
+# ---- API images: built once, promoted dev -> staging -> prod (decisions/0009) ----
+# One registry for all environments, in the prod project like the GitHub trust, so prod never
+# depends on a lower environment's project.
+
+resource "google_artifact_registry_repository" "api_images" {
+  project       = local.wif_project
+  location      = var.region
+  repository_id = "jovi-api"
+  format        = "DOCKER"
+  description   = "API images, tagged code-<git tree>. Built once, deployed to every environment."
+
+  # A tag always means the same image, so "the image for this code" can't change under us.
+  docker_config {
+    immutable_tags = true
+  }
+
+  # Images that reached prod stay for rollbacks; the rest expire.
+  cleanup_policies {
+    id     = "keep-released"
+    action = "KEEP"
+    condition {
+      tag_state    = "TAGGED"
+      tag_prefixes = ["release-"]
+    }
+  }
+
+  cleanup_policies {
+    id     = "keep-recent"
+    action = "KEEP"
+    most_recent_versions {
+      keep_count = 30
+    }
+  }
+
+  cleanup_policies {
+    id     = "delete-old"
+    action = "DELETE"
+    condition {
+      older_than = "7776000s" # 90 days
+    }
+  }
+
+  depends_on = [google_project_service.env]
+}
+
+# The only identity that may push images. Deployers only deploy.
+resource "google_service_account" "image_builder" {
+  project      = local.wif_project
+  account_id   = "image-builder"
+  display_name = "API image builder (CI)"
+
+  depends_on = [google_project_service.env]
+}
+
+resource "google_artifact_registry_repository_iam_member" "image_builder" {
+  project    = local.wif_project
+  location   = var.region
+  repository = google_artifact_registry_repository.api_images.name
+  role       = "roles/artifactregistry.writer"
+  member     = google_service_account.image_builder.member
+}
+
+# Only a job in GitHub environment "build" from an environment branch (develop or main).
+resource "google_service_account_iam_member" "image_builder_wif" {
+  for_each = toset(distinct([for env in var.environments : env.branch]))
+
+  service_account_id = google_service_account.image_builder.name
+  role               = "roles/iam.workloadIdentityUser"
+  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.env_ref/build:refs/heads/${each.value}"
+}
+
+data "google_project" "env" {
+  for_each = var.environments
+
+  project_id = each.value.project_id
+
+  depends_on = [google_project.env]
+}
+
+# Cloud Run pulls images as its service agent in each environment's project.
+resource "google_artifact_registry_repository_iam_member" "cloud_run_pull" {
+  for_each = var.environments
+
+  project    = local.wif_project
+  location   = var.region
+  repository = google_artifact_registry_repository.api_images.name
+  role       = "roles/artifactregistry.reader"
+  member     = "serviceAccount:service-${data.google_project.env[each.key].number}@serverless-robot-prod.iam.gserviceaccount.com"
+
+  depends_on = [google_project_service.env]
 }
