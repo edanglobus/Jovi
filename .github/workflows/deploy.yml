@@ -23,8 +23,9 @@ on:
 permissions:
   contents: read
 
-# No run-level concurrency: a run waiting days for the prod reviewer must not block or cancel
-# later runs. Jobs lock per environment (deploy-env.yml).
+# No run-level concurrency, so a run waiting for the prod reviewer never holds back dev or
+# staging. Jobs lock per environment (deploy-env.yml): a newer prod deploy replaces an older one
+# still waiting for approval, so you approve only the newest code.
 
 env:
   REGION: us-east1
