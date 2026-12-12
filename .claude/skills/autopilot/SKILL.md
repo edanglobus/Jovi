@@ -19,11 +19,10 @@ Edan is not watching. Flow and merge rules: `agent-os/decisions/0008-autopilot-p
 
 ## 2. Keep branches in sync
 
-- `develop` has commits `pre-develop` lacks (Edan merged or worked there): merge them in with
-  `gh api -X POST repos/edanglobus/jovi/merges -f base=pre-develop -f head=develop`. On a conflict,
-  fix it on a `chore/sync-develop-<date>` branch and PR it into `pre-develop`. If the merges API
-  is refused (403 from the proxy), use that branch and PR too. Skip it when develop is ahead only
-  with no file changes (`git diff --quiet origin/pre-develop...origin/develop` passes)
+- `develop` has file changes `pre-develop` lacks (`git diff --quiet origin/pre-develop...origin/develop`
+  fails): merge `origin/develop` into a `chore/sync-develop-<date>` branch cut from `pre-develop`,
+  fix any conflict, and PR it into `pre-develop`. The merges API is refused by the proxy (403).
+  No file changes (only merge commits): skip
 - `pre-develop` is ahead of `develop` and no promotion PR is open: open one, head `pre-develop`,
   base `develop`, title `chore(release): promote pre-develop <yyyy-mm-dd>`, label `autopilot`,
   body = list of merged items and their PRs. Assign and request review from `edanglobus`.
