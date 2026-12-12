@@ -2,6 +2,7 @@
 
 Feature ids match `reference/product-spec.md`. Each feature gets its own folder in
 `agent-os/specs/` before any code is written. V0 acceptance lines: `reference/v0-acceptance.md`.
+Build order with dependencies: `backlog.md` (used by the `autopilot` skill).
 
 ## V0: Pilot (one business, internal features, no external integrations except customer SMS)
 

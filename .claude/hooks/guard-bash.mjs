@@ -7,13 +7,13 @@ const cmd = input.tool_input?.command ?? "";
 // Quoted text (commit messages, echo) must not trip flag rules.
 const bare = cmd.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, '""');
 const branch = sh("git branch --show-current");
-const PROTECTED = ["main", "master", "develop"];
+const PROTECTED = ["main", "master", "develop", "pre-develop"];
 
 const rules = [
   [
     bare,
-    /git\s+push\b.*(\s|:|\+)(refs\/heads\/)?(main|master|develop)(\s|$)/,
-    "Do not push to main or develop. Push your branch, open a PR.",
+    /git\s+push\b.*(\s|:|\+)(refs\/heads\/)?(main|master|develop|pre-develop)(\s|$)/,
+    "Do not push to main, develop or pre-develop. Push your branch, open a PR.",
   ],
   [
     bare,
