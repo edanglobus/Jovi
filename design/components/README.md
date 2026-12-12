@@ -1,0 +1,24 @@
+# Components (design system)
+
+Source page: “Components · Jovi design system”. Images are 1x overviews; read the node
+with the Figma MCP for exact values. Code names in `packages/ui` match these names.
+
+| Section                                                      | Components                                                                                | Figma                                                                                    |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| [00 How to use](00-how-to-use.png)                           | -                                                                                         | [node 41:301](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=41-301)   |
+| [01 Color](01-color.png)                                     | -                                                                                         | [node 41:309](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=41-309)   |
+| [02 Type](02-type.png)                                       | -                                                                                         | [node 41:363](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=41-363)   |
+| [03 Spacing & radius](03-spacing-and-radius.png)             | -                                                                                         | [node 41:388](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=41-388)   |
+| [04 Icons](04-icons.png)                                     | 49 icons (Icon/*)                                                                         | [node 41:415](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=41-415)   |
+| [05 Buttons](05-buttons.png)                                 | Button                                                                                    | [node 42:270](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=42-270)   |
+| [06 Icon buttons](06-icon-buttons.png)                       | IconButton                                                                                | [node 42:418](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=42-418)   |
+| [07 Inputs & search](07-inputs-and-search.png)               | Input, SearchField                                                                        | [node 42:446](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=42-446)   |
+| [08 Chips, toggles, badges](08-chips-toggles-badges.png)     | Chip, Segmented, StatusBadge, Toggle                                                      | [node 42:488](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=42-488)   |
+| [09 Rows & cards](09-rows-and-cards.png)                     | Avatar, BarRow, Card, InsightCard, ListRow, SectionHeader, StatTile                       | [node 45:283](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=45-283)   |
+| [10 Navigation & feedback](10-navigation-and-feedback.png)   | BottomSheet, CommandBar, SheetHeader, SidebarItem, StepProgress, TabBar, Toast, TopBar    | [node 45:355](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=45-355)   |
+| [11 System bars](11-system-bars.png)                         | Home indicator, Status bar / Dark, Status bar / Light, v3/Button/Accent, v3/Button/Tinted | [node 61:698](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=61-698)   |
+| [12 Messages & overlays](12-messages-and-overlays.png)       | Banner, Dialog, EmptyState, Tooltip                                                       | [node 62:842](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=62-842)   |
+| [13 Patterns & conventions](13-patterns-and-conventions.png) | -                                                                                         | [node 62:943](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=62-943)   |
+| [14 Web](14-web.png)                                         | Drawer, PageHeader, TableRow, WebSidebar                                                  | [node 69:1961](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=69-1961) |
+| [15 Inventory](15-inventory.png)                             | ItemRow, LocationPicker, Stepper                                                          | [node 77:2446](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=77-2446) |
+| [16 Trade Packs & fields](16-trade-packs-and-fields.png)     | Field, PackTag, TradeCard                                                                 | [node 85:3039](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=85-3039) |

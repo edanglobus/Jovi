@@ -1,0 +1,63 @@
+# Automatic AI code review on every PR, by Claude, using our own standards.
+# Needs ONE repo secret: CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`, uses a Claude
+# Pro/Max plan) or ANTHROPIC_API_KEY (pay per use). With neither, the job is skipped.
+name: Claude review
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  id-token: write
+
+jobs:
+  review:
+    if: github.event.pull_request.draft == false && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HAS_CREDENTIAL: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '' }}
+    steps:
+      - name: Skip when no Claude credential is set
+        if: env.HAS_CREDENTIAL != 'true'
+        run: echo "::notice::Add CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY to turn on AI review."
+
+      - uses: actions/checkout@v7
+        if: env.HAS_CREDENTIAL == 'true'
+        with:
+          fetch-depth: 0
+
+      - uses: anthropics/claude-code-action@v1
+        if: env.HAS_CREDENTIAL == 'true'
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          use_sticky_comment: true
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+            BASE: ${{ github.event.pull_request.base.ref }}
+
+            You are Jovi's code reviewer. Follow .claude/agents/code-reviewer.md and the review
+            order in agent-os/standards/git/code-review.md. Read AGENTS.md first.
+            If the diff touches auth, RLS, permissions, money, webhooks or secrets, also apply
+            .claude/agents/security-reviewer.md.
+
+            - Get the diff with `gh pr diff ${{ github.event.pull_request.number }}`.
+            - Read the spec folder linked in the PR body (agent-os/specs/...), if any.
+            - Put each specific finding as an inline comment on the line, prefixed
+              blocker:, suggest:, nit: or question:, naming the standard it relies on.
+            - End with one summary comment: what the PR does, the blockers, and
+              "Ready to merge: yes/no". Short and plain. No praise.
+            - Do not edit files or push commits.
+          claude_args: |
+            --model claude-sonnet-5-5
+            --max-turns 30
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Read,Grep,Glob"

@@ -1,0 +1,92 @@
+# Builds design/ from Figma exports. Usage: python3 scripts/design-export.py <exports-dir> [design-dir]
+# <exports-dir> holds app.xml, web.xml, comp.xml (get_metadata of each page), sec-<node>.png
+# (each section at scale 2) and comp-1x.png (Components page at scale 1). See .claude/skills/design-sync.
+
+import json,re,os,xml.etree.ElementTree as ET
+from PIL import Image
+Image.MAX_IMAGE_PIXELS=None
+import sys
+SRC=sys.argv[1] if len(sys.argv)>1 else '.'
+REPO=os.path.abspath(sys.argv[2] if len(sys.argv)>2 else 'design')
+os.chdir(SRC)
+FILE='Zn91RbDfi7swH1Nbhb93Hk'
+def link(nid): return f"https://www.figma.com/design/{FILE}/Jovi?node-id={nid.replace(':','-')}"
+def slug(s):
+    s=s.lower().replace('&','and').replace('+',' ')
+    s=re.sub(r'\(v1\)|\(owner\)|\(v0 setup\)','',s)
+    return re.sub(r'[^a-z0-9]+','-',s).strip('-')
+FEATURES={ # section number -> spec features
+ '01':'F1','02':'F2, F3, F17','03':'F4, F6','04':'F7, F2','05':'F5','06':'F11','07':'F9 (Ask Jovi is V1)',
+ '08':'F10','09':'F15, F17, F18','10':'F12','11':'F14 (V1)','12':'F18, spec 8.5 Trade Packs',
+ 'W1':'F7, F9','W2':'F11','W3':'F1, F10','W4':'F5','W5':'F9, F12','W6':'F8','W7':'F18, spec 8.6','W8':'F12 import (V1)','W9':'later version','W10':'F14 (V1)'}
+def texts(node): return [t.attrib['name'] for t in node.iter('text')]
+manifest={'figmaFile':f'https://www.figma.com/design/{FILE}','exportedAt':__import__('datetime').date.today().isoformat(),'scale':2,'groups':[]}
+for kind,xmlf in [('app','app.xml'),('web','web.xml')]:
+    x=open(xmlf).read(); root=ET.fromstring(x[x.find('<'):x.rfind('>')+1])
+    for sec in root:
+        if sec.tag!='section': continue
+        sname=sec.attrib['name']; num=sname.split(' · ')[0].strip()
+        if 'Start here' in sname: continue
+        title=sname.split(' · ',1)[1]
+        folder=f"{kind}/{num.lower()}-{slug(title)}"
+        im=Image.open(f"sec-{sec.attrib['id'].replace(':','_')}.png")
+        kids=list(sec)
+        intro=[c.attrib['name'] for c in kids if c.tag=='text']
+        labels={}
+        for c in kids:
+            if c.tag=='frame' and c.attrib['name'].startswith('Label '):
+                t=texts(c); labels[c.attrib['name'][6:]]=t
+        screens=[]
+        os.makedirs(f"{REPO}/{folder}",exist_ok=True)
+        for c in kids:
+            a=c.attrib
+            if c.tag!='frame' or a['name'].startswith('Label '): continue
+            code,stitle=[p.strip() for p in a['name'].split('·',1)]
+            fx,fy,fw,fh=[float(a[k]) for k in ('x','y','width','height')]
+            box=tuple(int(round(v)) for v in ((fx+40)*2,(fy+40)*2,(fx+40+fw)*2,(fy+40+fh)*2))
+            fn=f"{code}-{slug(stitle)}.png"
+            im.crop(box).save(f"{REPO}/{folder}/{fn}",optimize=True)
+            lt=labels.get(code,[])
+            desc=[t for t in lt if t not in (code,)][1:] if lt else []
+            screens.append({'id':code,'title':stitle,'nodeId':a['id'],'figma':link(a['id']),'image':f"{folder}/{fn}",
+                            'size':[int(fw),int(fh)],'notes':' '.join(desc)})
+        g={'kind':kind,'id':num,'title':title,'folder':folder,'features':FEATURES.get(num,''),
+           'sectionNodeId':sec.attrib['id'],'figma':link(sec.attrib['id']),'summary':intro[1] if len(intro)>1 else '','screens':screens}
+        manifest['groups'].append(g)
+        md=[f"# {num} {title}\n",f"Spec: {g['features']} in `agent-os/product/reference/product-spec.md`.  ",
+            f"Figma section: {g['figma']}\n",g['summary']+"\n" if g['summary'] else '',
+            "| Screen | What it shows | Size | Figma |","| --- | --- | --- | --- |"]
+        for s in screens:
+            md.append(f"| [{s['id']} {s['title']}]({os.path.basename(s['image'])}) | {s['notes'].replace('|','/')} | {s['size'][0]}x{s['size'][1]} | [node {s['nodeId']}]({s['figma']}) |")
+        md.append("\nImages are 2x exports of the frames. For exact values (spacing, tokens, text) read the\nnode with the Figma MCP (`get_design_context`) before building.\n")
+        open(f"{REPO}/{folder}/README.md",'w').write('\n'.join(l for l in md if l is not None))
+# components: crop sections from 1x page
+x=open('comp.xml').read(); root=ET.fromstring(x[x.find('<'):x.rfind('>')+1])
+page=Image.open('comp-1x.png'); comps=[]
+os.makedirs(f"{REPO}/components",exist_ok=True)
+for sec in root:
+    a=sec.attrib
+    if sec.tag!='section' or a['name'].startswith('Archive'): continue
+    num,title=[p.strip() for p in a['name'].split('·',1)]
+    sx,sy,sw,sh=[float(a[k]) for k in ('x','y','width','height')]
+    fn=f"{num}-{slug(title)}.png"
+    page.crop((int(sx),int(sy),int(sx+sw),int(sy+sh))).save(f"{REPO}/components/{fn}",optimize=True)
+    names=set()
+    def walk(n):
+        for c in n:
+            if c.tag=='symbol':
+                names.add(n.attrib['name'] if '=' in c.attrib['name'] else c.attrib['name'])
+            else: walk(c)
+    walk(sec)
+    icons=sorted(n for n in names if n.startswith('Icon/'))
+    names=sorted(n for n in names if not n.startswith('Icon/'))+([f"{len(icons)} icons (Icon/*)"] if icons else [])
+    comps.append({'id':num,'title':title,'nodeId':a['id'],'figma':link(a['id']),'image':f"components/{fn}",'components':names})
+manifest['components']=comps
+json.dump(manifest,open(f"{REPO}/manifest.json",'w'),indent=2)
+md=["# Components (design system)\n","Source page: “Components · Jovi design system”. Images are 1x overviews; read the node",
+    "with the Figma MCP for exact values. Code names in `packages/ui` match these names.\n",
+    "| Section | Components | Figma |","| --- | --- | --- |"]
+for c in comps:
+    md.append(f"| [{c['id']} {c['title']}]({os.path.basename(c['image'])}) | {', '.join(c['components'][:30]) or '-'} | [node {c['nodeId']}]({c['figma']}) |")
+open(f"{REPO}/components/README.md",'w').write('\n'.join(md)+'\n')
+print(len(manifest['groups']), sum(len(g['screens']) for g in manifest['groups']), len(comps))

@@ -1,0 +1,71 @@
+---
+
+name: autopilot
+description: Use when a scheduled run starts or someone says "autopilot". Tends open autopilot PRs, then builds the next V0 backlog item end to end on pre-develop.
+---
+
+# Autopilot run
+
+One run = keep branches in sync, tend open PRs, then build at most **one** new backlog item.
+Edan is not watching. Flow and merge rules: `agent-os/decisions/0008-autopilot-pre-develop.md`.
+
+## 1. Get the state
+
+1. `git fetch origin develop pre-develop`
+2. Read `agent-os/product/backlog.md`, `agent-os/learnings.md`
+3. Open autopilot PRs:
+   `gh api "repos/edanglobus/jovi/pulls?state=open&per_page=100" --jq '.[]|select(any(.labels[];.name=="autopilot"))|[.number,.head.ref,.base.ref,.title]|@tsv'`
+4. Open issues labeled `needs-edan` (questions still waiting)
+
+## 2. Keep branches in sync
+
+- `develop` has commits `pre-develop` lacks (Edan merged or worked there): merge them in with
+  `gh api -X POST repos/edanglobus/jovi/merges -f base=pre-develop -f head=develop`. On a conflict,
+  fix it on a `chore/sync-develop-<date>` branch and PR it into `pre-develop`
+- `pre-develop` is ahead of `develop` and no promotion PR is open: open one, head `pre-develop`,
+  base `develop`, title `chore(release): promote pre-develop <yyyy-mm-dd>`, label `autopilot`,
+  body = list of merged items and their PRs. Assign and request review from `edanglobus`.
+  If one is open, update its body. **Never merge it**
+
+## 3. Tend open item PRs (oldest first, base `pre-develop`)
+
+1. CI red, or a `blocker:` from the AI review or Edan: check out its branch, fix with new commits,
+   push. No force push
+2. When CI is green and the AI review has run, run on its branch: `code-reviewer`,
+   `security-reviewer` (money, auth, RLS, permissions, secrets) and `spec-verifier`. Fix every
+   `blocker:`, push, wait for CI again (next run if it is still running). Each `gap:` becomes a
+   new backlog row at the bottom (in the same PR) or a `needs-edan` issue if it is a product call
+3. All green, no blockers, "Matches spec: yes": set its backlog row to `done` in the PR, then
+   squash merge: `gh api -X PUT repos/edanglobus/jovi/pulls/<n>/merge -f merge_method=squash`
+
+## 4. Pick and build the next item
+
+- 3 or more item PRs still open: stop (step 6)
+- Take the first `ready` row whose `Needs` are all `done` and that has no open PR (search PR
+  titles for its ID). Nothing to pick: stop
+- Branch from `origin/pre-develop` (your session branch is fine, it is a `claude/` branch)
+- Open a **draft** PR into `pre-develop` right away, title `feat(<scope>): <slice> [b07]`
+  (lower case: commitlint checks PR titles), label `autopilot`, row set to `in progress`, so the
+  next run skips it
+- Run `spec-first`. Approval rule for autopilot: if every acceptance line traces to
+  `reference/v0-acceptance.md` or `reference/product-spec.md`, write
+  `Spec approved by: Edan (V0 acceptance, derived by autopilot) on <date>`. A line that needs a
+  new product decision goes into a `needs-edan` issue and "Out of scope"; build the rest
+- Run `implement-spec`, but base everything on `pre-develop`, not `develop`. Then run
+  `spec-verifier` too and fix what it finds
+- Mark the PR ready (`pulls/<n>/ccr/ready_for_review`), fill the PR template, assign
+  `edanglobus`. It merges in a later run through step 3, after the AI review has run
+
+## 5. Never
+
+- Push to or merge into `develop` or `main`, or merge the promotion PR
+- Change repo settings, secrets, infra apply, hosted databases, or sign up for paid services
+- Skip, disable or weaken a test, hook, lint rule or boundary to get green
+- Build behavior the specs do not ask for, or reorder or edit other backlog rows
+- Start a second new item in the same run
+
+## 6. Finish
+
+End with a short summary (it is the run's notification): PRs opened, fixed and merged, the
+promotion PR link, items now blocked, and each new `needs-edan` issue link. If credentials or a
+decision block every `ready` item, say that in the first line.

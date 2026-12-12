@@ -1,0 +1,14 @@
+@AGENTS.md
+
+## Claude Code in this repo
+
+- **Hooks** (`.claude/settings.json`): every edit is formatted and linted; blocked actions explain
+  why (push to main, `--no-verify`, `.env`, lockfile, merged migrations); before you finish, the
+  Stop hook runs `pnpm verify:changed` and sends failures back to you. Fix them, don't bypass
+- **Agent OS commands**: `/agent-os:plan-product`, `/agent-os:shape-spec` (plan mode),
+  `/agent-os:inject-standards`, `/agent-os:discover-standards`, `/agent-os:index-standards`
+- **Skills**: `spec-first`, `tdd`, `implement-spec`, `retro`, `ship-pr`, `new-api-module`,
+  `new-integration`, `db-migration`, `new-screen`, `autopilot` (scheduled runs)
+- **Subagents**: `code-reviewer`, `security-reviewer` and `spec-verifier` (read-only, run before every PR),
+  `test-writer` (red step), `context-keeper` (after a task, tidies learnings and standards)
+- Use plan mode for anything bigger than a small fix

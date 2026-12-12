@@ -1,0 +1,25 @@
+# 0008 Autopilot builds on pre-develop, Edan promotes to develop
+
+Status: accepted
+Date: 2026-12-12
+
+## Context
+
+Edan wants Jovi built continuously by scheduled Claude runs without steering each step, while
+keeping `develop` under his control.
+
+## Decision
+
+- A scheduled run (the `autopilot` skill) builds one item of `agent-os/product/backlog.md` per run
+- Its work branches start from `pre-develop` and squash-merge back into it. The agent merges its
+  own PR only after: CI green, AI review and `code-reviewer` with no blocker, `security-reviewer`
+  when money, auth, RLS or secrets change, and `spec-verifier` saying the code matches the spec
+- The agent keeps one open PR `pre-develop` -> `develop`. Only Edan merges it, with a merge commit
+- When `develop` moves ahead (Edan's own work), the agent merges `develop` into `pre-develop`
+- Specs derived only from the approved V0 acceptance list count as approved; new product
+  decisions go to Edan as `needs-edan` issues
+
+## Consequences
+
+Work keeps flowing while Edan is away, and he reviews in batches. `pre-develop` may hold
+unreviewed code, so nothing deploys from it. Promotion must not be squashed, or the branches drift.

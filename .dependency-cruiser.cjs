@@ -1,0 +1,143 @@
+// Module boundary rules. Run with `pnpm boundaries`. CI fails on any error.
+// Why: each module and integration is a box with one door (its index.ts).
+// Inside a module: hexagonal layers (domain <- application <- adapters).
+// See agent-os/standards/api/modules.md before changing a rule.
+
+/** @type {import('dependency-cruiser').IConfiguration} */
+module.exports = {
+  forbidden: [
+    {
+      name: "no-circular",
+      severity: "error",
+      comment: "Circular imports hide bad boundaries. Move the shared part down a level.",
+      from: {},
+      to: { circular: true },
+    },
+    {
+      name: "api-module-only-through-index",
+      severity: "error",
+      comment: "A module may use another module only through its index.ts (or through events).",
+      from: { path: "^apps/api/src/modules/([^/]+)/" },
+      to: {
+        path: "^apps/api/src/modules/([^/]+)/",
+        pathNot: ["^apps/api/src/modules/$1/", "^apps/api/src/modules/[^/]+/index\\.ts$"],
+      },
+    },
+    {
+      name: "api-integration-only-through-index",
+      severity: "error",
+      comment: "Use an integration through its index.ts. Never import a vendor adapter directly.",
+      from: { path: "^apps/api/src/", pathNot: "^apps/api/src/integrations/([^/]+)/" },
+      to: {
+        path: "^apps/api/src/integrations/[^/]+/",
+        pathNot: "^apps/api/src/integrations/[^/]+/index\\.ts$",
+      },
+    },
+    {
+      name: "api-platform-stays-generic",
+      severity: "error",
+      comment: "platform/ is shared plumbing. It must not know about business modules.",
+      from: { path: "^apps/api/src/platform/" },
+      to: { path: "^apps/api/src/modules/" },
+    },
+    {
+      name: "mobile-feature-only-through-index",
+      severity: "error",
+      comment: "A mobile feature may use another feature only through its index.ts.",
+      from: { path: "^apps/mobile/src/features/([^/]+)/" },
+      to: {
+        path: "^apps/mobile/src/features/([^/]+)/",
+        pathNot: ["^apps/mobile/src/features/$1/", "^apps/mobile/src/features/[^/]+/index\\.tsx?$"],
+      },
+    },
+    {
+      name: "hex-domain-is-pure",
+      severity: "error",
+      comment:
+        "domain/ holds pure business rules. It imports only other domain files and @jovi/shared. No I/O, no framework.",
+      from: { path: "^apps/api/src/modules/([^/]+)/domain/", pathNot: "\\.test\\.ts$" },
+      to: {
+        pathNot: [
+          "^apps/api/src/modules/$1/domain/",
+          "^packages/shared/",
+          "node_modules/(zod|@jovi/shared)/",
+        ],
+      },
+    },
+    {
+      name: "hex-application-does-not-touch-adapters",
+      severity: "error",
+      comment:
+        "application/ (use cases + ports) depends on domain/ and ports only. Adapters plug in from outside.",
+      from: { path: "^apps/api/src/modules/([^/]+)/application/" },
+      to: {
+        path: [
+          "^apps/api/src/modules/$1/adapters/",
+          "^apps/api/src/integrations/",
+          "node_modules/(hono|@hono|@supabase|postgres|pg|twilio|stripe)/",
+        ],
+      },
+    },
+    {
+      name: "hex-adapters-do-not-cross",
+      severity: "error",
+      comment: "An adapter (http, db) talks to the application layer, not to another adapter.",
+      from: { path: "^apps/api/src/modules/([^/]+)/adapters/([^/]+)/" },
+      to: {
+        path: "^apps/api/src/modules/$1/adapters/",
+        pathNot: "^apps/api/src/modules/$1/adapters/$2/",
+      },
+    },
+    {
+      name: "api-vendor-sdk-only-in-integrations",
+      severity: "error",
+      comment: "Vendor SDKs live behind a port in apps/api/src/integrations/, each with a fake.",
+      from: { path: "^apps/api/src/", pathNot: "^apps/api/src/integrations/" },
+      to: {
+        path: "node_modules/(twilio|stripe|@sentry|expo-server-sdk|@googlemaps|@anthropic-ai)/",
+      },
+    },
+    {
+      name: "packages-do-not-import-apps",
+      severity: "error",
+      comment: "Shared packages must not depend on apps.",
+      from: { path: "^packages/" },
+      to: { path: "^apps/" },
+    },
+    {
+      name: "no-app-to-app",
+      severity: "error",
+      comment: "Apps share code only through packages/.",
+      from: { path: "^apps/([^/]+)/" },
+      to: { path: "^apps/", pathNot: "^apps/$1/" },
+    },
+    {
+      name: "no-dev-deps-in-prod-code",
+      severity: "error",
+      comment:
+        "Shipped code may use dependencies and peers, not devDependencies. Stories are dev only.",
+      from: { path: "^(apps|packages)/[^/]+/src/", pathNot: "\\.(test|stories)\\.tsx?$" },
+      to: {
+        dependencyTypes: ["npm-dev"],
+        dependencyTypesNot: ["npm-peer"],
+        pathNot: "node_modules/@types/",
+      },
+    },
+  ],
+  options: {
+    doNotFollow: { path: "node_modules" },
+    // Anchored: a bare "dist" would also hide every npm package (their code lives in dist/).
+    exclude: {
+      path: [
+        "^(apps|packages)/[^/]+/(dist|coverage|\\.expo|storybook-static|test-results|playwright-report)/",
+      ],
+    },
+    tsPreCompilationDeps: true,
+    combinedDependencies: true,
+    enhancedResolveOptions: {
+      exportsFields: ["exports"],
+      conditionNames: ["import", "require", "node", "default", "types"],
+    },
+    tsConfig: { fileName: "tsconfig.base.json" },
+  },
+};

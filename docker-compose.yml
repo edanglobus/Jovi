@@ -1,0 +1,11 @@
+# Local API in Docker. The database runs with `supabase start` (see supabase/AGENTS.md).
+services:
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    ports:
+      - "8080:8080"
+    env_file:
+      - path: .env
+        required: false

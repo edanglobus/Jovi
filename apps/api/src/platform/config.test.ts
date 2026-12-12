@@ -1,0 +1,21 @@
+import { describe, expect, it } from "vitest";
+import { loadConfig } from "./config";
+
+describe("loadConfig", () => {
+  it("uses safe defaults for local dev", () => {
+    const config = loadConfig({});
+
+    expect(config).toMatchObject({ NODE_ENV: "development", PORT: 8080, SMS_PROVIDER: "fake" });
+  });
+
+  it("fails fast on an unknown SMS provider", () => {
+    expect(() => loadConfig({ SMS_PROVIDER: "carrier-pigeon" })).toThrow();
+  });
+
+  it("treats empty values from .env.example as not set", () => {
+    const config = loadConfig({ SENTRY_DSN: "", GCP_PROJECT_ID: "" });
+
+    expect(config.SENTRY_DSN).toBeUndefined();
+    expect(config.GCP_PROJECT_ID).toBeUndefined();
+  });
+});

@@ -1,0 +1,108 @@
+# Reusable: plan, then apply one environment.
+# The plan job runs in "<env>-plan" (read-only identity), the apply job in "<env>" (write
+# identity, protection rules such as a reviewer). Apply re-plans and stops if the changes
+# differ from what the plan job showed.
+name: Infra apply
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  TF_IN_AUTOMATION: "1"
+  TF_INPUT: "0"
+  # Set per GitHub environment, so each job only sees its own environment's token.
+  SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+
+defaults:
+  run:
+    shell: bash
+    working-directory: infra/terraform
+
+jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}-plan
+    outputs:
+      digest: ${{ steps.plan.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars[format('TF_PLAN_SA_{0}', inputs.environment)] }}
+      - id: tf-version
+        run: echo "value=$(cat .terraform-version)" >> "$GITHUB_OUTPUT"
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ steps.tf-version.outputs.value }}
+          terraform_wrapper: false
+      - run: terraform -chdir=stack init -backend-config=../envs/${{ inputs.environment }}.gcs.tfbackend
+      - id: plan
+        name: Plan
+        run: |
+          terraform -chdir=stack plan -lock=false -var-file=../envs/${{ inputs.environment }}.tfvars \
+            -no-color -out=tfplan > /dev/null
+          terraform -chdir=stack show -json tfplan |
+            jq -r '(.resource_changes // [])[] | select(.change.actions != ["no-op"]) | "\(.change.actions | join(",")) \(.address)"' \
+            > changes.txt
+          echo "digest=$(sha256sum changes.txt | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Terraform plan: ${{ inputs.environment }}"
+            echo '```'
+            cat changes.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  apply:
+    name: apply
+    needs: plan
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    concurrency:
+      group: tf-${{ inputs.environment }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars[format('TF_APPLY_SA_{0}', inputs.environment)] }}
+      - id: tf-version
+        run: echo "value=$(cat .terraform-version)" >> "$GITHUB_OUTPUT"
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ steps.tf-version.outputs.value }}
+          terraform_wrapper: false
+      - run: terraform -chdir=stack init -backend-config=../envs/${{ inputs.environment }}.gcs.tfbackend
+      - name: Plan again and compare
+        env:
+          EXPECTED: ${{ needs.plan.outputs.digest }}
+        run: |
+          terraform -chdir=stack plan -lock-timeout=5m -var-file=../envs/${{ inputs.environment }}.tfvars \
+            -no-color -out=tfplan > /dev/null
+          terraform -chdir=stack show -json tfplan |
+            jq -r '(.resource_changes // [])[] | select(.change.actions != ["no-op"]) | "\(.change.actions | join(",")) \(.address)"' \
+            > changes.txt
+          actual=$(sha256sum changes.txt | cut -d' ' -f1)
+          if [ "$actual" != "$EXPECTED" ]; then
+            echo "::error::Changes differ from the reviewed plan. Run the workflow again."
+            cat changes.txt
+            exit 1
+          fi
+      # Applies exactly the plan above. Full output can hold secrets, so print only the end.
+      - name: Apply
+        run: |
+          set +e
+          terraform -chdir=stack apply -lock-timeout=5m -no-color tfplan > apply.txt 2>&1
+          status=$?
+          tail -n 20 apply.txt
+          exit $status
