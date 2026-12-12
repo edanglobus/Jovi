@@ -46,6 +46,12 @@ lines into the feature's `agent-os/specs/<folder>/acceptance.md`.
 - All amounts are cents. A leftover single cent goes to the business; the two shares always add
   up to the job amount.
 - Job percent beats tech percent, which beats the business default.
+- Percents are whole numbers 0-100; 37.5% is rejected.
+- On close the tech marks who received the money. Cash, check, Zelle and Venmo start as "paid to
+  me", card starts as "paid to the business"; either can be switched by hand.
+- Job $40, parts $50 paid by the tech, tech percent 35%: parts are paid back and the $10 loss is
+  shared by the percent. Before closing, the app asks "Are you sure? The parts cost more than the
+  job." and closes only after the tech confirms.
 - Closing as "Customer canceled" needs a reason and creates no money moves.
 - A tech cannot change the amount after close. An owner change creates a new correction move and
   an audit log row.

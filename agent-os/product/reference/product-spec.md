@@ -132,6 +132,14 @@ Split: first pay back parts to whoever paid, then split the rest by the tech's p
 35%, overridable per tech or per job). Writes `ledger_entries`. Tech collected cash: tech owes the
 business its share. Business collected: business owes the tech.
 
+Edan's decisions (2026-12-12, issue #6):
+- Payment is marked by hand only, no payment integrations in V0. On close the tech picks the
+  method and who received the money ("paid to me" or "paid to the business"). Cash, check, Zelle
+  and Venmo start as "paid to me"; card on the business's terminal starts as "paid to the business"
+- Percents are whole numbers only (0-100), no fractions
+- Parts may cost more than the job. The app asks "Are you sure? The parts cost more than the job."
+  before closing. The loss (parts minus amount) is shared by the same percent as a profit would be
+
 ### F5. Balance and settlement (V0)
 
 Per tech: "Dani owes the business $430" or "Business owes Dani $210", with jobs. "Close week"
