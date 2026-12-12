@@ -15,6 +15,10 @@ person with two active memberships gets no business. Issue #19 asked how they pi
 - Every action is checked against the business that owns the record (the job, customer or
   settlement), and the person's active membership and permissions in that business. The business
   comes from the record, never from a business chosen in the session
+- Lists read from all the person's active memberships, with an optional business filter. Create
+  calls take an explicit `business_id` in the body, checked against an active membership with the
+  needed permission. The app fills it in: the only business, or the one the person picks on the
+  create screen when they have more than one
 - Money stays per business: balances, ledger lines and settlements are shown separately for each
   business, never added together
 - RLS lets a row through when its `business_id` is one of the person's active memberships

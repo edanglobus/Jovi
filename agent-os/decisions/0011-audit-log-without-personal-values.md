@@ -16,10 +16,11 @@ request (CCPA). Issue #21.
 - Values are kept for non-personal fields (amounts, statuses, percents, dates), so money changes
   still show before and after
 - Personal fields (phone, address, name, email, free-text notes about a person) are written as
-  the marker `"changed"`, never the value. Each table lists its personal columns in one place
+  the marker `"changed"`, never the value. Each audited table lists every column as personal or not personal in one place. A test fails
+  when a column is in neither list, and an unlisted column is written as `"changed"` (safe default)
 - The personal values live only in their own tables, where a deletion request can erase them
 
 ## Consequences
 
-Investigations show who changed a phone and when, but not the old number. Adding a new personal
-column means adding it to that table's list, checked by a test.
+Investigations show who changed a phone and when, but not the old number. A new column must be
+added to one of the two lists, or the test fails.
