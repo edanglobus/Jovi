@@ -1,0 +1,197 @@
+# Ships the API. The image is built ONCE per code version and the same image (by digest) moves
+# dev -> staging -> prod. main builds only code that develop never built (a hotfix). Why: agent-os/decisions/0009-build-once-promote.md. Setup: infra/README.md.
+# Off until the GitHub variable DEPLOY_ENABLED is "true".
+# develop -> dev. main -> staging, then prod (the "prod" environment requires a reviewer).
+# Rollback: run by hand on main (or develop for dev) with an older commit sha of that branch.
+# It never builds.
+name: Deploy
+
+on:
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to deploy
+        type: choice
+        options: [dev, staging, prod]
+      version:
+        description: Commit sha to deploy (empty = this branch now). Its image must exist.
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+# No run-level concurrency, so a run waiting for the prod reviewer never holds back dev or
+# staging. Jobs lock per environment (deploy-env.yml): a newer prod deploy replaces an older one
+# still waiting for approval, so you approve only the newest code.
+
+env:
+  REGION: us-east1
+
+jobs:
+  # No cloud access: works out which environments and which image tag.
+  plan:
+    name: plan
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      dev: ${{ steps.plan.outputs.dev }}
+      staging: ${{ steps.plan.outputs.staging }}
+      prod: ${{ steps.plan.outputs.prod }}
+      may_build: ${{ steps.plan.outputs.may_build }}
+      sha: ${{ steps.plan.outputs.sha }}
+      code_tag: ${{ steps.plan.outputs.code_tag }}
+      commit_tag: ${{ steps.plan.outputs.commit_tag }}
+      release_tag: ${{ steps.plan.outputs.release_tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: plan
+        env:
+          INPUT_ENVIRONMENT: ${{ inputs.environment }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: node scripts/deploy-plan.mjs
+
+  # Finds the image for this code. Builds it only if it was never built and building is allowed.
+  image:
+    name: image
+    needs: plan
+    if: needs.plan.outputs.dev == 'true' || needs.plan.outputs.staging == 'true' || needs.plan.outputs.prod == 'true'
+    runs-on: ubuntu-latest
+    environment: build
+    permissions:
+      contents: read
+      id-token: write
+    # No concurrency group: GitHub keeps only one pending job per group and cancels older ones,
+    # which would silently skip a deploy. Two runs racing on the same code is safe instead:
+    # tags are immutable, so the loser's push fails and it uses the winner's image.
+    outputs:
+      image: ${{ steps.out.outputs.image }}
+    env:
+      IMAGE_NAME: ${{ vars.API_IMAGE }}
+      CODE_TAG: ${{ needs.plan.outputs.code_tag }}
+      COMMIT_TAG: ${{ needs.plan.outputs.commit_tag }}
+      MAY_BUILD: ${{ needs.plan.outputs.may_build }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.IMAGE_BUILDER_SA }}
+      - id: find
+        name: Find image for this code
+        # Only "not found" means missing. Any other error (auth, wrong repo) stops the run.
+        run: |
+          # The registry must exist and be readable first, so "not found" below can only mean the image.
+          # IMAGE_NAME is <location>-docker.pkg.dev/<project>/<repository>/<image>.
+          gcloud artifacts repositories describe "$(echo "$IMAGE_NAME" | cut -d/ -f3)" \
+            --project="$(echo "$IMAGE_NAME" | cut -d/ -f2)" --location="${IMAGE_NAME%%-docker.pkg.dev*}" > /dev/null
+          if digest=$(gcloud artifacts docker images describe "$IMAGE_NAME:$CODE_TAG" \
+            --format='value(image_summary.digest)' 2>err.txt); then
+            echo "Reusing $IMAGE_NAME:$CODE_TAG ($digest). No build."
+          elif grep -qiE 'NOT_FOUND|not found' err.txt; then
+            digest=""
+          else
+            cat err.txt; exit 1
+          fi
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - name: Build, check and push (first time this code ships)
+        if: steps.find.outputs.digest == ''
+        run: |
+          if [ "$MAY_BUILD" != "true" ]; then
+            echo "::error::No image for this code. A rollback can only use an image that was built before."
+            exit 1
+          fi
+          docker build -f apps/api/Dockerfile -t "$IMAGE_NAME:$CODE_TAG" -t "$IMAGE_NAME:$COMMIT_TAG" .
+          # No env on purpose: /health must stay config-free, so this proves the image boots.
+          docker run -d --name api -p 8080:8080 "$IMAGE_NAME:$CODE_TAG"
+          ok=""
+          for i in $(seq 1 20); do curl -fsS localhost:8080/health && ok=1 && break; sleep 1; done
+          if [ -z "$ok" ]; then docker logs api; exit 1; fi
+          gcloud auth configure-docker "${IMAGE_NAME%%/*}" --quiet
+          # code- last: it marks the build as done, so a failed run before it can safely re-run.
+          # A push may fail only because the tag exists (immutable: a re-run, or another run built
+          # this code first). Then we use that image. Any other failure stops the run.
+          for tag in "$COMMIT_TAG" "$CODE_TAG"; do
+            docker push "$IMAGE_NAME:$tag" && continue
+            gcloud artifacts docker images describe "$IMAGE_NAME:$tag" > /dev/null ||
+              { echo "::error::Push of $tag failed and the tag does not exist."; exit 1; }
+            echo "::warning::$tag already existed. Using that image (same code)."
+          done
+      - id: out
+        name: Image by digest
+        run: |
+          digest=$(gcloud artifacts docker images describe "$IMAGE_NAME:$CODE_TAG" --format='value(image_summary.digest)')
+          echo "image=$IMAGE_NAME@$digest" >> "$GITHUB_OUTPUT"
+          echo "### Image: \`$IMAGE_NAME@$digest\` (\`$CODE_TAG\`)" >> "$GITHUB_STEP_SUMMARY"
+
+  dev:
+    name: dev
+    needs: [plan, image]
+    if: needs.plan.outputs.dev == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy-env.yml
+    with:
+      environment: dev
+      image: ${{ needs.image.outputs.image }}
+
+  staging:
+    name: staging
+    needs: [plan, image]
+    if: needs.plan.outputs.staging == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy-env.yml
+    with:
+      environment: staging
+      image: ${{ needs.image.outputs.image }}
+
+  # Same image as staging. Waits for the reviewer on the "prod" environment.
+  prod:
+    name: prod
+    needs: [plan, image, staging]
+    if: >-
+      !cancelled() && needs.plan.outputs.prod == 'true' && needs.image.result == 'success' &&
+      (needs.staging.result == 'success' || needs.staging.result == 'skipped')
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy-env.yml
+    with:
+      environment: prod
+      image: ${{ needs.image.outputs.image }}
+
+  # Tag what reached prod, so the registry cleanup keeps it for rollbacks.
+  release-tag:
+    name: release tag
+    needs: [plan, image, prod]
+    if: ${{ !cancelled() && needs.prod.result == 'success' }}
+    runs-on: ubuntu-latest
+    environment: build
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      IMAGE_NAME: ${{ vars.API_IMAGE }}
+      IMAGE: ${{ needs.image.outputs.image }}
+      RELEASE_TAG: ${{ needs.plan.outputs.release_tag }}
+    steps:
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.IMAGE_BUILDER_SA }}
+      # Tags are immutable, so a re-run finds the tag and stops.
+      - run: |
+          if gcloud artifacts docker images describe "$IMAGE_NAME:$RELEASE_TAG" > /dev/null 2>err.txt; then
+            echo "$RELEASE_TAG already set."; exit 0
+          fi
+          grep -qiE 'NOT_FOUND|not found' err.txt || { cat err.txt; exit 1; }
+          gcloud artifacts docker tags add "$IMAGE" "$IMAGE_NAME:$RELEASE_TAG" --quiet

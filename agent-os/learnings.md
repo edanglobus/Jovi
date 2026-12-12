@@ -48,3 +48,7 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-11 [tooling] Biome 2.6 renamed `linter.rules.recommended` to `preset`. Run
   `npx biome migrate --write` after a Biome upgrade
 - 2026-12-11 [tooling] Turbo sends telemetry. Set `TURBO_TELEMETRY_DISABLED=1` (CI does)
+- 2026-12-12 [ci] Root `scripts/*.mjs` are not in any workspace, so `pnpm test` (turbo) skips
+  them. Their tests are `scripts/*.test.mjs` on `node:test`, run by `pnpm test:scripts` (CI + verify)
+- 2026-12-12 [ci] Find "the image for this code" by git tree hash, not commit sha: the merge
+  commit on `main` has a new sha but the same tree as the `develop` commit it promotes
