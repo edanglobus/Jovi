@@ -1,6 +1,6 @@
 # Tasks: API auth middleware (B04)
 
-Status: in review (PR #18)
+Status: done (PR #18)
 Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-12
 
 - [x] 1. Save spec documentation
