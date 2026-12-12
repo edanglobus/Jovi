@@ -29,7 +29,8 @@ only what one user can see, run this in the Query Tool:
 ```sql
 begin;
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"<auth user id>","role":"authenticated"}', true);
+select set_config('request.jwt.claims',
+  '{"sub":"<auth user id>","role":"authenticated","business_id":"<business id>"}', true);
 select * from identity.businesses;   -- now filtered by RLS
 rollback;
 ```
@@ -43,7 +44,9 @@ front of every business's data, with a superuser that skips RLS.
   there, costs nothing, and sits behind the Supabase login. Turn on MFA for that account
 - **Want pgAdmin anyway?** Use this same local pgAdmin and add a server for **dev**: Supabase
   dashboard > Connect > Session pooler (host `aws-0-<region>.pooler.supabase.com`, port 5432,
-  user `postgres.<project ref>`, SSL mode `require`). The pooler works on IPv4; the direct
-  host needs IPv6
-- **Staging and prod**: read only. Use Studio, or a read-only database role (to be added by
-  a migration when we need it). Never save prod passwords in pgAdmin
+  user `postgres.<project ref>`, SSL mode `verify-full` with the Supabase CA from the dashboard).
+  The pooler works on IPv4; the direct host needs IPv6. Don't let pgAdmin save the password:
+  this local pgAdmin has no login, so type it at the prompt
+- **Staging and prod**: look, don't change. Studio's SQL Editor runs as `postgres` and can
+  write, so only read there. For pgAdmin, use a read-only database role (to be added by a
+  migration when we need it). Never save prod passwords in pgAdmin
