@@ -1,6 +1,6 @@
 # Tasks: DB baseline (B03)
 
-Status: in progress
+Status: in review (PR #14)
 Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-12
 
 - [x] 1. Save spec documentation
@@ -8,4 +8,4 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-12
 - [x] 3. Write failing pgTAP tests from acceptance.md (red)
 - [x] 4. Migrations: platform helpers, identity tables and policies (green), refactor
 - [x] 5. Docs: supabase/AGENTS.md, db-migration skill, learnings
-- [ ] 6. `pnpm verify` green, reviewers run, retro done, PR ready
+- [x] 6. `pnpm verify` green, reviewers run, retro done, PR ready
