@@ -13,6 +13,9 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-12 [infra] registry.terraform.io may be blocked in sandboxes. Lock all platforms with
   `terraform providers lock -fs-mirror=<dir> -platform=linux_amd64 -platform=darwin_arm64 -platform=darwin_amd64`
   from zips checked against the release SHA256SUMS
+- 2026-12-12 [docker] pgAdmin listens on IPv6 `::` by default and crash-loops where Docker has no
+  IPv6 (our sandbox). `PGADMIN_LISTEN_ADDRESS: 0.0.0.0` fixes it. libpq ignores a passfile others
+  can read, so compose writes it at start with mode 600
 - 2026-12-12 [tooling] lefthook globs don't match root files unless `glob_matcher: doublestar` is set
 - 2026-12-12 [tooling] dependency-cruiser: `exclude: "dist"` silently hid every npm package (their code is in `dist/`), so rules about npm imports never fired. Anchor excludes to our own folders.
 - 2026-12-12 [design] Figma MCP exports add 40 px (1x) padding around a section. `scripts/design-export.py` relies on it.

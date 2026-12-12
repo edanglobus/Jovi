@@ -12,6 +12,7 @@ pnpm install
 cp .env.example .env
 pnpm dev              # API on :8080 and the Expo app
 pnpm verify           # lint, boundaries, types, tests
+pnpm db:admin         # pgAdmin on :5050 for the local DB (supabase/pgadmin/README.md)
 ```
 
 ## Repo

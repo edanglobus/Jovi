@@ -16,6 +16,8 @@
     "structure": "node scripts/check-structure.mjs",
     "verify": "pnpm lint && pnpm structure && pnpm boundaries && pnpm typecheck && pnpm test",
     "verify:changed": "biome check --changed --no-errors-on-unmatched && pnpm structure && pnpm boundaries && TURBO_SCM_BASE=${TURBO_SCM_BASE:-origin/develop} turbo run typecheck test --affected",
+    "db:admin": "docker compose up -d pgadmin && echo 'pgAdmin: http://localhost:5050'",
+    "db:admin:stop": "docker compose stop pgadmin",
     "prepare": "lefthook install || true"
   },
   "devDependencies": {
