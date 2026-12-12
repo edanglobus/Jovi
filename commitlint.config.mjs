@@ -26,6 +26,7 @@ export default {
         "ledger",
         "messaging",
         "analytics",
+        "release",
       ],
     ],
     "subject-case": [2, "always", "lower-case"],
