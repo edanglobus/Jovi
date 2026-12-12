@@ -63,6 +63,11 @@ describe("toE164: reject", () => {
     expect(normalized("+441234567890123")).toBe("+441234567890123");
     expect(normalized("+0123456789")).toBe("phone_invalid");
   });
+
+  it('Given "+" with brackets like "+(555) 123-4567", when it is normalized, then it fails with `phone_invalid`', () => {
+    expect(normalized("+(555) 123-4567")).toBe("phone_invalid");
+    expect(normalized("+1 (555) 123-4567")).toBe("phone_invalid");
+  });
 });
 
 describe("phoneSchema", () => {
