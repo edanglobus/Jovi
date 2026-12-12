@@ -50,7 +50,8 @@ lines into the feature's `agent-os/specs/<folder>/acceptance.md`.
 - On close the tech marks who received the money. Cash, check, Zelle and Venmo start as "paid to
   me", card starts as "paid to the business"; either can be switched by hand.
 - Job $40, parts $50 paid by the tech, tech percent 35%: parts are paid back and the $10 loss is
-  shared by the percent. Before closing, the app asks "Are you sure? The parts cost more than the
+  shared by the percent; the tech's part of the loss rounds toward zero, so a leftover cent of
+  loss goes to the business. Before closing, the app asks "Are you sure? The parts cost more than the
   job." and closes only after the tech confirms.
 - Closing as "Customer canceled" needs a reason and creates no money moves.
 - A tech cannot change the amount after close. An owner change creates a new correction move and

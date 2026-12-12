@@ -139,7 +139,8 @@ Edan's decisions (2026-12-12, issue #6):
   and Venmo start as "paid to me"; card on the business's terminal starts as "paid to the business"
 - Percents are whole numbers only (0-100), no fractions
 - Parts may cost more than the job. The app asks "Are you sure? The parts cost more than the job."
-  before closing. The loss (parts minus amount) is shared by the same percent as a profit would be
+  before closing. The loss (parts minus amount) is shared by the same percent as a profit would be; a leftover
+  cent of loss goes to the business
 
 ### F5. Balance and settlement (V0)
 
