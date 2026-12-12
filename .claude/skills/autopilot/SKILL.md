@@ -39,7 +39,8 @@ Edan is not watching. Flow and merge rules: `agent-os/decisions/0008-autopilot-p
    `blocker:`, push, wait for CI again (next run if it is still running). Each `gap:` becomes a
    new backlog row at the bottom (in the same PR) or a `needs-edan` issue if it is a product call
 3. All green, no blockers, "Matches spec: yes": set its backlog row to `done` in the PR, then
-   squash merge: `gh api -X PUT repos/edanglobus/jovi/pulls/<n>/merge -f merge_method=squash`
+   squash merge: `gh api -X PUT repos/edanglobus/jovi/pulls/<n>/merge -f merge_method=squash`.
+   Sync PRs from step 2 are the exception: `merge_method=merge`
 
 ## 4. Pick and build the next item
 
