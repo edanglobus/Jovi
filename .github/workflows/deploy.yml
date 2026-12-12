@@ -70,7 +70,7 @@ jobs:
     outputs:
       image: ${{ steps.out.outputs.image }}
     env:
-      REPO: ${{ vars.IMAGE_REPOSITORY }}
+      IMAGE_NAME: ${{ vars.API_IMAGE }}
       CODE_TAG: ${{ needs.plan.outputs.code_tag }}
       COMMIT_TAG: ${{ needs.plan.outputs.commit_tag }}
       MAY_BUILD: ${{ needs.plan.outputs.may_build }}
@@ -87,11 +87,12 @@ jobs:
         # Only "not found" means missing. Any other error (auth, wrong repo) stops the run.
         run: |
           # The registry must exist and be readable first, so "not found" below can only mean the image.
-          gcloud artifacts repositories describe "${REPO##*/}" \
-            --project="$(echo "$REPO" | cut -d/ -f2)" --location="${REPO%%-docker.pkg.dev*}" > /dev/null
-          if digest=$(gcloud artifacts docker images describe "$REPO:$CODE_TAG" \
+          # IMAGE_NAME is <location>-docker.pkg.dev/<project>/<repository>/<image>.
+          gcloud artifacts repositories describe "$(echo "$IMAGE_NAME" | cut -d/ -f3)" \
+            --project="$(echo "$IMAGE_NAME" | cut -d/ -f2)" --location="${IMAGE_NAME%%-docker.pkg.dev*}" > /dev/null
+          if digest=$(gcloud artifacts docker images describe "$IMAGE_NAME:$CODE_TAG" \
             --format='value(image_summary.digest)' 2>err.txt); then
-            echo "Reusing $REPO:$CODE_TAG ($digest). No build."
+            echo "Reusing $IMAGE_NAME:$CODE_TAG ($digest). No build."
           elif grep -qiE 'NOT_FOUND|not found' err.txt; then
             digest=""
           else
@@ -105,28 +106,28 @@ jobs:
             echo "::error::No image for this code. A rollback can only use an image that was built before."
             exit 1
           fi
-          docker build -f apps/api/Dockerfile -t "$REPO:$CODE_TAG" -t "$REPO:$COMMIT_TAG" .
+          docker build -f apps/api/Dockerfile -t "$IMAGE_NAME:$CODE_TAG" -t "$IMAGE_NAME:$COMMIT_TAG" .
           # No env on purpose: /health must stay config-free, so this proves the image boots.
-          docker run -d --name api -p 8080:8080 "$REPO:$CODE_TAG"
+          docker run -d --name api -p 8080:8080 "$IMAGE_NAME:$CODE_TAG"
           ok=""
           for i in $(seq 1 20); do curl -fsS localhost:8080/health && ok=1 && break; sleep 1; done
           if [ -z "$ok" ]; then docker logs api; exit 1; fi
-          gcloud auth configure-docker "${REPO%%/*}" --quiet
+          gcloud auth configure-docker "${IMAGE_NAME%%/*}" --quiet
           # code- last: it marks the build as done, so a failed run before it can safely re-run.
           # A push may fail only because the tag exists (immutable: a re-run, or another run built
           # this code first). Then we use that image. Any other failure stops the run.
           for tag in "$COMMIT_TAG" "$CODE_TAG"; do
-            docker push "$REPO:$tag" && continue
-            gcloud artifacts docker images describe "$REPO:$tag" > /dev/null ||
+            docker push "$IMAGE_NAME:$tag" && continue
+            gcloud artifacts docker images describe "$IMAGE_NAME:$tag" > /dev/null ||
               { echo "::error::Push of $tag failed and the tag does not exist."; exit 1; }
             echo "::warning::$tag already existed. Using that image (same code)."
           done
       - id: out
         name: Image by digest
         run: |
-          digest=$(gcloud artifacts docker images describe "$REPO:$CODE_TAG" --format='value(image_summary.digest)')
-          echo "image=$REPO@$digest" >> "$GITHUB_OUTPUT"
-          echo "### Image: \`$REPO@$digest\` (\`$CODE_TAG\`)" >> "$GITHUB_STEP_SUMMARY"
+          digest=$(gcloud artifacts docker images describe "$IMAGE_NAME:$CODE_TAG" --format='value(image_summary.digest)')
+          echo "image=$IMAGE_NAME@$digest" >> "$GITHUB_OUTPUT"
+          echo "### Image: \`$IMAGE_NAME@$digest\` (\`$CODE_TAG\`)" >> "$GITHUB_STEP_SUMMARY"
 
   dev:
     name: dev
@@ -178,7 +179,7 @@ jobs:
       contents: read
       id-token: write
     env:
-      REPO: ${{ vars.IMAGE_REPOSITORY }}
+      IMAGE_NAME: ${{ vars.API_IMAGE }}
       IMAGE: ${{ needs.image.outputs.image }}
       RELEASE_TAG: ${{ needs.plan.outputs.release_tag }}
     steps:
@@ -188,8 +189,8 @@ jobs:
           service_account: ${{ vars.IMAGE_BUILDER_SA }}
       # Tags are immutable, so a re-run finds the tag and stops.
       - run: |
-          if gcloud artifacts docker images describe "$REPO:$RELEASE_TAG" > /dev/null 2>err.txt; then
+          if gcloud artifacts docker images describe "$IMAGE_NAME:$RELEASE_TAG" > /dev/null 2>err.txt; then
             echo "$RELEASE_TAG already set."; exit 0
           fi
           grep -qiE 'NOT_FOUND|not found' err.txt || { cat err.txt; exit 1; }
-          gcloud artifacts docker tags add "$IMAGE" "$REPO:$RELEASE_TAG" --quiet
+          gcloud artifacts docker tags add "$IMAGE" "$IMAGE_NAME:$RELEASE_TAG" --quiet
