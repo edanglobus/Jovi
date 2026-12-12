@@ -117,7 +117,8 @@ jobs:
           # this code first). Then we use that image. Any other failure stops the run.
           for tag in "$COMMIT_TAG" "$CODE_TAG"; do
             docker push "$REPO:$tag" && continue
-            gcloud artifacts docker images describe "$REPO:$tag" > /dev/null || exit 1
+            gcloud artifacts docker images describe "$REPO:$tag" > /dev/null ||
+              { echo "::error::Push of $tag failed and the tag does not exist."; exit 1; }
             echo "::warning::$tag already existed. Using that image (same code)."
           done
       - id: out
