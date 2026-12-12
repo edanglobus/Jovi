@@ -19,9 +19,12 @@ Edan is not watching. Flow and merge rules: `agent-os/decisions/0008-autopilot-p
 
 ## 2. Keep branches in sync
 
-- `develop` has commits `pre-develop` lacks (Edan merged or worked there): merge them in with
-  `gh api -X POST repos/edanglobus/jovi/merges -f base=pre-develop -f head=develop`. On a conflict,
-  fix it on a `chore/sync-develop-<date>` branch and PR it into `pre-develop`
+- `develop` has file changes `pre-develop` lacks (`git diff --quiet origin/pre-develop...origin/develop`
+  fails): merge `origin/develop` into a `chore/sync-develop-<date>` branch cut from `pre-develop`,
+  fix any conflict, and PR it into `pre-develop`. Merge that PR with a **merge commit**
+  (`merge_method=merge`), never squash, so the merge base moves and the check passes next run.
+  The merges API is refused by the proxy (403).
+  No file changes (only merge commits): skip
 - `pre-develop` is ahead of `develop` and no promotion PR is open: open one, head `pre-develop`,
   base `develop`, title `chore(release): promote pre-develop <yyyy-mm-dd>`, label `autopilot`,
   body = list of merged items and their PRs. Assign and request review from `edanglobus`.
@@ -36,7 +39,8 @@ Edan is not watching. Flow and merge rules: `agent-os/decisions/0008-autopilot-p
    `blocker:`, push, wait for CI again (next run if it is still running). Each `gap:` becomes a
    new backlog row at the bottom (in the same PR) or a `needs-edan` issue if it is a product call
 3. All green, no blockers, "Matches spec: yes": set its backlog row to `done` in the PR, then
-   squash merge: `gh api -X PUT repos/edanglobus/jovi/pulls/<n>/merge -f merge_method=squash`
+   squash merge: `gh api -X PUT repos/edanglobus/jovi/pulls/<n>/merge -f merge_method=squash`.
+   Sync PRs from step 2 are the exception: `merge_method=merge`
 
 ## 4. Pick and build the next item
 

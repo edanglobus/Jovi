@@ -15,6 +15,7 @@ Source: `reference/v0-acceptance.md` F4 and `reference/product-spec.md` F4.
 - [ ] Given the largest safe amount, when it is split, then the shares are exact and add up to the job amount
 - [ ] Given a negative amount or parts cost, when it is split, then it fails with `amount_negative`
 - [ ] Given parts cost above the job amount, when it is split, then it fails with `parts_exceed_amount`
+      (superseded by Edan's answer in #6: allowed, loss shared by percent. Changed in B32)
 - [ ] Given a tech percent below 0, above 100 or not whole, when it is split, then it fails with `percent_invalid`
 
 ## Percent precedence
