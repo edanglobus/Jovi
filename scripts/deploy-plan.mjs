@@ -2,6 +2,7 @@
 // Why build once: agent-os/decisions/0009-build-once-promote.md. Tests: deploy-plan.test.mjs.
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 
 // The only branch that may deploy each environment (matches the cloud trust in Terraform).
 const BRANCH_OF = { dev: "develop", staging: "main", prod: "main" };
@@ -50,7 +51,8 @@ function shaOf(commit) {
   return execFileSync("git", ["rev-parse", `${commit}^{commit}`], { encoding: "utf8" }).trim();
 }
 
-const isMain = import.meta.url === `file://${process.argv[1]}`;
+// pathToFileURL handles spaces; if this never ran, every deploy would be skipped silently.
+const isMain = import.meta.url === pathToFileURL(process.argv[1] ?? "").href;
 if (isMain) {
   try {
     const plan = planDeploy({
