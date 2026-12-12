@@ -16,13 +16,13 @@ The math behind "Close and split" (F4), so B16 and B17 build on tested rules:
 - Lives in `modules/ledger/domain/`: business logic stays in the API (AGENTS.md), and the ledger
   module owns the split (architecture.md)
 - The rule takes who collected the money (`tech` or `business`), not the payment method. Which
-  methods (check, Zelle, Venmo) count as collected by the tech is a product call (needs-edan issue)
+  methods (check, Zelle, Venmo) count as collected by the tech is a product call (needs-edan issue #6)
 - Balance change is signed from the tech's side: positive = business owes the tech, negative =
   the tech owes the business. F5 balance is then a plain sum
 - Expected bad input returns a `Result` error, never throws (`standards/global/errors.md`)
 - Percents are whole numbers 0 to 100 (the spec only shows whole percents). Fractions wait for Edan
 - Parts cost above the job amount is rejected for now (`parts_exceed_amount`); whether it should
-  be allowed is in the same needs-edan issue
+  be allowed is in the same issue (#6)
 
 ## Context
 

@@ -12,6 +12,7 @@ Source: `reference/v0-acceptance.md` F4 and `reference/product-spec.md` F4.
 - [ ] Given any whole-cent amount, parts and percent, when it is split, then the two shares add up to the job amount
 - [ ] Given a $0 job, when it is split, then both shares are $0
 - [ ] Given an amount or parts cost that is not whole cents, when it is split, then it fails with `amount_not_cents`
+- [ ] Given the largest safe amount, when it is split, then the shares are exact and add up to the job amount
 - [ ] Given a negative amount or parts cost, when it is split, then it fails with `amount_negative`
 - [ ] Given parts cost above the job amount, when it is split, then it fails with `parts_exceed_amount`
 - [ ] Given a tech percent below 0, above 100 or not whole, when it is split, then it fails with `percent_invalid`
@@ -21,6 +22,7 @@ Source: `reference/v0-acceptance.md` F4 and `reference/product-spec.md` F4.
 - [ ] Given a job percent, a tech percent and a business default, when the percent is picked, then the job percent wins
 - [ ] Given a tech percent and a business default but no job percent, when the percent is picked, then the tech percent wins
 - [ ] Given only a business default, when the percent is picked, then the business default is used
+- [ ] Given a 0% job percent, a tech percent and a business default, when the percent is picked, then 0% is used
 
 ## Balance direction
 
@@ -35,6 +37,6 @@ Source: `reference/v0-acceptance.md` F4 and `reference/product-spec.md` F4.
 ## Out of scope
 
 - Writing ledger rows, balances, settlements (B16, B17, B18)
-- Mapping payment methods (check, Zelle, Venmo) to who collected (needs-edan)
-- Fractional percents, parts above the job amount as a valid case (needs-edan)
+- Mapping payment methods (check, Zelle, Venmo) to who collected (needs-edan #6)
+- Fractional percents, parts above the job amount as a valid case (needs-edan #6)
 - Flat or tiered split strategies (V1), refunds, canceled jobs (B16: no money moves)

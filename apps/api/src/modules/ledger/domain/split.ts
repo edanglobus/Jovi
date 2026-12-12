@@ -6,7 +6,7 @@ export type Party = "tech" | "business";
 export interface SplitInput {
   /** What the customer paid for the job. */
   amount: Cents;
-  partsCost: Cents;
+  partsCents: Cents;
   partsPaidBy: Party;
   /** Whole percent 0-100 that goes to the tech after parts are paid back. */
   techPercent: number;
@@ -18,7 +18,7 @@ export interface JobSplit {
 }
 
 /**
- * amount_not_cents: amount or parts not whole cents. amount_negative: below zero.
+ * amount_not_cents: amount or parts not whole (safe integer) cents. amount_negative: below zero.
  * parts_exceed_amount: parts cost more than the job. percent_invalid: not a whole 0-100.
  */
 export type SplitError =
@@ -27,7 +27,7 @@ export type SplitError =
   | "parts_exceed_amount"
   | "percent_invalid";
 
-/** The job percent beats the tech percent, which beats the business default. */
+/** The job percent beats the tech percent, which beats the business default. splitJob checks the result. */
 export function pickSplitPercent(percents: {
   job?: number;
   tech?: number;
@@ -41,16 +41,19 @@ export function pickSplitPercent(percents: {
  * The tech share rounds down, so a leftover cent goes to the business.
  */
 export function splitJob(input: SplitInput): Result<JobSplit, SplitError> {
-  const { amount, partsCost, partsPaidBy, techPercent } = input;
-  if (!Number.isInteger(amount) || !Number.isInteger(partsCost)) return err("amount_not_cents");
-  if (amount < 0 || partsCost < 0) return err("amount_negative");
-  if (partsCost > amount) return err("parts_exceed_amount");
+  const { amount, partsCents, partsPaidBy, techPercent } = input;
+  if (!Number.isSafeInteger(amount) || !Number.isSafeInteger(partsCents))
+    return err("amount_not_cents");
+  if (amount < 0 || partsCents < 0) return err("amount_negative");
+  if (partsCents > amount) return err("parts_exceed_amount");
   if (!Number.isInteger(techPercent) || techPercent < 0 || techPercent > 100)
     return err("percent_invalid");
 
-  const rest = amount - partsCost;
-  const techCut = Math.floor((rest * techPercent) / 100);
-  const techShare = (partsPaidBy === "tech" ? techCut + partsCost : techCut) as Cents;
+  const rest = amount - partsCents;
+  // Split dollars and leftover cents apart so the product never passes 2^53.
+  const techCut =
+    Math.floor(rest / 100) * techPercent + Math.floor(((rest % 100) * techPercent) / 100);
+  const techShare = (partsPaidBy === "tech" ? techCut + partsCents : techCut) as Cents;
   return ok({ techShare, businessShare: (amount - techShare) as Cents });
 }
 

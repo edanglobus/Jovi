@@ -12,7 +12,7 @@ function splitOk(input: SplitInput): JobSplit {
 
 const example: SplitInput = {
   amount: c(20000),
-  partsCost: c(4000),
+  partsCents: c(4000),
   partsPaidBy: "tech",
   techPercent: 35,
 };
@@ -31,26 +31,26 @@ describe("splitJob", () => {
   });
 
   it("given a $200 job with no parts and a 35% tech percent, when it is split, then the tech gets $70 and the business gets $130", () => {
-    const split = splitOk({ ...example, partsCost: c(0) });
+    const split = splitOk({ ...example, partsCents: c(0) });
 
     expect(split).toEqual({ techShare: 7000, businessShare: 13000 });
   });
 
   it("given a split that leaves a single cent, when it is split, then the leftover cent goes to the business", () => {
     // 35% of $10.01 is 350.35 cents: the tech gets 350, the business 651.
-    const split = splitOk({ ...example, amount: c(1001), partsCost: c(0) });
+    const split = splitOk({ ...example, amount: c(1001), partsCents: c(0) });
 
     expect(split).toEqual({ techShare: 350, businessShare: 651 });
   });
 
   it("given any whole-cent amount, parts and percent, when it is split, then the two shares add up to the job amount", () => {
     for (const amount of [1, 7, 999, 1001, 12345, 20000, 987654]) {
-      for (const partsCost of [0, 1, Math.floor(amount / 3), amount]) {
+      for (const partsCents of [0, 1, Math.floor(amount / 3), amount]) {
         for (const techPercent of [0, 1, 33, 35, 50, 99, 100]) {
           for (const partsPaidBy of ["tech", "business"] as const) {
             const split = splitOk({
               amount: c(amount),
-              partsCost: c(partsCost),
+              partsCents: c(partsCents),
               partsPaidBy,
               techPercent,
             });
@@ -63,7 +63,7 @@ describe("splitJob", () => {
   });
 
   it("given a $0 job, when it is split, then both shares are $0", () => {
-    const split = splitOk({ ...example, amount: c(0), partsCost: c(0) });
+    const split = splitOk({ ...example, amount: c(0), partsCents: c(0) });
 
     expect(split).toEqual({ techShare: 0, businessShare: 0 });
   });
@@ -73,7 +73,7 @@ describe("splitJob", () => {
       ok: false,
       error: "amount_not_cents",
     });
-    expect(splitJob({ ...example, partsCost: c(0.5) })).toEqual({
+    expect(splitJob({ ...example, partsCents: c(0.5) })).toEqual({
       ok: false,
       error: "amount_not_cents",
     });
@@ -84,14 +84,14 @@ describe("splitJob", () => {
       ok: false,
       error: "amount_negative",
     });
-    expect(splitJob({ ...example, partsCost: c(-1) })).toEqual({
+    expect(splitJob({ ...example, partsCents: c(-1) })).toEqual({
       ok: false,
       error: "amount_negative",
     });
   });
 
   it("given parts cost above the job amount, when it is split, then it fails with parts_exceed_amount", () => {
-    const result = splitJob({ ...example, amount: c(1000), partsCost: c(1001) });
+    const result = splitJob({ ...example, amount: c(1000), partsCents: c(1001) });
 
     expect(result).toEqual({ ok: false, error: "parts_exceed_amount" });
   });
@@ -103,6 +103,19 @@ describe("splitJob", () => {
         error: "percent_invalid",
       });
     }
+  });
+  it("given the largest safe amount, when it is split, then the shares are exact and add up to the job amount", () => {
+    const amount = Number.MAX_SAFE_INTEGER;
+
+    const split = splitOk({
+      amount: c(amount),
+      partsCents: c(0),
+      partsPaidBy: "tech",
+      techPercent: 35,
+    });
+
+    expect(BigInt(split.techShare)).toBe((BigInt(amount) * 35n) / 100n);
+    expect(split.techShare + split.businessShare).toBe(amount);
   });
 });
 
@@ -119,7 +132,7 @@ describe("pickSplitPercent", () => {
     expect(pickSplitPercent({ business: 35 })).toBe(35);
   });
 
-  it("keeps a 0% job percent instead of falling back", () => {
+  it("given a 0% job percent, a tech percent and a business default, when the percent is picked, then 0% is used", () => {
     expect(pickSplitPercent({ job: 0, tech: 40, business: 35 })).toBe(0);
   });
 });
