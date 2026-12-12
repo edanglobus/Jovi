@@ -1,5 +1,5 @@
 import { type PermissionKey, permissionKeySchema } from "@jovi/shared";
-import { createRemoteJWKSet, type JWTVerifyGetKey, jwtVerify } from "jose";
+import { createRemoteJWKSet, errors, type JWTVerifyGetKey, jwtVerify } from "jose";
 import { z } from "zod";
 import { AppError } from "../errors";
 
@@ -13,8 +13,18 @@ export interface Caller {
 /** Checks an access token and returns the caller, or throws 401 token_invalid. */
 export type TokenVerifier = (token: string) => Promise<Caller>;
 
-export const tokenInvalid = () =>
-  new AppError({ kind: "unauthorized", code: "token_invalid", message: "Sign in again" });
+export const tokenInvalid = (cause?: unknown) =>
+  new AppError({ kind: "unauthorized", code: "token_invalid", message: "Sign in again", cause });
+
+/**
+ * A bad token is the caller's fault (401). Not reaching the public keys is ours (503): the app
+ * must not sign people out, and the outage must reach the logs and Sentry.
+ */
+function isBadToken(error: unknown) {
+  if (error instanceof z.ZodError) return true;
+  if (error instanceof errors.JWKSTimeout || error instanceof errors.JWKSInvalid) return false;
+  return error instanceof errors.JOSEError;
+}
 
 const claimsSchema = z.object({
   sub: z.uuid(),
@@ -57,10 +67,11 @@ export function createSupabaseTokenVerifier(
         permissions: readPermissions(claims.permissions),
       };
     } catch (error) {
+      if (isBadToken(error)) throw tokenInvalid(error);
       throw new AppError({
-        kind: "unauthorized",
-        code: "token_invalid",
-        message: "Sign in again",
+        kind: "unavailable",
+        code: "auth_unavailable",
+        message: "Try again in a minute",
         cause: error,
       });
     }

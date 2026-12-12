@@ -1,6 +1,13 @@
 import type { ApiError, PermissionKey } from "@jovi/shared";
 import { Hono } from "hono";
-import { createLocalJWKSet, exportJWK, generateKeyPair, type JWTPayload, SignJWT } from "jose";
+import {
+  createLocalJWKSet,
+  errors,
+  exportJWK,
+  generateKeyPair,
+  type JWTPayload,
+  SignJWT,
+} from "jose";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createLogger } from "../logger";
 import { createFakeErrorReporter } from "../monitoring";
@@ -91,10 +98,13 @@ describe("token check", () => {
   });
 
   it("Given a /v1 request without a token, when it arrives, then it gets 401 not_signed_in (not a Bearer header)", async () => {
-    const response = await setup().raw("/v1/me", { authorization: "Basic dXNlcjpwYXNz" });
+    const { raw } = setup();
+    const response = await raw("/v1/me", { authorization: "Basic dXNlcjpwYXNz" });
+    const lowerCase = await raw("/v1/me", { authorization: `bearer ${await sign()}` });
 
     expect(response.status).toBe(401);
     expect(await errorCode(response)).toBe("not_signed_in");
+    expect(lowerCase.status).toBe(200);
   });
 
   it("Given a token signed by another key, when it arrives, then it gets 401 token_invalid", async () => {
@@ -102,6 +112,42 @@ describe("token check", () => {
 
     expect(response.status).toBe(401);
     expect(await errorCode(response)).toBe("token_invalid");
+  });
+
+  it("Given a token signed by another key, when it arrives, then it gets 401 token_invalid (unsigned or shared-secret HS256)", async () => {
+    const { call } = setup();
+    const valid = await sign();
+    const [, payload] = valid.split(".");
+    const header = (alg: string) =>
+      Buffer.from(JSON.stringify({ alg, typ: "JWT", kid: "k1" })).toString("base64url");
+    const hs256 = await new SignJWT({ role: "authenticated" })
+      .setProtectedHeader({ alg: "HS256", kid: "k1" })
+      .setIssuer(ISSUER)
+      .setAudience("authenticated")
+      .setSubject(USER)
+      .setExpirationTime("1h")
+      .sign(new TextEncoder().encode("super-secret-jwt-token-with-at-least-32-characters"));
+
+    const unsigned = await call("/v1/me", `${header("none")}.${payload}.`);
+    const shared = await call("/v1/me", hs256);
+
+    expect([unsigned.status, shared.status]).toEqual([401, 401]);
+    expect(await errorCode(shared)).toBe("token_invalid");
+  });
+
+  it("Given the public keys can't be fetched, when a token arrives, then it gets 503 auth_unavailable, not a sign-out", async () => {
+    const timeout = createSupabaseTokenVerifier(SUPABASE_URL, () => {
+      throw new errors.JWKSTimeout();
+    });
+    const offline = createSupabaseTokenVerifier(SUPABASE_URL, () => {
+      throw new TypeError("fetch failed");
+    });
+
+    const first = await setup(timeout).call("/v1/me", await sign());
+    const second = await setup(offline).call("/v1/me", await sign());
+
+    expect([first.status, second.status]).toEqual([503, 503]);
+    expect(await errorCode(first)).toBe("auth_unavailable");
   });
 
   it("Given an expired token, when it arrives, then it gets 401 token_invalid", async () => {
@@ -129,7 +175,11 @@ describe("token check", () => {
     const notAUser = await call("/v1/me", await sign({ sub: "service" }));
 
     expect([otherAudience.status, anonRole.status, notAUser.status]).toEqual([401, 401, 401]);
-    expect(await errorCode(anonRole)).toBe("token_invalid");
+    expect([
+      await errorCode(otherAudience),
+      await errorCode(anonRole),
+      await errorCode(notAUser),
+    ]).toEqual(["token_invalid", "token_invalid", "token_invalid"]);
   });
 
   it("Given a valid token, when the route runs, then it sees the caller's user id, business id and permissions", async () => {
@@ -211,7 +261,7 @@ describe("permissions", () => {
     expect(ran).toEqual([]);
   });
 
-  it("Given a caller without the route's action, when they call it, then they get 403 permission_denied and the route does not run (no auth in front: 401)", async () => {
+  it("Given a route that needs an action but has no auth in front, when it is called, then it gets 401 not_signed_in", async () => {
     const response = await setup().call("/open/jobs", await sign(), "POST");
 
     expect(response.status).toBe(401);

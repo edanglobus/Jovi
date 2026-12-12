@@ -24,7 +24,12 @@ Every `/v1` request proves who is calling and what they may do, before any route
   businesses is a product call: issue #19
 - Permissions in the token are the keys of the membership's role (live rows only), sorted
 - The hook is `security definer` with an empty search path, and only `supabase_auth_admin` (the
-  role Supabase Auth uses) may run it, as Supabase's docs advise
+  role Supabase Auth uses) may run it, as Supabase's docs advise. Supabase's own example instead
+  grants `supabase_auth_admin` select and RLS policies on each table; that spreads one reader's
+  rights over four tables and their policies. One function, no input but the user id, is
+  easier to review
+- Can't reach the public keys (Supabase down): 503 `auth_unavailable`, not 401, so the app does
+  not sign people out and the outage reaches the logs and Sentry
 - Tokens are checked with the project's public keys (JWKS at `<SUPABASE_URL>/auth/v1/.well-known/jwks.json`,
   ES256 or RS256), issuer `<SUPABASE_URL>/auth/v1`, audience `authenticated`, role
   `authenticated`. HS256 shared secrets are not accepted (Supabase advises against them)
@@ -32,7 +37,8 @@ Every `/v1` request proves who is calling and what they may do, before any route
   `TokenVerifier` type in `platform/http`, so tests sign tokens with a local key
 - No `SUPABASE_URL` set: every `/v1` request gets 401 (deny by default) and startup logs a warning
 - Error codes: 401 `not_signed_in` (no token), 401 `token_invalid` (bad, expired or foreign
-  token), 403 `no_business` (token without a business), 403 `permission_denied`
+  token), 403 `no_business` (token without a business), 403 `permission_denied`, 503
+  `auth_unavailable`
 - The token never reaches logs: the access log has only method, route, status and time
 
 ## Context

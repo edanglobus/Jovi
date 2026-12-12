@@ -10,8 +10,9 @@ const notSignedIn = () =>
 /** Verifies the Bearer token and puts the caller on the request. Runs on every /v1 route. */
 export function auth(verify: TokenVerifier): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
-    const [scheme, token] = c.req.header("authorization")?.split(" ") ?? [];
-    if (scheme !== "Bearer" || !token) throw notSignedIn();
+    // Scheme names are case-insensitive (RFC 7235).
+    const token = c.req.header("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1];
+    if (!token) throw notSignedIn();
     c.set("caller", await verify(token));
     await next();
   };

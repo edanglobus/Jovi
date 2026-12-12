@@ -1,7 +1,7 @@
 -- B04 acceptance: Access token hook. Spec: agent-os/specs/2026-12-12-1915-auth-middleware
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(14);
 
 -- Fixtures. Business A (live) with owner Olive, tech Ann, disabled tech Dee, removed tech Rae,
 -- and Max who is in A and C. Business Z is soft-deleted, with tech Zed. Vic's role is removed.
@@ -13,7 +13,8 @@ insert into auth.users (id, phone) values
   ('00000000-0000-0000-0000-0000000000a4', '+15550000014'),
   ('00000000-0000-0000-0000-0000000000a5', '+15550000015'),
   ('00000000-0000-0000-0000-0000000000a6', '+15550000016'),
-  ('00000000-0000-0000-0000-0000000000a7', '+15550000017');
+  ('00000000-0000-0000-0000-0000000000a7', '+15550000017'),
+  ('00000000-0000-0000-0000-0000000000a8', '+15550000018');
 insert into identity.users (id, phone, name) values
   ('00000000-0000-0000-0000-0000000000a0', '+15550000010', 'Olive'),
   ('00000000-0000-0000-0000-0000000000a1', '+15550000011', 'Ann'),
@@ -23,6 +24,9 @@ insert into identity.users (id, phone, name) values
   ('00000000-0000-0000-0000-0000000000a5', '+15550000015', 'Zed'),
   ('00000000-0000-0000-0000-0000000000a6', '+15550000016', 'Vic'),
   ('00000000-0000-0000-0000-0000000000a7', '+15550000017', 'Nell');
+-- Gus left: his user row is removed, his membership was not cleaned up.
+insert into identity.users (id, phone, name, deleted_at) values
+  ('00000000-0000-0000-0000-0000000000a8', '+15550000018', 'Gus', now());
 insert into identity.businesses (id, name, time_zone, deleted_at) values
   ('00000000-0000-0000-0000-00000000000a', 'A Locks', 'America/New_York', null),
   ('00000000-0000-0000-0000-00000000000c', 'C Locks', 'America/New_York', null),
@@ -49,18 +53,21 @@ insert into identity.memberships (business_id, user_id, role_id, tech_percent, a
   ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a4', '00000000-0000-0000-0000-0000000000ae', 35, true, null),
   ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-0000000000a4', '00000000-0000-0000-0000-0000000000ce', 35, true, null),
   ('00000000-0000-0000-0000-00000000000f', '00000000-0000-0000-0000-0000000000a5', '00000000-0000-0000-0000-0000000000fe', 35, true, null),
-  ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a6', '00000000-0000-0000-0000-0000000000af', 35, true, null);
+  ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a6', '00000000-0000-0000-0000-0000000000af', 35, true, null),
+  ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a8', '00000000-0000-0000-0000-0000000000ae', 35, true, null);
 
 -- What Supabase Auth sends: the user id and the claims it is about to sign.
-create function pg_temp.hook(user_id text, extra jsonb default '{}') returns jsonb language sql as $$
-  select identity.custom_access_token_hook(jsonb_build_object(
-    'user_id', user_id,
-    'authentication_method', 'otp',
-    'claims', jsonb_build_object(
+create function pg_temp.claims(user_id text, extra jsonb default '{}') returns jsonb language sql as $$
+  select jsonb_build_object(
       'iss', 'https://x.supabase.co/auth/v1', 'aud', 'authenticated', 'exp', 2000000000,
       'iat', 1999996400, 'sub', user_id, 'role', 'authenticated', 'aal', 'aal1',
       'session_id', 's1', 'email', '', 'phone', '15550000011', 'is_anonymous', false,
-      'app_metadata', '{}'::jsonb, 'user_metadata', '{}'::jsonb) || extra)) -> 'claims'
+      'app_metadata', '{}'::jsonb, 'user_metadata', '{}'::jsonb) || extra
+$$;
+create function pg_temp.hook(user_id text, extra jsonb default '{}') returns jsonb language sql as $$
+  select identity.custom_access_token_hook(jsonb_build_object(
+    'user_id', user_id, 'authentication_method', 'otp',
+    'claims', pg_temp.claims(user_id, extra))) -> 'claims'
 $$;
 
 set local role supabase_auth_admin;
@@ -79,6 +86,8 @@ select is(pg_temp.hook('00000000-0000-0000-0000-0000000000a3') ?| array['busines
   'Given a soft-deleted membership, when a token is issued, then it has no business_id and no permissions');
 select is(pg_temp.hook('00000000-0000-0000-0000-0000000000a5') ?| array['business_id', 'permissions'], false,
   'Given a membership in a soft-deleted business, when a token is issued, then it has no business_id and no permissions');
+select is(pg_temp.hook('00000000-0000-0000-0000-0000000000a8') ?| array['business_id', 'permissions'], false,
+  'Given a user whose own row is soft-deleted, when a token is issued, then it has no business_id and no permissions');
 select is(pg_temp.hook('00000000-0000-0000-0000-0000000000a6') ?| array['business_id', 'permissions'], false,
   'Given a membership whose role is soft-deleted, when a token is issued, then it has no business_id and no permissions');
 select is(pg_temp.hook('00000000-0000-0000-0000-0000000000a4') ?| array['business_id', 'permissions'], false,
@@ -96,8 +105,7 @@ select is(
   'Given user_metadata that names a business, when a token is issued, then the business_id comes only from the membership');
 select is(
   pg_temp.hook('00000000-0000-0000-0000-0000000000a1') - 'business_id' - 'permissions',
-  (pg_temp.hook('00000000-0000-0000-0000-0000000000a7')
-     || jsonb_build_object('sub', '00000000-0000-0000-0000-0000000000a1')),
+  pg_temp.claims('00000000-0000-0000-0000-0000000000a1'),
   'Given any token, when the hook runs, then every other claim is kept unchanged');
 
 reset role;
