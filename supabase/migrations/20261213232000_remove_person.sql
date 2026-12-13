@@ -2,6 +2,8 @@
 -- businesses (B46). Spec: agent-os/specs/2026-12-13-2320-remove-person-sessions
 -- identity.users has no business_id, so audit.capture_change can't log it: this trigger writes
 -- one audit row per business the person belongs to (ADR 0011 masks the personal values).
+-- It replaces the note in 20261212231500_audit_log.sql that the API logs identity.users changes:
+-- the API must not record them again.
 
 create function identity.audit_user_change() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -20,6 +22,8 @@ begin
   end if;
 
   -- Every business that has the person on its team, active or disabled: their history is there.
+  -- A removed membership gets nothing, so a remove-person flow sets users.deleted_at first.
+  -- The actor is whoever is signed in; null when Supabase's own verify step changes the phone.
   for business in
     select distinct m.business_id from identity.memberships m
      where m.user_id = new.id and m.deleted_at is null

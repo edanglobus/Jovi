@@ -2,7 +2,7 @@
 -- audited in each of their businesses. Spec: agent-os/specs/2026-12-13-2320-remove-person-sessions
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(11);
+select plan(12);
 
 -- Fixtures, written as the database owner. Pia is in Key Pro and Bob Locks, Quin is in Key Pro
 -- (disabled), Ray is in no business, Sam only holds sessions, Tia has a live row too. Supabase keeps phones without "+".
@@ -105,18 +105,28 @@ select is(
   'Given a person removed already, when their removed row changes again, then their new sessions stay'
 );
 
--- Phone clash (owed from B36): Sam holds +15550004604 on a live row; Tia tries to verify it.
+-- Phone clash (B36 review follow-up): Sam holds +15550004604 on a live row; Tia tries to verify it.
 
 select throws_ok(
   $$update auth.users set phone = '15550004604', phone_confirmed_at = now()
      where id = '00000000-0000-0000-0000-0000000046a5'$$,
   '23505', null,
-  'Given a number a live person holds, when another auth user verifies it, then the database rejects it with 23505 and that auth user''s phone is unchanged'
+  'Given a number a live person holds, when another auth user verifies it, then the database rejects it with 23505'
 );
 select is(
   (select phone from auth.users where id = '00000000-0000-0000-0000-0000000046a5'),
   '15550004605',
   'Given a number a live person holds, when another auth user verifies it, then that auth user''s phone is unchanged'
+);
+
+-- ADR 0011: no name or phone value reaches the log (Pia's name change above was logged too).
+select is(
+  (select count(*)::int from audit.log
+    where row_id in ('00000000-0000-0000-0000-0000000046a1', '00000000-0000-0000-0000-0000000046a2')
+      and (position('Pia' in coalesce(before::text, '') || coalesce(after::text, '')) > 0
+           or position('555000' in coalesce(before::text, '') || coalesce(after::text, '')) > 0)),
+  0,
+  'Given a person''s name and phone changes, when the audit log is read, then it holds no name or phone value'
 );
 
 -- Permissions

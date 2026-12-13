@@ -18,11 +18,13 @@ makes itself (`identity.users` has no `business_id`) left no audit row. All line
 - [x] Given a person in two businesses, when they are removed, then each business's audit log gets one identity.users row naming the deleted_at change
 - [x] Given a person in no business, when their phone changes, then the change is saved and no audit row is written
 - [x] Given a person whose membership is disabled, when their phone changes, then that business's audit log still gets the row
+- [x] Given a person's name and phone changes, when the audit log is read, then it holds no name or phone value
 - [x] Given a change that changes no value, when it is saved, then no audit row is written
 
-## Phone clash (owed from B36)
+## Phone clash (B36 review follow-up, kept in team notes)
 
-- [x] Given a number a live person holds, when another auth user verifies it, then the database rejects it with 23505 and that auth user's phone is unchanged
+- [x] Given a number a live person holds, when another auth user verifies it, then the database rejects it with 23505
+- [x] Given a number a live person holds, when another auth user verifies it, then that auth user's phone is unchanged
 
 ## Permissions
 
@@ -33,4 +35,7 @@ makes itself (`identity.users` has no `business_id`) left no audit row. All line
 - A remove-person route and screen (team screen, later); this slice is the database side
 - The access token a removed person already holds stays valid until it expires (at most one
   hour); live RLS already blocks it (note in `supabase/AGENTS.md`)
+- Memberships removed already get no audit row for the person (the business let them go). The
+  coming remove-person route sets `identity.users.deleted_at` before it removes memberships, so
+  each business still gets the removal row
 - Hosted Supabase rights to delete `auth.sessions` (B57)
