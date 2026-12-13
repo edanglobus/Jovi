@@ -3,7 +3,7 @@ export { auth, requirePermission } from "./auth";
 export { type AppEnv, requestContext } from "./context";
 export { mountDocs } from "./docs";
 export { createErrorHandler, notFoundHandler, toAppError } from "./errors";
-export { mountRoute, type RouteInput } from "./route";
+export { mountRoute, type RouteInput, toHonoPath } from "./route";
 export {
   type Caller,
   createSupabaseTokenVerifier,

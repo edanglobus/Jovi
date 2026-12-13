@@ -40,13 +40,17 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (on outside production, `API_D
   (any signed-in person, rare) or one `PermissionKey` (the normal case, 8.6 deny by default)
 - `/v1/*` always runs `auth` (Supabase Bearer JWT). Auth errors: 401 `not_signed_in`,
   `token_invalid`; 403 `no_business`, `permission_denied`; 503 `auth_unavailable` (retry, don't sign out)
+- `"signed_in"` callers may have no business: a route that touches business data always names a
+  permission key
 - A row the caller may not see is 404, not 403 (don't reveal it exists)
 
 ## Input, output, errors
 
 - Params, query and body are zod schemas in the contract; `mountRoute` parses them. Bad input is
   400 `validation_failed` with `details`
-- The answer is parsed by the response schema: fields not in it are dropped, a wrong shape is 500
+- The answer is parsed by the response schema: fields not in it are dropped, a wrong shape is 500.
+  Response schemas are plain `z.object`s: no `looseObject`, `catchall`, `record` or `any`, which
+  would let every field through
 - Errors: the one body `{ error: { code, message, requestId, details? } }` (`standards/global/errors.md`).
   List each route-specific code in `errors: [{ status, code, when }]`
 
@@ -61,7 +65,8 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (on outside production, `API_D
 - Routes that move money or must not run twice set `idempotent: true`. The caller sends a new
   `Idempotency-Key` UUID per action and the same one on retry; missing or not a UUID is 400
   `idempotency_key_required`. The first money route (B16) adds the key store: a repeat returns
-  the first answer, same key with another body is 409 `idempotency_key_reused`
+  the first answer, same key with another body is 409 `idempotency_key_reused`. Keys are scoped by
+  business and user. No money route merges before that store exists
 
 ## Versions
 

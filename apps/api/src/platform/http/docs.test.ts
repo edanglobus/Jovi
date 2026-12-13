@@ -46,6 +46,7 @@ describe("docs viewer", () => {
     );
     expect(html).toMatch(/integrity="sha384-[\w+/=]+"/);
     expect(html).toContain('"/openapi.json"');
+    expect(response.headers.get("content-security-policy")).toContain("connect-src 'self'");
   });
 
   it("Given docs are off, when GET /docs or /openapi.json, then it gets 404", async () => {

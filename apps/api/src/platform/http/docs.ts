@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { apiRoutes, buildOpenApi } from "@jovi/shared";
 import type { Hono } from "hono";
 import type { AppEnv } from "./context";
@@ -7,6 +8,9 @@ import type { AppEnv } from "./context";
 const VIEWER =
   "https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.88.0/dist/browser/standalone.js";
 const VIEWER_HASH = "sha384-EqxZbpc6fWzLoOtNJjm24j61zNQ6Rx5036TDFn84mI+ScgpUOYBghjuYMGddOviy";
+
+// No AI chat, no developer bar, no telemetry: the page only reads our own document.
+const boot = `Scalar.createApiReference("#app", { url: "/openapi.json", showDeveloperTools: "never", agent: { disabled: true }, telemetry: false });`;
 
 const page = `<!doctype html>
 <html lang="en">
@@ -18,22 +22,28 @@ const page = `<!doctype html>
   <body>
     <div id="app"></div>
     <script src="${VIEWER}" integrity="${VIEWER_HASH}" crossorigin="anonymous"></script>
-    <script>
-      // No AI chat, no developer bar, no telemetry: the page only reads our own document.
-      Scalar.createApiReference("#app", {
-        url: "/openapi.json",
-        showDeveloperTools: "never",
-        agent: { disabled: true },
-        telemetry: false,
-      });
-    </script>
+    <script>${boot}</script>
   </body>
 </html>
 `;
+
+// The page may call only our own API, so a token pasted into "Try it" can't reach a vendor proxy.
+const policy = [
+  "default-src 'none'",
+  `script-src https://cdn.jsdelivr.net 'sha256-${createHash("sha256").update(boot).digest("base64")}'`,
+  "connect-src 'self'",
+  "style-src 'unsafe-inline'",
+  "font-src 'self' data:",
+  "img-src 'self' data:",
+  "frame-ancestors 'none'",
+].join("; ");
 
 /** The contract as JSON and a page to read it. Off in production (API_DOCS). */
 export function mountDocs(app: Hono<AppEnv>) {
   const document = buildOpenApi(apiRoutes);
   app.get("/openapi.json", (c) => c.json(document));
-  app.get("/docs", (c) => c.html(page));
+  app.get("/docs", (c) => {
+    c.header("content-security-policy", policy);
+    return c.html(page);
+  });
 }
