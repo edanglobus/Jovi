@@ -105,4 +105,8 @@ below that the chosen side cannot meet before B40's red step starts.
 
 ## Out of scope
 
-- Real SMS provider (B31), social login, owner 2-step login (V1)
+- Real SMS provider (B31, only after B40's send caps; B11 runs on the fake SMS provider),
+  social login, owner 2-step login (V1)
+- Known gap, accepted for the pilot: people behind one carrier or office IP share the per-IP
+  caps. Re-checked at the second-business gate (roadmap V1); no test for it now
+- CAPTCHA: not in V0
