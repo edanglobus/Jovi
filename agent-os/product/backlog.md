@@ -43,13 +43,13 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | B31 | Real phone login with SMS code on a hosted Supabase project                                      | F18      | B11                          | blocked | Supabase dev project and SMS provider (Edan) |
 | B32 | Parts above job amount: split the loss by percent (change B01 domain, issue #6)                  | F4       | B01                          | done    |                                              |
 | B33 | Unique live phone on `identity.users` with a test, before invites find users by phone            | Security | B03                          | done    |                                              |
-| B34 | Many businesses per person: RLS and permissions by the record's business (ADR 0010)              | Security | B04, B41                     | ready   |                                              |
+| B34 | Many businesses per person: RLS and permissions by the record's business (ADR 0010)              | Security | B04                          | ready   |                                              |
 | B35 | Close job API: parts above the amount close only with an explicit confirm flag (F4, from B32)    | F4       | B16                          | ready   |                                              |
 | B36 | User phone = verified auth phone, remove clears auth phone, neutral invite answer (before B08)   | Security | B33                          | ready   |                                              |
 | B37 | Password login: email or username + password, lockout, set in Me (spec 2026-12-13-0840-login)    | F18      | B11, B34, B36, B39, B40, B41 | blocked | PR #24 merged                                |
 | B38 | Invite flow: screens 0.6 and 0.7 (Join sheet), invited-phone match check (ADR 0010)              | F18      | B08, B11, B34, B36           | ready   |                                              |
 | B39 | Design: Forgot password and Me > Login & security screens (spec 2026-12-13-0840-login)           | F18      | none                         | ready   |                                              |
-| B40 | SMS code limits: 5 tries, 5/number/h, 20/IP/h, 500/day + alert, real client IP (fake SMS)        | Security | B04, B41                     | ready   |                                              |
+| B40 | SMS code limits: 5 tries, 5/number/h, 20/IP/h, 500/day + alert, real client IP (fake SMS)        | Security | B04, B41                     | blocked | B41 (who owns the SMS code)                  |
 | B41 | Auth spike: session after API check, owner of SMS code and counters (spec 2026-12-13-0840-login) | Security | B04                          | ready   |                                              |
 
 Rules for editing this file:

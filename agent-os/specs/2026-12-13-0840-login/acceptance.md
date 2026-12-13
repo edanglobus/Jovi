@@ -41,6 +41,7 @@ below that the chosen side cannot meet before B40's red step starts.
 - [ ] Given a username outside 3 to 30 letters, digits, "." or "_", when it is saved, then it is refused
 - [ ] Given a username "Sam", when it is saved, then it is stored as "sam" and "sam" is taken
 - [ ] Given a username of a deleted user, when another person picks it, then it is refused
+- [ ] Given an erased person, when their user row is read, then the readable username is gone and only its HMAC is in the reserved-names list
 - [ ] Given a lockout that started 15 minutes ago, when the right password is sent, then it works
 - [ ] Given an added email, when the person opens the link, then the email logs in from then on
 - [ ] Given an email verify link older than 24 hours or already used, when it is opened, then it fails

@@ -23,7 +23,8 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   cannot set one through Supabase either
 - Username: 3 to 30 characters, letters, digits, "." and "_", saved lowercase so `Sam` and
   `sam` are one name. Unique among all users, deleted ones too: a removed person's name is never
-  given to someone else.
+  given to someone else. When a person is erased, the readable name is removed and only an HMAC
+  of it stays in a reserved-names list, so it is still never reused
   The "taken" check is rate limited (20 per person per minute), since it tells which usernames
   exist
 - Password: at least 10 characters, checked against leaked passwords. Supabase holds no
@@ -31,7 +32,8 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   (`api/integrations`). Tests use the fake
 - Wrong email, username or password gives one neutral message, so nobody learns which accounts
   exist. Rate limit per IP (30 wrong logins per 15 minutes) and per typed email or username
-  (known or not); after 5 wrong tries that name waits 15 minutes with the same message. The
+  (known or not); the 5th wrong try within 15 minutes starts a lock that lasts 15 minutes
+  from that try, with the same message. The
   message never says "locked"; it always offers the SMS code login, for known and unknown names
 - The API is the only password path. A client holds the anon key, so it can call Supabase's
   password sign-in directly, and Supabase cannot turn that grant off for clients only while the
