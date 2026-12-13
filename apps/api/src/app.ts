@@ -18,7 +18,7 @@ export interface AppDeps {
   errorReporter: ErrorReporter;
   gcpProjectId?: string | undefined;
   verifyToken: TokenVerifier;
-  /** Serve /docs and /openapi.json. Off in production unless API_DOCS=on. */
+  /** Serve /docs and /openapi.json. Only when API_DOCS=on. */
   docs?: boolean;
 }
 

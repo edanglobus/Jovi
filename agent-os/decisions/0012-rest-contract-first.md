@@ -17,7 +17,7 @@ returns and refuses, and CI must catch code that drifts from it.
 - Routes are mounted only with `mountRoute`, which applies the contract's permission, input
   schemas, `Idempotency-Key` and response schema
 - Tests fail when `openapi.yaml`, the contract and the served routes disagree
-- Docs viewer at `/docs` (Scalar from a CDN, version and hash pinned), off in production
+- Docs viewer at `/docs` (Scalar from a CDN, version and hash pinned), only with `API_DOCS=on`
 - Every backlog item that adds or changes a route changes the contract first, in the same PR
 
 Not chosen: hand-editing the YAML as the source (two sources that drift, a second schema language;

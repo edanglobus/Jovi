@@ -37,9 +37,11 @@ const policy = [
   "font-src 'self' data:",
   "img-src 'self' data:",
   "frame-ancestors 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
 ].join("; ");
 
-/** The contract as JSON and a page to read it. Off in production (API_DOCS). */
+/** The contract as JSON and a page to read it. Only when API_DOCS=on. */
 export function mountDocs(app: Hono<AppEnv>) {
   const document = buildOpenApi(apiRoutes);
   app.get("/openapi.json", (c) => c.json(document));

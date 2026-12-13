@@ -13,7 +13,7 @@ Why: `agent-os/decisions/0012-rest-contract-first.md`. Spec: `specs/2026-12-13-0
 
 CI fails when the committed `openapi.yaml` differs from the contract, when the app serves a
 route the contract lacks (or the other way), or when `contractProblems()` finds a broken rule.
-Docs: `pnpm dev`, then http://localhost:8080/docs (on outside production, `API_DOCS`).
+Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as in `.env.example`; never in a deployed environment).
 
 ## Resources and paths
 

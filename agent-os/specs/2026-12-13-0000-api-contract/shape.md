@@ -16,7 +16,7 @@ Every route is written down first, as a contract, and CI fails when the code dri
 - Drift tests (run by `pnpm test` in CI): the committed document equals the built one, and the
   routes the app serves are exactly the contract routes
 - Docs viewer: `GET /docs` (Scalar, pinned with an integrity hash) and `GET /openapi.json` (the same document as JSON, for the viewer),
-  on outside production only (`API_DOCS`)
+  only when `API_DOCS=on` (set in `.env.example` for local dev, off by default)
 - REST conventions in `standards/api/http-contract.md`; the rule "contract first" in the
   `autopilot`, `spec-first`, `implement-spec` and `new-api-module` skills; ADR 0012
 
