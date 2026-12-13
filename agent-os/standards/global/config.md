@@ -10,7 +10,9 @@ following industry practice ([12-factor config](https://12factor.net/config)).
   the Node build mode. Code branches on config values, never on the environment name
 - **Typed and checked at startup.** One zod schema per app reads env once and fails fast with a
   clear message. API: `apps/api/src/platform/config.ts`. App: `apps/mobile/src/config.ts`, reading
-  only `EXPO_PUBLIC_*`. Nothing else reads `process.env`
+  only `EXPO_PUBLIC_*`. Nothing else reads `process.env` (Biome `noProcessEnv` fails anywhere
+  else). Shared pieces (`appEnvs`, `optionalEnv`, `parseEnv`, the app schema) are in `@jovi/shared`.
+  Errors name the bad variables, never their values
 - **Safe defaults.** Missing optional values turn a feature off (deny by default), never on.
   Fakes (`SMS_PROVIDER=fake`) are the default outside deployed environments
 - **`.env.example` is the list.** Every variable the schemas know is in `.env.example` with a
@@ -23,3 +25,6 @@ following industry practice ([12-factor config](https://12factor.net/config)).
   environment, not by hand in the console. A new variable = schema + `.env.example` + Terraform in
   the same PR
 - **Log the config shape, not values**: at startup log `APP_ENV` and which features are on
+  (`configSummary` in the API)
+- **Tests keep the list honest**: `.env.example` names = the two schemas, Terraform stack env
+  names are API names, each `envs/*.tfvars` environment is an `APP_ENV` value

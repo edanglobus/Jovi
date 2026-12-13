@@ -1,5 +1,16 @@
 // Public API of @jovi/shared. Import from "@jovi/shared" only, never from deep paths.
 
+export {
+  type AppConfig,
+  type AppEnv,
+  appConfigKeys,
+  appEnvSchema,
+  appEnvs,
+  baseUrlSchema,
+  optionalEnv,
+  parseAppConfig,
+  parseEnv,
+} from "./config/app-config";
 export { type Customer, customerSchema, lookupCustomer } from "./contract/customers";
 export {
   type Business,
@@ -16,7 +27,20 @@ export {
   type Member,
   memberSchema,
 } from "./contract/identity";
-export { type JobType, jobTypeSchema } from "./contract/jobs";
+export {
+  type CustomFields,
+  createJob,
+  customFieldsSchema,
+  customFieldValueSchema,
+  type Job,
+  type JobStatus,
+  type JobType,
+  jobSchema,
+  jobStatuses,
+  jobTypeSchema,
+  type LeadSource,
+  leadSources,
+} from "./contract/jobs";
 export { buildOpenApi } from "./contract/openapi";
 export {
   contractProblems,

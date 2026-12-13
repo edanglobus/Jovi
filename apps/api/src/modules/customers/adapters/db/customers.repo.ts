@@ -4,27 +4,29 @@ import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import type { CustomersRepo } from "../../application/ports";
 
+const customerFields = {
+  id: z.uuid(),
+  business_id: z.uuid(),
+  phone: z.string(),
+  name: z.string().nullable(),
+  last_address: z.string().nullable(),
+  job_count: z.int(),
+};
+
+const toCustomer = (c: z.infer<z.ZodObject<typeof customerFields>>): Customer => ({
+  id: c.id,
+  businessId: c.business_id,
+  phone: c.phone,
+  name: c.name,
+  pastJobCount: c.job_count,
+  lastAddress: c.last_address,
+});
+
+/** customers.answer() as the API shape. Jobs reads it too (create job answers the customer). */
+export const customerRow = z.object(customerFields).transform(toCustomer);
+
 const findAnswer = z.discriminatedUnion("outcome", [
-  z
-    .object({
-      outcome: z.literal("found"),
-      id: z.uuid(),
-      business_id: z.uuid(),
-      phone: z.string(),
-      name: z.string().nullable(),
-      last_address: z.string().nullable(),
-      job_count: z.int(),
-    })
-    .transform(
-      (c): Customer => ({
-        id: c.id,
-        businessId: c.business_id,
-        phone: c.phone,
-        name: c.name,
-        pastJobCount: c.job_count,
-        lastAddress: c.last_address,
-      }),
-    ),
+  z.object({ outcome: z.literal("found"), ...customerFields }).transform(toCustomer),
   z.object({ outcome: z.literal("not_found") }).transform(() => null),
 ]);
 

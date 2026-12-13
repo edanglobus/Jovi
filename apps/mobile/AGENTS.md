@@ -23,7 +23,7 @@ Before writing code that touches an Expo, EAS or React Native API:
 
 ```bash
 npx expo install <package>   # ALWAYS, instead of pnpm add: picks SDK-compatible versions
-pnpm --filter @jovi/mobile dev
+pnpm --filter @jovi/mobile dev   # loads the root .env; Expo alone reads only apps/mobile/.env
 pnpm --filter @jovi/mobile typecheck
 npx expo-doctor              # diagnose dependency and config issues
 ```

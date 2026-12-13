@@ -63,6 +63,14 @@ export const notFound = (code: string, message: string) =>
   new AppError({ kind: "not_found", code, message });
 export const forbidden = (code: string, message: string) =>
   new AppError({ kind: "forbidden", code, message });
+/** One answer for "you may not": the API's own check and the database's live check (42501). */
+export const permissionDenied = (cause?: unknown) =>
+  new AppError({
+    kind: "forbidden",
+    code: "permission_denied",
+    message: "You can't do this",
+    cause,
+  });
 export const conflict = (code: string, message: string) =>
   new AppError({ kind: "conflict", code, message });
 export const unauthorized = (message = "Sign in again") =>

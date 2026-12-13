@@ -1,6 +1,7 @@
+import postgres from "postgres";
 import { describe, expect, it } from "vitest";
-import { callerClaims, createFakeDb, unavailableDb } from "./db";
-import { AppError } from "./errors";
+import { callerClaims, createFakeDb, dbRefused, mapDbError, unavailableDb } from "./db";
+import { AppError, permissionDenied } from "./errors";
 
 describe("db", () => {
   it("given a caller, when their claims are built, then they name the person as a signed-in user", () => {
@@ -21,5 +22,41 @@ describe("db", () => {
     const rows = await db.asCaller("u1", (query) => query("select one where $1", ["x"]));
     expect(rows).toEqual([{ n: 1 }]);
     expect(db.calls).toEqual([{ userId: "u1", text: "select one where $1", params: ["x"] }]);
+  });
+
+  describe("mapDbError", () => {
+    const refused = () => dbRefused("no job.create");
+
+    it("given a Postgres error with code 42501, when the mapper sees it, then it gives 403 permission_denied with the API's own message and keeps the Postgres error as the cause", () => {
+      const cause = refused();
+      const mapped = mapDbError(cause);
+      expect(mapped).toBeInstanceOf(AppError);
+      expect(mapped).toMatchObject({ status: 403, code: "permission_denied" });
+      expect((mapped as AppError).message).toBe(permissionDenied().message);
+      expect((mapped as AppError).cause).toBe(cause);
+    });
+
+    it("given a Postgres error with another code, when the mapper sees it, then it gives the same error back", () => {
+      const clash = new postgres.PostgresError({ code: "23505", message: "duplicate key" });
+      expect(mapDbError(clash)).toBe(clash);
+    });
+
+    it("given a plain error that has code 42501 but is not a Postgres error, when the mapper sees it, then it gives the same error back", () => {
+      const plain = Object.assign(new Error("not from postgres"), { code: "42501" });
+      expect(mapDbError(plain)).toBe(plain);
+    });
+
+    it("given an AppError, when the mapper sees it, then it gives the same error back", () => {
+      const own = new AppError({ kind: "conflict", code: "open_job_exists", message: "Open job" });
+      expect(mapDbError(own)).toBe(own);
+    });
+
+    it("given the fake database, when a query fails with 42501, then the caller gets the mapped 403, like the real database", async () => {
+      const db = createFakeDb(() => {
+        throw refused();
+      });
+      const run = db.asCaller("u1", (query) => query("select customers.find_by_phone($1)", ["x"]));
+      await expect(run).rejects.toMatchObject({ status: 403, code: "permission_denied" });
+    });
   });
 });
