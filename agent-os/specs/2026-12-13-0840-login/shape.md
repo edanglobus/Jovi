@@ -60,6 +60,9 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   Supabase Auth by the user's phone (sign in with phone + password, server side). No admin API
   and no service key on this path. The matched email or phone never goes back to the app, and
   the typed name is never logged
+- One password per person: Supabase Auth keeps a single password hash on the user
+  (`auth.users`), not per identity, so phone + password and email + password check the same
+  hash. Setting or changing it (B37, fresh SMS code) updates that one hash; nothing to sync
 - Lockout counters live in a global `identity.login_attempts` table (no `business_id`, no RLS
   read for anyone, only the API's DB user), keyed by an HMAC of the typed name and of the IP
   with a server secret (in secrets, never in code). Logs use the same HMAC, never raw values
