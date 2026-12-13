@@ -6,8 +6,9 @@ description: Use to build an app screen from the Figma design - feature folder, 
 
 # New screen
 
-Screen not exported in `design/` yet? Stop: it goes into Figma first and is synced only after
-approval (see "Figma first, then the repo" in `design/README.md`). Never build from a mockup.
+Screen not exported in `design/` yet, or its group in `design/manifest.json` has `stale: true`?
+Stop: it goes into Figma first and is synced only after approval (see "Figma first, then the repo"
+in `design/README.md`). Never build from a mockup.
 
 1. Open the screen's PNG and notes in `design/app/<NN-feature>/` or `design/web/` (see
    `design/README.md`). Then get exact values from its Figma node with the Figma MCP

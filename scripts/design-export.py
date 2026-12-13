@@ -50,6 +50,8 @@ for kind,xmlf in [('app','app.xml'),('web','web.xml')]:
         png=f"sec-{sec.attrib['id'].replace(':','_')}.png"
         if not os.path.exists(png):  # unchanged approved section: no new export, keep last sync
             if sec.attrib['id'] in OLD:
+                prev=OLD[sec.attrib['id']].get('approved')
+                if prev!=m.group(1): print(f"WARNING: approval date changed ({prev} -> {m.group(1)}) but no {png}; if the screens changed, download it: {sname}")
                 g={**{k:v for k,v in OLD[sec.attrib['id']].items() if k!='stale'},'approved':m.group(1)}
                 manifest['groups'].append(g)
                 rd=f"{REPO}/{g['folder']}/README.md"
@@ -94,7 +96,7 @@ for kind,xmlf in [('app','app.xml'),('web','web.xml')]:
         open(f"{REPO}/{folder}/README.md",'w').write('\n'.join(l for l in md if l is not None))
 seen={g['sectionNodeId'] for g in manifest['groups']}
 for sid,g in OLD.items():
-    if sid not in seen: print(f"WARNING: section {g['id']} {g['title']} ({sid}) is gone from Figma; its folder {g['folder']} is left as is")
+    if sid not in seen: print(f"WARNING: section {g['id']} {g['title']} ({sid}) is gone from Figma; delete design/{g['folder']} by hand")
 # components: crop sections from 1x page
 x=open('comp.xml').read(); root=ET.fromstring(x[x.find('<'):x.rfind('>')+1])
 page=Image.open('comp-1x.png'); comps=[]
