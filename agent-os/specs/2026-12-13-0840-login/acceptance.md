@@ -45,6 +45,7 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given forgot password, when the SMS code is right, then the person sets a new password
 - [ ] Given forgot password for an unknown email or username, when it is asked, then the answer is the same neutral message with no phone
 - [ ] Given a logged-in person, when they add or change a password, email or username, then a fresh SMS code is required first
+- [ ] Given a direct Supabase password sign-in, when the password is wrong 6 times, then it is refused like an API login (or the grant is off)
 - [ ] Given 30 wrong password logins from one IP in 15 minutes, when the 31st comes, then it is refused
 - [ ] Given a password reset, when it is done, then other sessions and refresh tokens of that user stop working and the lockout is cleared and an audit row is written
 - [ ] Given the reset audit row, when it is read, then it holds no phone, code or password
