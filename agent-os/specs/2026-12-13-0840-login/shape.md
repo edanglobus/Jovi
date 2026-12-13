@@ -27,7 +27,8 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   behind a port with a fake (`api/integrations`). Tests use the fake either way
 - Wrong email, username or password gives one neutral message, so nobody learns which accounts
   exist. Rate limit per IP (30 wrong logins per 15 minutes) and per typed email or username
-  (known or not); after 5 wrong tries that name waits 15 minutes with the same message
+  (known or not); after 5 wrong tries that name waits 15 minutes with the same message. The
+  message never says "locked"; it always offers the SMS code login, for known and unknown names
 - The API is the only password path. B37 adds Supabase's password verification hook so a direct
   Supabase password sign-in (anon key, email or phone) gets the same lockout, or turns direct
   password grants off for clients
@@ -60,7 +61,10 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
 - Username login is a server-only path: the API finds the user and checks the password against
   Supabase Auth by the user's phone (sign in with phone + password, server side). No admin API
   and no service key on this path. The matched email or phone never goes back to the app, and
-  the typed name is never logged
+  the typed name is never logged. The lookup runs as the API's own DB user through one
+  `SECURITY DEFINER` function that returns only the user id for a username (no other columns).
+  The API counts each failure once, before the Supabase call; the password verification hook
+  skips counting for calls from the API, so a failure is never counted twice
 - One password per person: Supabase Auth keeps a single password hash on the user
   (`auth.users`), not per identity, so phone + password and email + password check the same
   hash. Setting or changing it (B37, fresh SMS code) updates that one hash; nothing to sync

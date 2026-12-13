@@ -40,6 +40,8 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given a person with a password, when they log in with their email and password, then they are logged in
 - [ ] Given a person with a username, when they log in with the username and password, then they are logged in as the same user
 - [ ] Given a wrong password or an unknown username, when they log in, then they see the same neutral message
+- [ ] Given a locked name or an unknown name, when the error shows, then it never says "locked" and offers the SMS code login the same way
+- [ ] Given one failed username login through the API, when `identity.login_attempts` is read, then it counts one failure, not two
 - [ ] Given an unknown username, when a login is tried, then the dummy hash compare runs, as for a known one
 - [ ] Given an added email not yet verified, when it is used to log in, then it is refused with the neutral message
 - [ ] Given 5 wrong tries on one email or username, when a 6th comes within 15 minutes, then it is refused with the same neutral message, whether the account exists or not
