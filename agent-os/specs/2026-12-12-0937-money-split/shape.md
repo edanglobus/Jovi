@@ -21,8 +21,8 @@ The math behind "Close and split" (F4), so B16 and B17 build on tested rules:
   the tech owes the business. F5 balance is then a plain sum
 - Expected bad input returns a `Result` error, never throws (`standards/global/errors.md`)
 - Percents are whole numbers 0 to 100. Edan confirmed in #6: no fractions
-- Parts cost above the job amount is rejected here (`parts_exceed_amount`). Edan decided in #6
-  that it is allowed, with the loss shared by percent; B32 changes this
+- Parts cost above the job amount was rejected here (`parts_exceed_amount`). Superseded: Edan
+  decided in #6 it is allowed, with the loss shared by percent. Done in B32
 
 ## Context
 
