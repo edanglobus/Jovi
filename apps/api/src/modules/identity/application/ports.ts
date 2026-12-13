@@ -1,5 +1,5 @@
 // What the identity use cases need from the outside. Adapters implement these.
-import type { Business, Invite, JobType, TradePack } from "@jovi/shared";
+import type { Business, Invite, JobType, Member, TradePack } from "@jovi/shared";
 
 export interface NewBusinessRow {
   id: string;
@@ -43,4 +43,13 @@ export interface InvitesRepo {
   create(userId: string, invite: NewInviteRow, tokenHash: string): Promise<CreateInviteOutcome>;
   /** Adds the caller to the business of the invite with this token hash (hex). */
   join(userId: string, tokenHash: string): Promise<JoinInviteOutcome>;
+}
+
+export type DisableMemberOutcome =
+  | { outcome: "disabled"; member: Member }
+  | { outcome: "not_technician" | "not_found" };
+
+export interface MembersRepo {
+  /** Turns off a tech's membership and ends every session of that person. */
+  disable(userId: string, businessId: string, memberId: string): Promise<DisableMemberOutcome>;
 }

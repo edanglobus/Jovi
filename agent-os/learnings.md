@@ -106,3 +106,5 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-13 [ci] claude-code-action skips (green check, no comment) when `claude-review.yml` differs
   from `main`. Any change to that workflow turns AI review off until it is promoted to `main`.
   Adding a label right after opening a PR cancels its review run (`labeled` trigger): rerun it
+- 2026-12-13 [db] Two open PRs can both take the next backlog number (B53 twice: #44 and #46).
+  The later one renumbers when it merges `pre-develop`; grep the PR body and spec for the old id
