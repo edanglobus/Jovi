@@ -1,4 +1,4 @@
-# 0012 Optional password login next to the SMS code
+# 0013 Optional password login next to the SMS code
 
 Status: accepted (the hash choice); how the API makes the session is pending B43
 Date: 2026-12-13

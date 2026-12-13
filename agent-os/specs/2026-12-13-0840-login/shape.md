@@ -41,13 +41,13 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
 - The API is the only password path. A client holds the anon key, so it can call Supabase's
   password sign-in directly, and Supabase cannot turn that grant off for clients only while the
   API still uses it. Supabase's password verification hook would fix that, but only on the
-  Teams plan. Edan chose (2026-12-13, ADR 0012): Supabase holds no password. The API keeps its
+  Teams plan. Edan chose (2026-12-13, ADR 0013): Supabase holds no password. The API keeps its
   own Argon2 hash in `identity` and, on a right password, must hand back a normal Supabase
   session. Open: Supabase has no supported call that makes a session after an outside check
   without the service key (admin link + verify, or our own signed JWT). The auth spike (B43,
   task 3a) proves one way and names the key it needs. If it is the service key, it lives only
   in one API adapter behind a port, from secrets, never in the app; the spike updates this line
-  and records the result in a new ADR (0012 stays as is)
+  and records the result in a new ADR (0013 stays as is)
 - Email verify links go out through an email port with a fake (`api/integrations`); a link
   expires in 24 hours, works once, and only for the user who added the email
 - Known trade-off 1: anyone can block password login for a known name for 15 minutes. The owner

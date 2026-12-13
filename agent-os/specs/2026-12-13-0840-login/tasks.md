@@ -14,7 +14,7 @@ Spec approved by: Edan on 2026-12-13 (issue #26, project thread)
       shape.md and write a new ADR
 - [ ] 3. B42 (after 3a): SMS code limits behind the SMS port with a fake, TDD
 - [ ] 4. B39: design Forgot password and Me > Login & security; Edan reviews it
-- [ ] 5. B37 (after REST contract PR #24 and 3a): password login API (own Argon2 hash, ADR 0012),
+- [ ] 5. B37 (after REST contract PR #24 and 3a): password login API (own Argon2 hash, ADR 0013),
       username rules, lockout, audit, TDD
 - [ ] 5b. B44 (after B37): screens 0.2, 0.3 and Me > Login & security, turn on `passwordLogin`,
       TDD

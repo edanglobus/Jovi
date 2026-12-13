@@ -412,7 +412,7 @@ Modular monolith: one server, closed modules; any module can become a service la
 
 - **Auth**: phone + one-time SMS code (Supabase Auth); an optional password (API-owned hash, not
   Supabase) for login by email or username, added after the first SMS login (Edan, 2026-12-13,
-  ADR 0012). Lockout after 5 wrong passwords, rate limits per phone, name and IP (spec
+  ADR 0013). Lockout after 5 wrong passwords, rate limits per phone, name and IP (spec
   2026-12-13-0840-login), CAPTCHA later, not in V0. Edan re-confirms the lockout trade-offs before a
   second business joins (roadmap V1). Techs join only by owner invite tied to their phone,
   expires in 7 days.
