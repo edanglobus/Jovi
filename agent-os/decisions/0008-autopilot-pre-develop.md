@@ -31,3 +31,7 @@ Edan moved to the Claude Max plan. The scheduled task now starts a run every hou
 claude.ai, not in the repo); runs build up to 2 items each, and keep up
 to 6 item PRs open when they don't touch the same module or files. An overlap guard in the
 `autopilot` skill keeps two runs from working on the same PR or taking the same backlog number.
+
+Later the same day Edan asked for 3 to 4 items per run at a steady pace instead of 2, and no
+rush before a usage reset. Runs now start every 2 hours, and a claim label counts as stale
+after 5 hours, since a run with 4 items can take that long.
