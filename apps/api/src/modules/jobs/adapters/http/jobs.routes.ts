@@ -1,0 +1,32 @@
+// HTTP side of jobs (spec 2026-12-13-2230-create-job).
+import { createJob as createJobRoute } from "@jovi/shared";
+import type { Hono } from "hono";
+import { AppError, conflict, validationFailed } from "../../../../platform/errors";
+import { type AppEnv, assertCan, mountRoute } from "../../../../platform/http";
+import type { createJob } from "../../application/create-job";
+
+export interface JobRouteDeps {
+  createJob: ReturnType<typeof createJob>;
+}
+
+export function mountJobRoutes(app: Hono<AppEnv>, deps: JobRouteDeps) {
+  mountRoute(app, createJobRoute, async ({ caller, body }) => {
+    assertCan(caller, body.businessId, "job.create");
+    const result = await deps.createJob(caller.userId, body);
+    if (result.ok) return result.value;
+    switch (result.error.code) {
+      case "invalid":
+        throw validationFailed(result.error.problems);
+      case "open_job_exists":
+        // The app shows the warning, then sends again with allowOpenJob (F1).
+        throw new AppError({
+          kind: "conflict",
+          code: "open_job_exists",
+          message: "This phone already has an open job. Send again to create another one",
+          details: result.error.openJobIds.map((id) => ({ path: "openJobIds", message: id })),
+        });
+      case "job_id_taken":
+        throw conflict("job_id_taken", "This job id is already used. Make a new id and try again");
+    }
+  });
+}

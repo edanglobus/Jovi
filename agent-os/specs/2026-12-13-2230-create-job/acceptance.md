@@ -11,40 +11,40 @@ Database lines become pgTAP in `supabase/tests/create_job.sql`; API lines become
 
 ## Custom fields (domain)
 
-- [ ] Given a job type with a required field, when the field is missing or blank, then it is marked required at `customFields.<key>`
-- [ ] Given a job type with an optional field, when it is missing, then the job is valid
-- [ ] Given a number field, when the value is text, then it is marked as the wrong type
-- [ ] Given a select field, when the value is not one of its options, then it is marked
-- [ ] Given a key the job type does not have, when it is sent, then it is marked unknown
+- [x] Given a job type with a required field, when the field is missing or blank, then it is marked required at `customFields.<key>`
+- [x] Given a job type with an optional field, when it is missing, then the job is valid
+- [x] Given a number field, when the value is text, then it is marked as the wrong type
+- [x] Given a select field, when the value is not one of its options, then it is marked
+- [x] Given a key the job type does not have, when it is sent, then it is marked unknown
 
 ## Database
 
-- [ ] Given an owner, when they create a job, then it is saved as `new` with the address, job type and custom fields, and its customer is saved by phone with a job count of 1
-- [ ] Given the same id sent again by the same business, when the job is created, then the saved job comes back as existing and the customer's job count stays 1
-- [ ] Given an id another business used, when a job is created with it, then the answer is id taken
-- [ ] Given a job type of another business or a deleted one, when a job is created with it, then the answer is unknown job type
-- [ ] Given a phone with an open job, when a job is created without allowing it, then the answer is open job with that job's id and nothing is saved
-- [ ] Given a phone with an open job, when a job is created allowing it, then the job is saved
-- [ ] Given a phone whose only job is done or canceled, when a job is created, then it is saved with no warning
-- [ ] Given a tech, when they create a job, then the database rejects it
-- [ ] Given an owner, when they read a job type for a new job, then they get its fields, and another business's type is not found
-- [ ] Given jobs, when a tech reads the table, then they see none; the owner sees their own business's only
-- [ ] Given the jobs table, when the audit log is read, then it keeps no address, notes or custom field value
-- [ ] Given the job functions, when their grants are checked, then the API role runs create job and job type read only
+- [x] Given an owner, when they create a job, then it is saved as `new` with the address, job type and custom fields, and its customer is saved by phone with a job count of 1
+- [x] Given the same id sent again by the same business, when the job is created, then the saved job comes back as existing and the customer's job count stays 1
+- [x] Given an id another business used, when a job is created with it, then the answer is id taken
+- [x] Given a job type of another business or a deleted one, when a job is created with it, then the answer is unknown job type
+- [x] Given a phone with an open job, when a job is created without allowing it, then the answer is open job with that job's id and nothing is saved
+- [x] Given a phone with an open job, when a job is created allowing it, then the job is saved
+- [x] Given a phone whose only job is done or canceled, when a job is created, then it is saved with no warning
+- [x] Given a tech, when they create a job, then the database rejects it
+- [x] Given an owner, when they read a job type for a new job, then they get its fields, and another business's type is not found
+- [x] Given jobs, when a tech reads the table, then they see none; the owner sees their own business's only
+- [x] Given the jobs table, when the audit log is read, then it keeps no address, notes or custom field value
+- [x] Given the job functions, when their grants are checked, then the API role runs create job and job type read only
 
 ## API
 
-- [ ] Given an owner and a valid body, when they post a job, then they get 201 with the job (status `new`) and its customer
-- [ ] Given a phone typed as "(555) 123-4567", when the job is created, then the customer is saved as "+15551234567"
-- [ ] Given no phone, no address or no job type, when the job is posted, then the answer is 400 with each missing field in `details`
-- [ ] Given a required custom field left out, when the job is posted, then the answer is 400 with `customFields.<key>` in `details`
-- [ ] Given a job type not in the business, when the job is posted, then the answer is 400 with `jobTypeId` in `details`
-- [ ] Given a phone with an open job, when the job is posted without `allowOpenJob`, then the answer is 409 `open_job_exists` with the open job ids in `details`
-- [ ] Given a phone with an open job, when the job is posted with `allowOpenJob: true`, then the answer is 201
-- [ ] Given an id another business used, when the job is posted, then the answer is 409 `job_id_taken`
-- [ ] Given a tech, when they post a job, then the answer is 403
-- [ ] Given a business the caller is not in, when they post a job in it, then the answer is 404
-- [ ] Given no token, when a job is posted, then the answer is 401
+- [x] Given an owner and a valid body, when they post a job, then they get 201 with the job (status `new`) and its customer
+- [x] Given a phone typed as "(555) 123-4567", when the job is created, then the customer is saved as "+15551234567"
+- [x] Given no phone, no address or no job type, when the job is posted, then the answer is 400 with each missing field in `details`
+- [x] Given a required custom field left out, when the job is posted, then the answer is 400 with `customFields.<key>` in `details`
+- [x] Given a job type not in the business, when the job is posted, then the answer is 400 with `jobTypeId` in `details`
+- [x] Given a phone with an open job, when the job is posted without `allowOpenJob`, then the answer is 409 `open_job_exists` with the open job ids in `details`
+- [x] Given a phone with an open job, when the job is posted with `allowOpenJob: true`, then the answer is 201
+- [x] Given an id another business used, when the job is posted, then the answer is 409 `job_id_taken`
+- [x] Given a tech, when they post a job, then the answer is 403
+- [x] Given a business the caller is not in, when they post a job in it, then the answer is 404
+- [x] Given no token, when a job is posted, then the answer is 401
 
 ## Out of scope
 

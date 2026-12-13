@@ -1,0 +1,94 @@
+// Postgres side of JobsRepo: jobs.create_job and jobs.job_type_for_job (migration 20261213223000).
+import { fieldDefinitionSchema, type Job, jobStatuses, leadSources } from "@jovi/shared";
+import { z } from "zod";
+import type { Db } from "../../../../platform/db";
+import { customerRow } from "../../../customers";
+import type { CreateJobOutcome, JobsRepo } from "../../application/ports";
+
+// Postgres writes "2026-12-13 22:30:00.123456+00"-style times; the API answers ISO UTC.
+const utc = z.string().transform((value) => new Date(value).toISOString());
+
+const jobRow = z
+  .object({
+    id: z.uuid(),
+    business_id: z.uuid(),
+    customer_id: z.uuid(),
+    job_type_id: z.uuid(),
+    status: z.enum(jobStatuses),
+    address: z.string(),
+    scheduled_at: utc.nullable(),
+    urgent: z.boolean(),
+    quoted_price_cents: z.int().nullable(),
+    lead_source: z.enum(leadSources).nullable(),
+    notes: z.string().nullable(),
+    custom_fields: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
+    created_at: utc,
+  })
+  .transform(
+    (j): Job => ({
+      id: j.id,
+      businessId: j.business_id,
+      customerId: j.customer_id,
+      jobTypeId: j.job_type_id,
+      status: j.status,
+      address: j.address,
+      scheduledAt: j.scheduled_at,
+      urgent: j.urgent,
+      quotedPriceCents: j.quoted_price_cents,
+      leadSource: j.lead_source,
+      notes: j.notes,
+      customFields: j.custom_fields,
+      createdAt: j.created_at,
+    }),
+  );
+
+const createAnswer = z.discriminatedUnion("outcome", [
+  z.object({ outcome: z.enum(["created", "existing"]), job: jobRow, customer: customerRow }),
+  z
+    .object({ outcome: z.literal("open_job_exists"), open_job_ids: z.array(z.uuid()) })
+    .transform((a): CreateJobOutcome => ({ outcome: a.outcome, openJobIds: a.open_job_ids })),
+  z.object({ outcome: z.enum(["id_taken", "unknown_job_type"]) }),
+]);
+
+const typeAnswer = z.discriminatedUnion("outcome", [
+  z.object({ outcome: z.literal("found"), fields: z.array(fieldDefinitionSchema) }),
+  z.object({ outcome: z.literal("not_found") }),
+]);
+
+export function createJobsRepo(db: Db): JobsRepo {
+  return {
+    jobTypeFields: (userId, businessId, jobTypeId) =>
+      db.asCaller(userId, async (query) => {
+        const [row] = await query<{ answer: unknown }>(
+          "select jobs.job_type_for_job($1, $2) as answer",
+          [businessId, jobTypeId],
+        );
+        const answer = typeAnswer.parse(row?.answer);
+        return answer.outcome === "found" ? answer.fields : null;
+      }),
+    create: (userId, job) =>
+      db.asCaller(userId, async (query) => {
+        // Sent as text: a string bound to a jsonb param is read as one JSON string, not an object.
+        const [row] = await query<{ answer: unknown }>(
+          `select jobs.create_job($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::text::jsonb, $13)
+             as answer`,
+          [
+            job.id,
+            job.businessId,
+            job.phone,
+            job.customerName ?? null,
+            job.address,
+            job.jobTypeId,
+            job.scheduledAt ?? null,
+            job.urgent,
+            job.quotedPriceCents ?? null,
+            job.leadSource ?? null,
+            job.notes ?? null,
+            JSON.stringify(job.customFields),
+            job.allowOpenJob,
+          ],
+        );
+        return createAnswer.parse(row?.answer);
+      }),
+  };
+}

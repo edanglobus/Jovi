@@ -4,7 +4,8 @@ openapi: 3.1.1
 info:
   title: Jovi API
   version: "1"
-  description: "REST API of Jovi. Contract first: routes are defined in packages/shared/src/contract.
+  description:
+    "REST API of Jovi. Contract first: routes are defined in packages/shared/src/contract.
     Rules: agent-os/standards/api/http-contract.md. Money is integer cents, times are ISO UTC."
 paths:
   /health:
@@ -37,7 +38,8 @@ paths:
   /v1/businesses:
     post:
       operationId: createBusiness
-      summary: "Create a business: the caller becomes its owner and the trade pack's job types are loaded.
+      summary:
+        "Create a business: the caller becomes its owner and the trade pack's job types are loaded.
         Sending the same id again answers the saved business. Refresh the session after it, so the
         token holds the business"
       tags:
@@ -222,7 +224,8 @@ paths:
   /v1/invites:
     post:
       operationId: createInvite
-      summary: Invite a tech by phone into a business. The link works for 7 days and only for that phone.
+      summary:
+        Invite a tech by phone into a business. The link works for 7 days and only for that phone.
         An open invite for the same phone stops working. The token comes back once, here
       tags:
         - identity
@@ -435,7 +438,8 @@ paths:
   /v1/members/disable:
     post:
       operationId: disableMember
-      summary: "Disable a tech in a business: all their sessions end at once and the business's data is
+      summary:
+        "Disable a tech in a business: all their sessions end at once and the business's data is
         closed to them. Their jobs and history stay. Sending it again answers the same"
       tags:
         - identity
@@ -643,7 +647,8 @@ paths:
   /v1/jobs:
     post:
       operationId: createJob
-      summary: Create a job (status new) and save its customer by phone. Sending the same id again answers
+      summary:
+        Create a job (status new) and save its customer by phone. Sending the same id again answers
         the saved job
       tags:
         - jobs
