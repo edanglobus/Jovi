@@ -43,8 +43,9 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   tries per code). Setting a password for the first time also ends other sessions
 - SMS code: 6 digits, valid 10 minutes, resend after 30 s, at most 5 tries per code. At most 5
   codes per number per hour and 20 per IP per hour (SMS cost and guessing), and a global cap of
-  500 codes per day with an alert. The client IP is the last `X-Forwarded-For` value, the one Cloud Run
-  appends (no external load balancer today; with one, it is second to last), never a client value
+  500 codes per day with an alert. The client IP comes from `X-Forwarded-For`, counted from the
+  end by a config value `TRUSTED_PROXY_COUNT` (1 for Cloud Run alone today, 2 behind a load
+  balancer), never a value the client set
 - Unknown names do the same work as known ones (compare against a dummy hash), so response time
   does not tell which accounts exist. Tested by checking the dummy compare runs, not by timing
 - An added email logs in only after it is verified by a link sent to it, so nobody can claim

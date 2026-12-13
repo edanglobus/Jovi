@@ -6,6 +6,8 @@ Each line becomes one test with the same words. Tests are written before code.
 
 - [ ] Given B37 is not built, when 0.1 Welcome shows, then only "Continue with phone" is shown
 - [ ] Given a valid US number, when the person asks for a code, then a 6-digit code is sent and the code screen opens
+- [ ] Given a number that is not a valid US number, when the person asks for a code, then 0.4 shows an inline error and no code is sent
+- [ ] Given the API fails to send a code, when the person asks for one, then 0.4 shows a retry message and stays open
 - [ ] Given a code screen, when the 6th digit is typed, then the app logs in without a button tap
 - [ ] Given a wrong code, when it is sent, then the boxes show an error and the tries left
 - [ ] Given a code sent less than 30 s ago, when the person looks at resend, then it shows the time left
@@ -18,7 +20,7 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given 5 codes sent to one number in the last hour, when a 6th is asked for, then it is refused
 - [ ] Given 20 codes asked from one IP in the last hour, when another is asked for, then it is refused
 - [ ] Given 500 codes sent today, when another is asked for, then it is refused and an alert is sent
-- [ ] Given a request with a made-up first `X-Forwarded-For` value, when the IP limit is counted, then the last value Cloud Run appends is used
+- [ ] Given a trusted proxy count of 1 or 2, when a request has made-up leading `X-Forwarded-For` values, then the IP limit counts the value that many places from the end
 - [ ] Given a code older than 10 minutes, when it is typed, then it is refused
 
 ## Email or username and password (B37)
@@ -35,7 +37,6 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given wrong passwords for one typed name from 5 different IPs, when the 6th comes within 15 minutes, then it is refused
 - [ ] Given a username login, when the API answers, then the answer never holds the user's email or phone
 - [ ] Given a lockout, when its stored row and the logs are read, then they hold an HMAC (server secret) of the typed name and IP, not the raw values
-
 - [ ] Given a person with a password, when they log in with their email and password, then they are logged in
 - [ ] Given a person with a username, when they log in with the username and password, then they are logged in as the same user
 - [ ] Given a wrong password or an unknown username, when they log in, then they see the same neutral message
@@ -57,6 +58,7 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given the reset audit row, when it is read, then it holds no phone, code or password
 - [ ] Given a first password is set, when it is saved, then other sessions and refresh tokens of that user stop working
 - [ ] Given a reset code, when it is asked for, then it counts toward the same send and try limits as login codes
+- [ ] Given a password reset or a cleared lockout, when SMS codes are checked, then the try and send counts are not reset
 
 ## Invite (B38)
 
@@ -64,10 +66,8 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given a person logged in whose verified auth phone equals the invited phone, when the invite arrives, then the app shows a Join sheet and Join adds the membership with no new login
 - [ ] Given a logged-in person whose verified phone is not the invited phone, when the invite exists, then no Join sheet shows
 - [ ] Given the Join sheet, when the person taps Not now, then no membership is added and the invite stays open
-
 - [ ] Given two invites, when their tokens are compared, then they are random and do not repeat
 - [ ] Given an invite link used once or older than 7 days, when it is opened, then it shows nothing about the business
-
 - [ ] Given an invite for phone A, when a person verifies phone B, then no membership is added and no business name is shown
 
 ## Out of scope
