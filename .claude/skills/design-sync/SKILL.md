@@ -6,18 +6,15 @@ description: Use when the Figma design changed, to re-export screens into design
 
 # Design sync
 
-Rule (product owner, 2026-12-13): every screen is designed in Figma first. Sync to `design/` only
-sections whose Figma name ends with `· approved YYYY-MM-DD`, and sync again whenever an approved
-section changes. Never build a screen
-from a mockup that is not in Figma.
+Only approved Figma sections are synced: see "Figma first, then the repo" in `design/README.md`.
 
 Figma file `Zn91RbDfi7swH1Nbhb93Hk`. The Figma seat has few MCP calls a month: export whole
 sections, never one call per screen.
 
 1. `create_session`, then `get_metadata` for each page you need (App `15:158`, Web `0:1`,
    Components `10:196`). Save the XML text as `app.xml`, `web.xml`, `comp.xml` in a temp folder
-2. For each changed section: `download_assets` with `defaultScale: 2`, save as
-   `sec-<node id with _>.png` (e.g. `sec-40_305.png`). Exports have 40 px (1x) padding; the script
+2. For each changed **approved** section (name ends with `· approved YYYY-MM-DD`):
+   `download_assets` with `defaultScale: 2`, save as `sec-<node id with _>.png` (e.g. `sec-40_305.png`). Exports have 40 px (1x) padding; the script
    knows it
 3. Components page: `get_screenshot` of the page at full size, save as `comp-1x.png`
 4. `python3 scripts/design-export.py <temp folder> design` (needs Pillow). It crops every frame

@@ -64,7 +64,7 @@ for kind,xmlf in [('app','app.xml'),('web','web.xml')]:
            'sectionNodeId':sec.attrib['id'],'figma':link(sec.attrib['id']),'summary':intro[1] if len(intro)>1 else '','screens':screens}
         manifest['groups'].append(g)
         md=[f"# {num} {title}\n",f"Spec: {g['features']} in `agent-os/product/reference/product-spec.md`.  ",
-            f"Figma section: {g['figma']}\n",g['summary']+"\n" if g['summary'] else '',
+            f"Figma section: {g['figma']}  ",f"Approved: {g['approved']}\n",g['summary']+"\n" if g['summary'] else '',
             "| Screen | What it shows | Size | Figma |","| --- | --- | --- | --- |"]
         for s in screens:
             md.append(f"| [{s['id']} {s['title']}]({os.path.basename(s['image'])}) | {s['notes'].replace('|','/')} | {s['size'][0]}x{s['size'][1]} | [node {s['nodeId']}]({s['figma']}) |")
