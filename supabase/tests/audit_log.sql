@@ -78,7 +78,7 @@ select is(
 );
 
 -- Fixtures, written as the database owner with no token.
-insert into auth.users (id, phone) values ('00000000-0000-0000-0000-0000000000a0', '+15550000010');
+insert into auth.users (id, phone, phone_confirmed_at) values ('00000000-0000-0000-0000-0000000000a0', '+15550000010', now());
 insert into identity.users (id, phone, name) values ('00000000-0000-0000-0000-0000000000a0', '+15550000010', 'Olive');
 insert into identity.businesses (id, name, phone, time_zone) values
   ('00000000-0000-0000-0000-00000000000a', 'A Locks', '+15550000099', 'America/New_York');

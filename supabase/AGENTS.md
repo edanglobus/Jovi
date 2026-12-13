@@ -21,6 +21,11 @@
 - `identity.custom_access_token_hook` puts `businesses` (business id -> permission keys) into each
   access token, one entry per active membership; the API checks actions with it. Only `supabase_auth_admin` may run it. Turn it on in
   the project's Auth Hooks settings (hosted) or `config.toml` (local)
+- `identity.users.phone` is always the verified `auth.users` phone (B36): saving another one fails
+  with 23514, a newly verified auth phone flows in, and removing a person clears the auth phone.
+  Test fixtures insert `auth.users` with `phone_confirmed_at` and the same phone
+  Its triggers sit on Supabase's own `auth.users` and write `auth.users`/`auth.identities`; the
+  stub can't prove the hosted role may do that, so check it on the first hosted project (B31)
 - Real databases get migrations only through CI
 - Use the `db-migration` skill. Standards: `@agent-os/standards/database/`
 - The Supabase MCP in `.mcp.json` is read-only. Once the dev project exists, add

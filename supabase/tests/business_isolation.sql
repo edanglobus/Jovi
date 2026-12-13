@@ -135,13 +135,13 @@ grant execute on all functions in schema isolation_test to authenticated, anon;
 -- Fixtures, written as the database owner. Business A: owner Olive, techs Ann and Al.
 -- Business B: owner Bob, tech Ben. Nia is signed in but in no business.
 -- Two techs per business, so "tech A can't see tech B" checks can join this suite later.
-insert into auth.users (id, phone) values
-  ('00000000-0000-0000-0000-0000000000a0', '+15550000010'),
-  ('00000000-0000-0000-0000-0000000000a1', '+15550000011'),
-  ('00000000-0000-0000-0000-0000000000a2', '+15550000012'),
-  ('00000000-0000-0000-0000-0000000000b0', '+15550000020'),
-  ('00000000-0000-0000-0000-0000000000b1', '+15550000021'),
-  ('00000000-0000-0000-0000-0000000000c0', '+15550000030');
+insert into auth.users (id, phone, phone_confirmed_at) values
+  ('00000000-0000-0000-0000-0000000000a0', '+15550000010', now()),
+  ('00000000-0000-0000-0000-0000000000a1', '+15550000011', now()),
+  ('00000000-0000-0000-0000-0000000000a2', '+15550000012', now()),
+  ('00000000-0000-0000-0000-0000000000b0', '+15550000020', now()),
+  ('00000000-0000-0000-0000-0000000000b1', '+15550000021', now()),
+  ('00000000-0000-0000-0000-0000000000c0', '+15550000030', now());
 insert into identity.users (id, phone, name) values
   ('00000000-0000-0000-0000-0000000000a0', '+15550000010', 'Olive'),
   ('00000000-0000-0000-0000-0000000000a1', '+15550000011', 'Ann'),
