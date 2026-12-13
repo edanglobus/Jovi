@@ -50,6 +50,8 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (on outside production, `API_D
   learns nothing about input before access passes
 - Params, query and body are zod schemas in the contract; `mountRoute` parses them. Bad input is
   400 `validation_failed` with `details`
+- Handlers get input already parsed. A `ZodError` thrown inside a handler is a 500 (our data is
+  wrong); to refuse caller data there, throw `validationFailed(...)`
 - The answer is parsed by the response schema: fields not in it are dropped, a wrong shape is 500.
   Response schemas are plain `z.object`s: no `looseObject`, `catchall`, `record` or `any`, which
   would let every field through
