@@ -29,7 +29,8 @@ create index log_business_row on audit.log (business_id, row_id);
 alter table audit.log enable row level security;
 revoke all on audit.log from public, anon, authenticated, service_role;
 
--- Append-only even for the table owner and for a grant given by mistake.
+-- Append-only for every role and for a grant given by mistake. Only a migration (CI) could
+-- disable or drop these triggers.
 create function audit.refuse_change() returns trigger
 language plpgsql set search_path = '' as $$
 begin
@@ -178,8 +179,10 @@ $$;
 revoke execute on all functions in schema audit from public;
 alter default privileges in schema audit revoke execute on functions from public;
 grant usage on schema audit to service_role;
-revoke execute on function audit.record(uuid, uuid, text, text, uuid, jsonb, jsonb, text) from anon, authenticated;
-grant execute on function audit.record(uuid, uuid, text, text, uuid, jsonb, jsonb, text) to service_role;
+revoke execute on function audit.record(uuid, uuid, text, text, uuid, jsonb, jsonb, text)
+  from anon, authenticated;
+grant execute on function audit.record(uuid, uuid, text, text, uuid, jsonb, jsonb, text)
+  to service_role;
 
 create trigger audit after insert or update or delete on identity.businesses
   for each row execute function audit.capture_change();

@@ -54,6 +54,22 @@ describe("in-memory audit log", () => {
     expect(audit.entries()[0]).toMatchObject({ action: "export.run", after: { rows: "changed" } });
   });
 
+  it.each([
+    ["a list", [1, 2]],
+    ["a number", 12],
+    ["a string", "rows"],
+  ])(
+    "Given before or after that is not an object, when it is recorded, then it is rejected (%s)",
+    async (_name, value) => {
+      const audit = createInMemoryAuditLog(() => at);
+      // Cast: the type already forbids it; this checks the runtime guard for untyped callers.
+      const bad = { ...entry(), after: value as unknown as AuditEntry["after"] };
+
+      await expect(audit.record(bad)).rejects.toThrow();
+      expect(audit.entries()).toEqual([]);
+    },
+  );
+
   it.each(["Export Run", "export", "export.", ".run", "export run"])(
     "Given an entry with an action that is not lower case dotted words, when it is recorded, then it is rejected (%s)",
     async (action) => {

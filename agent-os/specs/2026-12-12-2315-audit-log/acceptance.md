@@ -47,6 +47,7 @@ business tables).
 - [ ] Given an entry with values, when the in-memory audit log records it, then each value is "changed" and the keys are its changed columns
 - [ ] Given a recorded entry, when the caller changes its object afterward, then the kept entry does not change
 - [ ] Given an entry with an action that is not lower case dotted words, when it is recorded, then it is rejected
+- [ ] Given before or after that is not an object, when it is recorded, then it is rejected
 
 ## Permissions
 

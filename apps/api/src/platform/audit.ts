@@ -4,7 +4,8 @@
 // row, such as an export. Spec: agent-os/specs/2026-12-12-2315-audit-log
 import { z } from "zod";
 
-const json = z.json();
+// Column name to value, like a table row: the database masks it key by key (ADR 0011).
+const row = z.record(z.string(), z.json());
 
 /** Lower case dotted words, the same rule the database checks: `export.run`. */
 export const auditEntrySchema = z.object({
@@ -13,8 +14,8 @@ export const auditEntrySchema = z.object({
   action: z.string().regex(/^[a-z0-9_]+(\.[a-z0-9_]+)+$/),
   tableName: z.string().min(1),
   rowId: z.guid(),
-  before: json.nullable(),
-  after: json.nullable(),
+  before: row.nullable(),
+  after: row.nullable(),
   device: z.string().nullable(),
 });
 
@@ -31,12 +32,13 @@ export interface AuditLog {
 
 /** Values become "changed": the fake has no column list, so it acts as if no key is listed. */
 function mask(data: AuditEntry["before"]): AuditEntry["before"] {
-  if (data === null || typeof data !== "object" || Array.isArray(data)) return data;
-  return Object.fromEntries(Object.keys(data).map((key) => [key, "changed"]));
+  return data === null
+    ? null
+    : Object.fromEntries(Object.keys(data).map((key) => [key, "changed"]));
 }
 
 function keysOf(data: AuditEntry["before"]): string[] {
-  return data !== null && typeof data === "object" && !Array.isArray(data) ? Object.keys(data) : [];
+  return data === null ? [] : Object.keys(data);
 }
 
 /** For tests and local dev. Keeps copies, so callers can't change what was recorded. */
