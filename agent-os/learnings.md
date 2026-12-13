@@ -6,6 +6,8 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-13 [money] Negating a zero share gives `-0`, and `toEqual` tells `-0` from `0`. Write
+  `0 - x` for a signed cent amount (as `split.ts` does)
 - 2026-12-12 [db] An audit trigger that stores whole rows in an append-only table keeps personal
   data forever -> personal columns are logged as "changed" via `audit.columns` (ADR 0011)
 - 2026-12-13 [db] `now()` is fixed for a whole transaction, so in a pgTAP test an update keeps
