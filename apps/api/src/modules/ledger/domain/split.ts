@@ -51,7 +51,7 @@ export function splitJob(input: SplitInput): Result<JobSplit, SplitError> {
   // Split dollars and leftover cents apart so the product never passes 2^53.
   const techPart =
     Math.floor(size / 100) * techPercent + Math.floor(((size % 100) * techPercent) / 100);
-  // 0 - x, not -x, so a zero loss is 0 and never -0.
+  // 0 - x, not -x, so a zero tech part is 0 and never -0.
   const techCut = rest < 0 ? 0 - techPart : techPart;
   const techShare = (partsPaidBy === "tech" ? techCut + partsCents : techCut) as Cents;
   return ok({ techShare, businessShare: (amount - techShare) as Cents });
