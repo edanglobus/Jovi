@@ -24,6 +24,7 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given `TRUSTED_PROXY_COUNT` is unset, when the API starts, then it refuses to start
 - [ ] Given `X-Forwarded-For` is missing or shorter than the proxy count, when the IP limit is counted, then the request counts under one shared unknown key
 - [ ] Given a code older than 10 minutes, when it is typed, then it is refused
+- [ ] Given a code sent before the hourly cap was hit, when it is typed within 10 minutes, then it still works
 
 ## Email or username and password (B37)
 
@@ -56,7 +57,7 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given forgot password, when the SMS code is right, then the person sets a new password
 - [ ] Given forgot password for an unknown email or username, when it is asked, then the answer is the same neutral message with no phone
 - [ ] Given a logged-in person, when they add or change a password, email or username, then a fresh SMS code is required first
-- [ ] Given 5 wrong direct Supabase password sign-ins for one name, when a 6th comes within 15 minutes, then it is refused like an API login (or the grant is off)
+- [ ] Given 5 wrong direct Supabase password sign-ins for one name, when a 6th comes within 15 minutes, then it is refused like an API login (option a), or a direct sign-in never succeeds because Supabase holds no password (option b)
 - [ ] Given 30 wrong password logins from one IP in 15 minutes, when the 31st comes, then it is refused
 - [ ] Given a password reset, when it is done, then other sessions and refresh tokens of that user stop working and the lockout is cleared and an audit row is written
 - [ ] Given the reset audit row, when it is read, then it holds no phone, code or password
