@@ -8,25 +8,25 @@ makes itself (`identity.users` has no `business_id`) left no audit row. All line
 
 ## Sessions
 
-- [ ] Given a person with sessions and refresh tokens, when they are removed, then every session and refresh token of theirs is gone
-- [ ] Given another person's sessions, when someone is removed, then those sessions stay
-- [ ] Given a person removed already, when their removed row changes again, then their new sessions stay
+- [x] Given a person with sessions and refresh tokens, when they are removed, then every session and refresh token of theirs is gone
+- [x] Given another person's sessions, when someone is removed, then those sessions stay
+- [x] Given a person removed already, when their removed row changes again, then their new sessions stay
 
 ## Audit
 
-- [ ] Given a person in two businesses, when their verified login phone changes and the database follows it, then each business's audit log gets one identity.users row with the phone as "changed"
-- [ ] Given a person in two businesses, when they are removed, then each business's audit log gets one identity.users row naming the deleted_at change
-- [ ] Given a person in no business, when their phone changes, then the change is saved and no audit row is written
-- [ ] Given a person whose membership is disabled, when their phone changes, then that business's audit log still gets the row
-- [ ] Given a change that changes no value, when it is saved, then no audit row is written
+- [x] Given a person in two businesses, when their verified login phone changes and the database follows it, then each business's audit log gets one identity.users row with the phone as "changed"
+- [x] Given a person in two businesses, when they are removed, then each business's audit log gets one identity.users row naming the deleted_at change
+- [x] Given a person in no business, when their phone changes, then the change is saved and no audit row is written
+- [x] Given a person whose membership is disabled, when their phone changes, then that business's audit log still gets the row
+- [x] Given a change that changes no value, when it is saved, then no audit row is written
 
 ## Phone clash (owed from B36)
 
-- [ ] Given a number a live person holds, when another auth user verifies it, then the database rejects it with 23505 and that auth user's phone is unchanged
+- [x] Given a number a live person holds, when another auth user verifies it, then the database rejects it with 23505 and that auth user's phone is unchanged
 
 ## Permissions
 
-- [ ] Given the new trigger functions, when their grants are checked, then no app role may run them
+- [x] Given the new trigger functions, when their grants are checked, then no app role may run them
 
 ## Out of scope
 
