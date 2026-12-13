@@ -23,7 +23,7 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   The "taken" check is rate limited (20 per person per minute), since it tells which usernames
   exist
 - Password: at least 10 characters, checked against leaked passwords. Supabase Auth does this
-  on the Pro plan (planned); if it is off for a project, or with option (b) below, B37 adds a
+  on the Pro plan, but Supabase holds no password here (see below), so B37 adds a
   k-anonymity lookup behind a port with a fake (`api/integrations`). Tests use the fake either way
 - Wrong email, username or password gives one neutral message, so nobody learns which accounts
   exist. Rate limit per IP (30 wrong logins per 15 minutes) and per typed email or username
@@ -31,12 +31,11 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   message never says "locked"; it always offers the SMS code login, for known and unknown names
 - The API is the only password path. A client holds the anon key, so it can call Supabase's
   password sign-in directly, and Supabase cannot turn that grant off for clients only while the
-  API still uses it. Open choice for Edan before B37 starts:
-  - (a) Supabase Teams plan: the password verification hook (Teams and Enterprise only) gets
-    every password check with the user id and a valid flag and rejects during a lockout
-  - (b) Pro plan: Supabase holds no password. The API keeps its own Argon2 hash in `identity`
-    and, on a right password, ends the login the same way as an SMS login. B37 picks the exact
-    server-side session call and keeps the service key out of the request path
+  API still uses it. Supabase's password verification hook would fix that, but only on the
+  Teams plan. Edan chose (2026-12-13, ADR 0012): Supabase holds no password. The API keeps its
+  own Argon2 hash in `identity` and, on a right password, ends the login the same way as an SMS
+  login. B37 picks the exact server-side session call and keeps the service key out of the
+  request path
 - Known trade-off 1: anyone can block password login for a known name for 15 minutes. The owner
   then logs in by SMS code. Accepted because every account has a verified phone
 - Known trade-off 2: an attacker who also burns the 5 codes per hour can keep someone out for up
@@ -66,16 +65,13 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   proves the invited number by SMS code; that is the account. A person already logged in gets the
   0.7 Join sheet in the app, with no login, only when the invited phone equals their verified auth
   phone (B36); Join adds a membership (ADR 0010)
-- Username login is a server-only path: the API finds the user, then checks the password with
-  (a) a server-side Supabase sign-in by the user's phone + password, or (b) its own hash. No
-  admin API and no service key on this path. The matched email or phone never goes back to the
-  app, and the typed name is never logged. The lookup runs as the API's own DB user through one
+- Username login is a server-only path: the API finds the user, then checks the password
+  against its own hash. No admin API and no service key on this path. The matched email or
+  phone never goes back to the app, and the typed name is never logged. The lookup runs as the API's own DB user through one
   `SECURITY DEFINER` function that returns only the user id for a username (no other columns).
-  The API records each failure once, in one place: with (a) the hook counts known users and the
-  API counts unknown names; with (b) the API counts all
-- One password per person, one hash, so email and username logins check the same one: (a) in
-  `auth.users` (Supabase keeps one per user, not per identity), (b) in `identity`, and
-  `auth.users` has none. Setting or changing it (fresh SMS code) updates that one hash
+  The API records each failure once, in one place (it does all password checks)
+- One password per person, one hash in `identity`, so email and username logins check the same
+  one; `auth.users` has none. Setting or changing it (fresh SMS code) updates that one hash
 - Setting or changing a password, email or username ends the person's other sessions and
   refresh tokens and writes an audit row with no values (ADR 0011)
 - Lockout counters live in a global `identity.login_attempts` table (no `business_id`, no RLS

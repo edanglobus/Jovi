@@ -16,8 +16,9 @@ V0 planned phone + SMS code only. Edan asked for login by email or username + pa
 - Accepted trade-offs for the one-business pilot: anyone can pause password login for a known
   name (the owner logs in by SMS), and an attacker who also burns SMS codes can keep someone out
   for up to an hour. Edan re-confirms them before a second business joins (roadmap V1)
-- Where the password hash lives (Supabase Teams hook, or the API's own hash) is decided before
-  B37 starts
+- Supabase holds no password: the API keeps its own Argon2 hash and does every password check
+  and lockout. Supabase's lockout hook needs the Teams plan, so we stay on Pro (Edan,
+  2026-12-13)
 
 Details and acceptance lines: `specs/2026-12-13-0840-login/`.
 
