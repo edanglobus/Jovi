@@ -54,7 +54,7 @@ create policy role_permissions_read on identity.role_permissions for select to a
   using (business_id = any ((select platform.my_business_ids())::uuid[]) and deleted_at is null);
 
 -- can() depends on the row, so it runs per row (no select wrapper). Fine for identity's small
--- tables; big tables need a per-key list helper run once (B37).
+-- tables; big tables need a per-key list helper run once (B40).
 -- A tech sees only their own membership; whoever manages the team there sees all (8.6).
 drop policy memberships_read on identity.memberships;
 create policy memberships_read on identity.memberships for select to authenticated
