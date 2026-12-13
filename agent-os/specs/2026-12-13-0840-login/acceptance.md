@@ -15,7 +15,8 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given a person with a password, when they log in with their email and password, then they are logged in
 - [ ] Given a person with a username, when they log in with the username and password, then they are logged in as the same user
 - [ ] Given a wrong password or an unknown username, when they log in, then they see the same neutral message
-- [ ] Given 5 wrong tries on one account, when a 6th comes within 15 minutes, then it is refused
+- [ ] Given 5 wrong tries on one email or username, when a 6th comes within 15 minutes, then it is refused with the same neutral message, whether the account exists or not
+- [ ] Given an account locked by wrong passwords, when the real owner logs in with an SMS code, then it works
 - [ ] Given a person without a password, when they log in by SMS, then Me > Login & security lets them add one
 - [ ] Given a username already taken by a live user, when another person picks it, then it is refused
 - [ ] Given forgot password, when the SMS code is right, then the person sets a new password

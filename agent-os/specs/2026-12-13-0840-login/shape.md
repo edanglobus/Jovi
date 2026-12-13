@@ -20,7 +20,9 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
 - Username: 3 to 30 characters, lowercase letters, digits, "." and "_", unique among live users
 - Password: at least 10 characters, checked against leaked passwords (Supabase Auth setting)
 - Wrong email, username or password gives one neutral message, so nobody learns which accounts
-  exist. Rate limit per IP and per account; after 5 wrong tries the account waits 15 minutes
+  exist. Rate limit per IP and per typed email or username (known or not); after 5 wrong tries that
+  name waits 15 minutes with the same message. SMS code login still works during the wait, so an
+  attacker cannot lock the owner out
 - Forgot password: SMS code to the phone on the account, then a new password
 - SMS code: 6 digits, valid 10 minutes, resend after 30 s, at most 5 tries per code
 - iOS: `textContentType` one-time-code and telephone number, so the keyboard fills both
