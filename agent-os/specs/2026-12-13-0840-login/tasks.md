@@ -7,7 +7,8 @@ Spec approved by: Edan on 2026-12-13 (issue #26, project thread)
 - [x] 1. Save spec documentation and screen mockups (`design/app/00-login`, `design/brand`)
 - [ ] 2. B11: screens 0.1 (phone only), 0.4 and 0.5 in apps/mobile from `@jovi/ui`, TDD,
       against Supabase phone OTP through the app's auth client with a fake in tests. No new API
-      route in B11; B41 decides any API auth route
+      route in B11; B41 decides any API auth route. Fake SMS only: no real SMS until B40 and
+      B41 are done (B31)
 - [ ] 3a. B41 auth spike (before B40 and B37): prove how the API makes a Supabase session
       after its own check, and who owns the SMS code and its counters; name the keys; update
       shape.md and write a new ADR

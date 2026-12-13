@@ -7,7 +7,7 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given the app config flag `passwordLogin` is off (the default until B37), when 0.1 Welcome shows, then only "Continue with phone" is shown (the flag only hides the button; the API decides)
 - [ ] Given a valid US number, when the person asks for a code, then a 6-digit code is sent and the code screen opens
 - [ ] Given a number that is not a valid US number, when the person asks for a code, then 0.4 shows an inline error and no code is sent
-- [ ] Given the API fails to send a code, when the person asks for one, then 0.4 shows a retry message and stays open
+- [ ] Given sending a code fails, when the person asks for one, then 0.4 shows a retry message and stays open
 - [ ] Given a code screen, when the 6th digit is typed, then the app logs in without a button tap
 - [ ] Given a wrong code, when it is sent, then the boxes show an error
 - [ ] Given a code sent less than 30 s ago, when the person looks at resend, then it shows the time left
