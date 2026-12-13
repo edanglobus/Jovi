@@ -39,8 +39,8 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   Teams plan. Edan chose (2026-12-13, ADR 0012): Supabase holds no password. The API keeps its
   own Argon2 hash in `identity` and, on a right password, must hand back a normal Supabase
   session. Open: Supabase has no supported call that makes a session after an outside check
-  without the service key (admin link + verify, or our own signed JWT). A spike before B37
-  (task 5a) proves one way and names the key it needs. If it is the service key, it lives only
+  without the service key (admin link + verify, or our own signed JWT). The auth spike (B41,
+  task 5a) proves one way and names the key it needs. If it is the service key, it lives only
   in one API adapter behind a port, from secrets, never in the app; the spike updates this line
   and ADR 0012
 - Email verify links go out through an email port with a fake (`api/integrations`); a link
@@ -65,6 +65,13 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   end by a config value `TRUSTED_PROXY_COUNT` (1 for Cloud Run alone today, 2 behind a load
   balancer), never a value the client set. The API does not start without it. A request whose
   header is missing or too short counts under one shared "unknown" key, never skipped
+- Open: who owns the SMS code. Supabase phone OTP makes and checks the code, so the API cannot
+  count tries there; with Supabase's Send SMS hook the API sees every send and can cap sends.
+  If the API must count tries too, it owns the code and then needs the same session call as
+  passwords. The auth spike (B41) settles both before B40 and B37
+- Per-IP caps can hit people behind one carrier or office IP. Accepted for the pilot; the caps
+  per number and per name do most of the work. Part of what Edan re-confirms before a second
+  business
 - Unknown names do the same work as known ones (compare against a dummy hash), so response time
   does not tell which accounts exist. Tested by checking the dummy compare runs, not by timing
 - An added email logs in only after it is verified by a link sent to it, so nobody can claim
