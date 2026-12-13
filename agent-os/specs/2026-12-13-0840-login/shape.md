@@ -36,7 +36,7 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
 - Known trade-off 2: an attacker who also burns the 5 codes per hour can keep someone out for up
   to an hour. A code already sent stays valid, and the global cap alert lets us step in
 - Both trade-offs are accepted for the V0 pilot (one business). Edan re-confirms them before a
-  second business joins
+  second business joins (gate in `roadmap.md`, V1)
 - Forgot password: SMS code to the phone on the account, then a new password. A reset ends all
   other sessions and refresh tokens, clears the lockout for that account's names and writes an
   audit row. Reset codes share the login code limits (5 per number and 20 per IP per hour, 5
