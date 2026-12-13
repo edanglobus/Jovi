@@ -20,7 +20,7 @@ When a module adds a row's tests, write the test file here and drop the backlog 
 | Export to Excel                 | `export.run`                                   | B27                                            |
 | Import from Excel               | `import.run`                                   | V1 import item, not in V0 (owner only)         |
 | Manage techs and split percents | `team.manage`                                  | `supabase/tests/identity_rls.sql` (reads), B08 |
-| Business settings, permissions  | `business.manage`                              | B07                                            |
+| Business settings, permissions  | `business.manage`                              | `supabase/tests/owner_onboarding.sql` (B07)    |
 
 - `identity.users` has no `business_id` (a person can be in many businesses), so the generic
   suite names it as an exception; `supabase/tests/identity_rls.sql` covers it

@@ -29,7 +29,7 @@ agent-os/              Product, standards, specs, decisions, learnings
 | --------- | ------------------------------------------ | --------------------------------------- |
 | identity  | businesses, users, roles, permissions      | TechnicianAdded                         |
 | customers | customers, addresses, history              | CustomerCreated                         |
-| jobs      | create, status, close                      | JobCreated, JobStatusChanged, JobClosed |
+| jobs      | job types, create, status, close           | JobCreated, JobStatusChanged, JobClosed |
 | dispatch  | offers to techs, accept, fallback          | JobAccepted, OfferExpired               |
 | ledger    | split, balances, settlements (append-only) | SettlementClosed                        |
 | messaging | push, SMS, WhatsApp, templates             | MessageDelivered                        |

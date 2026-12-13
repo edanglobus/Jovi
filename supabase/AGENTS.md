@@ -16,6 +16,11 @@
   append-only for every role, the owner too; no one reads it through the app yet. Each new
   column goes into `audit.columns` (personal or not), or the audit test fails
 - The app only reads (`authenticated` gets `select`); `anon` gets nothing
+- The API writes as role `jovi_api` (ADR 0014): it sets `request.jwt.claims` to the caller in each
+  transaction and runs `security definer` functions granted only to `jovi_api` (B07:
+  `identity.create_business`, `jobs.load_trade_pack`). Tests act as it with
+  `set_config('request.jwt.claims', ...)` + `set local role jovi_api`, and grant it usage on
+  `extensions` so pgTAP still resolves
 - A new business table needs fixture rows of business A and B in `tests/business_isolation.sql`;
   that file then checks its RLS, grants and isolation by itself
 - `identity.custom_access_token_hook` puts `businesses` (business id -> permission keys) into each
