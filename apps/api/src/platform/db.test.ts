@@ -1,7 +1,7 @@
 import postgres from "postgres";
 import { describe, expect, it } from "vitest";
-import { callerClaims, createFakeDb, mapDbError, unavailableDb } from "./db";
-import { AppError } from "./errors";
+import { callerClaims, createFakeDb, dbRefused, mapDbError, unavailableDb } from "./db";
+import { AppError, permissionDenied } from "./errors";
 
 describe("db", () => {
   it("given a caller, when their claims are built, then they name the person as a signed-in user", () => {
@@ -25,14 +25,14 @@ describe("db", () => {
   });
 
   describe("mapDbError", () => {
-    const refused = () => new postgres.PostgresError({ code: "42501", message: "no job.create" });
+    const refused = () => dbRefused("no job.create");
 
     it("given a Postgres error with code 42501, when the mapper sees it, then it gives 403 permission_denied with the API's own message and keeps the Postgres error as the cause", () => {
       const cause = refused();
       const mapped = mapDbError(cause);
       expect(mapped).toBeInstanceOf(AppError);
       expect(mapped).toMatchObject({ status: 403, code: "permission_denied" });
-      expect((mapped as AppError).message).not.toContain("job.create");
+      expect((mapped as AppError).message).toBe(permissionDenied().message);
       expect((mapped as AppError).cause).toBe(cause);
     });
 

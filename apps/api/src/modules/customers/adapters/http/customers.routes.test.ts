@@ -1,8 +1,7 @@
 import type { ApiError } from "@jovi/shared";
-import postgres from "postgres";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
-import { createFakeDb } from "../../../../platform/db";
+import { createFakeDb, dbRefused } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
@@ -22,7 +21,7 @@ const callers: Record<string, Caller> = {
 function setup(refuse = false) {
   const db = createFakeDb((_text, params) => {
     // What customers.find_by_phone raises when the live rights no longer allow customer.view.
-    if (refuse) throw new postgres.PostgresError({ code: "42501", message: "no customer.view" });
+    if (refuse) throw dbRefused("no customer.view");
     if (params[1] !== "+15551234567") return [{ answer: { outcome: "not_found" } }];
     return [
       {

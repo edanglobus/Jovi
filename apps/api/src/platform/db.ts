@@ -76,6 +76,10 @@ export const unavailableDb: Db = {
   close: nothingToClose,
 };
 
+/** For tests: the error Postgres raises when its live rights refuse the caller (42501). */
+export const dbRefused = (message = "permission denied") =>
+  new postgres.PostgresError({ code: "42501", message });
+
 export interface FakeDbCall {
   userId: string;
   text: string;
@@ -87,11 +91,16 @@ export function createFakeDb(answer: (text: string, params: readonly unknown[]) 
   const calls: FakeDbCall[] = [];
   const db: Db & { calls: FakeDbCall[] } = {
     calls,
-    asCaller: async (userId, work) =>
-      work(async (text, params = []) => {
-        calls.push({ userId, text, params });
-        return answer(text, params) as never;
-      }).catch(rethrowMapped),
+    asCaller: async (userId, work) => {
+      try {
+        return await work(async (text, params = []) => {
+          calls.push({ userId, text, params });
+          return answer(text, params) as never;
+        });
+      } catch (error) {
+        throw mapDbError(error);
+      }
+    },
     close: nothingToClose,
   };
   return db;
