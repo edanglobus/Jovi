@@ -34,6 +34,10 @@ below that the chosen side cannot meet before B40's red step starts.
 ## Email or username and password (B37)
 
 - [ ] Given the lockout HMAC secret is unset, when the API starts, then it refuses to start
+- [ ] Given the username lookup function, when the API's DB user calls it, then it returns only a user id
+- [ ] Given the `anon` or `authenticated` role, when it calls the username lookup function, then it is refused
+- [ ] Given person A, when they read person B's username row, then nothing is returned
+- [ ] Given any client role, when it reads `identity.login_attempts`, then nothing is returned
 - [ ] Given `passwordLogin` is on (B37 turns it on), when 0.1 Welcome shows, then "Continue with email or username" is shown too
 - [ ] Given a new password under 10 characters, when it is saved, then it is refused
 - [ ] Given a new password on the leaked list, when it is saved, then it is refused
