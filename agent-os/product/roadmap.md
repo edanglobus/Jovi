@@ -25,6 +25,8 @@ Build order with dependencies: `backlog.md` (used by the `autopilot` skill).
 - Advanced calendar (drag, availability, time off); sub-tasks, notes, before/after photos
 - F12 Excel import; F13 subscription and billing (Stripe, web only); F14 inventory;
   F16 quotes and invoices; price list per job type
+- Before the second business joins: Edan re-confirms the login lockout trade-offs
+  (spec 2026-12-13-0840-login, shape.md)
 - Partner role, second factor for owners; business report PDF; repeat-customer reminders
 - Garage Doors trade pack; Ask Jovi (LLM insights, free-text job entry)
 

@@ -54,7 +54,8 @@ Top two pains (Edan, 2026-12-12):
 ### V0: pilot app at the brother's business (about 6-8 weeks of work)
 
 - iPhone and Android, internal distribution (TestFlight, Google Play internal testing)
-- Phone number + SMS code login; roles owner and tech
+- Login by phone number + SMS code, or by email or username + password (Edan, 2026-12-13); roles
+  owner and tech
 - F1 create job, F2 push offer with accept/decline, F3 statuses, F4 close, F5 split + balance +
   weekly settlement, F6 customer SMS, F7 owner job board, F8 customer history
 - Also V0: F9 monthly analytics, F10 search and filters, F11 in-app calendar, F12 history and
@@ -131,6 +132,16 @@ card on the business's terminal, check, Zelle, Venmo), photo, or "Customer cance
 Split: first pay back parts to whoever paid, then split the rest by the tech's percent (default
 35%, overridable per tech or per job). Writes `ledger_entries`. Tech collected cash: tech owes the
 business its share. Business collected: business owes the tech.
+
+Edan's decisions (2026-12-12, issue #6):
+
+- Payment is marked by hand only, no payment integrations in V0. On close the tech picks the
+  method and who received the money ("paid to me" or "paid to the business"). Cash, check, Zelle
+  and Venmo start as "paid to me"; card on the business's terminal starts as "paid to the business"
+- Percents are whole numbers only (0-100), no fractions
+- Parts may cost more than the job. The app asks "Are you sure? The parts cost more than the job."
+  before closing. The loss (parts minus amount) is shared by the same percent as a profit would be; a leftover
+  cent of loss goes to the business
 
 ### F5. Balance and settlement (V0)
 
@@ -274,7 +285,8 @@ The phone decides if Jovi may notify at all; inside the app the user picks categ
 
 ### F18. First-run onboarding (V0)
 
-Goal: a new owner sends the first job within 5 minutes. Phone + code; business name, time zone,
+Goal: a new owner sends the first job within 5 minutes. Phone + code (a password can be added
+later in Me, for login by email or username); business name, time zone,
 trade (Trade Pack) loads job types and fields; default tech split (35%); invite techs by phone
 (skippable); empty home offers one action, "Create your first job". An invited tech only does
 login, notification and location consent, and a 3-slide intro.
@@ -398,8 +410,12 @@ Modular monolith: one server, closed modules; any module can become a service la
 
 ## 8.6 Security, auth, permissions
 
-- **Auth**: phone + one-time SMS code (Supabase Auth), no passwords; rate limit per phone and IP,
-  CAPTCHA on suspicion. Techs join only by owner invite tied to their phone, expires in 7 days.
+- **Auth**: phone + one-time SMS code (Supabase Auth); an optional password (API-owned hash, not
+  Supabase) for login by email or username, added after the first SMS login (Edan, 2026-12-13,
+  ADR 0013). Lockout after 5 wrong passwords, rate limits per phone, name and IP (spec
+  2026-12-13-0840-login), CAPTCHA later, not in V0. Edan re-confirms the lockout trade-offs before a
+  second business joins (roadmap V1). Techs join only by owner invite tied to their phone,
+  expires in 7 days.
   1-hour JWT, rotating refresh token, tokens in expo-secure-store. Optional biometric lock, on by
   default for owners. Devices screen with remote sign-out; disabling a tech revokes all sessions
   at once but keeps history. V1: second factor for owners (authenticator or passkey).

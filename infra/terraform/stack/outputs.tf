@@ -8,11 +8,6 @@ output "api_service_name" {
   value       = module.api.service_name
 }
 
-output "api_image_repository" {
-  description = "Artifact Registry path for API images."
-  value       = module.api.image_repository
-}
-
 output "api_deployer_email" {
   description = "GitHub variable API_DEPLOYER_SA_<ENV>."
   value       = module.api.deployer_email

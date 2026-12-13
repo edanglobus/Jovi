@@ -1,4 +1,25 @@
 // Public API of @jovi/shared. Import from "@jovi/shared" only, never from deep paths.
+
+export {
+  type Business,
+  businessSchema,
+  createBusiness,
+  DEFAULT_TECH_PERCENT,
+  isTimeZone,
+} from "./contract/identity";
+export { type JobType, jobTypeSchema } from "./contract/jobs";
+export { buildOpenApi } from "./contract/openapi";
+export {
+  contractProblems,
+  defineRoute,
+  type HttpMethod,
+  pageOf,
+  pageQuerySchema,
+  type RouteAccess,
+  type RouteContract,
+  type RouteError,
+} from "./contract/route";
+export { apiRoutes, getHealth } from "./contract/routes";
 export {
   type ApiError,
   apiErrorSchema,
@@ -10,3 +31,16 @@ export {
   type Result,
 } from "./errors";
 export { type Cents, centsSchema, formatCents, toCents } from "./money";
+export { type PermissionKey, permissionKeySchema, permissionKeys } from "./permissions";
+export { type PhoneE164, type PhoneError, phoneSchema, toE164 } from "./phone";
+export {
+  type FieldDefinition,
+  fieldDefinitionSchema,
+  type JobTypeTemplate,
+  jobTypeTemplateSchema,
+  type TradePack,
+  type TradePackKey,
+  tradePackKeys,
+  tradePackSchema,
+  tradePacks,
+} from "./trade-packs";

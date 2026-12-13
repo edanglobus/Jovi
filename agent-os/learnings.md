@@ -6,6 +6,64 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-13 [api] `pnpm contract` writes `openapi.yaml` unformatted; a long `summary` then fails
+  `pnpm lint`. Run `pnpm format` after `pnpm contract`
+- 2026-12-13 [db] The `postgres` driver sends a JS string bound to a `$n::jsonb` param as one JSON
+  string ("cannot extract elements from a scalar"). Cast `$n::text::jsonb`. Fakes can't catch it:
+  smoke a new SQL call once against a local Postgres
+- 2026-12-13 [db] pgTAP under `set local role jovi_api` needs usage on schema `extensions`, like
+  `authenticated` (grant it inside the test)
+- 2026-12-13 [db] A BEFORE trigger that raises runs ahead of unique indexes, so it hides a 23505
+  other tests expect. Put row checks that may overlap a unique index in an AFTER trigger
+- 2026-12-13 [auth] Supabase stores `auth.users.phone` without the `+` (`15551234567`). Compare
+  with `identity.e164_of_auth_phone()`, never as plain text
+- 2026-12-13 [db] `x = any ((select f()))` where `f()` returns `uuid[]` is read as a subquery set
+  ("operator does not exist: uuid = uuid[]"). Cast it: `any ((select f())::uuid[])`
+- 2026-12-13 [db] In a `language sql` function a parameter named like a column loses to the
+  column (`rp.permission_key = permission_key` is always true). Qualify it: `can.permission_key`
+- 2026-12-13 [auth] Tokens issued before B34 carry `business_id`, not `businesses`: those users get
+  403 `no_business` until the token refreshes (up to 1 h after deploy). Fails closed
+- 2026-12-13 [db] pgTAP tests share one transaction: in the red step a `throws_ok` insert that
+  wrongly succeeds keeps its row, so a later test reusing that id fails for another reason. Give
+  each test its own ids
+- 2026-12-13 [tooling] Pushing from a `git worktree` runs the pre-push hook with `GIT_DIR` set, so
+  `scripts/deploy-plan.test.mjs` (which runs git in a temp dir) wrote commits, config and
+  `core.bare = true` into the real repo. Push from the main checkout until the test clears `GIT_*`
+- 2026-12-13 [money] Negating a zero share gives `-0`, and `toEqual` tells `-0` from `0`. Write
+  `0 - x` for a signed cent amount (as `split.ts` does)
+- 2026-12-13 [db] A `language sql` set-returning helper is inlined into the caller's query, so the
+  caller's WHERE can run on rows the helper would have filtered out (a dynamic query hit
+  `auth.users`). Write catalog helpers that feed dynamic SQL in PL/pgSQL
+- 2026-12-13 [db] Isolation tests can pass for the wrong reason: `update t set c = c where c = $1`
+  applies the read policy, so it never shows a loose write policy; `has_table_privilege` misses
+  column grants (read and write); views, foreign tables and security definer functions skip RLS;
+  `null is distinct from null` is false. `business_isolation.sql` checks all of these
+- 2026-12-13 [db] A foreign key can hide a loose delete policy: the delete fails on the key and
+  looks safe. Write-leak tests run with `session_replication_role = replica` so only policies decide
+- 2026-12-12 [db] An audit trigger that stores whole rows in an append-only table keeps personal
+  data forever -> personal columns are logged as "changed" via `audit.columns` (ADR 0011)
+- 2026-12-13 [db] `now()` is fixed for a whole transaction, so in a pgTAP test an update keeps
+  `updated_at` unchanged. Don't expect it in a changed-columns list
+- 2026-12-12 [auth] jose throws the plain `JOSEError` (not a subclass) when the JWKS endpoint
+  answers non-200 or non-JSON. Treat that class, `JWKSTimeout` and `JWKSInvalid` as an outage
+  (503), never as a bad token, or a Supabase blip signs everyone out
+- 2026-12-12 [api] zod 4 `z.uuid()` refuses ids like `00000000-...-0000000000a1` (bad version
+  nibble). API tests need real-looking v4/v7 ids; pgTAP fixtures don't care
+- 2026-12-12 [auth] The API accepts only ES256/RS256 Supabase tokens (JWKS). A local or hosted
+  project still on the legacy HS256 secret gets 401 on every /v1 call: turn on asymmetric JWT
+  signing keys in the project first
+- 2026-12-12 [db] Sandboxes have no Docker daemon, and GitHub/PGXN downloads of pgTAP are blocked.
+  `apt-get update && apt-get install postgresql-16-pgtap libtap-parser-sourcehandler-pgtap-perl`
+  works; then run `scripts/db-test.sh`
+- 2026-12-12 [db] After `set local role authenticated` in a pgTAP test, pgTAP calls fail with
+  "function is(...) does not exist" unless the role has usage on schema `extensions` (Supabase
+  grants it; the stub does too)
+- 2026-12-12 [git] The pre-commit hook typechecks, so a red test that imports a missing export
+  can't be committed alone. See it fail locally, then commit test and code in one `feat(...)`
+- 2026-12-12 [github] The agent proxy refuses `POST repos/.../merges` (403). Autopilot syncs
+  develop into pre-develop with a `chore/sync-develop-<date>` PR instead
+- 2026-12-12 [domain] The V0 phone example "(555) 123-4567" has an exchange starting with 1,
+  which real US numbering forbids. `toE164` checks only the area code
 - 2026-12-12 [git] commitlint `subject-case` fails on upper case like `[B01]` in commit and PR
   titles. Write backlog ids lower case (`[b01]`)
 - 2026-12-12 [infra] GCS buckets can't have both object versioning and a retention policy. Backups
@@ -28,6 +86,13 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-11 [tooling] Biome 2.6 renamed `linter.rules.recommended` to `preset`. Run
   `npx biome migrate --write` after a Biome upgrade
 - 2026-12-11 [tooling] Turbo sends telemetry. Set `TURBO_TELEMETRY_DISABLED=1` (CI does)
+- 2026-12-12 [ci] Root `scripts/*.mjs` are not in any workspace, so `pnpm test` (turbo) skips
+  them. Their tests are `scripts/*.test.mjs` on `node:test`, run by `pnpm test:scripts` (CI + verify)
+- 2026-12-12 [ci] Find "the image for this code" by git tree hash, not commit sha: the merge
+  commit on `main` has a new sha but the same tree as the `develop` commit it promotes
+- 2026-12-13 [design] Login screens and brand (`design/app/00-login`, `design/brand`) are HTML
+  mockups, not in `manifest.json` -> re-render from `mockup.html` / `brand-sheet.html` (needs
+  network for Geist); replace with Figma exports once a frame exists
 - 2026-12-13 [design] `scripts/design-export.py` has no automated test: the repo has no Python test
   runner and CI does not run the script (it needs real Figma exports and Pillow). Check its paths by
   hand with a small fixture (xml + old manifest + one PNG) when you change it; a test is a separate chore
