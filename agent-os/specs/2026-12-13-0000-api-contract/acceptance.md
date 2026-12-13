@@ -37,9 +37,9 @@ Each line becomes one test with the same words. Tests are written before code.
 
 ## Docs viewer
 
-- [x] Given docs are on, when GET /openapi.yaml, then it returns the contract document
+- [x] Given docs are on, when GET /openapi.json, then it returns the contract document (JSON, for the viewer)
 - [x] Given docs are on, when GET /docs, then it returns a viewer page whose script is pinned with an integrity hash
-- [x] Given docs are off, when GET /docs or /openapi.yaml, then it gets 404
+- [x] Given docs are off, when GET /docs or /openapi.json, then it gets 404
 
 ## Permissions
 

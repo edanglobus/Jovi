@@ -30,7 +30,7 @@ describe("drift (CI)", () => {
 });
 
 describe("docs viewer", () => {
-  it("Given docs are on, when GET /openapi.json, then it returns the contract document", async () => {
+  it("Given docs are on, when GET /openapi.json, then it returns the contract document (JSON, for the viewer)", async () => {
     const response = await appWithDocs(true).request("/openapi.json");
 
     expect(response.status).toBe(200);
