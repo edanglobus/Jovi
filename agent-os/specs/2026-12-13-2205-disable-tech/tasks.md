@@ -8,4 +8,4 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-13
 - [x] 3. pgTAP from acceptance (red), then migration `identity.disable_member` (green); stub
       `auth.sessions` and `auth.refresh_tokens`; API role allowlist
 - [x] 4. Identity use case, repo and HTTP route (tests first)
-- [ ] 5. Docs, `pnpm verify`, reviewers, retro, PR ready
+- [x] 5. Docs, `pnpm verify`, reviewers, retro, PR ready

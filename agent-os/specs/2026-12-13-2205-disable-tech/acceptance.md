@@ -35,4 +35,4 @@ vitest in `apps/api/src/modules/identity/`.
 - Turning a tech back on (a new invite does it, B08) and the team screen
 - A disabled tech gets no offers and cannot accept (B13)
 - Removing a person and their sessions (B46); devices screen with remote sign-out (later)
-- A database 42501 from a stale token answers 500, not 403 (B54)
+- A database 42501 from a stale token answers 500, not 403 (B58, PR #44)
