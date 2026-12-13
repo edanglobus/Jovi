@@ -1,6 +1,6 @@
 # Tasks: Audit log (B06)
 
-Status: in review (PR #20)
+Status: done (PR #20)
 Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-12
 
 - [x] 1. Save spec documentation
