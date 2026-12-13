@@ -48,6 +48,7 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | B36 | User phone = verified auth phone, remove clears auth phone, neutral invite answer (before B08)                                                                                  | Security | B33                | ready   |                                              |
 | B40 | Record checks enforced: test fails when a record route lacks `assertCan`; per-key RLS list helper for big tables; sweep with one person in two businesses; cap token size (B34) | Security | B34                | ready   |                                              |
 | B41 | ADR 0010 in lists and create: business filter on every list, explicit `business_id` on create, money shown per business (for B10, B12, B16-B18, B24)                            | F1, F5   | B34                | ready   |                                              |
+| B42 | Body size limit on `/v1` (Hono `bodyLimit`, 413 `body_too_large`, in the contract errors) before routes read bodies (PR 24 review)                                              | Security | B04                | ready   |                                              |
 
 Rules for editing this file:
 
