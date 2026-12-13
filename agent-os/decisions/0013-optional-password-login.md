@@ -1,6 +1,6 @@
 # 0013 Optional password login next to the SMS code
 
-Status: accepted (the hash choice); how the API makes the session is pending B43
+Status: accepted
 Date: 2026-12-13
 
 ## Context
@@ -19,8 +19,8 @@ V0 planned phone + SMS code only. Edan asked for login by email or username + pa
   re-confirms them before a second business joins (roadmap V1)
 - Supabase holds no password: the API keeps its own Argon2 hash and does every password check
   and lockout. Supabase's lockout hook needs the Teams plan, so we stay on Pro (Edan,
-  2026-12-13). How the API then makes a Supabase session is proven by a spike before B37
-  (B43), which records it in its own ADR. If no safe way exists, B37 and B39 wait and Edan
+  2026-12-13). This ADR does not decide how the API then makes a Supabase session: the B43 spike
+  decides that in its own ADR, before B37. If no safe way exists, B37 and B39 wait and Edan
   chooses again (Teams plan hook, or no password login in V0); SMS login is not affected
 
 Details and acceptance lines: `specs/2026-12-13-0840-login/`.
