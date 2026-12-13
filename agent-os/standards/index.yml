@@ -35,6 +35,8 @@ git:
     description: PR size, title, spec link, tests required, squash merge
 
 global:
+  config:
+    description: Env vars per 12-factor, typed zod config at startup, .env.example, same names in every environment
   coding-style:
     description: Small functions, no any, early return, pure rules, Biome formatting
   comments:
