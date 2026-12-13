@@ -47,7 +47,7 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | B35 | Close job API: parts above the amount close only with an explicit confirm flag (F4, from B32)   | F4       | B16                     | ready   |                                                                     |
 | B36 | User phone = verified auth phone, remove clears auth phone, neutral invite answer (before B08)  | Security | B33                     | ready   |                                                                     |
 | B37 | Password login: email or username + password, lockout, set in Me (spec 2026-12-13-0840-login)   | F18      | B11, B34, B36, B39, B40 | blocked | REST contract PR #24 merged; Edan picks hook or own hash (ADR 0012) |
-| B38 | Invite screens: 0.6 new to Jovi, 0.7 Join sheet for a logged-in person (ADR 0010)               | F18      | B08, B11, B34, B36      | ready   |                                                                     |
+| B38 | Invite flow: screens 0.6 and 0.7 (Join sheet), invited-phone match check (ADR 0010)             | F18      | B08, B11, B34, B36      | ready   |                                                                     |
 | B39 | Design: Forgot password and Me > Login & security screens (spec 2026-12-13-0840-login)          | F18      | none                    | ready   |                                                                     |
 | B40 | SMS code limits: 5 tries, 5/number/h, 20/IP/h, 500/day + alert, real client IP (fake SMS)       | Security | B04                     | ready   |                                                                     |
 
