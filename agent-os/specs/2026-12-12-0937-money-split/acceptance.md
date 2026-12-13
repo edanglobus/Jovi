@@ -14,7 +14,8 @@ Source: `reference/v0-acceptance.md` F4 and `reference/product-spec.md` F4.
 - [ ] Given an amount or parts cost that is not whole cents, when it is split, then it fails with `amount_not_cents`
 - [ ] Given the largest safe amount, when it is split, then the shares are exact and add up to the job amount
 - [ ] Given a negative amount or parts cost, when it is split, then it fails with `amount_negative`
-- [ ] Given parts cost above the job amount, when it is split, then it fails with `parts_exceed_amount`
+- Removed: parts cost above the job amount no longer fails. Edan's answer in #6 allows it and
+  shares the loss by percent (B32, `agent-os/specs/2026-12-13-0400-parts-above-amount`)
 - [ ] Given a tech percent below 0, above 100 or not whole, when it is split, then it fails with `percent_invalid`
 
 ## Percent precedence

@@ -19,9 +19,12 @@ Edan is not watching. Flow and merge rules: `agent-os/decisions/0008-autopilot-p
 
 ## 2. Keep branches in sync
 
-- `develop` has commits `pre-develop` lacks (Edan merged or worked there): merge them in with
-  `gh api -X POST repos/edanglobus/jovi/merges -f base=pre-develop -f head=develop`. On a conflict,
-  fix it on a `chore/sync-develop-<date>` branch and PR it into `pre-develop`
+- `develop` has file changes `pre-develop` lacks (`git diff --quiet origin/pre-develop...origin/develop`
+  fails): merge `origin/develop` into a `chore/sync-develop-<date>` branch cut from `pre-develop`,
+  fix any conflict, and PR it into `pre-develop`. Merge that PR with a **merge commit**
+  (`merge_method=merge`), never squash, so the merge base moves and the check passes next run.
+  The merges API is refused by the proxy (403).
+  No file changes (only merge commits): skip
 - `pre-develop` is ahead of `develop` and no promotion PR is open: open one, head `pre-develop`,
   base `develop`, title `chore(release): promote pre-develop <yyyy-mm-dd>`, label `autopilot`,
   body = list of merged items and their PRs. Assign and request review from `edanglobus`.
@@ -36,7 +39,8 @@ Edan is not watching. Flow and merge rules: `agent-os/decisions/0008-autopilot-p
    `blocker:`, push, wait for CI again (next run if it is still running). Each `gap:` becomes a
    new backlog row at the bottom (in the same PR) or a `needs-edan` issue if it is a product call
 3. All green, no blockers, "Matches spec: yes": set its backlog row to `done` in the PR, then
-   squash merge: `gh api -X PUT repos/edanglobus/jovi/pulls/<n>/merge -f merge_method=squash`
+   squash merge: `gh api -X PUT repos/edanglobus/jovi/pulls/<n>/merge -f merge_method=squash`.
+   Sync PRs from step 2 are the exception: `merge_method=merge`
 
 ## 4. Pick and build the next item
 
@@ -45,12 +49,17 @@ Edan is not watching. Flow and merge rules: `agent-os/decisions/0008-autopilot-p
   titles for its ID). Nothing to pick: stop
 - Branch from `origin/pre-develop` (your session branch is fine, it is a `claude/` branch)
 - Open a **draft** PR into `pre-develop` right away, title `feat(<scope>): <slice> [b07]`
-  (lower case: commitlint checks PR titles), label `autopilot`, row set to `in progress`, so the
-  next run skips it
+  (lower case: commitlint checks PR titles; scope from the commitlint `scope-enum`), label
+  `autopilot`, row set to `in progress`, so the next run skips it. Put the planned
+  `Spec: agent-os/specs/<folder>` line in the draft body from the start: CI reads the body from
+  the push event, so a body fixed later stays red until the next push
 - Run `spec-first`. Approval rule for autopilot: if every acceptance line traces to
   `reference/v0-acceptance.md` or `reference/product-spec.md`, write
   `Spec approved by: Edan (V0 acceptance, derived by autopilot) on <date>`. A line that needs a
   new product decision goes into a `needs-edan` issue and "Out of scope"; build the rest
+- Item adds or changes an API route: the contract comes first (`standards/api/http-contract.md`):
+  `defineRoute` in `packages/shared/src/contract/`, `pnpm contract`, commit `apps/api/openapi.yaml`,
+  and list the routes (method, path, access, errors) in the spec's `shape.md` before any test
 - Run `implement-spec`, but base everything on `pre-develop`, not `develop`. Then run
   `spec-verifier` too and fix what it finds
 - Mark the PR ready (`pulls/<n>/ccr/ready_for_review`), fill the PR template, assign

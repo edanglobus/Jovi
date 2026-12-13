@@ -20,9 +20,9 @@ The math behind "Close and split" (F4), so B16 and B17 build on tested rules:
 - Balance change is signed from the tech's side: positive = business owes the tech, negative =
   the tech owes the business. F5 balance is then a plain sum
 - Expected bad input returns a `Result` error, never throws (`standards/global/errors.md`)
-- Percents are whole numbers 0 to 100 (the spec only shows whole percents). Fractions wait for Edan
-- Parts cost above the job amount is rejected for now (`parts_exceed_amount`); whether it should
-  be allowed is in the same issue (#6)
+- Percents are whole numbers 0 to 100. Edan confirmed in #6: no fractions
+- Parts cost above the job amount was rejected here (`parts_exceed_amount`). Superseded: Edan
+  decided in #6 it is allowed, with the loss shared by percent. Done in B32
 
 ## Context
 

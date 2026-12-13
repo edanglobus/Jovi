@@ -12,6 +12,11 @@ const configSchema = z.object({
   GCP_PROJECT_ID: optional(z.string()),
   SENTRY_DSN: optional(z.url()),
   SMS_PROVIDER: z.enum(["fake", "twilio"]).default("fake"),
+  // /docs and /openapi.json. Off unless "on" (local dev sets it in .env).
+  API_DOCS: optional(z.enum(["on", "off"])),
+  // Not set: every /v1 request is refused (deny by default). The trailing slash is dropped so
+  // the token issuer matches exactly.
+  SUPABASE_URL: optional(z.url().transform((url) => url.replace(/\/+$/, ""))),
 });
 
 export type Config = z.infer<typeof configSchema>;
@@ -19,3 +24,6 @@ export type Config = z.infer<typeof configSchema>;
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return configSchema.parse(env);
 }
+
+/** Serve the API docs? Only when asked for (deny by default): .env.example turns them on locally. */
+export const docsEnabled = (config: Config) => config.API_DOCS === "on";

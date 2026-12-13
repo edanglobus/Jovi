@@ -29,9 +29,9 @@ only what one user can see, run this in the Query Tool:
 ```sql
 begin;
 set local role authenticated;
-select set_config('request.jwt.claims',
-  '{"sub":"<auth user id>","role":"authenticated","business_id":"<business id>"}', true);
-select * from identity.businesses;   -- now filtered by RLS
+-- RLS reads the user's active memberships live, so only the user id matters (ADR 0010)
+select set_config('request.jwt.claims', '{"sub":"<auth user id>","role":"authenticated"}', true);
+select * from identity.businesses;   -- now only that user's businesses
 rollback;
 ```
 

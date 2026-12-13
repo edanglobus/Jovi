@@ -7,3 +7,5 @@
 .env
 .env.*
 !.env.example
+# Cloud credentials written by google-github-actions/auth: never in a build context
+gha-creds-*.json
