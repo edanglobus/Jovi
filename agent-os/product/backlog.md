@@ -45,9 +45,10 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | B33 | Unique live phone on `identity.users` with a test, before invites find users by phone                                                                                           | Security | B03                | done    |                                              |
 | B34 | Many businesses per person: RLS and permissions by the record's business (ADR 0010)                                                                                             | Security | B04                | done    |                                              |
 | B35 | Close job API: parts above the amount close only with an explicit confirm flag (F4, from B32)                                                                                   | F4       | B16                | ready   |                                              |
-| B36 | User phone = verified auth phone, remove clears auth phone, neutral invite answer (before B08)                                                                                  | Security | B33                | ready   |                                              |
+| B36 | User phone = verified auth phone, remove clears auth phone, neutral invite answer (before B08)                                                                                  | Security | B33                | done    |                                              |
 | B40 | Record checks enforced: test fails when a record route lacks `assertCan`; per-key RLS list helper for big tables; sweep with one person in two businesses; cap token size (B34) | Security | B34                | ready   |                                              |
 | B41 | ADR 0010 in lists and create: business filter on every list, explicit `business_id` on create, money shown per business (for B10, B12, B16-B18, B24)                            | F1, F5   | B34                | ready   |                                              |
+| B45 | Neutral invite answer: an invite never shows whether a phone has a Jovi account (from B36)                                                                                      | Security | B08                | ready   |                                              |
 
 Rules for editing this file:
 
