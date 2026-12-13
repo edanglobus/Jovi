@@ -82,3 +82,6 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-13 [design] Login screens and brand (`design/app/00-login`, `design/brand`) are HTML
   mockups, not in `manifest.json` -> re-render from `mockup.html` / `brand-sheet.html` (needs
   network for Geist); replace with Figma exports once a frame exists
+- 2026-12-13 [design] `scripts/design-export.py` has no automated test: the repo has no Python test
+  runner and CI does not run the script (it needs real Figma exports and Pillow). Check its paths by
+  hand with a small fixture (xml + old manifest + one PNG) when you change it; a test is a separate chore
