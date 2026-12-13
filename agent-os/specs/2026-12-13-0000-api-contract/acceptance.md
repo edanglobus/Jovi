@@ -7,6 +7,7 @@ Each line becomes one test with the same words. Tests are written before code.
 - [x] Given the contract, when it is checked, then every route has a unique id and a unique method and path
 - [x] Given the contract, when it is checked, then routes that need sign-in are under /v1 and public routes are not
 - [x] Given the contract, when it is checked, then path segments are kebab-case and params are {camelCase}
+- [x] Given a route, when it is checked, then every {param} in its path matches its params schema
 - [x] Given a money route, when it is checked before the key store exists, then it is refused
 - [x] Given a list query, when limit is missing or out of range, then it defaults to 25 and refuses 0 or over 100
 

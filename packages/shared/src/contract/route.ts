@@ -69,6 +69,20 @@ function pathProblems(route: RouteContract): string[] {
   return problems;
 }
 
+/** Every {param} in the path has a params schema key, and the other way round. */
+function paramProblems(route: RouteContract): string[] {
+  const inPath = [...route.path.matchAll(/\{(\w+)\}/g)].map((match) => match[1] ?? "");
+  const inSchema = Object.keys(route.params?.shape ?? {});
+  return [
+    ...inPath
+      .filter((name) => !inSchema.includes(name))
+      .map((name) => `${route.id}: {${name}} has no params schema`),
+    ...inSchema
+      .filter((name) => !inPath.includes(name))
+      .map((name) => `${route.id}: params.${name} is not in the path`),
+  ];
+}
+
 /** Breaks of the contract rules. CI keeps this list empty. */
 export function contractProblems(routes: readonly RouteContract[]): string[] {
   const problems: string[] = [];
@@ -80,7 +94,7 @@ export function contractProblems(routes: readonly RouteContract[]): string[] {
     else if (keys.has(key)) problems.push(`${route.id}: ${key} is used twice`);
     ids.add(route.id);
     keys.add(key);
-    problems.push(...pathProblems(route));
+    problems.push(...pathProblems(route), ...paramProblems(route));
     // B16 builds the key store and drops this rule; until then a marked route only looks safe.
     if (route.idempotent) {
       problems.push(`${route.id}: idempotent routes wait for the key store (B16)`);

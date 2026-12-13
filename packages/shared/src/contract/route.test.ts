@@ -51,6 +51,7 @@ describe("contract rules", () => {
       method: "get",
       path: "/v1/job-types/{jobTypeId}",
       access: "signed_in",
+      params: z.object({ jobTypeId: z.uuid() }),
     });
     const camel = defineRoute({
       ...base,
@@ -75,10 +76,45 @@ describe("contract rules", () => {
     });
 
     expect(contractProblems([good])).toEqual([]);
-    expect(contractProblems([camel, colon, snake])).toEqual([
+    expect(
+      contractProblems([camel, colon, snake]).filter((p) => p.includes("path segment")),
+    ).toEqual([
       'b: path segment "jobTypes" must be kebab-case or a {camelCase} param',
       'c: path segment ":id" must be kebab-case or a {camelCase} param',
       'd: path segment "{job_id}" must be kebab-case or a {camelCase} param',
+    ]);
+  });
+
+  it("Given a route, when it is checked, then every {param} in its path matches its params schema", () => {
+    const good = defineRoute({
+      ...base,
+      id: "a",
+      method: "get",
+      path: "/v1/jobs/{jobId}",
+      access: "signed_in",
+      params: z.object({ jobId: z.uuid() }),
+    });
+    const missing = defineRoute({
+      ...base,
+      id: "b",
+      method: "get",
+      path: "/v1/jobs/{jobId}",
+      access: "signed_in",
+    });
+    const renamed = defineRoute({
+      ...base,
+      id: "c",
+      method: "get",
+      path: "/v1/notes/{noteId}",
+      access: "signed_in",
+      params: z.object({ id: z.string() }),
+    });
+
+    expect(contractProblems([good])).toEqual([]);
+    expect(contractProblems([missing, renamed])).toEqual([
+      "b: {jobId} has no params schema",
+      "c: {noteId} has no params schema",
+      "c: params.id is not in the path",
     ]);
   });
 
@@ -90,6 +126,7 @@ describe("contract rules", () => {
       path: "/v1/jobs/{jobId}/close",
       access: "job.close",
       idempotent: true,
+      params: z.object({ jobId: z.uuid() }),
     });
 
     expect(contractProblems([close])).toEqual([
