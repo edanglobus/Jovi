@@ -48,8 +48,11 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   0.7 Join sheet in the app, with no login, only when the invited phone equals their verified auth
   phone (B36); Join adds a membership (ADR 0010)
 - Username login is a server-only path: the API finds the user and checks the password against
-  Supabase Auth (by the user's phone, or the admin API). The matched email or phone never goes
-  back to the app
+  Supabase Auth by the user's phone (sign in with phone + password, server side). No admin API
+  and no service key on this path. The matched email or phone never goes back to the app, and
+  the typed name is never logged
+- Lockout counters live in a global `identity.login_attempts` table (no `business_id`, no RLS
+  read for anyone, only the API's DB user), keyed by a hash of the typed name and of the IP
 - Usernames live on the person (`identity.users`), not a business, so that row has no
   `business_id`: an allowed exception. RLS lets a person read only their own row
 - Adding or changing a password, email or username needs a fresh SMS code, so a stolen session
