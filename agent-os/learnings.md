@@ -79,3 +79,6 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
   them. Their tests are `scripts/*.test.mjs` on `node:test`, run by `pnpm test:scripts` (CI + verify)
 - 2026-12-12 [ci] Find "the image for this code" by git tree hash, not commit sha: the merge
   commit on `main` has a new sha but the same tree as the `develop` commit it promotes
+- 2026-12-13 [design] Login screens and brand (`design/app/00-login`, `design/brand`) are HTML
+  mockups, not in `manifest.json` -> re-render from `mockup.html` / `brand-sheet.html` (needs
+  network for Geist); replace with Figma exports once a frame exists
