@@ -79,11 +79,11 @@ All runs commit as the same account, so ownership is a label, not a guess:
 ## 4. Pick and build the next item
 
 - 6 or more item PRs still open: stop (step 6)
-- **Frontend hold** (Edan, 2026-12-13): build no app or web UI (screens, `packages/ui`
-  components, app layout, `design/`) until Edan lifts the hold in writing. He first updates
-  Figma and syncs every needed design into `design/`. Rows held for this are `blocked` with
-  `Frontend hold (Edan)`; skip any other row that would build UI too, and build backend items.
-  Only Edan lifts the hold: then set those rows back to `ready` and remove this rule
+- **UI built for change** (Edan, 2026-12-13): he fine-tunes the UI as it grows, so every UI
+  item must make later changes cheap in the app, API and DB. Screens are thin: logic in hooks and
+  the API, text through `t()`, values from tokens and `@jovi/shared` constants, small reusable
+  `@jovi/ui` components, the API client typed from the contract, flags and limits in config,
+  additive migrations. Build from the approved designs in `design/` (`design-sync` skill)
 - Take the first `ready` row whose `Needs` are all `done` and that has no open PR (search PR
   titles for its ID). Nothing to pick: stop
 - **No overlap with open item PRs**: skip a row that would change the same module, migration
