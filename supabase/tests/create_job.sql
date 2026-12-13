@@ -2,24 +2,28 @@
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(15);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro, Ann is its tech, Bob owns Bob Locks.
 insert into auth.users (id, phone, phone_confirmed_at) values
   ('00000000-0000-0000-0000-0000000010a0', '+15550001010', now()),
   ('00000000-0000-0000-0000-0000000010a1', '+15550001011', now()),
-  ('00000000-0000-0000-0000-0000000010b0', '+15550001020', now());
+  ('00000000-0000-0000-0000-0000000010b0', '+15550001020', now()),
+  ('00000000-0000-0000-0000-0000000010a2', '+15550001012', now());
 insert into identity.users (id, phone, name) values
   ('00000000-0000-0000-0000-0000000010a0', '+15550001010', 'Olive'),
   ('00000000-0000-0000-0000-0000000010a1', '+15550001011', 'Ann'),
-  ('00000000-0000-0000-0000-0000000010b0', '+15550001020', 'Bob');
+  ('00000000-0000-0000-0000-0000000010b0', '+15550001020', 'Bob'),
+  ('00000000-0000-0000-0000-0000000010a2', '+15550001012', 'Bea');
 insert into identity.businesses (id, name, time_zone, default_tech_percent) values
   ('00000000-0000-0000-0000-00000000100a', 'Key Pro', 'America/New_York', 40),
   ('00000000-0000-0000-0000-00000000100b', 'Bob Locks', 'America/Chicago', 35);
 insert into identity.roles (id, business_id, key, name) values
   ('00000000-0000-0000-0000-0000000010ad', '00000000-0000-0000-0000-00000000100a', 'owner', 'Owner'),
   ('00000000-0000-0000-0000-0000000010ae', '00000000-0000-0000-0000-00000000100a', 'technician', 'Technician'),
-  ('00000000-0000-0000-0000-0000000010bd', '00000000-0000-0000-0000-00000000100b', 'owner', 'Owner');
+  ('00000000-0000-0000-0000-0000000010bd', '00000000-0000-0000-0000-00000000100b', 'owner', 'Owner'),
+  -- Roles are per-business action lists: a booker may create jobs but see no customers or jobs.
+  ('00000000-0000-0000-0000-0000000010af', '00000000-0000-0000-0000-00000000100a', 'booker', 'Booker');
 insert into identity.role_permissions (business_id, role_id, permission_key)
   select '00000000-0000-0000-0000-00000000100a'::uuid, '00000000-0000-0000-0000-0000000010ad'::uuid, key
     from identity.permissions
@@ -28,11 +32,14 @@ insert into identity.role_permissions (business_id, role_id, permission_key)
     from identity.permissions
   union all
   select '00000000-0000-0000-0000-00000000100a', '00000000-0000-0000-0000-0000000010ae', k
-    from unnest(array['job.accept', 'job.update_status', 'job.close']) k;
+    from unnest(array['job.accept', 'job.update_status', 'job.close']) k
+  union all
+  select '00000000-0000-0000-0000-00000000100a', '00000000-0000-0000-0000-0000000010af', 'job.create';
 insert into identity.memberships (business_id, user_id, role_id, tech_percent) values
   ('00000000-0000-0000-0000-00000000100a', '00000000-0000-0000-0000-0000000010a0', '00000000-0000-0000-0000-0000000010ad', null),
   ('00000000-0000-0000-0000-00000000100a', '00000000-0000-0000-0000-0000000010a1', '00000000-0000-0000-0000-0000000010ae', 35),
-  ('00000000-0000-0000-0000-00000000100b', '00000000-0000-0000-0000-0000000010b0', '00000000-0000-0000-0000-0000000010bd', null);
+  ('00000000-0000-0000-0000-00000000100b', '00000000-0000-0000-0000-0000000010b0', '00000000-0000-0000-0000-0000000010bd', null),
+  ('00000000-0000-0000-0000-00000000100a', '00000000-0000-0000-0000-0000000010a2', '00000000-0000-0000-0000-0000000010af', null);
 insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes, fields, deleted_at) values
   ('00000000-0000-0000-0000-0000000010e1', '00000000-0000-0000-0000-00000000100a', 'car_lockout', 'Car lockout', 'car', 30,
    '[{"key": "car_make", "label": "Car make", "type": "text", "required": true}]', null),
@@ -119,9 +126,35 @@ select results_eq(
 );
 reset role;
 
+-- Bea may create jobs but sees no customers and no other jobs.
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000010a2');
+select results_eq(
+  $$values (pg_temp.olive_job('00000000-0000-0000-0000-0000000010c1', '+15551234567')),
+           (pg_temp.olive_job('00000000-0000-0000-0000-0000000010c7', '+15551234567'))$$,
+  $$values ('{"outcome": "id_taken"}'::jsonb),
+           ('{"outcome": "open_job_exists", "open_job_ids": []}'::jsonb)$$,
+  'Given someone who creates jobs but sees no jobs, when they send another person''s job id or a busy phone, then the answer is id taken or open job with no ids'
+);
+select results_eq(
+  $$select answer ->> 'outcome', answer -> 'customer'
+      from (select pg_temp.olive_job('00000000-0000-0000-0000-0000000010c7', '+15551234567', true) as answer) a$$,
+  $$values ('created', 'null'::jsonb)$$,
+  'Given someone who creates jobs but sees no customers, when they create a job, then the customer comes back null'
+);
+reset role;
+
+select throws_ok(
+  $$insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by)
+    select '00000000-0000-0000-0000-0000000010c8', '00000000-0000-0000-0000-00000000100b', c.id,
+           '00000000-0000-0000-0000-0000000010e3', '5 Elm St', '00000000-0000-0000-0000-0000000010b0'
+      from customers.customers c where c.business_id = '00000000-0000-0000-0000-00000000100a' limit 1$$,
+  '23503', null,
+  'Given a customer of another business, when a job is saved with it, then the database rejects it'
+);
+
 -- Only B14/B16 move a job; here the database owner closes the two open ones.
 update jobs.jobs set status = 'done' where id = '00000000-0000-0000-0000-0000000010c1';
-update jobs.jobs set status = 'canceled' where id = '00000000-0000-0000-0000-0000000010c4';
+update jobs.jobs set status = 'canceled' where id in ('00000000-0000-0000-0000-0000000010c4', '00000000-0000-0000-0000-0000000010c7');
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000010a0');
 select is(
   pg_temp.olive_job('00000000-0000-0000-0000-0000000010c5', '+15551234567') ->> 'outcome',

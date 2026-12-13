@@ -1,7 +1,6 @@
 // Jobs routes and shapes. Job types belong to the jobs module (architecture.md).
 // Create job spec: agent-os/specs/2026-12-13-2230-create-job
 import { z } from "zod";
-import { centsSchema } from "../money";
 import { phoneSchema } from "../phone";
 import { fieldDefinitionSchema } from "../trade-packs";
 import { customerSchema } from "./customers";
@@ -75,7 +74,7 @@ export const createJob = defineRoute({
     jobTypeId: z.uuid(),
     scheduledAt: z.iso.datetime().optional().describe("UTC; leave out for now"),
     urgent: z.boolean().default(false),
-    quotedPriceCents: centsSchema.optional(),
+    quotedPriceCents: z.int().min(0).optional().describe("Cents"),
     leadSource: z.enum(leadSources).optional(),
     notes: z.string().trim().min(1).max(1000).optional(),
     customFields: customFieldsSchema.default({}).describe("Keys from the job type's fields"),
@@ -84,7 +83,13 @@ export const createJob = defineRoute({
       .default(false)
       .describe("Send true after the owner saw the open job warning"),
   }),
-  response: { status: 201, schema: z.object({ job: jobSchema, customer: customerSchema }) },
+  response: {
+    status: 201,
+    schema: z.object({
+      job: jobSchema,
+      customer: customerSchema.nullable().describe("null when the caller may not see customers"),
+    }),
+  },
   errors: [
     {
       status: 400,
@@ -95,9 +100,9 @@ export const createJob = defineRoute({
     {
       status: 409,
       code: "open_job_exists",
-      when: "The phone has an open job and allowOpenJob is not true. details lists each open job (path openJobIds, message = job id)",
+      when: "The phone has an open job and allowOpenJob is not true. details lists each open job (path openJobIds, message = job id) when the caller may see all jobs",
     },
-    { status: 409, code: "job_id_taken", when: "Another business's job has this id" },
+    { status: 409, code: "job_id_taken", when: "Another job, not the caller's own, has this id" },
   ],
 });
 

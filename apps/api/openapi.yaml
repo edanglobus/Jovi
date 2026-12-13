@@ -695,8 +695,9 @@ paths:
                   default: false
                   type: boolean
                 quotedPriceCents:
+                  description: Cents
                   type: integer
-                  minimum: -9007199254740991
+                  minimum: 0
                   maximum: 9007199254740991
                 leadSource:
                   type: string
@@ -830,39 +831,42 @@ paths:
                       - createdAt
                     additionalProperties: false
                   customer:
-                    type: object
-                    properties:
-                      id:
-                        type: string
-                        format: uuid
-                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
-                      businessId:
-                        type: string
-                        format: uuid
-                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
-                      phone:
-                        type: string
-                        description: E.164
-                      name:
-                        type:
-                          - string
-                          - "null"
-                      pastJobCount:
-                        type: integer
-                        minimum: 0
-                        maximum: 9007199254740991
-                      lastAddress:
-                        type:
-                          - string
-                          - "null"
-                    required:
-                      - id
-                      - businessId
-                      - phone
-                      - name
-                      - pastJobCount
-                      - lastAddress
-                    additionalProperties: false
+                    anyOf:
+                      - type: object
+                        properties:
+                          id:
+                            type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          businessId:
+                            type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          phone:
+                            type: string
+                            description: E.164
+                          name:
+                            type:
+                              - string
+                              - "null"
+                          pastJobCount:
+                            type: integer
+                            minimum: 0
+                            maximum: 9007199254740991
+                          lastAddress:
+                            type:
+                              - string
+                              - "null"
+                        required:
+                          - id
+                          - businessId
+                          - phone
+                          - name
+                          - pastJobCount
+                          - lastAddress
+                        additionalProperties: false
+                      - type: "null"
+                    description: null when the caller may not see customers
                 required:
                   - job
                   - customer
@@ -901,10 +905,10 @@ paths:
         "409":
           description: >-
             open_job_exists: The phone has an open job and allowOpenJob is not true. details lists
-            each open job (path openJobIds, message = job id)
+            each open job (path openJobIds, message = job id) when the caller may see all jobs
 
 
-            job_id_taken: Another business's job has this id
+            job_id_taken: Another job, not the caller's own, has this id
           content:
             application/json:
               schema: *a1

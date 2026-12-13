@@ -152,6 +152,14 @@ describe("POST /v1/jobs", () => {
     expect(response.status).toBe(201);
   });
 
+  it("given a negative quoted price, when the job is posted, then the answer is 400 with quotedPriceCents in details", async () => {
+    const response = await setup().post({ ...body, quotedPriceCents: -100 });
+    expect(response.status).toBe(400);
+    expect((await errorOf(response)).details?.map((detail) => detail.path)).toEqual([
+      "quotedPriceCents",
+    ]);
+  });
+
   it("given an id another business used, when the job is posted, then the answer is 409 job_id_taken", async () => {
     const response = await setup().post({ ...body, id: TAKEN });
     expect(response.status).toBe(409);

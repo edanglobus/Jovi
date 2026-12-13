@@ -43,7 +43,11 @@ const jobRow = z
   );
 
 const createAnswer = z.discriminatedUnion("outcome", [
-  z.object({ outcome: z.enum(["created", "existing"]), job: jobRow, customer: customerRow }),
+  z.object({
+    outcome: z.enum(["created", "existing"]),
+    job: jobRow,
+    customer: customerRow.nullable(),
+  }),
   z
     .object({ outcome: z.literal("open_job_exists"), open_job_ids: z.array(z.uuid()) })
     .transform((a): CreateJobOutcome => ({ outcome: a.outcome, openJobIds: a.open_job_ids })),

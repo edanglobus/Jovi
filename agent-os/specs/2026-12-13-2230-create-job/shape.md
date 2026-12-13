@@ -25,7 +25,12 @@ The customer is saved by phone through `customers.save_for_job` (B09) in the sam
   ids in `details`; the app shows the warning and sends again with `allowOpenJob: true`. The API
   decides, the app shows (AGENTS.md). The check runs in the same transaction as the insert
 - **Retry by id, not an Idempotency-Key**: like create business, the device makes the job id, so
-  a retried send answers the saved job and the customer is counted once (B09 asked for this)
+  a retried send answers the saved job and the customer is counted once (B09 asked for this).
+  Only the caller's own live job counts as a retry; any other job with the id is `job_id_taken`
+- **The answer follows the caller's actions** (security review): the customer only with
+  `customer.view` (else `null`), open job ids only with `job.view_all` (else an empty list), so a
+  role with only `job.create` learns nothing about other jobs or customers
+- **Open-job check locks the phone** in the business, so two sends at once can't both miss it
 - **Custom fields are checked in the API** (`jobs/domain/custom-fields.ts`) against the job type's
   field list, read through `jobs.job_type_for_job`. The DB only checks it is a JSON object. A
   bad field is a 400 with `customFields.<key>` so the screen marks it in place

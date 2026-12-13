@@ -11,7 +11,7 @@ export type CreateJobError =
   | { code: "job_id_taken" };
 
 export type CreateJobResult =
-  | { ok: true; value: { job: Job; customer: Customer } }
+  | { ok: true; value: { job: Job; customer: Customer | null } }
   | { ok: false; error: CreateJobError };
 
 const unknownJobType: CreateJobResult = {

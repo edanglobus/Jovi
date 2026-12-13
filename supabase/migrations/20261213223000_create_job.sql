@@ -1,12 +1,16 @@
 -- Create job (F1, B10): jobs with their customer saved by phone, and the open-job check.
 -- Spec: agent-os/specs/2026-12-13-2230-create-job
 
+-- A job's customer and job type must be in the job's own business, so the keys pair business_id.
+alter table customers.customers add constraint customers_business_id_id unique (business_id, id);
+alter table jobs.job_types add constraint job_types_business_id_id unique (business_id, id);
+
 create table jobs.jobs (
   -- Made on the device, so a retried send finds the saved job.
   id uuid primary key,
   business_id uuid not null references identity.businesses (id),
-  customer_id uuid not null references customers.customers (id),
-  job_type_id uuid not null references jobs.job_types (id),
+  customer_id uuid not null,
+  job_type_id uuid not null,
   -- Glossary statuses. Only new is set here; B14 moves a job along.
   status text not null default 'new'
     check (status in ('new', 'offered', 'accepted', 'on_the_way', 'arrived', 'done', 'canceled')),
@@ -22,7 +26,9 @@ create table jobs.jobs (
   created_by uuid not null references identity.users (id),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  deleted_at timestamptz
+  deleted_at timestamptz,
+  foreign key (business_id, customer_id) references customers.customers (business_id, id),
+  foreign key (business_id, job_type_id) references jobs.job_types (business_id, id)
 );
 create index jobs_business_created on jobs.jobs (business_id, created_at desc);
 -- The open-job check reads a customer's live jobs.
@@ -70,7 +76,8 @@ $$;
 
 create function customers.answer_by_id(customer uuid) returns jsonb
 language sql stable set search_path = '' as $$
-  select customers.answer(c) from customers.customers c where c.id = answer_by_id.customer
+  select customers.answer(c) from customers.customers c
+   where c.id = answer_by_id.customer and c.deleted_at is null
 $$;
 
 create function jobs.job_answer(saved jobs.jobs) returns jsonb
@@ -104,9 +111,11 @@ end
 $$;
 
 -- Creates a job (status new) and saves its customer, in one transaction. Needs job.create.
--- Answers {outcome, job, customer}: created | existing (same id, same business: nothing changes,
--- so the customer is counted once) | id_taken | unknown_job_type |
--- open_job_exists (with open_job_ids; send allow_open_job after the owner saw the warning).
+-- Answers {outcome, job, customer}: created | existing (the caller's own job with this id: nothing
+-- changes, so the customer is counted once) | id_taken (any other job has the id) |
+-- unknown_job_type | open_job_exists (send allow_open_job after the owner saw the warning).
+-- What comes back follows the caller's actions, so job.create alone shows no one else's data:
+-- the customer only with customer.view (else null), open job ids only with job.view_all.
 create function jobs.create_job(
   new_id uuid, business uuid, customer_phone text, customer_name text, job_address text,
   job_type uuid, scheduled timestamptz, is_urgent boolean, quoted_cents integer, lead text,
@@ -117,20 +126,23 @@ declare
   saved jobs.jobs;
   customer jsonb;
   open_ids jsonb;
+  sees_customers boolean;
 begin
   if not platform.can(create_job.business, 'job.create') then
     raise exception 'only someone who creates jobs can create one'
       using errcode = 'insufficient_privilege';
   end if;
+  sees_customers := platform.can(create_job.business, 'customer.view');
   -- Two sends with the same id wait here, so the second one answers existing.
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(new_id::text, 0));
 
   select * into saved from jobs.jobs j where j.id = new_id;
   if found then
-    if saved.business_id <> create_job.business then
+    if saved.business_id <> create_job.business or saved.created_by <> auth.uid()
+       or saved.deleted_at is not null then
       return jsonb_build_object('outcome', 'id_taken');
     end if;
-    customer := customers.answer_by_id(saved.customer_id);
+    customer := case when sees_customers then customers.answer_by_id(saved.customer_id) end;
     return jsonb_build_object('outcome', 'existing', 'job', jobs.job_answer(saved), 'customer', customer);
   end if;
 
@@ -141,12 +153,16 @@ begin
   end if;
 
   if not allow_open_job then
+    -- Two new jobs for one phone at once: the second waits and then sees the first.
+    perform pg_catalog.pg_advisory_xact_lock(
+      pg_catalog.hashtextextended(create_job.business::text || create_job.customer_phone, 0));
     select jsonb_agg(j.id order by j.created_at) into open_ids from jobs.jobs j
      where j.customer_id = customers.id_for_phone(create_job.business, create_job.customer_phone)
        and j.business_id = create_job.business and j.deleted_at is null
        and j.status not in ('done', 'canceled');
     if open_ids is not null then
-      return jsonb_build_object('outcome', 'open_job_exists', 'open_job_ids', open_ids);
+      return jsonb_build_object('outcome', 'open_job_exists', 'open_job_ids',
+        case when platform.can(create_job.business, 'job.view_all') then open_ids else '[]'::jsonb end);
     end if;
   end if;
 
@@ -158,7 +174,8 @@ begin
             btrim(job_address), scheduled, is_urgent, quoted_cents, lead,
             nullif(btrim(job_notes), ''), fields, auth.uid())
     returning * into saved;
-  return jsonb_build_object('outcome', 'created', 'job', jobs.job_answer(saved), 'customer', customer);
+  return jsonb_build_object('outcome', 'created', 'job', jobs.job_answer(saved),
+    'customer', case when sees_customers then customer end);
 end
 $$;
 

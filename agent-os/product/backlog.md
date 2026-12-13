@@ -67,6 +67,7 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | B58 | Database 42501 (stale token permissions) answers 403 `permission_denied`, not 500: one mapper in `platform/db` with a route test (B09 review)                                   | Security | B04                     | ready   |                                              |
 | B59 | Delete customer data on request (CCPA, product spec 8.6): erase a customer's personal data; rules shaped in its spec (B09 review)                                               | F8       | B09, B10                | ready   |                                              |
 | B60 | Customer save tests: a retried create job counts once; an update to name or address is logged as `changed` (B09 reviews)                                                        | F1       | B10                     | ready   |                                              |
+| B61 | Erase a customer's job data with B59: job `address`, `notes`, `custom_fields` hold personal data too (B10 review)                                                               | F8       | B59                     | ready   |                                              |
 
 Rules for editing this file:
 
