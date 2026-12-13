@@ -412,7 +412,8 @@ Modular monolith: one server, closed modules; any module can become a service la
 
 - **Auth**: phone + one-time SMS code (Supabase Auth); an optional password for login by email or
   username, added after the first SMS login (Edan, 2026-12-13). Lockout after 5 wrong passwords,
-  rate limits per phone, name and IP (spec 2026-12-13-0840-login), CAPTCHA on suspicion. Techs join only by owner invite tied to their phone, expires in 7 days.
+  rate limits per phone, name and IP (spec 2026-12-13-0840-login), CAPTCHA on suspicion. Techs
+  join only by owner invite tied to their phone, expires in 7 days.
   1-hour JWT, rotating refresh token, tokens in expo-secure-store. Optional biometric lock, on by
   default for owners. Devices screen with remote sign-out; disabling a tech revokes all sessions
   at once but keeps history. V1: second factor for owners (authenticator or passkey).
