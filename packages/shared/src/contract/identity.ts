@@ -1,5 +1,7 @@
-// Identity routes: businesses, people, roles. Spec: agent-os/specs/2026-12-13-1900-owner-onboarding
+// Identity routes: businesses, people, roles, invites.
+// Specs: agent-os/specs/2026-12-13-1900-owner-onboarding, 2026-12-13-2005-tech-invites
 import { z } from "zod";
+import { phoneSchema } from "../phone";
 import { tradePackKeys } from "../trade-packs";
 import { jobTypeSchema } from "./jobs";
 import { defineRoute } from "./route";
@@ -57,4 +59,68 @@ export const createBusiness = defineRoute({
   ],
 });
 
-export const identityRoutes = [createBusiness] as const;
+/** Days an invite link works (product-spec 8.6). */
+export const INVITE_DAYS = 7;
+
+export const inviteSchema = z.object({
+  id: z.uuid(),
+  businessId: z.uuid(),
+  phone: z.string().describe("E.164"),
+  name: z.string(),
+  techPercent: z.int().min(0).max(100),
+  expiresAt: z.iso.datetime(),
+});
+
+export type Invite = z.infer<typeof inviteSchema>;
+
+export const createInvite = defineRoute({
+  id: "createInvite",
+  method: "post",
+  path: "/v1/invites",
+  tag: "identity",
+  summary:
+    "Invite a tech by phone into a business. The link works for 7 days and only for that phone. An open invite for the same phone stops working. The token comes back once, here",
+  access: "team.manage",
+  body: z.object({
+    businessId: z.uuid(),
+    phone: phoneSchema.describe("Typed any way; saved as E.164"),
+    name: z.string().trim().min(1).max(80),
+    techPercent: z.int().min(0).max(100).optional().describe("Default: the business's percent"),
+  }),
+  response: {
+    status: 201,
+    schema: z.object({ invite: inviteSchema, token: z.string() }),
+  },
+  errors: [
+    { status: 404, code: "not_found", when: "The caller is not in the business" },
+    { status: 409, code: "already_member", when: "The phone is already an active member" },
+  ],
+});
+
+export const joinInvite = defineRoute({
+  id: "joinInvite",
+  method: "post",
+  path: "/v1/invites/join",
+  tag: "identity",
+  summary:
+    "Join a business with an invite made for the caller's verified phone. Sending it again answers the same business. Refresh the session after it, so the token holds the business",
+  access: "signed_in",
+  body: z.object({
+    token: z.string().min(43).max(100).describe("From the invite link"),
+  }),
+  response: { status: 200, schema: z.object({ business: businessSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "invite_not_found",
+      when: "No invite has this token, or it is for another phone",
+    },
+    {
+      status: 409,
+      code: "invite_expired",
+      when: "The invite is older than 7 days or replaced",
+    },
+  ],
+});
+
+export const identityRoutes = [createBusiness, createInvite, joinInvite] as const;

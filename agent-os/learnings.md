@@ -6,6 +6,10 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-13 [db] Hashes and other bytes: send hex text and `decode($n, 'hex')` in the SQL, so the
+  `postgres` driver's Buffer mapping never matters (B08 invite token hash)
+- 2026-12-13 [agents] Setting a backlog row to `in progress` widens the Status column, and Biome then
+  re-aligns the whole table (a 60-line diff). Expected: say so in the PR; it shrinks again at `done`
 - 2026-12-13 [api] `pnpm contract` writes `openapi.yaml` unformatted; a long `summary` then fails
   `pnpm lint`. Run `pnpm format` after `pnpm contract`
 - 2026-12-13 [db] The `postgres` driver sends a JS string bound to a `$n::jsonb` param as one JSON

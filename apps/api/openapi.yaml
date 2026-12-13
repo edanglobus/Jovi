@@ -221,6 +221,220 @@ paths:
           content:
             application/json:
               schema: *a1
+  /v1/invites:
+    post:
+      operationId: createInvite
+      summary:
+        Invite a tech by phone into a business. The link works for 7 days and only for that phone.
+        An open invite for the same phone stops working. The token comes back once, here
+      tags:
+        - identity
+      security:
+        - bearer: []
+      x-permission: team.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                phone:
+                  description: Typed any way; saved as E.164
+                  type: string
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                techPercent:
+                  description: "Default: the business's percent"
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+              required:
+                - businessId
+                - phone
+                - name
+      responses:
+        "201":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  invite:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      businessId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      phone:
+                        type: string
+                        description: E.164
+                      name:
+                        type: string
+                      techPercent:
+                        type: integer
+                        minimum: 0
+                        maximum: 100
+                      expiresAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    required:
+                      - id
+                      - businessId
+                      - phone
+                      - name
+                      - techPercent
+                      - expiresAt
+                    additionalProperties: false
+                  token:
+                    type: string
+                required:
+                  - invite
+                  - token
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema: *a1
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema: *a1
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks team.manage
+          content:
+            application/json:
+              schema: *a1
+        "404":
+          description: "not_found: The caller is not in the business"
+          content:
+            application/json:
+              schema: *a1
+        "409":
+          description: "already_member: The phone is already an active member"
+          content:
+            application/json:
+              schema: *a1
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema: *a1
+        "503":
+          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          content:
+            application/json:
+              schema: *a1
+  /v1/invites/join:
+    post:
+      operationId: joinInvite
+      summary: Join a business with an invite made for the caller's verified phone. Sending it again
+        answers the same business. Refresh the session after it, so the token holds the business
+      tags:
+        - identity
+      security:
+        - bearer: []
+      x-permission: signed_in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+                  minLength: 43
+                  maxLength: 100
+                  description: From the invite link
+              required:
+                - token
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  business:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      name:
+                        type: string
+                      timeZone:
+                        type: string
+                      defaultTechPercent:
+                        type: integer
+                        minimum: 0
+                        maximum: 100
+                    required:
+                      - id
+                      - name
+                      - timeZone
+                      - defaultTechPercent
+                    additionalProperties: false
+                required:
+                  - business
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema: *a1
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema: *a1
+        "404":
+          description: "invite_not_found: No invite has this token, or it is for another phone"
+          content:
+            application/json:
+              schema: *a1
+        "409":
+          description: "invite_expired: The invite is older than 7 days or replaced"
+          content:
+            application/json:
+              schema: *a1
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema: *a1
+        "503":
+          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          content:
+            application/json:
+              schema: *a1
 components:
   schemas:
     ApiError:
