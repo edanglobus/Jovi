@@ -19,12 +19,15 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given an account locked by wrong passwords, when the real owner logs in with an SMS code, then it works
 - [ ] Given a person without a password, when they log in by SMS, then Me > Login & security lets them add one
 - [ ] Given a username already taken by a live user, when another person picks it, then it is refused
+- [ ] Given many username checks from one caller, when they pass the rate limit, then further checks are refused
+- [ ] Given a login from a device not seen before, when it succeeds, then the audit log gets a new device login row
 - [ ] Given forgot password, when the SMS code is right, then the person sets a new password
 
 ## Invite
 
 - [ ] Given a person not logged in opens an invite link, when the welcome shows, then it names the business and the invited phone is filled in
-- [ ] Given a person logged in to Jovi with the invited phone, when the invite arrives, then the app shows a Join sheet and Join adds the membership with no new login
+- [ ] Given a person logged in whose verified auth phone equals the invited phone, when the invite arrives, then the app shows a Join sheet and Join adds the membership with no new login
+- [ ] Given a logged-in person whose verified phone is not the invited phone, when the invite exists, then no Join sheet shows
 - [ ] Given the Join sheet, when the person taps Not now, then no membership is added and the invite stays open
 
 ## Out of scope

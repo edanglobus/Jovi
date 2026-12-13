@@ -17,18 +17,22 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
 - One field takes email or username. Has "@" means email, else username. The API looks the
   username up and logs in to the same Supabase Auth user, so there is one user with phone,
   optional email and optional password
-- Username: 3 to 30 characters, lowercase letters, digits, "." and "_", unique among live users
+- Username: 3 to 30 characters, lowercase letters, digits, "." and "_", unique among live users.
+  The "taken" check is rate limited, since it tells which usernames exist
 - Password: at least 10 characters, checked against leaked passwords (Supabase Auth setting)
 - Wrong email, username or password gives one neutral message, so nobody learns which accounts
   exist. Rate limit per IP and per typed email or username (known or not); after 5 wrong tries that
   name waits 15 minutes with the same message. SMS code login still works during the wait, so an
-  attacker cannot lock the owner out
+  attacker cannot lock the owner out. Known trade-off: anyone can block password login for a
+  known name for 15 minutes; the owner then logs in by SMS code. Accepted because every account
+  has a verified phone
 - Forgot password: SMS code to the phone on the account, then a new password
 - SMS code: 6 digits, valid 10 minutes, resend after 30 s, at most 5 tries per code
 - iOS: `textContentType` one-time-code and telephone number, so the keyboard fills both
 - Invite: a person new to Jovi (or not logged in on this phone) opens the SMS link, sees 0.6 and
   proves the invited number by SMS code; that is the account. A person already logged in gets the
-  0.7 Join sheet in the app, with no login; Join adds a membership (ADR 0010)
+  0.7 Join sheet in the app, with no login, only when the invited phone equals their verified auth
+  phone (B36); Join adds a membership (ADR 0010)
 - New device login goes to the audit log (product-spec 8.6)
 - Owner 2-step login stays V1 (roadmap)
 

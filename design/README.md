@@ -29,7 +29,8 @@ design/
 | `11-inventory`                | F14 (V1)         |                           |          |
 | `12-trade-packs`              | F18, 8.5         |                           |          |
 
-App icon and wordmark: `brand/`.
+App icon and wordmark: `brand/`. `app/00-login` and `brand/` are mockups, not Figma exports, so
+they are not in `manifest.json` until a Figma frame exists. Search their READMEs instead.
 
 ## How agents use it
 

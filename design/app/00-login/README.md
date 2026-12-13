@@ -2,7 +2,8 @@
 
 Spec: F18 in `agent-os/product/reference/product-spec.md`, `agent-os/specs/2026-12-13-0840-login/`.
 **Not from Figma.** Figma has no login frame (issue #26), so these are HTML mockups built from the
-v3 tokens and approved by Edan on 2026-12-13. Source: `mockup.html` (render it to re-export).
+v3 tokens and approved by Edan on 2026-12-13. Source: `mockup.html` (render it to re-export; it loads Geist from Google Fonts, so it needs
+network).
 When a Figma frame exists, Figma wins and `design-sync` replaces this folder.
 
 Everyone · Log in with a phone code, or with email or username and a password.
