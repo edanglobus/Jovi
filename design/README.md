@@ -44,7 +44,9 @@ Figma first, then the repo (product owner rule, 2026-12-13):
 
 1. Every new or changed screen is designed in Figma first. No HTML mockups as the source
 2. The product owner approves it. Approval is shown in Figma by adding
-   `· approved YYYY-MM-DD` to the end of the section name (e.g. `0 · Log in · approved 2026-12-14`)
+   `· approved YYYY-MM-DD` to the end of the section name (e.g. `0 · Log in · approved 2026-12-14`).
+   Whoever edits an approved section removes the marker first; the owner adds a new date to
+   approve the change
 3. Only then run the `design-sync` skill: it exports each changed section from Figma and rebuilds
    this folder with `scripts/design-export.py`. Changed Figma variables go to
    `packages/ui/src/tokens.ts` in a separate code PR (normal code rules)
