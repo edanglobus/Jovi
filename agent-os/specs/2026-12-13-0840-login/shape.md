@@ -26,7 +26,8 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   attacker cannot lock the owner out. Known trade-off: anyone can block password login for a
   known name for 15 minutes; the owner then logs in by SMS code. Accepted because every account
   has a verified phone
-- Forgot password: SMS code to the phone on the account, then a new password
+- Forgot password: SMS code to the phone on the account, then a new password. A reset ends all
+  other sessions and refresh tokens and clears the lockout for that account's names
 - SMS code: 6 digits, valid 10 minutes, resend after 30 s, at most 5 tries per code. At most 5
   codes per number per hour and 20 per IP per hour (SMS cost and guessing)
 - Unknown names do the same work as known ones (compare against a dummy hash), so response time
@@ -38,6 +39,16 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   proves the invited number by SMS code; that is the account. A person already logged in gets the
   0.7 Join sheet in the app, with no login, only when the invited phone equals their verified auth
   phone (B36); Join adds a membership (ADR 0010)
+- Username login is a server-only path: the API finds the user and checks the password against
+  Supabase Auth (by the user's phone, or the admin API). The matched email or phone never goes
+  back to the app
+- Usernames live on the person (`identity.users`), not a business, so that row has no
+  `business_id`: an allowed exception. RLS lets a person read only their own row
+- Adding or changing a password, email or username needs a fresh SMS code, so a stolen session
+  cannot take the account
+- Forgot password for an unknown email or username gives the same neutral answer, never a masked
+  phone, and shares the SMS send limits
+- Invite links carry a random token that works once and expires after 7 days
 - New device login goes to the audit log (product-spec 8.6)
 - Owner 2-step login stays V1 (roadmap)
 

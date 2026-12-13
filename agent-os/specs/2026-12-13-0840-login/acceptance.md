@@ -9,6 +9,7 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given a wrong code, when it is sent, then the boxes show an error and the tries left
 - [ ] Given 5 wrong tries, when another code is typed, then it is refused and a new code is needed
 - [ ] Given 5 codes sent to one number in the last hour, when a 6th is asked for, then it is refused
+- [ ] Given 20 codes asked from one IP in the last hour, when another is asked for, then it is refused
 - [ ] Given a code sent less than 30 s ago, when the person looks at resend, then it shows the time left
 
 ## Email or username and password
@@ -24,7 +25,12 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given a username already taken by a live user, when another person picks it, then it is refused
 - [ ] Given many username checks from one caller, when they pass the rate limit, then further checks are refused
 - [ ] Given a login from a device not seen before, when it succeeds, then the audit log gets a new device login row
+- [ ] Given a new device login row, when it is read, then it holds no phone, code or password
 - [ ] Given forgot password, when the SMS code is right, then the person sets a new password
+- [ ] Given forgot password for an unknown email or username, when it is asked, then the answer is the same neutral message with no phone
+- [ ] Given a logged-in person, when they add or change a password, email or username, then a fresh SMS code is required first
+- [ ] Given many wrong password logins from one IP, when they pass the IP limit, then further logins from it are refused
+- [ ] Given a password reset, when it is done, then other sessions and refresh tokens of that user stop working and the lockout is cleared
 
 ## Invite
 
@@ -32,6 +38,8 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given a person logged in whose verified auth phone equals the invited phone, when the invite arrives, then the app shows a Join sheet and Join adds the membership with no new login
 - [ ] Given a logged-in person whose verified phone is not the invited phone, when the invite exists, then no Join sheet shows
 - [ ] Given the Join sheet, when the person taps Not now, then no membership is added and the invite stays open
+
+- [ ] Given an invite link used once or older than 7 days, when it is opened, then it shows nothing about the business
 
 ## Out of scope
 
