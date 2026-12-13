@@ -21,7 +21,7 @@
 - The API writes as role `jovi_api` (ADR 0014): it sets `request.jwt.claims` to the caller in each
   transaction and runs `security definer` functions granted only to `jovi_api` (B07:
   `identity.create_business`, `jobs.load_trade_pack`; B08: `identity.create_invite`,
-  `identity.join_invite`). A table only the API reads (`identity.invites`) gets RLS and no grant
+  `identity.join_invite`; B29: `identity.disable_member`). A table only the API reads (`identity.invites`) gets RLS and no grant
   to `authenticated`. Tests act as it with
   `set_config('request.jwt.claims', ...)` + `set local role jovi_api`, and grant it usage on
   `extensions` so pgTAP still resolves
@@ -35,6 +35,9 @@
   Test fixtures insert `auth.users` with `phone_confirmed_at` and the same phone
   Its triggers sit on Supabase's own `auth.users` and write `auth.users`/`auth.identities`; the
   stub can't prove the hosted role may do that, so check it on the first hosted project (B31)
+- `identity.disable_member` (B29) deletes the person's `auth.sessions` and `auth.refresh_tokens`
+  (stubbed like Supabase's). Same check on the first hosted project: the function owner may
+  delete there
 - Real databases get migrations only through CI
 - Use the `db-migration` skill. Standards: `@agent-os/standards/database/`
 - The Supabase MCP in `.mcp.json` is read-only. Once the dev project exists, add

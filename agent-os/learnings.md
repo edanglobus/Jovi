@@ -6,6 +6,10 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-13 [db] Local smoke of a repo through the real driver: `localhost` asks for a password;
+  connect over the socket, `postgres://$USER@/<db>?host=/var/run/postgresql` (B09)
+- 2026-12-13 [agents] Marking a row `done` can shrink the Status column again, so run `pnpm format`
+  on `backlog.md` after any status change, or CI `quality` fails (B08 merge)
 - 2026-12-13 [db] Hashes and other bytes: send hex text and `decode($n, 'hex')` in the SQL, so the
   `postgres` driver's Buffer mapping never matters (B08 invite token hash)
 - 2026-12-13 [agents] Setting a backlog row to `in progress` widens the Status column, and Biome then
@@ -106,3 +110,5 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-13 [ci] claude-code-action skips (green check, no comment) when `claude-review.yml` differs
   from `main`. Any change to that workflow turns AI review off until it is promoted to `main`.
   Adding a label right after opening a PR cancels its review run (`labeled` trigger): rerun it
+- 2026-12-13 [db] Two open PRs can both take the next backlog number (B53 twice: #44 and #46).
+  The later one renumbers when it merges `pre-develop`; grep the PR body and spec for the old id

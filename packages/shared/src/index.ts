@@ -1,16 +1,20 @@
 // Public API of @jovi/shared. Import from "@jovi/shared" only, never from deep paths.
 
+export { type Customer, customerSchema, lookupCustomer } from "./contract/customers";
 export {
   type Business,
   businessSchema,
   createBusiness,
   createInvite,
   DEFAULT_TECH_PERCENT,
+  disableMember,
   INVITE_DAYS,
   type Invite,
   inviteSchema,
   isTimeZone,
   joinInvite,
+  type Member,
+  memberSchema,
 } from "./contract/identity";
 export { type JobType, jobTypeSchema } from "./contract/jobs";
 export { buildOpenApi } from "./contract/openapi";

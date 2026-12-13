@@ -1,0 +1,97 @@
+// B29 API acceptance. Spec: agent-os/specs/2026-12-13-2205-disable-tech
+import type { ApiError } from "@jovi/shared";
+import { describe, expect, it } from "vitest";
+import { createApp } from "../../../../app";
+import { createFakeDb } from "../../../../platform/db";
+import type { Caller } from "../../../../platform/http";
+import { createLogger } from "../../../../platform/logger";
+import { createFakeErrorReporter } from "../../../../platform/monitoring";
+
+const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
+const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
+
+const callers: Record<string, Caller> = {
+  olive: { userId: OLIVE, businesses: { [BUSINESS]: ["team.manage", "job.create"] } },
+  ann: { userId: ANN, businesses: { [BUSINESS]: ["job.accept"] } },
+};
+
+/** A database that answers like identity.disable_member. */
+function setup(outcome: "disabled" | "not_technician" | "not_found" = "disabled") {
+  const db = createFakeDb((_text, params) => {
+    const [business_id, user_id] = params;
+    if (outcome !== "disabled") return [{ answer: { outcome } }];
+    return [{ answer: { outcome, member: { business_id, user_id, active: false } } }];
+  });
+  const verifyToken = async (token: string): Promise<Caller> => {
+    const caller = callers[token];
+    if (!caller) throw new Error("unknown test token");
+    return caller;
+  };
+  const app = createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken,
+    db,
+  });
+  const disable = (payload: unknown, token: string) =>
+    app.request("/v1/members/disable", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload),
+    });
+  return { disable, db };
+}
+
+const errorOf = async (response: Response) => ((await response.json()) as ApiError).error;
+
+describe("POST /v1/members/disable", () => {
+  it("given an owner, when they disable a tech, then they get 200 with the member not active", async () => {
+    const { disable, db } = setup();
+    const response = await disable({ businessId: BUSINESS, userId: ANN }, "olive");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      member: { businessId: BUSINESS, userId: ANN, active: false },
+    });
+    expect(db.calls.map((c) => c.params)).toEqual([[BUSINESS, ANN]]);
+  });
+
+  it("given an owner, when they disable an owner, then they get 409 not_a_technician", async () => {
+    const { disable } = setup("not_technician");
+    const response = await disable({ businessId: BUSINESS, userId: OLIVE }, "olive");
+    expect(response.status).toBe(409);
+    expect((await errorOf(response)).code).toBe("not_a_technician");
+  });
+
+  it("given an owner, when they disable someone not in the business, then they get 404 not_found", async () => {
+    const { disable } = setup("not_found");
+    const response = await disable({ businessId: BUSINESS, userId: ANN }, "olive");
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+  });
+
+  it("given a tech, when they disable someone, then they get 403 and the database is not called", async () => {
+    const { disable, db } = setup();
+    const response = await disable({ businessId: BUSINESS, userId: OLIVE }, "ann");
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("permission_denied");
+    expect(db.calls).toEqual([]);
+  });
+
+  it("given a business the caller is not in, when they disable someone in it, then they get 404 and the database is not called", async () => {
+    const { disable, db } = setup();
+    const response = await disable({ businessId: OTHER_BUSINESS, userId: ANN }, "olive");
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+    expect(db.calls).toEqual([]);
+  });
+
+  it("given a body without a user id, when it is posted, then the answer is 400 validation_failed", async () => {
+    const { disable, db } = setup();
+    const response = await disable({ businessId: BUSINESS }, "olive");
+    expect(response.status).toBe(400);
+    expect((await errorOf(response)).code).toBe("validation_failed");
+    expect(db.calls).toEqual([]);
+  });
+});
