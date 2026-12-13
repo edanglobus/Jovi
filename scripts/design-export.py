@@ -52,16 +52,10 @@ for kind,xmlf in [('app','app.xml'),('web','web.xml')]:
             if sec.attrib['id'] in OLD:
                 if OLD[sec.attrib['id']].get('title')!=title: print(f"WARNING: renamed in Figma ({OLD[sec.attrib['id']].get('title')} -> {title}) but no {png}; download it to move the folder: {sname}")
                 prev=OLD[sec.attrib['id']].get('approved')
-                if prev and prev!=m.group(1):  # re-approved: only a fresh export may record the new date
-                    print(f"WARNING: re-approved ({prev} -> {m.group(1)}) but no {png}; kept {prev}, download it: {sname}")
+                if prev!=m.group(1):  # first or new approval: only a fresh export may record the date
+                    print(f"WARNING: approved {m.group(1)} (last sync: {prev or 'no date'}) but no {png}; kept last sync, download it: {sname}")
                     manifest['groups'].append(OLD[sec.attrib['id']]); continue
-                g={**{k:v for k,v in OLD[sec.attrib['id']].items() if k!='stale'},'approved':m.group(1)}
-                manifest['groups'].append(g)
-                rd=f"{REPO}/{g['folder']}/README.md"
-                if os.path.exists(rd):
-                    t=open(rd).read(); t2=re.sub(r'^Approved: .*$',f"Approved: {g['approved']}",t,flags=re.M)
-                    if t2==t: t2=re.sub(r'^(Figma section: .*?)[ \t]*$',lambda x: x.group(1)+f"  \nApproved: {g['approved']}",t,count=1,flags=re.M)
-                    open(rd,'w').write(t2)
+                manifest['groups'].append({k:v for k,v in OLD[sec.attrib['id']].items() if k!='stale'})
                 print(f"unchanged (no {png}), kept last sync: {sname}")
             else:
                 print(f"WARNING: approved but no {png} and never synced, download it: {sname}")
