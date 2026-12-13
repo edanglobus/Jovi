@@ -8,6 +8,7 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given a code screen, when the 6th digit is typed, then the app logs in without a button tap
 - [ ] Given a wrong code, when it is sent, then the boxes show an error and the tries left
 - [ ] Given 5 wrong tries, when another code is typed, then it is refused and a new code is needed
+- [ ] Given 5 codes sent to one number in the last hour, when a 6th is asked for, then it is refused
 - [ ] Given a code sent less than 30 s ago, when the person looks at resend, then it shows the time left
 
 ## Email or username and password
@@ -15,6 +16,8 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given a person with a password, when they log in with their email and password, then they are logged in
 - [ ] Given a person with a username, when they log in with the username and password, then they are logged in as the same user
 - [ ] Given a wrong password or an unknown username, when they log in, then they see the same neutral message
+- [ ] Given an unknown username, when a login is tried, then it runs the same password check as a known one
+- [ ] Given an added email not yet verified, when it is used to log in, then it is refused with the neutral message
 - [ ] Given 5 wrong tries on one email or username, when a 6th comes within 15 minutes, then it is refused with the same neutral message, whether the account exists or not
 - [ ] Given an account locked by wrong passwords, when the real owner logs in with an SMS code, then it works
 - [ ] Given a person without a password, when they log in by SMS, then Me > Login & security lets them add one

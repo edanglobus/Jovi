@@ -27,7 +27,12 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   known name for 15 minutes; the owner then logs in by SMS code. Accepted because every account
   has a verified phone
 - Forgot password: SMS code to the phone on the account, then a new password
-- SMS code: 6 digits, valid 10 minutes, resend after 30 s, at most 5 tries per code
+- SMS code: 6 digits, valid 10 minutes, resend after 30 s, at most 5 tries per code. At most 5
+  codes per number per hour and 20 per IP per hour (SMS cost and guessing)
+- Unknown names do the same work as known ones (compare against a dummy hash), so response time
+  does not tell which accounts exist
+- An added email logs in only after it is verified by a link sent to it, so nobody can claim
+  someone else's email
 - iOS: `textContentType` one-time-code and telephone number, so the keyboard fills both
 - Invite: a person new to Jovi (or not logged in on this phone) opens the SMS link, sees 0.6 and
   proves the invited number by SMS code; that is the account. A person already logged in gets the
