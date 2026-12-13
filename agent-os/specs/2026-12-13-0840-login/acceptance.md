@@ -22,6 +22,9 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given a lockout that started 15 minutes ago, when the right password is sent, then it works
 - [ ] Given an added email, when the person opens the link, then the email logs in from then on
 - [ ] Given an email already used by another user, when it is added, then the answer is the same as for a free email
+- [ ] Given two people added the same email, when one verifies first, then that one owns it and the other link stops working
+- [ ] Given a pending email, when the account is shown or the email is used to log in, then it is not shown and does not log in
+- [ ] Given wrong passwords for one typed name from many IPs, when the 6th comes within 15 minutes, then it is refused
 
 - [ ] Given a person with a password, when they log in with their email and password, then they are logged in
 - [ ] Given a person with a username, when they log in with the username and password, then they are logged in as the same user
@@ -40,6 +43,7 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given a logged-in person, when they add or change a password, email or username, then a fresh SMS code is required first
 - [ ] Given many wrong password logins from one IP, when they pass the IP limit, then further logins from it are refused
 - [ ] Given a password reset, when it is done, then other sessions and refresh tokens of that user stop working and the lockout is cleared and an audit row is written
+- [ ] Given the reset audit row, when it is read, then it holds no phone, code or password
 - [ ] Given a first password is set, when it is saved, then other sessions and refresh tokens of that user stop working
 - [ ] Given a reset code, when it is asked for, then it counts toward the same send and try limits as login codes
 
