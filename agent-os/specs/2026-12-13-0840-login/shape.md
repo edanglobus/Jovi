@@ -22,9 +22,9 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   given to someone else.
   The "taken" check is rate limited (20 per person per minute), since it tells which usernames
   exist
-- Password: at least 10 characters, checked against leaked passwords. Supabase Auth
-  does this on the Pro plan (planned); if it is off for a project, or with option (b) below, B37 adds a k-anonymity lookup
-  behind a port with a fake (`api/integrations`). Tests use the fake either way
+- Password: at least 10 characters, checked against leaked passwords. Supabase Auth does this
+  on the Pro plan (planned); if it is off for a project, or with option (b) below, B37 adds a
+  k-anonymity lookup behind a port with a fake (`api/integrations`). Tests use the fake either way
 - Wrong email, username or password gives one neutral message, so nobody learns which accounts
   exist. Rate limit per IP (30 wrong logins per 15 minutes) and per typed email or username
   (known or not); after 5 wrong tries that name waits 15 minutes with the same message. The
@@ -40,7 +40,8 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
 - Known trade-off 1: anyone can block password login for a known name for 15 minutes. The owner
   then logs in by SMS code. Accepted because every account has a verified phone
 - Known trade-off 2: an attacker who also burns the 5 codes per hour can keep someone out for up
-  to an hour. A code sent before the cap still works until it expires, and the global cap alert lets us step in
+  to an hour. A code sent before the cap still works until it expires, and the global cap alert
+  lets us step in
 - Both trade-offs are accepted for the V0 pilot (one business). Edan re-confirms them before a
   second business joins (gate in `roadmap.md`, V1)
 - Forgot password: SMS code to the phone on the account, then a new password. A reset ends all
