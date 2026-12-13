@@ -109,7 +109,7 @@ update identity.users set deleted_at = now() where id = '00000000-0000-0000-0000
 select throws_ok(
   $$update identity.users set deleted_at = null where id = '00000000-0000-0000-0000-0000000000d9'$$,
   '23514', 'phone must be the verified login phone',
-  'Given a removed identity user whose auth phone was cleared, when they are restored, then the database rejects it until the phone is verified again'
+  'Given a removed identity user whose auth phone was cleared, when they are restored, then the database rejects it'
 );
 
 update auth.users set phone = '15550000049', phone_confirmed_at = now()
