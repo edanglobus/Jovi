@@ -54,6 +54,8 @@ If no hook trims test output yet, propose `.claude/hooks/trim-test-output.mjs`:
   line. `pipefail` keeps the test exit code: without it a failing run looks like a pass
 - `pnpm verify` stops at its first failing step, so that failure is at the end. If the trimmed
   output still does not show the error, rerun only the failing step (e.g. `pnpm boundaries`)
+- It is a first guess: `tail` shows nothing until the command ends. If it hides errors or makes
+  long runs look stuck, drop it and say why in the PR
 - Any other command: prints `{}` and changes nothing
 - Registered as a second hook under `PreToolUse` `Bash`, after `guard-bash.mjs` (keep the guard
   first)
