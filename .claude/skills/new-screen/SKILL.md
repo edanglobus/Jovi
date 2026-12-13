@@ -6,6 +6,10 @@ description: Use to build an app screen from the Figma design - feature folder, 
 
 # New screen
 
+Before you build, look up the screen's group in `design/manifest.json`. Not there, or
+`stale: true`? Stop. The rules (approved, stale, legacy) live in one place: "Figma first, then the
+repo" in `design/README.md`. Never build from a mockup.
+
 1. Open the screen's PNG and notes in `design/app/<NN-feature>/` or `design/web/` (see
    `design/README.md`). Then get exact values from its Figma node with the Figma MCP
    (`get_design_context`, node id in the README)

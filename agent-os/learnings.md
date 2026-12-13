@@ -28,3 +28,6 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-11 [tooling] Biome 2.6 renamed `linter.rules.recommended` to `preset`. Run
   `npx biome migrate --write` after a Biome upgrade
 - 2026-12-11 [tooling] Turbo sends telemetry. Set `TURBO_TELEMETRY_DISABLED=1` (CI does)
+- 2026-12-13 [design] `scripts/design-export.py` has no automated test: the repo has no Python test
+  runner and CI does not run the script (it needs real Figma exports and Pillow). Check its paths by
+  hand with a small fixture (xml + old manifest + one PNG) when you change it; a test is a separate chore
