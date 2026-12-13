@@ -138,7 +138,7 @@ begin
 
   select * into saved from jobs.jobs j where j.id = new_id;
   if found then
-    if saved.business_id <> create_job.business or saved.created_by <> auth.uid()
+    if saved.business_id <> create_job.business or saved.created_by is distinct from auth.uid()
        or saved.deleted_at is not null then
       return jsonb_build_object('outcome', 'id_taken');
     end if;
