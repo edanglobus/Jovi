@@ -44,6 +44,7 @@ below that the chosen side cannot meet before B42's red step starts.
 - [ ] Given person A, when they read person B's username row, then nothing is returned
 - [ ] Given any client role, when it reads `identity.login_attempts`, then nothing is returned
 - [ ] Given a new password under 10 characters, when it is saved, then it is refused
+- [ ] Given a password over 128 characters, when it is saved or used to log in, then it is refused before any hashing
 - [ ] Given a new password on the leaked list, when it is saved, then it is refused
 - [ ] Given the leaked-password lookup fails, when a password is saved, then the save is refused with a try-again message (fail closed)
 - [ ] Given a username outside 3 to 30 letters, digits, "." or "_", when it is saved, then it is refused
