@@ -47,7 +47,8 @@ Code: `apps/api/src/platform/errors.ts`, `platform/http/errors.ts`, `@jovi/share
 
 - The root `ErrorBoundary` in `src/app/_layout.tsx` catches render crashes: friendly screen,
   "Try again", report to Sentry
-- API calls parse failures with `parseApiError` and show the message for 4xx, a generic message
-  and the `requestId` for 5xx
+- API calls parse failures with `parseApiError`. For 4xx the app shows the i18n text for the
+  `code` (`constants-and-text.md`), falling back to `message` for an unknown code. For 5xx it
+  shows a generic message and the `requestId`
 - Offline is not an error: queue the action and show it as pending (F15)
 - Every screen has an error state with a retry action
