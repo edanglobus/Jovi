@@ -1,0 +1,12 @@
+# NEW · Home after login (fast field actions)
+
+First screen after login for technician and owner. Current job and its next step on top, big targets for gloves and sun, round + (New job) always bottom right, next to the tab bar, never over content.
+
+Mobile · approved 2026-12-13 · [Figma section](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=152-8099)
+
+| Screen                                         | Image                                         | Notes                                                                                                                                                | Figma                                                                                   |
+| ---------------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| **NEW** Today / Home / Technician on a job     | [png](today-home-technician-on-a-job.png)     | Home · Technician on a job: First screen after login. The current job and its next step are the hero; big targets; round + bottom right for New job. | [`152:8102`](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=152-8102) |
+| **NEW** Today / Home / Technician between jobs | [png](today-home-technician-between-jobs.png) | Home · Technician between jobs: No active job: the next job becomes the hero with “Start driving”. Same actions, same places.                        | [`152:8228`](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=152-8228) |
+| **NEW** Today / Home / Technician offline      | [png](today-home-technician-offline.png)      | Home · Technician offline: No signal in a basement: everything still works and queues. Says what will sync.                                          | [`152:8342`](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=152-8342) |
+| **NEW** Today / Home / Owner                   | [png](today-home-owner.png)                   | Home · Owner: Owner home: what needs a decision first (unassigned), then quick actions incl. taking a job himself.                                   | [`152:8468`](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=152-8468) |

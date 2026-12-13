@@ -101,9 +101,12 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
   them. Their tests are `scripts/*.test.mjs` on `node:test`, run by `pnpm test:scripts` (CI + verify)
 - 2026-12-12 [ci] Find "the image for this code" by git tree hash, not commit sha: the merge
   commit on `main` has a new sha but the same tree as the `develop` commit it promotes
-- 2026-12-13 [design] Login screens and brand (`design/app/00-login`, `design/brand`) are HTML
-  mockups, not in `manifest.json` -> re-render from `mockup.html` / `brand-sheet.html` (needs
-  network for Geist); replace with Figma exports once a frame exists
+- 2026-12-13 [design] Login screens now come from Figma (`design/mobile/onboarding-and-login`);
+  the HTML login mockups are gone. Brand (`design/brand`) is still HTML (`brand-sheet.html`)
+- 2026-12-13 [design] Figma `get_metadata` of a whole page is ~1 MB: the tool saves it to a file
+  (JSON array; the canvas XML is in one `.text` item, another item lists the selection). Take it
+  out with `jq`. Metadata fetched before a Figma edit gives wrong crops: the script now stops on a
+  size mismatch
 - 2026-12-13 [design] `scripts/design-export.py` has no automated test: the repo has no Python test
   runner and CI does not run the script (it needs real Figma exports and Pillow). Check its paths by
   hand with a small fixture (xml + old manifest + one PNG) when you change it; a test is a separate chore

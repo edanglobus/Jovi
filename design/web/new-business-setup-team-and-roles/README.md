@@ -1,0 +1,14 @@
+# NEW · Business setup, team & roles
+
+Owner sign-up in 3 steps (business, job types and price ranges, first invite), team list with roles and pending invites, roles and permissions matrix, invite modal.
+
+Web · approved 2026-12-13 · [Figma section](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=154-9126)
+
+| Screen                                           | Image                                           | Notes                                                                                                                            | Figma                                                                                     |
+| ------------------------------------------------ | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| **NEW** Setup / Business details / Step 1        | [png](setup-business-details-step-1.png)        | Setup · Business details · Step 1: Owner sign-up after phone verification. 3 short steps, then the dashboard.                    | [`154:9129`](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=154-9129)   |
+| **NEW** Setup / Job types & prices / Step 2      | [png](setup-job-types-and-prices-step-2.png)    | Setup · Job types & prices · Step 2: Trade pack prefills job types; owner sets typical price ranges (hints, not fixed prices).   | [`154:9180`](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=154-9180)   |
+| **NEW** Setup / Invite first technician / Step 3 | [png](setup-invite-first-technician-step-3.png) | Setup · Invite first technician · Step 3: Invite by phone. The tech gets an SMS link and lands on the mobile Invitation screen.  | [`154:9513`](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=154-9513)   |
+| **NEW** Team / Team & roles / Default            | [png](team-team-and-roles-default.png)          | Team · Team & roles · Default: Owner sits above technicians. Pending invites, roles, and who also takes jobs.                    | [`154:9579`](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=154-9579)   |
+| **NEW** Team / Roles & permissions / Default     | [png](team-roles-and-permissions-default.png)   | Team · Roles & permissions · Default: What each role can do. Owner can do every technician action too. (?) marks open questions. | [`154:9953`](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=154-9953)   |
+| **NEW** Team / Invite person / Modal             | [png](team-invite-person-modal.png)             | Team · Invite person · Modal: Invite from Team. Owner and dispatcher get web + phone; technicians get the phone app.             | [`154:10324`](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=154-10324) |

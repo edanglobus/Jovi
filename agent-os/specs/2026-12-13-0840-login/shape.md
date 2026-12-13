@@ -5,7 +5,9 @@
 How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
 
 - Two ways in: **phone + SMS code**, or **email or username + password**
-- Screens: `design/app/00-login/` (0.1 to 0.7). App icon and wordmark: `design/brand/`
+- Screens: `design/mobile/onboarding-and-login/` (+ states in `states-onboarding-and-login`), forgot
+  password and Login & security in `design/mobile/new-account-access-and-roles/`, web in
+  `design/web/new-communication-and-system-web/`. App icon and wordmark: `design/brand/`
 - Copy and sample data are trade-neutral, not locksmith only
 
 ## Decisions
@@ -86,9 +88,9 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   email. If the email already belongs to another user, the answer is the same ("check your
   inbox"); the first to verify wins, the other link stops working
 - iOS: `textContentType` one-time-code and telephone number, so the keyboard fills both
-- Invite: a person new to Jovi (or not logged in on this phone) opens the SMS link, sees 0.6 and
+- Invite: a person new to Jovi (or not logged in on this phone) opens the SMS link, sees the Invitation screen and
   proves the invited number by SMS code; that is the account. A person already logged in gets the
-  0.7 Join sheet in the app, with no login, only when the invited phone equals their verified auth
+  Join sheet in the app, with no login, only when the invited phone equals their verified auth
   phone (B36); Join adds a membership (ADR 0010)
 - Username login is a server-only path: the API finds the user, then checks the password
   against its own hash. The lookup itself uses no admin API and no service key. The matched email or
@@ -117,7 +119,7 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   phone, and shares the SMS send limits
 - Invite links carry a random token that works once and expires after 7 days
 - New device login goes to the audit log (product-spec 8.6)
-- Until B44 ships, 0.1 shows only "Continue with phone"; the email or username button comes with
+- Until B44 ships, Welcome shows only "Continue with phone"; the email or username button comes with
   B44
 - Owner 2-step login stays V1 (roadmap)
 

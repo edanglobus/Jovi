@@ -1,0 +1,13 @@
+# NEW · Money & payroll (web)
+
+Refunds, unpaid and failed card payments with reminders, monthly pay run with owner approval, technician disputes, payout history.
+
+Web · approved 2026-12-13 · [Figma section](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=156-9901)
+
+| Screen                                       | Image                                         | Notes                                                                                                                                            | Figma                                                                                     |
+| -------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| **NEW** Money / Refund / Modal               | [png](money-refund-modal.png)                 | Money · Refund · Modal: Refund all or part of a card payment. Owner only. Reason required; tech share adjusts.                                   | [`156:9904`](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=156-9904)   |
+| **NEW** Money / Unpaid invoices / Default    | [png](money-unpaid-invoices-default.png)      | Money · Unpaid invoices · Default: Unpaid and failed payments in one list with automatic reminders.                                              | [`156:10236`](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=156-10236) |
+| **NEW** Payroll / Pay run / Review & approve | [png](payroll-pay-run-review-and-approve.png) | Payroll · Pay run · Review & approve: Monthly tech pay: calculated from closed jobs, parts paid back first, owner approves. Disputed lines held. | [`156:10606`](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=156-10606) |
+| **NEW** Payroll / Dispute / Drawer           | [png](payroll-dispute-drawer.png)             | Payroll · Dispute · Drawer: Owner answers a tech’s question on a settle-up line. Approve the change or explain.                                  | [`156:11005`](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=156-11005) |
+| **NEW** Payroll / Payout history / Default   | [png](payroll-payout-history-default.png)     | Payroll · Payout history · Default: Every pay run, per tech, with export for the accountant.                                                     | [`156:11329`](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=156-11329) |

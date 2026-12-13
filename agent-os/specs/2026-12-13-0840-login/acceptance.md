@@ -7,10 +7,10 @@ Each line becomes one test with the same words. Tests are written before code.
 The US number check and the resend timer here are UI hints only; Supabase decides in B11, and
 B42 and B43 move the real checks into the API.
 
-- [ ] Given the app config flag `passwordLogin` is off (the default until B44), when 0.1 Welcome shows, then only "Continue with phone" is shown (the flag only hides the button; the API decides)
+- [ ] Given the app config flag `passwordLogin` is off (the default until B44), when Welcome shows, then only "Continue with phone" is shown (the flag only hides the button; the API decides)
 - [ ] Given a valid US number, when the person asks for a code, then a 6-digit code is sent and the code screen opens
-- [ ] Given a number that is not a valid US number, when the person asks for a code, then 0.4 shows an inline error and no code is sent
-- [ ] Given sending a code fails, when the person asks for one, then 0.4 shows a retry message and stays open
+- [ ] Given a number that is not a valid US number, when the person asks for a code, then Phone number shows an inline error and no code is sent
+- [ ] Given sending a code fails, when the person asks for one, then Phone number shows a retry message and stays open
 - [ ] Given a code screen, when the 6th digit is typed, then the app logs in without a button tap
 - [ ] Given a wrong code, when it is sent, then the boxes show an error
 - [ ] Given a code sent less than 30 s ago, when the person looks at resend, then it shows the time left
@@ -99,7 +99,7 @@ below that the chosen side cannot meet before B42's red step starts.
 
 ## Password screens (B44)
 
-- [ ] Given `passwordLogin` is on (B44 turns it on), when 0.1 Welcome shows, then "Continue with email or username" is shown too
+- [ ] Given `passwordLogin` is on (B44 turns it on), when Welcome shows, then "Continue with email or username" is shown too
 - [ ] Given a wrong password or an unknown username, when they log in, then they see the same neutral message
 - [ ] Given a locked name or an unknown name, when the error shows, then it never says "locked" and offers the SMS code login the same way
 - [ ] Given a person without a password, when they log in by SMS, then Me > Login & security lets them add one

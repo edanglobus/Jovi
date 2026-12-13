@@ -1,139 +1,207 @@
 # Builds design/ from Figma exports. Usage: python3 scripts/design-export.py <exports-dir> [design-dir]
-# <exports-dir> holds app.xml, web.xml, comp.xml (get_metadata of each page), sec-<node>.png
-# (each section at scale 2) and comp-1x.png (Components page at scale 1). See .claude/skills/design-sync.
+# <exports-dir> holds app.xml, web.xml, comp.xml (get_metadata of pages 02, 03, 01), sec/<node>.png
+# (each mobile and web section at scale 2, node id with "_"), comp/<node>.png (each design system
+# section at scale 1) and optional workflow-map.png (page 07 at scale 1). See .claude/skills/design-sync.
 
-import json,re,os,xml.etree.ElementTree as ET
+import datetime, json, os, re, shutil, sys
+import xml.etree.ElementTree as ET
 from PIL import Image
-Image.MAX_IMAGE_PIXELS=None
-import sys
-SRC=sys.argv[1] if len(sys.argv)>1 else '.'
-REPO=os.path.abspath(sys.argv[2] if len(sys.argv)>2 else 'design')
-os.chdir(SRC)
-FILE='Zn91RbDfi7swH1Nbhb93Hk'
-def link(nid): return f"https://www.figma.com/design/{FILE}/Jovi?node-id={nid.replace(':','-')}"
+
+Image.MAX_IMAGE_PIXELS = None
+SRC = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else '.')
+REPO = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else 'design')
+FILE = 'Zn91RbDfi7swH1Nbhb93Hk'
+PAD = 40  # Figma pads every section export by 40 px at 1x
+APPROVED = re.compile(r'\s*·\s*approved (\d{4}-\d{2}-\d{2})$')
+# Web screens are kept at 1x (1440 wide is enough to read); phone screens stay 2x
+SCALE_OUT = {'mobile': 2, 'web': 1}
+PAGES = [('mobile', 'app.xml', '02 Mobile – Technician'), ('web', 'web.xml', '03 Web – Owner & Dispatcher')]
+
+
+def link(nid):
+    return f'https://www.figma.com/design/{FILE}/Jovi?node-id={nid.replace(":", "-")}'
+
+
 def slug(s):
-    s=s.lower().replace('&','and').replace('+',' ')
-    s=re.sub(r'\(v1\)|\(owner\)|\(v0 setup\)','',s)
-    return re.sub(r'[^a-z0-9]+','-',s).strip('-')
-FEATURES={ # section number -> spec features
- '01':'F1','02':'F2, F3, F17','03':'F4, F6','04':'F7, F2','05':'F5','06':'F11','07':'F9 (Ask Jovi is V1)',
- '08':'F10','09':'F15, F17, F18','10':'F12','11':'F14 (V1)','12':'F18, spec 8.5 Trade Packs',
- 'W1':'F7, F9','W2':'F11','W3':'F1, F10','W4':'F5','W5':'F9, F12','W6':'F8','W7':'F18, spec 8.6','W8':'F12 import (V1)','W9':'later version','W10':'F14 (V1)'}
-APPROVED=re.compile(r'\s*·\s*approved (\d{4}-\d{2}-\d{2})$')
-OLD={}
-OLDAT=None; EXPORTED=False
-if os.path.exists(f"{REPO}/manifest.json"):
-    _m=json.load(open(f"{REPO}/manifest.json")); OLDAT=_m.get('exportedAt')
-    OLD={g['sectionNodeId']:g for g in _m.get('groups',[])}
-def texts(node): return [t.attrib['name'] for t in node.iter('text')]
-manifest={'figmaFile':f'https://www.figma.com/design/{FILE}','exportedAt':__import__('datetime').date.today().isoformat(),'scale':2,'groups':[]}
-for kind,xmlf in [('app','app.xml'),('web','web.xml')]:
-    x=open(xmlf).read(); root=ET.fromstring(x[x.find('<'):x.rfind('>')+1])
+    s = s.lower().replace('&', 'and').replace('+', ' ').replace('·', ' ')
+    return re.sub(r'[^a-z0-9]+', '-', s).strip('-')
+
+
+def root_of(path):
+    x = open(os.path.join(SRC, path), encoding='utf-8').read()
+    return ET.fromstring(x[x.find('<canvas'):x.rfind('>') + 1])
+
+
+def texts(node):
+    return [t.attrib['name'] for t in node.iter('text')]
+
+
+def save(im, path):
+    # Flat UI art: 256 colours without dithering keeps text sharp and files ~3x smaller
+    im.convert('RGB').quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).save(
+        path, optimize=True)
+
+
+def screen_parts(name):
+    parts = [p.strip() for p in name.split('/')]
+    if len(parts) >= 4:  # "<Platform> / <Flow> / <Screen> / <State>"; end-customer pages keep their prefix
+        flow = parts[1] if parts[0] in ('Mobile', 'Web') else f'{parts[0]} · {parts[1]}'
+        return flow, parts[2], ' / '.join(parts[3:])
+    return '', name, ''
+
+
+def notes_for(sec):
+    """Frame name -> (title, note) from 'NEW tag · <name>' frames and '<flow> notes /' frames."""
+    out = {}
+    for c in sec:
+        n = c.attrib.get('name', '')
+        if n.startswith('NEW tag · '):
+            t = [x for x in texts(c) if x != 'NEW']
+            out[n[len('NEW tag · '):]] = (t[0] if t else '', ' '.join(t[1:]), True)
+        elif ' notes / ' in n:
+            t = texts(c)
+            t = t[1:] if t and re.fullmatch(r'[\dWw.]+', t[0]) else t
+            out[n.replace(' notes / ', ' / ')] = (t[0] if t else '', ' '.join(t[1:]), False)
+    return out
+
+
+old = {}
+if os.path.exists(f'{REPO}/manifest.json'):
+    m = json.load(open(f'{REPO}/manifest.json', encoding='utf-8'))
+    if m.get('version') == 2:
+        old = {g['sectionNodeId']: g for g in m.get('groups', [])}
+
+manifest = {'version': 2, 'figmaFile': f'https://www.figma.com/design/{FILE}',
+            'exportedAt': datetime.date.today().isoformat(), 'groups': [], 'components': []}
+seen = set()
+for platform, xmlf, page in PAGES:
+    root = root_of(xmlf)
     for sec in root:
-        if sec.tag!='section': continue
-        sname=sec.attrib['name'].strip()
-        if 'Start here' in sname: continue
-        m=APPROVED.search(sname)
-        if not m:  # only sections the product owner approved in Figma are synced
-            if sec.attrib['id'] in OLD:
-                o=OLD[sec.attrib['id']]
-                if 'approved' in o:  # was approved, marker removed: being edited
-                    manifest['groups'].append({**o,'stale':True})
-                    print(f"STALE, kept last sync (not approved now): {sname}")
-                else:  # synced before the approval rule: still usable
-                    manifest['groups'].append(o)
-                    print(f"legacy, kept last sync (no marker yet): {sname}")
+        if sec.tag != 'section' or float(sec.attrib['height']) <= 300:
+            continue
+        sid, raw = sec.attrib['id'], sec.attrib['name'].strip()
+        m = APPROVED.search(raw)
+        title = APPROVED.sub('', raw)
+        png = os.path.join(SRC, 'sec', sid.replace(':', '_') + '.png')
+        if not m or not os.path.exists(png):
+            if sid in old:  # keep the last synced version; mark it if its approval was removed
+                g = old[sid]
+                g['stale'] = not m
+                manifest['groups'].append(g)
+                seen.add(g['folder'])
+                print(('STALE ' if not m else 'KEPT  ') + title)
             else:
-                print(f"skip (not approved): {sname}")
+                print('SKIP  ' + title + (' (not approved)' if not m else ' (no export)'))
             continue
-        try: __import__('datetime').date.fromisoformat(m.group(1))
-        except ValueError:  # typo in the Figma marker: never write a bad date
-            print(f"WARNING: bad approval date {m.group(1)}, kept last sync: {sname}")
-            if sec.attrib['id'] in OLD: manifest['groups'].append(OLD[sec.attrib['id']])
-            continue
-        sname=APPROVED.sub('',sname); num=sname.split(' · ')[0].strip()
-        title=sname.split(' · ',1)[1]
-        folder=f"{kind}/{num.lower()}-{slug(title)}"
-        png=f"sec-{sec.attrib['id'].replace(':','_')}.png"
-        if not os.path.exists(png):  # unchanged approved section: no new export, keep last sync
-            if sec.attrib['id'] in OLD:
-                if OLD[sec.attrib['id']].get('title')!=title:
-                    print(f"WARNING: renamed in Figma ({OLD[sec.attrib['id']].get('title')} -> {title}) but no {png}; kept last sync, download it: {sname}")
-                    manifest['groups'].append(OLD[sec.attrib['id']]); continue
-                prev=OLD[sec.attrib['id']].get('approved')
-                if prev!=m.group(1) or OLD[sec.attrib['id']].get('stale'):  # new approval or edited: needs a fresh export
-                    print(f"WARNING: approved {m.group(1)} (last sync: {prev or 'no date'}) but no {png}; kept last sync, download it: {sname}")
-                    manifest['groups'].append(OLD[sec.attrib['id']]); continue
-                manifest['groups'].append(OLD[sec.attrib['id']])
-                print(f"unchanged (no {png}), kept last sync: {sname}")
-            else:
-                print(f"WARNING: approved but no {png} and never synced, download it: {sname}")
-            continue
-        if sec.attrib['id'] in OLD and OLD[sec.attrib['id']]['folder']!=folder:
-            print(f"WARNING: renamed, now in design/{folder}; delete design/{OLD[sec.attrib['id']]['folder']} by hand")
-        im=Image.open(png); EXPORTED=True
-        kids=list(sec)
-        intro=[c.attrib['name'] for c in kids if c.tag=='text']
-        labels={}
-        for c in kids:
-            if c.tag=='frame' and c.attrib['name'].startswith('Label '):
-                t=texts(c); labels[c.attrib['name'][6:]]=t
-        screens=[]
-        os.makedirs(f"{REPO}/{folder}",exist_ok=True)
-        for c in kids:
-            a=c.attrib
-            if c.tag!='frame' or a['name'].startswith('Label '): continue
-            code,stitle=[p.strip() for p in a['name'].split('·',1)]
-            fx,fy,fw,fh=[float(a[k]) for k in ('x','y','width','height')]
-            box=tuple(int(round(v)) for v in ((fx+40)*2,(fy+40)*2,(fx+40+fw)*2,(fy+40+fh)*2))
-            fn=f"{code}-{slug(stitle)}.png"
-            im.crop(box).save(f"{REPO}/{folder}/{fn}",optimize=True)
-            lt=labels.get(code,[])
-            desc=[t for t in lt if t not in (code,)][1:] if lt else []
-            screens.append({'id':code,'title':stitle,'nodeId':a['id'],'figma':link(a['id']),'image':f"{folder}/{fn}",
-                            'size':[int(fw),int(fh)],'notes':' '.join(desc)})
-        g={'kind':kind,'id':num,'title':title,'approved':m.group(1),'folder':folder,'features':FEATURES.get(num,''),
-           'sectionNodeId':sec.attrib['id'],'figma':link(sec.attrib['id']),'summary':intro[1] if len(intro)>1 else '','screens':screens}
+        folder = f'{platform}/{slug(title)}'
+        seen.add(folder)
+        out = os.path.join(REPO, folder)
+        shutil.rmtree(out, ignore_errors=True)
+        os.makedirs(out)
+        sheet = Image.open(png)
+        k = sheet.width / (float(sec.attrib['width']) + 2 * PAD)
+        if abs(sheet.height / (float(sec.attrib['height']) + 2 * PAD) - k) > 0.01:
+            sys.exit(f'{title}: export size does not match the metadata. Fetch both again')
+        notes = notes_for(sec)
+        screens, used = [], set()
+        for c in sec:
+            n = c.attrib.get('name', '')
+            w, h = float(c.attrib['width']), float(c.attrib['height'])
+            if c.tag not in ('frame', 'instance') or w < 300 or h < 300 or n.startswith('NEW tag') or ' notes / ' in n:
+                continue
+            x, y = float(c.attrib['x']) + PAD, float(c.attrib['y']) + PAD
+            im = sheet.crop(tuple(round(v * k) for v in (x, y, x + w, y + h)))
+            s = SCALE_OUT[platform]
+            if round(k) != s:
+                im = im.resize((round(w * s), round(h * s)), Image.LANCZOS)
+            flow, scr, state = screen_parts(n)
+            base = slug(f'{flow} {scr} {state}') or slug(c.attrib['id'])
+            if base in used:
+                base += '-' + slug(c.attrib['id'])
+            used.add(base)
+            save(im, os.path.join(out, base + '.png'))
+            t, note, new = notes.get(n, ('', '', False))
+            screens.append({'id': c.attrib['id'], 'name': n, 'flow': flow, 'screen': scr, 'state': state,
+                            'new': new or title.startswith('NEW'), 'title': t, 'notes': note,
+                            'image': f'{folder}/{base}.png', 'figma': link(c.attrib['id'])})
+        intro = [x for x in texts(sec)[:2]]
+        g = {'platform': platform, 'page': page, 'section': title, 'sectionNodeId': sid, 'folder': folder,
+             'approved': m.group(1), 'intro': intro[1] if len(intro) > 1 else '', 'stale': False,
+             'figma': link(sid), 'screens': screens}
         manifest['groups'].append(g)
-        md=[f"# {num} {title}\n",f"Spec: {g['features']} in `agent-os/product/reference/product-spec.md`.  ",
-            f"Figma section: {g['figma']}  ",f"Approved: {g['approved']}\n",g['summary']+"\n" if g['summary'] else '',
-            "| Screen | What it shows | Size | Figma |","| --- | --- | --- | --- |"]
-        for s in screens:
-            md.append(f"| [{s['id']} {s['title']}]({os.path.basename(s['image'])}) | {s['notes'].replace('|','/')} | {s['size'][0]}x{s['size'][1]} | [node {s['nodeId']}]({s['figma']}) |")
-        md.append("\nImages are 2x exports of the frames. For exact values (spacing, tokens, text) read the\nnode with the Figma MCP (`get_design_context`) before building.\n")
-        open(f"{REPO}/{folder}/README.md",'w').write('\n'.join(l for l in md if l is not None))
-seen={g['sectionNodeId'] for g in manifest['groups']}
-for sid,g in OLD.items():
-    if sid not in seen: print(f"WARNING: section {g['id']} {g['title']} ({sid}) is gone from Figma; delete design/{g['folder']} by hand")
-# components: crop sections from 1x page
-x=open('comp.xml').read(); root=ET.fromstring(x[x.find('<'):x.rfind('>')+1])
-page=Image.open('comp-1x.png'); comps=[]
-os.makedirs(f"{REPO}/components",exist_ok=True)
-for sec in root:
-    a=sec.attrib
-    if sec.tag!='section' or a['name'].startswith('Archive'): continue
-    num,title=[p.strip() for p in a['name'].split('·',1)]
-    sx,sy,sw,sh=[float(a[k]) for k in ('x','y','width','height')]
-    fn=f"{num}-{slug(title)}.png"
-    page.crop((int(sx),int(sy),int(sx+sw),int(sy+sh))).save(f"{REPO}/components/{fn}",optimize=True)
-    names=set()
-    def walk(n):
-        for c in n:
-            if c.tag=='symbol':
-                names.add(n.attrib['name'] if '=' in c.attrib['name'] else c.attrib['name'])
-            else: walk(c)
-    walk(sec)
-    icons=sorted(n for n in names if n.startswith('Icon/'))
-    names=sorted(n for n in names if not n.startswith('Icon/'))+([f"{len(icons)} icons (Icon/*)"] if icons else [])
-    comps.append({'id':num,'title':title,'nodeId':a['id'],'figma':link(a['id']),'image':f"components/{fn}",'components':names})
-if OLDAT and not EXPORTED:
-    manifest['exportedAt']=OLDAT  # no section exported this run: keep the last sync date
-manifest['components']=comps
-json.dump(manifest,open(f"{REPO}/manifest.json",'w'),indent=2)
-md=["# Components (design system)\n","Source page: “Components · Jovi design system”. Images are 1x overviews; read the node",
-    "with the Figma MCP for exact values. Code names in `packages/ui` match these names.\n",
-    "| Section | Components | Figma |","| --- | --- | --- |"]
-for c in comps:
-    md.append(f"| [{c['id']} {c['title']}]({os.path.basename(c['image'])}) | {', '.join(c['components'][:30]) or '-'} | [node {c['nodeId']}]({c['figma']}) |")
-open(f"{REPO}/components/README.md",'w').write('\n'.join(md)+'\n')
-print(len(manifest['groups']), sum(len(g['screens']) for g in manifest['groups']), len(comps))
+        with open(os.path.join(out, 'README.md'), 'w', encoding='utf-8') as f:
+            f.write(f'# {title}\n\n{g["intro"]}\n\n{platform.capitalize()} · approved {m.group(1)} · '
+                    f'[Figma section]({g["figma"]})\n\n| Screen | Image | Notes | Figma |\n| --- | --- | --- | --- |\n')
+            for s in screens:
+                label = ' / '.join(p for p in (s['flow'], s['screen'], s['state']) if p)
+                tag = '**NEW** ' if s['new'] else ''
+                note = (s['title'] + ': ' if s['title'] else '') + s['notes']
+                f.write(f'| {tag}{label} | [png]({os.path.basename(s["image"])}) | {note.replace("|", "/")} | '
+                        f'[`{s["id"]}`]({s["figma"]}) |\n')
+        print(f'OK    {title}: {len(screens)} screens')
+
+# Folders from earlier syncs that no group uses any more (old layout, deleted sections)
+for platform in ('mobile', 'web', 'app'):
+    base = os.path.join(REPO, platform)
+    if os.path.isdir(base):
+        for d in os.listdir(base):
+            if f'{platform}/{d}' not in seen:
+                shutil.rmtree(os.path.join(base, d))
+        if not os.listdir(base):
+            os.rmdir(base)
+
+# Design system: one picture per section, exported every sync
+comp_root = root_of('comp.xml')
+cdir = os.path.join(REPO, 'components')
+shutil.rmtree(cdir, ignore_errors=True)
+os.makedirs(cdir)
+secs = sorted((s for s in comp_root if s.tag == 'section'), key=lambda s: float(s.attrib['y']))
+for i, sec in enumerate(secs):
+    png = os.path.join(SRC, 'comp', sec.attrib['id'].replace(':', '_') + '.png')
+    if not os.path.exists(png):
+        print('SKIP  component section ' + sec.attrib['name'])
+        continue
+    name = f'{i:02d}-{slug(sec.attrib["name"].replace("Components · ", ""))}.png'
+    save(Image.open(png), os.path.join(cdir, name))
+    comps = sorted({c.attrib['name'] for c in sec.iter() if c.tag in ('component', 'component-set', 'symbol')})
+    manifest['components'].append({'section': sec.attrib['name'], 'sectionNodeId': sec.attrib['id'],
+                                   'image': f'components/{name}', 'figma': link(sec.attrib['id']),
+                                   'components': comps})
+with open(os.path.join(cdir, 'README.md'), 'w', encoding='utf-8') as f:
+    f.write('# Components · Jovi design system\n\nFigma page "01 Design System", one picture per section '
+            '(1x). Code names in `@jovi/ui` match these names exactly. Tokens: `../tokens.md`.\n\n'
+            '| Section | Image | Components | Figma |\n| --- | --- | --- | --- |\n')
+    for c in manifest['components']:
+        names = ', '.join(c['components'][:24]) + (' …' if len(c['components']) > 24 else '')
+        f.write(f'| {c["section"]} | [png]({os.path.basename(c["image"])}) | {names} | '
+                f'[`{c["sectionNodeId"]}`]({c["figma"]}) |\n')
+
+wm = os.path.join(SRC, 'workflow-map.png')
+if os.path.exists(wm):
+    os.makedirs(os.path.join(REPO, 'workflow'), exist_ok=True)
+    save(Image.open(wm), os.path.join(REPO, 'workflow', 'workflow-map.png'))
+
+with open(os.path.join(REPO, 'manifest.json'), 'w', encoding='utf-8') as f:
+    json.dump(manifest, f, indent=1, ensure_ascii=False)
+    f.write('\n')
+# One index for all screens: platform -> flow -> screen -> states (main sections before "States ·")
+with open(os.path.join(REPO, 'INDEX.md'), 'w', encoding='utf-8') as f:
+    f.write('# Screen index\n\nEvery synced screen by platform, flow and screen. Each state links to its picture. '
+            '**NEW** = added in the workflow gap review (2026-12-13). Generated by `scripts/design-export.py`.\n')
+    for platform in ('mobile', 'web'):
+        f.write(f'\n## {platform.capitalize()}\n')
+        flows = {}
+        for g in manifest['groups']:
+            if g['platform'] != platform:
+                continue
+            for sc in g['screens']:
+                flows.setdefault(sc['flow'] or g['section'], {}).setdefault(sc['screen'], []).append(sc)
+        for flow in sorted(flows):
+            f.write(f'\n### {flow}\n\n')
+            for scr in sorted(flows[flow]):
+                items = flows[flow][scr]
+                new = ' **NEW**' if any(i['new'] for i in items) else ''
+                links = ', '.join(f'[{i["state"] or "default"}]({i["image"]})' for i in items)
+                f.write(f'- {scr}{new}: {links}\n')
+n = sum(len(g['screens']) for g in manifest['groups'])
+print(f'{len(manifest["groups"])} groups, {n} screens, {len(manifest["components"])} component sections')
