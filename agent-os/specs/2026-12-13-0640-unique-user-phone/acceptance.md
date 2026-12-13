@@ -5,9 +5,9 @@ Sources: `reference/product-spec.md` (phone + SMS code login; invite techs by ph
 
 ## Users
 
-- [ ] Given a live user with a phone, when another user is saved with the same phone, then the database rejects it
-- [ ] Given a removed user with a phone, when a new user is saved with the same phone, then it is saved
-- [ ] Given a live user with a phone, when a second user is changed to that phone, then the database rejects it
+- [x] Given a live user with a phone, when another user is saved with the same phone, then the database rejects it
+- [x] Given a removed user with a phone, when a new user is saved with the same phone, then it is saved
+- [x] Given a live user with a phone, when a second user is changed to that phone, then the database rejects it
 
 ## Out of scope
 

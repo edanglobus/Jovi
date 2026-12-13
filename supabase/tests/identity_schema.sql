@@ -1,7 +1,7 @@
 -- B03 acceptance: Tables and rules. Spec: agent-os/specs/2026-12-12-1540-db-baseline
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(30);
 
 select tables_are(
   'identity',
@@ -106,6 +106,29 @@ select set_eq(
     'business.manage'
   ],
   'Given the permission catalog, when it is read, then it holds every V0 action of the permission matrix'
+);
+
+-- B33 acceptance: one live phone per person. Spec: agent-os/specs/2026-12-13-0640-unique-user-phone
+insert into auth.users (id, phone) values
+  ('00000000-0000-0000-0000-0000000000c1', '+15550000031'),
+  ('00000000-0000-0000-0000-0000000000c2', '+15550000032'),
+  ('00000000-0000-0000-0000-0000000000c3', '+15550000033');
+insert into identity.users (id, phone, name, deleted_at) values
+  ('00000000-0000-0000-0000-0000000000c1', '+15550000031', 'Removed Cal', now());
+
+select throws_ok(
+  $$insert into identity.users (id, phone, name) values ('00000000-0000-0000-0000-0000000000c2', '+15550000001', 'Copy')$$,
+  '23505', null,
+  'Given a live user with a phone, when another user is saved with the same phone, then the database rejects it'
+);
+select lives_ok(
+  $$insert into identity.users (id, phone, name) values ('00000000-0000-0000-0000-0000000000c3', '+15550000031', 'New Cal')$$,
+  'Given a removed user with a phone, when a new user is saved with the same phone, then it is saved'
+);
+select throws_ok(
+  $$update identity.users set phone = '+15550000001' where id = '00000000-0000-0000-0000-0000000000b1'$$,
+  '23505', null,
+  'Given a live user with a phone, when a second user is changed to that phone, then the database rejects it'
 );
 
 select * from finish();

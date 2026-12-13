@@ -6,6 +6,9 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-13 [db] pgTAP tests share one transaction: in the red step a `throws_ok` insert that
+  wrongly succeeds keeps its row, so a later test reusing that id fails for another reason. Give
+  each test its own ids
 - 2026-12-13 [db] A `language sql` set-returning helper is inlined into the caller's query, so the
   caller's WHERE can run on rows the helper would have filtered out (a dynamic query hit
   `auth.users`). Write catalog helpers that feed dynamic SQL in PL/pgSQL
