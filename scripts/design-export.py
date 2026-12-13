@@ -44,7 +44,14 @@ for kind,xmlf in [('app','app.xml'),('web','web.xml')]:
         folder=f"{kind}/{num.lower()}-{slug(title)}"
         png=f"sec-{sec.attrib['id'].replace(':','_')}.png"
         if not os.path.exists(png):  # unchanged approved section: no new export, keep last sync
-            if sec.attrib['id'] in OLD: manifest['groups'].append(OLD[sec.attrib['id']])
+            if sec.attrib['id'] in OLD:
+                g={**{k:v for k,v in OLD[sec.attrib['id']].items() if k!='stale'},'approved':m.group(1)}
+                manifest['groups'].append(g)
+                rd=f"{REPO}/{g['folder']}/README.md"
+                if os.path.exists(rd):
+                    t=open(rd).read(); t2=re.sub(r'^Approved: .*$',f"Approved: {g['approved']}",t,flags=re.M)
+                    if t2==t: t2=re.sub(r'^(Figma section: .*?)[ \t]*$',lambda x: x.group(1)+f"  \nApproved: {g['approved']}",t,count=1,flags=re.M)
+                    open(rd,'w').write(t2)
             print(f"unchanged (no {png}), kept last sync: {sname}")
             continue
         im=Image.open(png)
