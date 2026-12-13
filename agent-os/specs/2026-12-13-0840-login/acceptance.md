@@ -24,7 +24,7 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given an email already used by another user, when it is added, then the answer is the same as for a free email
 - [ ] Given two people added the same email, when one verifies first, then that one owns it and the other link stops working
 - [ ] Given a pending email, when the account is shown or the email is used to log in, then it is not shown and does not log in
-- [ ] Given wrong passwords for one typed name from many IPs, when the 6th comes within 15 minutes, then it is refused
+- [ ] Given wrong passwords for one typed name from 5 different IPs, when the 6th comes within 15 minutes, then it is refused
 - [ ] Given a username login, when the API answers, then the answer never holds the user's email or phone
 - [ ] Given a lockout, when its stored row and the logs are read, then they hold an HMAC (server secret) of the typed name and IP, not the raw values
 
