@@ -19,7 +19,8 @@ begin
   select n.nspname from pg_namespace n
    where n.nspname not in ('information_schema', 'auth', 'extensions', 'storage', 'graphql',
                            'graphql_public', 'realtime', 'vault', 'net', 'supabase_functions',
-                           'pgsodium', 'pgsodium_masks', 'cron', 'pgbouncer', 'isolation_test')
+                           'pgsodium', 'pgsodium_masks', 'cron', 'pgbouncer', 'supabase_migrations',
+                           '_realtime', '_analytics', 'isolation_test')
      and n.nspname !~ '^pg_';
 end
 $$;
@@ -87,7 +88,7 @@ declare
   col text;
   visible int;
   touched int;
-  found text[] := '{}';
+  leaks text[] := '{}';
 begin
   for t in select isolation_test.business_tables() loop
     col := isolation_test.business_column(t);
@@ -96,22 +97,22 @@ begin
       -- Sets the caller's own business: a no-op on their rows, a move on anyone else's.
       execute format('update %s set %I = %L', t, col, mine);
       get diagnostics touched = row_count;
-      if touched > visible then found := found || (t::text || ' update'); end if;
+      if touched > visible then leaks := leaks || (t::text || ' update'); end if;
     exception
       when insufficient_privilege then null;
       -- Only another business's row can clash with the caller's own id.
-      when unique_violation then found := found || (t::text || ' update');
+      when unique_violation then leaks := leaks || (t::text || ' update');
     end;
     begin
       execute format('delete from %s', t);
       get diagnostics touched = row_count;
-      if touched > visible then found := found || (t::text || ' delete'); end if;
+      if touched > visible then leaks := leaks || (t::text || ' delete'); end if;
     exception
       -- The whole delete failed, so nothing was removed.
       when insufficient_privilege or foreign_key_violation then null;
     end;
   end loop;
-  return found;
+  return leaks;
 end
 $$;
 
@@ -119,12 +120,12 @@ $$;
 create function isolation_test.has_rows(t regclass, business uuid) returns boolean
 language plpgsql as $$
 declare
-  found boolean;
+  has_row boolean;
 begin
   execute format('select exists (select 1 from %s where %I = $1)', t,
                  isolation_test.business_column(t))
-    into found using business;
-  return found;
+    into has_row using business;
+  return has_row;
 end
 $$;
 
@@ -211,13 +212,16 @@ select is(
 );
 
 select is(
-  (select coalesce(array_agg(format('%s %s', t, r) order by 1), '{}')
-     from isolation_test.business_tables() t
+  (select coalesce(array_agg(format('%s %s', c.oid::regclass, r) order by 1), '{}')
+     from pg_class c
+     join pg_namespace n on n.oid = c.relnamespace
     cross join (values ('authenticated'), ('anon')) roles(r)
-    where has_table_privilege(r, t, 'INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')
-       or has_any_column_privilege(r, t, 'INSERT, UPDATE, REFERENCES')),
+    where c.relkind in ('r', 'p')
+      and n.nspname in (select isolation_test.app_schemas())
+      and (has_table_privilege(r, c.oid, 'INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')
+           or has_any_column_privilege(r, c.oid, 'INSERT, UPDATE, REFERENCES'))),
   '{}'::text[],
-  'Given every business table, when its grants are checked, then signed-in users and anon can only read it'
+  'Given every table in the app schemas, when its grants are checked, then signed-in users and anon can only read it'
 );
 
 -- A grant on some columns only would hide a table from the read checks below, which group by
@@ -323,7 +327,10 @@ select set_eq(
   'Given the permission matrix, when the permission catalog is read, then every action row has its keys and the catalog has no other key'
 );
 
--- Last: the write attempt keeps whatever it managed to change.
+-- Last: the write attempt keeps whatever it managed to change. Today every write ends in
+-- insufficient_privilege (the grants line above proves why). To see this check fail, add in a
+-- scratch copy: grant update, delete on identity.roles to authenticated, plus update and delete
+-- policies `using (true)` on it.
 create temp table b_rows_before as
   select tbl, n from isolation_test.rows_seen() where business = '00000000-0000-0000-0000-00000000000b';
 select set_config('request.jwt.claims', json_build_object(
