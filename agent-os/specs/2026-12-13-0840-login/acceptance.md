@@ -68,6 +68,7 @@ below that the chosen side cannot meet before B42's red step starts.
 - [ ] Given a saved password, when its hash is read, then it is Argon2id with at least 19 MiB memory and 2 passes
 - [ ] Given a leaked-password check, when the port is called, then it gets only the first 5 characters of the SHA-1 hash
 - [ ] Given a forgot-password SMS code, when it is used to log in, then it is refused
+- [ ] Given a login SMS code, when it is used to set a new password, then it is refused
 - [ ] Given a locked name, an unknown name and a wrong password, when each login answers, then the status, body and message are the same
 - [ ] Given a person with a password, when they log in with their email and password, then they are logged in
 - [ ] Given a person with a username, when they log in with the username and password, then they are logged in as the same user
