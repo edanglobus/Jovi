@@ -2,7 +2,7 @@
 
 Each line becomes one test with the same words. Tests are written before code.
 
-## Phone and SMS code (B11 screens; send, try, IP and daily limits in B31)
+## Phone and SMS code (B11 screens; send, try, IP and daily limits in B40)
 
 - [ ] Given B37 is not built, when 0.1 Welcome shows, then only "Continue with phone" is shown
 
