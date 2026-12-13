@@ -54,7 +54,7 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | B42 | SMS code limits: 5 tries, 5/number/h, 20/IP/h, 500/day + alert, real client IP (fake SMS)                                                                                       | Security | B04, B43                | blocked | B43 (who owns the SMS code)                  |
 | B43 | Auth spike: session after API check, owner of SMS code and counters (spec 2026-12-13-0840-login)                                                                                | Security | B04                     | ready   |                                              |
 | B44 | Password login screens 0.2, 0.3 and Me > Login & security, `passwordLogin` on (spec 2026-12-13-0840-login)                                                                      | F18      | B37, B39                | ready   |                                              |
-| B45 | Body size limit on `/v1` (Hono `bodyLimit`, 413 `body_too_large`, in the contract errors) before routes read bodies (PR 24 review)                                              | Security | B04                     | ready   |                                              |
+| B47 | Body size limit on `/v1` (Hono `bodyLimit`, 413 `body_too_large`, in the contract errors) before routes read bodies (PR 24 review)                                              | Security | B04                     | ready   |                                              |
 
 Rules for editing this file:
 
