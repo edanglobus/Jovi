@@ -6,6 +6,11 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-13 [db] The `postgres` driver sends a JS string bound to a `$n::jsonb` param as one JSON
+  string ("cannot extract elements from a scalar"). Cast `$n::text::jsonb`. Fakes can't catch it:
+  smoke a new SQL call once against a local Postgres
+- 2026-12-13 [db] pgTAP under `set local role jovi_api` needs usage on schema `extensions`, like
+  `authenticated` (grant it inside the test)
 - 2026-12-13 [db] A BEFORE trigger that raises runs ahead of unique indexes, so it hides a 23505
   other tests expect. Put row checks that may overlap a unique index in an AFTER trigger
 - 2026-12-13 [auth] Supabase stores `auth.users.phone` without the `+` (`15551234567`). Compare
