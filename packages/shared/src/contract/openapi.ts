@@ -1,4 +1,4 @@
-// Turns the contract into an OpenAPI 3.1 document (committed as apps/api/openapi.json).
+// Turns the contract into an OpenAPI 3.1 document (committed as apps/api/openapi.yaml).
 import { z } from "zod";
 import { apiErrorSchema } from "../errors";
 import type { RouteContract, RouteError } from "./route";

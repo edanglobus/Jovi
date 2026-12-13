@@ -63,7 +63,7 @@ async function readJson(c: Context<AppEnv>): Promise<unknown> {
 
 /**
  * The only way to add a route: path, permission, input and answer all come from its contract
- * in @jovi/shared, so the code can't drift from apps/api/openapi.json.
+ * in @jovi/shared, so the code can't drift from apps/api/openapi.yaml.
  */
 export function mountRoute<const R extends RouteContract>(
   app: Hono<AppEnv>,

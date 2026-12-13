@@ -6,12 +6,12 @@ Why: `agent-os/decisions/0012-rest-contract-first.md`. Spec: `specs/2026-12-13-0
 
 1. **Contract**: add or change the route in `packages/shared/src/contract/` with `defineRoute`
    (one file per module, spread into `apiRoutes`). Run `pnpm contract`; commit
-   `apps/api/openapi.json` with it. The PR diff of that file is the API review
+   `apps/api/openapi.yaml` with it. The PR diff of that file is the API review
 2. **Red**: route tests call the app (`createApp(deps).request()`) and use the same schemas
 3. **Green**: build it with `mountRoute(app, contract, handler)` from `platform/http`. Never
    `app.get/post` directly for an API route
 
-CI fails when the committed `openapi.json` differs from the contract, when the app serves a
+CI fails when the committed `openapi.yaml` differs from the contract, when the app serves a
 route the contract lacks (or the other way), or when `contractProblems()` finds a broken rule.
 Docs: `pnpm dev`, then http://localhost:8080/docs (on outside production, `API_DOCS`).
 

@@ -18,7 +18,7 @@ Each line becomes one test with the same words. Tests are written before code.
 
 ## Drift (CI)
 
-- [x] Given the committed openapi.json, when it differs from the contract, then the test fails and says to run pnpm contract
+- [x] Given the committed openapi.yaml, when it differs from the contract, then the test fails and says to run pnpm contract
 - [x] Given the API app, when its routes are listed, then they are exactly the contract routes
 
 ## Mounting a route
@@ -34,9 +34,9 @@ Each line becomes one test with the same words. Tests are written before code.
 
 ## Docs viewer
 
-- [x] Given docs are on, when GET /openapi.json, then it returns the contract document
+- [x] Given docs are on, when GET /openapi.yaml, then it returns the contract document
 - [x] Given docs are on, when GET /docs, then it returns a viewer page whose script is pinned with an integrity hash
-- [x] Given docs are off, when GET /docs or /openapi.json, then it gets 404
+- [x] Given docs are off, when GET /docs or /openapi.yaml, then it gets 404
 
 ## Permissions
 

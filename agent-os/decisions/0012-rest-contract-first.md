@@ -13,19 +13,20 @@ returns and refuses, and CI must catch code that drifts from it.
 
 - REST under `/v1`, rules in `standards/api/http-contract.md`
 - The contract is code: `defineRoute` entries in `packages/shared/src/contract/`, zod schemas
-  shared by app and API. `buildOpenApi` renders OpenAPI 3.1, committed as `apps/api/openapi.json`
+  shared by app and API. `buildOpenApi` renders OpenAPI 3.1, committed as `apps/api/openapi.yaml`
 - Routes are mounted only with `mountRoute`, which applies the contract's permission, input
   schemas, `Idempotency-Key` and response schema
-- Tests fail when `openapi.json`, the contract and the served routes disagree
+- Tests fail when `openapi.yaml`, the contract and the served routes disagree
 - Docs viewer at `/docs` (Scalar from a CDN, version and hash pinned), off in production
 - Every backlog item that adds or changes a route changes the contract first, in the same PR
 
-Not chosen: a hand-written YAML spec (two sources that drift, a second schema language) and
+Not chosen: hand-editing the YAML as the source (two sources that drift, a second schema language;
+the committed YAML is generated, so it is still the file people read) and
 `@hono/zod-openapi` (a runtime dependency tied to Hono and zod versions, for what a small helper
 does).
 
 ## Consequences
 
-API changes are reviewed as an `openapi.json` diff. A generated client or a breaking-change check
+API changes are reviewed as an `openapi.yaml` diff. A generated client or a breaking-change check
 against `develop` can be added from the same document later. The idempotency key store comes with
 the first money route (B16).

@@ -9,13 +9,13 @@ Every route is written down first, as a contract, and CI fails when the code dri
   access (public, signed in, or one permission), zod schemas for params, query, body and
   response, its status, and its own error codes. The app and the API read the same schemas
 - `buildOpenApi(routes)` turns the contract into an OpenAPI 3.1 document. It is committed as
-  `apps/api/openapi.json`, so every contract change shows up in the PR diff
+  `apps/api/openapi.yaml`, so every contract change shows up in the PR diff
 - `mountRoute(app, route, handler)` in `apps/api/src/platform/http` is the only way to add a
   route: it applies the permission, parses input, checks the `Idempotency-Key` on money routes,
   and parses the response (unknown fields are dropped, a wrong shape is a 500)
 - Drift tests (run by `pnpm test` in CI): the committed document equals the built one, and the
   routes the app serves are exactly the contract routes
-- Docs viewer: `GET /docs` (Scalar, pinned with an integrity hash) and `GET /openapi.json`,
+- Docs viewer: `GET /docs` (Scalar, pinned with an integrity hash) and `GET /openapi.json` (the same document as JSON, for the viewer),
   on outside production only (`API_DOCS`)
 - REST conventions in `standards/api/http-contract.md`; the rule "contract first" in the
   `autopilot`, `spec-first`, `implement-spec` and `new-api-module` skills; ADR 0012

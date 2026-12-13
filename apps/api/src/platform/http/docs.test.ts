@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { apiRoutes, buildOpenApi } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
+import { parse } from "yaml";
 import { createApp } from "../../app";
 import { createLogger } from "../logger";
 import { createFakeErrorReporter } from "../monitoring";
@@ -14,16 +15,16 @@ const appWithDocs = (docs: boolean) =>
     docs,
   });
 
-const committed = new URL("../../../openapi.json", import.meta.url);
+const committed = new URL("../../../openapi.yaml", import.meta.url);
 
 describe("drift (CI)", () => {
-  it("Given the committed openapi.json, when it differs from the contract, then the test fails and says to run pnpm contract", () => {
-    // Compared as data, so Biome may format the file as it likes.
+  it("Given the committed openapi.yaml, when it differs from the contract, then the test fails and says to run pnpm contract", () => {
+    // Compared as data, so formatting and the header comment don't matter.
     const built = JSON.parse(JSON.stringify(buildOpenApi(apiRoutes)));
 
     expect(
-      JSON.parse(readFileSync(committed, "utf8")),
-      "apps/api/openapi.json is out of date. Run `pnpm contract` and commit it.",
+      parse(readFileSync(committed, "utf8")),
+      "apps/api/openapi.yaml is out of date. Run `pnpm contract` and commit it.",
     ).toEqual(built);
   });
 });
