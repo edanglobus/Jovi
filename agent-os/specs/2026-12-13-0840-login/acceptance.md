@@ -35,9 +35,7 @@ below that the chosen side cannot meet before B42's red step starts.
 - [ ] Given a code sent before the hourly cap was hit, when a 6th code is refused and then the earlier code is typed within 10 minutes, then it still works
 - [ ] Given a refused code request, when the counts are read, then no try is spent and no count is reset
 
-## Email or username and password (B37 API, B44 screens)
-
-Lines about what a screen shows belong to B44 (screens 0.2, 0.3, Me). All other lines are B37.
+## Email or username and password API (B37)
 
 - [ ] Given the lockout HMAC secret is unset, when the API starts, then it refuses to start
 - [ ] Given the reserved-names HMAC secret is unset, when the API starts, then it refuses to start
@@ -45,7 +43,6 @@ Lines about what a screen shows belong to B44 (screens 0.2, 0.3, Me). All other 
 - [ ] Given the `anon` or `authenticated` role, when it calls the username lookup function, then it is refused
 - [ ] Given person A, when they read person B's username row, then nothing is returned
 - [ ] Given any client role, when it reads `identity.login_attempts`, then nothing is returned
-- [ ] Given `passwordLogin` is on (B44 turns it on), when 0.1 Welcome shows, then "Continue with email or username" is shown too
 - [ ] Given a new password under 10 characters, when it is saved, then it is refused
 - [ ] Given a new password on the leaked list, when it is saved, then it is refused
 - [ ] Given the leaked-password lookup fails, when a password is saved, then the save is refused with a try-again message (fail closed)
@@ -72,14 +69,11 @@ Lines about what a screen shows belong to B44 (screens 0.2, 0.3, Me). All other 
 - [ ] Given a locked name, an unknown name and a wrong password, when each login answers, then the status, body and message are the same
 - [ ] Given a person with a password, when they log in with their email and password, then they are logged in
 - [ ] Given a person with a username, when they log in with the username and password, then they are logged in as the same user
-- [ ] Given a wrong password or an unknown username, when they log in, then they see the same neutral message
-- [ ] Given a locked name or an unknown name, when the error shows, then it never says "locked" and offers the SMS code login the same way
 - [ ] Given one failed username login through the API, when `identity.login_attempts` is read, then it counts one failure, not two
 - [ ] Given an unknown username, when a login is tried, then the dummy hash compare runs, as for a known one
 - [ ] Given an added email not yet verified, when it is used to log in, then it is refused with the neutral message
 - [ ] Given 5 wrong tries on one email or username, when a 6th comes within 15 minutes, then it is refused with the same neutral message, whether the account exists or not
 - [ ] Given an account locked by wrong passwords, when the real owner logs in with an SMS code, then it works
-- [ ] Given a person without a password, when they log in by SMS, then Me > Login & security lets them add one
 - [ ] Given a username taken by a live user, when another person picks it, then it is refused
 - [ ] Given 20 username checks from one person in a minute, when the 21st comes, then it is refused
 - [ ] Given a login from a device not seen before, when it succeeds, then the audit log gets a new device login row
@@ -99,6 +93,13 @@ Lines about what a screen shows belong to B44 (screens 0.2, 0.3, Me). All other 
 - [ ] Given a logged-in person changes their password, email or username, when it is saved, then other sessions and refresh tokens stop working and an audit row with no values is written
 - [ ] Given a reset code, when it is asked for, then it counts toward the same send and try limits as login codes
 - [ ] Given a password reset or a cleared lockout, when SMS codes are checked, then the try and send counts are not reset
+
+## Password screens (B44)
+
+- [ ] Given `passwordLogin` is on (B44 turns it on), when 0.1 Welcome shows, then "Continue with email or username" is shown too
+- [ ] Given a wrong password or an unknown username, when they log in, then they see the same neutral message
+- [ ] Given a locked name or an unknown name, when the error shows, then it never says "locked" and offers the SMS code login the same way
+- [ ] Given a person without a password, when they log in by SMS, then Me > Login & security lets them add one
 
 ## Invite (B38)
 
