@@ -16,6 +16,16 @@ business tables).
 - [ ] Given a row, when it is deleted, then the log holds its before row and no after row
 - [ ] Given no signed-in user, when a row changes, then the log row has no user
 
+## Personal data (ADR 0011)
+
+- [ ] Given any table with the audit trigger, when its columns are checked, then each one is listed as personal or not personal
+- [ ] Given a column listed as personal, when its row is inserted, then the after row has "changed" for it and the real value for a column that is not personal
+- [ ] Given a business phone, when it is updated, then the log keeps the column name and "changed" before and after, never the number
+- [ ] Given an update, when the log row is written, then it lists the changed columns and keeps only those in before and after
+- [ ] Given a row, when it is deleted, then the before row keeps the values of columns that are not personal
+- [ ] Given a column that is not listed, when its row is written, then the log has "changed" for it
+- [ ] Given record() with a personal or unknown key, when it runs, then that key is written as "changed"
+
 ## Append-only
 
 - [ ] Given a log row, when anyone updates it, then the database refuses, even the table owner
@@ -50,8 +60,6 @@ business tables).
 - Activity screen and who may read the log (later, with that screen)
 - Audit rows for amount change, cancel and period close: they come from the triggers on the jobs,
   ledger and settlement tables (B16, B17, B18), checked by the trigger test above
-- Which columns are kept: rows are stored whole today (a business phone too). Before the trigger
-  goes on customer and job tables, decide what personal data the log may keep (issue #21)
 - `device` on trigger rows (only `record()` takes one). The API can pass it in a session setting
   when it gets its DB client (B07)
 - `record()` is granted to `service_role` only. The API's limited DB role (rls standard) gets the

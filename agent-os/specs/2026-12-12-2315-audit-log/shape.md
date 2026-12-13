@@ -17,8 +17,16 @@ The append-only audit log every later module writes to (product-spec 8.4 `audit_
   grants, and a trigger that refuses them for every role, the table owner included
 - No role reads the log through the API or app yet. Who sees the Activity screen is decided with
   that screen. RLS is on with no policy, so `authenticated` and `anon` get nothing
-- The trigger stores whole rows as `jsonb` (before on update and delete, after on insert and
-  update). Who = `platform.current_user_id()`, null when no one is signed in (a system job)
+- Personal values never enter the log (ADR 0011, issue #21). `audit.columns` lists every
+  column of every audited table as personal or not, in one place. Personal and unlisted columns
+  are written as `"changed"`; other values keep before and after. A test fails when an audited
+  table has a column that is not listed
+- Each row keeps `changed_columns`: on update the columns whose value changed, on insert and
+  delete every column. Update rows keep only the changed columns in before and after, so an
+  unchanged personal column is not marked `"changed"`
+- `record()` masks before and after the same way, by its `table_name`. A key it can't find in
+  `audit.columns` for that table is written as `"changed"`
+- Who = `platform.current_user_id()`, null when no one is signed in (a system job)
 - `business_id` of a `identity.businesses` row is its own `id`
 - A test lists every table with a `business_id` column and fails when one has no audit trigger,
   so later modules can't forget it

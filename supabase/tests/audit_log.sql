@@ -1,14 +1,14 @@
 -- B06 acceptance: Audit log. Spec: agent-os/specs/2026-12-12-2315-audit-log
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(31);
 
 -- Table and trigger
 
 select columns_are(
   'audit', 'log',
-  array['id', 'business_id', 'actor_user_id', 'action', 'table_name', 'row_id', 'before', 'after',
-        'device', 'occurred_at'],
+  array['id', 'business_id', 'actor_user_id', 'action', 'table_name', 'row_id', 'changed_columns',
+        'before', 'after', 'device', 'occurred_at'],
   'Given the audit schema, when it is listed, then it has the table log with business, who, action, table, row, before, after, device and time'
 );
 
@@ -42,11 +42,26 @@ select is(
   'Given any table with the audit trigger, when its columns are checked, then it has a uuid id'
 );
 
+-- ADR 0011: a new column must be sorted into personal or not personal before it ships.
+select is(
+  (select coalesce(array_agg(format('%s.%s.%s', n.nspname, c.relname, a.attname) order by 1), '{}')
+     from pg_trigger t
+     join pg_class c on c.oid = t.tgrelid
+     join pg_namespace n on n.oid = c.relnamespace
+     join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+    where t.tgfoid = 'audit.capture_change()'::regprocedure
+      and not exists (select 1 from audit.columns ac
+                       where ac.table_name = format('%s.%s', n.nspname, c.relname)
+                         and ac.column_name = a.attname)),
+  '{}'::text[],
+  'Given any table with the audit trigger, when its columns are checked, then each one is listed as personal or not personal'
+);
+
 -- Fixtures, written as the database owner with no token.
 insert into auth.users (id, phone) values ('00000000-0000-0000-0000-0000000000a0', '+15550000010');
 insert into identity.users (id, phone, name) values ('00000000-0000-0000-0000-0000000000a0', '+15550000010', 'Olive');
-insert into identity.businesses (id, name, time_zone) values
-  ('00000000-0000-0000-0000-00000000000a', 'A Locks', 'America/New_York');
+insert into identity.businesses (id, name, phone, time_zone) values
+  ('00000000-0000-0000-0000-00000000000a', 'A Locks', '+15550000099', 'America/New_York');
 insert into identity.roles (id, business_id, key, name) values
   ('00000000-0000-0000-0000-0000000000ae', '00000000-0000-0000-0000-00000000000a', 'technician', 'Tech');
 insert into identity.memberships (id, business_id, user_id, role_id, tech_percent) values
@@ -54,10 +69,28 @@ insert into identity.memberships (id, business_id, user_id, role_id, tech_percen
    '00000000-0000-0000-0000-0000000000a0', '00000000-0000-0000-0000-0000000000ae', 35);
 
 select results_eq(
-  $$select business_id, before is null, after ->> 'name'
+  $$select business_id, before is null
       from audit.log where table_name = 'identity.businesses' and action = 'identity.businesses.insert'$$,
-  $$values ('00000000-0000-0000-0000-00000000000a'::uuid, true, 'A Locks')$$,
+  $$values ('00000000-0000-0000-0000-00000000000a'::uuid, true)$$,
   'Given a business row, when it is inserted, then the log holds a row for that business with no before row'
+);
+
+-- Personal data (ADR 0011)
+
+select results_eq(
+  $$select after ->> 'name', after ->> 'phone', after ->> 'time_zone'
+      from audit.log where action = 'identity.businesses.insert'$$,
+  $$values ('changed', 'changed', 'America/New_York')$$,
+  'Given a column listed as personal, when its row is inserted, then the after row has "changed" for it and the real value for a column that is not personal'
+);
+
+update identity.businesses set phone = '+15550000098' where id = '00000000-0000-0000-0000-00000000000a';
+select results_eq(
+  $$select 'phone' = any(changed_columns), before ->> 'phone', after ->> 'phone',
+           position('5550000098' in after::text) + position('5550000099' in coalesce(before::text, ''))
+      from audit.log where action = 'identity.businesses.update'$$,
+  $$values (true, 'changed', 'changed', 0)$$,
+  'Given a business phone, when it is updated, then the log keeps the column name and "changed" before and after, never the number'
 );
 
 select is(
@@ -82,9 +115,38 @@ select results_eq(
 
 delete from identity.memberships where id = '00000000-0000-0000-0000-0000000000f1';
 select results_eq(
+  $$select changed_columns, (select array_agg(k order by k) from jsonb_object_keys(before) k),
+           (select array_agg(k order by k) from jsonb_object_keys(after) k)
+      from audit.log where action = 'identity.memberships.update'$$,
+  -- updated_at keeps its value: now() is fixed inside the test's one transaction.
+  $$values (array['tech_percent'], array['tech_percent'], array['tech_percent'])$$,
+  'Given an update, when the log row is written, then it lists the changed columns and keeps only those in before and after'
+);
+
+select results_eq(
   $$select before ->> 'id', after is null from audit.log where action = 'identity.memberships.delete'$$,
   $$values ('00000000-0000-0000-0000-0000000000f1', true)$$,
   'Given a row, when it is deleted, then the log holds its before row and no after row'
+);
+
+insert into identity.roles (id, business_id, key, name) values
+  ('00000000-0000-0000-0000-0000000000af', '00000000-0000-0000-0000-00000000000a', 'helper', 'Helper');
+delete from identity.roles where id = '00000000-0000-0000-0000-0000000000af';
+select results_eq(
+  $$select before ->> 'name', before ->> 'key' from audit.log where action = 'identity.roles.delete'$$,
+  $$values ('Helper', 'helper')$$,
+  'Given a row, when it is deleted, then the before row keeps the values of columns that are not personal'
+);
+
+-- An unlisted column is written as "changed" (safe default), even before the list test fails.
+alter table identity.roles add column note text;
+insert into identity.roles (id, business_id, key, name, note) values
+  ('00000000-0000-0000-0000-0000000000b0', '00000000-0000-0000-0000-00000000000a', 'other', 'Other', 'Call Bob');
+select is(
+  (select after ->> 'note' from audit.log where action = 'identity.roles.insert'
+      and row_id = '00000000-0000-0000-0000-0000000000b0'),
+  'changed',
+  'Given a column that is not listed, when its row is written, then the log has "changed" for it'
 );
 
 -- Append-only
@@ -106,8 +168,8 @@ select throws_ok($$delete from audit.log$$, '42501', null,
 
 select lives_ok(
   $$select audit.record('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a0',
-      'export.run', 'jobs.jobs', '00000000-0000-0000-0000-0000000000c1',
-      null, '{"rows": 12}', 'iPhone 15')$$,
+      'export.run', 'identity.businesses', '00000000-0000-0000-0000-00000000000a',
+      null, '{"time_zone": "America/Chicago"}', 'iPhone 15')$$,
   'Given the service role, when it calls record() with a business, user, action, row, before, after and device, then the log holds exactly that row (call)'
 );
 reset role;
@@ -115,9 +177,20 @@ select results_eq(
   $$select business_id, actor_user_id, table_name, row_id, before, after, device
       from audit.log where action = 'export.run'$$,
   $$values ('00000000-0000-0000-0000-00000000000a'::uuid, '00000000-0000-0000-0000-0000000000a0'::uuid,
-            'jobs.jobs', '00000000-0000-0000-0000-0000000000c1'::uuid, null::jsonb, '{"rows": 12}'::jsonb,
-            'iPhone 15')$$,
+            'identity.businesses', '00000000-0000-0000-0000-00000000000a'::uuid, null::jsonb,
+            '{"time_zone": "America/Chicago"}'::jsonb, 'iPhone 15')$$,
   'Given the service role, when it calls record() with a business, user, action, row, before, after and device, then the log holds exactly that row'
+);
+
+set local role service_role;
+select audit.record('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a0',
+  'identity.users.update', 'identity.users', '00000000-0000-0000-0000-0000000000a0',
+  '{"name": "Olive", "nickname": "Liv"}', '{"name": "Ola", "nickname": "Ola"}', null);
+reset role;
+select results_eq(
+  $$select before, after from audit.log where action = 'identity.users.update'$$,
+  $$values ('{"name": "changed", "nickname": "changed"}'::jsonb, '{"name": "changed", "nickname": "changed"}'::jsonb)$$,
+  'Given record() with a personal or unknown key, when it runs, then that key is written as "changed"'
 );
 
 select throws_ok(
