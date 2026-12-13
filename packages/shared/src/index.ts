@@ -1,5 +1,16 @@
 // Public API of @jovi/shared. Import from "@jovi/shared" only, never from deep paths.
 
+export {
+  type AppConfig,
+  type AppEnv,
+  appConfigKeys,
+  appEnvSchema,
+  appEnvs,
+  baseUrlSchema,
+  optionalEnv,
+  parseAppConfig,
+  parseEnv,
+} from "./config/app-config";
 export { type Customer, customerSchema, lookupCustomer } from "./contract/customers";
 export {
   type Business,

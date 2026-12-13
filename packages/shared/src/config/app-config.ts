@@ -1,0 +1,47 @@
+// Config helpers for both apps (standards/global/config.md): which environment this is, the
+// app's own env schema, and a fail-fast error that names variables but never shows a value.
+import { z } from "zod";
+
+/** Where a build runs. Code branches on config values, never on this name. */
+export const appEnvs = ["local", "dev", "staging", "prod"] as const;
+export type AppEnv = (typeof appEnvs)[number];
+
+/** .env.example leaves optional values empty ("KEY="). Empty means not set. */
+export const optionalEnv = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((value) => (value === "" ? undefined : value), schema.optional());
+
+export const appEnvSchema = z.preprocess(
+  (value) => (value === "" ? undefined : value),
+  z.enum(appEnvs).default("local"),
+);
+
+/** A url without its trailing slash, so paths join the same way everywhere. */
+export const baseUrlSchema = z.url().transform((url) => url.replace(/\/+$/, ""));
+
+/** Parses env with a schema; on failure throws one message with each bad name, never a value. */
+export function parseEnv<T extends z.ZodType>(
+  schema: T,
+  env: Record<string, unknown>,
+  app: string,
+) {
+  const parsed = schema.safeParse(env);
+  if (parsed.success) return parsed.data as z.output<T>;
+  const names = [...new Set(parsed.error.issues.map((issue) => issue.path.join(".")))].sort();
+  throw new Error(`${app} config is not valid. Check these env vars: ${names.join(", ")}`);
+}
+
+// The app ships these inside its bundle, so none of them may be a secret (only EXPO_PUBLIC_*).
+const appConfigSchema = z.object({
+  EXPO_PUBLIC_APP_ENV: appEnvSchema,
+  // Not set: the app can't reach the API and says so (deny by default).
+  EXPO_PUBLIC_API_URL: optionalEnv(baseUrlSchema),
+  EXPO_PUBLIC_SUPABASE_URL: optionalEnv(baseUrlSchema),
+  // Public by design (RLS protects data); still per environment.
+  EXPO_PUBLIC_SUPABASE_ANON_KEY: optionalEnv(z.string()),
+});
+
+export type AppConfig = z.infer<typeof appConfigSchema>;
+export const appConfigKeys = Object.keys(appConfigSchema.shape) as (keyof AppConfig)[];
+
+export const parseAppConfig = (env: Record<string, string | undefined>): AppConfig =>
+  parseEnv(appConfigSchema, env, "App");

@@ -2,6 +2,8 @@ import { colors, space } from "@jovi/ui";
 import { type ErrorBoundaryProps, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+// Loads and checks the config at startup, so a bad build fails at once (config.md).
+import "../config";
 
 export default function RootLayout() {
   return (

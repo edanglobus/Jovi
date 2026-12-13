@@ -1,13 +1,14 @@
 import { serve } from "@hono/node-server";
 import { createApp } from "./app";
-import { docsEnabled, loadConfig } from "./platform/config";
+import { configSummary, docsEnabled, loadConfig } from "./platform/config";
 import { createPostgresDb, unavailableDb } from "./platform/db";
 import { createSupabaseTokenVerifier, rejectAllTokens } from "./platform/http";
 import { createLogger } from "./platform/logger";
 import { createNoopErrorReporter } from "./platform/monitoring";
 
 const config = loadConfig();
-const logger = createLogger(config.LOG_LEVEL, { service: "api", env: config.NODE_ENV });
+const logger = createLogger(config.LOG_LEVEL, { service: "api", env: config.APP_ENV });
+logger.info("config loaded", configSummary(config));
 const errorReporter = createNoopErrorReporter(); // Sentry adapter replaces this (see ADR 0005)
 
 // Last line of defense: log, report, and exit so Cloud Run starts a clean instance.

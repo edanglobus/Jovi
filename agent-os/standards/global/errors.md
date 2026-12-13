@@ -25,9 +25,10 @@ Code: `apps/api/src/platform/errors.ts`, `platform/http/errors.ts`, `@jovi/share
   conflict 409, rate_limited 429, unavailable 503, internal 500
 - Database errors are mapped once, in `platform/db` (`mapDbError`), for the real and the fake
   database: 42501 (live rights said no, token is stale) answers 403 `permission_denied`. Other
-  codes stay unexpected until a spec maps them there. So a definer function raises
-  `insufficient_privilege` only when the caller may know the record exists; otherwise it
-  returns `not_found`
+  codes stay unexpected until a spec maps them there. A business the caller is not in answers
+  404 from `assertCan` before the database is called, so a definer function may raise
+  `insufficient_privilege` for a missing action in a business; for a record the caller may not
+  know exists it returns `not_found`
 - A tech asking for another tech's job gets 404, not 403 (don't reveal it exists)
 - Every error body: `{ error: { code, message, requestId, details? } }` (`apiErrorSchema`)
 - 4xx messages are short, plain and safe to show. 5xx always say "Something went wrong"; the

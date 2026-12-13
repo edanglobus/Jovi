@@ -73,7 +73,8 @@
             "filenameCases": ["kebab-case", "PascalCase"]
           }
         },
-        "useThrowOnlyError": "error"
+        "useThrowOnlyError": "error",
+        "noProcessEnv": "error"
       },
       "correctness": {
         "noUnusedImports": "error",
@@ -109,6 +110,19 @@
         "rules": {
           "suspicious": {
             "noUndeclaredEnvVars": "off"
+          },
+          "style": {
+            "noProcessEnv": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/api/src/platform/config.ts", "apps/mobile/src/config.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noProcessEnv": "off"
           }
         }
       }
