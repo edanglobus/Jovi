@@ -20,12 +20,13 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
 - Username: 3 to 30 characters, letters, digits, "." and "_", saved lowercase so `Sam` and
   `sam` are one name. Unique among all users, deleted ones too: a removed person's name is never
   given to someone else.
-  The "taken" check is rate limited, since it tells which usernames exist
+  The "taken" check is rate limited (20 per person per minute), since it tells which usernames
+  exist
 - Password: at least 10 characters, checked against leaked passwords. Supabase Auth
   does this on the Pro plan (planned); if it is off for a project, B37 adds a k-anonymity lookup
   behind a port with a fake (`api/integrations`). Tests use the fake either way
 - Wrong email, username or password gives one neutral message, so nobody learns which accounts
-  exist. Rate limit per IP and per typed email or username (known or not); after 5 wrong tries that
+  exist. Rate limit per IP (30 wrong logins per 15 minutes) and per typed email or username (known or not); after 5 wrong tries that
   name waits 15 minutes with the same message. SMS code login still works during the wait, so an
   attacker cannot lock the owner out. Known trade-off: anyone can block password login for a
   known name for 15 minutes; the owner then logs in by SMS code. Accepted because every account

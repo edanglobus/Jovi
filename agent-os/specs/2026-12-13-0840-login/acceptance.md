@@ -37,13 +37,13 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given an account locked by wrong passwords, when the real owner logs in with an SMS code, then it works
 - [ ] Given a person without a password, when they log in by SMS, then Me > Login & security lets them add one
 - [ ] Given a username taken by a live user, when another person picks it, then it is refused
-- [ ] Given many username checks from one caller, when they pass the rate limit, then further checks are refused
+- [ ] Given 20 username checks from one person in a minute, when the 21st comes, then it is refused
 - [ ] Given a login from a device not seen before, when it succeeds, then the audit log gets a new device login row
 - [ ] Given a new device login row, when it is read, then it holds no phone, code or password
 - [ ] Given forgot password, when the SMS code is right, then the person sets a new password
 - [ ] Given forgot password for an unknown email or username, when it is asked, then the answer is the same neutral message with no phone
 - [ ] Given a logged-in person, when they add or change a password, email or username, then a fresh SMS code is required first
-- [ ] Given many wrong password logins from one IP, when they pass the IP limit, then further logins from it are refused
+- [ ] Given 30 wrong password logins from one IP in 15 minutes, when the 31st comes, then it is refused
 - [ ] Given a password reset, when it is done, then other sessions and refresh tokens of that user stop working and the lockout is cleared and an audit row is written
 - [ ] Given the reset audit row, when it is read, then it holds no phone, code or password
 - [ ] Given a first password is set, when it is saved, then other sessions and refresh tokens of that user stop working
