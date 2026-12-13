@@ -46,6 +46,13 @@ lines into the feature's `agent-os/specs/<folder>/acceptance.md`.
 - All amounts are cents. A leftover single cent goes to the business; the two shares always add
   up to the job amount.
 - Job percent beats tech percent, which beats the business default.
+- Percents are whole numbers 0-100; 37.5% is rejected.
+- On close the tech marks who received the money. Cash, check, Zelle and Venmo start as "paid to
+  me", card starts as "paid to the business"; either can be switched by hand.
+- Job $40, parts $50 paid by the tech, tech percent 35%: parts are paid back and the $10 loss is
+  shared by the percent; the tech's part of the loss rounds toward zero, so a leftover cent of
+  loss goes to the business. Before closing, the app asks "Are you sure? The parts cost more than the
+  job." and closes only after the tech confirms.
 - Closing as "Customer canceled" needs a reason and creates no money moves.
 - A tech cannot change the amount after close. An owner change creates a new correction move and
   an audit log row.
@@ -101,3 +108,7 @@ lines into the feature's `agent-os/specs/<folder>/acceptance.md`.
   denied cases.
 - Disabling a tech revokes all their sessions within one minute.
 - Every amount change, cancel and period close shows in the audit log with before and after.
+- The audit log names the changed columns of personal fields (phone, address, name) but keeps
+  the marker "changed" instead of the value (ADR 0011). Amounts keep before and after.
+- A tech in two businesses sees jobs of both in one list, can filter by business, and each action
+  is checked against the business that owns the job. Balances show per business (ADR 0010).

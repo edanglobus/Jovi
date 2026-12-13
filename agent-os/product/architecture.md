@@ -25,15 +25,15 @@ agent-os/              Product, standards, specs, decisions, learnings
 
 ## Modules
 
-| Module    | Owns                                       | Publishes                               |
-| --------- | ------------------------------------------ | --------------------------------------- |
-| identity  | businesses, users, roles, permissions      | TechnicianAdded                         |
-| customers | customers, addresses, history              | CustomerCreated                         |
-| jobs      | create, status, close                      | JobCreated, JobStatusChanged, JobClosed |
-| dispatch  | offers to techs, accept, fallback          | JobAccepted, OfferExpired               |
-| ledger    | split, balances, settlements (append-only) | SettlementClosed                        |
-| messaging | push, SMS, WhatsApp, templates             | MessageDelivered                        |
-| analytics | monthly totals, insights, export           | nothing (listens only)                  |
+| Module    | Owns                                           | Publishes                               |
+| --------- | ---------------------------------------------- | --------------------------------------- |
+| identity  | businesses, users, roles, permissions, invites | TechnicianAdded                         |
+| customers | customers, addresses, history                  | CustomerCreated                         |
+| jobs      | job types, create, status, close               | JobCreated, JobStatusChanged, JobClosed |
+| dispatch  | offers to techs, accept, fallback              | JobAccepted, OfferExpired               |
+| ledger    | split, balances, settlements (append-only)     | SettlementClosed                        |
+| messaging | push, SMS, WhatsApp, templates                 | MessageDelivered                        |
+| analytics | monthly totals, insights, export               | nothing (listens only)                  |
 
 Later modules, added when their feature starts: `import` (F12, `ImportCompleted`), `billing`
 (F13, `SubscriptionChanged`), `inventory` (F14, `StockLow`), `documents` (F16), `trade-packs`

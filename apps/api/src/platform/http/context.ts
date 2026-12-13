@@ -1,9 +1,11 @@
 import type { MiddlewareHandler } from "hono";
 import { routePath } from "hono/route";
 import type { Logger } from "../logger";
+import type { Caller } from "./token";
 
 export interface AppEnv {
-  Variables: { requestId: string; logger: Logger };
+  // caller is set by the auth middleware, so only /v1 routes have it.
+  Variables: { requestId: string; logger: Logger; caller?: Caller };
 }
 
 const REQUEST_ID_HEADER = "x-request-id";

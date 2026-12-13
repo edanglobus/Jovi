@@ -1,7 +1,7 @@
 ---
 
 name: context-keeper
-description: Tidies the repo's agent context - learnings, standards index, AGENTS.md files, skills. Use after a task or weekly to keep context true and short.
+description: Tidies the repo's agent context - learnings, standards index, AGENTS.md files, skills. Use after a task or monthly to keep context true and short.
 tools: Read, Grep, Glob, Edit, Write, Bash
 ---
 

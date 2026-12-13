@@ -19,13 +19,9 @@ export interface JobSplit {
 
 /**
  * amount_not_cents: amount or parts not whole (safe integer) cents. amount_negative: below zero.
- * parts_exceed_amount: parts cost more than the job. percent_invalid: not a whole 0-100.
+ * percent_invalid: not a whole 0-100.
  */
-export type SplitError =
-  | "amount_not_cents"
-  | "amount_negative"
-  | "parts_exceed_amount"
-  | "percent_invalid";
+export type SplitError = "amount_not_cents" | "amount_negative" | "percent_invalid";
 
 /** The job percent beats the tech percent, which beats the business default. splitJob checks the result. */
 export function pickSplitPercent(percents: {
@@ -37,22 +33,26 @@ export function pickSplitPercent(percents: {
 }
 
 /**
- * Pays parts back to whoever paid, then splits the rest by the tech percent.
- * The tech share rounds down, so a leftover cent goes to the business.
+ * Pays parts back to whoever paid, then splits the rest by the tech percent. When parts cost
+ * more than the job, the rest is a loss and is shared the same way (issue #6), so a share can be
+ * below zero. The tech's part rounds toward zero, so a leftover cent (of profit or loss) goes to
+ * the business.
  */
 export function splitJob(input: SplitInput): Result<JobSplit, SplitError> {
   const { amount, partsCents, partsPaidBy, techPercent } = input;
   if (!Number.isSafeInteger(amount) || !Number.isSafeInteger(partsCents))
     return err("amount_not_cents");
   if (amount < 0 || partsCents < 0) return err("amount_negative");
-  if (partsCents > amount) return err("parts_exceed_amount");
   if (!Number.isInteger(techPercent) || techPercent < 0 || techPercent > 100)
     return err("percent_invalid");
 
   const rest = amount - partsCents;
+  const size = Math.abs(rest);
   // Split dollars and leftover cents apart so the product never passes 2^53.
-  const techCut =
-    Math.floor(rest / 100) * techPercent + Math.floor(((rest % 100) * techPercent) / 100);
+  const techPart =
+    Math.floor(size / 100) * techPercent + Math.floor(((size % 100) * techPercent) / 100);
+  // 0 - x, not -x, so a zero tech part is 0 and never -0.
+  const techCut = rest < 0 ? 0 - techPart : techPart;
   const techShare = (partsPaidBy === "tech" ? techCut + partsCents : techCut) as Cents;
   return ok({ techShare, businessShare: (amount - techShare) as Cents });
 }

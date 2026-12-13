@@ -15,7 +15,7 @@ modules/jobs/
     close-job.test.ts      tested with in-memory fakes of the ports
     ports.ts               JobsRepo, Clock... (interfaces only)
   adapters/
-    http/jobs.routes.ts    Hono routes: zod parse, permission, call use case, map result
+    http/jobs.routes.ts    mountRoute per contract route: call use case, map result
     db/jobs.repo.ts        Postgres implementation of JobsRepo (this module's schema only)
 ```
 
@@ -40,7 +40,8 @@ integrations ──┘     (ports.ts)
 ## Middleware (generic, in `platform/http/`, no business rules)
 
 Order on every request: `requestContext` (request id, trace, access log) → `auth` (verify the
-Supabase JWT, load membership) → route-level `requirePermission('job.close')` → route → use case.
+Supabase JWT, load membership) → `mountRoute` (the contract's permission, input parse) → route →
+use case.
 Errors from anywhere end in the one error handler (`standards/global/errors.md`).
 
 - Use the `new-api-module` skill to scaffold a module

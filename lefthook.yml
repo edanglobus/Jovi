@@ -4,6 +4,11 @@
 # doublestar: "**/x" also matches x at the root (the default matcher needs a folder first).
 glob_matcher: doublestar
 
+# Show only failures and the summary: passing output fills agent context for nothing.
+output:
+  - summary
+  - failure
+
 pre-commit:
   parallel: true
   commands:
@@ -39,7 +44,7 @@ pre-commit:
       run: pnpm exec turbo run typecheck --affected
       env:
         TURBO_TELEMETRY_DISABLED: "1"
-        TURBO_SCM_BASE: origin/develop
+        TURBO_SCM_BASE: origin/pre-develop
 
 commit-msg:
   commands:
@@ -54,7 +59,7 @@ pre-push:
       run: pnpm verify:changed
       env:
         TURBO_TELEMETRY_DISABLED: "1"
-        TURBO_SCM_BASE: origin/develop
+        TURBO_SCM_BASE: origin/pre-develop
 
 post-merge:
   commands:

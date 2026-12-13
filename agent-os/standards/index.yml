@@ -8,7 +8,7 @@ api:
   events:
     description: Domain event naming, payload, outbox and idempotent listeners
   http-contract:
-    description: /v1 routes, shared zod schemas, input validation, permission per route
+    description: REST rules, contract first (defineRoute, openapi.yaml, mountRoute), paging, idempotency, versions
   integrations:
     description: Ports and adapters for vendors, fakes, webhook entry point
   modules:
@@ -35,6 +35,8 @@ git:
     description: PR size, title, spec link, tests required, squash merge
 
 global:
+  config:
+    description: Env vars per 12-factor, typed zod config at startup, .env.example, same names in every environment
   coding-style:
     description: Small functions, no any, early return, pure rules, Biome formatting
   comments:
@@ -73,6 +75,8 @@ security:
     description: No secrets in code, env handling, Secret Manager, gitleaks
 
 testing:
+  permission-matrix:
+    description: Where each permission matrix row is tested, business isolation suite
   tdd:
     description: Red-green-refactor, tests from acceptance.md, never skip tests
   test-types:

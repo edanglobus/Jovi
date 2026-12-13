@@ -1,12 +1,14 @@
-import type { ApiError } from "@jovi/shared";
+import { type ApiError, apiRoutes } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app";
+import { rejectAllTokens, toHonoPath } from "./platform/http";
 import { createLogger } from "./platform/logger";
 import { createFakeErrorReporter } from "./platform/monitoring";
 
 const app = createApp({
   logger: createLogger("fatal"),
   errorReporter: createFakeErrorReporter(),
+  verifyToken: rejectAllTokens,
 });
 
 describe("GET /health", () => {
@@ -26,5 +28,38 @@ describe("unknown route", () => {
     expect(response.status).toBe(404);
     expect(body.error.code).toBe("not_found");
     expect(body.error.requestId).toBe(response.headers.get("x-request-id"));
+  });
+});
+
+describe("/v1 routes", () => {
+  it("Given a /v1 request without a token, when it arrives, then it gets 401 not_signed_in (any /v1 path)", async () => {
+    const response = await app.request("/v1/anything");
+    const body = (await response.json()) as ApiError;
+
+    expect(response.status).toBe(401);
+    expect(body.error.code).toBe("not_signed_in");
+  });
+});
+
+describe("drift (CI)", () => {
+  it("Given the API app, when its routes are listed, then they are exactly the contract routes", () => {
+    const withDocs = createApp({
+      logger: createLogger("fatal"),
+      errorReporter: createFakeErrorReporter(),
+      verifyToken: rejectAllTokens,
+      docs: true,
+    });
+    // Middleware shows up as method ALL; only real routes count. Docs routes are not the API.
+    const served = new Set(
+      withDocs.routes
+        .filter((route) => route.method !== "ALL")
+        .map((route) => `${route.method} ${route.path}`)
+        .filter((route) => !["GET /docs", "GET /openapi.json"].includes(route)),
+    );
+    const contract = apiRoutes.map(
+      (route) => `${route.method.toUpperCase()} ${toHonoPath(route.path)}`,
+    );
+
+    expect([...served].sort()).toEqual([...contract].sort());
   });
 });
