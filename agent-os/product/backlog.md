@@ -40,7 +40,7 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | B28 | Offline for techs: local outbox, idempotent close, clear message on accept offline              | F15      | B19                | ready   |                                              |
 | B29 | Disable tech revokes sessions within one minute                                                 | Security | B08                | ready   |                                              |
 | B30 | Customer SMS: on the way, receipt link, review request (Twilio adapter)                         | F6       | B14                | blocked | Twilio account and number (Edan)             |
-| B31 | Real phone login with SMS code on a hosted Supabase project                                     | F18      | B11                | blocked | Supabase dev project and SMS provider (Edan) |
+| B31 | Real phone login with SMS code on hosted Supabase, plus code limits (spec 0840-login)           | F18      | B11                | blocked | Supabase dev project and SMS provider (Edan) |
 | B32 | Parts above job amount: split the loss by percent (change B01 domain, issue #6)                 | F4       | B01                | done    |                                              |
 | B33 | Unique live phone on `identity.users` with a test, before invites find users by phone           | Security | B03                | done    |                                              |
 | B34 | Many businesses per person: RLS and permissions by the record's business (ADR 0010)             | Security | B04                | ready   |                                              |

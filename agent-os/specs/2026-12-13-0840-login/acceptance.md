@@ -2,7 +2,7 @@
 
 Each line becomes one test with the same words. Tests are written before code.
 
-## Phone and SMS code (B11)
+## Phone and SMS code (B11 screens; send, try, IP and daily limits in B31)
 
 - [ ] Given a valid US number, when the person asks for a code, then a 6-digit code is sent and the code screen opens
 - [ ] Given a code screen, when the 6th digit is typed, then the app logs in without a button tap
