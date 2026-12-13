@@ -6,6 +6,11 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-13 [tooling] Pushing from a `git worktree` runs the pre-push hook with `GIT_DIR` set, so
+  `scripts/deploy-plan.test.mjs` (which runs git in a temp dir) wrote commits, config and
+  `core.bare = true` into the real repo. Push from the main checkout until the test clears `GIT_*`
+- 2026-12-13 [money] Negating a zero share gives `-0`, and `toEqual` tells `-0` from `0`. Write
+  `0 - x` for a signed cent amount (as `split.ts` does)
 - 2026-12-13 [db] A `language sql` set-returning helper is inlined into the caller's query, so the
   caller's WHERE can run on rows the helper would have filtered out (a dynamic query hit
   `auth.users`). Write catalog helpers that feed dynamic SQL in PL/pgSQL
