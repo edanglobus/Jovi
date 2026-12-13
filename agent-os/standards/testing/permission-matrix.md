@@ -26,5 +26,6 @@ When a module adds a row's tests, write the test file here and drop the backlog 
   suite names it as an exception; `supabase/tests/identity_rls.sql` covers it
 - Keys must match the `identity.permissions` catalog both ways; `business_isolation.sql` fails
   when a key is added or removed without updating its matrix list
-- API side: each route declares its key (`http-contract` standard) and has an HTTP test for the
-  allowed role, a denied role and a user of another business (404)
+- API side: each route declares its key (`requirePermission`, a gate over all the caller's
+  businesses) and calls `assertCan(caller, record.businessId, key)` in the handler. HTTP tests:
+  the allowed role, a denied role (403) and a user of another business (404)

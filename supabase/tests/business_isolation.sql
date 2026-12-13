@@ -260,7 +260,11 @@ select is(
     cross join (values ('authenticated'), ('anon')) roles(r)
     where p.prosecdef
       and n.nspname in (select isolation_test.app_schemas())
-      and has_function_privilege(r, p.oid, 'EXECUTE')),
+      and has_function_privilege(r, p.oid, 'EXECUTE')
+      -- The RLS helpers (B34) must read memberships past their own policy. They return only the
+      -- caller's own memberships, keyed by auth.uid(); platform_helpers.sql tests them.
+      and not (r = 'authenticated' and p.oid in ('platform.my_business_ids()'::regprocedure,
+                                                 'platform.can(uuid, text)'::regprocedure))),
   '{}'::text[],
   'Given every security definer function in the app schemas, when its grants are checked, then signed-in users and anon can run none'
 );

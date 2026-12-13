@@ -13,6 +13,7 @@ import { createLogger } from "../logger";
 import { createFakeErrorReporter } from "../monitoring";
 import {
   type AppEnv,
+  assertCan,
   auth,
   createErrorHandler,
   createSupabaseTokenVerifier,
@@ -26,6 +27,8 @@ const SUPABASE_URL = "https://test-project.supabase.co";
 const ISSUER = `${SUPABASE_URL}/auth/v1`;
 const USER = "6f1c2a4e-8b3d-4c5e-9f00-0000000000a1";
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000c";
+const STRANGER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
 
 type Key = Awaited<ReturnType<typeof generateKeyPair>>["privateKey"];
 let signingKey: Key;
@@ -44,8 +47,7 @@ beforeAll(async () => {
 function sign(claims: JWTPayload = {}, options: { key?: Key; expiresIn?: string } = {}) {
   return new SignJWT({
     role: "authenticated",
-    business_id: BUSINESS,
-    permissions: ["job.create"],
+    businesses: { [BUSINESS]: ["job.create"] },
     ...claims,
   })
     .setProtectedHeader({ alg: "ES256", kid: "k1" })
@@ -74,6 +76,14 @@ function setup(verifier: TokenVerifier = verify) {
   });
   app.post("/v1/team", requirePermission("team.manage"), (c) => {
     ran.push("team");
+    return c.json({ ok: true });
+  });
+  // A route on one record: the business comes from the record (here the path), never the session.
+  app.post("/v1/records/:business/close", (c) => {
+    const caller = c.get("caller");
+    if (!caller) throw new Error("auth missing");
+    assertCan(caller, c.req.param("business"), "job.close");
+    ran.push("close");
     return c.json({ ok: true });
   });
   const call = (path: string, token?: string, method = "GET") =>
@@ -187,28 +197,47 @@ describe("token check", () => {
     ]).toEqual(["token_invalid", "token_invalid", "token_invalid"]);
   });
 
-  it("Given a valid token, when the route runs, then it sees the caller's user id, business id and permissions", async () => {
+  it("Given a valid token, when the route runs, then it sees the caller's user id and each business with its permissions", async () => {
     const response = await setup().call(
       "/v1/me",
-      await sign({ permissions: ["job.create", "team.manage"] }),
+      await sign({
+        businesses: { [BUSINESS]: ["job.create", "team.manage"], [OTHER_BUSINESS]: ["job.accept"] },
+      }),
     );
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       userId: USER,
-      businessId: BUSINESS,
-      permissions: ["job.create", "team.manage"],
+      businesses: { [BUSINESS]: ["job.create", "team.manage"], [OTHER_BUSINESS]: ["job.accept"] },
     });
   });
 
-  it("Given a token whose permissions are not a list of known keys, when it arrives, then the caller has no permissions", async () => {
+  it("Given a token whose businesses claim holds bad business ids or unknown keys, when it arrives, then those are dropped, never trusted", async () => {
     const { call } = setup();
 
-    const notAList = await call("/v1/me", await sign({ permissions: { "team.manage": true } }));
-    const unknownKeys = await call("/v1/me", await sign({ permissions: ["admin.everything", 7] }));
+    const badIds = await call(
+      "/v1/me",
+      await sign({
+        businesses: {
+          "not-a-uuid": ["team.manage"],
+          ["__proto__"]: ["team.manage"],
+          [BUSINESS]: ["admin.everything", 7, "job.create"],
+          [OTHER_BUSINESS]: { "team.manage": true },
+        },
+      }),
+    );
+    const notAMap = await call("/v1/me", await sign({ businesses: ["team.manage"] }));
+    const oldShape = await call(
+      "/v1/me",
+      await sign({ businesses: undefined, business_id: BUSINESS, permissions: ["team.manage"] }),
+    );
 
-    expect(await notAList.json()).toMatchObject({ permissions: [] });
-    expect(await unknownKeys.json()).toMatchObject({ permissions: [] });
+    expect(await badIds.json()).toEqual({
+      userId: USER,
+      businesses: { [BUSINESS]: ["job.create"], [OTHER_BUSINESS]: [] },
+    });
+    expect(await notAMap.json()).toEqual({ userId: USER, businesses: {} });
+    expect(await oldShape.json()).toEqual({ userId: USER, businesses: {} });
   });
 
   it("Given a server without a Supabase URL, when a /v1 request arrives with any token, then it gets 401 token_invalid", async () => {
@@ -233,16 +262,19 @@ describe("token check", () => {
 });
 
 describe("permissions", () => {
-  it("Given a caller whose permissions list the route's action, when they call it, then the route runs", async () => {
+  it("Given a caller whose permissions in any business list the route's action, when they call it, then the route runs", async () => {
     const { call, ran } = setup();
+    const token = await sign({
+      businesses: { [BUSINESS]: ["job.accept"], [OTHER_BUSINESS]: ["job.create"] },
+    });
 
-    const response = await call("/v1/jobs", await sign(), "POST");
+    const response = await call("/v1/jobs", token, "POST");
 
     expect(response.status).toBe(200);
     expect(ran).toEqual(["create"]);
   });
 
-  it("Given a caller without the route's action, when they call it, then they get 403 permission_denied and the route does not run", async () => {
+  it("Given a caller without the route's action in any business, when they call it, then they get 403 permission_denied and the route does not run", async () => {
     const { call, ran } = setup();
 
     const response = await call("/v1/team", await sign(), "POST");
@@ -252,17 +284,56 @@ describe("permissions", () => {
     expect(ran).toEqual([]);
   });
 
-  it("Given a caller whose token has no business, when they call a route that needs an action, then they get 403 no_business", async () => {
+  it("Given a caller with no business, when they call a route that needs an action, then they get 403 no_business", async () => {
     const { call, ran } = setup();
 
-    const response = await call(
-      "/v1/jobs",
-      await sign({ business_id: undefined, permissions: ["job.create"] }),
+    const response = await call("/v1/jobs", await sign({ businesses: {} }), "POST");
+    const close = await call(
+      `/v1/records/${BUSINESS}/close`,
+      await sign({ businesses: {} }),
       "POST",
     );
 
+    expect([response.status, close.status]).toEqual([403, 403]);
+    expect([await errorCode(response), await errorCode(close)]).toEqual([
+      "no_business",
+      "no_business",
+    ]);
+    expect(ran).toEqual([]);
+  });
+
+  it("Given a caller whose role in the record's business holds the action, when they act on that record, then the action runs", async () => {
+    const { call, ran } = setup();
+    const token = await sign({ businesses: { [OTHER_BUSINESS]: ["job.close"] } });
+
+    const response = await call(`/v1/records/${OTHER_BUSINESS}/close`, token, "POST");
+
+    expect(response.status).toBe(200);
+    expect(ran).toEqual(["close"]);
+  });
+
+  it("Given a caller who holds the action only in another business, when they act on a record of a business they are a member of, then they get 403 permission_denied", async () => {
+    const { call, ran } = setup();
+    const token = await sign({
+      businesses: { [BUSINESS]: ["job.create"], [OTHER_BUSINESS]: ["job.close"] },
+    });
+
+    const response = await call(`/v1/records/${BUSINESS}/close`, token, "POST");
+
     expect(response.status).toBe(403);
-    expect(await errorCode(response)).toBe("no_business");
+    expect(await errorCode(response)).toBe("permission_denied");
+    expect(ran).toEqual([]);
+  });
+
+  it("Given a caller who is not a member of the record's business, when they act on it, then they get 404 not_found", async () => {
+    const { call, ran } = setup();
+    const token = await sign({ businesses: { [BUSINESS]: ["job.close"] } });
+
+    const response = await call(`/v1/records/${STRANGER_BUSINESS}/close`, token, "POST");
+    const notAnId = await call("/v1/records/__proto__/close", token, "POST");
+
+    expect([response.status, notAnId.status]).toEqual([404, 404]);
+    expect(await errorCode(response)).toBe("not_found");
     expect(ran).toEqual([]);
   });
 

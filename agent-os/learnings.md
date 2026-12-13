@@ -6,6 +6,12 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-13 [db] `x = any ((select f()))` where `f()` returns `uuid[]` is read as a subquery set
+  ("operator does not exist: uuid = uuid[]"). Cast it: `any ((select f())::uuid[])`
+- 2026-12-13 [db] In a `language sql` function a parameter named like a column loses to the
+  column (`rp.permission_key = permission_key` is always true). Qualify it: `can.permission_key`
+- 2026-12-13 [auth] Tokens issued before B34 carry `business_id`, not `businesses`: those users get
+  403 `no_business` until the token refreshes (up to 1 h after deploy). Fails closed
 - 2026-12-13 [db] pgTAP tests share one transaction: in the red step a `throws_ok` insert that
   wrongly succeeds keeps its row, so a later test reusing that id fails for another reason. Give
   each test its own ids

@@ -1,7 +1,11 @@
 # Row Level Security
 
-- RLS on every table, no exceptions. Policy: `business_id = (select platform.current_business_id())`
-  (reads the token's `business_id` claim; no claim = no rows). Actions: `platform.has_permission(key)`
+- RLS on every table, no exceptions. Policy:
+  `business_id = any ((select platform.my_business_ids())::uuid[])` (the caller's active
+  memberships, read live; none = no rows). Actions in the row's business:
+  `platform.can(business_id, key)`. Never a session or token business (ADR 0010)
+- A person can be in many businesses. Money (balances, ledger, settlements) is always grouped
+  and shown per business, never added across businesses
 - Tables with no `business_id`, on purpose: `identity.businesses` (policy on `id`),
   `identity.users` (self, or `team.manage` over members) and global catalogs like
   `identity.permissions` (read-only for everyone signed in), and `audit.columns` (RLS on, no
