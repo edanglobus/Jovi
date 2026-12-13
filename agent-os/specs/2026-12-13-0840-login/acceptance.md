@@ -57,6 +57,7 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given a password reset, when it is done, then other sessions and refresh tokens of that user stop working and the lockout is cleared and an audit row is written
 - [ ] Given the reset audit row, when it is read, then it holds no phone, code or password
 - [ ] Given a first password is set, when it is saved, then other sessions and refresh tokens of that user stop working
+- [ ] Given a logged-in person changes their password, email or username, when it is saved, then other sessions and refresh tokens stop working and an audit row with no values is written
 - [ ] Given a reset code, when it is asked for, then it counts toward the same send and try limits as login codes
 - [ ] Given a password reset or a cleared lockout, when SMS codes are checked, then the try and send counts are not reset
 

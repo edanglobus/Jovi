@@ -64,6 +64,8 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
 - One password per person: Supabase Auth keeps a single password hash on the user
   (`auth.users`), not per identity, so phone + password and email + password check the same
   hash. Setting or changing it (B37, fresh SMS code) updates that one hash; nothing to sync
+- Setting or changing a password, email or username ends the person's other sessions and
+  refresh tokens and writes an audit row with no values (ADR 0011)
 - Lockout counters live in a global `identity.login_attempts` table (no `business_id`, no RLS
   read for anyone, only the API's DB user), keyed by an HMAC of the typed name and of the IP
   with a server secret (in secrets, never in code). Logs use the same HMAC, never raw values
