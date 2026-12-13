@@ -108,3 +108,7 @@ lines into the feature's `agent-os/specs/<folder>/acceptance.md`.
   denied cases.
 - Disabling a tech revokes all their sessions within one minute.
 - Every amount change, cancel and period close shows in the audit log with before and after.
+- The audit log names the changed columns of personal fields (phone, address, name) but keeps
+  the marker "changed" instead of the value (ADR 0011). Amounts keep before and after.
+- A tech in two businesses sees jobs of both in one list, can filter by business, and each action
+  is checked against the business that owns the job. Balances show per business (ADR 0010).
