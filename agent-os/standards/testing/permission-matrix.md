@@ -7,20 +7,20 @@ business table and only needs fixture rows of business A and B.
 
 When a module adds a row's tests, write the test file here and drop the backlog item.
 
-| Action (8.6)                    | Keys                                           | Tested in                                      |
-| ------------------------------- | ---------------------------------------------- | ---------------------------------------------- |
-| Create and assign jobs          | `job.create`, `job.assign`                     | B10, B13                                       |
-| See jobs                        | `job.view_all`                                 | B10, B13                                       |
-| Accept, statuses, close         | `job.accept`, `job.update_status`, `job.close` | B13, B14, B16                                  |
-| Edit amount after close         | `job.change_amount_after_close`                | B17                                            |
-| Cancel job                      | `job.cancel`                                   | B16                                            |
-| See customer details            | `customer.view`                                | B09, B25                                       |
-| Balances and settlements        | `balance.view_all`, `settlement.manage`        | B17, B18                                       |
-| Monthly analytics               | `analytics.view_all`                           | B26                                            |
-| Export to Excel                 | `export.run`                                   | B27                                            |
-| Import from Excel               | `import.run`                                   | V1 import item, not in V0 (owner only)         |
-| Manage techs and split percents | `team.manage`                                  | `supabase/tests/identity_rls.sql` (reads), B08 |
-| Business settings, permissions  | `business.manage`                              | `supabase/tests/owner_onboarding.sql` (B07)    |
+| Action (8.6)                    | Keys                                           | Tested in                                            |
+| ------------------------------- | ---------------------------------------------- | ---------------------------------------------------- |
+| Create and assign jobs          | `job.create`, `job.assign`                     | B10, B13                                             |
+| See jobs                        | `job.view_all`                                 | B10, B13                                             |
+| Accept, statuses, close         | `job.accept`, `job.update_status`, `job.close` | B13, B14, B16                                        |
+| Edit amount after close         | `job.change_amount_after_close`                | B17                                                  |
+| Cancel job                      | `job.cancel`                                   | B16                                                  |
+| See customer details            | `customer.view`                                | B09, B25                                             |
+| Balances and settlements        | `balance.view_all`, `settlement.manage`        | B17, B18                                             |
+| Monthly analytics               | `analytics.view_all`                           | B26                                                  |
+| Export to Excel                 | `export.run`                                   | B27                                                  |
+| Import from Excel               | `import.run`                                   | V1 import item, not in V0 (owner only)               |
+| Manage techs and split percents | `team.manage`                                  | `identity_rls.sql` (reads), `tech_invites.sql` (B08) |
+| Business settings, permissions  | `business.manage`                              | `supabase/tests/owner_onboarding.sql` (B07)          |
 
 - `identity.users` has no `business_id` (a person can be in many businesses), so the generic
   suite names it as an exception; `supabase/tests/identity_rls.sql` covers it

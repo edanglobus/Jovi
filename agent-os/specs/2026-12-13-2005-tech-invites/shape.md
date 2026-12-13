@@ -29,9 +29,9 @@ Sending the link by SMS and the screens (0.6, 0.7) come with B30/B31 and B38.
   who made it, so the app can share the link until SMS sending exists
 - **One open invite per phone per business**: inviting the same phone again revokes the old one
   (`deleted_at`), so only the newest link works
-- **Join answers**: unknown token, another phone, or no verified phone: 404 `invite_not_found`;
-  expired (7 days), used by someone else, or revoked: 409 `invite_expired` ("This invite expired
-  or was used. Ask the business for a new one"). Neither names the business. A retry by the
+- **Join answers**: unknown token, another phone (so also an invite someone else used), or no
+  verified phone: 404 `invite_not_found`; expired (7 days) or replaced: 409 `invite_expired` ("This invite expired
+  or was replaced. Ask the business for a new one"). Neither names the business. A retry by the
   person who used it answers the business again (safe retry from the device)
 - **Join** adds a `technician` membership with the invite's percent, or turns a removed or
   disabled membership of that person back on with it. It makes the person's `identity.users` row

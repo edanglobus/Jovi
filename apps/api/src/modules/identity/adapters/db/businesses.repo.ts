@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import type { BusinessesRepo, CreateBusinessOutcome } from "../../application/ports";
 
-const businessRow = z
+export const businessRow = z
   .object({
     id: z.string(),
     name: z.string(),
