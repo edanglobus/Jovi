@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createBusiness, isTimeZone } from "../index";
+import { createBusiness, createInvite, isTimeZone, joinInvite } from "../index";
 
 const body = {
   id: "0193b6a0-7c00-7000-8000-00000000000a",
@@ -30,5 +30,28 @@ describe("createBusiness contract", () => {
     expect(createBusiness.body.safeParse({ ...body, defaultTechPercent: 35.5 }).success).toBe(
       false,
     );
+  });
+});
+
+describe("invite contracts", () => {
+  const invite = { businessId: body.id, phone: "(555) 123-4567", name: " Ann " };
+
+  it("given a phone typed as (555) 123-4567, when the invite body is parsed, then the phone is E.164 and the name is trimmed", () => {
+    expect(createInvite.body.parse(invite)).toEqual({
+      businessId: body.id,
+      phone: "+15551234567",
+      name: "Ann",
+    });
+  });
+
+  it("given a phone that is not a phone, or a percent above 100, when the invite body is parsed, then it fails", () => {
+    expect(createInvite.body.safeParse({ ...invite, phone: "12" }).success).toBe(false);
+    expect(createInvite.body.safeParse({ ...invite, techPercent: 101 }).success).toBe(false);
+    expect(createInvite.body.safeParse({ ...invite, techPercent: 35.5 }).success).toBe(false);
+  });
+
+  it("given a token too short to be one of ours, when the join body is parsed, then it fails", () => {
+    expect(joinInvite.body.safeParse({ token: "abc" }).success).toBe(false);
+    expect(joinInvite.body.safeParse({ token: "a".repeat(43) }).success).toBe(true);
   });
 });

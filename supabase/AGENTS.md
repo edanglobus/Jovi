@@ -9,6 +9,8 @@
   `apt-get install postgresql-16-pgtap libtap-parser-sourcehandler-pgtap-perl`, start Postgres,
   `createuser -s $USER` as the postgres user
 - With Docker you can also use `supabase start` then `supabase test db`
+- Look at the local DB: `pnpm db:admin` (pgAdmin on :5050) or Studio on :54323. See
+  `pgadmin/README.md`, also for why there is no pgAdmin in the cloud
 - RLS helpers live in schema `platform`: `current_user_id()`, `my_business_ids()` (the caller's
   active memberships, read live) and `can(business_id, key)` (the caller's role in that business
   holds the action), plus the `set_updated_at()` trigger. Token claims never decide RLS (ADR 0010)
@@ -18,7 +20,9 @@
 - The app only reads (`authenticated` gets `select`); `anon` gets nothing
 - The API writes as role `jovi_api` (ADR 0014): it sets `request.jwt.claims` to the caller in each
   transaction and runs `security definer` functions granted only to `jovi_api` (B07:
-  `identity.create_business`, `jobs.load_trade_pack`). Tests act as it with
+  `identity.create_business`, `jobs.load_trade_pack`; B08: `identity.create_invite`,
+  `identity.join_invite`). A table only the API reads (`identity.invites`) gets RLS and no grant
+  to `authenticated`. Tests act as it with
   `set_config('request.jwt.claims', ...)` + `set local role jovi_api`, and grant it usage on
   `extensions` so pgTAP still resolves
 - A new business table needs fixture rows of business A and B in `tests/business_isolation.sql`;

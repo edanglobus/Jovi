@@ -1,0 +1,25 @@
+# Config and environments
+
+Edan's rule: every environment is set through environment variables, easy to run when deployed,
+following industry practice ([12-factor config](https://12factor.net/config)).
+
+- **One build, many environments.** The same API image and app build run in dev, staging and prod
+  (ADR 0009). Nothing environment-specific is baked in; only env vars change
+- **Same names everywhere.** A variable has one name in local `.env`, CI, Cloud Run and EAS.
+  `APP_ENV` says which environment it is (`local`, `dev`, `staging`, `prod`); `NODE_ENV` is only
+  the Node build mode. Code branches on config values, never on the environment name
+- **Typed and checked at startup.** One zod schema per app reads env once and fails fast with a
+  clear message. API: `apps/api/src/platform/config.ts`. App: `apps/mobile/src/config.ts`, reading
+  only `EXPO_PUBLIC_*`. Nothing else reads `process.env`
+- **Safe defaults.** Missing optional values turn a feature off (deny by default), never on.
+  Fakes (`SMS_PROVIDER=fake`) are the default outside deployed environments
+- **`.env.example` is the list.** Every variable the schemas know is in `.env.example` with a
+  short comment and a safe local value or empty. A test fails when the schema and the file
+  disagree. Never commit `.env`
+- **Secrets only in stores** (see `security/secrets.md`): Secret Manager mounted by Cloud Run
+  (`secret_env` in Terraform), EAS secrets for builds, GitHub environment secrets for CI.
+  `EXPO_PUBLIC_*` values ship inside the app, so they are never secret
+- **Infra owns deployed values.** Cloud Run `env` and `secret_env` are set in Terraform per
+  environment, not by hand in the console. A new variable = schema + `.env.example` + Terraform in
+  the same PR
+- **Log the config shape, not values**: at startup log `APP_ENV` and which features are on

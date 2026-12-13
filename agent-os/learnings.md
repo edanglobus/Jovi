@@ -6,6 +6,10 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-13 [db] Hashes and other bytes: send hex text and `decode($n, 'hex')` in the SQL, so the
+  `postgres` driver's Buffer mapping never matters (B08 invite token hash)
+- 2026-12-13 [agents] Setting a backlog row to `in progress` widens the Status column, and Biome then
+  re-aligns the whole table (a 60-line diff). Expected: say so in the PR; it shrinks again at `done`
 - 2026-12-13 [api] `pnpm contract` writes `openapi.yaml` unformatted; a long `summary` then fails
   `pnpm lint`. Run `pnpm format` after `pnpm contract`
 - 2026-12-13 [db] The `postgres` driver sends a JS string bound to a `$n::jsonb` param as one JSON
@@ -71,6 +75,9 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-12 [infra] registry.terraform.io may be blocked in sandboxes. Lock all platforms with
   `terraform providers lock -fs-mirror=<dir> -platform=linux_amd64 -platform=darwin_arm64 -platform=darwin_amd64`
   from zips checked against the release SHA256SUMS
+- 2026-12-12 [docker] pgAdmin listens on IPv6 `::` by default and crash-loops where Docker has no
+  IPv6 (our sandbox). `PGADMIN_LISTEN_ADDRESS: 0.0.0.0` fixes it. libpq ignores a passfile others
+  can read, so compose writes it at start with mode 600
 - 2026-12-12 [tooling] lefthook globs don't match root files unless `glob_matcher: doublestar` is set
 - 2026-12-12 [tooling] dependency-cruiser: `exclude: "dist"` silently hid every npm package (their code is in `dist/`), so rules about npm imports never fired. Anchor excludes to our own folders.
 - 2026-12-12 [design] Figma MCP exports add 40 px (1x) padding around a section. `scripts/design-export.py` relies on it.
@@ -96,3 +103,6 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-13 [design] `scripts/design-export.py` has no automated test: the repo has no Python test
   runner and CI does not run the script (it needs real Figma exports and Pillow). Check its paths by
   hand with a small fixture (xml + old manifest + one PNG) when you change it; a test is a separate chore
+- 2026-12-13 [ci] claude-code-action skips (green check, no comment) when `claude-review.yml` differs
+  from `main`. Any change to that workflow turns AI review off until it is promoted to `main`.
+  Adding a label right after opening a PR cancels its review run (`labeled` trigger): rerun it

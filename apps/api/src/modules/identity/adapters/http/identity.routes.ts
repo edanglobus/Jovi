@@ -4,8 +4,9 @@ import type { Hono } from "hono";
 import { conflict, validationFailed } from "../../../../platform/errors";
 import { type AppEnv, mountRoute } from "../../../../platform/http";
 import type { CreateBusinessError, createBusiness } from "../../application/create-business";
+import { type InviteRouteDeps, mountInviteRoutes } from "./invites.routes";
 
-export interface IdentityRouteDeps {
+export interface IdentityRouteDeps extends InviteRouteDeps {
   createBusiness: ReturnType<typeof createBusiness>;
 }
 
@@ -25,4 +26,6 @@ export function mountIdentityRoutes(app: Hono<AppEnv>, deps: IdentityRouteDeps) 
     }
     throw conflict(result.error, messages[result.error]);
   });
+
+  mountInviteRoutes(app, deps);
 }
