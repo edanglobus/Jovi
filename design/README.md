@@ -57,4 +57,5 @@ sync skips them and keeps their last entry (no `Approved:` date). The gate cover
 screens. The Components page (design system) is exported on every sync, since components are
 reviewed through the screens that use them.
 
-Approved Figma sections win over anything in this folder.
+Approved Figma sections win over anything in this folder. On purpose, this folder holds the last
+approved version: Figma edits that are not approved yet are not here, and agents build from here.

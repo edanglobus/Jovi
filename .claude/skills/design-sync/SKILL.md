@@ -14,7 +14,8 @@ sections, never one call per screen.
 
 1. `create_session`, then `get_metadata` for each page you need (App `15:158`, Web `0:1`,
    Components `10:196`). Save the XML text as `app.xml`, `web.xml`, `comp.xml` in a temp folder
-2. For each changed **approved** section (name ends with `· approved YYYY-MM-DD`):
+2. Read the section names in the metadata first. Only for changed **approved** sections (name ends
+   with `· approved YYYY-MM-DD`):
    `download_assets` with `defaultScale: 2`, save as `sec-<node id with _>.png`
    (e.g. `sec-40_305.png`). Exports have 40 px (1x) padding; the script knows it
 3. Components page: `get_screenshot` of the page at full size, save as `comp-1x.png`

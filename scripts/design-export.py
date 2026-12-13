@@ -34,7 +34,7 @@ for kind,xmlf in [('app','app.xml'),('web','web.xml')]:
         m=APPROVED.search(sname)
         if not m:  # only sections the product owner approved in Figma are synced
             if sec.attrib['id'] in OLD:
-                manifest['groups'].append(OLD[sec.attrib['id']])
+                manifest['groups'].append({**OLD[sec.attrib['id']],'stale':True})
                 print(f"STALE, kept last sync (not approved now): {sname}")
             else:
                 print(f"skip (not approved): {sname}")
@@ -78,6 +78,9 @@ for kind,xmlf in [('app','app.xml'),('web','web.xml')]:
             md.append(f"| [{s['id']} {s['title']}]({os.path.basename(s['image'])}) | {s['notes'].replace('|','/')} | {s['size'][0]}x{s['size'][1]} | [node {s['nodeId']}]({s['figma']}) |")
         md.append("\nImages are 2x exports of the frames. For exact values (spacing, tokens, text) read the\nnode with the Figma MCP (`get_design_context`) before building.\n")
         open(f"{REPO}/{folder}/README.md",'w').write('\n'.join(l for l in md if l is not None))
+seen={g['sectionNodeId'] for g in manifest['groups']}
+for sid,g in OLD.items():
+    if sid not in seen: print(f"WARNING: section {g['id']} {g['title']} ({sid}) is gone from Figma; its folder {g['folder']} is left as is")
 # components: crop sections from 1x page
 x=open('comp.xml').read(); root=ET.fromstring(x[x.find('<'):x.rfind('>')+1])
 page=Image.open('comp-1x.png'); comps=[]
