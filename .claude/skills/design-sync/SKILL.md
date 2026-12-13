@@ -21,7 +21,9 @@ sections, never one call per screen.
    knows it
 3. Components page: `get_screenshot` of the page at full size, save as `comp-1x.png`
 4. `python3 scripts/design-export.py <temp folder> design` (needs Pillow). It crops every frame
-   named `N.M · Title`, reads the `Label N.M` notes, and rewrites READMEs and `manifest.json`
+   named `N.M · Title`, reads the `Label N.M` notes, and rewrites READMEs and `manifest.json`. Sections without
+   the approved marker are skipped and keep their last synced entry; the marker is not part of
+   folder names or titles
 5. Look at two or three crops to check nothing is cut. Commit as `docs(design): sync figma <date>`
 6. If a section or frame was renamed or added, update the feature table in `design/README.md`
 7. Figma variables changed (colors, radius, effects, text styles)? Open a separate code PR that

@@ -19,14 +19,24 @@ FEATURES={ # section number -> spec features
  '01':'F1','02':'F2, F3, F17','03':'F4, F6','04':'F7, F2','05':'F5','06':'F11','07':'F9 (Ask Jovi is V1)',
  '08':'F10','09':'F15, F17, F18','10':'F12','11':'F14 (V1)','12':'F18, spec 8.5 Trade Packs',
  'W1':'F7, F9','W2':'F11','W3':'F1, F10','W4':'F5','W5':'F9, F12','W6':'F8','W7':'F18, spec 8.6','W8':'F12 import (V1)','W9':'later version','W10':'F14 (V1)'}
+APPROVED=re.compile(r'\s*·\s*approved (\d{4}-\d{2}-\d{2})$')
+OLD={}
+if os.path.exists(f"{REPO}/manifest.json"):
+    OLD={g['sectionNodeId']:g for g in json.load(open(f"{REPO}/manifest.json")).get('groups',[])}
 def texts(node): return [t.attrib['name'] for t in node.iter('text')]
 manifest={'figmaFile':f'https://www.figma.com/design/{FILE}','exportedAt':__import__('datetime').date.today().isoformat(),'scale':2,'groups':[]}
 for kind,xmlf in [('app','app.xml'),('web','web.xml')]:
     x=open(xmlf).read(); root=ET.fromstring(x[x.find('<'):x.rfind('>')+1])
     for sec in root:
         if sec.tag!='section': continue
-        sname=sec.attrib['name']; num=sname.split(' · ')[0].strip()
+        sname=sec.attrib['name']
         if 'Start here' in sname: continue
+        m=APPROVED.search(sname)
+        if not m:  # only sections the product owner approved in Figma are synced
+            print(f"skip (not approved): {sname}")
+            if sec.attrib['id'] in OLD: manifest['groups'].append(OLD[sec.attrib['id']])
+            continue
+        sname=APPROVED.sub('',sname); num=sname.split(' · ')[0].strip()
         title=sname.split(' · ',1)[1]
         folder=f"{kind}/{num.lower()}-{slug(title)}"
         im=Image.open(f"sec-{sec.attrib['id'].replace(':','_')}.png")
@@ -50,7 +60,7 @@ for kind,xmlf in [('app','app.xml'),('web','web.xml')]:
             desc=[t for t in lt if t not in (code,)][1:] if lt else []
             screens.append({'id':code,'title':stitle,'nodeId':a['id'],'figma':link(a['id']),'image':f"{folder}/{fn}",
                             'size':[int(fw),int(fh)],'notes':' '.join(desc)})
-        g={'kind':kind,'id':num,'title':title,'folder':folder,'features':FEATURES.get(num,''),
+        g={'kind':kind,'id':num,'title':title,'approved':m.group(1),'folder':folder,'features':FEATURES.get(num,''),
            'sectionNodeId':sec.attrib['id'],'figma':link(sec.attrib['id']),'summary':intro[1] if len(intro)>1 else '','screens':screens}
         manifest['groups'].append(g)
         md=[f"# {num} {title}\n",f"Spec: {g['features']} in `agent-os/product/reference/product-spec.md`.  ",
