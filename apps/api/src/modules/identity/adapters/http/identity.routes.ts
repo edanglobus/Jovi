@@ -5,8 +5,9 @@ import { conflict, validationFailed } from "../../../../platform/errors";
 import { type AppEnv, mountRoute } from "../../../../platform/http";
 import type { CreateBusinessError, createBusiness } from "../../application/create-business";
 import { type InviteRouteDeps, mountInviteRoutes } from "./invites.routes";
+import { type MemberRouteDeps, mountMemberRoutes } from "./members.routes";
 
-export interface IdentityRouteDeps extends InviteRouteDeps {
+export interface IdentityRouteDeps extends InviteRouteDeps, MemberRouteDeps {
   createBusiness: ReturnType<typeof createBusiness>;
 }
 
@@ -28,4 +29,5 @@ export function mountIdentityRoutes(app: Hono<AppEnv>, deps: IdentityRouteDeps) 
   });
 
   mountInviteRoutes(app, deps);
+  mountMemberRoutes(app, deps);
 }
