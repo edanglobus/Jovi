@@ -1,6 +1,11 @@
 // Jobs routes and shapes. Job types belong to the jobs module (architecture.md).
+// Create job spec: agent-os/specs/2026-12-13-2230-create-job
 import { z } from "zod";
+import { centsSchema } from "../money";
+import { phoneSchema } from "../phone";
 import { fieldDefinitionSchema } from "../trade-packs";
+import { customerSchema } from "./customers";
+import { defineRoute } from "./route";
 
 export const jobTypeSchema = z.object({
   id: z.uuid(),
@@ -14,3 +19,86 @@ export const jobTypeSchema = z.object({
 });
 
 export type JobType = z.infer<typeof jobTypeSchema>;
+
+/** Glossary statuses, in order. A job starts as new. */
+export const jobStatuses = [
+  "new",
+  "offered",
+  "accepted",
+  "on_the_way",
+  "arrived",
+  "done",
+  "canceled",
+] as const;
+export type JobStatus = (typeof jobStatuses)[number];
+
+export const leadSources = ["google", "yelp", "repeat", "referral", "other"] as const;
+export type LeadSource = (typeof leadSources)[number];
+
+/** A custom field value: text, number or yes/no, as the job type's field says. */
+export const customFieldValueSchema = z.union([z.string().max(200), z.number(), z.boolean()]);
+export const customFieldsSchema = z.record(z.string(), customFieldValueSchema);
+export type CustomFields = z.infer<typeof customFieldsSchema>;
+
+export const jobSchema = z.object({
+  id: z.uuid(),
+  businessId: z.uuid(),
+  customerId: z.uuid(),
+  jobTypeId: z.uuid(),
+  status: z.enum(jobStatuses),
+  address: z.string(),
+  scheduledAt: z.iso.datetime().nullable().describe("UTC; null = now"),
+  urgent: z.boolean(),
+  quotedPriceCents: z.int().nullable(),
+  leadSource: z.enum(leadSources).nullable(),
+  notes: z.string().nullable(),
+  customFields: customFieldsSchema,
+  createdAt: z.iso.datetime(),
+});
+
+export type Job = z.infer<typeof jobSchema>;
+
+export const createJob = defineRoute({
+  id: "createJob",
+  method: "post",
+  path: "/v1/jobs",
+  tag: "jobs",
+  summary:
+    "Create a job (status new) and save its customer by phone. Sending the same id again answers the saved job",
+  access: "job.create",
+  body: z.object({
+    id: z.uuid().describe("Made on the device (UUIDv7), so a retry is safe"),
+    businessId: z.uuid(),
+    phone: phoneSchema.describe("Typed any way; saved as E.164"),
+    customerName: z.string().trim().min(1).max(80).optional(),
+    address: z.string().trim().min(1).max(300),
+    jobTypeId: z.uuid(),
+    scheduledAt: z.iso.datetime().optional().describe("UTC; leave out for now"),
+    urgent: z.boolean().default(false),
+    quotedPriceCents: centsSchema.optional(),
+    leadSource: z.enum(leadSources).optional(),
+    notes: z.string().trim().min(1).max(1000).optional(),
+    customFields: customFieldsSchema.default({}).describe("Keys from the job type's fields"),
+    allowOpenJob: z
+      .boolean()
+      .default(false)
+      .describe("Send true after the owner saw the open job warning"),
+  }),
+  response: { status: 201, schema: z.object({ job: jobSchema, customer: customerSchema }) },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "A field is missing or wrong, a custom field breaks its job type (path customFields.<key>), or the job type is not in the business (path jobTypeId)",
+    },
+    { status: 404, code: "not_found", when: "The caller is not in the business" },
+    {
+      status: 409,
+      code: "open_job_exists",
+      when: "The phone has an open job and allowOpenJob is not true. details lists each open job (path openJobIds, message = job id)",
+    },
+    { status: 409, code: "job_id_taken", when: "Another business's job has this id" },
+  ],
+});
+
+export const jobRoutes = [createJob] as const;
