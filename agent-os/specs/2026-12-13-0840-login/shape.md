@@ -45,8 +45,9 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
 - Known trade-off 2: an attacker who also burns the 5 codes per hour can keep someone out for up
   to an hour. A code sent before the cap still works until it expires, and the global cap alert
   lets us step in. A forgot-password reset needs an SMS code too, so it waits the same hour;
-  accepted for the pilot (the owner can also ask Edan to clear
-  the limit: a manual delete of that phone's rows in Supabase Studio, no feature in V0)
+  accepted for the pilot. The owner can also ask Edan to clear the limit: Edan alone deletes
+  that phone's rows in Supabase Studio and adds a line to `infra/README.md` (date, reason);
+  no feature in V0
 - Both trade-offs are accepted for the V0 pilot (one business). Edan re-confirms them before a
   second business joins (gate in `roadmap.md`, V1)
 - Forgot password: SMS code to the phone on the account, then a new password. A reset ends all
@@ -82,7 +83,12 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   refresh tokens and writes an audit row with no values (ADR 0011)
 - Lockout counters live in a global `identity.login_attempts` table (no `business_id`, no RLS
   read for anyone, only the API's DB user), keyed by an HMAC of the typed name and of the IP
-  with a server secret (in secrets, never in code). Logs use the same HMAC, never raw values
+  with a server secret (in secrets, never in code). Logs use the same HMAC, never raw values.
+  The typed name is trimmed and lowercased before the HMAC, like stored names. Rows older than
+  the longest window (1 hour) are deleted by a scheduled job, so random names cannot pile up
+- Passwords use Argon2id with at least OWASP's current minimum (19 MiB memory, 2 passes);
+  never lowered. The leaked check sends only the first 5 characters of the SHA-1 hash
+- A forgot-password SMS code is only good for setting a new password, never as a login
 - Usernames live on the person (`identity.users`), not a business, so that row has no
   `business_id`: an allowed exception. RLS lets a person read only their own row
 - Adding or changing a password, email or username needs a fresh SMS code, so a stolen session

@@ -44,6 +44,12 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given wrong passwords for one typed name from 5 different IPs, when the 6th comes within 15 minutes, then it is refused
 - [ ] Given a username login, when the API answers, then the answer never holds the user's email or phone
 - [ ] Given a lockout, when its stored row and the logs are read, then they hold an HMAC (server secret) of the typed name and IP, not the raw values
+- [ ] Given wrong tries typed as "Sam", "sam" and " sam ", when they are counted, then they share one counter
+- [ ] Given lockout rows older than 1 hour, when the cleanup job runs, then they are deleted
+- [ ] Given a saved password, when its hash is read, then it is Argon2id with at least 19 MiB memory and 2 passes
+- [ ] Given a leaked-password check, when the port is called, then it gets only the first 5 characters of the SHA-1 hash
+- [ ] Given a forgot-password SMS code, when it is used to log in, then it is refused
+- [ ] Given a locked name, an unknown name and a wrong password, when each login answers, then the status, body and message are the same
 - [ ] Given a person with a password, when they log in with their email and password, then they are logged in
 - [ ] Given a person with a username, when they log in with the username and password, then they are logged in as the same user
 - [ ] Given a wrong password or an unknown username, when they log in, then they see the same neutral message
