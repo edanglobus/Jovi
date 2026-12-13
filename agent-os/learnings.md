@@ -6,6 +6,8 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-13 [api] `pnpm contract` writes `openapi.yaml` unformatted; a long `summary` then fails
+  `pnpm lint`. Run `pnpm format` after `pnpm contract`
 - 2026-12-13 [db] The `postgres` driver sends a JS string bound to a `$n::jsonb` param as one JSON
   string ("cannot extract elements from a scalar"). Cast `$n::text::jsonb`. Fakes can't catch it:
   smoke a new SQL call once against a local Postgres
