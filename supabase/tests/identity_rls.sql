@@ -1,7 +1,8 @@
--- B03 acceptance: Permissions (business isolation). Spec: agent-os/specs/2026-12-12-1540-db-baseline
+-- B03 and B34 acceptance: Permissions (business isolation). Specs: agent-os/specs/2026-12-12-1540-db-baseline,
+-- agent-os/specs/2026-12-13-1135-many-businesses
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(23);
+select plan(27);
 
 -- Fixtures, written as the database owner. Business A: owner Olive, techs Ann and Al.
 -- Business B: owner Bob, tech Ben.
@@ -96,17 +97,74 @@ select is((select count(*)::int from identity.memberships where user_id = '00000
   + (select count(*)::int from identity.users where id = '00000000-0000-0000-0000-0000000000a3'), 0,
   'Given a soft-deleted membership, when the owner reads memberships and users, then that membership and its user are hidden');
 
--- A signed-in token with no business claim.
+-- Many businesses (B34): Olive owns A and is also a tech in C. Cal is a tech only in C.
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true);
+insert into auth.users (id, phone) values ('00000000-0000-0000-0000-0000000000c1', '+15550000031');
+insert into identity.users (id, phone, name) values ('00000000-0000-0000-0000-0000000000c1', '+15550000031', 'Cal');
+insert into identity.businesses (id, name, phone, time_zone) values
+  ('00000000-0000-0000-0000-00000000000c', 'C Locks', '+15553330000', 'America/Denver');
+insert into identity.roles (id, business_id, key, name) values
+  ('00000000-0000-0000-0000-0000000000ce', '00000000-0000-0000-0000-00000000000c', 'technician', 'Tech');
+insert into identity.role_permissions (business_id, role_id, permission_key) values
+  ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-0000000000ce', 'job.accept');
+insert into identity.memberships (business_id, user_id, role_id, tech_percent) values
+  ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-0000000000a0', '00000000-0000-0000-0000-0000000000ce', 35),
+  ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000ce', 35);
+
+-- Olive's token claims only business A (an old token): rows come from memberships, not claims.
+select set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-0000000000a0","business_id":"00000000-0000-0000-0000-00000000000a","permissions":["team.manage"]}',
+  true);
+set local role authenticated;
+
+select is(
+  (select jsonb_build_object(
+     'businesses', (select jsonb_agg(id order by id) from identity.businesses),
+     'roles', (select jsonb_agg(distinct business_id order by business_id) from identity.roles),
+     'role_permissions', (select jsonb_agg(distinct business_id order by business_id) from identity.role_permissions))),
+  jsonb_build_object(
+     'businesses', '["00000000-0000-0000-0000-00000000000a","00000000-0000-0000-0000-00000000000c"]'::jsonb,
+     'roles', '["00000000-0000-0000-0000-00000000000a","00000000-0000-0000-0000-00000000000c"]'::jsonb,
+     'role_permissions', '["00000000-0000-0000-0000-00000000000a","00000000-0000-0000-0000-00000000000c"]'::jsonb),
+  'Given a person in businesses A and C, when they read businesses, roles and role_permissions, then they get rows of A and C and none of B');
+select set_eq('select business_id, user_id from identity.memberships',
+  $$values ('00000000-0000-0000-0000-00000000000a'::uuid, '00000000-0000-0000-0000-0000000000a0'::uuid),
+           ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a1'),
+           ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a2'),
+           ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-0000000000a0')$$,
+  'Given a person who manages the team in A and is a tech in C, when they read memberships, then they get every membership of A and only their own in C');
+select set_eq('select id from identity.users',
+  array['00000000-0000-0000-0000-0000000000a0', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a2']::uuid[],
+  'Given a person who manages the team in A and is a tech in C, when they read users, then they get the users of A and not a user only in C');
+
+reset role;
+update identity.memberships set active = false
+ where business_id = '00000000-0000-0000-0000-00000000000c' and user_id = '00000000-0000-0000-0000-0000000000a0';
+set local role authenticated;
+select is(
+  (select jsonb_build_object(
+     'businesses', (select jsonb_agg(id order by id) from identity.businesses),
+     'memberships', (select jsonb_agg(distinct business_id order by business_id) from identity.memberships),
+     'roles', (select jsonb_agg(distinct business_id order by business_id) from identity.roles))),
+  jsonb_build_object(
+     'businesses', '["00000000-0000-0000-0000-00000000000a"]'::jsonb,
+     'memberships', '["00000000-0000-0000-0000-00000000000a"]'::jsonb,
+     'roles', '["00000000-0000-0000-0000-00000000000a"]'::jsonb),
+  'Given a person whose membership in C is disabled, when they read business tables, then rows of C are gone at once and rows of A stay');
+
+-- Rae: signed in, her only membership is removed. Her token still names business A.
+reset role;
+select set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-0000000000a3","business_id":"00000000-0000-0000-0000-00000000000a","permissions":["team.manage"],"businesses":{"00000000-0000-0000-0000-00000000000a":["team.manage"]}}',
+  true);
 set local role authenticated;
 
 select is((select count(*)::int from identity.businesses), 0,
-  'Given a token without a business_id claim, when it reads any identity table, then it gets no business rows (businesses)');
+  'Given a signed-in user with no active membership, when they read any identity table, then they get no business rows (businesses)');
 select is((select count(*)::int from identity.memberships), 0,
-  'Given a token without a business_id claim, when it reads any identity table, then it gets no business rows (memberships)');
+  'Given a signed-in user with no active membership, when they read any identity table, then they get no business rows (memberships)');
 select is((select count(*)::int from identity.roles) + (select count(*)::int from identity.role_permissions), 0,
-  'Given a token without a business_id claim, when it reads any identity table, then it gets no business rows (roles, role_permissions)');
+  'Given a signed-in user with no active membership, when they read any identity table, then they get no business rows (roles, role_permissions)');
 
 -- Not signed in.
 reset role;

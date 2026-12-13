@@ -3,11 +3,13 @@ import { createRemoteJWKSet, errors, type JWTVerifyGetKey, jwtVerify } from "jos
 import { z } from "zod";
 import { AppError } from "../errors";
 
-/** Who is calling. businessId is null when the token was issued without one (issue #19). */
+/**
+ * Who is calling: each business of an active membership, with the role's actions there (ADR 0010).
+ * Empty when the person is in no business. Checks use the business of the record, never a pick.
+ */
 export interface Caller {
   userId: string;
-  businessId: string | null;
-  permissions: PermissionKey[];
+  businesses: Readonly<Record<string, readonly PermissionKey[]>>;
 }
 
 /** Returns the caller, or throws 401 token_invalid (bad token) or 503 auth_unavailable (keys unreachable). */
@@ -30,9 +32,10 @@ function isBadToken(error: unknown) {
 const claimsSchema = z.object({
   sub: z.uuid(),
   role: z.literal("authenticated"),
-  business_id: z.uuid().optional(),
-  permissions: z.unknown().optional(),
+  businesses: z.unknown().optional(),
 });
+
+const businessIdSchema = z.uuid();
 
 /** Only known keys count. Anything else in the claim is dropped, never trusted. */
 function readPermissions(claim: unknown): PermissionKey[] {
@@ -41,6 +44,16 @@ function readPermissions(claim: unknown): PermissionKey[] {
     const parsed = permissionKeySchema.safeParse(key);
     return parsed.success ? [parsed.data] : [];
   });
+}
+
+/** Only business ids that are UUIDs count; a null-prototype map so no key reaches Object's. */
+function readBusinesses(claim: unknown): Record<string, PermissionKey[]> {
+  const businesses: Record<string, PermissionKey[]> = Object.create(null);
+  if (typeof claim !== "object" || claim === null || Array.isArray(claim)) return businesses;
+  for (const [id, keys] of Object.entries(claim)) {
+    if (businessIdSchema.safeParse(id).success) businesses[id] = readPermissions(keys);
+  }
+  return businesses;
 }
 
 /**
@@ -62,11 +75,7 @@ export function createSupabaseTokenVerifier(
         algorithms: ["ES256", "RS256"],
       });
       const claims = claimsSchema.parse(payload);
-      return {
-        userId: claims.sub,
-        businessId: claims.business_id ?? null,
-        permissions: readPermissions(claims.permissions),
-      };
+      return { userId: claims.sub, businesses: readBusinesses(claims.businesses) };
     } catch (error) {
       if (isBadToken(error)) throw tokenInvalid(error);
       throw new AppError({

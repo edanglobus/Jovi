@@ -17,7 +17,8 @@
     "structure": "node scripts/check-structure.mjs",
     "verify": "pnpm lint && pnpm structure && pnpm boundaries && pnpm typecheck && pnpm test && pnpm test:scripts",
     "verify:changed": "biome check --changed --no-errors-on-unmatched && pnpm test:scripts && pnpm structure && pnpm boundaries && TURBO_SCM_BASE=${TURBO_SCM_BASE:-origin/develop} turbo run typecheck test --affected",
-    "prepare": "lefthook install || true"
+    "prepare": "lefthook install || true",
+    "contract": "pnpm --filter @jovi/api contract"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

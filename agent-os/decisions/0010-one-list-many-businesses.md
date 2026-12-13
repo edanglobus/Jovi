@@ -30,3 +30,6 @@ person with two active memberships gets no business. Issue #19 asked how they pi
 The token can no longer carry a single `business_id` claim as the only key; B34 changes the
 token, RLS helpers and permission check. Until then the single-membership rule in B04 stays and
 keeps data safe. The pilot has one business, so nothing is blocked.
+
+Done in B34: RLS reads memberships live (`platform.my_business_ids()`, `platform.can()`), the
+token carries `businesses` (id -> keys) for the API, and `assertCan` checks the record's business.

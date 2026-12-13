@@ -1,4 +1,17 @@
 // Public API of @jovi/shared. Import from "@jovi/shared" only, never from deep paths.
+
+export { buildOpenApi } from "./contract/openapi";
+export {
+  contractProblems,
+  defineRoute,
+  type HttpMethod,
+  pageOf,
+  pageQuerySchema,
+  type RouteAccess,
+  type RouteContract,
+  type RouteError,
+} from "./contract/route";
+export { apiRoutes, getHealth } from "./contract/routes";
 export {
   type ApiError,
   apiErrorSchema,

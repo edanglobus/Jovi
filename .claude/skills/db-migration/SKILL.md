@@ -10,7 +10,8 @@ description: Use when adding or changing database tables, RLS policies, triggers
 2. Tables go in the module's schema. Required columns: `id uuid primary key default
    gen_random_uuid()`, `business_id uuid not null`, `created_at`, `updated_at`, `deleted_at`
 3. `alter table ... enable row level security` and policies keyed by
-   `(select platform.current_business_id())`, actions by `platform.has_permission(key)`.
+   `business_id = any ((select platform.my_business_ids())::uuid[])`, actions by
+   `platform.can(business_id, key)` (the row's business, ADR 0010).
    Techs: only their own rows where the spec says so. Grant `authenticated` only `select`.
    New schema: `alter default privileges in schema <s> revoke execute on functions from public`
 4. Add the audit trigger (`create trigger audit after insert or update or delete on <t> for each
