@@ -36,9 +36,17 @@ design/
 3. Build from `@jovi/ui` components with the same names as `components/README.md`
 4. Compare your screen to the PNG (Playwright screenshot of the web build, `new-screen` skill)
 
-Sample data is the Locksmith pack; the product is trade-neutral.
+Sample data is trade-neutral ("Bright Home Services", home services pack).
 
 ## Keeping it fresh
 
-Figma wins. After a design change, run the `design-sync` skill: it exports each changed section
-from Figma and rebuilds this folder with `scripts/design-export.py`. Never edit the PNGs by hand.
+Figma first, then the repo (Edan, 2026-12-13):
+
+1. Every new or changed screen is designed in Figma first. No HTML mockups as the source
+2. Edan approves it in Figma
+3. Only then run the `design-sync` skill: it exports each changed section from Figma and rebuilds
+   this folder with `scripts/design-export.py`. Sync `packages/ui/src/tokens.ts` in the same PR
+   when Figma variables changed
+4. Keep it updated: every later approved Figma change gets a new sync. Never edit the PNGs by hand
+
+Figma wins over anything in this folder.

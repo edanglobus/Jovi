@@ -6,6 +6,9 @@ description: Use to build an app screen from the Figma design - feature folder, 
 
 # New screen
 
+No Figma frame for the screen yet, or not approved by Edan? Stop: the design goes into Figma first
+(see `design/README.md`, "Figma first, then the repo").
+
 1. Open the screen's PNG and notes in `design/app/<NN-feature>/` or `design/web/` (see
    `design/README.md`). Then get exact values from its Figma node with the Figma MCP
    (`get_design_context`, node id in the README)

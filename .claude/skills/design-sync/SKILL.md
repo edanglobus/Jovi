@@ -6,6 +6,10 @@ description: Use when the Figma design changed, to re-export screens into design
 
 # Design sync
 
+Rule (Edan, 2026-12-13): every screen is designed in Figma first. Sync to `design/` only screens
+Edan approved in Figma, and sync again whenever an approved screen changes. Never build a screen
+from a mockup that is not in Figma.
+
 Figma file `Zn91RbDfi7swH1Nbhb93Hk`. The Figma seat has few MCP calls a month: export whole
 sections, never one call per screen.
 
@@ -19,3 +23,5 @@ sections, never one call per screen.
    named `N.M · Title`, reads the `Label N.M` notes, and rewrites READMEs and `manifest.json`
 5. Look at two or three crops to check nothing is cut. Commit as `docs(design): sync figma <date>`
 6. If a section or frame was renamed or added, update the feature table in `design/README.md`
+7. Figma variables changed (colors, radius, effects, text styles)? Update
+   `packages/ui/src/tokens.ts` with the Figma names in the same PR
