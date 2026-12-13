@@ -107,3 +107,6 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-13 [design] `scripts/design-export.py` has no automated test: the repo has no Python test
   runner and CI does not run the script (it needs real Figma exports and Pillow). Check its paths by
   hand with a small fixture (xml + old manifest + one PNG) when you change it; a test is a separate chore
+- 2026-12-13 [ci] claude-code-action skips (green check, no comment) when `claude-review.yml` differs
+  from `main`. Any change to that workflow turns AI review off until it is promoted to `main`.
+  Adding a label right after opening a PR cancels its review run (`labeled` trigger): rerun it

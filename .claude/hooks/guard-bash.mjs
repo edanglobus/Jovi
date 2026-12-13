@@ -58,5 +58,7 @@ for (const [text, pattern, reason] of rules) {
 }
 
 if (/git\s+(commit|push)\b/.test(bare) && PROTECTED.includes(branch)) {
-  block(`Blocked: you are on ${branch}. Branch from develop: git switch -c <type>/<short-name>`);
+  block(
+    `Blocked: you are on ${branch}. Branch from pre-develop: git switch -c <type>/<short-name>`,
+  );
 }

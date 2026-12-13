@@ -13,7 +13,7 @@ No code without a spec. No production code without a failing test.
 3. **Green, refactor**: smallest code that passes, then clean up
 4. **Verify**: `pnpm verify` (the Stop hook runs the changed part for you)
 5. **Retro**: run the `retro` skill. Update learnings, standards and docs you found wrong
-6. **PR**: branch `<type>/<name>` from `develop`, PR back into `develop`, Conventional Commit
+6. **PR**: branch `<type>/<name>` from `pre-develop`, PR back into `pre-develop`, Conventional Commit
    title, `Spec:` link, use the `ship-pr` skill. An AI review runs on every PR
 
 Full loop: `agent-os/README.md`. Tiny chores (`chore`, `ci`, `docs`, `deps`) may skip the spec.
