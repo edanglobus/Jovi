@@ -44,7 +44,7 @@ Figma first, then the repo (product owner rule, 2026-12-13):
 
 1. Every new or changed screen is designed in Figma first. No HTML mockups as the source
 2. The product owner approves it. Approval is shown in Figma by adding
-   `· approved YYYY-MM-DD` to the end of the section name (e.g. `0 · Log in · approved 2026-12-14`).
+   `· approved YYYY-MM-DD` to the end of the section name (e.g. `0 · Log in · approved 2026-12-01`).
    Whoever edits an approved section removes the marker first; the owner adds a new date to
    approve the change
 3. Only then run the `design-sync` skill: it exports each changed section from Figma and rebuilds
@@ -53,7 +53,8 @@ Figma first, then the repo (product owner rule, 2026-12-13):
 4. Keep it updated: every later approved Figma change gets a new sync. Never edit the PNGs by hand
 
 Sections synced before this rule have no marker yet. Until the product owner re-approves them, a
-sync skips them and keeps their last entry (no `Approved:` date). The gate covers app and web
+sync skips them and keeps their last entry (no `Approved:` date). Legacy groups (no `Approved:` date, not stale) may be
+built from; stale groups may not. The gate covers app and web
 screens. The Components page (design system) is exported on every sync, since components are
 reviewed through the screens that use them.
 
