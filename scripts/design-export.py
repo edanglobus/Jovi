@@ -52,7 +52,7 @@ for kind,xmlf in [('app','app.xml'),('web','web.xml')]:
             if sec.attrib['id'] in OLD:
                 if OLD[sec.attrib['id']].get('title')!=title: print(f"WARNING: renamed in Figma ({OLD[sec.attrib['id']].get('title')} -> {title}) but no {png}; download it to move the folder: {sname}")
                 prev=OLD[sec.attrib['id']].get('approved')
-                if prev!=m.group(1):  # first or new approval: only a fresh export may record the date
+                if prev!=m.group(1) or OLD[sec.attrib['id']].get('stale'):  # new approval or edited: needs a fresh export
                     print(f"WARNING: approved {m.group(1)} (last sync: {prev or 'no date'}) but no {png}; kept last sync, download it: {sname}")
                     manifest['groups'].append(OLD[sec.attrib['id']]); continue
                 manifest['groups'].append({k:v for k,v in OLD[sec.attrib['id']].items() if k!='stale'})
