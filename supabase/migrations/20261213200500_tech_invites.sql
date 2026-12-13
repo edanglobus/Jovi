@@ -80,6 +80,7 @@ begin
                                 invited_by)
   select create_invite.business, create_invite.invited_phone, btrim(create_invite.invited_name),
          coalesce(create_invite.percent, b.default_tech_percent), create_invite.token_hash,
+         -- 7 days: INVITE_DAYS in packages/shared/src/contract/identity.ts.
          now() + interval '7 days', auth.uid()
     from identity.businesses b where b.id = create_invite.business and b.deleted_at is null
   returning * into saved;
@@ -159,6 +160,12 @@ begin
     end if;
 
     update identity.invites i set used_by = caller, used_at = now() where i.id = invite.id;
+  elsif not exists (
+          select 1 from identity.memberships m
+           where m.business_id = invite.business_id and m.user_id = caller and m.active
+             and m.deleted_at is null) then
+    -- A retry answers the business only while the person is still in it.
+    return jsonb_build_object('outcome', 'not_found');
   end if;
 
   return jsonb_build_object('outcome', 'joined', 'business', jsonb_build_object(

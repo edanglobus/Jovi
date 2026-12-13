@@ -2,7 +2,7 @@
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(22);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro (default 40%), Ann is its tech,
 -- Bob owns Bob Locks. Tia and Ted are new to Jovi, Rex was in Key Pro and was removed, Nia has
@@ -156,6 +156,16 @@ select results_eq(
   $$values ('joined', '00000000-0000-0000-0000-00000000080a', 0::bigint)$$,
   'Given an invite the caller already used, when they join with it again, then the answer is the same business and nothing changes'
 );
+
+-- Tia is disabled; her old link no longer tells her about the business.
+update identity.memberships set active = false
+ where user_id = '00000000-0000-0000-0000-0000000008c1';
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000008c1');
+select is(identity.join_invite(pg_temp.hash('tia-1')) ->> 'outcome', 'not_found',
+  'Given a person who used an invite and was disabled since, when they join with it again, then the answer is not found');
+reset role;
+update identity.memberships set active = true
+ where user_id = '00000000-0000-0000-0000-0000000008c1';
 
 -- Bob takes Tia's used token.
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000008b0');
