@@ -1,6 +1,6 @@
 # Tasks: User phone = verified auth phone (B36)
 
-Status: in progress (PR #32)
+Status: done (PR #32)
 Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-13
 
 - [x] 1. Save spec documentation
