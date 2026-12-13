@@ -24,3 +24,9 @@ keeping `develop` under his control.
 
 Work keeps flowing while Edan is away, and he reviews in batches. `pre-develop` may hold
 unreviewed code, so nothing deploys from it. Promotion must not be squashed, or the branches drift.
+
+## Update 2026-12-13
+
+Edan moved to the Claude Max plan. Runs start every hour, build up to 2 items each, and keep up
+to 6 item PRs open when they don't touch the same module or files. An overlap guard in the
+`autopilot` skill keeps two runs from working on the same PR or taking the same backlog number.
