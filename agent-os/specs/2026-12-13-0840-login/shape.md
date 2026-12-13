@@ -23,7 +23,8 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   cannot set one through Supabase either
 - Username: 3 to 30 characters, letters, digits, "." and "_", saved lowercase so `Sam` and
   `sam` are one name. Unique among all users, deleted ones too: a removed person's name is never
-  given to someone else. When a person is erased, the readable name is removed and only an HMAC
+  given to someone else. A name a person changes away from is kept too, so nobody else can take it
+  and pass as them. When a person is erased, the readable name is removed and only an HMAC
   of it stays in a reserved-names list, so it is still never reused. That HMAC uses its own
   secret, separate from the lockout one and never rotated, kept in the cloud secret store
   with a copy in Edan's password manager
