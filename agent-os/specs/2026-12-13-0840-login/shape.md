@@ -65,16 +65,16 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   proves the invited number by SMS code; that is the account. A person already logged in gets the
   0.7 Join sheet in the app, with no login, only when the invited phone equals their verified auth
   phone (B36); Join adds a membership (ADR 0010)
-- Username login is a server-only path: the API finds the user and checks the password against
-  Supabase Auth by the user's phone (sign in with phone + password, server side). No admin API
-  and no service key on this path. The matched email or phone never goes back to the app, and
+- Username login is a server-only path: the API finds the user, then checks the password with
+  (a) a server-side Supabase sign-in by the user's phone + password, or (b) its own hash. No
+  admin API and no service key on this path. The matched email or phone never goes back to the app, and
   the typed name is never logged. The lookup runs as the API's own DB user through one
   `SECURITY DEFINER` function that returns only the user id for a username (no other columns).
   The API records each failure once, in one place: with (a) the hook counts known users and the
   API counts unknown names; with (b) the API counts all
-- One password per person: Supabase Auth keeps a single password hash on the user
-  (`auth.users`), not per identity, so phone + password and email + password check the same
-  hash. Setting or changing it (B37, fresh SMS code) updates that one hash; nothing to sync
+- One password per person, one hash, so email and username logins check the same one: (a) in
+  `auth.users` (Supabase keeps one per user, not per identity), (b) in `identity`, and
+  `auth.users` has none. Setting or changing it (fresh SMS code) updates that one hash
 - Setting or changing a password, email or username ends the person's other sessions and
   refresh tokens and writes an audit row with no values (ADR 0011)
 - Lockout counters live in a global `identity.login_attempts` table (no `business_id`, no RLS
