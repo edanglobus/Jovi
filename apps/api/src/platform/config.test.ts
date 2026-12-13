@@ -120,12 +120,15 @@ describe("one list, same names", () => {
 
   it("Given each Terraform environment file, when its secret env names are read (commented ones too), then each one is a name the API schema knows", () => {
     const envs = join(root, "infra/terraform/envs");
+    const names: string[] = [];
     for (const file of readdirSync(envs).filter((name) => name.endsWith(".tfvars"))) {
       const text = readFileSync(join(envs, file), "utf8");
       const block = text.match(/secret_env\s*=\s*\{([\s\S]*?)\}/)?.[1] ?? "";
-      const names = [...block.matchAll(/^[\s#]*([A-Z][A-Z0-9_]*)\s*=/gm)].map((m) => m[1]);
-      expect(names.filter((name) => !apiConfigKeys.includes(name as never))).toEqual([]);
+      for (const m of block.matchAll(/^[\s#]*([A-Z][A-Z0-9_]*)\s*=/gm)) names.push(m[1] as string);
     }
+    // At least one file names its secrets, so a broken pattern can't pass by finding none.
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.filter((name) => !apiConfigKeys.includes(name as never))).toEqual([]);
   });
 
   it("Given each Terraform environment file, when its environment is read, then it is an APP_ENV value", () => {

@@ -120,4 +120,5 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
   lists, so `job.create` alone must not read customers or other jobs (B10 security review)
 - 2026-12-13 [mobile] Expo loads `.env` files only from its own folder (`apps/mobile`), never the
   monorepo root, so root `EXPO_PUBLIC_*` values were silently ignored. The mobile scripts now run
-  the Expo CLI under `node --env-file-if-exists=../../.env` (B53 review)
+  the Expo CLI under `node --env-file-if-exists=../../.env` (B53 review). Root values then win over
+  `apps/mobile/.env`: Expo never overwrites a var that is already set. Needs Node 22.9+
