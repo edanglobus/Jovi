@@ -35,12 +35,12 @@ git:
     description: PR size, title, spec link, tests required, squash merge
 
 global:
-  constants-and-text:
-    description: Shared constants in @jovi/shared, UI text through i18n keys (en now, he later), RTL-ready layout, no magic values
-  config:
-    description: Env vars per 12-factor, typed zod config at startup, .env.example, same names in every environment
   coding-style:
     description: Small functions, no any, early return, pure rules, Biome formatting
+  config:
+    description: Env vars per 12-factor, typed zod config at startup, .env.example, same names in every environment
+  constants-and-text:
+    description: Shared constants in @jovi/shared, UI text through i18n keys (en now, he later), RTL-ready layout, no magic values
   comments:
     description: Short comments that say why, module headers, no dead code
   encapsulation:
