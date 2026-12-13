@@ -12,4 +12,6 @@ Sources: `reference/product-spec.md` (phone + SMS code login; invite techs by ph
 ## Out of scope
 
 - Finding a user by phone and the invite flow (B08)
+- Keeping `identity.users.phone` equal to the verified auth phone, clearing the auth phone on
+  remove, and a neutral invite answer that hides whether a phone has an account (B36)
 - Merging two accounts or moving a phone between people: a product call when it comes up

@@ -118,7 +118,7 @@ insert into identity.users (id, phone, name, deleted_at) values
 
 select throws_ok(
   $$insert into identity.users (id, phone, name) values ('00000000-0000-0000-0000-0000000000c2', '+15550000001', 'Copy')$$,
-  '23505', null,
+  '23505', 'duplicate key value violates unique constraint "users_phone_live"',
   'Given a live user with a phone, when another user is saved with the same phone, then the database rejects it'
 );
 select lives_ok(
@@ -127,7 +127,7 @@ select lives_ok(
 );
 select throws_ok(
   $$update identity.users set phone = '+15550000001' where id = '00000000-0000-0000-0000-0000000000b1'$$,
-  '23505', null,
+  '23505', 'duplicate key value violates unique constraint "users_phone_live"',
   'Given a live user with a phone, when a second user is changed to that phone, then the database rejects it'
 );
 

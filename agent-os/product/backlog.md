@@ -44,6 +44,7 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | B32 | Parts above job amount: split the loss by percent (change B01 domain, issue #6)                 | F4       | B01                | ready       |                                              |
 | B33 | Unique live phone on `identity.users` with a test, before invites find users by phone           | Security | B03                | in progress |                                              |
 | B34 | Many businesses per person: RLS and permissions by the record's business (ADR 0010)             | Security | B04                | ready       |                                              |
+| B36 | User phone = verified auth phone, remove clears auth phone, neutral invite answer (before B08)  | Security | B33                | ready       |                                              |
 
 Rules for editing this file:
 
