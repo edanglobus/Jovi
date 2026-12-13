@@ -15,7 +15,7 @@ B42 and B43 move the real checks into the API.
 - [ ] Given a wrong code, when it is sent, then the boxes show an error
 - [ ] Given a code sent less than 30 s ago, when the person looks at resend, then it shows the time left
 
-## SMS code limits (B42)
+## SMS code limits (B42, draft until B43)
 
 Pending B43: the auth spike confirms which side counts tries and sends, and rewrites any line
 below that the chosen side cannot meet before B42's red step starts.
