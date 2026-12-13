@@ -16,7 +16,7 @@ description: Use to commit and open a pull request - branch name, Conventional C
    - `Spec: agent-os/specs/<folder>` for `feat` and `fix` (CI checks it)
    - How you tested, screenshots for UI, and "Context updates" from the retro
 6. Watch CI. Fix failures with new commits, not force pushes
-7. The AI review workflow comments on the PR. Fix its `blocker:` items
+7. The AI review runs once. Fix its `blocker:` items, then add the `ai-review` label to re-review
 8. Never merge your own PR unless the person asked. Squash merge into develop
 
 Standards: @agent-os/standards/git/pull-requests.md
