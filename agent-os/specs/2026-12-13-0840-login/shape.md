@@ -28,7 +28,9 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
 - Wrong email, username or password gives one neutral message, so nobody learns which accounts
   exist. Rate limit per IP (30 wrong logins per 15 minutes) and per typed
   email or username (known or not); after 5 wrong tries that name waits 15 minutes with the same message. SMS code login still works during the wait, so an
-  attacker cannot lock the owner out. Known trade-off: anyone can block password login for a
+  attacker cannot easily lock the owner out. Known trade-off: an attacker who also burns the 5
+  codes per hour can keep someone out for up to an hour; a code already sent stays valid, and the
+  global cap alert lets us step in. Accepted for V0 (pilot of one business). Known trade-off: anyone can block password login for a
   known name for 15 minutes; the owner then logs in by SMS code. Accepted because every account
   has a verified phone
 - Forgot password: SMS code to the phone on the account, then a new password. A reset ends all
