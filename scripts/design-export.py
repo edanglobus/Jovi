@@ -52,7 +52,9 @@ for kind,xmlf in [('app','app.xml'),('web','web.xml')]:
                     t=open(rd).read(); t2=re.sub(r'^Approved: .*$',f"Approved: {g['approved']}",t,flags=re.M)
                     if t2==t: t2=re.sub(r'^(Figma section: .*?)[ \t]*$',lambda x: x.group(1)+f"  \nApproved: {g['approved']}",t,count=1,flags=re.M)
                     open(rd,'w').write(t2)
-            print(f"unchanged (no {png}), kept last sync: {sname}")
+                print(f"unchanged (no {png}), kept last sync: {sname}")
+            else:
+                print(f"WARNING: approved but no {png} and never synced, download it: {sname}")
             continue
         im=Image.open(png)
         kids=list(sec)
