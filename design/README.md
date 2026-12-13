@@ -53,10 +53,10 @@ Figma first, then the repo (product owner rule, 2026-12-13):
 4. Keep it updated: every later approved Figma change gets a new sync. Never edit the PNGs by hand
 
 Sections synced before this rule have no marker yet. Until the product owner re-approves them, a
-sync skips them and keeps their last entry (no `Approved:` date). Legacy groups (no `Approved:` date, not stale) may be
-built from; stale groups may not. The gate covers app and web
-screens. The Components page (design system) is exported on every sync, since components are
-reviewed through the screens that use them.
+sync skips them and keeps their last entry (no `Approved:` date). Legacy groups (no `Approved:`
+date, not stale) may be built from; stale groups may not. The gate covers app and web screens. The
+Components page (design system) is exported on every sync, since components are reviewed through
+the screens that use them.
 
 Approved Figma sections win over anything in this folder. On purpose, this folder holds the last
 approved version: Figma edits that are not approved yet are not here, and agents build from here.

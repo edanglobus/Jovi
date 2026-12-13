@@ -15,9 +15,6 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
   from zips checked against the release SHA256SUMS
 - 2026-12-12 [tooling] lefthook globs don't match root files unless `glob_matcher: doublestar` is set
 - 2026-12-12 [tooling] dependency-cruiser: `exclude: "dist"` silently hid every npm package (their code is in `dist/`), so rules about npm imports never fired. Anchor excludes to our own folders.
-- 2026-12-13 [design] `scripts/design-export.py` has no automated test: the repo has no Python test
-  runner and CI does not run the script (it needs real Figma exports and Pillow). Check its paths by
-  hand with a small fixture (xml + old manifest + one PNG) when you change it; a test is a separate chore
 - 2026-12-12 [design] Figma MCP exports add 40 px (1x) padding around a section. `scripts/design-export.py` relies on it.
 - 2026-12-12 [ui] Tokens are synced from Figma (colors, space, radius, text styles). Figma's
   get_variable_defs needs a section node id (e.g. 41:309), not the page id
@@ -31,3 +28,6 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-11 [tooling] Biome 2.6 renamed `linter.rules.recommended` to `preset`. Run
   `npx biome migrate --write` after a Biome upgrade
 - 2026-12-11 [tooling] Turbo sends telemetry. Set `TURBO_TELEMETRY_DISABLED=1` (CI does)
+- 2026-12-13 [design] `scripts/design-export.py` has no automated test: the repo has no Python test
+  runner and CI does not run the script (it needs real Figma exports and Pillow). Check its paths by
+  hand with a small fixture (xml + old manifest + one PNG) when you change it; a test is a separate chore

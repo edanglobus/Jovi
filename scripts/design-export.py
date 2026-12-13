@@ -50,7 +50,9 @@ for kind,xmlf in [('app','app.xml'),('web','web.xml')]:
         png=f"sec-{sec.attrib['id'].replace(':','_')}.png"
         if not os.path.exists(png):  # unchanged approved section: no new export, keep last sync
             if sec.attrib['id'] in OLD:
-                if OLD[sec.attrib['id']].get('title')!=title: print(f"WARNING: renamed in Figma ({OLD[sec.attrib['id']].get('title')} -> {title}) but no {png}; download it to move the folder: {sname}")
+                if OLD[sec.attrib['id']].get('title')!=title:
+                    print(f"WARNING: renamed in Figma ({OLD[sec.attrib['id']].get('title')} -> {title}) but no {png}; kept last sync, download it: {sname}")
+                    manifest['groups'].append(OLD[sec.attrib['id']]); continue
                 prev=OLD[sec.attrib['id']].get('approved')
                 if prev!=m.group(1) or OLD[sec.attrib['id']].get('stale'):  # new approval or edited: needs a fresh export
                     print(f"WARNING: approved {m.group(1)} (last sync: {prev or 'no date'}) but no {png}; kept last sync, download it: {sname}")
@@ -60,6 +62,8 @@ for kind,xmlf in [('app','app.xml'),('web','web.xml')]:
             else:
                 print(f"WARNING: approved but no {png} and never synced, download it: {sname}")
             continue
+        if sec.attrib['id'] in OLD and OLD[sec.attrib['id']]['folder']!=folder:
+            print(f"WARNING: renamed, now in design/{folder}; delete design/{OLD[sec.attrib['id']]['folder']} by hand")
         im=Image.open(png)
         kids=list(sec)
         intro=[c.attrib['name'] for c in kids if c.tag=='text']
