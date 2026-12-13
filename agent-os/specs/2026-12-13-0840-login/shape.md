@@ -24,7 +24,8 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
 - Username: 3 to 30 characters, letters, digits, "." and "_", saved lowercase so `Sam` and
   `sam` are one name. Unique among all users, deleted ones too: a removed person's name is never
   given to someone else. When a person is erased, the readable name is removed and only an HMAC
-  of it stays in a reserved-names list, so it is still never reused
+  of it stays in a reserved-names list, so it is still never reused. That HMAC uses its own
+  secret, separate from the lockout one and never rotated
   The "taken" check is rate limited (20 per person per minute), since it tells which usernames
   exist
 - Password: at least 10 characters, checked against leaked passwords. Supabase holds no
