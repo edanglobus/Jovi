@@ -7,7 +7,7 @@ apps/<app>/                 runnable apps only: api, mobile
 packages/<pkg>/src/         shared code, index.ts is the door
 supabase/                   migrations/, tests/, pgadmin/ (local viewer config)
 infra/terraform/            bootstrap/, stack/, modules/<name>/, envs/<env>.*
-design/                     Figma exports: app/<NN-feature>/, web/<wN-area>/, components/, manifest.json
+design/                     Figma exports: mobile/<section>/, web/<section>/, components/, workflow/, brand/, INDEX.md, manifest.json
 agent-os/                   product/, standards/, specs/, decisions/, learnings.md
 scripts/                    repo tooling (CI and hook scripts), db/ for the DB test harness
 .claude/  .github/          agent and CI config

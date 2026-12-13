@@ -4,6 +4,11 @@ Source: Figma file "Jovi" (https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk),
 2026-12-12. Figma wins over this file and over spec 6.5 for anything visual. Build screens with
 the `new-screen` skill, which reads the frame from Figma.
 
+> Newer (2026-12-13 sync): the file was restructured and grew (states, gap-review screens, web
+> for owner and dispatcher, customer pages). For current screens, tokens and open questions use
+> `design/INDEX.md`, `design/tokens.md` and `design/workflow/README.md`; where they differ from
+> this summary, they win.
+
 ## Direction (v3, chosen by Edan)
 
 AI-native and professional, like the Claude and ChatGPT apps, with iOS "Liquid Glass" touches:
