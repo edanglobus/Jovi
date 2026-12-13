@@ -4,6 +4,9 @@ Each line becomes one test with the same words. Tests are written before code.
 
 ## Phone and SMS code screens (B11)
 
+The US number check and the resend timer here are UI hints only; Supabase decides in B11, and
+B42 and B43 move the real checks into the API.
+
 - [ ] Given the app config flag `passwordLogin` is off (the default until B44), when 0.1 Welcome shows, then only "Continue with phone" is shown (the flag only hides the button; the API decides)
 - [ ] Given a valid US number, when the person asks for a code, then a 6-digit code is sent and the code screen opens
 - [ ] Given a number that is not a valid US number, when the person asks for a code, then 0.4 shows an inline error and no code is sent
@@ -23,7 +26,8 @@ below that the chosen side cannot meet before B42's red step starts.
 - [ ] Given 5 wrong tries, when another code is typed, then it is refused and a new code is needed
 - [ ] Given 5 codes sent to one number in the last hour, when a 6th is asked for, then it is refused
 - [ ] Given 20 codes asked from one IP in the last hour, when another is asked for, then it is refused
-- [ ] Given 500 codes sent today, when another is asked for, then it is refused and an alert is sent
+- [ ] Given 500 codes sent today, when another is asked for, then it is refused
+- [ ] Given the 500 daily cap is hit, when more codes are refused that day, then the alert port (fake in tests) is called once, not on every refused request
 - [ ] Given a trusted proxy count of 1 or 2, when a request has made-up leading `X-Forwarded-For` values, then the IP limit counts the value that many places from the end
 - [ ] Given `TRUSTED_PROXY_COUNT` is unset or not a whole number of 1 or more, when the API starts, then it refuses to start
 - [ ] Given `X-Forwarded-For` is missing or shorter than the proxy count, when the IP limit is counted, then the request counts under one shared unknown key
