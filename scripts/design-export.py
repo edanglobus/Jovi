@@ -55,7 +55,7 @@ for kind,xmlf in [('app','app.xml'),('web','web.xml')]:
                 if prev!=m.group(1) or OLD[sec.attrib['id']].get('stale'):  # new approval or edited: needs a fresh export
                     print(f"WARNING: approved {m.group(1)} (last sync: {prev or 'no date'}) but no {png}; kept last sync, download it: {sname}")
                     manifest['groups'].append(OLD[sec.attrib['id']]); continue
-                manifest['groups'].append({k:v for k,v in OLD[sec.attrib['id']].items() if k!='stale'})
+                manifest['groups'].append(OLD[sec.attrib['id']])
                 print(f"unchanged (no {png}), kept last sync: {sname}")
             else:
                 print(f"WARNING: approved but no {png} and never synced, download it: {sname}")
