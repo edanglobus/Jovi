@@ -11,7 +11,8 @@ create table customers.customers (
   phone text not null check (phone ~ '^\+[1-9][0-9]{6,14}$'),
   name text check (length(btrim(name)) between 1 and 80),
   last_address text check (length(btrim(last_address)) between 1 and 300),
-  -- Jobs saved for this customer; only save_for_job changes it, once per job (create job, B10).
+  -- Jobs saved for this customer; only save_for_job changes it. A retry must not count twice:
+  -- create job (B10) calls it once, in the transaction that inserts the job.
   job_count integer not null default 0 check (job_count >= 0),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -60,7 +61,7 @@ begin
   end if;
   insert into customers.customers as c (business_id, phone, name, last_address, job_count)
     values (save_for_job.business, save_for_job.customer_phone,
-            nullif(btrim(save_for_job.customer_name), ''), btrim(save_for_job.address), 1)
+            nullif(btrim(save_for_job.customer_name), ''), nullif(btrim(save_for_job.address), ''), 1)
     on conflict (business_id, phone) where deleted_at is null do update
       set name = coalesce(excluded.name, c.name),
           last_address = coalesce(excluded.last_address, c.last_address),

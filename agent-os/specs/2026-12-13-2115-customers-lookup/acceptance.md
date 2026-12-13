@@ -11,7 +11,7 @@ every table has `business_id` and RLS). Database lines become pgTAP in
 
 - [x] Given a new phone, when a job saves its customer, then a customer is saved with the phone, name and address, and a job count of 1
 - [x] Given an existing customer, when a job saves the same phone, then no second customer is added, the job count goes up by 1 and the last address is the new one
-- [x] Given an existing customer, when a job saves the phone with no address, then the last address stays
+- [x] Given an existing customer, when a job saves the phone with no or a blank address, then the last address stays
 - [x] Given an existing customer with a name, when a job saves the phone with no name, then the name stays
 - [x] Given a phone that is not E.164, when a customer is saved, then the database rejects it
 - [x] Given the same phone in two businesses, when each saves it, then each business has its own customer

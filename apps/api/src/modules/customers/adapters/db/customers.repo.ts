@@ -8,8 +8,8 @@ const findAnswer = z.discriminatedUnion("outcome", [
   z
     .object({
       outcome: z.literal("found"),
-      id: z.string(),
-      business_id: z.string(),
+      id: z.uuid(),
+      business_id: z.uuid(),
       phone: z.string(),
       name: z.string().nullable(),
       last_address: z.string().nullable(),

@@ -4,7 +4,7 @@
 -- with the caller's claims.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(15);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro, Ann is its tech, Bob owns Bob Locks.
 insert into auth.users (id, phone, phone_confirmed_at) values
@@ -88,6 +88,13 @@ select results_eq(
      where phone = '+15551234567' and business_id = '00000000-0000-0000-0000-00000000090a'$$,
   $$values ('9 Oak Ave, Austin', 3)$$,
   'Given an existing customer, when a job saves the phone with no address, then the last address stays'
+);
+select customers.save_for_job('00000000-0000-0000-0000-00000000090a', '+15551234567', null, '  ');
+select is(
+  (select last_address from customers.customers
+     where phone = '+15551234567' and business_id = '00000000-0000-0000-0000-00000000090a'),
+  '9 Oak Ave, Austin',
+  'Given an existing customer, when a job saves the phone with a blank address, then the last address stays'
 );
 -- Back to two jobs, so the lookup below reads the count the lines above built.
 update customers.customers set job_count = 2 where phone = '+15551234567';
