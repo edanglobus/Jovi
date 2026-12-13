@@ -6,6 +6,33 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-13 [db] `x = any ((select f()))` where `f()` returns `uuid[]` is read as a subquery set
+  ("operator does not exist: uuid = uuid[]"). Cast it: `any ((select f())::uuid[])`
+- 2026-12-13 [db] In a `language sql` function a parameter named like a column loses to the
+  column (`rp.permission_key = permission_key` is always true). Qualify it: `can.permission_key`
+- 2026-12-13 [auth] Tokens issued before B34 carry `business_id`, not `businesses`: those users get
+  403 `no_business` until the token refreshes (up to 1 h after deploy). Fails closed
+- 2026-12-13 [db] pgTAP tests share one transaction: in the red step a `throws_ok` insert that
+  wrongly succeeds keeps its row, so a later test reusing that id fails for another reason. Give
+  each test its own ids
+- 2026-12-13 [tooling] Pushing from a `git worktree` runs the pre-push hook with `GIT_DIR` set, so
+  `scripts/deploy-plan.test.mjs` (which runs git in a temp dir) wrote commits, config and
+  `core.bare = true` into the real repo. Push from the main checkout until the test clears `GIT_*`
+- 2026-12-13 [money] Negating a zero share gives `-0`, and `toEqual` tells `-0` from `0`. Write
+  `0 - x` for a signed cent amount (as `split.ts` does)
+- 2026-12-13 [db] A `language sql` set-returning helper is inlined into the caller's query, so the
+  caller's WHERE can run on rows the helper would have filtered out (a dynamic query hit
+  `auth.users`). Write catalog helpers that feed dynamic SQL in PL/pgSQL
+- 2026-12-13 [db] Isolation tests can pass for the wrong reason: `update t set c = c where c = $1`
+  applies the read policy, so it never shows a loose write policy; `has_table_privilege` misses
+  column grants (read and write); views, foreign tables and security definer functions skip RLS;
+  `null is distinct from null` is false. `business_isolation.sql` checks all of these
+- 2026-12-13 [db] A foreign key can hide a loose delete policy: the delete fails on the key and
+  looks safe. Write-leak tests run with `session_replication_role = replica` so only policies decide
+- 2026-12-12 [db] An audit trigger that stores whole rows in an append-only table keeps personal
+  data forever -> personal columns are logged as "changed" via `audit.columns` (ADR 0011)
+- 2026-12-13 [db] `now()` is fixed for a whole transaction, so in a pgTAP test an update keeps
+  `updated_at` unchanged. Don't expect it in a changed-columns list
 - 2026-12-12 [auth] jose throws the plain `JOSEError` (not a subclass) when the JWKS endpoint
   answers non-200 or non-JSON. Treat that class, `JWKSTimeout` and `JWKSInvalid` as an outage
   (503), never as a bad token, or a Supabase blip signs everyone out

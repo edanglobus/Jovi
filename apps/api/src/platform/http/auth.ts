@@ -1,6 +1,6 @@
 import type { PermissionKey } from "@jovi/shared";
 import type { MiddlewareHandler } from "hono";
-import { AppError, forbidden } from "../errors";
+import { AppError, forbidden, notFound } from "../errors";
 import type { AppEnv } from "./context";
 import type { Caller, TokenVerifier } from "./token";
 
@@ -18,20 +18,39 @@ export function auth(verify: TokenVerifier): MiddlewareHandler<AppEnv> {
   };
 }
 
-/** Throws unless the caller holds the action (8.6: deny by default). */
+const noBusiness = () => forbidden("no_business", "Join a business first");
+const permissionDenied = () => forbidden("permission_denied", "You can't do this");
+
+/**
+ * Route gate: the caller holds the action in at least one of their businesses (8.6: deny by
+ * default). Handlers then call assertCan with the business of the record they touch.
+ */
 export function checkPermission(caller: Caller | undefined, key: PermissionKey): Caller {
   if (!caller) throw notSignedIn();
-  if (!caller.businessId) throw forbidden("no_business", "Pick a business first");
-  if (!caller.permissions.includes(key)) {
-    throw forbidden("permission_denied", "You can't do this");
-  }
+  const permissionLists = Object.values(caller.businesses);
+  if (permissionLists.length === 0) throw noBusiness();
+  if (!permissionLists.some((keys) => keys.includes(key))) throw permissionDenied();
   return caller;
 }
 
-/** Lets the route run only for callers whose token holds the action. */
+/** The same gate as middleware, for routes outside mountRoute (tests). */
 export function requirePermission(key: PermissionKey): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     checkPermission(c.get("caller"), key);
     await next();
   };
+}
+
+/**
+ * Checks the action in the business that owns the record, or the business_id of a create body
+ * (ADR 0010). Not a member: 404, so a record of another business is never confirmed to exist.
+ * A member without the action: 403.
+ */
+export function assertCan(caller: Caller, businessId: string, key: PermissionKey): void {
+  const ids = Object.keys(caller.businesses);
+  if (ids.length === 0) throw noBusiness();
+  if (!Object.hasOwn(caller.businesses, businessId)) {
+    throw notFound("not_found", "Not found");
+  }
+  if (!caller.businesses[businessId]?.includes(key)) throw permissionDenied();
 }

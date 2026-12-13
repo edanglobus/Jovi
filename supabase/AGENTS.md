@@ -9,12 +9,17 @@
   `apt-get install postgresql-16-pgtap libtap-parser-sourcehandler-pgtap-perl`, start Postgres,
   `createuser -s $USER` as the postgres user
 - With Docker you can also use `supabase start` then `supabase test db`
-- RLS helpers live in schema `platform`: `current_user_id()`, `current_business_id()`,
-  `has_permission(key)` (read the token claims) and the `set_updated_at()` trigger. Use them in
-  every policy, wrapped in `select`
+- RLS helpers live in schema `platform`: `current_user_id()`, `my_business_ids()` (the caller's
+  active memberships, read live) and `can(business_id, key)` (the caller's role in that business
+  holds the action), plus the `set_updated_at()` trigger. Token claims never decide RLS (ADR 0010)
+- Every business table gets the `audit` trigger (`audit.capture_change()`). `audit.log` is
+  append-only for every role, the owner too; no one reads it through the app yet. Each new
+  column goes into `audit.columns` (personal or not), or the audit test fails
 - The app only reads (`authenticated` gets `select`); `anon` gets nothing
-- `identity.custom_access_token_hook` puts `business_id` and `permissions` into each access token
-  from the person's one active membership. Only `supabase_auth_admin` may run it. Turn it on in
+- A new business table needs fixture rows of business A and B in `tests/business_isolation.sql`;
+  that file then checks its RLS, grants and isolation by itself
+- `identity.custom_access_token_hook` puts `businesses` (business id -> permission keys) into each
+  access token, one entry per active membership; the API checks actions with it. Only `supabase_auth_admin` may run it. Turn it on in
   the project's Auth Hooks settings (hosted) or `config.toml` (local)
 - Real databases get migrations only through CI
 - Use the `db-migration` skill. Standards: `@agent-os/standards/database/`

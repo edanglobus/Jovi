@@ -1,0 +1,31 @@
+# Permission matrix tests
+
+Every row of the permission matrix (`product-spec.md` 8.6) has tests for who may and who may
+not, including cross-tech and cross-business denial (V0 acceptance, Security). Business
+isolation for every table is automatic: `supabase/tests/business_isolation.sql` finds each
+business table and only needs fixture rows of business A and B.
+
+When a module adds a row's tests, write the test file here and drop the backlog item.
+
+| Action (8.6)                    | Keys                                           | Tested in                                      |
+| ------------------------------- | ---------------------------------------------- | ---------------------------------------------- |
+| Create and assign jobs          | `job.create`, `job.assign`                     | B10, B13                                       |
+| See jobs                        | `job.view_all`                                 | B10, B13                                       |
+| Accept, statuses, close         | `job.accept`, `job.update_status`, `job.close` | B13, B14, B16                                  |
+| Edit amount after close         | `job.change_amount_after_close`                | B17                                            |
+| Cancel job                      | `job.cancel`                                   | B16                                            |
+| See customer details            | `customer.view`                                | B09, B25                                       |
+| Balances and settlements        | `balance.view_all`, `settlement.manage`        | B17, B18                                       |
+| Monthly analytics               | `analytics.view_all`                           | B26                                            |
+| Export to Excel                 | `export.run`                                   | B27                                            |
+| Import from Excel               | `import.run`                                   | V1 import item, not in V0 (owner only)         |
+| Manage techs and split percents | `team.manage`                                  | `supabase/tests/identity_rls.sql` (reads), B08 |
+| Business settings, permissions  | `business.manage`                              | B07                                            |
+
+- `identity.users` has no `business_id` (a person can be in many businesses), so the generic
+  suite names it as an exception; `supabase/tests/identity_rls.sql` covers it
+- Keys must match the `identity.permissions` catalog both ways; `business_isolation.sql` fails
+  when a key is added or removed without updating its matrix list
+- API side: each route declares its key (`requirePermission`, a gate over all the caller's
+  businesses) and calls `assertCan(caller, record.businessId, key)` in the handler. HTTP tests:
+  the allowed role, a denied role (403) and a user of another business (404)

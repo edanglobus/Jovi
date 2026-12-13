@@ -1,4 +1,4 @@
-import { type ApiError, defineRoute } from "@jovi/shared";
+import { type ApiError, defineRoute, type PermissionKey } from "@jovi/shared";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -39,8 +39,7 @@ const deleteNote = defineRoute({
 /** Signs in anyone whose token is their comma-separated permissions. */
 const verify = async (token: string): Promise<Caller> => ({
   userId: "u1",
-  businessId: BUSINESS,
-  permissions: token.split(",").filter(Boolean) as Caller["permissions"],
+  businesses: { [BUSINESS]: token.split(",").filter(Boolean) as PermissionKey[] },
 });
 
 function setup(answer: (input: unknown) => unknown = (input) => input) {

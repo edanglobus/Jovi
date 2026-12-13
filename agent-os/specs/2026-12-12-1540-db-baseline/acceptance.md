@@ -1,5 +1,8 @@
 # Acceptance: DB baseline (B03)
 
+> Superseded in part by B34 (`2026-12-13-1135-many-businesses`): the single `business_id`
+> claim, `current_business_id()`, `has_permission(key)` and the "no business" lines.
+
 Each line becomes a pgTAP assertion with the same words (a suffix in brackets when one line needs several). Tests are written before the SQL.
 
 ## Tables and rules

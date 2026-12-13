@@ -20,4 +20,6 @@ description: Use to add a new business module or the first real code in an exist
 6. `index.ts`: one-line header, `create<M>Module(deps)` that wires adapters to use cases, public
    types and event names. Nothing else. Call `mount<M>Routes` in `src/app.ts`, below `auth`
 7. Its tables go in a Postgres schema named `<m>` (`db-migration` skill)
-8. `pnpm boundaries` must pass
+8. Permission matrix rows this module owns: tests for the allowed role, a denied role and
+   another business, then update @agent-os/standards/testing/permission-matrix.md
+9. `pnpm boundaries` must pass

@@ -72,7 +72,7 @@ function errorsOf(route: RouteContract): Listed[] {
   }
   if (route.access !== "public" && route.access !== "signed_in") {
     list.push(
-      { status: 403, code: "no_business", when: "The token has no business" },
+      { status: 403, code: "no_business", when: "The caller belongs to no business" },
       { status: 403, code: "permission_denied", when: `The caller lacks ${route.access}` },
     );
   }
