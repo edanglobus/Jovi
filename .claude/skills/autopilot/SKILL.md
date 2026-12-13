@@ -20,8 +20,10 @@ next starts: follow the overlap guard. Edan is not watching. Flow and merge rule
 
 ## Overlap guard (runs can overlap)
 
-- **A PR is busy** when its newest commit or its creation is under 45 minutes old and you did not
-  make it. Don't push to a busy PR or merge it; another run owns it. Check with
+- Every run commits as the same account, so tell runs apart by memory: keep a list of the PR
+  numbers you opened or pushed to **in this run**. Those are yours
+- **A PR is busy** when its newest commit or its creation is under 45 minutes old and it is not
+  on your list. Don't push to a busy PR or merge it; another run owns it. Check with
   `gh api repos/edanglobus/jovi/pulls/<n>/commits --jq '.[-1].commit.committer.date'`
 - **Claim an item before you build it**: open its draft PR first (step 4). Right before that,
   list open PRs again; if one already names the item ID, pick another item

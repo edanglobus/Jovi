@@ -10,7 +10,7 @@ keeping `develop` under his control.
 
 ## Decision
 
-- A scheduled run (the `autopilot` skill) builds one item of `agent-os/product/backlog.md` per run
+- A scheduled run (the `autopilot` skill) builds items of `agent-os/product/backlog.md` (pace: see Update)
 - Its work branches start from `pre-develop` and squash-merge back into it. The agent merges its
   own PR only after: CI green, AI review and `code-reviewer` with no blocker, `security-reviewer`
   when money, auth, RLS or secrets change, and `spec-verifier` saying the code matches the spec
@@ -27,6 +27,7 @@ unreviewed code, so nothing deploys from it. Promotion must not be squashed, or 
 
 ## Update 2026-12-13
 
-Edan moved to the Claude Max plan. Runs start every hour, build up to 2 items each, and keep up
+Edan moved to the Claude Max plan. The scheduled task now starts a run every hour (set in
+claude.ai, not in the repo); runs build up to 2 items each, and keep up
 to 6 item PRs open when they don't touch the same module or files. An overlap guard in the
 `autopilot` skill keeps two runs from working on the same PR or taking the same backlog number.
