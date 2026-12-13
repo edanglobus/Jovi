@@ -27,6 +27,14 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ SUPABASE_URL: "not a url" })).toThrow();
   });
 
+  it("reads a Postgres DATABASE_URL and refuses any other kind of url", () => {
+    const url = "postgresql://jovi_api:secret@127.0.0.1:6543/postgres";
+    expect(loadConfig({ DATABASE_URL: url }).DATABASE_URL).toBe(url);
+    expect(loadConfig({ DATABASE_URL: "postgres://localhost/jovi" }).DATABASE_URL).toBeDefined();
+    expect(loadConfig({ DATABASE_URL: "" }).DATABASE_URL).toBeUndefined();
+    expect(() => loadConfig({ DATABASE_URL: "https://example.com" })).toThrow();
+  });
+
   it("serves API docs only when API_DOCS is on", () => {
     expect(docsEnabled(loadConfig({}))).toBe(false);
     expect(docsEnabled(loadConfig({ NODE_ENV: "development" }))).toBe(false);

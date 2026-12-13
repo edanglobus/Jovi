@@ -1,0 +1,130 @@
+import { type ApiError, tradePacks } from "@jovi/shared";
+import { describe, expect, it } from "vitest";
+import { createApp } from "../../../../app";
+import { createFakeDb } from "../../../../platform/db";
+import type { Caller } from "../../../../platform/http";
+import { createLogger } from "../../../../platform/logger";
+import { createFakeErrorReporter } from "../../../../platform/monitoring";
+
+const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+const body = {
+  id: BUSINESS,
+  name: "Key Pro",
+  timeZone: "America/New_York",
+  tradePack: "locksmith",
+};
+
+type Outcome = "created" | "existing" | "id_taken" | "phone_not_verified";
+
+/** A database that keeps the first business it is given, like identity.create_business. */
+function setup(outcome: Outcome = "created") {
+  let saved: Record<string, unknown> | undefined;
+  const db = createFakeDb((text, params) => {
+    if (text.includes("create_business")) {
+      if (outcome !== "created" && outcome !== "existing") return [{ answer: { outcome } }];
+      const [id, name, time_zone, default_tech_percent] = params;
+      saved ??= { id, name, time_zone, default_tech_percent };
+      return [
+        {
+          answer: {
+            outcome: saved.id === id && saved.name !== name ? "existing" : outcome,
+            business: saved,
+          },
+        },
+      ];
+    }
+    const types = JSON.parse(String(params[2])) as Record<string, unknown>[];
+    return [
+      {
+        answer: types.map((t, n) => ({
+          ...t,
+          id: `0193b6a0-7c00-7000-8000-0000000001${String(n).padStart(2, "0")}`,
+        })),
+      },
+    ];
+  });
+  const verifyToken = async (): Promise<Caller> => ({ userId: OLIVE, businesses: {} });
+  const app = createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken,
+    db,
+  });
+  const post = (payload: unknown, token: string | null = "t") =>
+    app.request("/v1/businesses", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(payload),
+    });
+  return { post, db };
+}
+
+describe("POST /v1/businesses", () => {
+  it("given a signed-in person, when they post a business with the locksmith pack, then they get 201 with the business and its job types", async () => {
+    const { post, db } = setup();
+    const response = await post({ ...body, defaultTechPercent: 40 });
+    const answer = (await response.json()) as { business: unknown; jobTypes: { key: string }[] };
+
+    expect(response.status).toBe(201);
+    expect(answer.business).toEqual({
+      id: BUSINESS,
+      name: "Key Pro",
+      timeZone: "America/New_York",
+      defaultTechPercent: 40,
+    });
+    expect(answer.jobTypes.map((type) => type.key)).toEqual(
+      tradePacks.locksmith.jobTypes.map((type) => type.key),
+    );
+    expect(db.calls.map((call) => call.userId)).toEqual([OLIVE, OLIVE]);
+  });
+
+  it("given no default tech percent in the body, when the business is created, then it is 35", async () => {
+    const { post, db } = setup();
+    await post(body);
+    expect(db.calls[0]?.params[3]).toBe(35);
+  });
+
+  it("given a time zone that does not exist, when the business is posted, then the answer is 400", async () => {
+    const { post, db } = setup();
+    const response = await post({ ...body, timeZone: "Mars/Base" });
+    expect(response.status).toBe(400);
+    expect(((await response.json()) as ApiError).error.code).toBe("validation_failed");
+    expect(db.calls).toEqual([]);
+  });
+
+  it("given an empty name or a percent above 100, when the business is posted, then the answer is 400", async () => {
+    const { post } = setup();
+    expect((await post({ ...body, name: " " })).status).toBe(400);
+    expect((await post({ ...body, defaultTechPercent: 101 })).status).toBe(400);
+  });
+
+  it("given an id another person used, when the business is posted, then the answer is 409 business_id_taken", async () => {
+    const response = await setup("id_taken").post(body);
+    expect(response.status).toBe(409);
+    expect(((await response.json()) as ApiError).error.code).toBe("business_id_taken");
+  });
+
+  it("given a person without a verified phone, when the business is posted, then the answer is 409 phone_not_verified", async () => {
+    const response = await setup("phone_not_verified").post(body);
+    expect(response.status).toBe(409);
+    expect(((await response.json()) as ApiError).error.code).toBe("phone_not_verified");
+  });
+
+  it("given the same body sent twice, when the second answer comes, then it is the same business", async () => {
+    const { post } = setup();
+    const first = await (await post(body)).json();
+    const second = await post({ ...body, name: "Changed" });
+    expect(second.status).toBe(201);
+    expect(await second.json()).toEqual(first);
+  });
+
+  it("given no token, when the business is posted, then the answer is 401", async () => {
+    const { post, db } = setup();
+    expect((await post(body, null)).status).toBe(401);
+    expect(db.calls).toEqual([]);
+  });
+});

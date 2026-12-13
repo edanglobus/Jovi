@@ -1,6 +1,7 @@
 import { serve } from "@hono/node-server";
 import { createApp } from "./app";
 import { docsEnabled, loadConfig } from "./platform/config";
+import { createPostgresDb, unavailableDb } from "./platform/db";
 import { createSupabaseTokenVerifier, rejectAllTokens } from "./platform/http";
 import { createLogger } from "./platform/logger";
 import { createNoopErrorReporter } from "./platform/monitoring";
@@ -23,12 +24,16 @@ const verifyToken = config.SUPABASE_URL
   ? createSupabaseTokenVerifier(config.SUPABASE_URL)
   : rejectAllTokens;
 
+if (!config.DATABASE_URL) logger.warn("DATABASE_URL is not set: database calls answer 503");
+const db = config.DATABASE_URL ? createPostgresDb(config.DATABASE_URL) : unavailableDb;
+
 const app = createApp({
   logger,
   errorReporter,
   gcpProjectId: config.GCP_PROJECT_ID,
   verifyToken,
   docs: docsEnabled(config),
+  db,
 });
 const server = serve({ fetch: app.fetch, port: config.PORT }, (info) => {
   logger.info("api started", { port: info.port });
@@ -37,5 +42,7 @@ const server = serve({ fetch: app.fetch, port: config.PORT }, (info) => {
 // Cloud Run sends SIGTERM before stopping an instance. Finish open requests first.
 process.on("SIGTERM", () => {
   logger.info("api stopping");
-  server.close(() => process.exit(0));
+  server.close(() => {
+    void db.close().finally(() => process.exit(0));
+  });
 });

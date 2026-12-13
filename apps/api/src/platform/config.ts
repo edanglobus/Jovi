@@ -17,6 +17,8 @@ const configSchema = z.object({
   // Not set: every /v1 request is refused (deny by default). The trailing slash is dropped so
   // the token issuer matches exactly.
   SUPABASE_URL: optional(z.url().transform((url) => url.replace(/\/+$/, ""))),
+  // The API's limited role jovi_api (ADR 0014). Not set: calls that need the database answer 503.
+  DATABASE_URL: optional(z.string().regex(/^postgres(ql)?:\/\//, "Must be a postgres:// url")),
 });
 
 export type Config = z.infer<typeof configSchema>;

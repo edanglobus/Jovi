@@ -34,6 +34,9 @@ export const jobTypeSchema = z.object({
   fields: z.array(fieldDefinitionSchema),
 });
 
+export type Business = z.infer<typeof businessSchema>;
+export type JobType = z.infer<typeof jobTypeSchema>;
+
 export const createBusiness = defineRoute({
   id: "createBusiness",
   method: "post",
