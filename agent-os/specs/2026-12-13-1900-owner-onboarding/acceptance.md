@@ -19,6 +19,7 @@ become vitest in `apps/api/src/modules/identity/`.
 - [ ] Given a business that already has the pack, when it is loaded again, then no job type is added twice
 - [ ] Given a person who can't manage the business, when they load a pack into it, then the database rejects it
 - [ ] Given the onboarding functions, when their grants are checked, then only the API role can run them
+- [ ] Given an owner who loads a pack, when the audit log is read, then each new job type has a row naming them
 - [ ] Given a tech of the business, when they read job types, then they see their business's job types only
 
 ## API
