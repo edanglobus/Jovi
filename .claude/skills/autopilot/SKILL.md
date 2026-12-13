@@ -27,7 +27,8 @@ All runs commit as the same account, so ownership is a label, not a guess:
   (`openssl rand -hex 4`), add the label
   (`gh api -X POST repos/edanglobus/jovi/issues/<n>/labels -f "labels[]=autopilot-running"`) and
   post a comment `autopilot claim <run id>`. Then list the PR's comments: if an earlier
-  `autopilot claim` comment from the last 5 minutes has another id, that run won; leave the PR.
+  `autopilot claim` comment from the last 5 minutes has another id, that run won: leave the PR
+  and its label alone (the label is the winner's now).
   Remove the label when you are done with it
   (`gh api -X DELETE repos/edanglobus/jovi/issues/<n>/labels/autopilot-running`), and always
   before your run ends, even after a failure
