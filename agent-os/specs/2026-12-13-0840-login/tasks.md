@@ -1,6 +1,6 @@
 # Tasks: Log in
 
-Status: approved (design and auth methods)
+Status: approved. This PR does task 1 only; tasks 2 to 4 are B11, B37, B38 and B39
 Spec approved by: Edan on 2026-12-13 (issue #26, project thread)
 
 - [x] 1. Save spec documentation and screen mockups (`design/app/00-login`, `design/brand`)

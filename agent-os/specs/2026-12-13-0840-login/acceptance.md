@@ -4,6 +4,8 @@ Each line becomes one test with the same words. Tests are written before code.
 
 ## Phone and SMS code (B11 screens; send, try, IP and daily limits in B31)
 
+- [ ] Given B37 is not built, when 0.1 Welcome shows, then only "Continue with phone" is shown
+
 - [ ] Given a valid US number, when the person asks for a code, then a 6-digit code is sent and the code screen opens
 - [ ] Given a code screen, when the 6th digit is typed, then the app logs in without a button tap
 - [ ] Given a wrong code, when it is sent, then the boxes show an error and the tries left
@@ -11,7 +13,7 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given 5 codes sent to one number in the last hour, when a 6th is asked for, then it is refused
 - [ ] Given 20 codes asked from one IP in the last hour, when another is asked for, then it is refused
 - [ ] Given 500 codes sent today, when another is asked for, then it is refused and an alert is sent
-- [ ] Given a request with a made-up first `X-Forwarded-For` value, when the IP limit is counted, then the load balancer's value is used
+- [ ] Given a request with a made-up first `X-Forwarded-For` value, when the IP limit is counted, then the last value Cloud Run appends is used
 - [ ] Given a code older than 10 minutes, when it is typed, then it is refused
 - [ ] Given a code sent less than 30 s ago, when the person looks at resend, then it shows the time left
 
