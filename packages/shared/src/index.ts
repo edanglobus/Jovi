@@ -1,5 +1,6 @@
 // Public API of @jovi/shared. Import from "@jovi/shared" only, never from deep paths.
 
+export { type Customer, customerSchema, lookupCustomer } from "./contract/customers";
 export {
   type Business,
   businessSchema,

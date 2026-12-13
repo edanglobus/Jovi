@@ -435,6 +435,116 @@ paths:
           content:
             application/json:
               schema: *a1
+  /v1/customers/lookup:
+    post:
+      operationId: lookupCustomer
+      summary: Find a business's customer by phone, to fill name and last address on a new job. No
+        customer answers customer null
+      tags:
+        - customers
+      security:
+        - bearer: []
+      x-permission: customer.view
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                phone:
+                  description: Typed any way; matched as E.164
+                  type: string
+              required:
+                - businessId
+                - phone
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  customer:
+                    anyOf:
+                      - type: object
+                        properties:
+                          id:
+                            type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          businessId:
+                            type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          phone:
+                            type: string
+                            description: E.164
+                          name:
+                            type:
+                              - string
+                              - "null"
+                          pastJobCount:
+                            type: integer
+                            minimum: 0
+                            maximum: 9007199254740991
+                          lastAddress:
+                            type:
+                              - string
+                              - "null"
+                        required:
+                          - id
+                          - businessId
+                          - phone
+                          - name
+                          - pastJobCount
+                          - lastAddress
+                        additionalProperties: false
+                      - type: "null"
+                required:
+                  - customer
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema: *a1
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema: *a1
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks customer.view
+          content:
+            application/json:
+              schema: *a1
+        "404":
+          description: "not_found: The caller is not in the business"
+          content:
+            application/json:
+              schema: *a1
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema: *a1
+        "503":
+          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          content:
+            application/json:
+              schema: *a1
 components:
   schemas:
     ApiError:

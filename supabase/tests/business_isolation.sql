@@ -179,6 +179,9 @@ insert into jobs.job_types (business_id, key, name, icon, duration_minutes) valu
 insert into identity.invites (business_id, phone, name, tech_percent, token_hash, expires_at, invited_by) values
   ('00000000-0000-0000-0000-00000000000a', '+15550000040', 'Ivy', 35, sha256('a-invite'), now() + interval '7 days', '00000000-0000-0000-0000-0000000000a0'),
   ('00000000-0000-0000-0000-00000000000b', '+15550000040', 'Ivy', 35, sha256('b-invite'), now() + interval '7 days', '00000000-0000-0000-0000-0000000000b0');
+insert into customers.customers (business_id, phone, name, last_address, job_count) values
+  ('00000000-0000-0000-0000-00000000000a', '+15550000050', 'Cara', '1 Main St', 1),
+  ('00000000-0000-0000-0000-00000000000b', '+15550000050', 'Cara', '1 Main St', 1);
 
 -- Coverage
 
@@ -294,7 +297,8 @@ select is(
       and has_schema_privilege('jovi_api', n.oid, 'USAGE')
       and has_function_privilege('jovi_api', p.oid, 'EXECUTE')
       and p.prosecdef),
-  array['identity.create_business(uuid,text,text,smallint)',
+  array['customers.find_by_phone(uuid,text)',
+        'identity.create_business(uuid,text,text,smallint)',
         'identity.create_invite(uuid,text,text,smallint,bytea)', 'identity.join_invite(bytea)',
         'jobs.load_trade_pack(uuid,text,jsonb)'],
   'Given every security definer function, when its grants are checked, then the API role runs only the listed ones'
