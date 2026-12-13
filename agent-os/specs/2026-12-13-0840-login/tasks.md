@@ -5,7 +5,7 @@ only; the others are B11, B43, B42, B39, B37, B44 and B38
 Spec approved by: Edan on 2026-12-13 (issue #26, project thread)
 
 - [x] 1. Save spec documentation and screen mockups (`design/app/00-login`, now replaced by the Figma sync in `design/mobile/onboarding-and-login`; `design/brand`)
-- [ ] 2. B11: screens 0.1 (phone only), 0.4 and 0.5 in apps/mobile from `@jovi/ui`, TDD,
+- [ ] 2. B11: screens Welcome (phone only), Phone number and SMS code in apps/mobile from `@jovi/ui`, TDD,
       against Supabase phone OTP through the app's auth client with a fake in tests. No new API
       route in B11; B43 decides any API auth route. Fake SMS only: no real SMS until B42 and
       B43 are done (B31)
@@ -16,6 +16,6 @@ Spec approved by: Edan on 2026-12-13 (issue #26, project thread)
 - [x] 4. B39: design Forgot password and Me > Login & security; Edan approved 2026-12-13 (Figma sync)
 - [ ] 5. B37 (after REST contract PR #24 and 3a): password login API (own Argon2 hash, ADR 0013),
       username rules, lockout, audit, TDD
-- [ ] 5b. B44 (after B37): screens 0.2, 0.3 and Me > Login & security, turn on `passwordLogin`,
+- [ ] 5b. B44 (after B37): screens Email or username, Wrong password and Me > Login & security, turn on `passwordLogin`,
       TDD
-- [ ] 6. B38: invite screens 0.6 and 0.7, TDD
+- [ ] 6. B38: invite screen Invitation (Join sheet), TDD
