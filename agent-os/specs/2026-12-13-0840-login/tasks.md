@@ -7,7 +7,9 @@ Spec approved by: Edan on 2026-12-13 (issue #26, project thread)
 - [ ] 2. B11: screens 0.1 (phone only), 0.4 and 0.5 in apps/mobile from `@jovi/ui`, TDD
 - [ ] 3. B40: SMS code limits behind the SMS port with a fake, TDD
 - [ ] 4. B39: design Forgot password and Me > Login & security; Edan reviews it
-- [ ] 5. B37 (after REST contract PR #24): password login API (own Argon2 hash, ADR 0012),
+- [ ] 5a. Spike before B37: prove how the API makes a Supabase session after its own password
+      check, name the key it needs, update shape.md and ADR 0012
+- [ ] 5. B37 (after REST contract PR #24 and 5a): password login API (own Argon2 hash, ADR 0012),
       username rules, lockout, audit, screens 0.2 and 0.3, TDD. Large: ship as two PRs, API
       first, then screens
 - [ ] 6. B38: invite screens 0.6 and 0.7, TDD

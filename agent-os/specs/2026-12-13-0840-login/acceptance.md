@@ -40,6 +40,8 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given a username of a deleted user, when another person picks it, then it is refused
 - [ ] Given a lockout that started 15 minutes ago, when the right password is sent, then it works
 - [ ] Given an added email, when the person opens the link, then the email logs in from then on
+- [ ] Given an email verify link older than 24 hours or already used, when it is opened, then it fails
+- [ ] Given an email verify link, when another logged-in user opens it, then it fails
 - [ ] Given an email already used by another user, when it is added, then the answer is the same as for a free email
 - [ ] Given two people added the same email, when one verifies first, then that one owns it and the other link stops working
 - [ ] Given a pending email, when the account is shown or the email is used to log in, then it is not shown and does not log in

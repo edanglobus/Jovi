@@ -11,5 +11,5 @@
 - `security/secrets`: HMAC server secret for lockout keys; `security/input-and-data`: username
   and password input, rate limits
 - `database/audit-and-delete`: audit rows with no values, deleted usernames never reused
-- `api/integrations`: leaked-password port and SMS port, each with a fake
+- `api/integrations`: leaked-password, SMS and email ports, each with a fake
 - `testing/permission-matrix`: direct Supabase calls refused (no password, no email provider)

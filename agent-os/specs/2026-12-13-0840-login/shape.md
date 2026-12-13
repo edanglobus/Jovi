@@ -37,9 +37,14 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   password sign-in directly, and Supabase cannot turn that grant off for clients only while the
   API still uses it. Supabase's password verification hook would fix that, but only on the
   Teams plan. Edan chose (2026-12-13, ADR 0012): Supabase holds no password. The API keeps its
-  own Argon2 hash in `identity` and, on a right password, ends the login the same way as an SMS
-  login. B37 picks the exact server-side session call and keeps the service key out of the
-  request path
+  own Argon2 hash in `identity` and, on a right password, must hand back a normal Supabase
+  session. Open: Supabase has no supported call that makes a session after an outside check
+  without the service key (admin link + verify, or our own signed JWT). A spike before B37
+  (task 5a) proves one way and names the key it needs. If it is the service key, it lives only
+  in one API adapter behind a port, from secrets, never in the app; the spike updates this line
+  and ADR 0012
+- Email verify links go out through an email port with a fake (`api/integrations`); a link
+  expires in 24 hours, works once, and only for the user who added the email
 - Known trade-off 1: anyone can block password login for a known name for 15 minutes. The owner
   then logs in by SMS code. Accepted because every account has a verified phone
 - Known trade-off 2: an attacker who also burns the 5 codes per hour can keep someone out for up
@@ -72,7 +77,7 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   0.7 Join sheet in the app, with no login, only when the invited phone equals their verified auth
   phone (B36); Join adds a membership (ADR 0010)
 - Username login is a server-only path: the API finds the user, then checks the password
-  against its own hash. No admin API and no service key on this path. The matched email or
+  against its own hash. The lookup itself uses no admin API and no service key. The matched email or
   phone never goes back to the app, and the typed name is never logged. The lookup runs as the
   API's own DB user through one `SECURITY DEFINER` function that returns only the user id for
   a username (no other columns). The API records each failure once, in one place (it does all

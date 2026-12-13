@@ -18,7 +18,7 @@ V0 planned phone + SMS code only. Edan asked for login by email or username + pa
   for up to an hour. Edan re-confirms them before a second business joins (roadmap V1)
 - Supabase holds no password: the API keeps its own Argon2 hash and does every password check
   and lockout. Supabase's lockout hook needs the Teams plan, so we stay on Pro (Edan,
-  2026-12-13)
+  2026-12-13). How the API then makes a Supabase session is proven by a spike before B37
 
 Details and acceptance lines: `specs/2026-12-13-0840-login/`.
 
