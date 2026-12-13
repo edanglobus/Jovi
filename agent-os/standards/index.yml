@@ -73,6 +73,8 @@ security:
     description: No secrets in code, env handling, Secret Manager, gitleaks
 
 testing:
+  permission-matrix:
+    description: Where each permission matrix row is tested, business isolation suite
   tdd:
     description: Red-green-refactor, tests from acceptance.md, never skip tests
   test-types:

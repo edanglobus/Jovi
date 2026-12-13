@@ -22,7 +22,9 @@ description: Use when adding or changing database tables, RLS policies, triggers
 6. Destructive change (drop, rename, type change)? Expand -> migrate data -> contract, in separate
    PRs, and write it in the PR body
 7. pgTAP tests in `supabase/tests/` proving the policies (tech A can't read tech B, business A
-   can't read business B). Run `scripts/db-test.sh` (no Docker needed; see `supabase/AGENTS.md`)
+   can't read business B). Add fixture rows of business A and B for each new business table in
+   `supabase/tests/business_isolation.sql`; it then checks the table's RLS, grants and isolation.
+   Run `scripts/db-test.sh` (no Docker needed; see `supabase/AGENTS.md`)
 8. Ask the `security-reviewer` subagent to review
 
 Standards: @agent-os/standards/database/migrations.md @agent-os/standards/database/rls.md
