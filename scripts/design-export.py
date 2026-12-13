@@ -42,7 +42,12 @@ for kind,xmlf in [('app','app.xml'),('web','web.xml')]:
         sname=APPROVED.sub('',sname); num=sname.split(' · ')[0].strip()
         title=sname.split(' · ',1)[1]
         folder=f"{kind}/{num.lower()}-{slug(title)}"
-        im=Image.open(f"sec-{sec.attrib['id'].replace(':','_')}.png")
+        png=f"sec-{sec.attrib['id'].replace(':','_')}.png"
+        if not os.path.exists(png):  # unchanged approved section: no new export, keep last sync
+            if sec.attrib['id'] in OLD: manifest['groups'].append(OLD[sec.attrib['id']])
+            print(f"unchanged (no {png}), kept last sync: {sname}")
+            continue
+        im=Image.open(png)
         kids=list(sec)
         intro=[c.attrib['name'] for c in kids if c.tag=='text']
         labels={}
