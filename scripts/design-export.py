@@ -21,8 +21,10 @@ FEATURES={ # section number -> spec features
  'W1':'F7, F9','W2':'F11','W3':'F1, F10','W4':'F5','W5':'F9, F12','W6':'F8','W7':'F18, spec 8.6','W8':'F12 import (V1)','W9':'later version','W10':'F14 (V1)'}
 APPROVED=re.compile(r'\s*·\s*approved (\d{4}-\d{2}-\d{2})$')
 OLD={}
+OLDAT=None; EXPORTED=False
 if os.path.exists(f"{REPO}/manifest.json"):
-    OLD={g['sectionNodeId']:g for g in json.load(open(f"{REPO}/manifest.json")).get('groups',[])}
+    _m=json.load(open(f"{REPO}/manifest.json")); OLDAT=_m.get('exportedAt')
+    OLD={g['sectionNodeId']:g for g in _m.get('groups',[])}
 def texts(node): return [t.attrib['name'] for t in node.iter('text')]
 manifest={'figmaFile':f'https://www.figma.com/design/{FILE}','exportedAt':__import__('datetime').date.today().isoformat(),'scale':2,'groups':[]}
 for kind,xmlf in [('app','app.xml'),('web','web.xml')]:
@@ -69,7 +71,7 @@ for kind,xmlf in [('app','app.xml'),('web','web.xml')]:
             continue
         if sec.attrib['id'] in OLD and OLD[sec.attrib['id']]['folder']!=folder:
             print(f"WARNING: renamed, now in design/{folder}; delete design/{OLD[sec.attrib['id']]['folder']} by hand")
-        im=Image.open(png)
+        im=Image.open(png); EXPORTED=True
         kids=list(sec)
         intro=[c.attrib['name'] for c in kids if c.tag=='text']
         labels={}
@@ -124,6 +126,8 @@ for sec in root:
     icons=sorted(n for n in names if n.startswith('Icon/'))
     names=sorted(n for n in names if not n.startswith('Icon/'))+([f"{len(icons)} icons (Icon/*)"] if icons else [])
     comps.append({'id':num,'title':title,'nodeId':a['id'],'figma':link(a['id']),'image':f"components/{fn}",'components':names})
+if OLDAT and not EXPORTED:
+    manifest['exportedAt']=OLDAT  # no section exported this run: keep the last sync date
 manifest['components']=comps
 json.dump(manifest,open(f"{REPO}/manifest.json",'w'),indent=2)
 md=["# Components (design system)\n","Source page: “Components · Jovi design system”. Images are 1x overviews; read the node",
