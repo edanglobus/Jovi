@@ -4,7 +4,7 @@ import { AppError, forbidden, notFound } from "../errors";
 import type { AppEnv } from "./context";
 import type { Caller, TokenVerifier } from "./token";
 
-const notSignedIn = () =>
+export const notSignedIn = () =>
   new AppError({ kind: "unauthorized", code: "not_signed_in", message: "Sign in first" });
 
 /** Verifies the Bearer token and puts the caller on the request. Runs on every /v1 route. */
@@ -25,13 +25,18 @@ const permissionDenied = () => forbidden("permission_denied", "You can't do this
  * Route gate: the caller holds the action in at least one of their businesses (8.6: deny by
  * default). Handlers then call assertCan with the business of the record they touch.
  */
+export function checkPermission(caller: Caller | undefined, key: PermissionKey): Caller {
+  if (!caller) throw notSignedIn();
+  const permissionLists = Object.values(caller.businesses);
+  if (permissionLists.length === 0) throw noBusiness();
+  if (!permissionLists.some((keys) => keys.includes(key))) throw permissionDenied();
+  return caller;
+}
+
+/** The same gate as middleware, for routes outside mountRoute (tests). */
 export function requirePermission(key: PermissionKey): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
-    const caller = c.get("caller");
-    if (!caller) throw notSignedIn();
-    const permissionLists = Object.values(caller.businesses);
-    if (permissionLists.length === 0) throw noBusiness();
-    if (!permissionLists.some((keys) => keys.includes(key))) throw permissionDenied();
+    checkPermission(c.get("caller"), key);
     await next();
   };
 }

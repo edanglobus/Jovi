@@ -9,6 +9,7 @@ first. Source of truth for behavior: `reference/product-spec.md`.
 | User              | One person with a phone and name. Not tied to a business                                                                                    | `user`, `userId`                               |
 | Phone             | A phone number, always stored and compared as E.164 ("+15551234567"). Normalize with `toE164`                                               | `phone`, type `PhoneE164`                      |
 | Membership        | A user's role in one business, with split percent and active flag. A tech can have several                                                  | `membership`                                   |
+| Username          | Optional login name a person picks, saved lowercase, never reused. Lives on the person, not a business                                      | `username`                                     |
 | Owner             | Runs the business. Full access                                                                                                              | role `owner`                                   |
 | Partner           | Second owner-like role (V1), no tech or settings management                                                                                 | role `partner`                                 |
 | Dispatcher        | Office role (V2): creates and assigns jobs, no money                                                                                        | role `dispatcher`                              |

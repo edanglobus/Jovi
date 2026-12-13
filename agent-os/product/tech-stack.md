@@ -16,6 +16,7 @@
 ## Data
 
 - Supabase: Postgres, Auth (phone + SMS code), Realtime, Storage
+- Passwords (optional): API-owned Argon2 hash in `identity`, not in Supabase (ADR 0013)
 - Row Level Security on every table, keyed by `business_id`
 - SQL migrations in `supabase/migrations`, applied only through CI (that CI job is not built yet)
 

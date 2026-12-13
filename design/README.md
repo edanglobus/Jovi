@@ -15,6 +15,7 @@ design/
 
 | App (iPhone)                  | Spec             | Web (owner)               | Spec     |
 | ----------------------------- | ---------------- | ------------------------- | -------- |
+| `00-login` (mockup, no Figma) | F18              |                           |          |
 | `01-create-a-job`             | F1               | `w1-dashboard`            | F7, F9   |
 | `02-job-offer-and-dispatch`   | F2, F3, F17      | `w2-calendar`             | F11      |
 | `03-close-the-job`            | F4, F6           | `w3-jobs`                 | F1, F10  |
@@ -28,6 +29,9 @@ design/
 | `11-inventory`                | F14 (V1)         |                           |          |
 | `12-trade-packs`              | F18, 8.5         |                           |          |
 
+App icon and wordmark: `brand/`. `app/00-login` and `brand/` are mockups, not Figma exports, so
+they are not in `manifest.json` until a Figma frame exists. Search their READMEs instead.
+
 ## How agents use it
 
 1. Find the screens for your feature here (or search `manifest.json` by spec id)
@@ -40,5 +44,28 @@ Sample data is the Locksmith pack; the product is trade-neutral.
 
 ## Keeping it fresh
 
-Figma wins. After a design change, run the `design-sync` skill: it exports each changed section
-from Figma and rebuilds this folder with `scripts/design-export.py`. Never edit the PNGs by hand.
+Figma first, then the repo (product owner rule, 2026-12-13):
+
+1. Every new or changed screen is designed in Figma first. No HTML mockups as the source
+2. The product owner approves it. Approval is shown in Figma by adding
+   `· approved YYYY-MM-DD` to the end of the section name (e.g. `0 · Log in · approved 2026-12-01`).
+   Whoever edits an approved section removes the marker first; the owner adds a new date to
+   approve the change
+3. Only then run the `design-sync` skill: it exports each changed section from Figma and rebuilds
+   this folder with `scripts/design-export.py`. Changed Figma variables go to
+   `packages/ui/src/tokens.ts` in a separate code PR (normal code rules)
+4. Keep it updated: every later approved Figma change gets a new sync. Never edit the PNGs by hand
+
+The sync trusts the marker: if someone edits an approved section and forgets to remove it, a fresh
+export ships the edit under the old date. Removing the marker before editing is the editor's job.
+
+Sections synced before this rule have no marker yet. Until the product owner re-approves them, a
+sync skips them and keeps their last entry (no `Approved:` date). Legacy groups (no `Approved:`
+date, not stale) may be built from; stale groups may not. The gate covers app and web screens. The
+Components page (design system) is exported on every sync, since components are reviewed through
+the screens that use them.
+
+Approved Figma sections win over anything in this folder. On purpose, this folder holds the last
+approved version: Figma edits that are not approved yet are not here, and agents build from here.
+A manifest group with `stale: true` was approved, then lost its marker in Figma and is being
+changed (the sync prints `STALE` for it). Do not build from it until it is approved and synced again.
