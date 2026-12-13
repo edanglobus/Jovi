@@ -52,7 +52,7 @@ below that the chosen side cannot meet before B42's red step starts.
 - [ ] Given a username of a deleted user, when another person picks it, then it is refused
 - [ ] Given a person changed their username, when another person picks the old one, then it is refused
 - [ ] Given an erased person, when their user row is read, then the readable username is gone and only its HMAC is in the reserved-names list
-- [ ] Given the lockout secret is rotated, when an erased name is picked, then it is still refused
+- [ ] Given the lockout secret is rotated (the reserved-names secret never rotates), when an erased name is picked, then it is still refused
 - [ ] Given a lockout that started 15 minutes ago, when the right password is sent, then it works
 - [ ] Given an added email, when the person opens the link, then the email logs in from then on
 - [ ] Given an email verify link older than 24 hours or already used, when it is opened, then it fails
@@ -72,7 +72,7 @@ below that the chosen side cannot meet before B42's red step starts.
 - [ ] Given a person with a password, when they log in with their email and password, then they are logged in
 - [ ] Given a person with a username, when they log in with the username and password, then they are logged in as the same user
 - [ ] Given one failed username login through the API, when `identity.login_attempts` is read, then it counts one failure, not two
-- [ ] Given an unknown username, when a login is tried, then the dummy hash compare runs, as for a known one
+- [ ] Given an unknown username or a locked name, when a login is tried, then the dummy hash compare runs, as for a known one
 - [ ] Given an added email not yet verified, when it is used to log in, then it is refused with the neutral message
 - [ ] Given 5 wrong tries on one email or username, when a 6th comes within 15 minutes, then it is refused with the same neutral message, whether the account exists or not
 - [ ] Given an account locked by wrong passwords, when the real owner logs in with an SMS code, then it works
