@@ -9,6 +9,8 @@
   `apt-get install postgresql-16-pgtap libtap-parser-sourcehandler-pgtap-perl`, start Postgres,
   `createuser -s $USER` as the postgres user
 - With Docker you can also use `supabase start` then `supabase test db`
+- Look at the local DB: `pnpm db:admin` (pgAdmin on :5050) or Studio on :54323. See
+  `pgadmin/README.md`, also for why there is no pgAdmin in the cloud
 - RLS helpers live in schema `platform`: `current_user_id()`, `my_business_ids()` (the caller's
   active memberships, read live) and `can(business_id, key)` (the caller's role in that business
   holds the action), plus the `set_updated_at()` trigger. Token claims never decide RLS (ADR 0010)

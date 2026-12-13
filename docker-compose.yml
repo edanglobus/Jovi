@@ -9,3 +9,33 @@ services:
     env_file:
       - path: .env
         required: false
+
+  # pgAdmin for the local database only: `pnpm db:admin`, then http://localhost:5050.
+  # Not for deployed databases, see supabase/pgadmin/README.md.
+  pgadmin:
+    profiles: ["tools"]
+    image: mirror.gcr.io/dpage/pgadmin4:9.19.0@sha256:3591b3d02910dcd817dec6fcaa681c278ba6966945283dd0ea0042731c330c83
+    ports:
+      - "127.0.0.1:5050:80" # this computer only
+    environment:
+      # Desktop mode: no pgAdmin login screen. Safe only because the port is local.
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: local-only # not a secret: unused placeholder, desktop mode has no login
+      PGADMIN_SERVER_JSON_FILE: /pgadmin4/servers.json
+      PGADMIN_LISTEN_ADDRESS: 0.0.0.0 # IPv4, works where Docker has no IPv6
+    # libpq ignores a password file that others can read, so write it at start with mode 600.
+    # The password is the fixed local one that `supabase start` uses.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - printf '%s\n' '*:54322:*:postgres:postgres' > /tmp/pgpass && chmod 600 /tmp/pgpass && exec /entrypoint.sh
+    volumes:
+      - ./supabase/pgadmin/servers.json:/pgadmin4/servers.json:ro
+      - pgadmin-data:/var/lib/pgadmin
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # Linux; Mac and Windows have it built in
+
+volumes:
+  pgadmin-data:
