@@ -2,7 +2,7 @@
 -- agent-os/specs/2026-12-13-1135-many-businesses
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(11);
+select plan(12);
 
 -- Fixtures. Max is the owner of A, a tech in C (active) and a tech in D (disabled).
 -- Business E is soft-deleted, Max is still a member there. Bob owns B; Max is not in B.
@@ -64,7 +64,7 @@ select is(platform.can('00000000-0000-0000-0000-00000000000a', 'job.create'), fa
 -- Disabled membership (D) and soft-deleted business (E) count as no membership.
 select is(platform.can('00000000-0000-0000-0000-00000000000d', 'job.accept')
        or platform.can('00000000-0000-0000-0000-00000000000e', 'job.accept'), false,
-  'Given a person whose role in a business holds a key, when can(business, key) runs, then it is true (only for an active membership in a live business)');
+  'Given a disabled membership or a soft-deleted business, when can(business, key) runs, then it is false');
 
 select set_config('request.jwt.claims',
   '{"businesses":{"00000000-0000-0000-0000-00000000000a":["team.manage"]}}', true);
@@ -77,7 +77,9 @@ reset role;
 select set_config('request.jwt.claims', '', true);
 set local role anon;
 select throws_ok('select platform.my_business_ids()', '42501', null,
-  'Given a token without a sub claim, when the helpers run, then they return no business and false (anon may not run them)');
+  'Given a token without a sub claim, when the helpers run, then they return no business and false (anon may not run my_business_ids)');
+select throws_ok($$select platform.can('00000000-0000-0000-0000-00000000000a', 'team.manage')$$, '42501', null,
+  'Given a token without a sub claim, when the helpers run, then they return no business and false (anon may not run can)');
 reset role;
 
 select * from finish();

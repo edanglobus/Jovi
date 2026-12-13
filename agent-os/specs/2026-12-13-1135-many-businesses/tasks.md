@@ -8,4 +8,4 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot; decisions from ADR 
 - [x] 3. Migration: helpers, policies, token hook (green)
 - [x] 4. API: caller businesses, `assertCan` (green)
 - [x] 5. Docs and standards that name the old helpers
-- [ ] 6. `pnpm verify` green, reviewers run, retro done, PR ready
+- [x] 6. `pnpm verify` green, reviewers run, retro done, PR ready

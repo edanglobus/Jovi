@@ -26,6 +26,7 @@ Replaces the single-business lines of B03 (helpers, "token without a business_id
 - [x] Given a person whose role in a business holds a key, when can(business, key) runs, then it is true
 - [x] Given a person whose role in a business lacks a key, when can(business, key) runs, then it is false
 - [x] Given a person who holds a key only in another business, when can(business, key) runs for this business, then it is false
+- [x] Given a disabled membership or a soft-deleted business, when can(business, key) runs, then it is false
 - [x] Given a token whose claims name a business and keys the person does not hold, when the helpers run, then they ignore the claims
 - [x] Given a token without a sub claim, when the helpers run, then they return no business and false
 

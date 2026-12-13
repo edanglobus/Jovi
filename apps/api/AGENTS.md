@@ -7,8 +7,10 @@ Hono on Node 22. One Docker image on Cloud Run. Read `agent-os/product/architect
 - `src/modules/<m>/`: business modules. `index.ts` is the only door. Scaffold with `new-api-module`
 - `src/integrations/<kind>/`: port + vendor adapter + fake. Scaffold with `new-integration`
 - Routes under `/v1`, validated with zod schemas from `@jovi/shared`. `auth` runs on all of `/v1`;
-  each route adds `requirePermission("job.close")` (keys: `PermissionKey` in `@jovi/shared`) and
-  reads `c.get("caller")` for `userId`, `businessId`, `permissions`
+  each route adds `requirePermission("job.close")` (keys: `PermissionKey` in `@jovi/shared`; a
+  gate over all the caller's businesses). `c.get("caller")` has `userId` and `businesses` (id ->
+  keys). A handler that touches a record calls `assertCan(caller, record.businessId, key)`: the
+  business comes from the record or the create body, never the session (ADR 0010)
 - Log with `c.get("logger")` (JSON, has the request id), never `console.*`. Throw `AppError` for
   expected HTTP errors; let unexpected ones bubble to the error handler
 - Standards: `@agent-os/standards/global/logging.md`, `@agent-os/standards/global/errors.md`
