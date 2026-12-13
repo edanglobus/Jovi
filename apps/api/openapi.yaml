@@ -421,7 +421,7 @@ paths:
             application/json:
               schema: *a1
         "409":
-          description: "invite_expired: The invite is older than 7 days, used or replaced"
+          description: "invite_expired: The invite is older than 7 days or replaced"
           content:
             application/json:
               schema: *a1
