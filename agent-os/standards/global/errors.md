@@ -23,6 +23,9 @@ Code: `apps/api/src/platform/errors.ts`, `platform/http/errors.ts`, `@jovi/share
   switches on codes, never on messages
 - Kinds map to status: validation 400, unauthorized 401, forbidden 403, not_found 404,
   conflict 409, rate_limited 429, unavailable 503, internal 500
+- Database errors are mapped once, in `platform/db` (`mapDbError`), for the real and the fake
+  database: 42501 (live rights said no, token is stale) answers 403 `permission_denied`. Other
+  codes stay unexpected until a spec maps them there
 - A tech asking for another tech's job gets 404, not 403 (don't reveal it exists)
 - Every error body: `{ error: { code, message, requestId, details? } }` (`apiErrorSchema`)
 - 4xx messages are short, plain and safe to show. 5xx always say "Something went wrong"; the

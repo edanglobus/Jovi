@@ -1,6 +1,6 @@
 import type { PermissionKey } from "@jovi/shared";
 import type { MiddlewareHandler } from "hono";
-import { AppError, forbidden, notFound } from "../errors";
+import { AppError, forbidden, notFound, permissionDenied } from "../errors";
 import type { AppEnv } from "./context";
 import type { Caller, TokenVerifier } from "./token";
 
@@ -19,7 +19,6 @@ export function auth(verify: TokenVerifier): MiddlewareHandler<AppEnv> {
 }
 
 const noBusiness = () => forbidden("no_business", "Join a business first");
-const permissionDenied = () => forbidden("permission_denied", "You can't do this");
 
 /**
  * Route gate: the caller holds the action in at least one of their businesses (8.6: deny by
