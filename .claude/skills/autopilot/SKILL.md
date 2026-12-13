@@ -24,7 +24,9 @@ next starts: follow the overlap guard. Edan is not watching. Flow and merge rule
   numbers you opened or pushed to **in this run**. Those are yours
 - **A PR is busy** when its newest commit or its creation is under 45 minutes old and it is not
   on your list. Don't push to a busy PR or merge it; another run owns it. Check with
-  `gh api repos/edanglobus/jovi/pulls/<n>/commits --jq '.[-1].commit.committer.date'`
+  `gh api repos/edanglobus/jovi/commits/$(gh api repos/edanglobus/jovi/pulls/<n> --jq .head.sha) --jq .commit.committer.date`
+  (the head commit; the commits list stops at 30). A run waiting on CI pushes nothing, so recheck
+  right before you push or merge
 - **Claim an item before you build it**: open its draft PR first (step 4). Right before that,
   list open PRs again; if one already names the item ID, pick another item
 - **New backlog rows** take the next free number: the highest `B` number in `backlog.md` on
