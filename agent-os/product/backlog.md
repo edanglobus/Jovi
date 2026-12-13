@@ -57,6 +57,9 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | B45 | Neutral invite answer: an invite never shows whether a phone has a Jovi account (from B36)                                                                                      | Security | B08                     | ready   |                                              |
 | B46 | Removing a person ends their sessions; audit the phone changes the DB makes (from B36)                                                                                          | Security | B36                     | ready   |                                              |
 | B47 | Body size limit on `/v1` (Hono `bodyLimit`, 413 `body_too_large`, in the contract errors) before routes read bodies (PR 24 review)                                              | Security | B04                     | ready   |                                              |
+| B48 | Limit business creation: cap businesses owned per person or rate limit `POST /v1/businesses` (B07 security review)                                                              | Security | B07                     | ready   |                                              |
+| B49 | DB-backed API tests: vitest against the pgTAP harness DB as a login copy of `jovi_api` (B07 reviews)                                                                            | Security | B07                     | ready   |                                              |
+| B50 | Hosted `jovi_api`: login, password in Secret Manager with rotation, DB network limited to Cloud Run (ADR 0014, PR 40)                                                           | Security | B07, B31                | blocked | First hosted Supabase project (Edan, B31)    |
 
 Rules for editing this file:
 
