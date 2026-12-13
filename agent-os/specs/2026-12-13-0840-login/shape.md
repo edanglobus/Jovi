@@ -43,7 +43,7 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   own Argon2 hash in `identity` and, on a right password, must hand back a normal Supabase
   session. Open: Supabase has no supported call that makes a session after an outside check
   without the service key (admin link + verify, or our own signed JWT). The auth spike (B41,
-  task 5a) proves one way and names the key it needs. If it is the service key, it lives only
+  task 3a) proves one way and names the key it needs. If it is the service key, it lives only
   in one API adapter behind a port, from secrets, never in the app; the spike updates this line
   and ADR 0012
 - Email verify links go out through an email port with a fake (`api/integrations`); a link
