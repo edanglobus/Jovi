@@ -67,8 +67,8 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   phone (B36); Join adds a membership (ADR 0010)
 - Username login is a server-only path: the API finds the user, then checks the password with
   (a) a server-side Supabase sign-in by the user's phone + password, or (b) its own hash. No
-  admin API and no service key on this path. The matched email or phone never goes back to the app, and
-  the typed name is never logged. The lookup runs as the API's own DB user through one
+  admin API and no service key on this path. The matched email or phone never goes back to the
+  app, and the typed name is never logged. The lookup runs as the API's own DB user through one
   `SECURITY DEFINER` function that returns only the user id for a username (no other columns).
   The API records each failure once, in one place: with (a) the hook counts known users and the
   API counts unknown names; with (b) the API counts all
