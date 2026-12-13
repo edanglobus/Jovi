@@ -23,6 +23,7 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given 500 codes sent today, when another is asked for, then it is refused and an alert is sent
 - [ ] Given a trusted proxy count of 1 or 2, when a request has made-up leading `X-Forwarded-For` values, then the IP limit counts the value that many places from the end
 - [ ] Given `TRUSTED_PROXY_COUNT` is unset or not a whole number of 1 or more, when the API starts, then it refuses to start
+- [ ] Given the lockout HMAC secret is unset, when the API starts, then it refuses to start
 - [ ] Given `X-Forwarded-For` is missing or shorter than the proxy count, when the IP limit is counted, then the request counts under one shared unknown key
 - [ ] Given a code older than 10 minutes, when it is typed, then it is refused
 - [ ] Given a code sent before the hourly cap was hit, when a 6th code is refused and then the earlier code is typed within 10 minutes, then it still works

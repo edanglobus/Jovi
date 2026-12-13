@@ -84,6 +84,7 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
 - Lockout counters live in a global `identity.login_attempts` table (no `business_id`, no RLS
   read for anyone, only the API's DB user), keyed by an HMAC of the typed name and of the IP
   with a server secret (in secrets, never in code). Logs use the same HMAC, never raw values.
+  Rotating the secret resets live counters (at most a 1-hour window), so rotate it off-hours.
   The typed name is trimmed and lowercased before the HMAC, like stored names. Rows older than
   the longest window (1 hour) are deleted by a scheduled job, so random names cannot pile up
 - Passwords use Argon2id with at least OWASP's current minimum (19 MiB memory, 2 passes);
