@@ -18,7 +18,7 @@ When a module adds a row's tests, write the test file here and drop the backlog 
 | Balances and settlements        | `balance.view_all`, `settlement.manage`        | B17, B18                                       |
 | Monthly analytics               | `analytics.view_all`                           | B26                                            |
 | Export to Excel                 | `export.run`                                   | B27                                            |
-| Import from Excel               | `import.run`                                   | not in V0 (owner only, V1)                     |
+| Import from Excel               | `import.run`                                   | V1 import item, not in V0 (owner only)         |
 | Manage techs and split percents | `team.manage`                                  | `supabase/tests/identity_rls.sql` (reads), B08 |
 | Business settings, permissions  | `business.manage`                              | B07                                            |
 

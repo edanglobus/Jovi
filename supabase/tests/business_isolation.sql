@@ -100,16 +100,17 @@ begin
       if touched > visible then leaks := leaks || (t::text || ' update'); end if;
     exception
       when insufficient_privilege then null;
-      -- Only another business's row can clash with the caller's own id.
-      when unique_violation then leaks := leaks || (t::text || ' update');
+      -- Only another business's row can clash with the caller's own id or keys.
+      when unique_violation or foreign_key_violation then leaks := leaks || (t::text || ' update');
     end;
     begin
       execute format('delete from %s', t);
       get diagnostics touched = row_count;
       if touched > visible then leaks := leaks || (t::text || ' delete'); end if;
     exception
-      -- The whole delete failed, so nothing was removed.
-      when insufficient_privilege or foreign_key_violation then null;
+      -- The whole delete failed, so nothing was removed. Key checks are off (see the caller),
+      -- so a key error can't hide a delete that a policy let through.
+      when insufficient_privilege then null;
     end;
   end loop;
   return leaks;
@@ -329,18 +330,22 @@ select set_eq(
 
 -- Last: the write attempt keeps whatever it managed to change. Today every write ends in
 -- insufficient_privilege (the grants line above proves why). To see this check fail, add in a
--- scratch copy: grant update, delete on identity.roles to authenticated, plus update and delete
--- policies `using (true)` on it.
+-- scratch copy: grant delete (or update) on identity.roles to authenticated, plus a delete (or
+-- update) policy `using (true)` on it. Both go red, checked 2026-12-13.
 create temp table b_rows_before as
   select tbl, n from isolation_test.rows_seen() where business = '00000000-0000-0000-0000-00000000000b';
 select set_config('request.jwt.claims', json_build_object(
   'sub', '00000000-0000-0000-0000-0000000000a0',
   'business_id', '00000000-0000-0000-0000-00000000000a',
   'permissions', (select json_agg(key) from identity.permissions))::text, true);
+-- Turns off key checks and triggers, so only grants and policies decide. Otherwise a key
+-- between tables (roles <- memberships) stops a delete that a loose policy let through.
+set local session_replication_role = replica;
 set local role authenticated;
 create temp table write_leaks as
   select isolation_test.foreign_writes('00000000-0000-0000-0000-00000000000a') as tables;
 reset role;
+set local session_replication_role = origin;
 -- Also compares B's rows as the database owner, in case a write slipped past the row counts.
 select is(
   (select tables from write_leaks) || (select coalesce(array_agg(tbl order by tbl), '{}') from (

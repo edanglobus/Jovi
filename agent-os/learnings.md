@@ -13,6 +13,8 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
   applies the read policy, so it never shows a loose write policy; `has_table_privilege` misses
   column grants (read and write); views, foreign tables and security definer functions skip RLS;
   `null is distinct from null` is false. `business_isolation.sql` checks all of these
+- 2026-12-13 [db] A foreign key can hide a loose delete policy: the delete fails on the key and
+  looks safe. Write-leak tests run with `session_replication_role = replica` so only policies decide
 - 2026-12-12 [db] An audit trigger that stores whole rows in an append-only table keeps personal
   data forever -> personal columns are logged as "changed" via `audit.columns` (ADR 0011)
 - 2026-12-13 [db] `now()` is fixed for a whole transaction, so in a pgTAP test an update keeps
