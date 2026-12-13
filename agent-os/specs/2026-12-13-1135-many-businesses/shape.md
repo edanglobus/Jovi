@@ -39,4 +39,4 @@ that with per-business access:
 ## Source
 
 - `reference/product-spec.md` 8.4 (tech in many businesses), 8.6 (permissions per action)
-- `agent-os/decisions/0010-many-businesses-one-list.md` (Edan, issue #19)
+- `agent-os/decisions/0010-one-list-many-businesses.md` (Edan, issue #19)

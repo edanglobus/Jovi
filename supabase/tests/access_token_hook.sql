@@ -1,10 +1,11 @@
--- B04 acceptance: Access token hook. Spec: agent-os/specs/2026-12-12-1915-auth-middleware
+-- B04 and B34 acceptance: Access token hook. Specs: agent-os/specs/2026-12-12-1915-auth-middleware,
+-- agent-os/specs/2026-12-13-1135-many-businesses
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(13);
 
 -- Fixtures. Business A (live) with owner Olive, tech Ann, disabled tech Dee, removed tech Rae,
--- and Max who is in A and C. Business Z is soft-deleted, with tech Zed. Vic's role is removed.
+-- and Max who owns A and is a tech in C. Business Z is soft-deleted, with tech Zed. Vic's role is removed.
 insert into auth.users (id, phone) values
   ('00000000-0000-0000-0000-0000000000a0', '+15550000010'),
   ('00000000-0000-0000-0000-0000000000a1', '+15550000011'),
@@ -50,7 +51,7 @@ insert into identity.memberships (business_id, user_id, role_id, tech_percent, a
   ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000ae', 35, true, null),
   ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000ae', 35, false, null),
   ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-0000000000ae', 35, true, now()),
-  ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a4', '00000000-0000-0000-0000-0000000000ae', 35, true, null),
+  ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a4', '00000000-0000-0000-0000-0000000000ad', null, true, null),
   ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-0000000000a4', '00000000-0000-0000-0000-0000000000ce', 35, true, null),
   ('00000000-0000-0000-0000-00000000000f', '00000000-0000-0000-0000-0000000000a5', '00000000-0000-0000-0000-0000000000fe', 35, true, null),
   ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a6', '00000000-0000-0000-0000-0000000000af', 35, true, null),
@@ -72,39 +73,35 @@ $$;
 
 set local role supabase_auth_admin;
 
+select is(pg_temp.hook('00000000-0000-0000-0000-0000000000a4') -> 'businesses',
+  '{"00000000-0000-0000-0000-00000000000a":["job.create","team.manage"],"00000000-0000-0000-0000-00000000000c":["job.accept"]}'::jsonb,
+  'Given a user with active memberships in two live businesses, when a token is issued, then it carries both businesses, each with its own role''s permission keys');
+select is(pg_temp.hook('00000000-0000-0000-0000-0000000000a0') -> 'businesses',
+  '{"00000000-0000-0000-0000-00000000000a":["job.create","team.manage"]}'::jsonb,
+  'Given a role permission that is soft-deleted, when a token is issued, then that key is not in the business''s permissions');
+select is(pg_temp.hook('00000000-0000-0000-0000-0000000000a2') -> 'businesses', '{}'::jsonb,
+  'Given a disabled membership, when a token is issued, then that business is not in the token');
+select is(pg_temp.hook('00000000-0000-0000-0000-0000000000a3') -> 'businesses', '{}'::jsonb,
+  'Given a soft-deleted membership, when a token is issued, then that business is not in the token');
+select is(pg_temp.hook('00000000-0000-0000-0000-0000000000a5') -> 'businesses', '{}'::jsonb,
+  'Given a membership in a soft-deleted business, when a token is issued, then that business is not in the token');
+select is(pg_temp.hook('00000000-0000-0000-0000-0000000000a6') -> 'businesses', '{}'::jsonb,
+  'Given a membership whose role is soft-deleted, when a token is issued, then that business is not in the token');
+select is(pg_temp.hook('00000000-0000-0000-0000-0000000000a8') -> 'businesses', '{}'::jsonb,
+  'Given a user whose own row is soft-deleted, when a token is issued, then it has no businesses');
 select is(
-  (select jsonb_build_object('b', c -> 'business_id', 'p', c -> 'permissions')
-     from pg_temp.hook('00000000-0000-0000-0000-0000000000a0') c),
-  '{"b":"00000000-0000-0000-0000-00000000000a","p":["job.create","team.manage"]}'::jsonb,
-  'Given a user with one active membership in a live business, when a token is issued, then it carries that business_id and the role''s permission keys');
-select ok(
-  not (pg_temp.hook('00000000-0000-0000-0000-0000000000a0') -> 'permissions') ? 'export.run',
-  'Given a role permission that is soft-deleted, when a token is issued, then that key is not in the permissions');
-select is(pg_temp.hook('00000000-0000-0000-0000-0000000000a2') ?| array['business_id', 'permissions'], false,
-  'Given a disabled membership, when a token is issued, then it has no business_id and no permissions');
-select is(pg_temp.hook('00000000-0000-0000-0000-0000000000a3') ?| array['business_id', 'permissions'], false,
-  'Given a soft-deleted membership, when a token is issued, then it has no business_id and no permissions');
-select is(pg_temp.hook('00000000-0000-0000-0000-0000000000a5') ?| array['business_id', 'permissions'], false,
-  'Given a membership in a soft-deleted business, when a token is issued, then it has no business_id and no permissions');
-select is(pg_temp.hook('00000000-0000-0000-0000-0000000000a8') ?| array['business_id', 'permissions'], false,
-  'Given a user whose own row is soft-deleted, when a token is issued, then it has no business_id and no permissions');
-select is(pg_temp.hook('00000000-0000-0000-0000-0000000000a6') ?| array['business_id', 'permissions'], false,
-  'Given a membership whose role is soft-deleted, when a token is issued, then it has no business_id and no permissions');
-select is(pg_temp.hook('00000000-0000-0000-0000-0000000000a4') ?| array['business_id', 'permissions'], false,
-  'Given a user with active memberships in two businesses, when a token is issued, then it has no business_id and no permissions');
-select is(
-  pg_temp.hook('00000000-0000-0000-0000-0000000000a7',
-    '{"business_id":"00000000-0000-0000-0000-00000000000a","permissions":["team.manage"]}')
-    ?| array['business_id', 'permissions'],
-  false,
-  'Given incoming claims that already hold a business_id and permissions, when the user has no membership, then the token has neither');
+  (select jsonb_build_object('b', c -> 'businesses', 'old', c ?| array['business_id', 'permissions'])
+     from pg_temp.hook('00000000-0000-0000-0000-0000000000a7',
+       '{"businesses":{"00000000-0000-0000-0000-00000000000a":["team.manage"]},"business_id":"00000000-0000-0000-0000-00000000000a","permissions":["team.manage"]}') c),
+  '{"b":{},"old":false}'::jsonb,
+  'Given incoming claims that already hold businesses, a business_id or permissions, when the user has no membership, then the token has none of them');
 select is(
   pg_temp.hook('00000000-0000-0000-0000-0000000000a1',
-    '{"user_metadata":{"business_id":"00000000-0000-0000-0000-00000000000c"}}') ->> 'business_id',
-  '00000000-0000-0000-0000-00000000000a',
-  'Given user_metadata that names a business, when a token is issued, then the business_id comes only from the membership');
+    '{"user_metadata":{"businesses":{"00000000-0000-0000-0000-00000000000c":["team.manage"]},"business_id":"00000000-0000-0000-0000-00000000000c"}}') -> 'businesses',
+  '{"00000000-0000-0000-0000-00000000000a":["job.accept"]}'::jsonb,
+  'Given user_metadata that names a business, when a token is issued, then the businesses come only from memberships');
 select is(
-  pg_temp.hook('00000000-0000-0000-0000-0000000000a1') - 'business_id' - 'permissions',
+  pg_temp.hook('00000000-0000-0000-0000-0000000000a1') - 'businesses',
   pg_temp.claims('00000000-0000-0000-0000-0000000000a1'),
   'Given any token, when the hook runs, then every other claim is kept unchanged');
 
