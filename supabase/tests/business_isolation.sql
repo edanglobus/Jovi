@@ -1,14 +1,26 @@
 -- B05 acceptance: business isolation for every business table.
 -- Spec: agent-os/specs/2026-12-13-0045-business-isolation
 -- Tables are found from the catalog, so a new module's table is checked with no new test code.
--- A new business table only needs fixture rows of business A and B below.
+-- A new business table only needs fixture rows of business A and B below. identity.users has no
+-- business_id (a person can be in many businesses); identity_rls.sql covers it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(13);
 
 -- Helpers, gone at rollback. Security invoker: they run as the role that calls them.
 create schema isolation_test;
 grant usage on schema isolation_test to authenticated, anon;
+
+-- Schemas the app owns: everything but Postgres, Supabase's own and this test's.
+create function isolation_test.app_schemas() returns setof name
+language plpgsql stable as $$
+begin
+  return query
+  select n.nspname from pg_namespace n
+   where n.nspname not in ('information_schema', 'auth', 'extensions', 'storage', 'isolation_test')
+     and n.nspname !~ '^pg_';
+end
+$$;
 
 -- Every table that holds business data: a business_id column, or the businesses table itself.
 -- PL/pgSQL so it is never inlined: callers' checks must only see this list.
@@ -20,7 +32,7 @@ begin
     from pg_class c
     join pg_namespace n on n.oid = c.relnamespace
    where c.relkind in ('r', 'p')
-     and n.nspname not in ('pg_catalog', 'information_schema', 'isolation_test')
+     and n.nspname in (select isolation_test.app_schemas())
      and (exists (select 1 from pg_attribute a
                    where a.attrelid = c.oid and a.attname = 'business_id' and not a.attisdropped)
           or c.oid = 'identity.businesses'::regclass)
@@ -33,53 +45,68 @@ language sql immutable as $$
   select case when t = 'identity.businesses'::regclass then 'id' else 'business_id' end
 $$;
 
--- Tables where the caller sees a row whose business is not `mine` (null: any row is foreign).
--- A table the caller may not read at all is isolated.
-create function isolation_test.foreign_rows_seen(mine uuid) returns text[]
+-- Rows of each business table the caller sees, by business. A table the caller may not read
+-- at all gives one row with null business and count.
+create function isolation_test.rows_seen() returns table (tbl text, business uuid, n int)
 language plpgsql as $$
 declare
   t regclass;
-  seen int;
-  found text[] := '{}';
 begin
   for t in select isolation_test.business_tables() loop
     begin
-      execute format('select count(*) from %s where %I is distinct from $1', t,
-                     isolation_test.business_column(t))
-        into seen using mine;
-      if seen > 0 then found := found || t::text; end if;
+      return query execute format(
+        'select %L::text, %I, count(*)::int from %s group by 2', t::text,
+        isolation_test.business_column(t), t);
     exception when insufficient_privilege then
-      null;
+      return query select t::text, null::uuid, null::int;
     end;
   end loop;
-  return found;
 end
 $$;
 
--- Tables where an update or delete of `theirs` rows changed something.
-create function isolation_test.foreign_rows_changed(theirs uuid) returns text[]
+-- Tables where the caller sees a row whose business is not `mine` (null: any row is foreign).
+create function isolation_test.foreign_rows_seen(mine uuid) returns text[]
+language plpgsql as $$
+begin
+  return (select coalesce(array_agg(distinct s.tbl order by s.tbl), '{}')
+            from isolation_test.rows_seen() s
+           where s.n is not null and s.business is distinct from mine);
+end
+$$;
+
+-- Tries an update and a delete with no WHERE and no column read on every business table, so
+-- only the write policies can stop them (reading a column would apply the read policy too).
+-- Returns the tables where a write reached more rows than the caller may read, i.e. rows of
+-- another business. Changes are kept, so run it last.
+create function isolation_test.foreign_writes(mine uuid) returns text[]
 language plpgsql as $$
 declare
   t regclass;
   col text;
-  changed int;
+  visible int;
+  touched int;
   found text[] := '{}';
 begin
   for t in select isolation_test.business_tables() loop
     col := isolation_test.business_column(t);
+    select coalesce(sum(s.n), 0) into visible from isolation_test.rows_seen() s where s.tbl = t::text;
     begin
-      execute format('update %s set %I = %I where %I = $1', t, col, col, col) using theirs;
-      get diagnostics changed = row_count;
-      if changed > 0 then found := found || (t::text || ' update'); end if;
-    exception when insufficient_privilege then
-      null;
+      -- Sets the caller's own business: a no-op on their rows, a move on anyone else's.
+      execute format('update %s set %I = %L', t, col, mine);
+      get diagnostics touched = row_count;
+      if touched > visible then found := found || (t::text || ' update'); end if;
+    exception
+      when insufficient_privilege then null;
+      -- Only another business's row can clash with the caller's own id.
+      when unique_violation then found := found || (t::text || ' update');
     end;
     begin
-      execute format('delete from %s where %I = $1', t, col) using theirs;
-      get diagnostics changed = row_count;
-      if changed > 0 then found := found || (t::text || ' delete'); end if;
-    exception when insufficient_privilege then
-      null;
+      execute format('delete from %s', t);
+      get diagnostics touched = row_count;
+      if touched > visible then found := found || (t::text || ' delete'); end if;
+    exception
+      -- The whole delete failed, so nothing was removed.
+      when insufficient_privilege or foreign_key_violation then null;
     end;
   end loop;
   return found;
@@ -101,17 +128,22 @@ $$;
 
 grant execute on all functions in schema isolation_test to authenticated, anon;
 
--- Fixtures, written as the database owner. Business A: owner Olive, tech Ann.
--- Business B: owner Bob. Nia is signed in but in no business.
+-- Fixtures, written as the database owner. Business A: owner Olive, techs Ann and Al.
+-- Business B: owner Bob, tech Ben. Nia is signed in but in no business.
+-- Two techs per business, so "tech A can't see tech B" checks can join this suite later.
 insert into auth.users (id, phone) values
   ('00000000-0000-0000-0000-0000000000a0', '+15550000010'),
   ('00000000-0000-0000-0000-0000000000a1', '+15550000011'),
+  ('00000000-0000-0000-0000-0000000000a2', '+15550000012'),
   ('00000000-0000-0000-0000-0000000000b0', '+15550000020'),
+  ('00000000-0000-0000-0000-0000000000b1', '+15550000021'),
   ('00000000-0000-0000-0000-0000000000c0', '+15550000030');
 insert into identity.users (id, phone, name) values
   ('00000000-0000-0000-0000-0000000000a0', '+15550000010', 'Olive'),
   ('00000000-0000-0000-0000-0000000000a1', '+15550000011', 'Ann'),
+  ('00000000-0000-0000-0000-0000000000a2', '+15550000012', 'Al'),
   ('00000000-0000-0000-0000-0000000000b0', '+15550000020', 'Bob'),
+  ('00000000-0000-0000-0000-0000000000b1', '+15550000021', 'Ben'),
   ('00000000-0000-0000-0000-0000000000c0', '+15550000030', 'Nia');
 insert into identity.businesses (id, name, phone, time_zone) values
   ('00000000-0000-0000-0000-00000000000a', 'A Locks', '+15551110000', 'America/New_York'),
@@ -119,7 +151,8 @@ insert into identity.businesses (id, name, phone, time_zone) values
 insert into identity.roles (id, business_id, key, name) values
   ('00000000-0000-0000-0000-0000000000ad', '00000000-0000-0000-0000-00000000000a', 'owner', 'Owner'),
   ('00000000-0000-0000-0000-0000000000ae', '00000000-0000-0000-0000-00000000000a', 'technician', 'Tech'),
-  ('00000000-0000-0000-0000-0000000000bd', '00000000-0000-0000-0000-00000000000b', 'owner', 'Owner');
+  ('00000000-0000-0000-0000-0000000000bd', '00000000-0000-0000-0000-00000000000b', 'owner', 'Owner'),
+  ('00000000-0000-0000-0000-0000000000be', '00000000-0000-0000-0000-00000000000b', 'technician', 'Tech');
 insert into identity.role_permissions (business_id, role_id, permission_key)
   select '00000000-0000-0000-0000-00000000000a'::uuid, '00000000-0000-0000-0000-0000000000ad'::uuid, key
     from identity.permissions
@@ -127,12 +160,15 @@ insert into identity.role_permissions (business_id, role_id, permission_key)
   select '00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000000bd', key
     from identity.permissions
   union all
-  select '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000ae', 'job.accept';
+  select '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000ae', 'job.accept'
+  union all
+  select '00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000000be', 'job.accept';
 insert into identity.memberships (business_id, user_id, role_id, tech_percent) values
   ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a0', '00000000-0000-0000-0000-0000000000ad', null),
   ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000ae', 35),
-  ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000000b0', '00000000-0000-0000-0000-0000000000bd', null);
--- audit.log gets its rows of A and B from the audit triggers on the inserts above.
+  ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000ae', 40),
+  ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000000b0', '00000000-0000-0000-0000-0000000000bd', null),
+  ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000be', 35);
 
 -- Coverage
 
@@ -145,22 +181,67 @@ select is(
   'Given every business table, when its fixtures are checked, then it has rows of business A and business B'
 );
 
+-- A table without business_id is never read above, so each one is named here on purpose.
 select is(
-  (select coalesce(array_agg(t::text order by t::text), '{}')
-     from isolation_test.business_tables() t
-     join pg_class c on c.oid = t
-    where not c.relrowsecurity),
+  (select coalesce(array_agg(c.oid::regclass::text order by 1), '{}')
+     from pg_class c
+     join pg_namespace n on n.oid = c.relnamespace
+    where c.relkind in ('r', 'p')
+      and n.nspname in (select isolation_test.app_schemas())
+      and c.oid not in (select isolation_test.business_tables())
+      and format('%s.%s', n.nspname, c.relname) not in (
+        'identity.users',        -- people in many businesses: identity_rls.sql
+        'identity.permissions',  -- global catalog, read-only
+        'audit.columns')),       -- global list of audited columns, no one reads it
   '{}'::text[],
-  'Given every business table, when it is checked, then row level security is on'
+  'Given every table in the app schemas, when it is checked, then it has a business_id or is a named exception'
+);
+
+select is(
+  (select coalesce(array_agg(c.oid::regclass::text order by 1), '{}')
+     from pg_class c
+     join pg_namespace n on n.oid = c.relnamespace
+    where c.relkind in ('r', 'p')
+      and n.nspname in (select isolation_test.app_schemas())
+      and not c.relrowsecurity),
+  '{}'::text[],
+  'Given every table in the app schemas, when it is checked, then row level security is on'
 );
 
 select is(
   (select coalesce(array_agg(format('%s %s', t, r) order by 1), '{}')
      from isolation_test.business_tables() t
     cross join (values ('authenticated'), ('anon')) roles(r)
-    where has_table_privilege(r, t, 'INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')),
+    where has_table_privilege(r, t, 'INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')
+       or has_any_column_privilege(r, t, 'INSERT, UPDATE, REFERENCES')),
   '{}'::text[],
   'Given every business table, when its grants are checked, then signed-in users and anon can only read it'
+);
+
+-- Views and security definer functions skip RLS, so none may be open to the app roles.
+select is(
+  (select coalesce(array_agg(format('%s %s', c.oid::regclass, r) order by 1), '{}')
+     from pg_class c
+     join pg_namespace n on n.oid = c.relnamespace
+    cross join (values ('authenticated'), ('anon')) roles(r)
+    where c.relkind in ('v', 'm')
+      and n.nspname in (select isolation_test.app_schemas())
+      and has_table_privilege(r, c.oid, 'SELECT')
+      and not (c.relkind = 'v' and coalesce(c.reloptions @> array['security_invoker=true'], false))),
+  '{}'::text[],
+  'Given every view in the app schemas, when its grants are checked, then signed-in users and anon can read none that skips row level security'
+);
+
+select is(
+  (select coalesce(array_agg(format('%s %s', p.oid::regprocedure, r) order by 1), '{}')
+     from pg_proc p
+     join pg_namespace n on n.oid = p.pronamespace
+    cross join (values ('authenticated'), ('anon')) roles(r)
+    where p.prosecdef
+      and n.nspname in (select isolation_test.app_schemas())
+      and has_function_privilege(r, p.oid, 'EXECUTE')),
+  '{}'::text[],
+  'Given every security definer function in the app schemas, when its grants are checked, then signed-in users and anon can run none'
 );
 
 -- Permissions
@@ -173,8 +254,16 @@ select set_config('request.jwt.claims', json_build_object(
 set local role authenticated;
 select is(isolation_test.foreign_rows_seen('00000000-0000-0000-0000-00000000000a'), '{}'::text[],
   'Given an owner of business A with their token, when they read every business table, then they get no row of business B');
-select is(isolation_test.foreign_rows_changed('00000000-0000-0000-0000-00000000000b'), '{}'::text[],
-  'Given an owner of business A with their token, when they update or delete rows of business B in every business table, then no row changes');
+-- Guards against a green check from a caller who sees nothing at all.
+select is(
+  (select coalesce(array_agg(t::text order by t::text), '{}')
+     from isolation_test.business_tables() t
+    where has_table_privilege('authenticated', t, 'SELECT')
+      and not exists (select 1 from isolation_test.rows_seen() s
+                       where s.tbl = t::text and s.business = '00000000-0000-0000-0000-00000000000a')),
+  '{}'::text[],
+  'Given an owner of business A with their token, when they read every business table they may read, then they see rows of business A'
+);
 reset role;
 
 select set_config('request.jwt.claims',
@@ -197,22 +286,13 @@ select is(isolation_test.foreign_rows_seen(null), '{}'::text[],
   'Given the anon role, when it reads every business table, then it gets no rows');
 reset role;
 
--- The owner's update and delete above changed nothing: B's rows are all still there.
-select is(
-  (select coalesce(array_agg(t::text order by t::text), '{}')
-     from isolation_test.business_tables() t
-    where not isolation_test.has_rows(t, '00000000-0000-0000-0000-00000000000b')),
-  '{}'::text[],
-  'Given an owner of business A with their token, when they update or delete rows of business B in every business table, then no row changes (rows of B kept)'
-);
-
--- Permission matrix (product-spec 8.6): each action row and the permission keys that guard it.
--- Who holds a key is a role's choice; the keys themselves must match the catalog both ways.
+-- Permission matrix (product-spec 8.6): each action row and the keys that guard it. Who holds a
+-- key is a role's choice; this checks the keys match the catalog both ways.
 select set_eq(
   $$select key from identity.permissions$$,
   $$select key from (values
       ('Create and assign jobs', 'job.create'), ('Create and assign jobs', 'job.assign'),
-      ('See jobs (all)', 'job.view_all'),
+      ('See jobs', 'job.view_all'),
       ('Accept, statuses, close', 'job.accept'), ('Accept, statuses, close', 'job.update_status'),
       ('Accept, statuses, close', 'job.close'),
       ('Edit amount after close', 'job.change_amount_after_close'),
@@ -225,6 +305,31 @@ select set_eq(
       ('Manage techs and split percents', 'team.manage'),
       ('Business settings, permissions', 'business.manage')) matrix(action, key)$$,
   'Given the permission matrix, when the permission catalog is read, then every action row has its keys and the catalog has no other key'
+);
+
+-- Last: the write attempt keeps whatever it managed to change.
+create temp table b_rows_before as
+  select tbl, n from isolation_test.rows_seen() where business = '00000000-0000-0000-0000-00000000000b';
+select set_config('request.jwt.claims', json_build_object(
+  'sub', '00000000-0000-0000-0000-0000000000a0',
+  'business_id', '00000000-0000-0000-0000-00000000000a',
+  'permissions', (select json_agg(key) from identity.permissions))::text, true);
+set local role authenticated;
+create temp table write_leaks as
+  select isolation_test.foreign_writes('00000000-0000-0000-0000-00000000000a') as tables;
+reset role;
+-- Also compares B's rows as the database owner, in case a write slipped past the row counts.
+select is(
+  (select tables from write_leaks) || (select coalesce(array_agg(tbl order by tbl), '{}') from (
+     (select tbl, n from b_rows_before
+      except
+      select tbl, n from isolation_test.rows_seen() where business = '00000000-0000-0000-0000-00000000000b')
+     union
+     (select tbl, n from isolation_test.rows_seen() where business = '00000000-0000-0000-0000-00000000000b'
+      except
+      select tbl, n from b_rows_before)) d),
+  '{}'::text[],
+  'Given an owner of business A with their token, when they update or delete rows of business B in every business table, then no row changes'
 );
 
 select * from finish();

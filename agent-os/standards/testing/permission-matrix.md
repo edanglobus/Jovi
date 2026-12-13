@@ -10,7 +10,7 @@ When a module adds a row's tests, write the test file here and drop the backlog 
 | Action (8.6)                    | Keys                                           | Tested in                                      |
 | ------------------------------- | ---------------------------------------------- | ---------------------------------------------- |
 | Create and assign jobs          | `job.create`, `job.assign`                     | B10, B13                                       |
-| See jobs (all, tech own only)   | `job.view_all`                                 | B10, B13                                       |
+| See jobs                        | `job.view_all`                                 | B10, B13                                       |
 | Accept, statuses, close         | `job.accept`, `job.update_status`, `job.close` | B13, B14, B16                                  |
 | Edit amount after close         | `job.change_amount_after_close`                | B17                                            |
 | Cancel job                      | `job.cancel`                                   | B16                                            |
@@ -22,6 +22,8 @@ When a module adds a row's tests, write the test file here and drop the backlog 
 | Manage techs and split percents | `team.manage`                                  | `supabase/tests/identity_rls.sql` (reads), B08 |
 | Business settings, permissions  | `business.manage`                              | B07                                            |
 
+- `identity.users` has no `business_id` (a person can be in many businesses), so the generic
+  suite names it as an exception; `supabase/tests/identity_rls.sql` covers it
 - Keys must match the `identity.permissions` catalog both ways; `business_isolation.sql` fails
   when a key is added or removed without updating its matrix list
 - API side: each route declares its key (`http-contract` standard) and has an HTTP test for the

@@ -9,6 +9,9 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-13 [db] A `language sql` set-returning helper is inlined into the caller's query, so the
   caller's WHERE can run on rows the helper would have filtered out (a dynamic query hit
   `auth.users`). Write catalog helpers that feed dynamic SQL in PL/pgSQL
+- 2026-12-13 [db] Isolation tests can pass for the wrong reason: `update t set c = c where c = $1`
+  applies the read policy, so it never shows a loose write policy; `has_table_privilege` misses
+  column grants; views and security definer functions skip RLS. `business_isolation.sql` checks all
 - 2026-12-12 [auth] jose throws the plain `JOSEError` (not a subclass) when the JWKS endpoint
   answers non-200 or non-JSON. Treat that class, `JWKSTimeout` and `JWKSInvalid` as an outage
   (503), never as a bad token, or a Supabase blip signs everyone out

@@ -21,9 +21,16 @@ rule including cross-tech and cross-business denial).
 
 - Checked as a signed-in owner of A (the widest role) and a tech of A. A table the role may not
   read at all (permission denied) counts as isolated
-- Writes: `authenticated` gets only `select` on business tables (rls standard), so insert,
-  update, delete and truncate privileges are checked from the catalog for every table. The
-  update and delete of B's rows are also tried as user A and must change nothing
+- Writes: `authenticated` gets only `select` on business tables (rls standard), so table and
+  column write privileges are checked from the catalog for every table. An update and a delete
+  with no WHERE and no column read are also tried as owner A (so only the write policies can
+  stop them); they must reach no more rows than A may read, and B's rows must be unchanged
+- Every table in the app schemas either has `business_id` or is a named exception
+  (`identity.users`, covered by `identity_rls.sql`; global catalogs). RLS is on for all of them
+- Views and security definer functions skip RLS, so none may be open to `authenticated` or
+  `anon` (a view with `security_invoker=true` is fine)
+- A positive check: owner A sees rows of A in every table they may read, so a policy that hides
+  everything can't pass as isolated
 - `anon` and a token with no business get no rows from any business table
 - Works before and after B34 (membership-based RLS): the token carries both `sub` and
   `business_id`, and the fixtures give A's users active memberships in A only
