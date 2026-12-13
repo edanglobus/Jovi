@@ -19,7 +19,9 @@ file in full, or a diff for a changed one, and wait for approval.
    and `design-sync` read those PNGs
 3. Which of these are missing from `permissions.deny` in `.claude/settings.json`
 4. MCP servers in `.mcp.json` and plugins in `enabledPlugins`, and which tasks need them
-5. Lines of TypeScript in `apps/` and `packages/` (`git ls-files '*.ts' '*.tsx' | xargs cat | wc -l`)
+5. Lines of TypeScript in `apps/` and `packages/`:
+   `git ls-files -z 'apps/*.ts' 'apps/*.tsx' 'packages/*.ts' 'packages/*.tsx' | xargs -0 cat | wc -l`
+   (`cat` first gives one total; `-z` keeps names with spaces whole)
 6. Show a table: item, size or cost now, proposed fix
 
 ## 2. Context files
@@ -50,10 +52,13 @@ If no hook trims test output yet, propose `.claude/hooks/trim-test-output.mjs`:
   `pnpm --filter <pkg> test`, returns `hookSpecificOutput.updatedInput` with
   `set -o pipefail; <command> 2>&1 | tail -n 120`, so Claude sees the failures, not every passing
   line. `pipefail` keeps the test exit code: without it a failing run looks like a pass
+- `pnpm verify` stops at its first failing step, so that failure is at the end. If the trimmed
+  output still does not show the error, rerun only the failing step (e.g. `pnpm boundaries`)
 - Any other command: prints `{}` and changes nothing
 - Registered as a second hook under `PreToolUse` `Bash`, after `guard-bash.mjs` (keep the guard
   first)
-- Test it by piping sample JSON into it before registering it
+- Test it by piping sample JSON into it before registering it. Then run one real failing
+  `pnpm test` and check that the output is trimmed and the exit code is not 0
 
 ## 5. Cheap test-runner subagent
 
@@ -68,7 +73,8 @@ It never writes tests (that is `test-writer`) and never pastes full logs.
   `design-sync` and `new-screen`, `supabase` for `db-migration`). The person can turn them off
   with `/mcp` when not needed. Prefer CLIs (`gh`, `supabase`) when they do the same job
 - Over about 20k lines of TypeScript, suggest Serena (github.com/oraios/serena) as a
-  project-scoped MCP server, following its README. Under that, skip it
+  project-scoped MCP server. It is a dev tool, not an app vendor, but it reads the whole repo:
+  pin a version, read its README first, and get the person's yes. Under that, skip it
 
 ## 7. Report
 
