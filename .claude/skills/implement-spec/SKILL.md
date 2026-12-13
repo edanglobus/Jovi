@@ -9,7 +9,7 @@ description: Use to build an approved spec from agent-os/specs end to end - bran
 1. Read the spec folder: `plan.md`, `shape.md`, `standards.md`, `acceptance.md`, `tasks.md`.
    Stop if `tasks.md` has no approval line. Run the `spec-first` skill instead
 2. Read the standards listed in `standards.md` and `agent-os/learnings.md`
-3. Branch from develop: `git switch develop && git pull && git switch -c <type>/<spec-slug>`
+3. Branch from pre-develop: `git switch pre-develop && git pull && git switch -c <type>/<spec-slug>`
 4. API routes in the spec: first `defineRoute` in `packages/shared/src/contract/`, `pnpm contract`,
    commit `apps/api/openapi.yaml`. Build routes only with `mountRoute`
 5. For each task in `tasks.md`: run the `tdd` skill on its acceptance lines. Tick the task.

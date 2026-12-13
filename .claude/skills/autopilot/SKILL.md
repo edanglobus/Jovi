@@ -61,7 +61,8 @@ All runs commit as the same account, so ownership is a label, not a guess:
 ## 3. Tend open item PRs (oldest first, base `pre-develop`)
 
 1. CI red, or a `blocker:` from the AI review or Edan: check out its branch, fix with new commits,
-   push. No force push
+   push. No force push. After fixing AI review blockers, add the `ai-review` label once: pushes
+   don't re-run the review. Answer nits in the thread, don't push for them
 2. When CI is green and the AI review has run, run on its branch: `code-reviewer`,
    `security-reviewer` (money, auth, RLS, permissions, secrets) and `spec-verifier`. Fix every
    `blocker:`, push, wait for CI again (next run if it is still running). Each `gap:` becomes a
