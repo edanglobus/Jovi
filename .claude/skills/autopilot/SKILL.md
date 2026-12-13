@@ -84,7 +84,10 @@ All runs commit as the same account, so ownership is a label, not a guess:
   the API, text through `t()`, values from tokens and `@jovi/shared` constants, small reusable
   `@jovi/ui` components, the API client typed from the contract, flags and limits in config,
   additive migrations. Build from the approved designs in `design/` (`design-sync` skill). While an open PR
-  changes `design/`, start no UI item: build backend items until it merges
+  changes `design/`, start no UI item: build backend items until it merges. A screen with no
+  approved design in `design/`: never invent it; set the row `blocked`, "Design missing (Edan)",
+  and move on. Screens use `t()` and shared constants (`standards/global/constants-and-text.md`),
+  so B54 is `done` before any screen ships
 - Take the first `ready` row whose `Needs` are all `done` and that has no open PR (search PR
   titles for its ID). Nothing to pick: stop
 - **No overlap with open item PRs**: skip a row that would change the same module, migration
