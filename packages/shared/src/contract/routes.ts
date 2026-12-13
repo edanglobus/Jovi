@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { customerRoutes } from "./customers";
 import { identityRoutes } from "./identity";
+import { jobRoutes } from "./jobs";
 import { defineRoute } from "./route";
 
 export const getHealth = defineRoute({
@@ -14,4 +15,4 @@ export const getHealth = defineRoute({
   response: { status: 200, schema: z.object({ status: z.literal("ok") }) },
 });
 
-export const apiRoutes = [getHealth, ...identityRoutes, ...customerRoutes] as const;
+export const apiRoutes = [getHealth, ...identityRoutes, ...customerRoutes, ...jobRoutes] as const;

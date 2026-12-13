@@ -112,3 +112,9 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
   Adding a label right after opening a PR cancels its review run (`labeled` trigger): rerun it
 - 2026-12-13 [db] Two open PRs can both take the next backlog number (B53 twice: #44 and #46).
   The later one renumbers when it merges `pre-develop`; grep the PR body and spec for the old id
+- 2026-12-13 [db] A timestamptz inside `jsonb_build_object` comes out as `2026-12-13T22:30:00.123456+00:00`,
+  which `z.iso.datetime()` refuses (offset, microseconds). Repos map it with
+  `new Date(value).toISOString()` (`jobs.repo.ts`)
+- 2026-12-13 [security] A definer function that answers a saved row on retry must check the row is
+  the caller's own and filter its answer by the caller's actions: roles are per-business action
+  lists, so `job.create` alone must not read customers or other jobs (B10 security review)

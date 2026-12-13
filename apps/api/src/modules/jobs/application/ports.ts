@@ -1,0 +1,41 @@
+// What the jobs use cases need from the outside. Adapters implement these.
+import type {
+  Customer,
+  CustomFields,
+  FieldDefinition,
+  Job,
+  LeadSource,
+  PhoneE164,
+} from "@jovi/shared";
+
+export interface NewJobRow {
+  id: string;
+  businessId: string;
+  phone: PhoneE164;
+  customerName?: string | undefined;
+  address: string;
+  jobTypeId: string;
+  scheduledAt?: string | undefined;
+  urgent: boolean;
+  quotedPriceCents?: number | undefined;
+  leadSource?: LeadSource | undefined;
+  notes?: string | undefined;
+  customFields: CustomFields;
+  allowOpenJob: boolean;
+}
+
+export type CreateJobOutcome =
+  | { outcome: "created" | "existing"; job: Job; customer: Customer | null }
+  | { outcome: "open_job_exists"; openJobIds: string[] }
+  | { outcome: "id_taken" | "unknown_job_type" };
+
+export interface JobsRepo {
+  /** The live job type's fields in the business, or null. Runs as the caller. */
+  jobTypeFields(
+    userId: string,
+    businessId: string,
+    jobTypeId: string,
+  ): Promise<FieldDefinition[] | null>;
+  /** Creates the job and saves its customer in one transaction, or answers the saved job. */
+  create(userId: string, job: NewJobRow): Promise<CreateJobOutcome>;
+}
