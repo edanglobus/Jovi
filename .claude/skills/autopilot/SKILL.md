@@ -6,8 +6,9 @@ description: Use when a scheduled run starts or someone says "autopilot". Tends 
 
 # Autopilot run
 
-One run = keep branches in sync, tend open PRs, then build at most **one** new backlog item.
-Edan is not watching. Flow and merge rules: `agent-os/decisions/0008-autopilot-pre-develop.md`.
+One run = keep branches in sync, tend open PRs, then build up to **2** new backlog items, one
+after the other. Runs start every hour (Claude Max plan), so a run may still be going when the
+next starts: follow the overlap guard. Edan is not watching. Flow and merge rules: `agent-os/decisions/0008-autopilot-pre-develop.md`.
 
 ## 1. Get the state
 
@@ -16,6 +17,22 @@ Edan is not watching. Flow and merge rules: `agent-os/decisions/0008-autopilot-p
 3. Open autopilot PRs:
    `gh api "repos/edanglobus/jovi/pulls?state=open&per_page=100" --jq '.[]|select(any(.labels[];.name=="autopilot"))|[.number,.head.ref,.base.ref,.title]|@tsv'`
 4. Open issues labeled `needs-edan` (questions still waiting)
+
+## Overlap guard (runs can overlap)
+
+- Every run commits as the same account, so tell runs apart by memory: keep a list of the PR
+  numbers you opened or pushed to **in this run**. Those are yours
+- **A PR is busy** when its newest commit or its creation is under 45 minutes old and it is not
+  on your list. Don't push to a busy PR or merge it; another run owns it. Check with
+  `gh api repos/edanglobus/jovi/commits/$(gh api repos/edanglobus/jovi/pulls/<n> --jq .head.sha) --jq .commit.committer.date`
+  (the head commit; the commits list stops at 30). A run waiting on CI pushes nothing, so recheck
+  right before you push or merge
+- **Claim an item before you build it**: open its draft PR first (step 4). Right before that,
+  list open PRs again; if one already names the item ID, pick another item
+- **New backlog rows** take the next free number: the highest `B` number in `backlog.md` on
+  `origin/pre-develop` and in every open PR, plus one. Right before you merge a PR that adds rows,
+  fetch `pre-develop` again; if the number was taken meanwhile, renumber in a new commit
+- The sync PR and the promotion PR are touched by one run at a time: skip them when busy
 
 ## 2. Keep branches in sync
 
@@ -44,9 +61,15 @@ Edan is not watching. Flow and merge rules: `agent-os/decisions/0008-autopilot-p
 
 ## 4. Pick and build the next item
 
-- 3 or more item PRs still open: stop (step 6)
+- 6 or more item PRs still open: stop (step 6)
 - Take the first `ready` row whose `Needs` are all `done` and that has no open PR (search PR
   titles for its ID). Nothing to pick: stop
+- **No overlap with open item PRs**: skip a row that would change the same module, migration
+  folder, screen folder or shared file (`backlog.md` rows aside) as an open item PR. Compare
+  with `gh api repos/edanglobus/jovi/pulls/<n>/files`. Two items in one module wait for each other
+- After the first item's PR is ready for review, pick a second item the same way, from a fresh
+  branch off `origin/pre-develop`. Don't start it if the run has used most of its context; end
+  with the summary instead
 - Branch from `origin/pre-develop` (your session branch is fine, it is a `claude/` branch)
 - Open a **draft** PR into `pre-develop` right away, title `feat(<scope>): <slice> [b07]`
   (lower case: commitlint checks PR titles; scope from the commitlint `scope-enum`), label
@@ -71,7 +94,7 @@ Edan is not watching. Flow and merge rules: `agent-os/decisions/0008-autopilot-p
 - Change repo settings, secrets, infra apply, hosted databases, or sign up for paid services
 - Skip, disable or weaken a test, hook, lint rule or boundary to get green
 - Build behavior the specs do not ask for, or reorder or edit other backlog rows
-- Start a second new item in the same run
+- Start a third new item in the same run, or work on a busy PR (overlap guard)
 
 ## 6. Finish
 
