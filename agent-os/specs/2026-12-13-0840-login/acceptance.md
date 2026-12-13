@@ -12,6 +12,8 @@ Each line becomes one test with the same words. Tests are written before code.
 
 ## SMS code limits (B40)
 
+- [ ] Given a code already used to log in, when it is sent again, then the API refuses it
+- [ ] Given a code sent less than 30 s ago, when a new one is asked for, then the API refuses it
 - [ ] Given 5 wrong tries, when another code is typed, then it is refused and a new code is needed
 - [ ] Given 5 codes sent to one number in the last hour, when a 6th is asked for, then it is refused
 - [ ] Given 20 codes asked from one IP in the last hour, when another is asked for, then it is refused
