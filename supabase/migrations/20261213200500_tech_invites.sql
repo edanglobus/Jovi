@@ -81,8 +81,11 @@ begin
   select create_invite.business, create_invite.invited_phone, btrim(create_invite.invited_name),
          coalesce(create_invite.percent, b.default_tech_percent), create_invite.token_hash,
          now() + interval '7 days', auth.uid()
-    from identity.businesses b where b.id = create_invite.business
+    from identity.businesses b where b.id = create_invite.business and b.deleted_at is null
   returning * into saved;
+  if saved.id is null then
+    raise exception 'no such business' using errcode = 'insufficient_privilege';
+  end if;
 
   return jsonb_build_object('outcome', 'created', 'invite', jsonb_build_object(
     'id', saved.id, 'business_id', saved.business_id, 'phone', saved.phone, 'name', saved.name,
@@ -148,8 +151,10 @@ begin
       insert into identity.memberships (business_id, user_id, role_id, tech_percent)
         values (invite.business_id, caller, tech_role, invite.tech_percent);
     else
-      -- A disabled member invited again comes back on; their role stays as it was.
-      update identity.memberships m set active = true, tech_percent = invite.tech_percent
+      -- A disabled member invited again comes back as what the invite says: a technician with
+      -- its percent, never with an old higher role.
+      update identity.memberships m
+         set active = true, role_id = tech_role, tech_percent = invite.tech_percent
        where m.id = membership and not m.active;
     end if;
 

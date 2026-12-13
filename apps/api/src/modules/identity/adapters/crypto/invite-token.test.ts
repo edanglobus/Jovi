@@ -9,10 +9,9 @@ describe("invite token", () => {
     for (const token of tokens) expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
   });
 
-  it("given a token, when it is hashed, then the hash is its SHA-256 in hex and never the token", () => {
+  it("given a token, when it is hashed, then the hash is its SHA-256 in hex", () => {
     const token = newInviteToken();
     const hash = hashInviteToken(token);
     expect(hash).toBe(createHash("sha256").update(token).digest("hex"));
-    expect(hash).not.toContain(token);
   });
 });

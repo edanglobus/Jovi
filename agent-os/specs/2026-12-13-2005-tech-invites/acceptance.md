@@ -20,6 +20,9 @@ Database lines become pgTAP in `supabase/tests/tech_invites.sql`; API lines beco
 - [x] Given an invite for the caller's verified phone, when they join with its token, then they are an active technician of the business with the invite's percent and the invite is used
 - [x] Given a person with no identity user yet, when they join, then their identity user is saved with their verified phone and the invite's name
 - [x] Given an invite the caller already used, when they join with it again, then the answer is the same business and nothing changes
+- [x] Given a disabled owner of the business, when they join with a technician invite, then they are active again as a technician with the invite's percent
+- [x] Given a removed person, when they join with an invite for their phone, then the answer is not found and nothing is saved
+- [x] Given a removed business, when its invited person joins, then the answer is not found
 - [x] Given an invite used by someone else, when another person joins with it, then the answer is not found and nothing is saved
 - [x] Given an invite older than 7 days, when the invited person joins, then the answer is expired and no membership is added
 - [x] Given an invite for phone A, when a person with verified phone B joins with its token, then the answer is not found and no membership is added
@@ -41,6 +44,7 @@ Database lines become pgTAP in `supabase/tests/tech_invites.sql`; API lines beco
 - [x] Given the invited person, when they post the token to join, then they get 200 with the business
 - [x] Given an expired or replaced invite, when the invited person joins with it, then the answer is 409 invite_expired with a message that names no business
 - [x] Given an unknown token, another person's invite or an invite someone else used, when someone joins with it, then the answer is 404 invite_not_found with a message that names no business
+- [x] Given a join body with no token or a short one, when it is posted, then the answer is 400
 - [x] Given no token, when an invite is posted or joined, then the answer is 401
 
 ## Out of scope

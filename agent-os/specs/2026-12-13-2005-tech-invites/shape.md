@@ -33,11 +33,16 @@ Sending the link by SMS and the screens (0.6, 0.7) come with B30/B31 and B38.
   verified phone: 404 `invite_not_found`; expired (7 days) or replaced: 409 `invite_expired` ("This invite expired
   or was replaced. Ask the business for a new one"). Neither names the business. A retry by the
   person who used it answers the business again (safe retry from the device)
-- **Join** adds a `technician` membership with the invite's percent, or turns a removed or
-  disabled membership of that person back on with it. It makes the person's `identity.users` row
-  from the verified auth phone (B36) when there is none, with the invite's name
-- **Already a member**: 409 `already_member` on create. It tells the owner only about their own
-  business, which they can see anyway
+- **Join** adds a `technician` membership with the invite's percent. A removed membership stays
+  removed and a new row is added. A disabled membership comes back on as a technician with the
+  invite's percent, never with its old role (the invite says technician). It makes the person's
+  `identity.users` row from the verified auth phone (B36) when there is none, with the invite's
+  name. A removed person or business answers not found
+- **Already a member**: 409 `already_member` on create, matched on `identity.users.phone` (kept
+  equal to the verified auth phone since B36). It tells the owner only about their own business,
+  which they can see anyway
+- **No rate limit on join yet**: the token is 256-bit, so guessing is not a risk; per-user and
+  per-IP limits come with B52
 - **Table** `identity.invites` (identity owns memberships). RLS on, no read for `authenticated`:
   only the API reads it through definer functions. `phone`, `name`, `token_hash` are personal in
   the audit log (ADR 0011)

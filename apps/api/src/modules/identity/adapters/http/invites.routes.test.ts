@@ -1,4 +1,4 @@
-import type { ApiError } from "@jovi/shared";
+import { type ApiError, INVITE_DAYS } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeDb } from "../../../../platform/db";
@@ -13,6 +13,7 @@ const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
 const TOKEN = "t".repeat(43);
 const NOW = Date.parse("2026-12-13T20:00:00Z");
+const DAYS = INVITE_DAYS * 24 * 3600 * 1000;
 
 const callers: Record<string, Caller> = {
   olive: { userId: OLIVE, businesses: { [BUSINESS]: ["team.manage", "job.create"] } },
@@ -38,7 +39,7 @@ function setup(join: "joined" | "expired" | "not_found" = "joined", member = fal
         phone,
         name,
         tech_percent: percent ?? 35,
-        expires_at: new Date(NOW + 7 * 24 * 3600 * 1000).toISOString().replace("Z", "+00:00"),
+        expires_at: new Date(NOW + DAYS).toISOString().replace("Z", "+00:00"),
       };
       return [{ answer: { outcome: "created", invite } }];
     }
@@ -82,7 +83,7 @@ describe("POST /v1/invites", () => {
 
     expect(response.status).toBe(201);
     expect(answer.invite).toMatchObject({ phone: "+15551234567", name: "Tia", techPercent: 35 });
-    expect(Date.parse(answer.invite.expiresAt) - NOW).toBe(7 * 24 * 3600 * 1000);
+    expect(Date.parse(answer.invite.expiresAt) - NOW).toBe(DAYS);
     expect(answer.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(db.calls[0]?.userId).toBe(OLIVE);
     expect(db.calls[0]?.params).not.toContain(answer.token);
@@ -148,6 +149,13 @@ describe("POST /v1/invites/join", () => {
     expect(response.status).toBe(404);
     expect(error.code).toBe("invite_not_found");
     expect(error.message).not.toContain("Key Pro");
+  });
+
+  it("given a join body with no token or a short one, when it is posted, then the answer is 400", async () => {
+    const { post, db } = setup();
+    expect((await post("/v1/invites/join", {}, "tia")).status).toBe(400);
+    expect((await post("/v1/invites/join", { token: "abc" }, "tia")).status).toBe(400);
+    expect(db.calls).toEqual([]);
   });
 
   it("given no token, when an invite is posted or joined, then the answer is 401", async () => {

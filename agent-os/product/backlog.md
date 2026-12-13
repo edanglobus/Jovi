@@ -61,6 +61,7 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | B49 | DB-backed API tests: vitest against the pgTAP harness DB as a login copy of `jovi_api` (B07 reviews)                                                                            | Security | B07                     | ready       |                                              |
 | B50 | Hosted `jovi_api`: login, password in Secret Manager with rotation, DB network limited to Cloud Run (ADR 0014, PR 40)                                                           | Security | B07, B31                | blocked     | First hosted Supabase project (Edan, B31)    |
 | B51 | DB call limits and clashes: `statement_timeout` and `lock_timeout` in `asCaller`; phone clash in `create_business` answers 409, not 500 (PR 40 AI review)                       | Security | B07                     | ready       |                                              |
+| B52 | Rate limit `POST /v1/invites/join` per user and per IP (B08 security review)                                                                                                    | Security | B08                     | ready       |                                              |
 
 Rules for editing this file:
 

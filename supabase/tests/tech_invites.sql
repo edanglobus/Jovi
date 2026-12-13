@@ -2,7 +2,7 @@
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(18);
+select plan(21);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro (default 40%), Ann is its tech,
 -- Bob owns Bob Locks. Tia and Ted are new to Jovi, Rex was in Key Pro and was removed, Nia has
@@ -162,8 +162,13 @@ select pg_temp.as_caller('00000000-0000-0000-0000-0000000008b0');
 create temp table bob_used as select identity.join_invite(pg_temp.hash('tia-1')) as answer;
 reset role;
 select results_eq(
-  $$select answer ->> 'outcome', answer ? 'business' from bob_used$$,
-  $$values ('not_found', false)$$,
+  $$select answer ->> 'outcome', answer ? 'business',
+           (select count(*)::int from identity.memberships
+             where user_id = '00000000-0000-0000-0000-0000000008b0'),
+           (select used_by = '00000000-0000-0000-0000-0000000008c1' from identity.invites
+             where token_hash = pg_temp.hash('tia-1'))
+      from bob_used$$,
+  $$values ('not_found', false, 1, true)$$,
   'Given an invite used by someone else, when another person joins with it, then the answer is not found and nothing is saved'
 );
 
@@ -223,6 +228,57 @@ select results_eq(
   $$values ('not_found', false, false)$$,
   'Given a person without a verified phone, when they join, then the answer is not found and nothing is saved'
 );
+
+-- Dee was an owner of Key Pro and is disabled; Olive invites her back as a tech.
+insert into auth.users (id, phone, phone_confirmed_at) values
+  ('00000000-0000-0000-0000-0000000008c5', '+15550000835', now()),
+  ('00000000-0000-0000-0000-0000000008c6', '+15550000836', now());
+insert into identity.users (id, phone, name) values
+  ('00000000-0000-0000-0000-0000000008c5', '+15550000835', 'Dee'),
+  ('00000000-0000-0000-0000-0000000008c6', '+15550000836', 'Ray');
+insert into identity.memberships (business_id, user_id, role_id, active) values
+  ('00000000-0000-0000-0000-00000000080a', '00000000-0000-0000-0000-0000000008c5', '00000000-0000-0000-0000-0000000008ad', false);
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000008a0');
+select identity.create_invite('00000000-0000-0000-0000-00000000080a', '+15550000835', 'Dee', 30::smallint, pg_temp.hash('dee-1'));
+select identity.create_invite('00000000-0000-0000-0000-00000000080a', '+15550000836', 'Ray', null, pg_temp.hash('ray-1'));
+reset role;
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000008c5');
+select identity.join_invite(pg_temp.hash('dee-1'));
+reset role;
+select results_eq(
+  $$select r.key, m.active, m.tech_percent::int, (select count(*)::int from identity.memberships
+              where user_id = '00000000-0000-0000-0000-0000000008c5')
+      from identity.memberships m join identity.roles r on r.id = m.role_id
+     where m.user_id = '00000000-0000-0000-0000-0000000008c5'$$,
+  $$values ('technician', true, 30, 1)$$,
+  'Given a disabled owner of the business, when they join with a technician invite, then they are active again as a technician with the invite''s percent'
+);
+
+-- Ray is removed after the invite; his auth phone is set again to show removal alone blocks.
+update identity.users set deleted_at = now() where id = '00000000-0000-0000-0000-0000000008c6';
+update auth.users set phone = '+15550000836', phone_confirmed_at = now()
+ where id = '00000000-0000-0000-0000-0000000008c6';
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000008c6');
+create temp table ray_join as select identity.join_invite(pg_temp.hash('ray-1')) as answer;
+reset role;
+select results_eq(
+  $$select answer ->> 'outcome',
+           exists (select 1 from identity.memberships where user_id = '00000000-0000-0000-0000-0000000008c6'),
+           (select used_at is null from identity.invites where token_hash = pg_temp.hash('ray-1'))
+      from ray_join$$,
+  $$values ('not_found', false, true)$$,
+  'Given a removed person, when they join with an invite for their phone, then the answer is not found and nothing is saved'
+);
+
+-- Bob invites Ted, then Bob Locks is removed.
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000008b0');
+select identity.create_invite('00000000-0000-0000-0000-00000000080b', '+15550000832', 'Ted', null, pg_temp.hash('ted-b'));
+reset role;
+update identity.businesses set deleted_at = now() where id = '00000000-0000-0000-0000-00000000080b';
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000008c2');
+select is(identity.join_invite(pg_temp.hash('ted-b')) ->> 'outcome', 'not_found',
+  'Given a removed business, when its invited person joins, then the answer is not found');
+reset role;
 
 -- Ted, signed in with no invite, tries to add himself as the app would.
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000008c2","role":"authenticated"}', true);
