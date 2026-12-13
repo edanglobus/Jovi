@@ -20,7 +20,7 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | B08 | Tech invites: create, 7-day expiry, join, reject uninvited                                      | F18      | B07                | ready   |                                              |
 | B09 | Customers module: find by phone, past job count, last address                                   | F1, F8   | B02, B34           | ready   |                                              |
 | B10 | Create job API: required fields, custom fields per job type, open-job warning                   | F1       | B07, B09           | ready   |                                              |
-| B11 | App shell: phone login (00-login 0.1, 0.4-0.7), role tabs, API client, tokens wired             | F18      | B04                | ready   |                                              |
+| B11 | App shell: phone login (00-login 0.1, 0.4, 0.5), role tabs, API client, tokens wired            | F18      | B04                | ready   |                                              |
 | B12 | Create job screen with draft saved on device                                                    | F1       | B10, B11           | ready   |                                              |
 | B13 | Offer and accept: redacted offer view, atomic first-wins accept, direct assign, disabled tech   | F2       | B10                | ready   |                                              |
 | B14 | Status machine: legal order, event row with time/user/GPS, stuck flag after 60 min              | F3       | B13                | ready   |                                              |
@@ -47,6 +47,7 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | B35 | Close job API: parts above the amount close only with an explicit confirm flag (F4, from B32)   | F4       | B16                | ready   |                                              |
 | B36 | User phone = verified auth phone, remove clears auth phone, neutral invite answer (before B08)  | Security | B33                | ready   |                                              |
 | B37 | Password login: email or username + password, lockout, set in Me (spec 2026-12-13-0840-login)   | F18      | B04, B36, screens  | blocked | Forgot password + Login & security screens   |
+| B38 | Invite screens: 0.6 new to Jovi, 0.7 Join sheet for a logged-in person (ADR 0010)               | F18      | B08, B11, B34, B36 | ready   |                                              |
 
 Rules for editing this file:
 
