@@ -4,7 +4,7 @@ Each line becomes one test with the same words. Tests are written before code.
 
 ## Phone and SMS code screens (B11)
 
-- [ ] Given the app config flag `passwordLogin` is off (the default until B37), when 0.1 Welcome shows, then only "Continue with phone" is shown
+- [ ] Given the app config flag `passwordLogin` is off (the default until B37), when 0.1 Welcome shows, then only "Continue with phone" is shown (the flag only hides the button; the API decides)
 - [ ] Given a valid US number, when the person asks for a code, then a 6-digit code is sent and the code screen opens
 - [ ] Given a number that is not a valid US number, when the person asks for a code, then 0.4 shows an inline error and no code is sent
 - [ ] Given the API fails to send a code, when the person asks for one, then 0.4 shows a retry message and stays open
@@ -59,7 +59,9 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given forgot password, when the SMS code is right, then the person sets a new password
 - [ ] Given forgot password for an unknown email or username, when it is asked, then the answer is the same neutral message with no phone
 - [ ] Given a logged-in person, when they add or change a password, email or username, then a fresh SMS code is required first
-- [ ] Given a person with a password, when a client signs in to Supabase directly with it, then it fails because Supabase holds no password
+- [ ] Given a person with a password, when `auth.users` is read, then it holds no password hash
+- [ ] Given a person with a password, when a client signs in to Supabase directly with it, then it fails
+- [ ] Given a password is saved, when `identity` and the logs are read, then only an Argon2 hash is stored and the raw password appears nowhere
 - [ ] Given 30 wrong password logins from one IP in 15 minutes, when the 31st comes, then it is refused
 - [ ] Given a password reset, when it is done, then other sessions and refresh tokens of that user stop working and the lockout is cleared and an audit row is written
 - [ ] Given the reset audit row, when it is read, then it holds no phone, code or password
