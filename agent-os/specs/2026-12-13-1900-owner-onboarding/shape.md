@@ -8,8 +8,8 @@ and database side. The screens come with B11/B12; tech invites are B08.
 
 ## Route
 
-| Method | Path            | Access      | Errors                                                           |
-| ------ | --------------- | ----------- | ---------------------------------------------------------------- |
+| Method | Path             | Access      | Errors                                                                     |
+| ------ | ---------------- | ----------- | -------------------------------------------------------------------------- |
 | POST   | `/v1/businesses` | `signed_in` | 400 `validation_failed`, 409 `business_id_taken`, 409 `phone_not_verified` |
 
 - Body: `id` (UUID made on the device, 8.4), `name` (1-80 chars, trimmed), `timeZone` (IANA name),
