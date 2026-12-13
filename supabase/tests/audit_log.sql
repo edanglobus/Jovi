@@ -1,7 +1,7 @@
 -- B06 acceptance: Audit log. Spec: agent-os/specs/2026-12-12-2315-audit-log
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(33);
 
 -- Table and trigger
 
@@ -55,6 +55,26 @@ select is(
                          and ac.column_name = a.attname)),
   '{}'::text[],
   'Given any table with the audit trigger, when its columns are checked, then each one is listed as personal or not personal'
+);
+
+select is(
+  (select coalesce(array_agg(x order by x), '{}') from (
+     (select ac.table_name || '.' || ac.column_name from audit.columns ac
+      except
+      select format('%s.%s.%s', n.nspname, c.relname, a.attname)
+        from pg_attribute a join pg_class c on c.oid = a.attrelid
+        join pg_namespace n on n.oid = c.relnamespace
+       where a.attnum > 0 and not a.attisdropped)
+     union
+     (select format('%s.%s.%s', n.nspname, c.relname, a.attname)
+        from pg_attribute a join pg_class c on c.oid = a.attrelid
+        join pg_namespace n on n.oid = c.relnamespace
+       where a.attnum > 0 and not a.attisdropped and c.relkind in ('r', 'p')
+         and format('%s.%s', n.nspname, c.relname) in (select table_name from audit.columns)
+      except
+      select ac.table_name || '.' || ac.column_name from audit.columns ac)) d(x)),
+  '{}'::text[],
+  'Given any table listed in audit.columns, when its columns are checked, then the list and the table have the same columns'
 );
 
 -- Fixtures, written as the database owner with no token.
@@ -112,6 +132,10 @@ select results_eq(
             '00000000-0000-0000-0000-0000000000f1'::uuid, 35, 40)$$,
   'Given a token for a user, when a membership is updated, then the log holds a row with the business, the user, the action, the before row and the after row'
 );
+
+update identity.memberships set tech_percent = 40 where id = '00000000-0000-0000-0000-0000000000f1';
+select is((select count(*)::int from audit.log where action = 'identity.memberships.update'), 1,
+  'Given an update that changes no value, when it runs, then the log gets no row');
 
 delete from identity.memberships where id = '00000000-0000-0000-0000-0000000000f1';
 select results_eq(
@@ -188,9 +212,11 @@ select audit.record('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-
   '{"name": "Olive", "nickname": "Liv"}', '{"name": "Ola", "nickname": "Ola"}', null);
 reset role;
 select results_eq(
-  $$select before, after from audit.log where action = 'identity.users.update'$$,
-  $$values ('{"name": "changed", "nickname": "changed"}'::jsonb, '{"name": "changed", "nickname": "changed"}'::jsonb)$$,
-  'Given record() with a personal or unknown key, when it runs, then that key is written as "changed"'
+  $$select before, after, changed_columns, position('Olive' in before::text) + position('Ola' in after::text)
+      from audit.log where action = 'identity.users.update'$$,
+  $$values ('{"name": "changed", "nickname": "changed"}'::jsonb, '{"name": "changed", "nickname": "changed"}'::jsonb,
+            array['name', 'nickname'], 0)$$,
+  'Given record() with a personal or unknown key, when it runs, then that key is written as "changed", never the value, and the keys are its changed columns'
 );
 
 select throws_ok(
@@ -234,9 +260,9 @@ reset role;
 grant update, delete on audit.log to service_role;
 set local role service_role;
 select throws_ok($$update audit.log set action = 'x.y'$$, 'P0001', null,
-  'Given a log row, when anyone updates it, then the database refuses, (a grant given by mistake)');
+  'Given a log row, when anyone updates or deletes it, then the database refuses, even the table owner (a grant given by mistake, update)');
 select throws_ok($$delete from audit.log$$, 'P0001', null,
-  'Given a log row, when anyone deletes it, then the database refuses, (a grant given by mistake)');
+  'Given a log row, when anyone updates or deletes it, then the database refuses, even the table owner (a grant given by mistake, delete)');
 reset role;
 
 select is((select count(*)::int from audit.log where action = 'identity.memberships.update'), 1,

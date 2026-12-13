@@ -3,7 +3,8 @@
 -- Spec: agent-os/specs/2026-12-12-2315-audit-log
 create schema audit;
 
--- No foreign keys on purpose: the log outlives the rows it describes.
+-- No foreign keys on purpose: the log outlives the rows it describes, and logging must never
+-- block a business write.
 create table audit.log (
   id uuid primary key default gen_random_uuid(),
   business_id uuid not null,
@@ -17,6 +18,7 @@ create table audit.log (
   changed_columns text[],
   before jsonb,
   after jsonb,
+  -- A device name such as "iPhone 15", never an IP address, device id or push token.
   device text,
   occurred_at timestamptz not null default now()
 );
@@ -122,6 +124,10 @@ begin
                   from jsonb_each(old_row) o where o.key = any(columns));
     new_row := (select coalesce(jsonb_object_agg(n.key, n.value), '{}'::jsonb)
                   from jsonb_each(new_row) n where n.key = any(columns));
+    -- Nothing changed, nothing to log.
+    if columns = '{}' then
+      return null;
+    end if;
   else
     select array_agg(k order by k) into columns from jsonb_object_keys(changed) k;
   end if;
@@ -146,7 +152,8 @@ $$;
 
 -- For actions that change no row (export, import, new device login). Only the API's role calls
 -- it, and it names the actor because its DB session may carry no token. Before and after are
--- masked by table_name like trigger rows.
+-- masked by table_name like trigger rows, so table_name must be the table the keys come from.
+-- Keys that are not columns of a listed table (e.g. an export's row count) are kept as "changed".
 create function audit.record(
   business_id uuid,
   actor_user_id uuid,
@@ -158,8 +165,12 @@ create function audit.record(
   device text
 ) returns uuid
 language sql security definer set search_path = '' as $$
-  insert into audit.log (business_id, actor_user_id, action, table_name, row_id, before, after, device)
+  insert into audit.log (business_id, actor_user_id, action, table_name, row_id, changed_columns,
+                         before, after, device)
   values (business_id, actor_user_id, action, table_name, row_id,
+          (select coalesce(array_agg(distinct k order by k), '{}') from (
+             select jsonb_object_keys(coalesce(before, '{}'))
+             union all select jsonb_object_keys(coalesce(after, '{}'))) keys(k)),
           audit.mask(table_name, before), audit.mask(table_name, after), device)
   returning id
 $$;

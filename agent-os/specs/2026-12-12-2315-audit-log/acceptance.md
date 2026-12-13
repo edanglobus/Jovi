@@ -24,7 +24,9 @@ business tables).
 - [ ] Given an update, when the log row is written, then it lists the changed columns and keeps only those in before and after
 - [ ] Given a row, when it is deleted, then the before row keeps the values of columns that are not personal
 - [ ] Given a column that is not listed, when its row is written, then the log has "changed" for it
-- [ ] Given record() with a personal or unknown key, when it runs, then that key is written as "changed"
+- [ ] Given record() with a personal or unknown key, when it runs, then that key is written as "changed", never the value, and the keys are its changed columns
+- [ ] Given any table listed in audit.columns, when its columns are checked, then the list and the table have the same columns
+- [ ] Given an update that changes no value, when it runs, then the log gets no row
 
 ## Append-only
 
@@ -42,6 +44,7 @@ business tables).
 ## API port
 
 - [ ] Given an entry, when the in-memory audit log records it, then it keeps the entry with the time from the clock
+- [ ] Given an entry with values, when the in-memory audit log records it, then each value is "changed" and the keys are its changed columns
 - [ ] Given a recorded entry, when the caller changes its object afterward, then the kept entry does not change
 - [ ] Given an entry with an action that is not lower case dotted words, when it is recorded, then it is rejected
 
@@ -68,4 +71,6 @@ business tables).
   records them with `record()` when it changes them
 - Truncate of a business table writes no audit row; only CI migrations could run one
 - The owner can still drop or disable the triggers in a migration; only CI runs migrations
+- Values for action data in `record()` (an export's row count): keys that are not columns of a
+  listed table are kept as `"changed"` today. Decide how to keep safe action data with B27 export
 - Partitions by month and cold storage (above 1,000 businesses, 8.4)

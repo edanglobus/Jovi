@@ -18,9 +18,27 @@ describe("in-memory audit log", () => {
   it("Given an entry, when the in-memory audit log records it, then it keeps the entry with the time from the clock", async () => {
     const audit = createInMemoryAuditLog(() => at);
 
-    await audit.record(entry());
+    await audit.record({ ...entry(), after: null });
 
-    expect(audit.entries()).toEqual([{ ...entry(), occurredAt: at.toISOString() }]);
+    expect(audit.entries()).toEqual([
+      { ...entry(), after: null, changedColumns: [], occurredAt: at.toISOString() },
+    ]);
+  });
+
+  it('Given an entry with values, when the in-memory audit log records it, then each value is "changed" and the keys are its changed columns', async () => {
+    const audit = createInMemoryAuditLog(() => at);
+
+    await audit.record({
+      ...entry(),
+      before: { phone: "+15550000099" },
+      after: { phone: "+15550000098" },
+    });
+
+    expect(audit.entries()[0]).toMatchObject({
+      before: { phone: "changed" },
+      after: { phone: "changed" },
+      changedColumns: ["phone"],
+    });
   });
 
   it("Given a recorded entry, when the caller changes its object afterward, then the kept entry does not change", async () => {
@@ -33,7 +51,7 @@ describe("in-memory audit log", () => {
     const kept = audit.entries();
     kept.pop();
 
-    expect(audit.entries()).toEqual([{ ...entry(), occurredAt: at.toISOString() }]);
+    expect(audit.entries()[0]).toMatchObject({ action: "export.run", after: { rows: "changed" } });
   });
 
   it.each(["Export Run", "export", "export.", ".run", "export run"])(

@@ -1,4 +1,5 @@
-// Audit log port: who did what, when, with the row before and after (product-spec 8.6).
+// Audit log port: who did what, when, and which columns changed (product-spec 8.6). Personal
+// values are never kept, only "changed" (ADR 0011).
 // The database writes most rows itself through triggers; record() is for actions that change no
 // row, such as an export. Spec: agent-os/specs/2026-12-12-2315-audit-log
 import { z } from "zod";
@@ -18,11 +19,24 @@ export const auditEntrySchema = z.object({
 });
 
 export type AuditEntry = z.infer<typeof auditEntrySchema>;
-export type RecordedAuditEntry = AuditEntry & { occurredAt: string };
+export type RecordedAuditEntry = AuditEntry & { changedColumns: string[]; occurredAt: string };
 
-/** Append-only. The real adapter calls the database function `audit.record()`. */
+/**
+ * Append-only. The real adapter calls the database function `audit.record()`, which keeps values
+ * only for columns of `tableName` listed as not personal in `audit.columns`.
+ */
 export interface AuditLog {
   record(entry: AuditEntry): Promise<void>;
+}
+
+/** Values become "changed": the fake has no column list, so it acts as if no key is listed. */
+function mask(data: AuditEntry["before"]): AuditEntry["before"] {
+  if (data === null || typeof data !== "object" || Array.isArray(data)) return data;
+  return Object.fromEntries(Object.keys(data).map((key) => [key, "changed"]));
+}
+
+function keysOf(data: AuditEntry["before"]): string[] {
+  return data !== null && typeof data === "object" && !Array.isArray(data) ? Object.keys(data) : [];
 }
 
 /** For tests and local dev. Keeps copies, so callers can't change what was recorded. */
@@ -31,7 +45,14 @@ export function createInMemoryAuditLog(now: () => Date = () => new Date()) {
   return {
     async record(entry: AuditEntry) {
       const valid = auditEntrySchema.parse(entry);
-      kept.push(structuredClone({ ...valid, occurredAt: now().toISOString() }));
+      const changedColumns = [...new Set([...keysOf(valid.before), ...keysOf(valid.after)])].sort();
+      kept.push({
+        ...structuredClone(valid),
+        before: mask(valid.before),
+        after: mask(valid.after),
+        changedColumns,
+        occurredAt: now().toISOString(),
+      });
     },
     entries(): RecordedAuditEntry[] {
       return structuredClone(kept);
