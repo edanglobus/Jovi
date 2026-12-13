@@ -22,6 +22,8 @@ person with two active memberships gets no business. Issue #19 asked how they pi
 - Money stays per business: balances, ledger lines and settlements are shown separately for each
   business, never added together
 - RLS lets a row through when its `business_id` is one of the person's active memberships
+  (membership only). The API checks the action's permission in the record's business. A disabled
+  membership drops that business's rows at once and does not change the other business's rows
 
 ## Consequences
 
