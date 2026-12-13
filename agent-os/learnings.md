@@ -6,6 +6,10 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-13 [db] A BEFORE trigger that raises runs ahead of unique indexes, so it hides a 23505
+  other tests expect. Put row checks that may overlap a unique index in an AFTER trigger
+- 2026-12-13 [auth] Supabase stores `auth.users.phone` without the `+` (`15551234567`). Compare
+  with `identity.e164_of_auth_phone()`, never as plain text
 - 2026-12-13 [db] `x = any ((select f()))` where `f()` returns `uuid[]` is read as a subquery set
   ("operator does not exist: uuid = uuid[]"). Cast it: `any ((select f())::uuid[])`
 - 2026-12-13 [db] In a `language sql` function a parameter named like a column loses to the

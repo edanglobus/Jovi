@@ -6,12 +6,12 @@ select plan(27);
 
 -- Fixtures, written as the database owner. Business A: owner Olive, techs Ann and Al.
 -- Business B: owner Bob, tech Ben.
-insert into auth.users (id, phone) values
-  ('00000000-0000-0000-0000-0000000000a0', '+15550000010'),
-  ('00000000-0000-0000-0000-0000000000a1', '+15550000011'),
-  ('00000000-0000-0000-0000-0000000000a2', '+15550000012'),
-  ('00000000-0000-0000-0000-0000000000b0', '+15550000020'),
-  ('00000000-0000-0000-0000-0000000000b1', '+15550000021');
+insert into auth.users (id, phone, phone_confirmed_at) values
+  ('00000000-0000-0000-0000-0000000000a0', '+15550000010', now()),
+  ('00000000-0000-0000-0000-0000000000a1', '+15550000011', now()),
+  ('00000000-0000-0000-0000-0000000000a2', '+15550000012', now()),
+  ('00000000-0000-0000-0000-0000000000b0', '+15550000020', now()),
+  ('00000000-0000-0000-0000-0000000000b1', '+15550000021', now());
 insert into identity.users (id, phone, name) values
   ('00000000-0000-0000-0000-0000000000a0', '+15550000010', 'Olive'),
   ('00000000-0000-0000-0000-0000000000a1', '+15550000011', 'Ann'),
@@ -38,7 +38,7 @@ insert into identity.memberships (business_id, user_id, role_id, tech_percent) v
   ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000be', 35);
 
 -- A removed membership in business A: tech Rae.
-insert into auth.users (id, phone) values ('00000000-0000-0000-0000-0000000000a3', '+15550000013');
+insert into auth.users (id, phone, phone_confirmed_at) values ('00000000-0000-0000-0000-0000000000a3', '+15550000013', now());
 insert into identity.users (id, phone, name) values ('00000000-0000-0000-0000-0000000000a3', '+15550000013', 'Rae');
 insert into identity.memberships (business_id, user_id, role_id, tech_percent, deleted_at) values
   ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-0000000000ae', 35, now());
@@ -99,7 +99,7 @@ select is((select count(*)::int from identity.memberships where user_id = '00000
 
 -- Many businesses (B34): Olive owns A and is also a tech in C. Cal is a tech only in C.
 reset role;
-insert into auth.users (id, phone) values ('00000000-0000-0000-0000-0000000000c1', '+15550000031');
+insert into auth.users (id, phone, phone_confirmed_at) values ('00000000-0000-0000-0000-0000000000c1', '+15550000031', now());
 insert into identity.users (id, phone, name) values ('00000000-0000-0000-0000-0000000000c1', '+15550000031', 'Cal');
 insert into identity.businesses (id, name, phone, time_zone) values
   ('00000000-0000-0000-0000-00000000000c', 'C Locks', '+15553330000', 'America/Denver');
