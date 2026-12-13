@@ -15,7 +15,8 @@ V0 planned phone + SMS code only. Edan asked for login by email or username + pa
 - Lockout: 5 wrong tries per typed name per 15 minutes, plus per-IP and SMS limits
 - Accepted trade-offs for the one-business pilot: anyone can pause password login for a known
   name (the owner logs in by SMS), and an attacker who also burns SMS codes can keep someone out
-  for up to an hour. Edan re-confirms them before a second business joins (roadmap V1)
+  for up to an hour, and the 500-a-day SMS cap can stop all SMS login for a day. Edan
+  re-confirms them before a second business joins (roadmap V1)
 - Supabase holds no password: the API keeps its own Argon2 hash and does every password check
   and lockout. Supabase's lockout hook needs the Teams plan, so we stay on Pro (Edan,
   2026-12-13). How the API then makes a Supabase session is proven by a spike before B37

@@ -34,6 +34,7 @@ below that the chosen side cannot meet before B40's red step starts.
 ## Email or username and password (B37)
 
 - [ ] Given the lockout HMAC secret is unset, when the API starts, then it refuses to start
+- [ ] Given the reserved-names HMAC secret is unset, when the API starts, then it refuses to start
 - [ ] Given the username lookup function, when the API's DB user calls it, then it returns only a user id
 - [ ] Given the `anon` or `authenticated` role, when it calls the username lookup function, then it is refused
 - [ ] Given person A, when they read person B's username row, then nothing is returned

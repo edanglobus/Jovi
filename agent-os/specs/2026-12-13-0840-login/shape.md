@@ -25,7 +25,8 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   `sam` are one name. Unique among all users, deleted ones too: a removed person's name is never
   given to someone else. When a person is erased, the readable name is removed and only an HMAC
   of it stays in a reserved-names list, so it is still never reused. That HMAC uses its own
-  secret, separate from the lockout one and never rotated
+  secret, separate from the lockout one and never rotated, kept in the cloud secret store
+  with a copy in Edan's password manager
   The "taken" check is rate limited (20 per person per minute), since it tells which usernames
   exist
 - Password: at least 10 characters, checked against leaked passwords. Supabase holds no
@@ -56,8 +57,10 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   accepted for the pilot. The owner can also ask Edan to clear the limit: Edan alone deletes
   that phone's rows in Supabase Studio and adds a line to `infra/README.md` (date, reason);
   no feature in V0
-- Both trade-offs are accepted for the V0 pilot (one business). Edan re-confirms them before a
-  second business joins (gate in `roadmap.md`, V1)
+- Known trade-off 3: the 500-a-day global SMS cap can be used to stop all SMS login for the
+  rest of the day; the alert lets Edan raise it by hand
+- All three trade-offs are accepted for the V0 pilot (one business). Edan re-confirms them
+  before a second business joins (gate in `roadmap.md`, V1)
 - Forgot password: SMS code to the phone on the account, then a new password. A reset ends all
   other sessions and refresh tokens, clears the lockout for that account's names and writes an
   audit row. Reset codes share the login code limits (5 per number and 20 per IP per hour, 5
