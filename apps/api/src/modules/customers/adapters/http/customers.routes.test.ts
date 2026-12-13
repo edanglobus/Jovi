@@ -101,6 +101,7 @@ describe("POST /v1/customers/lookup", () => {
     const { lookup, db } = setup();
     const response = await lookup({ businessId: BUSINESS, phone: "5551234567" }, "ann");
     expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("permission_denied");
     expect(db.calls).toEqual([]);
   });
 

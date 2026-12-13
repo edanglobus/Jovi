@@ -40,10 +40,12 @@ alter table customers.customers enable row level security;
 grant select on customers.customers to authenticated;
 grant select, insert, update, delete on customers.customers to service_role;
 -- 8.6: customer details beyond a tech's own active job need customer.view (the owner has it).
+-- can() alone on purpose: it already needs an active membership. A tech's own-job view is B25.
 create policy customers_read on customers.customers for select to authenticated
   using (deleted_at is null and (select platform.can(business_id, 'customer.view')));
 
--- Finds or adds the customer for a new job and counts the job. A blank name keeps the saved one.
+-- Finds or adds the customer for a new job and counts the job (canceled ones too). A blank name
+-- or no address keeps the saved one.
 -- Needs job.create. Only definer functions call it (create job, B10), never the API role.
 create function customers.save_for_job(
   business uuid, customer_phone text, customer_name text, address text
@@ -61,7 +63,7 @@ begin
             nullif(btrim(save_for_job.customer_name), ''), btrim(save_for_job.address), 1)
     on conflict (business_id, phone) where deleted_at is null do update
       set name = coalesce(excluded.name, c.name),
-          last_address = excluded.last_address,
+          last_address = coalesce(excluded.last_address, c.last_address),
           job_count = c.job_count + 1
     returning * into saved;
   return customers.answer(saved);
@@ -90,7 +92,7 @@ end
 $$;
 
 create function customers.answer(saved customers.customers) returns jsonb
-language sql immutable set search_path = '' as $$
+language sql stable set search_path = '' as $$
   select jsonb_build_object('id', saved.id, 'business_id', saved.business_id,
     'phone', saved.phone, 'name', saved.name, 'last_address', saved.last_address,
     'job_count', saved.job_count)

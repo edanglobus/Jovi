@@ -29,7 +29,8 @@ API). Create job (B10) saves the customer through `customers.save_for_job`; the 
   module owns its data (no read of `jobs` from here)
 - **`customers.save_for_job`** finds or adds the customer by E.164 phone in the business, keeps
   the old name when none is given, sets the last address and adds one to the job count. Needs
-  `job.create`. Not granted to the API role: only definer functions (create job) call it
+  `job.create`. A job counts when it is saved, canceled ones too (no product line says otherwise;
+  revisit with analytics). Not granted to the API role: only definer functions (create job) call it
 - **One live customer per phone per business** (unique index). The phone check is E.164 in the
   table, and the API normalizes before it calls, so "(555) 123-4567" and "5551234567" are one
 - **Personal in the audit log** (ADR 0011): `phone`, `name`, `last_address`

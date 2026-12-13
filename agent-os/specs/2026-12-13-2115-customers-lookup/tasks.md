@@ -8,4 +8,4 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-13
 - [x] 3. pgTAP from acceptance (red), then migration: schema `customers`, `customers.customers`,
       `customers.save_for_job`, `customers.find_by_phone` (green); B05 fixtures and API role allowlist
 - [x] 4. Customers use case, repo and HTTP route (tests first), wired in `app.ts`
-- [ ] 5. Docs, `pnpm verify`, reviewers, retro, PR ready
+- [x] 5. Docs, `pnpm verify`, reviewers, retro, PR ready
