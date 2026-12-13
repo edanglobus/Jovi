@@ -14,6 +14,9 @@ Each line becomes one test with the same words. Tests are written before code.
 
 ## SMS code limits (B40)
 
+Pending B41: the auth spike confirms which side counts tries and sends, and rewrites any line
+below that the chosen side cannot meet before B40's red step starts.
+
 - [ ] Given a code already used to log in, when it is sent again, then the API refuses it
 - [ ] Given a code sent less than 30 s ago, when a new one is asked for, then the API refuses it
 - [ ] Given a wrong code, when the API answers, then it returns the tries left and the boxes show them
