@@ -4,7 +4,7 @@ Each line becomes one test with the same words. Tests are written before code.
 
 ## Phone and SMS code screens (B11)
 
-- [ ] Given B37 is not built, when 0.1 Welcome shows, then only "Continue with phone" is shown
+- [ ] Given the app config flag `passwordLogin` is off (the default until B37), when 0.1 Welcome shows, then only "Continue with phone" is shown
 - [ ] Given a valid US number, when the person asks for a code, then a 6-digit code is sent and the code screen opens
 - [ ] Given a number that is not a valid US number, when the person asks for a code, then 0.4 shows an inline error and no code is sent
 - [ ] Given the API fails to send a code, when the person asks for one, then 0.4 shows a retry message and stays open
@@ -28,6 +28,7 @@ Each line becomes one test with the same words. Tests are written before code.
 
 ## Email or username and password (B37)
 
+- [ ] Given `passwordLogin` is on (B37 turns it on), when 0.1 Welcome shows, then "Continue with email or username" is shown too
 - [ ] Given a new password under 10 characters or on the leaked list, when it is saved, then it is refused
 - [ ] Given a username outside 3 to 30 letters, digits, "." or "_", when it is saved, then it is refused
 - [ ] Given a username "Sam", when it is saved, then it is stored as "sam" and "sam" is taken
