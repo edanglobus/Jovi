@@ -63,11 +63,16 @@ All runs commit as the same account, so ownership is a label, not a guess:
 1. CI red, or a `blocker:` from the AI review or Edan: check out its branch, fix with new commits,
    push. No force push. After fixing AI review blockers, add the `ai-review` label once: pushes
    don't re-run the review. Answer nits in the thread, don't push for them
-2. When CI is green and the AI review has run, run on its branch: `code-reviewer`,
+2. "The AI review has run" means a `claude[bot]` summary comment newer than the head commit. A
+   green `review` check with no comment was skipped: its annotation says the workflow file
+   differs from the default branch (`main`). Then merge nothing that needs review, open or update
+   one `needs-edan` issue asking Edan to promote `pre-develop` to `develop` and `main`, and keep
+   building
+3. When CI is green and the AI review has run, run on its branch: `code-reviewer`,
    `security-reviewer` (money, auth, RLS, permissions, secrets) and `spec-verifier`. Fix every
    `blocker:`, push, wait for CI again (next run if it is still running). Each `gap:` becomes a
    new backlog row at the bottom (in the same PR) or a `needs-edan` issue if it is a product call
-3. All green, no blockers, "Matches spec: yes": set its backlog row to `done` in the PR, then
+4. All green, no blockers, "Matches spec: yes": set its backlog row to `done` in the PR, then
    squash merge: `gh api -X PUT repos/edanglobus/jovi/pulls/<n>/merge -f merge_method=squash`.
    Sync PRs from step 2 are the exception: `merge_method=merge`
 
