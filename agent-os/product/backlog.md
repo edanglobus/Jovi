@@ -44,6 +44,7 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | B32 | Parts above job amount: split the loss by percent (change B01 domain, issue #6)                 | F4       | B01                | done    |                                              |
 | B33 | Unique live phone on `identity.users` with a test, before invites find users by phone           | Security | B03                | ready   |                                              |
 | B34 | Many businesses per person: RLS and permissions by the record's business (ADR 0010)             | Security | B04                | ready   |                                              |
+| B35 | Close job API: parts above the amount close only with an explicit confirm flag (F4, from B32)   | F4       | B16                | ready   |                                              |
 
 Rules for editing this file:
 

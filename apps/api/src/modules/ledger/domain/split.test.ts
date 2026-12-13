@@ -109,7 +109,7 @@ describe("splitJob", () => {
     // A $10.01 loss at 35% is 350.35 cents: the tech carries 350, the business 651.
     const split = splitOk({ ...lossExample, amount: c(0), partsCents: c(1001) });
 
-    expect(split).toEqual({ techShare: 1001 - 350, businessShare: -651 });
+    expect(split).toEqual({ techShare: 651, businessShare: -651 });
   });
 
   it("given any whole-cent amount and parts above it, when it is split, then the two shares add up to the job amount", () => {
