@@ -29,7 +29,7 @@ for kind,xmlf in [('app','app.xml'),('web','web.xml')]:
     x=open(xmlf).read(); root=ET.fromstring(x[x.find('<'):x.rfind('>')+1])
     for sec in root:
         if sec.tag!='section': continue
-        sname=sec.attrib['name']
+        sname=sec.attrib['name'].strip()
         if 'Start here' in sname: continue
         m=APPROVED.search(sname)
         if not m:  # only sections the product owner approved in Figma are synced
