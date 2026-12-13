@@ -7,5 +7,6 @@ Spec approved by: Edan on 2026-12-13 (issue #26, project thread)
 - [ ] 2. B11: screens 0.1 (phone only), 0.4 and 0.5 in apps/mobile from `@jovi/ui`, TDD
 - [ ] 3. B40: SMS code limits behind the SMS port with a fake, TDD
 - [ ] 4. B39: design Forgot password and Me > Login & security; Edan reviews it
-- [ ] 5. B37: password login API, username rules, lockout, audit, screens 0.2 and 0.3, TDD
+- [ ] 5. B37: drop the acceptance line of the option Edan did not pick (a or b in shape.md), then
+  password login API, username rules, lockout, audit, screens 0.2 and 0.3, TDD
 - [ ] 6. B38: invite screens 0.6 and 0.7, TDD
