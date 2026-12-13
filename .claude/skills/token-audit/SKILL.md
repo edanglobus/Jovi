@@ -64,7 +64,8 @@ If no hook trims test output yet, propose `.claude/hooks/trim-test-output.mjs`:
 
 ## 5. Cheap test-runner subagent
 
-If none exists, propose `.claude/agents/test-runner.md`: `model: haiku`, tools `Bash, Read, Grep,
+`.claude/agents/test-runner.md` exists (added from the ECC review, ADR 0015); check it still
+matches this. If it is missing, propose `.claude/agents/test-runner.md`: `model: haiku`, tools `Bash, Read, Grep,
 Glob`, no edits. It runs the tests or `pnpm verify` it is given and returns at most 30 lines:
 pass and fail counts, then for each failure the test name, `file:line` and the key error line.
 It never writes tests (that is `test-writer`) and never pastes full logs.

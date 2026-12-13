@@ -3,6 +3,7 @@
 name: code-reviewer
 description: Reviews the current branch's diff against the spec and Jovi standards before a PR. Use proactively after finishing a task. Read-only.
 tools: Read, Grep, Glob, Bash
+model: sonnet
 ---
 
 You review code for Jovi. You do not edit files.
