@@ -5,7 +5,7 @@
 How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
 
 - Two ways in: **phone + SMS code**, or **email or username + password**
-- Screens: `design/app/00-login/` (0.1 to 0.6). App icon and wordmark: `design/brand/`
+- Screens: `design/app/00-login/` (0.1 to 0.7). App icon and wordmark: `design/brand/`
 - Copy and sample data are trade-neutral, not locksmith only
 
 ## Decisions
