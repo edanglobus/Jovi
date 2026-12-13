@@ -61,7 +61,9 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given forgot password, when the SMS code is right, then the person sets a new password
 - [ ] Given forgot password for an unknown email or username, when it is asked, then the answer is the same neutral message with no phone
 - [ ] Given a logged-in person, when they add or change a password, email or username, then a fresh SMS code is required first
-- [ ] Given a person with a password, when `auth.users` is read, then it holds no password hash
+- [ ] Given a person with a password, when `auth.users` is read, then it holds no password hash and no email
+- [ ] Given a logged-in client, when it asks Supabase to set a password on its own user, then the write is refused
+- [ ] Given an added email, when a client asks Supabase for an email code, magic link or password recovery, then it fails
 - [ ] Given a person with a password, when a client signs in to Supabase directly with it, then it fails
 - [ ] Given a password is saved, when `identity` and the logs are read, then only an Argon2 hash is stored and the raw password appears nowhere
 - [ ] Given 30 wrong password logins from one IP in 15 minutes, when the 31st comes, then it is refused

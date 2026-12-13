@@ -14,9 +14,13 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   all of them (ADR 0010, B34)
 - The first login is always by SMS code (invite or new owner). A password is optional: the person
   adds an email or username and a password in Me > Login & security after that
-- One field takes email or username. Has "@" means email, else username. The API looks the
-  username up and logs in to the same Supabase Auth user, so there is one user with phone,
-  optional email and optional password
+- One field takes email or username. Has "@" means email, else username. The API looks either
+  up and logs in to the same Supabase Auth user, so there is one user with phone, optional email
+  and optional password
+- Email, username and password hash live only in `identity`, never in `auth.users`. The
+  Supabase email provider stays off, so no email OTP, magic link or recovery exists for them. A
+  trigger on `auth.users` refuses any write of a password hash, so a client with a session
+  cannot set one through Supabase either
 - Username: 3 to 30 characters, letters, digits, "." and "_", saved lowercase so `Sam` and
   `sam` are one name. Unique among all users, deleted ones too: a removed person's name is never
   given to someone else.
