@@ -8,8 +8,8 @@ The customer is saved by phone through `customers.save_for_job` (B09) in the sam
 
 ## Routes
 
-| Method | Path       | Access       | Errors                                                                                                                  |
-| ------ | ---------- | ------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| Method | Path       | Access       | Errors                                                                                                       |
+| ------ | ---------- | ------------ | ------------------------------------------------------------------------------------------------------------ |
 | POST   | `/v1/jobs` | `job.create` | 400 `validation_failed`, 403 `permission_denied`, 404 `not_found`, 409 `open_job_exists`, 409 `job_id_taken` |
 
 - Body: `id` (made on the device, so a retry is safe), `businessId` (ADR 0010), `phone`,
