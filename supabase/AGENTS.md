@@ -9,6 +9,8 @@
   `apt-get install postgresql-16-pgtap libtap-parser-sourcehandler-pgtap-perl`, start Postgres,
   `createuser -s $USER` as the postgres user
 - With Docker you can also use `supabase start` then `supabase test db`
+- Look at the local DB: `pnpm db:admin` (pgAdmin on :5050) or Studio on :54323. See
+  `pgadmin/README.md`, also for why there is no pgAdmin in the cloud
 - RLS helpers live in schema `platform`: `current_user_id()`, `my_business_ids()` (the caller's
   active memberships, read live) and `can(business_id, key)` (the caller's role in that business
   holds the action), plus the `set_updated_at()` trigger. Token claims never decide RLS (ADR 0010)
@@ -16,11 +18,23 @@
   append-only for every role, the owner too; no one reads it through the app yet. Each new
   column goes into `audit.columns` (personal or not), or the audit test fails
 - The app only reads (`authenticated` gets `select`); `anon` gets nothing
+- The API writes as role `jovi_api` (ADR 0014): it sets `request.jwt.claims` to the caller in each
+  transaction and runs `security definer` functions granted only to `jovi_api` (B07:
+  `identity.create_business`, `jobs.load_trade_pack`; B08: `identity.create_invite`,
+  `identity.join_invite`). A table only the API reads (`identity.invites`) gets RLS and no grant
+  to `authenticated`. Tests act as it with
+  `set_config('request.jwt.claims', ...)` + `set local role jovi_api`, and grant it usage on
+  `extensions` so pgTAP still resolves
 - A new business table needs fixture rows of business A and B in `tests/business_isolation.sql`;
   that file then checks its RLS, grants and isolation by itself
 - `identity.custom_access_token_hook` puts `businesses` (business id -> permission keys) into each
   access token, one entry per active membership; the API checks actions with it. Only `supabase_auth_admin` may run it. Turn it on in
   the project's Auth Hooks settings (hosted) or `config.toml` (local)
+- `identity.users.phone` is always the verified `auth.users` phone (B36): saving another one fails
+  with 23514, a newly verified auth phone flows in, and removing a person clears the auth phone.
+  Test fixtures insert `auth.users` with `phone_confirmed_at` and the same phone
+  Its triggers sit on Supabase's own `auth.users` and write `auth.users`/`auth.identities`; the
+  stub can't prove the hosted role may do that, so check it on the first hosted project (B31)
 - Real databases get migrations only through CI
 - Use the `db-migration` skill. Standards: `@agent-os/standards/database/`
 - The Supabase MCP in `.mcp.json` is read-only. Once the dev project exists, add

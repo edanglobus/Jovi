@@ -5,7 +5,7 @@
 -- business_id (a person can be in many businesses); identity_rls.sql covers it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(16);
 
 -- Helpers, gone at rollback. Security invoker: they run as the role that calls them.
 create schema isolation_test;
@@ -135,13 +135,13 @@ grant execute on all functions in schema isolation_test to authenticated, anon;
 -- Fixtures, written as the database owner. Business A: owner Olive, techs Ann and Al.
 -- Business B: owner Bob, tech Ben. Nia is signed in but in no business.
 -- Two techs per business, so "tech A can't see tech B" checks can join this suite later.
-insert into auth.users (id, phone) values
-  ('00000000-0000-0000-0000-0000000000a0', '+15550000010'),
-  ('00000000-0000-0000-0000-0000000000a1', '+15550000011'),
-  ('00000000-0000-0000-0000-0000000000a2', '+15550000012'),
-  ('00000000-0000-0000-0000-0000000000b0', '+15550000020'),
-  ('00000000-0000-0000-0000-0000000000b1', '+15550000021'),
-  ('00000000-0000-0000-0000-0000000000c0', '+15550000030');
+insert into auth.users (id, phone, phone_confirmed_at) values
+  ('00000000-0000-0000-0000-0000000000a0', '+15550000010', now()),
+  ('00000000-0000-0000-0000-0000000000a1', '+15550000011', now()),
+  ('00000000-0000-0000-0000-0000000000a2', '+15550000012', now()),
+  ('00000000-0000-0000-0000-0000000000b0', '+15550000020', now()),
+  ('00000000-0000-0000-0000-0000000000b1', '+15550000021', now()),
+  ('00000000-0000-0000-0000-0000000000c0', '+15550000030', now());
 insert into identity.users (id, phone, name) values
   ('00000000-0000-0000-0000-0000000000a0', '+15550000010', 'Olive'),
   ('00000000-0000-0000-0000-0000000000a1', '+15550000011', 'Ann'),
@@ -173,6 +173,12 @@ insert into identity.memberships (business_id, user_id, role_id, tech_percent) v
   ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000ae', 40),
   ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000000b0', '00000000-0000-0000-0000-0000000000bd', null),
   ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000be', 35);
+insert into jobs.job_types (business_id, key, name, icon, duration_minutes) values
+  ('00000000-0000-0000-0000-00000000000a', 'rekey', 'Rekey', 'key', 60),
+  ('00000000-0000-0000-0000-00000000000b', 'rekey', 'Rekey', 'key', 60);
+insert into identity.invites (business_id, phone, name, tech_percent, token_hash, expires_at, invited_by) values
+  ('00000000-0000-0000-0000-00000000000a', '+15550000040', 'Ivy', 35, sha256('a-invite'), now() + interval '7 days', '00000000-0000-0000-0000-0000000000a0'),
+  ('00000000-0000-0000-0000-00000000000b', '+15550000040', 'Ivy', 35, sha256('b-invite'), now() + interval '7 days', '00000000-0000-0000-0000-0000000000b0');
 
 -- Coverage
 
@@ -267,6 +273,31 @@ select is(
                                                  'platform.can(uuid, text)'::regprocedure))),
   '{}'::text[],
   'Given every security definer function in the app schemas, when its grants are checked, then signed-in users and anon can run none'
+);
+
+-- The API role (ADR 0014) runs only its granted functions and touches no table directly.
+select is(
+  (select coalesce(array_agg(c.oid::regclass::text order by 1), '{}')
+     from pg_class c
+     join pg_namespace n on n.oid = c.relnamespace
+    where c.relkind in ('r', 'p', 'v', 'm', 'f')
+      and n.nspname in (select isolation_test.app_schemas())
+      and has_any_column_privilege('jovi_api', c.oid, 'SELECT, INSERT, UPDATE, REFERENCES')),
+  '{}'::text[],
+  'Given every table in the app schemas, when its grants are checked, then the API role has no direct access'
+);
+select is(
+  (select coalesce(array_agg(p.oid::regprocedure::text order by p.oid::regprocedure::text), '{}')
+     from pg_proc p
+     join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname in (select isolation_test.app_schemas())
+      and has_schema_privilege('jovi_api', n.oid, 'USAGE')
+      and has_function_privilege('jovi_api', p.oid, 'EXECUTE')
+      and p.prosecdef),
+  array['identity.create_business(uuid,text,text,smallint)',
+        'identity.create_invite(uuid,text,text,smallint,bytea)', 'identity.join_invite(bytea)',
+        'jobs.load_trade_pack(uuid,text,jsonb)'],
+  'Given every security definer function, when its grants are checked, then the API role runs only the listed ones'
 );
 
 -- Permissions

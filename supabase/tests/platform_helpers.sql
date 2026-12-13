@@ -6,9 +6,9 @@ select plan(12);
 
 -- Fixtures. Max is the owner of A, a tech in C (active) and a tech in D (disabled).
 -- Business E is soft-deleted, Max is still a member there. Bob owns B; Max is not in B.
-insert into auth.users (id, phone) values
-  ('00000000-0000-0000-0000-0000000000a4', '+15550000014'),
-  ('00000000-0000-0000-0000-0000000000b0', '+15550000020');
+insert into auth.users (id, phone, phone_confirmed_at) values
+  ('00000000-0000-0000-0000-0000000000a4', '+15550000014', now()),
+  ('00000000-0000-0000-0000-0000000000b0', '+15550000020', now());
 insert into identity.users (id, phone, name) values
   ('00000000-0000-0000-0000-0000000000a4', '+15550000014', 'Max'),
   ('00000000-0000-0000-0000-0000000000b0', '+15550000020', 'Bob');

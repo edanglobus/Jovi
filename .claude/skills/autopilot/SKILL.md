@@ -1,13 +1,14 @@
 ---
 
 name: autopilot
-description: Use when a scheduled run starts or someone says "autopilot". Tends open autopilot PRs, then builds the next V0 backlog item end to end on pre-develop.
+description: Use when a scheduled run starts or someone says "autopilot". Tends open autopilot PRs, then builds up to two V0 backlog items end to end on pre-develop.
 ---
 
 # Autopilot run
 
-One run = keep branches in sync, tend open PRs, then build at most **one** new backlog item.
-Edan is not watching. Flow and merge rules: `agent-os/decisions/0008-autopilot-pre-develop.md`.
+One run = keep branches in sync, tend open PRs, then build up to **2** new backlog items, one
+after the other. Runs can overlap: follow the overlap guard. Edan is not watching.
+Flow, merge rules and pace: `agent-os/decisions/0008-autopilot-pre-develop.md`.
 
 ## 1. Get the state
 
@@ -16,6 +17,33 @@ Edan is not watching. Flow and merge rules: `agent-os/decisions/0008-autopilot-p
 3. Open autopilot PRs:
    `gh api "repos/edanglobus/jovi/pulls?state=open&per_page=100" --jq '.[]|select(any(.labels[];.name=="autopilot"))|[.number,.head.ref,.base.ref,.title]|@tsv'`
 4. Open issues labeled `needs-edan` (questions still waiting)
+
+## Overlap guard (runs can overlap)
+
+All runs commit as the same account, so ownership is a label, not a guess:
+
+- **Own a PR before you touch it.** A PR with label `autopilot-running` belongs to another run:
+  don't push to it, merge it or edit it. To take a free PR: pick a random run id once per run
+  (`openssl rand -hex 4`), add the label
+  (`gh api -X POST repos/edanglobus/jovi/issues/<n>/labels -f "labels[]=autopilot-running"`) and
+  post a comment `autopilot claim <run id>`. Then list the PR's `autopilot claim` comments
+  from the last 5 minutes: the one with the lowest comment id wins. If it is not yours, that run won: leave the PR
+  and its label alone (the label is the winner's now).
+  Remove the label when you are done with it
+  (`gh api -X DELETE repos/edanglobus/jovi/issues/<n>/labels/autopilot-running`), and always
+  before your run ends, even after a failure
+- **Stale claim**: a label older than 3 hours (label event time in
+  `issues/<n>/events`) is from a run that died. You may remove it and take the PR
+- **Claim an item**: right before opening its draft PR, list open PRs; skip the item if one names
+  its ID. Open the draft PR with `autopilot` and `autopilot-running`, then list again: if an open
+  PR with a lower number names the same ID, close yours and pick another item
+- **New backlog rows**: take the number when you add the row, as the highest `B` number on
+  `origin/pre-develop` and in every open PR's `backlog.md`, plus one. Read open PRs' rows with
+  `gh api repos/edanglobus/jovi/pulls/<n>/files --jq '.[]|select(.filename=="agent-os/product/backlog.md")|.patch'`.
+  Add new rows in their own small `docs(agents)` PR and merge it right away, so the number is
+  taken before anyone builds on it. If two runs took the same number, the second rows PR
+  conflicts or shows a duplicate on `pre-develop`: renumber it there, before anything uses it
+- The sync PR and the promotion PR follow the same label rule
 
 ## 2. Keep branches in sync
 
@@ -45,9 +73,15 @@ Edan is not watching. Flow and merge rules: `agent-os/decisions/0008-autopilot-p
 
 ## 4. Pick and build the next item
 
-- 3 or more item PRs still open: stop (step 6)
+- 6 or more item PRs still open: stop (step 6)
 - Take the first `ready` row whose `Needs` are all `done` and that has no open PR (search PR
   titles for its ID). Nothing to pick: stop
+- **No overlap with open item PRs**: skip a row that would change the same module, migration
+  folder, screen folder or shared file (`backlog.md` rows aside) as an open item PR. Compare
+  with `gh api repos/edanglobus/jovi/pulls/<n>/files`. Two items in one module wait for each other
+- After the first item's PR is ready for review, pick a second item: check the 6-PR cap and the
+  overlap rule again, and start from a fresh branch off `origin/pre-develop`. Don't start it if the run has used most of its context; end
+  with the summary instead
 - Branch from `origin/pre-develop` (your session branch is fine, it is a `claude/` branch)
 - Open a **draft** PR into `pre-develop` right away, title `feat(<scope>): <slice> [b07]`
   (lower case: commitlint checks PR titles; scope from the commitlint `scope-enum`), label
@@ -72,10 +106,10 @@ Edan is not watching. Flow and merge rules: `agent-os/decisions/0008-autopilot-p
 - Change repo settings, secrets, infra apply, hosted databases, or sign up for paid services
 - Skip, disable or weaken a test, hook, lint rule or boundary to get green
 - Build behavior the specs do not ask for, or reorder or edit other backlog rows
-- Start a second new item in the same run
+- Start a third new item in the same run, or touch a PR another run has labeled
 
 ## 6. Finish
 
-End with a short summary (it is the run's notification): PRs opened, fixed and merged, the
+Remove `autopilot-running` from every PR you labeled. End with a short summary (it is the run's notification): PRs opened, fixed and merged, the
 promotion PR link, items now blocked, and each new `needs-edan` issue link. If credentials or a
 decision block every `ready` item, say that in the first line.

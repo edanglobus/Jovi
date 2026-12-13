@@ -1,5 +1,8 @@
 import { getHealth } from "@jovi/shared";
 import { Hono } from "hono";
+import { createIdentityModule, mountIdentityRoutes } from "./modules/identity";
+import { createJobsModule } from "./modules/jobs";
+import { type Db, unavailableDb } from "./platform/db";
 import {
   type AppEnv,
   auth,
@@ -20,6 +23,8 @@ export interface AppDeps {
   verifyToken: TokenVerifier;
   /** Serve /docs and /openapi.json. Only when API_DOCS=on. */
   docs?: boolean;
+  /** Not set: every call that needs the database answers 503 (no DATABASE_URL). */
+  db?: Db;
 }
 
 /** Builds the HTTP app. Kept apart from server.ts so tests can call it without a port. */
@@ -36,6 +41,9 @@ export function createApp(deps: AppDeps) {
   // Every /v1 route needs a signed-in caller; each route then declares its permission.
   app.use("/v1/*", auth(deps.verifyToken));
   // Module routes go below auth: Hono runs middleware only for routes added after it.
+  const db = deps.db ?? unavailableDb;
+  const jobs = createJobsModule({ db });
+  mountIdentityRoutes(app, createIdentityModule({ db, jobTypes: jobs.jobTypes }));
 
   return app;
 }

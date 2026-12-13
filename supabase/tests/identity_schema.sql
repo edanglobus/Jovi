@@ -5,8 +5,8 @@ select plan(30);
 
 select tables_are(
   'identity',
-  array['businesses', 'users', 'memberships', 'roles', 'permissions', 'role_permissions'],
-  'Given the identity schema, when it is listed, then it has businesses, users, memberships, roles, permissions and role_permissions'
+  array['businesses', 'users', 'memberships', 'roles', 'permissions', 'role_permissions', 'invites'],
+  'Given the identity schema, when it is listed, then it has businesses, users, memberships, roles, permissions, role_permissions and invites'
 );
 
 select is(
@@ -22,9 +22,9 @@ from unnest(array['memberships', 'roles', 'role_permissions']) t,
      unnest(array['id', 'business_id', 'created_at', 'updated_at', 'deleted_at']) c;
 
 -- Fixtures, written as the database owner.
-insert into auth.users (id, phone) values
-  ('00000000-0000-0000-0000-0000000000a1', '+15550000001'),
-  ('00000000-0000-0000-0000-0000000000b1', '+15550000002');
+insert into auth.users (id, phone, phone_confirmed_at) values
+  ('00000000-0000-0000-0000-0000000000a1', '+15550000001', now()),
+  ('00000000-0000-0000-0000-0000000000b1', '+15550000002', now());
 insert into identity.users (id, phone, name) values
   ('00000000-0000-0000-0000-0000000000a1', '+15550000001', 'Ann'),
   ('00000000-0000-0000-0000-0000000000b1', '+15550000002', 'Ben');
@@ -109,10 +109,11 @@ select set_eq(
 );
 
 -- B33 acceptance: one live phone per person. Spec: agent-os/specs/2026-12-13-0640-unique-user-phone
-insert into auth.users (id, phone) values
-  ('00000000-0000-0000-0000-0000000000c1', '+15550000031'),
-  ('00000000-0000-0000-0000-0000000000c2', '+15550000032'),
-  ('00000000-0000-0000-0000-0000000000c3', '+15550000033');
+insert into auth.users (id, phone, phone_confirmed_at) values
+  -- Cal was removed, so B36 cleared their auth phone and the next person could verify the number.
+  ('00000000-0000-0000-0000-0000000000c1', null, null),
+  ('00000000-0000-0000-0000-0000000000c2', '+15550000032', now()),
+  ('00000000-0000-0000-0000-0000000000c3', '+15550000031', now());
 insert into identity.users (id, phone, name, deleted_at) values
   ('00000000-0000-0000-0000-0000000000c1', '+15550000031', 'Removed Cal', now());
 

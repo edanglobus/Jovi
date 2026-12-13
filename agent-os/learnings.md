@@ -6,6 +6,21 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-13 [db] Hashes and other bytes: send hex text and `decode($n, 'hex')` in the SQL, so the
+  `postgres` driver's Buffer mapping never matters (B08 invite token hash)
+- 2026-12-13 [agents] Setting a backlog row to `in progress` widens the Status column, and Biome then
+  re-aligns the whole table (a 60-line diff). Expected: say so in the PR; it shrinks again at `done`
+- 2026-12-13 [api] `pnpm contract` writes `openapi.yaml` unformatted; a long `summary` then fails
+  `pnpm lint`. Run `pnpm format` after `pnpm contract`
+- 2026-12-13 [db] The `postgres` driver sends a JS string bound to a `$n::jsonb` param as one JSON
+  string ("cannot extract elements from a scalar"). Cast `$n::text::jsonb`. Fakes can't catch it:
+  smoke a new SQL call once against a local Postgres
+- 2026-12-13 [db] pgTAP under `set local role jovi_api` needs usage on schema `extensions`, like
+  `authenticated` (grant it inside the test)
+- 2026-12-13 [db] A BEFORE trigger that raises runs ahead of unique indexes, so it hides a 23505
+  other tests expect. Put row checks that may overlap a unique index in an AFTER trigger
+- 2026-12-13 [auth] Supabase stores `auth.users.phone` without the `+` (`15551234567`). Compare
+  with `identity.e164_of_auth_phone()`, never as plain text
 - 2026-12-13 [db] `x = any ((select f()))` where `f()` returns `uuid[]` is read as a subquery set
   ("operator does not exist: uuid = uuid[]"). Cast it: `any ((select f())::uuid[])`
 - 2026-12-13 [db] In a `language sql` function a parameter named like a column loses to the
@@ -60,6 +75,9 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-12 [infra] registry.terraform.io may be blocked in sandboxes. Lock all platforms with
   `terraform providers lock -fs-mirror=<dir> -platform=linux_amd64 -platform=darwin_arm64 -platform=darwin_amd64`
   from zips checked against the release SHA256SUMS
+- 2026-12-12 [docker] pgAdmin listens on IPv6 `::` by default and crash-loops where Docker has no
+  IPv6 (our sandbox). `PGADMIN_LISTEN_ADDRESS: 0.0.0.0` fixes it. libpq ignores a passfile others
+  can read, so compose writes it at start with mode 600
 - 2026-12-12 [tooling] lefthook globs don't match root files unless `glob_matcher: doublestar` is set
 - 2026-12-12 [tooling] dependency-cruiser: `exclude: "dist"` silently hid every npm package (their code is in `dist/`), so rules about npm imports never fired. Anchor excludes to our own folders.
 - 2026-12-12 [design] Figma MCP exports add 40 px (1x) padding around a section. `scripts/design-export.py` relies on it.
@@ -82,3 +100,6 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-13 [design] Login screens and brand (`design/app/00-login`, `design/brand`) are HTML
   mockups, not in `manifest.json` -> re-render from `mockup.html` / `brand-sheet.html` (needs
   network for Geist); replace with Figma exports once a frame exists
+- 2026-12-13 [design] `scripts/design-export.py` has no automated test: the repo has no Python test
+  runner and CI does not run the script (it needs real Figma exports and Pillow). Check its paths by
+  hand with a small fixture (xml + old manifest + one PNG) when you change it; a test is a separate chore
