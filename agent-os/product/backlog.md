@@ -16,9 +16,9 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | B04 | API auth middleware: verify Supabase JWT, load membership, permission check per route           | Security | B03                | done    |                                              |
 | B05 | Business isolation and permission matrix test suite (8.6), grows with each module               | Security | B04                | ready   |                                              |
 | B06 | Audit log: append-only, `audit.record()` port, personal values as `changed` (ADR 0011)          | Security | B03                | ready   |                                              |
-| B07 | Owner onboarding API: create business, locksmith trade pack job types, default split            | F18      | B04                | ready   |                                              |
+| B07 | Owner onboarding API: create business, locksmith trade pack job types, default split            | F18      | B34                | ready   |                                              |
 | B08 | Tech invites: create, 7-day expiry, join, reject uninvited                                      | F18      | B07                | ready   |                                              |
-| B09 | Customers module: find by phone, past job count, last address                                   | F1, F8   | B02, B04           | ready   |                                              |
+| B09 | Customers module: find by phone, past job count, last address                                   | F1, F8   | B02, B34           | ready   |                                              |
 | B10 | Create job API: required fields, custom fields per job type, open-job warning                   | F1       | B07, B09           | ready   |                                              |
 | B11 | App shell: login screen, role-based tabs, API client, design tokens wired                       | F18      | B04                | ready   |                                              |
 | B12 | Create job screen with draft saved on device                                                    | F1       | B10, B11           | ready   |                                              |
