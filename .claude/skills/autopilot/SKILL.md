@@ -1,7 +1,7 @@
 ---
 
 name: autopilot
-description: Use when a scheduled run starts or someone says "autopilot". Tends open autopilot PRs, then builds up to two V0 backlog items end to end on pre-develop.
+description: Use when a scheduled run starts or someone says "autopilot". Tends open autopilot PRs, then builds 3 to 4 V0 backlog items end to end on pre-develop.
 ---
 
 # Autopilot run
@@ -32,7 +32,7 @@ All runs commit as the same account, so ownership is a label, not a guess:
   Remove the label when you are done with it
   (`gh api -X DELETE repos/edanglobus/jovi/issues/<n>/labels/autopilot-running`), and always
   before your run ends, even after a failure
-- **Stale claim**: a label older than 3 hours (label event time in
+- **Stale claim**: a label older than 5 hours (label event time in
   `issues/<n>/events`) is from a run that died. You may remove it and take the PR
 - **Claim an item**: right before opening its draft PR, list open PRs; skip the item if one names
   its ID. Open the draft PR with `autopilot` and `autopilot-running`, then list again: if an open
@@ -84,9 +84,11 @@ All runs commit as the same account, so ownership is a label, not a guess:
 - **No overlap with open item PRs**: skip a row that would change the same module, migration
   folder, screen folder or shared file (`backlog.md` rows aside) as an open item PR. Compare
   with `gh api repos/edanglobus/jovi/pulls/<n>/files`. Two items in one module wait for each other
-- After the first item's PR is ready for review, pick a second item: check the 6-PR cap and the
-  overlap rule again, and start from a fresh branch off `origin/pre-develop`. Don't start it if the run has used most of its context; end
-  with the summary instead
+- Build 3 to 4 items per run, one after another at a steady pace (Edan, 2026-12-13): no rush,
+  every rule applies to each one. After an item's PR is ready for review, pick the next: check
+  the 6-PR cap and the overlap rule again, and start from a fresh branch off `origin/pre-develop`.
+  Don't start one if the run has used most of its context or quota; end with the summary
+  instead. An item you can't finish properly stays a draft PR with a note on what remains
 - Branch from `origin/pre-develop` (your session branch is fine, it is a `claude/` branch)
 - Open a **draft** PR into `pre-develop` right away, title `feat(<scope>): <slice> [b07]`
   (lower case: commitlint checks PR titles; scope from the commitlint `scope-enum`), label
