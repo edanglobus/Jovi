@@ -19,6 +19,6 @@ One home for every shared value, so nothing is typed twice and nothing drifts.
 - **RTL-ready layout**: use `start`/`end` (`marginStart`, `paddingEnd`, `textAlign: "auto"`),
   never `left`/`right`, and icons that point a direction flip with the layout
 - **Server errors** carry a `code` (`standards/global/errors.md`); the app maps each code to an
-  i18n key. The API never sends display text
+  i18n key. The API's `message` is only an English fallback for a code the app does not know yet
 - **Design values** are tokens in `packages/ui/src/tokens.ts` (colors, space, radius, text
   styles) synced from Figma; see `mobile/ui-and-design.md`
