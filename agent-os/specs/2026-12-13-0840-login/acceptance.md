@@ -1,0 +1,31 @@
+# Acceptance: Log in
+
+Each line becomes one test with the same words. Tests are written before code.
+
+## Phone and SMS code
+
+- [ ] Given a valid US number, when the person asks for a code, then a 6-digit code is sent and the code screen opens
+- [ ] Given a code screen, when the 6th digit is typed, then the app logs in without a button tap
+- [ ] Given a wrong code, when it is sent, then the boxes show an error and the tries left
+- [ ] Given 5 wrong tries, when another code is typed, then it is refused and a new code is needed
+- [ ] Given a code sent less than 30 s ago, when the person looks at resend, then it shows the time left
+
+## Email or username and password
+
+- [ ] Given a person with a password, when they log in with their email and password, then they are logged in
+- [ ] Given a person with a username, when they log in with the username and password, then they are logged in as the same user
+- [ ] Given a wrong password or an unknown username, when they log in, then they see the same neutral message
+- [ ] Given 5 wrong tries on one account, when a 6th comes within 15 minutes, then it is refused
+- [ ] Given a person without a password, when they log in by SMS, then Me > Login & security lets them add one
+- [ ] Given a username already taken by a live user, when another person picks it, then it is refused
+- [ ] Given forgot password, when the SMS code is right, then the person sets a new password
+
+## Invite
+
+- [ ] Given a person not logged in opens an invite link, when the welcome shows, then it names the business and the invited phone is filled in
+- [ ] Given a person logged in to Jovi with the invited phone, when the invite arrives, then the app shows a Join sheet and Join adds the membership with no new login
+- [ ] Given the Join sheet, when the person taps Not now, then no membership is added and the invite stays open
+
+## Out of scope
+
+- Real SMS provider (B31), social login, owner 2-step login (V1)

@@ -15,6 +15,7 @@ design/
 
 | App (iPhone)                  | Spec             | Web (owner)               | Spec     |
 | ----------------------------- | ---------------- | ------------------------- | -------- |
+| `00-login` (mockup, no Figma) | F18              |                           |          |
 | `01-create-a-job`             | F1               | `w1-dashboard`            | F7, F9   |
 | `02-job-offer-and-dispatch`   | F2, F3, F17      | `w2-calendar`             | F11      |
 | `03-close-the-job`            | F4, F6           | `w3-jobs`                 | F1, F10  |
@@ -27,6 +28,8 @@ design/
 | `10-history-and-export`       | F12              | `w10-inventory`           | F14 (V1) |
 | `11-inventory`                | F14 (V1)         |                           |          |
 | `12-trade-packs`              | F18, 8.5         |                           |          |
+
+App icon and wordmark: `brand/`.
 
 ## How agents use it
 

@@ -1,0 +1,36 @@
+# Shape: Log in (B11 screens, auth methods)
+
+## Scope
+
+How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
+
+- Two ways in: **phone + SMS code**, or **email or username + password**
+- Screens: `design/app/00-login/` (0.1 to 0.6). App icon and wordmark: `design/brand/`
+- Copy and sample data are trade-neutral, not locksmith only
+
+## Decisions
+
+- One login per person, not per business. A person in several businesses logs in once and sees
+  all of them (ADR 0010, B34)
+- The first login is always by SMS code (invite or new owner). A password is optional: the person
+  adds an email or username and a password in Me > Login & security after that
+- One field takes email or username. Has "@" means email, else username. The API looks the
+  username up and logs in to the same Supabase Auth user, so there is one user with phone,
+  optional email and optional password
+- Username: 3 to 30 characters, lowercase letters, digits, "." and "_", unique among live users
+- Password: at least 10 characters, checked against leaked passwords (Supabase Auth setting)
+- Wrong email, username or password gives one neutral message, so nobody learns which accounts
+  exist. Rate limit per IP and per account; after 5 wrong tries the account waits 15 minutes
+- Forgot password: SMS code to the phone on the account, then a new password
+- SMS code: 6 digits, valid 10 minutes, resend after 30 s, at most 5 tries per code
+- iOS: `textContentType` one-time-code and telephone number, so the keyboard fills both
+- Invite: a person new to Jovi (or not logged in on this phone) opens the SMS link, sees 0.6 and
+  proves the invited number by SMS code; that is the account. A person already logged in gets the
+  0.7 Join sheet in the app, with no login; Join adds a membership (ADR 0010)
+- New device login goes to the audit log (product-spec 8.6)
+- Owner 2-step login stays V1 (roadmap)
+
+## Out of scope
+
+- Real SMS on a hosted project (B31)
+- Social login (Apple, Google)
