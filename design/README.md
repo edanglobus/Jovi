@@ -54,7 +54,7 @@ Figma first, then the repo (product owner rule, 2026-12-13):
 
 Sections synced before this rule have no marker yet. Until the product owner re-approves them, a
 sync skips them and keeps their last entry (no `Approved:` date). The gate covers app and web
-screens. The Components page (design system) is exported on every
-sync, since components are reviewed through the screens that use them.
+screens. The Components page (design system) is exported on every sync, since components are
+reviewed through the screens that use them.
 
-Figma wins over anything in this folder.
+Approved Figma sections win over anything in this folder.

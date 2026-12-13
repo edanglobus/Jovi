@@ -33,8 +33,11 @@ for kind,xmlf in [('app','app.xml'),('web','web.xml')]:
         if 'Start here' in sname: continue
         m=APPROVED.search(sname)
         if not m:  # only sections the product owner approved in Figma are synced
-            print(f"skip (not approved): {sname}")
-            if sec.attrib['id'] in OLD: manifest['groups'].append(OLD[sec.attrib['id']])
+            if sec.attrib['id'] in OLD:
+                manifest['groups'].append(OLD[sec.attrib['id']])
+                print(f"STALE, kept last sync (not approved now): {sname}")
+            else:
+                print(f"skip (not approved): {sname}")
             continue
         sname=APPROVED.sub('',sname); num=sname.split(' · ')[0].strip()
         title=sname.split(' · ',1)[1]
