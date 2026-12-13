@@ -46,7 +46,7 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | B34 | Many businesses per person: RLS and permissions by the record's business (ADR 0010)             | Security | B04                | ready   |                                              |
 | B35 | Close job API: parts above the amount close only with an explicit confirm flag (F4, from B32)   | F4       | B16                | ready   |                                              |
 | B36 | User phone = verified auth phone, remove clears auth phone, neutral invite answer (before B08)  | Security | B33                | ready   |                                              |
-| B37 | Password login: email or username + password, lockout, set in Me (spec 2026-12-13-0840-login)   | F18      | B04                | ready   |                                              |
+| B37 | Password login: email or username + password, lockout, set in Me (spec 2026-12-13-0840-login)   | F18      | B04, B36, design   | blocked | Forgot password + Login & security screens   |
 
 Rules for editing this file:
 

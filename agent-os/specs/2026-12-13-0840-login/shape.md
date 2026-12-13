@@ -17,7 +17,9 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
 - One field takes email or username. Has "@" means email, else username. The API looks the
   username up and logs in to the same Supabase Auth user, so there is one user with phone,
   optional email and optional password
-- Username: 3 to 30 characters, lowercase letters, digits, "." and "_", unique among live users.
+- Username: 3 to 30 characters, letters, digits, "." and "_", saved lowercase so `Sam` and
+  `sam` are one name. Unique among all users, deleted ones too: a removed person's name is never
+  given to someone else.
   The "taken" check is rate limited, since it tells which usernames exist
 - Password: at least 10 characters, checked against leaked passwords (Supabase Auth setting)
 - Wrong email, username or password gives one neutral message, so nobody learns which accounts
@@ -27,13 +29,17 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   known name for 15 minutes; the owner then logs in by SMS code. Accepted because every account
   has a verified phone
 - Forgot password: SMS code to the phone on the account, then a new password. A reset ends all
-  other sessions and refresh tokens and clears the lockout for that account's names
+  other sessions and refresh tokens, clears the lockout for that account's names and writes an
+  audit row. Reset codes share the login code limits (5 per number and 20 per IP per hour, 5
+  tries per code). Setting a password for the first time also ends other sessions
 - SMS code: 6 digits, valid 10 minutes, resend after 30 s, at most 5 tries per code. At most 5
   codes per number per hour and 20 per IP per hour (SMS cost and guessing)
 - Unknown names do the same work as known ones (compare against a dummy hash), so response time
-  does not tell which accounts exist
+  does not tell which accounts exist. Tested by checking the dummy compare runs, not by timing
 - An added email logs in only after it is verified by a link sent to it, so nobody can claim
-  someone else's email
+  someone else's email. A pending email is never a login name and never shown as the account
+  email. If the email already belongs to another user, the answer is the same ("check your
+  inbox"); the first to verify wins, the other link stops working
 - iOS: `textContentType` one-time-code and telephone number, so the keyboard fills both
 - Invite: a person new to Jovi (or not logged in on this phone) opens the SMS link, sees 0.6 and
   proves the invited number by SMS code; that is the account. A person already logged in gets the

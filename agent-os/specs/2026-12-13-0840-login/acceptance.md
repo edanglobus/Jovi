@@ -10,14 +10,23 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given 5 wrong tries, when another code is typed, then it is refused and a new code is needed
 - [ ] Given 5 codes sent to one number in the last hour, when a 6th is asked for, then it is refused
 - [ ] Given 20 codes asked from one IP in the last hour, when another is asked for, then it is refused
+- [ ] Given a code older than 10 minutes, when it is typed, then it is refused
 - [ ] Given a code sent less than 30 s ago, when the person looks at resend, then it shows the time left
 
 ## Email or username and password
 
+- [ ] Given a new password under 10 characters or on the leaked list, when it is saved, then it is refused
+- [ ] Given a username outside 3 to 30 letters, digits, "." or "_", when it is saved, then it is refused
+- [ ] Given a username "Sam", when it is saved, then it is stored as "sam" and "sam" is taken
+- [ ] Given a username of a deleted user, when another person picks it, then it is refused
+- [ ] Given a lockout that started 15 minutes ago, when the right password is sent, then it works
+- [ ] Given an added email, when the person opens the link, then the email logs in from then on
+- [ ] Given an email already used by another user, when it is added, then the answer is the same as for a free email
+
 - [ ] Given a person with a password, when they log in with their email and password, then they are logged in
 - [ ] Given a person with a username, when they log in with the username and password, then they are logged in as the same user
 - [ ] Given a wrong password or an unknown username, when they log in, then they see the same neutral message
-- [ ] Given an unknown username, when a login is tried, then it runs the same password check as a known one
+- [ ] Given an unknown username, when a login is tried, then the dummy hash compare runs, as for a known one
 - [ ] Given an added email not yet verified, when it is used to log in, then it is refused with the neutral message
 - [ ] Given 5 wrong tries on one email or username, when a 6th comes within 15 minutes, then it is refused with the same neutral message, whether the account exists or not
 - [ ] Given an account locked by wrong passwords, when the real owner logs in with an SMS code, then it works
@@ -30,7 +39,8 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given forgot password for an unknown email or username, when it is asked, then the answer is the same neutral message with no phone
 - [ ] Given a logged-in person, when they add or change a password, email or username, then a fresh SMS code is required first
 - [ ] Given many wrong password logins from one IP, when they pass the IP limit, then further logins from it are refused
-- [ ] Given a password reset, when it is done, then other sessions and refresh tokens of that user stop working and the lockout is cleared
+- [ ] Given a password reset, when it is done, then other sessions and refresh tokens of that user stop working and the lockout is cleared and an audit row is written
+- [ ] Given a reset code, when it is asked for, then it counts toward the same send and try limits as login codes
 
 ## Invite
 
