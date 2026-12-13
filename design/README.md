@@ -59,5 +59,5 @@ reviewed through the screens that use them.
 
 Approved Figma sections win over anything in this folder. On purpose, this folder holds the last
 approved version: Figma edits that are not approved yet are not here, and agents build from here.
-A manifest group with `stale: true` lost its approval in Figma and is being changed: do not build
+A manifest group with `stale: true` was approved, then lost its marker in Figma and is being changed: do not build
 from it until it is approved and synced again.

@@ -34,8 +34,13 @@ for kind,xmlf in [('app','app.xml'),('web','web.xml')]:
         m=APPROVED.search(sname)
         if not m:  # only sections the product owner approved in Figma are synced
             if sec.attrib['id'] in OLD:
-                manifest['groups'].append({**OLD[sec.attrib['id']],'stale':True})
-                print(f"STALE, kept last sync (not approved now): {sname}")
+                o=OLD[sec.attrib['id']]
+                if 'approved' in o:  # was approved, marker removed: being edited
+                    manifest['groups'].append({**o,'stale':True})
+                    print(f"STALE, kept last sync (not approved now): {sname}")
+                else:  # synced before the approval rule: still usable
+                    manifest['groups'].append(o)
+                    print(f"legacy, kept last sync (no marker yet): {sname}")
             else:
                 print(f"skip (not approved): {sname}")
             continue
