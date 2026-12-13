@@ -1,6 +1,6 @@
 # Tasks: Unique live phone per person (B33)
 
-Status: in review (PR #28)
+Status: done (PR #28)
 Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-13
 
 - [x] 1. Save spec documentation

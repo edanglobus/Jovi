@@ -20,3 +20,5 @@ must never share a phone.
 - `identity.users.phone` is not yet tied to the verified `auth.users.phone`. Invites (B08) will
   look people up by it, so B36 keeps them in sync and keeps lookups from revealing that a phone
   has an account (one neutral answer)
+- Restoring a removed person (30-day restore) fails with 23505 if the phone was reused meanwhile.
+  The restore slice must answer with a clear 409, and the API maps 23505 to B36's neutral answer
