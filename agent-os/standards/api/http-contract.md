@@ -71,7 +71,7 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (on outside production, `API_D
   `Idempotency-Key` UUID per action and the same one on retry; missing or not a UUID is 400
   `idempotency_key_required`. The first money route (B16) adds the key store: a repeat returns
   the first answer, same key with another body is 409 `idempotency_key_reused`. Keys are scoped by
-  business and user. No money route merges before that store exists
+  business and user. Until then `contractProblems()` refuses any `idempotent` route
 
 ## Versions
 
