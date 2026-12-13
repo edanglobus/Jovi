@@ -6,7 +6,7 @@ description: Use to build an app screen from the Figma design - feature folder, 
 
 # New screen
 
-No Figma frame for the screen yet, or not approved by Edan? Stop: the design goes into Figma first
+No Figma frame for the screen yet, or its section name has no `· approved YYYY-MM-DD`? Stop: the design goes into Figma first
 (see `design/README.md`, "Figma first, then the repo").
 
 1. Open the screen's PNG and notes in `design/app/<NN-feature>/` or `design/web/` (see
