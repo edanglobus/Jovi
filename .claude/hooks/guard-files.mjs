@@ -23,7 +23,7 @@ if (/(^|\/)dist\//.test(path)) {
   block("Blocked: dist/ is build output. Change the source.");
 }
 if (/^supabase\/migrations\/.+\.sql$/.test(path)) {
-  const merged = run("git", ["-C", root, "cat-file", "-e", `origin/develop:${path}`]) !== null;
+  const merged = run("git", ["-C", root, "cat-file", "-e", `origin/pre-develop:${path}`]) !== null;
   if (merged) {
     block("Blocked: this migration is already merged. Write a new migration instead.");
   }

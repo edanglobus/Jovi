@@ -12,11 +12,11 @@ description: Use to commit and open a pull request - branch name, Conventional C
 3. Commit with Conventional Commits: `feat(jobs): close a job with parts cost`. Lefthook runs
    checks. Never `--no-verify`
 4. Push: `git push -u origin HEAD`
-5. Open the PR **into `develop`**. Title = the Conventional Commit. Fill `.github/pull_request_template.md`:
+5. Open the PR **into `pre-develop`**. Title = the Conventional Commit. Fill `.github/pull_request_template.md`:
    - `Spec: agent-os/specs/<folder>` for `feat` and `fix` (CI checks it)
    - How you tested, screenshots for UI, and "Context updates" from the retro
 6. Watch CI. Fix failures with new commits, not force pushes
 7. The AI review runs once. Fix its `blocker:` items, then add the `ai-review` label to re-review
-8. Never merge your own PR unless the person asked. Squash merge into develop
+8. Never merge your own PR unless the person asked. Squash merge into pre-develop
 
 Standards: @agent-os/standards/git/pull-requests.md
