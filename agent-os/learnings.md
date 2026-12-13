@@ -6,6 +6,9 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-13 [db] pgTAP tests share one transaction: in the red step a `throws_ok` insert that
+  wrongly succeeds keeps its row, so a later test reusing that id fails for another reason. Give
+  each test its own ids
 - 2026-12-13 [tooling] Pushing from a `git worktree` runs the pre-push hook with `GIT_DIR` set, so
   `scripts/deploy-plan.test.mjs` (which runs git in a temp dir) wrote commits, config and
   `core.bare = true` into the real repo. Push from the main checkout until the test clears `GIT_*`
