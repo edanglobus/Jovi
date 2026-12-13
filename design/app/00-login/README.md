@@ -19,7 +19,7 @@ Everyone · Log in with a phone code, or with email or username and a password.
 | [0.6 Invited person, new to Jovi](0.6-invited-person.png)  | Invite link on a phone with no Jovi login: confirm the number by SMS | 390x844 |
 | [0.7 Join another business](0.7-join-another-business.png) | Already logged in: one-tap Join sheet in the app, no login           | 390x844 |
 
-Until B37 ships, 0.1 hides "Log in with email or username" and shows only "Continue with phone"
-(B11). 0.2 and 0.3 come with B37, 0.6 and 0.7 with B38.
+Until B44 ships, 0.1 hides "Log in with email or username" and shows only "Continue with phone"
+(B11). 0.2 and 0.3 come with B44, 0.6 and 0.7 with B38.
 
 Sample data is trade-neutral ("Bright Home Services", AC service call), as Edan asked.
