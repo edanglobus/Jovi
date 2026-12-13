@@ -1,7 +1,82 @@
-# HTTP Contract
+# HTTP Contract (REST, contract first)
 
-- All routes under `/v1`. Breaking changes need `/v2`, old app versions must keep working
-- Request and response schemas are zod, defined in `packages/shared`, used by app and API
-- Validate every input at the edge. Inside the API, trust the parsed type
-- Every route declares the permission it needs. No permission = 403 (deny by default)
-- Return ids and ISO UTC times. Money as cents
+Why: `agent-os/decisions/0012-rest-contract-first.md`. Spec: `specs/2026-12-13-0000-api-contract`.
+
+## Contract first
+
+1. **Contract**: add or change the route in `packages/shared/src/contract/` with `defineRoute`
+   (one file per module, spread into `apiRoutes`). Run `pnpm contract`; commit
+   `apps/api/openapi.yaml` with it. The PR diff of that file is the API review
+2. **Red**: route tests call the app (`createApp(deps).request()`) and use the same schemas
+3. **Green**: build it with `mountRoute(app, contract, handler)` from `platform/http`. Never
+   `app.get/post` directly for an API route
+
+CI fails when the committed `openapi.yaml` differs from the contract, when the app serves a
+route the contract lacks (or the other way), or when `contractProblems()` finds a broken rule.
+Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as in `.env.example`; never in a deployed environment).
+
+## Resources and paths
+
+- Nouns, plural, kebab-case: `/v1/jobs`, `/v1/job-types`. Params `{camelCase}`: `/v1/jobs/{jobId}`
+- Nest only for ownership, one level: `/v1/jobs/{jobId}/parts`. Otherwise filter: `/v1/jobs?techId=`
+- An action that is not plain CRUD is a sub-resource verb with POST: `POST /v1/jobs/{jobId}/close`,
+  `/accept`, `/cancel`. Never `?action=` or `/v1/closeJob`
+- `id` (operationId) is camelCase verb + noun: `listJobs`, `getJob`, `createJob`, `closeJob`
+- Fields are camelCase JSON. Ids are UUIDs. Times ISO 8601 UTC (`...Z`). Money `...Cents` integers
+
+## Methods and status
+
+| Method | Use                           | Success                        |
+| ------ | ----------------------------- | ------------------------------ |
+| GET    | read one or a list, no change | 200                            |
+| POST   | create, or an action          | 201 with the new thing, or 200 |
+| PATCH  | change some fields            | 200 with the whole thing       |
+| PUT    | replace a whole settings doc  | 200                            |
+| DELETE | soft delete                   | 204, no body                   |
+
+## Access
+
+- Every route says who may call: `"public"` (only outside `/v1`, e.g. `/health`), `"signed_in"`
+  (any signed-in person, rare) or one `PermissionKey` (the normal case, 8.6 deny by default)
+- `/v1/*` always runs `auth` (Supabase Bearer JWT). Auth errors: 401 `not_signed_in`,
+  `token_invalid`; 403 `no_business`, `permission_denied`; 503 `auth_unavailable` (retry, don't sign out)
+- `"signed_in"` callers may have no business: a route that touches business data always names a
+  permission key
+- A row the caller may not see is 404, not 403 (don't reveal it exists)
+
+## Input, output, errors
+
+- `mountRoute` checks in this order: access (401/403), `Idempotency-Key`, then input (400). A caller
+  learns nothing about input before access passes
+- Params, query and body are zod schemas in the contract; `mountRoute` parses them. Bad input is
+  400 `validation_failed` with `details`
+- Handlers get input already parsed. A `ZodError` thrown inside a handler is a 500 (our data is
+  wrong); to refuse caller data there, throw `validationFailed(...)`
+- The answer is parsed by the response schema: fields not in it are dropped, a wrong shape is 500.
+  Response schemas are plain `z.object`s: no `looseObject`, `catchall`, `record` or `any`, which
+  would let every field through
+- The answer is checked after the handler ran, so a wrong shape on a write is a 500 after the save.
+  Route tests always check the answer; a write the app may retry is `idempotent`
+- Errors: the one body `{ error: { code, message, requestId, details? } }` (`standards/global/errors.md`).
+  List each route-specific code in `errors: [{ status, code, when }]`
+
+## Lists
+
+- Query `?limit=` (1-100, default 25) and `?cursor=` (`pageQuerySchema`), answer
+  `{ items, nextCursor }` (`pageOf(item)`), `nextCursor: null` on the last page. No page numbers
+- Filters are plain query fields (`?status=open&techId=`). A list filter is one comma-separated value
+  (`?status=open,closed`), never a repeated key (only the first is read); sort with `?sort=createdAt` / `-createdAt`
+
+## Money and once-only actions
+
+- Routes that move money or must not run twice set `idempotent: true`. The caller sends a new
+  `Idempotency-Key` UUID per action and the same one on retry; missing or not a UUID is 400
+  `idempotency_key_required`. The first money route (B16) adds the key store: a repeat returns
+  the first answer, same key with another body is 409 `idempotency_key_reused`. Keys are scoped by
+  business and user. Until then `contractProblems()` refuses any `idempotent` route
+
+## Versions
+
+- All business routes under `/v1`. Adding a route, an optional field or an answer field is fine
+- Removing or renaming a field, making a field required, or changing its meaning is breaking:
+  it needs `/v2` for that route, and old app versions keep working on `/v1`

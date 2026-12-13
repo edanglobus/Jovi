@@ -1,7 +1,7 @@
-import type { ApiError } from "@jovi/shared";
+import { type ApiError, apiRoutes } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app";
-import { rejectAllTokens } from "./platform/http";
+import { rejectAllTokens, toHonoPath } from "./platform/http";
 import { createLogger } from "./platform/logger";
 import { createFakeErrorReporter } from "./platform/monitoring";
 
@@ -38,5 +38,28 @@ describe("/v1 routes", () => {
 
     expect(response.status).toBe(401);
     expect(body.error.code).toBe("not_signed_in");
+  });
+});
+
+describe("drift (CI)", () => {
+  it("Given the API app, when its routes are listed, then they are exactly the contract routes", () => {
+    const withDocs = createApp({
+      logger: createLogger("fatal"),
+      errorReporter: createFakeErrorReporter(),
+      verifyToken: rejectAllTokens,
+      docs: true,
+    });
+    // Middleware shows up as method ALL; only real routes count. Docs routes are not the API.
+    const served = new Set(
+      withDocs.routes
+        .filter((route) => route.method !== "ALL")
+        .map((route) => `${route.method} ${route.path}`)
+        .filter((route) => !["GET /docs", "GET /openapi.json"].includes(route)),
+    );
+    const contract = apiRoutes.map(
+      (route) => `${route.method.toUpperCase()} ${toHonoPath(route.path)}`,
+    );
+
+    expect([...served].sort()).toEqual([...contract].sort());
   });
 });
