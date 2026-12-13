@@ -15,10 +15,11 @@ file in full, or a diff for a changed one, and wait for approval.
 
 1. Size of every `CLAUDE.md` and `AGENTS.md` (root and nested), in lines and rough tokens
 2. Large or generated paths Claude never needs to read: `pnpm-lock.yaml`, `node_modules/`,
-   `.turbo/`, `dist/`, `coverage/`, `.expo/`, `**/__screenshots__/`, `design/**/*.png`
+   `.turbo/`, `dist/`, `coverage/`, `.expo/`, `**/__screenshots__/`. Never `design/`: `new-screen`
+   and `design-sync` read those PNGs
 3. Which of these are missing from `permissions.deny` in `.claude/settings.json`
 4. MCP servers in `.mcp.json` and plugins in `enabledPlugins`, and which tasks need them
-5. Lines of TypeScript in `apps/` and `packages/` (`git ls-files '*.ts' '*.tsx' | xargs wc -l`)
+5. Lines of TypeScript in `apps/` and `packages/` (`git ls-files '*.ts' '*.tsx' | xargs cat | wc -l`)
 6. Show a table: item, size or cost now, proposed fix
 
 ## 2. Context files
@@ -47,7 +48,8 @@ If no hook trims test output yet, propose `.claude/hooks/trim-test-output.mjs`:
 - Uses `readInput` from `./lib.mjs`, like the other hooks
 - When the Bash command is exactly `pnpm test`, `pnpm verify`, `pnpm verify:changed` or
   `pnpm --filter <pkg> test`, returns `hookSpecificOutput.updatedInput` with
-  `2>&1 | tail -n 120` added, so Claude sees the failures, not every passing line
+  `set -o pipefail; <command> 2>&1 | tail -n 120`, so Claude sees the failures, not every passing
+  line. `pipefail` keeps the test exit code: without it a failing run looks like a pass
 - Any other command: prints `{}` and changes nothing
 - Registered as a second hook under `PreToolUse` `Bash`, after `guard-bash.mjs` (keep the guard
   first)
