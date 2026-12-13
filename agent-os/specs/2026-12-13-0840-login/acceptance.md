@@ -9,13 +9,14 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given a number that is not a valid US number, when the person asks for a code, then 0.4 shows an inline error and no code is sent
 - [ ] Given the API fails to send a code, when the person asks for one, then 0.4 shows a retry message and stays open
 - [ ] Given a code screen, when the 6th digit is typed, then the app logs in without a button tap
-- [ ] Given a wrong code, when it is sent, then the boxes show an error and the tries left
+- [ ] Given a wrong code, when it is sent, then the boxes show an error
 - [ ] Given a code sent less than 30 s ago, when the person looks at resend, then it shows the time left
 
 ## SMS code limits (B40)
 
 - [ ] Given a code already used to log in, when it is sent again, then the API refuses it
 - [ ] Given a code sent less than 30 s ago, when a new one is asked for, then the API refuses it
+- [ ] Given a wrong code, when the API answers, then it returns the tries left and the boxes show them
 - [ ] Given 5 wrong tries, when another code is typed, then it is refused and a new code is needed
 - [ ] Given 5 codes sent to one number in the last hour, when a 6th is asked for, then it is refused
 - [ ] Given 20 codes asked from one IP in the last hour, when another is asked for, then it is refused
