@@ -35,6 +35,8 @@ git:
     description: PR size, title, spec link, tests required, squash merge
 
 global:
+  constants-and-text:
+    description: Shared constants in @jovi/shared, UI text through i18n keys (en now, he later), RTL-ready layout, no magic values
   config:
     description: Env vars per 12-factor, typed zod config at startup, .env.example, same names in every environment
   coding-style:
