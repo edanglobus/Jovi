@@ -25,7 +25,8 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given `TRUSTED_PROXY_COUNT` is unset or not a whole number of 1 or more, when the API starts, then it refuses to start
 - [ ] Given `X-Forwarded-For` is missing or shorter than the proxy count, when the IP limit is counted, then the request counts under one shared unknown key
 - [ ] Given a code older than 10 minutes, when it is typed, then it is refused
-- [ ] Given a code sent before the hourly cap was hit, when it is typed within 10 minutes, then it still works
+- [ ] Given a code sent before the hourly cap was hit, when a 6th code is refused and then the earlier code is typed within 10 minutes, then it still works
+- [ ] Given a refused code request, when the counts are read, then no try is spent and no count is reset
 
 ## Email or username and password (B37)
 
