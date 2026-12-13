@@ -8,4 +8,4 @@ Spec approved by: Edan on 2026-12-13 (issue #26, project thread)
 - [ ] 3. Design: Forgot password (code, new password) and Me > Login & security (add email,
       username, password). Not in this PR; needed before B37 screens
 - [ ] 4. B37: password login API (email or username), username rules, lockout, audit, TDD
-- [ ] 5. (this PR: docs only, reviews done) `pnpm verify` green, retro done, PR opened
+- [ ] 5. `pnpm verify` green, retro done, PR opened
