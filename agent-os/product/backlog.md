@@ -63,6 +63,7 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | B51 | DB call limits and clashes: `statement_timeout` and `lock_timeout` in `asCaller`; phone clash in `create_business` answers 409, not 500 (PR 40 AI review)                       | Security | B07                     | ready   |                                              |
 | B52 | Rate limit `POST /v1/invites/join` per user and per IP (B08 security review)                                                                                                    | Security | B08                     | ready   |                                              |
 | B53 | Env config per `standards/global/config.md`: `APP_ENV`, app `config.ts` (EXPO_PUBLIC_*), schema = `.env.example` test, Terraform env per stage                                  | Infra    | none                    | ready   |                                              |
+| B57 | Hosted auth check: definer functions may write `auth.users`/`auth.identities` (B36) and delete `auth.sessions`/`refresh_tokens` (B29)                                           | Security | B31                     | ready   |                                              |
 
 Rules for editing this file:
 

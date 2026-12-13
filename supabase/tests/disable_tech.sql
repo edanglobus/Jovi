@@ -2,7 +2,7 @@
 -- The API calls identity.disable_member as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(11);
+select plan(12);
 
 -- Fixtures, written as the database owner. Olive and Oscar own Key Pro, Ann and Abe are its
 -- techs, Rex was its tech and was removed. Bob owns Bob Locks. Cal is in no business.
@@ -56,6 +56,11 @@ insert into auth.refresh_tokens (token, user_id, session_id) values
   ('ann-old', '00000000-0000-0000-0000-0000000029a1', null),
   ('abe-1', '00000000-0000-0000-0000-0000000029a2', '00000000-0000-0000-0000-0000000029f3');
 
+-- An open invite for Ann's phone (made before, say, to send her link again).
+insert into identity.invites (business_id, phone, name, tech_percent, token_hash, expires_at, invited_by)
+  values ('00000000-0000-0000-0000-00000000290a', '+15550002911', 'Ann', 35, sha256('ann-link'),
+          now() + interval '7 days', '00000000-0000-0000-0000-0000000029a0');
+
 -- pgTAP lives in extensions; Supabase grants that to its own roles, the test grants it here.
 grant usage on schema extensions to jovi_api;
 
@@ -90,6 +95,12 @@ select results_eq(
   'Given a tech with sessions and refresh tokens, when the owner disables them, then every session and refresh token of that person is gone'
 );
 
+select results_eq(
+  $$select deleted_at is not null from identity.invites where token_hash = sha256('ann-link')$$,
+  $$values (true)$$,
+  'Given an open invite for the tech''s phone, when the owner disables them, then the invite stops working'
+);
+
 -- Ann's access token from before still says Key Pro; the database reads her membership live.
 select set_config('request.jwt.claims', json_build_object(
   'sub', '00000000-0000-0000-0000-0000000029a1', 'role', 'authenticated',
@@ -101,13 +112,27 @@ create temp table ann_sees as select
   (select count(*)::int from identity.memberships) as memberships,
   platform.can('00000000-0000-0000-0000-00000000290a', 'job.accept') as can_accept;
 reset role;
+-- Control: Abe, still active, reads the same way and sees Key Pro.
+select set_config('request.jwt.claims', json_build_object(
+  'sub', '00000000-0000-0000-0000-0000000029a2', 'role', 'authenticated')::text, true);
+set local role authenticated;
+create temp table abe_sees as select
+  (select count(*)::int from identity.businesses) as businesses,
+  platform.can('00000000-0000-0000-0000-00000000290a', 'job.accept') as can_accept;
+reset role;
 select results_eq(
-  $$select businesses, roles, memberships, can_accept from ann_sees$$,
-  $$values (0, 0, 0, false)$$,
+  $$select a.businesses, a.roles, a.memberships, a.can_accept, b.businesses, b.can_accept
+      from ann_sees a, abe_sees b$$,
+  $$values (0, 0, 0, false, 1, true)$$,
   'Given a disabled tech with a token issued before, when they read the business''s rows, then they get none'
 );
 
--- Again: same answer, no second membership change in the audit log.
+-- Again: same answer, no second membership change in the audit log, and Ann's new session
+-- (signed in since, say for another business) stays.
+insert into auth.sessions (id, user_id) values
+  ('00000000-0000-0000-0000-0000000029f4', '00000000-0000-0000-0000-0000000029a1');
+insert into auth.refresh_tokens (token, user_id, session_id) values
+  ('ann-3', '00000000-0000-0000-0000-0000000029a1', '00000000-0000-0000-0000-0000000029f4');
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000029a0');
 create temp table second_answer as select identity.disable_member(
   '00000000-0000-0000-0000-00000000290a', '00000000-0000-0000-0000-0000000029a1') as answer;
@@ -116,10 +141,11 @@ select results_eq(
   $$select s.answer = f.answer,
            (select count(*)::int from audit.log l join identity.memberships m on m.id = l.row_id
              where l.action = 'identity.memberships.update'
-               and m.user_id = '00000000-0000-0000-0000-0000000029a1')
+               and m.user_id = '00000000-0000-0000-0000-0000000029a1'),
+           (select count(*)::int from auth.refresh_tokens where user_id = '00000000-0000-0000-0000-0000000029a1')
       from first_answer f, second_answer s$$,
-  $$values (true, 1)$$,
-  'Given a disabled tech, when the owner disables them again, then the answer is the same and nothing else changes'
+  $$values (true, 1, 1)$$,
+  'Given a disabled tech, when the owner disables them again, then the answer is the same, nothing else changes and their new sessions stay'
 );
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000029a0');

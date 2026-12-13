@@ -10,9 +10,10 @@ vitest in `apps/api/src/modules/identity/`.
 
 - [x] Given an owner and an active tech, when the owner disables the tech, then the tech's membership is not active and its row and percent stay
 - [x] Given a tech with sessions and refresh tokens, when the owner disables them, then every session and refresh token of that person is gone
+- [x] Given an open invite for the tech's phone, when the owner disables them, then the invite stops working
 - [x] Given another person's sessions, when the owner disables a tech, then those sessions stay
 - [x] Given a disabled tech with a token issued before, when they read the business's rows, then they get none
-- [x] Given a disabled tech, when the owner disables them again, then the answer is the same and nothing else changes
+- [x] Given a disabled tech, when the owner disables them again, then the answer is the same, nothing else changes and their new sessions stay
 - [x] Given an owner, when they disable another owner or themselves, then the answer is not a technician and nothing changes
 - [x] Given a tech of the business, when they disable another tech, then the database rejects it
 - [x] Given an owner of another business, when they disable a tech of this one, then the database rejects it

@@ -29,7 +29,11 @@ the API and database side of disabling a tech. The screen comes with the team sc
   active memberships)
 - **Only technicians**: an owner or another role answers 409 `not_a_technician`, so an owner
   can't lock out themselves or a co-owner through this route
-- **Again on a disabled tech**: answers 200 and ends any new sessions again (safe retry)
+- **Again on a disabled tech**: answers 200 and does nothing else. Sessions end only when the
+  membership changes, so a past employer can't keep signing the person out of a business they
+  joined since (security review)
+- **Open invites** for the tech's phone in that business stop working, so they can't join back
+  on their own (join turns a disabled membership on, B08)
 - **Not found**: no membership, a removed one, a removed person, or a business the caller is
   not in answers 404 (the API checks `assertCan` first, the database checks `can()` again)
 - **Turn back on**: not here. A new invite already brings a disabled tech back (B08)

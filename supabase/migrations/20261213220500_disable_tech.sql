@@ -32,16 +32,23 @@ begin
     return jsonb_build_object('outcome', 'not_technician');
   end if;
 
-  -- Only a change writes the audit row; a retry still ends any new session below.
+  -- Only the change ends sessions. A retry on someone already disabled does nothing, so a past
+  -- employer can't keep signing the person out of a business they joined since.
   if membership.active then
     update identity.memberships m set active = false where m.id = membership.id;
-  end if;
 
-  -- All of the person's sessions, in every business: they sign in again by SMS and keep the
-  -- businesses they are still active in. Refresh tokens of a session go with it (cascade);
-  -- older ones without a session go by user.
-  delete from auth.sessions s where s.user_id = disable_member.member;
-  delete from auth.refresh_tokens t where t.user_id = disable_member.member::text;
+    -- An open invite would let them join back on their own (join turns a disabled row on).
+    update identity.invites i set deleted_at = now()
+      from identity.users u
+     where u.id = disable_member.member and i.business_id = disable_member.business
+       and i.phone = u.phone and i.deleted_at is null and i.used_at is null;
+
+    -- All of the person's sessions, in every business: Supabase sessions belong to no business.
+    -- They sign in again by SMS and keep the businesses they are still active in. Refresh
+    -- tokens of a session go with it (cascade); older ones without a session go by user.
+    delete from auth.sessions s where s.user_id = disable_member.member;
+    delete from auth.refresh_tokens t where t.user_id = disable_member.member::text;
+  end if;
 
   return jsonb_build_object('outcome', 'disabled', 'member', jsonb_build_object(
     'business_id', membership.business_id, 'user_id', membership.user_id, 'active', false));
