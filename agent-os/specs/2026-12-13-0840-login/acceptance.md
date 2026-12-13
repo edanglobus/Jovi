@@ -2,7 +2,7 @@
 
 Each line becomes one test with the same words. Tests are written before code.
 
-## Phone and SMS code
+## Phone and SMS code (B11)
 
 - [ ] Given a valid US number, when the person asks for a code, then a 6-digit code is sent and the code screen opens
 - [ ] Given a code screen, when the 6th digit is typed, then the app logs in without a button tap
@@ -13,7 +13,7 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given a code older than 10 minutes, when it is typed, then it is refused
 - [ ] Given a code sent less than 30 s ago, when the person looks at resend, then it shows the time left
 
-## Email or username and password
+## Email or username and password (B37)
 
 - [ ] Given a new password under 10 characters or on the leaked list, when it is saved, then it is refused
 - [ ] Given a username outside 3 to 30 letters, digits, "." or "_", when it is saved, then it is refused
@@ -26,7 +26,7 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given a pending email, when the account is shown or the email is used to log in, then it is not shown and does not log in
 - [ ] Given wrong passwords for one typed name from many IPs, when the 6th comes within 15 minutes, then it is refused
 - [ ] Given a username login, when the API answers, then the answer never holds the user's email or phone
-- [ ] Given a lockout, when its stored row and the logs are read, then they hold a hash of the typed name and IP, not the raw values
+- [ ] Given a lockout, when its stored row and the logs are read, then they hold an HMAC (server secret) of the typed name and IP, not the raw values
 
 - [ ] Given a person with a password, when they log in with their email and password, then they are logged in
 - [ ] Given a person with a username, when they log in with the username and password, then they are logged in as the same user
@@ -49,7 +49,7 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given a first password is set, when it is saved, then other sessions and refresh tokens of that user stop working
 - [ ] Given a reset code, when it is asked for, then it counts toward the same send and try limits as login codes
 
-## Invite
+## Invite (B38)
 
 - [ ] Given a person not logged in opens an invite link, when the welcome shows, then it names the business and the invited phone is filled in
 - [ ] Given a person logged in whose verified auth phone equals the invited phone, when the invite arrives, then the app shows a Join sheet and Join adds the membership with no new login
@@ -58,6 +58,8 @@ Each line becomes one test with the same words. Tests are written before code.
 
 - [ ] Given two invites, when their tokens are compared, then they are random and do not repeat
 - [ ] Given an invite link used once or older than 7 days, when it is opened, then it shows nothing about the business
+
+- [ ] Given an invite for phone A, when a person verifies phone B, then no membership is added and no business name is shown
 
 ## Out of scope
 

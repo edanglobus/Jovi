@@ -52,7 +52,8 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   and no service key on this path. The matched email or phone never goes back to the app, and
   the typed name is never logged
 - Lockout counters live in a global `identity.login_attempts` table (no `business_id`, no RLS
-  read for anyone, only the API's DB user), keyed by a hash of the typed name and of the IP
+  read for anyone, only the API's DB user), keyed by an HMAC of the typed name and of the IP
+  with a server secret (in secrets, never in code). Logs use the same HMAC, never raw values
 - Usernames live on the person (`identity.users`), not a business, so that row has no
   `business_id`: an allowed exception. RLS lets a person read only their own row
 - Adding or changing a password, email or username needs a fresh SMS code, so a stolen session
