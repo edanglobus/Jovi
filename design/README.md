@@ -50,7 +50,9 @@ Figma first, then the repo (product owner rule, 2026-12-13):
    `packages/ui/src/tokens.ts` in a separate code PR (normal code rules)
 4. Keep it updated: every later approved Figma change gets a new sync. Never edit the PNGs by hand
 
-The gate covers app and web screens. The Components page (design system) is exported on every
+Sections synced before this rule have no marker yet. Until the product owner re-approves them, a
+sync skips them and keeps their last entry (no `Approved:` date). The gate covers app and web
+screens. The Components page (design system) is exported on every
 sync, since components are reviewed through the screens that use them.
 
 Figma wins over anything in this folder.
