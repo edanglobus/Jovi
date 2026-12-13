@@ -83,7 +83,8 @@ All runs commit as the same account, so ownership is a label, not a guess:
   item must make later changes cheap in the app, API and DB. Screens are thin: logic in hooks and
   the API, text through `t()`, values from tokens and `@jovi/shared` constants, small reusable
   `@jovi/ui` components, the API client typed from the contract, flags and limits in config,
-  additive migrations. Build from the approved designs in `design/` (`design-sync` skill)
+  additive migrations. Build from the approved designs in `design/` (`design-sync` skill). While an open PR
+  changes `design/`, start no UI item: build backend items until it merges
 - Take the first `ready` row whose `Needs` are all `done` and that has no open PR (search PR
   titles for its ID). Nothing to pick: stop
 - **No overlap with open item PRs**: skip a row that would change the same module, migration
