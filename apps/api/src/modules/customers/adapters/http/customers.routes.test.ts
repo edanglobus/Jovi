@@ -1,7 +1,7 @@
 import type { ApiError } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
-import { createFakeDb } from "../../../../platform/db";
+import { createFakeDb, dbRefused } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
@@ -18,8 +18,10 @@ const callers: Record<string, Caller> = {
 };
 
 /** A database that answers like customers.find_by_phone with Carla saved as +15551234567. */
-function setup() {
+function setup(refuse = false) {
   const db = createFakeDb((_text, params) => {
+    // What customers.find_by_phone raises when the live rights no longer allow customer.view.
+    if (refuse) throw dbRefused("no customer.view");
     if (params[1] !== "+15551234567") return [{ answer: { outcome: "not_found" } }];
     return [
       {
@@ -103,6 +105,15 @@ describe("POST /v1/customers/lookup", () => {
     expect(response.status).toBe(403);
     expect((await errorOf(response)).code).toBe("permission_denied");
     expect(db.calls).toEqual([]);
+  });
+
+  it("given a caller whose token still lists customer.view, when the database refuses the lookup with 42501, then they get 403 permission_denied and the answer does not show the database's message", async () => {
+    const { lookup } = setup(true);
+    const response = await lookup({ businessId: BUSINESS, phone: "5551234567" }, "olive");
+    expect(response.status).toBe(403);
+    const error = await errorOf(response);
+    expect(error.code).toBe("permission_denied");
+    expect(JSON.stringify(error)).not.toContain("no customer.view");
   });
 
   it("given a business the caller is not in, when they look up a customer in it, then the answer is 404", async () => {
