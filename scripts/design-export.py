@@ -44,6 +44,11 @@ for kind,xmlf in [('app','app.xml'),('web','web.xml')]:
             else:
                 print(f"skip (not approved): {sname}")
             continue
+        try: __import__('datetime').date.fromisoformat(m.group(1))
+        except ValueError:  # typo in the Figma marker: never write a bad date
+            print(f"WARNING: bad approval date {m.group(1)}, kept last sync: {sname}")
+            if sec.attrib['id'] in OLD: manifest['groups'].append(OLD[sec.attrib['id']])
+            continue
         sname=APPROVED.sub('',sname); num=sname.split(' · ')[0].strip()
         title=sname.split(' · ',1)[1]
         folder=f"{kind}/{num.lower()}-{slug(title)}"

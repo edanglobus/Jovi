@@ -52,6 +52,9 @@ Figma first, then the repo (product owner rule, 2026-12-13):
    `packages/ui/src/tokens.ts` in a separate code PR (normal code rules)
 4. Keep it updated: every later approved Figma change gets a new sync. Never edit the PNGs by hand
 
+The sync trusts the marker: if someone edits an approved section and forgets to remove it, a fresh
+export ships the edit under the old date. Removing the marker before editing is the editor's job.
+
 Sections synced before this rule have no marker yet. Until the product owner re-approves them, a
 sync skips them and keeps their last entry (no `Approved:` date). Legacy groups (no `Approved:`
 date, not stale) may be built from; stale groups may not. The gate covers app and web screens. The
