@@ -1,6 +1,7 @@
 // Identity routes: businesses, people, roles. Spec: agent-os/specs/2026-12-13-1900-owner-onboarding
 import { z } from "zod";
-import { fieldDefinitionSchema, tradePackKeys } from "../trade-packs";
+import { tradePackKeys } from "../trade-packs";
+import { jobTypeSchema } from "./jobs";
 import { defineRoute } from "./route";
 
 /** Split a new business starts with (product-spec F18). */
@@ -10,7 +11,8 @@ export const DEFAULT_TECH_PERCENT = 35;
 export function isTimeZone(name: string): boolean {
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: name });
-    return name.length > 0;
+    // Intl also takes offsets ("+05:00"); a business needs a named zone for daylight saving.
+    return /^[A-Za-z]/.test(name);
   } catch {
     return false;
   }
@@ -23,19 +25,7 @@ export const businessSchema = z.object({
   defaultTechPercent: z.int().min(0).max(100),
 });
 
-export const jobTypeSchema = z.object({
-  id: z.uuid(),
-  key: z.string(),
-  name: z.string(),
-  icon: z.string(),
-  durationMinutes: z.int(),
-  priceMinCents: z.int().nullable(),
-  priceMaxCents: z.int().nullable(),
-  fields: z.array(fieldDefinitionSchema),
-});
-
 export type Business = z.infer<typeof businessSchema>;
-export type JobType = z.infer<typeof jobTypeSchema>;
 
 export const createBusiness = defineRoute({
   id: "createBusiness",
@@ -57,6 +47,11 @@ export const createBusiness = defineRoute({
     schema: z.object({ business: businessSchema, jobTypes: z.array(jobTypeSchema) }),
   },
   errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "The database does not know the time zone name",
+    },
     { status: 409, code: "business_id_taken", when: "Another person's business has this id" },
     { status: 409, code: "phone_not_verified", when: "The caller has no verified login phone" },
   ],

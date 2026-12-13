@@ -5,7 +5,7 @@
 -- business_id (a person can be in many businesses); identity_rls.sql covers it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(16);
 
 -- Helpers, gone at rollback. Security invoker: they run as the role that calls them.
 create schema isolation_test;
@@ -270,6 +270,29 @@ select is(
                                                  'platform.can(uuid, text)'::regprocedure))),
   '{}'::text[],
   'Given every security definer function in the app schemas, when its grants are checked, then signed-in users and anon can run none'
+);
+
+-- The API role (ADR 0014) runs only its granted functions and touches no table directly.
+select is(
+  (select coalesce(array_agg(c.oid::regclass::text order by 1), '{}')
+     from pg_class c
+     join pg_namespace n on n.oid = c.relnamespace
+    where c.relkind in ('r', 'p', 'v', 'm', 'f')
+      and n.nspname in (select isolation_test.app_schemas())
+      and has_any_column_privilege('jovi_api', c.oid, 'SELECT, INSERT, UPDATE, REFERENCES')),
+  '{}'::text[],
+  'Given every table in the app schemas, when its grants are checked, then the API role has no direct access'
+);
+select is(
+  (select coalesce(array_agg(p.oid::regprocedure::text order by p.oid::regprocedure::text), '{}')
+     from pg_proc p
+     join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname in (select isolation_test.app_schemas())
+      and has_schema_privilege('jovi_api', n.oid, 'USAGE')
+      and has_function_privilege('jovi_api', p.oid, 'EXECUTE')
+      and p.prosecdef),
+  array['identity.create_business(uuid,text,text,smallint)', 'jobs.load_trade_pack(uuid,text,jsonb)'],
+  'Given every security definer function, when its grants are checked, then the API role runs only the listed ones'
 );
 
 -- Permissions

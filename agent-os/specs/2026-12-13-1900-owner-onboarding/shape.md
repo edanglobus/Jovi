@@ -8,9 +8,9 @@ and database side. The screens come with B11/B12; tech invites are B08.
 
 ## Route
 
-| Method | Path             | Access      | Errors                                                                     |
-| ------ | ---------------- | ----------- | -------------------------------------------------------------------------- |
-| POST   | `/v1/businesses` | `signed_in` | 400 `validation_failed`, 409 `business_id_taken`, 409 `phone_not_verified` |
+| Method | Path             | Access      | Errors                                                                                                                        |
+| ------ | ---------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/v1/businesses` | `signed_in` | 400 `validation_failed` (also a time zone Intl takes but Postgres doesn't), 409 `business_id_taken`, 409 `phone_not_verified` |
 
 - Body: `id` (UUID made on the device, 8.4), `name` (1-80 chars, trimmed), `timeZone` (IANA name),
   `tradePack` (`locksmith`, the only V0 pack), `defaultTechPercent` (whole 0-100, default 35)
@@ -45,7 +45,8 @@ and database side. The screens come with B11/B12; tech invites are B08.
   safe opening, other. Durations are starting guesses the owner edits later; price ranges are
   empty (prices are the owner's call). Custom fields: vehicle make, model, year on car jobs;
   number of locks on rekey and lock change
-- `phone_not_verified`: the caller's auth user has no verified phone. V0 login is phone + SMS
+- Two taps with the same id: an advisory lock on the id makes the second answer `existing`
+- `phone_not_verified`: also for a removed person (they come back only by restore). The caller's auth user has no verified phone. V0 login is phone + SMS
   code, so this only happens for a broken account
 
 ## Out of scope

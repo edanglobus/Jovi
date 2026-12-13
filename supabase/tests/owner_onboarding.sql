@@ -2,7 +2,7 @@
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(16);
 
 -- Fixtures, written as the database owner. Olive and Bob sign up as owners, Nia has no verified
 -- phone, Ann is a tech (added to Olive's business below).
@@ -10,10 +10,16 @@ insert into auth.users (id, phone, phone_confirmed_at) values
   ('00000000-0000-0000-0000-0000000007a0', '15550000710', now()),
   ('00000000-0000-0000-0000-0000000007b0', '+15550000720', now()),
   ('00000000-0000-0000-0000-0000000007c0', '+15550000730', null),
-  ('00000000-0000-0000-0000-0000000007a1', '+15550000711', now());
+  ('00000000-0000-0000-0000-0000000007a1', '+15550000711', now()),
+  ('00000000-0000-0000-0000-0000000007d0', '+15550000740', now());
 insert into identity.users (id, phone, name) values
   ('00000000-0000-0000-0000-0000000007b0', '+15550000720', 'Bob'),
-  ('00000000-0000-0000-0000-0000000007a1', '+15550000711', 'Ann');
+  ('00000000-0000-0000-0000-0000000007a1', '+15550000711', 'Ann'),
+  ('00000000-0000-0000-0000-0000000007d0', '+15550000740', 'Dov');
+-- Dov was removed (B36 clears the auth phone; it is set again here to show removal alone blocks).
+update identity.users set deleted_at = now() where id = '00000000-0000-0000-0000-0000000007d0';
+update auth.users set phone = '+15550000740', phone_confirmed_at = now()
+ where id = '00000000-0000-0000-0000-0000000007d0';
 
 create temp table pack as select '[
   {"key": "rekey", "name": "Rekey", "icon": "key", "duration_minutes": 60, "price_min_cents": null,
@@ -94,9 +100,10 @@ reset role;
 select results_eq(
   $$select answer ->> 'outcome', answer ? 'business',
            (select count(*)::int from identity.businesses) = (select b::int from counts_before),
-           (select count(*)::int from identity.memberships) = (select m::int from counts_before)
+           (select count(*)::int from identity.memberships) = (select m::int from counts_before),
+           (select count(*)::int from identity.roles) = (select r::int from counts_before)
       from bob_taken$$,
-  $$values ('id_taken', false, true, true)$$,
+  $$values ('id_taken', false, true, true, true)$$,
   'Given a business of another person, when someone creates a business with its id, then the answer is id taken and nothing changes'
 );
 
@@ -111,6 +118,30 @@ select results_eq(
       from nia_tried$$,
   $$values ('phone_not_verified', false, false)$$,
   'Given a person without a verified phone, when they create a business, then the answer is phone not verified and nothing is saved'
+);
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000007d0');
+create temp table dov_tried as
+  select identity.create_business('00000000-0000-0000-0000-00000000070d', 'Dov Locks', 'America/Chicago', 35::smallint) as answer;
+reset role;
+select results_eq(
+  $$select answer ->> 'outcome',
+           exists (select 1 from identity.businesses where id = '00000000-0000-0000-0000-00000000070d')
+      from dov_tried$$,
+  $$values ('phone_not_verified', false)$$,
+  'Given a removed person, when they create a business, then the answer is phone not verified and nothing is saved'
+);
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000007a0');
+create temp table bad_zone as
+  select identity.create_business('00000000-0000-0000-0000-00000000070e', 'Zone Locks', 'america/new_york', 35::smallint) as answer;
+reset role;
+select results_eq(
+  $$select answer ->> 'outcome',
+           exists (select 1 from identity.businesses where id = '00000000-0000-0000-0000-00000000070e')
+      from bad_zone$$,
+  $$values ('unknown_time_zone', false)$$,
+  'Given a time zone name Postgres does not know, when a business is created, then the answer is unknown time zone and nothing is saved'
 );
 
 -- Loading the trade pack
@@ -151,11 +182,19 @@ select throws_ok(
 );
 reset role;
 
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000007b0');
+select throws_ok(
+  $$select jobs.load_trade_pack('00000000-0000-0000-0000-00000000070a', 'locksmith', (select job_types from pack))$$,
+  '42501', 'only someone who manages the business can load a trade pack',
+  'Given an owner of another business, when they load a pack into this one, then the database rejects it'
+);
+reset role;
+
 select is(
   (select array_agg(format('%s %s', f, r) order by 1)
      from (values ('identity.create_business(uuid,text,text,smallint)'::regprocedure),
                   ('jobs.load_trade_pack(uuid,text,jsonb)'::regprocedure)) fns(f)
-    cross join (values ('jovi_api'), ('authenticated'), ('anon'), ('public')) roles(r)
+    cross join (values ('jovi_api'), ('authenticated'), ('anon'), ('service_role'), ('public')) roles(r)
     where case when r = 'public' then exists (select 1 from aclexplode(coalesce((select proacl from pg_proc where oid = f), acldefault('f', (select proowner from pg_proc where oid = f)))) a
                                                where a.grantee = 0 and a.privilege_type = 'EXECUTE')
                else has_function_privilege(r, f, 'execute') end),

@@ -15,7 +15,7 @@ export interface NewBusiness extends NewBusinessRow {
   tradePack: TradePackKey;
 }
 
-export type CreateBusinessError = "business_id_taken" | "phone_not_verified";
+export type CreateBusinessError = "business_id_taken" | "phone_not_verified" | "unknown_time_zone";
 
 export interface CreateBusinessDeps {
   businesses: BusinessesRepo;
@@ -30,7 +30,7 @@ export const createBusiness =
   ): Promise<Result<{ business: Business; jobTypes: JobType[] }, CreateBusinessError>> => {
     const saved = await businesses.create(userId, row);
     if (!("business" in saved)) {
-      return err(saved.outcome === "id_taken" ? "business_id_taken" : "phone_not_verified");
+      return err(saved.outcome === "id_taken" ? "business_id_taken" : saved.outcome);
     }
     const types = await jobTypes.loadTradePack(userId, saved.business.id, tradePacks[tradePack]);
     return ok({ business: saved.business, jobTypes: types });

@@ -22,7 +22,7 @@ const businessRow = z
 
 const answerSchema: z.ZodType<CreateBusinessOutcome> = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.enum(["created", "existing"]), business: businessRow }),
-  z.object({ outcome: z.enum(["id_taken", "phone_not_verified"]) }),
+  z.object({ outcome: z.enum(["id_taken", "phone_not_verified", "unknown_time_zone"]) }),
 ]);
 
 export function createBusinessesRepo(db: Db): BusinessesRepo {

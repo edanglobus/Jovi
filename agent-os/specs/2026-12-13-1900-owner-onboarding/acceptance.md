@@ -15,9 +15,12 @@ become vitest in `apps/api/src/modules/identity/`.
 - [x] Given a business created by this person, when they create it again with the same id, then the answer is the saved business and nothing changes
 - [x] Given a business of another person, when someone creates a business with its id, then the answer is id taken and nothing changes
 - [x] Given a person without a verified phone, when they create a business, then the answer is phone not verified and nothing is saved
+- [x] Given a removed person, when they create a business, then the answer is phone not verified and nothing is saved
+- [x] Given a time zone name Postgres does not know, when a business is created, then the answer is unknown time zone and nothing is saved
 - [x] Given an owner of a new business, when the locksmith pack is loaded, then the business has its job types with fields
 - [x] Given a business that already has the pack, when it is loaded again, then no job type is added twice
 - [x] Given a person who can't manage the business, when they load a pack into it, then the database rejects it
+- [x] Given an owner of another business, when they load a pack into this one, then the database rejects it
 - [x] Given the onboarding functions, when their grants are checked, then only the API role can run them
 - [x] Given an owner who loads a pack, when the audit log is read, then each new job type has a row naming them
 - [x] Given a tech of the business, when they read job types, then they see their business's job types only

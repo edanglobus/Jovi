@@ -20,6 +20,7 @@ describe("createBusiness contract", () => {
     expect(isTimeZone("America/New_York")).toBe(true);
     expect(isTimeZone("Mars/Base")).toBe(false);
     expect(isTimeZone("")).toBe(false);
+    expect(isTimeZone("+05:00")).toBe(false);
     expect(createBusiness.body.safeParse({ ...body, timeZone: "Mars/Base" }).success).toBe(false);
   });
 

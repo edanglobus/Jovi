@@ -14,7 +14,8 @@ need to know who acts (`auth.uid()`), and the token's claims must never decide R
 - The API connects as role `jovi_api` (`DATABASE_URL`, through the Supabase transaction pooler,
   driver `postgres` with `prepare: false`). The migration creates it `nologin`; infra gives it a
   login and password per hosted database
-- Every call runs in one transaction that first sets `request.jwt.claims` to `{sub: userId,
+- Every call runs in one transaction that first does `set local role jovi_api` (so a local
+  superuser url still runs with prod's grants), clears the legacy `request.jwt.claim.sub`, and sets `request.jwt.claims` to `{sub: userId,
   role: "authenticated"}` (`platform/db.ts`, `asCaller`). So `auth.uid()`, the audit trigger and
   `platform.can()` see the person
 - Writes go through `security definer` functions granted only to `jovi_api`; `authenticated` and

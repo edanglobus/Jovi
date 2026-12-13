@@ -69,7 +69,8 @@ create policy job_types_read on jobs.job_types for select to authenticated
 -- Creates a business owned by the caller (auth.uid()), with owner and technician roles, and the
 -- caller's identity user from their verified auth phone. Sending an id again as its owner
 -- answers the saved business and changes nothing (the device retries with the same id).
--- Answers {outcome, business}: created | existing | id_taken | phone_not_verified.
+-- Answers {outcome, business}: created | existing | id_taken | phone_not_verified |
+-- unknown_time_zone. A removed person gets phone_not_verified: they come back only by restore.
 create function identity.create_business(
   new_id uuid, new_name text, new_time_zone text, new_tech_percent smallint
 ) returns jsonb
@@ -85,6 +86,8 @@ begin
   if caller is null then
     raise exception 'sign in first' using errcode = 'insufficient_privilege';
   end if;
+  -- Two taps with the same id wait here, so the second one answers existing, not a key error.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(new_id::text, 0));
 
   select * into saved from identity.businesses b where b.id = new_id;
   if found then
@@ -100,12 +103,12 @@ begin
     return jsonb_build_object('outcome', 'id_taken');
   end if;
 
+  -- The API checks names with Intl; this list is the one Postgres uses, so it has the last word.
   if not exists (select 1 from pg_catalog.pg_timezone_names z where z.name = new_time_zone) then
-    raise exception 'unknown time zone' using errcode = 'check_violation';
+    return jsonb_build_object('outcome', 'unknown_time_zone');
   end if;
 
   select * into person from identity.users u where u.id = caller;
-  -- A removed person comes back only through restore, after a new SMS check.
   if found and person.deleted_at is not null then
     return jsonb_build_object('outcome', 'phone_not_verified');
   end if;
@@ -115,7 +118,8 @@ begin
     if verified_phone is null then
       return jsonb_build_object('outcome', 'phone_not_verified');
     end if;
-    insert into identity.users (id, phone) values (caller, verified_phone);
+    -- The same person creating two businesses at once: the first insert wins, both go on.
+    insert into identity.users (id, phone) values (caller, verified_phone) on conflict (id) do nothing;
   end if;
 
   insert into identity.businesses (id, name, time_zone, default_tech_percent)
@@ -144,6 +148,7 @@ create function jobs.load_trade_pack(business uuid, pack_key text, job_types jso
 language plpgsql security definer set search_path = '' as $$
 begin
   if not platform.can(load_trade_pack.business, 'business.manage') then
+    -- Same answer for another business and for a member without the action.
     raise exception 'only someone who manages the business can load a trade pack'
       using errcode = 'insufficient_privilege';
   end if;
@@ -166,6 +171,9 @@ begin
      where jt.business_id = load_trade_pack.business and jt.deleted_at is null);
 end
 $$;
+
+-- The API checks 1-80 chars; the database keeps the upper bound too.
+alter table identity.businesses add constraint businesses_name_length check (length(name) <= 80);
 
 revoke execute on function identity.create_business(uuid, text, text, smallint),
   jobs.load_trade_pack(uuid, text, jsonb) from public, anon, authenticated;

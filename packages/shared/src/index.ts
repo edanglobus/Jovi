@@ -6,9 +6,8 @@ export {
   createBusiness,
   DEFAULT_TECH_PERCENT,
   isTimeZone,
-  type JobType,
-  jobTypeSchema,
 } from "./contract/identity";
+export { type JobType, jobTypeSchema } from "./contract/jobs";
 export { buildOpenApi } from "./contract/openapi";
 export {
   contractProblems,

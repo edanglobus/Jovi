@@ -188,7 +188,10 @@ paths:
                   - jobTypes
                 additionalProperties: false
         "400":
-          description: "validation_failed: A field is missing or wrong; details names each one"
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            validation_failed: The database does not know the time zone name
           content:
             application/json:
               schema: *a1

@@ -15,24 +15,18 @@ const body = {
   tradePack: "locksmith",
 };
 
-type Outcome = "created" | "existing" | "id_taken" | "phone_not_verified";
+type Outcome = "created" | "id_taken" | "phone_not_verified" | "unknown_time_zone";
 
 /** A database that keeps the first business it is given, like identity.create_business. */
 function setup(outcome: Outcome = "created") {
   let saved: Record<string, unknown> | undefined;
   const db = createFakeDb((text, params) => {
     if (text.includes("create_business")) {
-      if (outcome !== "created" && outcome !== "existing") return [{ answer: { outcome } }];
+      if (outcome !== "created") return [{ answer: { outcome } }];
+      if (saved) return [{ answer: { outcome: "existing", business: saved } }];
       const [id, name, time_zone, default_tech_percent] = params;
-      saved ??= { id, name, time_zone, default_tech_percent };
-      return [
-        {
-          answer: {
-            outcome: saved.id === id && saved.name !== name ? "existing" : outcome,
-            business: saved,
-          },
-        },
-      ];
+      saved = { id, name, time_zone, default_tech_percent };
+      return [{ answer: { outcome: "created", business: saved } }];
     }
     const types = JSON.parse(String(params[2])) as Record<string, unknown>[];
     return [
@@ -97,9 +91,22 @@ describe("POST /v1/businesses", () => {
   });
 
   it("given an empty name or a percent above 100, when the business is posted, then the answer is 400", async () => {
-    const { post } = setup();
+    const { post, db } = setup();
+    expect((await post({ ...body, name: "x".repeat(81) })).status).toBe(400);
     expect((await post({ ...body, name: " " })).status).toBe(400);
     expect((await post({ ...body, defaultTechPercent: 101 })).status).toBe(400);
+    expect(db.calls).toEqual([]);
+  });
+
+  it("given a time zone Intl takes but Postgres does not know, when the business is posted, then the answer is 400 on timeZone", async () => {
+    const response = await setup("unknown_time_zone").post({
+      ...body,
+      timeZone: "america/new_york",
+    });
+    const answer = (await response.json()) as ApiError;
+    expect(response.status).toBe(400);
+    expect(answer.error.code).toBe("validation_failed");
+    expect(answer.error.details).toEqual([{ path: "timeZone", message: "Unknown time zone" }]);
   });
 
   it("given an id another person used, when the business is posted, then the answer is 409 business_id_taken", async () => {
@@ -117,7 +124,7 @@ describe("POST /v1/businesses", () => {
   it("given the same body sent twice, when the second answer comes, then it is the same business", async () => {
     const { post } = setup();
     const first = await (await post(body)).json();
-    const second = await post({ ...body, name: "Changed" });
+    const second = await post(body);
     expect(second.status).toBe(201);
     expect(await second.json()).toEqual(first);
   });
