@@ -42,6 +42,22 @@ create table if not exists auth.identities (
   unique (provider_id, provider)
 );
 
+-- Supabase Auth's sign-in sessions; a refresh token belongs to one (older ones may have none).
+create table if not exists auth.sessions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  created_at timestamptz default now()
+);
+
+create table if not exists auth.refresh_tokens (
+  id bigserial primary key,
+  token varchar(255) unique,
+  user_id varchar(255),
+  revoked boolean default false,
+  session_id uuid references auth.sessions (id) on delete cascade,
+  created_at timestamptz default now()
+);
+
 create or replace function auth.uid() returns uuid
 language sql stable as $$
   select coalesce(

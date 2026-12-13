@@ -5,3 +5,6 @@
 - Three layers: UI hides (comfort only), API middleware blocks (deny by default), RLS is the net
 - Techs see customer phone and address only on their active job, and 24h after close
 - Every permission rule has a test, including "tech A can't see tech B" and "business A can't see B"
+- The API gate reads token claims, which stay up to 1 hour after a tech is disabled (B29). So a
+  use case reaches a live `platform.can()` (a definer function or RLS) before any side effect,
+  such as an SMS, a payment or a vendor call

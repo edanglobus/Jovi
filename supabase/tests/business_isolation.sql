@@ -299,7 +299,8 @@ select is(
       and p.prosecdef),
   array['customers.find_by_phone(uuid,text)',
         'identity.create_business(uuid,text,text,smallint)',
-        'identity.create_invite(uuid,text,text,smallint,bytea)', 'identity.join_invite(bytea)',
+        'identity.create_invite(uuid,text,text,smallint,bytea)', 'identity.disable_member(uuid,uuid)',
+        'identity.join_invite(bytea)',
         'jobs.load_trade_pack(uuid,text,jsonb)'],
   'Given every security definer function, when its grants are checked, then the API role runs only the listed ones'
 );

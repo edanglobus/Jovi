@@ -1,5 +1,6 @@
 // Identity routes: businesses, people, roles, invites.
-// Specs: agent-os/specs/2026-12-13-1900-owner-onboarding, 2026-12-13-2005-tech-invites
+// Specs: agent-os/specs/2026-12-13-1900-owner-onboarding, 2026-12-13-2005-tech-invites,
+// 2026-12-13-2205-disable-tech
 import { z } from "zod";
 import { phoneSchema } from "../phone";
 import { tradePackKeys } from "../trade-packs";
@@ -123,4 +124,32 @@ export const joinInvite = defineRoute({
   ],
 });
 
-export const identityRoutes = [createBusiness, createInvite, joinInvite] as const;
+export const memberSchema = z.object({
+  businessId: z.uuid(),
+  userId: z.uuid(),
+  active: z.boolean(),
+});
+
+export type Member = z.infer<typeof memberSchema>;
+
+export const disableMember = defineRoute({
+  id: "disableMember",
+  method: "post",
+  path: "/v1/members/disable",
+  tag: "identity",
+  summary:
+    "Disable a tech in a business: all their sessions end at once and the business's data is closed to them. Their jobs and history stay. Sending it again answers the same",
+  access: "team.manage",
+  body: z.object({ businessId: z.uuid(), userId: z.uuid() }),
+  response: { status: 200, schema: z.object({ member: memberSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller or the person is not in the business",
+    },
+    { status: 409, code: "not_a_technician", when: "The person is not a technician there" },
+  ],
+});
+
+export const identityRoutes = [createBusiness, createInvite, joinInvite, disableMember] as const;
