@@ -118,3 +118,6 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-13 [security] A definer function that answers a saved row on retry must check the row is
   the caller's own and filter its answer by the caller's actions: roles are per-business action
   lists, so `job.create` alone must not read customers or other jobs (B10 security review)
+- 2026-12-13 [mobile] Expo loads `.env` files only from its own folder (`apps/mobile`), never the
+  monorepo root, so root `EXPO_PUBLIC_*` values were silently ignored. The mobile scripts now run
+  the Expo CLI under `node --env-file-if-exists=../../.env` (B53 review)

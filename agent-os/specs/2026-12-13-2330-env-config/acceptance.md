@@ -26,6 +26,7 @@ API lines become vitest in `apps/api/src/platform/config.test.ts`; app schema li
 - [x] Given .env.example, when its names are compared with the API schema, then every non EXPO_PUBLIC_ name is in the API schema and the other way round
 - [x] Given .env.example, when its names are compared with the app schema, then every EXPO_PUBLIC_ name is in the app schema and the other way round
 - [x] Given the Terraform stack, when its API env names are read, then each one is a name the API schema knows
+- [x] Given each Terraform environment file, when its secret env names are read (commented ones too), then each one is a name the API schema knows
 - [x] Given each Terraform environment file, when its environment is read, then it is an APP_ENV value
 
 ## Permissions

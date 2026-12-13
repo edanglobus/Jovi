@@ -33,7 +33,10 @@ describe("parseAppConfig", () => {
     expect(config).toEqual({ EXPO_PUBLIC_APP_ENV: "local" });
   });
 
-  it("lists every name the app reads, all EXPO_PUBLIC_", () => {
+  it("lists every name the app reads, all EXPO_PUBLIC_ and none that looks like a secret", () => {
     expect(appConfigKeys.every((key) => key.startsWith("EXPO_PUBLIC_"))).toBe(true);
+    expect(
+      appConfigKeys.filter((key) => /SERVICE_ROLE|SECRET|PRIVATE|PASSWORD|DATABASE/.test(key)),
+    ).toEqual([]);
   });
 });

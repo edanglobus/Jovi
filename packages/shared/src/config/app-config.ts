@@ -10,10 +10,7 @@ export type AppEnv = (typeof appEnvs)[number];
 export const optionalEnv = <T extends z.ZodType>(schema: T) =>
   z.preprocess((value) => (value === "" ? undefined : value), schema.optional());
 
-export const appEnvSchema = z.preprocess(
-  (value) => (value === "" ? undefined : value),
-  z.enum(appEnvs).default("local"),
-);
+export const appEnvSchema = optionalEnv(z.enum(appEnvs)).transform((env): AppEnv => env ?? "local");
 
 /** A url without its trailing slash, so paths join the same way everywhere. */
 export const baseUrlSchema = z.url().transform((url) => url.replace(/\/+$/, ""));

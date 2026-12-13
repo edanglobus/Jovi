@@ -39,7 +39,6 @@ export const configSummary = (config: Config) => ({
   auth: Boolean(config.SUPABASE_URL),
   database: Boolean(config.DATABASE_URL),
   docs: docsEnabled(config),
-  errorReports: Boolean(config.SENTRY_DSN),
   sms: config.SMS_PROVIDER,
   push: config.PUSH_PROVIDER,
 });

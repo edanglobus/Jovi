@@ -92,7 +92,6 @@ describe("APP_ENV and clear errors", () => {
       auth: true,
       database: true,
       docs: true,
-      errorReports: true,
       sms: "fake",
       push: "fake",
     });
@@ -117,6 +116,16 @@ describe("one list, same names", () => {
     const names = [...envBlock.matchAll(/^\s+([A-Z][A-Z0-9_]*)\s+=/gm)].map((m) => m[1]);
     expect(names.length).toBeGreaterThan(0);
     expect(names.filter((name) => !apiConfigKeys.includes(name as never))).toEqual([]);
+  });
+
+  it("Given each Terraform environment file, when its secret env names are read (commented ones too), then each one is a name the API schema knows", () => {
+    const envs = join(root, "infra/terraform/envs");
+    for (const file of readdirSync(envs).filter((name) => name.endsWith(".tfvars"))) {
+      const text = readFileSync(join(envs, file), "utf8");
+      const block = text.match(/secret_env\s*=\s*\{([\s\S]*?)\}/)?.[1] ?? "";
+      const names = [...block.matchAll(/^[\s#]*([A-Z][A-Z0-9_]*)\s*=/gm)].map((m) => m[1]);
+      expect(names.filter((name) => !apiConfigKeys.includes(name as never))).toEqual([]);
+    }
   });
 
   it("Given each Terraform environment file, when its environment is read, then it is an APP_ENV value", () => {
