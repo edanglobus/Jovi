@@ -30,7 +30,8 @@ const page = `<!doctype html>
 // The page may call only our own API, so a token pasted into "Try it" can't reach a vendor proxy.
 const policy = [
   "default-src 'none'",
-  `script-src https://cdn.jsdelivr.net 'sha256-${createHash("sha256").update(boot).digest("base64")}'`,
+  // Hash sources, not the CDN host: only the pinned file and our boot line may run.
+  `script-src '${VIEWER_HASH}' 'sha256-${createHash("sha256").update(boot).digest("base64")}'`,
   "connect-src 'self'",
   "style-src 'unsafe-inline'",
   "font-src 'self' data:",

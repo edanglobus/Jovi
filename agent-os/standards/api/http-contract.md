@@ -46,6 +46,8 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (on outside production, `API_D
 
 ## Input, output, errors
 
+- `mountRoute` checks in this order: access (401/403), `Idempotency-Key`, then input (400). A caller
+  learns nothing about input before access passes
 - Params, query and body are zod schemas in the contract; `mountRoute` parses them. Bad input is
   400 `validation_failed` with `details`
 - The answer is parsed by the response schema: fields not in it are dropped, a wrong shape is 500.

@@ -29,6 +29,7 @@ Each line becomes one test with the same words. Tests are written before code.
 - [x] Given a money route, when the Idempotency-Key is missing or not a UUID, then it gets 400 idempotency_key_required
 - [x] Given a handler answer with extra fields, when it is sent, then only the contract's fields reach the caller
 - [x] Given a handler answer that breaks the contract, when it is sent, then the caller gets 500 internal_error
+- [x] Given a route mounted before auth by mistake, when it is called with a token, then it gets 401 not_signed_in
 - [x] Given a 201 or 204 route, when it succeeds, then it answers with that status
 
 ## Docs viewer

@@ -146,6 +146,22 @@ describe("mounting a route", () => {
     expect((await errorOf(response)).code).toBe("internal_error");
   });
 
+  it("Given a route mounted before auth by mistake, when it is called with a token, then it gets 401 not_signed_in", async () => {
+    const app = new Hono<AppEnv>();
+    app.use(requestContext(createLogger("fatal")));
+    app.onError(createErrorHandler(createFakeErrorReporter()));
+    mountRoute(app, deleteNote, () => undefined);
+    app.use("/v1/*", auth(verify));
+
+    const response = await app.request("/v1/notes/n1", {
+      method: "DELETE",
+      headers: { authorization: "Bearer job.close" },
+    });
+
+    expect(response.status).toBe(401);
+    expect((await errorOf(response)).code).toBe("not_signed_in");
+  });
+
   it("Given a 201 or 204 route, when it succeeds, then it answers with that status", async () => {
     const { call, ran } = setup();
 
