@@ -43,7 +43,7 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   Teams plan. Edan chose (2026-12-13, ADR 0012): Supabase holds no password. The API keeps its
   own Argon2 hash in `identity` and, on a right password, must hand back a normal Supabase
   session. Open: Supabase has no supported call that makes a session after an outside check
-  without the service key (admin link + verify, or our own signed JWT). The auth spike (B41,
+  without the service key (admin link + verify, or our own signed JWT). The auth spike (B43,
   task 3a) proves one way and names the key it needs. If it is the service key, it lives only
   in one API adapter behind a port, from secrets, never in the app; the spike updates this line
   and records the result in a new ADR (0012 stays as is)
@@ -74,7 +74,7 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
 - Open: who owns the SMS code. Supabase phone OTP makes and checks the code, so the API cannot
   count tries there; with Supabase's Send SMS hook the API sees every send and can cap sends.
   If the API must count tries too, it owns the code and then needs the same session call as
-  passwords. The auth spike (B41) settles both before B40 and B37
+  passwords. The auth spike (B43) settles both before B42 and B37
 - Per-IP caps can hit people behind one carrier or office IP. Accepted for the pilot; the caps
   per number and per name do most of the work. Part of what Edan re-confirms before a second
   business
@@ -116,8 +116,8 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   phone, and shares the SMS send limits
 - Invite links carry a random token that works once and expires after 7 days
 - New device login goes to the audit log (product-spec 8.6)
-- Until B37 ships, 0.1 shows only "Continue with phone"; the email or username button comes with
-  B37
+- Until B44 ships, 0.1 shows only "Continue with phone"; the email or username button comes with
+  B44
 - Owner 2-step login stays V1 (roadmap)
 
 ## Out of scope

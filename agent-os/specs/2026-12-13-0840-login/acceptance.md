@@ -4,7 +4,7 @@ Each line becomes one test with the same words. Tests are written before code.
 
 ## Phone and SMS code screens (B11)
 
-- [ ] Given the app config flag `passwordLogin` is off (the default until B37), when 0.1 Welcome shows, then only "Continue with phone" is shown (the flag only hides the button; the API decides)
+- [ ] Given the app config flag `passwordLogin` is off (the default until B44), when 0.1 Welcome shows, then only "Continue with phone" is shown (the flag only hides the button; the API decides)
 - [ ] Given a valid US number, when the person asks for a code, then a 6-digit code is sent and the code screen opens
 - [ ] Given a number that is not a valid US number, when the person asks for a code, then 0.4 shows an inline error and no code is sent
 - [ ] Given sending a code fails, when the person asks for one, then 0.4 shows a retry message and stays open
@@ -12,10 +12,10 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given a wrong code, when it is sent, then the boxes show an error
 - [ ] Given a code sent less than 30 s ago, when the person looks at resend, then it shows the time left
 
-## SMS code limits (B40)
+## SMS code limits (B42)
 
-Pending B41: the auth spike confirms which side counts tries and sends, and rewrites any line
-below that the chosen side cannot meet before B40's red step starts.
+Pending B43: the auth spike confirms which side counts tries and sends, and rewrites any line
+below that the chosen side cannot meet before B42's red step starts.
 
 - [ ] Given a code already used to log in, when it is sent again, then the API refuses it
 - [ ] Given a code sent less than 30 s ago, when a new one is asked for, then the API refuses it
@@ -31,7 +31,9 @@ below that the chosen side cannot meet before B40's red step starts.
 - [ ] Given a code sent before the hourly cap was hit, when a 6th code is refused and then the earlier code is typed within 10 minutes, then it still works
 - [ ] Given a refused code request, when the counts are read, then no try is spent and no count is reset
 
-## Email or username and password (B37)
+## Email or username and password (B37 API, B44 screens)
+
+Lines about what a screen shows belong to B44 (screens 0.2, 0.3, Me). All other lines are B37.
 
 - [ ] Given the lockout HMAC secret is unset, when the API starts, then it refuses to start
 - [ ] Given the reserved-names HMAC secret is unset, when the API starts, then it refuses to start
@@ -39,7 +41,7 @@ below that the chosen side cannot meet before B40's red step starts.
 - [ ] Given the `anon` or `authenticated` role, when it calls the username lookup function, then it is refused
 - [ ] Given person A, when they read person B's username row, then nothing is returned
 - [ ] Given any client role, when it reads `identity.login_attempts`, then nothing is returned
-- [ ] Given `passwordLogin` is on (B37 turns it on), when 0.1 Welcome shows, then "Continue with email or username" is shown too
+- [ ] Given `passwordLogin` is on (B44 turns it on), when 0.1 Welcome shows, then "Continue with email or username" is shown too
 - [ ] Given a new password under 10 characters, when it is saved, then it is refused
 - [ ] Given a new password on the leaked list, when it is saved, then it is refused
 - [ ] Given the leaked-password lookup fails, when a password is saved, then the save is refused with a try-again message (fail closed)
@@ -106,7 +108,7 @@ below that the chosen side cannot meet before B40's red step starts.
 
 ## Out of scope
 
-- Real SMS provider (B31, only after B40's send caps; B11 runs on the fake SMS provider),
+- Real SMS provider (B31, only after B42's send caps; B11 runs on the fake SMS provider),
   social login, owner 2-step login (V1)
 - Known gap, accepted for the pilot: people behind one carrier or office IP share the per-IP
   caps. Re-checked at the second-business gate (roadmap V1); no test for it now
