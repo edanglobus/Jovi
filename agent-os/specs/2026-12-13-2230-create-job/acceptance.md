@@ -27,6 +27,7 @@ Database lines become pgTAP in `supabase/tests/create_job.sql`; API lines become
 - [ ] Given a phone with an open job, when a job is created allowing it, then the job is saved
 - [ ] Given a phone whose only job is done or canceled, when a job is created, then it is saved with no warning
 - [ ] Given a tech, when they create a job, then the database rejects it
+- [ ] Given an owner, when they read a job type for a new job, then they get its fields, and another business's type is not found
 - [ ] Given jobs, when a tech reads the table, then they see none; the owner sees their own business's only
 - [ ] Given the jobs table, when the audit log is read, then it keeps no address, notes or custom field value
 - [ ] Given the job functions, when their grants are checked, then the API role runs create job and job type read only

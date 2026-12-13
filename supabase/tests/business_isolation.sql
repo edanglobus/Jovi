@@ -182,6 +182,12 @@ insert into identity.invites (business_id, phone, name, tech_percent, token_hash
 insert into customers.customers (business_id, phone, name, last_address, job_count) values
   ('00000000-0000-0000-0000-00000000000a', '+15550000050', 'Cara', '1 Main St', 1),
   ('00000000-0000-0000-0000-00000000000b', '+15550000050', 'Cara', '1 Main St', 1);
+insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by)
+  select gen_random_uuid(), c.business_id, c.id, t.id, '1 Main St', m.user_id
+    from customers.customers c
+    join jobs.job_types t on t.business_id = c.business_id
+    join identity.memberships m on m.business_id = c.business_id and m.tech_percent is null
+   where c.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
 
 -- Coverage
 
@@ -301,7 +307,8 @@ select is(
         'identity.create_business(uuid,text,text,smallint)',
         'identity.create_invite(uuid,text,text,smallint,bytea)', 'identity.disable_member(uuid,uuid)',
         'identity.join_invite(bytea)',
-        'jobs.load_trade_pack(uuid,text,jsonb)'],
+        'jobs.create_job(uuid,uuid,text,text,text,uuid,timestamp with time zone,boolean,integer,text,text,jsonb,boolean)',
+        'jobs.job_type_for_job(uuid,uuid)', 'jobs.load_trade_pack(uuid,text,jsonb)'],
   'Given every security definer function, when its grants are checked, then the API role runs only the listed ones'
 );
 
