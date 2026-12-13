@@ -16,7 +16,7 @@ Everyone · Log in with a phone code, or with email or username and a password.
 | [0.3 Wrong password](0.3-wrong-password.png)               | One neutral error; hint to log in by SMS and set a password in Me    | 390x844 |
 | [0.4 Phone number](0.4-phone-number.png)                   | US +1 field, keyboard offers the number                              | 390x844 |
 | [0.5 SMS code](0.5-sms-code.png)                           | 6 boxes, iOS fills the code from Messages, logs in at the 6th digit  | 390x844 |
-| [0.6 Invited tech, new to Jovi](0.6-invited-tech.png)      | Invite link on a phone with no Jovi login: confirm the number by SMS | 390x844 |
+| [0.6 Invited person, new to Jovi](0.6-invited-person.png)  | Invite link on a phone with no Jovi login: confirm the number by SMS | 390x844 |
 | [0.7 Join another business](0.7-join-another-business.png) | Already logged in: one-tap Join sheet in the app, no login           | 390x844 |
 
 Until B37 ships, 0.1 hides "Log in with email or username" and shows only "Continue with phone"

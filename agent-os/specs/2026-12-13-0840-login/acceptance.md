@@ -30,7 +30,9 @@ Each line becomes one test with the same words. Tests are written before code.
 ## Email or username and password (B37)
 
 - [ ] Given `passwordLogin` is on (B37 turns it on), when 0.1 Welcome shows, then "Continue with email or username" is shown too
-- [ ] Given a new password under 10 characters or on the leaked list, when it is saved, then it is refused
+- [ ] Given a new password under 10 characters, when it is saved, then it is refused
+- [ ] Given a new password on the leaked list, when it is saved, then it is refused
+- [ ] Given the leaked-password lookup fails, when a password is saved, then the save is refused with a try-again message (fail closed)
 - [ ] Given a username outside 3 to 30 letters, digits, "." or "_", when it is saved, then it is refused
 - [ ] Given a username "Sam", when it is saved, then it is stored as "sam" and "sam" is taken
 - [ ] Given a username of a deleted user, when another person picks it, then it is refused
