@@ -59,6 +59,20 @@ grant select, insert, update, delete on jobs.jobs to service_role;
 create policy jobs_read on jobs.jobs for select to authenticated
   using (deleted_at is null and (select platform.can(business_id, 'job.view_all')));
 
+-- Customers' door for jobs (a module reads only its own tables): the live customer's id for a
+-- phone, and a customer's answer by id. Not granted to anyone; only definer functions call them.
+create function customers.id_for_phone(business uuid, customer_phone text) returns uuid
+language sql stable set search_path = '' as $$
+  select c.id from customers.customers c
+   where c.business_id = id_for_phone.business and c.phone = id_for_phone.customer_phone
+     and c.deleted_at is null
+$$;
+
+create function customers.answer_by_id(customer uuid) returns jsonb
+language sql stable set search_path = '' as $$
+  select customers.answer(c) from customers.customers c where c.id = answer_by_id.customer
+$$;
+
 create function jobs.job_answer(saved jobs.jobs) returns jsonb
 language sql stable set search_path = '' as $$
   select jsonb_build_object('id', saved.id, 'business_id', saved.business_id,
@@ -116,7 +130,7 @@ begin
     if saved.business_id <> create_job.business then
       return jsonb_build_object('outcome', 'id_taken');
     end if;
-    select customers.answer(c) into customer from customers.customers c where c.id = saved.customer_id;
+    customer := customers.answer_by_id(saved.customer_id);
     return jsonb_build_object('outcome', 'existing', 'job', jobs.job_answer(saved), 'customer', customer);
   end if;
 
@@ -127,10 +141,9 @@ begin
   end if;
 
   if not allow_open_job then
-    select jsonb_agg(j.id order by j.created_at) into open_ids
-      from jobs.jobs j join customers.customers c on c.id = j.customer_id
-     where c.business_id = create_job.business and c.phone = create_job.customer_phone
-       and c.deleted_at is null and j.deleted_at is null
+    select jsonb_agg(j.id order by j.created_at) into open_ids from jobs.jobs j
+     where j.customer_id = customers.id_for_phone(create_job.business, create_job.customer_phone)
+       and j.business_id = create_job.business and j.deleted_at is null
        and j.status not in ('done', 'canceled');
     if open_ids is not null then
       return jsonb_build_object('outcome', 'open_job_exists', 'open_job_ids', open_ids);
@@ -149,7 +162,8 @@ begin
 end
 $$;
 
-revoke execute on function jobs.job_answer(jobs.jobs), jobs.job_type_for_job(uuid, uuid),
+revoke execute on function customers.id_for_phone(uuid, text), customers.answer_by_id(uuid),
+  jobs.job_answer(jobs.jobs), jobs.job_type_for_job(uuid, uuid),
   jobs.create_job(uuid, uuid, text, text, text, uuid, timestamptz, boolean, integer, text, text,
                   jsonb, boolean)
   from public, anon, authenticated;

@@ -177,9 +177,11 @@ select results_eq(
 select is(
   (select coalesce(array_agg(format('%s %s', f, r) order by 1), '{}')
      from unnest(array['jobs.create_job(uuid,uuid,text,text,text,uuid,timestamp with time zone,boolean,integer,text,text,jsonb,boolean)',
-                       'jobs.job_type_for_job(uuid,uuid)']) f
+                       'jobs.job_type_for_job(uuid,uuid)', 'jobs.job_answer(jobs.jobs)',
+                       'customers.id_for_phone(uuid,text)', 'customers.answer_by_id(uuid)']) f
     cross join (values ('anon'), ('authenticated'), ('service_role'), ('public'), ('jovi_api')) roles(r)
-    where has_function_privilege(r, f::regprocedure, 'EXECUTE') <> (r = 'jovi_api')),
+    where has_function_privilege(r, f::regprocedure, 'EXECUTE')
+          <> (r = 'jovi_api' and f like 'jobs.%' and f not like 'jobs.job_answer%')),
   '{}'::text[],
   'Given the job functions, when their grants are checked, then the API role runs create job and job type read only'
 );
