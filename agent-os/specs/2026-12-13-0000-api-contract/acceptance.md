@@ -30,6 +30,7 @@ Each line becomes one test with the same words. Tests are written before code.
 - [x] Given a handler answer with extra fields, when it is sent, then only the contract's fields reach the caller
 - [x] Given a handler answer that breaks the contract, when it is sent, then the caller gets 500 internal_error
 - [x] Given a route mounted before auth by mistake, when it is called with a token, then it gets 401 not_signed_in
+- [x] Given a handler whose own data fails a zod check, when it runs, then the caller gets 500 internal_error, not 400
 - [x] Given a 201 or 204 route, when it succeeds, then it answers with that status
 
 ## Docs viewer

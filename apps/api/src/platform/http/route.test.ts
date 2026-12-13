@@ -161,6 +161,15 @@ describe("mounting a route", () => {
     expect((await errorOf(response)).code).toBe("not_signed_in");
   });
 
+  it("Given a handler whose own data fails a zod check, when it runs, then the caller gets 500 internal_error, not 400", async () => {
+    const { call } = setup(() => z.object({ id: z.uuid() }).parse({ id: "bad row" }));
+
+    const response = await call(`/v1/jobs/${JOB}/close`);
+
+    expect(response.status).toBe(500);
+    expect((await errorOf(response)).code).toBe("internal_error");
+  });
+
   it("Given a 201 or 204 route, when it succeeds, then it answers with that status", async () => {
     const { call, ran } = setup();
 

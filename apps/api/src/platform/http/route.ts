@@ -1,7 +1,7 @@
 import type { RouteContract } from "@jovi/shared";
 import type { Context, Handler, Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { z } from "zod";
+import { ZodError, z } from "zod";
 import { AppError } from "../errors";
 import { checkPermission, notSignedIn } from "./auth";
 import type { AppEnv } from "./context";
@@ -61,6 +61,21 @@ async function readJson(c: Context<AppEnv>): Promise<unknown> {
   }
 }
 
+/** A zod error from the handler's own work (a DB row, say) is our bug: 500, not the caller's 400. */
+async function runHandler<T>(routeId: string, work: () => T | Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (!(error instanceof ZodError)) throw error;
+    throw new AppError({
+      kind: "internal",
+      code: "internal_error",
+      message: `${routeId} failed to parse its own data`,
+      cause: error,
+    });
+  }
+}
+
 /**
  * The only way to add a route: path, permission, input and answer all come from its contract
  * in @jovi/shared, so the code can't drift from apps/api/openapi.yaml.
@@ -82,7 +97,7 @@ export function mountRoute<const R extends RouteContract>(
       c,
     } as RouteInput<R>;
 
-    const answer = await handler(input);
+    const answer = await runHandler(route.id, () => handler(input));
     const { status, schema } = route.response;
     if (!schema) return c.body(null, status);
     // Parsing drops fields the contract doesn't name, so nothing leaks by accident.
