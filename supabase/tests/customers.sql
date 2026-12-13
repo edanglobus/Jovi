@@ -172,7 +172,7 @@ select is(
   (select coalesce(array_agg(format('%s %s', f, r) order by 1), '{}')
      from unnest(array['customers.find_by_phone(uuid,text)',
                        'customers.save_for_job(uuid,text,text,text)']) f
-    cross join (values ('anon'), ('authenticated'), ('public'), ('jovi_api')) roles(r)
+    cross join (values ('anon'), ('authenticated'), ('service_role'), ('public'), ('jovi_api')) roles(r)
     where has_function_privilege(r, f::regprocedure, 'EXECUTE')
           <> (r = 'jovi_api' and f = 'customers.find_by_phone(uuid,text)')),
   '{}'::text[],

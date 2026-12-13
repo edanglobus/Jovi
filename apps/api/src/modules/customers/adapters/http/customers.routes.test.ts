@@ -117,5 +117,6 @@ describe("POST /v1/customers/lookup", () => {
     const { lookup } = setup();
     const response = await lookup({ businessId: BUSINESS, phone: "5551234567" }, null);
     expect(response.status).toBe(401);
+    expect((await errorOf(response)).code).toBe("not_signed_in");
   });
 });

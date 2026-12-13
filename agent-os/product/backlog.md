@@ -64,6 +64,8 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | B52 | Rate limit `POST /v1/invites/join` per user and per IP (B08 security review)                                                                                                    | Security | B08                     | ready   |                                              |
 | B53 | Env config per `standards/global/config.md`: `APP_ENV`, app `config.ts` (EXPO_PUBLIC_*), schema = `.env.example` test, Terraform env per stage                                  | Infra    | none                    | ready   |                                              |
 | B54 | Database 42501 (stale token permissions) answers 403 `permission_denied`, not 500: one mapper in `platform/db` with a route test (B09 review)                                   | Security | B04                     | ready   |                                              |
+| B55 | Delete customer data on request (CCPA, product spec 8.6): erase a customer's personal data; rules shaped in its spec (B09 review)                                               | F8       | B09, B10                | ready   |                                              |
+| B56 | Customer save tests: a retried create job counts once; an update to name or address is logged as `changed` (B09 reviews)                                                        | F1       | B10                     | ready   |                                              |
 
 Rules for editing this file:
 
