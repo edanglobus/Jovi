@@ -53,6 +53,8 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (on outside production, `API_D
 - The answer is parsed by the response schema: fields not in it are dropped, a wrong shape is 500.
   Response schemas are plain `z.object`s: no `looseObject`, `catchall`, `record` or `any`, which
   would let every field through
+- The answer is checked after the handler ran, so a wrong shape on a write is a 500 after the save.
+  Route tests always check the answer; a write the app may retry is `idempotent`
 - Errors: the one body `{ error: { code, message, requestId, details? } }` (`standards/global/errors.md`).
   List each route-specific code in `errors: [{ status, code, when }]`
 
