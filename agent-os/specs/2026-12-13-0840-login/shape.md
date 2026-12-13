@@ -36,7 +36,9 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   audit row. Reset codes share the login code limits (5 per number and 20 per IP per hour, 5
   tries per code). Setting a password for the first time also ends other sessions
 - SMS code: 6 digits, valid 10 minutes, resend after 30 s, at most 5 tries per code. At most 5
-  codes per number per hour and 20 per IP per hour (SMS cost and guessing)
+  codes per number per hour and 20 per IP per hour (SMS cost and guessing), and a global cap of
+  500 codes per day with an alert. The client IP is the one Cloud Run's load balancer appends to
+  `X-Forwarded-For` (the last value), never a value the client sent
 - Unknown names do the same work as known ones (compare against a dummy hash), so response time
   does not tell which accounts exist. Tested by checking the dummy compare runs, not by timing
 - An added email logs in only after it is verified by a link sent to it, so nobody can claim

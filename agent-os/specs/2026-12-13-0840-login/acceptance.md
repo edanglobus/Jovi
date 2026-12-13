@@ -10,6 +10,8 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given 5 wrong tries, when another code is typed, then it is refused and a new code is needed
 - [ ] Given 5 codes sent to one number in the last hour, when a 6th is asked for, then it is refused
 - [ ] Given 20 codes asked from one IP in the last hour, when another is asked for, then it is refused
+- [ ] Given 500 codes sent today, when another is asked for, then it is refused and an alert is sent
+- [ ] Given a request with a made-up first `X-Forwarded-For` value, when the IP limit is counted, then the load balancer's value is used
 - [ ] Given a code older than 10 minutes, when it is typed, then it is refused
 - [ ] Given a code sent less than 30 s ago, when the person looks at resend, then it shows the time left
 
