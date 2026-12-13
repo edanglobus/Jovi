@@ -62,7 +62,8 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (on outside production, `API_D
 
 - Query `?limit=` (1-100, default 25) and `?cursor=` (`pageQuerySchema`), answer
   `{ items, nextCursor }` (`pageOf(item)`), `nextCursor: null` on the last page. No page numbers
-- Filters are plain query fields (`?status=open&techId=`); sort with `?sort=createdAt` / `-createdAt`
+- Filters are plain query fields (`?status=open&techId=`). A list filter is one comma-separated value
+  (`?status=open,closed`), never a repeated key (only the first is read); sort with `?sort=createdAt` / `-createdAt`
 
 ## Money and once-only actions
 
