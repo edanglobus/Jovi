@@ -26,8 +26,8 @@ All runs commit as the same account, so ownership is a label, not a guess:
   don't push to it, merge it or edit it. To take a free PR: pick a random run id once per run
   (`openssl rand -hex 4`), add the label
   (`gh api -X POST repos/edanglobus/jovi/issues/<n>/labels -f "labels[]=autopilot-running"`) and
-  post a comment `autopilot claim <run id>`. Then list the PR's comments: if an earlier
-  `autopilot claim` comment from the last 5 minutes has another id, that run won: leave the PR
+  post a comment `autopilot claim <run id>`. Then list the PR's `autopilot claim` comments
+  from the last 5 minutes: the one with the lowest comment id wins. If it is not yours, that run won: leave the PR
   and its label alone (the label is the winner's now).
   Remove the label when you are done with it
   (`gh api -X DELETE repos/edanglobus/jovi/issues/<n>/labels/autopilot-running`), and always
@@ -35,13 +35,14 @@ All runs commit as the same account, so ownership is a label, not a guess:
 - **Stale claim**: a label older than 3 hours (label event time in
   `issues/<n>/events`) is from a run that died. You may remove it and take the PR
 - **Claim an item**: right before opening its draft PR, list open PRs; skip the item if one names
-  its ID. Open the draft PR with `autopilot` and `autopilot-running`, then list again: if an older
-  open PR names the same ID, close yours and pick another item
+  its ID. Open the draft PR with `autopilot` and `autopilot-running`, then list again: if an open
+  PR with a lower number names the same ID, close yours and pick another item
 - **New backlog rows**: take the number when you add the row, as the highest `B` number on
   `origin/pre-develop` and in every open PR's `backlog.md`, plus one. Read open PRs' rows with
   `gh api repos/edanglobus/jovi/pulls/<n>/files --jq '.[]|select(.filename=="agent-os/product/backlog.md")|.patch'`.
   Add new rows in their own small `docs(agents)` PR and merge it right away, so the number is
-  taken before anyone builds on it
+  taken before anyone builds on it. If two runs took the same number, the second rows PR
+  conflicts or shows a duplicate on `pre-develop`: renumber it there, before anything uses it
 - The sync PR and the promotion PR follow the same label rule
 
 ## 2. Keep branches in sync
