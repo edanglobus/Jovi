@@ -12,6 +12,9 @@
 - RLS helpers live in schema `platform`: `current_user_id()`, `current_business_id()`,
   `has_permission(key)` (read the token claims) and the `set_updated_at()` trigger. Use them in
   every policy, wrapped in `select`
+- Every business table gets the `audit` trigger (`audit.capture_change()`). `audit.log` is
+  append-only for every role, the owner too; no one reads it through the app yet. Each new
+  column goes into `audit.columns` (personal or not), or the audit test fails
 - The app only reads (`authenticated` gets `select`); `anon` gets nothing
 - A new business table needs fixture rows of business A and B in `tests/business_isolation.sql`;
   that file then checks its RLS, grants and isolation by itself

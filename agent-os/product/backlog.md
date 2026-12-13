@@ -15,7 +15,7 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | B03 | DB baseline: businesses, users, memberships, roles, RLS helpers, local test DB harness          | Security | none               | done        |                                              |
 | B04 | API auth middleware: verify Supabase JWT, load membership, permission check per route           | Security | B03                | done        |                                              |
 | B05 | Business isolation and permission matrix test suite (8.6), grows with each module               | Security | B04                | in progress |                                              |
-| B06 | Audit log: append-only, `audit.record()` port, personal values as `changed` (ADR 0011)          | Security | B03                | ready       |                                              |
+| B06 | Audit log: append-only, `audit.record()` port, personal values as `changed` (ADR 0011)          | Security | B03                | done        |                                              |
 | B07 | Owner onboarding API: create business, locksmith trade pack job types, default split            | F18      | B34                | ready       |                                              |
 | B08 | Tech invites: create, 7-day expiry, join, reject uninvited                                      | F18      | B07                | ready       |                                              |
 | B09 | Customers module: find by phone, past job count, last address                                   | F1, F8   | B02, B34           | ready       |                                              |

@@ -13,6 +13,10 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
   applies the read policy, so it never shows a loose write policy; `has_table_privilege` misses
   column grants (read and write); views, foreign tables and security definer functions skip RLS;
   `null is distinct from null` is false. `business_isolation.sql` checks all of these
+- 2026-12-12 [db] An audit trigger that stores whole rows in an append-only table keeps personal
+  data forever -> personal columns are logged as "changed" via `audit.columns` (ADR 0011)
+- 2026-12-13 [db] `now()` is fixed for a whole transaction, so in a pgTAP test an update keeps
+  `updated_at` unchanged. Don't expect it in a changed-columns list
 - 2026-12-12 [auth] jose throws the plain `JOSEError` (not a subclass) when the JWKS endpoint
   answers non-200 or non-JSON. Treat that class, `JWKSTimeout` and `JWKSInvalid` as an outage
   (503), never as a bad token, or a Supabase blip signs everyone out
