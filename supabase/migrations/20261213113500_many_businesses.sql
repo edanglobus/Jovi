@@ -64,7 +64,9 @@ create policy memberships_read on identity.memberships for select to authenticat
     and (user_id = (select platform.current_user_id()) or platform.can(business_id, 'team.manage'))
   );
 
--- Through memberships_read: someone is visible when a membership of theirs is.
+-- Through memberships_read: someone is visible when a membership of theirs is. A disabled
+-- membership still shows the person to managers (their past jobs need the name, as in B03);
+-- only a removed one hides them.
 drop policy users_read on identity.users;
 create policy users_read on identity.users for select to authenticated
   using (
