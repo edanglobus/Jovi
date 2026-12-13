@@ -1,0 +1,57 @@
+import { readFileSync } from "node:fs";
+import { apiRoutes, buildOpenApi } from "@jovi/shared";
+import { describe, expect, it } from "vitest";
+import { createApp } from "../../app";
+import { createLogger } from "../logger";
+import { createFakeErrorReporter } from "../monitoring";
+import { rejectAllTokens } from "./token";
+
+const appWithDocs = (docs: boolean) =>
+  createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken: rejectAllTokens,
+    docs,
+  });
+
+const committed = new URL("../../../openapi.json", import.meta.url);
+
+describe("drift (CI)", () => {
+  it("Given the committed openapi.json, when it differs from the contract, then the test fails and says to run pnpm contract", () => {
+    // Compared as data, so Biome may format the file as it likes.
+    const built = JSON.parse(JSON.stringify(buildOpenApi(apiRoutes)));
+
+    expect(
+      JSON.parse(readFileSync(committed, "utf8")),
+      "apps/api/openapi.json is out of date. Run `pnpm contract` and commit it.",
+    ).toEqual(built);
+  });
+});
+
+describe("docs viewer", () => {
+  it("Given docs are on, when GET /openapi.json, then it returns the contract document", async () => {
+    const response = await appWithDocs(true).request("/openapi.json");
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(buildOpenApi(apiRoutes));
+  });
+
+  it("Given docs are on, when GET /docs, then it returns a viewer page whose script is pinned with an integrity hash", async () => {
+    const response = await appWithDocs(true).request("/docs");
+    const html = await response.text();
+
+    expect(response.headers.get("content-type")).toContain("text/html");
+    expect(html).toMatch(
+      /src="https:\/\/cdn\.jsdelivr\.net\/npm\/@scalar\/api-reference@\d+\.\d+\.\d+\//,
+    );
+    expect(html).toMatch(/integrity="sha384-[\w+/=]+"/);
+    expect(html).toContain('"/openapi.json"');
+  });
+
+  it("Given docs are off, when GET /docs or /openapi.json, then it gets 404", async () => {
+    const app = appWithDocs(false);
+
+    expect((await app.request("/docs")).status).toBe(404);
+    expect((await app.request("/openapi.json")).status).toBe(404);
+  });
+});

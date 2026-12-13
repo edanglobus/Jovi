@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadConfig } from "./config";
+import { docsEnabled, loadConfig } from "./config";
 
 describe("loadConfig", () => {
   it("uses safe defaults for local dev", () => {
@@ -25,5 +25,12 @@ describe("loadConfig", () => {
     );
     expect(loadConfig({ SUPABASE_URL: "" }).SUPABASE_URL).toBeUndefined();
     expect(() => loadConfig({ SUPABASE_URL: "not a url" })).toThrow();
+  });
+
+  it("serves API docs outside production unless API_DOCS says otherwise", () => {
+    expect(docsEnabled(loadConfig({}))).toBe(true);
+    expect(docsEnabled(loadConfig({ NODE_ENV: "production" }))).toBe(false);
+    expect(docsEnabled(loadConfig({ NODE_ENV: "production", API_DOCS: "on" }))).toBe(true);
+    expect(docsEnabled(loadConfig({ API_DOCS: "off" }))).toBe(false);
   });
 });

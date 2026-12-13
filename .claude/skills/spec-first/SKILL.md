@@ -17,8 +17,11 @@ No code until a spec exists and the person approved it.
    - Always include a Permissions section (tech vs owner, business A vs B)
    - Include money edge cases (rounding, parts cost, zero, refunds) when money is touched
    - Write "Out of scope" so the work stays small
-4. List the standards that apply in `standards.md` (use `/agent-os:inject-standards`)
-5. Show the person the acceptance list and ask for approval. Record it in `tasks.md`
+4. Adds or changes an API route? Write its contract in `shape.md` (method, path, access,
+   input, answer, error codes) and add acceptance lines for its errors.
+   Rules: @agent-os/standards/api/http-contract.md
+5. List the standards that apply in `standards.md` (use `/agent-os:inject-standards`)
+6. Show the person the acceptance list and ask for approval. Record it in `tasks.md`
    (`Spec approved by: ... on ...`). Then start `implement-spec`
 
 Small fix with no behavior change? A one-line `acceptance.md` is enough. Chores need no spec.

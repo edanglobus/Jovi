@@ -1,0 +1,105 @@
+import type { RouteContract } from "@jovi/shared";
+import type { Context, Handler, Hono } from "hono";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
+import { z } from "zod";
+import { AppError } from "../errors";
+import { checkPermission, notSignedIn } from "./auth";
+import type { AppEnv } from "./context";
+import type { Caller } from "./token";
+
+type Parsed<S> = S extends z.ZodType ? z.output<S> : undefined;
+
+/** What a handler gets: input already parsed by the contract's schemas. */
+export interface RouteInput<R extends RouteContract> {
+  params: Parsed<R["params"]>;
+  query: Parsed<R["query"]>;
+  body: Parsed<R["body"]>;
+  caller: R["access"] extends "public" ? undefined : Caller;
+  idempotencyKey: R["idempotent"] extends true ? string : undefined;
+  c: Context<AppEnv>;
+}
+
+type Answer<R extends RouteContract> = R["response"]["schema"] extends z.ZodType
+  ? z.input<R["response"]["schema"]>
+  : unknown; // no body: whatever the handler returns is not sent
+
+const uuid = z.uuid();
+
+/** Applies the route's access before any input is read. */
+function guard(access: RouteContract["access"], caller: Caller | undefined) {
+  if (access === "public") return caller;
+  if (access === "signed_in") {
+    if (!caller) throw notSignedIn();
+    return caller;
+  }
+  return checkPermission(caller, access);
+}
+
+function readIdempotencyKey(c: Context<AppEnv>): string {
+  const key = c.req.header("idempotency-key");
+  if (!key || !uuid.safeParse(key).success) {
+    throw new AppError({
+      kind: "validation",
+      code: "idempotency_key_required",
+      message: "Send an Idempotency-Key header with a new UUID for each action",
+    });
+  }
+  return key;
+}
+
+async function readJson(c: Context<AppEnv>): Promise<unknown> {
+  try {
+    return await c.req.json();
+  } catch {
+    // Not JSON is the caller's mistake, so it is a 400 like any other bad field.
+    throw new AppError({
+      kind: "validation",
+      code: "validation_failed",
+      message: "Send the body as JSON",
+      details: [{ path: "", message: "Body must be JSON" }],
+    });
+  }
+}
+
+/**
+ * The only way to add a route: path, permission, input and answer all come from its contract
+ * in @jovi/shared, so the code can't drift from apps/api/openapi.json.
+ */
+export function mountRoute<const R extends RouteContract>(
+  app: Hono<AppEnv>,
+  route: R,
+  handler: (input: RouteInput<R>) => Answer<R> | Promise<Answer<R>>,
+) {
+  const run: Handler<AppEnv> = async (c) => {
+    const caller = guard(route.access, c.get("caller"));
+    const idempotencyKey = route.idempotent ? readIdempotencyKey(c) : undefined;
+    const input = {
+      params: route.params?.parse(c.req.param()),
+      query: route.query?.parse(c.req.query()),
+      body: route.body ? route.body.parse(await readJson(c)) : undefined,
+      caller,
+      idempotencyKey,
+      c,
+    } as RouteInput<R>;
+
+    const answer = await handler(input);
+    const { status, schema } = route.response;
+    if (!schema) return c.body(null, status);
+    // Parsing drops fields the contract doesn't name, so nothing leaks by accident.
+    const parsed = schema.safeParse(answer);
+    if (!parsed.success) {
+      throw new AppError({
+        kind: "internal",
+        code: "internal_error",
+        message: `${route.id} answered outside its contract`,
+        cause: parsed.error,
+      });
+    }
+    return c.json(parsed.data, status as ContentfulStatusCode);
+  };
+
+  app.on(route.method.toUpperCase(), toHonoPath(route.path), run);
+}
+
+/** /v1/jobs/{jobId} -> /v1/jobs/:jobId */
+export const toHonoPath = (path: string) => path.replace(/\{(\w+)\}/g, ":$1");

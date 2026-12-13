@@ -57,6 +57,9 @@ Edan is not watching. Flow and merge rules: `agent-os/decisions/0008-autopilot-p
   `reference/v0-acceptance.md` or `reference/product-spec.md`, write
   `Spec approved by: Edan (V0 acceptance, derived by autopilot) on <date>`. A line that needs a
   new product decision goes into a `needs-edan` issue and "Out of scope"; build the rest
+- Item adds or changes an API route: the contract comes first (`standards/api/http-contract.md`):
+  `defineRoute` in `packages/shared/src/contract/`, `pnpm contract`, commit `apps/api/openapi.json`,
+  and list the routes (method, path, access, errors) in the spec's `shape.md` before any test
 - Run `implement-spec`, but base everything on `pre-develop`, not `develop`. Then run
   `spec-verifier` too and fix what it finds
 - Mark the PR ready (`pulls/<n>/ccr/ready_for_review`), fill the PR template, assign
