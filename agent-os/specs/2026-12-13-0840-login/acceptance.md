@@ -40,6 +40,7 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given a logged-in person, when they add or change a password, email or username, then a fresh SMS code is required first
 - [ ] Given many wrong password logins from one IP, when they pass the IP limit, then further logins from it are refused
 - [ ] Given a password reset, when it is done, then other sessions and refresh tokens of that user stop working and the lockout is cleared and an audit row is written
+- [ ] Given a first password is set, when it is saved, then other sessions and refresh tokens of that user stop working
 - [ ] Given a reset code, when it is asked for, then it counts toward the same send and try limits as login codes
 
 ## Invite
@@ -49,6 +50,7 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given a logged-in person whose verified phone is not the invited phone, when the invite exists, then no Join sheet shows
 - [ ] Given the Join sheet, when the person taps Not now, then no membership is added and the invite stays open
 
+- [ ] Given two invites, when their tokens are compared, then they are random and do not repeat
 - [ ] Given an invite link used once or older than 7 days, when it is opened, then it shows nothing about the business
 
 ## Out of scope
