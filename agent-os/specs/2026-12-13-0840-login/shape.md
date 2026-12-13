@@ -68,8 +68,9 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
 - Username login is a server-only path: the API finds the user, then checks the password
   against its own hash. No admin API and no service key on this path. The matched email or
   phone never goes back to the app, and the typed name is never logged. The lookup runs as the
-  API's own DB user through one `SECURITY DEFINER` function that returns only the user id for a username (no other columns).
-  The API records each failure once, in one place (it does all password checks)
+  API's own DB user through one `SECURITY DEFINER` function that returns only the user id for
+  a username (no other columns). The API records each failure once, in one place (it does all
+  password checks)
 - One password per person, one hash in `identity`, so email and username logins check the same
   one; `auth.users` has none. Setting or changing it (fresh SMS code) updates that one hash
 - Setting or changing a password, email or username ends the person's other sessions and
