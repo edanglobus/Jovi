@@ -10,6 +10,7 @@ and 2, `reference/product-spec.md` 8.6.
 - [ ] Given every table in the app schemas, when it is checked, then it has a business_id or is a named exception
 - [ ] Given every table in the app schemas, when it is checked, then row level security is on
 - [ ] Given every business table, when its grants are checked, then signed-in users and anon can only read it
+- [ ] Given every business table, when its grants are checked, then signed-in users and anon read whole rows or nothing
 - [ ] Given every view in the app schemas, when its grants are checked, then signed-in users and anon can read none that skips row level security
 - [ ] Given every security definer function in the app schemas, when its grants are checked, then signed-in users and anon can run none
 

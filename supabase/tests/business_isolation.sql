@@ -5,7 +5,7 @@
 -- business_id (a person can be in many businesses); identity_rls.sql covers it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(14);
 
 -- Helpers, gone at rollback. Security invoker: they run as the role that calls them.
 create schema isolation_test;
@@ -17,7 +17,9 @@ language plpgsql stable as $$
 begin
   return query
   select n.nspname from pg_namespace n
-   where n.nspname not in ('information_schema', 'auth', 'extensions', 'storage', 'isolation_test')
+   where n.nspname not in ('information_schema', 'auth', 'extensions', 'storage', 'graphql',
+                           'graphql_public', 'realtime', 'vault', 'net', 'supabase_functions',
+                           'pgsodium', 'pgsodium_masks', 'cron', 'pgbouncer', 'isolation_test')
      and n.nspname !~ '^pg_';
 end
 $$;
@@ -70,7 +72,7 @@ language plpgsql as $$
 begin
   return (select coalesce(array_agg(distinct s.tbl order by s.tbl), '{}')
             from isolation_test.rows_seen() s
-           where s.n is not null and s.business is distinct from mine);
+           where s.n is not null and (mine is null or s.business is distinct from mine));
 end
 $$;
 
@@ -218,16 +220,30 @@ select is(
   'Given every business table, when its grants are checked, then signed-in users and anon can only read it'
 );
 
--- Views and security definer functions skip RLS, so none may be open to the app roles.
+-- A grant on some columns only would hide a table from the read checks below, which group by
+-- the business column.
+select is(
+  (select coalesce(array_agg(format('%s %s', t, r) order by 1), '{}')
+     from isolation_test.business_tables() t
+    cross join (values ('authenticated'), ('anon')) roles(r)
+    where has_any_column_privilege(r, t, 'SELECT') and not has_table_privilege(r, t, 'SELECT')),
+  '{}'::text[],
+  'Given every business table, when its grants are checked, then signed-in users and anon read whole rows or nothing'
+);
+
+-- Views, materialized views, foreign tables and security definer functions skip RLS, so none may be open to the app roles.
 select is(
   (select coalesce(array_agg(format('%s %s', c.oid::regclass, r) order by 1), '{}')
      from pg_class c
      join pg_namespace n on n.oid = c.relnamespace
     cross join (values ('authenticated'), ('anon')) roles(r)
-    where c.relkind in ('v', 'm')
+    where c.relkind in ('v', 'm', 'f')
       and n.nspname in (select isolation_test.app_schemas())
-      and has_table_privilege(r, c.oid, 'SELECT')
-      and not (c.relkind = 'v' and coalesce(c.reloptions @> array['security_invoker=true'], false))),
+      and has_any_column_privilege(r, c.oid, 'SELECT')
+      and not (c.relkind = 'v' and exists (
+        select 1 from unnest(c.reloptions) o
+         where lower(o) in ('security_invoker=true', 'security_invoker=on', 'security_invoker=1',
+                            'security_invoker=yes')))),
   '{}'::text[],
   'Given every view in the app schemas, when its grants are checked, then signed-in users and anon can read none that skips row level security'
 );
@@ -258,7 +274,7 @@ select is(isolation_test.foreign_rows_seen('00000000-0000-0000-0000-00000000000a
 select is(
   (select coalesce(array_agg(t::text order by t::text), '{}')
      from isolation_test.business_tables() t
-    where has_table_privilege('authenticated', t, 'SELECT')
+    where has_any_column_privilege('authenticated', t, 'SELECT')
       and not exists (select 1 from isolation_test.rows_seen() s
                        where s.tbl = t::text and s.business = '00000000-0000-0000-0000-00000000000a')),
   '{}'::text[],
