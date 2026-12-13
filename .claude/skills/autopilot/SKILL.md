@@ -23,10 +23,12 @@ Flow, merge rules and pace: `agent-os/decisions/0008-autopilot-pre-develop.md`.
 All runs commit as the same account, so ownership is a label, not a guess:
 
 - **Own a PR before you touch it.** A PR with label `autopilot-running` belongs to another run:
-  don't push to it, merge it or edit it. To take a free PR, add the label
-  (`gh api -X POST repos/edanglobus/jovi/issues/<n>/labels -f "labels[]=autopilot-running"`),
-  then read its labels again; work on it only if the label is still there and no other run
-  posted a claim comment in the last minute. Remove the label when you are done with it
+  don't push to it, merge it or edit it. To take a free PR: pick a random run id once per run
+  (`openssl rand -hex 4`), add the label
+  (`gh api -X POST repos/edanglobus/jovi/issues/<n>/labels -f "labels[]=autopilot-running"`) and
+  post a comment `autopilot claim <run id>`. Then list the PR's comments: if an earlier
+  `autopilot claim` comment from the last 5 minutes has another id, that run won; leave the PR.
+  Remove the label when you are done with it
   (`gh api -X DELETE repos/edanglobus/jovi/issues/<n>/labels/autopilot-running`), and always
   before your run ends, even after a failure
 - **Stale claim**: a label older than 3 hours (label event time in
