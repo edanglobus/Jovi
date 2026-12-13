@@ -50,6 +50,7 @@ for kind,xmlf in [('app','app.xml'),('web','web.xml')]:
         png=f"sec-{sec.attrib['id'].replace(':','_')}.png"
         if not os.path.exists(png):  # unchanged approved section: no new export, keep last sync
             if sec.attrib['id'] in OLD:
+                if OLD[sec.attrib['id']].get('title')!=title: print(f"WARNING: renamed in Figma ({OLD[sec.attrib['id']].get('title')} -> {title}) but no {png}; download it to move the folder: {sname}")
                 prev=OLD[sec.attrib['id']].get('approved')
                 if prev and prev!=m.group(1):  # re-approved: only a fresh export may record the new date
                     print(f"WARNING: re-approved ({prev} -> {m.group(1)}) but no {png}; kept {prev}, download it: {sname}")
