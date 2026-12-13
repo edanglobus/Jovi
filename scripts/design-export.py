@@ -51,7 +51,9 @@ for kind,xmlf in [('app','app.xml'),('web','web.xml')]:
         if not os.path.exists(png):  # unchanged approved section: no new export, keep last sync
             if sec.attrib['id'] in OLD:
                 prev=OLD[sec.attrib['id']].get('approved')
-                if prev!=m.group(1): print(f"WARNING: approval date changed ({prev} -> {m.group(1)}) but no {png}; if the screens changed, download it: {sname}")
+                if prev and prev!=m.group(1):  # re-approved: only a fresh export may record the new date
+                    print(f"WARNING: re-approved ({prev} -> {m.group(1)}) but no {png}; kept {prev}, download it: {sname}")
+                    manifest['groups'].append(OLD[sec.attrib['id']]); continue
                 g={**{k:v for k,v in OLD[sec.attrib['id']].items() if k!='stale'},'approved':m.group(1)}
                 manifest['groups'].append(g)
                 rd=f"{REPO}/{g['folder']}/README.md"
