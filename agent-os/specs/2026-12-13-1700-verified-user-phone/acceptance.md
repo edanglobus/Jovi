@@ -22,8 +22,10 @@ B33 spec (`2026-12-13-0640-unique-user-phone`, out of scope).
 ## Removing a person
 
 - [x] Given a live identity user, when they are removed, then their auth user has no phone and no verified time
+- [x] Given a live identity user, when they are removed, then their phone login is gone
 - [x] Given a removed person whose auth phone was cleared, when a new person signs up with that phone and is saved, then it is saved
-- [x] Given a removed identity user whose auth phone was cleared, when they are restored, then the database rejects it until the phone is verified again
+- [x] Given a removed identity user whose auth phone was cleared, when they are restored, then the database rejects it
+- [x] Given a removed identity user whose phone is verified again, when they are restored, then it is saved
 
 ## Permissions
 
@@ -33,3 +35,5 @@ B33 spec (`2026-12-13-0640-unique-user-phone`, out of scope).
 
 - The neutral invite answer (moves to B08, backlog B45)
 - Restore through the API and its 409 answer (restore slice)
+- Ending a removed person's sessions, and audit rows for phone changes made inside the database
+  (`identity.users` has no business, so no audit trigger): backlog B46

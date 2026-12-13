@@ -49,6 +49,7 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | B40 | Record checks enforced: test fails when a record route lacks `assertCan`; per-key RLS list helper for big tables; sweep with one person in two businesses; cap token size (B34) | Security | B34                | ready   |                                              |
 | B41 | ADR 0010 in lists and create: business filter on every list, explicit `business_id` on create, money shown per business (for B10, B12, B16-B18, B24)                            | F1, F5   | B34                | ready   |                                              |
 | B45 | Neutral invite answer: an invite never shows whether a phone has a Jovi account (from B36)                                                                                      | Security | B08                | ready   |                                              |
+| B46 | Removing a person ends their sessions; audit the phone changes the DB makes (from B36)                                                                                          | Security | B36                | ready   |                                              |
 
 Rules for editing this file:
 

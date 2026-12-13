@@ -1,7 +1,7 @@
 -- B36 acceptance: user phone = verified auth phone. Spec: agent-os/specs/2026-12-13-1700-verified-user-phone
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(15);
 
 -- Fixtures, written as the database owner. Supabase keeps auth phones without the plus.
 insert into auth.users (id, phone, phone_confirmed_at) values
@@ -14,6 +14,9 @@ insert into auth.users (id, phone, phone_confirmed_at) values
   ('00000000-0000-0000-0000-0000000000d7', '+15550000047', now()),
   ('00000000-0000-0000-0000-0000000000d8', null, null),
   ('00000000-0000-0000-0000-0000000000d9', '+15550000049', now());
+insert into auth.identities (provider_id, user_id, identity_data, provider) values
+  ('00000000-0000-0000-0000-0000000000d7', '00000000-0000-0000-0000-0000000000d7',
+   '{"phone": "15550000047"}', 'phone');
 
 -- Saving a user
 
@@ -88,6 +91,13 @@ select ok(
   'Given a live identity user, when they are removed, then their auth user has no phone and no verified time'
 );
 
+select is(
+  (select count(*)::int from auth.identities
+    where user_id = '00000000-0000-0000-0000-0000000000d7' and provider = 'phone'),
+  0,
+  'Given a live identity user, when they are removed, then their phone login is gone'
+);
+
 update auth.users set phone = '15550000047', phone_confirmed_at = now()
   where id = '00000000-0000-0000-0000-0000000000d8';
 select lives_ok(
@@ -102,13 +112,21 @@ select throws_ok(
   'Given a removed identity user whose auth phone was cleared, when they are restored, then the database rejects it until the phone is verified again'
 );
 
+update auth.users set phone = '15550000049', phone_confirmed_at = now()
+  where id = '00000000-0000-0000-0000-0000000000d9';
+select lives_ok(
+  $$update identity.users set deleted_at = null where id = '00000000-0000-0000-0000-0000000000d9'$$,
+  'Given a removed identity user whose phone is verified again, when they are restored, then it is saved'
+);
+
 -- Permissions
 
 select is(
   (select coalesce(array_agg(format('%s %s', p.oid::regprocedure, r) order by 1), '{}')
      from pg_proc p
     cross join (values ('authenticated'), ('anon')) roles(r)
-    where p.oid in ('identity.check_user_phone()'::regprocedure,
+    where p.oid in ('identity.e164_of_auth_phone(text)'::regprocedure,
+                    'identity.check_user_phone()'::regprocedure,
                     'identity.follow_auth_phone()'::regprocedure,
                     'identity.clear_auth_phone()'::regprocedure)
       and has_function_privilege(r, p.oid, 'EXECUTE')),

@@ -32,6 +32,16 @@ create table if not exists auth.users (
   phone_confirmed_at timestamptz
 );
 
+-- Supabase Auth keeps one identity per login method; phone sign-ups get provider 'phone'.
+create table if not exists auth.identities (
+  id uuid primary key default gen_random_uuid(),
+  provider_id text not null,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  identity_data jsonb not null,
+  provider text not null,
+  unique (provider_id, provider)
+);
+
 create or replace function auth.uid() returns uuid
 language sql stable as $$
   select coalesce(

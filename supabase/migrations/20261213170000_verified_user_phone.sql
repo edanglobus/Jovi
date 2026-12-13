@@ -16,7 +16,8 @@ create function identity.check_user_phone() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   if new.deleted_at is null
-     and (tg_op = 'INSERT' or new.phone is distinct from old.phone or old.deleted_at is not null)
+     and (tg_op = 'INSERT' or new.phone is distinct from old.phone or new.id is distinct from old.id
+          or old.deleted_at is not null)
      and not exists (
        select 1 from auth.users a
         where a.id = new.id
@@ -29,17 +30,19 @@ begin
 end
 $$;
 
--- A removed person frees the number in Supabase Auth, which keeps auth phones unique too.
--- Restoring them then needs the phone verified again.
+-- A removed person frees the number in Supabase Auth, which keeps auth phones unique too, and
+-- their phone login (its identity row keeps the number). Restoring them needs a new SMS check.
 create function identity.clear_auth_phone() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   update auth.users set phone = null, phone_confirmed_at = null where id = new.id;
+  delete from auth.identities where user_id = new.id and provider = 'phone';
   return null;
 end
 $$;
 
 -- A newly verified login phone becomes the person's phone. Removed rows keep theirs (history).
+-- An error here fails Supabase's own verify on purpose: never let the two phones drift apart.
 create function identity.follow_auth_phone() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
