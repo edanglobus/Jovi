@@ -1,10 +1,20 @@
 # Tech Stack
 
-## App (owner + technician, phone and web)
+## Phone app (owner + technician, iOS and Android)
 
 - Expo SDK 58, React Native 0.88, React 19, Expo Router (file routes in `apps/mobile/src/app`)
 - TanStack Query for server data
-- Design tokens and components in `packages/ui`, named like the Figma library
+- React Native components in `packages/ui`, named like the Figma library
+
+## Owner web (`apps/web`, ADR 0016)
+
+- React 19 + Vite, single page app, TanStack Router and TanStack Query
+- Plain CSS with CSS variables made from the shared tokens; no React Native
+- Public settings read at startup from `/config.json` per environment (one build promoted)
+
+## Shared by both apps
+
+- `packages/shared`: API contract and typed client, business rules, constants, design tokens
 
 ## API
 

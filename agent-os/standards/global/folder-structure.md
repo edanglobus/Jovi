@@ -3,7 +3,7 @@
 Checked by `scripts/check-structure.mjs` (pre-commit + CI) and `pnpm boundaries`.
 
 ```
-apps/<app>/                 runnable apps only: api, mobile
+apps/<app>/                 runnable apps only: api, mobile, web
 packages/<pkg>/src/         shared code, index.ts is the door
 supabase/                   migrations/, tests/, pgadmin/ (local viewer config)
 infra/terraform/            bootstrap/, stack/, modules/<name>/, envs/<env>.*
@@ -22,6 +22,8 @@ scripts/                    repo tooling (CI and hook scripts), db/ for the DB t
   `<vendor>.ts`
 - App: `apps/mobile/src/app/` routes only; `src/features/<feature>/` with `index.ts`,
   `screens/`, `components/`, `hooks/`, `api.ts`
+- Web (ADR 0016): `apps/web/src/routes/` routes only; `src/features/<feature>/` with `index.ts`,
+  `pages/`, `components/`, `hooks/`, `api.ts`; `src/i18n/` for its UI text
 - Shared homes (`constants-and-text.md`): `packages/shared/src/constants/` for constants,
   `apps/mobile/src/i18n/` for UI text (`en.ts`, later `he.ts`)
 - Tests sit next to their code as `*.test.ts(x)`. No `__tests__/` folders
