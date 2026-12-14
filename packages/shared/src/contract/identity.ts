@@ -1,6 +1,6 @@
 // Identity routes: businesses, people, roles, invites.
 // Specs: agent-os/specs/2026-12-13-1900-owner-onboarding, 2026-12-13-2005-tech-invites,
-// 2026-12-13-2205-disable-tech, 2026-12-14-2030-sms-code-limits
+// 2026-12-13-2205-disable-tech, 2026-12-14-2030-sms-code-limits, 2026-12-14-2350-business-details
 import { z } from "zod";
 import { DEFAULT_TECH_PERCENT } from "../constants/limits";
 import { phoneSchema } from "../phone";
@@ -65,6 +65,70 @@ export const createBusiness = defineRoute({
       status: 409,
       code: "phone_taken",
       when: "Another live person already holds the caller's verified phone",
+    },
+  ],
+});
+
+/** What customer messages and receipts show about the business (B113). */
+export const businessDetailsSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  phone: z.string().nullable().describe("E.164, or null when not set"),
+  timeZone: z.string().describe("IANA name"),
+});
+
+export type BusinessDetails = z.infer<typeof businessDetailsSchema>;
+
+const businessParams = z.object({ businessId: z.uuid() });
+
+const businessNotFound = {
+  status: 404,
+  code: "not_found",
+  when: "The caller is not in the business, or it was removed",
+} as const;
+
+export const getBusinessDetails = defineRoute({
+  id: "getBusinessDetails",
+  method: "get",
+  path: "/v1/businesses/{businessId}",
+  tag: "identity",
+  summary: "The business's name, phone and time zone, as customer messages and receipts show them",
+  access: "business.manage",
+  params: businessParams,
+  response: { status: 200, schema: z.object({ business: businessDetailsSchema }) },
+  errors: [businessNotFound],
+});
+
+export const updateBusinessDetails = defineRoute({
+  id: "updateBusinessDetails",
+  method: "patch",
+  path: "/v1/businesses/{businessId}",
+  tag: "identity",
+  summary:
+    "Change the business's name, phone or time zone. Only the fields sent change; phone null clears it. Answers the whole business",
+  access: "business.manage",
+  params: businessParams,
+  body: z
+    .object({
+      name: z.string().trim().min(1).max(80).optional(),
+      phone: phoneSchema.nullable().optional().describe("Typed any way; saved as E.164"),
+      timeZone: z.string().refine(isTimeZone, "Unknown time zone").optional().describe("IANA name"),
+    })
+    .refine((body) => Object.values(body).some((value) => value !== undefined), {
+      message: "Send at least one field",
+    }),
+  response: { status: 200, schema: z.object({ business: businessDetailsSchema }) },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "The database does not know the time zone name",
+    },
+    businessNotFound,
+    {
+      status: 503,
+      code: "database_busy",
+      when: "The database took too long. Nothing was saved; retry",
     },
   ],
 });
@@ -245,6 +309,8 @@ export const verifySmsCode = defineRoute({
   ],
 });
 
+// getBusinessDetails and updateBusinessDetails join this list with their handlers (B113 build):
+// a contract route with no handler fails the drift test.
 export const identityRoutes = [
   createBusiness,
   createInvite,

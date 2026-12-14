@@ -109,10 +109,13 @@ export {
 } from "./contract/dispatch";
 export {
   type Business,
+  type BusinessDetails,
+  businessDetailsSchema,
   businessSchema,
   createBusiness,
   createInvite,
   disableMember,
+  getBusinessDetails,
   type Invite,
   inviteSchema,
   isTimeZone,
@@ -123,6 +126,7 @@ export {
   memberSchema,
   sendSmsCode,
   smsCodeSchema,
+  updateBusinessDetails,
   verifySmsCode,
 } from "./contract/identity";
 export {
