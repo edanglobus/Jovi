@@ -1,7 +1,6 @@
 import { lookupCustomer } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "../../auth";
-import { valueOrThrow } from "../api-error";
+import { api, valueOrThrow } from "../../auth";
 
 /**
  * The customer with this phone, once it is a full number (F1). Only for people who see

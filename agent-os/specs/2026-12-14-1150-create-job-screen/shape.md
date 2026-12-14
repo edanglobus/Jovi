@@ -16,7 +16,9 @@ typed and comes back after the app is closed. Design: `design/mobile/owner-compa
 
 - Query: `businessId`. Answer 200: `{ jobTypes: JobType[] }` (B07 `jobTypeSchema`), live types in
   pack order. Read through `jobs.list_job_types(business)`, a definer function granted to
-  `jovi_api`, that refuses (42501 -> 404 here) anyone not in the business
+  `jovi_api`, that refuses (42501) anyone not in the business. The route answers 404 from the token before the
+  database is asked; a stale token (removed since) gets the database's 42501 as 403
+  `permission_denied`, like every route (B58)
 - Any member may read them: techs see job types on offers and jobs (RLS `job_types_read`, B07)
 
 ## Decisions (autopilot, small and reversible)
@@ -27,10 +29,11 @@ typed and comes back after the app is closed. Design: `design/mobile/owner-compa
   two businesses needs business names: new row B80
 - **Claim reader moves to `@jovi/shared`** (`readBusinessesClaim`), so the API token check and
   the app read the claim the same way (reuse rule)
-- **Draft** is one JSON value per signed-in person (`jovi.newJob.draft.<userId>`) in
+- **Draft** is one JSON value per signed-in person and business (`jovi.newJob.draft.<userId>.<businessId>`) in
   `expo-secure-store`, split by the auth feature's chunked storage: it holds phone and address
   (personal data), so never AsyncStorage. Saved 500 ms after the last change; cleared when the job
-  is created. The job id is made once per draft, so a retry or "Create anyway" never makes two jobs
+  is created, and dropped when older than 24 hours (customer details don't stay on a phone for
+  good; security review). The job id is made once per draft, so a retry or "Create anyway" never makes two jobs
 - **Required fields are marked in the app** before sending (phone, address, job type, required
   custom fields) so nothing is sent half-filled; the API checks again and its 400 paths are shown
   under the same fields
@@ -56,7 +59,11 @@ typed and comes back after the app is closed. Design: `design/mobile/owner-compa
 - **Chips, tiles and cards stay in `features/new-job/components`**: only this screen uses them.
   They move to `@jovi/ui` (with stories and baselines) when a second screen needs them (reuse rule)
 - **Device storage** for other features is `deviceStorage` from the auth door (chunked
-  secure-store on phones, browser storage on the owner web build, like the session)
+  secure-store on phones, the tab's `sessionStorage` on the owner web build)
+- **Cached answers are dropped when the signed-in person changes** (`QueryProvider`), so a
+  customer lookup never reaches the next person on a shared phone (security review)
+- **Number custom fields and a job type missing from the list** are marked in place too, so the
+  banner never asks to fix a field that shows no mark
 
 ## Out of scope
 
@@ -65,3 +72,7 @@ typed and comes back after the app is closed. Design: `design/mobile/owner-compa
 - When: "Pick date & time" (scheduled jobs; needs a date picker): B81. Only "Now" is sent
 - Today job card and "Job sent" toast: B20 (Owner board)
 - Open the existing job from the warning: B20
+- Address autocomplete and past addresses (needs a maps provider): B82
+- Last job amount on the customer chip: B83
+- New job from a customer card, Duplicate on a past job: B84
+- Edit a job before or after accept: B85

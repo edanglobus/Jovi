@@ -20,6 +20,8 @@ export function businessesFromToken(accessToken: string): BusinessActions {
     if (typeof claims !== "object" || claims === null) return {};
     return readBusinessesClaim((claims as { businesses?: unknown }).businesses);
   } catch {
+    // Not a JWT we can read: show nothing that needs a business. The API decides anyway, and
+    // the app has no error reporter yet (Sentry, ADR 0005).
     return {};
   }
 }

@@ -52,6 +52,17 @@ describe("formProblems", () => {
     expect(formProblems(draft, carLockout)).toEqual({ "customFields.vehicle_make": "required" });
   });
 
+  it("Given a picked job type that is not in the loaded list, when checked, then the job type is marked", () => {
+    expect(formProblems(filled, undefined)).toEqual({ jobTypeId: "jobTypeMissing" });
+  });
+
+  it("Given text in a number field, when checked, then that field is marked", () => {
+    const draft = { ...filled, customFields: { vehicle_make: "Honda", vehicle_year: "new" } };
+    expect(formProblems(draft, carLockout)).toEqual({
+      "customFields.vehicle_year": "numberInvalid",
+    });
+  });
+
   it("Given a filled form, when checked, then there are no problems", () => {
     expect(formProblems(filled, carLockout)).toEqual({});
   });
@@ -113,7 +124,7 @@ describe("toCreateBody", () => {
     expect(toCreateBody(draft, { businessId: BUSINESS, jobType: carLockout })).toEqual({
       id: JOB,
       businessId: BUSINESS,
-      phone: "(555) 123-4567",
+      phone: "+15551234567",
       customerName: "Carla",
       address: "1 Main St · Gate 42",
       jobTypeId: CAR,
@@ -126,6 +137,24 @@ describe("toCreateBody", () => {
     });
   });
 
+  it('Given "(555) 123-4567" or "5551234567", when sent, then both go as the same E.164 number', () => {
+    const send = (phone: string) =>
+      toCreateBody({ ...filled, phone }, { businessId: BUSINESS, jobType: carLockout }).phone;
+    expect([send("(555) 123-4567"), send("5551234567")]).toEqual(["+15551234567", "+15551234567"]);
+  });
+
+  it("Given the open job warning, when Create anyway is tapped, then it sends allowOpenJob with the same job id", () => {
+    const first = toCreateBody(filled, { businessId: BUSINESS, jobType: carLockout });
+    const again = toCreateBody(filled, {
+      businessId: BUSINESS,
+      jobType: carLockout,
+      allowOpenJob: true,
+    });
+    expect([first.allowOpenJob, again.allowOpenJob]).toEqual([false, true]);
+    expect(again.id).toBe(first.id);
+    expect(again.id).toBe(JOB);
+  });
+
   it("Given empty optional fields, when it is sent, then they are left out", () => {
     const body = toCreateBody(
       { ...filled, customFields: { vehicle_make: "Honda", vehicle_year: " " } },
@@ -134,7 +163,7 @@ describe("toCreateBody", () => {
     expect(body).toEqual({
       id: JOB,
       businessId: BUSINESS,
-      phone: "(555) 123-4567",
+      phone: "+15551234567",
       address: "1 Main St",
       jobTypeId: CAR,
       urgent: false,

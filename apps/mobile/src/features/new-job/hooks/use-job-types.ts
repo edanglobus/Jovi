@@ -1,7 +1,6 @@
 import { listJobTypes } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "../../auth";
-import { valueOrThrow } from "../api-error";
+import { api, valueOrThrow } from "../../auth";
 
 /** The business's job types for the tiles (GET /v1/job-types). */
 export function useJobTypes(businessId: string) {

@@ -14,8 +14,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
-import { useSignedIn } from "../../auth";
-import { isOffline } from "../api-error";
+import { isOffline, useSignedIn } from "../../auth";
 import { jobBusinessId } from "../business";
 import { ChoiceChips } from "../components/ChoiceChips";
 import { CustomerCard } from "../components/CustomerCard";
@@ -135,23 +134,32 @@ function NewJobSheet(props: { businessId: string; userId: string; canSeeCustomer
         ) : (
           <View style={styles.fill} />
         )}
-        <View style={styles.footer}>
-          {form.banner ? (
-            <Text accessibilityLiveRegion="polite" style={styles.banner}>
-              {form.banner}
-            </Text>
-          ) : null}
-          <Button
-            variant="accent"
-            label={form.openJob ? t("newJob.createAnyway") : t("newJob.create")}
-            loading={form.sending}
-            disabled={!draft}
-            onPress={() => void form.submit(form.openJob)}
-          />
-          <Text style={styles.saved}>{t("newJob.draftSaved")}</Text>
-        </View>
+        <Footer form={form} />
       </KeyboardAvoidingView>
     </SafeAreaView>
+  );
+}
+
+/** Messages, Create job (or Create anyway after the open job warning) and the draft note. */
+function Footer({ form }: { form: NewJobForm }) {
+  return (
+    <View style={styles.footer}>
+      {form.banner ? (
+        <Text accessibilityLiveRegion="polite" style={styles.banner}>
+          {form.banner}
+        </Text>
+      ) : null}
+      <Button
+        variant="accent"
+        label={form.openJob ? t("newJob.createAnyway") : t("newJob.create")}
+        loading={form.sending}
+        disabled={!form.draft}
+        onPress={() => void form.submit(form.openJob)}
+      />
+      <Text style={[styles.saved, form.saveFailed && styles.notSaved]}>
+        {form.saveFailed ? t("newJob.draftNotSaved") : t("newJob.draftSaved")}
+      </Text>
+    </View>
   );
 }
 
@@ -275,4 +283,5 @@ const styles = StyleSheet.create({
   },
   banner: { ...textStyles.footnote, color: colors.danger, textAlign: "center" },
   saved: { ...textStyles.footnote, color: colors.inkMuted, textAlign: "center" },
+  notSaved: { color: colors.danger },
 });

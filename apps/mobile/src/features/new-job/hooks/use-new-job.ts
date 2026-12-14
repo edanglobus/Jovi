@@ -1,6 +1,7 @@
 // The New job form: the draft (saved on the device as it is typed), customer lookup, job types
 // and Create job. Rules live in ../form.ts and ../send.ts; this only wires them to React.
 import { createJob, type JobType } from "@jovi/shared";
+import { useMutation } from "@tanstack/react-query";
 import { randomUUID } from "expo-crypto";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { errorMessage, t } from "../../../i18n";
@@ -15,7 +16,7 @@ import {
   type NewJobDraft,
   toCreateBody,
 } from "../form";
-import { outcomeOf } from "../send";
+import { outcomeOf, type SendOutcome } from "../send";
 import { useCustomerLookup } from "./use-customer-lookup";
 import { useJobTypes } from "./use-job-types";
 
@@ -40,12 +41,16 @@ export interface NewJobOptions {
 }
 
 export function useNewJob({ businessId, userId, canSeeCustomers, onCreated }: NewJobOptions) {
-  const store = useMemo(() => createDraftStore(deviceStorage, userId), [userId]);
+  const store = useMemo(
+    () => createDraftStore(deviceStorage, userId, businessId),
+    [userId, businessId],
+  );
   const [draft, setDraft] = useState<NewJobDraft | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [banner, setBanner] = useState<string | null>(null);
   const [openJob, setOpenJob] = useState(false);
-  const [sending, setSending] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const lastSave = useRef<Promise<void>>(Promise.resolve());
   const latest = useRef<NewJobDraft | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const filledFor = useRef<string | null>(null);
@@ -53,9 +58,11 @@ export function useNewJob({ businessId, userId, canSeeCustomers, onCreated }: Ne
   // The saved draft comes back; none: a new one with its own job id.
   useEffect(() => {
     let live = true;
-    void store.load().then((saved) => {
+    // Storage that can't be read starts an empty draft: the form must still open.
+    const saved = store.load().catch(() => null);
+    void saved.then((found) => {
       if (!live) return;
-      const start = saved ?? emptyDraft(randomUUID());
+      const start = found ?? emptyDraft(randomUUID());
       latest.current = start;
       setDraft(start);
     });
@@ -64,21 +71,32 @@ export function useNewJob({ businessId, userId, canSeeCustomers, onCreated }: Ne
     };
   }, [store]);
 
+  // A failed write (locked keychain) shows under the button instead of "Draft saved".
+  const saveNow = useCallback(
+    (next: NewJobDraft) => {
+      lastSave.current = store.save(next).then(
+        () => setSaveFailed(false),
+        () => setSaveFailed(true),
+      );
+    },
+    [store],
+  );
+
   const saveSoon = useCallback(
     (next: NewJobDraft) => {
       if (saveTimer.current) clearTimeout(saveTimer.current);
-      saveTimer.current = setTimeout(() => void store.save(next), SAVE_DELAY_MS);
+      saveTimer.current = setTimeout(() => saveNow(next), SAVE_DELAY_MS);
     },
-    [store],
+    [saveNow],
   );
 
   // Leaving the sheet saves at once, so a draft typed just before closing is kept.
   useEffect(
     () => () => {
       if (saveTimer.current) clearTimeout(saveTimer.current);
-      if (latest.current) void store.save(latest.current);
+      if (latest.current) saveNow(latest.current);
     },
-    [store],
+    [saveNow],
   );
 
   const update = useCallback(
@@ -137,33 +155,24 @@ export function useNewJob({ businessId, userId, canSeeCustomers, onCreated }: Ne
     });
   }, [customer, phone, saveSoon]);
 
-  const submit = useCallback(
-    async (allowOpenJob = false) => {
+  const send = useMutation({
+    mutationFn: async (allowOpenJob: boolean): Promise<SendOutcome> => {
       const current = latest.current;
-      if (!current || sending) return;
-      const problems = formProblems(current, jobType);
-      if (Object.keys(problems).length > 0 || !jobType) {
-        setErrors(
-          Object.fromEntries(
-            Object.entries(problems).map(([path, problem]) => [
-              path,
-              t(`newJob.problem.${problem}`),
-            ]),
-          ),
-        );
-        setBanner(t("newJob.check"));
-        return;
-      }
-      setSending(true);
-      setBanner(null);
+      if (!current || !jobType) return { kind: "invalid", fieldErrors: {} };
       const body = toCreateBody(current, { businessId, jobType, allowOpenJob });
       const outcome = outcomeOf(await api.call(createJob, { body }));
-      setSending(false);
+      if (outcome.kind === "created") {
+        // Wait for a save already writing, so it can't bring the draft back after the clear.
+        if (saveTimer.current) clearTimeout(saveTimer.current);
+        latest.current = null;
+        await lastSave.current;
+        await store.clear();
+      }
+      return outcome;
+    },
+    onSuccess: (outcome) => {
       switch (outcome.kind) {
         case "created":
-          if (saveTimer.current) clearTimeout(saveTimer.current);
-          latest.current = null;
-          await store.clear();
           onCreated();
           return;
         case "open_job":
@@ -181,7 +190,31 @@ export function useNewJob({ businessId, userId, canSeeCustomers, onCreated }: Ne
           return;
       }
     },
-    [businessId, jobType, onCreated, sending, store],
+    // A throw outside the API call (storage, token): the draft stays, the owner can try again.
+    onError: () => setBanner(t("errors.general")),
+  });
+
+  const submit = useCallback(
+    (allowOpenJob = false) => {
+      const current = latest.current;
+      if (!current || send.isPending) return;
+      const problems = formProblems(current, jobType);
+      if (Object.keys(problems).length > 0) {
+        setErrors(
+          Object.fromEntries(
+            Object.entries(problems).map(([path, problem]) => [
+              path,
+              t(`newJob.problem.${problem}`),
+            ]),
+          ),
+        );
+        setBanner(t("newJob.check"));
+        return;
+      }
+      setBanner(null);
+      send.mutate(allowOpenJob);
+    },
+    [jobType, send],
   );
 
   return {
@@ -191,7 +224,8 @@ export function useNewJob({ businessId, userId, canSeeCustomers, onCreated }: Ne
     errors,
     banner,
     openJob,
-    sending,
+    sending: send.isPending,
+    saveFailed,
     jobTypes,
     jobType,
     customer: customer && customer.phone === phone ? customer : null,

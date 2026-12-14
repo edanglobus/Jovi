@@ -36,7 +36,12 @@ export type NewJobDraft = z.infer<typeof draftSchema>;
 export type FieldErrors = Record<string, string>;
 
 /** Our own problems, shown with t(`newJob.problem.<key>`). */
-export type FormProblem = "required" | "phoneInvalid" | "priceInvalid";
+export type FormProblem =
+  | "required"
+  | "phoneInvalid"
+  | "priceInvalid"
+  | "numberInvalid"
+  | "jobTypeMissing";
 
 export const emptyDraft = (id: string): NewJobDraft => ({
   id,
@@ -69,12 +74,28 @@ export function lookupPhone(phone: string): string | null {
   return parsed.ok ? parsed.value : null;
 }
 
+const isNumber = (value: string | boolean) =>
+  typeof value === "string" && /^-?\d+(\.\d+)?$/.test(value.trim());
+
 /** "$1,250.50" -> 125050 cents; blank -> null; not money -> undefined. */
 function priceCents(price: string): number | null | undefined {
   const compact = price.replace(/[$,\s]/g, "");
   if (compact === "") return null;
   if (!/^\d+(\.\d{1,2})?$/.test(compact)) return undefined;
   return toCents(Number(compact));
+}
+
+/** Required custom fields left empty and number fields holding text. */
+function customFieldProblems(draft: NewJobDraft, jobType: JobType | undefined) {
+  const problems: Record<string, FormProblem> = {};
+  for (const field of jobType?.fields ?? []) {
+    const value = draft.customFields[field.key];
+    const path = `customFields.${field.key}`;
+    if (value === undefined || blank(value)) {
+      if (field.required) problems[path] = "required";
+    } else if (field.type === "number" && !isNumber(value)) problems[path] = "numberInvalid";
+  }
+  return problems;
 }
 
 /** What blocks sending, by field path. Empty: the form may be sent. */
@@ -87,11 +108,9 @@ export function formProblems(
   else if (lookupPhone(draft.phone) === null) problems.phone = "phoneInvalid";
   if (blank(draft.street)) problems.address = "required";
   if (draft.jobTypeId === null) problems.jobTypeId = "required";
-  for (const field of jobType?.fields ?? []) {
-    if (field.required && blank(draft.customFields[field.key])) {
-      problems[`customFields.${field.key}`] = "required";
-    }
-  }
+  // Picked, but not in the loaded list (still loading, failed, or deleted since the draft).
+  else if (jobType === undefined) problems.jobTypeId = "jobTypeMissing";
+  Object.assign(problems, customFieldProblems(draft, jobType));
   if (priceCents(draft.price) === undefined) problems.quotedPriceCents = "priceInvalid";
   return problems;
 }
@@ -130,7 +149,8 @@ export function toCreateBody(
   const body: z.input<typeof createJob.body> = {
     id: draft.id,
     businessId: options.businessId,
-    phone: draft.phone,
+    // Sent as E.164, so "(555) 123-4567" and "5551234567" are one customer (F1).
+    phone: lookupPhone(draft.phone) ?? draft.phone,
     customerName: optional(draft.customerName),
     // The API has one address field; the apt or gate note goes after the street.
     address: apt ? `${street} · ${apt}` : street,

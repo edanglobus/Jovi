@@ -2,7 +2,7 @@
 import type { ApiError } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
-import { createFakeDb } from "../../../../platform/db";
+import { createFakeDb, dbRefused } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
@@ -89,5 +89,25 @@ describe("GET /v1/job-types", () => {
     const res = await get("");
     expect(res.status).toBe(400);
     expect(((await res.json()) as ApiError).error.code).toBe("validation_failed");
+  });
+});
+
+describe("GET /v1/job-types with a stale token", () => {
+  it("Given a token that still names the business but the database says no (removed since), when they ask, then the answer is 403 permission_denied", async () => {
+    const db = createFakeDb(() => {
+      throw dbRefused("only a member of the business can list its job types");
+    });
+    const app = createApp({
+      logger: createLogger("fatal"),
+      errorReporter: createFakeErrorReporter(),
+      verifyToken: async () => callers.ann as Caller,
+      db,
+    });
+    const res = await app.request(`/v1/job-types?businessId=${BUSINESS}`, {
+      headers: { authorization: "Bearer ann" },
+    });
+
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as ApiError).error.code).toBe("permission_denied");
   });
 });
