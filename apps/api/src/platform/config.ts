@@ -20,6 +20,8 @@ const configSchema = z.object({
   SUPABASE_URL: optionalEnv(baseUrlSchema),
   // The API's limited role jovi_api (ADR 0014). Not set: calls that need the database answer 503.
   DATABASE_URL: optionalEnv(z.string().regex(/^postgres(ql)?:\/\//, "Must be a postgres:// url")),
+  // Server only: never in a phone or web build. The key allows Places API (New) only (B82).
+  GOOGLE_MAPS_API_KEY: optionalEnv(z.string().min(1)),
 });
 
 export type Config = z.infer<typeof configSchema>;
@@ -41,4 +43,5 @@ export const configSummary = (config: Config) => ({
   docs: docsEnabled(config),
   sms: config.SMS_PROVIDER,
   push: config.PUSH_PROVIDER,
+  maps: Boolean(config.GOOGLE_MAPS_API_KEY),
 });

@@ -39,9 +39,10 @@ is the slowest outside step on the path. Email needs only a provider account and
    sheet, so the owner sends it from their own phone (text or WhatsApp, person to person, no
    10DLC). The one-time token with 7-day expiry stays. How a join is proven without a verified
    phone (today it matches the verified phone, ADR 0010, B36) is settled in the login rework spec
-   (B126) before it is built, and is shown to Edan there because it is a security choice
+   (B130) before it is built, and is shown to Edan there because it is a security choice
 8. **Moved to V1**: customer SMS (B30) and phone code login on hosted Supabase (B31). Web login
-   (B97) becomes email or username + password. B42 (SMS code limits, open PR 127) still merges in
+   (B97, built with a phone code) switches to email or username + password (B134). The invite
+   SMS row (B119) waits for V1. B42 (SMS code limits, open PR 127) still merges in
    V0 with the fake SMS, because password login (B37) reuses its session minter. When SMS comes back, start A2P 10DLC registration at least
    6 weeks before the first text, with privacy policy and terms pages live
 
