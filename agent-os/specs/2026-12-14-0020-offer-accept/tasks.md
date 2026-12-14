@@ -1,6 +1,6 @@
 # Tasks: Offer and accept (B13)
 
-Status: in progress
+Status: done (PR #62)
 Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-14
 
 - [x] 1. Save spec documentation
