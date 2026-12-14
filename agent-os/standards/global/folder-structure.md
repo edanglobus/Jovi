@@ -25,7 +25,7 @@ scripts/                    repo tooling (CI and hook scripts), db/ for the DB t
 - Web (ADR 0016): `apps/web/src/routes/` routes only; `src/features/<feature>/` with `index.ts`,
   `pages/`, `components/`, `hooks/`, `api.ts`; `src/i18n/` for its UI text
 - Shared homes (`constants-and-text.md`): `packages/shared/src/constants/` for constants,
-  `apps/mobile/src/i18n/` for UI text (`en.ts`, later `he.ts`)
+  `apps/mobile/src/i18n/` and `apps/web/src/i18n/` for UI text (`en.ts`, later `he.ts`)
 - Tests sit next to their code as `*.test.ts(x)`. No `__tests__/` folders
 - Every module, integration, feature and package has an `index.ts`. Missing door = CI fails
 - Folder names: kebab-case, singular for a kind of thing (`integrations/sms`), plural for a

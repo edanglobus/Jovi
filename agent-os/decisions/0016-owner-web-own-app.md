@@ -29,7 +29,7 @@ focus and CSS. Billing (Stripe, paywall) must live only on the web because of ap
 - Router: TanStack Router (typed routes, fits TanStack Query). Small and reversible: the scaffold
   spec may change it and record why
 - Config: Vite bakes `import.meta.env` into the build, which breaks "one build, many
-  environments" (ADR 0009). The web reads its public settings at startup from a small
+  environments" (ADR 0009 for the API, `standards/global/config.md` for every app). The web reads its public settings at startup from a small
   `/config.json` served per environment, checked by one zod schema that fails fast. Same
   variable names as everywhere else (`standards/global/config.md`)
 - Hosting: static files. Where (Cloud Run with a tiny static server, or a bucket + CDN) is

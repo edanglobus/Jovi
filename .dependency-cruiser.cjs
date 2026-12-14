@@ -68,7 +68,7 @@ module.exports = {
       from: { path: "^apps/web/" },
       to: {
         path: [
-          "node_modules/(react-native|react-native-web|expo|expo-[^/]+|@expo/[^/]+)/",
+          "node_modules/(react-native[^/]*|@react-native/[^/]+|expo[^/]*|@expo/[^/]+)/",
           "^packages/ui/",
         ],
       },

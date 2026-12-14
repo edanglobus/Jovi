@@ -14,7 +14,8 @@
 
 ## Shared by both apps
 
-- `packages/shared`: API contract and typed client, business rules, constants, design tokens
+- `packages/shared`: API contract and typed client, business rules, constants, design tokens (tokens
+  move there in B96)
 
 ## API
 

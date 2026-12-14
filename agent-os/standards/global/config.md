@@ -11,7 +11,9 @@ following industry practice ([12-factor config](https://12factor.net/config)).
 - **Typed and checked at startup.** One zod schema per app reads env once and fails fast with a
   clear message. API: `apps/api/src/platform/config.ts`. App: `apps/mobile/src/config.ts`, reading
   only `EXPO_PUBLIC_*`. Web: `apps/web/src/config.ts`, reading `/config.json` at startup
-  (Vite would bake env into the build, ADR 0016). Nothing else reads `process.env` (Biome `noProcessEnv` fails anywhere
+  (Vite would bake env into the build, ADR 0016). `config.json` is public, never holds a
+  secret, and uses the same names as the app's `EXPO_PUBLIC_*` values; B95 adds its schema to
+  the drift test. Nothing else reads `process.env` (Biome `noProcessEnv` fails anywhere
   else). Shared pieces (`appEnvs`, `optionalEnv`, `parseEnv`, the app schema) are in `@jovi/shared`.
   Errors name the bad variables, never their values
 - **Safe defaults.** Missing optional values turn a feature off (deny by default), never on.
@@ -27,7 +29,7 @@ following industry practice ([12-factor config](https://12factor.net/config)).
   the same PR
 - **Log the config shape, not values**: at startup log `APP_ENV` and which features are on
   (`configSummary` in the API)
-- **Tests keep the list honest**: `.env.example` names = the two schemas, Terraform stack env
+- **Tests keep the list honest**: `.env.example` names = the app schemas, Terraform stack env
   names are API names, each `envs/*.tfvars` environment is an `APP_ENV` value
 - **Plans are data, not config**: what a plan allows (techs, jobs or texts per month) and what it
   costs live in plan rows, read through one entitlement check in the API (B86), never in

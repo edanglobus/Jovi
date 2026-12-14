@@ -120,7 +120,7 @@ conflict). New rows go at the bottom of this table.
 | B104 | W2 Calendar on web: tech columns, Unassigned, overlap warning                                                                                                                              | Web, F11   | B23, B99           | ready   |                              |
 | B105 | W6 Customers on web: list, customer drawer with history                                                                                                                                    | Web, F8    | B25, B99           | ready   |                              |
 | B106 | W5 Insights on web: monthly analytics and export of the filtered list                                                                                                                      | Web, F9    | B26, B27, B99      | ready   |                              |
-| B107 | Host the owner web on dev: static hosting in Terraform, `/config.json` per environment, deploy promotes the same build (ADR 0009, 0016)                                                    | Web, Infra | B97                | blocked | Cloud dev environment (Edan) |
+| B107 | Host the owner web on dev: static hosting in Terraform, `/config.json` per environment, deploy promotes the same build (ADR 0009, 0016)                                                    | Web, Infra | B95                | blocked | Cloud dev environment (Edan) |
 
 Rules for editing this file:
 
