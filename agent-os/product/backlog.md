@@ -133,6 +133,7 @@ conflict). New rows go at the bottom of this table.
 | B115 | Tech hands back an accepted job before arriving, with a reason: the job goes back to Unassigned and the owner is notified. Key `job.accept` (only the tech who holds it)                                        | F2, Roles  | B13, B21           | ready   |                              |
 | B116 | Tech leaves a business: own membership ends, open jobs go back to Unassigned, balance stays for settlement; the last `business.manage` holder cannot leave. No key (own membership)                             | F18, Roles | B29, B17           | ready   |                              |
 | B117 | Disable a tech closes only that business: end their sessions only when no other active membership is left, so other employers are not signed out; DB still blocks at once (Edan, issue 52)                      | Security   | B29                | ready   |                              |
+| B118 | Web "Stay logged in for 30 days" checkbox, off by default: rotating refresh token, hard 30-day limit, Log out and disable end it on the server (Edan, issue 111)                                                | Web, F18   | B97                | ready   |                              |
 
 Rules for editing this file:
 
