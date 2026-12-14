@@ -141,7 +141,8 @@ only queues the build (`--no-wait`); watch it on expo.dev. GitHub env `dev` hold
 
 Set the app values once per EAS environment (same names as `.env.example`, all public):
 `eas env:create --environment preview --name EXPO_PUBLIC_APP_ENV --value dev --visibility plaintext`,
-then `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and, once the API is
+then `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_EMAIL_LOGIN`
+(`on` or `off`) and, once the API is
 deployed, `EXPO_PUBLIC_API_URL` (https only outside local; the app fails fast otherwise).
 
 What each kind of build needs:
