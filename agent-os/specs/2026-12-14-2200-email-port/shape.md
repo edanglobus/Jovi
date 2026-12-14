@@ -14,15 +14,15 @@ deployed environments included, until B129 sets `EMAIL_PROVIDER=resend`.
 
 ## Files
 
-| File                               | What                                                                    |
-| ---------------------------------- | ----------------------------------------------------------------------- |
-| `integrations/email/port.ts`       | `EmailMessage`, `EmailSendResult`, `EmailSender`, `EmailSendFailed`     |
-| `integrations/email/fake.ts`       | `createFakeEmailSender()`: keeps messages in `sent`, ids `fake-1`...    |
-| `integrations/email/resend.ts`     | `createResendEmailSender({ apiKey, from, fetch })`                      |
-| `integrations/email/index.ts`      | `createEmailSender(config, deps?: { fetch })` picks by `EMAIL_PROVIDER` |
-| `integrations/email/email.test.ts` | fake, adapter (fake fetch) and picker tests                             |
-| `platform/config.ts`               | three vars, resend cross-check, `configSummary.email`                   |
-| `.env.example`                     | three names, safe local values (`fake`, empty, empty)                   |
+| File                               | What                                                                          |
+| ---------------------------------- | ----------------------------------------------------------------------------- |
+| `integrations/email/port.ts`       | `EmailMessage`, `EmailSendResult`, `EmailSender`, `EmailSendFailed`           |
+| `integrations/email/fake.ts`       | `createFakeEmailSender()`: keeps messages in `sent`, ids `fake-1`...          |
+| `integrations/email/resend.ts`     | `createResendEmailSender({ apiKey, from, fetch })`                            |
+| `integrations/email/index.ts`      | `createEmailSender(config, deps?: { fetch })` picks by `EMAIL_PROVIDER`       |
+| `integrations/email/email.test.ts` | fake, adapter (fake fetch) and picker tests                                   |
+| `platform/config.ts`               | three vars, resend cross-check, `configSummary.email`                         |
+| `.env.example`                     | three names, safe local values (`fake`, empty, empty)                         |
 | `infra/terraform/stack`, `envs`    | `EMAIL_PROVIDER`, `EMAIL_FROM` env; `EMAIL_API_KEY` commented in `secret_env` |
 
 Only `resend.ts` and `index.ts` say "Resend" (standards/api/integrations.md).
@@ -40,8 +40,12 @@ interface EmailMessage {
   unsubscribeUrl?: string; // one-click unsubscribe headers (CAN-SPAM; the link itself is B125)
   idempotencyKey?: string; // a retry with the same key sends once
 }
-interface EmailSendResult { providerMessageId: string }
-interface EmailSender { send(message: EmailMessage): Promise<EmailSendResult> }
+interface EmailSendResult {
+  providerMessageId: string;
+}
+interface EmailSender {
+  send(message: EmailMessage): Promise<EmailSendResult>;
+}
 ```
 
 A failed send throws `EmailSendFailed` (an `Error` subclass) with `reason` and `status`:
@@ -69,11 +73,11 @@ may carry personal data), and does not keep the fetch error as `cause`.
 
 ## Config (fail fast, same names everywhere)
 
-| Name             | Schema                                 | Local  | Deployed                      |
-| ---------------- | -------------------------------------- | ------ | ----------------------------- |
-| `EMAIL_PROVIDER` | `fake` or `resend`, default `fake`     | `fake` | Terraform, `fake` until B129  |
-| `EMAIL_API_KEY`  | optional, starts with `re_`            | empty  | Secret Manager (B129)         |
-| `EMAIL_FROM`     | optional, `a@b.c` or `Name <a@b.c>`    | empty  | Terraform env (B129)          |
+| Name             | Schema                              | Local  | Deployed                     |
+| ---------------- | ----------------------------------- | ------ | ---------------------------- |
+| `EMAIL_PROVIDER` | `fake` or `resend`, default `fake`  | `fake` | Terraform, `fake` until B129 |
+| `EMAIL_API_KEY`  | optional, starts with `re_`         | empty  | Secret Manager (B129)        |
+| `EMAIL_FROM`     | optional, `a@b.c` or `Name <a@b.c>` | empty  | Terraform env (B129)         |
 
 With `EMAIL_PROVIDER=resend`, `EMAIL_API_KEY` and `EMAIL_FROM` are required: `loadConfig` throws
 naming the missing ones (never values). The cross-check is a `superRefine` on top of the object
