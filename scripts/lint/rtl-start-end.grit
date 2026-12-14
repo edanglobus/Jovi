@@ -13,5 +13,5 @@ or {
     }
   }
 } where {
-  register_diagnostic(span=$style, message="Left/right breaks right-to-left layouts: use start and end (marginStart, paddingEnd, start, textAlign: \"auto\").")
+  register_diagnostic(span=$style, message="Left/right breaks right-to-left layouts: use start and end (marginStart, paddingEnd, borderTopStartRadius, start, textAlign: \"auto\").")
 }
