@@ -7,8 +7,11 @@ export interface KeyValueStore {
   deleteItemAsync(key: string): Promise<void>;
 }
 
-/** Below secure-store's 2048-byte limit, with room for multi-byte characters' encoding. */
-export const CHUNK_SIZE = 1800;
+/**
+ * Code points per key. The 2048 limit is in bytes and a UTF-8 character takes up to 4 (a name in
+ * the session's user data), so 500 characters always fit.
+ */
+export const CHUNK_SIZE = 500;
 
 const countKey = (key: string) => `${key}.count`;
 const chunkKey = (key: string, index: number) => `${key}.${index}`;
@@ -41,9 +44,11 @@ export function createChunkedStorage(store: KeyValueStore) {
     },
     async setItem(key: string, value: string): Promise<void> {
       await removeItem(key);
-      const total = Math.max(1, Math.ceil(value.length / CHUNK_SIZE));
+      // Split by code point, never inside a surrogate pair (a lone half would not survive the store).
+      const points = Array.from(value);
+      const total = Math.max(1, Math.ceil(points.length / CHUNK_SIZE));
       for (let index = 0; index < total; index += 1) {
-        const part = value.slice(index * CHUNK_SIZE, (index + 1) * CHUNK_SIZE);
+        const part = points.slice(index * CHUNK_SIZE, (index + 1) * CHUNK_SIZE).join("");
         await store.setItemAsync(chunkKey(key, index), part);
       }
       // The count goes last, so a crash mid-save reads as "no session", never half of one.

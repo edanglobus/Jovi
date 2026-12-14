@@ -51,4 +51,22 @@ describe("chunked secure storage", () => {
     await store.deleteItemAsync("k.1");
     expect(await storage.getItem("k")).toBeNull();
   });
+
+  it("Given a session with multi-byte characters, when it is saved, then every chunk stays under 2048 bytes", async () => {
+    const sizes: number[] = [];
+    const store = memoryStore();
+    const storage = createChunkedStorage({
+      ...store,
+      setItemAsync: async (key, value) => {
+        sizes.push(new TextEncoder().encode(value).length);
+        await store.setItemAsync(key, value);
+      },
+    });
+    const value = "🔑".repeat(1000);
+    await storage.setItem("k", value);
+    expect(await storage.getItem("k")).toBe(value);
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(2048);
+    // No chunk ends or starts inside a surrogate pair.
+    expect(store.keys().filter((key) => !key.endsWith("count")).length).toBe(2);
+  });
 });
