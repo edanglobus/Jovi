@@ -50,7 +50,11 @@ the business (a tech) sees only their own jobs. Design: `design/mobile/owner-com
 - **Tech tiles**: same tiles as the owner design; "Business profit" becomes "My earnings"
 - **Where it opens**: Money > This month (reference `design.md`: "Insights = Money > This month")
   as the stack screen `app/insights.tsx`. The link on the Money tab lives in `app/(tabs)/money.tsx`
-  and the money feature, outside this item's Touches: a one-line follow-up for the Money owner
+  and the money feature, outside this item's Touches: a one-line follow-up for the Money owner.
+  Until that follow-up lands the screen has no entry point in the app (only its route)
+- **Month list after midnight**: the picker's months start at the business's current month from
+  the first answer. A screen left open as a new month starts keeps the old list (the new month is
+  missing) until it opens again. Accepted for the pilot
 - **Empty**: no job closed in the month: "No closed jobs in this period" with Change date range (opens the month picker)
 
 ## Out of scope
@@ -60,3 +64,5 @@ the business (a tech) sees only their own jobs. Design: `design/mobile/owner-com
 - New Google reviews (no reviews data yet), tap a number to open the filtered list (F10, B24)
 - Ask Jovi (V1, LLM), export (B27), owner web (B106), tech goal ring and best days
 - `monthly_stats` table and `JobClosed` listener (see decision above)
+- Tech "My month" line "balance with the business" (F9): the balance lives on the Money tab
+  (B17, B19), so This month does not repeat it
