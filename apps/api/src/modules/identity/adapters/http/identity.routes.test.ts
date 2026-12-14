@@ -15,7 +15,12 @@ const body = {
   tradePack: "locksmith",
 };
 
-type Outcome = "created" | "id_taken" | "phone_not_verified" | "unknown_time_zone";
+type Outcome =
+  | "created"
+  | "id_taken"
+  | "phone_not_verified"
+  | "unknown_time_zone"
+  | "business_limit_reached";
 
 /** A database that keeps the first business it is given, like identity.create_business. */
 function setup(outcome: Outcome = "created") {
@@ -119,6 +124,14 @@ describe("POST /v1/businesses", () => {
     const response = await setup("phone_not_verified").post(body);
     expect(response.status).toBe(409);
     expect(((await response.json()) as ApiError).error.code).toBe("phone_not_verified");
+  });
+
+  it("given a person who owns the most businesses, when the business is posted, then the answer is 409 business_limit_reached and no pack is loaded", async () => {
+    const { post, db } = setup("business_limit_reached");
+    const response = await post(body);
+    expect(response.status).toBe(409);
+    expect(((await response.json()) as ApiError).error.code).toBe("business_limit_reached");
+    expect(db.calls.some((call) => !call.text.includes("create_business"))).toBe(false);
   });
 
   it("given the same body sent twice, when the second answer comes, then it is the same business", async () => {

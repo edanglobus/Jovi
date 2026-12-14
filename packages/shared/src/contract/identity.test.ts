@@ -31,6 +31,12 @@ describe("createBusiness contract", () => {
       false,
     );
   });
+
+  it("given the contract, when its errors are read, then a person over the business cap gets 409 business_limit_reached", () => {
+    expect(createBusiness.errors).toContainEqual(
+      expect.objectContaining({ status: 409, code: "business_limit_reached" }),
+    );
+  });
 });
 
 describe("invite contracts", () => {

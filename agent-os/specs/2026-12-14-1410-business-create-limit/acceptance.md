@@ -27,3 +27,6 @@ Database lines become pgTAP in `supabase/tests/owner_onboarding.sql`; API lines 
 
 - A rate limit per IP or per minute (the cap bounds the total; a shared limiter comes with B42)
 - Plan based limits (B86, plans as data): the cap is an abuse guard, not a plan limit
+- Deleted businesses don't count, so a future "delete business" feature must limit delete and
+  create again too (security review note)
+- A test of two creates at once (needs two connections, B49)

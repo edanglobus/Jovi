@@ -10,7 +10,9 @@ export interface NewBusinessRow {
 
 export type CreateBusinessOutcome =
   | { outcome: "created" | "existing"; business: Business }
-  | { outcome: "id_taken" | "phone_not_verified" | "unknown_time_zone" };
+  | {
+      outcome: "id_taken" | "phone_not_verified" | "unknown_time_zone" | "business_limit_reached";
+    };
 
 export interface BusinessesRepo {
   /** Creates the business owned by the caller, or answers the one they already made. */

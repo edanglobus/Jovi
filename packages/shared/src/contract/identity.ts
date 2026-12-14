@@ -55,6 +55,11 @@ export const createBusiness = defineRoute({
     },
     { status: 409, code: "business_id_taken", when: "Another person's business has this id" },
     { status: 409, code: "phone_not_verified", when: "The caller has no verified login phone" },
+    {
+      status: 409,
+      code: "business_limit_reached",
+      when: "The caller already owns 5 live businesses (a retry of a saved id still answers existing)",
+    },
   ],
 });
 

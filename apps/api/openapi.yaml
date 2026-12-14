@@ -206,10 +206,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "409":
-          description: |-
+          description: >-
             business_id_taken: Another person's business has this id
 
+
             phone_not_verified: The caller has no verified login phone
+
+
+            business_limit_reached: The caller already owns 5 live businesses (a retry of a saved id
+            still answers existing)
           content:
             application/json:
               schema:
