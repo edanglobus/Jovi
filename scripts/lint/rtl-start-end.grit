@@ -4,7 +4,7 @@ language js
 
 or {
   JsPropertyObjectMember(name=$key) as $style where {
-    $key <: r"^(?:margin|padding|border)(?:Left|Right)\w*$|^(?:left|right)$"
+    $key <: r"^(?:margin|padding|border)(?:Left|Right)\w*$|^border(?:Top|Bottom)(?:Left|Right)Radius$|^(?:left|right)$"
   },
   `textAlign: $value` as $style where {
     $value <: or {
