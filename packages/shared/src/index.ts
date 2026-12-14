@@ -10,8 +10,15 @@ export {
   optionalEnv,
   parseAppConfig,
   parseEnv,
+  passwordLogin,
 } from "./config/app-config";
-export { DEFAULT_TECH_PERCENT, INVITE_DAYS, MAX_CLOSE_CENTS } from "./constants/limits";
+export {
+  DEFAULT_TECH_PERCENT,
+  INVITE_DAYS,
+  MAX_CLOSE_CENTS,
+  SMS_CODE_LENGTH,
+  SMS_RESEND_SECONDS,
+} from "./constants/limits";
 export {
   type AppLocale,
   appLocaleSchema,
@@ -20,6 +27,15 @@ export {
   type TextDirection,
   textDirection,
 } from "./constants/locales";
+export {
+  type ApiClient,
+  type ApiClientOptions,
+  type ApiRequest,
+  type ApiResponse,
+  type ApiResult,
+  type CallInput,
+  createApiClient,
+} from "./contract/client";
 export { type Customer, customerSchema, lookupCustomer } from "./contract/customers";
 export {
   acceptOffer,

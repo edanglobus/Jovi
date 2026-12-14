@@ -5,7 +5,7 @@ only; the others are B11, B43, B42, B39, B37, B44 and B38
 Spec approved by: Edan on 2026-12-13 (issue #26, project thread)
 
 - [x] 1. Save spec documentation and screen mockups (`design/app/00-login`, now replaced by the Figma sync in `design/mobile/onboarding-and-login`; `design/brand`)
-- [ ] 2. B11: screens Welcome (phone only), Phone number and SMS code in apps/mobile from `@jovi/ui`, TDD,
+- [x] 2. B11 (PR #76, spec `2026-12-14-1120-app-shell`): screens Welcome (phone only), Phone number and SMS code in apps/mobile from `@jovi/ui`, TDD,
       against Supabase phone OTP through the app's auth client with a fake in tests. No new API
       route in B11; B43 decides any API auth route. Fake SMS only: no real SMS until B42 and
       B43 are done (B31)

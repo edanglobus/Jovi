@@ -28,17 +28,34 @@ export function parseEnv<T extends z.ZodType>(
 }
 
 // The app ships these inside its bundle, so none of them may be a secret (only EXPO_PUBLIC_*).
-const appConfigSchema = z.object({
-  EXPO_PUBLIC_APP_ENV: appEnvSchema,
-  // Not set: the app can't reach the API and says so (deny by default).
-  EXPO_PUBLIC_API_URL: optionalEnv(baseUrlSchema),
-  EXPO_PUBLIC_SUPABASE_URL: optionalEnv(baseUrlSchema),
-  // Public by design (RLS protects data); still per environment.
-  EXPO_PUBLIC_SUPABASE_ANON_KEY: optionalEnv(z.string()),
-});
+const appConfigSchema = z
+  .object({
+    EXPO_PUBLIC_APP_ENV: appEnvSchema,
+    // Not set: the app can't reach the API and says so (deny by default).
+    EXPO_PUBLIC_API_URL: optionalEnv(baseUrlSchema),
+    EXPO_PUBLIC_SUPABASE_URL: optionalEnv(baseUrlSchema),
+    // Public by design (RLS protects data); still per environment.
+    EXPO_PUBLIC_SUPABASE_ANON_KEY: optionalEnv(z.string()),
+    // `passwordLogin`: shows "Use email or username" on Welcome. Off until B44; the API decides.
+    EXPO_PUBLIC_EMAIL_LOGIN: optionalEnv(z.enum(["on", "off"])),
+  })
+  // Sign-in codes and tokens go to these urls: only a local build may use plain http.
+  .superRefine((config, ctx) => {
+    if (config.EXPO_PUBLIC_APP_ENV === "local") return;
+    for (const key of ["EXPO_PUBLIC_API_URL", "EXPO_PUBLIC_SUPABASE_URL"] as const) {
+      const url = config[key];
+      if (url && !url.startsWith("https://")) {
+        ctx.addIssue({ code: "custom", path: [key], message: "Must be https outside local" });
+      }
+    }
+  });
 
 export type AppConfig = z.infer<typeof appConfigSchema>;
 export const appConfigKeys = Object.keys(appConfigSchema.shape) as (keyof AppConfig)[];
 
 export const parseAppConfig = (env: Record<string, string | undefined>): AppConfig =>
   parseEnv(appConfigSchema, env, "App");
+
+/** Welcome shows the email or username way in. Only hides a button: the API decides (B44). */
+export const passwordLogin = (config: AppConfig): boolean =>
+  config.EXPO_PUBLIC_EMAIL_LOGIN === "on";
