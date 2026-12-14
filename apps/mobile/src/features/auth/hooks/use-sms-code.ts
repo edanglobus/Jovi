@@ -43,10 +43,11 @@ export function useSmsCode(phone: PhoneE164, firstSentAt: Date) {
   async function change(typed: string) {
     if (verifying) return;
     setError(null);
-    // The boxes go read-only while a full code is checked.
-    setVerifying(codeDigits(typed).complete);
+    // Show the digits at once; the boxes go read-only while a full code is checked.
+    const shown = codeDigits(typed);
+    setDigits(shown.digits);
+    setVerifying(shown.complete);
     const next = await typeCode(authClient, phone, typed);
-    setDigits(next.digits);
     setVerifying(false);
     if (next.result) show(next.result);
   }

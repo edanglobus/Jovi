@@ -1,6 +1,6 @@
 import type { PhoneE164 } from "@jovi/shared";
 import { createApiClient, getHealth } from "@jovi/shared";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createFakeAuthClient } from "./auth-client.fake";
 import { createSessionStore, screenFor } from "./session";
 
@@ -63,8 +63,7 @@ describe("session", () => {
       newId: () => crypto.randomUUID(),
     });
     await client.call(getHealth, {});
-    await Promise.resolve();
-    expect(screenFor(store.state())).toBe("welcome");
+    await vi.waitFor(() => expect(screenFor(store.state())).toBe("welcome"));
   });
 
   it("Given a 401 for an older token, when the person has signed in again, then the new session stays", async () => {
