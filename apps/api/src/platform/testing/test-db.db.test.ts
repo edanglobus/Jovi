@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-14-2030-db-api-tests (acceptance "Harness", login role's rights).
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import postgres from "postgres";
@@ -18,30 +18,102 @@ function readMigrations() {
     .map((file) => ({ file, text: readFileSync(join(migrationsDir, file), "utf8") }));
 }
 
-const tablesCreated = (text: string) =>
-  [...text.matchAll(/create table (?:if not exists )?([a-z_]+\.[a-z_]+)/gi)].map(
-    (m) => m[1] as string,
-  );
-const tablesDropped = (text: string) =>
-  [...text.matchAll(/drop table (?:if exists )?([a-z_]+\.[a-z_]+)/gi)].map((m) => m[1] as string);
-// Creates and drops in file order; a dropped function has no body (null) until made again.
-const functionBodies = (text: string) =>
-  [
-    ...text.matchAll(
-      /create (?:or replace )?function\s+([a-z_]+\.[a-z_]+)\s*\([\s\S]*?\bas\s+(\$[a-z_]*\$)([\s\S]*?)\2|drop function (?:if exists )?([a-z_]+\.[a-z_]+)/gi,
-    ),
-  ].map((m) =>
-    m[4] ? { name: m[4] as string, body: null } : { name: m[1] as string, body: m[3] as string },
+/** Table names in file order: `{ name, dropped }`. */
+const tableChanges = (text: string) =>
+  [...text.matchAll(/(create|drop) table (?:if (?:not )?exists )?([a-z_]+\.[a-z_]+)/gi)].map(
+    (m) => ({ name: (m[2] as string).toLowerCase(), dropped: m[1]?.toLowerCase() === "drop" }),
   );
 
-/** Each function's body after the last migration; dropped ones are left out. */
-function lastFunctionBodies(migrations: { text: string }[]) {
-  const lastBody = new Map<string, string>();
-  for (const m of migrations)
-    for (const f of functionBodies(m.text))
-      if (f.body === null) lastBody.delete(f.name);
-      else lastBody.set(f.name, f.body);
-  return lastBody;
+/** Splits on commas outside parentheses, so `numeric(10, 2)` stays whole. */
+function splitParams(params: string) {
+  const parts: string[] = [];
+  let depth = 0;
+  let part = "";
+  for (const char of params) {
+    if (char === "(") depth++;
+    if (char === ")") depth--;
+    if (char === "," && depth === 0) {
+      parts.push(part);
+      part = "";
+    } else part += char;
+  }
+  return [...parts, part];
+}
+
+/** `in name type default x` to `type`; out params are not part of a signature (null). */
+function paramType(param: string) {
+  const words = param
+    .replace(/\s+(default\b|=)[\s\S]*$/i, "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  const mode = words[0]?.toLowerCase();
+  if (mode === "out") return null;
+  if (mode === "in" || mode === "inout" || mode === "variadic") words.shift();
+  if (words.length > 1) words.shift();
+  return words.length > 0 ? words.join(" ").toLowerCase() : null;
+}
+
+/** Param list to the argument types to_regprocedure wants. */
+const argTypes = (params: string) =>
+  splitParams(params)
+    .map(paramType)
+    .filter((type) => type !== null)
+    .join(", ");
+
+// Creates and drops in file order. A drop with no argument list drops every overload.
+const functionChanges = (text: string) =>
+  [
+    ...text.matchAll(
+      /create (?:or replace )?function\s+([a-z_]+\.[a-z_]+)\s*\(([^;]*?)\)\s*returns\b[\s\S]*?\bas\s+(\$[a-z_]*\$)([\s\S]*?)\3|drop function (?:if exists )?([a-z_]+\.[a-z_]+)\s*(?:\(([^;]*?)\))?/gi,
+    ),
+  ].map((m) =>
+    m[5]
+      ? {
+          name: (m[5] as string).toLowerCase(),
+          signature:
+            m[6] === undefined ? null : `${(m[5] as string).toLowerCase()}(${argTypes(m[6])})`,
+          body: null,
+        }
+      : {
+          name: (m[1] as string).toLowerCase(),
+          signature: `${(m[1] as string).toLowerCase()}(${argTypes(m[2] as string)})`,
+          body: m[4] as string,
+        },
+  );
+
+/** What the migrations leave: live tables and function bodies by signature, and what is gone. */
+function finalState(migrations: { text: string }[]) {
+  const tables = new Set<string>();
+  const droppedTables = new Set<string>();
+  const bodies = new Map<string, string>();
+  const droppedFunctions = new Set<string>();
+  for (const m of migrations) {
+    for (const t of tableChanges(m.text)) {
+      if (t.dropped) {
+        tables.delete(t.name);
+        droppedTables.add(t.name);
+      } else {
+        tables.add(t.name);
+        droppedTables.delete(t.name);
+      }
+    }
+    for (const f of functionChanges(m.text)) {
+      if (f.body !== null) {
+        bodies.set(f.signature as string, f.body);
+        droppedFunctions.delete(f.signature as string);
+        continue;
+      }
+      const gone = f.signature
+        ? [f.signature]
+        : [...bodies.keys()].filter((key) => key.startsWith(`${f.name}(`));
+      for (const key of gone) {
+        bodies.delete(key);
+        droppedFunctions.add(key);
+      }
+    }
+  }
+  return { tables, droppedTables, bodies, droppedFunctions };
 }
 
 // Sees the whole cluster (pg_database, pg_roles) while other test databases come and go.
@@ -55,6 +127,18 @@ afterAll(async () => {
   await watcher?.stop();
 });
 
+const regclass = async (name: string) =>
+  Boolean((await watcher.admin`select to_regclass(${name}) is not null as found`)[0]?.found);
+const prosrc = async (signature: string) =>
+  (await watcher.admin`select prosrc from pg_proc where oid = to_regprocedure(${signature})`)[0]
+    ?.prosrc as string | undefined;
+
+async function filterAsync<T>(items: T[], keep: (item: T) => Promise<boolean>) {
+  const kept: T[] = [];
+  for (const item of items) if (await keep(item)) kept.push(item);
+  return kept;
+}
+
 const databaseExists = async (name: string) =>
   (await watcher.admin`select 1 from pg_database where datname = ${name}`).length > 0;
 const roleExists = async (name: string) =>
@@ -62,28 +146,26 @@ const roleExists = async (name: string) =>
 
 describe("startTestDb", () => {
   it("given a test database is started, when it is ready, then every migration in supabase/migrations is applied in file order", async () => {
-    const migrations = readMigrations();
-    const dropped = new Set(migrations.flatMap((m) => tablesDropped(m.text)));
-    const tables = migrations.flatMap((m) => tablesCreated(m.text)).filter((t) => !dropped.has(t));
-    const lastBody = lastFunctionBodies(migrations);
+    const { tables, droppedTables, bodies, droppedFunctions } = finalState(readMigrations());
 
-    const missing: string[] = [];
-    for (const table of tables) {
-      const [row] = await watcher.admin`select to_regclass(${table}) is not null as found`;
-      if (!row?.found) missing.push(table);
-    }
-    const stale: string[] = [];
-    for (const [name, body] of lastBody) {
-      const [schema, fn] = name.split(".");
-      const rows = await watcher.admin`
-        select p.prosrc from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-         where n.nspname = ${schema as string} and p.proname = ${fn as string}`;
-      if (!rows.some((r) => r.prosrc === body)) stale.push(name);
-    }
+    const missing = await filterAsync([...tables], async (t) => !(await regclass(t)));
+    const stale = await filterAsync(
+      [...bodies],
+      async ([signature, body]) => (await prosrc(signature)) !== body,
+    );
+    const stillThere = [
+      ...(await filterAsync([...droppedTables], regclass)),
+      ...(await filterAsync(
+        [...droppedFunctions],
+        async (signature) => (await prosrc(signature)) !== undefined,
+      )),
+    ];
 
-    expect(tables.length).toBeGreaterThan(0);
+    expect(tables.size).toBeGreaterThan(0);
+    expect(bodies.size).toBeGreaterThan(0);
     expect(missing).toEqual([]);
-    expect(stale).toEqual([]);
+    expect(stale.map(([signature]) => signature)).toEqual([]);
+    expect(stillThere).toEqual([]);
   });
 
   it("given two test databases started at once, when each adds a user, then neither sees the other's user", async () => {
@@ -123,10 +205,38 @@ describe("startTestDb", () => {
 
   it("given a test fails, when the file ends, then its database and login role are still dropped", async () => {
     const dir = mkdtempSync(join(tmpdir(), "jovi-test-db-"));
-    const out = join(dir, "names.json");
-    writeFileSync(
-      join(dir, "fails.db.test.ts"),
-      `import { writeFileSync } from "node:fs";
+    try {
+      await failingRunIsCleanedUp(dir);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    "postgres://postgres@db.example.com:5432/postgres",
+    "postgres://postgres@10.0.0.5/postgres",
+    "postgres:///postgres?host=db.example.com",
+    "postgres://postgres@localhost,db.example.com/postgres",
+  ])(
+    "given TEST_DATABASE_URL %s, when a test database starts, then it refuses the remote host before connecting",
+    async (url) => {
+      const saved = process.env.TEST_DATABASE_URL;
+      process.env.TEST_DATABASE_URL = url;
+      try {
+        await expect(startTestDb()).rejects.toThrow(/only a local database/);
+      } finally {
+        process.env.TEST_DATABASE_URL = saved;
+      }
+    },
+  );
+});
+
+/** Runs a test file that fails on purpose and checks its database and role are dropped. */
+async function failingRunIsCleanedUp(dir: string) {
+  const out = join(dir, "names.json");
+  writeFileSync(
+    join(dir, "fails.db.test.ts"),
+    `import { writeFileSync } from "node:fs";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { startTestDb } from ${JSON.stringify(join(__dirname, "index.ts"))};
 let db: Awaited<ReturnType<typeof startTestDb>>;
@@ -137,20 +247,19 @@ beforeAll(async () => {
 afterAll(async () => { await db?.stop(); });
 it("fails on purpose", () => { expect(1).toBe(2); });
 `,
-    );
+  );
 
-    const run = spawnSync(join(apiDir, "node_modules/.bin/vitest"), ["run", "--root", dir], {
-      cwd: apiDir,
-      encoding: "utf8",
-      timeout: 120_000,
-    });
-    const names = JSON.parse(readFileSync(out, "utf8")) as { name: string; loginRole: string };
-
-    expect(run.status).not.toBe(0);
-    expect(await databaseExists(names.name)).toBe(false);
-    expect(await roleExists(names.loginRole)).toBe(false);
+  const run = spawnSync(join(apiDir, "node_modules/.bin/vitest"), ["run", "--root", dir], {
+    cwd: apiDir,
+    encoding: "utf8",
+    timeout: 120_000,
   });
-});
+  const names = JSON.parse(readFileSync(out, "utf8")) as { name: string; loginRole: string };
+
+  expect(run.status).not.toBe(0);
+  expect(await databaseExists(names.name)).toBe(false);
+  expect(await roleExists(names.loginRole)).toBe(false);
+}
 
 describe("the login role", () => {
   it("given the login role, when its attributes are read, then it can log in, is not superuser, cannot create roles or databases, does not bypass RLS, does not inherit, and is a member of jovi_api only", async () => {
