@@ -13,7 +13,8 @@ live in Stripe config (spec F13).
 | Pro (from V1.0) | $49 + $15 per active tech / month | adds job transfer between businesses |
 
 - Active tech = a tech with at least one job that month. Techs never pay.
-- Annual = 2 months free. 500 SMS a month included, then $0.02 each.
+- Annual = 2 months free. 500 SMS a month included, then $0.02 each (from V1;
+  V0 customer messages are email, free at pilot volume, ADR 0020).
 - The pilot business is free.
 
 ## Paywall

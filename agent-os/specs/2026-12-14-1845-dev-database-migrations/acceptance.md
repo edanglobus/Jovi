@@ -20,7 +20,15 @@ Each line becomes one test with the same words.
 ## Workflow (`scripts/db-smoke.test.mjs`)
 
 - [x] Given db-migrate.yml, when it is read, then it runs on push to develop and by hand from develop only, in the GitHub environment, one run per environment at a time
+- [x] Given GOOGLE_MAPS_API_KEY set, when the smoke check runs, then the maps key check is ok and never shows the key; not set, it warns and still passes (ADR 0019)
+- [x] Given db-migrate.yml, when it is read, then the smoke check gets GOOGLE_MAPS_API_KEY from secrets
 - [x] Given db-migrate.yml, when it is read, then the Supabase CLI is pinned and the push uses --remote with DATABASE_URL from secrets, never echoed
+
+## API config (`apps/api/src/platform/config.test.ts`, ADR 0019)
+
+- [x] Given GOOGLE_MAPS_API_KEY, when the config loads, then it is kept; empty means not set
+- [x] Given a loaded config, when its summary is logged, then it shows only `maps: true/false`, never the key
+- [x] Given the app config, when its names are read, then no Maps key ships in the phone or web build
 
 ## App config (`packages/shared`)
 

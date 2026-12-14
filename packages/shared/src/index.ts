@@ -1,6 +1,29 @@
 // Public API of @jovi/shared. Import from "@jovi/shared" only, never from deep paths.
 
 export {
+  type AuthClient,
+  type AuthSession,
+  businessesFromToken,
+  canUseOwnerWeb,
+  codeDigits,
+  createSessionStore,
+  formatUsPhone,
+  type RequestCodeResult,
+  requestCode,
+  resendText,
+  type SessionState,
+  type SessionStore,
+  type SubmitCodeResult,
+  secondsUntilResend,
+  submitCode,
+  type TypeCodeResult,
+  toUsPhone,
+  typeCode,
+  unconfiguredAuthClient,
+  type WelcomeWay,
+  welcomeWays,
+} from "./auth";
+export {
   type AppConfig,
   type AppEnv,
   appConfigKeys,
@@ -15,6 +38,8 @@ export {
 export {
   DEFAULT_TECH_PERCENT,
   INVITE_DAYS,
+  JOB_REMINDER_MINUTES,
+  MAX_CALENDAR_DAYS,
   MAX_CLOSE_CENTS,
   OFFER_ALERT_MINUTES,
   SMS_CODE_LENGTH,
@@ -29,6 +54,15 @@ export {
   textDirection,
 } from "./constants/locales";
 export {
+  analyticsRoutes,
+  getMonthInsights,
+  type MonthInsights,
+  type MonthNumbers,
+  monthNumbersSchema,
+  monthSchema,
+  monthScopes,
+} from "./contract/analytics";
+export {
   type ApiClient,
   type ApiClientOptions,
   type ApiRequest,
@@ -39,6 +73,8 @@ export {
 } from "./contract/client";
 export {
   type Customer,
+  type CustomerLookup,
+  customerLookupSchema,
   customerSchema,
   type JobContact,
   jobContactSchema,
@@ -75,8 +111,11 @@ export {
   type Board,
   type BoardJob,
   boardJobSchema,
+  type Calendar,
+  type CalendarJob,
   type CloseResult,
   type CustomFields,
+  calendarJobSchema,
   cancelJob,
   closeJob,
   closeResults,
@@ -87,6 +126,7 @@ export {
   customFieldValueSchema,
   defaultPaidTo,
   getBoard,
+  getCalendar,
   getJobWork,
   type Job,
   type JobClose,
@@ -183,6 +223,7 @@ export {
   readBusinessesClaim,
 } from "./permissions";
 export { type PhoneE164, type PhoneError, phoneSchema, toE164 } from "./phone";
+export { colors, radius, space, type TextStyle, textStyles, typography } from "./tokens";
 export {
   type FieldDefinition,
   fieldDefinitionSchema,

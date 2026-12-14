@@ -10,6 +10,7 @@ const secrets = {
   SUPABASE_PUBLISHABLE_KEY: "sb_publishable_pubvalue123",
   SUPABASE_SECRET_KEY: "sb_secret_secretvalue456",
   SUPABASE_ACCESS_TOKEN: "sbp_tokenvalue789",
+  GOOGLE_MAPS_API_KEY: "AIzaFakeMapsKeyValue000",
 };
 
 const files = {
@@ -93,6 +94,7 @@ describe("db smoke check", () => {
       "jwks",
       "secret key",
       "token hook",
+      "maps key",
     ]) {
       assert.match(out, new RegExp(`^ok ${name}`, "m"), name);
     }
@@ -136,6 +138,17 @@ describe("db smoke check", () => {
     });
     assert.equal(ok, true);
     assert.match(out, /^warn token hook: .*403/m);
+  });
+
+  it("Given GOOGLE_MAPS_API_KEY set, when the smoke check runs, then the maps key check is ok and never shows the key; not set, it warns and still passes", async () => {
+    const set = await smoke();
+    assert.match(set.out, /^ok maps key$/m);
+    const { GOOGLE_MAPS_API_KEY: _, ...noKey } = secrets;
+    const unset = await smoke({}, noKey);
+    assert.equal(unset.ok, true);
+    assert.match(unset.out, /^warn maps key: GOOGLE_MAPS_API_KEY not set/m);
+    const failing = await smoke({ throwSql: true });
+    assert.equal(failing.out.includes(secrets.GOOGLE_MAPS_API_KEY), false);
   });
 
   it("Given any check fails or throws, when the output is read, then no env value (url, password, key, token) appears in it", async () => {
@@ -204,6 +217,11 @@ describe("db-migrate workflow", () => {
     assert.match(workflow, /cancel-in-progress: false/);
   });
 
+  it("Given db-migrate.yml, when it is read, then the smoke check gets GOOGLE_MAPS_API_KEY from secrets", () => {
+    const smokeStep = workflow.slice(workflow.indexOf("- name: Smoke check"));
+    assert.match(smokeStep, /GOOGLE_MAPS_API_KEY: \$\{\{ secrets\.GOOGLE_MAPS_API_KEY \}\}/);
+  });
+
   it("Given db-migrate.yml, when it is read, then the Supabase CLI is pinned and the push uses --remote with DATABASE_URL from secrets, never echoed", () => {
     assert.match(workflow, /DATABASE_URL: \$\{\{ secrets\.DATABASE_URL \}\}/);
     assert.match(workflow, /::add-mask::/);
@@ -213,7 +231,7 @@ describe("db-migrate workflow", () => {
     );
     assert.doesNotMatch(
       workflow,
-      /echo[^\n]*\$(DATABASE_URL|SUPABASE_SECRET_KEY|SUPABASE_ACCESS_TOKEN)/,
+      /echo[^\n]*\$(DATABASE_URL|SUPABASE_SECRET_KEY|SUPABASE_ACCESS_TOKEN|GOOGLE_MAPS_API_KEY)/,
     );
     assert.doesNotMatch(workflow, /^\s*set -[a-z]*x/m);
   });

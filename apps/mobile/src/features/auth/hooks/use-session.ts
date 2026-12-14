@@ -1,8 +1,7 @@
-import type { BusinessActions } from "@jovi/shared";
+import { type BusinessActions, businessesFromToken } from "@jovi/shared";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { sessionStore } from "../app-auth";
-import { businessesFromToken } from "../claims";
-import { screenFor } from "../session";
+import { screenFor } from "../shell-screen";
 
 let started = false;
 

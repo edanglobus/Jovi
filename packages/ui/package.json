@@ -12,6 +12,9 @@
     "build-storybook": "storybook build --quiet",
     "test:visual": "playwright test --trace off"
   },
+  "dependencies": {
+    "@jovi/shared": "workspace:*"
+  },
   "devDependencies": {
     "@fontsource/geist-sans": "5.3.1",
     "@playwright/test": "1.66.0",

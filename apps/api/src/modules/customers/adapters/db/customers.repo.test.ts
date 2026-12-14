@@ -26,6 +26,7 @@ describe("customers repo", () => {
           name: "Carla",
           last_address: "9 Oak Ave, Austin",
           job_count: 2,
+          last_job_amount_cents: 18000,
         },
       },
     ]);
@@ -36,6 +37,7 @@ describe("customers repo", () => {
       name: "Carla",
       pastJobCount: 2,
       lastAddress: "9 Oak Ave, Austin",
+      lastJobAmountCents: 18000,
     });
     expect(db.calls).toEqual([
       {
@@ -44,6 +46,27 @@ describe("customers repo", () => {
         params: [BUSINESS, "+15551234567"],
       },
     ]);
+  });
+
+  it("given a saved phone whose customer has no done job, when it is looked up, then lastJobAmountCents is null", async () => {
+    const db = createFakeDb(() => [
+      {
+        answer: {
+          outcome: "found",
+          id: CARLA,
+          business_id: BUSINESS,
+          phone: "+15551234567",
+          name: "Carla",
+          last_address: null,
+          job_count: 2,
+          last_job_amount_cents: null,
+        },
+      },
+    ]);
+
+    const customer = await createCustomersRepo(db).findByPhone(OLIVE, BUSINESS, CARLA_PHONE);
+
+    expect(customer).toHaveProperty("lastJobAmountCents", null);
   });
 
   it("given no customer for the phone, when it is looked up, then the answer is null", async () => {

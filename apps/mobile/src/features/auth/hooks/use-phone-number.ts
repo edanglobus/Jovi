@@ -1,8 +1,8 @@
+import { requestCode } from "@jovi/shared";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { t } from "../../../i18n";
 import { authClient } from "../app-auth";
-import { requestCode } from "../login";
 
 /** Phone number screen: typed number, inline error, sending. Opens the code screen on success. */
 export function usePhoneNumber() {

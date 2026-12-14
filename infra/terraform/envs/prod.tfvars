@@ -12,8 +12,9 @@ api = {
   sms_provider  = "fake" # "twilio" once the adapter and its secret exist
   # Uncomment each line after its secret has a value (infra/README.md, step 4).
   # secret_env = {
-  #   DATABASE_URL = "database-url"
-  #   SENTRY_DSN   = "sentry-dsn"
+  #   DATABASE_URL        = "database-url"
+  #   SENTRY_DSN          = "sentry-dsn"
+  #   GOOGLE_MAPS_API_KEY = "google-maps-api-key"
   # }
 }
 

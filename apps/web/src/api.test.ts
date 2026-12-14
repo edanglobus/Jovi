@@ -1,0 +1,164 @@
+import { closeSettlement, getHealth, type PhoneE164 } from "@jovi/shared";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { CODE, CONFIGURED, loadPage, OWNER, stubBrowser, tokenWith } from "../test/auth.fake";
+
+const API_URL = "https://api.example.com";
+const UUID = "0193b0a0-0000-7000-8000-0000000000c3";
+const BUSINESS_ID = "0193b0a0-0000-7000-8000-0000000000a1";
+const TECH_ID = "0193b0a0-0000-7000-8000-0000000000a2";
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+/** Stubs the browser fetch; returns the calls it got. */
+function stubFetch(answer: Response = json(200, { status: "ok" })) {
+  const fetch = vi.fn(async (_url: string, _init?: RequestInit) => answer.clone());
+  vi.stubGlobal("fetch", fetch);
+  const sent = () => {
+    const [url, init] = fetch.mock.calls[0] ?? [];
+    return { url, headers: new Headers(init?.headers) };
+  };
+  return { fetch, sent };
+}
+
+/** Fresh modules, config loaded from a fake /config.json with these values. */
+async function loadWith(values: Record<string, string>) {
+  vi.resetModules();
+  const config = await import("./config");
+  await config.loadConfig(async () => new Response(JSON.stringify(values)));
+  return import("./api");
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("web API client", () => {
+  it("Given config with an API url, when the web client calls a route, then the browser fetch gets that url plus the route path, with accept: application/json", async () => {
+    const { getApi } = await loadWith({ EXPO_PUBLIC_API_URL: API_URL });
+    const { fetch, sent } = stubFetch();
+
+    const result = await getApi().call(getHealth, {});
+
+    expect(result).toEqual({ ok: true, value: { status: "ok" } });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(sent().url).toBe(`${API_URL}/health`);
+    expect(sent().headers.get("accept")).toBe("application/json");
+  });
+
+  it("Given config with no API url, when the web client calls a route, then it answers service_unavailable and nothing is fetched", async () => {
+    const { getApi } = await loadWith({});
+    const { fetch } = stubFetch();
+
+    const result = await getApi().call(getHealth, {});
+
+    expect(result).toMatchObject({ ok: false, error: { code: "service_unavailable" } });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("Given an idempotent route and no key, when the web client calls it, then idempotency-key is a new crypto.randomUUID()", async () => {
+    const { getApi } = await loadWith({ EXPO_PUBLIC_API_URL: API_URL });
+    const { sent } = stubFetch(json(500, { error: { code: "internal_error", message: "x" } }));
+    const randomUUID = vi.spyOn(crypto, "randomUUID").mockReturnValue(UUID);
+
+    await getApi().call(closeSettlement, { body: { businessId: BUSINESS_ID, techId: TECH_ID } });
+
+    expect(randomUUID).toHaveBeenCalledTimes(1);
+    expect(sent().headers.get("idempotency-key")).toBe(UUID);
+  });
+
+  it("Given no one signed in, when the web client calls a route, then no authorization header is sent", async () => {
+    const { getApi } = await loadWith({ EXPO_PUBLIC_API_URL: API_URL });
+    const { sent } = stubFetch();
+
+    await getApi().call(getHealth, {});
+
+    expect(sent().headers.has("authorization")).toBe(false);
+  });
+
+  it("Given getAccessToken and onUnauthorized, when the API answers 401, then onUnauthorized gets the token that was sent", async () => {
+    const { createWebApi } = await loadWith({ EXPO_PUBLIC_API_URL: API_URL });
+    const { sent } = stubFetch(json(401, { error: { code: "unauthorized", message: "No" } }));
+    const onUnauthorized = vi.fn();
+    const api = createWebApi({
+      baseUrl: API_URL,
+      getAccessToken: async () => "token-1",
+      onUnauthorized,
+    });
+
+    const result = await api.call(getHealth, {});
+
+    expect(result).toMatchObject({ ok: false, status: 401 });
+    expect(sent().headers.get("authorization")).toBe("Bearer token-1");
+    expect(onUnauthorized).toHaveBeenCalledWith("token-1");
+  });
+
+  it("Given config loaded, when getApi() is read twice, then it is the same client; before config loaded, it throws", async () => {
+    vi.resetModules();
+    const before = await import("./api");
+
+    const readEarly = () => before.getApi();
+
+    expect(readEarly).toThrow();
+    const { getApi } = await loadWith({ EXPO_PUBLIC_API_URL: API_URL });
+    expect(getApi()).toBe(getApi());
+  });
+});
+
+// Spec: agent-os/specs/2026-12-14-2205-web-login (Session). getApi() carries the tab's session.
+describe("web API client with a session", () => {
+  const PHONE = "+15552140198" as PhoneE164;
+
+  /** A page load with Supabase in config, the session store started, signed in with a code. */
+  async function signedIn(options: Parameters<typeof stubBrowser>[0] = {}) {
+    const browser = stubBrowser({ businesses: OWNER, ...options });
+    const page = await loadPage(CONFIGURED);
+    const { authClient, sessionStore } = page.auth.getWebAuth();
+    await sessionStore.start();
+    await authClient.verifyCode(PHONE, CODE);
+    await vi.waitFor(() => expect(sessionStore.state().status).toBe("signed_in"));
+    return { ...browser, ...page, authClient, sessionStore };
+  }
+
+  it("Given a signed-in owner, when getApi() calls a route, then it sends authorization: Bearer <access token>", async () => {
+    const { api, apiCalls } = await signedIn();
+
+    await api.getApi().call(getHealth, {});
+
+    expect(apiCalls()[0]?.get("authorization")).toBe(`Bearer ${tokenWith(OWNER, 1)}`);
+  });
+
+  it("Given the API answers 401 for the current token, when onUnauthorized runs, then the session is cleared and the log in page shows", async () => {
+    const { api, auth, sessionStore, tab } = await signedIn({ apiStatus: 401 });
+
+    const result = await api.getApi().call(getHealth, {});
+
+    expect(result).toMatchObject({ ok: false, status: 401 });
+    await vi.waitFor(() => expect(auth.pageFor(sessionStore.state())).toBe("log_in"));
+    expect(tab.length).toBe(0);
+  });
+
+  it("Given the API answers 401 for an older token, when onUnauthorized runs, then the person stays signed in", async () => {
+    let signInAgain: () => Promise<void> = async () => undefined;
+    const { api, auth, authClient, sessionStore } = await signedIn({
+      apiStatus: 401,
+      duringApiCall: () => signInAgain(),
+    });
+    signInAgain = async () => {
+      signInAgain = async () => undefined;
+      await authClient.verifyCode(PHONE, CODE);
+      await vi.waitFor(() =>
+        expect(sessionStore.state()).toMatchObject({
+          session: { accessToken: tokenWith(OWNER, 2) },
+        }),
+      );
+    };
+
+    await api.getApi().call(getHealth, {});
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(auth.pageFor(sessionStore.state())).toBe("owner");
+    expect(await sessionStore.accessToken()).toBe(tokenWith(OWNER, 2));
+  });
+});

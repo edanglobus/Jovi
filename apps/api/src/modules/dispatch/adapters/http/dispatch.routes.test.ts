@@ -311,3 +311,84 @@ describe("POST /v1/jobs/{jobId}/assign", () => {
     ]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-14-2030-calendar
+// The overlap rule itself (touching ends, done jobs) lives in dispatch.assign_job
+// (supabase/tests/calendar.sql). These tests check the route's 409 and the "anyway" flag.
+const MIKE = "0193b6a0-7c00-7000-8000-0000000000a1";
+const MIKES_OTHER_JOB = "0193b6a0-7c00-7000-8000-0000000000c2";
+
+const overlapCallers: Record<string, Caller> = {
+  olive: { userId: OLIVE, businesses: { [BUSINESS]: ["job.assign", "job.view_all"] } },
+};
+
+const assignedJob = {
+  id: JOB,
+  business_id: BUSINESS,
+  customer_id: CARLA,
+  job_type_id: TYPE,
+  status: "accepted",
+  tech_id: MIKE,
+  address: "1 Main St",
+  scheduled_at: "2026-12-14T22:00:00+00:00",
+  urgent: false,
+  quoted_price_cents: null,
+  lead_source: null,
+  notes: null,
+  custom_fields: {},
+  created_at: "2026-12-14T15:00:00.123456+00:00",
+  stuck: false,
+};
+
+/** Answers like dispatch.assign_job: Mike is busy unless the owner said "anyway" (4th param). */
+function overlapSetup() {
+  const db = createFakeDb((_text, params) => {
+    if (params[3] === true) return [{ answer: { outcome: "assigned", job: assignedJob } }];
+    return [{ answer: { outcome: "tech_busy", busy_job_ids: [MIKES_OTHER_JOB] } }];
+  });
+  const app = createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken: async (token) => {
+      const found = overlapCallers[token];
+      if (!found) throw new Error("unknown test token");
+      return found;
+    },
+    db,
+  });
+  const assign = (body: Record<string, unknown>) =>
+    app.request(`/v1/jobs/${JOB}/assign`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer olive" },
+      body: JSON.stringify({ businessId: BUSINESS, techId: MIKE, ...body }),
+    });
+  return { assign, db };
+}
+
+describe("POST /v1/jobs/{jobId}/assign over another job", () => {
+  it("given Mike holds an accepted job 16:30 to 17:30, when the owner assigns him a job 17:00 for 60 min, then the answer is 409 `tech_busy` with the busy job id in `details` (path `busyJobIds`)", async () => {
+    const { assign, db } = overlapSetup();
+
+    const response = await assign({});
+
+    expect(response.status).toBe(409);
+    const error = await errorOf(response);
+    expect(error.code).toBe("tech_busy");
+    expect(error.details).toEqual([{ path: "busyJobIds", message: MIKES_OTHER_JOB }]);
+    expect(db.calls[0]?.text).toContain("dispatch.assign_job($1, $2, $3, $4)");
+    expect(db.calls[0]?.params).toEqual([BUSINESS, JOB, MIKE, false]);
+  });
+
+  it("given the same, when the owner assigns again with `allowOverlap` true, then the job is assigned to Mike", async () => {
+    const { assign, db } = overlapSetup();
+
+    const response = await assign({ allowOverlap: true });
+
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { job: unknown }).job).toMatchObject({
+      status: "accepted",
+      techId: MIKE,
+    });
+    expect(db.calls[0]?.params).toEqual([BUSINESS, JOB, MIKE, true]);
+  });
+});

@@ -17,3 +17,9 @@ export const SMS_RESEND_SECONDS = 30;
 
 /** Minutes an offered job may wait before the owner is alerted (product-spec F2 "X minutes"). */
 export const OFFER_ALERT_MINUTES = 10;
+
+/** Minutes before a scheduled job its tech gets a reminder (product-spec F11, v0-acceptance). */
+export const JOB_REMINDER_MINUTES = 30;
+
+/** Most days one calendar read covers: a week (product-spec F11 week view). */
+export const MAX_CALENDAR_DAYS = 7;
