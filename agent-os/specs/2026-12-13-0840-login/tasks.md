@@ -1,7 +1,7 @@
 # Tasks: Log in
 
-Status: approved, with two open items in shape.md closed by task 3a (B43). This PR does task 1
-only; the others are B11, B43, B42, B39, B37, B44 and B38
+Status: approved; the two open items in shape.md were closed by task 3a (B43, ADR 0015). Tasks 1,
+2, 3a and 4 are done; the others are B42, B37, B44 and B38
 Spec approved by: Edan on 2026-12-13 (issue #26, project thread)
 
 - [x] 1. Save spec documentation and screen mockups (`design/app/00-login`, now replaced by the Figma sync in `design/mobile/onboarding-and-login`; `design/brand`)
@@ -9,10 +9,9 @@ Spec approved by: Edan on 2026-12-13 (issue #26, project thread)
       against Supabase phone OTP through the app's auth client with a fake in tests. No new API
       route in B11; B43 decides any API auth route. Fake SMS only: no real SMS until B42 and
       B43 are done (B31)
-- [ ] 3a. B43 auth spike (before B42 and B37): prove how the API makes a Supabase session
-      after its own check, and who owns the SMS code and its counters; name the keys; update
-      shape.md and write a new ADR
-- [ ] 3. B42 (after 3a): SMS code limits behind the SMS port with a fake, TDD
+- [x] 3a. B43 auth spike (ADR 0015, proof in `spike/`): the API mints the session with admin
+      link + verify and the secret key, owns the SMS code and counters; Supabase phone provider off
+- [ ] 3. B42 (after 3a): SMS code owned by the API: routes, limits and the `SessionMinter` port, behind the SMS port with a fake, TDD; moves B11's screens from Supabase phone OTP to the API
 - [x] 4. B39: design Forgot password and Me > Login & security; Edan approved 2026-12-13 (Figma sync)
 - [ ] 5. B37 (after REST contract PR #24 and 3a): password login API (own Argon2 hash, ADR 0013),
       username rules, lockout, audit, TDD

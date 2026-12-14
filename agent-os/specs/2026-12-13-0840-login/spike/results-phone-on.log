@@ -1,0 +1,63 @@
+[setup] ---
+[setup] phone-only user created via admin API with the secret key; email/empty-password: <none>|f
+[setup] providers: email=false phone=true
+[a] ---
+[a] generate_link type=magiclink with phone only -> 400 {"code":400,"error_code":"validation_failed","msg":"An email address is required"}
+[a] generate_link type=recovery with phone only -> 400 {"code":400,"error_code":"validation_failed","msg":"An email address is required"}
+[a] generate_link type=signup with phone only -> 400 {"code":400,"error_code":"validation_failed","msg":"An email address is required"}
+[a] generate_link type=invite with phone only -> 400 {"code":400,"error_code":"validation_failed","msg":"An email address is required"}
+[a] generate_link type=email_change_new with phone only -> 400 {"code":400,"error_code":"validation_failed","msg":"An email address is required"}
+[a] generate_link magiclink for an email that is not on the user -> 200 {"id":"b4824cbd-eb88-47d6-bfbe-948d504aa46a","aud":"authenticated","role":"authenticated","email":"spike@example.test","phone":"","confirmation_sent_at":"2026-12-14T17:51:46.745323Z","recovery_sent_at":"2026-12-14T17:57: (users with email now: 6)
+[a2] ---
+[a2] temporary email on the phone user -> 200
+[a2] generate_link -> 200 has email_otp=true
+[a2] verify with email provider OFF -> 200 session! user 48a27632-08d3-4c9f-87b1-665455d042fe
+[a2] verify type=email -> 403 {"code":403,"error_code":"otp_expired","msg":"Token has expired or is invalid"}
+[a2] verify with token_hash -> 200 session! hook claim=true
+[a2] email left on auth.users? spike-8a06b508@example.test
+[a3] ---
+[a3] set placeholder email -> 200
+[a3] mint with secret key -> link 200, verify 200; same user=true; 56 ms
+[a3] session row=1 refresh token=1 hook claim=true amr=[{"method":"otp","timestamp":1797271083}] aal=aal1 email claim=6b3b0dc7-3167-4a91-af82-189a45355484@login.invalid
+[a3] auth.users after: phone=15558263285 email=6b3b0dc7-3167-4a91-af82-189a45355484@login.invalid password hash empty=f
+[a3] same link used twice -> 403 (one-time)
+[a3] refresh works -> 200
+[a3] B29-style revoke: refresh -> 400; old access token /user -> 403 (session row gone)
+[a3] mint with legacy service_role JWT -> link 200, verify 200
+[a3] generate_link with the publishable key -> 403 {"code":403,"error_code":"not_admin","msg":"User not allowed"}
+[a3] client asks for an email OTP/magic link (provider off) -> 422 {"code":422,"error_code":"email_provider_disabled","msg":"Email logins are disabled"}
+[a3] client with a session changes its email -> 500 {"code":500,"error_code":"unexpected_failure","msg":"Error sending email change email","error_id":"b16003aa-9fb6-4e6a-925c-6260bbdbe855"}
+[a3] 60 mints in a row from one IP -> [["200/200",60]] in 2513 ms (429 would show a per-IP limit)
+[b] ---
+[b] own JWT, no session_id: GoTrue /user -> 200 accepted
+[b] own JWT, made-up session_id: /user -> 403 {"code":403,"error_code":"session_not_found","msg":"Session from session_id claim in JWT does not exist"}
+[b] auth.sessions and refresh_tokens rows before/after: 0,0 -> 0,0 (own JWT has no session row, no refresh token)
+[b] hook claim in own JWT: absent (hook never ran, API would have to add businesses itself)
+[b] after B29-style revoke (delete sessions+tokens): own JWT -> 200 STILL VALID until exp (revocation does not cover it)
+[c] ---
+[c] admin sets random password (secret key) -> 200
+[c] password sign-in with publishable key -> 200; sessions=1 refresh_tokens=1 hook claim=true amr=[{"method":"password","timestamp":1797271099}]
+[c] with the shape.md trigger on: admin sets password -> 500 {"code":"P0001","message":"password hash writes are refused"}  (CONFLICT)
+[c] with the trigger on: client with a session sets its password -> 500
+[c] narrow trigger (hash change must come with a new app_metadata marker): admin password+marker in one call -> 500 {"code":"P0001","message":"password hash writes are refused"}
+[c] narrow trigger: client with a session sets its password -> 500 refused (good)
+[c] a client guessing the random password -> 400 invalid_credentials
+[e] ---
+[e] POST /otp with publishable key only -> 200 {}
+[e] Send SMS hook saw the code (len 6); no SMS left the machine
+[e] POST /verify with that code -> 200; sessions=1 refresh_tokens=1 hook claim=true amr=[{"method":"otp","timestamp":1797271106}] (307 ms)
+[e] second /otp right after -> 429 {"code":429,"error_code":"over_sms_send_rate_limit","msg":"For security purposes, you can only request this after 4 seconds."} (max_frequency is 5s locally, 60s hosted default)
+[e] /otp for a phone that has no user and create_user=false -> 422 {"code":422,"error_code":"otp_disabled","msg":"Signups not allowed for otp"}
+[e] B29-style revoke then refresh -> 400 refused (revocation covers it)
+[f] ---
+[f] 12 wrong codes in a row -> statuses 403 (429 would mean a limit hit)
+[f] then the right code -> 200 STILL WORKS: GoTrue has no per-code try cap
+[g] ---
+[g] client calls /otp with no API ticket -> 429 {"code":429,"error_code":"unknown","msg":"sms login goes through the API"}
+[g] token columns changed by that call? NO (nothing to guess)
+[g] API ticket then /otp -> 200; hook handed the API code len 6
+[g] API verifies it -> 200 session=true sessions=1
+[h] ---
+[h] 40 refused client /otp calls to 40 different users -> statuses [[429,40]]
+[h] then the API's own ticketed /otp -> 429 {"code":429,"error_code":"over_sms_send_rate_limit","msg":"SMS rate limit exceeded"} (STARVED by the project-wide SMS hourly limit; raise it in Auth settings)
+[h] 40 wrong /verify calls from one IP -> statuses [[403,40]] (429 = per-IP verify limit; every API login shares the API's IP)
