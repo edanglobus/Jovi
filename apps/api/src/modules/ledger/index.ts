@@ -3,8 +3,13 @@
 import type { Hono } from "hono";
 import type { Db } from "../../platform/db";
 import type { AppEnv } from "../../platform/http";
+import { createClosePreviewRepo } from "./adapters/db/close-preview.repo";
 import { createLedgerRepo } from "./adapters/db/ledger.repo";
 import { createSettlementsRepo } from "./adapters/db/settlements.repo";
+import {
+  type ClosePreviewRouteDeps,
+  mountClosePreviewRoutes,
+} from "./adapters/http/close-preview.routes";
 import {
   type LedgerRouteDeps,
   mountLedgerRoutes as mountLines,
@@ -14,6 +19,7 @@ import {
   type SettlementRouteDeps,
 } from "./adapters/http/settlements.routes";
 import { listLedgerEntries } from "./application/list-entries";
+import { previewClose } from "./application/preview-close";
 import { closeSettlement, listSettlements } from "./application/settlements";
 
 export {
@@ -28,10 +34,14 @@ export {
   splitPartLines,
 } from "./domain/split";
 
-/** Balances, lines and settlements. */
-export function mountLedgerRoutes(app: Hono<AppEnv>, deps: LedgerRouteDeps & SettlementRouteDeps) {
+/** Balances, lines, settlements and the close split preview. */
+export function mountLedgerRoutes(
+  app: Hono<AppEnv>,
+  deps: LedgerRouteDeps & SettlementRouteDeps & ClosePreviewRouteDeps,
+) {
   mountLines(app, deps);
   mountSettlementRoutes(app, deps);
+  mountClosePreviewRoutes(app, deps);
 }
 
 export function createLedgerModule(deps: { db: Db }) {
@@ -43,5 +53,6 @@ export function createLedgerModule(deps: { db: Db }) {
     settlements,
     closeSettlement: closeSettlement({ settlements }),
     listSettlements: listSettlements({ settlements }),
+    previewClose: previewClose({ previews: createClosePreviewRepo(deps.db) }),
   };
 }

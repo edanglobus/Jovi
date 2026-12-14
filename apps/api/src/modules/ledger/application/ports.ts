@@ -55,3 +55,18 @@ export interface SettlementsRepo {
   /** ledger.settlement_view: null when the caller may not see it. */
   view(userId: string, businessId: string, settlementId: string): Promise<SettlementView | null>;
 }
+
+/** The job's tech and percents for a done close; nothing is written. */
+export type PreviewViewOutcome =
+  | {
+      outcome: "ready";
+      techId: string;
+      techPercent: number | null;
+      businessPercent: number | null;
+    }
+  | { outcome: "not_found" | "illegal" };
+
+export interface ClosePreviewRepo {
+  /** ledger.close_preview_view: the same check close runs. */
+  view(userId: string, businessId: string, jobId: string): Promise<PreviewViewOutcome>;
+}
