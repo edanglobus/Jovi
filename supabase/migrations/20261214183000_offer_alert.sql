@@ -23,7 +23,8 @@ $$;
 -- Sweep, run by a timer in the API (no person, so no caller check; only jovi_api may run it).
 -- A job still `offered` whose newest offer was sent `waited_minutes` ago or more alerts each
 -- active member who may assign jobs, once. A declined offer is not an answer: the job is still
--- not taken. The limit counts alerts, so a job whose owners turned the category off never fills
+-- not taken. This and `db.asSystem` are the only door that needs no person: a new jovi_api grant
+-- of this kind needs a review. The limit is capped at 1000 and counts alerts, so a job whose owners turned the category off never fills
 -- the batch. Answers {outcome: ok, notifications} with the new rows only.
 create function messaging.alert_unanswered_offers(waited_minutes integer, max_rows integer)
 returns jsonb
@@ -48,7 +49,7 @@ begin
                         where n.job_id = j.id and n.user_id = holder
                           and n.category = 'job_not_taken')
      order by last_offer.newest, j.id, holder
-     limit greatest(alert_unanswered_offers.max_rows, 0)
+     limit least(greatest(alert_unanswered_offers.max_rows, 0), 1000)
   loop
     saved := messaging.record(pair.business_id, pair.holder, 'job_not_taken', pair.job_id);
     if saved.id is not null then

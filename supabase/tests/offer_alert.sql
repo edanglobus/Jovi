@@ -201,9 +201,11 @@ select is(
 
 select is(
   (select string_agg(r, ',' order by r) from unnest(array['anon', 'authenticated', 'service_role', 'jovi_api']) r
-    where has_function_privilege(r, 'messaging.alert_unanswered_offers(integer, integer)', 'EXECUTE')),
-  'jovi_api',
-  'Given the new function, when its grants are checked, then only the API role runs the sweep'
+    where has_function_privilege(r, 'messaging.alert_unanswered_offers(integer, integer)', 'EXECUTE'))
+  || '/' || (select count(*) from unnest(array['anon', 'authenticated', 'service_role', 'jovi_api']) r
+    where has_function_privilege(r, 'identity.permission_holder_ids(uuid, text)', 'EXECUTE')),
+  'jovi_api/0',
+  'Given the new functions, when their grants are checked, then only the API role runs the sweep, and no role runs the helper'
 );
 
 select * from finish();
