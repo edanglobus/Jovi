@@ -18,5 +18,6 @@ Database lines become pgTAP in `supabase/tests/owner_onboarding.sql`; API lines 
 
 ## Out of scope
 
+- A test of two people racing for one phone (the `unique_violation` handler; needs two connections, B49)
 - Per-route or per-key timeouts; pool size changes
 - The app text for these errors (screen work)

@@ -69,7 +69,8 @@ begin
       -- The same person creating two businesses at once: the first insert wins, both go on.
       insert into identity.users (id, phone) values (caller, verified_phone) on conflict (id) do nothing;
     exception when unique_violation then
-      -- Someone else took the number between the check and the insert.
+      -- Someone else took the number between the check and the insert (only the phone index
+      -- can raise this: the id clash is covered by on conflict).
       return jsonb_build_object('outcome', 'phone_taken');
     end;
   end if;

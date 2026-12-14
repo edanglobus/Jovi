@@ -15,7 +15,7 @@ const messages: Record<Exclude<CreateBusinessError, "unknown_time_zone">, string
   business_id_taken: "This business id is already used. Make a new id and try again",
   phone_not_verified: "Sign in again with your phone number first",
   business_limit_reached: "You own the most businesses one person can have",
-  phone_taken: "This phone number belongs to another person. Contact support",
+  phone_taken: "This phone number is already used by another account",
 };
 
 export function mountIdentityRoutes(app: Hono<AppEnv>, deps: IdentityRouteDeps) {
