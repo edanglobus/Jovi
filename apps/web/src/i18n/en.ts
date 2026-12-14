@@ -30,6 +30,33 @@ export const en = {
   "usePhoneApp.body": "Technicians use the Jovi phone app",
   "usePhoneApp.logOut": "Log out",
 
+  // Owner web layout (B99): sidebar sections, shell and page states.
+  "nav.label": "Main",
+  "nav.dashboard": "Dashboard",
+  "nav.calendar": "Calendar",
+  "nav.jobs": "Jobs",
+  "nav.customers": "Customers",
+  "nav.money": "Money",
+  "nav.insights": "Insights",
+  "nav.team": "Team",
+  "nav.settings": "Settings",
+  "nav.collapse": "Collapse sidebar",
+  "nav.expand": "Expand sidebar",
+  "comingSoon.title": "Coming soon",
+  "comingSoon.body": "This page is on its way.",
+  "notFound.title": "We can't find that page",
+  "notFound.body": "The link may be old, or the page was moved.",
+  "notFound.action": "Go to Dashboard",
+  "ui.close": "Close",
+  "ui.loading": "Loading…",
+  "ui.error.title": "Something went wrong",
+  "ui.error.body": "We couldn't load this page. Check your connection and try again.",
+  "ui.error.retry": "Try again",
+  "ui.offline.title": "You're offline",
+  "ui.offline.body":
+    "You're seeing what was saved last. Changes can't be sent until you're back online.",
+  "ui.offline.retry": "Retry connection",
+
   // Shown when config.json is missing or wrong. The detail goes to the console only.
   "start.error.title": "Jovi can't start",
   "start.error.body": "Something is wrong with this site's setup. Try again later.",
