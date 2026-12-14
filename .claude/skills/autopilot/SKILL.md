@@ -89,7 +89,8 @@ All runs commit as the same account, so ownership is a label, not a guess:
    one `needs-edan` issue asking Edan to promote `pre-develop` to `develop` and `main`, and keep
    building
 3. When CI is green and the AI review has run, run on its branch: `code-reviewer`,
-   `security-reviewer` (money, auth, RLS, permissions, secrets) and `spec-verifier`. Fix every
+   `security-reviewer` (money, auth, RLS, permissions, secrets), `db-reviewer` (SQL changed) and
+   `spec-verifier`. Fix every
    `blocker:`, push, wait for CI again (next run if it is still running). Each `gap:` becomes a
    new backlog row at the bottom (in the same PR) or a `needs-edan` issue if it is a product call
 4. All green, no blockers, "Matches spec: yes": set its backlog row to `done` in the PR, then
