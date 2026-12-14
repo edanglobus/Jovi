@@ -1,6 +1,6 @@
 // Identity routes: businesses, people, roles, invites.
 // Specs: agent-os/specs/2026-12-13-1900-owner-onboarding, 2026-12-13-2005-tech-invites,
-// 2026-12-13-2205-disable-tech
+// 2026-12-13-2205-disable-tech, 2026-12-14-2030-sms-code-limits
 import { z } from "zod";
 import { DEFAULT_TECH_PERCENT } from "../constants/limits";
 import { phoneSchema } from "../phone";
@@ -164,4 +164,90 @@ export const disableMember = defineRoute({
   ],
 });
 
-export const identityRoutes = [createBusiness, createInvite, joinInvite, disableMember] as const;
+/** A one-time SMS login code: exactly 6 digits. */
+export const smsCodeSchema = z.string().regex(/^[0-9]{6}$/, "Enter the 6-digit code");
+
+/** A normal Supabase session the API made after its own check (ADR 0015). */
+export const loginSessionSchema = z.object({
+  accessToken: z.string().min(1),
+  refreshToken: z.string().min(1),
+  expiresAt: z.iso.datetime().describe("When the access token expires, ISO UTC"),
+});
+
+export type LoginSession = z.infer<typeof loginSessionSchema>;
+
+const databaseBusy = {
+  status: 503,
+  code: "database_busy",
+  when: "The database took too long. Nothing was saved; retry",
+} as const;
+
+export const sendSmsCode = defineRoute({
+  id: "sendSmsCode",
+  method: "post",
+  path: "/auth/sms-codes",
+  tag: "identity",
+  summary:
+    "Send a 6-digit login code to a phone (valid 10 minutes). The same answer whether or not the phone has an account. A new code replaces the phone's earlier ones",
+  access: "public",
+  body: z.object({ phone: phoneSchema.describe("Typed any way; sent to its E.164 form") }),
+  response: {
+    status: 202,
+    schema: z.object({
+      resendAfterSeconds: z.int().positive(),
+      expiresInSeconds: z.int().positive(),
+    }),
+  },
+  errors: [
+    {
+      status: 429,
+      code: "resend_too_soon",
+      when: "A code went to this phone less than 30 seconds ago",
+    },
+    {
+      status: 429,
+      code: "rate_limited",
+      when: "5 codes to this phone or 20 from this address in the last hour, or the daily cap for everyone",
+    },
+    databaseBusy,
+  ],
+});
+
+export const verifySmsCode = defineRoute({
+  id: "verifySmsCode",
+  method: "post",
+  path: "/auth/sms-codes/verify",
+  tag: "identity",
+  summary:
+    "Log in with the phone's newest code: answers a Supabase session (creates the person on a first login). 5 wrong tries spend the code",
+  access: "public",
+  body: z.object({ phone: phoneSchema, code: smsCodeSchema }),
+  response: { status: 200, schema: z.object({ session: loginSessionSchema }) },
+  errors: [
+    {
+      status: 422,
+      code: "code_invalid",
+      when: "The code is wrong, expired, used, replaced or out of tries, or none was sent. Ask for a new code",
+    },
+    {
+      status: 429,
+      code: "rate_limited",
+      when: "Too many codes tried from this address in 15 minutes",
+    },
+    {
+      status: 503,
+      code: "auth_unavailable",
+      when: "Sign-in could not finish. The code is not spent; retry",
+    },
+    databaseBusy,
+  ],
+});
+
+export const identityRoutes = [
+  createBusiness,
+  createInvite,
+  joinInvite,
+  disableMember,
+  sendSmsCode,
+  verifySmsCode,
+] as const;
