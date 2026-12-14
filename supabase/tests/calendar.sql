@@ -5,7 +5,7 @@
 -- Calendar days are in January 2031 (no clock needed); reminder jobs sit around now().
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(29);
 
 -- Olive owns Key Pro (New York). Ann, Dan and Mike are its techs; Zed and Ted were techs and are
 -- disabled. Bob owns Bob Locks (Chicago), Bo is its tech.
@@ -223,9 +223,10 @@ select is(
   'the answer carries the business time zone, the first day and the number of days'
 );
 select ok(
-  (select not (pg_temp.row_of(answer, 'c1') ?| array['customer_id', 'phone', 'amount_cents'])
+  (select pg_temp.row_of(answer, 'c1') ? 'address'
+          and not (pg_temp.row_of(answer, 'c1') ?| array['customer_id', 'phone', 'amount_cents'])
      from answers where name = 'monday'),
-  'a block carries no phone, customer or money'
+  'a block carries the address only, no phone, customer id or money'
 );
 select is(
   (select (pg_temp.ids(answer) like '%d1%')::text || '/' || (pg_temp.techs(answer) like '%Bo%')::text
@@ -278,6 +279,17 @@ select is(
   'new/none',
   'and nothing changes'
 );
+-- A second connection is needed to race two assigns (B63); here we check the assign holds the
+-- tech's lock until commit, so a second assign for Mike would wait and then see this one.
+select ok(
+  (select exists (
+     select 1 from pg_locks l,
+            pg_catalog.hashtextextended('jobs.tech_time:00000000-0000-0000-0000-00000000470a:'
+                                        || '00000000-0000-0000-0000-0000000047a1', 0) k
+      where l.locktype = 'advisory' and l.pid = pg_backend_pid() and l.objsubid = 1
+        and l.classid::bigint = (k >> 32) & 4294967295 and l.objid::bigint = k & 4294967295)),
+  'Given two assigns to one tech at once, when the first checks overlap, then it holds the tech''s lock until commit'
+);
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000047a0');
 insert into answers values
@@ -319,6 +331,8 @@ update jobs.jobs set deleted_at = now() where id = '00000000-0000-0000-0000-0000
 select pg_temp.add_job('17', 'accepted', 'a1', 'e1', null, now());
 select pg_temp.add_job('18', 'accepted', 'a1', 'e1', now() - interval '5 minutes');
 select pg_temp.add_job('19', 'accepted', 'a2', 'e1', now() + interval '15 minutes');
+-- Zed is disabled but still holds 1a in 10 min.
+select pg_temp.add_job('1a', 'accepted', 'a4', 'e1', now() + interval '10 minutes');
 insert into messaging.settings (business_id, user_id, category, enabled)
   values ('00000000-0000-0000-0000-00000000470a', '00000000-0000-0000-0000-0000000047a2', 'job_reminder', false);
 
@@ -356,6 +370,10 @@ select ok(
   'Given two sweeps run at once, when the reminder was already made, then no second one is made (one per job and tech)'
 );
 select is(
+  pg_temp.reminded('1a'), '',
+  'Given a tech was disabled but still holds an accepted job soon, when the sweep runs, then no reminder is made'
+);
+select is(
   pg_temp.reminded('19'), '',
   'Given the tech turned `job_reminder` off in that business, when the sweep runs, then no reminder is made'
 );
@@ -373,7 +391,7 @@ select is(
           unnest(array['messaging.remind_scheduled_jobs(integer, integer)',
                        'jobs.tech_busy_job_ids(uuid, uuid, uuid)']) f
     where has_function_privilege(r, f, 'EXECUTE')),
-  'jovi_api:jobs.tech_busy_job_ids(uuid, uuid, uuid),jovi_api:messaging.remind_scheduled_jobs(integer, integer)',
+  'jovi_api:messaging.remind_scheduled_jobs(integer, integer)',
   'Given a person other than jovi_api, when they call the reminder sweep or the busy check directly, then the database refuses'
 );
 

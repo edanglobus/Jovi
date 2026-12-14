@@ -55,6 +55,11 @@ Offline, Long content).
   messaging module's existing 60 s timer runs both sweeps (no `server.ts` change).
   `JOB_REMINDER_MINUTES = 30` in `@jovi/shared`. A job accepted less than 30 min before its time
   still gets one reminder at once; a job whose time has passed gets none; "now" jobs get none
+  Only a tech who still takes jobs (`identity.accepter_ids`) is reminded; a disabled tech is not.
+  A moved job keeps its one reminder: no reschedule flow exists yet. That flow (with the
+  tap-to-move follow-up) clears the job's `job_reminder` row or keys it on the time
+- **Overlap race**: `assign_job` takes an advisory lock on business + tech before the check, so
+  two assigns to one tech at once run one after the other. The two-connection test is B63's
 - **Week**: Monday first (design shows M to S), 7 days from `from`; tap a day opens its Day view.
   Week blocks have no text, side by side when they overlap in a day
 - **Day view**: hours 8a to 8p shown first, scroll for the rest; a job outside still shows when

@@ -38,11 +38,10 @@ $$;
 revoke execute on function jobs.job_start(timestamptz, timestamptz),
   jobs.tech_busy_job_ids(uuid, uuid, uuid)
   from public, anon, authenticated, service_role;
-grant execute on function jobs.tech_busy_job_ids(uuid, uuid, uuid) to jovi_api;
 
 -- The calendar: jobs starting in `days` business days from `from_day` (not canceled, not
 -- deleted; done stays), and a column per tech: active members who can take jobs, plus anyone
--- holding one of these jobs. No phone, customer or money. Needs job.view_all, checked live.
+-- holding one of these jobs. Address only, no phone, customer id or money. Needs job.view_all, checked live.
 create function jobs.calendar(business uuid, from_day date, days integer) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -118,6 +117,9 @@ begin
   if not (assign_job.tech = any (identity.accepter_ids(assign_job.business))) then
     return jsonb_build_object('outcome', 'bad_tech');
   end if;
+  -- Two assigns to one tech at once: the second waits here, then sees the first one's job.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('jobs.tech_time:' || assign_job.business || ':' || assign_job.tech, 0));
   if not coalesce(assign_job.allow_overlap, false) then
     busy := jobs.tech_busy_job_ids(assign_job.business, assign_job.tech, assign_job.job);
     if cardinality(busy) > 0 then
@@ -137,13 +139,15 @@ revoke execute on function dispatch.assign_job(uuid, uuid, uuid, boolean)
   from public, anon, authenticated, service_role;
 grant execute on function dispatch.assign_job(uuid, uuid, uuid, boolean) to jovi_api;
 
--- Once per job and tech: two sweeps at once can never remind twice.
+-- Once per job and tech: two sweeps at once can never remind twice. A moved job keeps its one
+-- reminder until a reschedule flow exists (shape.md).
 create unique index notifications_one_reminder on messaging.notifications (job_id, user_id)
   where category = 'job_reminder';
 
 -- Sweep, run by the API timer (no person, so no caller check; only jovi_api may run it), the
 -- B22 pattern. An accepted job scheduled in (now, now + lead_minutes] reminds its tech once,
--- unless they turned job_reminder off (messaging.record checks). A job whose time has passed or
+-- if they still take jobs here (identity.accepter_ids: active, not removed) and did not turn
+-- job_reminder off (messaging.record checks). A job whose time has passed or
 -- a "now" job gets none. The limit is capped at 1000. Answers {outcome: ok, notifications}.
 create function messaging.remind_scheduled_jobs(lead_minutes integer, max_rows integer)
 returns jsonb
@@ -157,6 +161,7 @@ begin
     select j.business_id, j.id as job_id, j.tech_id
       from jobs.jobs j
      where j.status = 'accepted' and j.deleted_at is null and j.tech_id is not null
+       and j.tech_id = any (identity.accepter_ids(j.business_id))
        and j.scheduled_at > now()
        and j.scheduled_at <= now() + make_interval(mins => remind_scheduled_jobs.lead_minutes)
        and coalesce((select s.enabled from messaging.settings s
