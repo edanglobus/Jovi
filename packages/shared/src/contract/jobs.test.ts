@@ -5,6 +5,7 @@ import {
   correctJobAmount,
   createJob,
   defaultPaidTo,
+  listJobTypes,
   moveJobStatus,
   paymentMethods,
 } from "../index";
@@ -186,5 +187,18 @@ describe("correctJobAmount contract", () => {
       "job.change_amount_after_close",
     ]);
     expect(correctJobAmount.idempotent).toBe(true);
+  });
+});
+
+describe("listJobTypes contract", () => {
+  it("given a business id, when the query is parsed, then it is kept; a bad id is refused", () => {
+    expect(listJobTypes.query.parse({ businessId: BUSINESS })).toEqual({ businessId: BUSINESS });
+    expect(listJobTypes.query.safeParse({ businessId: "x" }).success).toBe(false);
+  });
+
+  it("given the API routes, when the OpenAPI document is built, then GET /v1/job-types is in it", () => {
+    expect(apiRoutes).toContain(listJobTypes);
+    const doc = buildOpenApi(apiRoutes) as { paths: Record<string, Record<string, unknown>> };
+    expect(doc.paths["/v1/job-types"]?.get).toBeDefined();
   });
 });

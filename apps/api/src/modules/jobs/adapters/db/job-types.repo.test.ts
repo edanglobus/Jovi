@@ -46,3 +46,19 @@ describe("job types repo", () => {
     });
   });
 });
+
+describe("job types repo list", () => {
+  it("given a business, when its job types are listed, then the caller's call goes to jobs.list_job_types and they come back in camel case", async () => {
+    const db = createFakeDb(() => [{ answer: [rekey] }]);
+    const types = await createJobTypesRepo(db).list(OLIVE, BUSINESS);
+
+    expect(types.map((type) => [type.key, type.durationMinutes])).toEqual([["rekey", 60]]);
+    expect(db.calls).toEqual([
+      expect.objectContaining({
+        userId: OLIVE,
+        text: "select jobs.list_job_types($1) as answer",
+        params: [BUSINESS],
+      }),
+    ]);
+  });
+});
