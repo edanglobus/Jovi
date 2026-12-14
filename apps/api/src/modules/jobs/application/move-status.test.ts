@@ -7,7 +7,23 @@ const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 
-const job = { id: JOB, status: "on_the_way", stuck: false } as Job;
+const job: Job = {
+  id: JOB,
+  businessId: BUSINESS,
+  customerId: "0193b6a0-7c00-7000-8000-0000000000f1",
+  jobTypeId: "0193b6a0-7c00-7000-8000-0000000000e1",
+  status: "on_the_way",
+  techId: ANN,
+  address: "1 Main St",
+  scheduledAt: null,
+  urgent: false,
+  quotedPriceCents: null,
+  leadSource: null,
+  notes: null,
+  customFields: {},
+  createdAt: "2026-12-14T03:00:00.000Z",
+  stuck: false,
+};
 
 function fakeRepo(answer: MoveOutcome) {
   const calls: unknown[][] = [];
@@ -42,7 +58,6 @@ describe("moveStatus", () => {
 
   it.each([
     ["illegal", "illegal_status_change"],
-    ["not_yours", "not_yours"],
     ["not_found", "not_found"],
   ] as const)(
     "given the database answers %s, when the tech moves the job, then the error is %s",
@@ -53,7 +68,7 @@ describe("moveStatus", () => {
         jobId: JOB,
         status: "arrived",
       });
-      expect(result).toEqual({ ok: false, error: { code } });
+      expect(result).toEqual({ ok: false, error: code });
     },
   );
 });

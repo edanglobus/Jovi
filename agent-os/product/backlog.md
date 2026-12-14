@@ -71,6 +71,7 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | B61 | Erase a customer's job data with B59: job `address`, `notes`, `custom_fields` hold personal data too (B10 review)                                                               | F8       | B59                     | ready   |                                              |
 | B62 | Offer area: city or ZIP and estimated distance on the offer, from structured addresses (B13 gap, F2)                                                                            | F2       | B13                     | ready   |                                              |
 | B63 | Two-connection DB test: two accepts, and assign against accept, at once give one winner and no 40P01 (B13 review)                                                               | F2       | B13, B49                | ready   |                                              |
+| B64 | Erase GPS points of `job_events` on a deletion request; hard delete of a job after its restore window must handle its events (B14 reviews)                                      | F3, F8   | B14, B59                | ready   |                                              |
 
 Rules for editing this file:
 

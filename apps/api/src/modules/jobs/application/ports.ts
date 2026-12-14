@@ -42,12 +42,10 @@ export interface JobsRepo {
   create(userId: string, job: NewJobRow): Promise<CreateJobOutcome>;
 }
 
-export type MoveOutcome =
-  | { outcome: "moved"; job: Job }
-  | { outcome: "illegal" | "not_yours" | "not_found" };
+export type MoveOutcome = { outcome: "moved"; job: Job } | { outcome: "illegal" | "not_found" };
 
 export interface JobStatusRepo {
-  /** Moves the caller's own job in legal order; the database records the event. */
+  /** Moves a job in legal order (own job, or any with job.view_all); the database records the event. */
   move(
     userId: string,
     businessId: string,

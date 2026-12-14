@@ -2,7 +2,7 @@
 -- The API calls jobs.move_status as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(18);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro; Ann, Dan and Eve (disabled) are
 -- its techs. Bob owns Bob Locks.
@@ -85,6 +85,9 @@ $$;
 create function pg_temp.status_of(n text) returns text language sql security definer as $$
   select status from jobs.jobs where id = pg_temp.job(n)
 $$;
+create function pg_temp.event_user(n text, to_status text) returns uuid language sql security definer as $$
+  select e.user_id from jobs.job_events e where e.job_id = pg_temp.job(n) and e.to_status = event_user.to_status
+$$;
 create function pg_temp.event_count(n text) returns int language sql security definer as $$
   select count(*)::int from jobs.job_events where job_id = pg_temp.job(n)
 $$;
@@ -142,9 +145,10 @@ select results_eq(
             pg_temp.fails_with($q$update jobs.jobs set status = 'done' where id = pg_temp.job('d1')$q$, '23514'),
             pg_temp.fails_with($q$update jobs.jobs set status = 'accepted' where id = pg_temp.job('c8')$q$, '23514'),
             pg_temp.fails_with($q$update jobs.jobs set status = 'canceled' where id = pg_temp.job('c7')$q$, '23514'),
+            pg_temp.fails_with($q$update jobs.jobs set status = 'new' where id = pg_temp.job('c7')$q$, '23514'),
             current_setting('test.illegal_move'), pg_temp.status_of('c1'))$$,
-  $$values (true, true, true, true, 'illegal', 'arrived')$$,
-  'Given a job, when it jumps out of order (accepted to arrived, new to done, on the way back to accepted, done to anything), then the database rejects it with 23514 and the status function answers illegal'
+  $$values (true, true, true, true, true, 'illegal', 'arrived')$$,
+  'Given a job, when it jumps out of order (accepted to arrived, new to done, on the way back to accepted, done or canceled to anything), then the database rejects it with 23514 and the status function answers illegal'
 );
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000030a1');
@@ -164,7 +168,8 @@ select lives_ok(
            pg_temp.walk('d4', null, array['accepted', 'on_the_way']),
            pg_temp.walk('d5', null, array['accepted', 'on_the_way', 'arrived']);
     update jobs.jobs set status = 'canceled'
-     where id in (pg_temp.job('d1'), pg_temp.job('d2'), pg_temp.job('d3'), pg_temp.job('d4'), pg_temp.job('d5'))$$,
+     where id in (pg_temp.job('d1'), pg_temp.job('d2'), pg_temp.job('d3'), pg_temp.job('d4'), pg_temp.job('d5'));
+    update jobs.jobs set status = 'canceled' where id = pg_temp.job('d1')$$,
   'Given a job in any open status, when it is canceled, then the move is allowed'
 );
 
@@ -212,9 +217,11 @@ select results_eq(
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000030a0');
 select results_eq(
-  $$select pg_temp.move('c2', 'on_the_way') ->> 'outcome', pg_temp.status_of('c2')$$,
-  $$values ('not_yours', 'accepted')$$,
-  'Given the owner and a job given to a tech, when the owner moves it, then the answer is not yours and nothing changes'
+  $$select a ->> 'outcome', pg_temp.status_of('c2'),
+           pg_temp.event_user('c2', 'on_the_way')
+      from (select pg_temp.move('c2', 'on_the_way') a) s$$,
+  $$values ('moved', 'on_the_way', '00000000-0000-0000-0000-0000000030a0'::uuid)$$,
+  'Given the owner and a job given to a tech, when the owner moves it, then the move is saved with the owner as its user'
 );
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000030a4');
@@ -251,6 +258,15 @@ select results_eq(
             pg_temp.fails_with($q$truncate jobs.job_events$q$, 'P0001'))$$,
   $$values (true, true, true)$$,
   'Given an event row, when anyone updates or deletes it, then the database rejects it'
+);
+
+select set_config('test.erased', jobs.erase_event_points('00000000-0000-0000-0000-0000000030a1')::text, true);
+select results_eq(
+  $$select current_setting('test.erased')::int,
+           (select count(*)::int from jobs.job_events where lat is not null),
+           (select count(*)::int from jobs.job_events where job_id = pg_temp.job('c1'))$$,
+  $$values (1, 0, 4)$$,
+  'Given a person''s events with a point, when their points are erased, then each point is cleared and every event stays'
 );
 
 select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-0000000030a1', 'role', 'authenticated')::text, true);
@@ -291,7 +307,7 @@ select is(
 select is(
   (select coalesce(array_agg(format('%s %s', f, r) order by 1), '{}')
      from unnest(array['jobs.move_status(uuid,uuid,text,double precision,double precision,double precision)',
-                       'jobs.is_legal_move(text,text)']) f
+                       'jobs.is_legal_move(text,text)', 'jobs.erase_event_points(uuid)']) f
     cross join (values ('anon'), ('authenticated'), ('service_role'), ('public'), ('jovi_api')) roles(r)
     where has_function_privilege(r, f::regprocedure, 'EXECUTE')
           <> (r = 'jovi_api' and f like 'jobs.move_status%')),

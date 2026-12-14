@@ -95,6 +95,11 @@ const body = {
 const errorOf = async (response: Response) => ((await response.json()) as ApiError).error;
 
 describe("POST /v1/jobs", () => {
+  it("given any route that answers a job, when it answers, then the job has stuck", async () => {
+    const answer = (await (await setup().post(body)).json()) as { job: { stuck: unknown } };
+    expect(answer.job.stuck).toBe(false);
+  });
+
   it("given an owner and a valid body, when they post a job, then they get 201 with the job (status new) and its customer", async () => {
     const response = await setup().post(body);
     expect(response.status).toBe(201);

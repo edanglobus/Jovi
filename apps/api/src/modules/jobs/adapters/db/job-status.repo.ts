@@ -6,7 +6,7 @@ import { jobRow } from "./jobs.repo";
 
 const moveAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("moved"), job: jobRow }),
-  z.object({ outcome: z.enum(["illegal", "not_yours", "not_found"]) }),
+  z.object({ outcome: z.enum(["illegal", "not_found"]) }),
 ]);
 
 export function createJobStatusRepo(db: Db): JobStatusRepo {

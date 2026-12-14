@@ -28,14 +28,16 @@ job on the way for more than 60 minutes is stuck.
   assigns and the coming close (B16) are recorded with no extra code. The row has the job, its
   business, the old and new status, the user (`auth.uid()`), the time and the point. A point
   comes only from `jobs.move_status`, through a setting local to its transaction
-- **`job_events` is append-only** for every role, like `audit.log`. The owner (`job.view_all`)
-  reads the business's events; the API reads only through definer functions
+- **`job_events` is append-only** for every role, like `audit.log`, with one exception: clearing
+  the point. `jobs.erase_event_points(person)` (granted to no one) clears a person's points for a
+  deletion request (ADR 0011: personal values stay erasable); the flow that calls it is B64. The
+  owner (`job.view_all`) reads the events of live jobs; the API reads only through definer
+  functions
 - **The point is personal** (the tech's location, ADR 0011): `lat`, `lng` and `accuracy_m` are
   logged in the audit as "changed". GPS is optional: "location (if allowed)"
-- **Only the person the job is given to moves it** (`tech_id` = caller, with
-  `job.update_status`): they are the one at the place. Someone else who can see every job
-  (`job.view_all`) gets 403 `permission_denied`; anyone else gets 404. Owner corrections come
-  with the board (B20) if Edan asks
+- **Who moves a job** (8.6 "Accept, statuses, close": owner yes, tech own): the person it is
+  given to, or anyone who sees every job (`job.view_all`), both with `job.update_status`. The
+  event row keeps who did it. Anyone else gets 404
 - **This route moves only to `on_the_way` and `arrived`.** `done` comes with close (B16, amount
   and parts) and `canceled` with its reason (B16)
 - **Sending the status the job already has answers the job again** and adds no event: an offline
@@ -46,5 +48,7 @@ job on the way for more than 60 minutes is stuck.
 
 ## Out of scope
 
+- A tech reading their own job's timeline (with its screen, B15). Erasing points on request and
+  the job hard delete after its restore window, which `job_events` now holds back (B64)
 - Done and cancel (B16), the owner board and realtime (B20), stuck alerts (B21, B22), customer SMS
   "on the way" (B30), opening maps on the phone (B15)

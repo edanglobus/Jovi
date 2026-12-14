@@ -246,6 +246,11 @@ describe("the tech's offer", () => {
     });
   });
 
+  it("given any route that answers a job, when it answers, then the job has stuck", async () => {
+    const response = await setup().call("POST", `/v1/jobs/${JOB}/accept`, "ann", inBusiness);
+    expect(((await response.json()) as { job: { stuck: unknown } }).job.stuck).toBe(false);
+  });
+
   it("given a tech with an open offer, when they accept, then they get 200 with the full job and the customer's phone", async () => {
     const { call } = setup();
     const response = await call("POST", `/v1/jobs/${JOB}/accept`, "ann", inBusiness);

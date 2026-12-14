@@ -44,8 +44,7 @@ const savedJob = (status: string) => ({
 function moveAnswer(params: readonly unknown[]) {
   const [, job, status] = params;
   if (job === ARRIVED_JOB && status === "on_the_way") return { outcome: "illegal" };
-  if (job === DANS_JOB) return { outcome: "not_yours" };
-  if (job !== JOB && job !== ARRIVED_JOB) return { outcome: "not_found" };
+  if (job !== JOB && job !== ARRIVED_JOB && job !== DANS_JOB) return { outcome: "not_found" };
   return { outcome: "moved", job: savedJob(String(status)) };
 }
 
@@ -111,13 +110,14 @@ describe("POST /v1/jobs/{jobId}/status", () => {
     expect(db.calls).toEqual([]);
   });
 
-  it("given the owner on a tech's job, when they post status, then the answer is 403", async () => {
-    const response = await setup().post(DANS_JOB, move("on_the_way"), "olive");
-    expect(response.status).toBe(403);
-    expect((await errorOf(response)).code).toBe("permission_denied");
+  it("given the owner on a tech's job, when they post status, then they get 200 (8.6: the owner moves statuses too)", async () => {
+    const { post, db } = setup();
+    const response = await post(DANS_JOB, move("on_the_way"), "olive");
+    expect(response.status).toBe(200);
+    expect(db.calls[0]?.userId).toBe(OLIVE);
   });
 
-  it("given a business the caller is not in, or another tech's job they can't see, when they post status, then the answer is 404", async () => {
+  it("given a business the caller is not in, or another tech's job, when they post status, then the answer is 404", async () => {
     const { post } = setup();
     const otherBusiness = await post(JOB, { ...move("arrived"), businessId: OTHER_BUSINESS });
     const unseen = await post("0193b6a0-7c00-7000-8000-0000000000c9", move("arrived"));

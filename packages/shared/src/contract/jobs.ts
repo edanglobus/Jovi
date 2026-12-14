@@ -128,7 +128,7 @@ export const moveJobStatus = defineRoute({
   path: "/v1/jobs/{jobId}/status",
   tag: "jobs",
   summary:
-    "Move your own job on the way or arrived, in legal order. Sending its current status again answers the job. Someone who sees every job but is not doing this one gets 403 permission_denied",
+    "Move a job on the way or arrived, in legal order: your own, or any job if you see every job. Sending its current status again answers the job.",
   access: "job.update_status",
   params: z.object({ jobId: z.uuid() }),
   body: z.object({

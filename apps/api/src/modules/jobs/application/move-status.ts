@@ -1,10 +1,8 @@
 // Move a job on the way or arrived (F3). The database keeps the legal order and the event row.
-import type { Job, MovableStatus, StatusPoint } from "@jovi/shared";
+import { err, type Job, type MovableStatus, ok, type Result, type StatusPoint } from "@jovi/shared";
 import type { JobStatusRepo } from "./ports";
 
-export type MoveStatusError = { code: "illegal_status_change" | "not_yours" | "not_found" };
-
-type Result = { ok: true; value: { job: Job } } | { ok: false; error: MoveStatusError };
+export type MoveStatusError = "illegal_status_change" | "not_found";
 
 export const moveStatus =
   ({ statuses }: { statuses: JobStatusRepo }) =>
@@ -16,7 +14,7 @@ export const moveStatus =
       status: MovableStatus;
       location?: StatusPoint | undefined;
     },
-  ): Promise<Result> => {
+  ): Promise<Result<{ job: Job }, MoveStatusError>> => {
     const moved = await statuses.move(
       userId,
       input.businessId,
@@ -26,11 +24,10 @@ export const moveStatus =
     );
     switch (moved.outcome) {
       case "moved":
-        return { ok: true, value: { job: moved.job } };
+        return ok({ job: moved.job });
       case "illegal":
-        return { ok: false, error: { code: "illegal_status_change" } };
-      case "not_yours":
+        return err("illegal_status_change");
       case "not_found":
-        return { ok: false, error: { code: moved.outcome } };
+        return err("not_found");
     }
   };

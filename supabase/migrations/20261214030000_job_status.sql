@@ -20,6 +20,7 @@ language sql immutable set search_path = '' as $$
 $$;
 
 -- Every writer (dispatch, the status function, close) goes through this, so no jump slips by.
+-- Definer so a writer with an update grant (service_role) needs no grant on is_legal_move.
 create function jobs.check_status_move() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -36,7 +37,8 @@ $$;
 create trigger check_status_move before update of status on jobs.jobs
   for each row execute function jobs.check_status_move();
 
--- One row per status change, with who, when and (if the phone sent it) where. Append-only.
+-- One row per status change, with who, when and (if the phone sent it) where. Append-only, except
+-- that jobs.erase_event_points may clear the point (ADR 0011: personal values stay erasable).
 create table jobs.job_events (
   id uuid primary key default gen_random_uuid(),
   business_id uuid not null references identity.businesses (id),
@@ -60,6 +62,12 @@ create index job_events_business_job on jobs.job_events (business_id, job_id, oc
 create function jobs.refuse_event_change() returns trigger
 language plpgsql set search_path = '' as $$
 begin
+  -- The one change allowed: clearing the point, nothing else.
+  if tg_op = 'UPDATE' and new.lat is null and new.lng is null and new.accuracy_m is null
+     and (to_jsonb(new) - array['lat', 'lng', 'accuracy_m'])
+         = (to_jsonb(old) - array['lat', 'lng', 'accuracy_m']) then
+    return new;
+  end if;
   raise exception 'jobs.job_events is append-only: % is not allowed', tg_op;
 end
 $$;
@@ -85,13 +93,29 @@ insert into audit.columns (table_name, column_name, personal) values
 
 alter table jobs.job_events enable row level security;
 grant select on jobs.job_events to authenticated;
-grant select, insert on jobs.job_events to service_role;
--- 8.6: whoever sees every job sees its history. A tech's own timeline comes with its screen.
+-- Rows come only from the trigger below, so no role writes them directly.
+grant select on jobs.job_events to service_role;
+-- 8.6: whoever sees every job sees its history, while the job is live. A tech's own timeline
+-- comes with its screen (B15).
 create policy job_events_read on jobs.job_events for select to authenticated
-  using ((select platform.can(business_id, 'job.view_all')));
+  using ((select platform.can(business_id, 'job.view_all'))
+         and exists (select 1 from jobs.jobs j
+                      where j.id = job_events.job_id and j.business_id = job_events.business_id
+                        and j.deleted_at is null));
 
--- Writes the event. The point comes only from jobs.move_status, through a setting local to its
--- transaction, so other writers record none.
+-- Clears every GPS point a person's moves recorded, for a deletion request (CCPA, ADR 0011).
+-- Granted to no one: the erase flow (B64) calls it.
+create function jobs.erase_event_points(person uuid) returns integer
+language sql security definer set search_path = '' as $$
+  with cleared as (
+    update jobs.job_events e set lat = null, lng = null, accuracy_m = null
+     where e.user_id = erase_event_points.person and e.lat is not null
+    returning 1)
+  select count(*)::int from cleared
+$$;
+
+-- Writes the event. The point comes through the setting jobs.event_point: only jobs.move_status
+-- may set it, local to its transaction, and it clears it right after its update.
 create function jobs.record_status_change() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -121,10 +145,10 @@ language sql stable set search_path = '' as $$
     'stuck', saved.status = 'on_the_way' and saved.status_changed_at < now() - interval '60 minutes')
 $$;
 
--- The person a job is given to moves it on the way or arrived, with an optional GPS point.
--- Needs job.update_status. done and canceled come with close (B16). Answers {outcome}:
--- moved {job} (also when it already has that status: a retry adds no event) | illegal |
--- not_yours (the caller sees every job but it is someone else's) | not_found.
+-- Moves a job on the way or arrived, with an optional GPS point. Needs job.update_status, and the
+-- job is the caller's own, or the caller sees every job (8.6: the owner moves statuses too).
+-- done and canceled come with close (B16). Answers {outcome}: moved {job} (also when it already
+-- has that status: a retry adds no event) | illegal | not_found.
 create function jobs.move_status(
   business uuid, job uuid, to_status text, lat double precision, lng double precision,
   accuracy_m double precision
@@ -147,9 +171,9 @@ begin
   if not found then
     return jsonb_build_object('outcome', 'not_found');
   end if;
-  if current.tech_id is distinct from auth.uid() then
-    return jsonb_build_object('outcome',
-      case when platform.can(move_status.business, 'job.view_all') then 'not_yours' else 'not_found' end);
+  if current.tech_id is distinct from auth.uid()
+     and not platform.can(move_status.business, 'job.view_all') then
+    return jsonb_build_object('outcome', 'not_found');
   end if;
   if current.status = move_status.to_status then
     return jsonb_build_object('outcome', 'moved', 'job', jobs.job_answer(current));
@@ -169,7 +193,7 @@ end
 $$;
 
 revoke execute on function jobs.is_legal_move(text, text), jobs.check_status_move(),
-  jobs.refuse_event_change(), jobs.record_status_change(),
+  jobs.refuse_event_change(), jobs.record_status_change(), jobs.erase_event_points(uuid),
   jobs.move_status(uuid, uuid, text, double precision, double precision, double precision)
   from public, anon, authenticated, service_role;
 grant execute on function
