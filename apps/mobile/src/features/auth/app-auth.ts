@@ -6,11 +6,11 @@ import { createSessionStore } from "./session";
 import { createSupabaseAuthClient, unconfiguredAuthClient } from "./supabase-auth-client";
 
 const url = config.EXPO_PUBLIC_SUPABASE_URL;
-const anonKey = config.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+const publishableKey = config.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
 // No Supabase in config: sign-in fails closed (deny by default, config.md).
 export const authClient =
-  url && anonKey ? createSupabaseAuthClient(url, anonKey) : unconfiguredAuthClient;
+  url && publishableKey ? createSupabaseAuthClient(url, publishableKey) : unconfiguredAuthClient;
 
 export const sessionStore = createSessionStore(authClient);
 

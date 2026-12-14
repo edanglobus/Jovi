@@ -1,0 +1,78 @@
+# Applies supabase/migrations to a hosted Supabase project, then runs the smoke check.
+# develop -> dev on every push that changes migrations; by hand from the Actions tab.
+# Staging and prod join when those projects exist (infra/README.md).
+# Secrets come from the GitHub environment and are never printed: no echo, no set -x.
+# Spec: agent-os/specs/2026-12-14-1845-dev-database-migrations.
+name: Database migrate
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - supabase/migrations/**
+      - scripts/db-smoke.mjs
+      - .github/workflows/db-migrate.yml
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to migrate
+        type: choice
+        options: [dev]
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    name: migrate
+    # Only merged code reaches a real database, even when started by hand from another branch.
+    # The `dev` environment's deployment branch rule (develop only) is the second lock.
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment || 'dev' }}
+    # One migration run per environment at a time; never cancel one halfway.
+    concurrency:
+      group: db-migrate-${{ inputs.environment || 'dev' }}
+      cancel-in-progress: false
+    env:
+      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+      SUPABASE_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      # Secrets go only to the steps that use them.
+      # Owner (postgres) session pooler url: migrations need the owner. The API itself uses
+      # the jovi_api url under the same name (ADR 0014).
+      - name: Settings are in place
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          missing=""
+          for name in DATABASE_URL SUPABASE_SECRET_KEY SUPABASE_ACCESS_TOKEN SUPABASE_URL SUPABASE_PUBLISHABLE_KEY; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Set in GitHub environment '${{ inputs.environment || 'dev' }}':$missing"
+            exit 1
+          fi
+          # GitHub masks the whole url; also mask its decoded password in case a tool prints it.
+          node -e 'const p = decodeURIComponent(new URL(process.env.DATABASE_URL).password); if (p) process.stdout.write(`::add-mask::${p}\n`)'
+      - name: Migrations to apply
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: npx --yes supabase@3.6.0 db push --remote="$DATABASE_URL" --dry-run --yes
+      - name: Apply migrations
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: npx --yes supabase@3.6.0 db push --remote="$DATABASE_URL" --yes
+      - name: Smoke check
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: node scripts/db-smoke.mjs

@@ -101,6 +101,26 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    Never put a secret value (for example the Twilio auth token) in `supabase_settings` or any
    tfvars: those go to git. Set it in the Supabase dashboard or Secret Manager.
 
+## Database migrations (`db-migrate.yml`)
+
+`supabase/migrations` reach a hosted project only through this workflow: on push to `develop`
+(when migrations change) for `dev`, or by hand (Actions > Database migrate > Run workflow, branch
+`develop`; other branches skip the job). It runs `supabase db push` and then `scripts/db-smoke.mjs`.
+Limit the `dev` environment to the `develop` branch (Settings > Environments > dev > Deployment
+branches), so no other branch's workflow can read its secrets. The environment holds:
+
+| Name                       | Kind     | Value                                                                           |
+| -------------------------- | -------- | ------------------------------------------------------------------------------- |
+| `DATABASE_URL`             | secret   | Session pooler url (port 5432) of the `postgres` owner                          |
+| `SUPABASE_SECRET_KEY`      | secret   | `sb_secret_...` (smoke check only; the API does not use it)                     |
+| `SUPABASE_ACCESS_TOKEN`    | secret   | Personal access token (checks the Auth hook setting)                            |
+| `SUPABASE_URL`             | variable | `https://<ref>.supabase.co`                                                     |
+| `SUPABASE_PUBLISHABLE_KEY` | variable | `sb_publishable_...`; the app gets it as `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` |
+
+The API's own `DATABASE_URL` is a different url with the same name: role `jovi_api` through the
+transaction pooler (ADR 0014), in Secret Manager. The dev project was made by hand (eu-west-1,
+not Terraform's us-east-1); move it under Terraform before the pilot.
+
 ## Local checks
 
 ```bash
@@ -118,6 +138,6 @@ After a provider upgrade run, in both folders,
 
 - Backup job image (pg_dump + upload) and nightly photo sync; then set `backup.image`
 - Custom domain and Cloudflare DNS, Sentry project, Twilio number (A2P 10DLC), EAS projects
-- Migrations CI (apply `supabase/migrations` to each env); until then no real DB gets migrations
+- Migrations CI for staging and prod (dev is done: `db-migrate.yml`)
 - Backups in a separate GCP project, so losing a project can't take its backups with it
 - Helm chart: only when we move to GKE (stage 3). Cloud Run does not use Helm

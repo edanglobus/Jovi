@@ -10,8 +10,8 @@ import { createChunkedStorage } from "./chunked-storage";
 const toSession = (session: Session | null): AuthSession | null =>
   session ? { accessToken: session.access_token, userId: session.user.id } : null;
 
-export function createSupabaseAuthClient(url: string, anonKey: string): AuthClient {
-  const supabase = createClient(url, anonKey, {
+export function createSupabaseAuthClient(url: string, publishableKey: string): AuthClient {
+  const supabase = createClient(url, publishableKey, {
     auth: {
       // Phones keep the session in the keychain or keystore, never AsyncStorage. The owner web
       // build uses supabase-js's own browser storage.

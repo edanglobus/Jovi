@@ -200,3 +200,9 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-14 [mobile] A device-stored list must not be written after a failed read (locked
   keychain), or the write replaces what could not be read; and an in-memory copy changes only
   after the write worked, so the screen never says "saved" for data that is not on disk (B28)
+- 2026-12-14 [db] Supabase CLI v3 takes a database url as `db push --remote=<url>` (no
+  `--db-url`) and needs no `supabase/config.toml`. It prints only host and port. Hosted
+  migrations: `db-migrate.yml`; check a run against a local Postgres with the stub first
+- 2026-12-14 [config] Supabase renamed its keys: publishable (`sb_publishable_`, was anon) and
+  secret (`sb_secret_`, was service role). The app's name is `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+  and its schema refuses an `sb_secret_` value, which would ship inside the app
