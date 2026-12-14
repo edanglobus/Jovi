@@ -24,6 +24,11 @@ A right code ends in a session made through the `SessionMinter` port (fake in te
 - [ ] Given a right code for a number with no user, when it is typed, then the API creates the user (phone confirmed, placeholder email) and asks the minter for a session
 - [ ] Given a right code for a known user, when it is typed, then the API asks the minter for a session for that user and the code is spent
 - [ ] Given the minter fails, when the right code is typed, then the answer is a try-again message and the code is not spent
+- [ ] Given a user id with no user, when a session is asked for, then the minter fails and no `auth.users` row is created
+- [ ] Given a user whose email is not the stored placeholder, when a session is asked for, then the minter refuses and the alert port is called
+- [ ] Given a client with a session, when it changes its email, phone or password through Supabase, then nothing changes
+- [ ] Given the admin link answer, when the minter fails or finishes, then no log line holds the link, its token or its code
+- [ ] Given two first logins for one new number at once, when both codes are right, then one user exists and both get a session
 
 - [ ] Given a code already used to log in, when it is sent again, then the API refuses it
 - [ ] Given a code sent less than 30 s ago, when a new one is asked for, then the API refuses it

@@ -26,4 +26,6 @@ Apply the repo's `supabase/migrations/*.sql` to this stack's `postgres` database
 | k          | the real access token hook on a minted session                                             |
 
 No secret is stored here: the keys are the CLI's public local demo keys, the Twilio values are
-dummies, and `supabase/.gitignore` keeps `.temp` out. Stop the stack with `npx supabase stop`.
+dummies, and `supabase/.gitignore` keeps `.temp` out. `stack.sh` runs `supabase stop` first, which also stops any other local Supabase stack you have
+running. `proof.mjs` refuses a non-local URL. Stop the stack with `npx supabase stop`. Sections
+`e` to `h` test ADR 0015 way d (hook-delivered code); the other letters match the ADR.

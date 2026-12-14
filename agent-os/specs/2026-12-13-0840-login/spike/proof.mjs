@@ -15,6 +15,10 @@ for (const [k, v] of Object.entries({
 }))
   if (!v) throw new Error(`missing env ${k}`);
 
+const host = new URL(SUPABASE_URL).hostname;
+if (!["127.0.0.1", "localhost"].includes(host))
+  throw new Error("proof.mjs only runs against a local stack");
+
 const only = process.argv[2]; // optional: run one section, e.g. `a`
 const out = (tag, msg) => console.log(`[${tag}] ${msg}`);
 const db = (sql) =>

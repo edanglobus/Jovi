@@ -1,24 +1,24 @@
 # 0015 How the API makes a Supabase session, and who owns the SMS code
 
-Status: proposed (result of the B43 spike; Edan accepts it by merging)
+Status: proposed (result of the B43 spike; the owner accepts it by merging)
 Date: 2026-12-14
 
 ## Context
 
 ADR 0013: Supabase holds no password, the API checks its own Argon2 hash, and on a right
 password the API must hand back a normal Supabase session. That ADR left two questions open:
-how the API makes that session, and who owns the SMS code and its try counters (B42). B43 ran a
+how the API makes that session, and who owns the SMS code and its try counters (B42). This ADR settles that open part of 0013. B43 ran a
 real local Supabase Auth (GoTrue, CLI 3.6) and tried each way. The proof is in
 `specs/2026-12-13-0840-login/spike/` (`proof.mjs`, logs `results-*.log`, steps in its README).
 
 ## Result of each way
 
-| Way                                   | Result                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| a. admin `generate_link` + `verify`   | **Works** with one change: the user needs an email. Phone-only users fail (`An email address is required`). With a placeholder email on the user it gives a real session: `auth.sessions` row, refresh token, the access token hook runs (the real `identity.custom_access_token_hook` added `businesses`), one-time link, deleting sessions kills refresh and the access token. Works with the email provider **off**. Needs the secret key |
-| b. API signs its own ES256 JWT        | **Does not work for us.** No session row, no refresh token, no hook. A token with a made-up `session_id` is refused; one without it is accepted and **stays valid after sessions are deleted** until it expires, so B29 and B46 do not cover it                                                                                                                                                                                              |
-| c. random password + password sign-in | Works (session, hook), but needs the secret key **and** writes a hash into `auth.users`, so the shape.md trigger refuses it. A narrower trigger (allow it when the same call sets an `app_metadata` marker) fails too: GoTrue writes the hash and the metadata in separate statements. Not chosen                                                                                                                                            |
-| d. other                              | Docs search found no other supported call. One more found by test: **hook-delivered OTP** (API calls `/otp`, the Send SMS hook hands it the code, API calls `/verify`). Works with the publishable key only, but refused client calls to `/otp` still spend the project-wide hourly SMS cap, so any client can starve every API login (proved), and a user can get one code per `max_frequency` (60 s on hosted). Not chosen                 |
+| Way                                   | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a. admin `generate_link` + `verify`   | **Works** with one change: the user needs an email. Phone-only users fail (`An email address is required`). With a placeholder email on the user it gives a real session: `auth.sessions` row, refresh token, the access token hook runs (the real `identity.custom_access_token_hook` added `businesses`), one-time link, deleting sessions kills refresh and the access token. Works with the email provider **off**. Needs the secret key                                     |
+| b. API signs its own ES256 JWT        | **Does not work for us.** No session row, no refresh token, no hook. A token with a made-up `session_id` is refused; one without it is accepted and **stays valid after sessions are deleted** until it expires, so B29 and B46 do not cover it                                                                                                                                                                                                                                  |
+| c. random password + password sign-in | Works (session, hook), but needs the secret key **and** writes a hash into `auth.users`, so the shape.md trigger refuses it. A narrower trigger (allow it when the same call sets an `app_metadata` marker) was refused too in the spike, probably because GoTrue writes the hash and the metadata in separate statements. Not chosen                                                                                                                                            |
+| d. other                              | No other supported call turned up in the Supabase docs search (sessions, signing keys, hooks). One more found by test: **hook-delivered OTP** (API calls `/otp`, the Send SMS hook hands it the code, API calls `/verify`). Works with the publishable key only, but refused client calls to `/otp` still spend the project-wide hourly SMS cap, so any client can starve every API login (proved), and a user can get one code per `max_frequency` (60 s on hosted). Not chosen |
 
 Also found: GoTrue has **no try cap per code** (12 wrong codes, then the right one still works),
 so with Supabase phone OTP the API cannot enforce B42's 5 tries. Wrong tries go from the app
@@ -50,21 +50,43 @@ straight to Supabase.
 
 No unsafe gap exists, so Edan's Teams plan or "no password in V0" choice is **not needed**.
 
+## Requirements for B37 and B42 (from the security review)
+
+These are hard requirements, each becomes an acceptance line:
+
+- **Mint by user id only.** `SessionMinter.mint(userId)` takes no email. It reads the user with
+  `GET /admin/users/{id}`, fails closed if the user is missing, and checks the email is the
+  placeholder it stored in `identity` when it created the user. A mismatch refuses and alerts
+- **Clients cannot change `email`, `phone` or the hash in `auth.users`.** A trigger refuses any
+  such change that does not come from the API's own admin call. Locally a client email change
+  returned 500 (probably because email is off); do not rely on that. Test that
+  `PUT /user {email|phone|password}` with a session changes nothing. The spike's trigger covered
+  updates only; B37 proves create and mint with the real trigger on
+- **No credential leaks.** `generate_link` returns `hashed_token`, `email_otp` and `action_link`,
+  each a bearer credential until used. The adapter calls `verify` at once, never returns, stores
+  or logs them, and keeps them out of error logs. Test with a fake logger
+- **Create is idempotent on phone.** Two first logins at once: the loser re-reads the user. A
+  crash between the `auth` row and the `identity` row is repaired, and tested
+- **Secret key is an exception to the "service key only in named jobs" rule** in
+  `standards/security`: it sits in the request path, in one adapter, `sb_secret_` only (never
+  the legacy `service_role` JWT), with every mint audited (user id, method, no values) and a
+  rotation note in `infra/README.md`
+- Same answer and same work for known and unknown phone, email or username (B37, B42)
+- Hosted project: Auth signup off, anonymous off, phone and email providers off; a smoke test
+  that `/signup` and `/otp` with the publishable key answer provider-disabled. The dev project
+  holds no real data while its phone provider is still on
+
 ## Consequences
 
 - B11's screens call Supabase phone OTP from the app today. They must move to API routes (B42
   adds them; contract first, ADR 0012). Until then the dev project keeps its phone provider on
   with fake numbers only, as today
-- B37 and B42 both use the `SessionMinter` port; the first user of it adds it. B37 also adds the
-  email column to the `auth.users` trigger rules so a client cannot change the placeholder
-  (locally the change failed with a 500 because email is off; recheck on hosted)
-- Pitfall: `generate_link` for an email nobody has **creates a stray user**. The adapter mints
-  only for an email it just read from an existing user row
-- Limits seen locally: 60 mints in a row from one IP had no 429. Hosted rate limits (token
-  verifications per IP, all API traffic shares one IP) must be checked and raised if needed on
+- B42 adds the `SessionMinter` port and its fake; B37 reuses it
+- Limits seen locally: 60 mints in a row from one IP had no 429. Hosted limits (token
+  verifications per IP; all API traffic shares one IP) must be checked and raised if needed on
   the first hosted project (B31), together with: hosted accepts the secret key on
-  `/auth/v1/admin/*` with the email provider off, and that the real `follow_auth_phone` trigger
-  keeps `identity.users` right with the placeholder email (it fired without error in the spike;
-  its effect was not asserted)
+  `/auth/v1/admin/*` with the email provider off, a short link expiry, and that the real
+  `follow_auth_phone` trigger keeps `identity.users` right with the placeholder email (not
+  exercised in the spike)
 - A session made this way has `amr` `otp` for both password and code logins; if the app must
   tell them apart, the API records the method in the audit log

@@ -6,6 +6,18 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-14 [auth] GoTrue phone OTP has no try cap per code: 12 wrong codes, then the right one
+  still logs in. Wrong tries go app to Supabase, so the API can only count them if it owns the
+  code. A Send SMS hook that refuses leaves no stored code, but refused calls still spend the
+  project-wide hourly SMS cap, so any client can starve it (B43, ADR 0015)
+- 2026-12-14 [auth] Admin `generate_link` needs an email on the user, works with the email
+  provider off, and for an email nobody has it silently creates a stray user. A JWT the API signs
+  itself (ES256) has no session row and stays valid after sessions are deleted. With
+  `phone_provider_disabled` the clients cannot do phone OTP, signup or password sign-in (B43)
+- 2026-12-14 [tooling] Supabase CLI 3.6 config is `config.jsonc`; it turns phone login off with no
+  SMS provider enabled (local only: set dummy Twilio values). `supabase status -o env` gives
+  keys. `postgres` is not a superuser there: `grant jovi_api to postgres` before `set role`.
+  GoTrue never leaves `auth.users.encrypted_password` empty, even for phone-only users (B43)
 - 2026-12-14 [mobile] RN `start`/`end` styles already swap sides in right-to-left, so a manual
   `scaleX: -1` on top flips them back wrong. A shape drawn from start borders needs its rotation
   mirrored instead (`IconButton` chevron). Hermes has no global `crypto.randomUUID`: pass
@@ -193,15 +205,3 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
   it with `AppState` and `useIsFocused` (`features/board/hooks/use-app-active.ts`, B20)
 - 2026-12-14 [db] Day edges ("closed today") need the moment as an argument to test without a
   clock: `jobs.board_at(business, at)` is granted to no one and `jobs.board` passes `now()` (B20)
-- 2026-12-14 [auth] GoTrue phone OTP has no try cap per code: 12 wrong codes, then the right one
-  still logs in. Wrong tries go app to Supabase, so the API can only count them if it owns the
-  code. A Send SMS hook that refuses leaves no stored code, but refused calls still spend the
-  project-wide hourly SMS cap, so any client can starve it (B43, ADR 0015)
-- 2026-12-14 [auth] Admin `generate_link` needs an email on the user, works with the email
-  provider off, and for an email nobody has it silently creates a stray user. A JWT the API signs
-  itself (ES256) has no session row and stays valid after sessions are deleted. With
-  `phone_provider_disabled` the clients cannot do phone OTP, signup or password sign-in (B43)
-- 2026-12-14 [tooling] Supabase CLI 3.6 config is `config.jsonc`; it turns phone login off with no
-  SMS provider enabled (local only: set dummy Twilio values). `supabase status -o env` gives
-  keys. `postgres` is not a superuser there: `grant jovi_api to postgres` before `set role`.
-  GoTrue never leaves `auth.users.encrypted_password` empty, even for phone-only users (B43)

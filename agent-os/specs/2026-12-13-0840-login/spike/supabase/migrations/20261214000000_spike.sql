@@ -1,4 +1,4 @@
--- B43 spike only. Throwaway hooks for the local proof, not production code.
+-- B43 spike only. Never copy to the repo's supabase/migrations: it keeps codes in plain text. Throwaway hooks for the local proof, not production code.
 create table public.spike_sms_sends (
   id bigserial primary key,
   phone text not null,
