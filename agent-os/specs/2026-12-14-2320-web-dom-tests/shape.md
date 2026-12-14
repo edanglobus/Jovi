@@ -22,7 +22,9 @@ Shift+Tab wrap inside it") and backlog row B120. No API, contract or DB change.
 - `pnpm --filter @jovi/web test` and `pnpm test` run both projects; turbo is unchanged
 - A small mount helper, if needed, lives in `apps/web/test/` (vitest helpers stay outside `src/`)
 
-## Structure script
+## Structure script (out of scope: after PR #128 merges)
+
+- Moved out of B120: open PR #128 also changes `scripts/check-structure.mjs`. Do it after #128 merges
 
 - `scripts/check-structure.mjs` pairs a test with its code by name: `Drawer.dom.test.tsx` must
   find `Drawer.tsx` (strip `.dom` before `.test`). Today it falls back to the folder's

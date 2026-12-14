@@ -29,6 +29,6 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 pnpm --filter @jovi/web dev        # http://localhost:5173, reads public/config.json
 pnpm --filter @jovi/web build      # static files in dist/, config.json included
 pnpm --filter @jovi/web typecheck
-pnpm --filter @jovi/web test       # vitest in node
+pnpm --filter @jovi/web test       # vitest: node project + dom project (*.dom.test.tsx, happy-dom)
 pnpm --filter @jovi/web tokens     # rewrite src/styles/tokens.css after a token change
 ```
