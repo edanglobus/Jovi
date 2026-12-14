@@ -27,6 +27,19 @@ export function parseEnv<T extends z.ZodType>(
   throw new Error(`${app} config is not valid. Check these env vars: ${names.join(", ")}`);
 }
 
+/** A new secret key (sb_secret_) or a legacy service_role JWT. */
+function isSecretKey(key: string): boolean {
+  if (key.startsWith("sb_secret_")) return true;
+  const payload = key.split(".")[1];
+  if (!payload) return false;
+  try {
+    const json = atob(payload.replace(/-/g, "+").replace(/_/g, "/"));
+    return JSON.parse(json)?.role === "service_role";
+  } catch {
+    return false;
+  }
+}
+
 // The app ships these inside its bundle, so none of them may be a secret (only EXPO_PUBLIC_*).
 const appConfigSchema = z
   .object({
@@ -34,8 +47,11 @@ const appConfigSchema = z
     // Not set: the app can't reach the API and says so (deny by default).
     EXPO_PUBLIC_API_URL: optionalEnv(baseUrlSchema),
     EXPO_PUBLIC_SUPABASE_URL: optionalEnv(baseUrlSchema),
-    // Public by design (RLS protects data); still per environment.
-    EXPO_PUBLIC_SUPABASE_ANON_KEY: optionalEnv(z.string()),
+    // Supabase's publishable key: public by design (RLS protects data), still per environment.
+    // A secret key here would ship inside the app, so one fails fast.
+    EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: optionalEnv(
+      z.string().refine((key) => !isSecretKey(key), "Must not be a secret key"),
+    ),
     // `passwordLogin`: shows "Use email or username" on Welcome. Off until B44; the API decides.
     EXPO_PUBLIC_EMAIL_LOGIN: optionalEnv(z.enum(["on", "off"])),
   })

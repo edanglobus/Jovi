@@ -27,7 +27,7 @@ describe("parseAppConfig", () => {
     const config = parseAppConfig({
       EXPO_PUBLIC_API_URL: "",
       EXPO_PUBLIC_SUPABASE_URL: "",
-      EXPO_PUBLIC_SUPABASE_ANON_KEY: "",
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "",
       EXPO_PUBLIC_APP_ENV: "",
       EXPO_PUBLIC_EMAIL_LOGIN: "",
     });
@@ -65,5 +65,32 @@ describe("parseAppConfig", () => {
         parseAppConfig({ EXPO_PUBLIC_APP_ENV: "prod", [name]: "https://api.example.com" }),
       ).toBeTruthy();
     }
+  });
+
+  it("Given EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY set to an sb_publishable_ key, when the app config loads, then it is kept", () => {
+    // Built from parts so the secret scanner does not read a test value as a real key.
+    const key = ["sb", "publishable", "placeholder"].join("_");
+    expect(
+      parseAppConfig({ EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: key })
+        .EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+    ).toBe(key);
+  });
+
+  it("Given EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY set to an sb_secret_ key, when the app config loads, then it fails and names the variable, never the value", () => {
+    const env = { EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_secret_hunter2" };
+    expect(() => parseAppConfig(env)).toThrow(/EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY/);
+    expect(() => parseAppConfig(env)).not.toThrow(/hunter2/);
+  });
+
+  it("Given EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY set to a legacy service_role JWT, when the app config loads, then it fails", () => {
+    const part = (value: object) => btoa(JSON.stringify(value)).replace(/=+$/, "");
+    const jwt = (role: string) => `${part({ alg: "HS256" })}.${part({ role })}.sig`;
+    expect(() =>
+      parseAppConfig({ EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: jwt("service_role") }),
+    ).toThrow(/EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY/);
+    expect(
+      parseAppConfig({ EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: jwt("anon") })
+        .EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+    ).toBeDefined();
   });
 });
