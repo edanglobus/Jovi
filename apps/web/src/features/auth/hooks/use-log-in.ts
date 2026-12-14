@@ -12,17 +12,23 @@ export function useLogIn() {
   async function sendCode(typed: string) {
     if (busy) return;
     setBusy(true);
-    setStep(await askForCode(getWebAuth().authClient, typed, new Date()));
-    setBusy(false);
+    try {
+      setStep(await askForCode(getWebAuth().authClient, typed, new Date()));
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function resend(current: CodeStep) {
     if (busy) return;
     setBusy(true);
-    const next = await askForCode(getWebAuth().authClient, current.phone, new Date());
-    // A failed resend keeps the code step open with the retry message.
-    setStep(next.step === "code" ? next : { ...current, error: next.error });
-    setBusy(false);
+    try {
+      const next = await askForCode(getWebAuth().authClient, current.phone, new Date());
+      // A failed resend keeps the code step open with the retry message.
+      setStep(next.step === "code" ? next : { ...current, error: next.error });
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function changeCode(current: CodeStep, typed: string) {
@@ -30,8 +36,11 @@ export function useLogIn() {
     // Show the digits at once; the boxes are read-only while a full code is checked.
     setStep({ ...current, digits: codeDigits(typed).digits, error: null });
     setBusy(true);
-    setStep(await enterCode(getWebAuth().authClient, current, typed));
-    setBusy(false);
+    try {
+      setStep(await enterCode(getWebAuth().authClient, current, typed));
+    } finally {
+      setBusy(false);
+    }
   }
 
   return {

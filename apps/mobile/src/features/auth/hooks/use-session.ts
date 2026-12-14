@@ -1,11 +1,7 @@
-import { type BusinessActions, businessesFromToken, type SessionState } from "@jovi/shared";
+import { type BusinessActions, businessesFromToken } from "@jovi/shared";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { sessionStore } from "../app-auth";
-
-export type ShellScreen = "loading" | "welcome" | "tabs";
-
-export const screenFor = (state: SessionState): ShellScreen =>
-  state.status === "loading" ? "loading" : state.status === "signed_in" ? "tabs" : "welcome";
+import { screenFor } from "../shell-screen";
 
 let started = false;
 

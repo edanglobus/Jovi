@@ -20,7 +20,7 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   and on any raw hex color elsewhere in `src/`. Start/end, never left/right (RTL lint)
 - **API calls** through `getApi()` (`src/api.ts`), the shared typed client. It carries the session
 - **Session**: supabase-js with `storage: tabStorage` (the tab's `sessionStorage`), never
-  `localStorage`; a closed tab signs out. Sign-in logic comes from `@jovi/shared` (`src/auth/`);
+  `localStorage`; a closed tab signs out. Sign-in logic comes from `@jovi/shared` (`packages/shared/src/auth/`);
   only `features/auth/supabase-auth-client.ts` imports supabase-js
 - **Owners only**: `AuthGate` shows "use the phone app" when no business gives `job.view_all`
   (`canUseOwnerWeb`, token claim, display only; the API checks every call)
