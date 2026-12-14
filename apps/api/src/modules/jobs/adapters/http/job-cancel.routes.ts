@@ -12,13 +12,15 @@ export interface JobCancelRouteDeps {
 export function mountJobCancelRoutes(app: Hono<AppEnv>, deps: JobCancelRouteDeps) {
   mountRoute(app, cancelJobRoute, async ({ caller, params, body }) => {
     assertCan(caller, body.businessId, "job.cancel");
+    // The answer is the whole job, so the caller must see every job too (same as the database).
+    assertCan(caller, body.businessId, "job.view_all");
     const result = await deps.cancelJob(caller.userId, { ...body, jobId: params.jobId });
     if (result.ok) return result.value;
     switch (result.error) {
       case "illegal_status_change":
         throw conflict(
           "illegal_status_change",
-          "Only a job no one has taken is canceled here. Close a taken job as customer canceled",
+          "This job is already taken or closed. Close a taken job as customer canceled",
         );
       case "not_found":
         throw notFound("not_found", "Not found");

@@ -2,7 +2,7 @@
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(16);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro; Ann, Dan and Eve (disabled) are
 -- its techs. Bob owns Bob Locks.
@@ -90,15 +90,32 @@ create function pg_temp.event_count(job uuid) returns int language sql security 
   select count(*)::int from jobs.job_events e where e.job_id = job and e.to_status = 'canceled'
 $$;
 
--- c1 is new. c2 is offered to Ann and Dan; Dan declined. c3 is accepted by Ann.
+-- Cal holds a custom role that cancels but can't see every job.
+insert into auth.users (id, phone, phone_confirmed_at) values
+  ('00000000-0000-0000-0000-0000000020a5', '+15550002015', now());
+insert into identity.users (id, phone, name) values
+  ('00000000-0000-0000-0000-0000000020a5', '+15550002015', 'Cal');
+insert into identity.roles (id, business_id, key, name) values
+  ('00000000-0000-0000-0000-0000000020af', '00000000-0000-0000-0000-00000000200a', 'canceler', 'Canceler');
+insert into identity.role_permissions (business_id, role_id, permission_key) values
+  ('00000000-0000-0000-0000-00000000200a', '00000000-0000-0000-0000-0000000020af', 'job.cancel');
+insert into identity.memberships (business_id, user_id, role_id, active) values
+  ('00000000-0000-0000-0000-00000000200a', '00000000-0000-0000-0000-0000000020a5', '00000000-0000-0000-0000-0000000020af', true);
+
+-- c1 is new. c2 is offered to Ann, Eve and Dan; Dan declined. c3 is accepted by Ann. c5 was taken
+-- by Ann, then closed as customer canceled (B16).
 insert into dispatch.job_offers (business_id, job_id, tech_id, sent_by) values
+  ('00000000-0000-0000-0000-00000000200a', '00000000-0000-0000-0000-0000000020c2', '00000000-0000-0000-0000-0000000020a4', '00000000-0000-0000-0000-0000000020a0'),
   ('00000000-0000-0000-0000-00000000200a', '00000000-0000-0000-0000-0000000020c2', '00000000-0000-0000-0000-0000000020a1', '00000000-0000-0000-0000-0000000020a0'),
   ('00000000-0000-0000-0000-00000000200a', '00000000-0000-0000-0000-0000000020c2', '00000000-0000-0000-0000-0000000020a3', '00000000-0000-0000-0000-0000000020a0');
 update dispatch.job_offers set answer = 'declined', answered_at = now()
  where job_id = '00000000-0000-0000-0000-0000000020c2' and tech_id = '00000000-0000-0000-0000-0000000020a3';
 update jobs.jobs set status = 'offered' where id = '00000000-0000-0000-0000-0000000020c2';
 update jobs.jobs set status = 'accepted', tech_id = '00000000-0000-0000-0000-0000000020a1'
- where id = '00000000-0000-0000-0000-0000000020c3';
+ where id in ('00000000-0000-0000-0000-0000000020c3', '00000000-0000-0000-0000-0000000020c5');
+update jobs.jobs set status = 'canceled', cancel_reason = 'Customer left', closed_at = now(),
+       closed_by = '00000000-0000-0000-0000-0000000020a1'
+ where id = '00000000-0000-0000-0000-0000000020c5';
 
 -- Cancel a new job
 
@@ -130,11 +147,12 @@ reset role;
 select results_eq(
   $$select (select answer ->> 'outcome' from c2_canceled),
            pg_temp.answer_of('00000000-0000-0000-0000-0000000020c2', '00000000-0000-0000-0000-0000000020a1'),
+           pg_temp.answer_of('00000000-0000-0000-0000-0000000020c2', '00000000-0000-0000-0000-0000000020a4'),
            pg_temp.answer_of('00000000-0000-0000-0000-0000000020c2', '00000000-0000-0000-0000-0000000020a3'),
            (select answered_at is not null from dispatch.job_offers
              where job_id = '00000000-0000-0000-0000-0000000020c2' and tech_id = '00000000-0000-0000-0000-0000000020a1')$$,
-  $$values ('canceled', 'canceled', 'declined', true)$$,
-  'Given an offered job with an open and a declined offer, when it is canceled, then the open offer is answered canceled and the declined one stays'
+  $$values ('canceled', 'canceled', 'canceled', 'declined', true)$$,
+  'Given an offered job with two open offers and a declined one, when it is canceled, then the open offers are answered canceled and the declined one stays'
 );
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000020a1');
@@ -147,6 +165,11 @@ select is(
   dispatch.offer_view('00000000-0000-0000-0000-00000000200a', '00000000-0000-0000-0000-0000000020c2') -> 'offer' ->> 'state',
   'canceled',
   'Given a canceled job, when the offered tech reads their offer, then its state is canceled'
+);
+select is(
+  dispatch.decline_offer('00000000-0000-0000-0000-00000000200a', '00000000-0000-0000-0000-0000000020c2') ->> 'outcome',
+  'answered',
+  'Given a canceled job, when an offered tech declines it, then the answer is already answered'
 );
 reset role;
 select is(pg_temp.status_of('00000000-0000-0000-0000-0000000020c2'), 'canceled',
@@ -168,6 +191,12 @@ select results_eq(
   $$values ('canceled', 1, 'Customer found keys')$$,
   'Given a canceled job, when the same cancel is sent again, then the job comes back with no second event and the first reason'
 );
+select results_eq(
+  $$select jobs.cancel_job('00000000-0000-0000-0000-00000000200a', '00000000-0000-0000-0000-0000000020c5', 'Again') ->> 'outcome',
+           pg_temp.reason_of('00000000-0000-0000-0000-0000000020c5')$$,
+  $$values ('illegal', 'Customer left')$$,
+  'Given a taken job closed as customer canceled, when the owner cancels it here, then the answer is illegal and its reason stays'
+);
 select is(
   jobs.cancel_job('00000000-0000-0000-0000-00000000200a', '00000000-0000-0000-0000-0000000020c9', 'Not mine') ->> 'outcome',
   'not_found',
@@ -183,6 +212,12 @@ reset role;
 select is(pg_temp.status_of('00000000-0000-0000-0000-0000000020c4'), 'new',
   'Given a refused cancel, when the job is read, then it is still new');
 
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000020a5');
+select ok(
+  pg_temp.fails_with($$select jobs.cancel_job('00000000-0000-0000-0000-00000000200a', '00000000-0000-0000-0000-0000000020c4', 'Cal')$$, '42501'),
+  'Given someone with job.cancel but not job.view_all, when they cancel a job, then it is refused (42501), so the answer never shows them its address and notes'
+);
+
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000020a0');
 select ok(
   pg_temp.fails_with($$select jobs.cancel_job('00000000-0000-0000-0000-00000000200b', '00000000-0000-0000-0000-0000000020c9', 'Other')$$, '42501'),
@@ -193,12 +228,12 @@ reset role;
 -- Audit (ADR 0011: the reason is personal, kept as "changed")
 
 select results_eq(
-  $$select l.after ->> 'status', l.after ->> 'cancel_reason'
+  $$select l.before ->> 'status', l.after ->> 'status', l.after ->> 'cancel_reason'
       from audit.log l
      where l.table_name = 'jobs.jobs' and l.row_id = '00000000-0000-0000-0000-0000000020c1'
        and l.after ->> 'status' = 'canceled'$$,
-  $$values ('canceled', 'changed')$$,
-  'Given a cancel, when the audit log is read, then it has the status change and the reason as changed'
+  $$values ('new', 'canceled', 'changed')$$,
+  'Given a cancel, when the audit log is read, then it has the status before and after and the reason as changed'
 );
 
 select * from finish();

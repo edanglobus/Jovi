@@ -170,3 +170,8 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-14 [mobile] `npx expo export --platform ios` bundles the app offline (`EXPO_OFFLINE=1`)
   and catches import and bundling errors the vitest suite can't see (no component runner). Web
   export needs `react-dom` and `react-native-web`, which the app doesn't have yet
+- 2026-12-14 [db] Close as "customer canceled" (B16) and the owner's cancel before taken (B66)
+  both end in status `canceled`. Tell them apart by `tech_id` (set only once someone took it), or
+  a retry check treats the other one as its own (B66 review)
+- 2026-12-14 [security] Roles are per-business action lists, so a definer function that answers a
+  whole job must check `job.view_all` too, not just the action it does (B66 security review)

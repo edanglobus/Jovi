@@ -17,6 +17,7 @@ const MISSING_JOB = "0193b6a0-7c00-7000-8000-0000000000c9";
 const callers: Record<string, Caller> = {
   olive: { userId: OLIVE, businesses: { [BUSINESS]: ["job.view_all", "job.cancel"] } },
   ann: { userId: ANN, businesses: { [BUSINESS]: ["job.accept", "job.update_status"] } },
+  canceler: { userId: ANN, businesses: { [BUSINESS]: ["job.cancel"] } },
 };
 
 const canceledJob = {
@@ -110,6 +111,13 @@ describe("POST /v1/jobs/{jobId}/cancel", () => {
   it("given a tech without job.cancel, when they cancel, then the answer is 403 and the database is not called", async () => {
     const { post, db } = setup();
     const response = await post(JOB, cancel(), "ann");
+    expect(response.status).toBe(403);
+    expect(db.calls).toEqual([]);
+  });
+
+  it("given someone with job.cancel but not job.view_all, when they cancel, then the answer is 403 and the database is not called", async () => {
+    const { post, db } = setup();
+    const response = await post(JOB, cancel(), "canceler");
     expect(response.status).toBe(403);
     expect(db.calls).toEqual([]);
   });

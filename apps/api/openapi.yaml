@@ -2116,7 +2116,8 @@ paths:
       operationId: cancelJob
       summary:
         Cancel a job no one has taken yet (new or offered) with a reason; its open offers close.
-        Sending it again answers the canceled job. A taken job closes as customer canceled instead
+        Sending it again answers the canceled job. A taken job closes as customer canceled instead.
+        Needs job.view_all too (the answer is the whole job)
       tags:
         - jobs
       security:
@@ -3074,7 +3075,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "404":
-          description: "not_found: The caller is not in the business, has no offer, or declined it"
+          description:
+            "not_found: The caller is not in the business, has no offer, declined it, or the job
+            was canceled"
           content:
             application/json:
               schema:
@@ -3167,7 +3170,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "409":
-          description: "offer_answered: The offer was already accepted, declined or taken"
+          description: "offer_answered: The offer was already accepted, declined, taken or canceled"
           content:
             application/json:
               schema:

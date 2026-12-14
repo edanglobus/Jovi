@@ -14,15 +14,18 @@ language sql set search_path = '' as $$
    where o.job_id = cancel_open_offers.job and o.answer is null;
 $$;
 
--- Cancels a new or offered job with a reason. Needs job.cancel. Sending it again on a canceled
--- job answers the job (no new event, the first reason stays). Answers {outcome}: canceled {job} |
--- illegal (taken or done: a taken job closes as customer canceled, B16) | not_found.
+-- Cancels a new or offered job with a reason. Needs job.cancel and job.view_all (the answer is the
+-- whole job, with address and notes; roles are per business, so one may hold only job.cancel).
+-- Sending it again answers the job (no new event, the first reason stays). Answers {outcome}:
+-- canceled {job} | illegal (taken or done: a taken job closes as customer canceled, B16, and keeps
+-- status canceled with a tech_id) | not_found.
 create function jobs.cancel_job(business uuid, job uuid, reason text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   current jobs.jobs;
 begin
-  if not platform.can(cancel_job.business, 'job.cancel') then
+  if not platform.can(cancel_job.business, 'job.cancel')
+     or not platform.can(cancel_job.business, 'job.view_all') then
     raise exception 'only someone who cancels jobs can cancel one'
       using errcode = 'insufficient_privilege';
   end if;
@@ -36,7 +39,7 @@ begin
   if not found then
     return jsonb_build_object('outcome', 'not_found');
   end if;
-  if current.status = 'canceled' then
+  if current.status = 'canceled' and current.tech_id is null then
     return jsonb_build_object('outcome', 'canceled', 'job', jobs.job_answer(current));
   end if;
   if current.status not in ('new', 'offered') then

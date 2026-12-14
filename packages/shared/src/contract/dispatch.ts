@@ -141,7 +141,7 @@ export const acceptOffer = defineRoute({
     {
       status: 404,
       code: "not_found",
-      when: "The caller is not in the business, has no offer, or declined it",
+      when: "The caller is not in the business, has no offer, declined it, or the job was canceled",
     },
     {
       status: 409,
@@ -166,7 +166,7 @@ export const declineOffer = defineRoute({
     {
       status: 409,
       code: "offer_answered",
-      when: "The offer was already accepted, declined or taken",
+      when: "The offer was already accepted, declined, taken or canceled",
     },
   ],
 });

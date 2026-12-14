@@ -325,7 +325,7 @@ export const cancelJob = defineRoute({
   path: "/v1/jobs/{jobId}/cancel",
   tag: "jobs",
   summary:
-    "Cancel a job no one has taken yet (new or offered) with a reason; its open offers close. Sending it again answers the canceled job. A taken job closes as customer canceled instead",
+    "Cancel a job no one has taken yet (new or offered) with a reason; its open offers close. Sending it again answers the canceled job. A taken job closes as customer canceled instead. Needs job.view_all too (the answer is the whole job)",
   access: "job.cancel",
   params: z.object({ jobId: z.uuid() }),
   body: z.object({
