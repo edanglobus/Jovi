@@ -3408,8 +3408,8 @@ paths:
             validation_failed: A field is missing or wrong; details names each one
 
 
-            validation_failed: A field is wrong, or a tech is not an active member who can accept
-            (path techIds.<n>)
+            validation_failed: A field is wrong, or a tech is not an active member who can accept,
+            or is unavailable (path techIds.<n>)
           content:
             application/json:
               schema:
@@ -3442,7 +3442,7 @@ paths:
           description: |-
             job_not_open: The job is already accepted, done or canceled
 
-            no_techs: Sent to everyone, but no one else in the business can accept jobs
+            no_techs: Sent to everyone, but no one else in the business who can accept is available
           content:
             application/json:
               schema:

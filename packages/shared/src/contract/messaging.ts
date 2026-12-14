@@ -1,5 +1,5 @@
 // Messaging routes and shapes: the notification center and category settings (F17).
-// Spec: agent-os/specs/2026-12-14-0900-notifications
+// Spec: agent-os/specs/2026-12-14-0900-notifications, quiet hours: 2026-12-14-2350-quiet-hours
 import { z } from "zod";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
 
@@ -107,9 +107,53 @@ export const setNotificationSetting = defineRoute({
   errors: [notFound, { status: 409, code: "category_locked", when: "Job offers are always on" }],
 });
 
+/** "HH:MM", 24 hours, in the business time zone. */
+const clockTime = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM, 24 hours")
+  .describe("HH:MM, 24 hours, in the business time zone");
+
+/** F17 quiet hours: only urgent notifications push. end before start = the window crosses midnight. */
+export const quietHoursSchema = z
+  .object({ start: clockTime, end: clockTime })
+  .refine((q) => q.start !== q.end, { path: ["end"], message: "End must differ from start" });
+export type QuietHours = z.infer<typeof quietHoursSchema>;
+
+const quietHoursAnswer = z.object({
+  quietHours: quietHoursSchema.nullable().describe("null = no quiet hours"),
+});
+
+export const getQuietHours = defineRoute({
+  id: "getQuietHours",
+  method: "get",
+  path: "/v1/quiet-hours",
+  tag: "messaging",
+  summary: "Your quiet hours in one business: only urgent notifications push then",
+  access: "signed_in",
+  query: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: quietHoursAnswer },
+  errors: [notFound],
+});
+
+export const setQuietHours = defineRoute({
+  id: "setQuietHours",
+  method: "put",
+  path: "/v1/quiet-hours",
+  tag: "messaging",
+  summary: "Set or clear (null) your quiet hours in one business. Applies to the next notification",
+  access: "signed_in",
+  body: z.object({ businessId: z.uuid(), quietHours: quietHoursSchema.nullable() }),
+  response: { status: 200, schema: quietHoursAnswer },
+  errors: [
+    { status: 400, code: "validation_failed", when: "A time is not HH:MM, or end equals start" },
+    notFound,
+  ],
+});
+
 export const messagingRoutes = [
   listNotifications,
   readNotification,
   listNotificationSettings,
   setNotificationSetting,
+  // getQuietHours, setQuietHours join here with their handlers (build phase, B75)
 ] as const;
