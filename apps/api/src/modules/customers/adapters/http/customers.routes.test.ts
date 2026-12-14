@@ -11,17 +11,37 @@ const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
 const CARLA = "0193b6a0-7c00-7000-8000-0000000000e1";
+const DAN = "0193b6a0-7c00-7000-8000-0000000000e2";
 
 const callers: Record<string, Caller> = {
   olive: { userId: OLIVE, businesses: { [BUSINESS]: ["customer.view", "job.create"] } },
   ann: { userId: ANN, businesses: { [BUSINESS]: ["job.accept"] } },
 };
 
-/** A database that answers like customers.find_by_phone with Carla saved as +15551234567. */
+/**
+ * A database that answers like customers.find_by_phone: Carla saved as +15551234567 with a done
+ * job of 18000 cents, Dan saved as +15552223333 with past jobs but no done job.
+ */
 function setup(refuse = false) {
   const db = createFakeDb((_text, params) => {
     // What customers.find_by_phone raises when the live rights no longer allow customer.view.
     if (refuse) throw dbRefused("no customer.view");
+    if (params[1] === "+15552223333") {
+      return [
+        {
+          answer: {
+            outcome: "found",
+            id: DAN,
+            business_id: params[0],
+            phone: "+15552223333",
+            name: "Dan",
+            last_address: "4 Pine St, Austin",
+            job_count: 2,
+            last_job_amount_cents: null,
+          },
+        },
+      ];
+    }
     if (params[1] !== "+15551234567") return [{ answer: { outcome: "not_found" } }];
     return [
       {
@@ -33,6 +53,7 @@ function setup(refuse = false) {
           name: "Carla",
           last_address: "9 Oak Ave, Austin",
           job_count: 3,
+          last_job_amount_cents: 18000,
         },
       },
     ];
@@ -66,6 +87,7 @@ const carla = {
   name: "Carla",
   pastJobCount: 3,
   lastAddress: "9 Oak Ave, Austin",
+  lastJobAmountCents: 18000,
 };
 const errorOf = async (response: Response) => ((await response.json()) as ApiError).error;
 
@@ -78,17 +100,57 @@ describe("POST /v1/customers/lookup", () => {
     expect(db.calls[0]?.userId).toBe(OLIVE);
   });
 
+  it("Given an owner and a customer with a done job of 18000 cents, when they look up the phone, then they get 200 with lastJobAmountCents 18000 next to the past job count", async () => {
+    const { lookup } = setup();
+
+    const response = await lookup({ businessId: BUSINESS, phone: "5551234567" }, "olive");
+
+    expect(response.status).toBe(200);
+    const { customer } = (await response.json()) as {
+      customer: { pastJobCount: number; lastJobAmountCents: number | null };
+    };
+    expect(customer).toMatchObject({ pastJobCount: 3, lastJobAmountCents: 18000 });
+  });
+
+  it("Given a customer with no done job, when the owner looks them up, then lastJobAmountCents is null", async () => {
+    const { lookup } = setup();
+
+    const response = await lookup({ businessId: BUSINESS, phone: "5552223333" }, "olive");
+
+    expect(response.status).toBe(200);
+    const { customer } = (await response.json()) as {
+      customer: Record<string, unknown> | null;
+    };
+    expect(customer).toHaveProperty("lastJobAmountCents", null);
+    expect(customer).toMatchObject({ name: "Dan", pastJobCount: 2 });
+  });
+
+  it("Given a phone with no customer, when the owner looks it up, then the answer is still 200 with customer null", async () => {
+    const { lookup } = setup();
+
+    const response = await lookup({ businessId: BUSINESS, phone: "5550000000" }, "olive");
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ customer: null });
+  });
+
+  it("Given a tech, when they look up a customer, then the answer is 403 and no amount comes back", async () => {
+    const { lookup, db } = setup();
+
+    const response = await lookup({ businessId: BUSINESS, phone: "5551234567" }, "ann");
+
+    expect(response.status).toBe(403);
+    const body = await response.text();
+    expect((JSON.parse(body) as ApiError).error.code).toBe("permission_denied");
+    expect(body).not.toContain("18000");
+    expect(body).not.toContain("lastJobAmountCents");
+    expect(db.calls).toEqual([]);
+  });
+
   it('given an owner, when they look up "5551234567", then the same customer comes back', async () => {
     const { lookup } = setup();
     const response = await lookup({ businessId: BUSINESS, phone: "5551234567" }, "olive");
     expect(await response.json()).toEqual({ customer: carla });
-  });
-
-  it("given a phone with no customer, when the owner looks it up, then they get 200 with customer null", async () => {
-    const { lookup } = setup();
-    const response = await lookup({ businessId: BUSINESS, phone: "5550000000" }, "olive");
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ customer: null });
   });
 
   it("given a phone that is not a phone, when it is looked up, then the answer is 400", async () => {
@@ -96,14 +158,6 @@ describe("POST /v1/customers/lookup", () => {
     const response = await lookup({ businessId: BUSINESS, phone: "12" }, "olive");
     expect(response.status).toBe(400);
     expect((await errorOf(response)).code).toBe("validation_failed");
-    expect(db.calls).toEqual([]);
-  });
-
-  it("given a tech, when they look up a customer, then the answer is 403", async () => {
-    const { lookup, db } = setup();
-    const response = await lookup({ businessId: BUSINESS, phone: "5551234567" }, "ann");
-    expect(response.status).toBe(403);
-    expect((await errorOf(response)).code).toBe("permission_denied");
     expect(db.calls).toEqual([]);
   });
 

@@ -62,6 +62,8 @@ export {
 } from "./contract/client";
 export {
   type Customer,
+  type CustomerLookup,
+  customerLookupSchema,
   customerSchema,
   type JobContact,
   jobContactSchema,

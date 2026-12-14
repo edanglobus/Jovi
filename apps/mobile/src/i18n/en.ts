@@ -89,6 +89,7 @@ export const en = {
   "newJob.draftSaved": "Draft saved automatically",
   "newJob.pastJobs": { one: "1 previous job", other: "{count} previous jobs" },
   "newJob.newCustomer": "New customer",
+  "newJob.lastAmount": "{count}, last {amount}",
   "newJob.openJob.title": "{name} already has an open job",
   "newJob.openJob.someone": "This customer",
   "newJob.openJob.body": "Create a second job only if this is a different visit.",
