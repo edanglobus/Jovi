@@ -3,7 +3,7 @@
 
 /** A text with plural forms. `other` is required; the locale's plural rules pick the form. */
 export type PluralText = Partial<Record<Intl.LDMLPluralRule, string>> & { other: string };
-export type Text = string | PluralText;
+export type TextEntry = string | PluralText;
 export type TextParams = Readonly<Record<string, string | number>>;
 
 export interface Translator<K extends string> {
@@ -14,9 +14,9 @@ export interface Translator<K extends string> {
 
 interface Options<K extends string> {
   locale: string;
-  texts: Readonly<Partial<Record<K, Text>>>;
+  texts: Readonly<Partial<Record<K, TextEntry>>>;
   /** The full text (English) for keys the locale lacks. */
-  fallback?: Readonly<Record<K, Text>>;
+  fallback?: Readonly<Record<K, TextEntry>>;
 }
 
 const PARAM = /\{(\w+)\}/g;
@@ -24,11 +24,13 @@ const PARAM = /\{(\w+)\}/g;
 export function createTranslator<K extends string>(options: Options<K>): Translator<K> {
   const { locale, texts, fallback } = options;
   const plural = new Intl.PluralRules(locale);
-  const lookup = (key: string): Text | undefined =>
-    (texts as Record<string, Text>)[key] ?? (fallback as Record<string, Text> | undefined)?.[key];
+  const lookup = (key: string): TextEntry | undefined =>
+    (texts as Record<string, TextEntry>)[key] ??
+    (fallback as Record<string, TextEntry> | undefined)?.[key];
 
   const translate = (key: K, params: TextParams = {}): string => {
     const text = lookup(key);
+    // Typecheck stops unknown app keys; a key built at run time shows itself, never a blank.
     if (text === undefined) return key;
     const count = params.count;
     const words =

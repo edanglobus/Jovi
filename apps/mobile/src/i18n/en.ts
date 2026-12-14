@@ -1,4 +1,4 @@
-import type { Text } from "@jovi/shared";
+import type { TextEntry } from "@jovi/shared";
 
 // Every word the app shows, by key (constants-and-text.md). US English for V0; `he.ts` comes
 // later with the same keys. Words fit any service business, not only locksmiths.
@@ -19,6 +19,6 @@ export const en = {
   "errors.rate_limited": "Too many tries. Wait a moment and try again.",
   "errors.service_unavailable": "We can't reach Jovi right now. Try again soon.",
   "errors.internal_error": "Something went wrong on our side. Try again.",
-} as const satisfies Record<string, Text>;
+} as const satisfies Record<string, TextEntry>;
 
 export type TextKey = keyof typeof en;

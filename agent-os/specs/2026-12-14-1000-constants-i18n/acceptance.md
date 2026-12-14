@@ -8,7 +8,7 @@ text lines vitest in `apps/mobile/src/i18n`, the lint lines `node:test` in `scri
 ## Constants
 
 - [x] Given the shared limits, when they are read from `@jovi/shared`, then invite days is 7, the default tech percent is 35 and the close cap is $100,000, and the contract schemas use the same values
-- [x] Given the app locales, when they are read, then en-US is the only one and the default, and each locale has a text direction (Hebrew is right to left)
+- [x] Given the app locales, when they are read, then en-US is the only one and the default, a zod enum takes only those, and each locale has a text direction (Hebrew is right to left)
 
 ## Text
 
@@ -38,6 +38,7 @@ text lines vitest in `apps/mobile/src/i18n`, the lint lines `node:test` in `scri
 ## Out of scope
 
 - Hebrew text (`he.ts`) and the Israel market (later; the structure is ready)
+- Icons that point a direction flip with the layout (with the first such icon, B11 or later)
 - Trade words from the trade pack through `t()` (with the first screen that shows them, B11)
 - A lint for raw text in JSX (propose with B11 when screens grow)
 - Moving every contract enum into `constants/`: enums that the contract owns stay there

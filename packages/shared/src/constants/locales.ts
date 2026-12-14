@@ -1,7 +1,10 @@
+import { z } from "zod";
+
 // Languages the app ships. V0 is US English; Hebrew (Israel) comes later as one more entry.
 
 export const appLocales = ["en-US"] as const;
 export type AppLocale = (typeof appLocales)[number];
+export const appLocaleSchema = z.enum(appLocales);
 
 export const DEFAULT_LOCALE: AppLocale = "en-US";
 

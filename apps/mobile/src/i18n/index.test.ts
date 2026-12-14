@@ -12,6 +12,8 @@ describe("app text", () => {
 
   it("given a key, when t is called, then the English text comes back", () => {
     expect(t("app.crash.title")).toBe(en["app.crash.title"]);
+    // @ts-expect-error a key that is not in en.ts fails typecheck
+    expect(t("app.nope")).toBe("app.nope");
   });
 
   it("given an unknown code, when the app turns it into text, then the API message or the general text", () => {

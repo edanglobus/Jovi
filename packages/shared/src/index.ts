@@ -14,6 +14,7 @@ export {
 export { DEFAULT_TECH_PERCENT, INVITE_DAYS, MAX_CLOSE_CENTS } from "./constants/limits";
 export {
   type AppLocale,
+  appLocaleSchema,
   appLocales,
   DEFAULT_LOCALE,
   type TextDirection,
@@ -137,7 +138,7 @@ export { errorText, GENERAL_ERROR_KEY } from "./i18n/error-text";
 export {
   createTranslator,
   type PluralText,
-  type Text,
+  type TextEntry,
   type TextParams,
   type Translator,
 } from "./i18n/translator";
