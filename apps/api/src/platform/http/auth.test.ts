@@ -344,3 +344,128 @@ describe("permissions", () => {
     expect(await errorCode(response)).toBe("not_signed_in");
   });
 });
+
+describe("businesses left out of the token (B92)", () => {
+  const LEFT_OUT = "left out businesses";
+  const warnLines = (lines: string[]) =>
+    lines
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+      .filter((l) => String(l.message).includes(LEFT_OUT));
+
+  it("Given a valid token with businesses_truncated true, when it is verified, then the caller has businessesTruncated true", async () => {
+    const { call } = setup();
+
+    const response = await call("/v1/me", await sign({ businesses_truncated: true }));
+
+    expect(((await response.json()) as { businessesTruncated?: boolean }).businessesTruncated).toBe(
+      true,
+    );
+  });
+
+  it("Given a valid token without the claim, or with a value other than true, when it is verified, then the caller has businessesTruncated false and the same businesses as before", async () => {
+    const { call } = setup();
+
+    const bodies = await Promise.all(
+      [
+        {},
+        { businesses_truncated: "true" },
+        { businesses_truncated: 1 },
+        { businesses_truncated: false },
+      ].map(
+        async (claims) =>
+          (await call("/v1/me", await sign(claims))).json() as Promise<Record<string, unknown>>,
+      ),
+    );
+
+    for (const body of bodies) {
+      expect(body.businessesTruncated).toBe(false);
+      expect(body.businesses).toEqual({ [BUSINESS]: ["job.create"] });
+    }
+  });
+
+  it('Given a caller with businessesTruncated true, when they call a /v1 route, then exactly one warn line "token left out businesses" is written with userId and businessCount, and the answer is the same as without the flag', async () => {
+    const flagged = setup();
+    const plain = setup();
+
+    const withFlag = await flagged.call(
+      "/v1/jobs",
+      await sign({ businesses_truncated: true }),
+      "POST",
+    );
+    const without = await plain.call("/v1/jobs", await sign(), "POST");
+
+    const found = warnLines(flagged.lines);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({
+      severity: "WARNING",
+      message: "token left out businesses",
+      userId: USER,
+      businessCount: 1,
+    });
+    expect([withFlag.status, await withFlag.json()]).toEqual([
+      without.status,
+      await without.json(),
+    ]);
+  });
+
+  it("Given that warn line, when it is read, then it holds no phone, name, token or business id", async () => {
+    const { call, lines } = setup();
+    const token = await sign({
+      businesses_truncated: true,
+      phone: "15550000011",
+      name: "Ann Lock",
+    });
+
+    await call("/v1/me", token);
+
+    const [line] = warnLines(lines);
+    expect(Object.keys(line ?? {}).sort()).toEqual(
+      ["businessCount", "message", "requestId", "severity", "time", "userId"].filter(
+        (k) => k in (line ?? {}),
+      ),
+    );
+    const text = JSON.stringify(line);
+    for (const secret of [BUSINESS, "15550000011", "Ann Lock", token, token.split(".")[1] ?? "x"]) {
+      expect(text).not.toContain(secret);
+    }
+  });
+
+  it('Given a caller with businessesTruncated false, when they call a /v1 route, then no "token left out businesses" line is written', async () => {
+    const { call, lines } = setup();
+
+    await call("/v1/me", await sign());
+    await call("/v1/me", await sign({ businesses_truncated: false }));
+
+    expect(warnLines(lines)).toEqual([]);
+  });
+
+  it("Given a caller with businessesTruncated true, when they touch a record of a business left out of the token, then they get 404 as before", async () => {
+    const { call, ran } = setup();
+    const token = await sign({
+      businesses_truncated: true,
+      businesses: { [BUSINESS]: ["job.close"] },
+    });
+
+    const response = await call(`/v1/records/${STRANGER_BUSINESS}/close`, token, "POST");
+
+    expect(response.status).toBe(404);
+    expect(await errorCode(response)).toBe("not_found");
+    expect(ran).toEqual([]);
+  });
+
+  it("Given a caller with businessesTruncated true, when they touch a record of a business in the token, then the permission check answers as before", async () => {
+    const { call, ran } = setup();
+    const token = await sign({
+      businesses_truncated: true,
+      businesses: { [BUSINESS]: ["job.create"], [OTHER_BUSINESS]: ["job.close"] },
+    });
+
+    const allowed = await call(`/v1/records/${OTHER_BUSINESS}/close`, token, "POST");
+    const denied = await call(`/v1/records/${BUSINESS}/close`, token, "POST");
+
+    expect(allowed.status).toBe(200);
+    expect(denied.status).toBe(403);
+    expect(await errorCode(denied)).toBe("permission_denied");
+    expect(ran).toEqual(["close"]);
+  });
+});
