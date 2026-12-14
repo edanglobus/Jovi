@@ -1,6 +1,7 @@
 // What the jobs use cases need from the outside. Adapters implement these.
 import type {
   Board,
+  Calendar,
   Cents,
   CloseResult,
   Customer,
@@ -72,6 +73,11 @@ export interface JobWorkRepo {
 export interface BoardRepo {
   /** The owner's board for one business, by its time zone. Needs job.view_all. */
   read(userId: string, businessId: string): Promise<Board>;
+}
+
+export interface CalendarRepo {
+  /** Jobs and tech columns of `days` business days from `from`. Needs job.view_all. */
+  read(userId: string, businessId: string, from: string, days: number): Promise<Calendar>;
 }
 
 export interface JobStatusRepo {

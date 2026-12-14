@@ -260,6 +260,31 @@ export const en = {
   "board.failed": "We couldn't load today's jobs.",
   "board.offline": "No connection. We'll show today's jobs when you're back online.",
   "board.retry": "Try again",
+  // Owner calendar on Today (B23)
+  "calendar.list": "List",
+  "calendar.calendar": "Calendar",
+  "calendar.day": "Day",
+  "calendar.week": "Week",
+  "calendar.back": "Back",
+  "calendar.ahead": "Ahead",
+  "calendar.weekRange": "{from} – {to}",
+  "calendar.unassigned": "Unassigned",
+  "calendar.hourAm": "{hour}a",
+  "calendar.hourPm": "{hour}p",
+  "calendar.look.scheduled": "Scheduled",
+  "calendar.look.on_the_way": "On the way",
+  "calendar.look.in_progress": "In progress",
+  "calendar.look.closed": "Closed",
+  "calendar.look.offered": "Offered",
+  "calendar.empty": "No jobs in this view",
+  "calendar.loading": "Loading the calendar…",
+  "calendar.failed": "Schedule couldn't load",
+  "calendar.failedBody": "No change was confirmed. Try again before continuing.",
+  "calendar.offline": "You're offline",
+  "calendar.offlineBody":
+    "This view can't verify the latest record while offline. Reconnect before relying on the details or taking action.",
+  "calendar.retry": "Try again",
+  "calendar.checkConnection": "Check connection",
 } as const satisfies Record<string, TextEntry>;
 
 export type TextKey = keyof typeof en;

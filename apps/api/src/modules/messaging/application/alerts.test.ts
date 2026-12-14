@@ -93,12 +93,16 @@ describe("startOfferAlerts", () => {
     vi.useFakeTimers();
     const { messaging, db } = setup();
 
+    // The same timer runs the job reminder sweep too (B23); count the offer alert sweeps only.
+    const alertSweeps = () =>
+      db.calls.filter((call) => call.text.includes("messaging.alert_unanswered_offers"));
     const stop = messaging.startOfferAlerts(1000);
     await vi.advanceTimersByTimeAsync(3000);
-    expect(db.calls).toHaveLength(3);
+    expect(alertSweeps()).toHaveLength(3);
 
     stop();
     await vi.advanceTimersByTimeAsync(3000);
-    expect(db.calls).toHaveLength(3);
+    expect(alertSweeps()).toHaveLength(3);
+    expect(db.calls).toHaveLength(6);
   });
 });

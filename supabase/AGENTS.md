@@ -54,7 +54,9 @@
   repo against a local DB with real v4 ids
 - Timers (B22): a function with no caller check, granted only to `jovi_api`, run by the API through
   `db.asSystem` (empty claims). `messaging.alert_unanswered_offers` is the first; it alerts owners
-  of an offered job nobody took in `OFFER_ALERT_MINUTES`. Test it by running as `jovi_api` with
+  of an offered job nobody took in `OFFER_ALERT_MINUTES`. `messaging.remind_scheduled_jobs` (B23)
+  reminds a tech `JOB_REMINDER_MINUTES` before a scheduled job; one API timer runs both (ADR 0018
+  moves them to pg_cron with B93). Test it by running as `jovi_api` with
   `request.jwt.claims` empty
 - Real databases get migrations only through CI: `.github/workflows/db-migrate.yml` (develop ->
   dev, or by hand), then `scripts/db-smoke.mjs` checks history, `jovi_api`, RLS and the keys

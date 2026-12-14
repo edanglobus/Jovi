@@ -1,7 +1,7 @@
 // Jobs routes and shapes. Job types belong to the jobs module (architecture.md).
 // Create job spec: agent-os/specs/2026-12-13-2230-create-job
 import { z } from "zod";
-import { MAX_CLOSE_CENTS } from "../constants/limits";
+import { MAX_CALENDAR_DAYS, MAX_CLOSE_CENTS } from "../constants/limits";
 import { phoneSchema } from "../phone";
 import { fieldDefinitionSchema } from "../trade-packs";
 import { customerSchema, jobContactSchema } from "./customers";
@@ -431,6 +431,58 @@ export const getBoard = defineRoute({
 
 export type Board = z.infer<typeof getBoard.response.schema>;
 
+// Spec: agent-os/specs/2026-12-14-2030-calendar
+/** One job block on the owner's calendar (F11). Canceled jobs never show. */
+export const calendarJobSchema = z.object({
+  id: z.uuid(),
+  status: z.enum(jobStatuses),
+  urgent: z.boolean(),
+  /** The tech's column; null = the Unassigned column (not taken yet). */
+  techId: z.uuid().nullable(),
+  jobType: z.object({ name: z.string(), icon: z.string() }),
+  address: z.string(),
+  /** UTC. The scheduled time, or when the job was made for a "now" job. */
+  start: z.iso.datetime(),
+  /** Length from the job type. */
+  minutes: z.int().min(1),
+});
+
+export type CalendarJob = z.infer<typeof calendarJobSchema>;
+
+export const getCalendar = defineRoute({
+  id: "getCalendar",
+  method: "get",
+  path: "/v1/calendar",
+  tag: "jobs",
+  summary:
+    "The owner's calendar for one business: a column per tech, the jobs that start in the asked days by the business time zone, and those not taken yet",
+  access: "job.view_all",
+  query: z.object({
+    businessId: z.uuid(),
+    from: z.iso.date().describe("First day, `yyyy-mm-dd` in the business time zone"),
+    days: z.coerce.number().int().min(1).max(MAX_CALENDAR_DAYS).default(1),
+  }),
+  response: {
+    status: 200,
+    schema: z.object({
+      /** IANA zone of the business; days follow it, never the phone's or the server's. */
+      timeZone: z.string(),
+      from: z.iso.date(),
+      days: z.int(),
+      /** Active members who can take jobs, plus anyone holding a job in these days, by name. */
+      techs: z.array(z.object({ id: z.uuid(), name: z.string() })),
+      /** Not canceled, not deleted, starting in these days; ordered by start. */
+      jobs: z.array(calendarJobSchema),
+    }),
+  },
+  errors: [
+    { status: 400, code: "validation_failed", when: "A field is wrong, or days is not 1 to 7" },
+    { status: 404, code: "not_found", when: "The caller is not in the business" },
+  ],
+});
+
+export type Calendar = z.infer<typeof getCalendar.response.schema>;
+
 export const jobRoutes = [
   listJobTypes,
   createJob,
@@ -440,4 +492,5 @@ export const jobRoutes = [
   cancelJob,
   getJobWork,
   getBoard,
+  getCalendar,
 ] as const;
