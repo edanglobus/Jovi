@@ -9,7 +9,8 @@
     "android": "node --env-file-if-exists=../../.env node_modules/expo/bin/cli start --android",
     "ios": "node --env-file-if-exists=../../.env node_modules/expo/bin/cli start --ios",
     "web": "node --env-file-if-exists=../../.env node_modules/expo/bin/cli start --web",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@jovi/shared": "workspace:*",
@@ -26,6 +27,7 @@
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
   }
 }

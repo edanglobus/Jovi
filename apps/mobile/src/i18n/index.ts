@@ -1,0 +1,11 @@
+import { type ApiError, createTranslator, DEFAULT_LOCALE, errorText } from "@jovi/shared";
+import { en, type TextKey } from "./en";
+
+export type { TextKey } from "./en";
+
+/** Words for a key: `t("app.crash.title")`. A wrong key fails typecheck. */
+export const t = createTranslator<TextKey>({ locale: DEFAULT_LOCALE, texts: en });
+
+/** Words for a failed API call (errors.md): the app's text for the code, else the API message. */
+export const errorMessage = (error: Pick<ApiError["error"], "code" | "message">): string =>
+  errorText(t, error);

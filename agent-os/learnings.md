@@ -6,6 +6,9 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-14 [tooling] Biome GritQL plugins: `( )` groups in a `r"..."` regex count as captures
+  ("regex pattern matched 3 variables"), so write `(?:...)`; plugins don't run on `--stdin-file-path`
+  and skip git-ignored files. Test a plugin by linting a short-lived file in the real folder (B54)
 - 2026-12-14 [db] `on conflict (business_id, user_id, key)` inside a PL/pgSQL function with a
   parameter named `key` fails as ambiguous. Name the unique constraint and use
   `on conflict on constraint <name>` (B16 idempotency keys)

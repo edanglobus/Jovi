@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 // Loads and checks the config at startup, so a bad build fails at once (config.md). On
 // purpose outside the ErrorBoundary: don't wrap it to "recover" from a wrong build.
 import "../config";
+import { t } from "../i18n";
 
 export default function RootLayout() {
   return (
@@ -20,10 +21,10 @@ export default function RootLayout() {
 export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
   return (
     <View style={styles.screen}>
-      <Text style={styles.title}>Something went wrong</Text>
-      <Text style={styles.body}>Your data is safe. Try again.</Text>
+      <Text style={styles.title}>{t("app.crash.title")}</Text>
+      <Text style={styles.body}>{t("app.crash.body")}</Text>
       <Pressable accessibilityRole="button" onPress={retry} style={styles.button}>
-        <Text style={styles.buttonText}>Try again</Text>
+        <Text style={styles.buttonText}>{t("app.crash.retry")}</Text>
       </Pressable>
     </View>
   );
