@@ -1,4 +1,4 @@
-# 0015 Take three agents from ECC, not the whole repo
+# 0017 Take three agents from ECC, not the whole repo
 
 Status: proposed (Edan confirms at merge)
 Date: 2026-12-13
