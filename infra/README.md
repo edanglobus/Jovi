@@ -72,6 +72,7 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    minute and run it again (Google creates the Cloud Run agent shortly after the API is on).
 
    Keep `terraform.tfstate` from this folder in your password manager. It is git-ignored.
+
 2. **Fill the env files** from the outputs: project ids and `github_wif_pool` in
    `envs/<env>.tfvars`, bucket names in `envs/<env>.gcs.tfbackend`, your Supabase org slug.
    Commit through a PR.
@@ -121,6 +122,44 @@ The API's own `DATABASE_URL` is a different url with the same name: role `jovi_a
 transaction pooler (ADR 0014), in Secret Manager. The dev project was made by hand (eu-west-1,
 not Terraform's us-east-1); move it under Terraform before the pilot.
 
+## App builds (`eas-build.yml`)
+
+The app is linked to the Expo project `jovi` (account `jovi`, project id in `apps/mobile/app.json`,
+not a secret). `apps/mobile/eas.json` has three profiles, each reading the EAS environment of the
+same name for its `EXPO_PUBLIC_*` values (EAS builds on Expo's servers, so GitHub variables never
+reach the app):
+
+| Profile       | EAS environment | What it makes                                                  |
+| ------------- | --------------- | -------------------------------------------------------------- |
+| `development` | development     | Dev build with `expo-dev-client`, installed from a link        |
+| `preview`     | preview         | Testers' build: Android APK, iOS ad hoc, installed from a link |
+| `production`  | production      | Store build (AAB, IPA), build number counted on EAS (`remote`) |
+
+Run it by hand: Actions > EAS build > Run workflow, branch `develop`, pick profile and platform. It
+only queues the build (`--no-wait`); watch it on expo.dev. GitHub env `dev` holds the secret
+`EXPO_TOKEN` (an Expo access token). `production` joins the workflow with the `prod` environment.
+
+Set the app values once per EAS environment (same names as `.env.example`, all public):
+`eas env:create --environment preview --name EXPO_PUBLIC_APP_ENV --value dev --visibility plaintext`,
+then `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and, once the API is
+deployed, `EXPO_PUBLIC_API_URL` (https only outside local; the app fails fast otherwise).
+
+What each kind of build needs:
+
+- **Android development or preview**: nothing more. EAS makes and keeps the signing key on the first
+  build; anyone with the link installs the APK. Works from CI right away
+- **iOS development or preview (on a phone)**: a paid Apple Developer Program account ($99 a year).
+  Each test iPhone is registered first (`eas device:create`), and the first iOS build runs once
+  from a computer (`eas build -p ios --profile preview`) so EAS can make the certificate and
+  profile with the Apple login. After that CI builds work; a newly added iPhone needs
+  `--refresh-ad-hoc-provisioning-profile` or one more local build
+- **iOS simulator**: no Apple account, but only on a Mac (not used yet)
+- **Store (production)**: Apple as above plus the app record in App Store Connect (TestFlight);
+  Google Play Console account ($25 once, identity check can take days) with the app created
+  there; the first Android upload to Play is done by hand once, then `eas submit` works
+- **Push (B73)** needs the same accounts: an APNs key from Apple and FCM credentials from a
+  Firebase project, both uploaded to EAS
+
 ## Local checks
 
 ```bash
@@ -137,7 +176,7 @@ After a provider upgrade run, in both folders,
 ## Not yet in code (next steps)
 
 - Backup job image (pg_dump + upload) and nightly photo sync; then set `backup.image`
-- Custom domain and Cloudflare DNS, Sentry project, Twilio number (A2P 10DLC), EAS projects
+- Custom domain and Cloudflare DNS, Sentry project, Twilio number (A2P 10DLC)
 - Migrations CI for staging and prod (dev is done: `db-migrate.yml`)
 - Backups in a separate GCP project, so losing a project can't take its backups with it
 - Helm chart: only when we move to GKE (stage 3). Cloud Run does not use Helm

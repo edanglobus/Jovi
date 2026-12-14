@@ -150,6 +150,7 @@ conflict). New rows go at the bottom of this table.
 | B132 | Build login without SMS from the B130 spec: email code send and verify with limits, sign up, forgot password by email, Welcome leads with email; SMS code screens off in V0                                     | Security   | B123, B130, B131   | ready   |                                                                                    |
 | B133 | Customer email field on the create job and close screens (from `design/` after B131), optional, with a short "for receipt and review" hint                                                                      | F1, F6     | B124, B131         | ready   |                                                                                    |
 | B134 | Web log in by email or username + password instead of phone code (B97 built phone code; ADR 0020), owners only, same session rules                                                                              | Web, F18   | B37, B131          | ready   |                                                                                    |
+| B135 | App store accounts and first builds: Apple Developer Program, test iPhones registered, first iOS build run locally, Google Play Console app, EAS env values (infra README "App builds")                         | Infra      | none               | blocked | Apple + Google accounts (Edan)                                                     |
 
 Rules for editing this file:
 
