@@ -1,13 +1,13 @@
 ---
 
 name: autopilot
-description: Use when a scheduled run starts or someone says "autopilot". Tends open autopilot PRs, then builds 3 to 4 V0 backlog items end to end on pre-develop.
+description: Use when a scheduled run starts or someone says "autopilot". Tends open autopilot PRs, then builds up to 10 V0 backlog items end to end on pre-develop.
 ---
 
 # Autopilot run
 
-One run = keep branches in sync, tend open PRs, then build **3 to 4** new backlog items, one
-after the other, within the 6-open-PR cap. Runs can overlap: follow the overlap guard. Edan is not watching.
+One run = keep branches in sync, tend open PRs, then build **up to 10** new backlog items, one
+after the other, within the 12-open-PR cap. Runs can overlap: follow the overlap guard. Edan is not watching.
 Flow, merge rules and pace: `agent-os/decisions/0008-autopilot-pre-develop.md`.
 
 ## 1. Get the state
@@ -78,7 +78,7 @@ All runs commit as the same account, so ownership is a label, not a guess:
 
 ## 4. Pick and build the next item
 
-- 6 or more item PRs still open: stop (step 6)
+- 12 or more item PRs still open: stop (step 6)
 - **UI built for change** (Edan, 2026-12-13): he fine-tunes the UI as it grows, so every UI
   item must make later changes cheap in the app, API and DB. Screens are thin: logic in hooks and
   the API, text through `t()`, values from tokens and `@jovi/shared` constants, small reusable
@@ -93,9 +93,10 @@ All runs commit as the same account, so ownership is a label, not a guess:
 - **No overlap with open item PRs**: skip a row that would change the same module, migration
   folder, screen folder or shared file (`backlog.md` rows aside) as an open item PR. Compare
   with `gh api repos/edanglobus/jovi/pulls/<n>/files`. Two items in one module wait for each other
-- Build 3 to 4 items per run, one after another at a steady pace (Edan, 2026-12-13): no rush,
-  every rule applies to each one. After an item's PR is ready for review, pick the next: check
-  the 6-PR cap and the overlap rule again, and start from a fresh branch off `origin/pre-develop`.
+- Build up to 10 items per run, one after another (Edan, 2026-12-14: up to 10 per 1.5-hour
+  window, was 3 to 4). 10 is a ceiling, not a target: every rule applies to each one, no rush.
+  After an item's PR is ready for review, merge the ready ones you can (step 3) and pick the
+  next: check the 12-PR cap and the overlap rule again, and start from a fresh branch off `origin/pre-develop`.
   Don't start one if the run has used most of its context or quota; end with the summary
   instead. An item you can't finish properly stays a draft PR with a note on what remains
 - Branch from `origin/pre-develop` (your session branch is fine, it is a `claude/` branch)
@@ -122,7 +123,7 @@ All runs commit as the same account, so ownership is a label, not a guess:
 - Change repo settings, secrets, infra apply, hosted databases, or sign up for paid services
 - Skip, disable or weaken a test, hook, lint rule or boundary to get green
 - Build behavior the specs do not ask for, or reorder or edit other backlog rows
-- Start a fifth new item in the same run, or touch a PR another run has labeled
+- Start an 11th new item in the same run, or touch a PR another run has labeled
 
 ## 6. Finish
 
