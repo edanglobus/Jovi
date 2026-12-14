@@ -74,4 +74,10 @@ describe("createInvite answer (B45)", () => {
       "techPercent",
     ]);
   });
+
+  it("given the contract, when its errors are read, then a phone another person holds gets 409 phone_taken", () => {
+    expect(createBusiness.errors).toContainEqual(
+      expect.objectContaining({ status: 409, code: "phone_taken" }),
+    );
+  });
 });

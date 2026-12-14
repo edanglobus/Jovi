@@ -28,6 +28,7 @@ const answerSchema: z.ZodType<CreateBusinessOutcome> = z.discriminatedUnion("out
       "phone_not_verified",
       "unknown_time_zone",
       "business_limit_reached",
+      "phone_taken",
     ]),
   }),
 ]);
