@@ -22,9 +22,21 @@ export function TableRow<Row extends { id: string }>({
   row: Row;
   columns: Column<Row>[];
   selected: boolean;
-  onSelect: (id: string) => void;
+  /** Left out: the row is read-only (not focusable, no click). */
+  onSelect?: (id: string) => void;
 }) {
   const state: TableRowState = selected ? "selected" : "default";
+  if (!onSelect) {
+    return (
+      <tr style={{ background: "var(--color-surface)" }}>
+        {columns.map((column) => (
+          <td key={column.key} style={cellStyle(state)}>
+            {column.cell(row)}
+          </td>
+        ))}
+      </tr>
+    );
+  }
   const onKeyDown = (event: Pick<KeyboardEvent, "key" | "preventDefault">) => {
     if (event.key !== "Enter") return;
     event.preventDefault();
@@ -50,7 +62,7 @@ export function TableRow<Row extends { id: string }>({
   );
 }
 
-/** A header row and one row per item; a click or Enter on a row selects it. */
+/** A header row and one row per item; with onSelect, a click or Enter on a row selects it. */
 export function Table<Row extends { id: string }>({
   columns,
   rows,
@@ -60,7 +72,7 @@ export function Table<Row extends { id: string }>({
   columns: Column<Row>[];
   rows: Row[];
   selectedId?: string;
-  onSelect: (id: string) => void;
+  onSelect?: (id: string) => void;
 }) {
   return (
     <table

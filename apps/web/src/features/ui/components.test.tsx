@@ -93,6 +93,17 @@ describe("Table", () => {
     expect(third).toContain('aria-selected="false"');
     expect(first).not.toContain("var(--color-accent-soft)");
   });
+
+  it("Given a Table without onSelect, when it renders, then its rows are read-only (no click, not focusable)", () => {
+    const tree = expand(<Table columns={columns} rows={rows} />);
+    const bodyTr = allOf(tree)
+      .filter((element) => element.type === "tr")
+      .slice(1);
+
+    expect(bodyTr).toHaveLength(rows.length);
+    expect(bodyTr.every((row) => row.props.onClick === undefined)).toBe(true);
+    expect(bodyTr.every((row) => row.props.tabIndex === undefined)).toBe(true);
+  });
 });
 
 describe("Drawer", () => {
@@ -219,6 +230,15 @@ describe("ErrorState", () => {
 
     expect(renderToString(element)).toContain("Try again");
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("Given ErrorState with a title, when it renders, then that title shows in place of the default one", () => {
+    const page = renderToString(
+      <ErrorState onRetry={() => undefined} title="Jobs couldn't load" />,
+    );
+
+    expect(page).toContain(html("Jobs couldn't load"));
+    expect(page).not.toContain("Something went wrong");
   });
 });
 

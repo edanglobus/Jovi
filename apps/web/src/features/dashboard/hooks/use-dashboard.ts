@@ -1,0 +1,54 @@
+// Today's board (and balances, for those who see them all), asked again every few seconds while
+// the dashboard shows and the tab is visible. Leaving the page stops the queries.
+import { useQuery } from "@tanstack/react-query";
+import { useBusinesses } from "../../auth";
+import { useOnline } from "../../ui";
+import { codeOf, readBalances, readBoard } from "../api";
+import {
+  dashboardBusiness,
+  dashboardState,
+  isEmptyDashboard,
+  refreshEvery,
+  seesAllBalances,
+} from "../dashboard";
+import { useVisible } from "./use-visible";
+
+export function useDashboard() {
+  const businesses = useBusinesses();
+  const businessId = dashboardBusiness(businesses);
+  const withBalances = businessId !== null && seesAllBalances(businesses, businessId);
+  const visible = useVisible();
+  const online = useOnline();
+
+  const board = useQuery({
+    queryKey: ["dashboard", "board", businessId],
+    queryFn: () => readBoard(businessId as string),
+    enabled: businessId !== null,
+    refetchInterval: (query) => refreshEvery({ visible, errorCode: codeOf(query.state.error) }),
+    staleTime: 0,
+    // Tech names leave memory once the dashboard is off screen.
+    gcTime: 0,
+  });
+  const balances = useQuery({
+    queryKey: ["dashboard", "balances", businessId],
+    queryFn: () => readBalances(businessId as string),
+    enabled: withBalances,
+    refetchInterval: (query) => refreshEvery({ visible, errorCode: codeOf(query.state.error) }),
+    staleTime: 0,
+    gcTime: 0,
+  });
+
+  const heldBalances = withBalances ? (balances.data ?? null) : null;
+  const state = dashboardState({
+    isPending: board.isPending,
+    hasData: board.data !== undefined,
+    isEmpty: board.data !== undefined && isEmptyDashboard(board.data, heldBalances),
+    errorCode: businessId === null ? "permission_denied" : codeOf(board.error),
+    online,
+  });
+  const retry = () => {
+    void board.refetch();
+    if (withBalances) void balances.refetch();
+  };
+  return { board: board.data, balances: heldBalances, state, retry };
+}

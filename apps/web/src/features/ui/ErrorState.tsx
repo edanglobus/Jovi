@@ -4,7 +4,7 @@ import { Icon } from "./Icon";
 import { iconTile, text } from "./styles";
 
 /** The page could not load (01 Error frame): icon tile, title, body, "Try again". */
-export function ErrorState({ onRetry }: { onRetry: () => void }) {
+export function ErrorState({ onRetry, title }: { onRetry: () => void; title?: string }) {
   return (
     <section
       role="alert"
@@ -26,7 +26,7 @@ export function ErrorState({ onRetry }: { onRetry: () => void }) {
         <Icon name="alert" size={28} />
       </div>
       <h2 style={{ ...text("title2"), margin: 0, color: "var(--color-ink)" }}>
-        {t("ui.error.title")}
+        {title ?? t("ui.error.title")}
       </h2>
       <p style={{ ...text("callout"), margin: 0, color: "var(--color-ink-muted)" }}>
         {t("ui.error.body")}
