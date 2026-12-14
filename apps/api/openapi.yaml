@@ -215,6 +215,9 @@ paths:
 
             business_limit_reached: The caller already owns 5 live businesses (a retry of a saved id
             still answers existing)
+
+
+            phone_taken: Another live person already holds the caller's verified phone
           content:
             application/json:
               schema:
@@ -232,7 +235,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -370,7 +376,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -464,6 +473,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: The person or their address joined too often in 15 minutes"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "500":
           description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
           content:
@@ -471,7 +486,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -583,7 +601,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -705,7 +726,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -841,7 +865,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -1144,7 +1171,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -1367,7 +1397,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -1773,7 +1806,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -2111,7 +2147,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -2317,7 +2356,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -2524,7 +2566,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -2812,7 +2857,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -3052,7 +3100,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -3259,7 +3310,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -3388,7 +3442,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -3601,7 +3658,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -3688,7 +3748,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -3778,7 +3841,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -3930,7 +3996,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -4084,7 +4153,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -4233,7 +4305,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -4407,7 +4482,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -4540,7 +4618,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -4649,7 +4730,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -4743,7 +4827,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -4871,7 +4958,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:

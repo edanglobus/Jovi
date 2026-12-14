@@ -27,15 +27,33 @@ export const utcTime = z.string().transform((value) => new Date(value).toISOStri
 export const callerClaims = (userId: string) =>
   JSON.stringify({ sub: userId, role: "authenticated" });
 
+/** How long one call may run and wait for a lock; the same in every environment. */
+export interface DbLimits {
+  statementMs: number;
+  lockMs: number;
+}
+export const defaultLimits: DbLimits = { statementMs: 10_000, lockMs: 3_000 };
+
+/** The first statement of every call: who acts, and how long the call may take (ends with the transaction). */
+const callSetup = (claims: string, limits: DbLimits) => ({
+  text: "select set_config('request.jwt.claims', $1, true), set_config('request.jwt.claim.sub', '', true), set_config('statement_timeout', $2, true), set_config('lock_timeout', $3, true)",
+  params: [claims, String(limits.statementMs), String(limits.lockMs)],
+});
+export const callerSetup = (userId: string, limits: DbLimits) =>
+  callSetup(callerClaims(userId), limits);
+/** Timers: empty claims, so auth.uid() is null; the same time limits as a caller. */
+export const systemSetup = (limits: DbLimits) => callSetup("", limits);
+
 /**
- * Postgres errors the caller caused. 42501 means the database's live rights said no while the
+ * Postgres errors the caller caused. 57014 (statement timeout) and 55P03 (lock timeout) mean the
+ * database was too busy: answer 503, retry-safe. 42501 means the database's live rights said no while the
  * token still said yes (a stale token, B58): answer like the API's own check, never with the
  * database's message. Anything else goes on unchanged.
  */
 export function mapDbError(error: unknown): unknown {
-  if (error instanceof postgres.PostgresError && error.code === "42501") {
-    return permissionDenied(error);
-  }
+  if (!(error instanceof postgres.PostgresError)) return error;
+  if (error.code === "42501") return permissionDenied(error);
+  if (error.code === "57014" || error.code === "55P03") return databaseBusy(error);
   return error;
 }
 
@@ -51,29 +69,42 @@ const nothingToClose = async () => undefined;
  * Connects as the limited role jovi_api (DATABASE_URL). prepare: false because the Supabase
  * transaction pooler can't keep prepared statements between transactions.
  */
-export function createPostgresDb(url: string, maxConnections = 5): Db {
+export function createPostgresDb(
+  url: string,
+  maxConnections = 5,
+  limits: DbLimits = defaultLimits,
+): Db {
   const sql = postgres(url, { prepare: false, max: maxConnections, onnotice: ignoreNotice });
-  const run = async <T>(claims: string, work: (query: Query) => Promise<T>) =>
+  const run = async <T>(
+    setup: { text: string; params: string[] },
+    work: (query: Query) => Promise<T>,
+  ) =>
     (await sql
       .begin(async (tx) => {
         // As jovi_api even when the url names a bigger role (local postgres), so dev runs with
         // prod's grants. The legacy claim.sub would win in auth.uid(), so it is cleared.
         await tx.unsafe("set local role jovi_api");
-        await tx.unsafe(
-          "select set_config('request.jwt.claims', $1, true), set_config('request.jwt.claim.sub', '', true)",
-          [claims],
-        );
+        await tx.unsafe(setup.text, setup.params);
         const query: Query = async (text, params = []) =>
           (await tx.unsafe(text, params as postgres.ParameterOrJSON<never>[])) as never;
         return work(query);
       })
       .catch(rethrowMapped)) as T;
   return {
-    asCaller: (userId, work) => run(callerClaims(userId), work),
-    asSystem: (work) => run("", work),
+    asCaller: (userId, work) => run(callerSetup(userId, limits), work),
+    asSystem: (work) => run(systemSetup(limits), work),
     close: () => sql.end({ timeout: 5 }),
   };
 }
+
+/** 57014 or 55P03: the call hit its time limit. Nothing was saved, so the app may retry. */
+const databaseBusy = (cause: unknown) =>
+  new AppError({
+    kind: "unavailable",
+    code: "database_busy",
+    message: "Try again in a moment",
+    cause,
+  });
 
 /** Deny by default: with no DATABASE_URL every call that needs the database answers 503. */
 export const unavailableDb: Db = {
