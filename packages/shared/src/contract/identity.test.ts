@@ -60,6 +60,10 @@ describe("invite contracts", () => {
     expect(joinInvite.body.safeParse({ token: "abc" }).success).toBe(false);
     expect(joinInvite.body.safeParse({ token: "a".repeat(43) }).success).toBe(true);
   });
+
+  it("given the join route, when its errors are read, then 429 rate_limited is listed (B52)", () => {
+    expect(joinInvite.errors.map((e) => `${e.status} ${e.code}`)).toContain("429 rate_limited");
+  });
 });
 
 describe("createInvite answer (B45)", () => {
@@ -73,5 +77,11 @@ describe("createInvite answer (B45)", () => {
       "phone",
       "techPercent",
     ]);
+  });
+
+  it("given the contract, when its errors are read, then a phone another person holds gets 409 phone_taken", () => {
+    expect(createBusiness.errors).toContainEqual(
+      expect.objectContaining({ status: 409, code: "phone_taken" }),
+    );
   });
 });

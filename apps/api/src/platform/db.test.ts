@@ -1,6 +1,15 @@
 import postgres from "postgres";
 import { describe, expect, it } from "vitest";
-import { callerClaims, createFakeDb, dbRefused, mapDbError, unavailableDb } from "./db";
+import {
+  callerClaims,
+  callerSetup,
+  createFakeDb,
+  dbRefused,
+  defaultLimits,
+  mapDbError,
+  systemSetup,
+  unavailableDb,
+} from "./db";
 import { AppError, permissionDenied } from "./errors";
 
 describe("db", () => {
@@ -24,7 +33,47 @@ describe("db", () => {
     expect(db.calls).toEqual([{ userId: "u1", text: "select one where $1", params: ["x"] }]);
   });
 
+  it("given a caller's call, when it starts, then the first statement sets the statement and lock timeouts for that transaction only", () => {
+    const { text, params } = callerSetup("u1", { statementMs: 1234, lockMs: 56 });
+    expect(text).toMatch(/set_config\('statement_timeout', \$2, true\)/);
+    expect(text).toMatch(/set_config\('lock_timeout', \$3, true\)/);
+    expect(params).toEqual([callerClaims("u1"), "1234", "56"]);
+  });
+
+  it("given a timer's call, when it starts, then it sets empty claims and the same time limits as a caller", () => {
+    const { text, params } = systemSetup({ statementMs: 1234, lockMs: 56 });
+    expect(text).toBe(callerSetup("u1", defaultLimits).text);
+    expect(params).toEqual(["", "1234", "56"]);
+  });
+
+  it("given the default limits, when they are read, then both are positive and a lock waits less than a statement runs", () => {
+    expect(defaultLimits.lockMs).toBeGreaterThan(0);
+    expect(defaultLimits.statementMs).toBeGreaterThan(defaultLimits.lockMs);
+  });
+
   describe("mapDbError", () => {
+    const slow = (code: string) => new postgres.PostgresError({ code, message: "x" });
+
+    it("given Postgres cancels a statement for time (57014), when the mapper sees it, then it gives 503 database_busy and keeps the Postgres error as the cause", () => {
+      const cause = slow("57014");
+      const mapped = mapDbError(cause);
+      expect(mapped).toBeInstanceOf(AppError);
+      expect(mapped).toMatchObject({ status: 503, code: "database_busy" });
+      expect((mapped as AppError).cause).toBe(cause);
+    });
+
+    it("given Postgres gives up waiting for a lock (55P03), when the mapper sees it, then it gives 503 database_busy", () => {
+      expect(mapDbError(slow("55P03"))).toMatchObject({ status: 503, code: "database_busy" });
+    });
+
+    it("given the fake database, when a query fails with 57014, then the caller gets the mapped 503, like the real database", async () => {
+      const db = createFakeDb(() => {
+        throw slow("57014");
+      });
+      const run = db.asCaller("u1", (query) => query("select 1"));
+      await expect(run).rejects.toMatchObject({ status: 503, code: "database_busy" });
+    });
+
     const refused = () => dbRefused("no job.create");
 
     it("given a Postgres error with code 42501, when the mapper sees it, then it gives 403 permission_denied with the API's own message and keeps the Postgres error as the cause", () => {

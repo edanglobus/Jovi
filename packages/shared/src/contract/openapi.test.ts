@@ -53,6 +53,7 @@ describe("OpenAPI document", () => {
     expect(close.responses["403"].description).toContain("permission_denied");
     expect(close.responses["403"].description).toContain("no_business");
     expect(close.responses["503"].description).toContain("auth_unavailable");
+    expect(close.responses["503"].description).toContain("database_busy");
     expect(op(doc, "/health", "get").security).toEqual([]);
     expect(op(doc, "/health", "get").responses["401"]).toBeUndefined();
   });

@@ -25,6 +25,11 @@ export interface RouteContract {
   tag: string;
   summary: string;
   access: RouteAccess;
+  /**
+   * Why the handler needs no assertCan or assertMember (ADR 0010). Every other signed-in route
+   * must check the caller in the record's business, or the API answers 500 (B40).
+   */
+  noBusinessCheck?: string;
   /** Money and other once-only actions: the caller sends an Idempotency-Key UUID. */
   idempotent?: boolean;
   params?: z.ZodObject;

@@ -205,6 +205,29 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
   it with `AppState` and `useIsFocused` (`features/board/hooks/use-app-active.ts`, B20)
 - 2026-12-14 [db] Day edges ("closed today") need the moment as an argument to test without a
   clock: `jobs.board_at(business, at)` is granted to no one and `jobs.board` passes `now()` (B20)
+- 2026-12-14 [api] A timer has no person, so it has no token: `db.asSystem` runs as `jovi_api` with
+  empty claims, and only a definer function made for it (`messaging.alert_unanswered_offers`, B22)
+  may be called that way. Make its limit count rows to write, not jobs, or jobs whose owners
+  turned the category off fill every batch forever
+- 2026-12-14 [api] Cloud Run may throttle CPU between requests, so an in-process `setInterval` can
+  run late. Fine while the database holds the truth and a sweep is safe to repeat; a real
+  scheduler route is B93
+- 2026-12-14 [api] A rate limit by IP must read the LAST `X-Forwarded-For` entry (Cloud Run's front
+  end appends the real peer); earlier entries are the caller's own and can be forged. `clientIp`
+  in `platform/http` does this. The limiter (`platform/rate-limit.ts`) is per instance, so N
+  instances allow up to N times the limit; B42 decides a shared store (B52)
+- 2026-12-14 [db] `lock_timeout` also covers advisory locks, so a second tap waiting on
+  `create_business`'s lock past 3 s answers 503 `database_busy` (retry-safe). Timeouts are set
+  with `set_config(..., true)` in `asCaller`'s first statement, so they end with the transaction
+  and never reach another pooled call. The 503 is retry-safe only because `create_business` is
+  idempotent on its id; don't reuse it for a call that isn't (B51)
+- 2026-12-14 [db] `platform.can()` in a policy runs per row; on jobs, ledger, customers and offers
+  use `platform.my_business_ids_with(key)` as `business_id = any ((select ...)::uuid[])` (one
+  initplan per query). `alter policy ... using (...)` swaps a policy with no drop, and the old
+  suites prove the same rows (B40)
+- 2026-12-14 [api] A guard in `mountRoute` (caller marked by `assertCan`/`assertMember`) fails a
+  handler that checks no business, and a test reads every `*.routes.ts` to find the route. Any
+  new route test with a fake handler must call `assertCan`/`assertMember` or the route gets 500 (B40)
 - 2026-12-14 [mobile] `api.call` sends the token signed in at that moment, so anything sent later
   for a person (the close outbox) must check before each send that the same person is still
   signed in, or it goes out under someone else's name (`createSendRounds` `isOwner`, B28

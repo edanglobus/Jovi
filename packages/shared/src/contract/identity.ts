@@ -36,6 +36,7 @@ export const createBusiness = defineRoute({
   summary:
     "Create a business: the caller becomes its owner and the trade pack's job types are loaded. Sending the same id again answers the saved business. Refresh the session after it, so the token holds the business",
   access: "signed_in",
+  noBusinessCheck: "The caller has no business yet: this call makes one and its owner",
   body: z.object({
     id: z.uuid().describe("Made on the device (UUIDv7)"),
     name: z.string().trim().min(1).max(80),
@@ -59,6 +60,11 @@ export const createBusiness = defineRoute({
       status: 409,
       code: "business_limit_reached",
       when: "The caller already owns 5 live businesses (a retry of a saved id still answers existing)",
+    },
+    {
+      status: 409,
+      code: "phone_taken",
+      when: "Another live person already holds the caller's verified phone",
     },
   ],
 });
@@ -106,6 +112,7 @@ export const joinInvite = defineRoute({
   summary:
     "Join a business with an invite made for the caller's verified phone. Sending it again answers the same business. Refresh the session after it, so the token holds the business",
   access: "signed_in",
+  noBusinessCheck: "The caller has no business yet: the invite made for their phone names it",
   body: z.object({
     token: z.string().min(43).max(100).describe("From the invite link"),
   }),
@@ -120,6 +127,11 @@ export const joinInvite = defineRoute({
       status: 409,
       code: "invite_expired",
       when: "The invite is older than 7 days or replaced",
+    },
+    {
+      status: 429,
+      code: "rate_limited",
+      when: "The person or their address joined too often in 15 minutes",
     },
   ],
 });

@@ -3,5 +3,5 @@
 useDefault = true
 
 [allowlist]
-description = "Known fake test values"
-regexes = ['''wrong-guess-\d+''']
+description = "Known fake test values and IANA time zone names"
+regexes = ['''wrong-guess-\d+''', '''America/[A-Za-z_]+''']
