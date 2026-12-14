@@ -7,13 +7,15 @@ import type { Context } from "hono";
  * never read. Without the header, the socket address; without that, "unknown" (one shared key).
  * If a load balancer is put in front, skip its hop here (B42 owns "real client IP").
  */
+export const UNKNOWN_IP = "unknown";
+
 export function clientIp(c: Context): string {
   const last = c.req.header("x-forwarded-for")?.split(",").at(-1)?.trim();
   if (last) return last;
   try {
-    return getConnInfo(c).remote.address ?? "unknown";
+    return getConnInfo(c).remote.address ?? UNKNOWN_IP;
   } catch {
     // No socket (tests call the app directly).
-    return "unknown";
+    return UNKNOWN_IP;
   }
 }

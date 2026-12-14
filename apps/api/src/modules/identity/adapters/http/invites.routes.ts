@@ -2,7 +2,13 @@
 import { createInvite as createInviteRoute, joinInvite as joinInviteRoute } from "@jovi/shared";
 import type { Hono } from "hono";
 import { conflict, notFound, rateLimited } from "../../../../platform/errors";
-import { type AppEnv, assertCan, clientIp, mountRoute } from "../../../../platform/http";
+import {
+  type AppEnv,
+  assertCan,
+  clientIp,
+  mountRoute,
+  UNKNOWN_IP,
+} from "../../../../platform/http";
 import { createRateLimiter } from "../../../../platform/rate-limit";
 import type { createInvite, joinInvite } from "../../application/invites";
 
@@ -30,17 +36,21 @@ export function mountInviteRoutes(app: Hono<AppEnv>, deps: InviteRouteDeps) {
   // signed_in: the tech has no business yet. Neither error names the business.
   mountRoute(app, joinInviteRoute, async ({ caller, body, c }) => {
     // A refused address never spends the person's tries, and the other way round.
+    // No known address (no header, no socket): one shared key would lock everyone out, so only
+    // the person's own limit applies.
     const ip = clientIp(c);
-    const limit = perIp.isFull(ip)
-      ? "join_per_ip"
-      : perUser.isFull(caller.userId)
-        ? "join_per_user"
-        : null;
+    const byIp = ip !== UNKNOWN_IP;
+    const limit =
+      byIp && perIp.isFull(ip)
+        ? "join_per_ip"
+        : perUser.isFull(caller.userId)
+          ? "join_per_user"
+          : null;
     if (limit) {
       c.get("logger").warn("join refused: too many tries", { limit });
       throw rateLimited();
     }
-    perIp.hit(ip);
+    if (byIp) perIp.hit(ip);
     perUser.hit(caller.userId);
     const result = await deps.joinInvite(caller.userId, body.token);
     if (result.ok) return result.value;

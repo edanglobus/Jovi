@@ -15,6 +15,7 @@ Sources: B08 security review (backlog B52), `reference/v0-acceptance.md` Securit
 - [x] Given 30 calls from one address by different people, when another person joins from it, then 429; from another address it works
 - [x] Given a refused address, when a person joins, then their own tries are not spent
 - [x] Given a caller who sends their own `X-Forwarded-For` entries, when the last entry is the same, then they share one limit (the first entry cannot be forged to dodge it)
+- [x] Given no known address, when many people join, then none is refused by address but one person is still limited
 - [x] Given a refused call, when it is logged, then the log has the limit name and no IP, token or phone
 - [x] Given the contract, when joinInvite's errors are read, then 429 `rate_limited` is listed and the other routes are unchanged
 

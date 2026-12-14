@@ -24,6 +24,7 @@ route. Invite tokens are 256-bit random, so guessing is not realistic; this is t
   address, else `unknown`. If a load balancer is put in front later, this must skip its hop
   (B42 owns "real client IP" for all routes)
 - **Constants** live in the identity module (API-only rules, not shared with the app)
+- **No known address** (no header, no socket): only the per-user limit applies, so one shared key cannot lock everyone out. The IP limit runs after sign-in (the route is `signed_in`); a limit before auth is B42's
 - **Logs**: a refused call is logged at `warn` with the limit name, never the IP or token
 
 ## Out of scope

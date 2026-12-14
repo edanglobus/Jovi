@@ -221,6 +221,16 @@ describe("POST /v1/invites/join rate limit", () => {
     for (let n = 0; n < 10; n++) expect((await join(post, "u300", "3.3.3.3")).status).toBe(200);
   });
 
+  it("given no known address (no header, no socket), when 31 people join, then none is refused by address, but one person is still limited", async () => {
+    const { post } = setup();
+    for (let n = 0; n < 31; n++) {
+      expect((await post("/v1/invites/join", { token: TOKEN }, `u${600 + n}`)).status).toBe(200);
+    }
+    for (let n = 0; n < 9; n++) await post("/v1/invites/join", { token: TOKEN }, "u600");
+
+    expect((await post("/v1/invites/join", { token: TOKEN }, "u600")).status).toBe(429);
+  });
+
   it("given a caller who sends their own X-Forwarded-For entries, when the last entry is the same, then they share one limit", async () => {
     const { post } = setup();
     for (let n = 0; n < 30; n++) {
