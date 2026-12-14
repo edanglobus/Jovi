@@ -41,6 +41,7 @@ const jobAnswer = (status: string, techId: string | null) => ({
   notes: "Gate 42",
   custom_fields: { car_make: "Honda" },
   created_at: SENT,
+  stuck: false,
 });
 
 const caller = (params: readonly unknown[]) => params.at(-1);

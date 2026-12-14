@@ -58,6 +58,7 @@ function setup() {
       notes: null,
       custom_fields: JSON.parse(String(params[11])),
       created_at: "2026-12-13T22:30:00+00:00",
+      stuck: false,
     };
     return [{ answer: { outcome: "created", job, customer: savedCustomer(params[2]) } }];
   });

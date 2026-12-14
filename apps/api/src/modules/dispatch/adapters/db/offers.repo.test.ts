@@ -26,6 +26,7 @@ const savedJob = {
   notes: null,
   custom_fields: {},
   created_at: SENT,
+  stuck: false,
 };
 
 const repoAnswering = (answer: unknown) => {

@@ -25,6 +25,7 @@ const savedJob = {
   notes: "Gate 42",
   custom_fields: { car_make: "Honda" },
   created_at: "2026-12-13T22:30:00.123456+00:00",
+  stuck: false,
 };
 const savedCustomer = {
   id: CARLA,
@@ -68,6 +69,7 @@ describe("jobs repo", () => {
         notes: "Gate 42",
         customFields: { car_make: "Honda" },
         createdAt: "2026-12-13T22:30:00.123Z",
+        stuck: false,
       },
       customer: {
         id: CARLA,

@@ -4,12 +4,14 @@ import type { Hono } from "hono";
 import { AppError, conflict, validationFailed } from "../../../../platform/errors";
 import { type AppEnv, assertCan, mountRoute } from "../../../../platform/http";
 import type { createJob } from "../../application/create-job";
+import { type JobStatusRouteDeps, mountJobStatusRoutes } from "./job-status.routes";
 
-export interface JobRouteDeps {
+export interface JobRouteDeps extends JobStatusRouteDeps {
   createJob: ReturnType<typeof createJob>;
 }
 
 export function mountJobRoutes(app: Hono<AppEnv>, deps: JobRouteDeps) {
+  mountJobStatusRoutes(app, deps);
   mountRoute(app, createJobRoute, async ({ caller, body }) => {
     assertCan(caller, body.businessId, "job.create");
     const result = await deps.createJob(caller.userId, body);

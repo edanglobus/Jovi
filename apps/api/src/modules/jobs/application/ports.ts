@@ -5,7 +5,9 @@ import type {
   FieldDefinition,
   Job,
   LeadSource,
+  MovableStatus,
   PhoneE164,
+  StatusPoint,
 } from "@jovi/shared";
 
 export interface NewJobRow {
@@ -38,4 +40,19 @@ export interface JobsRepo {
   ): Promise<FieldDefinition[] | null>;
   /** Creates the job and saves its customer in one transaction, or answers the saved job. */
   create(userId: string, job: NewJobRow): Promise<CreateJobOutcome>;
+}
+
+export type MoveOutcome =
+  | { outcome: "moved"; job: Job }
+  | { outcome: "illegal" | "not_yours" | "not_found" };
+
+export interface JobStatusRepo {
+  /** Moves the caller's own job in legal order; the database records the event. */
+  move(
+    userId: string,
+    businessId: string,
+    jobId: string,
+    status: MovableStatus,
+    point: StatusPoint | null,
+  ): Promise<MoveOutcome>;
 }
