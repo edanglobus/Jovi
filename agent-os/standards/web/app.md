@@ -7,9 +7,10 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   (the door), `pages/`, `components/`, `hooks/`, `api.ts`. `src/i18n/` holds every word
 - **Config**: `src/config.ts` fetches `/config.json` once at startup (no cache) and checks it
   with `parseAppConfig` from `@jovi/shared`: the same names and schema as the phone app's
-  `EXPO_PUBLIC_*` values. Bad or missing config shows the "can't start" page and logs the bad
+  `EXPO_PUBLIC_*` values, and refuses unknown keys. Pages read it with `getConfig()`. Bad or missing config shows the "can't start" page and logs the bad
   names, never values. Never read `import.meta.env` for settings: Vite bakes it into the build,
-  and one build runs in every environment (`global/config.md`)
+  and one build runs in every environment (`global/config.md`); a test fails on any
+  `import.meta.env` in `src/`
 - **`public/config.json`** is committed with safe local values (every url empty = off). Each
   deployed environment serves its own file in its place (B107). It is public: never a secret
 - **Server data** through TanStack Query; the API decides, the web shows

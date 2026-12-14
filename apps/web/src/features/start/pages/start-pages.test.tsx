@@ -1,7 +1,7 @@
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { t } from "../../i18n";
-import { HomePage, StartErrorPage } from "./index";
+import { t } from "../../../i18n";
+import { HomePage, StartErrorPage } from "./start-pages";
 
 /** renderToString escapes quotes, so compare with the escaped words. */
 const html = (word: string) => word.replaceAll("'", "&#x27;");

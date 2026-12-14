@@ -1,4 +1,4 @@
-import { t } from "../../i18n";
+import { t } from "../../../i18n";
 
 /** The one page until the owner layout (B99): shows the app runs end to end. */
 export function HomePage() {

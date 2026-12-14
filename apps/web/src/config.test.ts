@@ -1,7 +1,8 @@
-import { readFileSync } from "node:fs";
+/// <reference types="node" />
+import { readdirSync, readFileSync } from "node:fs";
 import { appConfigKeys } from "@jovi/shared";
 import { describe, expect, it, vi } from "vitest";
-import { CONFIG_PATH, loadConfig } from "./config";
+import { CONFIG_PATH, getConfig, loadConfig } from "./config";
 
 /** A fetch that answers config.json with this body and status. */
 const answer = (body: string, status = 200) =>
@@ -55,6 +56,7 @@ describe("loadConfig", () => {
       (e: unknown) => e as Error,
     );
     expect(error).toBeInstanceOf(Error);
+    expect(error.message).toContain("config.json");
     expect(error.message).toContain("EXPO_PUBLIC_API_URL");
     expect(error.message).not.toContain("not-a-url-secretish");
   });
@@ -73,6 +75,40 @@ describe("loadConfig", () => {
     const fetch = answer(JSON.stringify({ EXPO_PUBLIC_API_URL: 42 }));
     await expect(loadConfig(fetch)).rejects.toThrow(/EXPO_PUBLIC_API_URL/);
   });
+
+  it("Given a /config.json with a key the web does not know, when the web starts, then it fails and names the key, never its value", async () => {
+    const fetch = answer(JSON.stringify({ SUPABASE_SECRET_KEY: "sb_secret_abc" }));
+    const error = await loadConfig(fetch).then(
+      () => new Error("no error"),
+      (e: unknown) => e as Error,
+    );
+    expect(error.message).toContain("SUPABASE_SECRET_KEY");
+    expect(error.message).not.toContain("sb_secret_abc");
+  });
+
+  it("Given config loaded, when a page reads it, then getConfig answers the same values without a second fetch", async () => {
+    const fetch = answer(JSON.stringify({ EXPO_PUBLIC_APP_ENV: "staging" }));
+    await loadConfig(fetch);
+    expect(getConfig().EXPO_PUBLIC_APP_ENV).toBe("staging");
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("no build-time env", () => {
+  const files = (dir: URL): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+      entry.isDirectory()
+        ? files(new URL(`${entry.name}/`, dir))
+        : /\.tsx?$/.test(entry.name) && !entry.name.includes(".test.")
+          ? [readFileSync(new URL(entry.name, dir), "utf8")]
+          : [],
+    );
+
+  it("Given the web source, then nothing reads import.meta.env (settings come from config.json)", () => {
+    const sources = files(new URL("./", import.meta.url));
+    expect(sources.length).toBeGreaterThan(3);
+    expect(sources.filter((code) => code.includes("import.meta.env"))).toEqual([]);
+  });
 });
 
 describe("committed public/config.json", () => {
@@ -82,6 +118,12 @@ describe("committed public/config.json", () => {
 
   it("Given the committed public/config.json, then its keys are exactly the app config keys", () => {
     expect(Object.keys(file).sort()).toEqual([...appConfigKeys].sort());
+  });
+
+  it("Given the committed public/config.json, when the web loads it, then it is valid", async () => {
+    await expect(loadConfig(answer(JSON.stringify(file)))).resolves.toMatchObject({
+      EXPO_PUBLIC_APP_ENV: "local",
+    });
   });
 
   it("Given the committed public/config.json, then it is local and sets no server and no feature", () => {
