@@ -49,7 +49,11 @@ export function createErrorHandler(reporter: ErrorReporter): ErrorHandler<AppEnv
     const route = routePath(c, -1);
 
     if (error.isExpected) {
-      logger.warn("expected error", { code: error.code, route });
+      logger.warn("expected error", {
+        code: error.code,
+        route,
+        ...(error.limit ? { limit: error.limit } : {}),
+      });
     } else {
       const original = error.cause instanceof Error ? error.cause : error;
       logger.error("unexpected error", {

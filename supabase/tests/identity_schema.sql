@@ -5,8 +5,9 @@ select plan(30);
 
 select tables_are(
   'identity',
-  array['businesses', 'users', 'memberships', 'roles', 'permissions', 'role_permissions', 'invites'],
-  'Given the identity schema, when it is listed, then it has businesses, users, memberships, roles, permissions, role_permissions and invites'
+  array['businesses', 'users', 'memberships', 'roles', 'permissions', 'role_permissions', 'invites',
+        'sms_codes', 'sms_verify_attempts', 'login_emails'],
+  'Given the identity schema, when it is listed, then it has businesses, users, memberships, roles, permissions, role_permissions, invites, sms_codes, sms_verify_attempts and login_emails'
 );
 
 select is(

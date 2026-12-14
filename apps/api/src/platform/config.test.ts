@@ -4,45 +4,52 @@ import { appConfigKeys, appEnvs } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { apiConfigKeys, configSummary, docsEnabled, loadConfig } from "./config";
 
+// Required since B42: every other test starts from these two.
+const required = { TRUSTED_PROXY_COUNT: "1", LIMITS_HMAC_SECRET: "l".repeat(32) };
+
 describe("loadConfig", () => {
   it("uses safe defaults for local dev", () => {
-    const config = loadConfig({});
+    const config = loadConfig(required);
 
     expect(config).toMatchObject({ NODE_ENV: "development", PORT: 8080, SMS_PROVIDER: "fake" });
   });
 
   it("fails fast on an unknown SMS provider", () => {
-    expect(() => loadConfig({ SMS_PROVIDER: "carrier-pigeon" })).toThrow();
+    expect(() => loadConfig({ ...required, SMS_PROVIDER: "carrier-pigeon" })).toThrow();
   });
 
   it("treats empty values from .env.example as not set", () => {
-    const config = loadConfig({ SENTRY_DSN: "", GCP_PROJECT_ID: "" });
+    const config = loadConfig({ ...required, SENTRY_DSN: "", GCP_PROJECT_ID: "" });
 
     expect(config.SENTRY_DSN).toBeUndefined();
     expect(config.GCP_PROJECT_ID).toBeUndefined();
   });
 
   it("reads the Supabase project URL without a trailing slash", () => {
-    expect(loadConfig({ SUPABASE_URL: "https://abc.supabase.co/" }).SUPABASE_URL).toBe(
+    expect(loadConfig({ ...required, SUPABASE_URL: "https://abc.supabase.co/" }).SUPABASE_URL).toBe(
       "https://abc.supabase.co",
     );
-    expect(loadConfig({ SUPABASE_URL: "" }).SUPABASE_URL).toBeUndefined();
-    expect(() => loadConfig({ SUPABASE_URL: "not a url" })).toThrow();
+    expect(loadConfig({ ...required, SUPABASE_URL: "" }).SUPABASE_URL).toBeUndefined();
+    expect(() => loadConfig({ ...required, SUPABASE_URL: "not a url" })).toThrow();
   });
 
   it("reads a Postgres DATABASE_URL and refuses any other kind of url", () => {
     const url = "postgresql://jovi_api:secret@127.0.0.1:6543/postgres";
-    expect(loadConfig({ DATABASE_URL: url }).DATABASE_URL).toBe(url);
-    expect(loadConfig({ DATABASE_URL: "postgres://localhost/jovi" }).DATABASE_URL).toBeDefined();
-    expect(loadConfig({ DATABASE_URL: "" }).DATABASE_URL).toBeUndefined();
-    expect(() => loadConfig({ DATABASE_URL: "https://example.com" })).toThrow();
+    expect(loadConfig({ ...required, DATABASE_URL: url }).DATABASE_URL).toBe(url);
+    expect(
+      loadConfig({ ...required, DATABASE_URL: "postgres://localhost/jovi" }).DATABASE_URL,
+    ).toBeDefined();
+    expect(loadConfig({ ...required, DATABASE_URL: "" }).DATABASE_URL).toBeUndefined();
+    expect(() => loadConfig({ ...required, DATABASE_URL: "https://example.com" })).toThrow();
   });
 
   it("Given GOOGLE_MAPS_API_KEY, when the config loads, then it is kept; empty means not set", () => {
-    expect(loadConfig({ GOOGLE_MAPS_API_KEY: "maps-key-value" }).GOOGLE_MAPS_API_KEY).toBe(
-      "maps-key-value",
-    );
-    expect(loadConfig({ GOOGLE_MAPS_API_KEY: "" }).GOOGLE_MAPS_API_KEY).toBeUndefined();
+    expect(
+      loadConfig({ ...required, GOOGLE_MAPS_API_KEY: "maps-key-value" }).GOOGLE_MAPS_API_KEY,
+    ).toBe("maps-key-value");
+    expect(
+      loadConfig({ ...required, GOOGLE_MAPS_API_KEY: "" }).GOOGLE_MAPS_API_KEY,
+    ).toBeUndefined();
   });
 
   it("Given the app config, when its names are read, then no Maps key ships in the phone or web build", () => {
@@ -50,10 +57,10 @@ describe("loadConfig", () => {
   });
 
   it("serves API docs only when API_DOCS is on", () => {
-    expect(docsEnabled(loadConfig({}))).toBe(false);
-    expect(docsEnabled(loadConfig({ NODE_ENV: "development" }))).toBe(false);
-    expect(docsEnabled(loadConfig({ API_DOCS: "on" }))).toBe(true);
-    expect(docsEnabled(loadConfig({ API_DOCS: "off" }))).toBe(false);
+    expect(docsEnabled(loadConfig(required))).toBe(false);
+    expect(docsEnabled(loadConfig({ ...required, NODE_ENV: "development" }))).toBe(false);
+    expect(docsEnabled(loadConfig({ ...required, API_DOCS: "on" }))).toBe(true);
+    expect(docsEnabled(loadConfig({ ...required, API_DOCS: "off" }))).toBe(false);
   });
 });
 
@@ -66,7 +73,7 @@ const exampleNames = () =>
 
 describe("APP_ENV and clear errors", () => {
   it("Given no env, when the API config loads, then APP_ENV is local and fakes are on", () => {
-    expect(loadConfig({})).toMatchObject({
+    expect(loadConfig(required)).toMatchObject({
       APP_ENV: "local",
       SMS_PROVIDER: "fake",
       PUSH_PROVIDER: "fake",
@@ -75,22 +82,23 @@ describe("APP_ENV and clear errors", () => {
 
   it("Given APP_ENV set to dev, staging or prod, when the config loads, then it is kept", () => {
     for (const env of ["dev", "staging", "prod"]) {
-      expect(loadConfig({ APP_ENV: env }).APP_ENV).toBe(env);
+      expect(loadConfig({ ...required, APP_ENV: env }).APP_ENV).toBe(env);
     }
   });
 
   it("Given an unknown APP_ENV, when the config loads, then it fails and the message names APP_ENV", () => {
-    expect(() => loadConfig({ APP_ENV: "production" })).toThrow(/APP_ENV/);
+    expect(() => loadConfig({ ...required, APP_ENV: "production" })).toThrow(/APP_ENV/);
   });
 
   it("Given a bad value in a secret variable, when the config loads, then the message names the variable but never shows its value", () => {
     const secret = "mysql://jovi_api:hunter2@db/jovi";
-    expect(() => loadConfig({ DATABASE_URL: secret })).toThrow(/DATABASE_URL/);
-    expect(() => loadConfig({ DATABASE_URL: secret })).not.toThrow(/hunter2/);
+    expect(() => loadConfig({ ...required, DATABASE_URL: secret })).toThrow(/DATABASE_URL/);
+    expect(() => loadConfig({ ...required, DATABASE_URL: secret })).not.toThrow(/hunter2/);
   });
 
   it("Given a loaded config, when its summary is logged, then it has APP_ENV and which features are on, and no url, key or secret", () => {
     const config = loadConfig({
+      ...required,
       APP_ENV: "dev",
       SUPABASE_URL: "https://abc.supabase.co",
       DATABASE_URL: "postgresql://jovi_api:hunter2@db:6543/postgres",
@@ -153,6 +161,53 @@ describe("one list, same names", () => {
         /^environment\s*=\s*"([^"]+)"/m,
       )?.[1];
       expect(appEnvs).toContain(env);
+    }
+  });
+});
+
+describe("sms code limits config (B42)", () => {
+  const base = { TRUSTED_PROXY_COUNT: "1", LIMITS_HMAC_SECRET: "l".repeat(32) };
+
+  it("given env without TRUSTED_PROXY_COUNT or without LIMITS_HMAC_SECRET (or shorter than 32 characters), when config loads, then it fails and names the variable, never its value", () => {
+    const short = "short-secret-hunter2";
+
+    const noCount = () => loadConfig({ LIMITS_HMAC_SECRET: base.LIMITS_HMAC_SECRET });
+    const noSecret = () => loadConfig({ TRUSTED_PROXY_COUNT: "1" });
+    const shortSecret = () => loadConfig({ ...base, LIMITS_HMAC_SECRET: short });
+
+    expect(loadConfig(base)).toMatchObject({ TRUSTED_PROXY_COUNT: 1 });
+    expect(noCount).toThrow(/TRUSTED_PROXY_COUNT/);
+    expect(noSecret).toThrow(/LIMITS_HMAC_SECRET/);
+    expect(shortSecret).toThrow(/LIMITS_HMAC_SECRET/);
+    expect(shortSecret).not.toThrow(/hunter2/);
+  });
+
+  it("given .env.example and Terraform, when compared with the API schema, then TRUSTED_PROXY_COUNT, LIMITS_HMAC_SECRET and SUPABASE_SECRET_KEY are in all of them (the secrets as secret_env)", () => {
+    const stack = readFileSync(join(root, "infra/terraform/stack/main.tf"), "utf8");
+    const envBlock = stack.match(/\n {2}env = \{\n([\s\S]*?)\n {2}\}/)?.[1] ?? "";
+    const envs = join(root, "infra/terraform/envs");
+    const secretBlocks = readdirSync(envs)
+      .filter((file) => file.endsWith(".tfvars"))
+      .map(
+        (file) =>
+          readFileSync(join(envs, file), "utf8").match(/secret_env\s*=\s*\{([\s\S]*?)\}/)?.[1] ??
+          "",
+      );
+
+    const names = ["TRUSTED_PROXY_COUNT", "LIMITS_HMAC_SECRET", "SUPABASE_SECRET_KEY"];
+    const secretNames = (block: string) =>
+      [...block.matchAll(/^[\s#]*([A-Z][A-Z0-9_]*)\s*=/gm)].map((m) => m[1]);
+
+    for (const name of names) {
+      expect(apiConfigKeys).toContain(name);
+      expect(exampleNames()).toContain(name);
+    }
+    expect(envBlock).toMatch(/^\s+TRUSTED_PROXY_COUNT\s+=/m);
+    expect(secretBlocks.length).toBeGreaterThan(0);
+    for (const block of secretBlocks) {
+      expect(secretNames(block)).toEqual(
+        expect.arrayContaining(["LIMITS_HMAC_SECRET", "SUPABASE_SECRET_KEY"]),
+      );
     }
   });
 });

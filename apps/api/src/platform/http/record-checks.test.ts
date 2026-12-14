@@ -148,13 +148,17 @@ describe("the routes of the API", () => {
     expect(unmounted).toEqual([]);
   });
 
-  it("given the contract, when noBusinessCheck is read, then only createBusiness, joinInvite, listNotifications and readNotification have it, each with a reason", () => {
+  it("given the contract, when noBusinessCheck is read, then only createBusiness, joinInvite, listNotifications, readNotification, sendSmsCode and verifySmsCode have it, each with a reason", () => {
     const exempted = apiRoutes.filter((route) => "noBusinessCheck" in route);
     expect(exempted.map((route) => route.id).sort()).toEqual([
       "createBusiness",
       "joinInvite",
       "listNotifications",
       "readNotification",
+      // Pre-login routes (B42): no caller and no business yet, so nothing to check against.
+      "sendSmsCode",
+      // Same: the caller gets a session from this call, never a business.
+      "verifySmsCode",
     ]);
     for (const route of exempted) {
       expect((route as { noBusinessCheck: string }).noBusinessCheck.length).toBeGreaterThan(10);

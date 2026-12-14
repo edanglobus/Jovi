@@ -61,6 +61,11 @@
   moves them to pg_cron with B93). Test it by running as `jovi_api` with
   `request.jwt.claims` empty. The sweeps read `jobs.jobs` directly (no person, one query; the
   B22 pattern) and check techs with `identity.accepter_ids` so a disabled tech gets nothing
+- SMS login (B42): `identity.sms_codes`, `identity.sms_verify_attempts` and
+  `identity.login_emails` have no `business_id` (a login has none): RLS on, no policy, no table
+  grant to anyone: `jovi_api` uses only the `identity.sms_*` and login email definer
+  functions (ADR 0014). `identity.user_id_by_phone` reads
+  `auth.users` (a person who only logged in has no `identity.users` row)
 - Real databases get migrations only through CI: `.github/workflows/db-migrate.yml` (develop ->
   dev, or by hand), then `scripts/db-smoke.mjs` checks history, `jovi_api`, RLS and the keys
 - Use the `db-migration` skill. Standards: `@agent-os/standards/database/`

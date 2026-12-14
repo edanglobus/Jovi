@@ -32,14 +32,14 @@ A right code ends in a session made through the `SessionMinter` port (fake in te
 
 - [ ] Given a code already used to log in, when it is sent again, then the API refuses it
 - [ ] Given a code sent less than 30 s ago, when a new one is asked for, then the API refuses it
-- [ ] Given a wrong code, when the API answers, then it returns the tries left and the boxes show them
+- [ ] Given a wrong code, when the API answers, then it is one `code_invalid` with no tries left, the same as an expired, used or never-sent code, so nobody learns which (changed by B42, spec `2026-12-14-2030-sms-code-limits`; the 5-try rule below still holds)
 - [ ] Given 5 wrong tries, when another code is typed, then it is refused and a new code is needed
 - [ ] Given 5 codes sent to one number in the last hour, when a 6th is asked for, then it is refused
 - [ ] Given 20 codes asked from one IP in the last hour, when another is asked for, then it is refused
 - [ ] Given 500 codes sent today, when another is asked for, then it is refused
 - [ ] Given the 500 daily cap is hit, when more codes are refused that day, then the alert port (fake in tests) is called once, not on every refused request
 - [ ] Given a trusted proxy count of 1 or 2, when a request has made-up leading `X-Forwarded-For` values, then the IP limit counts the value that many places from the end
-- [ ] Given `TRUSTED_PROXY_COUNT` is unset or not a whole number of 1 or more, when the API starts, then it refuses to start
+- [ ] Given `TRUSTED_PROXY_COUNT` is unset or not a whole number from 0 to 5, when the API starts, then it refuses to start (0 is local dev only: the socket address is used; changed by B42)
 - [ ] Given `X-Forwarded-For` is missing or shorter than the proxy count, when the IP limit is counted, then the request counts under one shared unknown key
 - [ ] Given a code older than 10 minutes, when it is typed, then it is refused
 - [ ] Given a code sent before the hourly cap was hit, when a 6th code is refused and then the earlier code is typed within 10 minutes, then it still works

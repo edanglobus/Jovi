@@ -54,10 +54,17 @@ variable "api" {
     sms_provider        = optional(string, "fake")
     push_provider       = optional(string, "fake")
     deletion_protection = optional(bool, true)
+    # Proxies in front of the API that append to X-Forwarded-For (TRUSTED_PROXY_COUNT).
+    trusted_proxy_count = optional(number, 1)
     # Secret env vars to mount. Add a name only after its secret has a version.
     secret_env = optional(map(string), {})
   })
   default = {}
+
+  validation {
+    condition     = var.api.trusted_proxy_count >= 0 && var.api.trusted_proxy_count <= 5 && floor(var.api.trusted_proxy_count) == var.api.trusted_proxy_count
+    error_message = "api.trusted_proxy_count must be a whole number from 0 to 5 (TRUSTED_PROXY_COUNT in the API config)."
+  }
 
   validation {
     condition     = contains(["fake", "expo"], var.api.push_provider)

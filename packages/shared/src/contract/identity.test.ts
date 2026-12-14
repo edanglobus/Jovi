@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { createBusiness, createInvite, inviteSchema, isTimeZone, joinInvite } from "../index";
+import {
+  apiRoutes,
+  createBusiness,
+  createInvite,
+  inviteSchema,
+  isTimeZone,
+  joinInvite,
+  sendSmsCode,
+  verifySmsCode,
+} from "../index";
 
 const body = {
   id: "0193b6a0-7c00-7000-8000-00000000000a",
@@ -82,6 +91,48 @@ describe("createInvite answer (B45)", () => {
   it("given the contract, when its errors are read, then a phone another person holds gets 409 phone_taken", () => {
     expect(createBusiness.errors).toContainEqual(
       expect.objectContaining({ status: 409, code: "phone_taken" }),
+    );
+  });
+});
+
+describe("sms code contracts (B42)", () => {
+  const errorsOf = (route: { errors: readonly { status: number; code: string }[] }) =>
+    route.errors.map((e) => `${e.status} ${e.code}`);
+
+  it("given the contract, when sendSmsCode is read, then it is POST /auth/sms-codes, public, answers 202 { resendAfterSeconds, expiresInSeconds } and lists 429 resend_too_soon and 429 rate_limited", () => {
+    const served = apiRoutes.map((route) => route.id as string);
+
+    const shape = Object.keys(sendSmsCode.response.schema.shape).sort();
+
+    expect(served).toContain("sendSmsCode");
+    expect([sendSmsCode.method, sendSmsCode.path, sendSmsCode.access]).toEqual([
+      "post",
+      "/auth/sms-codes",
+      "public",
+    ]);
+    expect(sendSmsCode.response.status).toBe(202);
+    expect(shape).toEqual(["expiresInSeconds", "resendAfterSeconds"]);
+    expect(errorsOf(sendSmsCode)).toEqual(
+      expect.arrayContaining(["429 resend_too_soon", "429 rate_limited"]),
+    );
+  });
+
+  it("given the contract, when verifySmsCode is read, then it is POST /auth/sms-codes/verify, public, answers 200 { session: { accessToken, refreshToken, expiresAt } } and lists 422 code_invalid, 429 rate_limited and 503 auth_unavailable", () => {
+    const served = apiRoutes.map((route) => route.id as string);
+
+    const session = verifySmsCode.response.schema.shape.session;
+
+    expect(served).toContain("verifySmsCode");
+    expect([verifySmsCode.method, verifySmsCode.path, verifySmsCode.access]).toEqual([
+      "post",
+      "/auth/sms-codes/verify",
+      "public",
+    ]);
+    expect(verifySmsCode.response.status).toBe(200);
+    expect(Object.keys(verifySmsCode.response.schema.shape)).toEqual(["session"]);
+    expect(Object.keys(session.shape).sort()).toEqual(["accessToken", "expiresAt", "refreshToken"]);
+    expect(errorsOf(verifySmsCode)).toEqual(
+      expect.arrayContaining(["422 code_invalid", "429 rate_limited", "503 auth_unavailable"]),
     );
   });
 });
