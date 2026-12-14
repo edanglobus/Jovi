@@ -1,0 +1,257 @@
+// Spec: agent-os/specs/2026-12-14-0900-notifications
+import type { ApiError, Notification, NotificationSetting } from "@jovi/shared";
+import { describe, expect, it } from "vitest";
+import { createApp } from "../../../../app";
+import { createFakePushSender } from "../../../../integrations/push";
+import { createFakeDb } from "../../../../platform/db";
+import type { Caller } from "../../../../platform/http";
+import { createLogger, type Logger } from "../../../../platform/logger";
+import { createFakeErrorReporter } from "../../../../platform/monitoring";
+
+const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
+const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
+const DAN = "0193b6a0-7c00-7000-8000-0000000000a3";
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
+const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
+const TYPE = "0193b6a0-7c00-7000-8000-0000000000e1";
+const CARLA = "0193b6a0-7c00-7000-8000-0000000000f1";
+const AT = "2026-12-14T09:00:00.123456+00:00";
+
+const callers: Record<string, Caller> = {
+  olive: { userId: OLIVE, businesses: { [BUSINESS]: ["job.assign", "job.accept"] } },
+  ann: { userId: ANN, businesses: { [BUSINESS]: ["job.accept"] } },
+};
+
+const row = (n: number, userId = ANN, readAt: string | null = null) => ({
+  id: `0193b6a0-7c00-7000-8000-0000000000d${n}`,
+  business_id: BUSINESS,
+  user_id: userId,
+  category: "job_offer",
+  job_id: JOB,
+  created_at: `2026-12-14T09:00:0${n}.123456+00:00`,
+  read_at: readAt,
+});
+/** Ann's three notifications, newest first. */
+const annRows = [3, 2, 1].map((n) => row(n));
+
+const sentJob = {
+  id: JOB,
+  business_id: BUSINESS,
+  customer_id: CARLA,
+  job_type_id: TYPE,
+  status: "offered",
+  tech_id: null,
+  address: "1 Main St, Austin",
+  scheduled_at: null,
+  urgent: true,
+  quoted_price_cents: null,
+  lead_source: null,
+  notes: null,
+  custom_fields: {},
+  created_at: AT,
+  stuck: false,
+};
+
+type Params = readonly unknown[];
+const answers: Record<string, (params: Params) => unknown> = {
+  notifications_page: ([business, beforeAt, , rows]) => {
+    if (business === OTHER_BUSINESS) return { outcome: "not_found" };
+    const after = annRows.filter((r) => beforeAt === null || r.created_at < String(beforeAt));
+    return { outcome: "ok", notifications: after.slice(0, Number(rows)) };
+  },
+  mark_read: ([id]) =>
+    id === annRows[0]?.id
+      ? { outcome: "ok", notification: { ...annRows[0], read_at: AT } }
+      : { outcome: "not_found" },
+  settings_of: ([business]) =>
+    business === OTHER_BUSINESS
+      ? { outcome: "not_found" }
+      : { outcome: "ok", settings: [{ category: "job_stuck", enabled: false }] },
+  set_setting: ([business, category, enabled]) => {
+    if (business === OTHER_BUSINESS) return { outcome: "not_found" };
+    if (category === "job_offer") return { outcome: "locked" };
+    return { outcome: "ok", enabled };
+  },
+  send_offers: () => ({
+    outcome: "sent",
+    job: sentJob,
+    offers: [ANN, DAN].map((techId) => ({ tech_id: techId, sent_at: AT, state: "open" })),
+  }),
+  notify_offers: () => ({ outcome: "ok", notifications: [row(1, ANN), row(2, DAN)] }),
+};
+
+function setup({ pushFails = false } = {}) {
+  const db = createFakeDb((text, params) => {
+    const name =
+      Object.keys(answers).find((key) => text.includes(`messaging.${key}`)) ??
+      Object.keys(answers).find((key) => text.includes(key)) ??
+      "";
+    return [{ answer: answers[name]?.(params) }];
+  });
+  const push = createFakePushSender();
+  const errors: string[] = [];
+  const logger = createLogger("fatal");
+  const spy: Logger = { ...logger, error: (message) => errors.push(message), child: () => spy };
+  const app = createApp({
+    logger: spy,
+    errorReporter: createFakeErrorReporter(),
+    verifyToken: async (token) => {
+      const found = callers[token];
+      if (!found) throw new Error("unknown test token");
+      return found;
+    },
+    db,
+    push: pushFails
+      ? {
+          send: async () => {
+            throw new Error("push down");
+          },
+        }
+      : push,
+  });
+  const call = (method: string, path: string, token = "ann", body?: unknown) =>
+    app.request(path, {
+      method,
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  return { call, db, push, errors };
+}
+
+const errorOf = async (response: Response) => ((await response.json()) as ApiError).error;
+
+describe("GET /v1/notifications", () => {
+  it("given a user, when they list notifications, then they get 200 with a page, newest first, each with its job id, and a cursor", async () => {
+    const { call, db } = setup();
+
+    const first = await call("GET", "/v1/notifications?limit=2");
+    expect(first.status).toBe(200);
+    const page = (await first.json()) as { items: Notification[]; nextCursor: string | null };
+    expect(page.items.map((n) => n.id)).toEqual([annRows[0]?.id, annRows[1]?.id]);
+    expect(page.items[0]).toEqual({
+      id: annRows[0]?.id,
+      businessId: BUSINESS,
+      category: "job_offer",
+      jobId: JOB,
+      createdAt: "2026-12-14T09:00:03.123Z",
+      readAt: null,
+    });
+    expect(page.nextCursor).not.toBeNull();
+    expect(db.calls[0]?.params[0]).toBeNull();
+
+    const next = await call("GET", `/v1/notifications?limit=2&cursor=${page.nextCursor}`);
+    const rest = (await next.json()) as { items: Notification[]; nextCursor: string | null };
+    expect(rest.items.map((n) => n.id)).toEqual([annRows[2]?.id]);
+    expect(rest.nextCursor).toBeNull();
+  });
+
+  it("given a business filter the caller is not in, when they list, then the answer is 404", async () => {
+    const { call, db } = setup();
+    const response = await call("GET", `/v1/notifications?businessId=${OTHER_BUSINESS}`);
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+    expect(db.calls).toHaveLength(0);
+  });
+
+  it("given a broken cursor, when they list, then the answer is 400", async () => {
+    const { call } = setup();
+    const response = await call("GET", "/v1/notifications?cursor=nope");
+    expect(response.status).toBe(400);
+  });
+});
+
+describe("POST /v1/notifications/{notificationId}/read", () => {
+  it("given their notification, when they mark it read, then the answer is 200 with readAt; another person's is 404", async () => {
+    const { call } = setup();
+
+    const mine = await call("POST", `/v1/notifications/${annRows[0]?.id}/read`);
+    expect(mine.status).toBe(200);
+    const { notification } = (await mine.json()) as { notification: Notification };
+    expect(notification.readAt).toBe("2026-12-14T09:00:00.123Z");
+
+    const other = await call("POST", `/v1/notifications/${annRows[1]?.id}/read`);
+    expect(other.status).toBe(404);
+  });
+});
+
+describe("notification settings", () => {
+  it("given a user, when they get settings for a business, then every category comes with audience, enabled and locked, and job_offer is locked on", async () => {
+    const { call } = setup();
+    const response = await call("GET", `/v1/notification-settings?businessId=${BUSINESS}`);
+    expect(response.status).toBe(200);
+    const { settings } = (await response.json()) as { settings: NotificationSetting[] };
+    expect(settings).toHaveLength(9);
+    expect(settings[0]).toEqual({
+      category: "job_offer",
+      audience: "tech",
+      enabled: true,
+      locked: true,
+    });
+    expect(settings.find((s) => s.category === "job_stuck")).toEqual({
+      category: "job_stuck",
+      audience: "owner",
+      enabled: false,
+      locked: false,
+    });
+    expect(settings.filter((s) => s.locked).map((s) => s.category)).toEqual(["job_offer"]);
+  });
+
+  it("given a category, when they turn it off, then the answer is 200 with enabled false; job_offer is 409 category_locked; an unknown category is 400", async () => {
+    const { call } = setup();
+    const body = { businessId: BUSINESS, enabled: false };
+
+    const off = await call("PUT", "/v1/notification-settings/job_closed", "ann", body);
+    expect(off.status).toBe(200);
+    expect(await off.json()).toEqual({
+      setting: { category: "job_closed", audience: "owner", enabled: false, locked: false },
+    });
+
+    const locked = await call("PUT", "/v1/notification-settings/job_offer", "ann", body);
+    expect(locked.status).toBe(409);
+    expect((await errorOf(locked)).code).toBe("category_locked");
+
+    const unknown = await call("PUT", "/v1/notification-settings/spam", "ann", body);
+    expect(unknown.status).toBe(400);
+  });
+
+  it("given a business the caller is not in, when they get or change its settings, then the answer is 404", async () => {
+    const { call, db } = setup();
+    const read = await call("GET", `/v1/notification-settings?businessId=${OTHER_BUSINESS}`);
+    const change = await call("PUT", "/v1/notification-settings/job_closed", "ann", {
+      businessId: OTHER_BUSINESS,
+      enabled: false,
+    });
+    expect([read.status, change.status]).toEqual([404, 404]);
+    expect(db.calls).toHaveLength(0);
+  });
+});
+
+describe("sending job offers", () => {
+  it("given offers sent to two techs, when the offer route answers, then each tech got one push with the job id, and their center holds the notification", async () => {
+    const { call, push, db } = setup();
+
+    const response = await call("POST", `/v1/jobs/${JOB}/offers`, "olive", {
+      businessId: BUSINESS,
+    });
+
+    expect(response.status).toBe(201);
+    expect(push.sent).toEqual([
+      { userId: ANN, notificationId: row(1).id, category: "job_offer", jobId: JOB },
+      { userId: DAN, notificationId: row(2).id, category: "job_offer", jobId: JOB },
+    ]);
+    const notify = db.calls.find((c) => c.text.includes("messaging.notify_offers"));
+    expect(notify).toMatchObject({ userId: OLIVE, params: [BUSINESS, JOB] });
+  });
+
+  it("given the push adapter fails, when offers are sent, then the offer route still answers 201 and the failure is logged", async () => {
+    const { call, errors } = setup({ pushFails: true });
+
+    const response = await call("POST", `/v1/jobs/${JOB}/offers`, "olive", {
+      businessId: BUSINESS,
+    });
+
+    expect(response.status).toBe(201);
+    expect(errors).toContain("push failed");
+  });
+});

@@ -1,11 +1,18 @@
 import { getHealth } from "@jovi/shared";
 import { Hono } from "hono";
+import { createFakePushSender, type PushSender } from "./integrations/push";
 import { createCustomersModule, mountCustomerRoutes } from "./modules/customers";
 import { createDispatchModule, mountDispatchRoutes } from "./modules/dispatch";
 import { createIdentityModule, mountIdentityRoutes } from "./modules/identity";
 import { createJobsModule, mountJobRoutes } from "./modules/jobs";
 import { createLedgerModule, mountLedgerRoutes } from "./modules/ledger";
+import {
+  createMessagingModule,
+  mountMessagingRoutes,
+  subscribeMessaging,
+} from "./modules/messaging";
 import { type Db, unavailableDb } from "./platform/db";
+import { createInMemoryEventBus } from "./platform/events";
 import {
   type AppEnv,
   auth,
@@ -28,6 +35,8 @@ export interface AppDeps {
   docs?: boolean;
   /** Not set: every call that needs the database answers 503 (no DATABASE_URL). */
   db?: Db;
+  /** Not set: the fake keeps pushes in memory (server.ts picks the adapter from config). */
+  push?: PushSender;
 }
 
 /** Builds the HTTP app. Kept apart from server.ts so tests can call it without a port. */
@@ -45,12 +54,21 @@ export function createApp(deps: AppDeps) {
   app.use("/v1/*", auth(deps.verifyToken));
   // Module routes go below auth: Hono runs middleware only for routes added after it.
   const db = deps.db ?? unavailableDb;
+  // In memory until the outbox lands: listeners run after the change is committed.
+  const events = createInMemoryEventBus();
   const jobs = createJobsModule({ db });
   mountIdentityRoutes(app, createIdentityModule({ db, jobTypes: jobs.jobTypes }));
   mountCustomerRoutes(app, createCustomersModule({ db }));
   mountJobRoutes(app, jobs);
-  mountDispatchRoutes(app, createDispatchModule({ db }));
+  mountDispatchRoutes(app, createDispatchModule({ db, events }));
   mountLedgerRoutes(app, createLedgerModule({ db }));
+  const messaging = createMessagingModule({
+    db,
+    push: deps.push ?? createFakePushSender(),
+    logger: deps.logger,
+  });
+  mountMessagingRoutes(app, messaging);
+  subscribeMessaging(events, messaging);
 
   return app;
 }

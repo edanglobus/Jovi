@@ -208,6 +208,12 @@ insert into ledger.settlement_entries (business_id, settlement_id, entry_id)
   select s.business_id, s.id, e.id from ledger.settlements s
     join ledger.entries e on e.business_id = s.business_id and e.tech_id = s.tech_id
    where s.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+insert into messaging.notifications (business_id, user_id, category, job_id)
+  select m.business_id, m.user_id, 'job_closed', null from identity.memberships m
+   where m.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+insert into messaging.settings (business_id, user_id, category, enabled)
+  select m.business_id, m.user_id, 'job_stuck', false from identity.memberships m
+   where m.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
 insert into platform.idempotency_keys (business_id, user_id, key, request_hash, answer) values
   ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a1', gen_random_uuid(), repeat('a', 64), '{}'),
   ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000000b1', gen_random_uuid(), repeat('a', 64), '{}');
@@ -342,6 +348,10 @@ select is(
         'ledger.entries_page(uuid,uuid,timestamp with time zone,uuid,integer)',
         'ledger.settlement_view(uuid,uuid)',
         'ledger.settlements_page(uuid,uuid,timestamp with time zone,uuid,integer)',
+        'messaging.mark_read(uuid)',
+        'messaging.notifications_page(uuid,timestamp with time zone,uuid,integer)',
+        'messaging.notify_offers(uuid,uuid)', 'messaging.set_setting(uuid,text,boolean)',
+        'messaging.settings_of(uuid)',
         'platform.claim_idempotency_key(uuid,uuid,text)',
         'platform.save_idempotency_answer(uuid,uuid,jsonb)'],
   'Given every security definer function, when its grants are checked, then the API role runs only the listed ones'

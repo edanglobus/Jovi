@@ -52,6 +52,7 @@ variable "api" {
     max_instances       = optional(number, 3)
     log_level           = optional(string, "info")
     sms_provider        = optional(string, "fake")
+    push_provider       = optional(string, "fake")
     deletion_protection = optional(bool, true)
     # Secret env vars to mount. Add a name only after its secret has a version.
     secret_env = optional(map(string), {})

@@ -47,6 +47,7 @@ module "api" {
     LOG_LEVEL      = var.api.log_level
     GCP_PROJECT_ID = var.project_id
     SMS_PROVIDER   = var.api.sms_provider
+    PUSH_PROVIDER  = var.api.push_provider
     SUPABASE_URL   = module.supabase.api_url
   }
 

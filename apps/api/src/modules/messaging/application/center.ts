@@ -1,0 +1,53 @@
+// The notification center and category settings (F17).
+// Spec: agent-os/specs/2026-12-14-0900-notifications
+import {
+  err,
+  lockedNotificationCategories,
+  type Notification,
+  type NotificationCategory,
+  type NotificationSetting,
+  notificationAudience,
+  notificationCategories,
+  ok,
+  type Result,
+} from "@jovi/shared";
+import { decodeCursor, pageOfRows } from "../../../platform/cursor";
+import type { NotificationsRepo, SavedSetting } from "./ports";
+
+export const listNotifications =
+  ({ notifications }: { notifications: NotificationsRepo }) =>
+  async (
+    userId: string,
+    input: { businessId?: string | undefined; limit: number; cursor?: string | undefined },
+  ): Promise<
+    Result<{ items: Notification[]; nextCursor: string | null }, "bad_cursor" | "not_found">
+  > => {
+    const before = input.cursor === undefined ? null : decodeCursor(input.cursor);
+    if (input.cursor !== undefined && before === null) return err("bad_cursor");
+    // One row more than asked tells whether another page follows.
+    const page = await notifications.page(userId, {
+      businessId: input.businessId ?? null,
+      before,
+      rows: input.limit + 1,
+    });
+    if (page.outcome === "not_found") return err("not_found");
+    return ok(
+      pageOfRows(
+        page.notifications.map((n) => ({ at: n.at, id: n.notification.id, value: n.notification })),
+        input.limit,
+      ),
+    );
+  };
+
+/** One category's setting as the app shows it. No saved row = on; locked ones are always on. */
+export function settingOf(category: NotificationCategory, enabled = true): NotificationSetting {
+  const locked = lockedNotificationCategories.includes(category);
+  return { category, audience: notificationAudience[category], enabled: locked || enabled, locked };
+}
+
+/** Every category, with the caller's saved choices on top of the defaults. */
+export function allSettings(saved: SavedSetting[]): NotificationSetting[] {
+  return notificationCategories.map((category) =>
+    settingOf(category, saved.find((s) => s.category === category)?.enabled),
+  );
+}

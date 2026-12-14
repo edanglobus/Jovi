@@ -20,7 +20,7 @@
     "db:admin": "docker compose up -d pgadmin && echo 'pgAdmin: http://localhost:5050'",
     "db:admin:stop": "docker compose stop pgadmin",
     "prepare": "lefthook install || true",
-    "contract": "pnpm --filter @jovi/api contract"
+    "contract": "pnpm --filter @jovi/api contract && biome format --write apps/api/openapi.yaml"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
