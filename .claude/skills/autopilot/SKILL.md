@@ -6,8 +6,8 @@ description: Use when a scheduled run starts or someone says "autopilot". Tends 
 
 # Autopilot run
 
-One run = keep branches in sync, tend open PRs, then build up to **2** new backlog items, one
-after the other. Runs can overlap: follow the overlap guard. Edan is not watching.
+One run = keep branches in sync, tend open PRs, then build **3 to 4** new backlog items, one
+after the other, within the 6-open-PR cap. Runs can overlap: follow the overlap guard. Edan is not watching.
 Flow, merge rules and pace: `agent-os/decisions/0008-autopilot-pre-develop.md`.
 
 ## 1. Get the state
@@ -122,7 +122,7 @@ All runs commit as the same account, so ownership is a label, not a guess:
 - Change repo settings, secrets, infra apply, hosted databases, or sign up for paid services
 - Skip, disable or weaken a test, hook, lint rule or boundary to get green
 - Build behavior the specs do not ask for, or reorder or edit other backlog rows
-- Start a third new item in the same run, or touch a PR another run has labeled
+- Start a fifth new item in the same run, or touch a PR another run has labeled
 
 ## 6. Finish
 

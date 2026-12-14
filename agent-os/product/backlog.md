@@ -84,6 +84,7 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | B74 | Notification center and settings screens: list, tap opens the job, category switches, offer switch locked, ask phone permission after an explainer, banner when off (F17; from B21)       | F17      | B21, B11                | ready   |                                              |
 | B75 | Quiet hours (only urgent pass) and an unavailable tech gets no offers (F17; from B21)                                                                                                     | F17      | B21                     | ready   |                                              |
 | B76 | Event outbox: write events in the same transaction as the change and deliver them after commit with retries, so a crash never loses an offer push (`standards/api/events.md`; from B21)   | Platform | B21                     | ready   |                                              |
+| B77 | RTL lint also flags corner radius keys (`borderTopLeftRadius`, `borderBottomRightRadius`, ...) in `scripts/lint/rtl-start-end.grit`, with a test (PR 73 AI review)                        | Global   | B54                     | ready   |                                              |
 
 Rules for editing this file:
 
