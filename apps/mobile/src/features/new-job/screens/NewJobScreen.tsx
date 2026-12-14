@@ -20,6 +20,7 @@ import { CustomerCard } from "../components/CustomerCard";
 import { CustomFieldInput } from "../components/CustomFieldInput";
 import { JobTypeTiles } from "../components/JobTypeTiles";
 import { OpenJobWarning } from "../components/OpenJobWarning";
+import { WhenField } from "../components/WhenField";
 import { type NewJobForm, useNewJob } from "../hooks/use-new-job";
 
 const close = () => (router.canGoBack() ? router.back() : router.replace("/today"));
@@ -93,9 +94,16 @@ function NewJobSheet(props: { businessId: string; userId: string; canSeeCustomer
             <Section title={t("newJob.jobType")} />
             <JobTypes form={form} />
             <Section title={t("newJob.when")} />
-            <View style={styles.now}>
-              <Text style={styles.nowText}>{t("newJob.now")}</Text>
-            </View>
+            <WhenField
+              when={draft.when}
+              scheduledAt={draft.scheduledAt}
+              businessTimeZone={form.timeZone.data}
+              zoneFailed={form.timeZone.isError}
+              error={errors.scheduledAt}
+              onNow={form.pickNow}
+              onPick={form.pickTime}
+              onRetry={() => void form.timeZone.refetch()}
+            />
             <View style={styles.urgent}>
               <View style={styles.fill}>
                 <Text style={styles.urgentTitle}>{t("newJob.urgent")}</Text>
@@ -259,14 +267,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.soft,
   },
   error: { ...textStyles.footnote, color: colors.danger },
-  now: {
-    minHeight: 44,
-    justifyContent: "center",
-    alignItems: "center",
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-  },
-  nowText: { ...textStyles.callout, color: colors.ink },
   urgent: {
     flexDirection: "row",
     alignItems: "center",
