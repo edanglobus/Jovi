@@ -10,7 +10,7 @@ begin;
 -- The helpers below call functions the migration makes; check them when called.
 set local check_function_bodies = off;
 create extension if not exists pgtap with schema extensions;
-select plan(40);
+select plan(41);
 
 -- Short ids: u('a','10') is a user, 'b' business, 'c' customer, 'd' job type, 'e' job, 'f' role.
 create function pg_temp.u(kind text, n text) returns uuid language sql as $$
@@ -376,6 +376,19 @@ select is(
   '||',
   'Given a tech''s own job closed 24 hours ago or more, when they search its customer''s phone digits, name or its address, then it is not found'
 );
+-- Tim's role loses job.update_status (the live action for working own jobs); he still holds jobs.
+reset role;
+update identity.role_permissions set deleted_at = now()
+ where role_id = pg_temp.u('f', '32') and permission_key = 'job.update_status';
+select pg_temp.as_caller(pg_temp.u('a', '4'));
+select is(
+  pg_temp.ids(pg_temp.s()) || '|' || jsonb_array_length(pg_temp.s() -> 'totals'),
+  '|0',
+  'Given a tech whose role no longer holds job.update_status, when they search, then they get none of the jobs they hold (a live action, not just membership)'
+);
+reset role;
+update identity.role_permissions set deleted_at = null
+ where role_id = pg_temp.u('f', '32') and permission_key = 'job.update_status';
 select pg_temp.as_caller(pg_temp.u('a', '3'));
 select is(
   pg_temp.field(pg_temp.s(), '305', 'customer_name') || ',' || pg_temp.field(pg_temp.s(), '305', 'address'),

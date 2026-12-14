@@ -14,7 +14,7 @@
 import type { ApiError, JobSearchPage } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
-import { createFakeDb } from "../../../../platform/db";
+import { createFakeDb, dbRefused } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
@@ -241,6 +241,26 @@ describe("POST /v1/jobs/search", () => {
 
     expect(response.status).toBe(200);
     expect(db.calls[0]?.userId).toBe(MIKE);
+  });
+
+  it("given a person turned off after their token was issued, when they search, then 403 `permission_denied` (the database's live check refuses)", async () => {
+    const app = createApp({
+      logger: createLogger("fatal"),
+      errorReporter: createFakeErrorReporter(),
+      verifyToken: async () => callers.olive as Caller,
+      db: createFakeDb(() => {
+        throw dbRefused("not a member of this business");
+      }),
+    });
+
+    const response = await app.request("/v1/jobs/search", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer olive" },
+      body: JSON.stringify({ businessId: BUSINESS }),
+    });
+
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("permission_denied");
   });
 
   it("given `minAmountCents` above `maxAmountCents`, when searching, then 400 `validation_failed` with path `maxAmountCents`", async () => {

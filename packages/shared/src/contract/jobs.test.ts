@@ -12,6 +12,7 @@ import {
   listJobTypes,
   moveJobStatus,
   paymentMethods,
+  searchJobs,
 } from "../index";
 import { buildOpenApi } from "./openapi";
 
@@ -299,5 +300,13 @@ describe("getBoard contract", () => {
     });
     expect(board.day).toBe("2026-12-14");
     expect(board.revenueCents).toBe(18000);
+  });
+});
+
+describe("searchJobs contract", () => {
+  it("given the contract, when its errors are read, then a person turned off after their token was issued gets 403 permission_denied", () => {
+    expect(searchJobs.errors).toContainEqual(
+      expect.objectContaining({ status: 403, code: "permission_denied" }),
+    );
   });
 });
