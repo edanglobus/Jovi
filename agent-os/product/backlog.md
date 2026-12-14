@@ -86,6 +86,9 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | B76 | Event outbox: write events in the same transaction as the change and deliver them after commit with retries, so a crash never loses an offer push (`standards/api/events.md`; from B21)   | Platform | B21                     | ready   |                                              |
 | B77 | RTL lint also flags corner radius keys (`borderTopLeftRadius`, `borderBottomRightRadius`, ...) in `scripts/lint/rtl-start-end.grit`, with a test (PR 73 AI review)                        | Global   | B54                     | ready   |                                              |
 | B78 | Owner amount correction below the parts cost: ask for the same confirm as close (`confirmPartsAboveAmount`), if Edan wants it there too (B35 review)                                      | F4       | B35                     | ready   |                                              |
+| B79 | New job "Who gets it": Send to all, Pick techs, Assign directly, I'll take it, after create (needs a member list route; from B12)                                                         | F1, F2   | B12, B13                | ready   |                                              |
+| B80 | Business picker on New job for someone who creates jobs in more than one business (needs business names, e.g. `GET /v1/me`; ADR 0010, from B12)                                           | F1       | B12, B41                | ready   |                                              |
+| B81 | New job "Pick date & time": scheduled jobs from the form, in the business time zone (from B12)                                                                                            | F1, F11  | B12                     | ready   |                                              |
 
 Rules for editing this file:
 
