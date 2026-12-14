@@ -229,6 +229,14 @@ export const en = {
   "money.offline": "No connection. Your balance shows when you're back online.",
   "money.retry": "Try again",
   "money.none": "No balance of your own to show here yet.",
+  // The lines behind the balance (B91)
+  "money.lines.job": "Job",
+  "money.lines.correction": "Amount corrected",
+  "money.lines.loading": "Loading…",
+  "money.lines.failed": "We couldn't load your lines.",
+  "money.lines.offline": "No connection. Your lines show when you're back online.",
+  "money.lines.showMore": "Show more",
+  "money.lines.moreFailed": "We couldn't load more lines.",
   // Owner board on Today (B20)
   "board.needsYou": "Needs your attention",
   "board.needsYouHint": "No tech has accepted these jobs yet",

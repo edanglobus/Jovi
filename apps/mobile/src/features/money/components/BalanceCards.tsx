@@ -1,5 +1,5 @@
 // Money tab: the person's own balance in each business (F5, ADR 0010), from the API. Owner
-// balances by tech wait on B89, the lines behind the number on B91, business names on B80.
+// balances by tech wait on B89, business names on B80. The lines behind the number sit under it (B91).
 import { formatMoney } from "@jovi/shared";
 import { Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
@@ -7,6 +7,8 @@ import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { balanceBusinesses, balanceState } from "../balance";
 import { useMyBalance } from "../hooks/use-my-balance";
+import { linesAsk } from "../ledger-lines";
+import { LedgerLines } from "./LedgerLines";
 
 export function BalanceCards() {
   const signedIn = useSignedIn();
@@ -20,6 +22,7 @@ export function BalanceCards() {
           key={businessId}
           businessId={businessId}
           userId={signedIn.userId}
+          actions={signedIn.businesses[businessId] ?? []}
           number={ids.length > 1 ? index + 1 : null}
         />
       ))}
@@ -30,12 +33,15 @@ export function BalanceCards() {
 function BalanceCard({
   businessId,
   userId,
+  actions,
   number,
 }: {
   businessId: string;
   userId: string;
+  actions: readonly string[];
   number: number | null;
 }) {
+  const ask = linesAsk(actions, businessId, userId);
   const { query, errorCode } = useMyBalance(businessId, userId);
   const state = balanceState({
     isPending: query.isPending,
@@ -66,6 +72,7 @@ function BalanceCard({
           <Button variant="tinted" label={t("money.retry")} onPress={() => void query.refetch()} />
         </>
       )}
+      {ask ? <LedgerLines businessId={ask.businessId} techId={ask.techId} /> : null}
     </View>
   );
 }
