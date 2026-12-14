@@ -1,5 +1,5 @@
-// Postgres side of CustomersRepo: customers.find_by_phone (migration 20261213211500).
-import type { Customer } from "@jovi/shared";
+// Postgres side of CustomersRepo: customers.find_by_phone (migrations 20261213211500, B83).
+import type { Customer, CustomerLookup } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import type { CustomersRepo } from "../../application/ports";
@@ -26,7 +26,15 @@ const toCustomer = (c: z.infer<z.ZodObject<typeof customerFields>>): Customer =>
 export const customerRow = z.object(customerFields).transform(toCustomer);
 
 const findAnswer = z.discriminatedUnion("outcome", [
-  z.object({ outcome: z.literal("found"), ...customerFields }).transform(toCustomer),
+  z
+    .object({
+      outcome: z.literal("found"),
+      ...customerFields,
+      last_job_amount_cents: z.int().min(0).nullable(),
+    })
+    .transform(
+      (c): CustomerLookup => ({ ...toCustomer(c), lastJobAmountCents: c.last_job_amount_cents }),
+    ),
   z.object({ outcome: z.literal("not_found") }).transform(() => null),
 ]);
 

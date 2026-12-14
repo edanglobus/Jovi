@@ -343,7 +343,7 @@ select is(
       and has_schema_privilege('jovi_api', n.oid, 'USAGE')
       and has_function_privilege('jovi_api', p.oid, 'EXECUTE')
       and p.prosecdef),
-  array['customers.find_by_phone(uuid,text)',
+  array['analytics.month_numbers(uuid,text)', 'customers.find_by_phone(uuid,text)',
         'dispatch.accept_offer(uuid,uuid)', 'dispatch.assign_job(uuid,uuid,uuid,boolean)',
         'dispatch.decline_offer(uuid,uuid)', 'dispatch.offer_view(uuid,uuid)',
         'dispatch.send_offers(uuid,uuid,uuid[])',

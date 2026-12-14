@@ -14,6 +14,17 @@ export const customerSchema = z.object({
 
 export type Customer = z.infer<typeof customerSchema>;
 
+/** The customer as lookup answers it: plus the amount of their last done job (F1 chip). */
+export const customerLookupSchema = customerSchema.extend({
+  lastJobAmountCents: z
+    .int()
+    .min(0)
+    .nullable()
+    .describe("Cents of the last done job in this business; null when none"),
+});
+
+export type CustomerLookup = z.infer<typeof customerLookupSchema>;
+
 /** The customer as the job's own tech sees them: only who to call (8.6). */
 export const jobContactSchema = z.object({
   name: z.string().nullable(),
@@ -35,7 +46,7 @@ export const lookupCustomer = defineRoute({
     businessId: z.uuid(),
     phone: phoneSchema.describe("Typed any way; matched as E.164"),
   }),
-  response: { status: 200, schema: z.object({ customer: customerSchema.nullable() }) },
+  response: { status: 200, schema: z.object({ customer: customerLookupSchema.nullable() }) },
   errors: [{ status: 404, code: "not_found", when: "The caller is not in the business" }],
 });
 
