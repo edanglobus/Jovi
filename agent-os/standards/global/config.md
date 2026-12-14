@@ -28,3 +28,7 @@ following industry practice ([12-factor config](https://12factor.net/config)).
   (`configSummary` in the API)
 - **Tests keep the list honest**: `.env.example` names = the two schemas, Terraform stack env
   names are API names, each `envs/*.tfvars` environment is an `APP_ENV` value
+- **Plans are data, not config**: what a plan allows (techs, jobs or texts per month) and what it
+  costs live in plan rows, read through one entitlement check in the API (B86), never in
+  constants, env vars or scattered `if`s. Billing, SMS and tech-count code asks that check, so a
+  price or limit change is a data change (Edan, 2026-12-14)
