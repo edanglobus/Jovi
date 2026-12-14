@@ -77,6 +77,8 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | B67 | Close photo: one photo on close in the private bucket under `business_id/job_id/` with a signed link (F4; from B16)                                                             | F4       | B16                     | ready   |                                              |
 | B68 | Idempotency keys: delete keys older than 24 h with a named background job, and test two sends of one key at once over two connections (from B16)                                | Security | B16, B49                | ready   |                                              |
 | B69 | Tech asks the owner for a fix of a closed job's amount; the owner corrects it (8.6 "asks for a fix"; from B17)                                                                  | F4       | B17                     | ready   |                                              |
+| B70 | Fix after settlement: a settled job's amount change is a new correction move in the open week (F12 "fixes are new correction moves"; from B18)                                  | F5, F12  | B18                     | ready   |                                              |
+| B71 | Monthly archive (settlement open/closed, period settlements with their jobs) and Excel export per settlement (F12; from B18)                                                    | F12      | B18, B27                | ready   |                                              |
 
 Rules for editing this file:
 

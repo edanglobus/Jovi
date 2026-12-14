@@ -295,6 +295,7 @@ select ok(
   and pg_temp.fails_with($q$delete from ledger.entries$q$, 'P0001')
   -- cascade: settlements (B18) point at entries, and a plain truncate stops at that key first.
   and pg_temp.fails_with($q$truncate ledger.entries cascade$q$, 'P0001')
+  and exists (select 1 from pg_trigger where tgname = 'refuse_truncate' and tgrelid = 'ledger.entries'::regclass)
   and (select refused from app_insert),
   'Given a ledger row, when anyone updates, deletes or truncates it, then the database rejects it; signed-in users can''t insert one'
 );

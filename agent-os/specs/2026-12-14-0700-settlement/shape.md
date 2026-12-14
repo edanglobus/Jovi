@@ -33,7 +33,10 @@ their own (`balance.view_own`), view only.
 - **Balance and lines = what is not settled yet.** `ledger.balances` and `ledger.entries_page`
   (B17) now count and list only unsettled entries, so "Close week" resets both to 0 / empty. A
   settled tech stays in the owner's list at 0
-- **Nothing to settle**: no unsettled entries is 409 `nothing_to_settle` (entries summing to 0
+- **Close week and corrections wait for each other** on one lock per tech
+  (`ledger.lock_tech_week`), so a correction never lands on a job its week just settled
+- **Nothing to settle**: no unsettled entries (or a tech who has none in this business) is 409
+  `nothing_to_settle` (entries summing to 0
   still settle: the jobs get locked)
 - **Locks its jobs**: a job with a settled entry can't be corrected: 409 `job_settled` on
   `POST /v1/jobs/{jobId}/correct-amount`. The product spec also says "fixes are new correction
@@ -47,4 +50,8 @@ their own (`balance.view_own`), view only.
 ## Out of scope
 
 - The screens (B19), Excel export of a settlement (B27), the monthly archive (F12)
-- Undoing a settlement; how the payment was made; fixes after settlement
+- Undoing a settlement; how the payment was made
+- Fixes after settlement as new correction moves (F12): B70. Monthly archive and export per
+  settlement (F12): B71
+- The `SettlementClosed` event: no module listens yet (the event bus comes with its first
+  listener). The period start is the previous settlement's `closedAt`, not stored

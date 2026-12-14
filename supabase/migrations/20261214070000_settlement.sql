@@ -16,13 +16,17 @@ create table ledger.settlements (
 );
 create index settlements_business_tech on ledger.settlements (business_id, tech_id, closed_at);
 
+alter table ledger.entries add constraint entries_business_id unique (business_id, id);
+
 -- The entries a settlement took. An entry settles once.
 create table ledger.settlement_entries (
   id uuid primary key default gen_random_uuid(),
   business_id uuid not null,
   settlement_id uuid not null,
-  entry_id uuid not null references ledger.entries (id),
+  entry_id uuid not null,
   foreign key (business_id, settlement_id) references ledger.settlements (business_id, id),
+  -- The entry is of the same business as the settlement.
+  foreign key (business_id, entry_id) references ledger.entries (business_id, id),
   constraint settlement_entries_once unique (entry_id)
 );
 create index settlement_entries_settlement on ledger.settlement_entries (settlement_id);
@@ -72,12 +76,6 @@ create policy settlement_entries_read on ledger.settlement_entries for select to
                   where s.id = settlement_entries.settlement_id
                     and s.business_id = settlement_entries.business_id));
 
--- True when an entry is not in any settlement yet.
-create function ledger.is_unsettled(entry uuid) returns boolean
-language sql stable security definer set search_path = '' as $$
-  select not exists (select 1 from ledger.settlement_entries se where se.entry_id = is_unsettled.entry)
-$$;
-
 -- Balances and lines count only unsettled entries now (glossary "Balance": since the last
 -- settlement). Same functions as 20261214060000 with that filter; a settled tech stays in the
 -- owner's list at 0.
@@ -93,7 +91,7 @@ begin
       select jsonb_agg(jsonb_build_object('tech_id', t.tech_id, 'balance_cents', t.cents)
                        order by t.tech_id)
         from (select e.tech_id,
-                     coalesce(sum(e.cents) filter (where ledger.is_unsettled(e.id)), 0)::bigint as cents
+                     coalesce(sum(e.cents) filter (where not exists (select 1 from ledger.settlement_entries se where se.entry_id = e.id)), 0)::bigint as cents
                 from ledger.entries e
                where e.business_id = balances.business
                group by e.tech_id) t), '[]');
@@ -102,7 +100,7 @@ begin
     'tech_id', auth.uid(),
     'balance_cents', coalesce((select sum(e.cents)::bigint from ledger.entries e
                                 where e.business_id = balances.business
-                                  and e.tech_id = auth.uid() and ledger.is_unsettled(e.id)), 0)));
+                                  and e.tech_id = auth.uid() and not exists (select 1 from ledger.settlement_entries se where se.entry_id = e.id)), 0)));
 end
 $$;
 
@@ -122,7 +120,7 @@ begin
     select jsonb_agg(ledger.entry_answer(p) order by p.created_at desc, p.id desc)
       from (select e.* from ledger.entries e
              where e.business_id = entries_page.business and e.tech_id = entries_page.tech
-               and ledger.is_unsettled(e.id)
+               and not exists (select 1 from ledger.settlement_entries se where se.entry_id = e.id)
                and (entries_page.before_at is null
                     or (e.created_at, e.id) < (entries_page.before_at, entries_page.before_id))
              order by e.created_at desc, e.id desc
@@ -145,6 +143,15 @@ language sql stable set search_path = '' as $$
                             'closed_at', s.closed_at, 'closed_by', s.closed_by)
 $$;
 
+-- Serializes "Close week" and corrections of one tech's jobs, so a correction can't slip in
+-- while their week closes (and leave a settled job changed). Held to the end of the transaction.
+create function ledger.lock_tech_week(business uuid, tech uuid) returns void
+language sql security definer set search_path = '' as $$
+  select pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('ledger.settlement:' || lock_tech_week.business || ':'
+                                || lock_tech_week.tech, 0))
+$$;
+
 -- "Close week" for one tech: settles every entry of theirs no settlement holds yet. Needs
 -- settlement.manage. Two at once for one tech wait on the lock; the second finds nothing new.
 -- Answers {outcome}: closed {settlement} | nothing_to_settle.
@@ -159,14 +166,12 @@ begin
     raise exception 'only someone who manages settlements can close a week'
       using errcode = 'insufficient_privilege';
   end if;
-  perform pg_catalog.pg_advisory_xact_lock(
-    pg_catalog.hashtextextended('ledger.settlement:' || close_settlement.business || ':'
-                                || close_settlement.tech, 0));
+  perform ledger.lock_tech_week(close_settlement.business, close_settlement.tech);
   -- One read: the ids and the sum come from the same rows.
   select array_agg(e.id), sum(e.cents)::bigint into taken, total
     from ledger.entries e
    where e.business_id = close_settlement.business and e.tech_id = close_settlement.tech
-     and ledger.is_unsettled(e.id);
+     and not exists (select 1 from ledger.settlement_entries se where se.entry_id = e.id);
   if taken is null then
     return jsonb_build_object('outcome', 'nothing_to_settle');
   end if;
@@ -256,6 +261,8 @@ begin
   if current.status <> 'done' then
     return jsonb_build_object('outcome', 'illegal');
   end if;
+  -- Waits for a "Close week" of this tech in flight, so the settled check below sees it.
+  perform ledger.lock_tech_week(correct_check.business, current.tech_id);
   if ledger.job_is_settled(correct_check.job) then
     return jsonb_build_object('outcome', 'settled');
   end if;
@@ -263,11 +270,12 @@ begin
 end
 $$;
 
-revoke execute on function ledger.refuse_settlement_change(), ledger.is_unsettled(uuid),
+revoke execute on function ledger.refuse_settlement_change(),
   ledger.entry_answer(ledger.entries), ledger.settlement_answer(ledger.settlements),
   ledger.close_settlement(uuid, uuid),
   ledger.settlements_page(uuid, uuid, timestamptz, uuid, integer),
-  ledger.settlement_view(uuid, uuid), ledger.job_is_settled(uuid)
+  ledger.settlement_view(uuid, uuid), ledger.job_is_settled(uuid),
+  ledger.lock_tech_week(uuid, uuid)
   from public, anon, authenticated, service_role;
 grant execute on function ledger.close_settlement(uuid, uuid),
   ledger.settlements_page(uuid, uuid, timestamptz, uuid, integer), ledger.settlement_view(uuid, uuid)

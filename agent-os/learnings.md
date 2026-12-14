@@ -138,3 +138,6 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
   `write-openapi.ts` now writes with `aliasDuplicateObjects: false`
 - 2026-12-14 [db] A custom setting (`set_config('jobs.x', ...)`) is no gate: any session can set it.
   Pair it with `current_user` = the owner of the function that may set it (B17 closed-money lock)
+- 2026-12-14 [db] `ledger.entries` now has a foreign key from `settlement_entries`, so a plain
+  `truncate` fails on the key (0A000) before the read-only trigger runs. Tests use `cascade` and
+  check the trigger exists (B18)
