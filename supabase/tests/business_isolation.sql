@@ -357,7 +357,7 @@ select is(
         'jobs.job_type_for_job(uuid,uuid)', 'jobs.list_job_types(uuid)', 'jobs.load_trade_pack(uuid,text,jsonb)',
         'jobs.move_status(uuid,uuid,text,double precision,double precision,double precision)',
         'jobs.work_view(uuid,uuid)',
-        'ledger.balances(uuid)', 'ledger.close_settlement(uuid,uuid)',
+        'ledger.balances(uuid)', 'ledger.close_preview_view(uuid,uuid)', 'ledger.close_settlement(uuid,uuid)',
         'ledger.entries_page(uuid,uuid,timestamp with time zone,uuid,integer)',
         'ledger.settlement_view(uuid,uuid)',
         'ledger.settlements_page(uuid,uuid,timestamp with time zone,uuid,integer)',

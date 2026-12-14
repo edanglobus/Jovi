@@ -34,13 +34,13 @@ to the business and the "How it's split" line. Design: `design/mobile/payment/`
   moves preview and close together. Same input gives the same numbers as the close answer
 - **Where the percent comes from**: the job's tech's percent, else the business default, else
   `DEFAULT_TECH_PERCENT`, exactly as close. Read through a new definer function
-  `ledger.close_preview_view(business, job)` (new migration, no table, no write) that calls the
-  jobs module's door `jobs.close_view(business, job, 'done')`, the same check close runs (who may
-  close, which job, arrived). Granted to `jovi_api` only. The ledger module never reads `jobs`
-  tables and the TS side never imports `modules/jobs` (jobs already imports ledger)
-- **A short row lock**: `jobs.close_view` locks the job row `for update` inside the preview's
-  own short transaction, the same lock order as close. Accepted: reads are one row, and a lock-free
-  view would need a jobs change (out of this item's Touches)
+  `ledger.close_preview_view(business, job)` (new migration, no table, no write) that calls a new
+  jobs door `jobs.close_peek(business, job)`: the same checks as `jobs.close_check` for a done
+  close (live `job.close`, own job or `job.view_all`, same business, not deleted, arrived) but
+  **with no row lock**, so a preview asked every 300 ms never queues behind or blocks a real
+  close; close still locks and checks again. `close_peek` is granted to no role,
+  `close_preview_view` to `jovi_api` only. The ledger module never reads `jobs` tables and the
+  TS side never imports `modules/jobs` (jobs already imports ledger)
 - **Parts above the amount**: the preview answers without a confirm flag, with the loss shared
   (a share may be below zero). The confirm question stays on Close (B35)
 - **`techCutCents`** = `techShareCents - techPartsCents`, given by the API so the design's "Your
@@ -70,4 +70,5 @@ to the business and the "How it's split" line. Design: `design/mobile/payment/`
 - Photo (B67), receipt SMS and "Close job and send receipt" wording (B30), van search, scan and
   recent parts (inventory), business name in the text (B80), a job's own percent (B65)
 - Blocking close on a failed preview (see Decisions; a `needs-edan` question if Edan wants it)
-- Any write, table, or change to `modules/jobs` or the close route
+- Any write, table, or change to `modules/jobs` or the close route (only the read-only
+  `jobs.close_peek` database door is added)

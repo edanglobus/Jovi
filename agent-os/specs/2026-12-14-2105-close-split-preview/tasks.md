@@ -8,4 +8,4 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-14
 - [x] 3. Migration: `ledger.close_preview_view` (no table, no write), grant to `jovi_api` (green)
 - [x] 4. API: `previewClose` use case and repo in `modules/ledger`, route mounted, add to `ledgerRoutes`, `pnpm contract`, commit `openapi.yaml` (green)
 - [x] 5. App: `close-preview.ts`, `use-close-preview`, `SplitPreview` card on Parts used, "You keep" on Check and close, i18n, config debounce (green)
-- [ ] 6. Docs, `pnpm verify`, reviewers, retro, PR ready
+- [x] 6. Docs, `pnpm verify`, reviewers, retro, PR ready

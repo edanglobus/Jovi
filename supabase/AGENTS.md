@@ -48,8 +48,9 @@
   that need a done job walk it there (accepted, on_the_way, arrived, done), never jump
 - Close (B16): `jobs.close_view` locks the job and gives the percents, the API splits, then
   `jobs.close_job` saves money, part lines (`jobs.job_parts`) and the tech's move through the
-  ledger door `ledger.record_job_close`. The split preview (B90) reads the same check through
-  `ledger.close_preview_view` and writes nothing. `ledger.entries` is append-only (trigger + grants), one
+  ledger door `ledger.record_job_close`. The split preview (B90) runs the same checks through
+  `ledger.close_preview_view` -> `jobs.close_peek`, with no row lock and no write, so a preview
+  never blocks a close. `ledger.entries` is append-only (trigger + grants), one
   `job` move per job. Money routes claim their key with `platform.claim_idempotency_key` in the
   same transaction. Ids in fixtures like `...0040a1` fail the API's zod `z.uuid()`: smoke the
   repo against a local DB with real v4 ids

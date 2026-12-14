@@ -10,6 +10,7 @@ import { createFakeErrorReporter } from "../../../../platform/monitoring";
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
 const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
 const EVE = "0193b6a0-7c00-7000-8000-0000000000a4";
+const BOB = "0193b6a0-7c00-7000-8000-0000000000b0";
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
 const KEY = "0193b6a0-7c00-7000-8000-0000000000f9";
@@ -25,6 +26,8 @@ const OWNER_SEES_JOB = "0193b6a0-7c00-7000-8000-0000000000c4";
 const DANS_JOB = "0193b6a0-7c00-7000-8000-0000000000d1";
 const DELETED_JOB = "0193b6a0-7c00-7000-8000-0000000000d2";
 const EVES_JOB = "0193b6a0-7c00-7000-8000-0000000000d4";
+/** No job has this id. */
+const UNKNOWN_JOB = "0193b6a0-7c00-7000-8000-0000000000d9";
 /** Jobs not arrived: new, offered, accepted, on the way, done, canceled. */
 const NOT_ARRIVED = ["e1", "e2", "e3", "e4", "e5", "e6"].map(
   (n) => `0193b6a0-7c00-7000-8000-0000000000${n}`,
@@ -39,6 +42,8 @@ const callers: Record<string, Caller> = {
   helper: { userId: ANN, businesses: { [BUSINESS]: ["job.accept"] } },
   // Her token still lists job.close; the database's live check says no.
   eve: { userId: EVE, businesses: { [BUSINESS]: ["job.close"] } },
+  // Owns the other business only, so every job above belongs to a business he is not in.
+  bob: { userId: BOB, businesses: { [OTHER_BUSINESS]: ["job.close", "job.view_all"] } },
 };
 
 const ready = (techPercent: number | null, businessPercent: number | null, techId = ANN) => ({
@@ -50,7 +55,9 @@ const ready = (techPercent: number | null, businessPercent: number | null, techI
 
 /** Answers like ledger.close_preview_view and jobs.close_view (the same check and percents). */
 function viewAnswer(params: readonly unknown[]) {
-  const [, job] = params;
+  const [business, job] = params;
+  // Every job here is in BUSINESS; the database finds a job only inside the business asked.
+  if (business !== BUSINESS || job === UNKNOWN_JOB) return { outcome: "not_found" };
   if (job === DANS_JOB || job === DELETED_JOB) return { outcome: "not_found" };
   if (NOT_ARRIVED.includes(String(job))) return { outcome: "illegal" };
   if (job === DEFAULT_JOB) return ready(null, 40);
@@ -334,6 +341,22 @@ describe("POST /v1/jobs/{jobId}/close-preview permissions", () => {
     expect((await errorOf(dans)).code).toBe("not_found");
     // The database decides another tech's and a deleted job, so the route must have asked it.
     expect(db.calls.map((call) => call.params[1])).toEqual([DANS_JOB, DELETED_JOB]);
+  });
+
+  it("Given a caller in business B, when they ask with business B for a job of business A, or for an unknown job, then the database answers not found and the route 404", async () => {
+    const { preview, db } = setup();
+
+    const crossed = await preview(JOB, body({ businessId: OTHER_BUSINESS }), "bob");
+    const unknown = await preview(UNKNOWN_JOB, body());
+
+    expect([crossed.status, unknown.status]).toEqual([404, 404]);
+    expect((await errorOf(crossed)).code).toBe("not_found");
+    expect((await errorOf(unknown)).code).toBe("not_found");
+    // Bob is in business B, so the route asked the database with B, and it found no such job.
+    expect(db.calls.map((call) => [call.userId, call.params[0], call.params[1]])).toEqual([
+      [BOB, OTHER_BUSINESS, JOB],
+      [ANN, BUSINESS, UNKNOWN_JOB],
+    ]);
   });
 
   it("Given the owner and a tech's arrived job, when the owner asks for the preview, then it uses that tech's percent", async () => {

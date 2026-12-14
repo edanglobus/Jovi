@@ -3,7 +3,7 @@
 -- The API calls ledger.close_preview_view as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(9);
+select plan(12);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro (default 40%); Ann (30%) and Dan
 -- are its techs, Eve is a disabled tech, Hal only accepts offers. Bob owns Bob Locks.
@@ -151,6 +151,8 @@ update identity.memberships set active = false where user_id = '00000000-0000-00
 
 select has_function('ledger', 'close_preview_view', array['uuid', 'uuid'],
   'Given the preview, when the database is checked, then ledger.close_preview_view(business, job) exists');
+select has_function('jobs', 'close_peek', array['uuid', 'uuid'],
+  'Given the preview, when the database is checked, then the lock-free door jobs.close_peek(business, job) exists');
 
 -- Reading
 
@@ -183,9 +185,11 @@ select is(
 select is(
   array[pg_temp.preview('c8') ->> 'outcome', pg_temp.preview('c9') ->> 'outcome',
         jobs.close_view('00000000-0000-0000-0000-00000000900a', pg_temp.job('c0'), 'done') ->> 'outcome',
-        pg_temp.preview('c0') ->> 'outcome'],
-  array['not_found', 'not_found', 'not_found', 'not_found'],
-  'Given a tech, when they ask for the preview of another tech''s job, a job of another business, or a deleted job, then the answer is not found'
+        pg_temp.preview('c0') ->> 'outcome',
+        ledger.close_preview_view('00000000-0000-0000-0000-00000000900a',
+                                  '00000000-0000-0000-0000-0000000090ff') ->> 'outcome'],
+  array['not_found', 'not_found', 'not_found', 'not_found', 'not_found'],
+  'Given a tech, when they ask for the preview of another tech''s job, a job of another business, a deleted job, or an unknown job in their own business, then the answer is not found'
 );
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000090a0');
@@ -210,7 +214,24 @@ select is(
   'Given a preview, when it is answered, then the job is still arrived with no money'
 );
 
+-- No lock: a preview asked every few hundred ms must never queue behind or block a real close.
+
+select ok(
+  pg_get_functiondef('ledger.close_preview_view(uuid,uuid)'::regprocedure) ~* 'jobs\.close_peek\('
+    and pg_get_functiondef('ledger.close_preview_view(uuid,uuid)'::regprocedure) !~* 'close_view|close_check|for\s+update'
+    and pg_get_functiondef('jobs.close_peek(uuid,uuid)'::regprocedure) !~* 'for\s+(no\s+key\s+)?(update|share)|close_check|close_view',
+  'Given the preview, when its functions are read, then it goes through jobs.close_peek and nothing in it locks the job row'
+);
+
 -- Grants
+
+select is(
+  (select coalesce(array_agg(r order by r), '{}')
+     from (values ('anon'), ('authenticated'), ('service_role'), ('public'), ('jovi_api')) roles(r)
+    where has_function_privilege(r, 'jobs.close_peek(uuid,uuid)'::regprocedure, 'EXECUTE')),
+  '{}'::text[],
+  'Given jobs.close_peek, when its grants are checked, then no role runs it (only the preview door does)'
+);
 
 select is(
   (select coalesce(array_agg(r order by r), '{}')

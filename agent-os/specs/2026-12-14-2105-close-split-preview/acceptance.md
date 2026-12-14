@@ -25,11 +25,13 @@ runner; screen wiring is checked by typecheck).
 
 - [ ] Given the tech's arrived job, when `ledger.close_preview_view` runs, then it answers ready with the tech and the percents, and writes nothing
 - [ ] Given the preview function, when its grants are checked, then only the API role runs it
+- [ ] Given the preview, when its functions are read, then it goes through `jobs.close_peek` and nothing in it locks the job row; no role runs `jobs.close_peek`
 
 ## Permissions
 
 - [ ] Given a tech, when they ask for the preview of another tech's job, a job of another business, or a deleted job, then the answer is 404
 - [ ] Given the owner and a tech's arrived job, when the owner asks for the preview, then it uses that tech's percent
+- [ ] Given a caller in business B, when they ask with business B for a job of business A, or for an unknown job in their own business, then the answer is 404
 - [ ] Given a caller without `job.close`, or a disabled tech, when they ask, then the answer is 403
 
 ## App: Parts used
