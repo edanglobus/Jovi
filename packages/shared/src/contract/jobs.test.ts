@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { apiRoutes, createJob, moveJobStatus } from "../index";
+import {
+  apiRoutes,
+  closeJob,
+  createJob,
+  defaultPaidTo,
+  moveJobStatus,
+  paymentMethods,
+} from "../index";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
@@ -73,5 +80,69 @@ describe("moveJobStatus contract", () => {
 
   it("given the route list, when it is read, then the status route is served", () => {
     expect(apiRoutes).toContain(moveJobStatus);
+  });
+});
+
+describe("closeJob contract", () => {
+  const done = {
+    businessId: BUSINESS,
+    result: "done",
+    amountCents: 20000,
+    parts: [{ name: "Cylinder", quantity: 1, costCents: 4000, paidBy: "tech" }],
+    paymentMethod: "cash",
+  };
+
+  it("given a payment method, when its default payer is asked, then card is the business and cash, check, Zelle and Venmo are the tech", () => {
+    expect(paymentMethods).toEqual(["cash", "card", "check", "zelle", "venmo"]);
+    expect(paymentMethods.map((method) => [method, defaultPaidTo(method)])).toEqual([
+      ["cash", "tech"],
+      ["card", "business"],
+      ["check", "tech"],
+      ["zelle", "tech"],
+      ["venmo", "tech"],
+    ]);
+  });
+
+  it("given a done close, when the body is parsed, then it passes and parts default to none", () => {
+    expect(closeJob.body.parse(done)).toEqual(done);
+    const { parts: _parts, ...noParts } = done;
+    expect(closeJob.body.parse(noParts)).toEqual({ ...noParts, parts: [] });
+  });
+
+  it("given a customer canceled close, when the body is parsed, then it needs a reason", () => {
+    const canceled = {
+      businessId: BUSINESS,
+      result: "customer_canceled",
+      cancelReason: " No answer ",
+    };
+    expect(closeJob.body.parse(canceled)).toEqual({ ...canceled, cancelReason: "No answer" });
+    expect(closeJob.body.safeParse({ ...canceled, cancelReason: "  " }).success).toBe(false);
+    expect(
+      closeJob.body.safeParse({ businessId: BUSINESS, result: "customer_canceled" }).success,
+    ).toBe(false);
+  });
+
+  it.each([
+    ["amountCents", { amountCents: 100.5 }],
+    ["amountCents", { amountCents: -1 }],
+    ["amountCents", { amountCents: 10_000_001 }],
+    ["paymentMethod", { paymentMethod: "bitcoin" }],
+    ["paidTo", { paidTo: "customer" }],
+    ["parts.0.quantity", { parts: [{ ...done.parts[0], quantity: 0 }] }],
+    ["parts.0.costCents", { parts: [{ ...done.parts[0], costCents: 10_000_001 }] }],
+    ["parts.0.name", { parts: [{ ...done.parts[0], name: " " }] }],
+    ["parts.0.paidBy", { parts: [{ ...done.parts[0], paidBy: "customer" }] }],
+    ["parts", { parts: Array.from({ length: 51 }, () => done.parts[0]) }],
+  ])("given a bad %s, when the body is parsed, then it fails there", (path, change) => {
+    const result = closeJob.body.safeParse({ ...done, ...change });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.path.join("."))).toContain(path);
+  });
+
+  it("given the route list, when it is read, then close is an idempotent POST for job.close", () => {
+    expect(apiRoutes).toContain(closeJob);
+    expect(closeJob.path).toBe("/v1/jobs/{jobId}/close");
+    expect(closeJob.access).toBe("job.close");
+    expect(closeJob.idempotent).toBe(true);
   });
 });

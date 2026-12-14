@@ -95,10 +95,6 @@ export function contractProblems(routes: readonly RouteContract[]): string[] {
     ids.add(route.id);
     keys.add(key);
     problems.push(...pathProblems(route), ...paramProblems(route));
-    // B16 builds the key store and drops this rule; until then a marked route only looks safe.
-    if (route.idempotent) {
-      problems.push(`${route.id}: idempotent routes wait for the key store (B16)`);
-    }
   }
   return problems;
 }

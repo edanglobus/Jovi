@@ -151,4 +151,99 @@ export const moveJobStatus = defineRoute({
   ],
 });
 
-export const jobRoutes = [createJob, moveJobStatus] as const;
+/** How the customer paid (F4). Card means the business's own terminal. */
+export const paymentMethods = ["cash", "card", "check", "zelle", "venmo"] as const;
+export type PaymentMethod = (typeof paymentMethods)[number];
+
+/** Who paid for a part, or who received the customer's money. */
+export const moneyParties = ["tech", "business"] as const;
+export type MoneyParty = (typeof moneyParties)[number];
+
+/** Who received the money unless the tech switches it (issue #6): card goes to the business. */
+export const defaultPaidTo = (method: PaymentMethod): MoneyParty =>
+  method === "card" ? "business" : "tech";
+
+/** Upper limit for one amount or part line: $100,000. A typo, not a real job, above it. */
+export const MAX_CLOSE_CENTS = 10_000_000;
+const closeCents = z.int().min(0).max(MAX_CLOSE_CENTS);
+
+export const partLineSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  quantity: z.int().min(1).max(999),
+  costCents: closeCents.describe("Cents for the whole line"),
+  paidBy: z.enum(moneyParties),
+});
+export type PartLine = z.infer<typeof partLineSchema>;
+
+export const closeResults = ["done", "customer_canceled"] as const;
+export type CloseResult = (typeof closeResults)[number];
+
+export const closeSchema = z.object({
+  result: z.enum(closeResults),
+  closedAt: z.iso.datetime(),
+  closedBy: z.uuid(),
+  cancelReason: z.string().nullable(),
+  money: z
+    .object({
+      amountCents: z.int(),
+      parts: z.array(partLineSchema),
+      partsCents: z.int(),
+      paymentMethod: z.enum(paymentMethods),
+      paidTo: z.enum(moneyParties),
+      techPercent: z.int(),
+      techShareCents: z.int(),
+      businessShareCents: z.int(),
+      balanceChangeCents: z
+        .int()
+        .describe("The tech's ledger move: positive, the business owes the tech"),
+    })
+    .nullable()
+    .describe("null when the customer canceled"),
+});
+export type JobClose = z.infer<typeof closeSchema>;
+
+// Spec: agent-os/specs/2026-12-14-0400-close-job
+export const closeJob = defineRoute({
+  id: "closeJob",
+  method: "post",
+  path: "/v1/jobs/{jobId}/close",
+  tag: "jobs",
+  summary:
+    "Close an arrived job with the money and parts, or close a taken job as customer canceled. Splits the money and writes the tech's ledger move",
+  access: "job.close",
+  idempotent: true,
+  params: z.object({ jobId: z.uuid() }),
+  body: z.discriminatedUnion("result", [
+    z.object({
+      businessId: z.uuid(),
+      result: z.literal("done"),
+      amountCents: closeCents.describe("What the customer paid, in cents"),
+      parts: z.array(partLineSchema).max(50).default([]),
+      paymentMethod: z.enum(paymentMethods),
+      paidTo: z
+        .enum(moneyParties)
+        .optional()
+        .describe("Who received the money; default: the business for card, else the tech"),
+    }),
+    z.object({
+      businessId: z.uuid(),
+      result: z.literal("customer_canceled"),
+      cancelReason: z.string().trim().min(1).max(300),
+    }),
+  ]),
+  response: { status: 200, schema: z.object({ job: jobSchema, close: closeSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or no such job they can close",
+    },
+    {
+      status: 409,
+      code: "illegal_status_change",
+      when: "Done needs an arrived job; customer canceled needs an accepted, on the way or arrived job",
+    },
+  ],
+});
+
+export const jobRoutes = [createJob, moveJobStatus, closeJob] as const;

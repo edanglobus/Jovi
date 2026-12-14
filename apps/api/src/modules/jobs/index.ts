@@ -1,10 +1,12 @@
 // Module: jobs. Create jobs, change status, close jobs, job types. Publishes: JobCreated, JobStatusChanged, JobClosed.
 // This file is the only public door into the module. Other modules import from here only.
 import type { Db } from "../../platform/db";
+import { createJobCloseRepo } from "./adapters/db/job-close.repo";
 import { createJobStatusRepo } from "./adapters/db/job-status.repo";
 import { createJobTypesRepo, type JobTypesRepo } from "./adapters/db/job-types.repo";
 import { createJobsRepo, jobRow } from "./adapters/db/jobs.repo";
 import { mountJobRoutes } from "./adapters/http/jobs.routes";
+import { closeJob } from "./application/close-job";
 import { createJob } from "./application/create-job";
 import { moveStatus } from "./application/move-status";
 
@@ -16,5 +18,6 @@ export function createJobsModule(deps: { db: Db }) {
     jobTypes: createJobTypesRepo(deps.db),
     createJob: createJob({ jobs: createJobsRepo(deps.db) }),
     moveStatus: moveStatus({ statuses: createJobStatusRepo(deps.db) }),
+    closeJob: closeJob({ closes: createJobCloseRepo(deps.db) }),
   };
 }
