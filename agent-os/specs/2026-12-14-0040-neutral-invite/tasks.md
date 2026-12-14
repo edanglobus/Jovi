@@ -1,6 +1,6 @@
 # Tasks: Neutral invite answer (B45)
 
-Status: in review
+Status: done (PR #64)
 Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-14
 
 - [x] 1. Save spec documentation
