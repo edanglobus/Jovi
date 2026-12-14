@@ -64,6 +64,8 @@ opening a PR or issue that names its ID and adding `edan-working`.
 
 ## Update 2026-12-14 (lanes)
 
+(Lane names and numbers here are superseded by "more lanes" below.)
+
 Edan's 5-hour usage window was only 22% used: runs stopped after 1 item, because the run's own
 context filled up and because nearly every row "overlapped" open PRs through shared files
 (`openapi.yaml`, contract `routes.ts`, `backlog.md`, `learnings.md`). Now:

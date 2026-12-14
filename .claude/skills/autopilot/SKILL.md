@@ -15,7 +15,7 @@ keep going. Edan is not watching. Flow, merge rules and pace: `agent-os/decision
 ## 0. Lane and lane lock
 
 The scheduled task names the lane: `api` (API, DB, shared), `mobile` (`apps/mobile`,
-`packages/ui`) or `web` (`apps/web`). `core` (old name) means `api` and `mobile` together. Lanes
+`packages/ui`) or `web` (`apps/web`). No lane named, or the old name `core`: lane `api`. Lanes
 run side by side; **one run per lane at a time** (project rule:
 never two runs on one branch).
 
@@ -82,7 +82,7 @@ All runs commit as the same account, so ownership is a label, not a guess:
 - The sync PR, the promotion PR and the lane issue follow the same label rule
 - Every PR autopilot opens carries `autopilot`: without it, the next run takes it for Edan's
 
-## 2. Keep branches in sync (lane `api` or `core` only)
+## 2. Keep branches in sync (lane `api` only)
 
 - `develop` has file changes `pre-develop` lacks (`git diff --quiet origin/pre-develop...origin/develop`
   fails): merge `origin/develop` into a `chore/sync-develop-<date>` branch cut from `pre-develop`,
