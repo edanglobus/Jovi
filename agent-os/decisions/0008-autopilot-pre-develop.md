@@ -42,5 +42,6 @@ after 5 hours, since a run with 4 items can take that long.
 Edan raised the ceiling to up to 10 items per run (one run per 1.5 hours, unchanged). The cap of
 open item PRs goes from 6 to 12, so items waiting for AI review don't stop a run early. Every
 other rule stays: spec first, tests first, reviewers, CI green and a real AI review before merge.
+A run starts no new item after 4 hours, so its claims stay under the 5-hour stale limit.
 10 is a ceiling: a run stops early when its context or quota runs low, and leaves a draft PR
 rather than cut a corner.

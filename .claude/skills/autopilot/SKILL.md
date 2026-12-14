@@ -95,8 +95,10 @@ All runs commit as the same account, so ownership is a label, not a guess:
   with `gh api repos/edanglobus/jovi/pulls/<n>/files`. Two items in one module wait for each other
 - Build up to 10 items per run, one after another (Edan, 2026-12-14: up to 10 per 1.5-hour
   window, was 3 to 4). 10 is a ceiling, not a target: every rule applies to each one, no rush.
-  After an item's PR is ready for review, merge the ready ones you can (step 3) and pick the
-  next: check the 12-PR cap and the overlap rule again, and start from a fresh branch off `origin/pre-develop`.
+  Start no new item once the run is 4 hours old, so its claims never reach the 5-hour stale
+  limit. After an item's PR is ready for review, merge the ones step 3 allows (green CI, a real
+  AI review that says ready, no reviewer blockers; nothing else) and pick the next: check the
+  12-PR cap and the overlap rule again, and start from a fresh branch off `origin/pre-develop`.
   Don't start one if the run has used most of its context or quota; end with the summary
   instead. An item you can't finish properly stays a draft PR with a note on what remains
 - Branch from `origin/pre-develop` (your session branch is fine, it is a `claude/` branch)
