@@ -1,5 +1,11 @@
 // Spec: agent-os/specs/2026-12-14-0900-notifications
-import type { ApiError, Notification, NotificationSetting } from "@jovi/shared";
+import {
+  type ApiError,
+  type ListedNotification,
+  listedNotificationSchema,
+  type Notification,
+  type NotificationSetting,
+} from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakePushSender } from "../../../../integrations/push";
@@ -31,6 +37,9 @@ const row = (n: number, userId = ANN, readAt: string | null = null) => ({
   job_id: JOB,
   created_at: `2026-12-14T09:00:0${n}.123456+00:00`,
   read_at: readAt,
+  // The page function adds these two (B141).
+  business_name: "Key Pro",
+  job_title: "Car lockout" as string | null,
 });
 /** Ann's three notifications, newest first. */
 const annRows = [3, 2, 1].map((n) => row(n));
@@ -137,6 +146,8 @@ describe("GET /v1/notifications", () => {
       jobId: JOB,
       createdAt: "2026-12-14T09:00:03.123Z",
       readAt: null,
+      businessName: "Key Pro",
+      jobTitle: "Car lockout",
     });
     expect(page.nextCursor).not.toBeNull();
     expect(db.calls[0]?.params[0]).toBeNull();
@@ -145,6 +156,42 @@ describe("GET /v1/notifications", () => {
     const rest = (await next.json()) as { items: Notification[]; nextCursor: string | null };
     expect(rest.items.map((n) => n.id)).toEqual([annRows[2]?.id]);
     expect(rest.nextCursor).toBeNull();
+  });
+
+  it("given notifications with a business name and job title, when the list is asked, then each item answers businessName and jobTitle as the database gave them, and the answer matches the contract", async () => {
+    const { call } = setup();
+
+    const response = await call("GET", "/v1/notifications?limit=2");
+
+    const page = (await response.json()) as { items: ListedNotification[] };
+    expect(page.items.map((n) => [n.businessName, n.jobTitle])).toEqual([
+      ["Key Pro", "Car lockout"],
+      ["Key Pro", "Car lockout"],
+    ]);
+    for (const item of page.items) expect(() => listedNotificationSchema.parse(item)).not.toThrow();
+  });
+
+  it("given a notification the caller may no longer see the job of, when the list is asked, then jobTitle is null and the rest is unchanged", async () => {
+    const hidden = annRows.map((r) => ({ ...r, job_title: null }));
+    const original = answers.notifications_page;
+    answers.notifications_page = () => ({ outcome: "ok", notifications: hidden });
+    const { call } = setup();
+
+    const response = await Promise.resolve(call("GET", "/v1/notifications?limit=2")).finally(() => {
+      if (original) answers.notifications_page = original;
+    });
+
+    const page = (await response.json()) as { items: ListedNotification[] };
+    expect(page.items[0]).toEqual({
+      id: annRows[0]?.id,
+      businessId: BUSINESS,
+      category: "job_offer",
+      jobId: JOB,
+      createdAt: "2026-12-14T09:00:03.123Z",
+      readAt: null,
+      businessName: "Key Pro",
+      jobTitle: null,
+    });
   });
 
   it("given a business filter the caller is not in, when they list, then the answer is 404", async () => {

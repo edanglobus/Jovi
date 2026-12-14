@@ -1,15 +1,24 @@
 // The notification center (F17, B74): rows, time words, what a tap opens, the screen state.
 // The API decides who gets what; this only shows it. Spec: agent-os/specs/2026-12-14-2140-notification-center
-import { DEFAULT_LOCALE, formatDate, type Notification, notificationAudience } from "@jovi/shared";
+import {
+  DEFAULT_LOCALE,
+  formatDate,
+  type ListedNotification,
+  type Notification,
+  notificationAudience,
+} from "@jovi/shared";
 import { t } from "../../i18n";
 
 export interface InboxRow {
   id: string;
   businessId: string;
+  /** Category words, plus " · " and the job title when the caller may see the job. */
   title: string;
+  /** The business it came from (B141). */
+  subtitle: string;
   time: string;
   unread: boolean;
-  notification: Notification;
+  notification: ListedNotification;
 }
 
 // "2026-12-14" for a time, as the phone's zone sees it.
@@ -39,14 +48,15 @@ function timeWords(createdAt: string, now: Date, timeZone: string): string {
 
 /** Rows in the API's order (newest first, all businesses) and how many are unread. */
 export function inboxRows(
-  list: readonly Notification[],
+  list: readonly ListedNotification[],
   now: Date,
   timeZone: string,
 ): { rows: InboxRow[]; unreadCount: number } {
   const rows = list.map((n) => ({
     id: n.id,
     businessId: n.businessId,
-    title: t(`notifications.category.${n.category}`),
+    title: [t(`notifications.category.${n.category}`), n.jobTitle].filter(Boolean).join(" · "),
+    subtitle: n.businessName,
     time: timeWords(n.createdAt, now, timeZone),
     unread: n.readAt === null,
     notification: n,

@@ -3,7 +3,7 @@
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(33);
 
 -- Fixtures, written as the database owner (same people as settlement.sql). Olive owns Key Pro;
 -- Ann and Dan are its techs. Bob owns Bob Locks; Dan is a tech there too.
@@ -334,6 +334,151 @@ select is(
 select ok(
   has_function_privilege('service_role', 'messaging.is_category(text)', 'EXECUTE'),
   'Given the category check, when a service job writes a notification, then it may run the check'
+);
+
+-- Titles (B141): job type name and business name on each row.
+-- Spec: agent-os/specs/2026-12-14-2355-notification-titles
+-- Eve is a tech in both businesses. Her jobs in Key Pro, by state:
+-- d1 accepted, d2 on the way, d3 arrived, d4 open offer, d5 declined offer, d6 taken by Ann,
+-- d7 done, d8 canceled, d9 deleted with an open offer; da is Ann's own accepted job.
+insert into identity.memberships (business_id, user_id, role_id, tech_percent) values
+  (pg_temp.bob_locks(), '00000000-0000-0000-0000-0000000043a4', '00000000-0000-0000-0000-0000000043be', null);
+insert into jobs.jobs (id, business_id, customer_id, job_type_id, status, tech_id, address, created_by, deleted_at)
+  select pg_temp.job(v.n), pg_temp.key_pro(), '00000000-0000-0000-0000-0000000043f1',
+         '00000000-0000-0000-0000-0000000043e1', v.status,
+         case v.who when 'eve' then '00000000-0000-0000-0000-0000000043a4'::uuid
+                    when 'ann' then pg_temp.ann() end,
+         '1 Main St', pg_temp.olive(), case when v.n = 'd9' then now() end
+    from (values ('d1', 'accepted', 'eve'), ('d2', 'on_the_way', 'eve'), ('d3', 'arrived', 'eve'),
+                 ('d4', 'offered', null), ('d5', 'offered', null), ('d6', 'accepted', 'ann'),
+                 ('d7', 'done', 'eve'), ('d8', 'canceled', 'eve'), ('d9', 'offered', null),
+                 ('da', 'accepted', 'ann')) v(n, status, who);
+insert into dispatch.job_offers (business_id, job_id, tech_id, sent_by, answer, answered_at)
+  select pg_temp.key_pro(), pg_temp.job(v.n), '00000000-0000-0000-0000-0000000043a4', pg_temp.olive(),
+         v.answer, case when v.answer is not null then now() end
+    from (values ('d4', null), ('d5', 'declined'), ('d6', 'taken'), ('d9', null)) v(n, answer);
+insert into dispatch.job_offers (business_id, job_id, tech_id, sent_by)
+  values (pg_temp.bob_locks(), pg_temp.job('c0'), '00000000-0000-0000-0000-0000000043a4', pg_temp.bob());
+insert into messaging.notifications (business_id, user_id, category, job_id)
+  select pg_temp.key_pro(), '00000000-0000-0000-0000-0000000043a4',
+         case when v.n in ('d4', 'd5', 'd6', 'd9') then 'job_offer' else 'job_changed' end, pg_temp.job(v.n)
+    from unnest(array['d1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7', 'd8', 'd9']) v(n);
+insert into messaging.notifications (business_id, user_id, category, job_id) values
+  (pg_temp.key_pro(), '00000000-0000-0000-0000-0000000043a4', 'week_closed', null),
+  (pg_temp.key_pro(), '00000000-0000-0000-0000-0000000043a4', 'evening_summary', null),
+  (pg_temp.bob_locks(), '00000000-0000-0000-0000-0000000043a4', 'job_offer', pg_temp.job('c0')),
+  (pg_temp.key_pro(), pg_temp.olive(), 'job_closed', pg_temp.job('d1')),
+  (pg_temp.key_pro(), pg_temp.ann(), 'job_changed', pg_temp.job('d1')),
+  (pg_temp.key_pro(), pg_temp.ann(), 'job_changed', pg_temp.job('da'));
+
+create function pg_temp.eve() returns uuid language sql as $$ select '00000000-0000-0000-0000-0000000043a4'::uuid $$;
+-- The row of a saved answer for a job (suffix like 'd1') and category; no suffix = a row with no job.
+create function pg_temp.row_of(answer_name text, job_suffix text, cat text) returns jsonb language sql as $$
+  select n from answers, jsonb_array_elements(answer -> 'notifications') n
+   where name = answer_name and n ->> 'category' = cat
+     and n ->> 'job_id' is not distinct from (case when job_suffix is null then null else pg_temp.job(job_suffix)::text end)
+$$;
+
+select pg_temp.as_caller(pg_temp.olive());
+insert into answers values ('t_olive', messaging.notifications_page(null, null, null, 25));
+select pg_temp.as_caller(pg_temp.eve());
+insert into answers values ('t_eve', messaging.notifications_page(null, null, null, 25));
+insert into answers values ('t_eve_a', messaging.notifications_page(pg_temp.key_pro(), null, null, 25));
+select pg_temp.as_caller(pg_temp.ann());
+insert into answers values ('t_ann', messaging.notifications_page(null, null, null, 25));
+select pg_temp.as_owner();
+
+select is(
+  array[pg_temp.row_of('t_olive', 'd1', 'job_closed') ->> 'business_name', pg_temp.row_of('t_olive', 'd1', 'job_closed') ->> 'job_title'],
+  array['Key Pro', 'Car lockout'],
+  'Given an owner with a notification about a job, when the page is read, then the row has the business name and the job''s type name'
+);
+
+select is(
+  array[pg_temp.row_of('t_eve', 'd4', 'job_offer') ->> 'job_title', pg_temp.row_of('t_eve', 'd4', 'job_offer') ->> 'business_name'],
+  array['Car lockout', 'Key Pro'],
+  'Given a tech with an open offer notification, when the page is read, then the row has the job''s type name'
+);
+
+select is(
+  array[pg_temp.row_of('t_eve', 'd1', 'job_changed') ->> 'job_title', pg_temp.row_of('t_eve', 'd2', 'job_changed') ->> 'job_title',
+        pg_temp.row_of('t_eve', 'd3', 'job_changed') ->> 'job_title'],
+  array['Car lockout', 'Car lockout', 'Car lockout'],
+  'Given a tech holding the job (accepted, on the way, arrived), when the page is read, then the row has the job''s type name'
+);
+
+select is(
+  array[pg_temp.row_of('t_eve', 'd5', 'job_offer') ->> 'job_title', pg_temp.row_of('t_eve', 'd6', 'job_offer') ->> 'job_title',
+        pg_temp.row_of('t_eve', 'd5', 'job_offer') ->> 'business_name', pg_temp.row_of('t_eve', 'd6', 'job_offer') ->> 'business_name'],
+  array[null, null, 'Key Pro', 'Key Pro'],
+  'Given a tech whose offer was declined, missed or taken by another tech, when the page is read, then the row''s job title is null and the business name is there'
+);
+
+select is(
+  array[pg_temp.row_of('t_eve', 'd7', 'job_changed') ->> 'job_title', pg_temp.row_of('t_eve', 'd8', 'job_changed') ->> 'job_title'],
+  array[null, null]::text[],
+  'Given a tech whose job is done or canceled, when the page is read, then the row''s job title is null'
+);
+
+select is(
+  array[pg_temp.row_of('t_eve', null, 'week_closed') ->> 'job_title', pg_temp.row_of('t_eve', null, 'evening_summary') ->> 'job_title',
+        pg_temp.row_of('t_eve', null, 'week_closed') ->> 'business_name', pg_temp.row_of('t_eve', null, 'evening_summary') ->> 'business_name'],
+  array[null, null, 'Key Pro', 'Key Pro'],
+  'Given a notification with no job (week closed, evening summary), when the page is read, then the job title is null and the business name is there'
+);
+
+select is(
+  array[(pg_temp.row_of('t_eve', 'd9', 'job_offer') is not null)::text, pg_temp.row_of('t_eve', 'd9', 'job_offer') ->> 'job_title'],
+  array['true', null],
+  'Given a deleted job, when the page is read, then the job title is null'
+);
+
+select is(
+  (select array_agg(distinct k order by k)
+     from answers, jsonb_array_elements(answer -> 'notifications') n, jsonb_object_keys(n) k
+    where name in ('t_eve', 't_olive')),
+  array['business_id', 'business_name', 'category', 'created_at', 'id', 'job_id', 'job_title', 'read_at', 'user_id'],
+  'Given a row, when the page is read, then it carries no customer name, phone, address, notes or amount'
+);
+
+select ok(
+  (select bool_and(answer::text !~ '(Carla|5551112222|1 Main St|Austin)') from answers where name in ('t_eve', 't_olive', 't_ann')),
+  'Given pages of an owner and techs, when they are read, then no customer value shows in any row'
+);
+
+select is(
+  (select array_agg(distinct n ->> 'business_name') || array_agg(distinct n ->> 'job_title') filter (where n ->> 'job_title' is not null)
+     from answers, jsonb_array_elements(answer -> 'notifications') n where name = 't_eve_a'),
+  array['Key Pro', 'Car lockout'],
+  'Given a person in business A and B, when the page is read with a filter on A, then no row, business name or job title of B comes back'
+);
+
+select is(
+  array[pg_temp.row_of('t_ann', 'd1', 'job_changed') ->> 'job_title', pg_temp.row_of('t_ann', 'da', 'job_changed') ->> 'job_title'],
+  array[null, 'Car lockout'],
+  'Given a tech in business A, when the page is read, then no job title of a job given to another tech of A comes back'
+);
+
+-- Eve is disabled in Key Pro: only Bob Locks is left.
+update identity.memberships set active = false
+ where user_id = pg_temp.eve() and business_id = pg_temp.key_pro();
+select pg_temp.as_caller(pg_temp.eve());
+insert into answers values ('t_eve_off', messaging.notifications_page(null, null, null, 25));
+select pg_temp.as_owner();
+select is(
+  array[(select jsonb_array_length(answer -> 'notifications') from answers where name = 't_eve_off')::text,
+        (select (answer::text ~ 'Key Pro|Car lockout')::text from answers where name = 't_eve_off')],
+  array['1', 'false'],
+  'Given a tech removed or disabled in business A, when the page is read, then no row of A comes back (no name, no title)'
+);
+
+select is(
+  (select coalesce(array_agg(format('%s %s', f, r) order by 1), '{}')
+     from unnest(array['identity.business_name(uuid)', 'jobs.title_seen_by_caller(uuid,uuid)']) f
+    cross join (values ('anon'), ('authenticated'), ('service_role'), ('public'), ('jovi_api')) roles(r)
+    where to_regprocedure(f) is null or has_function_privilege(r, to_regprocedure(f), 'EXECUTE')),
+  '{}'::text[],
+  'Given the two new doors, when their grants are checked, then no role runs them and they exist'
 );
 
 select * from finish();

@@ -1,5 +1,5 @@
 // Spec: agent-os/specs/2026-12-14-2140-notification-center (Inbox)
-import type { Notification } from "@jovi/shared";
+import type { ListedNotification } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { t } from "../../i18n";
 import { inboxRows, inboxState, nextCursor, tapAction } from "./inbox";
@@ -10,7 +10,7 @@ const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const NOW = new Date("2026-12-14T15:00:00.000Z");
 const ZONE = "UTC";
 
-function note(over: Partial<Notification> = {}): Notification {
+function note(over: Partial<ListedNotification> = {}): ListedNotification {
   return {
     id: "0193b6a0-7c00-7000-8000-0000000000d1",
     businessId: A,
@@ -18,6 +18,8 @@ function note(over: Partial<Notification> = {}): Notification {
     jobId: JOB,
     createdAt: "2026-12-14T10:00:00.000Z",
     readAt: null,
+    businessName: "Key Pro",
+    jobTitle: "Lockout",
     ...over,
   };
 }
@@ -49,6 +51,28 @@ describe("inboxRows", () => {
     expect(unreadCount).toBe(2);
   });
 
+  it('Given a notification with a job title, when its row is made, then the title is the category words, " · " and the job title', () => {
+    const { rows } = inboxRows([note({ jobTitle: "Lockout" })], NOW, ZONE);
+
+    expect(rows[0]?.title).toBe(`${t("notifications.category.job_offer")} · Lockout`);
+  });
+
+  it("Given a notification with no job title, when its row is made, then the title is the category words only", () => {
+    const { rows } = inboxRows([note({ jobTitle: null })], NOW, ZONE);
+
+    expect(rows[0]?.title).toBe(t("notifications.category.job_offer"));
+  });
+
+  it("Given any notification, when its row is made, then the second line is its business name", () => {
+    const { rows } = inboxRows(
+      [note({ businessName: "Key Pro" }), note({ businessName: "Bob Locks", jobTitle: null })],
+      NOW,
+      ZONE,
+    );
+
+    expect(rows.map((r) => r.subtitle)).toEqual(["Key Pro", "Bob Locks"]);
+  });
+
   it("Given a notification of each category, when its row is made, then its title is the category's words", () => {
     const categories = [
       "job_offer",
@@ -63,7 +87,7 @@ describe("inboxRows", () => {
     ] as const;
 
     const { rows } = inboxRows(
-      categories.map((category, i) => note({ id: `n-${i}`, category })),
+      categories.map((category, i) => note({ id: `n-${i}`, category, jobTitle: null })),
       NOW,
       ZONE,
     );
