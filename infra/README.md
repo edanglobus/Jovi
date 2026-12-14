@@ -146,8 +146,10 @@ deployed, `EXPO_PUBLIC_API_URL` (https only outside local; the app fails fast ot
 
 What each kind of build needs:
 
-- **Android development or preview**: nothing more. EAS makes and keeps the signing key on the first
-  build; anyone with the link installs the APK. Works from CI right away
+- **Android development or preview**: no paid account. The signing key is made once, from a
+  computer (`eas build -p android --profile preview`, answer yes to "generate a new keystore"),
+  because CI runs `--non-interactive` and can't create it. EAS keeps the key; after that CI builds
+  work and anyone with the link installs the APK
 - **iOS development or preview (on a phone)**: a paid Apple Developer Program account ($99 a year).
   Each test iPhone is registered first (`eas device:create`), and the first iOS build runs once
   from a computer (`eas build -p ios --profile preview`) so EAS can make the certificate and
