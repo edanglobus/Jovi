@@ -38,7 +38,10 @@ export interface NotificationsRepo {
   ): Promise<SetOutcome>;
 }
 
-/** Sends one push to a person's phones (the push integration fits this). */
+/**
+ * Sends one push to a person's phones. Same shape as the push integration's PushMessage, kept here
+ * because the application layer may not import integrations (boundaries).
+ */
 export interface PushPort {
   send(message: {
     userId: string;

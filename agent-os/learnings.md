@@ -147,3 +147,6 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-14 [api] The event bus is in memory (`createApp` makes one) and runs listeners after the
   change is committed, inside the request. A listener must catch its own errors (messaging logs a
   failed push) or the caller's request fails after its change was saved (B21)
+- 2026-12-14 [db] An offer can outlive a membership: door functions that list techs (like
+  `dispatch.open_offer_tech_ids`) re-check `identity.accepter_ids`, or a disabled tech still gets a
+  push (B21 security review)

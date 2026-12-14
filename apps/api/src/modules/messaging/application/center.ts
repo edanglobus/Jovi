@@ -51,3 +51,32 @@ export function allSettings(saved: SavedSetting[]): NotificationSetting[] {
     settingOf(category, saved.find((s) => s.category === category)?.enabled),
   );
 }
+
+export const readNotification =
+  ({ notifications }: { notifications: NotificationsRepo }) =>
+  (userId: string, notificationId: string) =>
+    notifications.markRead(userId, notificationId);
+
+/** Every category for the caller in one business; null when they are not in it. */
+export const notificationSettings =
+  ({ notifications }: { notifications: NotificationsRepo }) =>
+  async (userId: string, businessId: string): Promise<NotificationSetting[] | null> => {
+    const saved = await notifications.settings(userId, businessId);
+    return saved && allSettings(saved);
+  };
+
+export const setNotificationSetting =
+  ({ notifications }: { notifications: NotificationsRepo }) =>
+  async (
+    userId: string,
+    input: { businessId: string; category: NotificationCategory; enabled: boolean },
+  ): Promise<Result<NotificationSetting, "locked" | "not_found">> => {
+    const saved = await notifications.setSetting(
+      userId,
+      input.businessId,
+      input.category,
+      input.enabled,
+    );
+    if (saved.outcome !== "ok") return err(saved.outcome);
+    return ok(settingOf(input.category, saved.enabled));
+  };

@@ -15,6 +15,8 @@ tapping it opens the job"), Security ("A user of business A never gets a row of 
 - [x] Given a caller without `job.assign`, when they notify offers, then the database refuses
 - [x] Given notifications of two people in two businesses, when a user lists theirs, then they get only their own, newest first, and can filter by business
 - [x] Given another person's notification, when a user marks it read, then the answer is not found and it stays unread; their own gets a read time that a second call keeps
+- [x] Given a disabled member, when they read their center, then the rows of that business are gone
+- [x] Given a disabled tech with an open offer, when offers are notified, then they get none
 - [x] Given `job_offer`, when someone turns it off, then the answer is locked and nothing is saved
 - [x] Given a business the caller is not in, when they read or change its settings, then the answer is not found
 - [x] Given signed-in users, when they read the tables directly, then they see only their own rows and can't write

@@ -93,9 +93,10 @@ function setup({ pushFails = false } = {}) {
   const errors: string[] = [];
   const logger = createLogger("fatal");
   const spy: Logger = { ...logger, error: (message) => errors.push(message), child: () => spy };
+  const reporter = createFakeErrorReporter();
   const app = createApp({
     logger: spy,
-    errorReporter: createFakeErrorReporter(),
+    errorReporter: reporter,
     verifyToken: async (token) => {
       const found = callers[token];
       if (!found) throw new Error("unknown test token");
@@ -116,7 +117,7 @@ function setup({ pushFails = false } = {}) {
       headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-  return { call, db, push, errors };
+  return { call, db, push, errors, reporter };
 }
 
 const errorOf = async (response: Response) => ((await response.json()) as ApiError).error;
@@ -245,7 +246,7 @@ describe("sending job offers", () => {
   });
 
   it("given the push adapter fails, when offers are sent, then the offer route still answers 201 and the failure is logged", async () => {
-    const { call, errors } = setup({ pushFails: true });
+    const { call, errors, reporter } = setup({ pushFails: true });
 
     const response = await call("POST", `/v1/jobs/${JOB}/offers`, "olive", {
       businessId: BUSINESS,
@@ -253,5 +254,6 @@ describe("sending job offers", () => {
 
     expect(response.status).toBe(201);
     expect(errors).toContain("push failed");
+    expect(reporter.captured.map((c) => c.context.eventName)).toEqual(["OffersSent", "OffersSent"]);
   });
 });

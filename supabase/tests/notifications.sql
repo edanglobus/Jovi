@@ -3,7 +3,7 @@
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(20);
 
 -- Fixtures, written as the database owner (same people as settlement.sql). Olive owns Key Pro;
 -- Ann and Dan are its techs. Bob owns Bob Locks; Dan is a tech there too.
@@ -249,6 +249,13 @@ create temp table dan_offer as
 grant select on dan_offer to public;
 select pg_temp.as_caller(pg_temp.ann());
 insert into answers values ('ann_reads_dan', messaging.mark_read((select id from dan_offer)));
+select pg_temp.as_owner();
+select is(
+  array[(select answer ->> 'outcome' from answers where name = 'ann_reads_dan'),
+        (select (read_at is null)::text from messaging.notifications where id = (select id from dan_offer))],
+  array['not_found', 'true'],
+  'Given another person''s notification, when a user marks it read, then the answer is not found and it stays unread'
+);
 select pg_temp.as_caller(pg_temp.dan());
 insert into answers values ('dan_reads', messaging.mark_read((select id from dan_offer)));
 select pg_sleep(0.01);
@@ -256,12 +263,11 @@ insert into answers values ('dan_reads_again', messaging.mark_read((select id fr
 select pg_temp.as_owner();
 
 select is(
-  array[(select answer ->> 'outcome' from answers where name = 'ann_reads_dan'),
-        (select answer -> 'notification' ->> 'read_at' is not null from answers where name = 'dan_reads')::text,
+  array[(select answer -> 'notification' ->> 'read_at' is not null from answers where name = 'dan_reads')::text,
         ((select answer -> 'notification' ->> 'read_at' from answers where name = 'dan_reads')
           = (select answer -> 'notification' ->> 'read_at' from answers where name = 'dan_reads_again'))::text],
-  array['not_found', 'true', 'true'],
-  'Given another person''s notification, when a user marks it read, then the answer is not found; their own gets a read time that a second call keeps'
+  array['true', 'true'],
+  'Given their own notification, when a user marks it read, then it gets a read time that a second call keeps'
 );
 
 -- Direct reads, audit, grants
@@ -296,6 +302,38 @@ select is(
           <> (r = 'jovi_api' and f not like '%record%')),
   '{}'::text[],
   'Given the new functions, when their grants are checked, then only the API role runs the API''s ones and messaging.record is run by no role'
+);
+
+-- Membership ends: Dan is disabled in Key Pro.
+
+select pg_temp.as_owner();
+update identity.memberships set active = false
+ where user_id = pg_temp.dan() and business_id = pg_temp.key_pro();
+select pg_temp.as_caller(pg_temp.dan());
+insert into answers values ('dan_disabled', messaging.notifications_page(null, null, null, 25));
+insert into answers values ('dan_disabled_read', messaging.mark_read((select id from dan_offer)));
+select pg_temp.as_owner();
+select is(
+  array[(select jsonb_array_length(answer -> 'notifications') from answers where name = 'dan_disabled')::text,
+        (select answer ->> 'outcome' from answers where name = 'dan_disabled_read')],
+  array['1', 'not_found'],
+  'Given a disabled member, when they read their center, then the rows of that business are gone'
+);
+
+-- Dan still has an open offer on c3 from before he was disabled.
+insert into dispatch.job_offers (business_id, job_id, tech_id, sent_by)
+  values (pg_temp.key_pro(), pg_temp.job('c3'), pg_temp.dan(), pg_temp.olive());
+select pg_temp.as_caller(pg_temp.olive());
+insert into answers values ('disabled_offer', messaging.notify_offers(pg_temp.key_pro(), pg_temp.job('c3')));
+select pg_temp.as_owner();
+select is(
+  (select jsonb_array_length(answer -> 'notifications') from answers where name = 'disabled_offer'), 0,
+  'Given a disabled tech with an open offer, when offers are notified, then they get none'
+);
+
+select ok(
+  has_function_privilege('service_role', 'messaging.is_category(text)', 'EXECUTE'),
+  'Given the category check, when a service job writes a notification, then it may run the check'
 );
 
 select * from finish();

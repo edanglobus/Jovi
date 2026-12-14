@@ -66,6 +66,7 @@ export function createApp(deps: AppDeps) {
     db,
     push: deps.push ?? createFakePushSender(),
     logger: deps.logger,
+    errorReporter: deps.errorReporter,
   });
   mountMessagingRoutes(app, messaging);
   subscribeMessaging(events, messaging);

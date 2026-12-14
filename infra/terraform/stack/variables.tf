@@ -58,6 +58,11 @@ variable "api" {
     secret_env = optional(map(string), {})
   })
   default = {}
+
+  validation {
+    condition     = contains(["fake", "expo"], var.api.push_provider)
+    error_message = "api.push_provider must be fake or expo (same list as PUSH_PROVIDER in the API config)."
+  }
 }
 
 variable "backup" {

@@ -41,7 +41,9 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
 - `/v1/*` always runs `auth` (Supabase Bearer JWT). Auth errors: 401 `not_signed_in`,
   `token_invalid`; 403 `no_business`, `permission_denied`; 503 `auth_unavailable` (retry, don't sign out)
 - `"signed_in"` callers may have no business: a route that touches business data always names a
-  permission key
+  permission key. One exception: the caller's own records (notifications, their settings) use `"signed_in"`
+  plus `assertMember(caller, businessId)` (404 when not a member); the database still keeps each
+  person to their own rows (B21)
 - A row the caller may not see is 404, not 403 (don't reveal it exists)
 
 ## Input, output, errors

@@ -8,12 +8,18 @@ import {
 import type { Hono } from "hono";
 import { conflict, notFound, validationFailed } from "../../../../platform/errors";
 import { type AppEnv, assertMember, mountRoute } from "../../../../platform/http";
-import { allSettings, type listNotifications, settingOf } from "../../application/center";
-import type { NotificationsRepo } from "../../application/ports";
+import type {
+  listNotifications,
+  notificationSettings,
+  readNotification as readUseCase,
+  setNotificationSetting as setUseCase,
+} from "../../application/center";
 
 export interface MessagingRouteDeps {
-  notifications: NotificationsRepo;
   listNotifications: ReturnType<typeof listNotifications>;
+  readNotification: ReturnType<typeof readUseCase>;
+  notificationSettings: ReturnType<typeof notificationSettings>;
+  setNotificationSetting: ReturnType<typeof setUseCase>;
 }
 
 const notFoundError = () => notFound("not_found", "Not found");
@@ -32,29 +38,26 @@ export function mountMessagingRoutes(app: Hono<AppEnv>, deps: MessagingRouteDeps
   });
 
   mountRoute(app, readNotification, async ({ caller, params }) => {
-    const notification = await deps.notifications.markRead(caller.userId, params.notificationId);
+    const notification = await deps.readNotification(caller.userId, params.notificationId);
     if (!notification) throw notFoundError();
     return { notification };
   });
 
   mountRoute(app, listNotificationSettings, async ({ caller, query }) => {
     assertMember(caller, query.businessId);
-    const saved = await deps.notifications.settings(caller.userId, query.businessId);
-    if (!saved) throw notFoundError();
-    return { settings: allSettings(saved) };
+    const settings = await deps.notificationSettings(caller.userId, query.businessId);
+    if (!settings) throw notFoundError();
+    return { settings };
   });
 
   mountRoute(app, setNotificationSetting, async ({ caller, params, body }) => {
     assertMember(caller, body.businessId);
-    const saved = await deps.notifications.setSetting(
-      caller.userId,
-      body.businessId,
-      params.category,
-      body.enabled,
-    );
-    switch (saved.outcome) {
-      case "ok":
-        return { setting: settingOf(params.category, saved.enabled) };
+    const saved = await deps.setNotificationSetting(caller.userId, {
+      ...body,
+      category: params.category,
+    });
+    if (saved.ok) return { setting: saved.value };
+    switch (saved.error) {
       case "locked":
         throw conflict("category_locked", "Job offers are always on");
       case "not_found":

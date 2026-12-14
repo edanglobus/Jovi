@@ -36,6 +36,7 @@ create table messaging.settings (
   user_id uuid not null references identity.users (id),
   category text not null check (messaging.is_category(category)),
   enabled boolean not null,
+  created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint settings_one unique (business_id, user_id, category)
 );
@@ -57,6 +58,7 @@ insert into audit.columns (table_name, column_name, personal) values
   ('messaging.settings', 'user_id', false),
   ('messaging.settings', 'category', false),
   ('messaging.settings', 'enabled', false),
+  ('messaging.settings', 'created_at', false),
   ('messaging.settings', 'updated_at', false);
 
 alter table messaging.notifications enable row level security;
@@ -72,13 +74,15 @@ create policy settings_read on messaging.settings for select to authenticated
          and business_id = any ((select platform.my_business_ids())::uuid[]));
 
 -- Dispatch door for messaging (a module reads only its own tables): the techs with an open offer
--- on a job. Granted to no one: only definer functions call it.
+-- on a job who may still accept it (an offer can outlive a membership). Granted to no one: only
+-- definer functions call it.
 create function dispatch.open_offer_tech_ids(business uuid, job uuid) returns uuid[]
-language sql stable security definer set search_path = '' as $$
+language sql stable set search_path = '' as $$
   select coalesce(array_agg(o.tech_id order by o.tech_id), '{}')
     from dispatch.job_offers o
    where o.business_id = open_offer_tech_ids.business and o.job_id = open_offer_tech_ids.job
      and o.answer is null
+     and o.tech_id = any (identity.accepter_ids(open_offer_tech_ids.business))
 $$;
 
 create function messaging.notification_answer(n messaging.notifications) returns jsonb
@@ -218,6 +222,8 @@ revoke execute on function messaging.is_category(text),
   messaging.settings_of(uuid), messaging.set_setting(uuid, text, boolean),
   dispatch.open_offer_tech_ids(uuid, uuid)
   from public, anon, authenticated, service_role;
+-- CHECK constraints run it as the writing role.
+grant execute on function messaging.is_category(text) to service_role;
 grant execute on function messaging.notify_offers(uuid, uuid),
   messaging.notifications_page(uuid, timestamptz, uuid, integer), messaging.mark_read(uuid),
   messaging.settings_of(uuid), messaging.set_setting(uuid, text, boolean)

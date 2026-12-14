@@ -46,12 +46,17 @@ get their senders in B72; they all go through the same `messaging.record` check.
   logged and never fails the offer. The center row is the source of truth
 - **Push port**: `send({ userId, notificationId, category, jobId })`; text is the app's (B73 picks
   the words and device tokens). `PUSH_PROVIDER=fake` only; `expo` refuses until B73
+- **Who still gets an offer push**: only techs who may still accept (`identity.accepter_ids`);
+  an offer can outlive a membership (security review)
+- **Tables**: the center has no `updated_at`/`deleted_at` (append-only but `read_at`, like
+  `dispatch.job_offers`); B59-style erasure of a person's rows comes with B72
 - **Read**: `readAt` is set once; the center row is never deleted by a route
 - **Audit**: both tables go through `audit.capture_change`; nothing is personal
 
 ## Out of scope
 
-- Senders of the other categories (B72), Expo push and device tokens (B73), the screens (B74),
+- Senders of the other categories, evening summary too (B72), Expo push and device tokens (B73),
+  the screens with the permission explainer and "notifications off" banner (B74),
   quiet hours and unavailable techs (B75)
 - Unanswered offer alert (B22), 30-minute reminder (B23)
 - An outbox that survives a crash between the offer and the push (the event bus's real adapter)
