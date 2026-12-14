@@ -1,21 +1,17 @@
-// A known customer under the phone: initial, name and past job count (F1).
-import type { Customer } from "@jovi/shared";
+// A known customer under the phone: initial, name, past job count and last amount (F1).
+import type { CustomerLookup } from "@jovi/shared";
 import { colors, radius, space, textStyles } from "@jovi/ui";
 import { StyleSheet, Text, View } from "react-native";
-import { t } from "../../../i18n";
+import { customerChipText } from "../customer-chip";
 
-export function CustomerCard({ customer }: { customer: Customer }) {
+export function CustomerCard({ customer }: { customer: CustomerLookup }) {
   const name = customer.name ?? customer.phone;
   return (
     <View style={styles.card} accessible>
       <Text style={styles.initial}>{name.slice(0, 1).toUpperCase()}</Text>
       <View style={styles.text}>
         <Text style={styles.name}>{name}</Text>
-        <Text style={styles.count}>
-          {customer.pastJobCount > 0
-            ? t("newJob.pastJobs", { count: customer.pastJobCount })
-            : t("newJob.newCustomer")}
-        </Text>
+        <Text style={styles.count}>{customerChipText(customer)}</Text>
       </View>
     </View>
   );
