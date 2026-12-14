@@ -18,6 +18,11 @@ export function auth(verify: TokenVerifier): MiddlewareHandler<AppEnv> {
   };
 }
 
+// Callers whose business was checked in this request (B40): mountRoute fails a handler that
+// finishes without one. The caller object is made per request, so this never leaks across them.
+const checkedCallers = new WeakSet<Caller>();
+export const wasChecked = (caller: Caller) => checkedCallers.has(caller);
+
 const noBusiness = () => forbidden("no_business", "Join a business first");
 
 /**
@@ -56,4 +61,5 @@ export function assertMember(caller: Caller, businessId: string): void {
   if (!Object.hasOwn(caller.businesses, businessId)) {
     throw notFound("not_found", "Not found");
   }
+  checkedCallers.add(caller);
 }

@@ -6,6 +6,18 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-14 [auth] GoTrue phone OTP has no try cap per code: 12 wrong codes, then the right one
+  still logs in. Wrong tries go app to Supabase, so the API can only count them if it owns the
+  code. A Send SMS hook that refuses leaves no stored code, but refused calls still spend the
+  project-wide hourly SMS cap, so any client can starve it (B43, ADR 0015)
+- 2026-12-14 [auth] Admin `generate_link` needs an email on the user, works with the email
+  provider off, and for an email nobody has it silently creates a stray user. A JWT the API signs
+  itself (ES256) has no session row and stays valid after sessions are deleted. With
+  `phone_provider_disabled` the clients cannot do phone OTP, signup or password sign-in (B43)
+- 2026-12-14 [tooling] Supabase CLI 3.6 config is `config.jsonc`; it turns phone login off with no
+  SMS provider enabled (local only: set dummy Twilio values). `supabase status -o env` gives
+  keys. `postgres` is not a superuser there: `grant jovi_api to postgres` before `set role`.
+  GoTrue never leaves `auth.users.encrypted_password` empty, even for phone-only users (B43)
 - 2026-12-14 [mobile] RN `start`/`end` styles already swap sides in right-to-left, so a manual
   `scaleX: -1` on top flips them back wrong. A shape drawn from start borders needs its rotation
   mirrored instead (`IconButton` chevron). Hermes has no global `crypto.randomUUID`: pass
@@ -197,6 +209,18 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
   end appends the real peer); earlier entries are the caller's own and can be forged. `clientIp`
   in `platform/http` does this. The limiter (`platform/rate-limit.ts`) is per instance, so N
   instances allow up to N times the limit; B42 decides a shared store (B52)
+- 2026-12-14 [db] `lock_timeout` also covers advisory locks, so a second tap waiting on
+  `create_business`'s lock past 3 s answers 503 `database_busy` (retry-safe). Timeouts are set
+  with `set_config(..., true)` in `asCaller`'s first statement, so they end with the transaction
+  and never reach another pooled call. The 503 is retry-safe only because `create_business` is
+  idempotent on its id; don't reuse it for a call that isn't (B51)
+- 2026-12-14 [db] `platform.can()` in a policy runs per row; on jobs, ledger, customers and offers
+  use `platform.my_business_ids_with(key)` as `business_id = any ((select ...)::uuid[])` (one
+  initplan per query). `alter policy ... using (...)` swaps a policy with no drop, and the old
+  suites prove the same rows (B40)
+- 2026-12-14 [api] A guard in `mountRoute` (caller marked by `assertCan`/`assertMember`) fails a
+  handler that checks no business, and a test reads every `*.routes.ts` to find the route. Any
+  new route test with a fake handler must call `assertCan`/`assertMember` or the route gets 500 (B40)
 - 2026-12-14 [mobile] `api.call` sends the token signed in at that moment, so anything sent later
   for a person (the close outbox) must check before each send that the same person is still
   signed in, or it goes out under someone else's name (`createSendRounds` `isOwner`, B28
