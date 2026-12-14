@@ -22,7 +22,8 @@ Code: `apps/api/src/platform/errors.ts`, `platform/http/errors.ts`, `@jovi/share
 - Codes are snake_case, stable, and documented next to the function that returns them. The app
   switches on codes, never on messages
 - Kinds map to status: validation 400, unauthorized 401, forbidden 403, not_found 404,
-  conflict 409, rate_limited 429, unavailable 503, internal 500
+  conflict 409, too_large 413, rate_limited 429, unavailable 503, internal 500. `/v1` bodies
+  over 256 KiB answer 413 `body_too_large` before auth (`platform/http/body-limit.ts`)
 - Database errors are mapped once, in `platform/db` (`mapDbError`), for the real and the fake
   database: 42501 (live rights said no, token is stale) answers 403 `permission_denied`. Other
   codes stay unexpected until a spec maps them there. A business the caller is not in answers

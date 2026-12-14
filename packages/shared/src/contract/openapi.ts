@@ -28,7 +28,7 @@ function toParameters(where: "path" | "query", schema: z.ZodObject | undefined):
 }
 
 interface Listed extends Omit<RouteError, "status"> {
-  status: RouteError["status"] | 401 | 403 | 500 | 503;
+  status: RouteError["status"] | 401 | 403 | 413 | 500 | 503;
 }
 
 interface Parameter {
@@ -46,6 +46,13 @@ function errorsOf(route: RouteContract): Listed[] {
       status: 400,
       code: "validation_failed",
       when: "A field is missing or wrong; details names each one",
+    });
+  }
+  if (route.body) {
+    list.push({
+      status: 413,
+      code: "body_too_large",
+      when: "The body is over 256 KiB (platform/http/body-limit.ts)",
     });
   }
   if (route.idempotent) {

@@ -32,6 +32,18 @@ describe("unknown route", () => {
 });
 
 describe("/v1 routes", () => {
+  it("Given a too-large body with no sign-in token, when it arrives, then it gets 413 before the token is checked", async () => {
+    const response = await app.request("/v1/jobs", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "a".repeat(256 * 1024 + 1),
+    });
+    const body = (await response.json()) as ApiError;
+
+    expect(response.status).toBe(413);
+    expect(body.error.code).toBe("body_too_large");
+  });
+
   it("Given a /v1 request without a token, when it arrives, then it gets 401 not_signed_in (any /v1 path)", async () => {
     const response = await app.request("/v1/anything");
     const body = (await response.json()) as ApiError;

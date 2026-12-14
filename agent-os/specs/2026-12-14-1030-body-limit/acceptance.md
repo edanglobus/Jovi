@@ -8,15 +8,15 @@ and `packages/shared/src/contract/openapi.test.ts`.
 
 ## Limit
 
-- [ ] Given a /v1 request whose Content-Length is over 256 KiB, when it arrives, then it gets 413 `body_too_large` in the one error body with a requestId, and the route never runs
-- [ ] Given a /v1 request with no Content-Length whose streamed body grows over 256 KiB, when the route reads it, then it gets 413 `body_too_large`
-- [ ] Given a /v1 request with a body of exactly 256 KiB, when it arrives, then the route runs as usual
-- [ ] Given a too-large body with no sign-in token, when it arrives, then it gets 413 before the token is checked (no token work for junk)
+- [x] Given a /v1 request whose Content-Length is over 256 KiB, when it arrives, then it gets 413 `body_too_large` in the one error body with a requestId, and the route never runs
+- [x] Given a /v1 request with no Content-Length whose streamed body grows over 256 KiB, when the route reads it, then it gets 413 `body_too_large`
+- [x] Given a /v1 request with a body of exactly 256 KiB, when it arrives, then the route runs as usual
+- [x] Given a too-large body with no sign-in token, when it arrives, then it gets 413 before the token is checked (no token work for junk)
 
 ## Contract
 
-- [ ] Given a route with a body schema, when the OpenAPI is built, then it lists 413 `body_too_large`, and a route without a body does not
-- [ ] Given the error kinds, when `too_large` is thrown, then the status is 413 and the message is shown (a 4xx)
+- [x] Given a route with a body schema, when the OpenAPI is built, then it lists 413 `body_too_large`, and a route without a body does not
+- [x] Given the error kinds, when `too_large` is thrown, then the status is 413 and the message is shown (a 4xx)
 
 ## Permissions
 

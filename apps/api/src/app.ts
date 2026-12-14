@@ -17,6 +17,7 @@ import {
   type AppEnv,
   auth,
   createErrorHandler,
+  limitBody,
   mountDocs,
   mountRoute,
   notFoundHandler,
@@ -50,6 +51,8 @@ export function createApp(deps: AppDeps) {
   // Routes come from the contract in @jovi/shared (agent-os/standards/api/http-contract.md).
   mountRoute(app, getHealth, () => ({ status: "ok" as const }));
   if (deps.docs) mountDocs(app);
+  // Before auth, so a junk body costs no token check (spec 2026-12-14-1030-body-limit).
+  app.use("/v1/*", limitBody());
   // Every /v1 route needs a signed-in caller; each route then declares its permission.
   app.use("/v1/*", auth(deps.verifyToken));
   // Module routes go below auth: Hono runs middleware only for routes added after it.
