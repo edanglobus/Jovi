@@ -64,6 +64,8 @@ opening a PR or issue that names its ID and adding `edan-working`.
 
 ## Update 2026-12-14 (lanes)
 
+(Lane names and numbers here are superseded by "more lanes" below.)
+
 Edan's 5-hour usage window was only 22% used: runs stopped after 1 item, because the run's own
 context filled up and because nearly every row "overlapped" open PRs through shared files
 (`openapi.yaml`, contract `routes.ts`, `backlog.md`, `learnings.md`). Now:
@@ -78,3 +80,10 @@ context filled up and because nearly every row "overlapped" open PRs through sha
   don't count: their conflicts are resolved by keeping both sides or regenerating
 - Item PRs no longer edit `backlog.md` or `learnings.md`. A small bookkeeping PR, merged right
   away, sets rows `done`, adds new rows and moves PR `## Learnings` into `learnings.md`
+
+## Update 2026-12-14 (more lanes)
+
+Edan asked for still more building per window. Three lanes now, each its own scheduled task:
+`api` (API, DB, shared), `mobile` (phone screens) and `web`. Each keeps up to 5 items in flight,
+the open item PR cap is 40, and a run may start items until it is 4.5 hours old (claims of a dead
+run are freed by the 90-minute heartbeat rule, so the 5-hour stale limit no longer sets the pace).
