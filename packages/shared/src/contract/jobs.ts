@@ -380,6 +380,57 @@ export const getJobWork = defineRoute({
 
 export type JobWork = z.infer<typeof getJobWork.response.schema>;
 
+// Spec: agent-os/specs/2026-12-14-1720-owner-board
+/** One job on the owner's board: no address, phone or customer (the board does not need them). */
+export const boardJobSchema = z.object({
+  id: z.uuid(),
+  status: z.enum(jobStatuses),
+  urgent: z.boolean(),
+  scheduledAt: z.iso.datetime().nullable(),
+  jobType: z.object({ name: z.string(), icon: z.string() }),
+  /** The tech who took it; null while no one has. */
+  techName: z.string().nullable(),
+  /** Made (not taken yet), last moved (taken) or closed (closed). */
+  since: z.iso.datetime(),
+  /** Techs who hold an open offer for it. */
+  offeredTo: z.int().min(0),
+  /** Done jobs only. */
+  amountCents: z.int().nullable(),
+});
+
+export type BoardJob = z.infer<typeof boardJobSchema>;
+
+export const getBoard = defineRoute({
+  id: "getBoard",
+  method: "get",
+  path: "/v1/board",
+  tag: "jobs",
+  summary:
+    "The owner's board for one business: jobs open now, later today and closed today, by the business time zone, and the day's revenue",
+  access: "job.view_all",
+  query: z.object({ businessId: z.uuid() }),
+  response: {
+    status: 200,
+    schema: z.object({
+      /** IANA zone of the business; days follow it, never the phone's or the server's. */
+      timeZone: z.string(),
+      /** The business's today, `yyyy-mm-dd`. */
+      day: z.iso.date(),
+      /** Live jobs whose time has come: not taken yet, or taken and not closed. */
+      openNow: z.array(boardJobSchema),
+      /** Not closed and scheduled later today. */
+      today: z.array(boardJobSchema),
+      /** Done or canceled today. */
+      closed: z.array(boardJobSchema),
+      /** Sum of amounts of jobs done today. */
+      revenueCents: z.int(),
+    }),
+  },
+  errors: [{ status: 404, code: "not_found", when: "The caller is not in the business" }],
+});
+
+export type Board = z.infer<typeof getBoard.response.schema>;
+
 export const jobRoutes = [
   listJobTypes,
   createJob,
@@ -388,4 +439,5 @@ export const jobRoutes = [
   correctJobAmount,
   cancelJob,
   getJobWork,
+  getBoard,
 ] as const;
