@@ -113,42 +113,80 @@ const assign = (s: Shop, jobId: string, techId: string) =>
 const codeOf = async (response: Response) =>
   ((await response.clone().json()) as ApiError).error.code;
 
-/** Holds the job row, starts both calls, lets go once both wait on the row. */
-async function bothHeldAtJobRow(
-  jobId: string,
-  first: () => Response | Promise<Response>,
-  second: () => Response | Promise<Response>,
-) {
+// Below the API's lock_timeout (3 s), so a stuck gate fails here and not as an API error.
+const GATE_WAIT_MS = 1_000;
+
+/**
+ * How many backends wait on the holder: blocked by it, or queued behind a backend that is.
+ * Postgres queues the second row waiter behind the first (tuple lock), not behind the holder.
+ */
+async function waitingBehind(holderPid: number) {
+  const rows = await db.admin`
+    with recursive behind as (
+      select a.pid from pg_stat_activity a where ${holderPid}::int = any (pg_blocking_pids(a.pid))
+      union
+      select a.pid from pg_stat_activity a join behind b on b.pid = any (pg_blocking_pids(a.pid))
+    )
+    select count(*)::int as waiting from behind`;
+  return (rows[0]?.waiting ?? 0) as number;
+}
+
+async function untilWaiting(holderPid: number, want: number) {
+  const deadline = Date.now() + GATE_WAIT_MS;
+  let seen = await waitingBehind(holderPid);
+  while (seen !== want && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    seen = await waitingBehind(holderPid);
+  }
+  if (seen !== want) {
+    throw new Error(
+      `gate: wanted ${want} calls waiting on the job row behind pid ${holderPid}, saw ${seen} after ${GATE_WAIT_MS} ms`,
+    );
+  }
+}
+
+/**
+ * Holds the job row, starts the calls one by one and waits until each one waits on the row, then
+ * lets go. Postgres hands the row out in queue order, so the first call surely gets it first.
+ */
+async function inOrderAtJobRow(jobId: string, calls: (() => Response | Promise<Response>)[]) {
   let release: () => void = () => undefined;
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
-  let held: () => void = () => undefined;
-  const isHeld = new Promise<void>((resolve) => {
+  let held: (pid: number) => void = () => undefined;
+  let failed: (error: unknown) => void = () => undefined;
+  const isHeld = new Promise<number>((resolve, reject) => {
     held = resolve;
+    failed = reject;
   });
   const holder = db.admin.begin(async (tx) => {
+    const [me] = await tx`select pg_backend_pid() as pid`;
     await tx`select 1 from jobs.jobs where id = ${jobId} for update`;
-    held();
+    held(me?.pid as number);
     await gate;
   });
-  await isHeld;
-
-  const calls = [first(), second()];
-  const deadline = Date.now() + 2_000;
-  let waiting = 0;
-  while (Date.now() < deadline) {
-    const rows = await db.admin`
-      select count(*)::int as waiting from pg_stat_activity
-       where datname = ${db.name} and wait_event_type = 'Lock' and pid <> pg_backend_pid()`;
-    waiting = rows[0]?.waiting ?? 0;
-    if (waiting >= 2) break;
-    await new Promise((resolve) => setTimeout(resolve, 20));
+  holder.catch(failed);
+  const started: Promise<Response>[] = [];
+  try {
+    const holderPid = await isHeld;
+    for (const call of calls) {
+      started.push(Promise.resolve(call()));
+      await untilWaiting(holderPid, started.length);
+    }
+  } finally {
+    release();
+    await holder;
   }
-  release();
-  await holder;
-  const answers = await Promise.all(calls);
-  return { answers, waiting };
+  return Promise.all(started);
+}
+
+/** No answer is a crash: no 500 and no deadlock (40P01) leaking out. */
+async function expectNoCrash(answers: Response[]) {
+  for (const answer of answers) {
+    expect(answer.status).not.toBe(500);
+    expect(await answer.clone().text()).not.toContain("40P01");
+  }
 }
 
 const statusesOf = (answers: Response[]) => answers.map((a) => a.status).sort();
@@ -159,38 +197,35 @@ describe("two accepts against the real database", () => {
     const [ann, dan] = s.techs as [Person, Person];
     const jobId = await offeredJob(s, [ann, dan]);
 
-    const { answers, waiting } = await bothHeldAtJobRow(
-      jobId,
+    const [annAnswer, danAnswer] = (await inOrderAtJobRow(jobId, [
       () => accept(s, ann, jobId),
       () => accept(s, dan, jobId),
-    );
+    ])) as [Response, Response];
 
-    expect(waiting).toBe(2);
-    expect(statusesOf(answers)).toEqual([200, 409]);
-    const loser = answers.find((a) => a.status === 409) as Response;
-    expect(await codeOf(loser)).toBe("job_taken");
-    const winner = answers.find((a) => a.status === 200) as Response;
-    expect(((await winner.json()) as { job: { id: string } }).job.id).toBe(jobId);
+    await expectNoCrash([annAnswer, danAnswer]);
+    expect(annAnswer.status).toBe(200);
+    expect(((await annAnswer.json()) as { job: { id: string } }).job.id).toBe(jobId);
+    expect(danAnswer.status).toBe(409);
+    expect(await codeOf(danAnswer)).toBe("job_taken");
   });
 
   it("given that race, when it is over, then the job is accepted with the winner as its tech, the winner's offer is accepted and the other offer is taken", async () => {
     const s = await shop(2);
     const [ann, dan] = s.techs as [Person, Person];
     const jobId = await offeredJob(s, [ann, dan]);
-    const { answers } = await bothHeldAtJobRow(
-      jobId,
+    const answers = await inOrderAtJobRow(jobId, [
       () => accept(s, ann, jobId),
       () => accept(s, dan, jobId),
-    );
-    const winnerId = answers[0]?.status === 200 ? ann.userId : dan.userId;
+    ]);
+    await expectNoCrash(answers);
 
     const [job] = await db.admin`select status, tech_id from jobs.jobs where id = ${jobId}`;
     const offers = await db.admin`
       select tech_id, answer from dispatch.job_offers where job_id = ${jobId}`;
 
-    expect(job).toEqual({ status: "accepted", tech_id: winnerId });
-    expect(offers.find((o) => o.tech_id === winnerId)?.answer).toBe("accepted");
-    expect(offers.filter((o) => o.tech_id !== winnerId).map((o) => o.answer)).toEqual(["taken"]);
+    expect(job).toEqual({ status: "accepted", tech_id: ann.userId });
+    expect(offers.find((o) => o.tech_id === ann.userId)?.answer).toBe("accepted");
+    expect(offers.find((o) => o.tech_id === dan.userId)?.answer).toBe("taken");
   });
 
   it("given a job offered to two techs, when both accept at the same time in 20 rounds, then every round has exactly one 200 and one 409 job_taken, and no 500", async () => {
@@ -204,6 +239,7 @@ describe("two accepts against the real database", () => {
     }
 
     for (const answers of rounds) {
+      await expectNoCrash(answers);
       expect(statusesOf(answers)).toEqual([200, 409]);
       const loser = answers.find((a) => a.status === 409) as Response;
       expect(await codeOf(loser)).toBe("job_taken");
@@ -212,64 +248,64 @@ describe("two accepts against the real database", () => {
 });
 
 describe("assign against accept against the real database", () => {
-  it("given a job offered to tech A, when the owner assigns it to tech B while A accepts, both held at the job row, then exactly one wins: assign 200 and accept 409 job_taken, or accept 200 and assign 409 job_not_open; no 500", async () => {
+  async function noOpenOffer(jobId: string) {
+    return db.admin`select id from dispatch.job_offers where job_id = ${jobId} and answer is null`;
+  }
+
+  it("given a job offered to tech A, when A's accept gets the job row first and the owner's assign to tech B waits behind it, then accept gets 200, assign gets 409 job_not_open, A is the job's tech, no offer is left open and no 500", async () => {
     const s = await shop(2);
     const [ann, dan] = s.techs as [Person, Person];
     const jobId = await offeredJob(s, [ann]);
 
-    const {
-      answers: [accepted, assigned],
-      waiting,
-    } = await bothHeldAtJobRow(
-      jobId,
+    const [annAccept, danAssign] = (await inOrderAtJobRow(jobId, [
       () => accept(s, ann, jobId),
       () => assign(s, jobId, dan.userId),
-    );
+    ])) as [Response, Response];
 
-    expect(waiting).toBe(2);
-    const assignWon = assigned?.status === 200 && accepted?.status === 409;
-    const acceptWon = accepted?.status === 200 && assigned?.status === 409;
-    expect(assignWon || acceptWon).toBe(true);
-    if (assignWon) expect(await codeOf(accepted as Response)).toBe("job_taken");
-    if (acceptWon) expect(await codeOf(assigned as Response)).toBe("job_not_open");
+    await expectNoCrash([annAccept, danAssign]);
+    expect(annAccept.status).toBe(200);
+    expect(danAssign.status).toBe(409);
+    expect(await codeOf(danAssign)).toBe("job_not_open");
+    const [job] = await db.admin`select status, tech_id from jobs.jobs where id = ${jobId}`;
+    expect(job).toEqual({ status: "accepted", tech_id: ann.userId });
+    expect(await noOpenOffer(jobId)).toEqual([]);
   });
 
-  it("given that race, when it is over, then the job's tech is the winner and no offer of the job is left open", async () => {
+  it("given a job offered to tech A, when the owner's assign to tech B gets the job row first and A's accept waits behind it, then assign gets 200, accept gets 409 job_taken, B is the job's tech, no offer is left open and no 500", async () => {
     const s = await shop(2);
     const [ann, dan] = s.techs as [Person, Person];
     const jobId = await offeredJob(s, [ann]);
-    const {
-      answers: [accepted],
-    } = await bothHeldAtJobRow(
-      jobId,
-      () => accept(s, ann, jobId),
+
+    const [danAssign, annAccept] = (await inOrderAtJobRow(jobId, [
       () => assign(s, jobId, dan.userId),
-    );
-    const winnerId = accepted?.status === 200 ? ann.userId : dan.userId;
+      () => accept(s, ann, jobId),
+    ])) as [Response, Response];
 
+    await expectNoCrash([danAssign, annAccept]);
+    expect(danAssign.status).toBe(200);
+    expect(annAccept.status).toBe(409);
+    expect(await codeOf(annAccept)).toBe("job_taken");
     const [job] = await db.admin`select status, tech_id from jobs.jobs where id = ${jobId}`;
-    const open = await db.admin`
-      select id from dispatch.job_offers where job_id = ${jobId} and answer is null`;
-
-    expect(job).toEqual({ status: "accepted", tech_id: winnerId });
-    expect(open).toEqual([]);
+    expect(job).toEqual({ status: "accepted", tech_id: dan.userId });
+    expect(await noOpenOffer(jobId)).toEqual([]);
   });
 
   it("given a job offered to tech A, when the owner assigns it to tech B and A accepts at the same time in 20 rounds, then every round has exactly one winner and no 500", async () => {
     const s = await shop(2);
     const [ann, dan] = s.techs as [Person, Person];
-    const rounds: Response[][] = [];
+    const rounds: [Response, Response][] = [];
 
     for (let round = 0; round < 20; round++) {
       const jobId = await offeredJob(s, [ann]);
       rounds.push(await Promise.all([accept(s, ann, jobId), assign(s, jobId, dan.userId)]));
     }
 
-    for (const [accepted, assigned] of rounds) {
-      const assignWon = assigned?.status === 200 && accepted?.status === 409;
-      const acceptWon = accepted?.status === 200 && assigned?.status === 409;
+    for (const [annAccept, danAssign] of rounds) {
+      await expectNoCrash([annAccept, danAssign]);
+      const assignWon = danAssign.status === 200 && annAccept.status === 409;
+      const acceptWon = annAccept.status === 200 && danAssign.status === 409;
       expect(assignWon || acceptWon).toBe(true);
-      expect(await codeOf((assignWon ? accepted : assigned) as Response)).toBe(
+      expect(await codeOf(assignWon ? annAccept : danAssign)).toBe(
         assignWon ? "job_taken" : "job_not_open",
       );
     }
