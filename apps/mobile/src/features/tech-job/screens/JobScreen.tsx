@@ -9,8 +9,10 @@ import { Linking, Platform, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { errorMessage, t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
+import { waitingFor } from "../close-outbox";
 import { Message } from "../components/Message";
 import { StateView } from "../components/StateView";
+import { useCloseOutbox } from "../hooks/use-close-outbox";
 import { useJobWork } from "../hooks/use-job-work";
 import { closeRoute } from "../routes";
 import { screenState } from "../screen-state";
@@ -21,6 +23,8 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
   const [linkFailed, setLinkFailed] = useState(false);
   const router = useRouter();
   const closer = mayClose(useSignedIn()?.businesses ?? {}, businessId);
+  // A close saved offline waits for this job: no buttons, so no second close starts (F15).
+  const closeWaiting = waitingFor(useCloseOutbox()?.items ?? [], jobId) !== undefined;
   // "gone" comes before held data: a 404 must not leave the address and phone on screen (8.6).
   const state = screenState({
     isPending: work.isPending,
@@ -46,7 +50,7 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
   };
   const { job, jobType, customer } = work.data;
   // Close job needs job.close; without it the arrived job shows no button (the API decides).
-  const { step, customerCanceled } = jobButtons(job.status, closer);
+  const { step, customerCanceled } = jobButtons(job.status, closer, closeWaiting);
   const os = Platform.OS === "ios" ? "ios" : "android";
   return (
     <SafeAreaView style={styles.screen}>
@@ -80,13 +84,8 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
           </View>
         </View>
         {linkFailed ? <Text style={styles.problem}>{t("techJob.linkFailed")}</Text> : null}
-        {moved?.kind === "reload" ? <Text style={styles.note}>{t("techJob.moved")}</Text> : null}
-        {moved?.kind === "offline" ? (
-          <Text style={styles.problem}>{t("techJob.offline")}</Text>
-        ) : null}
-        {moved?.kind === "failed" ? (
-          <Text style={styles.problem}>{errorMessage(moved.error)}</Text>
-        ) : null}
+        <MoveNote moved={moved} />
+        {closeWaiting ? <Text style={styles.note}>{t("techJob.closeSaved")}</Text> : null}
         {step ? (
           <Button
             variant="accent"
@@ -108,6 +107,16 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
       </View>
     </SafeAreaView>
   );
+}
+
+/** What the last status move answered, if it needs words. */
+function MoveNote({ moved }: { moved: ReturnType<typeof useJobWork>["moved"] }) {
+  if (moved?.kind === "reload") return <Text style={styles.note}>{t("techJob.moved")}</Text>;
+  if (moved?.kind === "offline") return <Text style={styles.problem}>{t("techJob.offline")}</Text>;
+  if (moved?.kind === "failed") {
+    return <Text style={styles.problem}>{errorMessage(moved.error)}</Text>;
+  }
+  return null;
 }
 
 const activeStatus = (status: string): status is (typeof activeJobStatuses)[number] =>

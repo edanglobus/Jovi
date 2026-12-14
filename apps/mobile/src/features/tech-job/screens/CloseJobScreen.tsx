@@ -1,6 +1,7 @@
 // Payment / Close job (design/mobile/payment): Enter amount, Parts used, Check and close, then
 // the API's split. Customer canceled asks only the reason (F4). The split before close is B90;
-// photo B67; receipt SMS B30. Spec: agent-os/specs/2026-12-14-1620-close-job-screens
+// photo B67; receipt SMS B30. With no network the close is saved and sent later (B28).
+// Specs: agent-os/specs/2026-12-14-1620-close-job-screens, 2026-12-14-2020-tech-offline
 import { type Cents, formatMoney } from "@jovi/shared";
 import { Button, ChoiceChips, colors, radius, space, TextField, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
@@ -22,7 +23,8 @@ import {
   pickPaidTo,
   typeAmount,
 } from "../close-form";
-import { type CloseOutcome, closedSummary } from "../close-send";
+import type { SendOutcome } from "../close-outbox";
+import { closedSummary } from "../close-send";
 import { NumberPad } from "../components/NumberPad";
 import { PartsEditor } from "../components/PartsEditor";
 import { useCloseJob } from "../hooks/use-close-job";
@@ -52,7 +54,7 @@ export function CloseJobScreen({
   mode: CloseMode;
 }) {
   const router = useRouter();
-  const { send, outcome, clearOutcome } = useCloseJob(businessId, jobId);
+  const { send, outcome, isSaved, clearOutcome } = useCloseJob(businessId, jobId);
   const [step, setStep] = useState(1);
   const [form, setForm] = useState(emptyCloseForm);
   const [reason, setReason] = useState("");
@@ -70,6 +72,8 @@ export function CloseJobScreen({
   if (outcome?.kind === "closed") {
     return <Closed summary={closedSummary(outcome.close)} onDone={toToday} />;
   }
+  // Saved with no network, or opened again while it waits: no second close can start (F15).
+  if (isSaved) return <Saved onDone={toToday} />;
   // F4 question: asked before sending, or when the API says the parts cost more (409).
   const showConfirm = askConfirm || outcome?.kind === "confirm_parts";
 
@@ -270,7 +274,7 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Answer({ outcome, onBack }: { outcome: CloseOutcome | null; onBack: () => void }) {
+function Answer({ outcome, onBack }: { outcome: SendOutcome | null; onBack: () => void }) {
   if (outcome?.kind === "changed") {
     return (
       <View style={styles.answer}>
@@ -284,6 +288,24 @@ function Answer({ outcome, onBack }: { outcome: CloseOutcome | null; onBack: () 
     return <Text style={styles.problem}>{errorMessage(outcome.error)}</Text>;
   }
   return null;
+}
+
+/** Close job / Offline (design): the close waits on this phone and sends by itself. */
+function Saved({ onDone }: { onDone: () => void }) {
+  return (
+    <SafeAreaView style={styles.screen}>
+      <ScrollView contentContainerStyle={styles.body}>
+        <View style={styles.card} accessibilityRole="alert">
+          <Text style={styles.muted}>{t("close.savedLabel")}</Text>
+          <Text accessibilityRole="header" style={styles.headline}>
+            {t("close.savedTitle")}
+          </Text>
+          <Text style={styles.muted}>{t("close.savedBody")}</Text>
+        </View>
+      </ScrollView>
+      <Button variant="accent" label={t("close.backToToday")} onPress={onDone} />
+    </SafeAreaView>
+  );
 }
 
 /** After close: the API's numbers, never the app's own split (F4). */
