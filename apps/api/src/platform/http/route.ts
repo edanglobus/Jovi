@@ -3,7 +3,7 @@ import type { Context, Handler, Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { ZodError, z } from "zod";
 import { AppError } from "../errors";
-import { checkPermission, notSignedIn } from "./auth";
+import { checkPermission, notSignedIn, wasChecked } from "./auth";
 import type { AppEnv } from "./context";
 import type { Caller } from "./token";
 
@@ -100,6 +100,14 @@ export function mountRoute<const R extends RouteContract>(
     } as RouteInput<R>;
 
     const answer = await runHandler(route.id, () => handler(input));
+    // A handler that touched no business is a bug (ADR 0010): fail before anything is sent.
+    if (caller && !route.noBusinessCheck && !wasChecked(caller)) {
+      throw new AppError({
+        kind: "internal",
+        code: "internal_error",
+        message: `${route.id} did not check the caller in a business (assertCan or assertMember)`,
+      });
+    }
     const { status, schema } = route.response;
     if (!schema) return c.body(null, status);
     // Parsing drops fields the contract doesn't name, so nothing leaks by accident.

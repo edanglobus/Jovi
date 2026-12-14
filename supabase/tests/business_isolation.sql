@@ -5,7 +5,7 @@
 -- business_id (a person can be in many businesses); identity_rls.sql covers it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(19);
 
 -- Helpers, gone at rollback. Security invoker: they run as the role that calls them.
 create schema isolation_test;
@@ -218,6 +218,16 @@ insert into platform.idempotency_keys (business_id, user_id, key, request_hash, 
   ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a1', gen_random_uuid(), repeat('a', 64), '{}'),
   ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000000b1', gen_random_uuid(), repeat('a', 64), '{}');
 
+-- Dan owns business A and is a tech in business B (B40). Added last so the fixtures above give
+-- him no jobs, offers or ledger lines of his own.
+insert into auth.users (id, phone, phone_confirmed_at)
+  values ('00000000-0000-0000-0000-0000000000d0', '+15550000060', now());
+insert into identity.users (id, phone, name)
+  values ('00000000-0000-0000-0000-0000000000d0', '+15550000060', 'Dan');
+insert into identity.memberships (business_id, user_id, role_id, tech_percent) values
+  ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000d0', '00000000-0000-0000-0000-0000000000ad', null),
+  ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000000d0', '00000000-0000-0000-0000-0000000000be', 35);
+
 -- Coverage
 
 select is(
@@ -308,7 +318,8 @@ select is(
       -- The RLS helpers (B34) must read memberships past their own policy. They return only the
       -- caller's own memberships, keyed by auth.uid(); platform_helpers.sql tests them.
       and not (r = 'authenticated' and p.oid in ('platform.my_business_ids()'::regprocedure,
-                                                 'platform.can(uuid, text)'::regprocedure))),
+                                                 'platform.can(uuid, text)'::regprocedure,
+                                                 'platform.my_business_ids_with(text)'::regprocedure))),
   '{}'::text[],
   'Given every security definer function in the app schemas, when its grants are checked, then signed-in users and anon can run none'
 );
@@ -400,6 +411,52 @@ set local role anon;
 select is(isolation_test.foreign_rows_seen(null), '{}'::text[],
   'Given the anon role, when it reads every business table, then it gets no rows');
 reset role;
+
+-- One person in two businesses (B40, ADR 0010): the rows of each business follow the role in
+-- that business, never the other one.
+create function isolation_test.tables_seen(biz uuid) returns text[]
+language sql as $$
+  select coalesce(array_agg(distinct s.tbl order by s.tbl), '{}') from isolation_test.rows_seen() s
+   where s.business = biz and s.n is not null
+$$;
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a0"}', true);
+set local role authenticated;
+create temp table owner_a_tables as
+  select isolation_test.tables_seen('00000000-0000-0000-0000-00000000000a') as tables;
+reset role;
+grant select on owner_a_tables to authenticated;
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000d0"}', true);
+set local role authenticated;
+select is(
+  isolation_test.tables_seen('00000000-0000-0000-0000-00000000000b'),
+  array['identity.businesses', 'identity.memberships', 'identity.role_permissions',
+        'identity.roles', 'jobs.job_types'],
+  'Given Dan owns business A and is a tech in B, when he reads every business table, then in B he sees only the rows a tech sees by membership alone'
+);
+select is(
+  isolation_test.tables_seen('00000000-0000-0000-0000-00000000000a'),
+  (select array_remove(array_remove(tables, 'messaging.notifications'), 'messaging.settings') from owner_a_tables),
+  'Given the same Dan, when he reads every business table, then in A he sees the same tables as the owner of A, bar the owner''s own notifications'
+);
+reset role;
+
+update identity.memberships set active = false
+ where business_id = '00000000-0000-0000-0000-00000000000b'
+   and user_id = '00000000-0000-0000-0000-0000000000d0';
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000d0"}', true);
+set local role authenticated;
+select is(
+  isolation_test.tables_seen('00000000-0000-0000-0000-00000000000b')
+    || isolation_test.tables_seen('00000000-0000-0000-0000-00000000000a'),
+  (select array_remove(array_remove(tables, 'messaging.notifications'), 'messaging.settings') from owner_a_tables),
+  'Given Dan membership in B is disabled, when he reads every business table, then he sees no row of B and A is unchanged'
+);
+reset role;
+update identity.memberships set active = true
+ where business_id = '00000000-0000-0000-0000-00000000000b'
+   and user_id = '00000000-0000-0000-0000-0000000000d0';
 
 -- Permission matrix (product-spec 8.6): each action row and the keys that guard it. Who holds a
 -- key is a role's choice; this checks the keys match the catalog both ways.
