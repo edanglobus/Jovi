@@ -99,15 +99,10 @@ export function createCloseOutbox(
   const change = (next: (items: SavedClose[]) => SavedClose[]): Promise<void> => {
     const run = chain.then(async () => {
       await load();
-      const before = items;
       const after = next(items).sort((a, b) => a.savedAt - b.savedAt);
-      try {
-        if (after.length === 0) await storage.removeItem(storageKey);
-        else await storage.setItem(storageKey, JSON.stringify(after));
-      } catch (error) {
-        items = before;
-        throw error;
-      }
+      // A failed write throws here, before `items` changes: the list stays as it was.
+      if (after.length === 0) await storage.removeItem(storageKey);
+      else await storage.setItem(storageKey, JSON.stringify(after));
       items = after;
       tell();
     });
@@ -212,6 +207,7 @@ export function createSendRounds(
       }
     } catch {
       // A throw (storage, a bug in send): what is not removed stays for the next round.
+      // Reporting it waits on Sentry (ADR 0005), as in use-close-job.
     }
     return { closed };
   };
