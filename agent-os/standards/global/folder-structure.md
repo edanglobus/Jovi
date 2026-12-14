@@ -27,7 +27,7 @@ scripts/                    repo tooling (CI and hook scripts), db/ for the DB t
   components live in `features/ui/`, the sidebar frame in `features/shell/`
 - Shared homes (`constants-and-text.md`): `packages/shared/src/constants/` for constants,
   `apps/mobile/src/i18n/` and `apps/web/src/i18n/` for UI text (`en.ts`, later `he.ts`)
-- Tests sit next to their code as `*.test.ts(x)`. No `__tests__/` folders
+- Tests sit next to their code as `*.test.ts(x)`; `x.db.test.ts` and `x.dom.test.tsx` pair with `x.ts(x)` too. No `__tests__/` folders
 - Every module, integration, feature and package has an `index.ts`. Missing door = CI fails
 - Folder names: kebab-case, singular for a kind of thing (`integrations/sms`), plural for a
   list of them (`modules/`, `features/`)

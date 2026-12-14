@@ -4688,6 +4688,213 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/jobs/{jobId}/close-preview:
+    post:
+      operationId: previewJobClose
+      summary:
+        The split a done close would make for this amount and these parts, with the job's percent.
+        Writes nothing
+      tags:
+        - ledger
+      security:
+        - bearer: []
+      x-permission: job.close
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                amountCents:
+                  type: integer
+                  minimum: 0
+                  maximum: 10000000
+                  description: What the customer paid, in cents
+                parts:
+                  default: []
+                  maxItems: 50
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                        minLength: 1
+                        maxLength: 100
+                      quantity:
+                        type: integer
+                        minimum: 1
+                        maximum: 999
+                      costCents:
+                        type: integer
+                        minimum: 0
+                        maximum: 10000000
+                        description: Cents for the whole line
+                      paidBy:
+                        type: string
+                        enum:
+                          - tech
+                          - business
+                    required:
+                      - name
+                      - quantity
+                      - costCents
+                      - paidBy
+                paymentMethod:
+                  type: string
+                  enum:
+                    - cash
+                    - card
+                    - check
+                    - zelle
+                    - venmo
+                paidTo:
+                  description: "Who received the money; default: the business for card, else the tech"
+                  type: string
+                  enum:
+                    - tech
+                    - business
+              required:
+                - businessId
+                - amountCents
+                - paymentMethod
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  preview:
+                    type: object
+                    properties:
+                      amountCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      partsCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Every part line
+                      techPartsCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: "Part lines the tech paid: they come back to the tech first"
+                      paidTo:
+                        type: string
+                        enum:
+                          - tech
+                          - business
+                      techPercent:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      techCutCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: "The tech's percent of the amount after parts: below zero when parts cost more"
+                      techShareCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: "What the tech keeps: their parts back plus their cut"
+                      businessShareCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      balanceChangeCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: "The ledger move the close would write: positive, the business owes the tech"
+                    required:
+                      - amountCents
+                      - partsCents
+                      - techPartsCents
+                      - paidTo
+                      - techPercent
+                      - techCutCents
+                      - techShareCents
+                      - businessShareCents
+                      - balanceChangeCents
+                    additionalProperties: false
+                required:
+                  - preview
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.close
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business, or no such job they can close"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: "illegal_status_change: The job is not arrived, so it can't close as done"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/notifications:
     get:
       operationId: listNotifications
