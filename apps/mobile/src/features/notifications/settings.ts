@@ -16,10 +16,23 @@ export function visibleSettings(
   actions: BusinessActions,
   businessId: string,
 ): NotificationSetting[] {
-  const can = actions[businessId] ?? [];
-  const tech = can.includes("job.accept");
-  const owner = can.includes("job.view_all");
+  const { tech, owner } = audiences(actions, businessId);
   return settings.filter((s) => (s.audience === "tech" ? tech : owner));
+}
+
+function audiences(actions: BusinessActions, businessId: string) {
+  const can = actions[businessId] ?? [];
+  return { tech: can.includes("job.accept"), owner: can.includes("job.view_all") };
+}
+
+/** Businesses, by id, where the person can see at least one category. */
+function settingsBusinesses(actions: BusinessActions): string[] {
+  return Object.keys(actions)
+    .filter((id) => {
+      const { tech, owner } = audiences(actions, id);
+      return tech || owner;
+    })
+    .sort();
 }
 
 export interface SettingRow {
@@ -55,7 +68,8 @@ export interface ChangeOutcome {
 
 /**
  * The change to send for one business, and what to show when the answer comes. A locked
- * category sends nothing. Any failure (also category_locked) puts the switch back.
+ * category sends nothing. Any failure (also category_locked) puts the switch back. The answer
+ * changes only this category in the list shown now, so quick changes don't undo each other.
  */
 export function changeAction(
   settings: readonly NotificationSetting[],
@@ -65,20 +79,27 @@ export function changeAction(
 ) {
   const setting = settings.find((s) => s.category === category);
   if (!setting || setting.locked) return null;
-  const before = [...settings];
   return {
     request: { category, body: { businessId, enabled } },
-    answer(result: ApiResult<{ setting: NotificationSetting }>): ChangeOutcome {
-      if (!result.ok) return { settings: before, message: t("notifications.notSaved") };
-      const saved = result.value.setting;
-      return { settings: before.map((s) => (s.category === category ? saved : s)), message: null };
+    answer(
+      result: ApiResult<{ setting: NotificationSetting }>,
+      shown: readonly NotificationSetting[],
+    ): ChangeOutcome {
+      const value = result.ok ? result.value.setting : setting;
+      return {
+        settings: shown.map((s) => (s.category === category ? value : s)),
+        message: result.ok ? null : t("notifications.notSaved"),
+      };
     },
   };
 }
 
-/** One chip per business, "Business 1", "Business 2" by id; none with one business (no names yet). */
+/**
+ * One chip per business with a category to show, "Business 1", "Business 2" by id; none with
+ * one such business (no names yet).
+ */
 export function businessChips(actions: BusinessActions): { businessId: string; label: string }[] {
-  const ids = Object.keys(actions).sort();
+  const ids = settingsBusinesses(actions);
   if (ids.length < 2) return [];
   return ids.map((businessId, i) => ({
     businessId,
@@ -86,9 +107,9 @@ export function businessChips(actions: BusinessActions): { businessId: string; l
   }));
 }
 
-/** The first business by id, shown until the person picks another. */
+/** The first business by id with a category to show, shown until the person picks another. */
 export const firstBusiness = (actions: BusinessActions): string | null =>
-  Object.keys(actions).sort()[0] ?? null;
+  settingsBusinesses(actions)[0] ?? null;
 
 export const settingsRequest = (businessId: string) => ({ query: { businessId } });
 

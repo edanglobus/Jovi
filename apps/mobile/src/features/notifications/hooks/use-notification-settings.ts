@@ -33,9 +33,10 @@ export function useNotificationSettings(businessId: string) {
       client.setQueryData(keyOf(businessId), settings);
     show(applyChange(before, category, enabled));
     const { category: path, body } = action.request;
-    const outcome = action.answer(
-      await api.call(setNotificationSetting, { params: { category: path }, body }),
-    );
+    const result = await api.call(setNotificationSetting, { params: { category: path }, body });
+    // Read the list again: another switch may have changed while this one was saving.
+    const shown = client.getQueryData<NotificationSetting[]>(keyOf(businessId)) ?? before;
+    const outcome = action.answer(result, shown);
     show(outcome.settings);
     setMessage(outcome.message);
   }

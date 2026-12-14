@@ -5,6 +5,7 @@ import {
   applyChange,
   businessChips,
   changeAction,
+  firstBusiness,
   settingRows,
   settingsRequest,
   settingsState,
@@ -107,15 +108,44 @@ describe("changeAction", () => {
     const shown = applyChange(before, "job_reminder", false);
 
     for (const code of ["category_locked", "internal_error", "service_unavailable"]) {
-      const outcome = changeAction(before, A, "job_reminder", false)?.answer({
-        ok: false,
-        error: { code, message: "x" },
-      } as never);
+      const outcome = changeAction(before, A, "job_reminder", false)?.answer(
+        { ok: false, error: { code, message: "x" } } as never,
+        shown,
+      );
 
       expect(outcome?.settings).toEqual(before);
       expect(outcome?.message).toBe("Not saved. Try again.");
     }
     expect(shown).not.toEqual(before);
+  });
+
+  it("Given two quick changes that both fail, when the answers come, then each puts back only its own switch", () => {
+    const before = all();
+    const reminder = changeAction(before, A, "job_reminder", false);
+    let shown = applyChange(before, "job_reminder", false);
+    const changed = changeAction(shown, A, "job_changed", false);
+    shown = applyChange(shown, "job_changed", false);
+    const failed = { ok: false, error: { code: "internal_error", message: "x" } } as never;
+
+    shown = reminder?.answer(failed, shown).settings ?? [];
+    expect(shown.find((s) => s.category === "job_reminder")?.enabled).toBe(true);
+    expect(shown.find((s) => s.category === "job_changed")?.enabled).toBe(false);
+
+    shown = changed?.answer(failed, shown).settings ?? [];
+    expect(shown).toEqual(before);
+  });
+
+  it("Given a change that is saved, when the answer comes, then only that switch takes the saved value and other changes stay", () => {
+    const before = all();
+    const reminder = changeAction(before, A, "job_reminder", false);
+    const shown = applyChange(applyChange(before, "job_reminder", false), "job_changed", false);
+    const saved = { category: "job_reminder", audience: "tech", enabled: false, locked: false };
+
+    const outcome = reminder?.answer({ ok: true, value: { setting: saved } } as never, shown);
+
+    expect(outcome?.message).toBeNull();
+    expect(outcome?.settings.find((s) => s.category === "job_reminder")).toEqual(saved);
+    expect(outcome?.settings.find((s) => s.category === "job_changed")?.enabled).toBe(false);
   });
 });
 
@@ -139,6 +169,16 @@ describe("businessChips and settingsRequest", () => {
     expect(settingsRequest(A)).toEqual({ query: { businessId: A } });
     expect(businessChips(actions).map((c) => c.businessId)).toEqual([A, B]);
     expect(businessChips({ [A]: ["job.accept"] })).toEqual([]);
+  });
+
+  it("Given a business where the person can see no category, when settings show, then it gets no chip and is never the default pick", () => {
+    const C = "0193b6a0-7c00-7000-8000-00000000000c";
+    const actions: BusinessActions = { [A]: [], [B]: ["job.accept"], [C]: ["job.view_all"] };
+
+    expect(businessChips(actions).map((c) => c.businessId)).toEqual([B, C]);
+    expect(firstBusiness(actions)).toBe(B);
+    expect(businessChips({ [A]: ["job.close"], [B]: ["job.accept"] })).toEqual([]);
+    expect(firstBusiness({ [A]: [] })).toBeNull();
   });
 });
 

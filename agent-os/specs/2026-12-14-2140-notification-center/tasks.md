@@ -12,4 +12,4 @@ B21 until he answers.
 - [x] 4. Hooks: notifications pages and mark read, settings per business and set, phone permission
 - [x] 5. Screens and components: inbox, settings, explainer, banner, Me links; states; i18n
 - [x] 6. Routes: `app/notifications/` (stack, inbox, settings, permission), one entry in `app/_layout.tsx`, links in `app/(tabs)/me.tsx`
-- [ ] 7. `pnpm verify`, reviewers, retro, PR ready
+- [x] 7. `pnpm verify`, reviewers, retro, PR ready
