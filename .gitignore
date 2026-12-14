@@ -39,5 +39,7 @@ storybook-static/
 test-results/
 playwright-report/
 
+# Claude Code agent worktrees
+.claude/worktrees/
 # Supabase CLI working files
 supabase/.temp/
