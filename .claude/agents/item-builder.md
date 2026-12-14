@@ -1,4 +1,5 @@
 ---
+
 name: item-builder
 description: Autopilot's hands for one backlog item. Writes the spec, builds the code green, or fixes review findings on one claimed PR branch, then pushes. Use from the autopilot skill only, one call per phase.
 tools: Read, Grep, Glob, Edit, Write, Bash
