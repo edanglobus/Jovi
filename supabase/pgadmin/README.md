@@ -16,7 +16,11 @@ Open <http://localhost:5050>. No pgAdmin login, no database password: the server
 `Databases > postgres > Schemas > <module> > Tables`. Right click a table,
 **View/Edit Data > All Rows**. **Tools > Query Tool** opens the SQL editor.
 
-Stop it with `pnpm db:admin:stop`. Your pgAdmin settings stay in a Docker volume.
+Stop it with `pnpm db:admin:stop` when you are done: it has no login, so any program or web page
+on this computer can reach it while it runs. Your pgAdmin settings stay in a Docker volume.
+
+`servers.json` is read only the first time pgAdmin starts. After you change it, run
+`docker compose down -v` (this also clears your pgAdmin settings) and `pnpm db:admin` again.
 
 `supabase start` also gives you Supabase Studio at <http://localhost:54323>, the same table
 editor the hosted projects have. Use whichever you like.
