@@ -44,7 +44,7 @@ react-native-web in Storybook stay true.
 ## Test
 
 `apps/mobile` tests are pure TS in node; `device-storage.ts` and the Supabase adapter import
-React Native and Expo, so a guard test reads files instead: `apps/mobile/src/ios-android-only.test.ts`
+React Native and Expo, so a guard test reads files instead: `apps/mobile/src/features/auth/ios-android-only.test.ts`
 (fs + JSON parse; no React Native import).
 
 ## API routes
@@ -55,7 +55,7 @@ None. No contract change.
 
 `apps/mobile/app.json`, `apps/mobile/package.json`, `apps/mobile/assets`,
 `apps/mobile/src/features/auth`, `apps/mobile/src/features/tech-job` (comment only),
-`apps/mobile/src` (guard test). No tables.
+`apps/mobile/src/features/auth` (guard test). No tables.
 
 ## Out of scope
 
