@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  activeJobStatuses,
   apiRoutes,
   cancelJob,
   closeJob,
   correctJobAmount,
   createJob,
   defaultPaidTo,
+  getJobWork,
   listJobTypes,
   moveJobStatus,
   paymentMethods,
@@ -228,5 +230,29 @@ describe("cancelJob contract", () => {
       "404 not_found",
       "409 illegal_status_change",
     ]);
+  });
+});
+
+describe("getJobWork contract", () => {
+  it("given the work route, when the contract is read, then it is a GET of the caller's own active job with only 404 as its error", () => {
+    expect(getJobWork.method).toBe("get");
+    expect(getJobWork.path).toBe("/v1/jobs/{jobId}/work");
+    expect(getJobWork.access).toBe("job.update_status");
+    expect(getJobWork.errors.map((e) => e.code)).toEqual(["not_found"]);
+    expect(apiRoutes).toContain(getJobWork);
+  });
+
+  it("given an answer with the customer's address and notes on the contact, when it is parsed, then only name and phone stay", () => {
+    const contact = getJobWork.response.schema.shape.customer.parse({
+      name: "Maria",
+      phone: "+15551234567",
+      address: "1 Main St",
+      notes: "x",
+    });
+    expect(contact).toEqual({ name: "Maria", phone: "+15551234567" });
+  });
+
+  it("given the active statuses, when they are read, then they are accepted, on the way and arrived", () => {
+    expect(activeJobStatuses).toEqual(["accepted", "on_the_way", "arrived"]);
   });
 });

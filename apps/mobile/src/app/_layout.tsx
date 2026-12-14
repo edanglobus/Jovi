@@ -25,6 +25,8 @@ export default function RootLayout() {
         <Stack.Protected guard={screen === "tabs"}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="new-job" options={{ presentation: "modal" }} />
+          <Stack.Screen name="offer/[jobId]" />
+          <Stack.Screen name="job/[jobId]" />
         </Stack.Protected>
       </Stack>
     </QueryProvider>

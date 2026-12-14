@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import { createFakeDb } from "../../../../platform/db";
+import { createJobWorkRepo } from "./job-work.repo";
+
+const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
+
+const savedJob = {
+  id: JOB,
+  business_id: BUSINESS,
+  customer_id: "0193b6a0-7c00-7000-8000-0000000000f1",
+  job_type_id: "0193b6a0-7c00-7000-8000-0000000000e1",
+  status: "accepted",
+  tech_id: ANN,
+  address: "1 Main St",
+  scheduled_at: null,
+  urgent: true,
+  quoted_price_cents: null,
+  lead_source: null,
+  notes: null,
+  custom_fields: {},
+  created_at: "2026-12-14T03:00:00.123456+00:00",
+  stuck: false,
+};
+
+describe("job work repo", () => {
+  it("given the tech's active job, when it is read, then work_view runs as the caller and the job, job type and contact are mapped", async () => {
+    const db = createFakeDb(() => [
+      {
+        answer: {
+          outcome: "found",
+          job: savedJob,
+          job_type: { name: "Car lockout", icon: "car" },
+          customer: { name: "Carla", phone: "+15551112222" },
+        },
+      },
+    ]);
+    const answer = await createJobWorkRepo(db).view(ANN, BUSINESS, JOB);
+    expect(db.calls[0]).toMatchObject({ userId: ANN, params: [BUSINESS, JOB] });
+    expect(db.calls[0]?.text).toContain("jobs.work_view($1, $2)");
+    expect(answer).toEqual({
+      outcome: "found",
+      work: {
+        job: expect.objectContaining({
+          id: JOB,
+          urgent: true,
+          createdAt: "2026-12-14T03:00:00.123Z",
+        }),
+        jobType: { name: "Car lockout", icon: "car" },
+        customer: { name: "Carla", phone: "+15551112222" },
+      },
+    });
+  });
+
+  it("given no such active job, when it is read, then the answer is not found", async () => {
+    const db = createFakeDb(() => [{ answer: { outcome: "not_found" } }]);
+    expect(await createJobWorkRepo(db).view(ANN, BUSINESS, JOB)).toEqual({ outcome: "not_found" });
+  });
+});

@@ -36,15 +36,19 @@ export {
   type CallInput,
   createApiClient,
 } from "./contract/client";
-export { type Customer, customerSchema, lookupCustomer } from "./contract/customers";
+export {
+  type Customer,
+  customerSchema,
+  type JobContact,
+  jobContactSchema,
+  lookupCustomer,
+} from "./contract/customers";
 export {
   acceptOffer,
   assignJob,
   declineOffer,
   dispatchRoutes,
   getOffer,
-  type JobContact,
-  jobContactSchema,
   type OfferState,
   type OfferView,
   offerSchema,
@@ -66,6 +70,7 @@ export {
   memberSchema,
 } from "./contract/identity";
 export {
+  activeJobStatuses,
   type CloseResult,
   type CustomFields,
   cancelJob,
@@ -77,10 +82,12 @@ export {
   customFieldsSchema,
   customFieldValueSchema,
   defaultPaidTo,
+  getJobWork,
   type Job,
   type JobClose,
   type JobStatus,
   type JobType,
+  type JobWork,
   jobSchema,
   jobStatuses,
   jobTypeSchema,

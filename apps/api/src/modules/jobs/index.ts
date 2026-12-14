@@ -1,4 +1,4 @@
-// Module: jobs. Create jobs, change status, close and cancel jobs, correct amounts, job types. Publishes: JobCreated, JobStatusChanged, JobClosed.
+// Module: jobs. Create jobs, change status, the tech's work view, close and cancel jobs, correct amounts, job types. Publishes: JobCreated, JobStatusChanged, JobClosed.
 // This file is the only public door into the module. Other modules import from here only.
 import type { Db } from "../../platform/db";
 import { createJobCancelRepo } from "./adapters/db/job-cancel.repo";
@@ -6,12 +6,14 @@ import { createJobCloseRepo } from "./adapters/db/job-close.repo";
 import { createJobCorrectRepo } from "./adapters/db/job-correct.repo";
 import { createJobStatusRepo } from "./adapters/db/job-status.repo";
 import { createJobTypesRepo, type JobTypesRepo } from "./adapters/db/job-types.repo";
+import { createJobWorkRepo } from "./adapters/db/job-work.repo";
 import { createJobsRepo, jobRow } from "./adapters/db/jobs.repo";
 import { mountJobRoutes } from "./adapters/http/jobs.routes";
 import { cancelJob } from "./application/cancel-job";
 import { closeJob } from "./application/close-job";
 import { correctJobAmount } from "./application/correct-amount";
 import { createJob } from "./application/create-job";
+import { getWork } from "./application/get-work";
 import { moveStatus } from "./application/move-status";
 
 export type { JobTypesRepo };
@@ -25,5 +27,6 @@ export function createJobsModule(deps: { db: Db }) {
     closeJob: closeJob({ closes: createJobCloseRepo(deps.db) }),
     correctJobAmount: correctJobAmount({ corrections: createJobCorrectRepo(deps.db) }),
     cancelJob: cancelJob({ cancels: createJobCancelRepo(deps.db) }),
+    getWork: getWork({ works: createJobWorkRepo(deps.db) }),
   };
 }

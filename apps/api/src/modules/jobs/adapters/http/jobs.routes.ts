@@ -9,13 +9,15 @@ import { type JobCloseRouteDeps, mountJobCloseRoutes } from "./job-close.routes"
 import { type JobCorrectRouteDeps, mountJobCorrectRoutes } from "./job-correct.routes";
 import { type JobStatusRouteDeps, mountJobStatusRoutes } from "./job-status.routes";
 import { type JobTypesRouteDeps, mountJobTypesRoutes } from "./job-types.routes";
+import { type JobWorkRouteDeps, mountJobWorkRoutes } from "./job-work.routes";
 
 export interface JobRouteDeps
   extends JobStatusRouteDeps,
     JobCloseRouteDeps,
     JobCorrectRouteDeps,
     JobCancelRouteDeps,
-    JobTypesRouteDeps {
+    JobTypesRouteDeps,
+    JobWorkRouteDeps {
   createJob: ReturnType<typeof createJob>;
 }
 
@@ -25,6 +27,7 @@ export function mountJobRoutes(app: Hono<AppEnv>, deps: JobRouteDeps) {
   mountJobCloseRoutes(app, deps);
   mountJobCorrectRoutes(app, deps);
   mountJobCancelRoutes(app, deps);
+  mountJobWorkRoutes(app, deps);
   mountRoute(app, createJobRoute, async ({ caller, body }) => {
     assertCan(caller, body.businessId, "job.create");
     const result = await deps.createJob(caller.userId, body);

@@ -1,0 +1,139 @@
+// Spec: agent-os/specs/2026-12-14-1520-tech-job-screens (status buttons, 3 taps, links)
+
+import type { Job } from "@jovi/shared";
+import { describe, expect, it } from "vitest";
+import { afterAccept, offerRows } from "./offer";
+import { jobRoute, offerRoute } from "./routes";
+import { afterMove, callUrl, directionsUrl, moveOutcome, nextStep } from "./work";
+
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
+const job: Job = {
+  id: JOB,
+  businessId: BUSINESS,
+  customerId: "0193b6a0-7c00-7000-8000-0000000000f1",
+  jobTypeId: "0193b6a0-7c00-7000-8000-0000000000e1",
+  status: "accepted",
+  techId: "0193b6a0-7c00-7000-8000-0000000000a1",
+  address: "1 Main St",
+  scheduledAt: null,
+  urgent: false,
+  quotedPriceCents: null,
+  leadSource: null,
+  notes: null,
+  customFields: {},
+  createdAt: "2026-12-14T03:00:00.000Z",
+  stuck: false,
+};
+
+describe("nextStep", () => {
+  it("Given an accepted job, when the job screen shows, then the button reads I'm on my way and moves to on_the_way", () => {
+    expect(nextStep("accepted")).toEqual({ label: "techJob.onMyWay", to: "on_the_way" });
+  });
+
+  it("Given a job on the way, when the job screen shows, then the button reads I've arrived and moves to arrived", () => {
+    expect(nextStep("on_the_way")).toEqual({ label: "techJob.arrived", to: "arrived" });
+  });
+
+  it("Given an arrived job, when the job screen shows, then the button reads Close job and moves nothing (close screen comes with B19)", () => {
+    expect(nextStep("arrived")).toEqual({ label: "techJob.closeJob", to: null });
+  });
+
+  it.each(["new", "offered", "done", "canceled"] as const)(
+    "Given a %s job, when the job screen shows, then there is no next step",
+    (status) => {
+      expect(nextStep(status)).toBeNull();
+    },
+  );
+});
+
+describe("3 taps max (product spec F2/F3)", () => {
+  it("Given an offer on Today, when the tech taps the row, Accept job and the next step, then the job is on the way after 3 taps", () => {
+    const [row] = offerRows([
+      {
+        id: "0193b6a0-7c00-7000-8000-0000000000d1",
+        businessId: BUSINESS,
+        category: "job_offer",
+        jobId: JOB,
+        createdAt: "2026-12-14T15:00:00.000Z",
+        readAt: null,
+      },
+    ]);
+    // Tap 1: the row opens the offer.
+    expect(offerRoute(row?.businessId ?? "", row?.jobId ?? "")).toEqual({
+      pathname: "/offer/[jobId]",
+      params: { jobId: JOB, businessId: BUSINESS },
+    });
+    // Tap 2: Accept job opens the job screen with the accepted job.
+    const accepted = afterAccept(
+      { ok: true, value: { job, customer: { name: "Carla", phone: "+15551112222" } } },
+      { name: "Car lockout", icon: "car" },
+    );
+    expect(accepted.open).toBe("job");
+    expect(jobRoute(BUSINESS, JOB).pathname).toBe("/job/[jobId]");
+    // Tap 3: the one big button moves it on the way.
+    expect(nextStep(accepted.work?.job.status ?? "new")?.to).toBe("on_the_way");
+  });
+});
+
+describe("afterMove", () => {
+  it("Given the job moved, when the answer comes back, then the moved job shows at once and nothing is read again", () => {
+    const moved = { ...job, status: "on_the_way" as const };
+    expect(afterMove({ ok: true, value: { job: moved } })).toEqual({
+      outcome: { kind: "moved" },
+      job: moved,
+      reread: false,
+    });
+  });
+
+  it("Given the server refuses the move (409 illegal_status_change), when the answer comes back, then the job is read again to show its real status", () => {
+    const error = { code: "illegal_status_change", message: "No" };
+    expect(afterMove({ ok: false, status: 409, error })).toMatchObject({ job: null, reread: true });
+  });
+
+  it("Given the network failed, when the answer comes back, then nothing is read again", () => {
+    const error = { code: "service_unavailable", message: "No connection" };
+    expect(afterMove({ ok: false, error })).toMatchObject({ reread: false });
+  });
+});
+
+describe("moveOutcome", () => {
+  it("Given the job moved, when the answer comes back, then the outcome is moved", () => {
+    expect(moveOutcome({ ok: true, value: {} })).toEqual({ kind: "moved" });
+  });
+
+  it("Given the server refuses the move (409 illegal_status_change), when the answer comes back, then the job is read again", () => {
+    const error = { code: "illegal_status_change", message: "No" };
+    expect(moveOutcome({ ok: false, status: 409, error })).toEqual({ kind: "reload" });
+  });
+
+  it("Given the job is no longer the tech's (404), when the answer comes back, then the job is read again", () => {
+    const error = { code: "not_found", message: "Not found" };
+    expect(moveOutcome({ ok: false, status: 404, error })).toEqual({ kind: "reload" });
+  });
+
+  it("Given the network failed, when the answer comes back, then the outcome is offline", () => {
+    const error = { code: "service_unavailable", message: "No connection" };
+    expect(moveOutcome({ ok: false, error })).toEqual({ kind: "offline" });
+  });
+
+  it("Given another error, when the answer comes back, then it is kept for the message", () => {
+    const error = { code: "internal_error", message: "Oops" };
+    expect(moveOutcome({ ok: false, status: 500, error })).toEqual({ kind: "failed", error });
+  });
+});
+
+describe("links", () => {
+  it("Given an address, when Directions is tapped, then the phone's maps app opens it (no vendor SDK)", () => {
+    expect(directionsUrl("412 7th Ave, Brooklyn", "ios")).toBe(
+      "https://maps.apple.com/?daddr=412%207th%20Ave%2C%20Brooklyn",
+    );
+    expect(directionsUrl("412 7th Ave, Brooklyn", "android")).toBe(
+      "geo:0,0?q=412%207th%20Ave%2C%20Brooklyn",
+    );
+  });
+
+  it("Given the customer's phone, when Call is tapped, then the dialer opens it", () => {
+    expect(callUrl("+15551112222")).toBe("tel:+15551112222");
+  });
+});

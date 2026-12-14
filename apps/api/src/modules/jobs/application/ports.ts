@@ -8,6 +8,7 @@ import type {
   Job,
   JobClose,
   JobType,
+  JobWork,
   LeadSource,
   MoneyParty,
   MovableStatus,
@@ -58,6 +59,13 @@ export type CancelOutcome =
 export interface JobCancelRepo {
   /** Cancels a new or offered job with a reason and closes its open offers. Needs job.cancel. */
   cancel(userId: string, businessId: string, jobId: string, reason: string): Promise<CancelOutcome>;
+}
+
+export type WorkOutcome = { outcome: "found"; work: JobWork } | { outcome: "not_found" };
+
+export interface JobWorkRepo {
+  /** The caller's own active job with its job type and who to call. Needs job.update_status. */
+  view(userId: string, businessId: string, jobId: string): Promise<WorkOutcome>;
 }
 
 export interface JobStatusRepo {

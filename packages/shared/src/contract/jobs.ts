@@ -4,7 +4,7 @@ import { z } from "zod";
 import { MAX_CLOSE_CENTS } from "../constants/limits";
 import { phoneSchema } from "../phone";
 import { fieldDefinitionSchema } from "../trade-packs";
-import { customerSchema } from "./customers";
+import { customerSchema, jobContactSchema } from "./customers";
 import { defineRoute } from "./route";
 
 export const jobTypeSchema = z.object({
@@ -347,6 +347,39 @@ export const cancelJob = defineRoute({
   ],
 });
 
+/** Job statuses a tech works in: the job is theirs and not closed. */
+export const activeJobStatuses = ["accepted", "on_the_way", "arrived"] as const;
+
+// Spec: agent-os/specs/2026-12-14-1520-tech-job-screens
+export const getJobWork = defineRoute({
+  id: "getJobWork",
+  method: "get",
+  path: "/v1/jobs/{jobId}/work",
+  tag: "jobs",
+  summary:
+    "Your own active job (accepted, on the way or arrived) as you work it: the job, its job type and who to call",
+  access: "job.update_status",
+  params: z.object({ jobId: z.uuid() }),
+  query: z.object({ businessId: z.uuid() }),
+  response: {
+    status: 200,
+    schema: z.object({
+      job: jobSchema,
+      jobType: z.object({ name: z.string(), icon: z.string() }),
+      customer: jobContactSchema,
+    }),
+  },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or it is not their own active job",
+    },
+  ],
+});
+
+export type JobWork = z.infer<typeof getJobWork.response.schema>;
+
 export const jobRoutes = [
   listJobTypes,
   createJob,
@@ -354,4 +387,5 @@ export const jobRoutes = [
   closeJob,
   correctJobAmount,
   cancelJob,
+  getJobWork,
 ] as const;
