@@ -3,14 +3,8 @@
 -- Not `concurrently`: `supabase db push` runs each file as one implicit transaction, where
 -- Postgres refuses it. jobs.jobs is pilot size, so the short write lock is fine.
 
-create extension if not exists pg_trgm with schema extensions;
-
--- Text search on the job's own address and notes. Not used by today's plan (it starts from the
--- business and filters); kept for when search starts from trigram matches (shape.md).
-create index if not exists jobs_address_trgm on jobs.jobs using gin (address extensions.gin_trgm_ops)
-  where deleted_at is null;
-create index if not exists jobs_notes_trgm on jobs.jobs using gin (notes extensions.gin_trgm_ops)
-  where deleted_at is null;
+-- No trigram indexes yet: today's plan starts from the business's jobs and filters text on
+-- them. Add pg_trgm and GIN indexes with the query that uses them (shape.md).
 -- A tech's own list, and a customer's history (B25), newest first.
 create index if not exists jobs_business_tech_start
   on jobs.jobs (business_id, tech_id, jobs.job_start(scheduled_at, created_at) desc)

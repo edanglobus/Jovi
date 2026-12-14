@@ -15,13 +15,14 @@ revoke execute on function platform.like_contains(text) from public, anon, authe
 -- Customers door for the job search: live customers of one business whose name holds `term`
 -- (any case, % and _ as text), or whose phone holds `digits` (null: no phone match). Reads
 -- one business through the customers_business_phone index prefix. Not a definer and granted
--- to no one: only definer functions (jobs.search_jobs) call it.
+-- to no one: only definer functions (jobs.search_jobs) call it. The pattern sits in a subquery
+-- so it is built once, not once per customer (set search_path stops Postgres inlining it).
 create function customers.search_ids(business uuid, term text, digits text) returns setof uuid
 language sql stable set search_path = '' as $$
   select c.id from customers.customers c
    where c.business_id = search_ids.business and c.deleted_at is null
      and ((search_ids.term is not null
-           and c.name ilike platform.like_contains(search_ids.term))
+           and c.name ilike (select platform.like_contains(search_ids.term)))
        or (search_ids.digits is not null and c.phone like '%' || search_ids.digits || '%'))
 $$;
 
@@ -33,14 +34,15 @@ revoke execute on function customers.search_ids(uuid, text, text)
 -- live job, job.update_status only jobs the caller holds, anyone else none. Customer name and
 -- address show with customer.view, or on the caller's own job until 24 h (TECH_CONTACT_HOURS)
 -- after close; the search text matches only through what the caller sees. Amount and payment
--- filters match done jobs only. Answers {items: up to page_size jobs after (after_start,
+-- filters match done jobs only. jit off: the per-row calls (jobs.job_start) price the plan over
+-- jit_above_cost, and compiling took seconds on a cold CI runner for a query of a few ms. Answers {items: up to page_size jobs after (after_start,
 -- after_id), newest start first; totals: one per business with a match, over every page}.
 create function jobs.search_jobs(
   business uuid, term text, statuses text[], tech_ids uuid[], job_type_ids uuid[], customer uuid,
   methods text[], min_cents integer, max_cents integer, from_at timestamptz, to_at timestamptz,
   after_start timestamptz, after_id uuid, page_size integer
 ) returns jsonb
-language plpgsql stable security definer set search_path = '' as $$
+language plpgsql stable security definer set search_path = '' set jit = off as $$
 declare
   me uuid := auth.uid();
   targets uuid[];

@@ -1,5 +1,5 @@
 -- B24 acceptance: the job list with search and filters (jobs.search_jobs, customers.search_ids,
--- the pg_trgm and job indexes). Spec: agent-os/specs/2026-12-14-2130-search-filters
+-- the job indexes). Spec: agent-os/specs/2026-12-14-2130-search-filters
 -- The API calls jobs.search_jobs as the role jovi_api with the caller's claims, positional:
 --   (business, term, statuses, tech_ids, job_type_ids, customer, methods, min_cents, max_cents,
 --    from_at, to_at, after_start, after_id, page_size)
@@ -10,7 +10,7 @@ begin;
 -- The helpers below call functions the migration makes; check them when called.
 set local check_function_bodies = off;
 create extension if not exists pgtap with schema extensions;
-select plan(41);
+select plan(38);
 
 -- Short ids: u('a','10') is a user, 'b' business, 'c' customer, 'd' job type, 'e' job, 'f' role.
 create function pg_temp.u(kind text, n text) returns uuid language sql as $$
@@ -232,9 +232,6 @@ end
 $$;
 
 -- Schema (run as the owner of the database).
-select has_extension('extensions', 'pg_trgm', 'Given the migration, when it ran, then pg_trgm is installed in extensions');
-select has_index('jobs', 'jobs', 'jobs_address_trgm', 'Given the migration, when it ran, then jobs.jobs has the address trigram index');
-select has_index('jobs', 'jobs', 'jobs_notes_trgm', 'Given the migration, when it ran, then jobs.jobs has the notes trigram index');
 select has_index('jobs', 'jobs', 'jobs_business_tech_start', 'Given the migration, when it ran, then jobs.jobs has the tech list index');
 select has_index('jobs', 'jobs', 'jobs_customer_start', 'Given the migration, when it ran, then jobs.jobs has the customer history index');
 select is(

@@ -599,7 +599,6 @@ export const searchJobs = defineRoute({
 
 export type JobSearchPage = z.infer<typeof searchJobs.response.schema>;
 
-// searchJobs joins jobRoutes with its red tests: app.test refuses a contract route not served yet.
 export const jobRoutes = [
   listJobTypes,
   createJob,

@@ -75,17 +75,18 @@ Indexes in their own migration (`20261214213100_job_search_indexes.sql`), plain
 `create index if not exists`, not `concurrently`: `supabase db push` runs each file as one
 implicit transaction (`standards/database/migrations.md`). Fine at pilot size.
 
-- `create extension if not exists pg_trgm with schema extensions`
-- `jobs_address_trgm`, `jobs_notes_trgm` GIN (`gin_trgm_ops`) where `deleted_at is null`
 - `jobs_business_tech_start` (`business_id, tech_id, jobs.job_start(scheduled_at, created_at) desc`)
   where `deleted_at is null`: a tech's own list
 - `jobs_customer_start` (`customer_id, jobs.job_start(...) desc`) where `deleted_at is null`:
   customer history (B25)
 - The owner's unfiltered list uses the existing `jobs_business_start`
-- **Trigram indexes are not used by today's plan**: the search starts from the business's jobs
-  (and the caller's rights) and filters text on them, which is fast at pilot size (10k jobs
-  under 1 s). Past ~100k jobs in a business, start the text search from trigram matches on
-  address and notes instead (db review advice)
+- **No trigram indexes**: the search starts from the business's jobs (and the caller's rights)
+  and filters text on them, fast at pilot size (10k jobs under 1 s). Past ~100k jobs in a
+  business, start the text search from trigram matches on address and notes, and add `pg_trgm`
+  with `jobs_address_trgm` / `jobs_notes_trgm` GIN indexes in that change, with the query that
+  uses them (AI review: no unused indexes)
+- `jobs.search_jobs` runs with `set jit = off`: the per-row `jobs.job_start` calls price the plan
+  over `jit_above_cost`, and JIT compiling took about 4 s on a cold CI runner (CI `db` job)
 
 Search migration (`20261214213000_job_search.sql`):
 
