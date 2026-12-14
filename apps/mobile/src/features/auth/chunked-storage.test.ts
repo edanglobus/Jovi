@@ -7,7 +7,7 @@ function memoryStore(): KeyValueStore & { keys: () => string[] } {
     keys: () => [...map.keys()].sort(),
     getItemAsync: async (key) => map.get(key) ?? null,
     setItemAsync: async (key, value) => {
-      if (value.length > CHUNK_SIZE) throw new Error("too big for one key");
+      if (Array.from(value).length > CHUNK_SIZE) throw new Error("too big for one key");
       map.set(key, value);
     },
     deleteItemAsync: async (key) => {
