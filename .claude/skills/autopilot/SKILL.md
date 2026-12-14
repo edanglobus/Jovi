@@ -22,8 +22,8 @@ never two runs on one branch).
 2. Lane issue: the open issue titled `autopilot lane: <lane>` (label `autopilot`). None: create it
 3. Take the lock like a PR claim (overlap guard below): label `autopilot-running` on the lane issue
    plus a comment `autopilot claim <run id>`; lowest claim comment id of the last 5 minutes wins
-4. Held by a live run (heartbeat below younger than 90 minutes): do step 3 of section 1 only for
-   PRs no run has claimed, then end with a one-line summary. Stale: remove the label, take it
+4. Held by a live run (heartbeat below younger than 90 minutes): tend (section 3) only PRs no
+   run has claimed, then end with a one-line summary. Stale: remove the label, take it
 5. Heartbeat: post one comment `autopilot alive <run id> <utc time>` on the lane issue and keep its
    id. PATCH it after every phase (`issues/comments/<id>`); `item-builder` does it too. Its
    `updated_at` is the lane's pulse

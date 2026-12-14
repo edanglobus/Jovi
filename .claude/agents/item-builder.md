@@ -25,8 +25,10 @@ Phases:
 
 Every phase:
 
-1. Start from the branch as pushed: `git fetch origin <branch> && git checkout <branch> &&
-   git reset --hard origin/<branch>`, then `pnpm install` if the lockfile changed
+1. Start from the branch as pushed: if `git status` shows changes or local commits not on any
+   remote, stop and report them (every phase pushes before it ends). Else
+   `git fetch origin <branch> && git checkout <branch> && git reset --hard origin/<branch>`,
+   then `pnpm install` if the lockfile changed
 2. Keep the run's heartbeat fresh after each step (it frees the lane if you die):
    `gh api -X PATCH repos/edanglobus/jovi/issues/comments/<heartbeat id> -f body="autopilot alive <run id> $(date -u +%FT%TZ)"`
 3. Never edit `agent-os/product/backlog.md` or `agent-os/learnings.md`. Learnings go in the PR
