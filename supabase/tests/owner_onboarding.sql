@@ -2,7 +2,7 @@
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(20);
 
 -- Fixtures, written as the database owner. Olive and Bob sign up as owners, Nia has no verified
 -- phone, Ann is a tech (added to Olive's business below).
@@ -216,6 +216,84 @@ select is(
       and actor_user_id = '00000000-0000-0000-0000-0000000007a0'),
   2,
   'Given an owner who loads a pack, when the audit log is read, then each new job type has a row naming them'
+);
+
+-- Cap on owned businesses (B48). Eve owns 5, Fay owns 4 live and 1 deleted, Gil is a tech in 5.
+
+insert into auth.users (id, phone, phone_confirmed_at) values
+  ('00000000-0000-0000-0000-0000000007e0', '+15550000750', now()),
+  ('00000000-0000-0000-0000-0000000007f0', '+15550000760', now()),
+  ('00000000-0000-0000-0000-0000000007f1', '+15550000770', now());
+
+create function pg_temp.create_many(person uuid, prefix text, how_many int) returns void
+language plpgsql as $$
+begin
+  perform pg_temp.as_caller(person);
+  for i in 1..how_many loop
+    -- Setup must work, or the cap lines below would pass without testing the cap.
+    if identity.create_business((prefix || lpad(i::text, 4, '0'))::uuid, 'Shop ' || i,
+                                'America/Chicago', 35::smallint) ->> 'outcome' <> 'created' then
+      raise exception 'fixture business % not created', i;
+    end if;
+  end loop;
+  reset role;
+end
+$$;
+
+select pg_temp.create_many('00000000-0000-0000-0000-0000000007e0', '00000000-0000-0000-0000-0000000e', 5);
+select pg_temp.create_many('00000000-0000-0000-0000-0000000007f0', '00000000-0000-0000-0000-0000000f', 5);
+update identity.businesses set deleted_at = now() where id = '00000000-0000-0000-0000-0000000f0005';
+-- Gil is a tech in each of Eve's 5 businesses.
+insert into identity.users (id, phone) values ('00000000-0000-0000-0000-0000000007f1', '+15550000770');
+insert into identity.memberships (business_id, user_id, role_id)
+select r.business_id, '00000000-0000-0000-0000-0000000007f1', r.id
+  from identity.roles r
+ where r.key = 'technician' and r.business_id::text like '00000000-0000-0000-0000-0000000e%';
+
+create temp table cap_counts as select
+  (select count(*) from identity.businesses) b, (select count(*) from identity.memberships) m,
+  (select count(*) from identity.roles) r;
+grant select on cap_counts to jovi_api;
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000007e0');
+create temp table eve_sixth as
+  select identity.create_business('00000000-0000-0000-0000-0000000e0006', 'Shop 6', 'America/Chicago', 35::smallint) as answer;
+create temp table eve_retry as
+  select identity.create_business('00000000-0000-0000-0000-0000000e0003', 'Shop 3', 'America/Chicago', 35::smallint) as answer;
+reset role;
+
+select results_eq(
+  $$select answer ->> 'outcome', answer ? 'business',
+           (select count(*) from identity.businesses) = (select b from cap_counts),
+           (select count(*) from identity.memberships) = (select m from cap_counts),
+           (select count(*) from identity.roles) = (select r from cap_counts)
+      from eve_sixth$$,
+  $$values ('business_limit_reached', false, true, true, true)$$,
+  'Given a person who owns 5 live businesses, when they create another, then the answer is business limit reached and nothing is saved'
+);
+
+select results_eq(
+  $$select answer ->> 'outcome', answer -> 'business' ->> 'id' from eve_retry$$,
+  $$values ('existing', '00000000-0000-0000-0000-0000000e0003')$$,
+  'Given a person who owns 5 live businesses, when they send the id of one they own again, then the answer is still existing'
+);
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000007f0');
+create temp table fay_fifth as
+  select identity.create_business('00000000-0000-0000-0000-0000000f0006', 'Shop 6', 'America/Chicago', 35::smallint) as answer;
+reset role;
+select is(
+  (select answer ->> 'outcome' from fay_fifth), 'created',
+  'Given a person who owns 4 live businesses and one deleted, when they create one more, then it is created'
+);
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000007f1');
+create temp table gil_first as
+  select identity.create_business('00000000-0000-0000-0000-0000000f1001', 'Gil Locks', 'America/Chicago', 35::smallint) as answer;
+reset role;
+select is(
+  (select answer ->> 'outcome' from gil_first), 'created',
+  'Given a tech in 5 businesses who owns none, when they create a business, then it is created'
 );
 
 select * from finish();
