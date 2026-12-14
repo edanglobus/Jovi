@@ -27,6 +27,7 @@ export default function RootLayout() {
           <Stack.Screen name="new-job" options={{ presentation: "modal" }} />
           <Stack.Screen name="offer/[jobId]" />
           <Stack.Screen name="job/[jobId]" />
+          <Stack.Screen name="close/[jobId]" />
         </Stack.Protected>
       </Stack>
     </QueryProvider>

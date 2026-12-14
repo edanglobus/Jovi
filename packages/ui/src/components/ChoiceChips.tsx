@@ -1,6 +1,7 @@
-// One pick from a few words (lead source, a select custom field). Tapping the picked one clears it.
-import { colors, radius, space, textStyles } from "@jovi/ui";
+// One pick from a few words (lead source, payment method, who paid). Tapping the picked one clears it.
+
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { colors, radius, space, textStyles } from "../tokens";
 
 export interface Choice<T extends string> {
   value: T;

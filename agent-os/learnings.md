@@ -182,3 +182,7 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-14 [mobile] The app has no component runner, so what a screen does after an answer
   (cache write, navigation, read again) goes in plain `.ts` functions (`afterAccept`, `afterMove`)
   that vitest can check; a hook only applies them (B15 spec review)
+- 2026-12-14 [mobile] `Alert.alert` does nothing on react-native-web (owner web), so a confirm
+  question is an inline card (`ConfirmParts` in close job). A chip that opens more chips (Other →
+  Check, Zelle, Venmo) must clear the old pick, or the screen shows one thing and sends another
+  (B19 code review)
