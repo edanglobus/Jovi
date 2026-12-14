@@ -7,9 +7,9 @@ script can skip the question.
 
 ## Route change
 
-| Method | Path                       | Access      | New error                                     |
-| ------ | -------------------------- | ----------- | --------------------------------------------- |
-| POST   | `/v1/jobs/{jobId}/close`   | `job.close` | 409 `parts_above_amount_not_confirmed`        |
+| Method | Path                     | Access      | New error                              |
+| ------ | ------------------------ | ----------- | -------------------------------------- |
+| POST   | `/v1/jobs/{jobId}/close` | `job.close` | 409 `parts_above_amount_not_confirmed` |
 
 - The `done` body gains `confirmPartsAboveAmount: boolean`, default `false`
 - Parts above the amount = the sum of every part line's cost (whoever paid) is more than
