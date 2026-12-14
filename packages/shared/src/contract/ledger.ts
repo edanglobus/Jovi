@@ -1,6 +1,8 @@
 // Ledger routes and shapes: balances and a tech's lines (F5).
 // Spec: agent-os/specs/2026-12-14-0600-ledger-balance
 import { z } from "zod";
+import { MAX_CLOSE_CENTS } from "../constants/limits";
+import { moneyParties, partLineSchema, paymentMethods } from "./jobs";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
 
 /** job: the move written on close. correction: the owner changed a closed job's amount. */
@@ -133,6 +135,61 @@ export const getSettlement = defineRoute({
       status: 404,
       code: "not_found",
       when: "No such settlement in the business, or another tech's without seeing every balance",
+    },
+  ],
+});
+
+// Spec: agent-os/specs/2026-12-14-2105-close-split-preview (B90). Reads only, writes nothing.
+// Not in ledgerRoutes yet: the build phase adds it with its handler (the drift test needs both).
+export const closePreviewSchema = z.object({
+  amountCents: z.int(),
+  partsCents: z.int().describe("Every part line"),
+  techPartsCents: z.int().describe("Part lines the tech paid: they come back to the tech first"),
+  paidTo: z.enum(moneyParties),
+  techPercent: z.int(),
+  techCutCents: z
+    .int()
+    .describe("The tech's percent of the amount after parts: below zero when parts cost more"),
+  techShareCents: z.int().describe("What the tech keeps: their parts back plus their cut"),
+  businessShareCents: z.int(),
+  balanceChangeCents: z
+    .int()
+    .describe("The ledger move the close would write: positive, the business owes the tech"),
+});
+export type ClosePreview = z.infer<typeof closePreviewSchema>;
+
+const previewCents = z.int().min(0).max(MAX_CLOSE_CENTS);
+
+export const previewJobClose = defineRoute({
+  id: "previewJobClose",
+  method: "post",
+  path: "/v1/jobs/{jobId}/close-preview",
+  tag: "ledger",
+  summary:
+    "The split a done close would make for this amount and these parts, with the job's percent. Writes nothing",
+  access: "job.close",
+  params: z.object({ jobId: z.uuid() }),
+  body: z.object({
+    businessId: z.uuid(),
+    amountCents: previewCents.describe("What the customer paid, in cents"),
+    parts: z.array(partLineSchema).max(50).default([]),
+    paymentMethod: z.enum(paymentMethods),
+    paidTo: z
+      .enum(moneyParties)
+      .optional()
+      .describe("Who received the money; default: the business for card, else the tech"),
+  }),
+  response: { status: 200, schema: z.object({ preview: closePreviewSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or no such job they can close",
+    },
+    {
+      status: 409,
+      code: "illegal_status_change",
+      when: "The job is not arrived, so it can't close as done",
     },
   ],
 });
