@@ -115,7 +115,7 @@ describe("the messaging timer", () => {
     vi.useFakeTimers();
     const { messaging, db } = setup();
 
-    const stop = messaging.startOfferAlerts(1000);
+    const stop = messaging.startTimers(1000);
     await vi.advanceTimersByTimeAsync(1000);
     stop();
 
@@ -128,7 +128,7 @@ describe("the messaging timer", () => {
     vi.useFakeTimers();
     const { messaging, db, errors, reporter } = setup({ remindFails: true });
 
-    const stop = messaging.startOfferAlerts(1000);
+    const stop = messaging.startTimers(1000);
     await vi.advanceTimersByTimeAsync(3000);
     stop();
 

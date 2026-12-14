@@ -86,7 +86,7 @@ describe("alertUnansweredOffers", () => {
   });
 });
 
-describe("startOfferAlerts", () => {
+describe("startTimers", () => {
   afterEach(() => vi.useRealTimers());
 
   it("given the timer is started, when time passes, then the sweep runs every interval, and after stop it does not run again", async () => {
@@ -96,7 +96,7 @@ describe("startOfferAlerts", () => {
     // The same timer runs the job reminder sweep too (B23); count the offer alert sweeps only.
     const alertSweeps = () =>
       db.calls.filter((call) => call.text.includes("messaging.alert_unanswered_offers"));
-    const stop = messaging.startOfferAlerts(1000);
+    const stop = messaging.startTimers(1000);
     await vi.advanceTimersByTimeAsync(3000);
     expect(alertSweeps()).toHaveLength(3);
 
