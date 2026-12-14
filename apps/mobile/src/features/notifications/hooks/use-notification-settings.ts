@@ -1,0 +1,44 @@
+// One business's notification switches (F17, B74). A change shows at once and goes back when
+// the save fails.
+import {
+  listNotificationSettings,
+  type NotificationCategory,
+  type NotificationSetting,
+  setNotificationSetting,
+} from "@jovi/shared";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { ApiFailure, api, valueOrThrow } from "../../auth";
+import { applyChange, changeAction, settingsRequest, settingsState } from "../settings";
+
+const keyOf = (businessId: string) => ["notificationSettings", businessId] as const;
+
+export function useNotificationSettings(businessId: string) {
+  const client = useQueryClient();
+  const [message, setMessage] = useState<string | null>(null);
+  const query = useQuery({
+    queryKey: keyOf(businessId),
+    queryFn: async () =>
+      valueOrThrow(await api.call(listNotificationSettings, settingsRequest(businessId))).settings,
+  });
+  const errorCode = query.error instanceof ApiFailure ? query.error.code : null;
+  const view = settingsState({ isPending: query.isPending, hasData: !!query.data, errorCode });
+
+  async function change(category: NotificationCategory, enabled: boolean) {
+    const before = query.data;
+    const action = before ? changeAction(before, businessId, category, enabled) : null;
+    if (!before || !action) return;
+    setMessage(null);
+    const show = (settings: NotificationSetting[]) =>
+      client.setQueryData(keyOf(businessId), settings);
+    show(applyChange(before, category, enabled));
+    const { category: path, body } = action.request;
+    const outcome = action.answer(
+      await api.call(setNotificationSetting, { params: { category: path }, body }),
+    );
+    show(outcome.settings);
+    setMessage(outcome.message);
+  }
+
+  return { query, view, settings: query.data ?? [], message, change };
+}
