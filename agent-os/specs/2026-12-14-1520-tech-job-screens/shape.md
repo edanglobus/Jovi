@@ -40,11 +40,12 @@ way) and their state pictures in `technician-state-coverage-offline-and-stress-c
   until the close screen (B19). 409 `illegal_status_change` reloads the job and shows its real
   status
 - **No GPS point yet**: the status call sends no location. F3 "location if allowed" needs
-  `expo-location` and a permission explainer: new row (gap). The API already takes the point (B14)
+  `expo-location` and a permission explainer: row B87. The API already takes the point (B14)
 - **No map, no distance, no countdown**: maps wait on the Maps key (B82), the offer area on B62,
   the offer timer on B22. The card shows job type, urgency and time only; Directions opens the
   phone's maps app with the address (`Linking`, no vendor SDK), Call opens the dialer
 - **Message button** waits for customer SMS (B30, blocked): not shown
+- **Times** show in the phone's own time zone: the business zone is not on the device yet
 - **Business name** on the card needs names in the token or `GET /v1/me` (B80): not shown
 
 ## Out of scope

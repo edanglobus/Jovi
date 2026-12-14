@@ -8,31 +8,31 @@ calls (`features/tech-job/*.test.ts`). API lines test the route and the database
 
 ## F2 Offer and accept (v0-acceptance)
 
-- [ ] Given an open offer, when the offer card shows, then it shows job type, urgency and time ("Now" or the scheduled time) and never an address or phone
-- [ ] Given an open offer, when the tech taps Accept job, then the job screen shows the address and the customer's name and phone
-- [ ] Given someone else accepted first (409 `job_taken`), when the tech taps Accept job, then "Job taken" shows and no job screen opens
-- [ ] Given an open offer, when the tech taps Pass, then the offer is declined and the tech goes back
-- [ ] Given an offer that is taken, declined or canceled, when it opens, then "This offer is no longer open" shows with no Accept button; an accepted one opens the job screen
+- [x] Given an open offer, when the offer card shows, then it shows job type, urgency and time ("Now" or the scheduled time) and never an address or phone
+- [x] Given an open offer, when the tech taps Accept job, then the job screen shows the address and the customer's name and phone
+- [x] Given someone else accepted first (409 `job_taken`), when the tech taps Accept job, then "Job taken" shows and no job screen opens
+- [x] Given an open offer, when the tech taps Pass, then the offer is declined and the tech goes back
+- [x] Given an offer that is taken, declined or canceled, when it opens, then "This offer is no longer open" shows with no Accept button; an accepted one opens the job screen
 
 ## F3 Status buttons (v0-acceptance, product spec "3 taps max")
 
-- [ ] Given an accepted job, when the job screen shows, then the one big button reads "I'm on my way" and moves the job to `on_the_way`
-- [ ] Given a job on the way, when the job screen shows, then the button reads "I've arrived" and moves it to `arrived`
-- [ ] Given an arrived job, when the job screen shows, then the button reads "Close job" and is disabled until the close screen (B19)
-- [ ] Given an offer, when the tech accepts and goes on the way, then it takes 3 taps (offer, accept, on my way)
-- [ ] Given the server refuses a move (409 `illegal_status_change`), when the answer comes back, then the job is read again and its real status shows
+- [x] Given an accepted job, when the job screen shows, then the one big button reads "I'm on my way" and moves the job to `on_the_way`
+- [x] Given a job on the way, when the job screen shows, then the button reads "I've arrived" and moves it to `arrived`
+- [x] Given an arrived job, when the job screen shows, then the button reads "Close job" and is disabled until the close screen (B19)
+- [x] Given an offer, when the tech accepts and goes on the way, then it takes 3 taps (offer, accept, on my way)
+- [x] Given the server refuses a move (409 `illegal_status_change`), when the answer comes back, then the job is read again and its real status shows
 
 ## Work view route
 
-- [ ] Given the tech who holds an active job (accepted, on the way, arrived), when they ask `GET /v1/jobs/{jobId}/work?businessId=`, then they get the job, its job type name and icon, and the customer's name and phone
-- [ ] Given a directly assigned job (no offer), when its tech asks, then they get the same
-- [ ] Given another tech of the business, a done or canceled job, or someone not in the business, when they ask, then the answer is 404 `not_found` and no customer data
-- [ ] Given a person without `job.update_status` in the business, when the database is asked, then it refuses (42501)
+- [x] Given the tech who holds an active job (accepted, on the way, arrived), when they ask `GET /v1/jobs/{jobId}/work?businessId=`, then they get the job, its job type name and icon, and the customer's name and phone
+- [x] Given a directly assigned job (no offer), when its tech asks, then they get the same
+- [x] Given another tech of the business, a done or canceled job, or someone not in the business, when they ask, then the answer is 404 `not_found` and no customer data
+- [x] Given a person without `job.update_status` in the business, when the database is asked, then it refuses (42501)
 
 ## Screen states (`standards/mobile/features.md`)
 
-- [ ] Given the offer or job is loading, failed to load, or the phone is offline, when its screen opens, then it shows a loading, retry or offline state
-- [ ] Given the tech's Today tab, when they have job offers, then each shows as a row that opens the offer; with none, an empty state shows
+- [x] Given the offer or job is loading, failed to load, or the phone is offline, when its screen opens, then it shows a loading, retry or offline state
+- [x] Given the tech's Today tab, when they have job offers, then each shows as a row that opens the offer; with none, an empty state shows
 
 ## Out of scope
 

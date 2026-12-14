@@ -14,6 +14,14 @@ export const customerSchema = z.object({
 
 export type Customer = z.infer<typeof customerSchema>;
 
+/** The customer as the job's own tech sees them: only who to call (8.6). */
+export const jobContactSchema = z.object({
+  name: z.string().nullable(),
+  phone: z.string().describe("E.164"),
+});
+
+export type JobContact = z.infer<typeof jobContactSchema>;
+
 // POST, not GET: the phone is personal data and must stay out of URLs and access logs.
 export const lookupCustomer = defineRoute({
   id: "lookupCustomer",

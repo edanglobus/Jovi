@@ -1,6 +1,7 @@
 // Dispatch routes: send a job to techs, the tech's redacted offer, accept, decline, direct assign.
 // Spec: agent-os/specs/2026-12-14-0020-offer-accept
 import { z } from "zod";
+import { jobContactSchema } from "./customers";
 import { jobSchema } from "./jobs";
 import { defineRoute } from "./route";
 
@@ -33,14 +34,6 @@ export const offerViewSchema = z.object({
 });
 
 export type OfferView = z.infer<typeof offerViewSchema>;
-
-/** The customer as the winning tech sees them: only who to call. */
-export const jobContactSchema = z.object({
-  name: z.string().nullable(),
-  phone: z.string().describe("E.164"),
-});
-
-export type JobContact = z.infer<typeof jobContactSchema>;
 
 export const sendOffers = defineRoute({
   id: "sendOffers",

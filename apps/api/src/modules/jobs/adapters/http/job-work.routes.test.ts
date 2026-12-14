@@ -1,0 +1,111 @@
+import type { ApiError } from "@jovi/shared";
+import { describe, expect, it } from "vitest";
+import { createApp } from "../../../../app";
+import { createFakeDb } from "../../../../platform/db";
+import type { Caller } from "../../../../platform/http";
+import { createLogger } from "../../../../platform/logger";
+import { createFakeErrorReporter } from "../../../../platform/monitoring";
+
+const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
+const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
+const DANS_JOB = "0193b6a0-7c00-7000-8000-0000000000c3";
+
+const callers: Record<string, Caller> = {
+  ann: { userId: ANN, businesses: { [BUSINESS]: ["job.accept", "job.update_status"] } },
+  viewer: { userId: ANN, businesses: { [BUSINESS]: ["job.view_all"] } },
+};
+
+const savedJob = {
+  id: JOB,
+  business_id: BUSINESS,
+  customer_id: "0193b6a0-7c00-7000-8000-0000000000f1",
+  job_type_id: "0193b6a0-7c00-7000-8000-0000000000e1",
+  status: "on_the_way",
+  tech_id: ANN,
+  address: "1 Main St",
+  scheduled_at: null,
+  urgent: false,
+  quoted_price_cents: null,
+  lead_source: null,
+  notes: "Gate 42",
+  custom_fields: {},
+  created_at: "2026-12-14T03:00:00+00:00",
+  stuck: false,
+};
+
+function setup() {
+  const db = createFakeDb((_text, params) => [
+    {
+      answer:
+        params[1] === JOB
+          ? {
+              outcome: "found",
+              job: savedJob,
+              job_type: { name: "Car lockout", icon: "car" },
+              customer: { name: "Carla", phone: "+15551112222" },
+            }
+          : { outcome: "not_found" },
+    },
+  ]);
+  const app = createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken: async (token) => {
+      const found = callers[token];
+      if (!found) throw new Error("unknown test token");
+      return found;
+    },
+    db,
+  });
+  const get = (job: string, business = BUSINESS, token = "ann") =>
+    app.request(`/v1/jobs/${job}/work?businessId=${business}`, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+  return { get, db };
+}
+
+const errorOf = async (response: Response) => ((await response.json()) as ApiError).error;
+
+describe("GET /v1/jobs/{jobId}/work", () => {
+  it("given the tech's own active job, when they read it, then they get 200 with the job, its job type and who to call", async () => {
+    const { get, db } = setup();
+    const response = await get(JOB);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      job: expect.objectContaining({ id: JOB, status: "on_the_way", address: "1 Main St" }),
+      jobType: { name: "Car lockout", icon: "car" },
+      customer: { name: "Carla", phone: "+15551112222" },
+    });
+    expect(db.calls[0]).toMatchObject({ userId: ANN, params: [BUSINESS, JOB] });
+  });
+
+  it("given a job that is not the tech's own active job, when they read it, then 404 not_found", async () => {
+    const { get } = setup();
+    const response = await get(DANS_JOB);
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+  });
+
+  it("given a business the caller is not in, when they read a job, then 404 and the database is not asked", async () => {
+    const { get, db } = setup();
+    const response = await get(JOB, OTHER_BUSINESS);
+    expect(response.status).toBe(404);
+    expect(db.calls).toHaveLength(0);
+  });
+
+  it("given a caller without job.update_status, when they read a job, then 403 permission_denied and the database is not asked", async () => {
+    const { get, db } = setup();
+    const response = await get(JOB, BUSINESS, "viewer");
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("permission_denied");
+    expect(db.calls).toHaveLength(0);
+  });
+
+  it("given a job id that is not a uuid, when it is read, then 400 validation_failed", async () => {
+    const { get } = setup();
+    const response = await get("nope");
+    expect(response.status).toBe(400);
+  });
+});
