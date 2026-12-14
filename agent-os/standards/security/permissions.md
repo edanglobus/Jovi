@@ -4,6 +4,12 @@
 - Roles are lists of actions, stored per business. The matrix lives in the source spec 8.6
 - Three layers: UI hides (comfort only), API middleware blocks (deny by default), RLS is the net
 - Techs see customer phone and address only on their active job, and 24h after close
+- A route handler calls `assertCan` or `assertMember` with the record's (or body's) business, or its
+  contract says why not (`noBusinessCheck`). `mountRoute` answers 500 without one, and
+  `platform/http/record-checks.test.ts` reads every `*.routes.ts` (B40). The runtime guard runs
+  after the handler (a net: the test is the real enforcement), and it proves a check ran, not
+  that it named the right business. So check first, before any side effect
+- The token lists at most 20 businesses (oldest membership first); the rest answer 404
 - Every permission rule has a test, including "tech A can't see tech B" and "business A can't see B"
 - The API gate reads token claims, which stay up to 1 hour after a tech is disabled (B29). So a
   use case reaches a live `platform.can()` (a definer function or RLS) before any side effect,

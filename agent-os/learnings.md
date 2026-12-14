@@ -205,6 +205,13 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
   it with `AppState` and `useIsFocused` (`features/board/hooks/use-app-active.ts`, B20)
 - 2026-12-14 [db] Day edges ("closed today") need the moment as an argument to test without a
   clock: `jobs.board_at(business, at)` is granted to no one and `jobs.board` passes `now()` (B20)
+- 2026-12-14 [db] `platform.can()` in a policy runs per row; on jobs, ledger, customers and offers
+  use `platform.my_business_ids_with(key)` as `business_id = any ((select ...)::uuid[])` (one
+  initplan per query). `alter policy ... using (...)` swaps a policy with no drop, and the old
+  suites prove the same rows (B40)
+- 2026-12-14 [api] A guard in `mountRoute` (caller marked by `assertCan`/`assertMember`) fails a
+  handler that checks no business, and a test reads every `*.routes.ts` to find the route. Any
+  new route test with a fake handler must call `assertCan`/`assertMember` or the route gets 500 (B40)
 - 2026-12-14 [mobile] `api.call` sends the token signed in at that moment, so anything sent later
   for a person (the close outbox) must check before each send that the same person is still
   signed in, or it goes out under someone else's name (`createSendRounds` `isOwner`, B28

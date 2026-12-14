@@ -4,7 +4,15 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createLogger } from "../logger";
 import { createFakeErrorReporter } from "../monitoring";
-import { type AppEnv, auth, createErrorHandler, mountRoute, requestContext } from "./index";
+import {
+  type AppEnv,
+  assertCan,
+  assertMember,
+  auth,
+  createErrorHandler,
+  mountRoute,
+  requestContext,
+} from "./index";
 import type { Caller } from "./token";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
@@ -49,10 +57,12 @@ function setup(answer: (input: unknown) => unknown = (input) => input) {
   app.onError(createErrorHandler(createFakeErrorReporter()));
   app.use("/v1/*", auth(verify));
   mountRoute(app, closeJob, ({ params, query, body, idempotencyKey, caller }) => {
+    assertCan(caller, BUSINESS, "job.close");
     ran.push({ params, query, body, idempotencyKey, userId: caller.userId });
     return answer({ id: params.jobId, amountCents: body.amountCents }) as never;
   });
-  mountRoute(app, deleteNote, () => {
+  mountRoute(app, deleteNote, ({ caller }) => {
+    assertMember(caller, BUSINESS);
     ran.push("deleted");
   });
   const call = (
