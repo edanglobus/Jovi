@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { createSessionMinter, type SessionMinter } from "./integrations/auth-session";
 import { createFakePushSender, type PushSender } from "./integrations/push";
 import { createFakeSmsProvider, type SmsProvider } from "./integrations/sms";
+import { createAnalyticsModule, mountInsightsRoutes } from "./modules/analytics";
 import { createCustomersModule, mountCustomerRoutes } from "./modules/customers";
 import { createDispatchModule, mountDispatchRoutes } from "./modules/dispatch";
 import { createIdentityModule, mountIdentityRoutes, type SmsCodeStore } from "./modules/identity";
@@ -92,6 +93,7 @@ export function createApp(deps: AppDeps) {
   mountJobRoutes(app, jobs);
   mountDispatchRoutes(app, createDispatchModule({ db, events }));
   mountLedgerRoutes(app, createLedgerModule({ db }));
+  mountInsightsRoutes(app, createAnalyticsModule({ db }));
   const messaging = createMessagingModule({
     db,
     push: deps.push ?? createFakePushSender(),

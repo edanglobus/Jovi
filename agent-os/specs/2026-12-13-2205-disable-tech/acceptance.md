@@ -36,3 +36,10 @@ vitest in `apps/api/src/modules/identity/`.
 - A disabled tech gets no offers and cannot accept (B13)
 - Removing a person and their sessions (B46); devices screen with remote sign-out (later)
 - A database 42501 from a stale token answers 500, not 403 (B58, PR #44)
+
+## Changed later
+
+- 2026-12-14 Edan (issue 52): disabling closes only that business. The database blocks it at once;
+  sessions end only when the person has no other active business, so other employers are not
+  signed out. An old token may still list the business until its refresh (up to 1 hour), but the
+  database refuses it. Built in B117

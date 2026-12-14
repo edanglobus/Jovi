@@ -17,6 +17,7 @@ api = {
   #   SENTRY_DSN          = "sentry-dsn"
   #   LIMITS_HMAC_SECRET  = "limits-hmac-secret"
   #   SUPABASE_SECRET_KEY = "supabase-secret-key"
+  #   GOOGLE_MAPS_API_KEY = "google-maps-api-key"
   # }
 }
 

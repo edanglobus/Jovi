@@ -842,6 +842,13 @@ paths:
                             type:
                               - string
                               - "null"
+                          lastJobAmountCents:
+                            anyOf:
+                              - type: integer
+                                minimum: 0
+                                maximum: 9007199254740991
+                              - type: "null"
+                            description: Cents of the last done job in this business; null when none
                         required:
                           - id
                           - businessId
@@ -849,6 +856,7 @@ paths:
                           - name
                           - pastJobCount
                           - lastAddress
+                          - lastJobAmountCents
                         additionalProperties: false
                       - type: "null"
                 required:
@@ -5118,6 +5126,191 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "413":
           description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/insights/month:
+    get:
+      operationId: getMonthInsights
+      summary:
+        "One month in numbers for one business, with the month before: every job if you see all
+        analytics, else only your own"
+      tags:
+        - analytics
+      security:
+        - bearer: []
+      x-permission: signed_in
+      parameters:
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: month
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  timeZone:
+                    type: string
+                  month:
+                    type: string
+                    pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                  scope:
+                    type: string
+                    enum:
+                      - business
+                      - own
+                  current:
+                    type: object
+                    properties:
+                      revenueCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      jobsDone:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      jobsCanceled:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      averageCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                      cancelRateBasisPoints:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                      businessProfitCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                      earningsCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                    required:
+                      - revenueCents
+                      - jobsDone
+                      - jobsCanceled
+                      - averageCents
+                      - cancelRateBasisPoints
+                      - businessProfitCents
+                      - earningsCents
+                    additionalProperties: false
+                  previous:
+                    type: object
+                    properties:
+                      revenueCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      jobsDone:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      jobsCanceled:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      averageCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                      cancelRateBasisPoints:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                      businessProfitCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                      earningsCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                    required:
+                      - revenueCents
+                      - jobsDone
+                      - jobsCanceled
+                      - averageCents
+                      - cancelRateBasisPoints
+                      - businessProfitCents
+                      - earningsCents
+                    additionalProperties: false
+                required:
+                  - timeZone
+                  - month
+                  - scope
+                  - current
+                  - previous
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            validation_failed: businessId or month is wrong
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business"
           content:
             application/json:
               schema:

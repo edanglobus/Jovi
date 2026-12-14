@@ -28,6 +28,7 @@ export default function RootLayout() {
           <Stack.Screen name="offer/[jobId]" />
           <Stack.Screen name="job/[jobId]" />
           <Stack.Screen name="close/[jobId]" />
+          <Stack.Screen name="insights" />
         </Stack.Protected>
       </Stack>
     </QueryProvider>

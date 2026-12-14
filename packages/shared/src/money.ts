@@ -13,7 +13,20 @@ export function toCents(dollars: number): Cents {
   return Math.round(dollars * 100) as Cents;
 }
 
-/** Shows cents as money for a locale, like "$12.50" or "-$5.00". */
-export function formatMoney(cents: Cents, locale = "en-US", currency = "USD"): string {
-  return new Intl.NumberFormat(locale, { style: "currency", currency }).format(cents / 100);
+/**
+ * Shows cents as money for a locale, like "$12.50" or "-$5.00".
+ * trimZeroCents drops ".00" on whole amounts ("$180"), as the design's chips do.
+ */
+export function formatMoney(
+  cents: Cents,
+  locale = "en-US",
+  currency = "USD",
+  options: { trimZeroCents?: boolean } = {},
+): string {
+  const whole = options.trimZeroCents && cents % 100 === 0;
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency,
+    ...(whole && { minimumFractionDigits: 0, maximumFractionDigits: 0 }),
+  }).format(cents / 100);
 }

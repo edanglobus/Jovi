@@ -28,6 +28,8 @@ const configSchema = z.object({
   // Supabase Auth admin key (sb_secret_...), mints the session after an SMS code (ADR 0015).
   // Not set, or not an sb_secret_ key: code login answers 503 (integrations/auth-session).
   SUPABASE_SECRET_KEY: optionalEnv(z.string()),
+  // Server only: never in a phone or web build. The key allows Places API (New) only (B82).
+  GOOGLE_MAPS_API_KEY: optionalEnv(z.string().min(1)),
 });
 
 export type Config = z.infer<typeof configSchema>;
@@ -49,4 +51,5 @@ export const configSummary = (config: Config) => ({
   docs: docsEnabled(config),
   sms: config.SMS_PROVIDER,
   push: config.PUSH_PROVIDER,
+  maps: Boolean(config.GOOGLE_MAPS_API_KEY),
 });

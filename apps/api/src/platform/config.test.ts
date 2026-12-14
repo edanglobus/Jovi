@@ -43,6 +43,19 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ ...required, DATABASE_URL: "https://example.com" })).toThrow();
   });
 
+  it("Given GOOGLE_MAPS_API_KEY, when the config loads, then it is kept; empty means not set", () => {
+    expect(
+      loadConfig({ ...required, GOOGLE_MAPS_API_KEY: "maps-key-value" }).GOOGLE_MAPS_API_KEY,
+    ).toBe("maps-key-value");
+    expect(
+      loadConfig({ ...required, GOOGLE_MAPS_API_KEY: "" }).GOOGLE_MAPS_API_KEY,
+    ).toBeUndefined();
+  });
+
+  it("Given the app config, when its names are read, then no Maps key ships in the phone or web build", () => {
+    expect(appConfigKeys.filter((name) => /MAPS|GOOGLE/.test(name))).toEqual([]);
+  });
+
   it("serves API docs only when API_DOCS is on", () => {
     expect(docsEnabled(loadConfig(required))).toBe(false);
     expect(docsEnabled(loadConfig({ ...required, NODE_ENV: "development" }))).toBe(false);
@@ -91,6 +104,7 @@ describe("APP_ENV and clear errors", () => {
       DATABASE_URL: "postgresql://jovi_api:hunter2@db:6543/postgres",
       SENTRY_DSN: "https://key@sentry.io/1",
       API_DOCS: "on",
+      GOOGLE_MAPS_API_KEY: "maps-key-value",
     });
     const summary = configSummary(config);
     expect(summary).toEqual({
@@ -100,8 +114,9 @@ describe("APP_ENV and clear errors", () => {
       docs: true,
       sms: "fake",
       push: "fake",
+      maps: true,
     });
-    expect(JSON.stringify(summary)).not.toMatch(/hunter2|supabase\.co|sentry\.io/);
+    expect(JSON.stringify(summary)).not.toMatch(/hunter2|supabase\.co|sentry\.io|maps-key-value/);
   });
 });
 

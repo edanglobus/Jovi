@@ -106,7 +106,8 @@ lines into the feature's `agent-os/specs/<folder>/acceptance.md`.
   with their token.
 - Every row of the permission matrix (`product-spec.md` 8.6) is covered by a test, including the
   denied cases.
-- Disabling a tech revokes all their sessions within one minute.
+- Disabling a tech blocks that business at once; their sessions end only if they have no other
+  active business (Edan, issue 52).
 - Every amount change, cancel and period close shows in the audit log with before and after.
 - The audit log names the changed columns of personal fields (phone, address, name) but keeps
   the marker "changed" instead of the value (ADR 0011). Amounts keep before and after.

@@ -56,7 +56,7 @@ export function pgEnv(databaseUrl) {
 /** Runs every check. Returns true when none failed (warnings pass). */
 export async function runSmoke({ env, files, sql, fetch, log }) {
   // Real values are long; a short one would blank out ordinary words.
-  const values = NAMES.map((name) => env[name]);
+  const values = [...NAMES, "GOOGLE_MAPS_API_KEY"].map((name) => env[name]);
   try {
     values.push(pgEnv(env.DATABASE_URL).PGPASSWORD);
   } catch {
@@ -153,6 +153,12 @@ export async function runSmoke({ env, files, sql, fetch, log }) {
       ? undefined
       : { state: "warn", detail: `turn on Auth Hooks > Custom access token: ${HOOK_URI}` };
   });
+  // Presence only: the key is never sent anywhere from here. Not needed by the database.
+  await check("maps key", () =>
+    env.GOOGLE_MAPS_API_KEY
+      ? undefined
+      : { state: "warn", detail: "GOOGLE_MAPS_API_KEY not set (address autocomplete, B82)" },
+  );
   return ok;
 }
 
