@@ -299,3 +299,5 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
   checks in `coalesce(..., false)` (B26)
 - 2026-12-14 [db] a preview read must not go through `for update` doors (`close_check`) -> give it
   a lock-free door (`jobs.close_peek`) with the same checks (B90)
+- 2026-12-14 [ci] A staged red test left unformatted fails `pnpm verify` at Biome -> test-writer runs
+  `biome format` on its new files before handing off (B136)

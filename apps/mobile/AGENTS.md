@@ -36,6 +36,8 @@ npx expo-doctor              # diagnose dependency and config issues
 - `ios/` and `android/` are generated. Never edit them. Configure in `app.json` or config plugins
 - Expo Go has only its bundled native modules. A new native library needs a dev build
   (`eas build --profile development`)
+- Builds: `eas.json` profiles (development, preview, production) read the EAS environment of the
+  same name; how to run them and which accounts they need: `infra/README.md` "App builds"
 - Prefer Expo modules over third-party libraries
 - Tokens are stored with `expo-secure-store`, never AsyncStorage (`features/auth/chunked-storage.ts`
   splits the session over several keys)
