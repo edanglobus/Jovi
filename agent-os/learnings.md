@@ -210,8 +210,8 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
   may be called that way. Make its limit count rows to write, not jobs, or jobs whose owners
   turned the category off fill every batch forever
 - 2026-12-14 [api] Cloud Run may throttle CPU between requests, so an in-process `setInterval` can
-  run late. Fine while the database holds the truth and a sweep is safe to repeat; a real
-  scheduler route is B93
+  run late. Fine while the database holds the truth and a sweep is safe to repeat; timer jobs
+  move to pg_cron (ADR 0018, B93)
 - 2026-12-14 [api] A rate limit by IP must read the LAST `X-Forwarded-For` entry (Cloud Run's front
   end appends the real peer); earlier entries are the caller's own and can be forged. `clientIp`
   in `platform/http` does this. The limiter (`platform/rate-limit.ts`) is per instance, so N
