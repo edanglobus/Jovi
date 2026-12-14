@@ -1,19 +1,38 @@
 ---
 
 name: autopilot
-description: Use when a scheduled run starts or someone says "autopilot". Tends open autopilot PRs, then builds up to 20 V0 backlog items end to end on pre-develop.
+description: Use when a scheduled run starts or someone says "autopilot". Runs one lane (core or web) for up to 4 hours - tends its open PRs, then builds backlog items one after another through subagents, on pre-develop.
 ---
 
 # Autopilot run
 
-One run = keep branches in sync, tend open PRs, then build **up to 20** new backlog items, one
-after the other, within the 24-open-PR cap. Runs can overlap: follow the overlap guard. Edan is not watching.
-Flow, merge rules and pace: `agent-os/decisions/0008-autopilot-pre-develop.md`.
+One run = one **lane** for up to 4 hours. It keeps branches in sync, tends open PRs, then builds
+backlog items one after another until nothing is pickable, the 24-open-item-PR cap is reached,
+the run is 4 hours old, or quota runs out. The run itself only plans, claims, merges and reports:
+each item's spec, code and fixes run in subagents, so the run's context stays small and it can
+keep going. Edan is not watching. Flow, merge rules and pace: `agent-os/decisions/0008-autopilot-pre-develop.md`.
+
+## 0. Lane and lane lock
+
+The scheduled task names the lane: `core` (backend, mobile, shared) or `web` (`apps/web`).
+No lane named: `core`. Two lanes run side by side; **one run per lane at a time** (project rule:
+never two runs on one branch).
+
+1. Run id: `openssl rand -hex 4`, once
+2. Lane issue: the open issue titled `autopilot lane: <lane>` (label `autopilot`). None: create it
+3. Take the lock like a PR claim (overlap guard below): label `autopilot-running` on the lane issue
+   plus a comment `autopilot claim <run id>`; lowest claim comment id of the last 5 minutes wins
+4. Held by a live run (heartbeat below younger than 90 minutes): do step 3 of section 1 only for
+   PRs no run has claimed, then end with a one-line summary. Stale: remove the label, take it
+5. Heartbeat: post one comment `autopilot alive <run id> <utc time>` on the lane issue and keep its
+   id. PATCH it after every phase (`issues/comments/<id>`); `item-builder` does it too. Its
+   `updated_at` is the lane's pulse
+6. At the end, even after a failure: remove the label from the lane issue
 
 ## 1. Get the state
 
 1. `git fetch origin develop pre-develop`
-2. Read `agent-os/product/backlog.md`, `agent-os/learnings.md`
+2. Read `agent-os/product/backlog.md` (both tables) and `agent-os/learnings.md`
 3. Open autopilot PRs:
    `gh api "repos/edanglobus/jovi/pulls?state=open&per_page=100" --jq '.[]|select(any(.labels[];.name=="autopilot"))|[.number,.head.ref,.base.ref,.title]|@tsv'`
 4. Open issues labeled `needs-edan` (questions still waiting)
@@ -40,8 +59,7 @@ a PR without `autopilot` is his, and `edan-working` marks anything he is working
 All runs commit as the same account, so ownership is a label, not a guess:
 
 - **Own a PR before you touch it.** A PR with label `autopilot-running` belongs to another run:
-  don't push to it, merge it or edit it. To take a free PR: pick a random run id once per run
-  (`openssl rand -hex 4`), add the label
+  don't push to it, merge it or edit it. To take a free PR: add the label
   (`gh api -X POST repos/edanglobus/jovi/issues/<n>/labels -f "labels[]=autopilot-running"`) and
   post a comment `autopilot claim <run id>`. Then list the PR's `autopilot claim` comments
   from the last 5 minutes: the one with the lowest comment id wins. If it is not yours, that run won: leave the PR
@@ -49,23 +67,20 @@ All runs commit as the same account, so ownership is a label, not a guess:
   Remove the label when you are done with it
   (`gh api -X DELETE repos/edanglobus/jovi/issues/<n>/labels/autopilot-running`), and always
   before your run ends, even after a failure
-- **Stale claim**: a label older than 5 hours (label event time in
-  `issues/<n>/events`) is from a run that died. You may remove it and take the PR
+- **Stale claim**: the claiming run's lane heartbeat is older than 90 minutes, or the label is
+  older than 5 hours (label event time in `issues/<n>/events`). You may remove it and take the PR
 - **Claim an item**: right before opening its draft PR, list open PRs and `edan-working` issues;
   skip the item if one names its ID. Open the draft PR with `autopilot` and `autopilot-running`, then list again: if an open
   PR with a lower number names the same ID, close yours and pick another item
 - **New backlog rows**: take the number when you add the row, as the highest `B` number on
   `origin/pre-develop` and in every open PR's `backlog.md`, plus one. Read open PRs' rows with
   `gh api repos/edanglobus/jovi/pulls/<n>/files --jq '.[]|select(.filename=="agent-os/product/backlog.md")|.patch'`.
-  The backlog has two tables: read both when picking items, and add new rows only at the bottom
-  of the second one, "Continued (B95 and up)" (three-digit ids would re-pad the first table).
-  Add new rows in their own small `docs(agents)` PR, labeled `autopilot`, and merge it right away, so the number is
-  taken before anyone builds on it. If two runs took the same number, the second rows PR
-  conflicts or shows a duplicate on `pre-develop`: renumber it there, before anything uses it
-- The sync PR and the promotion PR follow the same label rule
+  Add new rows only at the bottom of the second table, "Continued (B95 and up)", in a
+  bookkeeping PR (step 4.8). If two runs took the same number, renumber the later one on `pre-develop`
+- The sync PR, the promotion PR and the lane issue follow the same label rule
 - Every PR autopilot opens carries `autopilot`: without it, the next run takes it for Edan's
 
-## 2. Keep branches in sync
+## 2. Keep branches in sync (lane `core` only)
 
 - `develop` has file changes `pre-develop` lacks (`git diff --quiet origin/pre-develop...origin/develop`
   fails): merge `origin/develop` into a `chore/sync-develop-<date>` branch cut from `pre-develop`,
@@ -80,65 +95,75 @@ All runs commit as the same account, so ownership is a label, not a guess:
 
 ## 3. Tend open item PRs (oldest first, base `pre-develop`, never one with `edan-working`)
 
-1. CI red, or a `blocker:` from the AI review or Edan: check out its branch, fix with new commits,
-   push. No force push. After fixing AI review blockers, add the `ai-review` label once: pushes
-   don't re-run the review. Answer nits in the thread, don't push for them
+Your lane's PRs first (lane `web`: PRs whose `Touches:` are in `apps/web`), then any free one.
+Claim each before you touch it. Do this before every new item, not only at the start.
+
+1. CI red, or a `blocker:` from the AI review or Edan: hand it to `item-builder` (phase `fix`).
+   After fixing AI review blockers, add the `ai-review` label once: pushes don't re-run the
+   review. Answer nits in the thread, don't push for them
 2. "The AI review has run" means a `claude[bot]` summary comment newer than the head commit. A
    green `review` check with no comment was skipped: its annotation says the workflow file
    differs from the default branch (`main`). Then merge nothing that needs review, open or update
    one `needs-edan` issue asking Edan to promote `pre-develop` to `develop` and `main`, and keep
    building
-3. When CI is green and the AI review has run, run on its branch: `code-reviewer`,
-   `security-reviewer` (money, auth, RLS, permissions, secrets), `db-reviewer` (SQL changed) and
-   `spec-verifier`. Fix every
-   `blocker:`, push, wait for CI again (next run if it is still running). Each `gap:` becomes a
-   new backlog row at the bottom (in the same PR) or a `needs-edan` issue if it is a product call
-4. All green, no blockers, "Matches spec: yes": set its backlog row to `done` in the PR, then
-   squash merge: `gh api -X PUT repos/edanglobus/jovi/pulls/<n>/merge -f merge_method=squash`.
+3. Reviewers (step 4.6) not yet run on the head, or found blockers since: run them, then
+   `item-builder` (phase `fix`) for blockers. Wait for CI again (next loop if still running).
+   Each `gap:` becomes a new backlog row (step 4.8) or a `needs-edan` issue if it is a product call
+4. All green, no blockers, "Matches spec: yes": squash merge:
+   `gh api -X PUT repos/edanglobus/jovi/pulls/<n>/merge -f merge_method=squash`, then note the
+   row and the PR's `## Learnings` for the bookkeeping PR (step 4.8).
    Sync PRs from step 2 are the exception: `merge_method=merge`
 
-## 4. Pick and build the next item
+## 4. Build items, one after another
 
-- 24 or more item PRs still open: stop (step 6)
-- **UI built for change** (Edan, 2026-12-13): he fine-tunes the UI as it grows, so every UI
-  item must make later changes cheap in the app, API and DB. Screens are thin: logic in hooks and
-  the API, text through `t()`, values from tokens and `@jovi/shared` constants, small reusable
-  `@jovi/ui` components, the API client typed from the contract, flags and limits in config,
-  additive migrations. Build from the approved designs in `design/` (`design-sync` skill). While an open PR
-  changes `design/`, start no UI item: build backend items until it merges. A screen with no
-  approved design in `design/`: never invent it; set the row `blocked`, "Design missing (Edan)",
-  and move on. Screens use `t()` and shared constants (`standards/global/constants-and-text.md`),
-  so B54 is `done` before any screen ships
-- Take the first `ready` row whose `Needs` are all `done`, that has no open PR (search PR
-  titles for its ID) and that is not on Edan's list (step 1.5). Nothing to pick: stop
-- **No overlap with open item PRs**: skip a row that would change the same module, migration
-  folder, screen folder or shared file (`backlog.md` rows aside) as an open item PR. Compare
-  with `gh api repos/edanglobus/jovi/pulls/<n>/files`. Two items in one module wait for each other
-- Build up to 20 items per run, one after another (Edan, 2026-12-14: up to 20 per hourly
-  run, was 10, before that 3 to 4). 20 is a ceiling, not a target: every rule applies to
-  each one, no rush. Start no new item once the run is 4 hours old, so its claims never reach the 5-hour stale
-  limit. After an item's PR is ready for review, merge the ones step 3 allows (green CI, a real
-  AI review that says ready, no reviewer blockers; nothing else) and pick the next: check the
-  24-PR cap and the overlap rule again, and start from a fresh branch off `origin/pre-develop`.
-  Don't start one if the run has used most of its context or quota; end with the summary
-  instead. An item you can't finish properly stays a draft PR with a note on what remains
-- Branch from `origin/pre-develop` (your session branch is fine, it is a `claude/` branch)
-- Open a **draft** PR into `pre-develop` right away, title `feat(<scope>): <slice> [b07]`
-  (lower case: commitlint checks PR titles; scope from the commitlint `scope-enum`), label
-  `autopilot`, row set to `in progress`, so the next run skips it. Put the planned
-  `Spec: agent-os/specs/<folder>` line in the draft body from the start: CI reads the body from
-  the push event, so a body fixed later stays red until the next push
-- Run `spec-first`. Approval rule for autopilot: if every acceptance line traces to
-  `reference/v0-acceptance.md` or `reference/product-spec.md`, write
-  `Spec approved by: Edan (V0 acceptance, derived by autopilot) on <date>`. A line that needs a
-  new product decision goes into a `needs-edan` issue and "Out of scope"; build the rest
-- Item adds or changes an API route: the contract comes first (`standards/api/http-contract.md`):
-  `defineRoute` in `packages/shared/src/contract/`, `pnpm contract`, commit `apps/api/openapi.yaml`,
-  and list the routes (method, path, access, errors) in the spec's `shape.md` before any test
-- Run `implement-spec`, but base everything on `pre-develop`, not `develop`. Then run
-  `spec-verifier` too and fix what it finds
-- Mark the PR ready (`pulls/<n>/ccr/ready_for_review`), fill the PR template, assign
-  `edanglobus`. It merges in a later run through step 3, after the AI review has run
+Loop until a stop rule hits. Stop rules: 24 or more item PRs open; nothing pickable; the run is 4
+hours old (claims stay under the 5-hour stale limit); or the run's context or quota is nearly
+used. An item you can't finish properly stays a draft PR with a note on what remains.
+
+1. **Pick.** Lane `core`: rows of the first table. Lane `web`: rows with Feature `Web`; none
+   pickable, then first-table rows that only touch `apps/mobile` or `packages/ui`. Take the first
+   `ready` row whose `Needs` are all `done`, with no open PR naming its ID, not on Edan's list
+2. **Touches.** Before claiming, write the item's planned `Touches:` list: module, feature and
+   screen folders (`apps/api/src/modules/jobs`, `apps/mobile/src/features/board`, `apps/web/...`)
+   and DB tables it changes. Skip the row if any open PR (other lane, other run, Edan) has an
+   overlapping folder or table, in its `Touches:` line or its changed files
+   (`gh api repos/edanglobus/jovi/pulls/<n>/files`). **Hot shared files never count as
+   overlap**: `backlog.md`, `learnings.md`, `apps/api/openapi.yaml`, contract `routes.ts`,
+   `packages/shared/src/index.ts`, `business_isolation.sql`, `standards/index.yml`. Each change
+   there is a few added lines, and a conflict is fixed by keeping both sides (`pnpm contract`
+   for `openapi.yaml`). New migration files never overlap; the same table does
+3. **Claim.** Fresh branch `claude/<slice>-<run id>` from `origin/pre-develop`. Open a **draft**
+   PR into `pre-develop`, title `feat(<scope>): <slice> [b07]` (lower case; scope from
+   commitlint `scope-enum`), labels `autopilot` and `autopilot-running`, body with
+   `Spec: agent-os/specs/<folder>`, `Touches: ...` and `Lane: <lane>` from the start (CI reads the
+   body from the push event). Do not edit `backlog.md` in item PRs
+4. **Spec.** `item-builder`, phase `spec`. Approval rule: if every acceptance line traces to
+   `reference/v0-acceptance.md` or `reference/product-spec.md`, write
+   `Spec approved by: Edan (V0 acceptance, derived by autopilot) on <date>`. A line that needs a
+   new product decision goes into a `needs-edan` issue and "Out of scope"; build the rest
+5. **Red, green.** `test-writer` writes the failing tests and pushes; then `item-builder`, phase
+   `build`
+6. **Review.** In parallel: `code-reviewer`, `spec-verifier`, `security-reviewer` (money, auth,
+   RLS, permissions, secrets), `db-reviewer` (SQL changed). Blockers: `item-builder` phase `fix`,
+   then run the reviewers again (re-runs find more). Ask every subagent for a 10-line answer
+7. **Ready.** Mark ready (`pulls/<n>/ccr/ready_for_review`), fill the PR template, assign
+   `edanglobus`, remove your `autopilot-running` label. It merges in a later loop through step 3
+8. **Bookkeeping PR.** After merges, or new rows, or learnings: one small `docs(agents)` PR from
+   a fresh branch off `origin/pre-develop`, label `autopilot`: merged rows set `done`, new rows at
+   the bottom, PR `## Learnings` lines added to `learnings.md`. Merge it right away. Conflict:
+   cut the branch again from the new `pre-develop`, don't hand-merge
+9. PATCH the heartbeat, then go to step 3 and loop
+
+Edan's model rule: `item-builder` (Opus) is the only writer of production code; tests, reviews
+and docs use the cheaper models set in each agent file.
+
+**UI built for change** (Edan, 2026-12-13): he fine-tunes the UI as it grows, so every UI item
+must make later changes cheap in the app, API and DB. Screens are thin: logic in hooks and the
+API, text through `t()`, values from tokens and `@jovi/shared` constants, small reusable `@jovi/ui`
+components, the API client typed from the contract, flags and limits in config, additive
+migrations. Build from the approved designs in `design/` (`design-sync` skill). While an open PR
+changes `design/`, start no UI item. A screen with no approved design in `design/`: never invent
+it; set the row `blocked`, "Design missing (Edan)" (bookkeeping PR), and move on.
 
 ## 5. Never
 
@@ -146,11 +171,14 @@ All runs commit as the same account, so ownership is a label, not a guess:
 - Change repo settings, secrets, infra apply, hosted databases, or sign up for paid services
 - Skip, disable or weaken a test, hook, lint rule or boundary to get green
 - Build behavior the specs do not ask for, or reorder or edit other backlog rows
-- Start a 21st new item in the same run, or touch a PR another run has labeled
+- Start an item after the run is 4 hours old, run two runs in one lane, or touch a PR another
+  run has labeled
+- Use a git worktree (pushing from one corrupts the repo) or run two subagents on one checkout
 - Touch Edan's work: a PR without `autopilot`, or anything labeled `edan-working`
 
 ## 6. Finish
 
-Remove `autopilot-running` from every PR you labeled. End with a short summary (it is the run's notification): PRs opened, fixed and merged, the
-promotion PR link, items now blocked, and each new `needs-edan` issue link. If credentials or a
+Remove `autopilot-running` from every PR you labeled and from the lane issue. End with a short
+summary (it is the run's notification): lane, PRs opened, fixed and merged, the promotion PR link,
+items now blocked, each new `needs-edan` issue link, and why the run stopped. If credentials or a
 decision block every `ready` item, say that in the first line.

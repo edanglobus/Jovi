@@ -61,3 +61,20 @@ work apart by label: a PR without `autopilot` is his, and the label `edan-workin
 issue) marks an item he is working on. Autopilot skips any backlog ID named in those, never
 touches those PRs or issues, and treats the files they change as taken. Edan takes an item by
 opening a PR or issue that names its ID and adding `edan-working`.
+
+## Update 2026-12-14 (lanes)
+
+Edan's 5-hour usage window was only 22% used: runs stopped after 1 item, because the run's own
+context filled up and because nearly every row "overlapped" open PRs through shared files
+(`openapi.yaml`, contract `routes.ts`, `backlog.md`, `learnings.md`). Now:
+
+- Two lanes, `core` and `web`, each its own hourly scheduled task. A lane issue
+  (`autopilot lane: <lane>`) holds a lock with a heartbeat comment, so one run per lane at a time;
+  a lock without a heartbeat for 90 minutes is stale
+- A run keeps building until nothing is pickable, the 24-PR cap, its 4-hour limit, or quota.
+  Each item's spec, code and fixes run in the `item-builder` subagent (Opus); tests and reviews
+  stay on the cheaper agents. The run only claims, reviews, merges and reports
+- Overlap is judged on planned `Touches:` (folders and tables) in each PR body. Hot shared files
+  don't count: their conflicts are resolved by keeping both sides or regenerating
+- Item PRs no longer edit `backlog.md` or `learnings.md`. A small bookkeeping PR, merged right
+  away, sets rows `done`, adds new rows and moves PR `## Learnings` into `learnings.md`
