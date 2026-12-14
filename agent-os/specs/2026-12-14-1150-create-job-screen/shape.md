@@ -49,6 +49,15 @@ typed and comes back after the app is closed. Design: `design/mobile/owner-compa
 - **Offline**: a failed request (`service_unavailable`) keeps the draft and shows "No connection.
   Your draft is saved." Real offline queueing is B28
 
+- **Job types are not paged**: a business's job types are a short catalogue (a pack has about
+  10), so `listJobTypes` answers them all, capped at `MAX_JOB_TYPES` (200), like `listBalances`
+- **Close** is a small tinted "Close" button, and job type tiles show names only: the app has no
+  icon set yet (`IconButton` draws only chevron-back). Icons come with the icon set
+- **Chips, tiles and cards stay in `features/new-job/components`**: only this screen uses them.
+  They move to `@jovi/ui` (with stories and baselines) when a second screen needs them (reuse rule)
+- **Device storage** for other features is `deviceStorage` from the auth door (chunked
+  secure-store on phones, browser storage on the owner web build, like the session)
+
 ## Out of scope
 
 - Who gets it (Send to all, Pick techs, Assign directly, I'll take it): B79

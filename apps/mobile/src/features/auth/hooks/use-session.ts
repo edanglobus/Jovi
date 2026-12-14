@@ -1,5 +1,7 @@
-import { useEffect, useSyncExternalStore } from "react";
+import type { BusinessActions } from "@jovi/shared";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { sessionStore } from "../app-auth";
+import { businessesFromToken } from "../claims";
 import { screenFor } from "../session";
 
 let started = false;
@@ -16,3 +18,16 @@ export function useShellScreen() {
 }
 
 export const signOut = () => sessionStore.signOut();
+
+/** Who is signed in and their businesses (from the token, display only). Null when signed out. */
+export function useSignedIn(): { userId: string; businesses: BusinessActions } | null {
+  const state = useSyncExternalStore(sessionStore.subscribe, sessionStore.state);
+  const session = state.status === "signed_in" ? state.session : null;
+  return useMemo(
+    () =>
+      session
+        ? { userId: session.userId, businesses: businessesFromToken(session.accessToken) }
+        : null,
+    [session],
+  );
+}

@@ -1,7 +1,8 @@
 // Door of the auth feature: sign-in screens, the session, and the API client (it carries the
 // session's token and signs out on 401, so it lives with the session).
 export { api, sessionStore } from "./app-auth";
-export { signOut, useShellScreen } from "./hooks/use-session";
+export { type DeviceStorage, deviceStorage } from "./device-storage";
+export { signOut, useShellScreen, useSignedIn } from "./hooks/use-session";
 export { PhoneNumberScreen } from "./screens/PhoneNumberScreen";
 export { SmsCodeScreen } from "./screens/SmsCodeScreen";
 export { WelcomeScreen } from "./screens/WelcomeScreen";

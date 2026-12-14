@@ -1,0 +1,158 @@
+// The New job form as plain data, so the rules the screen shows are tested without React (F1).
+// The API checks everything again; this only keeps a half-filled job from being sent.
+import {
+  type Customer,
+  type createJob,
+  type FieldProblem,
+  type JobType,
+  type LeadSource,
+  leadSources,
+  toCents,
+  toE164,
+} from "@jovi/shared";
+import { z } from "zod";
+
+/** What the owner typed, as typed. Saved on the device until the job is created. */
+export const draftSchema = z.object({
+  /** Made once per draft, so a retry or "Create anyway" never makes a second job. */
+  id: z.uuid(),
+  phone: z.string(),
+  customerName: z.string(),
+  street: z.string(),
+  aptNote: z.string(),
+  jobTypeId: z.uuid().nullable(),
+  /** Text and number fields as typed; yes/no fields as booleans. */
+  customFields: z.record(z.string(), z.union([z.string(), z.boolean()])),
+  urgent: z.boolean(),
+  /** Dollars as typed, like "150" or "$150.50". */
+  price: z.string(),
+  leadSource: z.enum(leadSources).nullable(),
+  notes: z.string(),
+});
+
+export type NewJobDraft = z.infer<typeof draftSchema>;
+
+/** Field path (as in the request body) to a problem: a text key of ours or the API's message. */
+export type FieldErrors = Record<string, string>;
+
+/** Our own problems, shown with t(`newJob.problem.<key>`). */
+export type FormProblem = "required" | "phoneInvalid" | "priceInvalid";
+
+export const emptyDraft = (id: string): NewJobDraft => ({
+  id,
+  phone: "",
+  customerName: "",
+  street: "",
+  aptNote: "",
+  jobTypeId: null,
+  customFields: {},
+  urgent: false,
+  price: "",
+  leadSource: null,
+  notes: "",
+});
+
+const blank = (value: string | boolean | undefined) =>
+  value === undefined || (typeof value === "string" && value.trim() === "");
+
+/** True when nothing was typed: no draft to keep. */
+export function isBlankDraft(draft: NewJobDraft): boolean {
+  const { id: _id, ...rest } = draft;
+  return (
+    JSON.stringify(rest) === JSON.stringify((({ id: _, ...empty }) => empty)(emptyDraft(draft.id)))
+  );
+}
+
+/** The E.164 number to look up, once the phone is a full US number; else null. */
+export function lookupPhone(phone: string): string | null {
+  const parsed = toE164(phone);
+  return parsed.ok ? parsed.value : null;
+}
+
+/** "$1,250.50" -> 125050 cents; blank -> null; not money -> undefined. */
+function priceCents(price: string): number | null | undefined {
+  const compact = price.replace(/[$,\s]/g, "");
+  if (compact === "") return null;
+  if (!/^\d+(\.\d{1,2})?$/.test(compact)) return undefined;
+  return toCents(Number(compact));
+}
+
+/** What blocks sending, by field path. Empty: the form may be sent. */
+export function formProblems(
+  draft: NewJobDraft,
+  jobType: JobType | undefined,
+): Record<string, FormProblem> {
+  const problems: Record<string, FormProblem> = {};
+  if (blank(draft.phone)) problems.phone = "required";
+  else if (lookupPhone(draft.phone) === null) problems.phone = "phoneInvalid";
+  if (blank(draft.street)) problems.address = "required";
+  if (draft.jobTypeId === null) problems.jobTypeId = "required";
+  for (const field of jobType?.fields ?? []) {
+    if (field.required && blank(draft.customFields[field.key])) {
+      problems[`customFields.${field.key}`] = "required";
+    }
+  }
+  if (priceCents(draft.price) === undefined) problems.quotedPriceCents = "priceInvalid";
+  return problems;
+}
+
+/** Fills name and address from a known customer, only where nothing was typed. */
+export function fillFromCustomer(draft: NewJobDraft, customer: Customer): NewJobDraft {
+  return {
+    ...draft,
+    customerName: blank(draft.customerName) ? (customer.name ?? "") : draft.customerName,
+    street: blank(draft.street) ? (customer.lastAddress ?? "") : draft.street,
+  };
+}
+
+/** Only this job type's fields, blanks left out, numbers as numbers. */
+function customFieldValues(draft: NewJobDraft, jobType: JobType) {
+  const values: Record<string, string | number | boolean> = {};
+  for (const field of jobType.fields) {
+    const value = draft.customFields[field.key];
+    if (value === undefined || blank(value)) continue;
+    values[field.key] =
+      field.type === "number" && typeof value === "string" ? Number(value.trim()) : value;
+  }
+  return values;
+}
+
+const optional = (value: string) => (blank(value) ? undefined : value.trim());
+
+/** The Create job body. Call after formProblems is empty. */
+export function toCreateBody(
+  draft: NewJobDraft,
+  options: { businessId: string; jobType: JobType; allowOpenJob?: boolean },
+): z.input<typeof createJob.body> {
+  const apt = optional(draft.aptNote);
+  const street = draft.street.trim();
+  const cents = priceCents(draft.price);
+  const body: z.input<typeof createJob.body> = {
+    id: draft.id,
+    businessId: options.businessId,
+    phone: draft.phone,
+    customerName: optional(draft.customerName),
+    // The API has one address field; the apt or gate note goes after the street.
+    address: apt ? `${street} · ${apt}` : street,
+    jobTypeId: options.jobType.id,
+    urgent: draft.urgent,
+    quotedPriceCents: cents ?? undefined,
+    leadSource: draft.leadSource ?? undefined,
+    notes: optional(draft.notes),
+    customFields: customFieldValues(draft, options.jobType),
+    allowOpenJob: options.allowOpenJob ?? false,
+  };
+  // Leave out what was not typed, so the body is what the owner gave.
+  return Object.fromEntries(
+    Object.entries(body).filter(([, value]) => value !== undefined),
+  ) as typeof body;
+}
+
+/** The API's 400 details, one message per field path (the first one wins). */
+export function fieldErrorsFrom(details: readonly FieldProblem[] | undefined): FieldErrors {
+  const errors: FieldErrors = {};
+  for (const problem of details ?? []) errors[problem.path] ??= problem.message;
+  return errors;
+}
+
+export type { LeadSource };

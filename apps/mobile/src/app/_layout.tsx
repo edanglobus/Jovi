@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 // purpose outside the ErrorBoundary: don't wrap it to "recover" from a wrong build.
 import "../config";
 import { useShellScreen } from "../features/auth";
+import { QueryProvider } from "../features/shell";
 import { t } from "../i18n";
 
 // Signed out: only the sign-in screens exist. Signed in: only the tabs. A guard that turns off
@@ -14,7 +15,7 @@ export default function RootLayout() {
   const screen = useShellScreen();
   if (screen === "loading") return <View style={styles.loading} />;
   return (
-    <>
+    <QueryProvider>
       <StatusBar style="dark" />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
@@ -23,9 +24,10 @@ export default function RootLayout() {
         </Stack.Protected>
         <Stack.Protected guard={screen === "tabs"}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="new-job" options={{ presentation: "modal" }} />
         </Stack.Protected>
       </Stack>
-    </>
+    </QueryProvider>
   );
 }
 

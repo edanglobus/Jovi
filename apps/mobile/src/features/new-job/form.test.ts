@@ -1,0 +1,176 @@
+// Spec: agent-os/specs/2026-12-14-1150-create-job-screen (F1 lines)
+import type { Customer, JobType } from "@jovi/shared";
+import { describe, expect, it } from "vitest";
+import {
+  emptyDraft,
+  fieldErrorsFrom,
+  fillFromCustomer,
+  formProblems,
+  isBlankDraft,
+  lookupPhone,
+  toCreateBody,
+} from "./form";
+
+const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+const CAR = "0193b6a0-7c00-7000-8000-0000000000e1";
+
+const carLockout: JobType = {
+  id: CAR,
+  key: "car_lockout",
+  name: "Car lockout",
+  icon: "car",
+  durationMinutes: 30,
+  priceMinCents: null,
+  priceMaxCents: null,
+  fields: [
+    { key: "vehicle_make", label: "Vehicle make", type: "text", required: true },
+    { key: "vehicle_year", label: "Vehicle year", type: "number", required: false },
+    { key: "push_start", label: "Push start", type: "boolean", required: false },
+  ],
+};
+
+const filled = {
+  ...emptyDraft(JOB),
+  phone: "(555) 123-4567",
+  street: "1 Main St",
+  jobTypeId: CAR,
+  customFields: { vehicle_make: "Honda" },
+};
+
+describe("formProblems", () => {
+  it("Given phone, address and job type are empty, when the owner taps Create job, then each is marked Required", () => {
+    expect(formProblems(emptyDraft(JOB), undefined)).toEqual({
+      phone: "required",
+      address: "required",
+      jobTypeId: "required",
+    });
+  });
+
+  it("Given a job type with a required custom field left empty, when checked, then that field is marked Required", () => {
+    const draft = { ...filled, customFields: { vehicle_make: "  " } };
+    expect(formProblems(draft, carLockout)).toEqual({ "customFields.vehicle_make": "required" });
+  });
+
+  it("Given a filled form, when checked, then there are no problems", () => {
+    expect(formProblems(filled, carLockout)).toEqual({});
+  });
+
+  it("Given a phone that is not a US number or a price that is not money, when checked, then each is marked", () => {
+    const draft = { ...filled, phone: "12", price: "abc" };
+    expect(formProblems(draft, carLockout)).toEqual({
+      phone: "phoneInvalid",
+      quotedPriceCents: "priceInvalid",
+    });
+  });
+});
+
+describe("lookupPhone", () => {
+  it('Given "(555) 123-4567" or "5551234567", when looked up, then both are the same E.164 number', () => {
+    expect(lookupPhone("(555) 123-4567")).toBe("+15551234567");
+    expect(lookupPhone("5551234567")).toBe("+15551234567");
+  });
+
+  it("Given a part of a number, when looked up, then there is nothing to look up yet", () => {
+    expect(lookupPhone("555123")).toBeNull();
+    expect(lookupPhone("")).toBeNull();
+  });
+});
+
+describe("fillFromCustomer", () => {
+  const carla: Customer = {
+    id: "0193b6a0-7c00-7000-8000-0000000000f1",
+    businessId: BUSINESS,
+    phone: "+15551234567",
+    name: "Carla",
+    pastJobCount: 3,
+    lastAddress: "9 Oak Ave",
+  };
+
+  it("Given a known customer, when the phone is typed, then empty name and address fill in", () => {
+    const draft = fillFromCustomer({ ...emptyDraft(JOB), phone: "5551234567" }, carla);
+    expect([draft.customerName, draft.street]).toEqual(["Carla", "9 Oak Ave"]);
+  });
+
+  it("Given name and address were already typed, when the customer is found, then they are kept", () => {
+    const draft = fillFromCustomer({ ...filled, customerName: "Carl" }, carla);
+    expect([draft.customerName, draft.street]).toEqual(["Carl", "1 Main St"]);
+  });
+});
+
+describe("toCreateBody", () => {
+  it("Given a full draft, when it is sent, then the body has the job id, business, E.164-ready phone, joined address, cents and typed custom fields", () => {
+    const draft = {
+      ...filled,
+      customerName: " Carla ",
+      aptNote: "Gate 42",
+      urgent: true,
+      price: "$150.50",
+      leadSource: "google" as const,
+      notes: "Blows warm air",
+      customFields: { vehicle_make: "Honda", vehicle_year: "2019", push_start: true },
+    };
+    expect(toCreateBody(draft, { businessId: BUSINESS, jobType: carLockout })).toEqual({
+      id: JOB,
+      businessId: BUSINESS,
+      phone: "(555) 123-4567",
+      customerName: "Carla",
+      address: "1 Main St · Gate 42",
+      jobTypeId: CAR,
+      urgent: true,
+      quotedPriceCents: 15050,
+      leadSource: "google",
+      notes: "Blows warm air",
+      customFields: { vehicle_make: "Honda", vehicle_year: 2019, push_start: true },
+      allowOpenJob: false,
+    });
+  });
+
+  it("Given empty optional fields, when it is sent, then they are left out", () => {
+    const body = toCreateBody(
+      { ...filled, customFields: { vehicle_make: "Honda", vehicle_year: " " } },
+      { businessId: BUSINESS, jobType: carLockout, allowOpenJob: true },
+    );
+    expect(body).toEqual({
+      id: JOB,
+      businessId: BUSINESS,
+      phone: "(555) 123-4567",
+      address: "1 Main St",
+      jobTypeId: CAR,
+      urgent: false,
+      customFields: { vehicle_make: "Honda" },
+      allowOpenJob: true,
+    });
+  });
+
+  it("Given custom fields of another job type in the draft, when it is sent, then only this type's fields go", () => {
+    const draft = { ...filled, customFields: { vehicle_make: "Honda", lock_count: "3" } };
+    expect(toCreateBody(draft, { businessId: BUSINESS, jobType: carLockout }).customFields).toEqual(
+      { vehicle_make: "Honda" },
+    );
+  });
+});
+
+describe("fieldErrorsFrom", () => {
+  it("Given the API refuses fields, when the answer comes back, then each message goes under its field", () => {
+    expect(
+      fieldErrorsFrom([
+        { path: "address", message: "Too long" },
+        { path: "customFields.vehicle_make", message: "Must be text" },
+        { path: "address", message: "Second message is ignored" },
+      ]),
+    ).toEqual({ address: "Too long", "customFields.vehicle_make": "Must be text" });
+  });
+
+  it("Given no details, when read, then there are no field errors", () => {
+    expect(fieldErrorsFrom(undefined)).toEqual({});
+  });
+});
+
+describe("isBlankDraft", () => {
+  it("Given nothing typed, when checked, then the draft is blank; anything typed makes it not blank", () => {
+    expect(isBlankDraft(emptyDraft(JOB))).toBe(true);
+    expect(isBlankDraft({ ...emptyDraft(JOB), notes: "x" })).toBe(false);
+    expect(isBlankDraft({ ...emptyDraft(JOB), urgent: true })).toBe(false);
+  });
+});
