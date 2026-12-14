@@ -1,6 +1,5 @@
 // Analytics routes and shapes: one month in numbers (F9).
 // Spec: agent-os/specs/2026-12-14-2035-monthly-insights
-// Joins apiRoutes (routes.ts) with its handler in the build step; the drift test needs both.
 import { z } from "zod";
 import { defineRoute } from "./route";
 
