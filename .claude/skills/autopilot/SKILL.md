@@ -19,9 +19,10 @@ Flow, merge rules and pace: `agent-os/decisions/0008-autopilot-pre-develop.md`.
 4. Open issues labeled `needs-edan` (questions still waiting)
 5. **Edan's items** (hands off, see below): every open PR without the `autopilot` label, and
    every open PR or issue with the label `edan-working`:
-   `gh api "repos/edanglobus/jovi/pulls?state=open&per_page=100" --jq '.[]|select(all(.labels[];.name!="autopilot") or any(.labels[];.name=="edan-working"))|[.number,.title,.body]|@tsv'`
-   `gh api "repos/edanglobus/jovi/issues?state=open&labels=edan-working&per_page=100" --jq '.[]|[.number,.title,.body]|@tsv'`
-   Collect every backlog ID (`B07`, `b07`) in their titles and bodies. That list is Edan's
+   `gh api "repos/edanglobus/jovi/pulls?state=open&per_page=100" --jq '.[]|select(all(.labels[];.name!="autopilot") or any(.labels[];.name=="edan-working"))|[.number,.title]|@tsv'`
+   `gh api "repos/edanglobus/jovi/issues?state=open&labels=edan-working&per_page=100" --jq '.[]|[.number,.title]|@tsv'`
+   Every backlog ID (`B07`, `b07`) in those titles is on **Edan's list**: skip it this run.
+   Titles only, so a passing mention in a body ("needs B54") blocks nothing
 
 ## Hands off Edan's work
 
@@ -56,10 +57,11 @@ All runs commit as the same account, so ownership is a label, not a guess:
 - **New backlog rows**: take the number when you add the row, as the highest `B` number on
   `origin/pre-develop` and in every open PR's `backlog.md`, plus one. Read open PRs' rows with
   `gh api repos/edanglobus/jovi/pulls/<n>/files --jq '.[]|select(.filename=="agent-os/product/backlog.md")|.patch'`.
-  Add new rows in their own small `docs(agents)` PR and merge it right away, so the number is
+  Add new rows in their own small `docs(agents)` PR, labeled `autopilot`, and merge it right away, so the number is
   taken before anyone builds on it. If two runs took the same number, the second rows PR
   conflicts or shows a duplicate on `pre-develop`: renumber it there, before anything uses it
 - The sync PR and the promotion PR follow the same label rule
+- Every PR autopilot opens carries `autopilot`: without it, the next run takes it for Edan's
 
 ## 2. Keep branches in sync
 
