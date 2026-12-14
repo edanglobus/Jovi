@@ -119,7 +119,12 @@
       }
     },
     {
-      "includes": ["apps/api/src/platform/config.ts", "apps/mobile/src/config.ts"],
+      "includes": [
+        "apps/api/src/platform/config.ts",
+        "apps/mobile/src/config.ts",
+        "apps/api/src/platform/testing/**",
+        "apps/api/vitest.db.config.ts"
+      ],
       "linter": {
         "rules": {
           "style": {

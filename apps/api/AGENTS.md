@@ -22,5 +22,6 @@ Hono on Node 22. One Docker image on Cloud Run. Read `agent-os/product/architect
 - Standards: `@agent-os/standards/global/logging.md`, `@agent-os/standards/global/errors.md`
 - Standards: `@agent-os/standards/api/modules.md`, `events.md`, `integrations.md`, `http-contract.md`
 
-Test: `pnpm --filter @jovi/api test`. Run locally: `pnpm --filter @jovi/api dev`.
+Test: `pnpm --filter @jovi/api test`. Against a real Postgres: `TEST_DATABASE_URL=postgres:///postgres?host=/var/run/postgresql pnpm test:db`
+(`*.db.test.ts`, helper `src/platform/testing`, test code only). Run locally: `pnpm --filter @jovi/api dev`.
 Docker: `docker build -f apps/api/Dockerfile .` from the repo root.
