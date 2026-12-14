@@ -33,5 +33,6 @@ to 6 item PRs open when they don't touch the same module or files. An overlap gu
 `autopilot` skill keeps two runs from working on the same PR or taking the same backlog number.
 
 Later the same day Edan asked for 3 to 4 items per run at a steady pace instead of 2, and no
-rush before a usage reset. Runs now start every 2 hours, and a claim label counts as stale
+rush before a usage reset. Runs now start three times per 5-hour usage window (about every
+1.5 hours), each building 3 to 4 items within the 6-open-PR cap, and a claim label counts as stale
 after 5 hours, since a run with 4 items can take that long.
