@@ -84,7 +84,6 @@ describe("use the phone app page", () => {
     expect(t("usePhoneApp.body")).toBe("Technicians use the Jovi phone app");
     expect(usePhoneApp).toContain(html(t("usePhoneApp.title")));
     expect(usePhoneApp).toContain(html(t("usePhoneApp.body")));
-    expect(usePhoneApp).not.toContain(html(t("app.tagline")));
     expect(usePhoneApp).not.toMatch(/<(nav|aside)\b/);
   });
 

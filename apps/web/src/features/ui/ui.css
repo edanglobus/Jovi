@@ -1,0 +1,14 @@
+/* What inline styles can't say. Colors only from tokens.css variables. */
+[data-flip]:dir(rtl) {
+  transform: scaleX(-1);
+}
+
+[data-skeleton] {
+  animation: jovi-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes jovi-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}

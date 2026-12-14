@@ -13,9 +13,13 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   the tab's token; a 401 for that token signs out
 - `src/features/auth/`: log in by phone code, the session (tab `sessionStorage` only) and
   `AuthGate`, the root guard (signed out: `/log-in`; no `job.view_all`: "use the phone app")
+- `src/features/shell/`: `AppShell` (sidebar + content), `NAV_SECTIONS` (one line per section),
+  `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
+- `src/features/ui/`: web components (`PageHeader`, `Table`, `Drawer`, states, banners) and
+  `pageState` / `useOnline`. Look here before writing a component
 - `src/styles/tokens.css`: CSS variables from the shared tokens. Written, never edited
 - `src/i18n/`: every word on screen, `t("key")`
-- `test/`: test helpers that use vitest (`auth.fake.ts`). Outside `src/`, since shipped code may
+- `test/`: test helpers that use vitest (`auth.fake.ts`, `react-tree.ts` for pages in node). Outside `src/`, since shipped code may
   not import dev dependencies (`pnpm boundaries`)
 - Standard: `@agent-os/standards/web/app.md`
 

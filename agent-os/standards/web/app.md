@@ -26,5 +26,17 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   (`canUseOwnerWeb`, token claim, display only; the API checks every call)
 - **Boundaries** (`pnpm boundaries`): no React Native, Expo or `@jovi/ui`; never import another
   app; features only through `index.ts`
+- **Shell** (B99): owner pages hang on the pathless `shell` layout route (`routes/shell.tsx`,
+  `AppShell` = `WebSidebar` + content); `/log-in` stays outside it, unknown URLs hit the `$`
+  route (`NotFoundPage`). Sidebar sections are one list, `NAV_SECTIONS` in
+  `features/shell/nav.ts`, shown by action (display only). A new section page swaps one
+  `routes/<section>.tsx` from `ComingSoonPage` to its page
+- **Components**: `features/ui` (door `index.ts`) holds `PageHeader`, `Table`, `Drawer`,
+  `EmptyState`, `LoadingState`, `ErrorState`, `Banner`/`OfflineBanner`, `Button`, `Icon`. Reuse
+  them, named like the Figma library. Links use `AppLink` (plain `<a>` in tests, the router's
+  `Link` inside the shell)
+- **Page states**: `pageState()` (`loading | empty | error | offline | ready`) and `showsData()`
+  from `features/ui`; `useOnline()` for the browser's connection. Loaded data stays under the
+  offline banner
 - **Tests**: Vitest in node next to the code; pages checked with `renderToString`. Keep page
   logic in plain `.ts` files so it is tested without a browser. Helpers that import vitest live in `apps/web/test/`, not `src/`
