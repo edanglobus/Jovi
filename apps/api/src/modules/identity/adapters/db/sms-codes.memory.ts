@@ -85,6 +85,11 @@ export function createMemorySmsCodeStore(): SmsCodeStore & {
       };
       return alone(() => work(tx));
     },
+    release: (id, usedAt) =>
+      alone(async () => {
+        const row = byId(id);
+        if (row && row.usedAt?.getTime() === usedAt.getTime()) row.usedAt = null;
+      }),
     tryVerifyCall: (ipHmac, now, since, limit) =>
       alone(async () => {
         const seen = verifyAttempts.filter(

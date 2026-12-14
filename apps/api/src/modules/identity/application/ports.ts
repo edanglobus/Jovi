@@ -101,16 +101,20 @@ export interface SmsSendTx {
   add(code: NewSmsCode): Promise<void>;
 }
 
-/** Work on one phone's newest code, locked until the work ends. Throwing undoes every change. */
+/** Work on one phone's newest code, locked until the work ends. Throwing undoes every change.
+ * Keep it short: no outside calls inside it. */
 export interface SmsVerifyTx {
   newest(): Promise<SmsCodeRow | null>;
   addWrongTry(id: string): Promise<void>;
+  /** Spends the code; a right code is claimed this way before the session is minted. */
   markUsed(id: string, at: Date): Promise<void>;
 }
 
 export interface SmsCodeStore {
   send<T>(work: (tx: SmsSendTx) => Promise<T>): Promise<T>;
   verify<T>(phoneHmac: string, work: (tx: SmsVerifyTx) => Promise<T>): Promise<T>;
+  /** Makes a claimed code unspent again (minting failed), only if it is still that claim. */
+  release(id: string, usedAt: Date): Promise<void>;
   /** Counts the address's verify calls since `since`; under `limit`, records this one too. */
   tryVerifyCall(ipHmac: string, now: Date, since: Date, limit: number): Promise<boolean>;
 }

@@ -2,7 +2,7 @@
 import { sendSmsCode as sendSmsCodeRoute, verifySmsCode as verifySmsCodeRoute } from "@jovi/shared";
 import type { Hono } from "hono";
 import { AppError, rateLimited } from "../../../../platform/errors";
-import { type AppEnv, clientIp, mountRoute } from "../../../../platform/http";
+import { type AppEnv, addressForLimits, clientIp, mountRoute } from "../../../../platform/http";
 import {
   LoginUnavailable,
   SMS_CODE_RESEND_SECONDS,
@@ -26,8 +26,12 @@ const codeInvalid = () =>
   });
 
 export function mountSmsCodeRoutes(app: Hono<AppEnv>, deps: SmsCodeRouteDeps) {
+  /** The caller's address as the limits count it (an IPv6 /64 is one caller). */
+  const limitAddress = (c: Parameters<typeof clientIp>[0]) =>
+    addressForLimits(clientIp(c, deps.trustedProxyCount));
+
   mountRoute(app, sendSmsCodeRoute, async ({ body, c }) => {
-    const result = await deps.sendSmsCode(body.phone, clientIp(c, deps.trustedProxyCount));
+    const result = await deps.sendSmsCode(body.phone, limitAddress(c));
     if (result.ok) {
       return {
         resendAfterSeconds: SMS_CODE_RESEND_SECONDS,
@@ -45,7 +49,7 @@ export function mountSmsCodeRoutes(app: Hono<AppEnv>, deps: SmsCodeRouteDeps) {
   });
 
   mountRoute(app, verifySmsCodeRoute, async ({ body, c }) => {
-    const ip = clientIp(c, deps.trustedProxyCount);
+    const ip = limitAddress(c);
     try {
       const result = await deps.verifySmsCode(body.phone, body.code, ip);
       if (result.ok) return result.value;

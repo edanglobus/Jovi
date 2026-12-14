@@ -108,13 +108,20 @@ export const sendSmsCode =
     return ok(undefined);
   };
 
+/** Compared on the "no live code" path, so it takes as long as a wrong code. */
+const NO_CODE_HMAC = "0".repeat(64);
+
 const isLive = (row: SmsCodeRow, now: Date) =>
   !row.usedAt &&
   !row.replacedAt &&
   row.expiresAt.getTime() > now.getTime() &&
   row.wrongTries < SMS_CODE_MAX_WRONG_TRIES;
 
-/** Checks the phone's newest code; a right one becomes a session and is spent only then. */
+/**
+ * Checks the phone's newest code. A right code is claimed (marked used) in a short transaction,
+ * then the session is minted with no row lock or connection held. If minting fails the claim is
+ * released, so the code is unspent again (503, the person retries).
+ */
 export const verifySmsCode =
   (deps: SmsCodeDeps) =>
   async (
@@ -130,20 +137,31 @@ export const verifySmsCode =
     }
     const codeHmac = deps.hmac("code", code);
 
-    return deps.store.verify(deps.hmac("phone", phone), async (tx) => {
+    const claimed = await deps.store.verify(deps.hmac("phone", phone), async (tx) => {
       const row = await tx.newest();
-      if (!row || !isLive(row, now)) return err("code_invalid" as const);
-      if (!deps.hmac.same(row.codeHmac, codeHmac)) {
-        // Returned, not thrown, so the wrong try is saved.
-        await tx.addWrongTry(row.id);
-        return err("code_invalid" as const);
+      if (!row || !isLive(row, now)) {
+        deps.hmac.same(NO_CODE_HMAC, codeHmac);
+        return null;
       }
-      // A throw from here rolls the work back: the code and its tries stay as they were.
-      const session = await mintFor(deps.sessions, phone);
-      if (!session) return err("code_invalid" as const);
+      if (!deps.hmac.same(row.codeHmac, codeHmac)) {
+        await tx.addWrongTry(row.id);
+        return null;
+      }
+      // The row lock makes this claim single-use: a second right try now sees a used code.
       await tx.markUsed(row.id, now);
-      return ok({ session });
+      return row.id;
     });
+    if (!claimed) return err("code_invalid");
+
+    let session: LoginSession | null;
+    try {
+      session = await mintFor(deps.sessions, phone);
+    } catch (error) {
+      await deps.store.release(claimed, now);
+      throw error;
+    }
+    // A removed person (issue #130): no session, and the code stays spent.
+    return session ? ok({ session }) : err("code_invalid");
   };
 
 async function mintFor(sessions: LoginSessions, phone: string): Promise<LoginSession | null> {

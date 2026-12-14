@@ -75,9 +75,14 @@ export function createSupabaseSessionMinter(deps: SupabaseSessionMinterDeps): Se
   const storeEmail = (userId: string, email: string) =>
     deps.db.asSystem((query) => query("select identity.save_login_email($1, $2)", [userId, email]));
 
-  /** A user made before this slice (Supabase phone OTP), or a crash before the row: one update. */
+  /**
+   * A user made before this slice (Supabase phone OTP) with no email: one update. A user who has
+   * any email is never changed; mint then refuses and alerts, and Edan looks at it.
+   */
   const givePlaceholder = async (userId: string) => {
     if (await storedEmail(userId)) return;
+    const user = await expectOk(userBody, "get_user", "GET", `/admin/users/${userId}`);
+    if (user.email) return;
     const email = placeholderEmail();
     await expectOk(userBody, "update_user", "PUT", `/admin/users/${userId}`, {
       email,

@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
-import { clientIp, UNKNOWN_IP } from "./index";
+import { addressForLimits, clientIp, UNKNOWN_IP } from "./index";
 
 /** Reads the client IP the way a route does, with an optional socket address (node-server env). */
 async function readIp(trustedProxyCount: number, forwardedFor?: string, socket?: string) {
@@ -47,5 +47,20 @@ describe("client IP (B42)", () => {
 
     expect(withSocket).toBe("9.9.9.9");
     expect(noSocket).toBe(UNKNOWN_IP);
+  });
+
+  it("given IPv6 client addresses, when they are keyed for limits, then all addresses of one /64 share one key and IPv4 or unknown stay as they are", () => {
+    const keys = [
+      "2001:db8:1:2::1",
+      "2001:0db8:0001:0002:ffff:ffff:ffff:ffff",
+      "2001:DB8:1:2:a::b%eth0",
+    ].map(addressForLimits);
+
+    expect(new Set(keys).size).toBe(1);
+    expect(addressForLimits("2001:db8:1:3::1")).not.toBe(keys[0]);
+    expect(addressForLimits("::1")).toBe("0:0:0:0::/64");
+    expect(addressForLimits("::ffff:1.2.3.4")).toBe("1.2.3.4");
+    expect(addressForLimits("1.2.3.4")).toBe("1.2.3.4");
+    expect(addressForLimits(UNKNOWN_IP)).toBe(UNKNOWN_IP);
   });
 });

@@ -357,6 +357,7 @@ select is(
         'identity.sms_add_code(text,text,text,timestamp with time zone,timestamp with time zone)',
         'identity.sms_add_wrong_try(uuid)', 'identity.sms_delete_old(timestamp with time zone)',
         'identity.sms_mark_used(uuid,timestamp with time zone)', 'identity.sms_newest_code(text)',
+        'identity.sms_release_code(uuid,timestamp with time zone)',
         'identity.sms_send_counts(text,text,timestamp with time zone,timestamp with time zone)',
         'identity.sms_try_verify_call(text,timestamp with time zone,timestamp with time zone,integer)',
         'identity.user_id_by_phone(text)',

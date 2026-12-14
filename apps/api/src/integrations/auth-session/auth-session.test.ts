@@ -78,9 +78,18 @@ const userAnswer = (email: string | null): Answer => ({
   body: { id: USER, email, phone: PHONE.slice(1) },
 });
 
+interface Stored {
+  email: string | null;
+  userIdByPhone?: string | null;
+  removed?: boolean;
+}
+
 /** identity.login_emails and identity.users as the adapter reads them. */
-function fakeDb(stored: { email: string | null; userIdByPhone?: string | null }) {
+function fakeDb(stored: Stored) {
   return createFakeDb((text) => {
+    if (text.includes("phone_is_removed")) {
+      return [{ removed: stored.removed === true }];
+    }
     if (text.includes("user_id_by_phone")) {
       const id = stored.userIdByPhone ?? null;
       return [{ user_id_by_phone: id, user_id: id, id }];
@@ -112,7 +121,7 @@ function captureLogger() {
 
 function build(
   answers: Record<string, Answer | ((call: FakeCall) => Answer)>,
-  stored: { email: string | null; userIdByPhone?: string | null } = { email: PLACEHOLDER },
+  stored: Stored = { email: PLACEHOLDER },
 ) {
   const supabase = fakeSupabase(answers);
   const db = fakeDb(stored);
@@ -233,7 +242,7 @@ describe("Supabase session minter: mint (B42)", () => {
 });
 
 describe("Supabase session minter: ensurePhoneUser (B42)", () => {
-  it('given admin create answers "phone exists", when ensurePhoneUser runs, then it re-reads the user id from identity.users and creates nothing', async () => {
+  it('given admin create answers "phone exists", when ensurePhoneUser runs, then it looks the user id up with identity.user_id_by_phone (over auth.users) and creates nothing', async () => {
     const { minter, calls, db } = build(
       {
         "POST /auth/v1/admin/users": {
@@ -283,6 +292,67 @@ describe("Supabase session minter: ensurePhoneUser (B42)", () => {
         (call) => call.text.includes("identity.save_login_email") && call.params.includes(email),
       ),
     ).toBe(true);
+  });
+});
+
+describe("Supabase session minter: more ensurePhoneUser cases (B42)", () => {
+  const phoneExists: Answer = {
+    status: 422,
+    body: { code: "phone_exists", msg: "Phone number already registered by another user" },
+  };
+
+  it("given a user who already has a real email and no placeholder, when ensurePhoneUser runs, then the email is never overwritten and nothing is stored", async () => {
+    const { minter, calls, db } = build(
+      {
+        "POST /auth/v1/admin/users": phoneExists,
+        [`GET /auth/v1/admin/users/${USER}`]: userAnswer("ann@example.com"),
+        [`PUT /auth/v1/admin/users/${USER}`]: userAnswer(PLACEHOLDER),
+      },
+      { email: null, userIdByPhone: USER },
+    );
+
+    const userId = await minter.ensurePhoneUser(PHONE);
+
+    expect(userId).toBe(USER);
+    expect(calls.filter((call) => call.method === "PUT")).toEqual([]);
+    expect(db.calls.some((call) => call.text.includes("identity.save_login_email"))).toBe(false);
+  });
+
+  it("given a phone held only by a removed person, when ensurePhoneUser runs, then it answers no user and makes no Supabase call (interim answer until issue #130)", async () => {
+    const { minter, calls } = build({}, { email: null, removed: true });
+
+    const userId = await minter.ensurePhoneUser(PHONE);
+
+    expect(userId).toBeNull();
+    expect(calls).toEqual([]);
+  });
+
+  it("given two first logins for one new number at once, when both run, then one user exists and both get a session for it", async () => {
+    let created = false;
+    const { minter, calls } = build(
+      {
+        "POST /auth/v1/admin/users": (call) => {
+          if (created) return phoneExists;
+          created = true;
+          return { status: 200, body: { id: USER, email: call.body?.email } };
+        },
+        [`GET /auth/v1/admin/users/${USER}`]: userAnswer(PLACEHOLDER),
+        "POST /auth/v1/admin/generate_link": linkAnswer,
+        "POST /auth/v1/verify": verifyAnswer,
+      },
+      { email: PLACEHOLDER, userIdByPhone: USER },
+    );
+
+    const sessions = await Promise.all(
+      [1, 2].map(async () => minter.mint(String(await minter.ensurePhoneUser(PHONE)))),
+    );
+
+    const creates = calls.filter((call) => call.method === "POST" && call.path.endsWith("/users"));
+    expect(creates).toHaveLength(2);
+    expect(new Set(calls.filter((c) => c.method === "GET").map((c) => c.path))).toEqual(
+      new Set([`/auth/v1/admin/users/${USER}`]),
+    );
+    expect(sessions.map((session) => session.accessToken)).toEqual(["access-1", "access-1"]);
   });
 });
 

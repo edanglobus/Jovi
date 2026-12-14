@@ -1,3 +1,4 @@
+import { isIPv6 } from "node:net";
 import { getConnInfo } from "@hono/node-server/conninfo";
 import type { Context } from "hono";
 
@@ -25,4 +26,28 @@ function socketAddress(c: Context): string {
     // No socket (tests call the app directly).
     return UNKNOWN_IP;
   }
+}
+
+/**
+ * The key a limit counts an address under. One IPv6 customer usually gets a whole /64, so all its
+ * addresses share one key (else a caller could rotate addresses for fresh limits). IPv4, an
+ * IPv4-mapped IPv6 address and "unknown" are keyed as the plain address.
+ */
+export function addressForLimits(ip: string): string {
+  const address = ip.split("%")[0] ?? ip;
+  if (!isIPv6(address)) return ip;
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
+  if (mapped?.[1]) return mapped[1];
+  const [head = "", tail] = address.split("::");
+  const groups = (part: string) => (part ? part.split(":") : []);
+  // A dotted IPv4 tail fills two groups.
+  const width = (list: string[]) => list.reduce((n, g) => n + (g.includes(".") ? 2 : 1), 0);
+  const left = groups(head);
+  const right = tail === undefined ? [] : groups(tail);
+  const zeros = Array<string>(8 - width(left) - width(right)).fill("0");
+  const all = tail === undefined ? left : [...left, ...zeros, ...right];
+  return `${all
+    .slice(0, 4)
+    .map((g) => Number.parseInt(g, 16).toString(16))
+    .join(":")}::/64`;
 }

@@ -2,7 +2,7 @@
 -- Spec: agent-os/specs/2026-12-14-2030-sms-code-limits
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(5);
+select plan(6);
 
 -- Ann is a live person, Rex was removed. Each test has its own ids (see learnings: shared
 -- transaction in the red step).
@@ -69,7 +69,9 @@ insert into b42_functions values
   ('identity.sms_newest_code(text)'), ('identity.sms_add_wrong_try(uuid)'),
   ('identity.sms_mark_used(uuid,timestamptz)'),
   ('identity.sms_try_verify_call(text,timestamptz,timestamptz,integer)'),
-  ('identity.login_email_of(uuid)'), ('identity.save_login_email(uuid,text)');
+  ('identity.sms_release_code(uuid,timestamptz)'),
+  ('identity.login_email_of(uuid)'), ('identity.save_login_email(uuid,text)'),
+  ('identity.user_id_by_phone(text)'), ('identity.phone_is_removed(text)');
 
 select ok(
   (select count(*) = 3 from b42_tables where to_regclass(name) is not null)
@@ -79,7 +81,7 @@ select ok(
        and (has_any_column_privilege('jovi_api', t.name, 'SELECT, INSERT, UPDATE, REFERENCES')
             or has_table_privilege('jovi_api', t.name, 'DELETE, TRUNCATE, TRIGGER'))
   )
-  and (select count(*) = 9 from b42_functions f
+  and (select count(*) = 12 from b42_functions f
         where to_regprocedure(f.sig) is not null
           and has_function_privilege('jovi_api', to_regprocedure(f.sig), 'execute')
           and (select p.prosecdef and p.proconfig @> array['search_path=""']
@@ -104,6 +106,20 @@ select ok(
               from identity.sms_send_counts(repeat('a', 64), repeat('b', 64),
                                             now() - interval '1 hour', date_trunc('day', now())))
        and (select count(*) = 1 from identity.sms_newest_code(repeat('a', 64)))
+  $$)
+  -- A claimed code goes back to unspent when minting fails, only if it is still that claim.
+  and pg_temp.as_role('jovi_api', $$
+    select count(*) = 1
+      from identity.sms_mark_used((select id from identity.sms_newest_code(repeat('a', 64))),
+                                  '2026-12-14T15:00:00Z')
+  $$)
+  and pg_temp.as_role('jovi_api', $$
+    select count(*) = 1
+      from identity.sms_release_code((select id from identity.sms_newest_code(repeat('a', 64))),
+                                     '2026-12-14T15:00:00Z')
+  $$)
+  and pg_temp.as_role('jovi_api', $$
+    select used_at is null from identity.sms_newest_code(repeat('a', 64))
   $$)
   and pg_temp.as_role('jovi_api', $$
     select identity.sms_try_verify_call(repeat('b', 64), now(), now() - interval '15 minutes', 1)
@@ -141,6 +157,22 @@ select ok(
             or has_function_privilege('anon', oid, 'execute'))
   ),
   'Given identity.user_id_by_phone, when jovi_api calls it, then it returns only the id of a live user with that phone; authenticated cannot call it'
+);
+
+-- Interim answer until issue #130: a phone held only by removed people gets no session.
+select ok(
+  pg_temp.as_role('jovi_api', $$
+    select identity.phone_is_removed('+15550042002')
+       and not identity.phone_is_removed('+15550042001')
+       and not identity.phone_is_removed('+15550042999')
+  $$)
+  and not exists (
+    select 1 from pg_proc
+     where proname = 'phone_is_removed' and pronamespace = 'identity'::regnamespace
+       and (has_function_privilege('authenticated', oid, 'execute')
+            or has_function_privilege('anon', oid, 'execute'))
+  ),
+  'Given identity.phone_is_removed, when jovi_api calls it, then it is true only for a phone held by removed people alone; authenticated cannot call it'
 );
 
 select is(

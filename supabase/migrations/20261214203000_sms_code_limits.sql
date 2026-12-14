@@ -2,6 +2,9 @@
 -- The API owns the code and every counter (ADR 0015). Phone, address and code are kept only as
 -- HMAC-SHA256 hex (LIMITS_HMAC_SECRET), never raw. The tables are global on purpose: a login has
 -- no business yet. No one touches them directly: only definer functions, run by jovi_api.
+-- sms_codes and sms_verify_attempts are short-lived counters, mutable and with no deleted_at on
+-- purpose: rows are updated (tries, used, replaced) and hard-deleted after 2 days. They are not
+-- business records, so the append-only and soft-delete rules do not apply.
 
 create table identity.sms_codes (
   id uuid primary key default gen_random_uuid(),
@@ -114,6 +117,14 @@ language sql security definer set search_path = '' as $$
   update identity.sms_codes c set used_at = sms_mark_used.at where c.id = sms_mark_used.id
 $$;
 
+-- A right code is claimed (sms_mark_used) before the session is minted outside the transaction.
+-- When minting fails the API releases it: unspent again, only if it is still that claim.
+create function identity.sms_release_code(id uuid, used_at timestamptz) returns void
+language sql security definer set search_path = '' as $$
+  update identity.sms_codes c set used_at = null
+   where c.id = sms_release_code.id and c.used_at = sms_release_code.used_at
+$$;
+
 -- Counts the address's verify calls since `since`; under `max_calls`, records this one too.
 -- One lock per address, so its count is exact across API instances.
 create function identity.sms_try_verify_call(
@@ -155,6 +166,7 @@ language sql stable security definer set search_path = '' as $$
     left join identity.users u on u.id = a.id
    where a.phone in (ltrim(user_id_by_phone.phone, '+'), user_id_by_phone.phone)
      and u.deleted_at is null
+   order by a.created_at
    limit 1
 $$;
 
@@ -172,7 +184,7 @@ revoke execute on function
   identity.sms_send_counts(text, text, timestamptz, timestamptz),
   identity.sms_add_code(text, text, text, timestamptz, timestamptz),
   identity.sms_newest_code(text), identity.sms_add_wrong_try(uuid),
-  identity.sms_mark_used(uuid, timestamptz),
+  identity.sms_mark_used(uuid, timestamptz), identity.sms_release_code(uuid, timestamptz),
   identity.sms_try_verify_call(text, timestamptz, timestamptz, integer),
   identity.login_email_of(uuid), identity.save_login_email(uuid, text),
   identity.user_id_by_phone(text), identity.phone_is_removed(text)
@@ -182,7 +194,7 @@ grant execute on function
   identity.sms_send_counts(text, text, timestamptz, timestamptz),
   identity.sms_add_code(text, text, text, timestamptz, timestamptz),
   identity.sms_newest_code(text), identity.sms_add_wrong_try(uuid),
-  identity.sms_mark_used(uuid, timestamptz),
+  identity.sms_mark_used(uuid, timestamptz), identity.sms_release_code(uuid, timestamptz),
   identity.sms_try_verify_call(text, timestamptz, timestamptz, integer),
   identity.login_email_of(uuid), identity.save_login_email(uuid, text),
   identity.user_id_by_phone(text), identity.phone_is_removed(text)

@@ -257,6 +257,22 @@ describe("POST /auth/sms-codes: limits", () => {
     expect(sms.sent).toHaveLength(6);
   });
 
+  it("given a code sent before the hourly cap was hit, when a 6th send is refused, then the earlier code still works", async () => {
+    const { send, verify, lastCode } = setup();
+    for (let i = 0; i < 5; i++) {
+      at(NOW + i * 31_000);
+      expect((await send(PHONE, `9.9.9.${i}`)).status).toBe(202);
+    }
+    const code = lastCode();
+
+    at(NOW + 5 * 31_000);
+    const sixth = await send(PHONE, "9.9.9.50");
+    const response = await verify(code);
+
+    expect(sixth.status).toBe(429);
+    expect(response.status).toBe(200);
+  });
+
   it("given 20 codes sent from one address in the last hour, when one more is asked for any phone from it, then 429 rate_limited; from another address it works", async () => {
     const { send, sms } = setup();
     for (let i = 0; i < 20; i++) expect((await send(phoneNo(i), IP)).status).toBe(202);
@@ -319,7 +335,9 @@ describe("POST /auth/sms-codes: limits", () => {
     expect(errorReporter.captured).toHaveLength(1);
     expect(errorsAfter500).toBe(1);
     expect(lines.filter((line) => line.level === "error")).toHaveLength(1);
-    expect(lines.filter((line) => line.level === "warn")).toHaveLength(1);
+    expect(
+      lines.filter((line) => line.level === "warn" && line.fields?.limit === "sms_daily"),
+    ).toHaveLength(1);
   });
 
   it("given two sends at once that would both pass the last free place of a cap, when they run, then only one is sent", async () => {
@@ -395,6 +413,20 @@ describe("POST /auth/sms-codes: client IP", () => {
 
     expect(response.status).toBe(429);
     expect((await errorOf(response)).code).toBe("rate_limited");
+  });
+
+  it("given 20 codes sent from addresses in one IPv6 /64, when one more comes from another address in that /64, then 429 rate_limited; from another /64 it works", async () => {
+    const { send } = setup();
+    for (let i = 0; i < 20; i++) {
+      expect((await send(phoneNo(i), `2001:db8:1:2::${(i + 1).toString(16)}`)).status).toBe(202);
+    }
+
+    const sameBlock = await send(phoneNo(20), "2001:db8:1:2:ffff:ffff:ffff:1");
+    const otherBlock = await send(phoneNo(21), "2001:db8:1:3::1");
+
+    expect(sameBlock.status).toBe(429);
+    expect((await errorOf(sameBlock)).code).toBe("rate_limited");
+    expect(otherBlock.status).toBe(202);
   });
 });
 
@@ -554,6 +586,55 @@ describe("POST /auth/sms-codes/verify", () => {
     expect(row.usedAt).toBeNull();
     expect(row.wrongTries).toBe(1);
     expect(retry.status).toBe(200);
+  });
+
+  it("given a phone held only by a removed person, when the right code is posted, then 422 code_invalid and no session is made (interim answer until issue #130)", async () => {
+    const working = createFakeSessionMinter({ users: [] });
+    const removed: SessionMinter = {
+      ensurePhoneUser: async () => null,
+      mint: (userId) => working.mint(userId),
+    };
+    const { send, verify, lastCode } = setup({ minter: removed });
+    await send();
+
+    const response = await verify(lastCode());
+
+    expect(response.status).toBe(422);
+    expect((await errorOf(response)).code).toBe("code_invalid");
+    expect(working.minted).toEqual([]);
+  });
+
+  it("given a right code whose session is still being minted, when another code is sent meanwhile, then the send is not kept waiting", async () => {
+    let open: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    let started: () => void = () => undefined;
+    const minting = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    const working = createFakeSessionMinter({ users: [] });
+    const slow: SessionMinter = {
+      ensurePhoneUser: (phone) => working.ensurePhoneUser(phone),
+      mint: async (userId) => {
+        started();
+        await gate;
+        return working.mint(userId);
+      },
+    };
+    const { send, verify, lastCode } = setup({ minter: slow });
+    await send();
+    const verifying = verify(lastCode());
+    await minting;
+
+    const waited = await Promise.race([
+      Promise.resolve(send(OTHER_PHONE, OTHER_IP)).then((response) => response.status),
+      new Promise((resolve) => setTimeout(() => resolve("still waiting"), 500)),
+    ]);
+    open();
+
+    expect(waited).toBe(202);
+    expect((await verifying).status).toBe(200);
   });
 
   it("given two right-code posts at once, when they run, then only one gets a session", async () => {

@@ -82,7 +82,7 @@ function sendTx(query: Query): SmsSendTx {
 function verifyTx(query: Query, phoneHmac: string): SmsVerifyTx {
   return {
     newest: async () => {
-      // Locked until the transaction ends, so two right tries can't both get a session.
+      // Locked until the transaction ends, so two right tries can't both claim the code.
       const [row] = await query(
         `select id, phone_hmac, ip_hmac, code_hmac, wrong_tries, created_at, expires_at, used_at,
                 replaced_at
@@ -104,6 +104,11 @@ export function createSmsCodesRepo(db: Db): SmsCodeStore {
   return {
     send: (work) => db.asSystem((query) => work(sendTx(query))),
     verify: (phoneHmac, work) => db.asSystem((query) => work(verifyTx(query, phoneHmac))),
+    release: async (id, usedAt) => {
+      await db.asSystem((query) =>
+        query("select identity.sms_release_code($1, $2::timestamptz)", [id, iso(usedAt)]),
+      );
+    },
     tryVerifyCall: (ipHmac, now, since, limit) =>
       db.asSystem(async (query) => {
         // The function locks per address, so its count is exact too.
