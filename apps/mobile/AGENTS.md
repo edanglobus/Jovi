@@ -45,4 +45,5 @@ npx expo-doctor              # diagnose dependency and config issues
   turn a failed `api.call` into a throw with `valueOrThrow` from `features/auth`
 - Personal data on the device (drafts) goes to `deviceStorage` from `features/auth`, never
   AsyncStorage. Who may do what: `useSignedIn().businesses` (token claim, display only)
-- Login logic sits behind the `AuthClient` port (`features/auth/auth-client.ts`); tests use the fake
+- Login logic (the `AuthClient` port, code steps, session store, token claims) is in `@jovi/shared`
+  (`src/auth/`), shared with the web; `features/auth` keeps the Supabase adapter and screens

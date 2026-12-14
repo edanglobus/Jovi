@@ -1,5 +1,7 @@
-import { type PhoneE164, parseAppConfig } from "@jovi/shared";
+// Moved from apps/mobile/src/features/auth (B97, ADR 0016). Spec: 2026-12-13-0840-login
+
 import { describe, expect, it } from "vitest";
+import { type PhoneE164, parseAppConfig } from "../index";
 import { createFakeAuthClient } from "./auth-client.fake";
 import {
   codeDigits,

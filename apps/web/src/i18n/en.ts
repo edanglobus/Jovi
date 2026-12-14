@@ -6,6 +6,30 @@ export const en = {
   "app.name": "Jovi",
   "app.tagline": "Jobs, team and money in one place",
 
+  // Log in (B97). Phone code only until password login (B37, B44).
+  "logIn.title": "Log in to Jovi",
+  "logIn.subtitle": "For owners and office staff. Technicians use the phone app.",
+  "logIn.phone.label": "Phone number",
+  "logIn.phone.prefix": "+1",
+  "logIn.phone.placeholder": "(555) 214-0198",
+  "logIn.phone.send": "Send code",
+  "logIn.phone.sending": "Sending…",
+  "logIn.phone.rates": "Message and data rates may apply.",
+  "logIn.phone.invalid": "Enter a valid US phone number.",
+  "logIn.phone.failed": "We couldn't send the code. Try again.",
+  "logIn.code.label": "6-digit code",
+  "logIn.code.sentTo": "Sent to {phone}",
+  "logIn.code.change": "Change number",
+  "logIn.code.resendIn": "Didn't get it? Resend in {time}",
+  "logIn.code.resend": "Resend code",
+  "logIn.code.wrong": "That code didn't work. Check it and try again.",
+  "logIn.code.failed": "We couldn't check the code. Try again.",
+
+  // Signed in without owner actions (a tech): the web is for owners (ADR 0016).
+  "usePhoneApp.title": "Use the Jovi phone app",
+  "usePhoneApp.body": "Technicians use the Jovi phone app",
+  "usePhoneApp.logOut": "Log out",
+
   // Shown when config.json is missing or wrong. The detail goes to the console only.
   "start.error.title": "Jovi can't start",
   "start.error.body": "Something is wrong with this site's setup. Try again later.",

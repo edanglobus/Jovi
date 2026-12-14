@@ -1,6 +1,6 @@
 // Reads the businesses claim from the access token, to choose what to show (ADR 0010). Not a
 // check: the token is not verified here, and the API decides every action.
-import { type BusinessActions, readBusinessesClaim } from "@jovi/shared";
+import { type BusinessActions, readBusinessesClaim } from "../permissions";
 
 /** base64url to text. Through percent escapes, since Hermes has atob but no TextDecoder. */
 function decodeBase64Url(part: string): string {
@@ -25,3 +25,7 @@ export function businessesFromToken(accessToken: string): BusinessActions {
     return {};
   }
 }
+
+/** The owner web is for people who see every job in a business (ADR 0016). Display only. */
+export const canUseOwnerWeb = (businesses: BusinessActions): boolean =>
+  Object.values(businesses).some((actions) => actions.includes("job.view_all"));

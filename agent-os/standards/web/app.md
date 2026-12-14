@@ -18,8 +18,13 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
 - **Styles** use the CSS variables in `src/styles/tokens.css` (`var(--color-accent)`), made from
   the `@jovi/shared` tokens by `pnpm --filter @jovi/web tokens`; a test fails when it is stale
   and on any raw hex color elsewhere in `src/`. Start/end, never left/right (RTL lint)
-- **API calls** through `getApi()` (`src/api.ts`), the shared typed client
+- **API calls** through `getApi()` (`src/api.ts`), the shared typed client. It carries the session
+- **Session**: supabase-js with `storage: tabStorage` (the tab's `sessionStorage`), never
+  `localStorage`; a closed tab signs out. Sign-in logic comes from `@jovi/shared` (`packages/shared/src/auth/`);
+  only `features/auth/supabase-auth-client.ts` imports supabase-js
+- **Owners only**: `AuthGate` shows "use the phone app" when no business gives `job.view_all`
+  (`canUseOwnerWeb`, token claim, display only; the API checks every call)
 - **Boundaries** (`pnpm boundaries`): no React Native, Expo or `@jovi/ui`; never import another
   app; features only through `index.ts`
 - **Tests**: Vitest in node next to the code; pages checked with `renderToString`. Keep page
-  logic in plain `.ts` files so it is tested without a browser
+  logic in plain `.ts` files so it is tested without a browser. Helpers that import vitest live in `apps/web/test/`, not `src/`

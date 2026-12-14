@@ -1,10 +1,9 @@
 // AuthClient on Supabase phone OTP (login spec, B11). The only file that imports supabase-js.
 // The anon key is public by design; RLS and the API protect data.
-import { err, ok } from "@jovi/shared";
+import { type AuthClient, type AuthSession, err, ok } from "@jovi/shared";
 import { createClient, type Session } from "@supabase/supabase-js";
 import * as SecureStore from "expo-secure-store";
 import { AppState, Platform } from "react-native";
-import type { AuthClient, AuthSession } from "./auth-client";
 import { createChunkedStorage } from "./chunked-storage";
 
 const toSession = (session: Session | null): AuthSession | null =>
@@ -63,12 +62,3 @@ export function createSupabaseAuthClient(url: string, publishableKey: string): A
     },
   };
 }
-
-/** No Supabase in config: every sign-in fails closed and nobody is signed in. */
-export const unconfiguredAuthClient: AuthClient = {
-  sendCode: async () => err("send_failed"),
-  verifyCode: async () => err("verify_failed"),
-  getSession: async () => null,
-  onSessionChange: () => () => undefined,
-  signOut: async () => undefined,
-};

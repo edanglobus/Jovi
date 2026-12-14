@@ -1,6 +1,7 @@
-// The app's door to sign-in (login spec). Screens and hooks talk to this port; the Supabase
-// adapter is the only file that knows the vendor, and tests use the fake.
-import type { PhoneE164, Result } from "@jovi/shared";
+// The apps' door to sign-in (login spec). Screens and hooks talk to this port; each app's
+// Supabase adapter is the only file that knows the vendor, and tests use the fake.
+import { err, type Result } from "../errors";
+import type { PhoneE164 } from "../phone";
 
 export interface AuthSession {
   accessToken: string;
@@ -21,3 +22,12 @@ export interface AuthClient {
   onSessionChange(listener: (session: AuthSession | null) => void): () => void;
   signOut(): Promise<void>;
 }
+
+/** No Supabase in config: every sign-in fails closed and nobody is signed in. */
+export const unconfiguredAuthClient: AuthClient = {
+  sendCode: async () => err("send_failed"),
+  verifyCode: async () => err("verify_failed"),
+  getSession: async () => null,
+  onSessionChange: () => () => undefined,
+  signOut: async () => undefined,
+};

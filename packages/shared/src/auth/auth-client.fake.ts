@@ -1,5 +1,6 @@
 // In-memory AuthClient for tests. Never shipped: only test files import it.
-import { err, ok, type PhoneE164 } from "@jovi/shared";
+import { err, ok } from "../errors";
+import type { PhoneE164 } from "../phone";
 import type { AuthClient, AuthSession } from "./auth-client";
 
 interface FakeOptions {

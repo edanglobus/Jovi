@@ -2,11 +2,12 @@
 // browser's fetch and crypto. Features call getApi() from their own api.ts.
 import { type ApiClient, type ApiClientOptions, createApiClient } from "@jovi/shared";
 import { getConfig } from "./config";
+import { getWebAuth } from "./features/auth";
 
 export type WebApiOptions = Pick<ApiClientOptions, "baseUrl"> &
   Partial<Pick<ApiClientOptions, "getAccessToken" | "onUnauthorized">>;
 
-/** No session before log in (B97): no token, and a 401 has no one to sign out. */
+/** Without options: no token, and a 401 has no one to sign out. */
 export function createWebApi(options: WebApiOptions): ApiClient {
   return createApiClient({
     baseUrl: options.baseUrl,
@@ -16,7 +17,7 @@ export function createWebApi(options: WebApiOptions): ApiClient {
     onUnauthorized:
       options.onUnauthorized ??
       (() => {
-        // Nothing to sign out before log in exists (B97).
+        // No session given: nothing to sign out.
       }),
     newId: () => crypto.randomUUID(),
   });
@@ -24,8 +25,20 @@ export function createWebApi(options: WebApiOptions): ApiClient {
 
 let api: ApiClient | undefined;
 
-/** The one client, built on first use. Throws before config loaded (main.tsx loads it first). */
+/**
+ * The one client, built on first use, as the tab's signed-in person: it sends their token, and
+ * a 401 for that token signs them out. Throws before config loaded (main.tsx loads it first).
+ */
 export function getApi(): ApiClient {
-  api ??= createWebApi({ baseUrl: getConfig().EXPO_PUBLIC_API_URL });
+  if (!api) {
+    const { sessionStore } = getWebAuth();
+    api = createWebApi({
+      baseUrl: getConfig().EXPO_PUBLIC_API_URL,
+      getAccessToken: () => sessionStore.accessToken(),
+      onUnauthorized: (sentToken) => {
+        void sessionStore.signOutIfToken(sentToken);
+      },
+    });
+  }
   return api;
 }

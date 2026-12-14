@@ -1,42 +1,43 @@
-import type { PhoneE164 } from "@jovi/shared";
-import { createApiClient, getHealth } from "@jovi/shared";
+// Moved from apps/mobile/src/features/auth (B97, ADR 0016). The phone's screen choice
+// (screenFor: Welcome or tabs) stays in the app; here the store's state is checked.
+
 import { describe, expect, it, vi } from "vitest";
+import { createApiClient, getHealth, type PhoneE164 } from "../index";
 import { createFakeAuthClient } from "./auth-client.fake";
-import { createSessionStore, screenFor } from "./session";
+import { createSessionStore } from "./session";
 
 describe("session", () => {
-  it("Given no saved session, when the app opens, then the person sees Welcome", async () => {
+  it("Given no saved session, when the app opens, then the person is signed out", async () => {
     const store = createSessionStore(createFakeAuthClient());
-    expect(screenFor(store.state())).toBe("loading");
+    expect(store.state().status).toBe("loading");
     await store.start();
-    expect(screenFor(store.state())).toBe("welcome");
+    expect(store.state().status).toBe("signed_out");
   });
 
-  it("Given a saved session, when the app opens, then the person sees the tabs Today, Jobs, Money and Me, the same for owner and tech", async () => {
+  it("Given a saved session, when the app opens, then the person is signed in", async () => {
     const store = createSessionStore(createFakeAuthClient({ signedIn: true }));
     await store.start();
-    expect(screenFor(store.state())).toBe("tabs");
-    // Which tabs, the same for every role: shell/tabs.test.ts
+    expect(store.state().status).toBe("signed_in");
   });
 
-  it("Given a signed-in person, when they tap Sign out in Me, then the session ends and Welcome shows", async () => {
+  it("Given a signed-in person, when they sign out, then the session ends and the store says signed out", async () => {
     const auth = createFakeAuthClient({ signedIn: true });
     const store = createSessionStore(auth);
     await store.start();
     const seen: string[] = [];
-    store.subscribe(() => seen.push(screenFor(store.state())));
+    store.subscribe(() => seen.push(store.state().status));
     await store.signOut();
-    expect(screenFor(store.state())).toBe("welcome");
-    expect(seen).toContain("welcome");
+    expect(store.state().status).toBe("signed_out");
+    expect(seen).toContain("signed_out");
     expect(await auth.getSession()).toBeNull();
   });
 
-  it("Given a person signs in with a code, when the session changes, then the tabs show", async () => {
+  it("Given a person signs in with a code, when the session changes, then the store says signed in", async () => {
     const auth = createFakeAuthClient({ code: "482917" });
     const store = createSessionStore(auth);
     await store.start();
     await auth.verifyCode("+15552140198" as PhoneE164, "482917");
-    expect(screenFor(store.state())).toBe("tabs");
+    expect(store.state().status).toBe("signed_in");
   });
 
   it("Given a signed-in person, when the API asks for the token, then it gets the session's access token, and null when signed out", async () => {
@@ -48,7 +49,7 @@ describe("session", () => {
     expect(await store.accessToken()).toBeNull();
   });
 
-  it("Given the API answers 401, when the client reads it, then the app signs the person out", async () => {
+  it("Given the API answers 401, when the client reads it, then the store signs the person out", async () => {
     const store = createSessionStore(createFakeAuthClient({ signedIn: true }));
     await store.start();
     const unauthorized = async () =>
@@ -63,17 +64,17 @@ describe("session", () => {
       newId: () => crypto.randomUUID(),
     });
     await client.call(getHealth, {});
-    await vi.waitFor(() => expect(screenFor(store.state())).toBe("welcome"));
+    await vi.waitFor(() => expect(store.state().status).toBe("signed_out"));
   });
 
   it("Given a 401 for an older token, when the person has signed in again, then the new session stays", async () => {
     const store = createSessionStore(createFakeAuthClient({ signedIn: true }));
     await store.start();
     await store.signOutIfToken("an-older-token");
-    expect(screenFor(store.state())).toBe("tabs");
+    expect(store.state().status).toBe("signed_in");
   });
 
-  it("Given signing out fails, when the person taps Sign out, then Welcome still shows", async () => {
+  it("Given signing out fails, when the person signs out, then the store still says signed out", async () => {
     const auth = createFakeAuthClient({ signedIn: true });
     auth.signOut = async () => {
       throw new Error("storage error");
@@ -81,6 +82,6 @@ describe("session", () => {
     const store = createSessionStore(auth);
     await store.start();
     await expect(store.signOut()).rejects.toThrow();
-    expect(screenFor(store.state())).toBe("welcome");
+    expect(store.state().status).toBe("signed_out");
   });
 });

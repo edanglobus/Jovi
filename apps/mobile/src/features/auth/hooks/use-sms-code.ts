@@ -1,16 +1,16 @@
-import type { PhoneE164 } from "@jovi/shared";
-import { useEffect, useState } from "react";
-import { t } from "../../../i18n";
-import { authClient } from "../app-auth";
 import {
   codeDigits,
+  type PhoneE164,
   requestCode,
   resendText,
   type SubmitCodeResult,
   secondsUntilResend,
   submitCode,
   typeCode,
-} from "../login";
+} from "@jovi/shared";
+import { useEffect, useState } from "react";
+import { t } from "../../../i18n";
+import { authClient } from "../app-auth";
 
 /** SMS code screen: the 6 boxes, the error, and the resend timer. Signs in at the 6th digit. */
 export function useSmsCode(phone: PhoneE164, firstSentAt: Date) {

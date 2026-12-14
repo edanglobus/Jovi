@@ -1,5 +1,6 @@
-import { closeSettlement, getHealth } from "@jovi/shared";
+import { closeSettlement, getHealth, type PhoneE164 } from "@jovi/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { CODE, CONFIGURED, loadPage, OWNER, stubBrowser, tokenWith } from "../test/auth.fake";
 
 const API_URL = "https://api.example.com";
 const UUID = "0193b0a0-0000-7000-8000-0000000000c3";
@@ -67,7 +68,7 @@ describe("web API client", () => {
     expect(sent().headers.get("idempotency-key")).toBe(UUID);
   });
 
-  it("Given no one signed in (before B97), when the web client calls a route, then no authorization header is sent", async () => {
+  it("Given no one signed in, when the web client calls a route, then no authorization header is sent", async () => {
     const { getApi } = await loadWith({ EXPO_PUBLIC_API_URL: API_URL });
     const { sent } = stubFetch();
 
@@ -102,5 +103,62 @@ describe("web API client", () => {
     expect(readEarly).toThrow();
     const { getApi } = await loadWith({ EXPO_PUBLIC_API_URL: API_URL });
     expect(getApi()).toBe(getApi());
+  });
+});
+
+// Spec: agent-os/specs/2026-12-14-2205-web-login (Session). getApi() carries the tab's session.
+describe("web API client with a session", () => {
+  const PHONE = "+15552140198" as PhoneE164;
+
+  /** A page load with Supabase in config, the session store started, signed in with a code. */
+  async function signedIn(options: Parameters<typeof stubBrowser>[0] = {}) {
+    const browser = stubBrowser({ businesses: OWNER, ...options });
+    const page = await loadPage(CONFIGURED);
+    const { authClient, sessionStore } = page.auth.getWebAuth();
+    await sessionStore.start();
+    await authClient.verifyCode(PHONE, CODE);
+    await vi.waitFor(() => expect(sessionStore.state().status).toBe("signed_in"));
+    return { ...browser, ...page, authClient, sessionStore };
+  }
+
+  it("Given a signed-in owner, when getApi() calls a route, then it sends authorization: Bearer <access token>", async () => {
+    const { api, apiCalls } = await signedIn();
+
+    await api.getApi().call(getHealth, {});
+
+    expect(apiCalls()[0]?.get("authorization")).toBe(`Bearer ${tokenWith(OWNER, 1)}`);
+  });
+
+  it("Given the API answers 401 for the current token, when onUnauthorized runs, then the session is cleared and the log in page shows", async () => {
+    const { api, auth, sessionStore, tab } = await signedIn({ apiStatus: 401 });
+
+    const result = await api.getApi().call(getHealth, {});
+
+    expect(result).toMatchObject({ ok: false, status: 401 });
+    await vi.waitFor(() => expect(auth.pageFor(sessionStore.state())).toBe("log_in"));
+    expect(tab.length).toBe(0);
+  });
+
+  it("Given the API answers 401 for an older token, when onUnauthorized runs, then the person stays signed in", async () => {
+    let signInAgain: () => Promise<void> = async () => undefined;
+    const { api, auth, authClient, sessionStore } = await signedIn({
+      apiStatus: 401,
+      duringApiCall: () => signInAgain(),
+    });
+    signInAgain = async () => {
+      signInAgain = async () => undefined;
+      await authClient.verifyCode(PHONE, CODE);
+      await vi.waitFor(() =>
+        expect(sessionStore.state()).toMatchObject({
+          session: { accessToken: tokenWith(OWNER, 2) },
+        }),
+      );
+    };
+
+    await api.getApi().call(getHealth, {});
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(auth.pageFor(sessionStore.state())).toBe("owner");
+    expect(await sessionStore.accessToken()).toBe(tokenWith(OWNER, 2));
   });
 });

@@ -1,9 +1,8 @@
 // The app's one auth client, session and API client, built from config at startup.
-import { createApiClient } from "@jovi/shared";
+import { createApiClient, createSessionStore, unconfiguredAuthClient } from "@jovi/shared";
 import { randomUUID } from "expo-crypto";
 import { config } from "../../config";
-import { createSessionStore } from "./session";
-import { createSupabaseAuthClient, unconfiguredAuthClient } from "./supabase-auth-client";
+import { createSupabaseAuthClient } from "./supabase-auth-client";
 
 const url = config.EXPO_PUBLIC_SUPABASE_URL;
 const publishableKey = config.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
