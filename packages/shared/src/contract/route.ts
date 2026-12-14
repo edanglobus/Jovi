@@ -34,6 +34,12 @@ export interface RouteContract {
   errors?: readonly RouteError[];
 }
 
+/**
+ * Biggest request body /v1 takes. The API speaks JSON only (photos go to storage with a signed
+ * link) and the biggest V0 body is a few KiB, so more is a mistake or an attack (B47).
+ */
+export const MAX_BODY_BYTES = 256 * 1024;
+
 /** Keeps the literal types of a route so handlers get typed input and output. */
 export const defineRoute = <const R extends RouteContract>(route: R): R => route;
 

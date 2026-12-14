@@ -115,6 +115,7 @@ export {
   contractProblems,
   defineRoute,
   type HttpMethod,
+  MAX_BODY_BYTES,
   pageOf,
   pageQuerySchema,
   type RouteAccess,

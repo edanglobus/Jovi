@@ -214,6 +214,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "500":
           description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
           content:
@@ -346,6 +352,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "500":
           description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
           content:
@@ -437,6 +449,12 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "409":
           description: "invite_expired: The invite is older than 7 days or replaced"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
           content:
             application/json:
               schema:
@@ -543,6 +561,12 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "409":
           description: "not_a_technician: The person is not a technician there"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
           content:
             application/json:
               schema:
@@ -659,6 +683,12 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "404":
           description: "not_found: The caller is not in the business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
           content:
             application/json:
               schema:
@@ -960,6 +990,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "500":
           description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
           content:
@@ -1173,6 +1209,12 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "409":
           description: "illegal_status_change: The job can't move to this status from its current one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
           content:
             application/json:
               schema:
@@ -1569,6 +1611,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "500":
           description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
           content:
@@ -1901,6 +1949,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "500":
           description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
           content:
@@ -2134,6 +2188,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "500":
           description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
           content:
@@ -2331,6 +2391,12 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "409":
           description: "job_not_open: The job is already accepted, done or canceled"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
           content:
             application/json:
               schema:
@@ -2668,6 +2734,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "500":
           description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
           content:
@@ -2745,6 +2817,12 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "409":
           description: "offer_answered: The offer was already accepted, declined or taken"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
           content:
             application/json:
               schema:
@@ -3135,6 +3213,12 @@ paths:
 
 
             nothing_to_settle: The tech has no entries left to settle
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
           content:
             application/json:
               schema:
@@ -3916,6 +4000,12 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "409":
           description: "category_locked: Job offers are always on"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
           content:
             application/json:
               schema:

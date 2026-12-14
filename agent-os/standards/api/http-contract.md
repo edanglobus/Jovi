@@ -60,7 +60,8 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
 - The answer is checked after the handler ran, so a wrong shape on a write is a 500 after the save.
   Route tests always check the answer; a write the app may retry is `idempotent`
 - Errors: the one body `{ error: { code, message, requestId, details? } }` (`standards/global/errors.md`).
-  List each route-specific code in `errors: [{ status, code, when }]`
+  List each route-specific code in `errors: [{ status, code, when }]`. Common codes (400, 401,
+  403, 413 for a body over 256 KiB, 500) are added by `errorsOf` in `contract/openapi.ts`
 
 ## Lists
 

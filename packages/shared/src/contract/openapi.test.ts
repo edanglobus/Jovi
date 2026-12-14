@@ -77,4 +77,13 @@ describe("OpenAPI document", () => {
       $ref: "#/components/schemas/ApiError",
     });
   });
+
+  it("Given a route with a body schema, when the document is built, then it lists 413 body_too_large, and a route without a body does not", () => {
+    const doc: Json = buildOpenApi([...apiRoutes, closeJob]);
+
+    expect(op(doc, "/v1/jobs/{jobId}/close", "post").responses["413"].description).toContain(
+      "body_too_large",
+    );
+    expect(op(doc, "/health", "get").responses["413"]).toBeUndefined();
+  });
 });

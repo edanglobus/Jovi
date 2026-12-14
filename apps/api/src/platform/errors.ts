@@ -7,16 +7,18 @@ export type ErrorKind =
   | "forbidden"
   | "not_found"
   | "conflict"
+  | "too_large"
   | "rate_limited"
   | "unavailable"
   | "internal";
 
-export const HTTP_STATUS: Record<ErrorKind, 400 | 401 | 403 | 404 | 409 | 429 | 503 | 500> = {
+export const HTTP_STATUS: Record<ErrorKind, 400 | 401 | 403 | 404 | 409 | 413 | 429 | 503 | 500> = {
   validation: 400,
   unauthorized: 401,
   forbidden: 403,
   not_found: 404,
   conflict: 409,
+  too_large: 413,
   rate_limited: 429,
   unavailable: 503,
   internal: 500,
@@ -73,6 +75,9 @@ export const permissionDenied = (cause?: unknown) =>
   });
 export const conflict = (code: string, message: string) =>
   new AppError({ kind: "conflict", code, message });
+/** The request body is over the limit (platform/http/body-limit.ts). */
+export const bodyTooLarge = () =>
+  new AppError({ kind: "too_large", code: "body_too_large", message: "The request is too large" });
 export const unauthorized = (message = "Sign in again") =>
   new AppError({ kind: "unauthorized", code: "unauthorized", message });
 export const validationFailed = (details: ErrorDetail[]) =>
