@@ -48,8 +48,8 @@ export function requestContext(logger: Logger, projectId?: string): MiddlewareHa
       status,
       durationMs: Math.round(performance.now() - started),
     };
+    // A 4xx already has its warn line from the error handler ("expected error", with its code).
     if (status >= 500) requestLogger.error("request failed", fields);
-    else if (status >= 400) requestLogger.warn("request rejected", fields);
-    else requestLogger.info("request", fields);
+    else requestLogger.info(status >= 400 ? "request rejected" : "request", fields);
   };
 }

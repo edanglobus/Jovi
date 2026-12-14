@@ -60,3 +60,75 @@ export interface MembersRepo {
   /** Turns off a tech's membership and ends every session of that person. */
   disable(userId: string, businessId: string, memberId: string): Promise<DisableMemberOutcome>;
 }
+
+/** One SMS login code as stored: phone, address and code only as HMACs (B42). */
+export interface SmsCodeRow {
+  id: string;
+  phoneHmac: string;
+  ipHmac: string;
+  codeHmac: string;
+  wrongTries: number;
+  createdAt: Date;
+  expiresAt: Date;
+  usedAt: Date | null;
+  replacedAt: Date | null;
+}
+
+export type NewSmsCode = Pick<SmsCodeRow, "phoneHmac" | "ipHmac" | "codeHmac" | "expiresAt"> & {
+  createdAt: Date;
+};
+
+/** Sends to this address and phone in the last hour, and for everyone since the UTC day began. */
+export interface SendCounts {
+  byIp: number;
+  byPhone: number;
+  today: number;
+  /** The phone's newest code, for the resend wait. */
+  lastToPhoneAt: Date | null;
+}
+
+/** Work inside one send: alone across all API instances (Postgres: an advisory lock). */
+export interface SmsSendTx {
+  /** Deletes code and verify rows made before `before` (no scheduled job needed). */
+  deleteOld(before: Date): Promise<void>;
+  counts(input: {
+    phoneHmac: string;
+    ipHmac: string;
+    hourAgo: Date;
+    dayStart: Date;
+  }): Promise<SendCounts>;
+  /** Saves the code and marks the phone's earlier unused codes replaced. */
+  add(code: NewSmsCode): Promise<void>;
+}
+
+/** Work on one phone's newest code, locked until the work ends. Throwing undoes every change. */
+export interface SmsVerifyTx {
+  newest(): Promise<SmsCodeRow | null>;
+  addWrongTry(id: string): Promise<void>;
+  markUsed(id: string, at: Date): Promise<void>;
+}
+
+export interface SmsCodeStore {
+  send<T>(work: (tx: SmsSendTx) => Promise<T>): Promise<T>;
+  verify<T>(phoneHmac: string, work: (tx: SmsVerifyTx) => Promise<T>): Promise<T>;
+  /** Counts the address's verify calls since `since`; under `limit`, records this one too. */
+  tryVerifyCall(ipHmac: string, now: Date, since: Date, limit: number): Promise<boolean>;
+}
+
+/** The SMS port, as identity uses it (wired in index.ts). */
+export interface SmsSender {
+  send(message: { to: string; body: string }): Promise<unknown>;
+}
+
+/** The session port (integrations/auth-session), as identity uses it. */
+export interface LoginSessions {
+  ensurePhoneUser(phone: string): Promise<string | null>;
+  mint(userId: string): Promise<{ accessToken: string; refreshToken: string; expiresAt: string }>;
+}
+
+/** Keyed HMACs of phones, addresses and codes (adapters/crypto/limits-hmac.ts). */
+export interface LimitsHmac {
+  (kind: "phone" | "ip" | "code", value: string): string;
+  /** Two hex HMACs, compared in constant time. */
+  same(a: string, b: string): boolean;
+}

@@ -11,9 +11,12 @@ api = {
   max_instances = 3
   sms_provider  = "fake" # "twilio" once the adapter and its secret exist
   # Uncomment each line after its secret has a value (infra/README.md, step 4).
+  # LIMITS_HMAC_SECRET is required: the API does not start without it.
   # secret_env = {
-  #   DATABASE_URL = "database-url"
-  #   SENTRY_DSN   = "sentry-dsn"
+  #   DATABASE_URL        = "database-url"
+  #   SENTRY_DSN          = "sentry-dsn"
+  #   LIMITS_HMAC_SECRET  = "limits-hmac-secret"
+  #   SUPABASE_SECRET_KEY = "supabase-secret-key"
   # }
 }
 

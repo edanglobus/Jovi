@@ -70,8 +70,8 @@ Vitest for the API, pgTAP for the tables. Each line is one test with the same wo
 ## Permissions and data (pgTAP)
 
 - [ ] Given `anon` or `authenticated`, when they select, insert, update or delete `identity.sms_codes`, `identity.sms_verify_attempts` or `identity.login_emails`, then they are refused
-- [ ] Given `jovi_api`, when it uses those tables, then it can read and write them
-- [ ] Given the three tables, when RLS is checked, then RLS is on and the only policy is for `jovi_api`
+- [ ] Given `jovi_api`, when it uses those tables, then it has no table privilege and reads and writes them only through the definer functions
+- [ ] Given the three tables, when RLS is checked, then RLS is on and there is no policy
 - [ ] Given `identity.user_id_by_phone`, when `jovi_api` calls it, then it returns only the id of a live user with that phone; `authenticated` cannot call it
 - [ ] Given `identity.login_emails`, when an email not ending in `@login.invalid` or a second row with the same email is inserted, then it is refused
 

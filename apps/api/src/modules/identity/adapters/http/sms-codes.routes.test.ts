@@ -1,0 +1,606 @@
+// B42 acceptance: SMS code login with limits and real client IP.
+// Spec: agent-os/specs/2026-12-14-2030-sms-code-limits
+import { type ApiError, MAX_BODY_BYTES } from "@jovi/shared";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createApp } from "../../../../app";
+import { createFakeSessionMinter, type SessionMinter } from "../../../../integrations/auth-session";
+import { createFakeSmsProvider } from "../../../../integrations/sms";
+import { createFakeDb } from "../../../../platform/db";
+import type { LogFields, Logger } from "../../../../platform/logger";
+import { createFakeErrorReporter } from "../../../../platform/monitoring";
+import { createMemorySmsCodeStore } from "../../index";
+
+const SECRET = "test-limits-hmac-secret-0123456789abcdef";
+const NOW = Date.parse("2026-12-14T15:00:00Z");
+const PHONE = "+15551234567";
+const OTHER_PHONE = "+15557654321";
+const IP = "1.2.3.4";
+const OTHER_IP = "5.6.7.8";
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+const TEXT = /^Your Jovi code is (\d{6})\. It expires in 10 minutes\.$/;
+
+/** One more phone per number, all valid US numbers. */
+const phoneNo = (n: number) => `+1555300${String(n).padStart(4, "0")}`;
+
+function captureLogger() {
+  const lines: { level: string; message: string; fields: LogFields | undefined }[] = [];
+  const at =
+    (level: string) =>
+    (message: string, fields?: LogFields): void => {
+      lines.push({ level, message, fields });
+    };
+  const logger: Logger = {
+    debug: at("debug"),
+    info: at("info"),
+    warn: at("warn"),
+    error: at("error"),
+    fatal: at("fatal"),
+    child: () => logger,
+  };
+  return { logger, lines };
+}
+
+function setup(
+  options: {
+    minter?: SessionMinter;
+    users?: { id: string; phone: string; email: string }[];
+    db?: ReturnType<typeof createFakeDb>;
+    memory?: boolean;
+  } = {},
+) {
+  const { logger, lines } = captureLogger();
+  const errorReporter = createFakeErrorReporter();
+  const sms = createFakeSmsProvider();
+  const fakeMinter = createFakeSessionMinter({ logger, users: options.users ?? [] });
+  const store = createMemorySmsCodeStore();
+  const db = options.db ?? createFakeDb(() => []);
+  const app = createApp({
+    logger,
+    errorReporter,
+    verifyToken: async () => {
+      throw new Error("no sign-in on /auth routes");
+    },
+    db,
+    sms,
+    sessionMinter: options.minter ?? fakeMinter,
+    ...(options.memory === false ? {} : { smsCodes: store }),
+    trustedProxyCount: 1,
+    limitsHmacSecret: SECRET,
+  });
+  const post = (path: string, body: unknown, ip: string | null = IP) =>
+    app.request(path, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...(ip === null ? {} : { "x-forwarded-for": ip }),
+      },
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    });
+  const send = (phone = PHONE, ip: string | null = IP) => post("/auth/sms-codes", { phone }, ip);
+  const verify = (code: string, phone = PHONE, ip: string | null = IP) =>
+    post("/auth/sms-codes/verify", { phone, code }, ip);
+  /** The code in the newest text to this phone. */
+  const lastCode = (phone = PHONE) => {
+    const text = sms.sent.filter((m) => m.to === phone).at(-1)?.body ?? "";
+    return text.match(TEXT)?.[1] ?? "no code sent";
+  };
+  /** Rows written straight into the store, as if sent earlier by other callers. */
+  const seed = (count: number, at: number) => {
+    for (let i = 0; i < count; i++) {
+      store.codes.push({
+        id: `seed-${store.codes.length}`,
+        phoneHmac: `seed-phone-${store.codes.length}`,
+        ipHmac: `seed-ip-${store.codes.length}`,
+        codeHmac: `seed-code-${store.codes.length}`,
+        wrongTries: 0,
+        createdAt: new Date(at),
+        expiresAt: new Date(at + 10 * MINUTE),
+        usedAt: null,
+        replacedAt: null,
+      });
+    }
+  };
+  return {
+    app,
+    post,
+    send,
+    verify,
+    lastCode,
+    seed,
+    sms,
+    store,
+    db,
+    lines,
+    errorReporter,
+    minter: fakeMinter,
+  };
+}
+
+const errorOf = async (response: Response) => ((await response.json()) as ApiError).error;
+const wrong = (code: string) => (code === "000000" ? "111111" : "000000");
+const at = (ms: number) => vi.setSystemTime(ms);
+/** The phone's newest code row (the one a verify checks). */
+const newestRow = (store: ReturnType<typeof createMemorySmsCodeStore>) => store.codes.at(-1);
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  at(NOW);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("POST /auth/sms-codes: contract", () => {
+  it("given a body over 256 KiB, when it is posted to /auth/sms-codes, then 413 body_too_large and no code is made", async () => {
+    const { post, sms, store } = setup();
+    const body = JSON.stringify({ phone: PHONE, pad: "x".repeat(MAX_BODY_BYTES) });
+
+    const response = await post("/auth/sms-codes", body);
+
+    expect(response.status).toBe(413);
+    expect((await errorOf(response)).code).toBe("body_too_large");
+    expect(sms.sent).toEqual([]);
+    expect(store.codes).toEqual([]);
+  });
+});
+
+describe("POST /auth/sms-codes: send a code", () => {
+  it("given a valid US phone, when a code is asked for, then 202 with resendAfterSeconds 30 and expiresInSeconds 600, and the fake SMS got one text with a 6-digit code to the E.164 phone", async () => {
+    const { send, sms } = setup();
+
+    const response = await send("(555) 123-4567");
+
+    expect(response.status).toBe(202);
+    expect(await response.json()).toEqual({ resendAfterSeconds: 30, expiresInSeconds: 600 });
+    expect(sms.sent).toHaveLength(1);
+    expect(sms.sent[0]?.to).toBe(PHONE);
+    expect(sms.sent[0]?.body).toMatch(TEXT);
+  });
+
+  it("given a phone with an account and one without, when a code is asked for each, then both answers are the same and no account lookup runs", async () => {
+    const { send, db, minter } = setup({
+      users: [
+        { id: "0193b6a0-7c00-7000-8000-0000000042a1", phone: PHONE, email: "a@login.invalid" },
+      ],
+    });
+
+    const withAccount = await send(PHONE);
+    const without = await send(OTHER_PHONE);
+
+    expect(withAccount.status).toBe(without.status);
+    expect(await withAccount.json()).toEqual(await without.json());
+    expect(withAccount.status).toBe(202);
+    expect(minter.minted).toEqual([]);
+    expect(minter.users).toHaveLength(1);
+    expect(db.calls.filter((call) => /user_id_by_phone|identity\.users/.test(call.text))).toEqual(
+      [],
+    );
+  });
+
+  it("given a bad phone, when a code is asked for, then 400 validation_failed and nothing is sent or stored", async () => {
+    const { send, sms, store } = setup();
+
+    const response = await send("12");
+
+    expect(response.status).toBe(400);
+    expect((await errorOf(response)).code).toBe("validation_failed");
+    expect(sms.sent).toEqual([]);
+    expect(store.codes).toEqual([]);
+  });
+
+  it("given a code sent 29 s ago, when another is asked for the same phone, then 429 resend_too_soon and nothing is sent; at 30 s it works", async () => {
+    const { send, sms } = setup();
+    await send();
+
+    at(NOW + 29_000);
+    const tooSoon = await send();
+    at(NOW + 30_000);
+    const onTime = await send();
+
+    expect(tooSoon.status).toBe(429);
+    expect((await errorOf(tooSoon)).code).toBe("resend_too_soon");
+    expect(onTime.status).toBe(202);
+    expect(sms.sent).toHaveLength(2);
+  });
+
+  it("given a second code for a phone, when the first code is then tried, then 422 code_invalid (only the newest code works)", async () => {
+    const { send, verify, lastCode } = setup();
+    await send();
+    const first = lastCode();
+    at(NOW + 30_000);
+    await send();
+
+    const response = await verify(first);
+
+    expect(lastCode()).not.toBe(first);
+    expect(response.status).toBe(422);
+    expect((await errorOf(response)).code).toBe("code_invalid");
+  });
+
+  it("given a stored code, when the table is read, then it holds only HMACs of the phone, IP and code, never the raw values", async () => {
+    const { send, store, lastCode } = setup();
+    await send();
+    const code = lastCode();
+
+    const rows = JSON.stringify(store.codes);
+
+    const row = store.codes[0];
+    expect(store.codes).toHaveLength(1);
+    for (const value of [row?.phoneHmac, row?.ipHmac, row?.codeHmac]) {
+      expect(value).toMatch(/^[0-9a-f]{64}$/);
+    }
+    for (const raw of [PHONE, PHONE.slice(1), "5551234567", IP, code]) {
+      expect(rows).not.toContain(raw);
+    }
+  });
+});
+
+describe("POST /auth/sms-codes: limits", () => {
+  it("given 5 codes sent to one phone in the last hour, when a 6th is asked for, then 429 rate_limited and nothing is sent; after the hour it works", async () => {
+    const { send, sms } = setup();
+    for (let i = 0; i < 5; i++) {
+      at(NOW + i * 31_000);
+      expect((await send(PHONE, `9.9.9.${i}`)).status).toBe(202);
+    }
+
+    at(NOW + 5 * 31_000);
+    const sixth = await send(PHONE, "9.9.9.50");
+    at(NOW + HOUR + 1_000);
+    const later = await send(PHONE, "9.9.9.51");
+
+    expect(sixth.status).toBe(429);
+    expect((await errorOf(sixth)).code).toBe("rate_limited");
+    expect(later.status).toBe(202);
+    expect(sms.sent).toHaveLength(6);
+  });
+
+  it("given 20 codes sent from one address in the last hour, when one more is asked for any phone from it, then 429 rate_limited; from another address it works", async () => {
+    const { send, sms } = setup();
+    for (let i = 0; i < 20; i++) expect((await send(phoneNo(i), IP)).status).toBe(202);
+
+    const fromSame = await send(phoneNo(20), IP);
+    const fromOther = await send(phoneNo(20), OTHER_IP);
+
+    expect(fromSame.status).toBe(429);
+    expect((await errorOf(fromSame)).code).toBe("rate_limited");
+    expect(fromOther.status).toBe(202);
+    expect(sms.sent).toHaveLength(21);
+  });
+
+  it("given a refused address, when a code is asked for a phone from it, then that phone's hourly sends are not spent", async () => {
+    const { send, store } = setup();
+    for (let i = 0; i < 20; i++) await send(phoneNo(i), IP);
+    for (let i = 0; i < 5; i++) {
+      at(NOW + i * 31_000);
+      expect((await send(PHONE, IP)).status).toBe(429);
+    }
+    const storedBefore = store.codes.length;
+
+    const statuses: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      at(NOW + (5 + i) * 31_000);
+      statuses.push((await send(PHONE, `9.9.8.${i}`)).status);
+    }
+
+    expect(storedBefore).toBe(20);
+    expect(statuses).toEqual([202, 202, 202, 202, 202]);
+  });
+
+  it("given 500 codes sent today (UTC) for all phones, when one more is asked for, then 429 rate_limited; after UTC midnight it works", async () => {
+    const { send, seed } = setup();
+    seed(500, Date.parse("2026-12-14T00:00:05Z"));
+
+    const today = await send();
+    at(Date.parse("2026-12-15T00:00:01Z"));
+    const tomorrow = await send();
+
+    expect(today.status).toBe(429);
+    expect((await errorOf(today)).code).toBe("rate_limited");
+    expect(tomorrow.status).toBe(202);
+  });
+
+  it("given 499 codes sent today, when the 500th is sent, then one sms_daily_cap_reached alert goes to the error reporter and an error log; the 501st refusal logs warn and sends no second alert", async () => {
+    const { send, seed, lines, errorReporter } = setup();
+    seed(499, Date.parse("2026-12-14T01:00:00Z"));
+
+    const fiveHundredth = await send(PHONE);
+    const errorsAfter500 = lines.filter((line) => line.level === "error").length;
+    const refused = await send(OTHER_PHONE, OTHER_IP);
+
+    const alerts = errorReporter.captured.filter((c) =>
+      `${String(c.error)} ${JSON.stringify(c.context)}`.includes("sms_daily_cap_reached"),
+    );
+    expect(fiveHundredth.status).toBe(202);
+    expect(refused.status).toBe(429);
+    expect(alerts).toHaveLength(1);
+    expect(errorReporter.captured).toHaveLength(1);
+    expect(errorsAfter500).toBe(1);
+    expect(lines.filter((line) => line.level === "error")).toHaveLength(1);
+    expect(lines.filter((line) => line.level === "warn")).toHaveLength(1);
+  });
+
+  it("given two sends at once that would both pass the last free place of a cap, when they run, then only one is sent", async () => {
+    const { send, seed, sms } = setup();
+    seed(499, Date.parse("2026-12-14T01:00:00Z"));
+    const postgres = createFakeDb(() => []);
+    const onPostgres = setup({ db: postgres, memory: false });
+
+    const statuses = (await Promise.all([send(PHONE, IP), send(OTHER_PHONE, OTHER_IP)])).map(
+      (r) => r.status,
+    );
+    await onPostgres.send();
+
+    expect(statuses.sort()).toEqual([202, 429]);
+    expect(sms.sent).toHaveLength(1);
+    // The Postgres store makes it exact across instances: its first call is a send function,
+    // and each one takes the send advisory lock first (sms_codes.sql, migration).
+    expect(postgres.calls[0]?.userId).toBe("system");
+    expect(postgres.calls[0]?.text).toMatch(/identity\.sms_(delete_old|send_counts|add_code)\(/);
+  });
+
+  it("given a refused call, when it is logged, then the log has the limit name and no phone, IP or code", async () => {
+    const { send, lines, lastCode } = setup();
+    await send();
+    const code = lastCode();
+
+    at(NOW + 5_000);
+    const refused = await send();
+
+    const logged = JSON.stringify(lines);
+    expect(refused.status).toBe(429);
+    expect(lines.some((line) => typeof line.fields?.limit === "string")).toBe(true);
+    for (const raw of [PHONE, PHONE.slice(1), "5551234567", IP, code]) {
+      expect(logged).not.toContain(raw);
+    }
+  });
+
+  it("given code rows older than 2 days, when a new code is sent, then they are deleted", async () => {
+    const { send, seed, store } = setup();
+    seed(3, NOW - 2 * DAY - 1_000);
+    seed(2, NOW - DAY);
+    store.verifyAttempts.push(
+      { ipHmac: "old", at: new Date(NOW - 2 * DAY - 1_000) },
+      { ipHmac: "recent", at: new Date(NOW - DAY) },
+    );
+
+    await send();
+
+    expect(store.codes.filter((row) => row.createdAt.getTime() < NOW - 2 * DAY)).toEqual([]);
+    expect(store.codes).toHaveLength(3);
+    expect(store.verifyAttempts.map((row) => row.ipHmac)).toEqual(["recent"]);
+  });
+});
+
+describe("POST /auth/sms-codes: client IP", () => {
+  it("given 20 sends with no X-Forwarded-For, when one more comes with none, then 429 rate_limited (unknown is counted, never skipped)", async () => {
+    const { send } = setup();
+    for (let i = 0; i < 20; i++) expect((await send(phoneNo(i), null)).status).toBe(202);
+
+    const response = await send(phoneNo(20), null);
+
+    expect(response.status).toBe(429);
+    expect((await errorOf(response)).code).toBe("rate_limited");
+  });
+
+  it("given a caller who puts forged entries before the real one, when they change the forged entries, then they still share one limit", async () => {
+    const { send } = setup();
+    for (let i = 0; i < 20; i++) {
+      expect((await send(phoneNo(i), `6.6.${i}.6, ${IP}`)).status).toBe(202);
+    }
+
+    const response = await send(phoneNo(20), `7.7.7.7, ${IP}`);
+
+    expect(response.status).toBe(429);
+    expect((await errorOf(response)).code).toBe("rate_limited");
+  });
+});
+
+describe("POST /auth/sms-codes/verify", () => {
+  const session = (body: unknown) => (body as { session: Record<string, string> }).session;
+
+  it("given a code just sent, when the right code is posted, then 200 with the minted session, the code is spent and a second use answers 422 code_invalid", async () => {
+    const { send, verify, lastCode, store } = setup();
+    await send();
+
+    const first = await verify(lastCode());
+    const again = await verify(lastCode());
+
+    expect(first.status).toBe(200);
+    expect(Object.keys(session(await first.json())).sort()).toEqual([
+      "accessToken",
+      "expiresAt",
+      "refreshToken",
+    ]);
+    expect(newestRow(store)?.usedAt).toBeInstanceOf(Date);
+    expect(again.status).toBe(422);
+    expect((await errorOf(again)).code).toBe("code_invalid");
+  });
+
+  it("given a phone with no account, when the right code is posted, then a user is created with that phone and a placeholder email <uuid>@login.invalid, and the session is for that user", async () => {
+    const { send, verify, lastCode, minter } = setup();
+    await send();
+
+    const response = await verify(lastCode());
+
+    expect(response.status).toBe(200);
+    expect(minter.users).toHaveLength(1);
+    expect(minter.users[0]?.phone).toBe(PHONE);
+    expect(minter.users[0]?.email).toMatch(/^[0-9a-f-]{36}@login\.invalid$/);
+    expect(minter.minted).toEqual([minter.users[0]?.id]);
+  });
+
+  it("given a phone with an account, when the right code is posted, then no user is created and the session is for that account", async () => {
+    const ann = {
+      id: "0193b6a0-7c00-7000-8000-0000000042a1",
+      phone: PHONE,
+      email: "0193b6a0-7c00-7000-8000-0000000042e1@login.invalid",
+    };
+    const { send, verify, lastCode, minter } = setup({ users: [ann] });
+    await send();
+
+    const response = await verify(lastCode());
+
+    expect(response.status).toBe(200);
+    expect(minter.users).toEqual([ann]);
+    expect(minter.minted).toEqual([ann.id]);
+  });
+
+  it("given a code, when a wrong code is posted 4 times, then each answers 422 code_invalid and the right code still works on the 5th try", async () => {
+    const { send, verify, lastCode } = setup();
+    await send();
+    const code = lastCode();
+
+    const wrongs: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      const response = await verify(wrong(code));
+      wrongs.push(`${response.status} ${(await errorOf(response)).code}`);
+    }
+    const fifth = await verify(code);
+
+    expect(wrongs).toEqual(Array(4).fill("422 code_invalid"));
+    expect(fifth.status).toBe(200);
+  });
+
+  it("given a code with 4 wrong tries, when a 5th wrong code is posted, then 422 code_invalid and the right code no longer works", async () => {
+    const { send, verify, lastCode } = setup();
+    await send();
+    const code = lastCode();
+    for (let i = 0; i < 4; i++) await verify(wrong(code));
+
+    const fifthWrong = await verify(wrong(code));
+    const right = await verify(code);
+
+    expect(fifthWrong.status).toBe(422);
+    expect((await errorOf(fifthWrong)).code).toBe("code_invalid");
+    expect(right.status).toBe(422);
+    expect((await errorOf(right)).code).toBe("code_invalid");
+  });
+
+  it("given a code sent 10 minutes ago, when the right code is posted, then 422 code_invalid", async () => {
+    const { send, verify, lastCode } = setup();
+    await send();
+
+    at(NOW + 10 * MINUTE);
+    const response = await verify(lastCode());
+
+    expect(response.status).toBe(422);
+    expect((await errorOf(response)).code).toBe("code_invalid");
+  });
+
+  it("given a phone that was never sent a code, when any code is posted, then 422 code_invalid with the same message as a wrong code", async () => {
+    const { send, verify, lastCode } = setup();
+    await send();
+
+    const wrongAnswer = await verify(wrong(lastCode()));
+    const neverSent = await verify("123456", OTHER_PHONE);
+
+    expect(neverSent.status).toBe(422);
+    const [a, b] = [await errorOf(wrongAnswer), await errorOf(neverSent)];
+    expect(b.code).toBe("code_invalid");
+    expect(b.message).toBe(a.message);
+  });
+
+  it("given a code that is not 6 digits, when it is posted, then 400 validation_failed and no try is counted", async () => {
+    const { send, verify, store } = setup();
+    await send();
+
+    const response = await verify("12345");
+
+    expect(response.status).toBe(400);
+    expect((await errorOf(response)).code).toBe("validation_failed");
+    expect(newestRow(store)?.wrongTries).toBe(0);
+  });
+
+  it("given 20 verify calls from one address in 15 minutes, when one more comes, then 429 rate_limited and no try is counted on the code", async () => {
+    const { send, verify, lastCode, store } = setup();
+    await send(PHONE, OTHER_IP);
+    for (let i = 0; i < 20; i++) {
+      at(NOW + i * 30_000);
+      expect((await verify("123456", phoneNo(i), IP)).status).toBe(422);
+    }
+
+    at(NOW + 14 * MINUTE);
+    const response = await verify(wrong(lastCode()), PHONE, IP);
+
+    expect(response.status).toBe(429);
+    expect((await errorOf(response)).code).toBe("rate_limited");
+    expect(newestRow(store)?.wrongTries).toBe(0);
+  });
+
+  it("given the minter fails, when the right code is posted, then 503 auth_unavailable, the code is not spent and its tries are unchanged", async () => {
+    let down = true;
+    const working = createFakeSessionMinter({ users: [] });
+    const flaky: SessionMinter = {
+      ensurePhoneUser: (phone) => working.ensurePhoneUser(phone),
+      mint: async (userId) => {
+        if (down) throw new Error("supabase auth is unreachable");
+        return working.mint(userId);
+      },
+    };
+    const { send, verify, lastCode, store } = setup({ minter: flaky });
+    await send();
+    await verify(wrong(lastCode()));
+
+    const failed = await verify(lastCode());
+    const row = { ...newestRow(store) };
+    down = false;
+    const retry = await verify(lastCode());
+
+    expect(failed.status).toBe(503);
+    expect((await errorOf(failed)).code).toBe("auth_unavailable");
+    expect(row.usedAt).toBeNull();
+    expect(row.wrongTries).toBe(1);
+    expect(retry.status).toBe(200);
+  });
+
+  it("given two right-code posts at once, when they run, then only one gets a session", async () => {
+    const { send, verify, lastCode, minter } = setup();
+    await send();
+    const code = lastCode();
+
+    const responses = await Promise.all([verify(code), verify(code)]);
+
+    expect(responses.map((r) => r.status).sort()).toEqual([200, 422]);
+    expect(minter.minted).toHaveLength(1);
+  });
+
+  it("given no SUPABASE_URL or no SUPABASE_SECRET_KEY, when the right code is posted, then verify answers 503", async () => {
+    const { createSessionMinter } = await import("../../../../integrations/auth-session");
+    const unavailable = createSessionMinter(
+      { SUPABASE_URL: undefined, SUPABASE_SECRET_KEY: undefined },
+      {
+        db: createFakeDb(() => []),
+        logger: captureLogger().logger,
+        errorReporter: createFakeErrorReporter(),
+      },
+    );
+    const { send, verify, lastCode } = setup({ minter: unavailable });
+    await send();
+
+    const response = await verify(lastCode());
+
+    expect(response.status).toBe(503);
+    expect((await errorOf(response)).code).toBe("auth_unavailable");
+  });
+
+  it("given a session is minted, when it is logged, then the log is session.minted with user id and method sms_code and nothing else personal", async () => {
+    const { send, verify, lastCode, lines, minter } = setup();
+    await send();
+
+    await verify(lastCode());
+
+    const minted = lines.filter((line) => line.message === "session.minted");
+    expect(minted.length).toBeGreaterThan(0);
+    for (const line of minted) {
+      expect(line).toEqual({
+        level: "info",
+        message: "session.minted",
+        fields: { userId: minter.minted[0], method: "sms_code" },
+      });
+    }
+    expect(JSON.stringify(lines)).not.toContain(PHONE);
+  });
+});

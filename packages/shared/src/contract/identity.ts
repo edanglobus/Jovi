@@ -190,6 +190,7 @@ export const sendSmsCode = defineRoute({
   summary:
     "Send a 6-digit login code to a phone (valid 10 minutes). The same answer whether or not the phone has an account. A new code replaces the phone's earlier ones",
   access: "public",
+  noBusinessCheck: "Before login: no caller and no business yet, limits guard it instead",
   body: z.object({ phone: phoneSchema.describe("Typed any way; sent to its E.164 form") }),
   response: {
     status: 202,
@@ -221,6 +222,7 @@ export const verifySmsCode = defineRoute({
   summary:
     "Log in with the phone's newest code: answers a Supabase session (creates the person on a first login). 5 wrong tries spend the code",
   access: "public",
+  noBusinessCheck: "Before login: no caller and no business yet, the code and limits guard it",
   body: z.object({ phone: phoneSchema, code: smsCodeSchema }),
   response: { status: 200, schema: z.object({ session: loginSessionSchema }) },
   errors: [
@@ -248,6 +250,6 @@ export const identityRoutes = [
   createInvite,
   joinInvite,
   disableMember,
-  // B42 build phase adds sendSmsCode and verifySmsCode here with their handlers: the drift test
-  // (served routes = contract) runs in the pre-push hook, so a route can't be listed unserved.
+  sendSmsCode,
+  verifySmsCode,
 ] as const;

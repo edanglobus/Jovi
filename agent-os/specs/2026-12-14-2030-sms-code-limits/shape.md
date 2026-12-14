@@ -68,7 +68,8 @@ Both are `public`, so they live outside `/v1` (auth runs on all of `/v1`), tag `
   a right code
 - **Text**: `Your Jovi code is 123456. It expires in 10 minutes.` (built in the identity module;
   the code leaves it only through the SMS port)
-- **Database calls** use `db.asSystem` (no caller yet). The tables are only for `jovi_api`
+- **Database calls** use `db.asSystem` (no caller yet) and only call `security definer`
+  functions: `jovi_api` has no table access (ADR 0014)
 
 ## SessionMinter port (`apps/api/src/integrations/auth-session`)
 
@@ -85,8 +86,9 @@ ADR 0015 hard requirements, each an acceptance line:
   `identity.login_emails`. Then `generate_link` (magiclink) and at once `verify` with the
   `hashed_token`. `hashed_token`, `email_otp` and `action_link` are never returned, stored or
   logged, also not in errors
-- Uses `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (new, optional, must start with `sb_secret_`,
-  secret store). Missing either: the unavailable minter, so verify answers 503 (deny by default)
+- Uses `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (new, optional, secret store). Missing either,
+  or a key not starting with `sb_secret_` (a legacy service_role JWT): the unavailable minter, so
+  verify answers 503 (deny by default). Config accepts any value; the API still starts
 - Fake (`createFakeSessionMinter`) for tests and local dev. Every mint logs `session.minted` at
   `info` with user id and method `sms_code`, no other values
 
@@ -96,13 +98,21 @@ ADR 0015 hard requirements, each an acceptance line:
   `created_at`, `expires_at`, `used_at`, `replaced_at`. Indexes `(phone_hmac, created_at)`,
   `(ip_hmac, created_at)`, `(created_at)`
 - `identity.sms_verify_attempts`: `ip_hmac`, `at`; index `(ip_hmac, at)`
-- `identity.login_emails`: `user_id` (pk, references `identity.users`), `email` (unique, must end
-  with `@login.invalid`), `created_at`
-- All three are global on purpose (no `business_id`, like B37's `login_attempts`): RLS on, one
-  policy for `jovi_api` only, no grant to `anon` or `authenticated`. Added to the exceptions list
-  in `standards/database/rls.md`
+- `identity.login_emails`: `user_id` (pk, references `auth.users`: a person who only logged in
+  has no `identity.users` row yet), `email` (unique, must end with `@login.invalid`), `created_at`
+- All three are global on purpose (no `business_id`, like B37's `login_attempts`): RLS on, no
+  policy and no table grant to anyone (like `identity.invites`). `jovi_api` reads and writes them
+  only through `security definer` functions with `search_path = ''`, granted execute to
+  `jovi_api` only (ADR 0014, `business_isolation.sql`). Added to the exceptions list in
+  `standards/database/rls.md`
+- Definer functions for the store: `sms_delete_old`, `sms_send_counts`, `sms_add_code` (each
+  takes the one send advisory lock first), `sms_newest_code` (`for update`), `sms_add_wrong_try`,
+  `sms_mark_used`, `sms_try_verify_call` (per-address advisory lock), `login_email_of`,
+  `save_login_email`
 - Definer function `identity.user_id_by_phone(phone)` for `jovi_api`: returns only the id of a
-  live user, no other column
+  live user (from `auth.users`, not removed in `identity.users`), no other column
+- Definer function `identity.phone_is_removed(phone)` for `jovi_api`: true when only removed
+  people hold the phone, so `ensurePhoneUser` makes no user and verify answers `code_invalid`
 
 ## Config and infra
 

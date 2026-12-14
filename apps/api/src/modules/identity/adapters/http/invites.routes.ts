@@ -15,6 +15,8 @@ import type { createInvite, joinInvite } from "../../application/invites";
 export interface InviteRouteDeps {
   createInvite: ReturnType<typeof createInvite>;
   joinInvite: ReturnType<typeof joinInvite>;
+  /** Proxies in front (TRUSTED_PROXY_COUNT), for the real client address. */
+  trustedProxyCount: number;
 }
 
 // Join limits (B52): every call counts. More per address because a shop's techs share one network.
@@ -38,7 +40,7 @@ export function mountInviteRoutes(app: Hono<AppEnv>, deps: InviteRouteDeps) {
     // A refused address never spends the person's tries, and the other way round.
     // No known address (no header, no socket): one shared key would lock everyone out, so only
     // the person's own limit applies.
-    const ip = clientIp(c);
+    const ip = clientIp(c, deps.trustedProxyCount);
     const byIp = ip !== UNKNOWN_IP;
     const limit =
       byIp && perIp.isFull(ip)

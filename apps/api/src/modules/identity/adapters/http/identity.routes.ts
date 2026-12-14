@@ -6,8 +6,9 @@ import { type AppEnv, mountRoute } from "../../../../platform/http";
 import type { CreateBusinessError, createBusiness } from "../../application/create-business";
 import { type InviteRouteDeps, mountInviteRoutes } from "./invites.routes";
 import { type MemberRouteDeps, mountMemberRoutes } from "./members.routes";
+import { mountSmsCodeRoutes, type SmsCodeRouteDeps } from "./sms-codes.routes";
 
-export interface IdentityRouteDeps extends InviteRouteDeps, MemberRouteDeps {
+export interface IdentityRouteDeps extends InviteRouteDeps, MemberRouteDeps, SmsCodeRouteDeps {
   createBusiness: ReturnType<typeof createBusiness>;
 }
 
@@ -32,4 +33,6 @@ export function mountIdentityRoutes(app: Hono<AppEnv>, deps: IdentityRouteDeps) 
 
   mountInviteRoutes(app, deps);
   mountMemberRoutes(app, deps);
+  // Public, outside /v1 (app.ts limits their body on /auth/*).
+  mountSmsCodeRoutes(app, deps);
 }

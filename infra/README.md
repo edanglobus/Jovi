@@ -98,6 +98,12 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    ```
 
    Then list it under `api.secret_env` in that env's tfvars, so Cloud Run mounts it.
+   `limits-hmac-secret` (32+ random characters, e.g. `openssl rand -hex 32`) is required: the API
+   does not start without it. `supabase-secret-key` is the project's `sb_secret_...` key; without
+   it SMS code login answers 503.
+   Rotating either: add a new version, then redeploy. Rotating `limits-hmac-secret` resets the
+   live SMS limits (at most one day of counters) and voids codes sent in the last 10 minutes, so
+   rotate off-hours.
    Never put a secret value (for example the Twilio auth token) in `supabase_settings` or any
    tfvars: those go to git. Set it in the Supabase dashboard or Secret Manager.
 
@@ -112,7 +118,7 @@ branches), so no other branch's workflow can read its secrets. The environment h
 | Name                       | Kind     | Value                                                                           |
 | -------------------------- | -------- | ------------------------------------------------------------------------------- |
 | `DATABASE_URL`             | secret   | Session pooler url (port 5432) of the `postgres` owner                          |
-| `SUPABASE_SECRET_KEY`      | secret   | `sb_secret_...` (smoke check only; the API does not use it)                     |
+| `SUPABASE_SECRET_KEY`      | secret   | `sb_secret_...` (smoke check; the API reads its own copy from Secret Manager)   |
 | `SUPABASE_ACCESS_TOKEN`    | secret   | Personal access token (checks the Auth hook setting)                            |
 | `SUPABASE_URL`             | variable | `https://<ref>.supabase.co`                                                     |
 | `SUPABASE_PUBLISHABLE_KEY` | variable | `sb_publishable_...`; the app gets it as `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` |

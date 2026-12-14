@@ -4,6 +4,7 @@ import { createFakeSmsProvider } from "./fake";
 import type { SmsProvider } from "./port";
 
 export type { SmsMessage, SmsProvider, SmsSendResult } from "./port";
+export { createFakeSmsProvider };
 
 export function createSmsProvider(config: Config): SmsProvider {
   switch (config.SMS_PROVIDER) {

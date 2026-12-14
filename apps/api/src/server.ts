@@ -1,6 +1,8 @@
 import { serve } from "@hono/node-server";
 import { createApp } from "./app";
+import { createSessionMinter } from "./integrations/auth-session";
 import { createPushSender } from "./integrations/push";
+import { createSmsProvider } from "./integrations/sms";
 import { createMessagingModule } from "./modules/messaging";
 import { configSummary, docsEnabled, loadConfig } from "./platform/config";
 import { createPostgresDb, unavailableDb } from "./platform/db";
@@ -31,6 +33,10 @@ if (!config.DATABASE_URL) logger.warn("DATABASE_URL is not set: database calls a
 const db = config.DATABASE_URL ? createPostgresDb(config.DATABASE_URL) : unavailableDb;
 
 const push = createPushSender(config);
+const sessionMinter = createSessionMinter(config, { db, logger, errorReporter });
+if (!config.SUPABASE_SECRET_KEY?.startsWith("sb_secret_")) {
+  logger.warn("SUPABASE_SECRET_KEY is not an sb_secret_ key: SMS code login answers 503");
+}
 const app = createApp({
   logger,
   errorReporter,
@@ -39,6 +45,10 @@ const app = createApp({
   docs: docsEnabled(config),
   db,
   push,
+  sms: createSmsProvider(config),
+  sessionMinter,
+  trustedProxyCount: config.TRUSTED_PROXY_COUNT,
+  limitsHmacSecret: config.LIMITS_HMAC_SECRET,
 });
 // F2: alert the owner of an offered job nobody took (B22). Without a database there is nothing to sweep.
 const stopOfferAlerts = config.DATABASE_URL
