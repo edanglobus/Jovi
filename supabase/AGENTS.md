@@ -43,6 +43,9 @@
   (`my_business_ids`, `can`) already blocks it. `identity.users` has no `business_id`, so its
   trigger `identity.audit_user_change` writes one audit row per business the person is on (the
   API must not record them again). A remove flow sets `deleted_at` before removing memberships
+- Job statuses (B14): a trigger on `jobs.jobs` allows only the legal order (`jobs.is_legal_move`,
+  23514 otherwise) and writes a `jobs.job_events` row per change (append-only). Test fixtures
+  that need a done job walk it there (accepted, on_the_way, arrived, done), never jump
 - Real databases get migrations only through CI
 - Use the `db-migration` skill. Standards: `@agent-os/standards/database/`
 - The Supabase MCP in `.mcp.json` is read-only. Once the dev project exists, add

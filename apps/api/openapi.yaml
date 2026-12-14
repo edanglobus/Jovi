@@ -822,6 +822,9 @@ paths:
                         type: string
                         format: date-time
                         pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      stuck:
+                        type: boolean
+                        description: On the way for more than 60 minutes (F3)
                     required:
                       - id
                       - businessId
@@ -837,6 +840,7 @@ paths:
                       - notes
                       - customFields
                       - createdAt
+                      - stuck
                     additionalProperties: false
                   customer:
                     anyOf:
@@ -917,6 +921,216 @@ paths:
 
 
             job_id_taken: Another job, not the caller's own, has this id
+          content:
+            application/json:
+              schema: *a1
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema: *a1
+        "503":
+          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          content:
+            application/json:
+              schema: *a1
+  /v1/jobs/{jobId}/status:
+    post:
+      operationId: moveJobStatus
+      summary:
+        "Move a job on the way or arrived, in legal order: your own, or any job if you see every
+        job. Sending its current status again answers the job."
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission: job.update_status
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                status:
+                  type: string
+                  enum:
+                    - on_the_way
+                    - arrived
+                location:
+                  description: The phone's GPS point, if allowed
+                  type: object
+                  properties:
+                    lat:
+                      type: number
+                      minimum: -90
+                      maximum: 90
+                    lng:
+                      type: number
+                      minimum: -180
+                      maximum: 180
+                    accuracyMeters:
+                      type: number
+                      minimum: 0
+                      maximum: 100000
+                  required:
+                    - lat
+                    - lng
+              required:
+                - businessId
+                - status
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  job:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      businessId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      customerId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      jobTypeId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      status:
+                        type: string
+                        enum:
+                          - new
+                          - offered
+                          - accepted
+                          - on_the_way
+                          - arrived
+                          - done
+                          - canceled
+                      techId:
+                        anyOf:
+                          - type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          - type: "null"
+                        description: Who the job was given to; null until accepted or assigned
+                      address:
+                        type: string
+                      scheduledAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description: UTC; null = now
+                      urgent:
+                        type: boolean
+                      quotedPriceCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                      leadSource:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - google
+                              - yelp
+                              - repeat
+                              - referral
+                              - other
+                          - type: "null"
+                      notes:
+                        type:
+                          - string
+                          - "null"
+                      customFields:
+                        type: object
+                        propertyNames:
+                          type: string
+                        additionalProperties:
+                          anyOf:
+                            - type: string
+                              maxLength: 200
+                            - type: number
+                            - type: boolean
+                      createdAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      stuck:
+                        type: boolean
+                        description: On the way for more than 60 minutes (F3)
+                    required:
+                      - id
+                      - businessId
+                      - customerId
+                      - jobTypeId
+                      - status
+                      - techId
+                      - address
+                      - scheduledAt
+                      - urgent
+                      - quotedPriceCents
+                      - leadSource
+                      - notes
+                      - customFields
+                      - createdAt
+                      - stuck
+                    additionalProperties: false
+                required:
+                  - job
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema: *a1
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema: *a1
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.update_status
+          content:
+            application/json:
+              schema: *a1
+        "404":
+          description: "not_found: The caller is not in the business, or no such job they can see"
+          content:
+            application/json:
+              schema: *a1
+        "409":
+          description: "illegal_status_change: The job can't move to this status from its current one"
           content:
             application/json:
               schema: *a1
@@ -1058,6 +1272,9 @@ paths:
                         type: string
                         format: date-time
                         pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      stuck:
+                        type: boolean
+                        description: On the way for more than 60 minutes (F3)
                     required:
                       - id
                       - businessId
@@ -1073,6 +1290,7 @@ paths:
                       - notes
                       - customFields
                       - createdAt
+                      - stuck
                     additionalProperties: false
                   offers:
                     type: array
@@ -1277,6 +1495,9 @@ paths:
                         type: string
                         format: date-time
                         pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      stuck:
+                        type: boolean
+                        description: On the way for more than 60 minutes (F3)
                     required:
                       - id
                       - businessId
@@ -1292,6 +1513,7 @@ paths:
                       - notes
                       - customFields
                       - createdAt
+                      - stuck
                     additionalProperties: false
                 required:
                   - job
@@ -1583,6 +1805,9 @@ paths:
                         type: string
                         format: date-time
                         pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      stuck:
+                        type: boolean
+                        description: On the way for more than 60 minutes (F3)
                     required:
                       - id
                       - businessId
@@ -1598,6 +1823,7 @@ paths:
                       - notes
                       - customFields
                       - createdAt
+                      - stuck
                     additionalProperties: false
                   customer:
                     type: object

@@ -22,6 +22,7 @@ export const jobRow = z
     notes: z.string().nullable(),
     custom_fields: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
     created_at: utc,
+    stuck: z.boolean(),
   })
   .transform(
     (j): Job => ({
@@ -39,6 +40,7 @@ export const jobRow = z
       notes: j.notes,
       customFields: j.custom_fields,
       createdAt: j.created_at,
+      stuck: j.stuck,
     }),
   );
 

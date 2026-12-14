@@ -55,6 +55,11 @@ export {
   jobTypeSchema,
   type LeadSource,
   leadSources,
+  type MovableStatus,
+  movableStatuses,
+  moveJobStatus,
+  type StatusPoint,
+  statusPointSchema,
 } from "./contract/jobs";
 export { buildOpenApi } from "./contract/openapi";
 export {

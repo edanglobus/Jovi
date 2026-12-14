@@ -54,6 +54,7 @@ export const jobSchema = z.object({
   notes: z.string().nullable(),
   customFields: customFieldsSchema,
   createdAt: z.iso.datetime(),
+  stuck: z.boolean().describe("On the way for more than 60 minutes (F3)"),
 });
 
 export type Job = z.infer<typeof jobSchema>;
@@ -107,4 +108,47 @@ export const createJob = defineRoute({
   ],
 });
 
-export const jobRoutes = [createJob] as const;
+/** The statuses the person doing a job sends. done and canceled come with close (B16). */
+export const movableStatuses = ["on_the_way", "arrived"] as const;
+export type MovableStatus = (typeof movableStatuses)[number];
+
+/** Where the phone was at a status change. Optional: only if the tech allows location. */
+export const statusPointSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  accuracyMeters: z.number().min(0).max(100_000).optional(),
+});
+
+export type StatusPoint = z.infer<typeof statusPointSchema>;
+
+// Spec: agent-os/specs/2026-12-14-0300-job-status
+export const moveJobStatus = defineRoute({
+  id: "moveJobStatus",
+  method: "post",
+  path: "/v1/jobs/{jobId}/status",
+  tag: "jobs",
+  summary:
+    "Move a job on the way or arrived, in legal order: your own, or any job if you see every job. Sending its current status again answers the job.",
+  access: "job.update_status",
+  params: z.object({ jobId: z.uuid() }),
+  body: z.object({
+    businessId: z.uuid(),
+    status: z.enum(movableStatuses),
+    location: statusPointSchema.optional().describe("The phone's GPS point, if allowed"),
+  }),
+  response: { status: 200, schema: z.object({ job: jobSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or no such job they can see",
+    },
+    {
+      status: 409,
+      code: "illegal_status_change",
+      when: "The job can't move to this status from its current one",
+    },
+  ],
+});
+
+export const jobRoutes = [createJob, moveJobStatus] as const;

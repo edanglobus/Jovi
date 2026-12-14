@@ -41,6 +41,7 @@ const jobAnswer = (status: string, techId: string | null) => ({
   notes: "Gate 42",
   custom_fields: { car_make: "Honda" },
   created_at: SENT,
+  stuck: false,
 });
 
 const caller = (params: readonly unknown[]) => params.at(-1);
@@ -243,6 +244,11 @@ describe("the tech's offer", () => {
         state: "open",
       },
     });
+  });
+
+  it("given any route that answers a job, when it answers, then the job has stuck", async () => {
+    const response = await setup().call("POST", `/v1/jobs/${JOB}/accept`, "ann", inBusiness);
+    expect(((await response.json()) as { job: { stuck: unknown } }).job.stuck).toBe(false);
   });
 
   it("given a tech with an open offer, when they accept, then they get 200 with the full job and the customer's phone", async () => {
