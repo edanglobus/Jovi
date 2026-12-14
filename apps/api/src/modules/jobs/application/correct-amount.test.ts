@@ -1,5 +1,5 @@
 // Spec: agent-os/specs/2026-12-14-0600-ledger-balance
-import type { Job, JobClose } from "@jovi/shared";
+import type { Cents, Job, JobClose } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { correctJobAmount } from "./correct-amount";
 import type { CorrectMoney, CorrectOutcome, CorrectView, JobCorrectRepo } from "./ports";
@@ -12,7 +12,7 @@ const once = { key: "0193b6a0-7c00-7000-8000-0000000000f9", requestHash: "a".rep
 const answer = {
   job: { id: JOB } as Job,
   close: { result: "done" } as JobClose,
-  correctionCents: 1,
+  correctionCents: 1 as Cents,
 };
 
 function fakeRepo(view: CorrectView, outcome: CorrectOutcome = { outcome: "corrected", answer }) {
@@ -33,7 +33,7 @@ describe("correctJobAmount", () => {
     const { corrections, writes } = fakeRepo({
       techPercent: 35,
       paidTo: "tech",
-      parts: [{ costCents: 4000, paidBy: "tech" }],
+      parts: [{ costCents: 4000 as Cents, paidBy: "tech" }],
     });
     const result = await correctJobAmount({ corrections })(OLIVE, input(30000), once);
 

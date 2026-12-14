@@ -35,9 +35,11 @@ const annLines = [3, 2, 1].map((n) => ({
 }));
 
 /** Answers like ledger.balances and ledger.entries_page for the caller in the claims. */
-function setup() {
+function setup({ balancesAsTech = false } = {}) {
   const db = createFakeDb((text, params) => {
     if (text.includes("ledger.balances")) {
+      // The database answers only the caller's own row to someone without balance.view_all.
+      if (balancesAsTech) return [{ answer: [{ tech_id: ANN, balance_cents: -9200 }] }];
       return [
         {
           answer: [
@@ -87,6 +89,15 @@ describe("GET /v1/balances", () => {
       ],
     });
     expect(db.calls[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS] });
+  });
+
+  it("given a tech, when they get balances, then they get 200 with only their own balance", async () => {
+    const { get, db } = setup({ balancesAsTech: true });
+    const response = await get(`/v1/balances?businessId=${BUSINESS}`);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ balances: [{ techId: ANN, balanceCents: -9200 }] });
+    expect(db.calls[0]).toMatchObject({ userId: ANN, params: [BUSINESS] });
   });
 
   it("given a business the caller is not in, when they get balances, then the answer is 404; a caller without balance.view_own gets 403", async () => {

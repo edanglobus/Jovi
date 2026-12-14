@@ -16,7 +16,7 @@ export type CorrectAmountError = "not_found" | "illegal_status_change" | "idempo
 function decide(amountCents: number, view: CorrectView): CorrectMoney {
   const split = splitPartLines({
     amount: amountCents as Cents,
-    parts: view.parts.map((part) => ({ costCents: part.costCents as Cents, paidBy: part.paidBy })),
+    parts: view.parts,
     techPercent: view.techPercent,
   });
   // The contract allows only whole cents, and the saved percent is whole 0-100: our bug.

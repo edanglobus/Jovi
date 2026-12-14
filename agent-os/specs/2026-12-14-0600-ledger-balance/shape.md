@@ -44,14 +44,16 @@ database (B16); this item locks a closed job's money too.
   checks the shares and the move like close does, saves the new amount and shares on the job (the
   audit log keeps before and after), and writes one `correction` entry of the new move minus the
   job's moves so far. A zero difference (the same amount) writes nothing and answers 0
+- **A deleted done job's entries still count**: the ledger is append-only, so deleting a job
+  never takes money out of a balance. Its amount can't be corrected while it is deleted
 - **Only done jobs.** A canceled job has no money, so a correction is 409
   `illegal_status_change`; so is any job not closed. Locking a settled job is B18
 - **Close answer**: `balanceChangeCents` is now the job's move plus its corrections, so it
   always matches the job's amount and shares
 - **Closed money is locked**: a trigger refuses any change to a closed job's money, closer, time
   or reason, except amount and shares inside `jobs.correct_amount`. Part lines are never updated.
-  This guards against mistakes in later database functions; the app roles had no write grants
-  anyway
+  The flag only works for the role that owns `jobs.correct_amount`, so `service_role` can't set
+  it by hand. Part lines are never updated or deleted
 - **The ledger door** `ledger.record_job_correction` is granted to no one; only
   `jobs.correct_amount` calls it, in the same transaction (like `record_job_close`)
 
@@ -59,4 +61,5 @@ database (B16); this item locks a closed job's money too.
 
 - Settlements, "Close week", locking settled jobs (B18); the screens (B19)
 - Changing parts, method or payer after close; a reason on the correction
+- A tech asking the owner for a fix (8.6 "asks for a fix"): B69
 - Names in the balance answer; live techs with no entries in the owner's list

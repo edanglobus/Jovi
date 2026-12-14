@@ -76,6 +76,7 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | B66 | Owner cancels a job before it is taken (new or offered) with a reason, and its open offers close (8.6 Cancel job, `job.cancel`; from B16)                                       | F4       | B16                     | ready   |                                              |
 | B67 | Close photo: one photo on close in the private bucket under `business_id/job_id/` with a signed link (F4; from B16)                                                             | F4       | B16                     | ready   |                                              |
 | B68 | Idempotency keys: delete keys older than 24 h with a named background job, and test two sends of one key at once over two connections (from B16)                                | Security | B16, B49                | ready   |                                              |
+| B69 | Tech asks the owner for a fix of a closed job's amount; the owner corrects it (8.6 "asks for a fix"; from B17)                                                                  | F4       | B17                     | ready   |                                              |
 
 Rules for editing this file:
 

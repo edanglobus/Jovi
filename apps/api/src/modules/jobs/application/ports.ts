@@ -112,7 +112,7 @@ export interface JobCloseRepo {
 export interface CorrectView {
   techPercent: number;
   paidTo: MoneyParty;
-  parts: { costCents: number; paidBy: MoneyParty }[];
+  parts: { costCents: Cents; paidBy: MoneyParty }[];
 }
 
 export interface CorrectMoney {
@@ -132,7 +132,7 @@ export interface CorrectRequest {
 export interface CorrectAnswer {
   job: Job;
   close: JobClose;
-  correctionCents: number;
+  correctionCents: Cents;
 }
 
 export type CorrectOutcome =

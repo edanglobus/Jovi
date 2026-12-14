@@ -3,7 +3,7 @@
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(22);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro (default 40%); Ann (30%), Dan and
 -- Eve (disabled) are its techs, Hal only accepts offers. Bob owns Bob Locks and does his own jobs;
@@ -310,9 +310,19 @@ select ok(
   and pg_temp.fails_with($q$update jobs.jobs set paid_to = 'business' where id = pg_temp.job('c1')$q$, '55000')
   and pg_temp.fails_with($q$update jobs.jobs set tech_id = '00000000-0000-0000-0000-0000000041a3' where id = pg_temp.job('c1')$q$, '55000')
   and pg_temp.fails_with($q$update jobs.jobs set cancel_reason = 'Other' where id = pg_temp.job('c4')$q$, '55000')
-  and pg_temp.fails_with($q$update jobs.job_parts set quantity = 3 where job_id = pg_temp.job('c1')$q$, '55000'),
-  'Given a closed job, when anyone changes its money, tech, closer or reason outside a correction, or updates a part line, then the database rejects it'
+  and pg_temp.fails_with($q$update jobs.jobs set closed_at = now() - interval '1 day' where id = pg_temp.job('c1')$q$, '55000')
+  and pg_temp.fails_with($q$update jobs.job_parts set quantity = 3 where job_id = pg_temp.job('c1')$q$, '55000')
+  and pg_temp.fails_with($q$delete from jobs.job_parts where job_id = pg_temp.job('c1')$q$, '55000'),
+  'Given a closed job, when anyone changes its money, tech, closer, close time or reason outside a correction, or updates or deletes a part line, then the database rejects it'
 );
+set local role service_role;
+select set_config('jobs.correcting', 'on', true);
+select ok(
+  pg_temp.fails_with($q$update jobs.jobs set amount_cents = 20001, tech_share_cents = 7801 where id = pg_temp.job('c1')$q$, '55000'),
+  'Given service_role with the correction flag set by hand, when it changes a closed job''s amount, then the database rejects it'
+);
+select set_config('jobs.correcting', '', true);
+select pg_temp.as_owner();
 update jobs.jobs set notes = 'Gate code 12' where id = pg_temp.job('c1');
 select is(
   (select notes from jobs.jobs where id = pg_temp.job('c1')), 'Gate code 12',

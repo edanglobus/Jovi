@@ -166,6 +166,7 @@ begin
                and (entries_page.before_at is null
                     or (e.created_at, e.id) < (entries_page.before_at, entries_page.before_id))
              order by e.created_at desc, e.id desc
+             -- The API asks for its page size (at most 100) plus one, to know if more follow.
              limit least(greatest(entries_page.max_rows, 1), 101)) p), '[]'));
 end
 $$;
@@ -173,8 +174,9 @@ $$;
 -- Closed money is locked -------------------------------------------------------------------------
 
 -- A closed job's money, tech, closer, time and reason never change; only jobs.correct_amount
--- may change the amount and shares, and it sets jobs.correcting for that one update. This
--- guards against mistakes in later functions: no app role can update jobs at all.
+-- may change the amount and shares. It sets jobs.correcting for that one update, and the update
+-- must run as the role that owns jobs.correct_amount, so service_role (which may update jobs)
+-- can't pass by setting the flag itself. App roles can't update jobs at all.
 create function jobs.lock_closed_money() returns trigger
 language plpgsql set search_path = '' as $$
 begin
@@ -187,7 +189,10 @@ begin
                        old.closed_at, old.closed_by, old.cancel_reason)
      or ((new.amount_cents, new.tech_share_cents, new.business_share_cents)
          is distinct from (old.amount_cents, old.tech_share_cents, old.business_share_cents)
-         and coalesce(current_setting('jobs.correcting', true), '') <> 'on') then
+         and (coalesce(current_setting('jobs.correcting', true), '') <> 'on'
+              or current_user <> (select r.rolname from pg_catalog.pg_proc p
+                                    join pg_catalog.pg_roles r on r.oid = p.proowner
+                                   where p.oid = 'jobs.correct_amount(uuid,uuid,jsonb)'::pg_catalog.regprocedure))) then
     raise exception 'a closed job''s money changes only by a correction'
       using errcode = 'object_not_in_prerequisite_state';
   end if;
@@ -197,13 +202,15 @@ $$;
 create trigger lock_closed_money before update on jobs.jobs
   for each row execute function jobs.lock_closed_money();
 
+-- Part lines are written once, by close (after the job is done, so inserts stay allowed), and
+-- never updated or deleted.
 create function jobs.refuse_part_change() returns trigger
 language plpgsql set search_path = '' as $$
 begin
   raise exception 'part lines of a closed job never change' using errcode = 'object_not_in_prerequisite_state';
 end
 $$;
-create trigger refuse_update before update on jobs.job_parts
+create trigger refuse_update_delete before update or delete on jobs.job_parts
   for each row execute function jobs.refuse_part_change();
 
 -- Correct a closed job's amount ------------------------------------------------------------------
@@ -268,6 +275,8 @@ begin
   if checked ->> 'outcome' <> 'ok' then
     return checked;
   end if;
+  -- No exception handler may wrap this update: an error must end the transaction, or the flag
+  -- would stay on after it.
   perform pg_catalog.set_config('jobs.correcting', 'on', true);
   update jobs.jobs j set amount_cents = (correct_amount.money ->> 'amount_cents')::bigint,
          tech_share_cents = (correct_amount.money ->> 'tech_share_cents')::bigint,

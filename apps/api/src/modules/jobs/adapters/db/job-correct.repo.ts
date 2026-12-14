@@ -1,6 +1,6 @@
 // Postgres side of JobCorrectRepo: jobs.correct_view and jobs.correct_amount, with the
 // idempotency key in the same transaction (migration 20261214060000).
-import { closeSchema, jobSchema, moneyParties } from "@jovi/shared";
+import { type Cents, closeSchema, jobSchema, moneyParties } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import { onceOnly } from "../../../../platform/idempotency";
@@ -21,7 +21,7 @@ const viewAnswer = z.discriminatedUnion("outcome", [
       view: {
         techPercent: v.tech_percent,
         paidTo: v.paid_to,
-        parts: v.parts.map((p) => ({ costCents: p.cost_cents, paidBy: p.paid_by })),
+        parts: v.parts.map((p) => ({ costCents: p.cost_cents as Cents, paidBy: p.paid_by })),
       },
     })),
   z.object({ outcome: z.enum(["not_found", "illegal"]) }),
@@ -38,7 +38,9 @@ const correctedAnswer = z.discriminatedUnion("outcome", [
 ]);
 
 /** A stored answer is already in the API's shape (keys live 24 hours). */
-const storedAnswer = z.object({ job: jobSchema, close: closeSchema, correctionCents: z.int() });
+const storedAnswer = z
+  .object({ job: jobSchema, close: closeSchema, correctionCents: z.int() })
+  .transform((a) => ({ ...a, correctionCents: a.correctionCents as Cents }));
 
 const moneyJson = (money: CorrectMoney) =>
   JSON.stringify({
@@ -79,7 +81,7 @@ export function createJobCorrectRepo(db: Db): JobCorrectRepo {
               return {
                 job: corrected.job,
                 close: corrected.close,
-                correctionCents: corrected.correction_cents,
+                correctionCents: corrected.correction_cents as Cents,
               };
             },
           ),
