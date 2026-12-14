@@ -25,7 +25,7 @@ export const en = {
   "auth.phone.invalid": "Enter a valid US phone number.",
   "auth.phone.failed": "We couldn't send the code. Try again.",
   "auth.code.title": "Enter the code",
-  "auth.code.sentTo": "Sent to {phone}",
+  "auth.code.sentTo": "Sent to {phone} · ",
   "auth.code.edit": "Edit",
   "auth.code.label": "6-digit code",
   "auth.code.resendIn": "Didn't get it? Resend in {time}",

@@ -50,6 +50,15 @@ design tokens in use.
 - Code boxes: one hidden input under six boxes, so paste and iOS "From Messages" fill all six
 - Sign out ends this phone's session only (`scope: "local"`); "sign out everywhere" is B44
 
+- Tabs live in `features/shell` (`APP_TABS`, placeholder `TabScreen`); the API client lives
+  with the session in `features/auth`, since it carries the token and signs out on 401
+- A 401 signs out only the session whose token was sent, so a late 401 for an old token cannot
+  end a newer session. Idempotency keys come from `expo-crypto` (`newId`): Hermes has no global
+  `crypto.randomUUID`
+- Outside `local`, the API and Supabase urls must be https (config fails at start)
+- Owner web build (not set up yet): the session goes to supabase-js browser storage and the
+  pending phone is a route param (in the URL). Revisit both before the web build ships
+
 ## Out of scope
 
 - Invite screen (B38), email/username screens (B44), Forgot password, Login & security (B44)

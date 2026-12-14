@@ -48,6 +48,7 @@ function setup(overrides: Partial<ApiClientOptions> = {}) {
     fetch,
     getAccessToken: async () => "token-1",
     onUnauthorized,
+    newId: () => "0193b0a0-0000-7000-8000-0000000000c3",
     ...overrides,
   });
   const sent = () => {
@@ -85,7 +86,7 @@ describe("createApiClient", () => {
     const { client, fetch, sent } = setup();
     fetch.mockImplementation(async () => json(201, { id: "x" }));
     await client.call(payThing, { body: { amountCents: 100 } });
-    expect(z.uuid().safeParse(sent().headers.get("idempotency-key")).success).toBe(true);
+    expect(sent().headers.get("idempotency-key")).toBe("0193b0a0-0000-7000-8000-0000000000c3");
     expect(sent().headers.get("content-type")).toBe("application/json");
     expect(sent().init?.body).toBe(JSON.stringify({ amountCents: 100 }));
 
@@ -134,7 +135,8 @@ describe("createApiClient", () => {
       json(401, { error: { code: "unauthorized", message: "Sign in" } }),
     );
     const result = await client.call(getThing, { params: { thingId: JOB_ID } });
-    expect(onUnauthorized).toHaveBeenCalledOnce();
+    // With the token it sent, so a 401 for an old token can't end a newer session.
+    expect(onUnauthorized).toHaveBeenCalledExactlyOnceWith("token-1");
     expect(result.ok).toBe(false);
   });
 
@@ -152,6 +154,7 @@ describe("createApiClient", () => {
     });
     const result = await client.call(getThing, { params: { thingId: JOB_ID } });
     expect(!result.ok && result.error.code).toBe("service_unavailable");
+    expect(!result.ok && result.cause).toBeInstanceOf(TypeError);
   });
 
   it("Given an answer that does not match the route's response schema, when the client reads it, then it returns `internal_error`", async () => {

@@ -8,6 +8,7 @@ import {
   resendText,
   secondsUntilResend,
   submitCode,
+  typeCode,
   welcomeWays,
 } from "./login";
 
@@ -54,7 +55,12 @@ describe("SMS code", () => {
 
     const auth = createFakeAuthClient({ code: "482917" });
     await requestCode(auth, "5552140198", new Date());
-    expect(await submitCode(auth, PHONE, "482917")).toEqual({ kind: "signed_in" });
+    expect(await typeCode(auth, PHONE, "48291")).toEqual({ digits: "48291", result: null });
+    expect(await auth.getSession()).toBeNull();
+    expect(await typeCode(auth, PHONE, "482917")).toEqual({
+      digits: "482917",
+      result: { kind: "signed_in" },
+    });
     expect(await auth.getSession()).not.toBeNull();
   });
 

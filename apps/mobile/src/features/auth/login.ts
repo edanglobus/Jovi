@@ -56,6 +56,18 @@ export async function submitCode(
   return result.error === "wrong_code" ? { kind: "wrong" } : { kind: "failed" };
 }
 
+export type TypeCodeResult = { digits: string; result: SubmitCodeResult | null };
+
+/** One change in the code boxes: keeps the digits and, at the 6th, signs in with no button tap. */
+export async function typeCode(
+  auth: AuthClient,
+  phone: PhoneE164,
+  typed: string,
+): Promise<TypeCodeResult> {
+  const { digits, complete } = codeDigits(typed);
+  return { digits, result: complete ? await submitCode(auth, phone, digits) : null };
+}
+
 /** Whole seconds until resend, rounded up, 0 when it may be asked for. */
 export function secondsUntilResend(sentAt: Date, now: Date): number {
   const left = SMS_RESEND_SECONDS - (now.getTime() - sentAt.getTime()) / 1000;

@@ -55,7 +55,8 @@ export function IconButton({
   );
 }
 
-// A chevron from two borders. "Back" points to the start side, so it flips in right-to-left.
+// A chevron from the start and bottom borders of a square, turned 45 degrees so its corner points
+// to the start side. In right-to-left the start border is on the right, so it turns the other way.
 function ChevronBack({ color }: { color: string }) {
   return (
     <View
@@ -63,7 +64,7 @@ function ChevronBack({ color }: { color: string }) {
         styles.chevron,
         {
           borderColor: color,
-          transform: [{ scaleX: I18nManager.isRTL ? -1 : 1 }, { rotate: "45deg" }],
+          transform: [{ rotate: I18nManager.isRTL ? "-45deg" : "45deg" }],
         },
       ]}
     />

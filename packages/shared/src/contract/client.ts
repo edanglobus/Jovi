@@ -9,7 +9,8 @@ type ErrorBody = ApiError["error"];
 /** A call's answer. Expected failures are values; `status` is missing when nothing was sent. */
 export type ApiResult<T> =
   | { ok: true; value: T }
-  | { ok: false; error: ErrorBody; status?: number };
+  /** `cause`: the thrown error behind a network failure, for the app's error report. */
+  | { ok: false; error: ErrorBody; status?: number; cause?: unknown };
 
 type Input<S> = S extends z.ZodType ? z.input<S> : never;
 type Output<R extends RouteContract> = R["response"]["schema"] extends z.ZodType
@@ -44,8 +45,10 @@ export interface ApiClientOptions {
   fetch: (url: string, init: ApiRequest) => Promise<ApiResponse>;
   /** The signed-in person's access token, or null. */
   getAccessToken: () => Promise<string | null>;
-  /** Called on 401: the session is no good, so the app signs out. */
-  onUnauthorized: () => void;
+  /** Called on 401 with the token that was sent (null: none), so the app signs out that session. */
+  onUnauthorized: (sentToken: string | null) => void;
+  /** A new UUID for Idempotency-Key. Passed in: React Native has no global crypto.randomUUID. */
+  newId: () => string;
 }
 
 const failure = (code: string, message: string, status?: number): ApiResult<never> => ({
@@ -101,16 +104,15 @@ function checkInput(route: RouteContract, given: Record<string, unknown>): ApiRe
   };
 }
 
-async function buildRequest(
+function buildRequest(
   route: RouteContract,
   given: Record<string, unknown>,
-  options: ApiClientOptions,
-  idempotencyKey: string | undefined,
-): Promise<ApiRequest> {
+  token: string | null,
+  idempotencyKey: string,
+): ApiRequest {
   const headers = new Headers({ accept: "application/json" });
-  const token = await options.getAccessToken();
   if (token) headers.set("authorization", `Bearer ${token}`);
-  if (route.idempotent) headers.set("idempotency-key", idempotencyKey ?? crypto.randomUUID());
+  if (route.idempotent) headers.set("idempotency-key", idempotencyKey);
   const request: ApiRequest = { method: route.method.toUpperCase(), headers };
   // Send what the caller typed: the API parses it again (defaults and transforms are its job).
   if (route.body) {
@@ -143,15 +145,21 @@ export function createApiClient(options: ApiClientOptions) {
 
     const url =
       baseUrl + buildPath(route.path, checked.value.params) + buildQuery(checked.value.query);
-    const request = await buildRequest(route, given, options, input.idempotencyKey);
+    const token = await options.getAccessToken();
+    const key = route.idempotent ? (input.idempotencyKey ?? options.newId()) : "";
+    const request = buildRequest(route, given, token, key);
     let response: ApiResponse;
     try {
       response = await options.fetch(url, request);
-    } catch {
-      return failure("service_unavailable", "Can't reach the API");
+    } catch (cause) {
+      return {
+        ok: false,
+        error: { code: "service_unavailable", message: "Can't reach the API" },
+        cause,
+      };
     }
     if (!response.ok) {
-      if (response.status === 401) options.onUnauthorized();
+      if (response.status === 401) options.onUnauthorized(token);
       return { ok: false, status: response.status, error: parseApiError(await readJson(response)) };
     }
     return readAnswer<Output<R>>(route, response);

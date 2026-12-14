@@ -6,6 +6,10 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-14 [mobile] RN `start`/`end` styles already swap sides in right-to-left, so a manual
+  `scaleX: -1` on top flips them back wrong. A shape drawn from start borders needs its rotation
+  mirrored instead (`IconButton` chevron). Hermes has no global `crypto.randomUUID`: pass
+  `expo-crypto`'s `randomUUID` (B11 review)
 - 2026-12-14 [api] `app.request(url, { body: "..." })` in Node sends no Content-Length (the body
   goes as a stream). A test of a Content-Length path must set the header itself. Hono 5
   `bodyLimit` buffers a streamed body inside the middleware, before auth and the route (B47)

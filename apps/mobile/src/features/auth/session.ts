@@ -7,10 +7,6 @@ export type SessionState =
   | { status: "signed_out" }
   | { status: "signed_in"; session: AuthSession };
 
-/** The same four tabs for owner and tech (standards/mobile/features.md). */
-export const APP_TABS = ["today", "jobs", "money", "me"] as const;
-export type AppTab = (typeof APP_TABS)[number];
-
 export type ShellScreen = "loading" | "welcome" | "tabs";
 
 export const screenFor = (state: SessionState): ShellScreen =>
@@ -39,8 +35,16 @@ export function createSessionStore(auth: AuthClient) {
       set(await auth.getSession());
     },
     async signOut() {
-      await auth.signOut();
-      set(null);
+      try {
+        await auth.signOut();
+      } finally {
+        set(null);
+      }
+    },
+    /** A 401 ends the session only if it was for the current token, not an older one. */
+    async signOutIfToken(sentToken: string | null) {
+      const current = state.status === "signed_in" ? state.session.accessToken : null;
+      if (sentToken !== null && sentToken === current) await this.signOut();
     },
     /** Asks the client each time, so a refreshed token is used. */
     async accessToken() {

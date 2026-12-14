@@ -4,6 +4,7 @@ import { Image, StyleSheet, Text, View } from "react-native";
 import { config } from "../../../config";
 import { t } from "../../../i18n";
 import { AuthScreen } from "../components/AuthScreen";
+import { authSizes } from "../components/sizes";
 import { welcomeWays } from "../login";
 
 const mark = require("../../../../assets/app-mark.png");
@@ -44,7 +45,11 @@ export function WelcomeScreen() {
 
 const styles = StyleSheet.create({
   brand: { flexDirection: "row", alignItems: "center", gap: space.md, paddingTop: space.xxxl },
-  mark: { width: 32, height: 32, borderRadius: 8 },
+  mark: {
+    width: authSizes.welcomeMark,
+    height: authSizes.welcomeMark,
+    borderRadius: authSizes.welcomeMarkRadius,
+  },
   wordmark: { ...textStyles.title1, color: colors.ink },
   copy: { gap: space.lg, paddingTop: space.xxxl },
   title: { ...textStyles.largeTitle, color: colors.ink },

@@ -23,6 +23,8 @@ export interface TextFieldProps
   /** Shown in red instead of the helper; the field gets a red border. */
   error?: string | null;
   prefix?: string;
+  /** Phones and codes read left to right in every language: the field doesn't flip. */
+  ltr?: boolean;
 }
 
 export function TextField({
@@ -31,6 +33,7 @@ export function TextField({
   error,
   prefix,
   editable = true,
+  ltr = false,
   ...input
 }: TextFieldProps) {
   const [focused, setFocused] = useState(false);
@@ -39,7 +42,9 @@ export function TextField({
   return (
     <View style={styles.wrap}>
       <Text style={styles.label}>{label}</Text>
-      <View style={[styles.field, { borderColor }, !editable && styles.disabled]}>
+      <View
+        style={[styles.field, { borderColor }, !editable && styles.disabled, ltr && styles.ltr]}
+      >
         {prefix ? <Text style={styles.prefix}>{prefix}</Text> : null}
         <TextInput
           {...input}
@@ -77,6 +82,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   disabled: { backgroundColor: colors.soft },
+  ltr: { direction: "ltr" },
   prefix: { ...textStyles.body, color: colors.ink },
   input: { ...textStyles.body, flex: 1, color: colors.ink, textAlign: "auto" },
   note: { ...textStyles.caption, color: colors.inkMuted },

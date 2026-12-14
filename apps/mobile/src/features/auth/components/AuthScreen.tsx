@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Image, KeyboardAvoidingView, Platform, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { authSizes } from "./sizes";
 
 const mark = require("../../../../assets/app-mark.png");
 
@@ -40,5 +41,9 @@ const styles = StyleSheet.create({
   body: { flex: 1, paddingHorizontal: space.xxl, gap: space.xxl },
   header: { flexDirection: "row", alignItems: "center", paddingTop: space.lg },
   side: { flex: 1 },
-  markSmall: { width: 26, height: 26, borderRadius: 7 },
+  markSmall: {
+    width: authSizes.headerMark,
+    height: authSizes.headerMark,
+    borderRadius: authSizes.headerMarkRadius,
+  },
 });

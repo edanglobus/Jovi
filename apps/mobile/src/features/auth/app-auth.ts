@@ -1,5 +1,6 @@
 // The app's one auth client, session and API client, built from config at startup.
 import { createApiClient } from "@jovi/shared";
+import { randomUUID } from "expo-crypto";
 import { config } from "../../config";
 import { createSessionStore } from "./session";
 import { createSupabaseAuthClient, unconfiguredAuthClient } from "./supabase-auth-client";
@@ -18,7 +19,8 @@ export const api = createApiClient({
   baseUrl: config.EXPO_PUBLIC_API_URL,
   fetch: (input, init) => fetch(input, init),
   getAccessToken: () => sessionStore.accessToken(),
-  onUnauthorized: () => {
-    void sessionStore.signOut();
+  onUnauthorized: (sentToken) => {
+    void sessionStore.signOutIfToken(sentToken);
   },
+  newId: randomUUID,
 });

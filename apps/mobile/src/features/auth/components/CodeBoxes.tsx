@@ -1,6 +1,7 @@
 import { SMS_CODE_LENGTH } from "@jovi/shared";
 import { colors, radius, space, textStyles } from "@jovi/ui";
 import { StyleSheet, Text, TextInput, View } from "react-native";
+import { authSizes } from "./sizes";
 
 interface CodeBoxesProps {
   digits: string;
@@ -58,12 +59,17 @@ export function CodeBoxes({
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  // A code reads left to right in every language, so the boxes don't flip in right-to-left.
+  row: { flexDirection: "row", alignItems: "center", gap: space.sm, direction: "ltr" },
   slot: { flexDirection: "row", alignItems: "center", gap: space.sm },
-  dash: { width: 10, height: 2, backgroundColor: colors.separator },
+  dash: {
+    width: authSizes.codeDashWidth,
+    height: authSizes.codeDashHeight,
+    backgroundColor: colors.separator,
+  },
   box: {
-    width: 44,
-    height: 58,
+    width: authSizes.codeBoxWidth,
+    height: authSizes.codeBoxHeight,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 2,

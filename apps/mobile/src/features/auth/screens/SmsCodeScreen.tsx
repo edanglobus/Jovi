@@ -1,6 +1,6 @@
 import type { PhoneE164 } from "@jovi/shared";
 import { Button, colors, space, textStyles } from "@jovi/ui";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { AuthScreen } from "../components/AuthScreen";
@@ -15,10 +15,7 @@ export function SmsCodeScreen() {
   const phone = toUsPhone(params.phone ?? "");
   const sentAt = new Date(params.sentAt ?? "");
   // Opened without a number (a stale link): start again from Phone number.
-  if (!phone || Number.isNaN(sentAt.getTime())) {
-    router.replace("/phone");
-    return null;
-  }
+  if (!phone || Number.isNaN(sentAt.getTime())) return <Redirect href="/phone" />;
   return <SmsCode phone={phone} sentAt={sentAt} onEdit={() => router.back()} />;
 }
 
@@ -40,7 +37,6 @@ function SmsCode({
         </Text>
         <Text style={styles.body}>
           {t("auth.code.sentTo", { phone: formatUsPhone(phone) })}
-          {" · "}
           <Text accessibilityRole="link" style={styles.link} onPress={onEdit}>
             {t("auth.code.edit")}
           </Text>
@@ -49,7 +45,7 @@ function SmsCode({
       <View style={styles.boxes}>
         <CodeBoxes
           digits={code.digits}
-          onChange={code.change}
+          onChange={(typed) => void code.change(typed)}
           hasError={code.error !== null}
           editable={!code.verifying}
           accessibilityLabel={t("auth.code.label")}

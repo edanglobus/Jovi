@@ -1,6 +1,6 @@
 import { colors, textStyles } from "@jovi/ui";
 import { Tabs } from "expo-router";
-import { APP_TABS } from "../../features/auth";
+import { APP_TABS } from "../../features/shell";
 import { t } from "../../i18n";
 
 // The same four tabs for owner and tech (standards/mobile/features.md).

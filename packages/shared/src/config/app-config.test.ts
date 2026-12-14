@@ -52,4 +52,18 @@ describe("parseAppConfig", () => {
       /EXPO_PUBLIC_EMAIL_LOGIN/,
     );
   });
+
+  it("Given a deployed APP_ENV, when the API or Supabase url is plain http, then the app config fails and names it (tokens never go over http)", () => {
+    for (const name of ["EXPO_PUBLIC_API_URL", "EXPO_PUBLIC_SUPABASE_URL"]) {
+      expect(() =>
+        parseAppConfig({ EXPO_PUBLIC_APP_ENV: "dev", [name]: "http://api.example.com" }),
+      ).toThrow(new RegExp(name));
+      expect(
+        parseAppConfig({ EXPO_PUBLIC_APP_ENV: "local", [name]: "http://localhost:8080" }),
+      ).toBeTruthy();
+      expect(
+        parseAppConfig({ EXPO_PUBLIC_APP_ENV: "prod", [name]: "https://api.example.com" }),
+      ).toBeTruthy();
+    }
+  });
 });

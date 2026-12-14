@@ -1,7 +1,7 @@
 // Figma "Components · Buttons" (node 42:270): Variant x Size x State. Primary (black) is the one
 // main action per screen, Accent for positive confirms, Tinted for second actions, Ghost for
 // links, Destructive for cancel and delete. Large buttons fill the width on screens.
-import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, type TextStyle } from "react-native";
 import { colors, radius, space, textStyles } from "../tokens";
 
 export type ButtonVariant = "primary" | "accent" | "tinted" | "ghost" | "destructive";
@@ -27,7 +27,7 @@ const fill: Record<ButtonVariant, { background: string; text: string }> = {
   destructive: { background: colors.dangerSoft, text: colors.danger },
 };
 
-const sizes: Record<ButtonSize, { height: number; paddingHorizontal: number; text: object }> = {
+const sizes: Record<ButtonSize, { height: number; paddingHorizontal: number; text: TextStyle }> = {
   large: { height: 54, paddingHorizontal: space.xl, text: textStyles.headline },
   medium: { height: 44, paddingHorizontal: space.lg, text: textStyles.headline },
   small: { height: 32, paddingHorizontal: space.md, text: textStyles.subhead },

@@ -46,6 +46,7 @@ export function createSupabaseAuthClient(url: string, anonKey: string): AuthClie
         : err("verify_failed");
     },
     async getSession() {
+      // An error here (bad saved session) means nobody is signed in: Welcome shows, fail closed.
       const { data } = await supabase.auth.getSession();
       return toSession(data.session);
     },
@@ -56,7 +57,8 @@ export function createSupabaseAuthClient(url: string, anonKey: string): AuthClie
       return () => data.subscription.unsubscribe();
     },
     async signOut() {
-      // "local": this phone only. Signing out everywhere is a Login & security action (B44).
+      // "local": this phone only, so it clears the saved session even when the server call
+      // fails; that error needs no handling. Signing out everywhere is Login & security (B44).
       await supabase.auth.signOut({ scope: "local" });
     },
   };

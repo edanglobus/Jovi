@@ -2,8 +2,8 @@ import { Button, colors, space, textStyles } from "@jovi/ui";
 import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
-import { signOut } from "../hooks/use-session";
-import type { AppTab } from "../session";
+import { signOut } from "../../auth";
+import type { AppTab } from "../tabs";
 
 /** A tab before its feature lands (B12, B15, B19, B20): title and an empty state. Me signs out. */
 export function TabScreen({ tab }: { tab: AppTab }) {
