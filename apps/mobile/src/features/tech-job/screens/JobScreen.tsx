@@ -9,7 +9,7 @@ import { Linking, Platform, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { errorMessage, t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
-import { waitingFor } from "../close-outbox";
+import { jobCloseState } from "../close-outbox";
 import { Message } from "../components/Message";
 import { StateView } from "../components/StateView";
 import { useCloseOutbox } from "../hooks/use-close-outbox";
@@ -23,8 +23,7 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
   const [linkFailed, setLinkFailed] = useState(false);
   const router = useRouter();
   const closer = mayClose(useSignedIn()?.businesses ?? {}, businessId);
-  // A close saved offline waits for this job: no buttons, so no second close starts (F15).
-  const closeWaiting = waitingFor(useCloseOutbox()?.items ?? [], jobId) !== undefined;
+  const saved = jobCloseState(useCloseOutbox(), jobId);
   // "gone" comes before held data: a 404 must not leave the address and phone on screen (8.6).
   const state = screenState({
     isPending: work.isPending,
@@ -50,7 +49,7 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
   };
   const { job, jobType, customer } = work.data;
   // Close job needs job.close; without it the arrived job shows no button (the API decides).
-  const { step, customerCanceled } = jobButtons(job.status, closer, closeWaiting);
+  const { step, customerCanceled } = jobButtons(job.status, closer, saved.hideClose);
   const os = Platform.OS === "ios" ? "ios" : "android";
   return (
     <SafeAreaView style={styles.screen}>
@@ -85,7 +84,7 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
         </View>
         {linkFailed ? <Text style={styles.problem}>{t("techJob.linkFailed")}</Text> : null}
         <MoveNote moved={moved} />
-        {closeWaiting ? <Text style={styles.note}>{t("techJob.closeSaved")}</Text> : null}
+        {saved.showSaved ? <Text style={styles.note}>{t("techJob.closeSaved")}</Text> : null}
         {step ? (
           <Button
             variant="accent"

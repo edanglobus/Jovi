@@ -24,3 +24,5 @@ layout runs the send rounds, the close hook saves through `closeOrSave`.
 ## Out of scope
 
 - Queued status moves, cached reads, a bar on every tab: B94
+- Photos taken offline and sent later: with the close photo (B67)
+- Sign out warns when closes still wait: B94

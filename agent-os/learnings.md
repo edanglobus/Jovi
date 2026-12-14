@@ -193,3 +193,10 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
   it with `AppState` and `useIsFocused` (`features/board/hooks/use-app-active.ts`, B20)
 - 2026-12-14 [db] Day edges ("closed today") need the moment as an argument to test without a
   clock: `jobs.board_at(business, at)` is granted to no one and `jobs.board` passes `now()` (B20)
+- 2026-12-14 [mobile] `api.call` sends the token signed in at that moment, so anything sent later
+  for a person (the close outbox) must check before each send that the same person is still
+  signed in, or it goes out under someone else's name (`createSendRounds` `isOwner`, B28
+  security review)
+- 2026-12-14 [mobile] A device-stored list must not be written after a failed read (locked
+  keychain), or the write replaces what could not be read; and an in-memory copy changes only
+  after the write worked, so the screen never says "saved" for data that is not on disk (B28)

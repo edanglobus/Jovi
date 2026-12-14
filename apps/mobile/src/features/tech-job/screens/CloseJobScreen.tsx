@@ -11,6 +11,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { errorMessage, t } from "../../../i18n";
 import {
   amountCents,
+  type CloseBody,
   type CloseChoice,
   type CloseForm,
   closeBody,
@@ -23,7 +24,7 @@ import {
   pickPaidTo,
   typeAmount,
 } from "../close-form";
-import type { SendOutcome } from "../close-outbox";
+import { type SendOutcome, savedMoney } from "../close-outbox";
 import { closedSummary } from "../close-send";
 import { NumberPad } from "../components/NumberPad";
 import { PartsEditor } from "../components/PartsEditor";
@@ -54,7 +55,7 @@ export function CloseJobScreen({
   mode: CloseMode;
 }) {
   const router = useRouter();
-  const { send, outcome, isSaved, clearOutcome } = useCloseJob(businessId, jobId);
+  const { send, outcome, savedBody, clearOutcome } = useCloseJob(businessId, jobId);
   const [step, setStep] = useState(1);
   const [form, setForm] = useState(emptyCloseForm);
   const [reason, setReason] = useState("");
@@ -73,7 +74,7 @@ export function CloseJobScreen({
     return <Closed summary={closedSummary(outcome.close)} onDone={toToday} />;
   }
   // Saved with no network, or opened again while it waits: no second close can start (F15).
-  if (isSaved) return <Saved onDone={toToday} />;
+  if (savedBody) return <Saved body={savedBody} onDone={toToday} />;
   // F4 question: asked before sending, or when the API says the parts cost more (409).
   const showConfirm = askConfirm || outcome?.kind === "confirm_parts";
 
@@ -291,7 +292,8 @@ function Answer({ outcome, onBack }: { outcome: SendOutcome | null; onBack: () =
 }
 
 /** Close job / Offline (design): the close waits on this phone and sends by itself. */
-function Saved({ onDone }: { onDone: () => void }) {
+function Saved({ body, onDone }: { body: CloseBody; onDone: () => void }) {
+  const money = savedMoney(body);
   return (
     <SafeAreaView style={styles.screen}>
       <ScrollView contentContainerStyle={styles.body}>
@@ -300,6 +302,14 @@ function Saved({ onDone }: { onDone: () => void }) {
           <Text accessibilityRole="header" style={styles.headline}>
             {t("close.savedTitle")}
           </Text>
+          {money ? (
+            <Text style={styles.muted}>
+              {t("close.savedMoney", {
+                method: t(`close.method.${money.method}`),
+                amount: formatMoney(money.amountCents as Cents),
+              })}
+            </Text>
+          ) : null}
           <Text style={styles.muted}>{t("close.savedBody")}</Text>
         </View>
       </ScrollView>

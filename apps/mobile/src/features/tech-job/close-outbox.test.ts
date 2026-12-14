@@ -8,9 +8,11 @@ import {
   closeOrSave,
   createCloseOutbox,
   createSendRounds,
+  jobCloseState,
   OUTBOX_KEY_PREFIX,
   outboxSummary,
   type SavedClose,
+  savedMoney,
   waitingFor,
 } from "./close-outbox";
 
@@ -109,6 +111,25 @@ describe("closeOrSave", () => {
     const outbox = createCloseOutbox(storage, ANN);
     const sent = { key: "key-1", businessId: BUSINESS, jobId: JOB, body };
     expect(await closeOrSave(offline, sent, outbox)).toEqual({ kind: "offline" });
+    // Not on disk, so the screens must not say it is saved.
+    expect(outbox.snapshot()).toEqual([]);
+    expect(waitingFor(outbox.snapshot(), JOB)).toBeUndefined();
+  });
+
+  it("Given the saved list can't be read (locked keychain), when a close is saved, then nothing already saved is written over, and a later read works again", async () => {
+    const storage = memoryStorage();
+    await createCloseOutbox(storage, ANN).save(entry("key-1"));
+    const getItem = storage.getItem;
+    let locked = true;
+    storage.getItem = async (key) => {
+      if (locked) throw new Error("keychain locked");
+      return getItem(key);
+    };
+    const outbox = createCloseOutbox(storage, ANN);
+    await expect(outbox.save(entry("key-2", JOB_2, 2))).rejects.toThrow();
+    locked = false;
+    await outbox.save(entry("key-2", JOB_2, 2));
+    expect((await outbox.list()).map((s) => s.key)).toEqual(["key-1", "key-2"]);
   });
 });
 
@@ -210,6 +231,37 @@ describe("send rounds", () => {
     },
   );
 
+  it("Given a round in flight, when the person on the phone changes, then no further close is sent", async () => {
+    const outbox = createCloseOutbox(memoryStorage(), ANN);
+    await outbox.save(entry("key-1", JOB, 1));
+    await outbox.save(entry("key-2", JOB_2, 2));
+    let owner = true;
+    const keys: string[] = [];
+    const rounds = createSendRounds(
+      outbox,
+      async (saved) => {
+        keys.push(saved.key);
+        owner = false;
+        return closed;
+      },
+      () => owner,
+    );
+    expect((await rounds.run()).closed.map((s) => s.key)).toEqual(["key-1"]);
+    expect(keys).toEqual(["key-1"]);
+    expect((await outbox.list()).map((s) => s.key)).toEqual(["key-2"]);
+  });
+
+  it("Given a close the server keeps failing (500 or 429), when a round runs, then it stays waiting and the closes after it are still sent", async () => {
+    const outbox = createCloseOutbox(memoryStorage(), ANN);
+    await outbox.save(entry("key-1", JOB, 1));
+    await outbox.save(entry("key-2", JOB_2, 2));
+    const rounds = createSendRounds(outbox, async (saved) =>
+      saved.key === "key-1" ? fail("internal_error", 500) : closed,
+    );
+    expect((await rounds.run()).closed.map((s) => s.key)).toEqual(["key-2"]);
+    expect(await outbox.list()).toEqual([{ ...entry("key-1", JOB, 1), notSent: null }]);
+  });
+
   it("Given a send that throws, when the round runs, then the close stays waiting and the next round can run", async () => {
     const outbox = createCloseOutbox(memoryStorage(), ANN);
     await outbox.save(entry("key-1"));
@@ -273,7 +325,24 @@ describe("what the screens show", () => {
     expect(waitingFor(items, JOB_2)).toBeUndefined();
   });
 
-  it("Given waiting and not sent closes, when Today shows, then it counts the waiting ones and lists the not sent ones", () => {
+  it("Given the saved list not read yet, or a close waiting for the job, when the job screen shows, then the close buttons hide; the note shows only for a waiting close", () => {
+    const items: SavedClose[] = [{ ...entry("key-1"), notSent: null }];
+    expect(jobCloseState(null, JOB)).toEqual({ hideClose: false, showSaved: false });
+    expect(jobCloseState({ ready: false, items: [] }, JOB)).toEqual({
+      hideClose: true,
+      showSaved: false,
+    });
+    expect(jobCloseState({ ready: true, items }, JOB)).toEqual({
+      hideClose: true,
+      showSaved: true,
+    });
+    expect(jobCloseState({ ready: true, items }, JOB_2)).toEqual({
+      hideClose: false,
+      showSaved: false,
+    });
+  });
+
+  it("Given waiting and not sent closes, when Today shows, then it counts the waiting ones and lists the not sent ones with their amount and method", () => {
     const error = { code: "illegal_status_change", message: "changed" };
     const items: SavedClose[] = [
       { ...entry("key-1"), notSent: null },
@@ -281,6 +350,10 @@ describe("what the screens show", () => {
       { ...entry("key-3"), notSent: error },
     ];
     const summary = outboxSummary(items);
+    expect(savedMoney(body)).toEqual({ amountCents: 18500, method: "cash" });
+    expect(
+      savedMoney({ businessId: BUSINESS, result: "customer_canceled", cancelReason: "No show" }),
+    ).toBeNull();
     expect(summary.waiting).toBe(2);
     expect(summary.notSent.map((s) => [s.key, s.notSent])).toEqual([["key-3", error]]);
   });

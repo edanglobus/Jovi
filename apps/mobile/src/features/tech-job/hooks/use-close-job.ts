@@ -4,7 +4,7 @@
 import { closeJob } from "@jovi/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { randomUUID } from "expo-crypto";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../../auth";
 import { type CloseBody, closeKey, type SentClose } from "../close-form";
 import { closeOrSave, type SendOutcome, waitingFor } from "../close-outbox";
@@ -39,7 +39,18 @@ export function useCloseJob(businessId: string, jobId: string) {
     onError: () => setOutcome({ kind: "failed", error: { code: "internal_error", message: "" } }),
   });
 
-  // Saved now, or a close for this job already waits: the screen shows the saved card (F15).
-  const isSaved = outcome?.kind === "saved" || waitingFor(saved?.items ?? [], jobId) !== undefined;
-  return { send, outcome, isSaved, clearOutcome: () => setOutcome(null) };
+  // Saved now, or a close for this job already waits: the screen shows the saved card (F15),
+  // and keeps it after a round sends it, so the empty form never comes back for a closed job.
+  const waiting = waitingFor(saved?.items ?? [], jobId);
+  const [shownSaved, setShownSaved] = useState<CloseBody | null>(null);
+  const savedBody = outcome?.kind === "saved" ? sent.current?.body : waiting?.body;
+  useEffect(() => {
+    if (savedBody) setShownSaved(savedBody);
+  }, [savedBody]);
+  return {
+    send,
+    outcome,
+    savedBody: savedBody ?? shownSaved,
+    clearOutcome: () => setOutcome(null),
+  };
 }

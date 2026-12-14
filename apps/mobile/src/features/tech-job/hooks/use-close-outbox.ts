@@ -5,7 +5,7 @@ import { closeJob } from "@jovi/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
-import { api, deviceStorage, useSignedIn } from "../../auth";
+import { api, deviceStorage, sessionStore, useSignedIn } from "../../auth";
 import {
   type CloseOutbox,
   createCloseOutbox,
@@ -25,12 +25,20 @@ function outboxFor(userId: string): Outbox {
   let outbox = outboxes.get(userId);
   if (!outbox) {
     const store = createCloseOutbox(deviceStorage, userId);
-    const rounds = createSendRounds(store, (saved) =>
-      api.call(closeJob, {
-        params: { jobId: saved.jobId },
-        body: saved.body,
-        idempotencyKey: saved.key,
-      }),
+    // api.call sends the token signed in now: a round stops once that is someone else.
+    const isOwner = () => {
+      const state = sessionStore.state();
+      return state.status === "signed_in" && state.session.userId === userId;
+    };
+    const rounds = createSendRounds(
+      store,
+      (saved) =>
+        api.call(closeJob, {
+          params: { jobId: saved.jobId },
+          body: saved.body,
+          idempotencyKey: saved.key,
+        }),
+      isOwner,
     );
     outbox = { ...store, rounds };
     outboxes.set(userId, outbox);
@@ -43,15 +51,15 @@ function outboxFor(userId: string): Outbox {
 const noItems: SavedClose[] = [];
 const noSubscribe = () => () => undefined;
 
-/** The signed-in person's outbox and its current list; null signed out. */
-export function useCloseOutbox(): { outbox: Outbox; items: SavedClose[] } | null {
+/** The signed-in person's outbox, its current list and whether it was read; null signed out. */
+export function useCloseOutbox(): { outbox: Outbox; items: SavedClose[]; ready: boolean } | null {
   const userId = useSignedIn()?.userId ?? null;
   const outbox = userId ? outboxFor(userId) : null;
   const items = useSyncExternalStore(
     outbox ? outbox.subscribe : noSubscribe,
     outbox ? outbox.snapshot : () => noItems,
   );
-  return outbox ? { outbox, items } : null;
+  return outbox ? { outbox, items, ready: outbox.isReady() } : null;
 }
 
 /** Runs the send rounds while the tabs are open (mounted once, in the tabs layout). */
