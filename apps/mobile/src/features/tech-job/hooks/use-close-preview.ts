@@ -37,8 +37,13 @@ export function useClosePreview(businessId: string, jobId: string, form: CloseFo
         try {
           const answer = await api.call(previewJobClose, { params: { jobId }, body: asking });
           update(previewAnswered(latest.current, ticket, answer));
-        } catch {
-          // A throw outside the API call: the card offers Try again; close still works.
+        } catch (error) {
+          // A throw outside the API call: the card offers Try again; close still works. Logged
+          // with a constant text and the error's name only (no form data); Sentry waits on ADR 0005.
+          console.error(
+            "close split preview failed",
+            error instanceof Error ? error.name : "unknown",
+          );
           update(
             previewAnswered(latest.current, ticket, {
               ok: false,
