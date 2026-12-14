@@ -18,8 +18,15 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/dashboard/`: `/`, the owner's today board (B100): stat cards, Needs attention,
   Team jobs today from `/v1/board` (+ `/v1/balances` with `balance.view_all`), asked every 4 s
   while the tab is visible. Logic in `dashboard.ts`; `DashboardPanel` is the page without hooks
-- `src/features/ui/`: web components (`PageHeader`, `Table`, `Drawer`, states, banners) and
-  `pageState` / `useOnline`. Look here before writing a component
+- `src/features/calendar/`: `/calendar`, one business day by technician (B104): Unassigned plus a
+  column per tech from `/v1/calendar` (`days` 1), asked every 15 s while the tab is visible. Time
+  code (`placeBlock`, `lanes`, `nowLine`, `shiftDay`) comes from `@jovi/shared`, shared with the
+  phone. Logic in `calendar.ts`; `CalendarPanel` is the page without hooks
+- `src/features/ui/`: web components (`PageHeader`, `Table`, `Drawer`, states, banners),
+  `pageState`, `useOnline`, `useVisible`, `useNow` and `viewAllBusiness` (the business an owner
+  page shows). Look here before writing a component or a page hook
+- `src/api-failure.ts`: `valueOrThrow` / `codeOf`, so a failed call throws its code for TanStack
+  Query. Apart from `api.ts` so tests can fake `getApi` and keep these
 - `src/styles/tokens.css`: CSS variables from the shared tokens. Written, never edited
 - `src/i18n/`: every word on screen, `t("key")`
 - `test/`: test helpers that use vitest (`auth.fake.ts`, `board.fake.ts`, `react-tree.ts` for pages in node). Outside `src/`, since shipped code may

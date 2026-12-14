@@ -1,7 +1,15 @@
 import type { Balance, Board, Cents } from "@jovi/shared";
 import { formatMoney } from "@jovi/shared";
 import { t } from "../../../i18n";
-import { Banner, EmptyState, ErrorState, LoadingState, OfflineBanner, PageHeader } from "../../ui";
+import {
+  Banner,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  OfflineBanner,
+  PageHeader,
+  useNow,
+} from "../../ui";
 import { NeedsAttention } from "../components/NeedsAttention";
 import { StatCard } from "../components/StatCard";
 import { TeamJobsTable } from "../components/TeamJobsTable";
@@ -14,7 +22,6 @@ import {
   teamJobs,
 } from "../dashboard";
 import { useDashboard } from "../hooks/use-dashboard";
-import { useNow } from "../hooks/use-now";
 
 function DashboardBody({
   board,
