@@ -1,9 +1,9 @@
-import { type ApiError, apiRoutes, buildOpenApi } from "@jovi/shared";
+import { type ApiError, apiRoutes, buildOpenApi, MAX_BODY_BYTES } from "@jovi/shared";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { createLogger } from "../logger";
 import { createFakeErrorReporter } from "../monitoring";
-import { limitBody, MAX_BODY_BYTES } from "./body-limit";
+import { limitBody } from "./body-limit";
 import { type AppEnv, createErrorHandler, requestContext } from "./index";
 
 function setup() {
@@ -46,19 +46,23 @@ describe("body limit", () => {
     const { app, ran } = setup();
     const response = await app.request("/v1/echo", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: {
+        "content-type": "application/json",
+        "content-length": String(MAX_BODY_BYTES + 1),
+      },
       body: "a".repeat(MAX_BODY_BYTES + 1),
     });
     const body = (await response.json()) as ApiError;
 
     expect(response.status).toBe(413);
     expect(body.error.code).toBe("body_too_large");
+    expect(body.error.message).toBe("The request is too large");
     expect(body.error.requestId).toBe(response.headers.get("x-request-id"));
     expect(ran()).toBe(0);
   });
 
-  it("Given a /v1 request with no Content-Length whose streamed body grows over 256 KiB, when the route reads it, then it gets 413", async () => {
-    const { app } = setup();
+  it("Given a /v1 request with no Content-Length whose streamed body grows over 256 KiB, when it arrives, then it gets 413 and the route never runs", async () => {
+    const { app, ran } = setup();
     const response = await app.request(
       new Request("http://localhost/v1/echo", {
         method: "POST",
@@ -70,17 +74,21 @@ describe("body limit", () => {
 
     expect(response.status).toBe(413);
     expect(((await response.json()) as ApiError).error.code).toBe("body_too_large");
+    expect(ran()).toBe(0);
   });
 
   it("Given a /v1 request with a body of exactly 256 KiB, when it arrives, then the route runs as usual", async () => {
     const { app, ran } = setup();
-    const response = await app.request("/v1/echo", {
-      method: "POST",
-      body: "a".repeat(MAX_BODY_BYTES),
-    });
+    for (const headers of [{}, { "content-length": String(MAX_BODY_BYTES) }]) {
+      const response = await app.request("/v1/echo", {
+        method: "POST",
+        headers,
+        body: "a".repeat(MAX_BODY_BYTES),
+      });
 
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ bytes: MAX_BODY_BYTES });
-    expect(ran()).toBe(1);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ bytes: MAX_BODY_BYTES });
+    }
+    expect(ran()).toBe(2);
   });
 });

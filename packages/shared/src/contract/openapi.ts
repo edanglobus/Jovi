@@ -1,7 +1,7 @@
 // Turns the contract into an OpenAPI 3.1 document (committed as apps/api/openapi.yaml).
 import { z } from "zod";
 import { apiErrorSchema } from "../errors";
-import type { RouteContract, RouteError } from "./route";
+import { MAX_BODY_BYTES, type RouteContract, type RouteError } from "./route";
 
 type JsonSchema = Record<string, unknown>;
 type Io = "input" | "output";
@@ -52,7 +52,7 @@ function errorsOf(route: RouteContract): Listed[] {
     list.push({
       status: 413,
       code: "body_too_large",
-      when: "The body is over 256 KiB (platform/http/body-limit.ts)",
+      when: `The body is over ${MAX_BODY_BYTES / 1024} KiB`,
     });
   }
   if (route.idempotent) {

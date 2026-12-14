@@ -215,7 +215,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "413":
-          description: "body_too_large: The body is over 256 KiB (platform/http/body-limit.ts)"
+          description: "body_too_large: The body is over 256 KiB"
           content:
             application/json:
               schema:
@@ -353,7 +353,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "413":
-          description: "body_too_large: The body is over 256 KiB (platform/http/body-limit.ts)"
+          description: "body_too_large: The body is over 256 KiB"
           content:
             application/json:
               schema:
@@ -454,7 +454,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "413":
-          description: "body_too_large: The body is over 256 KiB (platform/http/body-limit.ts)"
+          description: "body_too_large: The body is over 256 KiB"
           content:
             application/json:
               schema:
@@ -566,7 +566,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "413":
-          description: "body_too_large: The body is over 256 KiB (platform/http/body-limit.ts)"
+          description: "body_too_large: The body is over 256 KiB"
           content:
             application/json:
               schema:
@@ -688,7 +688,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "413":
-          description: "body_too_large: The body is over 256 KiB (platform/http/body-limit.ts)"
+          description: "body_too_large: The body is over 256 KiB"
           content:
             application/json:
               schema:
@@ -991,7 +991,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "413":
-          description: "body_too_large: The body is over 256 KiB (platform/http/body-limit.ts)"
+          description: "body_too_large: The body is over 256 KiB"
           content:
             application/json:
               schema:
@@ -1214,7 +1214,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "413":
-          description: "body_too_large: The body is over 256 KiB (platform/http/body-limit.ts)"
+          description: "body_too_large: The body is over 256 KiB"
           content:
             application/json:
               schema:
@@ -1612,7 +1612,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "413":
-          description: "body_too_large: The body is over 256 KiB (platform/http/body-limit.ts)"
+          description: "body_too_large: The body is over 256 KiB"
           content:
             application/json:
               schema:
@@ -1950,7 +1950,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "413":
-          description: "body_too_large: The body is over 256 KiB (platform/http/body-limit.ts)"
+          description: "body_too_large: The body is over 256 KiB"
           content:
             application/json:
               schema:
@@ -2189,7 +2189,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "413":
-          description: "body_too_large: The body is over 256 KiB (platform/http/body-limit.ts)"
+          description: "body_too_large: The body is over 256 KiB"
           content:
             application/json:
               schema:
@@ -2396,7 +2396,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "413":
-          description: "body_too_large: The body is over 256 KiB (platform/http/body-limit.ts)"
+          description: "body_too_large: The body is over 256 KiB"
           content:
             application/json:
               schema:
@@ -2735,7 +2735,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "413":
-          description: "body_too_large: The body is over 256 KiB (platform/http/body-limit.ts)"
+          description: "body_too_large: The body is over 256 KiB"
           content:
             application/json:
               schema:
@@ -2822,7 +2822,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "413":
-          description: "body_too_large: The body is over 256 KiB (platform/http/body-limit.ts)"
+          description: "body_too_large: The body is over 256 KiB"
           content:
             application/json:
               schema:
@@ -3218,7 +3218,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "413":
-          description: "body_too_large: The body is over 256 KiB (platform/http/body-limit.ts)"
+          description: "body_too_large: The body is over 256 KiB"
           content:
             application/json:
               schema:
@@ -4005,7 +4005,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "413":
-          description: "body_too_large: The body is over 256 KiB (platform/http/body-limit.ts)"
+          description: "body_too_large: The body is over 256 KiB"
           content:
             application/json:
               schema:

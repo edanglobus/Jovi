@@ -16,7 +16,7 @@ describe("AppError", () => {
     expect(validationFailed([{ path: "a", message: "b" }]).status).toBe(400);
   });
 
-  it("Given the error kinds, when too_large is thrown, then the status is 413 and the message is shown", () => {
+  it("Given the error kinds, when too_large is thrown, then the status is 413 and it is an expected (4xx) error", () => {
     const error = bodyTooLarge();
     expect(error.status).toBe(413);
     expect(error.code).toBe("body_too_large");
