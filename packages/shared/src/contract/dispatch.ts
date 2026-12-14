@@ -11,7 +11,8 @@ const noOffer = {
   when: "The caller is not in the business or has no offer",
 } as const;
 
-export const offerStates = ["open", "declined", "accepted", "taken"] as const;
+// canceled: the owner canceled the job before anyone took it (B66).
+export const offerStates = ["open", "declined", "accepted", "taken", "canceled"] as const;
 export type OfferState = (typeof offerStates)[number];
 
 export const offerSchema = z.object({
@@ -140,7 +141,7 @@ export const acceptOffer = defineRoute({
     {
       status: 404,
       code: "not_found",
-      when: "The caller is not in the business, has no offer, or declined it",
+      when: "The caller is not in the business, has no offer, declined it, or the job was canceled",
     },
     {
       status: 409,
@@ -165,7 +166,7 @@ export const declineOffer = defineRoute({
     {
       status: 409,
       code: "offer_answered",
-      when: "The offer was already accepted, declined or taken",
+      when: "The offer was already accepted, declined, taken or canceled",
     },
   ],
 });

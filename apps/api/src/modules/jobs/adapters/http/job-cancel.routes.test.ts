@@ -1,0 +1,131 @@
+import type { ApiError } from "@jovi/shared";
+import { describe, expect, it } from "vitest";
+import { createApp } from "../../../../app";
+import { createFakeDb } from "../../../../platform/db";
+import type { Caller } from "../../../../platform/http";
+import { createLogger } from "../../../../platform/logger";
+import { createFakeErrorReporter } from "../../../../platform/monitoring";
+
+const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
+const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
+const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
+const TAKEN_JOB = "0193b6a0-7c00-7000-8000-0000000000c3";
+const MISSING_JOB = "0193b6a0-7c00-7000-8000-0000000000c9";
+
+const callers: Record<string, Caller> = {
+  olive: { userId: OLIVE, businesses: { [BUSINESS]: ["job.view_all", "job.cancel"] } },
+  ann: { userId: ANN, businesses: { [BUSINESS]: ["job.accept", "job.update_status"] } },
+  canceler: { userId: ANN, businesses: { [BUSINESS]: ["job.cancel"] } },
+};
+
+const canceledJob = {
+  id: JOB,
+  business_id: BUSINESS,
+  customer_id: "0193b6a0-7c00-7000-8000-0000000000f1",
+  job_type_id: "0193b6a0-7c00-7000-8000-0000000000e1",
+  status: "canceled",
+  tech_id: null,
+  address: "1 Main St",
+  scheduled_at: null,
+  urgent: false,
+  quoted_price_cents: null,
+  lead_source: null,
+  notes: null,
+  custom_fields: {},
+  created_at: "2026-12-14T03:00:00+00:00",
+  stuck: false,
+};
+
+/** Answers like jobs.cancel_job: c1 is new, c3 is taken, anything else is missing. */
+function cancelAnswer(params: readonly unknown[]) {
+  const [, job] = params;
+  if (job === JOB) return { outcome: "canceled", job: canceledJob };
+  if (job === TAKEN_JOB) return { outcome: "illegal" };
+  return { outcome: "not_found" };
+}
+
+function setup() {
+  const db = createFakeDb((_text, params) => [{ answer: cancelAnswer(params) }]);
+  const app = createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken: async (token) => {
+      const found = callers[token];
+      if (!found) throw new Error("unknown test token");
+      return found;
+    },
+    db,
+  });
+  const post = (job: string, body: unknown, token = "olive") =>
+    app.request(`/v1/jobs/${job}/cancel`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify(body),
+    });
+  return { post, db };
+}
+
+const errorOf = async (response: Response) => ((await response.json()) as ApiError).error;
+const cancel = (reason = "  Customer found keys ") => ({ businessId: BUSINESS, reason });
+
+describe("POST /v1/jobs/{jobId}/cancel", () => {
+  it("given a new or offered job, when the owner cancels it with a reason, then they get 200 with the canceled job and the database gets the trimmed reason", async () => {
+    const { post, db } = setup();
+    const response = await post(JOB, cancel());
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { job: { id: string; status: string } };
+    expect([body.job.id, body.job.status]).toEqual([JOB, "canceled"]);
+    expect(db.calls).toEqual([
+      {
+        userId: OLIVE,
+        text: "select jobs.cancel_job($1, $2, $3) as answer",
+        params: [BUSINESS, JOB, "Customer found keys"],
+      },
+    ]);
+  });
+
+  it("given a blank reason or one over 300 characters, when it is sent, then the answer is 400 validation_failed and the database is not called", async () => {
+    const { post, db } = setup();
+    for (const reason of ["   ", "x".repeat(301)]) {
+      const response = await post(JOB, cancel(reason));
+      expect(response.status).toBe(400);
+      expect((await errorOf(response)).code).toBe("validation_failed");
+    }
+    expect(db.calls).toEqual([]);
+  });
+
+  it("given a taken job, when it is canceled, then the answer is 409 illegal_status_change", async () => {
+    const response = await setup().post(TAKEN_JOB, cancel());
+    expect(response.status).toBe(409);
+    expect((await errorOf(response)).code).toBe("illegal_status_change");
+  });
+
+  it("given no such job, when it is canceled, then the answer is 404 not_found", async () => {
+    const response = await setup().post(MISSING_JOB, cancel());
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+  });
+
+  it("given a tech without job.cancel, when they cancel, then the answer is 403 and the database is not called", async () => {
+    const { post, db } = setup();
+    const response = await post(JOB, cancel(), "ann");
+    expect(response.status).toBe(403);
+    expect(db.calls).toEqual([]);
+  });
+
+  it("given someone with job.cancel but not job.view_all, when they cancel, then the answer is 403 and the database is not called", async () => {
+    const { post, db } = setup();
+    const response = await post(JOB, cancel(), "canceler");
+    expect(response.status).toBe(403);
+    expect(db.calls).toEqual([]);
+  });
+
+  it("given a business the caller is not in, when they cancel, then the answer is 404 and the database is not called", async () => {
+    const { post, db } = setup();
+    const response = await post(JOB, { ...cancel(), businessId: OTHER_BUSINESS });
+    expect(response.status).toBe(404);
+    expect(db.calls).toEqual([]);
+  });
+});

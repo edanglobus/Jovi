@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   apiRoutes,
+  cancelJob,
   closeJob,
   correctJobAmount,
   createJob,
@@ -200,5 +201,32 @@ describe("listJobTypes contract", () => {
     expect(apiRoutes).toContain(listJobTypes);
     const doc = buildOpenApi(apiRoutes) as { paths: Record<string, Record<string, unknown>> };
     expect(doc.paths["/v1/job-types"]?.get).toBeDefined();
+  });
+});
+
+describe("cancelJob contract", () => {
+  it("given a reason with spaces, when the body is parsed, then it is trimmed", () => {
+    expect(
+      cancelJob.body.parse({ businessId: BUSINESS, reason: "  Customer found keys " }),
+    ).toEqual({ businessId: BUSINESS, reason: "Customer found keys" });
+  });
+
+  it("given a blank reason or one over 300 characters, when parsed, then it fails", () => {
+    for (const reason of ["   ", "x".repeat(301)]) {
+      expect(cancelJob.body.safeParse({ businessId: BUSINESS, reason }).success).toBe(false);
+    }
+  });
+
+  it("given the route list, when it is read, then cancel is a POST for job.cancel with 404 and 409", () => {
+    expect(apiRoutes).toContain(cancelJob);
+    expect([cancelJob.method, cancelJob.path, cancelJob.access]).toEqual([
+      "post",
+      "/v1/jobs/{jobId}/cancel",
+      "job.cancel",
+    ]);
+    expect(cancelJob.errors.map((e) => `${e.status} ${e.code}`)).toEqual([
+      "404 not_found",
+      "409 illegal_status_change",
+    ]);
   });
 });
