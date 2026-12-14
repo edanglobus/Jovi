@@ -186,3 +186,10 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
   question is an inline card (`ConfirmParts` in close job). A chip that opens more chips (Other →
   Check, Zelle, Venmo) must clear the old pick, or the screen shows one thing and sends another
   (B19 code review)
+- 2026-12-14 [db] `jobs.jobs.status_changed_at` is set by a trigger on every status change, so a
+  pgTAP fixture that sets it in the same update gets `now()`. Set it in a second update (B20)
+- 2026-12-14 [mobile] TanStack Query's focus check listens for a web page's visibility, which a
+  phone app doesn't have: `refetchInterval` keeps running in the background. Polling screens stop
+  it with `AppState` and `useIsFocused` (`features/board/hooks/use-app-active.ts`, B20)
+- 2026-12-14 [db] Day edges ("closed today") need the moment as an argument to test without a
+  clock: `jobs.board_at(business, at)` is granted to no one and `jobs.board` passes `now()` (B20)

@@ -7,6 +7,7 @@ import {
   correctJobAmount,
   createJob,
   defaultPaidTo,
+  getBoard,
   getJobWork,
   listJobTypes,
   moveJobStatus,
@@ -254,5 +255,49 @@ describe("getJobWork contract", () => {
 
   it("given the active statuses, when they are read, then they are accepted, on the way and arrived", () => {
     expect(activeJobStatuses).toEqual(["accepted", "on_the_way", "arrived"]);
+  });
+});
+
+describe("getBoard contract", () => {
+  const row = {
+    id: JOB,
+    status: "offered",
+    urgent: false,
+    scheduledAt: null,
+    jobType: { name: "Lockout", icon: "key" },
+    techName: null,
+    since: "2026-12-14T10:00:00.000Z",
+    offeredTo: 3,
+    amountCents: null,
+  };
+
+  it("given the board route, when the contract is read, then it is a GET for people who see every job, with only 404 as its own error", () => {
+    expect(getBoard.method).toBe("get");
+    expect(getBoard.path).toBe("/v1/board");
+    expect(getBoard.access).toBe("job.view_all");
+    expect(getBoard.errors.map((e) => e.code)).toEqual(["not_found"]);
+    expect(apiRoutes).toContain(getBoard);
+  });
+
+  it("given a board row with an address or customer phone, when it is parsed, then they are dropped", () => {
+    const parsed = getBoard.response.schema.shape.openNow.element.parse({
+      ...row,
+      address: "1 Main St",
+      phone: "+15551234567",
+    });
+    expect(parsed).toEqual(row);
+  });
+
+  it("given a board, when it is parsed, then it keeps the business day, zone and revenue", () => {
+    const board = getBoard.response.schema.parse({
+      timeZone: "America/New_York",
+      day: "2026-12-14",
+      openNow: [row],
+      today: [],
+      closed: [],
+      revenueCents: 18000,
+    });
+    expect(board.day).toBe("2026-12-14");
+    expect(board.revenueCents).toBe(18000);
   });
 });

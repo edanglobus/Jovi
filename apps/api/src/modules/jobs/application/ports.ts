@@ -1,5 +1,6 @@
 // What the jobs use cases need from the outside. Adapters implement these.
 import type {
+  Board,
   Cents,
   CloseResult,
   Customer,
@@ -66,6 +67,11 @@ export type WorkOutcome = { outcome: "found"; work: JobWork } | { outcome: "not_
 export interface JobWorkRepo {
   /** The caller's own active job with its job type and who to call. Needs job.update_status. */
   view(userId: string, businessId: string, jobId: string): Promise<WorkOutcome>;
+}
+
+export interface BoardRepo {
+  /** The owner's board for one business, by its time zone. Needs job.view_all. */
+  read(userId: string, businessId: string): Promise<Board>;
 }
 
 export interface JobStatusRepo {

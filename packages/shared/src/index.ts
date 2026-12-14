@@ -71,6 +71,9 @@ export {
 } from "./contract/identity";
 export {
   activeJobStatuses,
+  type Board,
+  type BoardJob,
+  boardJobSchema,
   type CloseResult,
   type CustomFields,
   cancelJob,
@@ -82,6 +85,7 @@ export {
   customFieldsSchema,
   customFieldValueSchema,
   defaultPaidTo,
+  getBoard,
   getJobWork,
   type Job,
   type JobClose,

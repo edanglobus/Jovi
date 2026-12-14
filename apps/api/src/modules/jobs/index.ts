@@ -1,6 +1,7 @@
-// Module: jobs. Create jobs, change status, the tech's work view, close and cancel jobs, correct amounts, job types. Publishes: JobCreated, JobStatusChanged, JobClosed.
+// Module: jobs. Create jobs, the owner's board, change status, the tech's work view, close and cancel jobs, correct amounts, job types. Publishes: JobCreated, JobStatusChanged, JobClosed.
 // This file is the only public door into the module. Other modules import from here only.
 import type { Db } from "../../platform/db";
+import { createBoardRepo } from "./adapters/db/board.repo";
 import { createJobCancelRepo } from "./adapters/db/job-cancel.repo";
 import { createJobCloseRepo } from "./adapters/db/job-close.repo";
 import { createJobCorrectRepo } from "./adapters/db/job-correct.repo";
@@ -13,6 +14,7 @@ import { cancelJob } from "./application/cancel-job";
 import { closeJob } from "./application/close-job";
 import { correctJobAmount } from "./application/correct-amount";
 import { createJob } from "./application/create-job";
+import { getBoard } from "./application/get-board";
 import { getWork } from "./application/get-work";
 import { moveStatus } from "./application/move-status";
 
@@ -28,5 +30,6 @@ export function createJobsModule(deps: { db: Db }) {
     correctJobAmount: correctJobAmount({ corrections: createJobCorrectRepo(deps.db) }),
     cancelJob: cancelJob({ cancels: createJobCancelRepo(deps.db) }),
     getWork: getWork({ works: createJobWorkRepo(deps.db) }),
+    getBoard: getBoard({ boards: createBoardRepo(deps.db) }),
   };
 }
