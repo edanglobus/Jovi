@@ -16,3 +16,16 @@ export function decodeCursor(cursor: string): { at: string; id: string } | null 
     return null;
   }
 }
+
+/**
+ * A page from rows read one past the limit (newest first): the limit is shown, and the cursor
+ * points at the last shown row when more follow.
+ */
+export function pageOfRows<T>(rows: { at: string; id: string; value: T }[], limit: number) {
+  const shown = rows.slice(0, limit);
+  const last = shown.at(-1);
+  return {
+    items: shown.map((row) => row.value),
+    nextCursor: rows.length > limit && last ? encodeCursor(last.at, last.id) : null,
+  };
+}

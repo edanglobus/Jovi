@@ -293,7 +293,8 @@ select pg_temp.as_owner();
 select ok(
   pg_temp.fails_with($q$update ledger.entries set cents = 0$q$, 'P0001')
   and pg_temp.fails_with($q$delete from ledger.entries$q$, 'P0001')
-  and pg_temp.fails_with($q$truncate ledger.entries$q$, 'P0001')
+  -- cascade: settlements (B18) point at entries, and a plain truncate stops at that key first.
+  and pg_temp.fails_with($q$truncate ledger.entries cascade$q$, 'P0001')
   and (select refused from app_insert),
   'Given a ledger row, when anyone updates, deletes or truncates it, then the database rejects it; signed-in users can''t insert one'
 );

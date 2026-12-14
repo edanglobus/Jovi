@@ -201,6 +201,13 @@ insert into ledger.entries (business_id, tech_id, job_id, kind, cents)
     from jobs.jobs j
     join identity.memberships m on m.business_id = j.business_id
    where m.user_id in ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1');
+insert into ledger.settlements (id, business_id, tech_id, amount_cents, entry_count)
+  select gen_random_uuid(), e.business_id, e.tech_id, e.cents, 1 from ledger.entries e
+   where e.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+insert into ledger.settlement_entries (business_id, settlement_id, entry_id)
+  select s.business_id, s.id, e.id from ledger.settlements s
+    join ledger.entries e on e.business_id = s.business_id and e.tech_id = s.tech_id
+   where s.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
 insert into platform.idempotency_keys (business_id, user_id, key, request_hash, answer) values
   ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a1', gen_random_uuid(), repeat('a', 64), '{}'),
   ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000000b1', gen_random_uuid(), repeat('a', 64), '{}');
@@ -331,7 +338,10 @@ select is(
         'jobs.create_job(uuid,uuid,text,text,text,uuid,timestamp with time zone,boolean,integer,text,text,jsonb,boolean)',
         'jobs.job_type_for_job(uuid,uuid)', 'jobs.load_trade_pack(uuid,text,jsonb)',
         'jobs.move_status(uuid,uuid,text,double precision,double precision,double precision)',
-        'ledger.balances(uuid)', 'ledger.entries_page(uuid,uuid,timestamp with time zone,uuid,integer)',
+        'ledger.balances(uuid)', 'ledger.close_settlement(uuid,uuid)',
+        'ledger.entries_page(uuid,uuid,timestamp with time zone,uuid,integer)',
+        'ledger.settlement_view(uuid,uuid)',
+        'ledger.settlements_page(uuid,uuid,timestamp with time zone,uuid,integer)',
         'platform.claim_idempotency_key(uuid,uuid,text)',
         'platform.save_idempotency_answer(uuid,uuid,jsonb)'],
   'Given every security definer function, when its grants are checked, then the API role runs only the listed ones'

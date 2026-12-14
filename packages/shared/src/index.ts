@@ -78,11 +78,16 @@ export {
 export {
   type Balance,
   balanceSchema,
+  closeSettlement,
+  getSettlement,
   type LedgerEntry,
   ledgerEntryKinds,
   ledgerEntrySchema,
   listBalances,
   listLedgerEntries,
+  listSettlements,
+  type Settlement,
+  settlementSchema,
 } from "./contract/ledger";
 export { buildOpenApi } from "./contract/openapi";
 export {

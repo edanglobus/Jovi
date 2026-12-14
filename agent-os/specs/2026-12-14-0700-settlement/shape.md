@@ -31,7 +31,8 @@ their own (`balance.view_own`), view only.
   cutoff: an entry from a close still in flight, not yet committed, stays for the next week. Two
   "Close week" taps at once wait on a lock per tech; the second finds nothing new
 - **Balance and lines = what is not settled yet.** `ledger.balances` and `ledger.entries_page`
-  (B17) now count and list only unsettled entries, so "Close week" resets both to 0 / empty
+  (B17) now count and list only unsettled entries, so "Close week" resets both to 0 / empty. A
+  settled tech stays in the owner's list at 0
 - **Nothing to settle**: no unsettled entries is 409 `nothing_to_settle` (entries summing to 0
   still settle: the jobs get locked)
 - **Locks its jobs**: a job with a settled entry can't be corrected: 409 `job_settled` on

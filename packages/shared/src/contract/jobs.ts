@@ -282,6 +282,11 @@ export const correctJobAmount = defineRoute({
       code: "illegal_status_change",
       when: "Only a done job has an amount to correct",
     },
+    {
+      status: 409,
+      code: "job_settled",
+      when: "The job is in a closed settlement, so its money is locked",
+    },
   ],
 });
 
