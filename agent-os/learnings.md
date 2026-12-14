@@ -9,6 +9,11 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-14 [api] `app.request(url, { body: "..." })` in Node sends no Content-Length (the body
   goes as a stream). A test of a Content-Length path must set the header itself. Hono 5
   `bodyLimit` buffers a streamed body inside the middleware, before auth and the route (B47)
+- 2026-12-14 [tooling] Biome GritQL plugins: `( )` groups in a `r"..."` regex count as captures
+  ("regex pattern matched 3 variables"), so write `(?:...)`; plugins don't run on `--stdin-file-path`
+  and skip git-ignored files. Test a plugin by linting a short-lived file in the real folder (B54)
+- 2026-12-14 [git] `pnpm format` on a file with merge conflict markers rewrites them (`> > > >`),
+  so `grep '^<<<<<<<'` misses them. Resolve conflicts before formatting
 - 2026-12-14 [db] `on conflict (business_id, user_id, key)` inside a PL/pgSQL function with a
   parameter named `key` fails as ambiguous. Name the unique constraint and use
   `on conflict on constraint <name>` (B16 idempotency keys)

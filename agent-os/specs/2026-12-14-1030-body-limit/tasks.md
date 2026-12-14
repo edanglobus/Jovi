@@ -1,6 +1,6 @@
 # Tasks: Body size limit on /v1 (B47)
 
-Status: in review (PR #74)
+Status: done (PR #74)
 Spec approved by: Edan (B47 backlog row from the PR 24 review, derived by autopilot) on 2026-12-14
 
 - [x] 1. Save spec documentation

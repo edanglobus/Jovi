@@ -1,12 +1,13 @@
 import { colors, space, typography } from "@jovi/ui";
 import { StyleSheet, Text, View } from "react-native";
+import { t } from "../i18n";
 
 // Placeholder home. Real screens come from Figma section "04 Owner today & dispatch".
 export default function HomeScreen() {
   return (
     <View style={styles.screen}>
-      <Text style={styles.title}>Jovi</Text>
-      <Text style={styles.subtitle}>Field service for locksmiths</Text>
+      <Text style={styles.title}>{t("app.name")}</Text>
+      <Text style={styles.subtitle}>{t("app.tagline")}</Text>
     </View>
   );
 }

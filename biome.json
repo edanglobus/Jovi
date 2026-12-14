@@ -126,6 +126,10 @@
           }
         }
       }
+    },
+    {
+      "includes": ["apps/mobile/**", "packages/ui/**"],
+      "plugins": ["./scripts/lint/rtl-start-end.grit"]
     }
   ]
 }

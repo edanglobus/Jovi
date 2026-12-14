@@ -1,0 +1,17 @@
+// RTL-ready layout (standards/global/constants-and-text.md): styles say start/end, never
+// left/right, so a Hebrew layout flips by itself. On for apps/mobile and packages/ui (biome.json).
+language js
+
+or {
+  JsPropertyObjectMember(name=$key) as $style where {
+    $key <: r"^(?:margin|padding|border)(?:Left|Right)\w*$|^(?:left|right)$"
+  },
+  `textAlign: $value` as $style where {
+    $value <: or {
+      `"left"`,
+      `"right"`
+    }
+  }
+} where {
+  register_diagnostic(span=$style, message="Left/right breaks right-to-left layouts: use start and end (marginStart, paddingEnd, start, textAlign: \"auto\").")
+}
