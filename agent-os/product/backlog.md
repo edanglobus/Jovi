@@ -89,6 +89,10 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | B79 | New job "Who gets it": Send to all, Pick techs, Assign directly, I'll take it, after create (needs a member list route; from B12)                                                         | F1, F2   | B12, B13                | ready   |                                              |
 | B80 | Business picker on New job for someone who creates jobs in more than one business (needs business names, e.g. `GET /v1/me`; ADR 0010, from B12)                                           | F1       | B12, B41                | ready   |                                              |
 | B81 | New job "Pick date & time": scheduled jobs from the form, in the business time zone (from B12)                                                                                            | F1, F11  | B12                     | ready   |                                              |
+| B82 | New job address autocomplete and the customer's past addresses (product-spec F1; needs a maps or places provider; from B12)                                                               | F1       | B12                     | blocked | Maps or places provider (Edan)               |
+| B83 | Customer chip shows the last job amount ("3 past jobs, last $180"): lookup answers the last done job's amount (product-spec F1; from B12)                                                 | F1, F8   | B12                     | ready   |                                              |
+| B84 | Open New job from a customer card ("New job") and from a past job ("Duplicate"), form filled from them (product-spec F1; from B12)                                                        | F1       | B12, B25                | ready   |                                              |
+| B85 | Edit a job: free edit before accept; an edit after accept notifies the tech (product-spec F1 Behavior; from B12)                                                                          | F1       | B12, B21                | ready   |                                              |
 
 Rules for editing this file:
 
