@@ -65,11 +65,12 @@ declare
   first_day date;
   tech uuid;
 begin
-  if not month_numbers.business = any (platform.my_business_ids()) then
+  -- coalesce: a null business makes the test null, and null must refuse, not skip the check.
+  if not coalesce(month_numbers.business = any (platform.my_business_ids()), false) then
     raise exception 'only a member of the business reads its numbers'
       using errcode = 'insufficient_privilege';
   end if;
-  if month_numbers.month is not null and month_numbers.month !~ '^\d{4}-(0[1-9]|1[0-2])$' then
+  if month_numbers.month is not null and month_numbers.month !~ '^(?!0000)\d{4}-(0[1-9]|1[0-2])$' then
     raise exception 'month must be yyyy-mm' using errcode = 'invalid_parameter_value';
   end if;
   zone := identity.business_time_zone(month_numbers.business);

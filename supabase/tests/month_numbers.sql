@@ -3,7 +3,7 @@
 -- analytics reads closed jobs only through the jobs door jobs.closed_in (granted to no one).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(35);
+select plan(39);
 
 select has_function('analytics', 'month_numbers', array['uuid', 'text'],
   'analytics.month_numbers(business, month) exists');
@@ -246,6 +246,16 @@ select is(analytics.month_numbers('00000000-0000-0000-0000-00000000600a', '2026-
   'in scope own, an owner who was the tech of no job counts nothing');
 select is(analytics.month_numbers('00000000-0000-0000-0000-00000000600a', '2026-10') #> '{current,jobs_canceled}', '0'::jsonb,
   'a canceled job no tech took counts only for the business');
+
+-- Fail closed: a null business is refused, and a bad month is a clean 22023 (not to_date's 22008).
+select ok(pg_temp.fails_with($$select analytics.month_numbers(null, '2026-10')$$, '42501'),
+  'a null business is refused (42501), not read as no check');
+select ok(pg_temp.fails_with($$select analytics.month_numbers('00000000-0000-0000-0000-00000000600a', '2026-13')$$, '22023'),
+  'month 13 is refused (22023)');
+select ok(pg_temp.fails_with($$select analytics.month_numbers('00000000-0000-0000-0000-00000000600a', 'abc')$$, '22023'),
+  'a month that is not yyyy-mm is refused (22023)');
+select ok(pg_temp.fails_with($$select analytics.month_numbers('00000000-0000-0000-0000-00000000600a', '0000-01')$$, '22023'),
+  'year 0000 is refused (22023), not a 22008 from to_date');
 
 select * from finish();
 rollback;
