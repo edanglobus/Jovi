@@ -36,3 +36,12 @@ Later the same day Edan asked for 3 to 4 items per run at a steady pace instead 
 rush before a usage reset. Runs now start three times per 5-hour usage window (about every
 1.5 hours), each building 3 to 4 items within the 6-open-PR cap, and a claim label counts as stale
 after 5 hours, since a run with 4 items can take that long.
+
+## Update 2026-12-14
+
+Edan raised the ceiling to up to 10 items per run (one run per 1.5 hours, unchanged). The cap of
+open item PRs goes from 6 to 12, so items waiting for AI review don't stop a run early. Every
+other rule stays: spec first, tests first, reviewers, CI green and a real AI review before merge.
+A run starts no new item after 4 hours, so its claims stay under the 5-hour stale limit.
+10 is a ceiling: a run stops early when its context or quota runs low, and leaves a draft PR
+rather than cut a corner.
