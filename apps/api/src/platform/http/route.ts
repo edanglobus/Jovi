@@ -100,7 +100,9 @@ export function mountRoute<const R extends RouteContract>(
     } as RouteInput<R>;
 
     const answer = await runHandler(route.id, () => handler(input));
-    // A handler that touched no business is a bug (ADR 0010): fail before anything is sent.
+    // A handler that touched no business is a bug (ADR 0010): fail before anything is sent. This
+    // runs after the handler, so it holds back the data, not a write: the scan in
+    // record-checks.test.ts is the real enforcement, so check before any side effect.
     if (caller && !route.noBusinessCheck && !wasChecked(caller)) {
       throw new AppError({
         kind: "internal",

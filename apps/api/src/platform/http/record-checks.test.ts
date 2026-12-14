@@ -120,7 +120,11 @@ function mounts() {
         | shared.RouteContract
         | undefined;
       if (!route) throw new Error(`${file}: ${local} is not a route of @jovi/shared`);
-      found.push({ file, route, handler: chunk.split(/\n {2}\}\);/)[0] ?? "" });
+      // The handler ends at the two-space `});` the formatter writes. A handler that hands off to a
+      // use case must check in the handler itself; the runtime guard also covers the rest.
+      const parts = chunk.split(/\n {2}\}\);/);
+      if (parts.length < 2) throw new Error(`${file}: the end of ${local}'s handler was not found`);
+      found.push({ file, route, handler: parts[0] ?? "" });
     }
   }
   return found;

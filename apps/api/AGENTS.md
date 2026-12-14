@@ -12,7 +12,8 @@ Hono on Node 22. One Docker image on Cloud Run. Read `agent-os/product/architect
   `caller` (`userId`, `businesses`: id -> keys). A handler that touches a record calls
   `assertCan(caller, record.businessId, key)`: the business comes from the record or the create
   body, never the session (ADR 0010). `mountRoute` answers 500 if a handler checks no business,
-  unless its contract has `noBusinessCheck: "why"`; a test scans every `*.routes.ts`. Tests fail if routes and contract drift. Docs: `/docs` locally
+  unless its contract has `noBusinessCheck: "why"`; a test scans every `*.routes.ts`. Tests fail
+  if routes and contract drift. Docs: `/docs` locally
 - Database: adapters call `db.asCaller(userId, query => ...)` (`platform/db.ts`): one transaction
   as the caller, as role `jovi_api`, writes only through granted SQL functions (ADR 0014). Tests
   use `createFakeDb`
