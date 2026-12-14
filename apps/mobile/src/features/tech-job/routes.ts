@@ -4,3 +4,8 @@ export const offerRoute = (businessId: string, jobId: string) =>
 
 export const jobRoute = (businessId: string, jobId: string) =>
   ({ pathname: "/job/[jobId]", params: { jobId, businessId } }) as const;
+
+export type CloseMode = "done" | "canceled";
+
+export const closeRoute = (businessId: string, jobId: string, mode: CloseMode) =>
+  ({ pathname: "/close/[jobId]", params: { jobId, businessId, mode } }) as const;

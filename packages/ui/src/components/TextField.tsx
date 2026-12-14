@@ -17,6 +17,7 @@ export interface TextFieldProps
     | "onSubmitEditing"
     | "returnKeyType"
     | "editable"
+    | "maxLength"
   > {
   label: string;
   helper?: string;

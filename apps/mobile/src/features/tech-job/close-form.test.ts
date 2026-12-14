@@ -1,0 +1,202 @@
+// Spec: agent-os/specs/2026-12-14-1620-close-job-screens (F4 close form)
+import { MAX_CLOSE_CENTS } from "@jovi/shared";
+import { describe, expect, it } from "vitest";
+import {
+  addPart,
+  amountCents,
+  changeCount,
+  closeBody,
+  closeKey,
+  emptyCloseForm,
+  needsPartsConfirm,
+  nextAction,
+  partsTotals,
+  pickMethod,
+  pickPaidTo,
+  priceCents,
+  removePart,
+  typeAmount,
+} from "./close-form";
+
+const businessId = "0193b6a0-7c00-7000-8000-0000000000b1";
+const typeAll = (keys: string[]) =>
+  keys.reduce((text, key) => typeAmount(text, key as Parameters<typeof typeAmount>[1]), "");
+
+describe("typeAmount and amountCents", () => {
+  it("Given the number pad, when the tech types 1, 8, 5, '.', 5, then the amount is 18550 cents", () => {
+    const text = typeAll(["1", "8", "5", ".", "5"]);
+    expect(text).toBe("185.5");
+    expect(amountCents(text)).toBe(18550);
+  });
+
+  it("Given two decimals, when a third decimal is typed, then it is ignored", () => {
+    expect(typeAll(["9", ".", "9", "9", "9"])).toBe("9.99");
+  });
+
+  it("Given a '.', when a second '.' is typed, then it is ignored", () => {
+    expect(typeAll(["4", ".", ".", "5"])).toBe("4.5");
+  });
+
+  it("Given an amount at the close limit, when another digit would pass it, then it is ignored", () => {
+    const limit = String(MAX_CLOSE_CENTS / 100);
+    expect(typeAll([...limit.split(""), "1"])).toBe(limit);
+  });
+
+  it("Given typed keys, when delete is tapped, then the last key goes", () => {
+    expect(typeAll(["1", "2", ".", "delete", "delete"])).toBe("1");
+  });
+
+  it("Given a leading zero, when a digit is typed, then the zero is replaced", () => {
+    expect(typeAll(["0", "7"])).toBe("7");
+    expect(typeAll([".", "5"])).toBe("0.5");
+    expect(amountCents("0.5")).toBe(50);
+  });
+
+  it("Given nothing typed, when the amount is read, then it is 0 cents", () => {
+    expect(amountCents("")).toBe(0);
+  });
+});
+
+describe("pickMethod and pickPaidTo", () => {
+  it("Given a payment method, when it is picked, then paid to starts as me for cash, check, Zelle and Venmo and the business for card", () => {
+    const form = emptyCloseForm();
+    for (const method of ["cash", "check", "zelle", "venmo"] as const) {
+      expect(pickMethod(form, method).paidTo).toBe("tech");
+    }
+    expect(pickMethod(form, "card").paidTo).toBe("business");
+  });
+
+  it("Given the tech switched paid to by hand, when they pick another method, then their pick stays", () => {
+    const switched = pickPaidTo(pickMethod(emptyCloseForm(), "cash"), "business");
+    expect(pickMethod(switched, "zelle").paidTo).toBe("business");
+    expect(pickMethod(switched, "zelle").paymentMethod).toBe("zelle");
+  });
+});
+
+describe("parts", () => {
+  const capacitor = {
+    name: "Run capacitor",
+    eachCents: 640,
+    count: 2,
+    paidBy: "business" as const,
+  };
+  const nuts = { name: "Wire nuts", eachCents: 1820, count: 1, paidBy: "tech" as const };
+
+  it("Given parts with price each and count, when the totals show, then each line costs price × count and the totals split by who paid", () => {
+    const parts = addPart(addPart([], capacitor), nuts);
+    expect(partsTotals(parts)).toEqual({
+      lines: 2,
+      totalCents: 3100,
+      techPaidCents: 1820,
+      businessPaidCents: 1280,
+    });
+  });
+
+  it("Given a part line, when its count changes, then it stays between 1 and 999", () => {
+    const parts = addPart([], capacitor);
+    expect(changeCount(parts, 0, -1)[0]?.count).toBe(1);
+    expect(changeCount(parts, 0, -5)[0]?.count).toBe(1);
+    expect(changeCount([{ ...capacitor, count: 999 }], 0, 1)[0]?.count).toBe(999);
+  });
+
+  it("Given a part with no name or no price, when it is added, then it is not added", () => {
+    expect(addPart([], { ...capacitor, name: "  " })).toEqual([]);
+    expect(addPart([], { ...capacitor, eachCents: 0 })).toEqual([]);
+  });
+
+  it("Given 50 parts, when another is added, then it is not added (the API limit)", () => {
+    const fifty = Array.from({ length: 50 }, () => capacitor);
+    expect(addPart(fifty, nuts)).toHaveLength(50);
+  });
+
+  it("Given a part line, when it is removed, then the others stay", () => {
+    expect(removePart([capacitor, nuts], 0)).toEqual([nuts]);
+  });
+
+  it("Given parts that cost more than the amount, when the tech closes, then the confirm question is needed", () => {
+    expect(needsPartsConfirm(1000, [nuts])).toBe(true);
+    expect(needsPartsConfirm(1820, [nuts])).toBe(false);
+  });
+});
+
+describe("closeBody", () => {
+  it("Given a done close, when the body is built, then it holds the amount, part lines in cents, method, paid to and the confirm flag", () => {
+    const form = {
+      ...pickMethod(emptyCloseForm(), "cash"),
+      amountText: "185",
+      parts: [{ name: " Wire nuts ", eachCents: 1820, count: 2, paidBy: "tech" as const }],
+    };
+    expect(closeBody(businessId, { kind: "done", form }, true)).toEqual({
+      businessId,
+      result: "done",
+      amountCents: 18500,
+      parts: [{ name: "Wire nuts", quantity: 2, costCents: 3640, paidBy: "tech" }],
+      paymentMethod: "cash",
+      paidTo: "tech",
+      confirmPartsAboveAmount: true,
+    });
+  });
+
+  it("Given Customer canceled with an empty reason, when the body is built, then there is none to send", () => {
+    expect(closeBody(businessId, { kind: "canceled", reason: "   " }, false)).toBeNull();
+  });
+
+  it("Given Customer canceled with a reason, when the body is built, then it is customer_canceled with no money", () => {
+    expect(closeBody(businessId, { kind: "canceled", reason: " Customer left " }, false)).toEqual({
+      businessId,
+      result: "customer_canceled",
+      cancelReason: "Customer left",
+    });
+  });
+
+  it("Given no payment method yet, when the body is built, then there is none to send", () => {
+    const form = { ...emptyCloseForm(), amountText: "10" };
+    expect(closeBody(businessId, { kind: "done", form }, false)).toBeNull();
+  });
+});
+
+describe("closeKey", () => {
+  const body = { businessId, result: "customer_canceled", cancelReason: "Left" } as const;
+  let n = 0;
+  const newId = () => `key-${++n}`;
+
+  it("Given the same close sent again after a lost answer, when it is sent, then it uses the same key", () => {
+    const first = closeKey(null, body, newId);
+    expect(closeKey(first, { ...body }, newId).key).toBe(first.key);
+  });
+
+  it("Given a changed body, when it is sent, then it uses a new key", () => {
+    const first = closeKey(null, body, newId);
+    expect(closeKey(first, { ...body, cancelReason: "Gone" }, newId).key).not.toBe(first.key);
+  });
+});
+
+describe("priceCents", () => {
+  it("Given a typed part price, when it is read, then it is cents, and anything else is no price", () => {
+    expect(priceCents("6.40")).toBe(640);
+    expect(priceCents(" 18.2 ")).toBe(1820);
+    expect(priceCents("7")).toBe(700);
+    expect(priceCents("0")).toBeNull();
+    expect(priceCents("1.234")).toBeNull();
+    expect(priceCents("-3")).toBeNull();
+    expect(priceCents("abc")).toBeNull();
+  });
+});
+
+describe("nextAction", () => {
+  const dear = [{ name: "Lock", eachCents: 5000, count: 1, paidBy: "tech" as const }];
+
+  it("Given steps 1 and 2 of a done close, when the footer is tapped, then the next step shows", () => {
+    expect(nextAction("done", 1, 0, [])).toBe("next");
+    expect(nextAction("done", 2, 4000, dear)).toBe("next");
+  });
+
+  it("Given Check and close with parts above the amount, when Close job is tapped, then the F4 question shows first", () => {
+    expect(nextAction("done", 3, 4000, dear)).toBe("confirm");
+    expect(nextAction("done", 3, 5000, dear)).toBe("send");
+  });
+
+  it("Given Customer canceled, when the footer is tapped, then it sends", () => {
+    expect(nextAction("canceled", 1, 0, [])).toBe("send");
+  });
+});

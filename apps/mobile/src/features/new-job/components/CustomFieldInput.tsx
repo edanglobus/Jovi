@@ -1,8 +1,7 @@
 // One custom field of the picked job type (F1): text, number, yes/no or a pick from options.
 import type { FieldDefinition } from "@jovi/shared";
-import { TextField } from "@jovi/ui";
+import { ChoiceChips, TextField } from "@jovi/ui";
 import { t } from "../../../i18n";
-import { ChoiceChips } from "./ChoiceChips";
 
 export function CustomFieldInput({
   field,

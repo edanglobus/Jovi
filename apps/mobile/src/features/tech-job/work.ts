@@ -1,11 +1,17 @@
 // The job screen's one next step and its links (F3). The API keeps the legal order.
-import type { ApiResult, Job, JobStatus, MovableStatus } from "@jovi/shared";
+import {
+  type ApiResult,
+  activeJobStatuses,
+  type Job,
+  type JobStatus,
+  type MovableStatus,
+} from "@jovi/shared";
 import type { TextKey } from "../../i18n";
 
 export interface NextStep {
   label: TextKey;
-  /** null: the button shows but moves nothing here (close is its own screen, B19). */
-  to: MovableStatus | null;
+  /** "close": the button opens the close screen (B19) instead of moving the status. */
+  to: MovableStatus | "close";
 }
 
 export function nextStep(status: JobStatus): NextStep | null {
@@ -15,11 +21,15 @@ export function nextStep(status: JobStatus): NextStep | null {
     case "on_the_way":
       return { label: "techJob.arrived", to: "arrived" };
     case "arrived":
-      return { label: "techJob.closeJob", to: null };
+      return { label: "techJob.closeJob", to: "close" };
     default:
       return null;
   }
 }
+
+/** F4: a customer who cancels is a close result, from any active job (not by the tech, 8.6). */
+export const canCloseAsCanceled = (status: JobStatus): boolean =>
+  (activeJobStatuses as readonly JobStatus[]).includes(status);
 
 export type MoveOutcome =
   | { kind: "moved" }

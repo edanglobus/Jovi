@@ -3,8 +3,15 @@
 import type { Job } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { afterAccept, offerRows } from "./offer";
-import { jobRoute, offerRoute } from "./routes";
-import { afterMove, callUrl, directionsUrl, moveOutcome, nextStep } from "./work";
+import { closeRoute, jobRoute, offerRoute } from "./routes";
+import {
+  afterMove,
+  callUrl,
+  canCloseAsCanceled,
+  directionsUrl,
+  moveOutcome,
+  nextStep,
+} from "./work";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
@@ -35,8 +42,29 @@ describe("nextStep", () => {
     expect(nextStep("on_the_way")).toEqual({ label: "techJob.arrived", to: "arrived" });
   });
 
-  it("Given an arrived job, when the job screen shows, then the button reads Close job and moves nothing (close screen comes with B19)", () => {
-    expect(nextStep("arrived")).toEqual({ label: "techJob.closeJob", to: null });
+  it("Given an arrived job, when the job screen shows, then the button reads Close job and opens the close screen (B19)", () => {
+    expect(nextStep("arrived")).toEqual({ label: "techJob.closeJob", to: "close" });
+  });
+
+  it.each(["accepted", "on_the_way", "arrived"] as const)(
+    "Given a %s job, when the job screen shows, then Customer canceled is offered (B19)",
+    (status) => {
+      expect(canCloseAsCanceled(status)).toBe(true);
+    },
+  );
+
+  it.each(["new", "offered", "done", "canceled"] as const)(
+    "Given a %s job, when the job screen shows, then Customer canceled is not offered",
+    (status) => {
+      expect(canCloseAsCanceled(status)).toBe(false);
+    },
+  );
+
+  it("Given a job, when Close job or Customer canceled opens, then the close route carries the business, job and mode", () => {
+    expect(closeRoute("b", "j", "done")).toEqual({
+      pathname: "/close/[jobId]",
+      params: { jobId: "j", businessId: "b", mode: "done" },
+    });
   });
 
   it.each(["new", "offered", "done", "canceled"] as const)(

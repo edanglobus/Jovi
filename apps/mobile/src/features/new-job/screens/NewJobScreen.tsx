@@ -1,7 +1,7 @@
 // Design: design/mobile/owner-companion-new-job (Phone first, Full form, Duplicate warning) and
 // design/mobile/states-new-job. Logic: ../hooks/use-new-job.ts.
 import { type Cents, formatMoney, leadSources } from "@jovi/shared";
-import { Button, colors, radius, space, TextField, textStyles } from "@jovi/ui";
+import { Button, ChoiceChips, colors, radius, space, TextField, textStyles } from "@jovi/ui";
 import { router } from "expo-router";
 import {
   KeyboardAvoidingView,
@@ -16,7 +16,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { isOffline, useSignedIn } from "../../auth";
 import { jobBusinessId } from "../business";
-import { ChoiceChips } from "../components/ChoiceChips";
 import { CustomerCard } from "../components/CustomerCard";
 import { CustomFieldInput } from "../components/CustomFieldInput";
 import { JobTypeTiles } from "../components/JobTypeTiles";
