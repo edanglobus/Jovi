@@ -246,4 +246,43 @@ export const closeJob = defineRoute({
   ],
 });
 
-export const jobRoutes = [createJob, moveJobStatus, closeJob] as const;
+// Spec: agent-os/specs/2026-12-14-0600-ledger-balance
+export const correctJobAmount = defineRoute({
+  id: "correctJobAmount",
+  method: "post",
+  path: "/v1/jobs/{jobId}/correct-amount",
+  tag: "jobs",
+  summary:
+    "Change a done job's amount (owner). Splits it again with the job's percent, parts and payer, and writes a correction entry for the difference; the old entry stays",
+  access: "job.change_amount_after_close",
+  idempotent: true,
+  params: z.object({ jobId: z.uuid() }),
+  body: z.object({
+    businessId: z.uuid(),
+    amountCents: closeCents.describe("The new amount the customer paid, in cents"),
+  }),
+  response: {
+    status: 200,
+    schema: z.object({
+      job: jobSchema,
+      close: closeSchema,
+      correctionCents: z
+        .int()
+        .describe("The new correction entry, from the tech's side; 0 when nothing changed"),
+    }),
+  },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or no such job",
+    },
+    {
+      status: 409,
+      code: "illegal_status_change",
+      when: "Only a done job has an amount to correct",
+    },
+  ],
+});
+
+export const jobRoutes = [createJob, moveJobStatus, closeJob, correctJobAmount] as const;

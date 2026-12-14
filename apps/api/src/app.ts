@@ -4,6 +4,7 @@ import { createCustomersModule, mountCustomerRoutes } from "./modules/customers"
 import { createDispatchModule, mountDispatchRoutes } from "./modules/dispatch";
 import { createIdentityModule, mountIdentityRoutes } from "./modules/identity";
 import { createJobsModule, mountJobRoutes } from "./modules/jobs";
+import { createLedgerModule, mountLedgerRoutes } from "./modules/ledger";
 import { type Db, unavailableDb } from "./platform/db";
 import {
   type AppEnv,
@@ -49,6 +50,7 @@ export function createApp(deps: AppDeps) {
   mountCustomerRoutes(app, createCustomersModule({ db }));
   mountJobRoutes(app, jobs);
   mountDispatchRoutes(app, createDispatchModule({ db }));
+  mountLedgerRoutes(app, createLedgerModule({ db }));
 
   return app;
 }

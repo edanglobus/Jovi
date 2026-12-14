@@ -4,6 +4,7 @@ import { customerRoutes } from "./customers";
 import { dispatchRoutes } from "./dispatch";
 import { identityRoutes } from "./identity";
 import { jobRoutes } from "./jobs";
+import { ledgerRoutes } from "./ledger";
 import { defineRoute } from "./route";
 
 export const getHealth = defineRoute({
@@ -22,4 +23,5 @@ export const apiRoutes = [
   ...customerRoutes,
   ...jobRoutes,
   ...dispatchRoutes,
+  ...ledgerRoutes,
 ] as const;

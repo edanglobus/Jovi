@@ -133,3 +133,8 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
   monorepo root, so root `EXPO_PUBLIC_*` values were silently ignored. The mobile scripts now run
   the Expo CLI under `node --env-file-if-exists=../../.env` (B53 review). Root values then win over
   `apps/mobile/.env`: Expo never overwrites a var that is already set. Needs Node 22.9+
+- 2026-12-14 [api] The `yaml` reader stops at 100 aliases, and `stringify` makes an alias for every
+  repeated schema object, so the openapi drift test failed once the contract grew (B17).
+  `write-openapi.ts` now writes with `aliasDuplicateObjects: false`
+- 2026-12-14 [db] A custom setting (`set_config('jobs.x', ...)`) is no gate: any session can set it.
+  Pair it with `current_user` = the owner of the function that may set it (B17 closed-money lock)
