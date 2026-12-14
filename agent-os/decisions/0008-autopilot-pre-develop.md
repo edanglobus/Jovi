@@ -45,3 +45,9 @@ other rule stays: spec first, tests first, reviewers, CI green and a real AI rev
 A run starts no new item after 4 hours, so its claims stay under the 5-hour stale limit.
 10 is a ceiling: a run stops early when its context or quota runs low, and leaves a draft PR
 rather than cut a corner.
+
+## Update 2026-12-14 (later)
+
+Edan raised the ceiling again, to up to 20 items per run (still one run per 1.5 hours). The cap
+of open item PRs goes from 12 to 24 for the same reason. All other rules above stay, including
+the 4-hour start limit. 20 is a ceiling, not a target.
