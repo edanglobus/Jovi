@@ -7,6 +7,7 @@ import type {
   FieldDefinition,
   Job,
   JobClose,
+  JobType,
   LeadSource,
   MoneyParty,
   MovableStatus,
@@ -149,4 +150,9 @@ export interface JobCorrectRepo {
     request: CorrectRequest,
     decide: (view: CorrectView) => CorrectMoney,
   ): Promise<CorrectOutcome>;
+}
+
+/** Reads a business's job types (B12). Not a member: the database refuses (42501). */
+export interface JobTypesReader {
+  list(userId: string, businessId: string): Promise<JobType[]>;
 }

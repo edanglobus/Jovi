@@ -162,3 +162,11 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-14 [db] An offer can outlive a membership: door functions that list techs (like
   `dispatch.open_offer_tech_ids`) re-check `identity.accepter_ids`, or a disabled tech still gets a
   push (B21 security review)
+- 2026-12-14 [mobile] TanStack Query keeps answers after sign-out, and a query with
+  `enabled: false` still returns its cached data. `QueryProvider` clears the cache when the
+  signed-in person changes, so a customer lookup never reaches the next person on a shared phone (B12)
+- 2026-12-14 [mobile] `zod` is not reachable from the app through `@jovi/shared`: the app has its
+  own `zod` dependency (same major) for device data like the New job draft (B12)
+- 2026-12-14 [mobile] `npx expo export --platform ios` bundles the app offline (`EXPO_OFFLINE=1`)
+  and catches import and bundling errors the vitest suite can't see (no component runner). Web
+  export needs `react-dom` and `react-native-web`, which the app doesn't have yet

@@ -7,12 +7,18 @@ import type { createJob } from "../../application/create-job";
 import { type JobCloseRouteDeps, mountJobCloseRoutes } from "./job-close.routes";
 import { type JobCorrectRouteDeps, mountJobCorrectRoutes } from "./job-correct.routes";
 import { type JobStatusRouteDeps, mountJobStatusRoutes } from "./job-status.routes";
+import { type JobTypesRouteDeps, mountJobTypesRoutes } from "./job-types.routes";
 
-export interface JobRouteDeps extends JobStatusRouteDeps, JobCloseRouteDeps, JobCorrectRouteDeps {
+export interface JobRouteDeps
+  extends JobStatusRouteDeps,
+    JobCloseRouteDeps,
+    JobCorrectRouteDeps,
+    JobTypesRouteDeps {
   createJob: ReturnType<typeof createJob>;
 }
 
 export function mountJobRoutes(app: Hono<AppEnv>, deps: JobRouteDeps) {
+  mountJobTypesRoutes(app, deps);
   mountJobStatusRoutes(app, deps);
   mountJobCloseRoutes(app, deps);
   mountJobCorrectRoutes(app, deps);

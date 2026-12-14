@@ -705,6 +705,142 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/job-types:
+    get:
+      operationId: listJobTypes
+      summary: A business's live job types in pack order, with their custom fields. Any member may read them
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission: signed_in
+      parameters:
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  jobTypes:
+                    maxItems: 200
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        key:
+                          type: string
+                        name:
+                          type: string
+                        icon:
+                          type: string
+                        durationMinutes:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                        priceMinCents:
+                          anyOf:
+                            - type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
+                        priceMaxCents:
+                          anyOf:
+                            - type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
+                        fields:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              key:
+                                type: string
+                                pattern: ^[a-z][a-z0-9_]*$
+                              label:
+                                type: string
+                                minLength: 1
+                                maxLength: 60
+                              type:
+                                type: string
+                                enum:
+                                  - text
+                                  - number
+                                  - boolean
+                                  - select
+                              required:
+                                type: boolean
+                              options:
+                                minItems: 1
+                                type: array
+                                items:
+                                  type: string
+                                  minLength: 1
+                            required:
+                              - key
+                              - label
+                              - type
+                              - required
+                            additionalProperties: false
+                      required:
+                        - id
+                        - key
+                        - name
+                        - icon
+                        - durationMinutes
+                        - priceMinCents
+                        - priceMaxCents
+                        - fields
+                      additionalProperties: false
+                required:
+                  - jobTypes
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/jobs:
     post:
       operationId: createJob

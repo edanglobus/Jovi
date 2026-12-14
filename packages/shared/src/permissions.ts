@@ -27,3 +27,31 @@ export const permissionKeys = [
 export type PermissionKey = (typeof permissionKeys)[number];
 
 export const permissionKeySchema = z.enum(permissionKeys);
+
+/** A person's businesses and their actions in each, as the access token's claim says (ADR 0010). */
+export type BusinessActions = Readonly<Record<string, readonly PermissionKey[]>>;
+
+const businessIdSchema = z.uuid();
+
+/** Only known keys count. Anything else in the claim is dropped, never trusted. */
+function readActions(claim: unknown): PermissionKey[] {
+  if (!Array.isArray(claim)) return [];
+  return claim.flatMap((key) => {
+    const parsed = permissionKeySchema.safeParse(key);
+    return parsed.success ? [parsed.data] : [];
+  });
+}
+
+/**
+ * Reads the token's `businesses` claim. Only business ids that are UUIDs count, in a
+ * null-prototype map so no key reaches Object's. The API reads it after checking the token;
+ * the app reads it only to choose what to show.
+ */
+export function readBusinessesClaim(claim: unknown): Record<string, PermissionKey[]> {
+  const businesses: Record<string, PermissionKey[]> = Object.create(null);
+  if (typeof claim !== "object" || claim === null || Array.isArray(claim)) return businesses;
+  for (const [id, keys] of Object.entries(claim)) {
+    if (businessIdSchema.safeParse(id).success) businesses[id] = readActions(keys);
+  }
+  return businesses;
+}

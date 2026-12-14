@@ -20,6 +20,26 @@ export const jobTypeSchema = z.object({
 
 export type JobType = z.infer<typeof jobTypeSchema>;
 
+/** Most job types one business may hold; the list route answers them all, unpaged. */
+export const MAX_JOB_TYPES = 200;
+
+// Spec: agent-os/specs/2026-12-14-1150-create-job-screen
+export const listJobTypes = defineRoute({
+  id: "listJobTypes",
+  method: "get",
+  path: "/v1/job-types",
+  tag: "jobs",
+  summary:
+    "A business's live job types in pack order, with their custom fields. Any member may read them",
+  access: "signed_in",
+  query: z.object({ businessId: z.uuid() }),
+  response: {
+    status: 200,
+    schema: z.object({ jobTypes: z.array(jobTypeSchema).max(MAX_JOB_TYPES) }),
+  },
+  errors: [{ status: 404, code: "not_found", when: "The caller is not in the business" }],
+});
+
 /** Glossary statuses, in order. A job starts as new. */
 export const jobStatuses = [
   "new",
@@ -298,4 +318,10 @@ export const correctJobAmount = defineRoute({
   ],
 });
 
-export const jobRoutes = [createJob, moveJobStatus, closeJob, correctJobAmount] as const;
+export const jobRoutes = [
+  listJobTypes,
+  createJob,
+  moveJobStatus,
+  closeJob,
+  correctJobAmount,
+] as const;

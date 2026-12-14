@@ -40,4 +40,8 @@ npx expo-doctor              # diagnose dependency and config issues
   splits the session over several keys)
 - Signed out, only `app/(auth)` exists; signed in, only `app/(tabs)` (`Stack.Protected` in the root
   layout). Call the API with `api.call(route, input)` from `features/auth` (typed by the contract)
+- Server data through TanStack Query hooks (`QueryProvider` from `features/shell` wraps the app);
+  turn a failed `api.call` into a throw with `valueOrThrow` from `features/auth`
+- Personal data on the device (drafts) goes to `deviceStorage` from `features/auth`, never
+  AsyncStorage. Who may do what: `useSignedIn().businesses` (token claim, display only)
 - Login logic sits behind the `AuthClient` port (`features/auth/auth-client.ts`); tests use the fake
