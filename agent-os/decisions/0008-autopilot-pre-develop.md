@@ -53,3 +53,11 @@ of open item PRs goes from 12 to 24 for the same reason. All other rules above s
 the 4-hour start limit. Runs now overlap more often, so the overlap guard (claim label and
 claim comment) matters more: a run never touches a PR or branch another live run claimed.
 20 is a ceiling, not a target.
+
+## Update 2026-12-14 (Edan's own work)
+
+Edan now builds some items himself. Every PR is opened with his account, so the agent tells his
+work apart by label: a PR without `autopilot` is his, and the label `edan-working` (on a PR or an
+issue) marks an item he is working on. Autopilot skips any backlog ID named in those, never
+touches those PRs or issues, and treats the files they change as taken. Edan takes an item by
+opening a PR or issue that names its ID and adding `edan-working`.
