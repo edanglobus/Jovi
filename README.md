@@ -1,7 +1,7 @@
 # Jovi
 
 Field service app for locksmith businesses. Owner and technicians in one app: create jobs,
-dispatch, close with price and parts, automatic money split and balances, customer SMS.
+dispatch, close with price and parts, automatic money split and balances, customer email.
 
 ## Quick start
 

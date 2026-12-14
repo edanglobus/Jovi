@@ -1,8 +1,8 @@
 # V0 acceptance criteria (English copy)
 
 Source: Jovi Lite spec section 9.5 (https://claude.ai/artifact/FMVYZHByWXbLzJ483TDCV3), as of
-2026-12-12. Internal features only, no external integrations. Customer SMS (F6) gets its own
-criteria later. Each line is written to become an automated test before code (TDD): copy the
+2026-12-12. Internal features only, no external integrations. Customer email (F6, ADR
+0020; SMS moved to V1) gets its own criteria later. Each line is written to become an automated test before code (TDD): copy the
 lines into the feature's `agent-os/specs/<folder>/acceptance.md`.
 
 ## F18 Onboarding
