@@ -1,16 +1,11 @@
-// Who is signed in, for the whole app. The root layout picks Welcome or the tabs from it, and
-// the API client reads the access token from it.
+// Who is signed in, for the whole app. Each app picks its first screen from it, and the API
+// client reads the access token from it.
 import type { AuthClient, AuthSession } from "./auth-client";
 
 export type SessionState =
   | { status: "loading" }
   | { status: "signed_out" }
   | { status: "signed_in"; session: AuthSession };
-
-export type ShellScreen = "loading" | "welcome" | "tabs";
-
-export const screenFor = (state: SessionState): ShellScreen =>
-  state.status === "loading" ? "loading" : state.status === "signed_in" ? "tabs" : "welcome";
 
 export function createSessionStore(auth: AuthClient) {
   let state: SessionState = { status: "loading" };

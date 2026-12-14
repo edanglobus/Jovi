@@ -1,4 +1,4 @@
-import type { PhoneE164 } from "@jovi/shared";
+import { codeDigits, formatUsPhone, type PhoneE164, toUsPhone } from "@jovi/shared";
 import { Button, colors, space, textStyles } from "@jovi/ui";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
@@ -6,7 +6,6 @@ import { t } from "../../../i18n";
 import { AuthScreen } from "../components/AuthScreen";
 import { CodeBoxes } from "../components/CodeBoxes";
 import { useSmsCode } from "../hooks/use-sms-code";
-import { codeDigits, formatUsPhone, toUsPhone } from "../login";
 
 /** Design: onboarding-and-login-sms-code-default.png */
 export function SmsCodeScreen() {

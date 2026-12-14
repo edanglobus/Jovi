@@ -1,13 +1,8 @@
 // Phone sign-in steps the screens call (login spec, B11). Pure logic over the AuthClient port,
 // so each acceptance line is a plain test. The real limits are the API's (B42, B43).
-import {
-  type AppConfig,
-  type PhoneE164,
-  passwordLogin,
-  SMS_CODE_LENGTH,
-  SMS_RESEND_SECONDS,
-  toE164,
-} from "@jovi/shared";
+import { type AppConfig, passwordLogin } from "../config/app-config";
+import { SMS_CODE_LENGTH, SMS_RESEND_SECONDS } from "../constants/limits";
+import { type PhoneE164, toE164 } from "../phone";
 import type { AuthClient } from "./auth-client";
 
 export type WelcomeWay = "phone" | "email";

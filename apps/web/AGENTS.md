@@ -9,9 +9,14 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   from a feature, nothing more
 - `src/features/<f>/`: pages, components, hooks, API calls of one feature. `index.ts` is the door
 - `src/config.ts`: reads `/config.json` at startup (never `import.meta.env` for settings)
-- `src/api.ts`: `getApi()`, the typed API client (`createApiClient` from `@jovi/shared`)
+- `src/api.ts`: `getApi()`, the typed API client (`createApiClient` from `@jovi/shared`). It sends
+  the tab's token; a 401 for that token signs out
+- `src/features/auth/`: log in by phone code, the session (tab `sessionStorage` only) and
+  `AuthGate`, the root guard (signed out: `/log-in`; no `job.view_all`: "use the phone app")
 - `src/styles/tokens.css`: CSS variables from the shared tokens. Written, never edited
 - `src/i18n/`: every word on screen, `t("key")`
+- `test/`: test helpers that use vitest (`auth.fake.ts`). Outside `src/`, since shipped code may
+  not import dev dependencies (`pnpm boundaries`)
 - Standard: `@agent-os/standards/web/app.md`
 
 ## Commands

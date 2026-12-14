@@ -1,3 +1,4 @@
+import { welcomeWays } from "@jovi/shared";
 import { Button, colors, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { Image, StyleSheet, Text, View } from "react-native";
@@ -5,7 +6,6 @@ import { config } from "../../../config";
 import { t } from "../../../i18n";
 import { AuthScreen } from "../components/AuthScreen";
 import { authSizes } from "../components/sizes";
-import { welcomeWays } from "../login";
 
 const mark = require("../../../../assets/app-mark.png");
 

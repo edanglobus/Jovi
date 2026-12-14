@@ -1,6 +1,29 @@
 // Public API of @jovi/shared. Import from "@jovi/shared" only, never from deep paths.
 
 export {
+  type AuthClient,
+  type AuthSession,
+  businessesFromToken,
+  canUseOwnerWeb,
+  codeDigits,
+  createSessionStore,
+  formatUsPhone,
+  type RequestCodeResult,
+  requestCode,
+  resendText,
+  type SessionState,
+  type SessionStore,
+  type SubmitCodeResult,
+  secondsUntilResend,
+  submitCode,
+  type TypeCodeResult,
+  toUsPhone,
+  typeCode,
+  unconfiguredAuthClient,
+  type WelcomeWay,
+  welcomeWays,
+} from "./auth";
+export {
   type AppConfig,
   type AppEnv,
   appConfigKeys,
