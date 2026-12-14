@@ -15,11 +15,14 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `AuthGate`, the root guard (signed out: `/log-in`; no `job.view_all`: "use the phone app")
 - `src/features/shell/`: `AppShell` (sidebar + content), `NAV_SECTIONS` (one line per section),
   `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
+- `src/features/dashboard/`: `/`, the owner's today board (B100): stat cards, Needs attention,
+  Team jobs today from `/v1/board` (+ `/v1/balances` with `balance.view_all`), asked every 4 s
+  while the tab is visible. Logic in `dashboard.ts`; `DashboardPanel` is the page without hooks
 - `src/features/ui/`: web components (`PageHeader`, `Table`, `Drawer`, states, banners) and
   `pageState` / `useOnline`. Look here before writing a component
 - `src/styles/tokens.css`: CSS variables from the shared tokens. Written, never edited
 - `src/i18n/`: every word on screen, `t("key")`
-- `test/`: test helpers that use vitest (`auth.fake.ts`, `react-tree.ts` for pages in node). Outside `src/`, since shipped code may
+- `test/`: test helpers that use vitest (`auth.fake.ts`, `board.fake.ts`, `react-tree.ts` for pages in node). Outside `src/`, since shipped code may
   not import dev dependencies (`pnpm boundaries`)
 - Standard: `@agent-os/standards/web/app.md`
 

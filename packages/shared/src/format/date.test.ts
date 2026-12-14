@@ -22,6 +22,12 @@ describe("formatDate", () => {
     ).toBe("3:00 AM");
   });
 
+  it("given a business day and weekdayDate, when formatted, then it shows the short weekday and the date", () => {
+    expect(
+      formatDate("2026-12-15T12:00:00Z", { locale: "en-US", timeZone: "UTC", show: "weekdayDate" }),
+    ).toBe("Tue, Dec 15, 2026");
+  });
+
   it("given a time zone that does not exist, when formatted, then it throws", () => {
     expect(() => formatDate(at, { locale: "en-US", timeZone: "Mars/Base" })).toThrow();
   });
