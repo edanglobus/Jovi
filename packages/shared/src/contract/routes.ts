@@ -1,6 +1,5 @@
 // Every route the API serves. Modules add a file here (jobs.ts) and spread its routes in.
 import { z } from "zod";
-import { analyticsRoutes } from "./analytics";
 import { customerRoutes } from "./customers";
 import { dispatchRoutes } from "./dispatch";
 import { identityRoutes } from "./identity";
@@ -27,5 +26,4 @@ export const apiRoutes = [
   ...dispatchRoutes,
   ...ledgerRoutes,
   ...messagingRoutes,
-  ...analyticsRoutes,
 ] as const;
