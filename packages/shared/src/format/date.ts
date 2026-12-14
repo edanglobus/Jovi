@@ -4,13 +4,15 @@ export interface DateFormat {
   locale: string;
   /** IANA name of the business time zone, like "America/New_York". */
   timeZone: string;
-  show?: "date" | "time" | "dateTime";
+  show?: "date" | "time" | "dateTime" | "weekdayDate";
 }
 
 const styles = {
   date: { dateStyle: "medium" },
   time: { timeStyle: "short" },
   dateTime: { dateStyle: "medium", timeStyle: "short" },
+  /** "Tue, Dec 15, 2026": a page header's day. */
+  weekdayDate: { weekday: "short", month: "short", day: "numeric", year: "numeric" },
 } as const;
 
 /** Shows a UTC time as the business sees it. Throws on an unknown time zone or a bad date. */

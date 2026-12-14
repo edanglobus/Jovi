@@ -9,6 +9,7 @@
     "start": "node dist/server.js",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --coverage",
+    "test:db": "vitest run --config vitest.db.config.ts",
     "contract": "tsx scripts/write-openapi.ts"
   },
   "dependencies": {

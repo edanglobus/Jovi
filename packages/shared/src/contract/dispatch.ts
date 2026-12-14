@@ -87,6 +87,10 @@ export const assignJob = defineRoute({
   body: z.object({
     businessId: z.uuid(),
     techId: z.uuid().describe('Your own id is "I\'ll take it"'),
+    allowOverlap: z
+      .boolean()
+      .default(false)
+      .describe("Send true after the owner saw the overlap warning"),
   }),
   response: { status: 200, schema: z.object({ job: jobSchema }) },
   errors: [
@@ -100,6 +104,11 @@ export const assignJob = defineRoute({
       status: 409,
       code: "job_not_open",
       when: "The job is already accepted, done or canceled",
+    },
+    {
+      status: 409,
+      code: "tech_busy",
+      when: "The tech has another taken job whose time overlaps this one and allowOverlap is not true. details lists each (path busyJobIds, message = job id)",
     },
   ],
 });

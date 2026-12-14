@@ -7,7 +7,7 @@ import {
   sendOffers as sendOffersRoute,
 } from "@jovi/shared";
 import type { Hono } from "hono";
-import { conflict, notFound, validationFailed } from "../../../../platform/errors";
+import { AppError, conflict, notFound, validationFailed } from "../../../../platform/errors";
 import { type AppEnv, assertCan, mountRoute } from "../../../../platform/http";
 import type {
   acceptOffer,
@@ -40,6 +40,14 @@ function toHttpError(error: DispatchError): Error {
       return conflict("job_taken", "Job taken");
     case "offer_answered":
       return conflict("offer_answered", "You already answered this offer");
+    case "tech_busy":
+      // The app shows the overlap warning, then sends again with allowOverlap (F11).
+      return new AppError({
+        kind: "conflict",
+        code: "tech_busy",
+        message: "This tech has another job at that time. Send again to assign anyway",
+        details: error.busyJobIds.map((id) => ({ path: "busyJobIds", message: id })),
+      });
   }
 }
 

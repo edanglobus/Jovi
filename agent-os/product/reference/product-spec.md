@@ -7,7 +7,7 @@ source disagree, the source wins; fix this file in the same PR. Open conflicts: 
 ## 1. Summary
 
 One phone app with an owner view and a tech view, used every day by a locksmith business with 2-3
-subcontractor techs. The app is where work happens. SMS (and later WhatsApp) only supports it.
+subcontractor techs. The app is where work happens. Email (and later SMS and WhatsApp) only supports it.
 
 Must be great in V0:
 
@@ -54,15 +54,16 @@ Top two pains (Edan, 2026-12-12):
 ### V0: pilot app at the brother's business (about 6-8 weeks of work)
 
 - iPhone and Android, internal distribution (TestFlight, Google Play internal testing)
-- Login by phone number + SMS code, or by email or username + password (Edan, 2026-12-13); roles
-  owner and tech
+- Login by email or username + password; phone code login moves to V1 (Edan, 2026-12-14, ADR
+  0020); roles owner and tech
 - F1 create job, F2 push offer with accept/decline, F3 statuses, F4 close, F5 split + balance +
-  weekly settlement, F6 customer SMS, F7 owner job board, F8 customer history
+  weekly settlement, F6 customer email, F7 owner job board, F8 customer history
 - Also V0: F9 monthly analytics, F10 search and filters, F11 in-app calendar, F12 history and
   Excel export, F15 offline for techs, F17 notification settings, F18 onboarding
-- **Integration rule**: V0 uses only basic infrastructure (push, SMS login code, address
+- **Integration rule**: V0 uses only basic infrastructure (push, email, address
   autocomplete). External integrations (WhatsApp, Google Calendar, payments, accounting) come
-  only after the app works at the pilot. Only exception (Edan's decision): customer SMS (F6).
+  only after the app works at the pilot. Only exception (Edan's decision): customer email (F6;
+  SMS moved to V1, ADR 0020).
 - Success: after 4 weeks at least 80% of jobs go through Jovi, weekly settlement under 10 minutes.
 
 ### V1: full daily tool (after the pilot works)
@@ -120,7 +121,8 @@ Utility template with quick replies, click arrives by webhook.
 
 ### F3. Field statuses (V0)
 
-On the way (opens Google Maps or Waze, customer gets SMS with tech and business name), Arrived,
+On the way (opens Google Maps or Waze, customer gets an email with tech and business name if built,
+ADR 0020), Arrived,
 Done. Owner sees status live. Each change goes to `job_events` with time and the GPS point of that
 moment. No continuous tracking in V0 (battery, contractor trust).
 
@@ -152,8 +154,10 @@ rows, never stored as a field. Closing a period writes a `settlement`.
 ### F6. Customer messages (V0)
 
 "Tech X from [business] is on the way, ETA Y"; receipt with details and thanks; review request
-with a direct Google link 2-24 h later. US default channel is SMS (Twilio), needs A2P 10DLC.
-WhatsApp only if the customer chose it. Receipt is a web page with a unique link. Review link is
+with a direct Google link 2-24 h later. V0 channel is email, only when the customer gave an email
+(optional field at create and close), with an unsubscribe link and the business address (ADR
+0020). SMS is a V1 second channel (needs A2P 10DLC, start 6+ weeks early). WhatsApp only if the
+customer chose it. Receipt is a web page with a unique link. Review link is
 built from the business's Google Place ID. (Gets its own acceptance criteria.)
 
 ### F7. Owner job board (V0)
@@ -298,11 +302,11 @@ login, notification and location consent, and a 3-slide intro.
   types) · new job (customer calls, create, send, notified on accept) · follow (board; alert if no
   accept in X minutes or on the way > 60 minutes) · close (notified with amount, can edit or
   approve) · end of week (Balances, mark paid, close period).
-- **Tech**: join (SMS link, phone login, allow notifications and location) · offer (push, Accept,
-  sees address, phone, navigate) · On the way (navigation opens, customer gets SMS) · Arrived
+- **Tech**: join (invite link the owner sends from their phone, email login, allow notifications and location) · offer (push, Accept,
+  sees address, phone, navigate) · On the way (navigation opens, customer gets an email) · Arrived
   (quotes face to face as today) · Close (amount, parts, payment, photo; sees earnings at once) ·
   My money tab (jobs and balance).
-- **Customer**: calls the business · SMS "on the way" · pays the tech · receipt link · review
+- **Customer**: calls the business · email "on the way" · pays the tech · receipt link · review
   request next day.
 
 ## 6.5 Design direction
@@ -325,9 +329,9 @@ both channels from one API.
 ## 8. Architecture
 
 Expo app (iOS, Android) with EAS Build and EAS Update; the owner web is its own React app
-(`apps/web`, ADR 0016). Supabase (Postgres, Auth with SMS
-code, Realtime, Storage) plus a TypeScript API that holds all business logic. Expo Push, Twilio
-SMS, WhatsApp (V1). Job queue for scheduled sends (review request, stuck alerts, WhatsApp after
+(`apps/web`, ADR 0016). Supabase (Postgres, Auth, Realtime,
+Storage) plus a TypeScript API that holds all business logic. Expo Push, email (Resend, ADR
+0020), SMS and WhatsApp (V1). Job queue for scheduled sends (review request, stuck alerts, WhatsApp after
 60 s). Google Places; deep links to Google Maps or Waze. Multi-tenant from day one with
 `business_id` and RLS. Repo docs: `../architecture.md`, `../tech-stack.md`, `infrastructure.md`.
 
@@ -384,7 +388,7 @@ Modular monolith: one server, closed modules; any module can become a service la
   Billing (F13), Import (F12), Documents (F16) and Trade Packs. Event list: `../architecture.md`.
 - Events: every meaningful action publishes a domain event; outbox in the same transaction; queue
   on Postgres (pg-boss) or a managed service (Inngest) with retries. New feature = new listener.
-- Ports and adapters: `SmsProvider` (Twilio), `WhatsAppProvider` (Meta Cloud API), `PushProvider`
+- Ports and adapters: `EmailProvider` (Resend, V0), `SmsProvider` (V1), `WhatsAppProvider` (Meta Cloud API), `PushProvider`
   (Expo Push), `PaymentProvider` (Stripe), `MapsProvider` (Google Places), `LlmProvider` (Claude,
   V1), `AccountingExport` (CSV, later QuickBooks), `CalendarProvider` (V2). Vendor picked by config,
   per business if needed. All webhooks enter at `/webhooks/:provider` and become internal events.
@@ -412,12 +416,12 @@ Modular monolith: one server, closed modules; any module can become a service la
 
 ## 8.6 Security, auth, permissions
 
-- **Auth**: phone + one-time SMS code (Supabase Auth); an optional password (API-owned hash, not
-  Supabase) for login by email or username, added after the first SMS login (Edan, 2026-12-13,
-  ADR 0013). Lockout after 5 wrong passwords, rate limits per phone, name and IP (spec
+- **Auth**: email or username + password (API-owned hash, not Supabase, ADR 0013); sign up and
+  forgot password prove the email with a one-time code sent by email. Phone + SMS code login is V1
+  (Edan, 2026-12-14, ADR 0020). Lockout after 5 wrong passwords, rate limits per phone, name and IP (spec
   2026-12-13-0840-login), CAPTCHA later, not in V0. Edan re-confirms the lockout trade-offs before a
-  second business joins (roadmap V1). Techs join only by owner invite tied to their phone,
-  expires in 7 days.
+  second business joins (roadmap V1). Techs join only by owner invite (one-time link the owner
+  sends from their phone), expires in 7 days.
   1-hour JWT, rotating refresh token, tokens in expo-secure-store. Optional biometric lock, on by
   default for owners. Devices screen with remote sign-out; disabling a tech closes that business
   at once but keeps history (Edan, issue 52: sessions end only if no other active business). V1: second factor for owners (authenticator or passkey).
@@ -457,7 +461,8 @@ Modular monolith: one server, closed modules; any module can become a service la
   even for the owner; shown in an Activity screen.
 - **Dev security**: zod on every input, parameterized queries, per-user rate limits, Dependabot,
   required review for RLS and permission changes, location only while in use and only at status
-  changes, privacy policy, delete customer data on request (CCPA), SMS consent for A2P 10DLC.
+  changes, privacy policy, delete customer data on request (CCPA), email unsubscribe and
+  business address on customer emails (CAN-SPAM); SMS consent for A2P 10DLC in V1.
 - **Data retention and backups** (full plan in `infrastructure.md`): soft delete with 30-day
   restore; ledger append-only also enforced in the DB; audit log by Postgres triggers on all
   business tables; full business export (Excel and CSV) anytime; Supabase Pro daily backups (7 d)

@@ -14,6 +14,7 @@ export type SendOutcome =
 
 export type AssignOutcome =
   | { outcome: "assigned"; job: Job }
+  | { outcome: "tech_busy"; busyJobIds: string[] }
   | { outcome: "not_found" | "not_open" | "bad_tech" };
 
 export type ViewOutcome = { outcome: "found"; offer: OfferView } | { outcome: "not_found" };
@@ -33,7 +34,14 @@ export interface OffersRepo {
     jobId: string,
     techIds: string[] | null,
   ): Promise<SendOutcome>;
-  assign(userId: string, businessId: string, jobId: string, techId: string): Promise<AssignOutcome>;
+  /** allowOverlap false = refuse when the tech holds another job at that time. */
+  assign(
+    userId: string,
+    businessId: string,
+    jobId: string,
+    techId: string,
+    allowOverlap: boolean,
+  ): Promise<AssignOutcome>;
   view(userId: string, businessId: string, jobId: string): Promise<ViewOutcome>;
   accept(userId: string, businessId: string, jobId: string): Promise<AcceptOutcome>;
   decline(userId: string, businessId: string, jobId: string): Promise<DeclineOutcome>;

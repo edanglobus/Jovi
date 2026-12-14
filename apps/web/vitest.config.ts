@@ -1,6 +1,25 @@
 import { defineConfig } from "vitest/config";
 
-// Node only: pure TS plus renderToString for pages. Browser tests come with screens (B97+).
+// Two projects, picked by file name: `*.dom.test.*` gets a browser-like DOM (happy-dom),
+// every other test stays in node (pure TS plus renderToString) and stays fast.
 export default defineConfig({
-  test: { include: ["src/**/*.test.{ts,tsx}"], environment: "node" },
+  test: {
+    projects: [
+      {
+        test: {
+          name: "node",
+          include: ["src/**/*.test.{ts,tsx}"],
+          exclude: ["**/*.dom.test.*", "**/node_modules/**"],
+          environment: "node",
+        },
+      },
+      {
+        test: {
+          name: "dom",
+          include: ["src/**/*.dom.test.{ts,tsx}"],
+          environment: "happy-dom",
+        },
+      },
+    ],
+  },
 });

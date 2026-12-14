@@ -1,4 +1,4 @@
-// Postgres side of OffersRepo: the dispatch functions (migration 20261214002000).
+// Postgres side of OffersRepo: the dispatch functions (migrations 20261214002000, 20261214203000).
 import { offerStates } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
@@ -19,6 +19,9 @@ const sendAnswer = z.discriminatedUnion("outcome", [
 
 const assignAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("assigned"), job: jobRow }),
+  z
+    .object({ outcome: z.literal("tech_busy"), busy_job_ids: z.array(z.uuid()) })
+    .transform((a) => ({ outcome: a.outcome, busyJobIds: a.busy_job_ids })),
   z.object({ outcome: z.enum(["not_found", "not_open", "bad_tech"]) }),
 ]);
 
@@ -73,8 +76,13 @@ export function createOffersRepo(db: Db): OffersRepo {
         [businessId, jobId, techIds],
         sendAnswer,
       ),
-    assign: (userId, businessId, jobId, techId) =>
-      call(userId, "dispatch.assign_job($1, $2, $3)", [businessId, jobId, techId], assignAnswer),
+    assign: (userId, businessId, jobId, techId, allowOverlap) =>
+      call(
+        userId,
+        "dispatch.assign_job($1, $2, $3, $4)",
+        [businessId, jobId, techId, allowOverlap],
+        assignAnswer,
+      ),
     view: (userId, businessId, jobId) =>
       call(userId, "dispatch.offer_view($1, $2)", [businessId, jobId], viewAnswer),
     accept: (userId, businessId, jobId) =>
