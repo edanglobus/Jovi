@@ -23,3 +23,9 @@ export const JOB_REMINDER_MINUTES = 30;
 
 /** Most days one calendar read covers: a week (product-spec F11 week view). */
 export const MAX_CALENDAR_DAYS = 7;
+
+/** Digits of a phone a job search needs before it matches phones (v0-acceptance F10: 4 digits). */
+export const PHONE_SEARCH_MIN_DIGITS = 4;
+
+/** Hours after close a tech still sees their job's customer name, phone and address (8.6). */
+export const TECH_CONTACT_HOURS = 24;

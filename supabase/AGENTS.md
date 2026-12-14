@@ -61,6 +61,10 @@
   moves them to pg_cron with B93). Test it by running as `jovi_api` with
   `request.jwt.claims` empty. The sweeps read `jobs.jobs` directly (no person, one query; the
   B22 pattern) and check techs with `identity.accepter_ids` so a disabled tech gets nothing
+- Job search (B24): `jobs.search_jobs` scopes each business by live actions (`my_business_ids_with`
+  once per call, not `can()` per row). Customer text goes through the door `customers.search_ids`,
+  granted to no one. A new definer function granted to `jovi_api` must join the list in
+  `tests/business_isolation.sql`
 - SMS login (B42): `identity.sms_codes`, `identity.sms_verify_attempts` and
   `identity.login_emails` have no `business_id` (a login has none): RLS on, no policy, no table
   grant to anyone: `jovi_api` uses only the `identity.sms_*` and login email definer
