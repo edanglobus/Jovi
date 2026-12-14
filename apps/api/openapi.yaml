@@ -215,6 +215,9 @@ paths:
 
             business_limit_reached: The caller already owns 5 live businesses (a retry of a saved id
             still answers existing)
+
+
+            phone_taken: Another live person already holds the caller's verified phone
           content:
             application/json:
               schema:
@@ -232,7 +235,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -370,7 +376,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -464,6 +473,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: The person or their address joined too often in 15 minutes"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "500":
           description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
           content:
@@ -471,7 +486,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -583,7 +601,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -705,7 +726,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -841,7 +865,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -1144,7 +1171,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -1367,7 +1397,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -1773,7 +1806,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -2111,7 +2147,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -2317,7 +2356,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -2524,7 +2566,301 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/board:
+    get:
+      operationId: getBoard
+      summary:
+        "The owner's board for one business: jobs open now, later today and closed today, by the
+        business time zone, and the day's revenue"
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission: job.view_all
+      parameters:
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  timeZone:
+                    type: string
+                  day:
+                    type: string
+                    format: date
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                  openNow:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        status:
+                          type: string
+                          enum:
+                            - new
+                            - offered
+                            - accepted
+                            - on_the_way
+                            - arrived
+                            - done
+                            - canceled
+                        urgent:
+                          type: boolean
+                        scheduledAt:
+                          anyOf:
+                            - type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            - type: "null"
+                        jobType:
+                          type: object
+                          properties:
+                            name:
+                              type: string
+                            icon:
+                              type: string
+                          required:
+                            - name
+                            - icon
+                          additionalProperties: false
+                        techName:
+                          type:
+                            - string
+                            - "null"
+                        since:
+                          type: string
+                          format: date-time
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        offeredTo:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                        amountCents:
+                          anyOf:
+                            - type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
+                      required:
+                        - id
+                        - status
+                        - urgent
+                        - scheduledAt
+                        - jobType
+                        - techName
+                        - since
+                        - offeredTo
+                        - amountCents
+                      additionalProperties: false
+                  today:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        status:
+                          type: string
+                          enum:
+                            - new
+                            - offered
+                            - accepted
+                            - on_the_way
+                            - arrived
+                            - done
+                            - canceled
+                        urgent:
+                          type: boolean
+                        scheduledAt:
+                          anyOf:
+                            - type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            - type: "null"
+                        jobType:
+                          type: object
+                          properties:
+                            name:
+                              type: string
+                            icon:
+                              type: string
+                          required:
+                            - name
+                            - icon
+                          additionalProperties: false
+                        techName:
+                          type:
+                            - string
+                            - "null"
+                        since:
+                          type: string
+                          format: date-time
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        offeredTo:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                        amountCents:
+                          anyOf:
+                            - type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
+                      required:
+                        - id
+                        - status
+                        - urgent
+                        - scheduledAt
+                        - jobType
+                        - techName
+                        - since
+                        - offeredTo
+                        - amountCents
+                      additionalProperties: false
+                  closed:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        status:
+                          type: string
+                          enum:
+                            - new
+                            - offered
+                            - accepted
+                            - on_the_way
+                            - arrived
+                            - done
+                            - canceled
+                        urgent:
+                          type: boolean
+                        scheduledAt:
+                          anyOf:
+                            - type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            - type: "null"
+                        jobType:
+                          type: object
+                          properties:
+                            name:
+                              type: string
+                            icon:
+                              type: string
+                          required:
+                            - name
+                            - icon
+                          additionalProperties: false
+                        techName:
+                          type:
+                            - string
+                            - "null"
+                        since:
+                          type: string
+                          format: date-time
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        offeredTo:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                        amountCents:
+                          anyOf:
+                            - type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
+                      required:
+                        - id
+                        - status
+                        - urgent
+                        - scheduledAt
+                        - jobType
+                        - techName
+                        - since
+                        - offeredTo
+                        - amountCents
+                      additionalProperties: false
+                  revenueCents:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                required:
+                  - timeZone
+                  - day
+                  - openNow
+                  - today
+                  - closed
+                  - revenueCents
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.view_all
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -2764,7 +3100,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -2971,7 +3310,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -3100,7 +3442,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -3313,7 +3658,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -3400,7 +3748,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -3490,7 +3841,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -3642,7 +3996,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -3796,7 +4153,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -3945,7 +4305,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -4119,7 +4482,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -4252,7 +4618,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -4361,7 +4730,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -4455,7 +4827,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:
@@ -4583,7 +4958,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:

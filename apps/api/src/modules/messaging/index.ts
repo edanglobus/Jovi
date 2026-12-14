@@ -9,6 +9,11 @@ import type { OffersSent } from "../dispatch";
 import { createNotificationsRepo } from "./adapters/db/notifications.repo";
 import { mountMessagingRoutes } from "./adapters/http/messaging.routes";
 import {
+  alertUnansweredOffers,
+  OFFER_ALERT_SWEEP_MS,
+  startOfferAlerts,
+} from "./application/alerts";
+import {
   listNotifications,
   notificationSettings,
   readNotification,
@@ -25,7 +30,11 @@ export function createMessagingModule(deps: {
   errorReporter: ErrorReporter;
 }) {
   const notifications = createNotificationsRepo(deps.db);
+  const sweep = alertUnansweredOffers({ notifications, ...deps });
   return {
+    alertUnansweredOffers: sweep,
+    /** Starts the offer alert timer. Answers the function that stops it. */
+    startOfferAlerts: (intervalMs = OFFER_ALERT_SWEEP_MS) => startOfferAlerts(sweep, intervalMs),
     listNotifications: listNotifications({ notifications }),
     readNotification: readNotification({ notifications }),
     notificationSettings: notificationSettings({ notifications }),

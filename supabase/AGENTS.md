@@ -52,7 +52,12 @@
   `job` move per job. Money routes claim their key with `platform.claim_idempotency_key` in the
   same transaction. Ids in fixtures like `...0040a1` fail the API's zod `z.uuid()`: smoke the
   repo against a local DB with real v4 ids
-- Real databases get migrations only through CI
+- Timers (B22): a function with no caller check, granted only to `jovi_api`, run by the API through
+  `db.asSystem` (empty claims). `messaging.alert_unanswered_offers` is the first; it alerts owners
+  of an offered job nobody took in `OFFER_ALERT_MINUTES`. Test it by running as `jovi_api` with
+  `request.jwt.claims` empty
+- Real databases get migrations only through CI: `.github/workflows/db-migrate.yml` (develop ->
+  dev, or by hand), then `scripts/db-smoke.mjs` checks history, `jovi_api`, RLS and the keys
 - Use the `db-migration` skill. Standards: `@agent-os/standards/database/`
-- The Supabase MCP in `.mcp.json` is read-only. Once the dev project exists, add
-  `&project_ref=<dev ref>` to its URL so agents can never reach staging or prod
+- The Supabase MCP in `.mcp.json` is read-only and pinned to the dev project
+  (`project_ref=ckzgurctcvnydkqgppnw`), so agents can never reach staging or prod

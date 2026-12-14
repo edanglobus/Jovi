@@ -14,3 +14,6 @@ export const SMS_CODE_LENGTH = 6;
 
 /** Seconds before another sign-in code may be asked for (login spec; the API enforces it, B42). */
 export const SMS_RESEND_SECONDS = 30;
+
+/** Minutes an offered job may wait before the owner is alerted (product-spec F2 "X minutes"). */
+export const OFFER_ALERT_MINUTES = 10;

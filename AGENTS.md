@@ -20,18 +20,18 @@ Full loop: `agent-os/README.md`. Tiny chores (`chore`, `ci`, `docs`, `deps`) may
 
 ## Where things are
 
-| Need                          | Read                                                                   |
-| ----------------------------- | ---------------------------------------------------------------------- |
-| What we build and why         | `agent-os/product/mission.md`, `roadmap.md`                            |
-| Full spec, acceptance, costs  | `agent-os/product/reference/` (English copies of the source docs)      |
-| Screen designs (Figma export) | `design/README.md`, then the feature folder                            |
-| Cloud resources               | `infra/README.md`, `standards/infra/terraform.md`                      |
-| Code layout, modules, events  | `agent-os/product/architecture.md`                                     |
-| Words to use in code and UI   | `agent-os/product/glossary.md`                                         |
-| Rules for code (index of all) | `agent-os/standards/index.yml`, or `/agent-os:inject-standards`        |
-| Past surprises                | `agent-os/learnings.md`                                                |
-| Why we chose X                | `agent-os/decisions/`                                                  |
-| Area-specific rules           | `AGENTS.md` inside `apps/api`, `apps/mobile`, `packages/*`, `supabase` |
+| Need                          | Read                                                              |
+| ----------------------------- | ----------------------------------------------------------------- |
+| What we build and why         | `agent-os/product/mission.md`, `roadmap.md`                       |
+| Full spec, acceptance, costs  | `agent-os/product/reference/` (English copies of the source docs) |
+| Screen designs (Figma export) | `design/README.md`, then the feature folder                       |
+| Cloud resources               | `infra/README.md`, `standards/infra/terraform.md`                 |
+| Code layout, modules, events  | `agent-os/product/architecture.md`                                |
+| Words to use in code and UI   | `agent-os/product/glossary.md`                                    |
+| Rules for code (index of all) | `agent-os/standards/index.yml`, or `/agent-os:inject-standards`   |
+| Past surprises                | `agent-os/learnings.md`                                           |
+| Why we chose X                | `agent-os/decisions/`                                             |
+| Area-specific rules           | `AGENTS.md` inside `apps/*`, `packages/*`, `supabase`             |
 
 ## Commands
 

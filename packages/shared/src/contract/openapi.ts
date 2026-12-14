@@ -80,6 +80,11 @@ function errorsOf(route: RouteContract): Listed[] {
         code: "auth_unavailable",
         when: "The sign-in keys can't be fetched. Retry; don't sign out",
       },
+      {
+        status: 503,
+        code: "database_busy",
+        when: "The database took too long. Nothing was saved; retry with the same ids",
+      },
     );
   }
   if (route.access !== "public" && route.access !== "signed_in") {

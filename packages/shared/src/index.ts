@@ -16,6 +16,7 @@ export {
   DEFAULT_TECH_PERCENT,
   INVITE_DAYS,
   MAX_CLOSE_CENTS,
+  OFFER_ALERT_MINUTES,
   SMS_CODE_LENGTH,
   SMS_RESEND_SECONDS,
 } from "./constants/limits";
@@ -71,6 +72,9 @@ export {
 } from "./contract/identity";
 export {
   activeJobStatuses,
+  type Board,
+  type BoardJob,
+  boardJobSchema,
   type CloseResult,
   type CustomFields,
   cancelJob,
@@ -82,6 +86,7 @@ export {
   customFieldsSchema,
   customFieldValueSchema,
   defaultPaidTo,
+  getBoard,
   getJobWork,
   type Job,
   type JobClose,

@@ -11,7 +11,12 @@ export interface NewBusinessRow {
 export type CreateBusinessOutcome =
   | { outcome: "created" | "existing"; business: Business }
   | {
-      outcome: "id_taken" | "phone_not_verified" | "unknown_time_zone" | "business_limit_reached";
+      outcome:
+        | "id_taken"
+        | "phone_not_verified"
+        | "unknown_time_zone"
+        | "business_limit_reached"
+        | "phone_taken";
     };
 
 export interface BusinessesRepo {

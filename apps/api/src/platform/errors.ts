@@ -75,6 +75,13 @@ export const permissionDenied = (cause?: unknown) =>
   });
 export const conflict = (code: string, message: string) =>
   new AppError({ kind: "conflict", code, message });
+/** Too many tries in a window (platform/rate-limit.ts). */
+export const rateLimited = () =>
+  new AppError({
+    kind: "rate_limited",
+    code: "rate_limited",
+    message: "Too many tries. Try again in a few minutes",
+  });
 /** The request body is over the limit (platform/http/body-limit.ts). */
 export const bodyTooLarge = () =>
   new AppError({ kind: "too_large", code: "body_too_large", message: "The request is too large" });

@@ -83,3 +83,7 @@ testing:
     description: Red-green-refactor, tests from acceptance.md, never skip tests
   test-types:
     description: Unit, module, HTTP, DB and E2E tests, naming, fakes, coverage
+
+web:
+  app:
+    description: Owner web (apps/web) layout, /config.json at startup, routes, text, boundaries, tests

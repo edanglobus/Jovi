@@ -9,6 +9,7 @@ import {
   declineOutcome,
   offerCard,
   offerRows,
+  offlineText,
 } from "./offer";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
@@ -68,9 +69,19 @@ describe("acceptOutcome", () => {
     expect(acceptOutcome({ ok: false, status: 404, error })).toEqual({ kind: "gone" });
   });
 
-  it("Given the network failed, when the answer comes back, then the outcome is offline", () => {
+  // Spec: agent-os/specs/2026-12-14-2020-tech-offline (F15: accept never works offline)
+  it("Given the network failed, when Accept answers, then the outcome says accepting needs a connection, nothing opens and nothing is kept", () => {
     const error = { code: "service_unavailable", message: "No connection" };
-    expect(acceptOutcome({ ok: false, error })).toEqual({ kind: "offline" });
+    expect(acceptOutcome({ ok: false, error })).toEqual({ kind: "accept_offline" });
+    const step = afterAccept({ ok: false, error }, { name: "Lockout", icon: "key" });
+    expect(step).toEqual({ outcome: { kind: "accept_offline" }, work: null, open: null });
+  });
+
+  it("Given an offline answer, when the offer screen shows it, then Accept gets the offers-paused text and Pass the plain offline text", () => {
+    expect(offlineText({ kind: "accept_offline" })).toBe("techJob.acceptOffline");
+    expect(offlineText({ kind: "offline" })).toBe("techJob.offline");
+    expect(offlineText({ kind: "taken" })).toBeNull();
+    expect(offlineText(null)).toBeNull();
   });
 
   it("Given another error, when the answer comes back, then it is kept for the message", () => {

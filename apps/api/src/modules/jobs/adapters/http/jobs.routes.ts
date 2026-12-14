@@ -4,6 +4,7 @@ import type { Hono } from "hono";
 import { AppError, conflict, validationFailed } from "../../../../platform/errors";
 import { type AppEnv, assertCan, mountRoute } from "../../../../platform/http";
 import type { createJob } from "../../application/create-job";
+import { type BoardRouteDeps, mountBoardRoutes } from "./board.routes";
 import { type JobCancelRouteDeps, mountJobCancelRoutes } from "./job-cancel.routes";
 import { type JobCloseRouteDeps, mountJobCloseRoutes } from "./job-close.routes";
 import { type JobCorrectRouteDeps, mountJobCorrectRoutes } from "./job-correct.routes";
@@ -17,7 +18,8 @@ export interface JobRouteDeps
     JobCorrectRouteDeps,
     JobCancelRouteDeps,
     JobTypesRouteDeps,
-    JobWorkRouteDeps {
+    JobWorkRouteDeps,
+    BoardRouteDeps {
   createJob: ReturnType<typeof createJob>;
 }
 
@@ -28,6 +30,7 @@ export function mountJobRoutes(app: Hono<AppEnv>, deps: JobRouteDeps) {
   mountJobCorrectRoutes(app, deps);
   mountJobCancelRoutes(app, deps);
   mountJobWorkRoutes(app, deps);
+  mountBoardRoutes(app, deps);
   mountRoute(app, createJobRoute, async ({ caller, body }) => {
     assertCan(caller, body.businessId, "job.create");
     const result = await deps.createJob(caller.userId, body);

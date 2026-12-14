@@ -59,6 +59,8 @@ export const listNotifications = defineRoute({
   tag: "messaging",
   summary: "Your notification center, newest first, across your businesses or filtered to one",
   access: "signed_in",
+  noBusinessCheck:
+    "Reads the caller's own notifications across all their businesses; a filter is checked",
   query: pageQuerySchema.extend({ businessId: z.uuid().optional() }),
   response: { status: 200, schema: pageOf(notificationSchema) },
   errors: [
@@ -74,6 +76,7 @@ export const readNotification = defineRoute({
   tag: "messaging",
   summary: "Mark one of your notifications read; a second call keeps the first time",
   access: "signed_in",
+  noBusinessCheck: "A notification is its person's own: the database finds it by the caller",
   params: z.object({ notificationId: z.uuid() }),
   response: { status: 200, schema: z.object({ notification: notificationSchema }) },
   errors: [{ status: 404, code: "not_found", when: "Not one of your notifications" }],

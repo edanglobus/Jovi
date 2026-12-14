@@ -51,6 +51,29 @@ module.exports = {
       },
     },
     {
+      name: "web-feature-only-through-index",
+      severity: "error",
+      comment: "A web feature may use another feature only through its index.ts (ADR 0016).",
+      from: { path: "^apps/web/src/features/([^/]+)/" },
+      to: {
+        path: "^apps/web/src/features/([^/]+)/",
+        pathNot: ["^apps/web/src/features/$1/", "^apps/web/src/features/[^/]+/index\\.tsx?$"],
+      },
+    },
+    {
+      name: "web-no-react-native",
+      severity: "error",
+      comment:
+        "The owner web is plain React (ADR 0016): no React Native, Expo or @jovi/ui. Share through @jovi/shared.",
+      from: { path: "^apps/web/" },
+      to: {
+        path: [
+          "node_modules/(react-native[^/]*|@react-native/[^/]+|expo[^/]*|@expo/[^/]+)/",
+          "^packages/ui/",
+        ],
+      },
+    },
+    {
       name: "hex-domain-is-pure",
       severity: "error",
       comment:
