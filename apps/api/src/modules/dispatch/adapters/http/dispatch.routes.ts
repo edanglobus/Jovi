@@ -34,6 +34,8 @@ function toHttpError(error: DispatchError): Error {
       return notFound("not_found", "Not found");
     case "job_not_open":
       return conflict("job_not_open", "This job is no longer open to send or assign");
+    case "no_techs":
+      return conflict("no_techs", "No one else in your business can accept jobs yet");
     case "job_taken":
       return conflict("job_taken", "Job taken");
     case "offer_answered":

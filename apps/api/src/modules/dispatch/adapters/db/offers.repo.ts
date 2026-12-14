@@ -1,23 +1,20 @@
 // Postgres side of OffersRepo: the dispatch functions (migration 20261214002000).
 import { offerStates } from "@jovi/shared";
 import { z } from "zod";
-import type { Db } from "../../../../platform/db";
+import { type Db, utcTime as utc } from "../../../../platform/db";
 import { jobRow } from "../../../jobs";
 import type { OffersRepo } from "../../application/ports";
 
-// Postgres writes "2026-12-14 00:20:00.123456+00"-style times; the API answers ISO UTC.
-const utc = z.string().transform((value) => new Date(value).toISOString());
-
 const offerRow = z
-  .object({ tech_id: z.uuid(), sent_at: utc })
-  .transform((o) => ({ techId: o.tech_id, sentAt: o.sent_at }));
+  .object({ tech_id: z.uuid(), sent_at: utc, state: z.enum(offerStates) })
+  .transform((o) => ({ techId: o.tech_id, sentAt: o.sent_at, state: o.state }));
 
 const sendAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("sent"), job: jobRow, offers: z.array(offerRow) }),
   z
     .object({ outcome: z.literal("bad_techs"), tech_ids: z.array(z.uuid()) })
     .transform((a) => ({ outcome: a.outcome, techIds: a.tech_ids })),
-  z.object({ outcome: z.enum(["not_found", "not_open"]) }),
+  z.object({ outcome: z.enum(["not_found", "not_open", "no_techs"]) }),
 ]);
 
 const assignAnswer = z.discriminatedUnion("outcome", [

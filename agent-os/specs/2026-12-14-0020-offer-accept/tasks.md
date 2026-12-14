@@ -9,4 +9,4 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-14
 - [x] 3. pgTAP from acceptance (red), then migration: `dispatch.job_offers`, jobs doors,
       dispatch functions, tech read policy (green); B05 fixtures and API role allowlist
 - [x] 4. Dispatch use cases, repo and HTTP routes (tests first), wired in `app.ts`
-- [ ] 5. Docs, `pnpm verify`, reviewers, retro, PR ready
+- [x] 5. Docs, `pnpm verify`, reviewers, retro, PR ready

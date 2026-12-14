@@ -1,12 +1,9 @@
 // Postgres side of JobsRepo: jobs.create_job and jobs.job_type_for_job (migration 20261213223000).
 import { fieldDefinitionSchema, type Job, jobStatuses, leadSources } from "@jovi/shared";
 import { z } from "zod";
-import type { Db } from "../../../../platform/db";
+import { type Db, utcTime as utc } from "../../../../platform/db";
 import { customerRow } from "../../../customers";
 import type { CreateJobOutcome, JobsRepo } from "../../application/ports";
-
-// Postgres writes "2026-12-13 22:30:00.123456+00"-style times; the API answers ISO UTC.
-const utc = z.string().transform((value) => new Date(value).toISOString());
 
 /** A jobs.job_answer row as the API answers it. Dispatch reads jobs through this too. */
 export const jobRow = z

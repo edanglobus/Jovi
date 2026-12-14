@@ -38,7 +38,7 @@ describe("offers repo", () => {
     const { repo, db } = repoAnswering({
       outcome: "sent",
       job: { ...savedJob, status: "offered", tech_id: null },
-      offers: [{ tech_id: ANN, sent_at: SENT }],
+      offers: [{ tech_id: ANN, sent_at: SENT, state: "declined" }],
     });
     const answer = await repo.send(OLIVE, BUSINESS, JOB, null);
     expect(db.calls[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS, JOB, null] });
@@ -46,7 +46,7 @@ describe("offers repo", () => {
     expect(answer).toMatchObject({
       outcome: "sent",
       job: { status: "offered", techId: null, createdAt: "2026-12-14T00:20:00.123Z" },
-      offers: [{ techId: ANN, sentAt: "2026-12-14T00:20:00.123Z" }],
+      offers: [{ techId: ANN, sentAt: "2026-12-14T00:20:00.123Z", state: "declined" }],
     });
   });
 

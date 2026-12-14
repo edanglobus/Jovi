@@ -74,6 +74,7 @@ export {
   type CommonErrorCode,
   commonErrorCodes,
   err,
+  type FieldProblem,
   ok,
   parseApiError,
   type Result,

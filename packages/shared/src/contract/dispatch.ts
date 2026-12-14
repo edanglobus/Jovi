@@ -11,13 +11,14 @@ const noOffer = {
   when: "The caller is not in the business or has no offer",
 } as const;
 
+export const offerStates = ["open", "declined", "accepted", "taken"] as const;
+export type OfferState = (typeof offerStates)[number];
+
 export const offerSchema = z.object({
   techId: z.uuid(),
   sentAt: z.iso.datetime(),
+  state: z.enum(offerStates),
 });
-
-export const offerStates = ["open", "declined", "accepted", "taken"] as const;
-export type OfferState = (typeof offerStates)[number];
 
 /** What a tech sees before accepting (F2). Never the address, notes, custom fields or customer. */
 export const offerViewSchema = z.object({
@@ -71,7 +72,12 @@ export const sendOffers = defineRoute({
     {
       status: 409,
       code: "job_not_open",
-      when: "The job is already accepted, done or canceled, or no one can take it",
+      when: "The job is already accepted, done or canceled",
+    },
+    {
+      status: 409,
+      code: "no_techs",
+      when: "Sent to everyone, but no one else in the business can accept jobs",
     },
   ],
 });

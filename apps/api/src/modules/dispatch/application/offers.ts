@@ -1,15 +1,10 @@
 // Dispatch use cases (F2): send offers, direct assign, the tech's view, accept, decline.
-import type { Job, JobContact, OfferView } from "@jovi/shared";
+import type { FieldProblem, Job, JobContact, OfferView } from "@jovi/shared";
 import type { Offer, OffersRepo } from "./ports";
-
-export interface FieldProblem {
-  path: string;
-  message: string;
-}
 
 export type DispatchError =
   | { code: "invalid"; problems: FieldProblem[] }
-  | { code: "not_found" | "job_not_open" | "job_taken" | "offer_answered" };
+  | { code: "not_found" | "job_not_open" | "no_techs" | "job_taken" | "offer_answered" };
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: DispatchError };
 
@@ -42,6 +37,8 @@ export const sendOffers =
         return fail("not_found");
       case "not_open":
         return fail("job_not_open");
+      case "no_techs":
+        return fail("no_techs");
     }
   };
 

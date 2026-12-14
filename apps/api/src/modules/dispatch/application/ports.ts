@@ -1,15 +1,16 @@
 // What the dispatch use cases need from the outside. Adapters implement these.
-import type { Job, JobContact, OfferView } from "@jovi/shared";
+import type { Job, JobContact, OfferState, OfferView } from "@jovi/shared";
 
 export interface Offer {
   techId: string;
   sentAt: string;
+  state: OfferState;
 }
 
 export type SendOutcome =
   | { outcome: "sent"; job: Job; offers: Offer[] }
   | { outcome: "bad_techs"; techIds: string[] }
-  | { outcome: "not_found" | "not_open" };
+  | { outcome: "not_found" | "not_open" | "no_techs" };
 
 export type AssignOutcome =
   | { outcome: "assigned"; job: Job }

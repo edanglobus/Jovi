@@ -13,9 +13,11 @@ insert into audit.columns (table_name, column_name, personal) values
   ('jobs.jobs', 'tech_id', false),
   ('jobs.jobs', 'accepted_at', false);
 
--- 8.6: a tech sees the jobs given to them, in a business they are still active in.
+-- 8.6: a tech sees a job given to them while it is active, in a business they are still active
+-- in. After close the 24-hour rule (B25) decides; until then a closed job is hidden.
 create policy jobs_read_given on jobs.jobs for select to authenticated
   using (deleted_at is null and tech_id = (select auth.uid())
+         and status in ('accepted', 'on_the_way', 'arrived')
          and business_id = any ((select platform.my_business_ids())::uuid[]));
 
 create or replace function jobs.job_answer(saved jobs.jobs) returns jsonb
@@ -84,21 +86,25 @@ language sql stable set search_path = '' as $$
 $$;
 
 -- The customer as the winning tech sees them: name and phone only.
-create function customers.contact_by_id(customer uuid) returns jsonb
+create function customers.contact_by_id(business uuid, customer uuid) returns jsonb
 language sql stable set search_path = '' as $$
   select jsonb_build_object('name', c.name, 'phone', c.phone) from customers.customers c
-   where c.id = contact_by_id.customer and c.deleted_at is null
+   where c.id = contact_by_id.customer and c.business_id = contact_by_id.business
+     and c.deleted_at is null
 $$;
 
--- What dispatch may know about a live job: its business, status and the offer's safe fields.
-create function jobs.dispatch_view(job uuid) returns jsonb
-language sql stable set search_path = '' as $$
-  select jsonb_build_object('business_id', j.business_id, 'status', j.status,
-    'tech_id', j.tech_id, 'urgent', j.urgent, 'scheduled_at', j.scheduled_at,
-    'job_type', jsonb_build_object('name', t.name, 'icon', t.icon))
+-- What dispatch may know about a live job of the business: its status and the offer's safe
+-- fields. Null when there is no such job. Locks the job row: every dispatch change locks the job
+-- first and its offers after, so two calls on one job never wait on each other in a circle.
+create function jobs.dispatch_view(business uuid, job uuid) returns jsonb
+language sql set search_path = '' as $$
+  select jsonb_build_object('status', j.status, 'tech_id', j.tech_id, 'urgent', j.urgent,
+    'scheduled_at', j.scheduled_at, 'job_type', jsonb_build_object('name', t.name, 'icon', t.icon))
     from jobs.jobs j
     join jobs.job_types t on t.business_id = j.business_id and t.id = j.job_type_id
-   where j.id = dispatch_view.job and j.deleted_at is null
+   where j.id = dispatch_view.job and j.business_id = dispatch_view.business
+     and j.deleted_at is null
+     for update of j
 $$;
 
 -- new -> offered. Answers the job.
@@ -109,7 +115,7 @@ language sql set search_path = '' as $$
 $$;
 
 -- First wins (F2): one UPDATE that only matches while the job is still in one of from_statuses.
--- A second caller waits on the row lock, re-reads the status and gets null.
+-- Callers hold the row lock from dispatch_view, so the status they saw is still the status.
 create function jobs.give_to(job uuid, tech uuid, from_statuses text[]) returns jsonb
 language sql set search_path = '' as $$
   update jobs.jobs j set status = 'accepted', tech_id = give_to.tech, accepted_at = now()
@@ -117,21 +123,23 @@ language sql set search_path = '' as $$
   returning jobs.job_answer(j);
 $$;
 
-revoke execute on function identity.accepter_ids(uuid), customers.contact_by_id(uuid),
-  jobs.dispatch_view(uuid), jobs.mark_offered(uuid), jobs.give_to(uuid, uuid, text[])
+revoke execute on function identity.accepter_ids(uuid), customers.contact_by_id(uuid, uuid),
+  jobs.dispatch_view(uuid, uuid), jobs.mark_offered(uuid), jobs.give_to(uuid, uuid, text[])
   from public, anon, authenticated, service_role;
 
 -- Offers of a job, as the owner sees them.
 create function dispatch.offers_of(job uuid) returns jsonb
 language sql stable set search_path = '' as $$
-  select coalesce(jsonb_agg(jsonb_build_object('tech_id', o.tech_id, 'sent_at', o.sent_at)
+  select coalesce(jsonb_agg(jsonb_build_object('tech_id', o.tech_id, 'sent_at', o.sent_at,
+                                               'state', coalesce(o.answer, 'open'))
                             order by o.sent_at, o.tech_id), '[]')
     from dispatch.job_offers o where o.job_id = offers_of.job
 $$;
 
 -- Sends a new or offered job to techs (null = everyone who can accept, except the sender).
 -- Needs job.assign. Answers {outcome}: sent {job, offers} | not_found | not_open |
--- bad_techs {tech_ids} (not active people who can accept; nothing is sent).
+-- bad_techs {tech_ids} (not active people who can accept; nothing is sent) | no_techs (all, but
+-- no one else can accept).
 create function dispatch.send_offers(business uuid, job uuid, techs uuid[]) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -144,10 +152,8 @@ begin
     raise exception 'only someone who assigns jobs can send offers'
       using errcode = 'insufficient_privilege';
   end if;
-  -- Locks the job, so a send and an accept never cross.
-  perform 1 from jobs.jobs j where j.id = send_offers.job for update;
-  current := jobs.dispatch_view(send_offers.job);
-  if current is null or (current ->> 'business_id')::uuid <> send_offers.business then
+  current := jobs.dispatch_view(send_offers.business, send_offers.job);
+  if current is null then
     return jsonb_build_object('outcome', 'not_found');
   end if;
   if current ->> 'status' not in ('new', 'offered') then
@@ -166,7 +172,7 @@ begin
     targets := array(select distinct t from unnest(techs) t);
   end if;
   if cardinality(targets) = 0 then
-    return jsonb_build_object('outcome', 'not_open');
+    return jsonb_build_object('outcome', 'no_techs');
   end if;
 
   insert into dispatch.job_offers (business_id, job_id, tech_id, sent_by)
@@ -179,6 +185,7 @@ $$;
 
 -- Gives a new or offered job straight to one person who can accept (the caller too: "I'll take
 -- it"). Needs job.assign. Answers {outcome}: assigned {job} | not_found | not_open | bad_tech.
+-- The person's own open offer turns accepted, every other open offer taken.
 create function dispatch.assign_job(business uuid, job uuid, tech uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -189,24 +196,27 @@ begin
     raise exception 'only someone who assigns jobs can assign one'
       using errcode = 'insufficient_privilege';
   end if;
-  current := jobs.dispatch_view(assign_job.job);
-  if current is null or (current ->> 'business_id')::uuid <> assign_job.business then
+  current := jobs.dispatch_view(assign_job.business, assign_job.job);
+  if current is null then
     return jsonb_build_object('outcome', 'not_found');
+  end if;
+  if current ->> 'status' not in ('new', 'offered') then
+    return jsonb_build_object('outcome', 'not_open');
   end if;
   if not (assign_job.tech = any (identity.accepter_ids(assign_job.business))) then
     return jsonb_build_object('outcome', 'bad_tech');
   end if;
   given := jobs.give_to(assign_job.job, assign_job.tech, array['new', 'offered']);
-  if given is null then
-    return jsonb_build_object('outcome', 'not_open');
-  end if;
-  update dispatch.job_offers o set answer = 'taken', answered_at = now()
+  update dispatch.job_offers o
+     set answer = case when o.tech_id = assign_job.tech then 'accepted' else 'taken' end,
+         answered_at = now()
    where o.job_id = assign_job.job and o.answer is null;
   return jsonb_build_object('outcome', 'assigned', 'job', given);
 end
 $$;
 
--- The caller's own offer row, locked. Raises unless they may accept in the business.
+-- The caller's own offer row, locked after its job (the order every dispatch change keeps).
+-- Raises unless they may accept in the business. Empty when there is no live job or offer.
 create function dispatch.my_offer(business uuid, job uuid) returns dispatch.job_offers
 language plpgsql set search_path = '' as $$
 declare
@@ -215,6 +225,9 @@ begin
   if not platform.can(my_offer.business, 'job.accept') then
     raise exception 'only someone who accepts jobs has offers'
       using errcode = 'insufficient_privilege';
+  end if;
+  if jobs.dispatch_view(my_offer.business, my_offer.job) is null then
+    return mine;
   end if;
   select * into mine from dispatch.job_offers o
    where o.job_id = my_offer.job and o.business_id = my_offer.business and o.tech_id = auth.uid()
@@ -226,7 +239,7 @@ $$;
 -- The caller's offer before accepting (F2): job type, urgency, time and state. Never the
 -- address, notes, custom fields or customer. Answers {outcome}: found {offer} | not_found.
 create function dispatch.offer_view(business uuid, job uuid) returns jsonb
-language plpgsql stable security definer set search_path = '' as $$
+language plpgsql security definer set search_path = '' as $$
 declare
   mine dispatch.job_offers;
   current jsonb;
@@ -237,7 +250,7 @@ begin
   end if;
   select * into mine from dispatch.job_offers o
    where o.job_id = offer_view.job and o.business_id = offer_view.business and o.tech_id = auth.uid();
-  current := jobs.dispatch_view(offer_view.job);
+  current := jobs.dispatch_view(offer_view.business, offer_view.job);
   if mine.id is null or current is null then
     return jsonb_build_object('outcome', 'not_found');
   end if;
@@ -250,7 +263,8 @@ $$;
 
 -- Accepts the caller's offer; the first to accept wins. Needs job.accept. Answers {outcome}:
 -- accepted {job, customer: name and phone} | taken | not_found (no offer, or declined).
--- Accepting again after winning answers the same.
+-- Accepting again after winning answers the same while the job is active (8.6: customer details
+-- only on the tech's own active job; B25 adds the 24 hours after close).
 create function dispatch.accept_offer(business uuid, job uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -263,7 +277,11 @@ begin
   end if;
   if mine.answer = 'accepted' then
     select jobs.job_answer(j) into given from jobs.jobs j
-     where j.id = accept_offer.job and j.tech_id = auth.uid() and j.deleted_at is null;
+     where j.id = accept_offer.job and j.tech_id = auth.uid() and j.deleted_at is null
+       and j.status in ('accepted', 'on_the_way', 'arrived');
+    if given is null then
+      return jsonb_build_object('outcome', 'not_found');
+    end if;
   elsif mine.answer is null then
     given := jobs.give_to(accept_offer.job, auth.uid(), array['offered']);
   end if;
@@ -279,7 +297,7 @@ begin
      where o.job_id = accept_offer.job and o.answer is null;
   end if;
   return jsonb_build_object('outcome', 'accepted', 'job', given,
-    'customer', customers.contact_by_id((given ->> 'customer_id')::uuid));
+    'customer', customers.contact_by_id(accept_offer.business, (given ->> 'customer_id')::uuid));
 end
 $$;
 

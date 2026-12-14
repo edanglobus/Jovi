@@ -2,7 +2,7 @@
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(22);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro; Ann, Dan and Eve (disabled) are
 -- its techs. Bob owns Bob Locks.
@@ -144,9 +144,10 @@ select results_eq(
 );
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000020a1');
-select throws_ok(
-  $$select dispatch.assign_job('00000000-0000-0000-0000-00000000200a', pg_temp.job(4), '00000000-0000-0000-0000-0000000020a1')$$,
-  '42501', null,
+select results_eq(
+  $$values (pg_temp.fails_with($q$select dispatch.send_offers('00000000-0000-0000-0000-00000000200a', '00000000-0000-0000-0000-0000000020c4', null)$q$, '42501')),
+           (pg_temp.fails_with($q$select dispatch.assign_job('00000000-0000-0000-0000-00000000200a', '00000000-0000-0000-0000-0000000020c4', '00000000-0000-0000-0000-0000000020a1')$q$, '42501'))$$,
+  $$values (true), (true)$$,
   'Given a tech, when they send or assign a job, then the database rejects it'
 );
 
@@ -250,6 +251,24 @@ select results_eq(
   $$values ('bad_tech', 'offered')$$,
   'Given a disabled tech, when the owner assigns a job to them, then the answer is a bad tech and nothing changes'
 );
+
+select results_eq(
+  $$select a ->> 'outcome',
+           pg_temp.answer_of(pg_temp.job(3), '00000000-0000-0000-0000-0000000020a3'),
+           pg_temp.answer_of(pg_temp.job(3), '00000000-0000-0000-0000-0000000020a1')
+      from (select dispatch.assign_job('00000000-0000-0000-0000-00000000200a', pg_temp.job(3),
+              '00000000-0000-0000-0000-0000000020a3') a) s$$,
+  $$values ('assigned', 'accepted', 'taken')$$,
+  'Given a tech with an open offer, when the owner assigns the job to them, then their offer is accepted and the others are taken'
+);
+
+-- Bob Locks has no one else who can accept.
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000020b0');
+select is(
+  dispatch.send_offers('00000000-0000-0000-0000-00000000200b', pg_temp.job(9), null) ->> 'outcome',
+  'no_techs',
+  'Given a business where no one else can accept, when the owner sends to all, then the answer is no techs'
+);
 reset role;
 
 -- Reading the tables as a signed-in user
@@ -268,7 +287,7 @@ select results_eq(
   $$values (array['00000000-0000-0000-0000-0000000020a1'::uuid], array['00000000-0000-0000-0000-0000000020c1'::uuid],
             array['00000000-0000-0000-0000-00000000200a'::uuid],
             (select count(*)::int from dispatch.job_offers))$$,
-  'Given jobs and offers, when a tech reads the tables, then they see only their own offers and jobs given to them; the owner sees the business''s offers'
+  'Given jobs and offers, when a tech reads the tables, then they see only their own offers and the active jobs given to them, never a job they only have an offer for; the owner sees the business''s offers'
 );
 
 select is(
@@ -286,9 +305,9 @@ select is(
   (select coalesce(array_agg(format('%s %s', f, r) order by 1), '{}')
      from unnest(array['dispatch.send_offers(uuid,uuid,uuid[])', 'dispatch.assign_job(uuid,uuid,uuid)',
                        'dispatch.offer_view(uuid,uuid)', 'dispatch.accept_offer(uuid,uuid)',
-                       'dispatch.decline_offer(uuid,uuid)', 'jobs.dispatch_view(uuid)',
+                       'dispatch.decline_offer(uuid,uuid)', 'jobs.dispatch_view(uuid,uuid)',
                        'jobs.mark_offered(uuid)', 'jobs.give_to(uuid,uuid,text[])',
-                       'customers.contact_by_id(uuid)', 'identity.accepter_ids(uuid)']) f
+                       'customers.contact_by_id(uuid,uuid)', 'identity.accepter_ids(uuid)']) f
     cross join (values ('anon'), ('authenticated'), ('service_role'), ('public'), ('jovi_api')) roles(r)
     where has_function_privilege(r, f::regprocedure, 'EXECUTE')
           <> (r = 'jovi_api' and f like 'dispatch.%')),

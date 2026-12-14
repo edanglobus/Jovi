@@ -26,6 +26,12 @@ export const apiErrorSchema = z.object({
 
 export type ApiError = z.infer<typeof apiErrorSchema>;
 
+/** One bad field: its path in the request body and what is wrong. */
+export interface FieldProblem {
+  path: string;
+  message: string;
+}
+
 /** Expected failures are values, not throws. Use for business rules ("job already closed"). */
 export type Result<T, E extends string = string> = { ok: true; value: T } | { ok: false; error: E };
 

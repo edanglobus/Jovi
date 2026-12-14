@@ -9,17 +9,17 @@ full job and the customer's name and phone. A disabled tech gets no offers and c
 
 ## Routes
 
-| Method | Path                       | Access       | Errors                                                                                |
-| ------ | -------------------------- | ------------ | ------------------------------------------------------------------------------------- |
-| POST   | `/v1/jobs/{jobId}/offers`  | `job.assign` | 400 `validation_failed`, 403 `permission_denied`, 404 `not_found`, 409 `job_not_open` |
-| POST   | `/v1/jobs/{jobId}/assign`  | `job.assign` | 400 `validation_failed`, 403 `permission_denied`, 404 `not_found`, 409 `job_not_open` |
-| GET    | `/v1/jobs/{jobId}/offer`   | `job.accept` | 403 `permission_denied`, 404 `not_found`                                              |
-| POST   | `/v1/jobs/{jobId}/accept`  | `job.accept` | 403 `permission_denied`, 404 `not_found`, 409 `job_taken`                             |
-| POST   | `/v1/jobs/{jobId}/decline` | `job.accept` | 403 `permission_denied`, 404 `not_found`, 409 `offer_answered`                        |
+| Method | Path                       | Access       | Errors                                                                                                |
+| ------ | -------------------------- | ------------ | ----------------------------------------------------------------------------------------------------- |
+| POST   | `/v1/jobs/{jobId}/offers`  | `job.assign` | 400 `validation_failed`, 403 `permission_denied`, 404 `not_found`, 409 `job_not_open`, 409 `no_techs` |
+| POST   | `/v1/jobs/{jobId}/assign`  | `job.assign` | 400 `validation_failed`, 403 `permission_denied`, 404 `not_found`, 409 `job_not_open`                 |
+| GET    | `/v1/jobs/{jobId}/offer`   | `job.accept` | 403 `permission_denied`, 404 `not_found`                                                              |
+| POST   | `/v1/jobs/{jobId}/accept`  | `job.accept` | 403 `permission_denied`, 404 `not_found`, 409 `job_taken`                                             |
+| POST   | `/v1/jobs/{jobId}/decline` | `job.accept` | 403 `permission_denied`, 404 `not_found`, 409 `offer_answered`                                        |
 
 - Every route names the business (`businessId` in the body, in the query for GET), ADR 0010
 - `offers` body: `businessId`, `techIds?` (1-50 ids; leave out to send to everyone who can
-  accept). Answer 201: `job` (status `offered`) and `offers` (`techId`, `sentAt`)
+  accept). Answer 201: `job` (status `offered`) and `offers` (`techId`, `sentAt`, `state`)
 - `assign` body: `businessId`, `techId`. Answer 200: `job` (status `accepted`, `techId` set)
 - `offer` answer 200: `offer` = `jobId`, `businessId`, `jobType` (`name`, `icon`), `urgent`,
   `scheduledAt`, `sentAt`, `state` (`open`, `declined`, `accepted`, `taken`). Never the address,
@@ -44,7 +44,12 @@ full job and the customer's name and phone. A disabled tech gets no offers and c
 - **Sending again adds people**: an `offered` job can be sent to more techs; someone who already
   has an offer keeps it (no second push). Sending a job that is accepted, done or canceled is 409
   `job_not_open`
-- **Direct assign works on `new` and `offered`** jobs; open offers turn `taken`
+- **Direct assign works on `new` and `offered`** jobs; the person's own open offer turns
+  `accepted`, the others `taken`. A job that is not open answers 409 before the tech is checked
+- **One lock order**: every dispatch change locks the job row first (`jobs.dispatch_view`), then
+  offers, so two accepts, or an assign and an accept, never deadlock (code review)
+- **A tech reads a given job only while it is active** (`accepted`, `on_the_way`, `arrived`);
+  accepting again after close answers not found. The 24 hours after close come with B25
 - **Decline is final for that offer** ("Can't"): it can't be accepted after. 409
   `offer_answered` when it was already answered
 - **A disabled tech** fails `platform.can` in the database: their calls answer 403
@@ -55,7 +60,7 @@ full job and the customer's name and phone. A disabled tech gets no offers and c
   (8.6 "only on own active job"); `job.assign` answers carry no customer
 - **No area (city or ZIP) yet**: jobs keep the address as one text field, and guessing the city
   from it is unsafe. The offer shows job type, urgency and time; the area comes with structured
-  addresses (new backlog row)
+  addresses (B62)
 
 ## Out of scope
 

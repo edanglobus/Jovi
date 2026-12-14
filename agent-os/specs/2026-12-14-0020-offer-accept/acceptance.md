@@ -28,9 +28,11 @@ become vitest in `apps/api/src/modules/dispatch/`.
 - [x] Given an open offer, when the tech declines, then it is declined and accept answers not found; declining again answers already answered
 - [x] Given a disabled tech with an open offer, when they read, accept or decline it, then the database rejects it
 - [x] Given a new or offered job, when the owner assigns it to a tech, then it is `accepted` with that tech and open offers turn taken
+- [x] Given a tech with an open offer, when the owner assigns the job to them, then their offer is accepted and the others are taken
+- [x] Given a business where no one else can accept, when the owner sends to all, then the answer is no techs
 - [x] Given a new job, when the owner assigns it to themselves, then it is accepted with them as its tech
 - [x] Given a disabled tech, when the owner assigns a job to them, then the answer is a bad tech and nothing changes
-- [x] Given jobs and offers, when a tech reads the tables, then they see only their own offers and jobs given to them; the owner sees the business's offers
+- [x] Given jobs and offers, when a tech reads the tables, then they see only their own offers and the active jobs given to them, never a job they only have an offer for; the owner sees the business's offers
 - [x] Given the offers table, when its audit is checked, then every column is listed and none is personal
 - [x] Given the dispatch functions, when their grants are checked, then the API role runs only the five dispatch functions and the jobs doors are granted to no one
 
@@ -40,6 +42,7 @@ become vitest in `apps/api/src/modules/dispatch/`.
 - [x] Given an owner, when they post offers with no techIds, then the job is sent to all
 - [x] Given a bad tech id, when the owner posts offers, then the answer is 400 with `techIds.<n>` in details
 - [x] Given an accepted job, when the owner posts offers or assign, then the answer is 409 `job_not_open`
+- [x] Given no one else who can accept, when the owner posts offers to all, then the answer is 409 `no_techs`
 - [x] Given a tech, when they post offers or assign, then the answer is 403
 - [x] Given a business the caller is not in, when they call any of these routes, then the answer is 404
 - [x] Given a tech with an open offer, when they get the offer, then the answer has no address, phone, notes or custom fields
@@ -55,7 +58,10 @@ become vitest in `apps/api/src/modules/dispatch/`.
 
 - The push itself, notification actions and the `JobAccepted` event (B21 notifications)
 - The owner alert when no one answers in time (B22)
-- City or ZIP on the offer: needs structured addresses (new backlog row)
+- City or ZIP and estimated distance on the offer: need structured addresses (B62)
+- A test with two database connections that accept at once (B63). The lock order was checked
+  by hand: 40 runs of two accepts, and of assign against accept, gave one winner each, no errors
 - Taking a job back from a tech, editing after accept and cancel (B14, B16)
-- The tech's list of open offers and the offer card screen (B15)
+- The tech's list of open offers and the offer card screen (B15); the create job screen calls
+  these routes after create (B12)
 - Status moves after accept (B14)

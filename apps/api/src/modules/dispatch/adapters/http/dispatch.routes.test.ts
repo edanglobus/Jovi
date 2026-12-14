@@ -15,6 +15,7 @@ const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const ACCEPTED_JOB = "0193b6a0-7c00-7000-8000-0000000000c2";
 const NO_OFFER_JOB = "0193b6a0-7c00-7000-8000-0000000000c3";
+const NOBODY_JOB = "0193b6a0-7c00-7000-8000-0000000000c4";
 const TYPE = "0193b6a0-7c00-7000-8000-0000000000e1";
 const CARLA = "0193b6a0-7c00-7000-8000-0000000000f1";
 const SENT = "2026-12-14T00:20:00.123456+00:00";
@@ -59,8 +60,9 @@ const offerView = {
 function sendAnswer(params: Params) {
   const techs = (params[2] as string[] | null) ?? [ANN, DAN];
   if (params[1] === ACCEPTED_JOB) return { outcome: "not_open" };
+  if (params[1] === NOBODY_JOB) return { outcome: "no_techs" };
   if (techs.includes(EVE)) return { outcome: "bad_techs", tech_ids: [EVE] };
-  const offers = techs.map((techId) => ({ tech_id: techId, sent_at: SENT }));
+  const offers = techs.map((techId) => ({ tech_id: techId, sent_at: SENT, state: "open" }));
   return { outcome: "sent", job: jobAnswer("offered", null), offers };
 }
 
@@ -135,8 +137,8 @@ describe("POST /v1/jobs/{jobId}/offers", () => {
     const answer = (await response.json()) as { job: { status: string }; offers: unknown[] };
     expect(answer.job.status).toBe("offered");
     expect(answer.offers).toEqual([
-      { techId: ANN, sentAt: "2026-12-14T00:20:00.123Z" },
-      { techId: DAN, sentAt: "2026-12-14T00:20:00.123Z" },
+      { techId: ANN, sentAt: "2026-12-14T00:20:00.123Z", state: "open" },
+      { techId: DAN, sentAt: "2026-12-14T00:20:00.123Z", state: "open" },
     ]);
   });
 
@@ -170,6 +172,17 @@ describe("POST /v1/jobs/{jobId}/offers", () => {
     expect([offers.status, assign.status]).toEqual([409, 409]);
     expect((await errorOf(offers)).code).toBe("job_not_open");
     expect((await errorOf(assign)).code).toBe("job_not_open");
+  });
+
+  it("given no one else who can accept, when the owner posts offers to all, then the answer is 409 no_techs", async () => {
+    const response = await setup().call(
+      "POST",
+      `/v1/jobs/${NOBODY_JOB}/offers`,
+      "olive",
+      inBusiness,
+    );
+    expect(response.status).toBe(409);
+    expect((await errorOf(response)).code).toBe("no_techs");
   });
 
   it("given a tech, when they post offers or assign, then the answer is 403", async () => {
