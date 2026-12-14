@@ -268,3 +268,8 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
   view after a failed reload needs its own "stale" state, not the offline banner (B100)
 - 2026-12-14 [shared] `formatDate` of a business `day` ("2026-12-15") in the business time zone shows
   the day before -> format `${day}T12:00:00Z` in UTC, since `day` is already the business day (B100)
+- 2026-12-14 [web] vitest `projects` split by file name (`*.dom.test.*` -> happy-dom, rest node)
+  needs no per-file env comments; `createRoot` + React `act` is enough for focus and keyboard tests
+  -> name a test `.dom.test.tsx` when it needs a DOM (B120)
+- 2026-12-14 [agents] An item branch cut before a bookkeeping merge can fail `pnpm verify` on
+  `backlog.md` format -> merge `origin/pre-develop` before verifying, never edit backlog.md there (B120)
