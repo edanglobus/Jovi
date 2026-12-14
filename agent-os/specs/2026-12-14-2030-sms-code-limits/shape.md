@@ -42,7 +42,9 @@ Both are `public`, so they live outside `/v1` (auth runs on all of `/v1`), tag `
   so a blocked address never spends a phone's sends
 - **Exact across instances**: limits live in the database (shared by all Cloud Run instances,
   unlike the in-memory B52 limiter). A send takes one transaction-scoped advisory lock, so two
-  calls at once cannot both pass a cap
+  calls at once cannot both pass a cap. The lock is one for all sends, so sends run one at a
+  time (a few ms each, no outside call inside it). Fine for the pilot; at high volume it becomes
+  the ceiling, then split it per phone and per address with one short global count for the day
 - **Daily cap alert**: the send that reaches 500 for the day reports `sms_daily_cap_reached`
   through `ErrorReporter` (Sentry) and logs at `error`; refused sends after it log at `warn`. Edan
   raises the cap by hand (login spec trade-off 3)
@@ -54,16 +56,26 @@ Both are `public`, so they live outside `/v1` (auth runs on all of `/v1`), tag `
   entry from the end; earlier entries are never read. Header missing or shorter than N: the shared
   key `unknown`, never the socket. N = 0 (local dev only): the socket address, else `unknown`.
   The SMS limits count `unknown` like any address, never skip it. B52's join limit keeps its rule
-  (no IP limit for `unknown`; its per-user limit still applies)
+  (no IP limit for `unknown`; its per-user limit still applies). The SMS limits key an IPv6
+  caller by its /64 (`addressForLimits`): one customer usually gets a whole /64, so rotating
+  addresses inside it gives no fresh limits
 - **Nothing raw is stored or logged**: phone, IP and code are kept only as HMAC-SHA256 with
   `LIMITS_HMAC_SECRET` (required, at least 32 characters, secret store; B37's lockout counters
   will use the same secret). Logs carry the limit name, never the phone, IP or code. Only the SMS
   port gets the raw phone and the text
 - **Old rows**: each send deletes code and verify rows older than 2 days (the longest window is
   one day), so no scheduled job is needed and random phones cannot pile up
-- **Right code**: in one transaction the code row is locked (`for update`) and checked, the user
-  is found by phone or created, the session is minted, and only then the code is marked used. If
-  minting fails, the transaction rolls back: the code and its tries are unchanged (503)
+- **Right code, claim then mint**: a short transaction locks the newest code row (`for update`),
+  checks it and, when right, marks it used (the claim) and commits. Only then, with no row lock
+  and no connection held, the user is found or created and the session minted (Supabase HTTP
+  calls). If minting fails, a second short call (`sms_release_code`) sets `used_at` back to null,
+  only if it still holds that claim: the code is unspent and its tries unchanged (503). The row
+  lock makes the claim single-use, so two right tries can't both get a session; a right try
+  during another's mint sees a used code (`code_invalid`). A crash between claim and release
+  leaves the code spent: fail closed, the person asks for a new one. Why not mint inside the
+  transaction: it held a pooled connection and a row lock for several HTTP round trips
+- **Same timing**: with no live code the API still runs one constant-time compare against a
+  dummy HMAC, so "no code" takes as long as a wrong code
 - **Same work for every phone**: send does no account lookup; verify looks the user up only after
   a right code
 - **Text**: `Your Jovi code is 123456. It expires in 10 minutes.` (built in the identity module;
@@ -78,9 +90,10 @@ ADR 0015 hard requirements, each an acceptance line:
 - `ensurePhoneUser(phone) -> userId`: admin create user with the phone, `phone_confirm`, a
   placeholder email `<random uuid>@login.invalid` and `email_confirm`, then stores the placeholder
   in `identity.login_emails`. Idempotent on phone: a "phone exists" answer re-reads the id from
-  `identity.users`. A user with no placeholder yet (made by Supabase phone OTP before this slice)
-  gets one through one admin update. A crash between the `auth` row and `login_emails` is repaired
-  on the next login the same way
+  `identity.user_id_by_phone` (over `auth.users`, oldest first). A user with no email at all (made
+  by Supabase phone OTP before this slice) gets a placeholder through one admin update. A user who
+  has any email is never changed: mint then refuses and alerts, and Edan looks at it. That also
+  covers a crash between the `auth` row and `login_emails` (rare; Edan fixes by hand)
 - `mint(userId) -> session`: takes no email. Reads `GET /admin/users/{id}`, fails closed when the
   user is missing, refuses and alerts when the email is not the placeholder stored in
   `identity.login_emails`. Then `generate_link` (magiclink) and at once `verify` with the
@@ -107,12 +120,15 @@ ADR 0015 hard requirements, each an acceptance line:
   `standards/database/rls.md`
 - Definer functions for the store: `sms_delete_old`, `sms_send_counts`, `sms_add_code` (each
   takes the one send advisory lock first), `sms_newest_code` (`for update`), `sms_add_wrong_try`,
-  `sms_mark_used`, `sms_try_verify_call` (per-address advisory lock), `login_email_of`,
-  `save_login_email`
+  `sms_mark_used` (the claim), `sms_release_code` (undo the claim when minting fails),
+  `sms_try_verify_call` (per-address advisory lock), `login_email_of`, `save_login_email`
+- `sms_codes` and `sms_verify_attempts` are mutable short-lived counters with no `deleted_at` on
+  purpose (updated, then hard-deleted after 2 days), not business records
 - Definer function `identity.user_id_by_phone(phone)` for `jovi_api`: returns only the id of a
-  live user (from `auth.users`, not removed in `identity.users`), no other column
+  live user (from `auth.users`, not removed in `identity.users`, oldest first), no other column
 - Definer function `identity.phone_is_removed(phone)` for `jovi_api`: true when only removed
-  people hold the phone, so `ensurePhoneUser` makes no user and verify answers `code_invalid`
+  people hold the phone, so `ensurePhoneUser` makes no user and verify answers `code_invalid`.
+  The interim answer (safe default) until Edan decides in issue #130
 
 ## Config and infra
 
@@ -142,8 +158,11 @@ ADR 0015 hard requirements, each an acceptance line:
 - An audit-log row per login and "new device login" (product-spec 8.6): `audit.record` needs a
   `business_id` and a login has none. Needs a decision (Open questions); this slice logs
   `session.minted` instead
-- What a removed person (`identity.users.deleted_at` set) gets on a right code: no session is made
-  in any case (the lookup sees live users only); the answer waits for Edan (Open questions)
+- What a removed person (`identity.users.deleted_at` set) finally gets on a right code: for now
+  no session and `code_invalid` (acceptance lines); Edan's final call is issue #130
+- Login spec lines changed by this slice: a wrong code returns no tries left (one `code_invalid`
+  for every case, so nobody learns which), and `TRUSTED_PROXY_COUNT` accepts 0 for local dev
+  (socket address); both updated in the login spec
 - Clearing a phone's limit from the app (Edan deletes rows by hand, login spec trade-off 2)
 - `Retry-After` header, CAPTCHA (V1)
 
@@ -153,4 +172,4 @@ ADR 0015 hard requirements, each an acceptance line:
   product-spec 8.6 "new device login")? A global `audit.logins` table, or one row in each business
   the person belongs to?
 - A removed person who asks for a code: they get a code, then `code_invalid`. Is that right, or
-  should they get a clear "your access was removed"?
+  should they get a clear "your access was removed"? (issue #130)
