@@ -4,7 +4,14 @@
 import type { MonthInsights, MonthNumbers } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { t } from "../../i18n";
-import { insightsQuery, insightsState, insightTiles, monthChoices } from "./insights";
+import {
+  insightsBusiness,
+  insightsLink,
+  insightsQuery,
+  insightsState,
+  insightTiles,
+  monthChoices,
+} from "./insights";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 
@@ -213,5 +220,52 @@ describe("insightsState", () => {
     const state = insightsState(query);
 
     expect(state).toBe("gone");
+  });
+});
+
+// B139 acceptance: the Money tab link to This month.
+// Spec: agent-os/specs/2026-12-14-2141-insights-link
+describe("Money This month link (B139)", () => {
+  const A = "0193b6a0-7c00-7000-8000-00000000000a";
+  const B = "0193b6a0-7c00-7000-8000-00000000000b";
+
+  it("shows a This month link to an owner in a business", () => {
+    const businesses = { [A]: ["job.create", "money.view"] } as never;
+
+    const link = insightsLink(businesses);
+
+    expect(link).not.toBeNull();
+  });
+
+  it("shows the This month link to a tech in a business too", () => {
+    const businesses = { [A]: ["job.view_own"] } as never;
+
+    const link = insightsLink(businesses);
+
+    expect(link).not.toBeNull();
+  });
+
+  it("shows no This month link to a person in no business", () => {
+    const link = insightsLink({});
+
+    expect(link).toBeNull();
+  });
+
+  it("opens the Monthly insights route /insights when tapped", () => {
+    const businesses = { [A]: [] } as never;
+
+    const link = insightsLink(businesses);
+
+    expect(link?.href).toBe("/insights");
+  });
+
+  it("uses the same business as the This month screen for a person in two businesses", () => {
+    const businesses = { [B]: [], [A]: [] } as never;
+
+    const link = insightsLink(businesses);
+
+    expect(link).not.toBeNull();
+    expect(insightsBusiness(businesses)).toBe(A);
+    expect(link).toEqual({ href: "/insights" });
   });
 });
