@@ -1,7 +1,15 @@
 // Spec: agent-os/specs/2026-12-14-1520-tech-job-screens (offer card, accept, pass, gone offers)
 import type { Notification, OfferView } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { acceptOutcome, declineOutcome, offerCard, offerRows } from "./offer";
+import {
+  acceptOutcome,
+  acceptsJobs,
+  afterAccept,
+  afterDecline,
+  declineOutcome,
+  offerCard,
+  offerRows,
+} from "./offer";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
@@ -117,5 +125,68 @@ describe("offerRows", () => {
 
   it("Given no job offers, when the list is built, then it is empty", () => {
     expect(offerRows([])).toEqual([]);
+  });
+});
+
+describe("afterAccept", () => {
+  const job = {
+    id: JOB,
+    businessId: BUSINESS,
+    customerId: "0193b6a0-7c00-7000-8000-0000000000f1",
+    jobTypeId: "0193b6a0-7c00-7000-8000-0000000000e1",
+    status: "accepted" as const,
+    techId: "0193b6a0-7c00-7000-8000-0000000000a1",
+    address: "412 7th Ave, Brooklyn",
+    scheduledAt: null,
+    urgent: true,
+    quotedPriceCents: null,
+    leadSource: null,
+    notes: null,
+    customFields: {},
+    createdAt: "2026-12-14T03:00:00.000Z",
+    stuck: false,
+  };
+
+  it("Given the tech won, when Accept job answers, then the job screen opens with the address and the customer's name and phone", () => {
+    const step = afterAccept(
+      { ok: true, value: { job, customer: { name: "Maria", phone: "+15551112222" } } },
+      offer.jobType,
+    );
+    expect(step.open).toBe("job");
+    expect(step.work).toEqual({
+      job,
+      jobType: { name: "Car lockout", icon: "car" },
+      customer: { name: "Maria", phone: "+15551112222" },
+    });
+  });
+
+  it("Given someone else was first (409 job_taken), when Accept job answers, then Job taken shows and no job screen opens", () => {
+    const error = { code: "job_taken", message: "Taken" };
+    expect(afterAccept({ ok: false, status: 409, error }, offer.jobType)).toEqual({
+      outcome: { kind: "taken" },
+      work: null,
+      open: null,
+    });
+  });
+});
+
+describe("afterDecline", () => {
+  it("Given Pass was declined, when it answers, then the tech goes back", () => {
+    expect(afterDecline({ ok: true, value: undefined }).goBack).toBe(true);
+  });
+
+  it("Given the network failed, when Pass answers, then the tech stays on the offer", () => {
+    const error = { code: "service_unavailable", message: "No connection" };
+    expect(afterDecline({ ok: false, error }).goBack).toBe(false);
+  });
+});
+
+describe("acceptsJobs", () => {
+  it("Given a person who accepts jobs in a business, when Today shows, then the offers list shows", () => {
+    expect(acceptsJobs({ [BUSINESS]: ["job.accept", "job.update_status"] })).toBe(true);
+  });
+
+  it("Given an owner who doesn't accept jobs, when Today shows, then no offers list shows", () => {
+    expect(acceptsJobs({ [BUSINESS]: ["job.create", "job.view_all"] })).toBe(false);
   });
 });

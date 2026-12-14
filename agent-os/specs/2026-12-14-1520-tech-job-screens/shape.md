@@ -35,7 +35,7 @@ way) and their state pictures in `technician-state-coverage-offline-and-stress-c
 - **Job taken**: 409 `job_taken` shows "Job taken" and a button back to Today (F2)
 - **Pass** sends `decline` and goes back. A gone offer (404) shows "This offer is no longer
   open"
-- **Next step button** (`features/tech-job/next-step.ts`): accepted → "I'm on my way"
+- **Next step button** (`features/tech-job/work.ts`): accepted → "I'm on my way"
   (`on_the_way`), on the way → "I've arrived" (`arrived`), arrived → "Close job" stays disabled
   until the close screen (B19). 409 `illegal_status_change` reloads the job and shows its real
   status
@@ -48,6 +48,20 @@ way) and their state pictures in `technician-state-coverage-offline-and-stress-c
 - **Times** show in the phone's own time zone: the business zone is not on the device yet
 - **Business name** on the card needs names in the token or `GET /v1/me` (B80): not shown
 
+- **Gone first**: a refetch that answers 404 keeps old data in TanStack Query, so the screens
+  check "gone" before data (`screen-state.ts`) and the work view is dropped from memory when its
+  screen closes (`gcTime: 0`): the address and phone never stay on screen after the job stops
+  being the tech's (8.6)
+- **Effects as plain functions**: what happens after Accept, Pass and a move (cache, navigation,
+  read again) is decided in `offer.ts` and `work.ts` (`afterAccept`, `afterDecline`, `afterMove`)
+  so the app's vitest suite can test it without a component runner
+
 ## Out of scope
 
 - Close job screen (B19), offline outbox (B28), push (B73), owner job detail (B20)
+- City or area and distance on the offer card (v0-acceptance F2 "city"): B62, needs structured
+  addresses
+- Customer SMS "on the way" with tech and business name (product spec F3): B30, blocked on the
+  Twilio account
+- Cancel job / Reason prompt (job-flow design): a tech doesn't cancel (8.6); a customer who
+  cancels is a close result, on the close screen (B19)

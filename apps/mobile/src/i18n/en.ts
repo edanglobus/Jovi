@@ -134,6 +134,7 @@ export const en = {
   "techJob.closeSoon": "Closing a job from the phone is coming soon.",
   "techJob.moved": "This job changed. Here is where it is now.",
   "techJob.noJob": "This job is no longer yours or it was closed.",
+  "techJob.linkFailed": "This phone has no app to open that.",
   "techJob.status.accepted": "Accepted",
   "techJob.status.on_the_way": "On the way",
   "techJob.status.arrived": "Arrived",

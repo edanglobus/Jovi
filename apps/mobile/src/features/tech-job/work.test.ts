@@ -1,6 +1,30 @@
 // Spec: agent-os/specs/2026-12-14-1520-tech-job-screens (status buttons, 3 taps, links)
+
+import type { Job } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { callUrl, directionsUrl, moveOutcome, nextStep, TAPS_TO_ON_THE_WAY } from "./work";
+import { afterAccept, offerRows } from "./offer";
+import { jobRoute, offerRoute } from "./routes";
+import { afterMove, callUrl, directionsUrl, moveOutcome, nextStep } from "./work";
+
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
+const job: Job = {
+  id: JOB,
+  businessId: BUSINESS,
+  customerId: "0193b6a0-7c00-7000-8000-0000000000f1",
+  jobTypeId: "0193b6a0-7c00-7000-8000-0000000000e1",
+  status: "accepted",
+  techId: "0193b6a0-7c00-7000-8000-0000000000a1",
+  address: "1 Main St",
+  scheduledAt: null,
+  urgent: false,
+  quotedPriceCents: null,
+  leadSource: null,
+  notes: null,
+  customFields: {},
+  createdAt: "2026-12-14T03:00:00.000Z",
+  stuck: false,
+};
 
 describe("nextStep", () => {
   it("Given an accepted job, when the job screen shows, then the button reads I'm on my way and moves to on_the_way", () => {
@@ -24,9 +48,52 @@ describe("nextStep", () => {
 });
 
 describe("3 taps max (product spec F2/F3)", () => {
-  it("Given an offer, when the tech accepts and goes on the way, then it takes 3 taps: open the offer, accept, on my way", () => {
-    expect(TAPS_TO_ON_THE_WAY).toEqual(["openOffer", "accept", "on_the_way"]);
-    expect(nextStep("accepted")?.to).toBe(TAPS_TO_ON_THE_WAY[2]);
+  it("Given an offer on Today, when the tech taps the row, Accept job and the next step, then the job is on the way after 3 taps", () => {
+    const [row] = offerRows([
+      {
+        id: "0193b6a0-7c00-7000-8000-0000000000d1",
+        businessId: BUSINESS,
+        category: "job_offer",
+        jobId: JOB,
+        createdAt: "2026-12-14T15:00:00.000Z",
+        readAt: null,
+      },
+    ]);
+    // Tap 1: the row opens the offer.
+    expect(offerRoute(row?.businessId ?? "", row?.jobId ?? "")).toEqual({
+      pathname: "/offer/[jobId]",
+      params: { jobId: JOB, businessId: BUSINESS },
+    });
+    // Tap 2: Accept job opens the job screen with the accepted job.
+    const accepted = afterAccept(
+      { ok: true, value: { job, customer: { name: "Carla", phone: "+15551112222" } } },
+      { name: "Car lockout", icon: "car" },
+    );
+    expect(accepted.open).toBe("job");
+    expect(jobRoute(BUSINESS, JOB).pathname).toBe("/job/[jobId]");
+    // Tap 3: the one big button moves it on the way.
+    expect(nextStep(accepted.work?.job.status ?? "new")?.to).toBe("on_the_way");
+  });
+});
+
+describe("afterMove", () => {
+  it("Given the job moved, when the answer comes back, then the moved job shows at once and nothing is read again", () => {
+    const moved = { ...job, status: "on_the_way" as const };
+    expect(afterMove({ ok: true, value: { job: moved } })).toEqual({
+      outcome: { kind: "moved" },
+      job: moved,
+      reread: false,
+    });
+  });
+
+  it("Given the server refuses the move (409 illegal_status_change), when the answer comes back, then the job is read again to show its real status", () => {
+    const error = { code: "illegal_status_change", message: "No" };
+    expect(afterMove({ ok: false, status: 409, error })).toMatchObject({ job: null, reread: true });
+  });
+
+  it("Given the network failed, when the answer comes back, then nothing is read again", () => {
+    const error = { code: "service_unavailable", message: "No connection" };
+    expect(afterMove({ ok: false, error })).toMatchObject({ reread: false });
   });
 });
 
@@ -59,7 +126,7 @@ describe("moveOutcome", () => {
 describe("links", () => {
   it("Given an address, when Directions is tapped, then the phone's maps app opens it (no vendor SDK)", () => {
     expect(directionsUrl("412 7th Ave, Brooklyn", "ios")).toBe(
-      "http://maps.apple.com/?daddr=412%207th%20Ave%2C%20Brooklyn",
+      "https://maps.apple.com/?daddr=412%207th%20Ave%2C%20Brooklyn",
     );
     expect(directionsUrl("412 7th Ave, Brooklyn", "android")).toBe(
       "geo:0,0?q=412%207th%20Ave%2C%20Brooklyn",

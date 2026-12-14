@@ -1,34 +1,43 @@
 // Job Flow / Job status (design/mobile/job-flow): the address, who to call and one next step
 // (F3). The map and route wait on the Maps key (B82); Message waits on customer SMS (B30).
+import { activeJobStatuses } from "@jovi/shared";
 import { Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { useState } from "react";
 import { Linking, Platform, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { errorMessage, t } from "../../../i18n";
+import { Message } from "../components/Message";
 import { StateView } from "../components/StateView";
 import { useJobWork } from "../hooks/use-job-work";
+import { screenState } from "../screen-state";
 import { callUrl, directionsUrl, nextStep } from "../work";
 
 export function JobScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
-  const { work, move, moved } = useJobWork(businessId, jobId);
-
-  if (!work.data) {
-    // A job that is no longer the tech's own active job answers 404 (8.6).
-    const gone = work.error && "code" in work.error && work.error.code === "not_found";
+  const { work, errorCode, move, moved } = useJobWork(businessId, jobId);
+  const [linkFailed, setLinkFailed] = useState(false);
+  // "gone" comes before held data: a 404 must not leave the address and phone on screen (8.6).
+  const state = screenState({
+    isPending: work.isPending,
+    hasData: work.data !== undefined,
+    errorCode,
+  });
+  if (state === "gone") return <Message title={t("techJob.noJob")} />;
+  if (state !== "ready" || !work.data) {
     return (
       <SafeAreaView style={styles.screen}>
-        {gone ? (
-          <Text style={styles.muted}>{t("techJob.noJob")}</Text>
-        ) : (
-          <StateView
-            pending={work.isPending}
-            error={work.error}
-            onRetry={() => void work.refetch()}
-          />
-        )}
+        <StateView
+          state={state === "ready" ? "loading" : state}
+          onRetry={() => void work.refetch()}
+        />
       </SafeAreaView>
     );
   }
 
+  // No app for the link (no maps or dialer): say so instead of failing quietly (errors.md).
+  const open = (url: string) => {
+    setLinkFailed(false);
+    Linking.openURL(url).catch(() => setLinkFailed(true));
+  };
   const { job, jobType, customer } = work.data;
   const step = nextStep(job.status);
   const os = Platform.OS === "ios" ? "ios" : "android";
@@ -37,7 +46,7 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
       <View style={styles.card}>
         <Text style={styles.label}>{t("techJob.headingTo")}</Text>
         <Text style={styles.address}>{job.address}</Text>
-        {job.status === "accepted" || job.status === "on_the_way" || job.status === "arrived" ? (
+        {activeStatus(job.status) ? (
           <Text style={styles.status}>{t(`techJob.status.${job.status}`)}</Text>
         ) : null}
       </View>
@@ -52,17 +61,18 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
             <Button
               variant="tinted"
               label={t("techJob.directions")}
-              onPress={() => void Linking.openURL(directionsUrl(job.address, os))}
+              onPress={() => open(directionsUrl(job.address, os))}
             />
           </View>
           <View style={styles.link}>
             <Button
               variant="tinted"
               label={t("techJob.call")}
-              onPress={() => void Linking.openURL(callUrl(customer.phone))}
+              onPress={() => open(callUrl(customer.phone))}
             />
           </View>
         </View>
+        {linkFailed ? <Text style={styles.problem}>{t("techJob.linkFailed")}</Text> : null}
         {moved?.kind === "reload" ? <Text style={styles.note}>{t("techJob.moved")}</Text> : null}
         {moved?.kind === "offline" ? (
           <Text style={styles.problem}>{t("techJob.offline")}</Text>
@@ -88,6 +98,9 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
     </SafeAreaView>
   );
 }
+
+const activeStatus = (status: string): status is (typeof activeJobStatuses)[number] =>
+  (activeJobStatuses as readonly string[]).includes(status);
 
 const styles = StyleSheet.create({
   screen: {

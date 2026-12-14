@@ -4,23 +4,17 @@ import { Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
-import { isOffline, useSignedIn } from "../../auth";
+import { isOffline } from "../../auth";
 import { useOfferList } from "../hooks/use-offer-list";
+import { offerRoute } from "../routes";
 
 const zone = {
   locale: DEFAULT_LOCALE,
   timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-  show: "time",
 } as const;
 
 export function TechOffers() {
-  const signedIn = useSignedIn();
-  // Only people who accept jobs get offers; the API checks again.
-  const accepts =
-    signedIn !== null &&
-    Object.values(signedIn.businesses).some((actions) => actions.includes("job.accept"));
-  const offers = useOfferList(accepts);
-  if (!accepts) return null;
+  const offers = useOfferList();
 
   return (
     <View style={styles.box}>
@@ -46,12 +40,7 @@ export function TechOffers() {
           key={row.jobId}
           accessibilityRole="button"
           style={styles.row}
-          onPress={() =>
-            router.push({
-              pathname: "/offer/[jobId]",
-              params: { jobId: row.jobId, businessId: row.businessId },
-            })
-          }
+          onPress={() => router.push(offerRoute(row.businessId, row.jobId))}
         >
           <Text style={styles.rowTitle}>{t("techJob.offer")}</Text>
           <Text style={styles.muted}>{formatDate(row.sentAt, zone)}</Text>

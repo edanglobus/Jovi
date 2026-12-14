@@ -14,7 +14,7 @@ When a module adds a row's tests, write the test file here and drop the backlog 
 | Accept, statuses, close         | `job.accept`, `job.update_status`, `job.close` | B13, B14, B16                                                                    |
 | Edit amount after close         | `job.change_amount_after_close`                | B17                                                                              |
 | Cancel job                      | `job.cancel`                                   | B16                                                                              |
-| See customer details            | `customer.view`                                | `customers.sql` (B09), B25 (tech on own active job)                              |
+| See customer details            | `customer.view`                                | `customers.sql` (B09), `work_view.sql` (B15, tech on own active job), B25        |
 | Balances and settlements        | `balance.view_all`, `settlement.manage`        | B17, B18                                                                         |
 | Monthly analytics               | `analytics.view_all`                           | B26                                                                              |
 | Export to Excel                 | `export.run`                                   | B27                                                                              |

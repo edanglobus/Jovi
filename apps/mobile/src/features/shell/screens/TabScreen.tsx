@@ -7,20 +7,31 @@ import { signOut } from "../../auth";
 import type { AppTab } from "../tabs";
 
 /**
- * A tab before its feature lands (B15, B19, B20): title and an empty state. Me signs out.
- * `action` is a feature's button under the title (Today: New job, B12).
+ * A tab: title, then a feature's button (`action`, Today: New job, B12), then its content
+ * (`children`, Today: a tech's job offers, B15). With no content, the "coming soon" state shows
+ * until the tab's feature lands (B19, B20). Me signs out.
  */
-export function TabScreen({ tab, action }: { tab: AppTab; action?: ReactNode }) {
+export function TabScreen({
+  tab,
+  action,
+  children,
+}: {
+  tab: AppTab;
+  action?: ReactNode;
+  children?: ReactNode;
+}) {
   return (
     <SafeAreaView edges={["top"]} style={styles.screen}>
       <Text accessibilityRole="header" style={styles.title}>
         {t(`tabs.${tab}`)}
       </Text>
       {action}
-      <View style={styles.empty}>
-        <Text style={styles.emptyTitle}>{t("tabs.soon")}</Text>
-        <Text style={styles.emptyBody}>{t("tabs.soonBody")}</Text>
-      </View>
+      {children ?? (
+        <View style={styles.empty}>
+          <Text style={styles.emptyTitle}>{t("tabs.soon")}</Text>
+          <Text style={styles.emptyBody}>{t("tabs.soonBody")}</Text>
+        </View>
+      )}
       {tab === "me" ? (
         <Button variant="destructive" label={t("me.signOut")} onPress={() => void signOut()} />
       ) : null}

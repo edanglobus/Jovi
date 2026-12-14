@@ -4,10 +4,11 @@ import { useQuery } from "@tanstack/react-query";
 import { api, valueOrThrow } from "../../auth";
 import { offerRows } from "../offer";
 
-export function useOfferList(enabled: boolean) {
+export const offersKey = ["techOffers"];
+
+export function useOfferList() {
   return useQuery({
-    queryKey: ["techOffers"],
-    enabled,
+    queryKey: offersKey,
     queryFn: async () => offerRows(valueOrThrow(await api.call(listNotifications, {})).items),
   });
 }

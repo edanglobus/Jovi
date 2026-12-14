@@ -10,6 +10,7 @@ language plpgsql stable security definer set search_path = '' as $$
 declare
   mine jobs.jobs;
   kind jsonb;
+  contact jsonb;
 begin
   if not platform.can(work_view.business, 'job.update_status') then
     raise exception 'only someone who works jobs reads a work view'
@@ -23,8 +24,13 @@ begin
   end if;
   select jsonb_build_object('name', t.name, 'icon', t.icon) into kind from jobs.job_types t
    where t.business_id = mine.business_id and t.id = mine.job_type_id;
+  contact := customers.contact_by_id(mine.business_id, mine.customer_id);
+  -- An erased customer (B59) or a lost job type: nothing to work from, not a broken answer.
+  if kind is null or contact is null then
+    return jsonb_build_object('outcome', 'not_found');
+  end if;
   return jsonb_build_object('outcome', 'found', 'job', jobs.job_answer(mine), 'job_type', kind,
-    'customer', customers.contact_by_id(mine.business_id, mine.customer_id));
+    'customer', contact);
 end
 $$;
 

@@ -1,8 +1,12 @@
 // What the offer screens show and do with answers (F2). The API decides; this only sorts.
 import {
   type ApiResult,
+  type BusinessActions,
   type DateFormat,
   formatDate,
+  type Job,
+  type JobContact,
+  type JobWork,
   type Notification,
   type OfferView,
 } from "@jovi/shared";
@@ -85,3 +89,35 @@ export function offerRows(notifications: readonly Notification[]): OfferRow[] {
   }
   return rows;
 }
+
+export interface AcceptStep {
+  outcome: AcceptOutcome;
+  /** What the job screen shows at once: the answer holds the job and who to call. */
+  work: JobWork | null;
+  /** "job": replace the offer screen with the job screen. */
+  open: "job" | null;
+}
+
+export function afterAccept(
+  result: ApiResult<{ job: Job; customer: JobContact }>,
+  jobType: OfferView["jobType"],
+): AcceptStep {
+  const outcome = acceptOutcome(result);
+  if (!result.ok) return { outcome, work: null, open: null };
+  return { outcome, work: { ...result.value, jobType }, open: "job" };
+}
+
+export interface DeclineStep {
+  outcome: DeclineOutcome;
+  /** Go back to Today and read the offer and the offers list again. */
+  goBack: boolean;
+}
+
+export function afterDecline(result: ApiResult<unknown>): DeclineStep {
+  const outcome = declineOutcome(result);
+  return { outcome, goBack: outcome.kind === "done" };
+}
+
+/** Only people who accept jobs get offers (Today shows them the list); the API checks again. */
+export const acceptsJobs = (businesses: BusinessActions): boolean =>
+  Object.values(businesses).some((actions) => actions.includes("job.accept"));

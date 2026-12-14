@@ -2,18 +2,16 @@
 import { Button, colors, space, textStyles } from "@jovi/ui";
 import { StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
-import { isOffline } from "../../auth";
+import type { ScreenState } from "../screen-state";
 
 export function StateView({
-  pending,
-  error,
+  state,
   onRetry,
 }: {
-  pending: boolean;
-  error: unknown;
+  state: Exclude<ScreenState, "ready" | "gone">;
   onRetry: () => void;
 }) {
-  if (pending) {
+  if (state === "loading") {
     return (
       <View style={styles.box}>
         <Text style={styles.muted}>{t("techJob.loading")}</Text>
@@ -23,7 +21,7 @@ export function StateView({
   return (
     <View style={styles.box}>
       <Text style={styles.muted}>
-        {isOffline(error) ? t("techJob.offline") : t("techJob.failed")}
+        {state === "offline" ? t("techJob.offline") : t("techJob.failed")}
       </Text>
       <Button variant="tinted" label={t("techJob.retry")} onPress={onRetry} />
     </View>

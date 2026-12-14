@@ -1,11 +1,13 @@
 // The tech's offer, Accept and Pass (F2). Rules live in ../offer.ts; this wires them to React.
-import { acceptOffer, declineOffer, getOffer, type JobWork, type OfferView } from "@jovi/shared";
+import { acceptOffer, declineOffer, getOffer, type OfferView } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
-import { api, valueOrThrow } from "../../auth";
-import { type AcceptOutcome, acceptOutcome, type DeclineOutcome, declineOutcome } from "../offer";
-import { jobRoute, workKey } from "./use-job-work";
+import { ApiFailure, api, valueOrThrow } from "../../auth";
+import { type AcceptOutcome, afterAccept, afterDecline, type DeclineOutcome } from "../offer";
+import { jobRoute } from "../routes";
+import { workKey } from "./use-job-work";
+import { offersKey } from "./use-offer-list";
 
 export const offerKey = (businessId: string, jobId: string) => ["offer", businessId, jobId];
 
@@ -20,30 +22,29 @@ export function useOffer(businessId: string, jobId: string) {
 
   const accept = useMutation({
     mutationFn: async (shown: OfferView) => {
-      const result = await api.call(acceptOffer, { params: { jobId }, body: { businessId } });
-      const outcome = acceptOutcome(result);
-      if (result.ok) {
-        // The answer already holds the job and who to call: the job screen shows it at once.
-        const work: JobWork = { ...result.value, jobType: shown.jobType };
-        queryClient.setQueryData(workKey(businessId, jobId), work);
-        router.replace(jobRoute(businessId, jobId));
-      }
-      setAnswer(outcome);
+      const step = afterAccept(
+        await api.call(acceptOffer, { params: { jobId }, body: { businessId } }),
+        shown.jobType,
+      );
+      setAnswer(step.outcome);
+      if (step.work) queryClient.setQueryData(workKey(businessId, jobId), step.work);
+      if (step.open === "job") router.replace(jobRoute(businessId, jobId));
     },
   });
 
   const pass = useMutation({
     mutationFn: async () => {
-      const outcome = declineOutcome(
+      const step = afterDecline(
         await api.call(declineOffer, { params: { jobId }, body: { businessId } }),
       );
-      setAnswer(outcome);
-      if (outcome.kind === "done") {
-        void queryClient.invalidateQueries({ queryKey: offerKey(businessId, jobId) });
-        router.back();
-      }
+      setAnswer(step.outcome);
+      if (!step.goBack) return;
+      void queryClient.invalidateQueries({ queryKey: offerKey(businessId, jobId) });
+      void queryClient.invalidateQueries({ queryKey: offersKey });
+      router.back();
     },
   });
 
-  return { offer, accept, pass, answer };
+  const errorCode = offer.error instanceof ApiFailure ? offer.error.code : null;
+  return { offer, errorCode, accept, pass, answer };
 }

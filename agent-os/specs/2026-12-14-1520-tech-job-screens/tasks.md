@@ -8,4 +8,4 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-14
 - [x] 3. Tests (red): `jobs.work_view` (pgTAP), repo and route, app offer and next-step logic
 - [x] 4. `jobs.work_view` migration, repo, use case, route (green)
 - [x] 5. App: `features/tech-job` logic, hooks, offer and job screens, Today offers list, i18n (green)
-- [ ] 6. Docs, `pnpm verify`, reviewers, retro, PR ready
+- [x] 6. Docs, `pnpm verify`, reviewers, retro, PR ready

@@ -2,7 +2,7 @@
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(11);
+select plan(14);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro; Ann, Dan and Eve (disabled) are
 -- its techs. Bob owns Bob Locks.
@@ -109,6 +109,26 @@ update jobs.jobs set status = 'canceled', cancel_reason = 'Customer left', close
 update jobs.jobs set status = 'accepted', tech_id = '00000000-0000-0000-0000-0000000030b0'
  where id = '00000000-0000-0000-0000-0000000030c9';
 
+-- c7 Ann finished (done). c8 is Ann's, accepted, then deleted. c10 is Ann's for a customer
+-- whose record was erased.
+insert into customers.customers (id, business_id, phone, name, last_address, job_count, deleted_at) values
+  ('00000000-0000-0000-0000-0000000030f9', '00000000-0000-0000-0000-00000000300a', '+15551119999', 'Gone', null, 1, now());
+insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by) values
+  ('00000000-0000-0000-0000-0000000030c7', '00000000-0000-0000-0000-00000000300a', '00000000-0000-0000-0000-0000000030f1',
+   '00000000-0000-0000-0000-0000000030e1', '7 Oak St', '00000000-0000-0000-0000-0000000030a0'),
+  ('00000000-0000-0000-0000-0000000030c8', '00000000-0000-0000-0000-00000000300a', '00000000-0000-0000-0000-0000000030f1',
+   '00000000-0000-0000-0000-0000000030e1', '8 Oak St', '00000000-0000-0000-0000-0000000030a0'),
+  ('00000000-0000-0000-0000-0000000030d0', '00000000-0000-0000-0000-00000000300a', '00000000-0000-0000-0000-0000000030f9',
+   '00000000-0000-0000-0000-0000000030e1', '10 Oak St', '00000000-0000-0000-0000-0000000030a0');
+update jobs.jobs set status = 'accepted', tech_id = '00000000-0000-0000-0000-0000000030a1'
+ where id in ('00000000-0000-0000-0000-0000000030c7', '00000000-0000-0000-0000-0000000030c8',
+              '00000000-0000-0000-0000-0000000030d0');
+update jobs.jobs set status = 'on_the_way' where id = '00000000-0000-0000-0000-0000000030c7';
+update jobs.jobs set status = 'arrived' where id = '00000000-0000-0000-0000-0000000030c7';
+update jobs.jobs set status = 'done', closed_at = now(), closed_by = '00000000-0000-0000-0000-0000000030a1'
+ where id = '00000000-0000-0000-0000-0000000030c7';
+update jobs.jobs set deleted_at = now() where id = '00000000-0000-0000-0000-0000000030c8';
+
 -- The tech's own active job
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000030a1');
@@ -154,6 +174,21 @@ select is(
   jobs.work_view('00000000-0000-0000-0000-00000000300a', '00000000-0000-0000-0000-0000000030c9'),
   '{"outcome": "not_found"}'::jsonb,
   'Given a job of another business asked under Ann''s business, when she reads it, then the answer is not found'
+);
+select is(
+  jobs.work_view('00000000-0000-0000-0000-00000000300a', '00000000-0000-0000-0000-0000000030c7'),
+  '{"outcome": "not_found"}'::jsonb,
+  'Given Ann''s job is done, when she reads it, then the answer is not found'
+);
+select is(
+  jobs.work_view('00000000-0000-0000-0000-00000000300a', '00000000-0000-0000-0000-0000000030c8'),
+  '{"outcome": "not_found"}'::jsonb,
+  'Given Ann''s job was deleted, when she reads it, then the answer is not found'
+);
+select is(
+  jobs.work_view('00000000-0000-0000-0000-00000000300a', '00000000-0000-0000-0000-0000000030d0'),
+  '{"outcome": "not_found"}'::jsonb,
+  'Given the customer''s record was erased, when Ann reads her job, then the answer is not found, not a broken answer'
 );
 select ok(
   pg_temp.fails_with($$select jobs.work_view('00000000-0000-0000-0000-00000000300b', '00000000-0000-0000-0000-0000000030c9')$$, '42501'),

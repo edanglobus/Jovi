@@ -2,20 +2,22 @@
 // address or phone before accepting (F2). Map, distance and countdown wait on B82, B62, B22.
 import { DEFAULT_LOCALE, type OfferView } from "@jovi/shared";
 import { Button, colors, radius, space, textStyles } from "@jovi/ui";
-import { Redirect, router } from "expo-router";
+import { Redirect } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { errorMessage, t } from "../../../i18n";
+import { Message } from "../components/Message";
 import { StateView } from "../components/StateView";
-import { jobRoute } from "../hooks/use-job-work";
 import { useOffer } from "../hooks/use-offer";
-import { offerCard } from "../offer";
+import { type OfferCard, offerCard } from "../offer";
+import { jobRoute } from "../routes";
+import { screenState } from "../screen-state";
 
 /** The tech's own zone: the business zone is not on the device yet (shape.md). */
 const zone = { locale: DEFAULT_LOCALE, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
 
 export function OfferScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
-  const { offer, accept, pass, answer } = useOffer(businessId, jobId);
+  const { offer, errorCode, accept, pass, answer } = useOffer(businessId, jobId);
 
   if (answer?.kind === "taken" || answer?.kind === "gone") {
     const taken = answer.kind === "taken";
@@ -26,12 +28,17 @@ export function OfferScreen({ businessId, jobId }: { businessId: string; jobId: 
       />
     );
   }
-  if (!offer.data) {
+  const state = screenState({
+    isPending: offer.isPending,
+    hasData: offer.data !== undefined,
+    errorCode,
+  });
+  if (state === "gone") return <Message title={t("techJob.gone")} />;
+  if (state !== "ready" || !offer.data) {
     return (
       <SafeAreaView style={styles.screen}>
         <StateView
-          pending={offer.isPending}
-          error={offer.error}
+          state={state === "ready" ? "loading" : state}
           onRetry={() => void offer.refetch()}
         />
       </SafeAreaView>
@@ -40,10 +47,40 @@ export function OfferScreen({ businessId, jobId }: { businessId: string; jobId: 
 
   const card = offerCard(offer.data, zone);
   if (card.kind === "accepted") return <Redirect href={jobRoute(businessId, jobId)} />;
-  if (card.kind === "gone") return <Message title={t("techJob.gone")} body={null} />;
+  if (card.kind === "gone") return <Message title={t("techJob.gone")} />;
 
   const shown: OfferView = offer.data;
-  const busy = accept.isPending || pass.isPending;
+  return (
+    <OpenOffer
+      card={card}
+      answer={answer}
+      busy={accept.isPending || pass.isPending}
+      accepting={accept.isPending}
+      passing={pass.isPending}
+      onAccept={() => accept.mutate(shown)}
+      onPass={() => pass.mutate()}
+    />
+  );
+}
+
+/** The open offer card: what the tech sees before accepting, and Pass or Accept job. */
+function OpenOffer({
+  card,
+  answer,
+  busy,
+  accepting,
+  passing,
+  onAccept,
+  onPass,
+}: {
+  card: Extract<OfferCard, { kind: "open" }>;
+  answer: ReturnType<typeof useOffer>["answer"];
+  busy: boolean;
+  accepting: boolean;
+  passing: boolean;
+  onAccept: () => void;
+  onPass: () => void;
+}) {
   const meta = [card.urgent ? t("techJob.urgent") : null, card.when ?? t("techJob.now")]
     .filter(Boolean)
     .join(" · ");
@@ -68,8 +105,8 @@ export function OfferScreen({ businessId, jobId }: { businessId: string; jobId: 
               variant="tinted"
               label={t("techJob.pass")}
               disabled={busy}
-              loading={pass.isPending}
-              onPress={() => pass.mutate()}
+              loading={passing}
+              onPress={onPass}
             />
           </View>
           <View style={styles.accept}>
@@ -77,28 +114,12 @@ export function OfferScreen({ businessId, jobId }: { businessId: string; jobId: 
               variant="accent"
               label={t("techJob.accept")}
               disabled={busy}
-              loading={accept.isPending}
-              onPress={() => accept.mutate(shown)}
+              loading={accepting}
+              onPress={onAccept}
             />
           </View>
         </View>
       </View>
-    </SafeAreaView>
-  );
-}
-
-function Message({ title, body }: { title: string; body: string | null }) {
-  return (
-    <SafeAreaView style={[styles.screen, styles.center]}>
-      <Text accessibilityRole="header" style={styles.messageTitle}>
-        {title}
-      </Text>
-      {body ? <Text style={styles.meta}>{body}</Text> : null}
-      <Button
-        variant="tinted"
-        label={t("techJob.backToToday")}
-        onPress={() => router.replace("/today")}
-      />
     </SafeAreaView>
   );
 }
@@ -110,7 +131,6 @@ const styles = StyleSheet.create({
     padding: space.lg,
     backgroundColor: colors.background,
   },
-  center: { justifyContent: "center", alignItems: "center", gap: space.md },
   card: {
     gap: space.sm,
     padding: space.xl,
@@ -128,5 +148,4 @@ const styles = StyleSheet.create({
   buttons: { flexDirection: "row", gap: space.md, marginTop: space.lg },
   pass: { flex: 1 },
   accept: { flex: 2 },
-  messageTitle: { ...textStyles.headline, color: colors.ink, textAlign: "center" },
 });

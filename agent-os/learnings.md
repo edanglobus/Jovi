@@ -175,3 +175,10 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
   a retry check treats the other one as its own (B66 review)
 - 2026-12-14 [security] Roles are per-business action lists, so a definer function that answers a
   whole job must check `job.view_all` too, not just the action it does (B66 security review)
+- 2026-12-14 [mobile] TanStack Query keeps the last good `data` when a refetch fails, so a 404
+  after a job stops being the tech's would leave its address and phone on screen. Tech job
+  screens check "gone" before data (`features/tech-job/screen-state.ts`) and the work view uses
+  `gcTime: 0` (B15 security review)
+- 2026-12-14 [mobile] The app has no component runner, so what a screen does after an answer
+  (cache write, navigation, read again) goes in plain `.ts` functions (`afterAccept`, `afterMove`)
+  that vitest can check; a hook only applies them (B15 spec review)
