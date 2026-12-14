@@ -209,6 +209,7 @@ describe("token check", () => {
     expect(await response.json()).toEqual({
       userId: USER,
       businesses: { [BUSINESS]: ["job.create", "team.manage"], [OTHER_BUSINESS]: ["job.accept"] },
+      businessesTruncated: false,
     });
   });
 
@@ -235,9 +236,18 @@ describe("token check", () => {
     expect(await badIds.json()).toEqual({
       userId: USER,
       businesses: { [BUSINESS]: ["job.create"], [OTHER_BUSINESS]: [] },
+      businessesTruncated: false,
     });
-    expect(await notAMap.json()).toEqual({ userId: USER, businesses: {} });
-    expect(await oldShape.json()).toEqual({ userId: USER, businesses: {} });
+    expect(await notAMap.json()).toEqual({
+      userId: USER,
+      businesses: {},
+      businessesTruncated: false,
+    });
+    expect(await oldShape.json()).toEqual({
+      userId: USER,
+      businesses: {},
+      businessesTruncated: false,
+    });
   });
 
   it("Given a server without a Supabase URL, when a /v1 request arrives with any token, then it gets 401 token_invalid", async () => {
