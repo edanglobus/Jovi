@@ -1,8 +1,15 @@
 // HTTP side of tech invites (spec 2026-12-13-2005-tech-invites).
 import { createInvite as createInviteRoute, joinInvite as joinInviteRoute } from "@jovi/shared";
 import type { Hono } from "hono";
-import { conflict, notFound } from "../../../../platform/errors";
-import { type AppEnv, assertCan, mountRoute } from "../../../../platform/http";
+import { conflict, notFound, rateLimited } from "../../../../platform/errors";
+import {
+  type AppEnv,
+  assertCan,
+  clientIp,
+  mountRoute,
+  UNKNOWN_IP,
+} from "../../../../platform/http";
+import { createRateLimiter } from "../../../../platform/rate-limit";
 import type { createInvite, joinInvite } from "../../application/invites";
 
 export interface InviteRouteDeps {
@@ -10,7 +17,15 @@ export interface InviteRouteDeps {
   joinInvite: ReturnType<typeof joinInvite>;
 }
 
+// Join limits (B52): every call counts. More per address because a shop's techs share one network.
+const JOIN_WINDOW_MS = 15 * 60 * 1000;
+const JOIN_TRIES_PER_USER = 10;
+const JOIN_TRIES_PER_IP = 30;
+
 export function mountInviteRoutes(app: Hono<AppEnv>, deps: InviteRouteDeps) {
+  const perUser = createRateLimiter({ limit: JOIN_TRIES_PER_USER, windowMs: JOIN_WINDOW_MS });
+  const perIp = createRateLimiter({ limit: JOIN_TRIES_PER_IP, windowMs: JOIN_WINDOW_MS });
+
   mountRoute(app, createInviteRoute, async ({ caller, body }) => {
     assertCan(caller, body.businessId, "team.manage");
     const result = await deps.createInvite(caller.userId, body);
@@ -19,7 +34,24 @@ export function mountInviteRoutes(app: Hono<AppEnv>, deps: InviteRouteDeps) {
   });
 
   // signed_in: the tech has no business yet. Neither error names the business.
-  mountRoute(app, joinInviteRoute, async ({ caller, body }) => {
+  mountRoute(app, joinInviteRoute, async ({ caller, body, c }) => {
+    // A refused address never spends the person's tries, and the other way round.
+    // No known address (no header, no socket): one shared key would lock everyone out, so only
+    // the person's own limit applies.
+    const ip = clientIp(c);
+    const byIp = ip !== UNKNOWN_IP;
+    const limit =
+      byIp && perIp.isFull(ip)
+        ? "join_per_ip"
+        : perUser.isFull(caller.userId)
+          ? "join_per_user"
+          : null;
+    if (limit) {
+      c.get("logger").warn("join refused: too many tries", { limit });
+      throw rateLimited();
+    }
+    if (byIp) perIp.hit(ip);
+    perUser.hit(caller.userId);
     const result = await deps.joinInvite(caller.userId, body.token);
     if (result.ok) return result.value;
     if (result.error === "invite_expired") {

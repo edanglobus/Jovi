@@ -205,6 +205,10 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
   it with `AppState` and `useIsFocused` (`features/board/hooks/use-app-active.ts`, B20)
 - 2026-12-14 [db] Day edges ("closed today") need the moment as an argument to test without a
   clock: `jobs.board_at(business, at)` is granted to no one and `jobs.board` passes `now()` (B20)
+- 2026-12-14 [api] A rate limit by IP must read the LAST `X-Forwarded-For` entry (Cloud Run's front
+  end appends the real peer); earlier entries are the caller's own and can be forged. `clientIp`
+  in `platform/http` does this. The limiter (`platform/rate-limit.ts`) is per instance, so N
+  instances allow up to N times the limit; B42 decides a shared store (B52)
 - 2026-12-14 [db] `lock_timeout` also covers advisory locks, so a second tap waiting on
   `create_business`'s lock past 3 s answers 503 `database_busy` (retry-safe). Timeouts are set
   with `set_config(..., true)` in `asCaller`'s first statement, so they end with the transaction
