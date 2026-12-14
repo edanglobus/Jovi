@@ -41,7 +41,7 @@ export const alertUnansweredOffers =
   };
 
 /** Runs `sweep` every `intervalMs`, never two at once. Answers the function that stops it. */
-export function startOfferAlerts(sweep: () => Promise<void>, intervalMs: number): () => void {
+export function startTimer(sweep: () => Promise<void>, intervalMs: number): () => void {
   let running = false;
   const timer = setInterval(() => {
     if (running) return;

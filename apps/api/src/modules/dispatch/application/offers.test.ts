@@ -95,6 +95,10 @@ describe("dispatch use cases", () => {
       error: { code: "invalid", problems: [{ path: "techId" }] },
     });
     expect(await assign({ outcome: "not_found" })).toMatchObject({ error: { code: "not_found" } });
+    expect(await assign({ outcome: "tech_busy", busyJobIds: [JOB] })).toEqual({
+      ok: false,
+      error: { code: "tech_busy", busyJobIds: [JOB] },
+    });
     expect(await assign({ outcome: "not_open" })).toMatchObject({
       error: { code: "job_not_open" },
     });
