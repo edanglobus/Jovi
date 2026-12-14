@@ -6,6 +6,7 @@ import {
   boardSections,
   boardState,
   elapsed,
+  elapsedText,
   isEmptyBoard,
   refreshEvery,
 } from "./board";
@@ -99,6 +100,11 @@ describe("elapsed", () => {
     expect(elapsed(since, at(65))).toEqual({ hours: 1, minutes: 5 });
   });
 
+  it('given minutes, when the card shows them, then it reads "4 min" under an hour and "1 h 5 min" after', () => {
+    expect(elapsedText(since, at(4))).toBe("4 min");
+    expect(elapsedText(since, at(65))).toBe("1 h 5 min");
+  });
+
   it("given a phone clock behind the server, when the time is shown, then it is never negative", () => {
     expect(elapsed(since, new Date(Date.parse(since) - 90_000))).toEqual({ hours: 0, minutes: 0 });
   });
@@ -106,14 +112,24 @@ describe("elapsed", () => {
 
 describe("refreshEvery", () => {
   it("given the board on screen with the app in front, when it refreshes, then it asks again within 5 seconds", () => {
-    const every = refreshEvery({ appActive: true, focused: true });
+    const every = refreshEvery({ appActive: true, focused: true, errorCode: null });
     expect(every).toBe(BOARD_REFRESH_MS);
     expect(BOARD_REFRESH_MS).toBeLessThan(5000);
   });
 
   it("given the app in the background or Today not on screen, when time passes, then the board stops asking", () => {
-    expect(refreshEvery({ appActive: false, focused: true })).toBe(false);
-    expect(refreshEvery({ appActive: true, focused: false })).toBe(false);
+    expect(refreshEvery({ appActive: false, focused: true, errorCode: null })).toBe(false);
+    expect(refreshEvery({ appActive: true, focused: false, errorCode: null })).toBe(false);
+  });
+
+  it("given access is gone (403 or 404), when time passes, then the board stops asking; a passing failure keeps asking", () => {
+    expect(refreshEvery({ appActive: true, focused: true, errorCode: "permission_denied" })).toBe(
+      false,
+    );
+    expect(refreshEvery({ appActive: true, focused: true, errorCode: "not_found" })).toBe(false);
+    expect(refreshEvery({ appActive: true, focused: true, errorCode: "service_unavailable" })).toBe(
+      BOARD_REFRESH_MS,
+    );
   });
 });
 

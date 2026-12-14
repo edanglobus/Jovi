@@ -3,7 +3,7 @@
 -- jobs.board_at takes the moment, so day edges test without a clock.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(24);
 
 -- Olive owns Key Pro (New York). Ann and Dan are its techs. Bob owns Bob Locks (Chicago).
 insert into auth.users (id, phone, phone_confirmed_at) values
@@ -48,14 +48,15 @@ insert into customers.customers (id, business_id, phone, name, last_address, job
 -- d1 new, made 10:00 NY; d2 offered to Ann and Dan; d3 Ann on the way; d4 scheduled 15:00 NY
 -- today; d5 scheduled tomorrow; d6 done 09:00 NY today, $180; d7 canceled 11:00 NY today;
 -- d8 done 23:30 NY yesterday, $90; d9 deleted (new); da scheduled 11:00 NY today, not taken
--- (its time has come). Bob Locks: db new.
+-- (its time has come); de done 10:30 NY today, $50; df done today, $999, then deleted.
+-- Bob Locks: db new.
 insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, created_at, scheduled_at)
   select ('00000000-0000-0000-0000-0000000040' || n)::uuid, '00000000-0000-0000-0000-00000000400a',
          '00000000-0000-0000-0000-0000000040f1', '00000000-0000-0000-0000-0000000040e1',
          '1 Main St', '00000000-0000-0000-0000-0000000040a0', '2026-12-14 15:00Z', s
     from (values ('d1', null::timestamptz), ('d2', null), ('d3', null), ('d4', '2026-12-14 20:00Z'),
                  ('d5', '2026-12-15 15:00Z'), ('d6', null), ('d7', null), ('d8', null), ('d9', null),
-                 ('da', '2026-12-14 16:00Z')) v(n, s);
+                 ('da', '2026-12-14 16:00Z'), ('de', null), ('df', null)) v(n, s);
 insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, created_at) values
   ('00000000-0000-0000-0000-0000000040db', '00000000-0000-0000-0000-00000000400b', '00000000-0000-0000-0000-0000000040f3',
    '00000000-0000-0000-0000-0000000040e3', '9 Elm St', '00000000-0000-0000-0000-0000000040b0', '2026-12-14 15:00Z');
@@ -81,7 +82,18 @@ update jobs.jobs set status = 'done', amount_cents = 9000, payment_method = 'car
        tech_percent = 40, tech_share_cents = 3600, business_share_cents = 5400,
        closed_at = '2026-12-14 04:30Z', closed_by = '00000000-0000-0000-0000-0000000040a1'
  where id = '00000000-0000-0000-0000-0000000040d8';
-update jobs.jobs set deleted_at = now() where id = '00000000-0000-0000-0000-0000000040d9';
+update jobs.jobs set status = 'accepted', tech_id = '00000000-0000-0000-0000-0000000040a3'
+ where id in ('00000000-0000-0000-0000-0000000040de', '00000000-0000-0000-0000-0000000040df');
+update jobs.jobs set status = 'on_the_way' where id in ('00000000-0000-0000-0000-0000000040de', '00000000-0000-0000-0000-0000000040df');
+update jobs.jobs set status = 'arrived' where id in ('00000000-0000-0000-0000-0000000040de', '00000000-0000-0000-0000-0000000040df');
+update jobs.jobs set status = 'done', amount_cents = case id when '00000000-0000-0000-0000-0000000040de' then 5000 else 99900 end,
+       payment_method = 'cash', paid_to = 'tech', tech_percent = 40,
+       tech_share_cents = case id when '00000000-0000-0000-0000-0000000040de' then 2000 else 39960 end,
+       business_share_cents = case id when '00000000-0000-0000-0000-0000000040de' then 3000 else 59940 end,
+       closed_at = '2026-12-14 15:30Z', closed_by = '00000000-0000-0000-0000-0000000040a3'
+ where id in ('00000000-0000-0000-0000-0000000040de', '00000000-0000-0000-0000-0000000040df');
+update jobs.jobs set deleted_at = now()
+ where id in ('00000000-0000-0000-0000-0000000040d9', '00000000-0000-0000-0000-0000000040df');
 grant usage on schema extensions to jovi_api;
 
 create function pg_temp.as_caller(person uuid) returns void language plpgsql as $$
@@ -116,10 +128,10 @@ select is((select board->>'day' from b), '2026-12-14', 'the day is the business 
 select is((select pg_temp.ids(board, 'open_now') from b), 'd1,d2,d3,da',
   'open now: not taken yet or taken and not closed, whose time has come');
 select is((select pg_temp.ids(board, 'today') from b), 'd4', 'later today, not closed, is under today');
-select is((select pg_temp.ids(board, 'closed') from b), 'd6,d7',
-  'closed today in the business zone, not 23:30 yesterday');
-select is((select (board->>'revenue_cents')::bigint from b), 18000::bigint,
-  'revenue is the sum of jobs done today');
+select is((select pg_temp.ids(board, 'closed') from b), 'd6,d7,de',
+  'closed today in the business zone, not 23:30 yesterday, not deleted');
+select is((select (board->>'revenue_cents')::bigint from b), 23000::bigint,
+  'revenue is the sum of jobs done today, deleted ones left out');
 select is((select r->>'offered_to' from b, jsonb_array_elements(board->'open_now') r where r->>'id' like '%d2'),
   '2', 'an offered job says how many techs hold its offer');
 select is((select r->>'tech_name' from b, jsonb_array_elements(board->'open_now') r where r->>'id' like '%d3'),
@@ -142,6 +154,9 @@ select is(pg_temp.ids(jobs.board_at('00000000-0000-0000-0000-00000000400a', '202
   'after midnight in the business zone nothing closed yesterday shows');
 select is(pg_temp.ids(jobs.board_at('00000000-0000-0000-0000-00000000400a', '2026-12-15 05:10Z'), 'today'), 'd5',
   'a job scheduled later on the new day is under today');
+-- 05:10 UTC on the 14th is 00:10 in New York: d8 closed 40 minutes ago, yesterday.
+select ok(pg_temp.ids(jobs.board_at('00000000-0000-0000-0000-00000000400a', '2026-12-14 05:10Z'), 'closed') not like '%d8%',
+  'just after midnight in the business zone, a close at 23:30 yesterday is gone though UTC says the same day');
 -- At 04:00 UTC on the 14th it is still the 13th in New York: d8 (23:30 NY on the 13th) is closed today.
 select is(pg_temp.ids(jobs.board_at('00000000-0000-0000-0000-00000000400a', '2026-12-14 04:45Z'), 'closed'), 'd8',
   'the day follows the business zone, not UTC');
@@ -156,6 +171,29 @@ select ok(pg_temp.fails_with($$select jobs.board('00000000-0000-0000-0000-000000
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000040b0');
 select ok(pg_temp.fails_with($$select jobs.board('00000000-0000-0000-0000-00000000400a')$$, '42501'),
   'the owner of another business is refused');
+
+
+-- Stale token: the live check refuses once the owner is disabled or loses job.view_all.
+reset role;
+update identity.memberships set active = false
+ where business_id = '00000000-0000-0000-0000-00000000400a' and user_id = '00000000-0000-0000-0000-0000000040a0';
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000040a0');
+select ok(pg_temp.fails_with($$select jobs.board('00000000-0000-0000-0000-00000000400a')$$, '42501'),
+  'a disabled owner is refused');
+reset role;
+update identity.memberships set active = true
+ where business_id = '00000000-0000-0000-0000-00000000400a' and user_id = '00000000-0000-0000-0000-0000000040a0';
+update identity.role_permissions set deleted_at = now()
+ where role_id = '00000000-0000-0000-0000-0000000040ad' and permission_key = 'job.view_all';
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000040a0');
+select ok(pg_temp.fails_with($$select jobs.board('00000000-0000-0000-0000-00000000400a')$$, '42501'),
+  'an owner whose role lost job.view_all is refused');
+
+-- A deleted person's name no longer shows.
+reset role;
+update identity.users set deleted_at = now() where id = '00000000-0000-0000-0000-0000000040a1';
+select is(identity.member_name('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040a1'), null,
+  'a deleted person has no name on the board');
 
 select * from finish();
 rollback;

@@ -6,6 +6,8 @@ import { ApiFailure, api, valueOrThrow } from "../../auth";
 import { boardState, refreshEvery } from "../board";
 import { useAppActive } from "./use-app-active";
 
+const codeOf = (error: unknown) => (error instanceof ApiFailure ? error.code : null);
+
 export const boardKey = (businessId: string) => ["board", businessId];
 
 export function useBoard(businessId: string) {
@@ -14,11 +16,14 @@ export function useBoard(businessId: string) {
   const board = useQuery({
     queryKey: boardKey(businessId),
     queryFn: async () => valueOrThrow(await api.call(getBoard, { query: { businessId } })),
-    refetchInterval: refreshEvery({ appActive, focused }),
+    refetchInterval: (query) =>
+      refreshEvery({ appActive, focused, errorCode: codeOf(query.state.error) }),
     // Back in front or back on Today: read at once, don't wait for the next tick.
     staleTime: 0,
+    // Tech names leave memory once the board is off screen.
+    gcTime: 0,
   });
-  const errorCode = board.error instanceof ApiFailure ? board.error.code : null;
+  const errorCode = codeOf(board.error);
   const state = boardState({
     isPending: board.isPending,
     hasData: board.data !== undefined,

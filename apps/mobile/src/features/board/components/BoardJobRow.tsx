@@ -3,14 +3,11 @@ import { type BoardJob, type Cents, DEFAULT_LOCALE, formatDate, formatMoney } fr
 import { colors, radius, space, textStyles } from "@jovi/ui";
 import { StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
-import { elapsed } from "../board";
+import { elapsedText } from "../board";
 
 export type RowKind = "needsYou" | "inProgress" | "later" | "closed";
 
-const since = (job: BoardJob, now: Date): string => {
-  const { hours, minutes } = elapsed(job.since, now);
-  return hours === 0 ? t("board.minutes", { minutes }) : t("board.hours", { hours, minutes });
-};
+const since = (job: BoardJob, now: Date): string => elapsedText(job.since, now);
 
 function detail(job: BoardJob, kind: RowKind, timeZone: string): string {
   switch (kind) {

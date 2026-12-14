@@ -8,11 +8,12 @@ language sql stable set search_path = '' as $$
   select b.time_zone from identity.businesses b where b.id = business_time_zone.business
 $$;
 
--- A person's name as the business sees it: only someone who is or was a member of it.
+-- A person's name as the business sees it: only someone who is or was a member of it, and not
+-- deleted (a deleted person's name goes with them).
 create function identity.member_name(business uuid, person uuid) returns text
 language sql stable set search_path = '' as $$
   select u.name from identity.users u
-   where u.id = member_name.person
+   where u.id = member_name.person and u.deleted_at is null
      and exists (select 1 from identity.memberships m
                   where m.business_id = member_name.business and m.user_id = member_name.person)
 $$;

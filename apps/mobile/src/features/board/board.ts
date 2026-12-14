@@ -2,6 +2,7 @@
 // them for the design, counts minutes and decides when to ask again.
 // Spec: agent-os/specs/2026-12-14-1720-owner-board
 import type { Board, BoardJob, BusinessActions } from "@jovi/shared";
+import { t } from "../../i18n";
 
 /** Businesses whose board shows: where the person sees every job, sorted so boards keep their place. */
 export const boardBusinesses = (businesses: BusinessActions): string[] =>
@@ -31,12 +32,25 @@ export function elapsed(since: string, now: Date): { hours: number; minutes: num
   return { hours: Math.floor(total / 60), minutes: total % 60 };
 }
 
+/** "4 min" under an hour, "1 h 5 min" after. */
+export function elapsedText(since: string, now: Date): string {
+  const { hours, minutes } = elapsed(since, now);
+  return hours === 0 ? t("board.minutes", { minutes }) : t("board.hours", { hours, minutes });
+}
+
 /** How often the board asks again while it shows: under 5 s (backlog B20, "live"). */
 export const BOARD_REFRESH_MS = 4000;
 
-/** Ask again only while Today is on screen and the app is in front. */
-export const refreshEvery = (view: { appActive: boolean; focused: boolean }): number | false =>
-  view.appActive && view.focused ? BOARD_REFRESH_MS : false;
+const lostAccess = (errorCode: string | null) =>
+  errorCode === "not_found" || errorCode === "permission_denied";
+
+/** Ask again only while Today is on screen, the app is in front and access is not gone. */
+export const refreshEvery = (view: {
+  appActive: boolean;
+  focused: boolean;
+  errorCode: string | null;
+}): number | false =>
+  view.appActive && view.focused && !lostAccess(view.errorCode) ? BOARD_REFRESH_MS : false;
 
 export type BoardState = "loading" | "offline" | "failed" | "ready";
 
@@ -49,7 +63,7 @@ export function boardState(query: {
   hasData: boolean;
   errorCode: string | null;
 }): BoardState {
-  if (query.errorCode === "not_found" || query.errorCode === "permission_denied") return "failed";
+  if (lostAccess(query.errorCode)) return "failed";
   if (query.hasData) return "ready";
   if (query.isPending) return "loading";
   return query.errorCode === "service_unavailable" ? "offline" : "failed";

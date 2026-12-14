@@ -11,9 +11,9 @@ Offline).
 
 ## Routes
 
-| Method | Path        | Access         | Errors                                                    |
-| ------ | ----------- | -------------- | --------------------------------------------------------- |
-| GET    | `/v1/board` | `job.view_all` | 400 `validation_failed`, 403 `forbidden`, 404 `not_found` |
+| Method | Path        | Access         | Errors                                                            |
+| ------ | ----------- | -------------- | ----------------------------------------------------------------- |
+| GET    | `/v1/board` | `job.view_all` | 400 `validation_failed`, 403 `permission_denied`, 404 `not_found` |
 
 - Query: `businessId`. Answer 200:
   `{ timeZone, day, openNow: BoardJob[], today: BoardJob[], closed: BoardJob[], revenueCents }`.
@@ -22,7 +22,7 @@ Offline).
   `since` is when the job was made (not taken), last moved (taken) or closed (closed)
 - Read through `jobs.board(business)`, a definer function granted to `jovi_api`. It refuses
   (42501) a caller without `job.view_all`, checked live. Day bounds come from the business's
-  `time_zone` (`identity.business_day`), so "today" and "closed today" never use the server's day
+  `time_zone` (`identity.business_time_zone`, bounds worked out in `jobs.board_at`), so "today" and "closed today" never use the server's day
 - Names come through identity's door `identity.member_name(business, person)` and offer counts
   through dispatch's `dispatch.open_offer_tech_ids` (a module reads only its own tables)
 
@@ -42,6 +42,9 @@ Offline).
   sorted by id; a business name header waits on names (`GET /v1/me`, B80). A person who also
   accepts jobs somewhere keeps their offers list below
 - **Minutes** are counted on the phone from `since`, refreshed with each read: "4 min", "1 h 5 min"
+- **Lost access** (403, 404): the held board goes, asking stops, and the board leaves memory
+  once off screen (`gcTime: 0`)
+- **Job type icons** are not drawn yet: the app has no icon set (same as New job tiles)
 - **Cards are read-only for now**: Choose a tech and Resend need the member list route (B79);
   tapping a card opens nothing until an owner job screen exists
 - **Empty**: "No jobs in this view" with Create a job (opens New job)
