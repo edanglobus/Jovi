@@ -152,7 +152,10 @@ select throws_ok(
   'Given a customer of another business, when a job is saved with it, then the database rejects it'
 );
 
--- Only B14/B16 move a job; here the database owner closes the two open ones.
+-- Only B14/B16 move a job; here the database owner closes the open ones, in legal order.
+update jobs.jobs set status = 'accepted' where id = '00000000-0000-0000-0000-0000000010c1';
+update jobs.jobs set status = 'on_the_way' where id = '00000000-0000-0000-0000-0000000010c1';
+update jobs.jobs set status = 'arrived' where id = '00000000-0000-0000-0000-0000000010c1';
 update jobs.jobs set status = 'done' where id = '00000000-0000-0000-0000-0000000010c1';
 update jobs.jobs set status = 'canceled' where id in ('00000000-0000-0000-0000-0000000010c4', '00000000-0000-0000-0000-0000000010c7');
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000010a0');

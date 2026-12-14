@@ -316,7 +316,8 @@ select is(
         'identity.create_invite(uuid,text,text,smallint,bytea)', 'identity.disable_member(uuid,uuid)',
         'identity.join_invite(bytea)',
         'jobs.create_job(uuid,uuid,text,text,text,uuid,timestamp with time zone,boolean,integer,text,text,jsonb,boolean)',
-        'jobs.job_type_for_job(uuid,uuid)', 'jobs.load_trade_pack(uuid,text,jsonb)'],
+        'jobs.job_type_for_job(uuid,uuid)', 'jobs.load_trade_pack(uuid,text,jsonb)',
+        'jobs.move_status(uuid,uuid,text,double precision,double precision,double precision)'],
   'Given every security definer function, when its grants are checked, then the API role runs only the listed ones'
 );
 

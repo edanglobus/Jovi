@@ -55,6 +55,10 @@ insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, notes
 insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by) values
   ('00000000-0000-0000-0000-0000000020c9', '00000000-0000-0000-0000-00000000200b', '00000000-0000-0000-0000-0000000020f3',
    '00000000-0000-0000-0000-0000000020e3', '9 Elm St', '00000000-0000-0000-0000-0000000020b0');
+-- c6 walks the legal order to done (B14 rejects a jump).
+update jobs.jobs set status = 'accepted', tech_id = '00000000-0000-0000-0000-0000000020a1' where id = '00000000-0000-0000-0000-0000000020c6';
+update jobs.jobs set status = 'on_the_way' where id = '00000000-0000-0000-0000-0000000020c6';
+update jobs.jobs set status = 'arrived' where id = '00000000-0000-0000-0000-0000000020c6';
 update jobs.jobs set status = 'done' where id = '00000000-0000-0000-0000-0000000020c6';
 
 grant usage on schema extensions to jovi_api;
