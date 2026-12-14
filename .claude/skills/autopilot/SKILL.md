@@ -1,21 +1,22 @@
 ---
 
 name: autopilot
-description: Use when a scheduled run starts or someone says "autopilot". Runs one lane (core or web) for up to 4 hours - tends its open PRs, then builds backlog items one after another through subagents, on pre-develop.
+description: Use when a scheduled run starts or someone says "autopilot". Runs one lane (api, mobile or web) for up to 4.5 hours - tends its open PRs, then builds backlog items one after another through subagents, on pre-develop.
 ---
 
 # Autopilot run
 
-One run = one **lane** for up to 4 hours. It keeps branches in sync, tends open PRs, then builds
-backlog items up to 3 at a time until nothing is pickable, the 24-open-item-PR cap is reached,
-the run is 4 hours old, or quota runs out. The run itself only plans, claims, merges and reports:
+One run = one **lane** for up to 4.5 hours. It keeps branches in sync, tends open PRs, then builds
+backlog items up to 5 at a time until nothing is pickable, the 40-open-item-PR cap is reached,
+the run is 4.5 hours old, or quota runs out. The run itself only plans, claims, merges and reports:
 each item's spec, code and fixes run in subagents, so the run's context stays small and it can
 keep going. Edan is not watching. Flow, merge rules and pace: `agent-os/decisions/0008-autopilot-pre-develop.md`.
 
 ## 0. Lane and lane lock
 
-The scheduled task names the lane: `core` (backend, mobile, shared) or `web` (`apps/web`).
-No lane named: `core`. Two lanes run side by side; **one run per lane at a time** (project rule:
+The scheduled task names the lane: `api` (API, DB, shared), `mobile` (`apps/mobile`,
+`packages/ui`) or `web` (`apps/web`). `core` (old name) means `api` and `mobile` together. Lanes
+run side by side; **one run per lane at a time** (project rule:
 never two runs on one branch).
 
 1. Run id: `openssl rand -hex 4`, once
@@ -68,8 +69,8 @@ All runs commit as the same account, so ownership is a label, not a guess:
   Remove the label when you are done with it
   (`gh api -X DELETE repos/edanglobus/jovi/issues/<n>/labels/autopilot-running`), and always
   before your run ends, even after a failure
-- **Stale claim**: the claiming run's lane heartbeat is older than 90 minutes, or the label is
-  older than 5 hours (label event time in `issues/<n>/events`). You may remove it and take the PR
+- **Stale claim**: the claiming run's lane heartbeat is older than 90 minutes, or no heartbeat
+  names its run id and the label is older than 6 hours (label event time in `issues/<n>/events`). You may remove it and take the PR
 - **Claim an item**: right before opening its draft PR, list open PRs and `edan-working` issues;
   skip the item if one names its ID. Open the draft PR with `autopilot` and `autopilot-running`, then list again: if an open
   PR with a lower number names the same ID, close yours and pick another item
@@ -81,7 +82,7 @@ All runs commit as the same account, so ownership is a label, not a guess:
 - The sync PR, the promotion PR and the lane issue follow the same label rule
 - Every PR autopilot opens carries `autopilot`: without it, the next run takes it for Edan's
 
-## 2. Keep branches in sync (lane `core` only)
+## 2. Keep branches in sync (lane `api` or `core` only)
 
 - `develop` has file changes `pre-develop` lacks (`git diff --quiet origin/pre-develop...origin/develop`
   fails): merge `origin/develop` into a `chore/sync-develop-<date>` branch cut from `pre-develop`,
@@ -115,14 +116,15 @@ Claim each before you touch it. Do this before every new item, not only at the s
    row and the PR's `## Learnings` for the bookkeeping PR (step 4.8).
    Sync PRs from step 2 are the exception: `merge_method=merge`
 
-## 4. Build items, up to 3 at a time
+## 4. Build items, up to 5 at a time
 
-Loop until a stop rule hits. Stop rules: 24 or more item PRs open; nothing pickable; the run is 4
-hours old (claims stay under the 5-hour stale limit); or the run's context or quota is nearly
+Loop until a stop rule hits. Stop rules: 40 or more item PRs open; nothing pickable; the run is 4.5
+hours old (a dead run frees its claims through the 90-minute heartbeat rule); or the run's context or quota is nearly
 used. An item you can't finish properly stays a draft PR with a note on what remains.
 
-1. **Pick.** Lane `core`: rows of the first table. Lane `web`: rows with Feature `Web`; none
-   pickable, then first-table rows that only touch `apps/mobile` or `packages/ui`. Take the first
+1. **Pick.** Lane `api`: first-table rows with no phone screen. Lane `mobile`: first-table rows
+   whose main work is a phone screen (they may add the API they need). Lane `web`: rows with
+   Feature `Web`. A lane with nothing pickable may take a row of another lane that passes 4.2. Take the first
    `ready` row whose `Needs` are all `done`, with no open PR naming its ID, not on Edan's list
 2. **Touches.** Before claiming, write the item's planned `Touches:` list: module, feature and
    screen folders (`apps/api/src/modules/jobs`, `apps/mobile/src/features/board`, `apps/web/...`)
@@ -155,7 +157,7 @@ used. An item you can't finish properly stays a draft PR with a note on what rem
    cut the branch again from the new `pre-develop`, don't hand-merge
 9. PATCH the heartbeat, then go to step 3 and loop
 
-**Parallel items** (Edan, 2026-12-14: use most of each 5-hour window). A lane keeps up to **3
+**Parallel items** (Edan, 2026-12-14: use most of each 5-hour window). A lane keeps up to **5
 items in flight** at once, each at its own step of 4.3 to 4.7. Each item gets its own full clone,
 `git clone https://github.com/edanglobus/jovi /tmp/jovi-<run id>-<item id>` plus `pnpm install`
 (never `git worktree`), and every subagent call for it names that folder. Items in flight never
@@ -180,7 +182,7 @@ it; set the row `blocked`, "Design missing (Edan)" (bookkeeping PR), and move on
 - Change repo settings, secrets, infra apply, hosted databases, or sign up for paid services
 - Skip, disable or weaken a test, hook, lint rule or boundary to get green
 - Build behavior the specs do not ask for, or reorder or edit other backlog rows
-- Start an item after the run is 4 hours old, run two runs in one lane, or touch a PR another
+- Start an item after the run is 4.5 hours old, run two runs in one lane, or touch a PR another
   run has labeled
 - Use a git worktree (pushing from one corrupts the repo) or run two subagents on one checkout
 - Touch Edan's work: a PR without `autopilot`, or anything labeled `edan-working`
