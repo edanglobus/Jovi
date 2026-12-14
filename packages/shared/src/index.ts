@@ -52,6 +52,15 @@ export {
   textDirection,
 } from "./constants/locales";
 export {
+  analyticsRoutes,
+  getMonthInsights,
+  type MonthInsights,
+  type MonthNumbers,
+  monthNumbersSchema,
+  monthSchema,
+  monthScopes,
+} from "./contract/analytics";
+export {
   type ApiClient,
   type ApiClientOptions,
   type ApiRequest,
