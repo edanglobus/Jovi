@@ -66,8 +66,8 @@ select results_eq(
 select set_eq(
   $$select rp.permission_key from identity.role_permissions rp join identity.roles r on r.id = rp.role_id
      where r.business_id = '00000000-0000-0000-0000-00000000070a' and r.key = 'technician'$$,
-  array['job.accept', 'job.update_status', 'job.close'],
-  'Given a new business, when it is created, then it has a technician role with only job.accept, job.update_status and job.close'
+  array['job.accept', 'job.update_status', 'job.close', 'balance.view_own'],
+  'Given a new business, when it is created, then it has a technician role with only job.accept, job.update_status, job.close and balance.view_own'
 );
 
 select is(

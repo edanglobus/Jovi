@@ -1,0 +1,38 @@
+// Spec: agent-os/specs/2026-12-14-0600-ledger-balance
+import { describe, expect, it } from "vitest";
+import { apiRoutes, listBalances, listLedgerEntries, permissionKeySchema } from "../index";
+
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+const TECH = "0193b6a0-7c00-7000-8000-0000000000a1";
+
+describe("ledger contract", () => {
+  it("given the new action, when it is parsed, then balance.view_own is a known permission key", () => {
+    expect(permissionKeySchema.safeParse("balance.view_own").success).toBe(true);
+  });
+
+  it("given a business, when the balances query is parsed, then it passes; without one it fails", () => {
+    expect(listBalances.query.parse({ businessId: BUSINESS })).toEqual({ businessId: BUSINESS });
+    expect(listBalances.query.safeParse({}).success).toBe(false);
+  });
+
+  it("given a business and a tech, when the entries query is parsed, then the page defaults are set", () => {
+    expect(listLedgerEntries.query.parse({ businessId: BUSINESS, techId: TECH })).toEqual({
+      businessId: BUSINESS,
+      techId: TECH,
+      limit: 25,
+    });
+    expect(listLedgerEntries.query.safeParse({ businessId: BUSINESS }).success).toBe(false);
+    expect(
+      listLedgerEntries.query.safeParse({ businessId: BUSINESS, techId: TECH, limit: "101" })
+        .success,
+    ).toBe(false);
+  });
+
+  it("given the route list, when it is read, then both reads are GETs for balance.view_own", () => {
+    const served = apiRoutes.filter((route) => route.tag === "ledger");
+    expect(served.map((route) => [route.method, route.path, route.access])).toEqual([
+      ["get", "/v1/balances", "balance.view_own"],
+      ["get", "/v1/ledger-entries", "balance.view_own"],
+    ]);
+  });
+});

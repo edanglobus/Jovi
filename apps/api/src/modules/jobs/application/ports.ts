@@ -107,3 +107,46 @@ export interface JobCloseRepo {
     decide: (view: CloseView) => CloseWrite,
   ): Promise<CloseOutcome>;
 }
+
+/** What a correction splits again, read with the job locked: the saved percent, payer, parts. */
+export interface CorrectView {
+  techPercent: number;
+  paidTo: MoneyParty;
+  parts: { costCents: number; paidBy: MoneyParty }[];
+}
+
+export interface CorrectMoney {
+  amountCents: Cents;
+  techShareCents: Cents;
+  businessShareCents: Cents;
+  balanceChangeCents: Cents;
+}
+
+export interface CorrectRequest {
+  businessId: string;
+  jobId: string;
+  key: string;
+  requestHash: string;
+}
+
+export interface CorrectAnswer {
+  job: Job;
+  close: JobClose;
+  correctionCents: number;
+}
+
+export type CorrectOutcome =
+  | { outcome: "corrected" | "repeat"; answer: CorrectAnswer }
+  | { outcome: "not_found" | "illegal" | "reused" };
+
+export interface JobCorrectRepo {
+  /**
+   * In one transaction: claims the key, locks the done job and reads it, asks `decide` for the
+   * new split, then saves it and writes a correction entry for the difference.
+   */
+  correct(
+    userId: string,
+    request: CorrectRequest,
+    decide: (view: CorrectView) => CorrectMoney,
+  ): Promise<CorrectOutcome>;
+}

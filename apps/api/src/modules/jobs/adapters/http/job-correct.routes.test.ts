@@ -1,0 +1,203 @@
+// Spec: agent-os/specs/2026-12-14-0600-ledger-balance
+import type { ApiError } from "@jovi/shared";
+import { describe, expect, it } from "vitest";
+import { createApp } from "../../../../app";
+import { createFakeDb } from "../../../../platform/db";
+import type { Caller } from "../../../../platform/http";
+import { createLogger } from "../../../../platform/logger";
+import { createFakeErrorReporter } from "../../../../platform/monitoring";
+
+const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
+const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
+const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
+const ARRIVED_JOB = "0193b6a0-7c00-7000-8000-0000000000c2";
+const KEY = "0193b6a0-7c00-7000-8000-0000000000f9";
+
+const callers: Record<string, Caller> = {
+  olive: { userId: OLIVE, businesses: { [BUSINESS]: ["job.change_amount_after_close"] } },
+  ann: { userId: ANN, businesses: { [BUSINESS]: ["job.close", "balance.view_own"] } },
+};
+
+const savedJob = {
+  id: JOB,
+  business_id: BUSINESS,
+  customer_id: "0193b6a0-7c00-7000-8000-0000000000f1",
+  job_type_id: "0193b6a0-7c00-7000-8000-0000000000e1",
+  status: "done",
+  tech_id: ANN,
+  address: "1 Main St",
+  scheduled_at: null,
+  urgent: false,
+  quoted_price_cents: null,
+  lead_source: null,
+  notes: null,
+  custom_fields: {},
+  created_at: "2026-12-14T03:00:00+00:00",
+  stuck: false,
+};
+
+/** A $100 card job of Ann's at 30%: its move so far is +3000. */
+const MOVE_SO_FAR = 3000;
+
+function correctedAnswer(params: readonly unknown[]) {
+  const money = JSON.parse(String(params[2]));
+  return {
+    outcome: "corrected",
+    job: savedJob,
+    close: {
+      result: "done",
+      closed_at: "2026-12-14T04:00:00+00:00",
+      closed_by: ANN,
+      cancel_reason: null,
+      money: {
+        amount_cents: money.amount_cents,
+        parts: [],
+        parts_cents: 0,
+        payment_method: "card",
+        paid_to: "business",
+        tech_percent: 30,
+        tech_share_cents: money.tech_share_cents,
+        business_share_cents: money.business_share_cents,
+        balance_change_cents: money.balance_change_cents,
+      },
+    },
+    correction_cents: money.balance_change_cents - MOVE_SO_FAR,
+  };
+}
+
+/** Keys like platform.idempotency_keys: a claim, then its saved answer. */
+function fakeKeys() {
+  const keys = new Map<string, { hash: string; answer?: unknown }>();
+  let pending: { key: string; hash: string } | undefined;
+  return {
+    claim(params: readonly unknown[]) {
+      const [, key, hash] = params.map(String);
+      const saved = keys.get(String(key));
+      if (!saved) {
+        pending = { key: String(key), hash: String(hash) };
+        return { outcome: "new" };
+      }
+      if (saved.hash !== hash) return { outcome: "reused" };
+      return { outcome: "repeat", answer: saved.answer };
+    },
+    save(params: readonly unknown[]) {
+      if (pending) keys.set(pending.key, { ...pending, answer: JSON.parse(String(params[2])) });
+    },
+  };
+}
+
+function setup() {
+  const keys = fakeKeys();
+  let corrections = 0;
+  const db = createFakeDb((text, params) => {
+    if (text.includes("claim_idempotency_key")) return [{ claim: keys.claim(params) }];
+    if (text.includes("save_idempotency_answer")) keys.save(params);
+    if (text.includes("correct_view")) {
+      if (params[1] === ARRIVED_JOB) return [{ answer: { outcome: "illegal" } }];
+      return [{ answer: { outcome: "ready", tech_percent: 30, paid_to: "business", parts: [] } }];
+    }
+    if (text.includes("correct_amount")) {
+      corrections += 1;
+      return [{ answer: correctedAnswer(params) }];
+    }
+    return [{}];
+  });
+  const app = createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken: async (token) => {
+      const found = callers[token];
+      if (!found) throw new Error("unknown test token");
+      return found;
+    },
+    db,
+  });
+  const post = (job: string, body: unknown, { token = "olive", key = KEY as string | null } = {}) =>
+    app.request(`/v1/jobs/${job}/correct-amount`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${token}`,
+        ...(key ? { "idempotency-key": key } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+  return { post, db, corrections: () => corrections };
+}
+
+const errorOf = async (response: Response) => ((await response.json()) as ApiError).error;
+const body = (amountCents = 20000, businessId = BUSINESS) => ({ businessId, amountCents });
+
+describe("POST /v1/jobs/{jobId}/correct-amount", () => {
+  it("given the owner and a done job, when they post a new amount, then they get 200 with the new amount, shares, close move and the correction cents", async () => {
+    const { post } = setup();
+    const response = await post(JOB, body());
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      job: { id: JOB, status: "done" },
+      close: {
+        money: {
+          amountCents: 20000,
+          techShareCents: 6000,
+          businessShareCents: 14000,
+          balanceChangeCents: 6000,
+        },
+      },
+      correctionCents: 3000,
+    });
+  });
+
+  it("given no Idempotency-Key, when a correction is posted, then the answer is 400 idempotency_key_required", async () => {
+    const { post } = setup();
+    const response = await post(JOB, body(), { key: null });
+
+    expect(response.status).toBe(400);
+    expect((await errorOf(response)).code).toBe("idempotency_key_required");
+  });
+
+  it("given the same key and body again, when posted, then the first answer comes back and one correction is saved; another body is 409 idempotency_key_reused", async () => {
+    const { post, corrections } = setup();
+    const first = await post(JOB, body());
+    const again = await post(JOB, body());
+    const other = await post(JOB, body(30000));
+
+    expect(again.status).toBe(200);
+    expect(await again.json()).toEqual(await first.json());
+    expect(corrections()).toBe(1);
+    expect(other.status).toBe(409);
+    expect((await errorOf(other)).code).toBe("idempotency_key_reused");
+  });
+
+  it("given a job that is not done, when a correction is posted, then the answer is 409 illegal_status_change", async () => {
+    const { post } = setup();
+    const response = await post(ARRIVED_JOB, body());
+
+    expect(response.status).toBe(409);
+    expect((await errorOf(response)).code).toBe("illegal_status_change");
+  });
+
+  it.each([10.5, -1, 10_000_001])(
+    "given the amount %s, when posted, then the answer is 400 at amountCents",
+    async (amountCents) => {
+      const { post, corrections } = setup();
+      const response = await post(JOB, body(amountCents));
+
+      expect(response.status).toBe(400);
+      expect((await errorOf(response)).details?.map((d) => d.path)).toContain("amountCents");
+      expect(corrections()).toBe(0);
+    },
+  );
+
+  it("given a tech, when they post a correction, then the answer is 403; another business's job is 404", async () => {
+    const { post, db } = setup();
+    const tech = await post(JOB, body(), { token: "ann" });
+    const outside = await post(JOB, body(20000, OTHER_BUSINESS));
+
+    expect(tech.status).toBe(403);
+    expect(outside.status).toBe(404);
+    expect(db.calls).toHaveLength(0);
+  });
+});

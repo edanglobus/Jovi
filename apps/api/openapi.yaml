@@ -33,7 +33,7 @@ paths:
           description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
           content:
             application/json:
-              schema: &a1
+              schema:
                 $ref: "#/components/schemas/ApiError"
   /v1/businesses:
     post:
@@ -194,7 +194,8 @@ paths:
             validation_failed: The database does not know the time zone name
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "401":
           description: |-
             not_signed_in: No Bearer token
@@ -202,7 +203,8 @@ paths:
             token_invalid: The token is expired, foreign or badly signed. Sign in again
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "409":
           description: |-
             business_id_taken: Another person's business has this id
@@ -210,17 +212,20 @@ paths:
             phone_not_verified: The caller has no verified login phone
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "500":
           description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "503":
           description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/invites:
     post:
       operationId: createInvite
@@ -309,7 +314,8 @@ paths:
           description: "validation_failed: A field is missing or wrong; details names each one"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "401":
           description: |-
             not_signed_in: No Bearer token
@@ -317,7 +323,8 @@ paths:
             token_invalid: The token is expired, foreign or badly signed. Sign in again
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "403":
           description: |-
             no_business: The caller belongs to no business
@@ -325,27 +332,32 @@ paths:
             permission_denied: The caller lacks team.manage
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "404":
           description: "not_found: The caller is not in the business"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "409":
           description: "already_member: The phone is already an active member"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "500":
           description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "503":
           description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/invites/join:
     post:
       operationId: joinInvite
@@ -406,7 +418,8 @@ paths:
           description: "validation_failed: A field is missing or wrong; details names each one"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "401":
           description: |-
             not_signed_in: No Bearer token
@@ -414,27 +427,32 @@ paths:
             token_invalid: The token is expired, foreign or badly signed. Sign in again
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "404":
           description: "invite_not_found: No invite has this token, or it is for another phone"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "409":
           description: "invite_expired: The invite is older than 7 days or replaced"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "500":
           description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "503":
           description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/members/disable:
     post:
       operationId: disableMember
@@ -497,7 +515,8 @@ paths:
           description: "validation_failed: A field is missing or wrong; details names each one"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "401":
           description: |-
             not_signed_in: No Bearer token
@@ -505,7 +524,8 @@ paths:
             token_invalid: The token is expired, foreign or badly signed. Sign in again
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "403":
           description: |-
             no_business: The caller belongs to no business
@@ -513,27 +533,32 @@ paths:
             permission_denied: The caller lacks team.manage
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "404":
           description: "not_found: The caller or the person is not in the business"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "409":
           description: "not_a_technician: The person is not a technician there"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "500":
           description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "503":
           description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/customers/lookup:
     post:
       operationId: lookupCustomer
@@ -612,7 +637,8 @@ paths:
           description: "validation_failed: A field is missing or wrong; details names each one"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "401":
           description: |-
             not_signed_in: No Bearer token
@@ -620,7 +646,8 @@ paths:
             token_invalid: The token is expired, foreign or badly signed. Sign in again
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "403":
           description: |-
             no_business: The caller belongs to no business
@@ -628,22 +655,26 @@ paths:
             permission_denied: The caller lacks customer.view
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "404":
           description: "not_found: The caller is not in the business"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "500":
           description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "503":
           description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/jobs:
     post:
       operationId: createJob
@@ -892,7 +923,8 @@ paths:
             customFields.<key>), or the job type is not in the business (path jobTypeId)
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "401":
           description: |-
             not_signed_in: No Bearer token
@@ -900,7 +932,8 @@ paths:
             token_invalid: The token is expired, foreign or badly signed. Sign in again
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "403":
           description: |-
             no_business: The caller belongs to no business
@@ -908,12 +941,14 @@ paths:
             permission_denied: The caller lacks job.create
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "404":
           description: "not_found: The caller is not in the business"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "409":
           description: >-
             open_job_exists: The phone has an open job and allowOpenJob is not true. details lists
@@ -923,17 +958,20 @@ paths:
             job_id_taken: Another job, not the caller's own, has this id
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "500":
           description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "503":
           description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/jobs/{jobId}/status:
     post:
       operationId: moveJobStatus
@@ -1107,7 +1145,8 @@ paths:
           description: "validation_failed: A field is missing or wrong; details names each one"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "401":
           description: |-
             not_signed_in: No Bearer token
@@ -1115,7 +1154,8 @@ paths:
             token_invalid: The token is expired, foreign or badly signed. Sign in again
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "403":
           description: |-
             no_business: The caller belongs to no business
@@ -1123,27 +1163,32 @@ paths:
             permission_denied: The caller lacks job.update_status
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "404":
           description: "not_found: The caller is not in the business, or no such job they can see"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "409":
           description: "illegal_status_change: The job can't move to this status from its current one"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "500":
           description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "503":
           description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/jobs/{jobId}/close:
     post:
       operationId: closeJob
@@ -1486,7 +1531,8 @@ paths:
             idempotency_key_required: The Idempotency-Key header is missing or not a UUID
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "401":
           description: |-
             not_signed_in: No Bearer token
@@ -1494,7 +1540,8 @@ paths:
             token_invalid: The token is expired, foreign or badly signed. Sign in again
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "403":
           description: |-
             no_business: The caller belongs to no business
@@ -1502,12 +1549,14 @@ paths:
             permission_denied: The caller lacks job.close
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "404":
           description: "not_found: The caller is not in the business, or no such job they can close"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "409":
           description: >-
             idempotency_key_reused: This Idempotency-Key was sent before with another request. Make
@@ -1518,17 +1567,349 @@ paths:
             on the way or arrived job
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "500":
           description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "503":
           description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/jobs/{jobId}/correct-amount:
+    post:
+      operationId: correctJobAmount
+      summary: Change a done job's amount (owner). Splits it again with the job's percent, parts and
+        payer, and writes a correction entry for the difference; the old entry stays
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission: job.change_amount_after_close
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                amountCents:
+                  type: integer
+                  minimum: 0
+                  maximum: 10000000
+                  description: The new amount the customer paid, in cents
+              required:
+                - businessId
+                - amountCents
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  job:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      businessId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      customerId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      jobTypeId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      status:
+                        type: string
+                        enum:
+                          - new
+                          - offered
+                          - accepted
+                          - on_the_way
+                          - arrived
+                          - done
+                          - canceled
+                      techId:
+                        anyOf:
+                          - type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          - type: "null"
+                        description: Who the job was given to; null until accepted or assigned
+                      address:
+                        type: string
+                      scheduledAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description: UTC; null = now
+                      urgent:
+                        type: boolean
+                      quotedPriceCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                      leadSource:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - google
+                              - yelp
+                              - repeat
+                              - referral
+                              - other
+                          - type: "null"
+                      notes:
+                        type:
+                          - string
+                          - "null"
+                      customFields:
+                        type: object
+                        propertyNames:
+                          type: string
+                        additionalProperties:
+                          anyOf:
+                            - type: string
+                              maxLength: 200
+                            - type: number
+                            - type: boolean
+                      createdAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      stuck:
+                        type: boolean
+                        description: On the way for more than 60 minutes (F3)
+                    required:
+                      - id
+                      - businessId
+                      - customerId
+                      - jobTypeId
+                      - status
+                      - techId
+                      - address
+                      - scheduledAt
+                      - urgent
+                      - quotedPriceCents
+                      - leadSource
+                      - notes
+                      - customFields
+                      - createdAt
+                      - stuck
+                    additionalProperties: false
+                  close:
+                    type: object
+                    properties:
+                      result:
+                        type: string
+                        enum:
+                          - done
+                          - customer_canceled
+                      closedAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      closedBy:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      cancelReason:
+                        type:
+                          - string
+                          - "null"
+                      money:
+                        anyOf:
+                          - type: object
+                            properties:
+                              amountCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              parts:
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    name:
+                                      type: string
+                                      minLength: 1
+                                      maxLength: 100
+                                    quantity:
+                                      type: integer
+                                      minimum: 1
+                                      maximum: 999
+                                    costCents:
+                                      type: integer
+                                      minimum: 0
+                                      maximum: 10000000
+                                      description: Cents for the whole line
+                                    paidBy:
+                                      type: string
+                                      enum:
+                                        - tech
+                                        - business
+                                  required:
+                                    - name
+                                    - quantity
+                                    - costCents
+                                    - paidBy
+                                  additionalProperties: false
+                              partsCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              paymentMethod:
+                                type: string
+                                enum:
+                                  - cash
+                                  - card
+                                  - check
+                                  - zelle
+                                  - venmo
+                              paidTo:
+                                type: string
+                                enum:
+                                  - tech
+                                  - business
+                              techPercent:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              techShareCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              businessShareCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              balanceChangeCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                                description: "The tech's ledger move: positive, the business owes the tech"
+                            required:
+                              - amountCents
+                              - parts
+                              - partsCents
+                              - paymentMethod
+                              - paidTo
+                              - techPercent
+                              - techShareCents
+                              - businessShareCents
+                              - balanceChangeCents
+                            additionalProperties: false
+                          - type: "null"
+                        description: null when the customer canceled
+                    required:
+                      - result
+                      - closedAt
+                      - closedBy
+                      - cancelReason
+                      - money
+                    additionalProperties: false
+                  correctionCents:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                    description: The new correction entry, from the tech's side; 0 when nothing changed
+                required:
+                  - job
+                  - close
+                  - correctionCents
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            idempotency_key_required: The Idempotency-Key header is missing or not a UUID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.change_amount_after_close
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business, or no such job"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: >-
+            idempotency_key_reused: This Idempotency-Key was sent before with another request. Make
+            a new key per action
+
+
+            illegal_status_change: Only a done job has an amount to correct
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/jobs/{jobId}/offers:
     post:
       operationId: sendOffers
@@ -1715,7 +2096,8 @@ paths:
             (path techIds.<n>)
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "401":
           description: |-
             not_signed_in: No Bearer token
@@ -1723,7 +2105,8 @@ paths:
             token_invalid: The token is expired, foreign or badly signed. Sign in again
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "403":
           description: |-
             no_business: The caller belongs to no business
@@ -1731,12 +2114,14 @@ paths:
             permission_denied: The caller lacks job.assign
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "404":
           description: "not_found: The caller is not in the business, or no such job"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "409":
           description: |-
             job_not_open: The job is already accepted, done or canceled
@@ -1744,17 +2129,20 @@ paths:
             no_techs: Sent to everyone, but no one else in the business can accept jobs
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "500":
           description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "503":
           description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/jobs/{jobId}/assign:
     post:
       operationId: assignJob
@@ -1912,7 +2300,8 @@ paths:
             (path techId)
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "401":
           description: |-
             not_signed_in: No Bearer token
@@ -1920,7 +2309,8 @@ paths:
             token_invalid: The token is expired, foreign or badly signed. Sign in again
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "403":
           description: |-
             no_business: The caller belongs to no business
@@ -1928,27 +2318,32 @@ paths:
             permission_denied: The caller lacks job.assign
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "404":
           description: "not_found: The caller is not in the business, or no such job"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "409":
           description: "job_not_open: The job is already accepted, done or canceled"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "500":
           description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "503":
           description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/jobs/{jobId}/offer:
     get:
       operationId: getOffer
@@ -2039,7 +2434,8 @@ paths:
           description: "validation_failed: A field is missing or wrong; details names each one"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "401":
           description: |-
             not_signed_in: No Bearer token
@@ -2047,7 +2443,8 @@ paths:
             token_invalid: The token is expired, foreign or badly signed. Sign in again
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "403":
           description: |-
             no_business: The caller belongs to no business
@@ -2055,22 +2452,26 @@ paths:
             permission_denied: The caller lacks job.accept
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "404":
           description: "not_found: The caller is not in the business or has no offer"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "500":
           description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "503":
           description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/jobs/{jobId}/accept:
     post:
       operationId: acceptOffer
@@ -2232,7 +2633,8 @@ paths:
           description: "validation_failed: A field is missing or wrong; details names each one"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "401":
           description: |-
             not_signed_in: No Bearer token
@@ -2240,7 +2642,8 @@ paths:
             token_invalid: The token is expired, foreign or badly signed. Sign in again
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "403":
           description: |-
             no_business: The caller belongs to no business
@@ -2248,27 +2651,32 @@ paths:
             permission_denied: The caller lacks job.accept
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "404":
           description: "not_found: The caller is not in the business, has no offer, or declined it"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "409":
           description: "job_taken: Someone else accepted first, or the job was assigned"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "500":
           description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "503":
           description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/jobs/{jobId}/decline:
     post:
       operationId: declineOffer
@@ -2306,7 +2714,8 @@ paths:
           description: "validation_failed: A field is missing or wrong; details names each one"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "401":
           description: |-
             not_signed_in: No Bearer token
@@ -2314,7 +2723,8 @@ paths:
             token_invalid: The token is expired, foreign or badly signed. Sign in again
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "403":
           description: |-
             no_business: The caller belongs to no business
@@ -2322,27 +2732,274 @@ paths:
             permission_denied: The caller lacks job.accept
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "404":
           description: "not_found: The caller is not in the business or has no offer"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "409":
           description: "offer_answered: The offer was already accepted, declined or taken"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "500":
           description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "503":
           description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
           content:
             application/json:
-              schema: *a1
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/balances:
+    get:
+      operationId: listBalances
+      summary:
+        "Balances in one business: every tech with entries if you see every balance, else only your
+        own"
+      tags:
+        - ledger
+      security:
+        - bearer: []
+      x-permission: balance.view_own
+      parameters:
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  balances:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        techId:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        balanceCents:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                          description: "Positive: the business owes the tech. Never stored"
+                      required:
+                        - techId
+                        - balanceCents
+                      additionalProperties: false
+                required:
+                  - balances
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks balance.view_own
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/ledger-entries:
+    get:
+      operationId: listLedgerEntries
+      summary:
+        "A tech's ledger entries in one business, newest first: your own, or any tech's if you see
+        every balance"
+      tags:
+        - ledger
+      security:
+        - bearer: []
+      x-permission: balance.view_own
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            default: 25
+            type: integer
+            minimum: 1
+            maximum: 100
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: techId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        techId:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        jobId:
+                          anyOf:
+                            - type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            - type: "null"
+                        kind:
+                          type: string
+                          enum:
+                            - job
+                            - correction
+                        cents:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                          description: "From the tech's side: positive, the business owes the tech"
+                        createdBy:
+                          anyOf:
+                            - type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            - type: "null"
+                          description: null when no person wrote it
+                        createdAt:
+                          type: string
+                          format: date-time
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      required:
+                        - id
+                        - techId
+                        - jobId
+                        - kind
+                        - cents
+                        - createdBy
+                        - createdAt
+                      additionalProperties: false
+                  nextCursor:
+                    type:
+                      - string
+                      - "null"
+                required:
+                  - items
+                  - nextCursor
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            validation_failed: A field is wrong, or the cursor is broken
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks balance.view_own
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description:
+            "not_found: The caller is not in the business, or asks for another tech's lines without
+            seeing every balance"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: "auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
 components:
   schemas:
     ApiError:

@@ -48,6 +48,7 @@ export {
   closeJob,
   closeResults,
   closeSchema,
+  correctJobAmount,
   createJob,
   customFieldsSchema,
   customFieldValueSchema,
@@ -74,6 +75,15 @@ export {
   type StatusPoint,
   statusPointSchema,
 } from "./contract/jobs";
+export {
+  type Balance,
+  balanceSchema,
+  type LedgerEntry,
+  ledgerEntryKinds,
+  ledgerEntrySchema,
+  listBalances,
+  listLedgerEntries,
+} from "./contract/ledger";
 export { buildOpenApi } from "./contract/openapi";
 export {
   contractProblems,

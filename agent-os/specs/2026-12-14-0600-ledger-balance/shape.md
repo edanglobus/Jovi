@@ -31,7 +31,7 @@ database (B16); this item locks a closed job's money too.
 - **A new action `balance.view_own`** ("see your own balance and lines"). Techs and owners hold
   it; the owner also holds `balance.view_all`. Checks stay on actions, not roles
   (`identity.create_business` now gives it to new tech roles; existing owner and technician
-  roles get it in the migration)
+  roles get it in the migration, checked by hand: pgTAP fixtures come after migrations)
 - **Who shows in balances**: the owner (`balance.view_all`) gets one row per tech with at least
   one entry in the business; anyone else gets exactly their own row, 0 when they have none. Names
   come from the team list, so this answer has none
@@ -43,7 +43,7 @@ database (B16); this item locks a closed job's money too.
   the job's saved percent, parts and payer (`splitPartLines`, `balanceChange`), the database
   checks the shares and the move like close does, saves the new amount and shares on the job (the
   audit log keeps before and after), and writes one `correction` entry of the new move minus the
-  job's moves so far. The same amount writes nothing and answers 0
+  job's moves so far. A zero difference (the same amount) writes nothing and answers 0
 - **Only done jobs.** A canceled job has no money, so a correction is 409
   `illegal_status_change`; so is any job not closed. Locking a settled job is B18
 - **Close answer**: `balanceChangeCents` is now the job's move plus its corrections, so it

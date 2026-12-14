@@ -29,7 +29,7 @@ const viewAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.enum(["not_found", "illegal"]) }),
 ]);
 
-const closeRow = z
+export const closeRow = z
   .object({
     result: z.enum(closeResults),
     closed_at: utcTime,

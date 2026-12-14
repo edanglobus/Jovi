@@ -15,6 +15,7 @@ export const permissionKeys = [
   "job.cancel",
   "customer.view",
   "balance.view_all",
+  "balance.view_own",
   "settlement.manage",
   "analytics.view_all",
   "export.run",

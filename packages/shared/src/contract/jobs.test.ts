@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   apiRoutes,
   closeJob,
+  correctJobAmount,
   createJob,
   defaultPaidTo,
   moveJobStatus,
@@ -144,5 +145,32 @@ describe("closeJob contract", () => {
     expect(closeJob.path).toBe("/v1/jobs/{jobId}/close");
     expect(closeJob.access).toBe("job.close");
     expect(closeJob.idempotent).toBe(true);
+  });
+});
+
+describe("correctJobAmount contract", () => {
+  it("given a new amount, when the body is parsed, then it passes", () => {
+    expect(correctJobAmount.body.parse({ businessId: BUSINESS, amountCents: 20000 })).toEqual({
+      businessId: BUSINESS,
+      amountCents: 20000,
+    });
+  });
+
+  it("given an amount that is not whole cents, below zero or too big, when parsed, then it fails", () => {
+    for (const amountCents of [10.5, -1, 10_000_001]) {
+      expect(correctJobAmount.body.safeParse({ businessId: BUSINESS, amountCents }).success).toBe(
+        false,
+      );
+    }
+  });
+
+  it("given the route list, when it is read, then the correction is an idempotent POST for job.change_amount_after_close", () => {
+    expect(apiRoutes).toContain(correctJobAmount);
+    expect([correctJobAmount.method, correctJobAmount.path, correctJobAmount.access]).toEqual([
+      "post",
+      "/v1/jobs/{jobId}/correct-amount",
+      "job.change_amount_after_close",
+    ]);
+    expect(correctJobAmount.idempotent).toBe(true);
   });
 });
