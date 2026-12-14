@@ -361,7 +361,7 @@ select is(
         'ledger.entries_page(uuid,uuid,timestamp with time zone,uuid,integer)',
         'ledger.settlement_view(uuid,uuid)',
         'ledger.settlements_page(uuid,uuid,timestamp with time zone,uuid,integer)',
-        'messaging.mark_read(uuid)',
+        'messaging.alert_unanswered_offers(integer,integer)', 'messaging.mark_read(uuid)',
         'messaging.notifications_page(uuid,timestamp with time zone,uuid,integer)',
         'messaging.notify_offers(uuid,uuid)', 'messaging.set_setting(uuid,text,boolean)',
         'messaging.settings_of(uuid)',

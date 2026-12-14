@@ -7,6 +7,7 @@ import {
   dbRefused,
   defaultLimits,
   mapDbError,
+  systemSetup,
   unavailableDb,
 } from "./db";
 import { AppError, permissionDenied } from "./errors";
@@ -37,6 +38,12 @@ describe("db", () => {
     expect(text).toMatch(/set_config\('statement_timeout', \$2, true\)/);
     expect(text).toMatch(/set_config\('lock_timeout', \$3, true\)/);
     expect(params).toEqual([callerClaims("u1"), "1234", "56"]);
+  });
+
+  it("given a timer's call, when it starts, then it sets empty claims and the same time limits as a caller", () => {
+    const { text, params } = systemSetup({ statementMs: 1234, lockMs: 56 });
+    expect(text).toBe(callerSetup("u1", defaultLimits).text);
+    expect(params).toEqual(["", "1234", "56"]);
   });
 
   it("given the default limits, when they are read, then both are positive and a lock waits less than a statement runs", () => {
