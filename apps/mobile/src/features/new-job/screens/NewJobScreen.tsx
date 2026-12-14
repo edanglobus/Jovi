@@ -32,7 +32,9 @@ export function NewJobScreen() {
   if (!signedIn || !businessId) return <View style={styles.screen} />;
   const canSeeCustomers = signedIn.businesses[businessId]?.includes("customer.view") ?? false;
   return (
+    // Keyed by person and business: a switch starts a fresh form with that pair's own draft.
     <NewJobSheet
+      key={`${signedIn.userId}.${businessId}`}
       businessId={businessId}
       userId={signedIn.userId}
       canSeeCustomers={canSeeCustomers}
@@ -153,7 +155,8 @@ function Footer({ form }: { form: NewJobForm }) {
         variant="accent"
         label={form.openJob ? t("newJob.createAnyway") : t("newJob.create")}
         loading={form.sending}
-        disabled={!form.draft}
+        // Job types first: without them the job type can't be checked or marked.
+        disabled={!form.draft || !form.jobTypes.isSuccess}
         onPress={() => void form.submit(form.openJob)}
       />
       <Text style={[styles.saved, form.saveFailed && styles.notSaved]}>

@@ -6,6 +6,7 @@ import { randomUUID } from "expo-crypto";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { errorMessage, t } from "../../../i18n";
 import { api, deviceStorage } from "../../auth";
+import { createDraftSaver } from "../draft-saver";
 import { createDraftStore } from "../draft-store";
 import {
   emptyDraft,
@@ -41,16 +42,17 @@ export interface NewJobOptions {
 }
 
 export function useNewJob({ businessId, userId, canSeeCustomers, onCreated }: NewJobOptions) {
+  // The screen keys this hook's component by person and business, so these never change in place.
   const store = useMemo(
     () => createDraftStore(deviceStorage, userId, businessId),
     [userId, businessId],
   );
+  const saver = useMemo(() => createDraftSaver(store), [store]);
   const [draft, setDraft] = useState<NewJobDraft | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [banner, setBanner] = useState<string | null>(null);
   const [openJob, setOpenJob] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
-  const lastSave = useRef<Promise<void>>(Promise.resolve());
   const latest = useRef<NewJobDraft | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const filledFor = useRef<string | null>(null);
@@ -71,15 +73,14 @@ export function useNewJob({ businessId, userId, canSeeCustomers, onCreated }: Ne
     };
   }, [store]);
 
-  // A failed write (locked keychain) shows under the button instead of "Draft saved".
+  // Saves run one at a time and stop once the job is created (draft-saver.ts). A failed write
+  // (locked keychain) shows under the button instead of "Draft saved".
   const saveNow = useCallback(
     (next: NewJobDraft) => {
-      lastSave.current = store.save(next).then(
-        () => setSaveFailed(false),
-        () => setSaveFailed(true),
-      );
+      if (saver.done) return;
+      void saver.save(next).then((saved) => setSaveFailed(!saved));
     },
-    [store],
+    [saver],
   );
 
   const saveSoon = useCallback(
@@ -162,11 +163,11 @@ export function useNewJob({ businessId, userId, canSeeCustomers, onCreated }: Ne
       const body = toCreateBody(current, { businessId, jobType, allowOpenJob });
       const outcome = outcomeOf(await api.call(createJob, { body }));
       if (outcome.kind === "created") {
-        // Wait for a save already writing, so it can't bring the draft back after the clear.
+        // The job exists: stop saving and remove the draft after any write already queued. A
+        // failed clear is only shown; it must not hide that the job was created.
         if (saveTimer.current) clearTimeout(saveTimer.current);
         latest.current = null;
-        await lastSave.current;
-        await store.clear();
+        if (!(await saver.finish())) setSaveFailed(true);
       }
       return outcome;
     },
@@ -197,7 +198,7 @@ export function useNewJob({ businessId, userId, canSeeCustomers, onCreated }: Ne
   const submit = useCallback(
     (allowOpenJob = false) => {
       const current = latest.current;
-      if (!current || send.isPending) return;
+      if (!current || saver.done || send.isPending) return;
       const problems = formProblems(current, jobType);
       if (Object.keys(problems).length > 0) {
         setErrors(
@@ -214,7 +215,7 @@ export function useNewJob({ businessId, userId, canSeeCustomers, onCreated }: Ne
       setBanner(null);
       send.mutate(allowOpenJob);
     },
-    [jobType, send],
+    [jobType, saver, send.isPending, send.mutate],
   );
 
   return {

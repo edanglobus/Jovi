@@ -38,13 +38,13 @@ export function createDraftStore(
     async load(): Promise<NewJobDraft | null> {
       const saved = await storage.getItem(key);
       if (saved === null) return null;
-      let parsed: ReturnType<typeof savedSchema.safeParse>;
+      let raw: unknown = null;
       try {
-        parsed = savedSchema.safeParse(JSON.parse(saved));
+        raw = JSON.parse(saved);
       } catch {
-        // Not JSON: a write cut short. Dropping it is the handling; there is nothing to show.
-        parsed = savedSchema.safeParse(null);
+        // Not JSON: a write cut short. Dropping it below is the handling; nothing to show.
       }
+      const parsed = savedSchema.safeParse(raw);
       if (!parsed.success || now() - parsed.data.savedAt > DRAFT_MAX_AGE_MS) {
         await storage.removeItem(key);
         return null;

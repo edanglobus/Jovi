@@ -33,7 +33,9 @@ typed and comes back after the app is closed. Design: `design/mobile/owner-compa
   `expo-secure-store`, split by the auth feature's chunked storage: it holds phone and address
   (personal data), so never AsyncStorage. Saved 500 ms after the last change; cleared when the job
   is created, and dropped when older than 24 hours (customer details don't stay on a phone for
-  good; security review). The job id is made once per draft, so a retry or "Create anyway" never makes two jobs
+  good; security review). The limit is checked when New job opens; a draft never opened again
+  stays in the keychain until then (known limit; a sweep at sign-out can come with B44). Saves run
+  one at a time and stop once the job is created (`draft-saver.ts`). The job id is made once per draft, so a retry or "Create anyway" never makes two jobs
 - **Required fields are marked in the app** before sending (phone, address, job type, required
   custom fields) so nothing is sent half-filled; the API checks again and its 400 paths are shown
   under the same fields
@@ -63,7 +65,7 @@ typed and comes back after the app is closed. Design: `design/mobile/owner-compa
 - **Cached answers are dropped when the signed-in person changes** (`QueryProvider`), so a
   customer lookup never reaches the next person on a shared phone (security review)
 - **Number custom fields and a job type missing from the list** are marked in place too, so the
-  banner never asks to fix a field that shows no mark
+  banner never asks to fix a field that shows no mark. Create job waits until job types loaded
 
 ## Out of scope
 
