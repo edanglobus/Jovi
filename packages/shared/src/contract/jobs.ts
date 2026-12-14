@@ -5,7 +5,7 @@ import { MAX_CALENDAR_DAYS, MAX_CLOSE_CENTS } from "../constants/limits";
 import { phoneSchema } from "../phone";
 import { fieldDefinitionSchema } from "../trade-packs";
 import { customerSchema, jobContactSchema } from "./customers";
-import { defineRoute } from "./route";
+import { defineRoute, pageOf, pageQuerySchema } from "./route";
 
 export const jobTypeSchema = z.object({
   id: z.uuid(),
@@ -483,6 +483,118 @@ export const getCalendar = defineRoute({
 
 export type Calendar = z.infer<typeof getCalendar.response.schema>;
 
+// Spec: agent-os/specs/2026-12-14-2130-search-filters
+/** Most ids one search filter takes (techs, job types). */
+export const MAX_SEARCH_IDS = 50;
+
+/**
+ * One row of the job list and search (F10). customerName and address are null when the caller
+ * may not see them: no customer.view, and not their own job from taken to 24 h after close (8.6).
+ */
+export const jobListItemSchema = z.object({
+  id: z.uuid(),
+  businessId: z.uuid(),
+  status: z.enum(jobStatuses),
+  urgent: z.boolean(),
+  jobType: z.object({ name: z.string(), icon: z.string() }),
+  customerId: z.uuid(),
+  customerName: z.string().nullable(),
+  address: z.string().nullable(),
+  techId: z.uuid().nullable(),
+  techName: z.string().nullable(),
+  start: z.iso
+    .datetime()
+    .describe("UTC. The scheduled time, or when the job was made for a now job"),
+  closedAt: z.iso.datetime().nullable(),
+  amountCents: z.int().nullable().describe("Done jobs only"),
+  paymentMethod: z.enum(paymentMethods).nullable().describe("Done jobs only"),
+});
+
+export type JobListItem = z.infer<typeof jobListItemSchema>;
+
+const filterCents = z.int().min(0).max(MAX_CLOSE_CENTS);
+
+const jobSearchSchema = pageQuerySchema
+  .extend({
+    businessId: z.uuid().optional().describe("Leave out for every business you are in (ADR 0010)"),
+    q: z
+      .string()
+      .trim()
+      .min(2)
+      .max(100)
+      .optional()
+      .describe("Part of the customer name, phone digits, address or notes"),
+    statuses: z.array(z.enum(jobStatuses)).min(1).max(jobStatuses.length).optional(),
+    techIds: z.array(z.uuid()).min(1).max(MAX_SEARCH_IDS).optional(),
+    jobTypeIds: z.array(z.uuid()).min(1).max(MAX_SEARCH_IDS).optional(),
+    customerId: z.uuid().optional(),
+    paymentMethods: z
+      .array(z.enum(paymentMethods))
+      .min(1)
+      .max(paymentMethods.length)
+      .optional()
+      .describe("Done jobs paid this way"),
+    minAmountCents: filterCents.optional().describe("Done jobs of at least this amount"),
+    maxAmountCents: filterCents.optional().describe("Done jobs of at most this amount"),
+    from: z.iso.datetime().optional().describe("UTC; jobs that start at or after it"),
+    to: z.iso.datetime().optional().describe("UTC; jobs that start before it"),
+  })
+  .refine(
+    (f) =>
+      f.minAmountCents === undefined ||
+      f.maxAmountCents === undefined ||
+      f.minAmountCents <= f.maxAmountCents,
+    { path: ["maxAmountCents"], message: "Must not be below minAmountCents" },
+  )
+  .refine(
+    (f) => f.from === undefined || f.to === undefined || Date.parse(f.from) < Date.parse(f.to),
+    {
+      path: ["to"],
+      message: "Must be after from",
+    },
+  );
+
+export type JobSearch = z.infer<typeof jobSearchSchema>;
+
+// POST, not GET: the search text can be a phone or a name, which must stay out of URLs and logs.
+export const searchJobs = defineRoute({
+  id: "searchJobs",
+  method: "post",
+  path: "/v1/jobs/search",
+  tag: "jobs",
+  summary:
+    "The job list with search and filters, newest start first, across your businesses or one. Every job if you see all jobs in a business, else your own. All filters must match",
+  access: "signed_in",
+  noBusinessCheck:
+    "Reads across the caller's businesses; a businessId filter is checked, and the database scopes each business by the caller's live actions",
+  body: jobSearchSchema,
+  response: {
+    status: 200,
+    schema: pageOf(jobListItemSchema).extend({
+      totals: z
+        .array(
+          z.object({
+            businessId: z.uuid(),
+            jobs: z.int().min(0).describe("Jobs matching the filters, every page"),
+            amountCents: z.int().describe("Sum of amounts of the matching done jobs"),
+          }),
+        )
+        .describe("One per business with a match; money is never added across businesses"),
+    }),
+  },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "A field is wrong, minAmountCents is above maxAmountCents, from is not before to, or the cursor is broken",
+    },
+    { status: 404, code: "not_found", when: "The caller is not in the businessId business" },
+  ],
+});
+
+export type JobSearchPage = z.infer<typeof searchJobs.response.schema>;
+
+// searchJobs joins jobRoutes with its red tests: app.test refuses a contract route not served yet.
 export const jobRoutes = [
   listJobTypes,
   createJob,
