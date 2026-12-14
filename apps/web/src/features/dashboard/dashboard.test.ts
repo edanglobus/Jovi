@@ -251,6 +251,13 @@ describe("dashboard balances and reloads", () => {
     expect(state).toBe("ready");
   });
 
+  it("Given balances were held, when a balances reload fails, then the cash card keeps the held balances", () => {
+    const balances = [balance(-500)];
+    const held = cashView(true, { isPending: false, data: balances, errorCode: "internal" });
+
+    expect(held).toEqual({ show: "ready", balances });
+  });
+
   it("Given balances answer 403 after `balance.view_all` is taken away, when the dashboard shows, then the cash card hides", () => {
     const gone = cashView(true, {
       isPending: false,

@@ -132,8 +132,9 @@ export function cashView(
   query: { isPending: boolean; data: Balance[] | undefined; errorCode: string | null },
 ): CashView {
   if (!asked || lostAccess(query.errorCode)) return { show: "hidden" };
-  if (query.errorCode !== null) return { show: "failed", errorCode: query.errorCode };
+  // A failed reload keeps the held balances, like the board under its banner.
   if (query.data !== undefined) return { show: "ready", balances: query.data };
+  if (query.errorCode !== null) return { show: "failed", errorCode: query.errorCode };
   return query.isPending ? { show: "loading" } : { show: "hidden" };
 }
 
@@ -147,7 +148,7 @@ export function dashboardView(input: {
   cash: CashView;
   online: boolean;
 }): DashboardState {
-  // Unreachable through AuthGate (no `job.view_all` goes to the phone app page); kept explicit.
+  // Reached only in a race with AuthGate (no `job.view_all` goes to the phone app page first).
   if (input.businessId === null) return "no_access";
   const { board, cash } = input;
   const cashWaits = cash.show === "loading";
