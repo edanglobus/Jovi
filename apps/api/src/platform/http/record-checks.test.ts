@@ -148,13 +148,14 @@ describe("the routes of the API", () => {
     expect(unmounted).toEqual([]);
   });
 
-  it("given the contract, when noBusinessCheck is read, then only createBusiness, joinInvite, listNotifications and readNotification have it, each with a reason", () => {
+  it("given the contract, when noBusinessCheck is read, then only createBusiness, joinInvite, listNotifications, readNotification and searchJobs have it, each with a reason", () => {
     const exempted = apiRoutes.filter((route) => "noBusinessCheck" in route);
     expect(exempted.map((route) => route.id).sort()).toEqual([
       "createBusiness",
       "joinInvite",
       "listNotifications",
       "readNotification",
+      "searchJobs",
     ]);
     for (const route of exempted) {
       expect((route as { noBusinessCheck: string }).noBusinessCheck.length).toBeGreaterThan(10);
