@@ -1,6 +1,6 @@
 # Tasks: Constants, text and format helpers (B54)
 
-Status: in review (PR #73)
+Status: done (PR #73)
 Spec approved by: Edan (standards/global/constants-and-text.md, derived by autopilot) on 2026-12-14
 
 - [x] 1. Save spec documentation
