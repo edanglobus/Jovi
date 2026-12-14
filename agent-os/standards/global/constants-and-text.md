@@ -21,7 +21,8 @@ One home for every shared value, so nothing is typed twice and nothing drifts.
 - **Trade words** ("Job", "Tech") come from the trade pack through i18n, so a pack can rename them
 - **RTL-ready layout**: use `start`/`end` (`marginStart`, `paddingEnd`, `textAlign: "auto"`),
   never `left`/`right`, and icons that point a direction flip with the layout. A Biome plugin
-  (`scripts/lint/rtl-start-end.grit`) fails left/right styles in `apps/mobile` and `packages/ui`
+  (`scripts/lint/rtl-start-end.grit`) fails left/right styles (corner radius keys too: use
+  `borderTopStartRadius`) in `apps/mobile` and `packages/ui`
 - **Server errors** carry a `code` (`standards/global/errors.md`); the app maps each code to an
   i18n key (`errors.<code>`, via `errorMessage`). The API's `message` is only an English fallback
   for a code the app does not know yet

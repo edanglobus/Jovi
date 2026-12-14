@@ -4,7 +4,7 @@ language js
 
 or {
   JsPropertyObjectMember(name=$key) as $style where {
-    $key <: r"^(?:margin|padding|border)(?:Left|Right)\w*$|^(?:left|right)$"
+    $key <: r"^(?:margin|padding|border)(?:Left|Right)\w*$|^border(?:Top|Bottom)(?:Left|Right)Radius$|^(?:left|right)$"
   },
   `textAlign: $value` as $style where {
     $value <: or {
@@ -13,5 +13,5 @@ or {
     }
   }
 } where {
-  register_diagnostic(span=$style, message="Left/right breaks right-to-left layouts: use start and end (marginStart, paddingEnd, start, textAlign: \"auto\").")
+  register_diagnostic(span=$style, message="Left/right breaks right-to-left layouts: use start and end (marginStart, paddingEnd, borderTopStartRadius, start, textAlign: \"auto\").")
 }

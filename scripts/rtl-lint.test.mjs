@@ -12,10 +12,23 @@ const MESSAGE = "use start and end";
 // (the rule is on by path in biome.json).
 const FIXTURE = "rtl-lint-fixture-";
 
+function isAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === "EPERM";
+  }
+}
+
 function lint(folder, code) {
-  // A killed run may leave a fixture behind: clear old ones first.
+  // A killed run may leave a fixture behind: clear those of dead runs only, so two runs at once
+  // (Stop hook and a reviewer) don't delete each other's live files.
   for (const name of readdirSync(folder)) {
-    if (name.startsWith(FIXTURE)) rmSync(join(folder, name), { recursive: true, force: true });
+    if (!name.startsWith(FIXTURE)) continue;
+    const pid = Number(name.slice(FIXTURE.length));
+    if (pid !== process.pid && isAlive(pid)) continue;
+    rmSync(join(folder, name), { recursive: true, force: true });
   }
   const dir = join(folder, `${FIXTURE}${process.pid}`);
   mkdirSync(dir, { recursive: true });
@@ -49,12 +62,34 @@ test("given left/right styles in apps/mobile or packages/ui, when lint runs, the
   }
 });
 
+const leftRightCorners = `export const s = {
+  a: { borderTopLeftRadius: 4 },
+  b: { borderTopRightRadius: 4 },
+  c: { borderBottomLeftRadius: 4 },
+  d: { borderBottomRightRadius: 4 },
+};
+`;
+
+test("given left/right corner radius keys in apps/mobile or packages/ui, when lint runs, then each is flagged", () => {
+  for (const path of ["apps/mobile/src", "packages/ui/src"]) {
+    const { failed, out } = lint(path, leftRightCorners);
+    assert.ok(failed, `${path}: lint should fail`);
+    assert.equal(out.split(MESSAGE).length - 1, 4, `${path}: ${out}`);
+  }
+});
+
 test("given start/end styles, when lint runs, then it passes", () => {
-  const code = `export const s = { a: { marginStart: 4, paddingEnd: 2, textAlign: "auto", start: 0 } };\n`;
+  const code = `export const s = {
+  a: { marginStart: 4, paddingEnd: 2, textAlign: "auto", start: 0 },
+  b: { borderTopStartRadius: 4, borderTopEndRadius: 4, borderBottomStartRadius: 4 },
+  c: { borderBottomEndRadius: 4, borderTopWidth: 1, borderRadius: 8 },
+};
+`;
   const { failed, out } = lint("apps/mobile/src", code);
   assert.ok(!failed && !out.includes(MESSAGE), out);
 });
 
 test("given left/right styles in apps/api, when lint runs, then they are not flagged", () => {
   assert.ok(!lint("apps/api/src", leftRight).out.includes(MESSAGE));
+  assert.ok(!lint("apps/api/src", leftRightCorners).out.includes(MESSAGE));
 });
