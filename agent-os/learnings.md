@@ -307,3 +307,11 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
   vanish in tests -> result helpers live in `apps/web/src/api-failure.ts` (B104)
 - 2026-12-14 [web] Newer Intl time formats put a narrow no-break space in "2:40 PM", so word checks
   miss it -> build clock text with `t()` keys (B104)
+- 2026-12-14 [shared] a route added to a module's routes array breaks that module's route-list test
+  in `packages/shared/src/contract/<module>.test.ts` -> add its line in the same commit (B90)
+- 2026-12-14 [db] a new definer function granted to `jovi_api` fails `business_isolation.sql`
+  (definer allow list) only in the full pgTAP run -> add it there and run all of `scripts/db-test.sh` (B90)
+- 2026-12-14 [mobile] a plain `.ts` logic file can't import a feature door that also exports
+  screens (vitest can't load React Native) -> copy the small route shape or share a logic-only file (B74)
+- 2026-12-14 [mobile] `formatDate(..., show: "time")` gives `9:05 AM` (narrow space) on current
+  ICU -> replace ` ` when a test or layout expects a plain space (B74)
