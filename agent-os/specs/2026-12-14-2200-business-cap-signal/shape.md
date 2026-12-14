@@ -19,7 +19,8 @@ this happened: not the person, not us in the logs.
   like `businesses`, so only memberships set it. New migration: `create or replace function
   identity.custom_access_token_hook` (the old one is merged); it reads up to 21 rows and builds the
   token from the first 20
-- **API reads it**: `Caller` gets `businessesTruncated: boolean` in `platform/http/token.ts`. Only
+- **API reads it**: `Caller` gets `businessesTruncated?: boolean` in `platform/http/token.ts` (the
+  verifier always sets it; optional so the many hand-made test callers stay unchanged). Only
   the JSON value `true` counts; anything else is `false` (a bad flag never locks a person out and
   never fails a valid token)
 - **One log line**: the `auth` middleware writes one `warn` line per request when the flag is set:

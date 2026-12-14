@@ -13,7 +13,15 @@ export function auth(verify: TokenVerifier): MiddlewareHandler<AppEnv> {
     // Scheme names are case-insensitive (RFC 7235).
     const token = c.req.header("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1];
     if (!token) throw notSignedIn();
-    c.set("caller", await verify(token));
+    const caller = await verify(token);
+    if (caller.businessesTruncated) {
+      // Ids and counts only (logging standard): no phone, name, token or business ids.
+      c.get("logger").warn("token left out businesses", {
+        userId: caller.userId,
+        businessCount: Object.keys(caller.businesses).length,
+      });
+    }
+    c.set("caller", caller);
     await next();
   };
 }
