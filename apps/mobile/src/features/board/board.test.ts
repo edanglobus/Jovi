@@ -1,0 +1,139 @@
+import type { Board, BoardJob } from "@jovi/shared";
+import { describe, expect, it } from "vitest";
+import {
+  BOARD_REFRESH_MS,
+  boardBusinesses,
+  boardSections,
+  boardState,
+  elapsed,
+  isEmptyBoard,
+  refreshEvery,
+} from "./board";
+
+const A = "0193b6a0-7c00-7000-8000-00000000000a";
+const B = "0193b6a0-7c00-7000-8000-00000000000b";
+const C = "0193b6a0-7c00-7000-8000-00000000000c";
+
+const job = (id: string, status: BoardJob["status"]): BoardJob => ({
+  id: `0193b6a0-7c00-7000-8000-0000000000${id}`,
+  status,
+  urgent: false,
+  scheduledAt: null,
+  jobType: { name: "Car lockout", icon: "car" },
+  techName: status === "new" || status === "offered" ? null : "Ann",
+  since: "2026-12-14T15:00:00.000Z",
+  offeredTo: status === "offered" ? 3 : 0,
+  amountCents: status === "done" ? 18000 : null,
+});
+
+const board = (parts: Partial<Board> = {}): Board => ({
+  timeZone: "America/New_York",
+  day: "2026-12-14",
+  openNow: [],
+  today: [],
+  closed: [],
+  revenueCents: 0,
+  ...parts,
+});
+
+describe("boardBusinesses", () => {
+  it("given a person who sees every job in some businesses, when the board is picked, then those businesses show, sorted", () => {
+    expect(
+      boardBusinesses({
+        [C]: ["job.view_all", "job.create"],
+        [A]: ["job.view_all"],
+        [B]: ["job.accept", "job.update_status"],
+      }),
+    ).toEqual([A, C]);
+  });
+
+  it("given a tech only, when the board is picked, then there is none", () => {
+    expect(boardBusinesses({ [B]: ["job.accept"] })).toEqual([]);
+  });
+});
+
+describe("boardSections", () => {
+  it("given open jobs, when the board is split, then jobs no tech took need you and taken ones are in progress, in the API's order", () => {
+    const sections = boardSections(
+      board({
+        openNow: [
+          job("c1", "new"),
+          job("c2", "accepted"),
+          job("c3", "offered"),
+          job("c4", "arrived"),
+        ],
+        today: [job("c5", "new")],
+        closed: [job("c6", "done"), job("c7", "canceled")],
+      }),
+    );
+    expect(sections.needsYou.map((j) => j.id.slice(-2))).toEqual(["c1", "c3"]);
+    expect(sections.inProgress.map((j) => j.id.slice(-2))).toEqual(["c2", "c4"]);
+    expect(sections.later.map((j) => j.id.slice(-2))).toEqual(["c5"]);
+    expect(sections.closed.map((j) => j.id.slice(-2))).toEqual(["c6", "c7"]);
+  });
+
+  it("given on the way, when the board is split, then it is in progress", () => {
+    expect(boardSections(board({ openNow: [job("c1", "on_the_way")] })).inProgress).toHaveLength(1);
+  });
+});
+
+describe("isEmptyBoard", () => {
+  it("given no jobs on any list, when the board shows, then it is empty", () => {
+    expect(isEmptyBoard(board())).toBe(true);
+  });
+
+  it("given only a closed job, when the board shows, then it is not empty", () => {
+    expect(isEmptyBoard(board({ closed: [job("c6", "done")] }))).toBe(false);
+  });
+});
+
+describe("elapsed", () => {
+  const since = "2026-12-14T15:00:00.000Z";
+  const at = (minutes: number) => new Date(Date.parse(since) + minutes * 60_000 + 30_000);
+
+  it("given under an hour, when the time is shown, then it is minutes only", () => {
+    expect(elapsed(since, at(4))).toEqual({ hours: 0, minutes: 4 });
+  });
+
+  it("given over an hour, when the time is shown, then it is hours and minutes", () => {
+    expect(elapsed(since, at(65))).toEqual({ hours: 1, minutes: 5 });
+  });
+
+  it("given a phone clock behind the server, when the time is shown, then it is never negative", () => {
+    expect(elapsed(since, new Date(Date.parse(since) - 90_000))).toEqual({ hours: 0, minutes: 0 });
+  });
+});
+
+describe("refreshEvery", () => {
+  it("given the board on screen with the app in front, when it refreshes, then it asks again within 5 seconds", () => {
+    const every = refreshEvery({ appActive: true, focused: true });
+    expect(every).toBe(BOARD_REFRESH_MS);
+    expect(BOARD_REFRESH_MS).toBeLessThan(5000);
+  });
+
+  it("given the app in the background or Today not on screen, when time passes, then the board stops asking", () => {
+    expect(refreshEvery({ appActive: false, focused: true })).toBe(false);
+    expect(refreshEvery({ appActive: true, focused: false })).toBe(false);
+  });
+});
+
+describe("boardState", () => {
+  it("given a board read once, when a reload fails, then the last board stays", () => {
+    expect(boardState({ isPending: false, hasData: true, errorCode: "internal" })).toBe("ready");
+  });
+
+  it("given a board read once, when access is gone (403 or 404), then the held board no longer shows", () => {
+    expect(boardState({ isPending: false, hasData: true, errorCode: "permission_denied" })).toBe(
+      "failed",
+    );
+    expect(boardState({ isPending: false, hasData: true, errorCode: "not_found" })).toBe("failed");
+  });
+
+  it("given the first read, when it is on its way, fails or the phone is offline, then loading, failed or offline shows", () => {
+    expect(boardState({ isPending: true, hasData: false, errorCode: null })).toBe("loading");
+    expect(boardState({ isPending: false, hasData: false, errorCode: "internal" })).toBe("failed");
+    expect(boardState({ isPending: false, hasData: false, errorCode: "service_unavailable" })).toBe(
+      "offline",
+    );
+  });
+});

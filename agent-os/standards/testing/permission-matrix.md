@@ -10,7 +10,7 @@ When a module adds a row's tests, write the test file here and drop the backlog 
 | Action (8.6)                    | Keys                                           | Tested in                                                                        |
 | ------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------- |
 | Create and assign jobs          | `job.create`, `job.assign`                     | B10, B13                                                                         |
-| See jobs                        | `job.view_all`                                 | B10, B13, `board.sql` (B20)                                                     |
+| See jobs                        | `job.view_all`                                 | B10, B13, `board.sql` (B20)                                                      |
 | Accept, statuses, close         | `job.accept`, `job.update_status`, `job.close` | B13, B14, B16                                                                    |
 | Edit amount after close         | `job.change_amount_after_close`                | B17                                                                              |
 | Cancel job                      | `job.cancel`                                   | B16                                                                              |
