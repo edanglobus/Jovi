@@ -177,6 +177,13 @@ describe("mayClose", () => {
 });
 
 describe("jobButtons", () => {
+  // Spec: agent-os/specs/2026-12-14-2020-tech-offline (no second close while one waits)
+  it("Given a close saved offline for the job, when the job screen shows, then no step, Close job or Customer canceled shows", () => {
+    for (const status of ["accepted", "on_the_way", "arrived"] as const) {
+      expect(jobButtons(status, true, true)).toEqual({ step: null, customerCanceled: false });
+    }
+  });
+
   it("Given an arrived job and someone without job.close, when the job screen shows, then neither Close job nor Customer canceled shows", () => {
     expect(jobButtons("arrived", false)).toEqual({ step: null, customerCanceled: false });
   });

@@ -38,3 +38,6 @@ infra/terraform/bootstrap/terraform.tfvars
 storybook-static/
 test-results/
 playwright-report/
+
+# Supabase CLI working files
+supabase/.temp/

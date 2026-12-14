@@ -1,0 +1,27 @@
+[i] ---
+[i] phone provider enabled: false
+[i] client /otp for a new phone -> 400 {"code":400,"error_code":"phone_provider_disabled","msg":"Unsupported phone provider"}
+[i] client /signup with a phone -> 400 {"code":400,"error_code":"phone_provider_disabled","msg":"Phone signups are disabled"}
+[i] admin creates a confirmed phone user -> ok (5ab7d2a4-b18a-4563-9a31-55b4ac789bdb)
+[i] mint -> link 200, verify 200, hook claim=true, session rows=1
+[i] client password sign-in with a phone -> 422 {"code":422,"error_code":"phone_provider_disabled","msg":"Phone logins are disabled"}
+[i] client password sign-in with the placeholder email -> 422 email_provider_disabled
+[j] ---
+[j] create user with phone + placeholder email in one call -> 200 ok
+[j] auth.identities providers: email,phone; phone_confirmed=t
+[j] first mint for the new user -> 200/200, session rows=1
+[j] second create with the same phone -> 422 {"code":422,"error_code":"phone_exists","msg":"Phone number already registered by another user"} (phone is unique; the API looks the user up first)
+[j] PITFALL: generate_link for an email nobody has -> 200; creates a stray user: 1 row with no phone (adapter must only mint for emails it just read from a user row)
+[a3] ---
+[a3] set placeholder email -> 200
+[a3] mint with secret key -> link 200, verify 200; same user=true; 80 ms
+[a3] session row=1 refresh token=1 hook claim=true amr=[{"method":"otp","timestamp":1797271201}] aal=aal1 email claim=bbda874e-0c55-4dc5-b84b-7a6496afff55@login.invalid
+[a3] auth.users after: phone=15553338115 email=bbda874e-0c55-4dc5-b84b-7a6496afff55@login.invalid password hash empty=f
+[a3] same link used twice -> 403 (one-time)
+[a3] refresh works -> 200
+[a3] B29-style revoke: refresh -> 400; old access token /user -> 403 (session row gone)
+[a3] mint with legacy service_role JWT -> link 200, verify 200
+[a3] generate_link with the publishable key -> 403 {"code":403,"error_code":"not_admin","msg":"User not allowed"}
+[a3] client asks for an email OTP/magic link (provider off) -> 422 {"code":422,"error_code":"email_provider_disabled","msg":"Email logins are disabled"}
+[a3] client with a session changes its email -> 500 {"code":500,"error_code":"unexpected_failure","msg":"Error sending email change email","error_id":"a9e9c7f0-4d91-4c44-8830-897e4e0c7abf"}
+[a3] 60 mints in a row from one IP -> [["200/200",60]] in 2494 ms (429 would show a per-IP limit)

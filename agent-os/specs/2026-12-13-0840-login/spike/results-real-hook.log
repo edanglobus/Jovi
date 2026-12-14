@@ -1,0 +1,4 @@
+[k] ---
+[k] user created -> 200 (the identity.users row comes later, from identity.create_business)
+[k] mint -> 200/200; real hook claim 'businesses' keys: ["b719864b-8398-43f3-9a20-e74a209afa54"] (expected [b719864b-8398-43f3-9a20-e74a209afa54])
+[k] amr=[{"method":"otp","timestamp":1797271337}] session rows=1
