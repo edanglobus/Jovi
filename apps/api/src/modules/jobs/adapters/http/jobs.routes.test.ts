@@ -49,6 +49,7 @@ function setup() {
       customer_id: CARLA,
       job_type_id: params[5],
       status: "new",
+      tech_id: null,
       address: params[4],
       scheduled_at: null,
       urgent: params[7],

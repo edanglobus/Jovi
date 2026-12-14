@@ -1,6 +1,7 @@
 // Database access for adapters. Every call runs in one transaction as the caller, so auth.uid(),
 // RLS, platform.can() and the audit log see the person, not the API (ADR 0014).
 import postgres from "postgres";
+import { z } from "zod";
 import { AppError, permissionDenied } from "./errors";
 
 /** Runs one SQL text with $1..$n params. Never build SQL from input; pass it as a param. */
@@ -13,6 +14,9 @@ export interface Db {
   asCaller<T>(userId: string, work: (query: Query) => Promise<T>): Promise<T>;
   close(): Promise<void>;
 }
+
+/** Postgres writes "2026-12-14 00:20:00.123456+00"-style times; the API answers ISO UTC. */
+export const utcTime = z.string().transform((value) => new Date(value).toISOString());
 
 /** The claims Supabase would put on a signed-in request, for auth.uid() and RLS. */
 export const callerClaims = (userId: string) =>

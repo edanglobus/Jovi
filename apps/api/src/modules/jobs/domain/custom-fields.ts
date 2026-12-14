@@ -1,11 +1,8 @@
 // Checks a job's custom field values against its job type's fields (F1: a required custom field
 // blocks sending). Paths match the request body, so the screen marks the field in place.
-import type { CustomFields, FieldDefinition } from "@jovi/shared";
+import type { CustomFields, FieldDefinition, FieldProblem } from "@jovi/shared";
 
-export interface FieldProblem {
-  path: string;
-  message: string;
-}
+export type { FieldProblem };
 
 function valueProblem(field: FieldDefinition, value: string | number | boolean): string | null {
   switch (field.type) {

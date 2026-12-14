@@ -6,6 +6,9 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-14 [db] pgTAP runs in one session, so it can't see a deadlock between two callers. B13
+  first locked the offer row, then the job: two accepts could deadlock (40P01 = 500). Lock the
+  parent row first in every function that touches it, and smoke races with two connections (B13)
 - 2026-12-13 [db] Local smoke of a repo through the real driver: `localhost` asks for a password;
   connect over the socket, `postgres://$USER@/<db>?host=/var/run/postgresql` (B09)
 - 2026-12-13 [agents] Marking a row `done` can shrink the Status column again, so run `pnpm format`

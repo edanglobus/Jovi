@@ -45,6 +45,7 @@ export const jobSchema = z.object({
   customerId: z.uuid(),
   jobTypeId: z.uuid(),
   status: z.enum(jobStatuses),
+  techId: z.uuid().nullable().describe("Who the job was given to; null until accepted or assigned"),
   address: z.string(),
   scheduledAt: z.iso.datetime().nullable().describe("UTC; null = now"),
   urgent: z.boolean(),

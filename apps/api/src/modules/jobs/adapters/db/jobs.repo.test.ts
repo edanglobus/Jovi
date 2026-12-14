@@ -15,6 +15,7 @@ const savedJob = {
   customer_id: CARLA,
   job_type_id: TYPE,
   status: "new",
+  tech_id: null,
   address: "1 Main St",
   // Postgres writes timestamptz in jsonb with an offset and microseconds.
   scheduled_at: "2026-12-14T15:00:00+00:00",
@@ -58,6 +59,7 @@ describe("jobs repo", () => {
         customerId: CARLA,
         jobTypeId: TYPE,
         status: "new",
+        techId: null,
         address: "1 Main St",
         scheduledAt: "2026-12-14T15:00:00.000Z",
         urgent: true,

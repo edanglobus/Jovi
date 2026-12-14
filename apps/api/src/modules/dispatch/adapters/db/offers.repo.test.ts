@@ -1,0 +1,116 @@
+import { describe, expect, it } from "vitest";
+import { createFakeDb } from "../../../../platform/db";
+import { createOffersRepo } from "./offers.repo";
+
+const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
+const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
+const TYPE = "0193b6a0-7c00-7000-8000-0000000000e1";
+const CARLA = "0193b6a0-7c00-7000-8000-0000000000f1";
+// Postgres writes timestamptz in jsonb with an offset and microseconds.
+const SENT = "2026-12-14T00:20:00.123456+00:00";
+
+const savedJob = {
+  id: JOB,
+  business_id: BUSINESS,
+  customer_id: CARLA,
+  job_type_id: TYPE,
+  status: "accepted",
+  tech_id: ANN,
+  address: "1 Main St",
+  scheduled_at: null,
+  urgent: false,
+  quoted_price_cents: null,
+  lead_source: null,
+  notes: null,
+  custom_fields: {},
+  created_at: SENT,
+};
+
+const repoAnswering = (answer: unknown) => {
+  const db = createFakeDb(() => [{ answer }]);
+  return { repo: createOffersRepo(db), db };
+};
+
+describe("offers repo", () => {
+  it("given a send to all, when it runs, then send_offers gets a null list as the caller and offers map to ISO times", async () => {
+    const { repo, db } = repoAnswering({
+      outcome: "sent",
+      job: { ...savedJob, status: "offered", tech_id: null },
+      offers: [{ tech_id: ANN, sent_at: SENT, state: "declined" }],
+    });
+    const answer = await repo.send(OLIVE, BUSINESS, JOB, null);
+    expect(db.calls[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS, JOB, null] });
+    expect(db.calls[0]?.text).toContain("dispatch.send_offers($1, $2, $3::uuid[])");
+    expect(answer).toMatchObject({
+      outcome: "sent",
+      job: { status: "offered", techId: null, createdAt: "2026-12-14T00:20:00.123Z" },
+      offers: [{ techId: ANN, sentAt: "2026-12-14T00:20:00.123Z", state: "declined" }],
+    });
+  });
+
+  it("given bad techs, when a send runs, then their ids come back", async () => {
+    const { repo } = repoAnswering({ outcome: "bad_techs", tech_ids: [ANN] });
+    expect(await repo.send(OLIVE, BUSINESS, JOB, [ANN])).toEqual({
+      outcome: "bad_techs",
+      techIds: [ANN],
+    });
+  });
+
+  it("given an offer, when the tech reads it, then only the safe fields are mapped", async () => {
+    const { repo, db } = repoAnswering({
+      outcome: "found",
+      offer: {
+        job_id: JOB,
+        business_id: BUSINESS,
+        job_type: { name: "Car lockout", icon: "car" },
+        urgent: true,
+        scheduled_at: SENT,
+        sent_at: SENT,
+        state: "open",
+      },
+    });
+    expect(await repo.view(ANN, BUSINESS, JOB)).toEqual({
+      outcome: "found",
+      offer: {
+        jobId: JOB,
+        businessId: BUSINESS,
+        jobType: { name: "Car lockout", icon: "car" },
+        urgent: true,
+        scheduledAt: "2026-12-14T00:20:00.123Z",
+        sentAt: "2026-12-14T00:20:00.123Z",
+        state: "open",
+      },
+    });
+    expect(db.calls[0]?.text).toContain("dispatch.offer_view($1, $2)");
+  });
+
+  it("given an accept, assign and decline, when they run, then each calls its function and maps the answer", async () => {
+    const accepted = repoAnswering({
+      outcome: "accepted",
+      job: savedJob,
+      customer: { name: null, phone: "+15551112222" },
+    });
+    expect(await accepted.repo.accept(ANN, BUSINESS, JOB)).toMatchObject({
+      outcome: "accepted",
+      job: { techId: ANN },
+      customer: { name: null, phone: "+15551112222" },
+    });
+    expect(accepted.db.calls[0]?.text).toContain("dispatch.accept_offer($1, $2)");
+
+    const assigned = repoAnswering({ outcome: "assigned", job: savedJob });
+    expect(await assigned.repo.assign(OLIVE, BUSINESS, JOB, ANN)).toMatchObject({
+      outcome: "assigned",
+    });
+    expect(assigned.db.calls[0]?.params).toEqual([BUSINESS, JOB, ANN]);
+
+    const declined = repoAnswering({ outcome: "answered" });
+    expect(await declined.repo.decline(ANN, BUSINESS, JOB)).toEqual({ outcome: "answered" });
+  });
+
+  it("given an answer outside the shape, when it is parsed, then it throws", async () => {
+    const { repo } = repoAnswering({ outcome: "sent" });
+    await expect(repo.send(OLIVE, BUSINESS, JOB, null)).rejects.toThrow();
+  });
+});

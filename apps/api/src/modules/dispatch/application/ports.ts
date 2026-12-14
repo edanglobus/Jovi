@@ -1,0 +1,40 @@
+// What the dispatch use cases need from the outside. Adapters implement these.
+import type { Job, JobContact, OfferState, OfferView } from "@jovi/shared";
+
+export interface Offer {
+  techId: string;
+  sentAt: string;
+  state: OfferState;
+}
+
+export type SendOutcome =
+  | { outcome: "sent"; job: Job; offers: Offer[] }
+  | { outcome: "bad_techs"; techIds: string[] }
+  | { outcome: "not_found" | "not_open" | "no_techs" };
+
+export type AssignOutcome =
+  | { outcome: "assigned"; job: Job }
+  | { outcome: "not_found" | "not_open" | "bad_tech" };
+
+export type ViewOutcome = { outcome: "found"; offer: OfferView } | { outcome: "not_found" };
+
+export type AcceptOutcome =
+  | { outcome: "accepted"; job: Job; customer: JobContact }
+  | { outcome: "taken" | "not_found" };
+
+export type DeclineOutcome = { outcome: "declined" | "answered" | "not_found" };
+
+/** Every call runs as the caller; the database checks their action in the job's business. */
+export interface OffersRepo {
+  /** techIds null = everyone in the business who can accept, except the caller. */
+  send(
+    userId: string,
+    businessId: string,
+    jobId: string,
+    techIds: string[] | null,
+  ): Promise<SendOutcome>;
+  assign(userId: string, businessId: string, jobId: string, techId: string): Promise<AssignOutcome>;
+  view(userId: string, businessId: string, jobId: string): Promise<ViewOutcome>;
+  accept(userId: string, businessId: string, jobId: string): Promise<AcceptOutcome>;
+  decline(userId: string, businessId: string, jobId: string): Promise<DeclineOutcome>;
+}

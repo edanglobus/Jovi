@@ -45,6 +45,8 @@ Later modules, added when their feature starts: `import` (F12, `ImportCompleted`
 - A module owns its tables (its own Postgres schema). No other module reads them. In the
   database a module's door is its definer functions: another module's function may call them
   (create job calls `customers.save_for_job` in its transaction), never its tables.
+- Locks on one job go in one order: the job row first (`jobs.dispatch_view`), then its offers,
+  so two changes to the same job never deadlock (B13).
 - Modules talk through another module's `index.ts` or through domain events. Nothing else.
 - Business code depends on ports (interfaces), never on a vendor SDK.
 - `platform/` never imports a module. Packages never import apps. Apps never import each other.
