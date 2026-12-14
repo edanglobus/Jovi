@@ -16,8 +16,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/shell/`: `AppShell` (sidebar + content), `NAV_SECTIONS` (one line per section),
   `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
 - `src/features/dashboard/`: `/`, the owner's today board (B100): stat cards, Needs attention,
-  Team jobs today from `/v1/board` (+ `/v1/balances` with `balance.view_all`), asked every 4 s
-  while the tab is visible. Logic in `dashboard.ts`; `DashboardPanel` is the page without hooks
+  Team jobs today from `/v1/board` (+ `/v1/balances` with `balance.view_all`), asked again on
+  each job change through Supabase Realtime (B122, `live.ts`, `use-live-board.ts`), else every
+  4 s (60 s while live) while the tab is visible. Logic in `dashboard.ts`; `DashboardPanel` is the page without hooks
 - `src/features/calendar/`: `/calendar`, one business day by technician (B104): Unassigned plus a
   column per tech from `/v1/calendar` (`days` 1), asked every 15 s while the tab is visible. Time
   code (`placeBlock`, `lanes`, `nowLine`, `shiftDay`) comes from `@jovi/shared`, shared with the

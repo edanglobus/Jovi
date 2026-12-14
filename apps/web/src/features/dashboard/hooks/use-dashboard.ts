@@ -1,16 +1,13 @@
-// Today's board (and balances, for those who see them all), asked again every few seconds while
-// the dashboard shows and the tab is visible. Leaving the page stops the queries.
+// Today's board (and balances, for those who see them all), asked again on each job change
+// (Realtime, B122) and on a poll while the tab is visible: 4 s while the watch is not live, 60 s
+// while live. Leaving the page stops the queries and the watch.
 import { useQuery } from "@tanstack/react-query";
 import { useBusinesses } from "../../auth";
 import { useOnline, useVisible } from "../../ui";
 import { codeOf, readBalances, readBoard } from "../api";
-import {
-  cashView,
-  dashboardBusiness,
-  dashboardView,
-  refreshEvery,
-  seesAllBalances,
-} from "../dashboard";
+import { cashView, dashboardBusiness, dashboardView, seesAllBalances } from "../dashboard";
+import { pollEvery } from "../live";
+import { useLiveBoard } from "./use-live-board";
 
 export function useDashboard() {
   const businesses = useBusinesses();
@@ -18,12 +15,14 @@ export function useDashboard() {
   const withBalances = businessId !== null && seesAllBalances(businesses, businessId);
   const visible = useVisible();
   const online = useOnline();
+  const status = useLiveBoard(businessId, visible);
 
   const board = useQuery({
     queryKey: ["dashboard", "board", businessId],
     queryFn: () => readBoard(businessId as string),
     enabled: businessId !== null,
-    refetchInterval: (query) => refreshEvery({ visible, errorCode: codeOf(query.state.error) }),
+    refetchInterval: (query) =>
+      pollEvery({ visible, status, errorCode: codeOf(query.state.error) }),
     staleTime: 0,
     // Tech names leave memory once the dashboard is off screen.
     gcTime: 0,
@@ -32,7 +31,8 @@ export function useDashboard() {
     queryKey: ["dashboard", "balances", businessId],
     queryFn: () => readBalances(businessId as string),
     enabled: withBalances,
-    refetchInterval: (query) => refreshEvery({ visible, errorCode: codeOf(query.state.error) }),
+    refetchInterval: (query) =>
+      pollEvery({ visible, status, errorCode: codeOf(query.state.error) }),
     staleTime: 0,
     gcTime: 0,
   });

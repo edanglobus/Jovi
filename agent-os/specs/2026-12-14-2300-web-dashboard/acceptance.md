@@ -64,6 +64,6 @@ row unless they have `balance.view_all`.
 - On duty / who is free, cash per tech by name (member list route, B79 and B89)
 - Job number and customer on rows (board route leaves them out; change in `jobs.ts`: new backlog row)
 - Search, Ask Jovi, New job button, job drawer (B101), Open dispatch board (B104), business picker (B80, B41)
-- Supabase Realtime: the page polls every 4 s (a backlog row will track the switch)
+- Supabase Realtime: the page polls every 4 s (B122, `2026-12-14-2359-web-live-board`, adds it)
 - Business city after the date in the header (board route has no city)
 - The Amount column comes from F7 ("Card: status, tech, time elapsed, amount"), not the design's table
