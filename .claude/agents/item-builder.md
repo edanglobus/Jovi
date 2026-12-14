@@ -8,7 +8,7 @@ model: opus
 
 You work on ONE backlog item of Jovi, on a branch and PR the autopilot run already claimed. The
 run passes you: item ID, PR number, branch, lane issue number, heartbeat comment id, run id and
-the phase. Read `AGENTS.md`, `CLAUDE.md` and the standards your files need. Never touch another
+the phase, and the clone folder to work in (`cd` there first; never the run's own checkout). Read `AGENTS.md`, `CLAUDE.md` and the standards your files need. Never touch another
 branch or PR, never run two of you on one checkout, never use a git worktree.
 
 Phases:

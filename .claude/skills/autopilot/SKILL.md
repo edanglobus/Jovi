@@ -7,7 +7,7 @@ description: Use when a scheduled run starts or someone says "autopilot". Runs o
 # Autopilot run
 
 One run = one **lane** for up to 4 hours. It keeps branches in sync, tends open PRs, then builds
-backlog items one after another until nothing is pickable, the 24-open-item-PR cap is reached,
+backlog items up to 3 at a time until nothing is pickable, the 24-open-item-PR cap is reached,
 the run is 4 hours old, or quota runs out. The run itself only plans, claims, merges and reports:
 each item's spec, code and fixes run in subagents, so the run's context stays small and it can
 keep going. Edan is not watching. Flow, merge rules and pace: `agent-os/decisions/0008-autopilot-pre-develop.md`.
@@ -114,7 +114,7 @@ Claim each before you touch it. Do this before every new item, not only at the s
    row and the PR's `## Learnings` for the bookkeeping PR (step 4.8).
    Sync PRs from step 2 are the exception: `merge_method=merge`
 
-## 4. Build items, one after another
+## 4. Build items, up to 3 at a time
 
 Loop until a stop rule hits. Stop rules: 24 or more item PRs open; nothing pickable; the run is 4
 hours old (claims stay under the 5-hour stale limit); or the run's context or quota is nearly
@@ -153,6 +153,14 @@ used. An item you can't finish properly stays a draft PR with a note on what rem
    the bottom, PR `## Learnings` lines added to `learnings.md`. Merge it right away. Conflict:
    cut the branch again from the new `pre-develop`, don't hand-merge
 9. PATCH the heartbeat, then go to step 3 and loop
+
+**Parallel items** (Edan, 2026-12-14: use most of each 5-hour window). A lane keeps up to **3
+items in flight** at once, each at its own step of 4.3 to 4.7. Each item gets its own full clone,
+`git clone https://github.com/edanglobus/jovi /tmp/jovi-<run id>-<item id>` plus `pnpm install`
+(never `git worktree`), and every subagent call for it names that folder. Items in flight never
+overlap each other's `Touches:` (step 4.2). Start subagents for different items in one message so
+they run side by side; when one finishes, take its next step or pick a new item. Delete a clone
+once its PR is ready
 
 Edan's model rule: `item-builder` (Opus) is the only writer of production code; tests, reviews
 and docs use the cheaper models set in each agent file.

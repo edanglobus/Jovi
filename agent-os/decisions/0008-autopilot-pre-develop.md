@@ -71,7 +71,7 @@ context filled up and because nearly every row "overlapped" open PRs through sha
 - Two lanes, `core` and `web`, each its own hourly scheduled task. A lane issue
   (`autopilot lane: <lane>`) holds a lock with a heartbeat comment, so one run per lane at a time;
   a lock without a heartbeat for 90 minutes is stale
-- A run keeps building until nothing is pickable, the 24-PR cap, its 4-hour limit, or quota.
+- A run keeps up to 3 items in flight, each in its own full clone (never a git worktree), and keeps building until nothing is pickable, the 24-PR cap, its 4-hour limit, or quota.
   Each item's spec, code and fixes run in the `item-builder` subagent (Opus); tests and reviews
   stay on the cheaper agents. The run only claims, reviews, merges and reports
 - Overlap is judged on planned `Touches:` (folders and tables) in each PR body. Hot shared files
