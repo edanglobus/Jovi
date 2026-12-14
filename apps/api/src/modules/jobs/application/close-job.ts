@@ -14,6 +14,7 @@ import {
   type Result,
 } from "@jovi/shared";
 import { balanceChange, pickSplitPercent, splitPartLines } from "../../ledger";
+import { partsAboveAmount } from "../domain/close-rules";
 import type { CloseView, CloseWrite, JobCloseRepo } from "./ports";
 
 export type CloseJobInput = { businessId: string; jobId: string } & (
@@ -23,11 +24,17 @@ export type CloseJobInput = { businessId: string; jobId: string } & (
       parts: PartLine[];
       paymentMethod: PaymentMethod;
       paidTo?: MoneyParty | undefined;
+      /** The person confirmed parts that cost more than the amount (B35). */
+      confirmPartsAboveAmount?: boolean | undefined;
     }
   | { result: "customer_canceled"; cancelReason: string }
 );
 
-export type CloseJobError = "not_found" | "illegal_status_change" | "idempotency_key_reused";
+export type CloseJobError =
+  | "not_found"
+  | "illegal_status_change"
+  | "idempotency_key_reused"
+  | "parts_above_amount_not_confirmed";
 
 /** The money to write for a done close, from the job's tech and percents. */
 function decide(input: CloseJobInput, view: CloseView): CloseWrite {
@@ -68,6 +75,14 @@ export const closeJob =
     input: CloseJobInput,
     once: { key: string; requestHash: string },
   ): Promise<Result<{ job: Job; close: JobClose }, CloseJobError>> => {
+    // Before the repo: a refused close writes nothing and doesn't spend the Idempotency-Key.
+    if (
+      input.result === "done" &&
+      !input.confirmPartsAboveAmount &&
+      partsAboveAmount(input.amountCents, input.parts)
+    ) {
+      return err("parts_above_amount_not_confirmed");
+    }
     const closed = await closes.close(
       userId,
       { businessId: input.businessId, jobId: input.jobId, result: input.result, ...once },

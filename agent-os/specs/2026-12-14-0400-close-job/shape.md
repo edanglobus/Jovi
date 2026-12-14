@@ -70,7 +70,8 @@ money route also brings the idempotency key store (`standards/api/http-contract.
 - **Money columns are `bigint` cents** (`standards/database/money-and-time.md`). Amounts and
   shares are not personal, so the audit log keeps their before and after. The cancel reason is
   free text that may name the customer: personal
-- **Parts above the amount close without a confirm flag for now**: the flag is B35. A tech can't
+- **Parts above the amount close without a confirm flag for now**: the flag is B35 (done:
+  `confirmPartsAboveAmount`, spec `2026-12-14-1230-close-confirm-parts`). A tech can't
   change the amount after close, because the job is final; the owner's correction move is B17
 
 ## Out of scope

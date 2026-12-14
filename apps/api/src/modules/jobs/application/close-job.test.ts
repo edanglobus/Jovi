@@ -112,4 +112,51 @@ describe("closeJob", () => {
       expect(await closeJob({ closes })(ANN, done(), once)).toEqual(expected);
     },
   );
+
+  it("Given parts that cost more than the amount and no confirm, when the job is closed done, then it is refused with 409 `parts_above_amount_not_confirmed` and nothing is written", async () => {
+    let called = false;
+    const closes: JobCloseRepo = {
+      close: async () => {
+        called = true;
+        return { outcome: "closed", answer };
+      },
+    };
+    const result = await closeJob({ closes })(ANN, done({ amountCents: 3000 }), once);
+    expect(result).toEqual({ ok: false, error: "parts_above_amount_not_confirmed" });
+    // The repo never ran, so nothing is written and the Idempotency-Key is not spent.
+    expect(called).toBe(false);
+  });
+
+  it("Given parts that cost more than the amount and `confirmPartsAboveAmount: true`, when the job is closed done, then it closes and the loss is shared by percent", async () => {
+    const { closes, writes } = fakeRepo(ann);
+    const result = await closeJob({ closes })(
+      ANN,
+      done({ amountCents: 3000, confirmPartsAboveAmount: true }),
+      once,
+    );
+    expect(result.ok).toBe(true);
+    // $30 paid, $40 tech parts: a $10 loss, 35% the tech's. The tech gets the parts back less
+    // their share of the loss: 4000 - 350 = 3650; the business -650.
+    expect(writes[0]).toMatchObject({
+      money: { techShareCents: 3650, businessShareCents: -650 },
+    });
+  });
+
+  it("Given parts that cost exactly the amount, when the job is closed done without a confirm, then it closes", async () => {
+    const { closes, writes } = fakeRepo(ann);
+    const result = await closeJob({ closes })(ANN, done({ amountCents: 4000 }), once);
+    expect(result.ok).toBe(true);
+    expect(writes).toHaveLength(1);
+  });
+
+  it("Given a customer canceled close, when it is closed, then no confirm is asked", async () => {
+    const { closes } = fakeRepo(ann);
+    const canceled = {
+      businessId: BUSINESS,
+      jobId: JOB,
+      result: "customer_canceled",
+      cancelReason: "No one home",
+    } as CloseJobInput;
+    expect((await closeJob({ closes })(ANN, canceled, once)).ok).toBe(true);
+  });
 });

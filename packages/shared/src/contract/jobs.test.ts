@@ -8,6 +8,7 @@ import {
   moveJobStatus,
   paymentMethods,
 } from "../index";
+import { buildOpenApi } from "./openapi";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
@@ -105,9 +106,22 @@ describe("closeJob contract", () => {
   });
 
   it("given a done close, when the body is parsed, then it passes and parts default to none", () => {
-    expect(closeJob.body.parse(done)).toEqual(done);
+    expect(closeJob.body.parse(done)).toEqual({ ...done, confirmPartsAboveAmount: false });
     const { parts: _parts, ...noParts } = done;
-    expect(closeJob.body.parse(noParts)).toEqual({ ...noParts, parts: [] });
+    expect(closeJob.body.parse(noParts)).toEqual({
+      ...noParts,
+      parts: [],
+      confirmPartsAboveAmount: false,
+    });
+  });
+
+  it("Given the close route, when the OpenAPI is built, then it lists the confirm flag and 409 `parts_above_amount_not_confirmed`", () => {
+    expect(closeJob.errors.map((error) => error.code)).toContain(
+      "parts_above_amount_not_confirmed",
+    );
+    const close = JSON.stringify(buildOpenApi([closeJob]).paths["/v1/jobs/{jobId}/close"]);
+    expect(close).toContain("confirmPartsAboveAmount");
+    expect(close).toContain("parts_above_amount_not_confirmed");
   });
 
   it("given a customer canceled close, when the body is parsed, then it needs a reason", () => {
