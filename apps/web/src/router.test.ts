@@ -74,3 +74,14 @@ describe("router", () => {
     expect(parent?.options.component).toBe(ShellLayout);
   });
 });
+
+// Spec: agent-os/specs/2026-12-14-2350-web-calendar (Permissions).
+describe("router calendar", () => {
+  it('Given the `/calendar` route, when it renders, then it shows the calendar page, not "Coming soon"', async () => {
+    const calendar = await import("./features/calendar");
+
+    const component = byPath["/calendar"]?.options.component;
+
+    expect(component).toBe(calendar.CalendarPage);
+  });
+});

@@ -8,6 +8,8 @@ permissions. No React, no Node-only APIs, no I/O.
 - `src/auth/`: sign-in logic both apps use (ADR 0016): the `AuthClient` port and
   `unconfiguredAuthClient`, phone code steps, `createSessionStore`, `businessesFromToken`,
   `canUseOwnerWeb`. No vendor: each app has its own Supabase adapter. Tests use `auth-client.fake.ts`
+- `src/calendar/`: calendar time both apps use (F11): `businessClock`, `placeBlock`, `lanes`,
+  `nowLine`, `shiftDay`, `statusLook`. Days by the business time zone, never the device's
 - `src/tokens.ts`: design tokens (Figma variables, synced 2026-12-12), pure data. Change a value
   only together with Figma, then `pnpm --filter @jovi/web tokens` (the web's `tokens.css`)
 

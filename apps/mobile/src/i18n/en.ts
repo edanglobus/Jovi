@@ -334,6 +334,7 @@ export const en = {
   "insights.offline": "No connection. Your numbers show when you're back online.",
   "insights.gone": "You no longer have access to this business.",
   "insights.retry": "Try again",
+  "insights.open": "This month",
   "notifications.title": "Notifications",
   "notifications.settingsTitle": "Notification settings",
   "notifications.back": "Back",

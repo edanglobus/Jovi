@@ -301,3 +301,9 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
   a lock-free door (`jobs.close_peek`) with the same checks (B90)
 - 2026-12-14 [ci] A staged red test left unformatted fails `pnpm verify` at Biome -> test-writer runs
   `biome format` on its new files before handing off (B136)
+- 2026-12-14 [testing] Design frames show 2025 sample dates ("Thursday, Dec 11"); copied as 2026-12-11
+  they name the wrong weekday -> check a pinned date's real weekday (B104)
+- 2026-12-14 [web] `vi.mock("../../api")` replaces the whole module, so helpers next to `getApi`
+  vanish in tests -> result helpers live in `apps/web/src/api-failure.ts` (B104)
+- 2026-12-14 [web] Newer Intl time formats put a narrow no-break space in "2:40 PM", so word checks
+  miss it -> build clock text with `t()` keys (B104)

@@ -93,6 +93,10 @@ export const insightsQuery = (businessId: string, month: string | null) =>
 export const insightsBusiness = (businesses: BusinessActions): string | null =>
   Object.keys(businesses).sort()[0] ?? null;
 
+/** The Money tab's This month link (B139): shown to anyone the screen has a business for. */
+export const insightsLink = (businesses: BusinessActions): { href: "/insights" } | null =>
+  insightsBusiness(businesses) === null ? null : { href: "/insights" };
+
 export type InsightsState = "loading" | "offline" | "failed" | "gone" | "empty" | "ready";
 
 /**

@@ -1,0 +1,74 @@
+// Spec: agent-os/specs/2026-12-14-2350-web-calendar (Shared calendar time). The phone's own
+// calendar.test.ts stays where it is and must pass unchanged once the phone file re-exports.
+import { describe, expect, it } from "vitest";
+import type { CalendarJob } from "../contract/jobs";
+import { businessClock, lanes, nowLine, placeBlock, shiftDay } from "./index";
+
+const CHICAGO = "America/Chicago";
+
+const job = (id: string, parts: Partial<CalendarJob> = {}): CalendarJob => ({
+  id: `0193b6a0-7c00-7000-8000-0000000000${id}`,
+  status: "accepted",
+  urgent: false,
+  techId: null,
+  jobType: { name: "Car lockout", icon: "car" },
+  address: "1 Main St",
+  start: "2026-12-11T16:00:00.000Z",
+  minutes: 60,
+  ...parts,
+});
+
+describe("shared calendar time", () => {
+  it("Given a job starting 2026-12-11 23:30 in America/Chicago, when it is placed on 2026-12-11, then it starts at minute 1410 of that day, not on the next day", () => {
+    // 23:30 in Chicago (UTC-6) is 05:30 UTC on the 12th.
+    const late = job("c1", { start: "2026-12-12T05:30:00.000Z", minutes: 45 });
+
+    const placed = placeBlock(late, "2026-12-11", CHICAGO);
+
+    expect(placed).toEqual({ startMinute: 1410, minutes: 45 });
+    expect(businessClock(new Date(late.start), CHICAGO).day).toBe("2026-12-11");
+  });
+
+  it("Given the business clock, when now is read, then the now line and arrows follow the business day", () => {
+    const at = new Date("2026-12-15T20:40:00Z");
+
+    expect(nowLine(at, "2026-12-15", CHICAGO)).toBe(14 * 60 + 40);
+    expect(nowLine(at, "2026-12-16", CHICAGO)).toBeNull();
+    expect(shiftDay("2026-12-15", "day", -1)).toBe("2026-12-14");
+  });
+
+  it("Given two jobs of one column that overlap in time, when lanes are worked out, then each gets its own lane and both share the width; touching jobs (one ends 10:00, next starts 10:00) share one lane", () => {
+    const overlapping = lanes(
+      [
+        job("c1", { start: "2026-12-11T16:00:00.000Z", minutes: 60 }),
+        job("c2", { start: "2026-12-11T16:30:00.000Z", minutes: 60 }),
+      ],
+      "2026-12-11",
+      CHICAGO,
+    );
+    const touching = lanes(
+      [
+        job("c3", { start: "2026-12-11T15:00:00.000Z", minutes: 60 }),
+        job("c4", { start: "2026-12-11T16:00:00.000Z", minutes: 60 }),
+      ],
+      "2026-12-11",
+      CHICAGO,
+    );
+
+    expect([...overlapping.values()]).toEqual([
+      { lane: 0, of: 2 },
+      { lane: 1, of: 2 },
+    ]);
+    expect([...touching.values()]).toEqual([
+      { lane: 0, of: 1 },
+      { lane: 0, of: 1 },
+    ]);
+  });
+
+  it("Given the shared package door, when the calendar time code is imported from `@jovi/shared`, then it is exported there", async () => {
+    const shared = await import("../index");
+
+    expect(typeof shared.placeBlock).toBe("function");
+    expect(typeof shared.lanes).toBe("function");
+  });
+});

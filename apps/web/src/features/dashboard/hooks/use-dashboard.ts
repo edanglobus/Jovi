@@ -2,7 +2,7 @@
 // the dashboard shows and the tab is visible. Leaving the page stops the queries.
 import { useQuery } from "@tanstack/react-query";
 import { useBusinesses } from "../../auth";
-import { useOnline } from "../../ui";
+import { useOnline, useVisible } from "../../ui";
 import { codeOf, readBalances, readBoard } from "../api";
 import {
   cashView,
@@ -11,7 +11,6 @@ import {
   refreshEvery,
   seesAllBalances,
 } from "../dashboard";
-import { useVisible } from "./use-visible";
 
 export function useDashboard() {
   const businesses = useBusinesses();
