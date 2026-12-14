@@ -117,8 +117,13 @@ export {
   inviteSchema,
   isTimeZone,
   joinInvite,
+  type LoginSession,
+  loginSessionSchema,
   type Member,
   memberSchema,
+  sendSmsCode,
+  smsCodeSchema,
+  verifySmsCode,
 } from "./contract/identity";
 export {
   activeJobStatuses,

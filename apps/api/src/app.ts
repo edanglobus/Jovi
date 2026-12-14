@@ -1,10 +1,13 @@
+import { randomBytes } from "node:crypto";
 import { getHealth } from "@jovi/shared";
 import { Hono } from "hono";
+import { createSessionMinter, type SessionMinter } from "./integrations/auth-session";
 import { createFakePushSender, type PushSender } from "./integrations/push";
+import { createFakeSmsProvider, type SmsProvider } from "./integrations/sms";
 import { createAnalyticsModule, mountInsightsRoutes } from "./modules/analytics";
 import { createCustomersModule, mountCustomerRoutes } from "./modules/customers";
 import { createDispatchModule, mountDispatchRoutes } from "./modules/dispatch";
-import { createIdentityModule, mountIdentityRoutes } from "./modules/identity";
+import { createIdentityModule, mountIdentityRoutes, type SmsCodeStore } from "./modules/identity";
 import { createJobsModule, mountJobRoutes } from "./modules/jobs";
 import { createLedgerModule, mountLedgerRoutes } from "./modules/ledger";
 import {
@@ -39,6 +42,16 @@ export interface AppDeps {
   db?: Db;
   /** Not set: the fake keeps pushes in memory (server.ts picks the adapter from config). */
   push?: PushSender;
+  /** Not set: the fake keeps texts in memory (server.ts picks the adapter from config). */
+  sms?: SmsProvider;
+  /** Not set: the unavailable minter, so SMS code login answers 503 (deny by default). */
+  sessionMinter?: SessionMinter;
+  /** Not set: SMS codes and their limits live in Postgres (`db`). */
+  smsCodes?: SmsCodeStore;
+  /** TRUSTED_PROXY_COUNT. Not set: 1 (Cloud Run alone). */
+  trustedProxyCount?: number;
+  /** LIMITS_HMAC_SECRET. Not set (tests only): a random one, so counters last one process. */
+  limitsHmacSecret?: string;
 }
 
 /** Builds the HTTP app. Kept apart from server.ts so tests can call it without a port. */
@@ -54,6 +67,7 @@ export function createApp(deps: AppDeps) {
   if (deps.docs) mountDocs(app);
   // Before auth, so a junk body costs no token check (spec 2026-12-14-1030-body-limit).
   app.use("/v1/*", limitBody());
+  app.use("/auth/*", limitBody());
   // Every /v1 route needs a signed-in caller; each route then declares its permission.
   app.use("/v1/*", auth(deps.verifyToken));
   // Module routes go below auth: Hono runs middleware only for routes added after it.
@@ -61,7 +75,20 @@ export function createApp(deps: AppDeps) {
   // In memory until the outbox lands: listeners run after the change is committed.
   const events = createInMemoryEventBus();
   const jobs = createJobsModule({ db });
-  mountIdentityRoutes(app, createIdentityModule({ db, jobTypes: jobs.jobTypes }));
+  const identity = createIdentityModule({
+    db,
+    jobTypes: jobs.jobTypes,
+    logger: deps.logger,
+    errorReporter: deps.errorReporter,
+    sms: deps.sms ?? createFakeSmsProvider(),
+    sessions:
+      deps.sessionMinter ??
+      createSessionMinter({}, { db, logger: deps.logger, errorReporter: deps.errorReporter }),
+    smsCodes: deps.smsCodes,
+    trustedProxyCount: deps.trustedProxyCount ?? 1,
+    limitsHmacSecret: deps.limitsHmacSecret ?? randomBytes(32).toString("hex"),
+  });
+  mountIdentityRoutes(app, identity);
   mountCustomerRoutes(app, createCustomersModule({ db }));
   mountJobRoutes(app, jobs);
   mountDispatchRoutes(app, createDispatchModule({ db, events }));

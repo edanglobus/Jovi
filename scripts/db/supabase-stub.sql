@@ -29,7 +29,8 @@ grant usage on schema auth to anon, authenticated, service_role;
 create table if not exists auth.users (
   id uuid primary key,
   phone text,
-  phone_confirmed_at timestamptz
+  phone_confirmed_at timestamptz,
+  created_at timestamptz default now()
 );
 
 -- Supabase Auth keeps one identity per login method; phone sign-ups get provider 'phone'.

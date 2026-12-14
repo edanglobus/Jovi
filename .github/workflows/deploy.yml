@@ -108,8 +108,10 @@ jobs:
             exit 1
           fi
           docker build -f apps/api/Dockerfile -t "$IMAGE_NAME:$CODE_TAG" -t "$IMAGE_NAME:$COMMIT_TAG" .
-          # No env on purpose: /health must stay config-free, so this proves the image boots.
-          docker run -d --name api -p 8080:8080 "$IMAGE_NAME:$CODE_TAG"
+          # Only the required vars, fake values (B42): /health needs no database, auth or vendor,
+          # so this proves the image boots.
+          docker run -d --name api -p 8080:8080 -e TRUSTED_PROXY_COUNT=0 \
+            -e LIMITS_HMAC_SECRET=ci-smoke-only-fake-limits-hmac-secret-000 "$IMAGE_NAME:$CODE_TAG"
           ok=""
           for i in $(seq 1 20); do curl -fsS localhost:8080/health && ok=1 && break; sleep 1; done
           if [ -z "$ok" ]; then docker logs api; exit 1; fi
