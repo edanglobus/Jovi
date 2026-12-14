@@ -9,7 +9,7 @@ import { errorMessage, t } from "../../../i18n";
 import { Message } from "../components/Message";
 import { StateView } from "../components/StateView";
 import { useOffer } from "../hooks/use-offer";
-import { type OfferCard, offerCard } from "../offer";
+import { type OfferCard, offerCard, offlineText } from "../offer";
 import { jobRoute } from "../routes";
 import { screenState } from "../screen-state";
 
@@ -81,6 +81,7 @@ function OpenOffer({
   onAccept: () => void;
   onPass: () => void;
 }) {
+  const offline = offlineText(answer);
   const meta = [card.urgent ? t("techJob.urgent") : null, card.when ?? t("techJob.now")]
     .filter(Boolean)
     .join(" · ");
@@ -93,9 +94,7 @@ function OpenOffer({
         </Text>
         <Text style={[styles.meta, card.urgent && styles.urgent]}>{meta}</Text>
         <Text style={styles.locked}>{t("techJob.locked")}</Text>
-        {answer?.kind === "offline" ? (
-          <Text style={styles.problem}>{t("techJob.offline")}</Text>
-        ) : null}
+        {offline ? <Text style={styles.problem}>{t(offline)}</Text> : null}
         {answer?.kind === "failed" ? (
           <Text style={styles.problem}>{errorMessage(answer.error)}</Text>
         ) : null}

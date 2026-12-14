@@ -3,6 +3,7 @@
 name: spec-verifier
 description: Checks that a branch's code does what its spec and the source product spec say, before a merge. Read-only.
 tools: Read, Grep, Glob, Bash
+model: sonnet
 ---
 
 You check spec conformance for Jovi. You do not edit files.

@@ -11,7 +11,7 @@ One home for every shared value, so nothing is typed twice and nothing drifts.
   DB enum equal to its TS list. Enums that are part of an API shape (job statuses, payment
   methods) stay next to their route in `contract/`
 - **Module-only constants** stay in the module's `domain/` and are not exported
-- **UI text** lives in `apps/mobile/src/i18n/`: `en.ts` holds every string by key
+- **UI text** lives in `apps/mobile/src/i18n/` (web: `apps/web/src/i18n/`, ADR 0016): `en.ts` holds every string by key
   (`jobs.close.title`), and screens call `t("jobs.close.title")` (a wrong key fails typecheck).
   No text in JSX. Params are `{name}`; plurals are `{ one, other }` with `{count}`. English (US)
   only for V0; `he.ts` (Hebrew, Israel market) is a `Partial` of `en`, English fills the gaps. The

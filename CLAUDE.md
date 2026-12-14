@@ -10,6 +10,7 @@
 - **Skills**: `spec-first`, `tdd`, `implement-spec`, `retro`, `ship-pr`, `new-api-module`,
   `new-integration`, `db-migration`, `new-screen`, `autopilot` (scheduled runs),
   `token-audit` (run by hand with `/token-audit` when sessions use too many tokens)
-- **Subagents**: `code-reviewer`, `security-reviewer` and `spec-verifier` (read-only, run before every PR),
-  `test-writer` (red step), `context-keeper` (after a task, tidies learnings and standards)
+- **Subagents**: `code-reviewer`, `security-reviewer`, `spec-verifier` and `db-reviewer` (read-only, run
+  before every PR; `db-reviewer` when SQL changes), `test-writer` (red step), `test-runner` (short test
+  summaries), `build-fixer` (red build, smallest diff), `context-keeper` (after a task, tidies learnings and standards)
 - Use plan mode for anything bigger than a small fix

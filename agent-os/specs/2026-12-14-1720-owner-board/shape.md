@@ -1,5 +1,8 @@
 # Shape: Owner board: Open now, Today, Closed (B20)
 
+> 2026-12-14: the owner web is now its own app, `apps/web` (ADR 0016). Notes here about an
+> "owner web build" of this Expo app no longer apply.
+
 ## Scope
 
 F7 on the owner's phone (and owner web, same screen). The owner's Today tab shows what needs
