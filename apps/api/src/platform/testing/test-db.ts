@@ -45,7 +45,32 @@ function testDatabaseUrl() {
       "TEST_DATABASE_URL is not set. pnpm test:db needs a Postgres superuser url, e.g. postgres:///postgres?host=/var/run/postgresql",
     );
   }
+  refuseRemoteHost(url);
   return url;
+}
+
+const localHosts = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+
+/** The harness drops databases and roles as superuser: never let it reach a shared server. */
+function refuseRemoteHost(url: string) {
+  let hosts: string[];
+  try {
+    const parsed = new URL(url);
+    const named = [...parsed.searchParams.getAll("host"), decodeURIComponent(parsed.hostname)];
+    // No host anywhere: postgres.js falls back to PGHOST, then localhost.
+    hosts = named
+      .flatMap((host) => host.split(","))
+      .filter(Boolean)
+      .concat(named.some(Boolean) ? [] : [process.env.PGHOST ?? "localhost"]);
+  } catch {
+    throw new Error("TEST_DATABASE_URL is not a valid postgres url.");
+  }
+  const remote = hosts.filter((host) => !host.startsWith("/") && !localHosts.has(host));
+  if (remote.length > 0) {
+    throw new Error(
+      `TEST_DATABASE_URL may point at only a local database (a unix socket, localhost, 127.0.0.1 or ::1), not ${remote.join(", ")}.`,
+    );
+  }
 }
 
 /** The login role connects over TCP (peer auth on the socket would refuse it). */
@@ -100,16 +125,29 @@ export async function startTestDb(): Promise<TestDb> {
       for (const file of [stubFile, ...migrationFiles()]) {
         await admin.unsafe(readFileSync(file, "utf8")).simple();
       }
-      await cluster.unsafe(
-        `create role ${loginRole} login noinherit nosuperuser nocreatedb nocreaterole nobypassrls password '${password}'`,
-      );
-      await cluster.unsafe(`grant jovi_api to ${loginRole}`);
+      await cluster.begin(async (tx) => {
+        // Keeps the plain password out of the server log, whatever the cluster logs.
+        await tx.unsafe("set local log_statement = 'none'");
+        await tx.unsafe("set local log_min_duration_statement = -1");
+        await tx.unsafe(
+          `create role ${loginRole} login noinherit nosuperuser nocreatedb nocreaterole nobypassrls password '${password}'`,
+        );
+        await tx.unsafe(`grant jovi_api to ${loginRole}`);
+      });
     } finally {
       await cluster`select pg_advisory_unlock(${SETUP_LOCK})`;
     }
   } catch (error) {
-    await drop().catch(() => undefined);
-    throw error;
+    // Keep both: the setup error explains the run, the cleanup error what was left behind.
+    const cleanupError = await drop().then(
+      () => undefined,
+      (failure: unknown) => failure,
+    );
+    if (cleanupError === undefined) throw error;
+    throw new AggregateError(
+      [error, cleanupError],
+      `Test database setup failed: ${(error as Error).message}`,
+    );
   }
 
   const tokens = new Map<string, Caller>();
