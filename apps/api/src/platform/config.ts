@@ -12,7 +12,7 @@ const configSchema = z.object({
   GCP_PROJECT_ID: optionalEnv(z.string()),
   SENTRY_DSN: optionalEnv(z.url()),
   SMS_PROVIDER: z.enum(["fake", "twilio"]).default("fake"),
-  PUSH_PROVIDER: z.enum(["fake"]).default("fake"),
+  PUSH_PROVIDER: z.enum(["fake", "expo"]).default("fake"),
   // /docs and /openapi.json. Off unless "on" (local dev sets it in .env).
   API_DOCS: optionalEnv(z.enum(["on", "off"])),
   // Not set: every /v1 request is refused (deny by default). The trailing slash is dropped so

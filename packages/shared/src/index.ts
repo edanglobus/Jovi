@@ -89,6 +89,21 @@ export {
   type Settlement,
   settlementSchema,
 } from "./contract/ledger";
+export {
+  listNotificationSettings,
+  listNotifications,
+  lockedNotificationCategories,
+  type Notification,
+  type NotificationCategory,
+  type NotificationSetting,
+  notificationAudience,
+  notificationCategories,
+  notificationCategorySchema,
+  notificationSchema,
+  notificationSettingSchema,
+  readNotification,
+  setNotificationSetting,
+} from "./contract/messaging";
 export { buildOpenApi } from "./contract/openapi";
 export {
   contractProblems,

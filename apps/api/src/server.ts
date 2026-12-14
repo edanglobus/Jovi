@@ -1,5 +1,6 @@
 import { serve } from "@hono/node-server";
 import { createApp } from "./app";
+import { createPushSender } from "./integrations/push";
 import { configSummary, docsEnabled, loadConfig } from "./platform/config";
 import { createPostgresDb, unavailableDb } from "./platform/db";
 import { createSupabaseTokenVerifier, rejectAllTokens } from "./platform/http";
@@ -35,6 +36,7 @@ const app = createApp({
   verifyToken,
   docs: docsEnabled(config),
   db,
+  push: createPushSender(config),
 });
 const server = serve({ fetch: app.fetch, port: config.PORT }, (info) => {
   logger.info("api started", { port: info.port });

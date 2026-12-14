@@ -46,10 +46,14 @@ export function requirePermission(key: PermissionKey): MiddlewareHandler<AppEnv>
  * A member without the action: 403.
  */
 export function assertCan(caller: Caller, businessId: string, key: PermissionKey): void {
-  const ids = Object.keys(caller.businesses);
-  if (ids.length === 0) throw noBusiness();
+  if (Object.keys(caller.businesses).length === 0) throw noBusiness();
+  assertMember(caller, businessId);
+  if (!caller.businesses[businessId]?.includes(key)) throw permissionDenied();
+}
+
+/** For the caller's own records (notifications, settings): any member, any role. Not one: 404. */
+export function assertMember(caller: Caller, businessId: string): void {
   if (!Object.hasOwn(caller.businesses, businessId)) {
     throw notFound("not_found", "Not found");
   }
-  if (!caller.businesses[businessId]?.includes(key)) throw permissionDenied();
 }
