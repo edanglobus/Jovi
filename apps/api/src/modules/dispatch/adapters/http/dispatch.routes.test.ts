@@ -1,0 +1,294 @@
+import type { ApiError } from "@jovi/shared";
+import { describe, expect, it } from "vitest";
+import { createApp } from "../../../../app";
+import { createFakeDb } from "../../../../platform/db";
+import type { Caller } from "../../../../platform/http";
+import { createLogger } from "../../../../platform/logger";
+import { createFakeErrorReporter } from "../../../../platform/monitoring";
+
+const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
+const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
+const DAN = "0193b6a0-7c00-7000-8000-0000000000a3";
+const EVE = "0193b6a0-7c00-7000-8000-0000000000a4";
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
+const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
+const ACCEPTED_JOB = "0193b6a0-7c00-7000-8000-0000000000c2";
+const NO_OFFER_JOB = "0193b6a0-7c00-7000-8000-0000000000c3";
+const TYPE = "0193b6a0-7c00-7000-8000-0000000000e1";
+const CARLA = "0193b6a0-7c00-7000-8000-0000000000f1";
+const SENT = "2026-12-14T00:20:00.123456+00:00";
+
+const callers: Record<string, Caller> = {
+  olive: { userId: OLIVE, businesses: { [BUSINESS]: ["job.assign", "job.accept"] } },
+  ann: { userId: ANN, businesses: { [BUSINESS]: ["job.accept"] } },
+  dan: { userId: DAN, businesses: { [BUSINESS]: ["job.accept"] } },
+};
+
+const jobAnswer = (status: string, techId: string | null) => ({
+  id: JOB,
+  business_id: BUSINESS,
+  customer_id: CARLA,
+  job_type_id: TYPE,
+  status,
+  tech_id: techId,
+  address: "1 Main St, Austin",
+  scheduled_at: null,
+  urgent: true,
+  quoted_price_cents: null,
+  lead_source: null,
+  notes: "Gate 42",
+  custom_fields: { car_make: "Honda" },
+  created_at: SENT,
+});
+
+const caller = (params: readonly unknown[]) => params.at(-1);
+
+type Params = readonly unknown[];
+
+const offerView = {
+  job_id: JOB,
+  business_id: BUSINESS,
+  job_type: { name: "Car lockout", icon: "car" },
+  urgent: true,
+  scheduled_at: null,
+  sent_at: SENT,
+  state: "open",
+};
+
+function sendAnswer(params: Params) {
+  const techs = (params[2] as string[] | null) ?? [ANN, DAN];
+  if (params[1] === ACCEPTED_JOB) return { outcome: "not_open" };
+  if (techs.includes(EVE)) return { outcome: "bad_techs", tech_ids: [EVE] };
+  const offers = techs.map((techId) => ({ tech_id: techId, sent_at: SENT }));
+  return { outcome: "sent", job: jobAnswer("offered", null), offers };
+}
+
+function assignAnswer(params: Params) {
+  if (params[1] === ACCEPTED_JOB) return { outcome: "not_open" };
+  if (params[2] === EVE) return { outcome: "bad_tech" };
+  return { outcome: "assigned", job: jobAnswer("accepted", params[2] as string) };
+}
+
+function acceptAnswer(params: Params) {
+  if (params[1] === NO_OFFER_JOB) return { outcome: "not_found" };
+  if (caller(params) === DAN) return { outcome: "taken" };
+  const customer = { name: "Carla", phone: "+15551112222" };
+  return { outcome: "accepted", job: jobAnswer("accepted", ANN), customer };
+}
+
+/** Answers like the dispatch functions, by name. Dan lost job c1 to Ann. */
+const answers: Record<string, (params: Params) => unknown> = {
+  send_offers: sendAnswer,
+  assign_job: assignAnswer,
+  offer_view: (params) =>
+    params[1] === NO_OFFER_JOB ? { outcome: "not_found" } : { outcome: "found", offer: offerView },
+  accept_offer: acceptAnswer,
+  decline_offer: (params) => ({ outcome: params[1] === ACCEPTED_JOB ? "answered" : "declined" }),
+};
+
+function setup() {
+  const db = createFakeDb((text, params) => {
+    const name = Object.keys(answers).find((key) => text.includes(key)) ?? "";
+    return [{ answer: answers[name]?.(params) }];
+  });
+  // The fake can't see the session's caller, so the tests pass it as an extra param.
+  const app = createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken: async (token) => {
+      const found = callers[token];
+      if (!found) throw new Error("unknown test token");
+      return found;
+    },
+    db: {
+      ...db,
+      asCaller: (userId, work) =>
+        db.asCaller(userId, (query) =>
+          work((text, params = []) => query(text, [...params, userId])),
+        ),
+    },
+  });
+  const call = (method: string, path: string, token: string | null, body?: unknown) =>
+    app.request(path, {
+      method,
+      headers: {
+        "content-type": "application/json",
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  return { call, db };
+}
+
+const errorOf = async (response: Response) => ((await response.json()) as ApiError).error;
+const inBusiness = { businessId: BUSINESS };
+
+describe("POST /v1/jobs/{jobId}/offers", () => {
+  it("given an owner, when they post offers for a new job to two techs, then they get 201 with the job offered and two offers", async () => {
+    const { call } = setup();
+    const response = await call("POST", `/v1/jobs/${JOB}/offers`, "olive", {
+      ...inBusiness,
+      techIds: [ANN, DAN],
+    });
+    expect(response.status).toBe(201);
+    const answer = (await response.json()) as { job: { status: string }; offers: unknown[] };
+    expect(answer.job.status).toBe("offered");
+    expect(answer.offers).toEqual([
+      { techId: ANN, sentAt: "2026-12-14T00:20:00.123Z" },
+      { techId: DAN, sentAt: "2026-12-14T00:20:00.123Z" },
+    ]);
+  });
+
+  it("given an owner, when they post offers with no techIds, then the job is sent to all", async () => {
+    const { call, db } = setup();
+    const response = await call("POST", `/v1/jobs/${JOB}/offers`, "olive", inBusiness);
+    expect(response.status).toBe(201);
+    expect(db.calls[0]?.params.slice(0, 3)).toEqual([BUSINESS, JOB, null]);
+    expect(db.calls[0]?.userId).toBe(OLIVE);
+  });
+
+  it("given a bad tech id, when the owner posts offers, then the answer is 400 with techIds.<n> in details", async () => {
+    const { call } = setup();
+    const response = await call("POST", `/v1/jobs/${JOB}/offers`, "olive", {
+      ...inBusiness,
+      techIds: [ANN, EVE],
+    });
+    expect(response.status).toBe(400);
+    expect((await errorOf(response)).details).toEqual([
+      { path: "techIds.1", message: "Not an active member who can accept jobs" },
+    ]);
+  });
+
+  it("given an accepted job, when the owner posts offers or assign, then the answer is 409 job_not_open", async () => {
+    const { call } = setup();
+    const offers = await call("POST", `/v1/jobs/${ACCEPTED_JOB}/offers`, "olive", inBusiness);
+    const assign = await call("POST", `/v1/jobs/${ACCEPTED_JOB}/assign`, "olive", {
+      ...inBusiness,
+      techId: ANN,
+    });
+    expect([offers.status, assign.status]).toEqual([409, 409]);
+    expect((await errorOf(offers)).code).toBe("job_not_open");
+    expect((await errorOf(assign)).code).toBe("job_not_open");
+  });
+
+  it("given a tech, when they post offers or assign, then the answer is 403", async () => {
+    const { call, db } = setup();
+    const offers = await call("POST", `/v1/jobs/${JOB}/offers`, "ann", inBusiness);
+    const assign = await call("POST", `/v1/jobs/${JOB}/assign`, "ann", {
+      ...inBusiness,
+      techId: ANN,
+    });
+    expect([offers.status, assign.status]).toEqual([403, 403]);
+    expect(db.calls).toEqual([]);
+  });
+});
+
+describe("dispatch routes in another business", () => {
+  it("given a business the caller is not in, when they call any of these routes, then the answer is 404", async () => {
+    const { call, db } = setup();
+    const other = { businessId: OTHER_BUSINESS };
+    const statuses = await Promise.all([
+      call("POST", `/v1/jobs/${JOB}/offers`, "olive", other),
+      call("POST", `/v1/jobs/${JOB}/assign`, "olive", { ...other, techId: ANN }),
+      call("GET", `/v1/jobs/${JOB}/offer?businessId=${OTHER_BUSINESS}`, "ann"),
+      call("POST", `/v1/jobs/${JOB}/accept`, "ann", other),
+      call("POST", `/v1/jobs/${JOB}/decline`, "ann", other),
+    ]);
+    expect(statuses.map((response) => response.status)).toEqual([404, 404, 404, 404, 404]);
+    expect(db.calls).toEqual([]);
+  });
+
+  it("given no token, when any of these routes is called, then the answer is 401", async () => {
+    const { call } = setup();
+    const statuses = await Promise.all([
+      call("POST", `/v1/jobs/${JOB}/offers`, null, inBusiness),
+      call("POST", `/v1/jobs/${JOB}/assign`, null, { ...inBusiness, techId: ANN }),
+      call("GET", `/v1/jobs/${JOB}/offer?businessId=${BUSINESS}`, null),
+      call("POST", `/v1/jobs/${JOB}/accept`, null, inBusiness),
+      call("POST", `/v1/jobs/${JOB}/decline`, null, inBusiness),
+    ]);
+    expect(statuses.map((response) => response.status)).toEqual([401, 401, 401, 401, 401]);
+  });
+});
+
+describe("the tech's offer", () => {
+  it("given a tech with an open offer, when they get the offer, then the answer has no address, phone, notes or custom fields", async () => {
+    const { call } = setup();
+    const response = await call("GET", `/v1/jobs/${JOB}/offer?businessId=${BUSINESS}`, "ann");
+    expect(response.status).toBe(200);
+    const text = await response.text();
+    expect(text).not.toMatch(/Main St|\+1555|Gate 42|Honda|address|phone|notes|customFields/);
+    expect(JSON.parse(text)).toEqual({
+      offer: {
+        jobId: JOB,
+        businessId: BUSINESS,
+        jobType: { name: "Car lockout", icon: "car" },
+        urgent: true,
+        scheduledAt: null,
+        sentAt: "2026-12-14T00:20:00.123Z",
+        state: "open",
+      },
+    });
+  });
+
+  it("given a tech with an open offer, when they accept, then they get 200 with the full job and the customer's phone", async () => {
+    const { call } = setup();
+    const response = await call("POST", `/v1/jobs/${JOB}/accept`, "ann", inBusiness);
+    expect(response.status).toBe(200);
+    const answer = (await response.json()) as { job: unknown; customer: unknown };
+    expect(answer.job).toMatchObject({
+      status: "accepted",
+      techId: ANN,
+      address: "1 Main St, Austin",
+    });
+    expect(answer.customer).toEqual({ name: "Carla", phone: "+15551112222" });
+  });
+
+  it("given an offer someone else won, when the tech accepts, then the answer is 409 job_taken", async () => {
+    const response = await setup().call("POST", `/v1/jobs/${JOB}/accept`, "dan", inBusiness);
+    expect(response.status).toBe(409);
+    expect((await errorOf(response)).code).toBe("job_taken");
+  });
+
+  it("given no offer, when a tech accepts or gets it, then the answer is 404", async () => {
+    const { call } = setup();
+    const accept = await call("POST", `/v1/jobs/${NO_OFFER_JOB}/accept`, "ann", inBusiness);
+    const view = await call("GET", `/v1/jobs/${NO_OFFER_JOB}/offer?businessId=${BUSINESS}`, "ann");
+    expect([accept.status, view.status]).toEqual([404, 404]);
+  });
+
+  it("given an open offer, when the tech declines, then the answer is 204; declining again is 409 offer_answered", async () => {
+    const { call } = setup();
+    const first = await call("POST", `/v1/jobs/${JOB}/decline`, "ann", inBusiness);
+    const again = await call("POST", `/v1/jobs/${ACCEPTED_JOB}/decline`, "ann", inBusiness);
+    expect(first.status).toBe(204);
+    expect(again.status).toBe(409);
+    expect((await errorOf(again)).code).toBe("offer_answered");
+  });
+});
+
+describe("POST /v1/jobs/{jobId}/assign", () => {
+  it("given an owner, when they assign a job to a tech, then they get 200 with the job accepted and its techId", async () => {
+    const response = await setup().call("POST", `/v1/jobs/${JOB}/assign`, "olive", {
+      ...inBusiness,
+      techId: DAN,
+    });
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { job: unknown }).job).toMatchObject({
+      status: "accepted",
+      techId: DAN,
+    });
+  });
+
+  it("given a disabled tech, when the owner assigns a job to them, then the answer is 400 at techId", async () => {
+    const response = await setup().call("POST", `/v1/jobs/${JOB}/assign`, "olive", {
+      ...inBusiness,
+      techId: EVE,
+    });
+    expect(response.status).toBe(400);
+    expect((await errorOf(response)).details).toEqual([
+      { path: "techId", message: "Not an active member who can accept jobs" },
+    ]);
+  });
+});

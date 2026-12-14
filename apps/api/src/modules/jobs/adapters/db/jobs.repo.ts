@@ -8,13 +8,15 @@ import type { CreateJobOutcome, JobsRepo } from "../../application/ports";
 // Postgres writes "2026-12-13 22:30:00.123456+00"-style times; the API answers ISO UTC.
 const utc = z.string().transform((value) => new Date(value).toISOString());
 
-const jobRow = z
+/** A jobs.job_answer row as the API answers it. Dispatch reads jobs through this too. */
+export const jobRow = z
   .object({
     id: z.uuid(),
     business_id: z.uuid(),
     customer_id: z.uuid(),
     job_type_id: z.uuid(),
     status: z.enum(jobStatuses),
+    tech_id: z.uuid().nullable(),
     address: z.string(),
     scheduled_at: utc.nullable(),
     urgent: z.boolean(),
@@ -31,6 +33,7 @@ const jobRow = z
       customerId: j.customer_id,
       jobTypeId: j.job_type_id,
       status: j.status,
+      techId: j.tech_id,
       address: j.address,
       scheduledAt: j.scheduled_at,
       urgent: j.urgent,

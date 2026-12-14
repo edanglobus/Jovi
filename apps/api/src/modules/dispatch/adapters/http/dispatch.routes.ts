@@ -1,0 +1,78 @@
+// HTTP side of dispatch (spec 2026-12-14-0020-offer-accept).
+import {
+  acceptOffer as acceptOfferRoute,
+  assignJob as assignJobRoute,
+  declineOffer as declineOfferRoute,
+  getOffer as getOfferRoute,
+  sendOffers as sendOffersRoute,
+} from "@jovi/shared";
+import type { Hono } from "hono";
+import { conflict, notFound, validationFailed } from "../../../../platform/errors";
+import { type AppEnv, assertCan, mountRoute } from "../../../../platform/http";
+import type {
+  acceptOffer,
+  assignJob,
+  DispatchError,
+  declineOffer,
+  getOffer,
+  sendOffers,
+} from "../../application/offers";
+
+export interface DispatchRouteDeps {
+  sendOffers: ReturnType<typeof sendOffers>;
+  assignJob: ReturnType<typeof assignJob>;
+  getOffer: ReturnType<typeof getOffer>;
+  acceptOffer: ReturnType<typeof acceptOffer>;
+  declineOffer: ReturnType<typeof declineOffer>;
+}
+
+function toHttpError(error: DispatchError): Error {
+  switch (error.code) {
+    case "invalid":
+      return validationFailed(error.problems);
+    case "not_found":
+      return notFound("not_found", "Not found");
+    case "job_not_open":
+      return conflict("job_not_open", "This job is no longer open to send or assign");
+    case "job_taken":
+      return conflict("job_taken", "Job taken");
+    case "offer_answered":
+      return conflict("offer_answered", "You already answered this offer");
+  }
+}
+
+export function mountDispatchRoutes(app: Hono<AppEnv>, deps: DispatchRouteDeps) {
+  mountRoute(app, sendOffersRoute, async ({ caller, params, body }) => {
+    assertCan(caller, body.businessId, "job.assign");
+    const result = await deps.sendOffers(caller.userId, { ...body, jobId: params.jobId });
+    if (!result.ok) throw toHttpError(result.error);
+    return result.value;
+  });
+
+  mountRoute(app, assignJobRoute, async ({ caller, params, body }) => {
+    assertCan(caller, body.businessId, "job.assign");
+    const result = await deps.assignJob(caller.userId, { ...body, jobId: params.jobId });
+    if (!result.ok) throw toHttpError(result.error);
+    return result.value;
+  });
+
+  mountRoute(app, getOfferRoute, async ({ caller, params, query }) => {
+    assertCan(caller, query.businessId, "job.accept");
+    const result = await deps.getOffer(caller.userId, query.businessId, params.jobId);
+    if (!result.ok) throw toHttpError(result.error);
+    return result.value;
+  });
+
+  mountRoute(app, acceptOfferRoute, async ({ caller, params, body }) => {
+    assertCan(caller, body.businessId, "job.accept");
+    const result = await deps.acceptOffer(caller.userId, body.businessId, params.jobId);
+    if (!result.ok) throw toHttpError(result.error);
+    return result.value;
+  });
+
+  mountRoute(app, declineOfferRoute, async ({ caller, params, body }) => {
+    assertCan(caller, body.businessId, "job.accept");
+    const result = await deps.declineOffer(caller.userId, body.businessId, params.jobId);
+    if (!result.ok) throw toHttpError(result.error);
+  });
+}

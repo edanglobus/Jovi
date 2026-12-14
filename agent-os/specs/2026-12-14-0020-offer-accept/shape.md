@@ -24,7 +24,8 @@ full job and the customer's name and phone. A disabled tech gets no offers and c
 - `offer` answer 200: `offer` = `jobId`, `businessId`, `jobType` (`name`, `icon`), `urgent`,
   `scheduledAt`, `sentAt`, `state` (`open`, `declined`, `accepted`, `taken`). Never the address,
   notes, custom fields or the customer
-- `accept` answer 200: `job` (full) and `customer` (B09 shape). Accepting again answers the same
+- `accept` answer 200: `job` (full) and `customer` (`name`, `phone` only, not the B09 shape with
+  past jobs and last address). Accepting again answers the same
 - `decline` answer 204
 
 ## Decisions (autopilot, small and reversible)

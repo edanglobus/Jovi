@@ -188,6 +188,11 @@ insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, creat
     join jobs.job_types t on t.business_id = c.business_id
     join identity.memberships m on m.business_id = c.business_id and m.tech_percent is null
    where c.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+insert into dispatch.job_offers (business_id, job_id, tech_id, sent_by)
+  select j.business_id, j.id, m.user_id, j.created_by
+    from jobs.jobs j
+    join identity.memberships m on m.business_id = j.business_id
+   where m.user_id in ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1');
 
 -- Coverage
 
@@ -304,6 +309,9 @@ select is(
       and has_function_privilege('jovi_api', p.oid, 'EXECUTE')
       and p.prosecdef),
   array['customers.find_by_phone(uuid,text)',
+        'dispatch.accept_offer(uuid,uuid)', 'dispatch.assign_job(uuid,uuid,uuid)',
+        'dispatch.decline_offer(uuid,uuid)', 'dispatch.offer_view(uuid,uuid)',
+        'dispatch.send_offers(uuid,uuid,uuid[])',
         'identity.create_business(uuid,text,text,smallint)',
         'identity.create_invite(uuid,text,text,smallint,bytea)', 'identity.disable_member(uuid,uuid)',
         'identity.join_invite(bytea)',

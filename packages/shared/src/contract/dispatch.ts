@@ -1,0 +1,167 @@
+// Dispatch routes: send a job to techs, the tech's redacted offer, accept, decline, direct assign.
+// Spec: agent-os/specs/2026-12-14-0020-offer-accept
+import { z } from "zod";
+import { jobSchema } from "./jobs";
+import { defineRoute } from "./route";
+
+const jobParams = z.object({ jobId: z.uuid() });
+const noOffer = {
+  status: 404,
+  code: "not_found",
+  when: "The caller is not in the business or has no offer",
+} as const;
+
+export const offerSchema = z.object({
+  techId: z.uuid(),
+  sentAt: z.iso.datetime(),
+});
+
+export const offerStates = ["open", "declined", "accepted", "taken"] as const;
+export type OfferState = (typeof offerStates)[number];
+
+/** What a tech sees before accepting (F2). Never the address, notes, custom fields or customer. */
+export const offerViewSchema = z.object({
+  jobId: z.uuid(),
+  businessId: z.uuid(),
+  jobType: z.object({ name: z.string(), icon: z.string() }),
+  urgent: z.boolean(),
+  scheduledAt: z.iso.datetime().nullable().describe("UTC; null = now"),
+  sentAt: z.iso.datetime(),
+  state: z.enum(offerStates),
+});
+
+export type OfferView = z.infer<typeof offerViewSchema>;
+
+/** The customer as the winning tech sees them: only who to call. */
+export const jobContactSchema = z.object({
+  name: z.string().nullable(),
+  phone: z.string().describe("E.164"),
+});
+
+export type JobContact = z.infer<typeof jobContactSchema>;
+
+export const sendOffers = defineRoute({
+  id: "sendOffers",
+  method: "post",
+  path: "/v1/jobs/{jobId}/offers",
+  tag: "dispatch",
+  summary: "Send a new or offered job to some techs, or to everyone who can accept",
+  access: "job.assign",
+  params: jobParams,
+  body: z.object({
+    businessId: z.uuid(),
+    techIds: z
+      .array(z.uuid())
+      .min(1)
+      .max(50)
+      .optional()
+      .describe("Leave out to send to everyone in the business who can accept, except you"),
+  }),
+  response: {
+    status: 201,
+    schema: z.object({ job: jobSchema, offers: z.array(offerSchema) }),
+  },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "A field is wrong, or a tech is not an active member who can accept (path techIds.<n>)",
+    },
+    { status: 404, code: "not_found", when: "The caller is not in the business, or no such job" },
+    {
+      status: 409,
+      code: "job_not_open",
+      when: "The job is already accepted, done or canceled, or no one can take it",
+    },
+  ],
+});
+
+export const assignJob = defineRoute({
+  id: "assignJob",
+  method: "post",
+  path: "/v1/jobs/{jobId}/assign",
+  tag: "dispatch",
+  summary: "Give a new or offered job straight to one person, with no accept step",
+  access: "job.assign",
+  params: jobParams,
+  body: z.object({
+    businessId: z.uuid(),
+    techId: z.uuid().describe('Your own id is "I\'ll take it"'),
+  }),
+  response: { status: 200, schema: z.object({ job: jobSchema }) },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "A field is wrong, or the tech is not an active member who can accept (path techId)",
+    },
+    { status: 404, code: "not_found", when: "The caller is not in the business, or no such job" },
+    {
+      status: 409,
+      code: "job_not_open",
+      when: "The job is already accepted, done or canceled",
+    },
+  ],
+});
+
+export const getOffer = defineRoute({
+  id: "getOffer",
+  method: "get",
+  path: "/v1/jobs/{jobId}/offer",
+  tag: "dispatch",
+  summary: "The caller's offer for a job: job type, urgency and time only, until they accept",
+  access: "job.accept",
+  params: jobParams,
+  query: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: z.object({ offer: offerViewSchema }) },
+  errors: [noOffer],
+});
+
+export const acceptOffer = defineRoute({
+  id: "acceptOffer",
+  method: "post",
+  path: "/v1/jobs/{jobId}/accept",
+  tag: "dispatch",
+  summary: "Accept an offer. The first to accept wins and gets the address and the customer",
+  access: "job.accept",
+  params: jobParams,
+  body: z.object({ businessId: z.uuid() }),
+  response: {
+    status: 200,
+    schema: z.object({ job: jobSchema, customer: jobContactSchema }),
+  },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, has no offer, or declined it",
+    },
+    {
+      status: 409,
+      code: "job_taken",
+      when: "Someone else accepted first, or the job was assigned",
+    },
+  ],
+});
+
+export const declineOffer = defineRoute({
+  id: "declineOffer",
+  method: "post",
+  path: "/v1/jobs/{jobId}/decline",
+  tag: "dispatch",
+  summary: "Decline an offer (\"Can't\"). It can't be accepted after",
+  access: "job.accept",
+  params: jobParams,
+  body: z.object({ businessId: z.uuid() }),
+  response: { status: 204 },
+  errors: [
+    noOffer,
+    {
+      status: 409,
+      code: "offer_answered",
+      when: "The offer was already accepted, declined or taken",
+    },
+  ],
+});
+
+export const dispatchRoutes = [sendOffers, assignJob, getOffer, acceptOffer, declineOffer] as const;

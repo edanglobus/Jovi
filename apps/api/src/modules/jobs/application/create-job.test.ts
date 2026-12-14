@@ -27,6 +27,7 @@ const job: Job = {
   customerId: CARLA,
   jobTypeId: TYPE,
   status: "new",
+  techId: null,
   address: "1 Main St",
   scheduledAt: null,
   urgent: false,

@@ -13,6 +13,21 @@ export {
 } from "./config/app-config";
 export { type Customer, customerSchema, lookupCustomer } from "./contract/customers";
 export {
+  acceptOffer,
+  assignJob,
+  declineOffer,
+  dispatchRoutes,
+  getOffer,
+  type JobContact,
+  jobContactSchema,
+  type OfferState,
+  type OfferView,
+  offerSchema,
+  offerStates,
+  offerViewSchema,
+  sendOffers,
+} from "./contract/dispatch";
+export {
   type Business,
   businessSchema,
   createBusiness,

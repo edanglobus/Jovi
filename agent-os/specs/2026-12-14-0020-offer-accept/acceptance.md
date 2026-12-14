@@ -13,42 +13,43 @@ become vitest in `apps/api/src/modules/dispatch/`.
 
 ## Database
 
-- [ ] Given a new job, when the owner sends it to two techs, then it is `offered` and each tech has one open offer
-- [ ] Given a new job, when the owner sends it to all, then everyone active who can accept gets an offer, except the owner and disabled techs
-- [ ] Given a disabled tech or a person of another business in the list, when the owner sends, then the answer names that id and nothing is sent
-- [ ] Given an offered job, when the owner sends it to one more tech, then that tech gets an offer and the others keep theirs
-- [ ] Given an accepted, done or canceled job, when the owner sends or assigns it, then the answer is not open
-- [ ] Given a job of another business, when the owner sends or assigns it, then the answer is not found
-- [ ] Given a tech, when they send or assign a job, then the database rejects it
-- [ ] Given an open offer, when the tech reads it, then they get job type, urgency, time and state, and no address, notes, custom fields or customer
-- [ ] Given no offer to the caller, when they read or accept it, then the answer is not found
-- [ ] Given an open offer, when the tech accepts, then the job is `accepted` with them as its tech, and they get the job and the customer's phone
-- [ ] Given two techs with offers, when the first accepts, then the second's offer is taken and their accept answers taken
-- [ ] Given an accepted offer, when the same tech accepts again, then they get the same answer
-- [ ] Given an open offer, when the tech declines, then it is declined and accept answers not found; declining again answers already answered
-- [ ] Given a disabled tech with an open offer, when they read, accept or decline it, then the database rejects it
-- [ ] Given a new or offered job, when the owner assigns it to a tech, then it is `accepted` with that tech and open offers turn taken
-- [ ] Given a new job, when the owner assigns it to themselves, then it is accepted with them as its tech
-- [ ] Given a disabled tech, when the owner assigns a job to them, then the answer is a bad tech and nothing changes
-- [ ] Given jobs and offers, when a tech reads the tables, then they see only their own offers and jobs given to them; the owner sees the business's offers
-- [ ] Given the offers table, when its audit is checked, then every column is listed and none is personal
-- [ ] Given the dispatch functions, when their grants are checked, then the API role runs only the five dispatch functions and the jobs doors are granted to no one
+- [x] Given a new job, when the owner sends it to two techs, then it is `offered` and each tech has one open offer
+- [x] Given a new job, when the owner sends it to all, then everyone active who can accept gets an offer, except the owner and disabled techs
+- [x] Given a disabled tech or a person of another business in the list, when the owner sends, then the answer names that id and nothing is sent
+- [x] Given an offered job, when the owner sends it to one more tech, then that tech gets an offer and the others keep theirs
+- [x] Given an accepted, done or canceled job, when the owner sends or assigns it, then the answer is not open
+- [x] Given a job of another business, when the owner sends or assigns it, then the answer is not found
+- [x] Given a tech, when they send or assign a job, then the database rejects it
+- [x] Given an open offer, when the tech reads it, then they get job type, urgency, time and state, and no address, notes, custom fields or customer
+- [x] Given no offer to the caller, when they read or accept it, then the answer is not found
+- [x] Given an open offer, when the tech accepts, then the job is `accepted` with them as its tech, and they get the job and the customer's phone
+- [x] Given two techs with offers, when the first accepts, then the second's offer is taken and their accept answers taken
+- [x] Given an accepted offer, when the same tech accepts again, then they get the same answer
+- [x] Given an open offer, when the tech declines, then it is declined and accept answers not found; declining again answers already answered
+- [x] Given a disabled tech with an open offer, when they read, accept or decline it, then the database rejects it
+- [x] Given a new or offered job, when the owner assigns it to a tech, then it is `accepted` with that tech and open offers turn taken
+- [x] Given a new job, when the owner assigns it to themselves, then it is accepted with them as its tech
+- [x] Given a disabled tech, when the owner assigns a job to them, then the answer is a bad tech and nothing changes
+- [x] Given jobs and offers, when a tech reads the tables, then they see only their own offers and jobs given to them; the owner sees the business's offers
+- [x] Given the offers table, when its audit is checked, then every column is listed and none is personal
+- [x] Given the dispatch functions, when their grants are checked, then the API role runs only the five dispatch functions and the jobs doors are granted to no one
 
 ## API
 
-- [ ] Given an owner, when they post offers for a new job to two techs, then they get 201 with the job `offered` and two offers
-- [ ] Given an owner, when they post offers with no techIds, then the job is sent to all
-- [ ] Given a bad tech id, when the owner posts offers, then the answer is 400 with `techIds.<n>` in details
-- [ ] Given an accepted job, when the owner posts offers or assign, then the answer is 409 `job_not_open`
-- [ ] Given a tech, when they post offers or assign, then the answer is 403
-- [ ] Given a business the caller is not in, when they call any of these routes, then the answer is 404
-- [ ] Given a tech with an open offer, when they get the offer, then the answer has no address, phone, notes or custom fields
-- [ ] Given a tech with an open offer, when they accept, then they get 200 with the full job and the customer's phone
-- [ ] Given an offer someone else won, when the tech accepts, then the answer is 409 `job_taken`
-- [ ] Given no offer, when a tech accepts or gets it, then the answer is 404
-- [ ] Given an open offer, when the tech declines, then the answer is 204; declining again is 409 `offer_answered`
-- [ ] Given an owner, when they assign a job to a tech, then they get 200 with the job `accepted` and its `techId`
-- [ ] Given no token, when any of these routes is called, then the answer is 401
+- [x] Given an owner, when they post offers for a new job to two techs, then they get 201 with the job `offered` and two offers
+- [x] Given an owner, when they post offers with no techIds, then the job is sent to all
+- [x] Given a bad tech id, when the owner posts offers, then the answer is 400 with `techIds.<n>` in details
+- [x] Given an accepted job, when the owner posts offers or assign, then the answer is 409 `job_not_open`
+- [x] Given a tech, when they post offers or assign, then the answer is 403
+- [x] Given a business the caller is not in, when they call any of these routes, then the answer is 404
+- [x] Given a tech with an open offer, when they get the offer, then the answer has no address, phone, notes or custom fields
+- [x] Given a tech with an open offer, when they accept, then they get 200 with the full job and the customer's phone
+- [x] Given an offer someone else won, when the tech accepts, then the answer is 409 `job_taken`
+- [x] Given no offer, when a tech accepts or gets it, then the answer is 404
+- [x] Given an open offer, when the tech declines, then the answer is 204; declining again is 409 `offer_answered`
+- [x] Given an owner, when they assign a job to a tech, then they get 200 with the job `accepted` and its `techId`
+- [x] Given a disabled tech, when the owner assigns a job to them, then the answer is 400 at `techId`
+- [x] Given no token, when any of these routes is called, then the answer is 401
 
 ## Out of scope
 

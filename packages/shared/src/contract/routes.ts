@@ -1,6 +1,7 @@
 // Every route the API serves. Modules add a file here (jobs.ts) and spread its routes in.
 import { z } from "zod";
 import { customerRoutes } from "./customers";
+import { dispatchRoutes } from "./dispatch";
 import { identityRoutes } from "./identity";
 import { jobRoutes } from "./jobs";
 import { defineRoute } from "./route";
@@ -15,4 +16,10 @@ export const getHealth = defineRoute({
   response: { status: 200, schema: z.object({ status: z.literal("ok") }) },
 });
 
-export const apiRoutes = [getHealth, ...identityRoutes, ...customerRoutes, ...jobRoutes] as const;
+export const apiRoutes = [
+  getHealth,
+  ...identityRoutes,
+  ...customerRoutes,
+  ...jobRoutes,
+  ...dispatchRoutes,
+] as const;

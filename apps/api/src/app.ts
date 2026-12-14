@@ -1,6 +1,7 @@
 import { getHealth } from "@jovi/shared";
 import { Hono } from "hono";
 import { createCustomersModule, mountCustomerRoutes } from "./modules/customers";
+import { createDispatchModule, mountDispatchRoutes } from "./modules/dispatch";
 import { createIdentityModule, mountIdentityRoutes } from "./modules/identity";
 import { createJobsModule, mountJobRoutes } from "./modules/jobs";
 import { type Db, unavailableDb } from "./platform/db";
@@ -47,6 +48,7 @@ export function createApp(deps: AppDeps) {
   mountIdentityRoutes(app, createIdentityModule({ db, jobTypes: jobs.jobTypes }));
   mountCustomerRoutes(app, createCustomersModule({ db }));
   mountJobRoutes(app, jobs);
+  mountDispatchRoutes(app, createDispatchModule({ db }));
 
   return app;
 }
