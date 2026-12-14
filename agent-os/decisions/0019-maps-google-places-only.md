@@ -23,4 +23,7 @@ environment secret `GOOGLE_MAPS_API_KEY`.
 
 - B82 is unblocked. Missing key: the API uses the fake adapter, so dev and tests work without it
 - The dev smoke check only checks the key is set (warns if not), never prints or calls with it
+- A deployed API gets the key as a Secret Manager secret through Terraform `secret_env`
+  (`google-maps-api-key`, commented in `prod.tfvars` until it has a value). Until then the
+  deployed API uses the fake adapter
 - Turning on another Maps product means a new key restriction, a budget check and an ADR update
