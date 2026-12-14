@@ -23,8 +23,8 @@ moves their own job; the owner sees every job). Database lines become pgTAP in
 - [x] Given a job of another business, when the tech names it under their own business, then the answer is not found
 - [x] Given a job on the way for 61 minutes, when it is read, then it is stuck; on the way for 59 minutes, or arrived, it is not
 - [x] Given an event row, when anyone updates or deletes it, then the database rejects it
-- [x] Given a person's events with a point, when their points are erased, then each point is cleared and every event stays
-- [x] Given events, when a tech reads the table, then they see none; the owner sees the business's events
+- [x] Given a person's events with a point, when their points are erased, then each of their points is cleared, every event stays and other people's points stay
+- [x] Given events, when a tech reads the table, then they see none; the owner sees the business's events, except those of a deleted job
 - [x] Given the events table, when its audit is checked, then every column is listed and only the point is personal
 - [x] Given the jobs table, when its audit is checked, then the new status time column is listed
 - [x] Given the status function, when its grants are checked, then only the API role runs it

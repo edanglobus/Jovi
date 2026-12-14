@@ -51,7 +51,7 @@ insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, creat
   select ('00000000-0000-0000-0000-0000000030' || n)::uuid, '00000000-0000-0000-0000-00000000300a',
          '00000000-0000-0000-0000-0000000030f1', '00000000-0000-0000-0000-0000000030e1', '1 Main St',
          '00000000-0000-0000-0000-0000000030a0'
-    from unnest(array['c1', 'c2', 'c3', 'c5', 'c6', 'c7', 'c8', 'c9', 'd1', 'd2', 'd3', 'd4', 'd5']) n;
+    from unnest(array['c1', 'c2', 'c3', 'c5', 'c6', 'c7', 'c8', 'c9', 'd1', 'd2', 'd3', 'd4', 'd5', 'e1']) n;
 insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by) values
   ('00000000-0000-0000-0000-0000000030c0', '00000000-0000-0000-0000-00000000300b', '00000000-0000-0000-0000-0000000030f3',
    '00000000-0000-0000-0000-0000000030e3', '9 Elm St', '00000000-0000-0000-0000-0000000030b0');
@@ -124,6 +124,7 @@ select pg_temp.walk('c6', '00000000-0000-0000-0000-0000000030a1', array['accepte
 select pg_temp.walk('c7', '00000000-0000-0000-0000-0000000030a1', array['accepted', 'on_the_way', 'arrived', 'done']);
 select pg_temp.walk('c8', '00000000-0000-0000-0000-0000000030a1', array['accepted', 'on_the_way']);
 select pg_temp.walk('c9', '00000000-0000-0000-0000-0000000030a1', array['accepted', 'on_the_way', 'arrived']);
+select pg_temp.walk('e1', null, array['canceled']);
 update identity.memberships set active = false where user_id = '00000000-0000-0000-0000-0000000030a4';
 
 -- Moving
@@ -146,8 +147,10 @@ select results_eq(
             pg_temp.fails_with($q$update jobs.jobs set status = 'accepted' where id = pg_temp.job('c8')$q$, '23514'),
             pg_temp.fails_with($q$update jobs.jobs set status = 'canceled' where id = pg_temp.job('c7')$q$, '23514'),
             pg_temp.fails_with($q$update jobs.jobs set status = 'new' where id = pg_temp.job('c7')$q$, '23514'),
+            pg_temp.fails_with($q$update jobs.jobs set status = 'new' where id = pg_temp.job('e1')$q$, '23514'),
+            pg_temp.fails_with($q$update jobs.jobs set status = 'accepted' where id = pg_temp.job('e1')$q$, '23514'),
             current_setting('test.illegal_move'), pg_temp.status_of('c1'))$$,
-  $$values (true, true, true, true, true, 'illegal', 'arrived')$$,
+  $$values (true, true, true, true, true, true, true, 'illegal', 'arrived')$$,
   'Given a job, when it jumps out of order (accepted to arrived, new to done, on the way back to accepted, done or canceled to anything), then the database rejects it with 23514 and the status function answers illegal'
 );
 
@@ -219,7 +222,7 @@ select pg_temp.as_caller('00000000-0000-0000-0000-0000000030a0');
 select results_eq(
   $$select a ->> 'outcome', pg_temp.status_of('c2'),
            pg_temp.event_user('c2', 'on_the_way')
-      from (select pg_temp.move('c2', 'on_the_way') a) s$$,
+      from (select pg_temp.move('c2', 'on_the_way', 40.7, -74.0) a) s$$,
   $$values ('moved', 'on_the_way', '00000000-0000-0000-0000-0000000030a0'::uuid)$$,
   'Given the owner and a job given to a tech, when the owner moves it, then the move is saved with the owner as its user'
 );
@@ -255,33 +258,39 @@ select results_eq(
 select results_eq(
   $$values (pg_temp.fails_with($q$update jobs.job_events set lat = 0, lng = 0$q$, 'P0001'),
             pg_temp.fails_with($q$delete from jobs.job_events$q$, 'P0001'),
-            pg_temp.fails_with($q$truncate jobs.job_events$q$, 'P0001'))$$,
-  $$values (true, true, true)$$,
+            pg_temp.fails_with($q$truncate jobs.job_events$q$, 'P0001'),
+            pg_temp.fails_with($q$update jobs.job_events set lat = null, lng = null, accuracy_m = null, to_status = 'done'$q$, 'P0001'),
+            pg_temp.fails_with($q$update jobs.job_events set lat = null, lng = null, accuracy_m = null, user_id = null$q$, 'P0001'))$$,
+  $$values (true, true, true, true, true)$$,
   'Given an event row, when anyone updates or deletes it, then the database rejects it'
 );
 
 select set_config('test.erased', jobs.erase_event_points('00000000-0000-0000-0000-0000000030a1')::text, true);
 select results_eq(
   $$select current_setting('test.erased')::int,
-           (select count(*)::int from jobs.job_events where lat is not null),
+           (select count(*)::int from jobs.job_events where lat is not null and user_id = '00000000-0000-0000-0000-0000000030a1'),
+           (select count(*)::int from jobs.job_events where lat is not null and user_id = '00000000-0000-0000-0000-0000000030a0'),
            (select count(*)::int from jobs.job_events where job_id = pg_temp.job('c1'))$$,
-  $$values (1, 0, 4)$$,
-  'Given a person''s events with a point, when their points are erased, then each point is cleared and every event stays'
+  $$values (1, 0, 1, 4)$$,
+  'Given a person''s events with a point, when their points are erased, then each of their points is cleared, every event stays and other people''s points stay'
 );
 
+update jobs.jobs set deleted_at = now() where id = pg_temp.job('c9');
 select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-0000000030a1', 'role', 'authenticated')::text, true);
 set local role authenticated;
 create temp table ann_sees as select count(*)::int as n from jobs.job_events;
 reset role;
 select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-0000000030a0', 'role', 'authenticated')::text, true);
 set local role authenticated;
-create temp table olive_sees as select array_agg(distinct business_id) as ids, count(*)::int as n from jobs.job_events;
+create temp table olive_sees as select array_agg(distinct business_id) as ids, count(*)::int as n,
+  count(*) filter (where job_id = pg_temp.job('c9'))::int as deleted_n from jobs.job_events;
 reset role;
 select results_eq(
-  $$select a.n, o.ids, o.n from ann_sees a, olive_sees o$$,
+  $$select a.n, o.ids, o.n, o.deleted_n from ann_sees a, olive_sees o$$,
   $$values (0, array['00000000-0000-0000-0000-00000000300a'::uuid],
-            (select count(*)::int from jobs.job_events where business_id = '00000000-0000-0000-0000-00000000300a'))$$,
-  'Given events, when a tech reads the table, then they see none; the owner sees the business''s events'
+            (select count(*)::int from jobs.job_events
+              where business_id = '00000000-0000-0000-0000-00000000300a' and job_id <> pg_temp.job('c9')), 0)$$,
+  'Given events, when a tech reads the table, then they see none; the owner sees the business''s events, except those of a deleted job'
 );
 
 select is(
