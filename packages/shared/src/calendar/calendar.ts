@@ -1,0 +1,133 @@
+// Calendar time both apps use (F11): places jobs by the business time zone, never the device's.
+// Moved from the phone (B104) so the owner web shares it. Spec: agent-os/specs/2026-12-14-2030-calendar
+import type { Calendar, CalendarJob } from "../contract/jobs";
+
+export type CalendarView = "day" | "week";
+
+const MINUTES_PER_DAY = 24 * 60;
+const DAY_MS = 86_400_000;
+
+/** The business's wall clock at `at`: its day (`yyyy-mm-dd`) and minutes since its midnight. */
+export function businessClock(at: Date, timeZone: string): { day: string; minute: number } {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(at)
+      .map((part) => [part.type, part.value]),
+  );
+  return {
+    day: `${parts.year}-${parts.month}-${parts.day}`,
+    minute: Number(parts.hour) * 60 + Number(parts.minute),
+  };
+}
+
+const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / DAY_MS;
+
+/** Where a block sits on `day`: minutes from that day's business midnight, and its length. */
+export function placeBlock(
+  job: CalendarJob,
+  day: string,
+  timeZone: string,
+): { startMinute: number; minutes: number } {
+  const clock = businessClock(new Date(job.start), timeZone);
+  const startMinute = (dayNumber(clock.day) - dayNumber(day)) * MINUTES_PER_DAY + clock.minute;
+  return { startMinute, minutes: job.minutes };
+}
+
+/** The red "now" line: minutes since the business midnight when `day` is today there, else null. */
+export function nowLine(now: Date, day: string, timeZone: string): number | null {
+  const clock = businessClock(now, timeZone);
+  return clock.day === day ? clock.minute : null;
+}
+
+/** `day` plus `count` days (`yyyy-mm-dd`, calendar days, no time zone). */
+export const addDays = (day: string, count: number): string =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + count * DAY_MS).toISOString().slice(0, 10);
+
+/** The arrows: one day, or one week, back (-1) or ahead (1). */
+export const shiftDay = (day: string, view: CalendarView, step: -1 | 1): string =>
+  addDays(day, view === "week" ? step * 7 : step);
+
+/** Monday of the week `day` is in (the design's week runs M to S). */
+export function weekStart(day: string): string {
+  const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
+  return addDays(day, -((weekday + 6) % 7));
+}
+
+/** What to ask the API for: the day, or Monday to Sunday of its week. */
+export const calendarRequest = (view: CalendarView, day: string): { from: string; days: number } =>
+  view === "week" ? { from: weekStart(day), days: 7 } : { from: day, days: 1 };
+
+/** The asked days with each day's jobs, by the business day a job starts on. */
+export function weekDays(calendar: Calendar): { day: string; jobs: CalendarJob[] }[] {
+  return Array.from({ length: calendar.days }, (_, i) => {
+    const day = addDays(calendar.from, i);
+    return {
+      day,
+      jobs: calendar.jobs.filter(
+        (job) => businessClock(new Date(job.start), calendar.timeZone).day === day,
+      ),
+    };
+  });
+}
+
+/**
+ * Side by side for blocks of one day that overlap: each job gets a lane, and `of` lanes share
+ * the width while they overlap. Greedy by start, so the first free lane is taken.
+ */
+export function lanes(
+  jobs: readonly CalendarJob[],
+  day: string,
+  timeZone: string,
+): Map<string, { lane: number; of: number }> {
+  const placed = jobs
+    .map((job) => ({ job, ...placeBlock(job, day, timeZone) }))
+    .sort((a, b) => a.startMinute - b.startMinute);
+  const laneEnds: number[] = [];
+  const found = new Map<string, { lane: number; of: number }>();
+  let group: string[] = [];
+  let groupEnd = -Infinity;
+  const closeGroup = () => {
+    const of = Math.max(1, ...group.map((id) => (found.get(id)?.lane ?? 0) + 1));
+    for (const id of group) found.set(id, { lane: found.get(id)?.lane ?? 0, of });
+    group = [];
+    laneEnds.length = 0;
+  };
+  for (const block of placed) {
+    if (block.startMinute >= groupEnd) closeGroup();
+    let lane = laneEnds.findIndex((end) => end <= block.startMinute);
+    if (lane === -1) lane = laneEnds.length;
+    laneEnds[lane] = block.startMinute + block.minutes;
+    found.set(block.job.id, { lane, of: 1 });
+    group.push(block.job.id);
+    groupEnd = Math.max(groupEnd, block.startMinute + block.minutes);
+  }
+  closeGroup();
+  return found;
+}
+
+/** The legend's five looks; each maps to token colors in the screen. */
+export type StatusLook = "offered" | "scheduled" | "on_the_way" | "in_progress" | "closed";
+
+export function statusLook(status: CalendarJob["status"]): StatusLook {
+  switch (status) {
+    case "new":
+    case "offered":
+      return "offered";
+    case "accepted":
+      return "scheduled";
+    case "on_the_way":
+      return "on_the_way";
+    case "arrived":
+      return "in_progress";
+    default:
+      return "closed";
+  }
+}

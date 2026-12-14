@@ -25,7 +25,7 @@ Logic in plain `.ts` tested in node; the page with `renderToString`.
 ## Day and now (business time zone)
 
 - [ ] Given the shown day is today in the business time zone, when the page draws at 14:40 there, then a now line shows at 2:40 PM with the time; on another day there is none
-- [ ] Given a calendar for 2026-12-11, when the toolbar shows, then it reads "Thursday, Dec 11" whatever the browser's time zone
+- [ ] Given a calendar for 2026-12-10, when the toolbar shows, then it reads "Thursday, Dec 10" whatever the browser's time zone
 - [ ] Given the back or ahead arrow, when the owner presses it, then the calendar for the day before or after is asked
 - [ ] Given the business day is 2026-12-15 in America/Chicago and the browser's day is 2026-12-16, when the owner presses Today, then 2026-12-15 is asked
 
