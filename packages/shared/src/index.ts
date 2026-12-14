@@ -149,6 +149,8 @@ export {
 export {
   type Balance,
   balanceSchema,
+  type ClosePreview,
+  closePreviewSchema,
   closeSettlement,
   getSettlement,
   type LedgerEntry,
@@ -157,6 +159,7 @@ export {
   listBalances,
   listLedgerEntries,
   listSettlements,
+  previewJobClose,
   type Settlement,
   settlementSchema,
 } from "./contract/ledger";

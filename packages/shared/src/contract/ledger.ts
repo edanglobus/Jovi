@@ -140,7 +140,6 @@ export const getSettlement = defineRoute({
 });
 
 // Spec: agent-os/specs/2026-12-14-2105-close-split-preview (B90). Reads only, writes nothing.
-// Not in ledgerRoutes yet: the build phase adds it with its handler (the drift test needs both).
 export const closePreviewSchema = z.object({
   amountCents: z.int(),
   partsCents: z.int().describe("Every part line"),
@@ -200,4 +199,5 @@ export const ledgerRoutes = [
   closeSettlement,
   listSettlements,
   getSettlement,
+  previewJobClose,
 ] as const;
