@@ -48,6 +48,7 @@ function BalanceCard({
       <Text accessibilityRole="header" style={styles.muted}>
         {title}
       </Text>
+      {/* query.data again only narrows the type: "ready" means it is there. */}
       {state === "ready" && query.data ? (
         <>
           <Text style={styles.label}>{t(`money.${query.data.kind}`)}</Text>

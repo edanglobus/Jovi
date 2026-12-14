@@ -182,5 +182,5 @@ export function priceCents(text: string): number | null {
   const clean = text.trim();
   if (!/^\d{1,6}(\.\d{0,2})?$/.test(clean)) return null;
   const cents = amountCents(clean);
-  return cents > 0 ? cents : null;
+  return cents > 0 && cents <= MAX_CLOSE_CENTS ? cents : null;
 }

@@ -168,8 +168,10 @@ export const en = {
   "close.addPart": "Add a part",
   "close.partName": "Part name",
   "close.partPrice": "Price for one",
-  "close.partPriceInvalid": "Enter the price, like 6.40",
+  "close.partPriceInvalid": "Enter the price, like 6.40 (up to $100,000)",
   "close.partPaidBy": "Who paid",
+  "close.partRefused":
+    "This part can't be added: a job holds up to 50 parts and $100,000 per line.",
   "close.savePart": "Add to this job",
   "close.less": "One less",
   "close.more": "One more",

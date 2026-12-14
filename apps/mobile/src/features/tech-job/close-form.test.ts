@@ -181,6 +181,8 @@ describe("priceCents", () => {
     expect(priceCents("1.234")).toBeNull();
     expect(priceCents("-3")).toBeNull();
     expect(priceCents("abc")).toBeNull();
+    expect(priceCents(String(MAX_CLOSE_CENTS / 100 + 1))).toBeNull();
+    expect(priceCents(String(MAX_CLOSE_CENTS / 100))).toBe(MAX_CLOSE_CENTS);
   });
 });
 

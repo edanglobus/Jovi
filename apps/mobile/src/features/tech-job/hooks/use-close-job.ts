@@ -31,7 +31,8 @@ export function useCloseJob(businessId: string, jobId: string) {
         await queryClient.invalidateQueries({ queryKey: workKey(businessId, jobId) });
       }
     },
-    // A throw outside the API call: what the tech typed stays, and they can try again.
+    // A throw outside the API call: what the tech typed stays, and they can try again. Reporting
+    // it waits on Sentry (ADR 0005), as in new-job.
     onError: () => setOutcome({ kind: "failed", error: { code: "internal_error", message: "" } }),
   });
 

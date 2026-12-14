@@ -71,7 +71,14 @@ export function PartsEditor({
           />
         </View>
       ))}
-      <AddPart onAdd={(part) => onChange(addPart(parts, part))} />
+      <AddPart
+        onAdd={(part) => {
+          const next = addPart(parts, part);
+          if (next === parts) return false;
+          onChange(next);
+          return true;
+        }}
+      />
     </View>
   );
 }
@@ -89,12 +96,14 @@ function Step({ label, a11y, onPress }: { label: string; a11y: string; onPress: 
   );
 }
 
-function AddPart({ onAdd }: { onAdd: (part: PartDraft) => void }) {
+/** `onAdd` answers false when the line was refused (50 lines, or over the close limit). */
+function AddPart({ onAdd }: { onAdd: (part: PartDraft) => boolean }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [paidBy, setPaidBy] = useState<MoneyParty>("business");
   const [tried, setTried] = useState(false);
+  const [refused, setRefused] = useState(false);
   if (!open) {
     return <Button variant="tinted" label={t("close.addPart")} onPress={() => setOpen(true)} />;
   }
@@ -118,6 +127,7 @@ function AddPart({ onAdd }: { onAdd: (part: PartDraft) => void }) {
           if (value) setPaidBy(value);
         }}
       />
+      {refused ? <Text style={styles.problem}>{t("close.partRefused")}</Text> : null}
       <Button
         variant="tinted"
         label={t("close.savePart")}
@@ -125,7 +135,12 @@ function AddPart({ onAdd }: { onAdd: (part: PartDraft) => void }) {
         onPress={() => {
           setTried(true);
           if (eachCents === null) return;
-          onAdd({ name: name.trim(), eachCents, count: 1, paidBy });
+          // Refused: keep what was typed and say why, so nothing vanishes.
+          if (!onAdd({ name: name.trim(), eachCents, count: 1, paidBy })) {
+            setRefused(true);
+            return;
+          }
+          setRefused(false);
           setName("");
           setPrice("");
           setTried(false);
@@ -166,4 +181,5 @@ const styles = StyleSheet.create({
   stepLabel: { ...textStyles.title2, color: colors.ink },
   count: { ...textStyles.headline, color: colors.ink, minWidth: 32, textAlign: "center" },
   form: { gap: space.md },
+  problem: { ...textStyles.footnote, color: colors.danger },
 });

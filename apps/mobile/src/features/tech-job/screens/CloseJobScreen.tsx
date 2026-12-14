@@ -130,7 +130,6 @@ export function CloseJobScreen({
 function AmountStep({ form, onChange }: { form: CloseForm; onChange: (form: CloseForm) => void }) {
   const [otherOpen, setOtherOpen] = useState(groupOf(form.paymentMethod) === "other");
   const group = otherOpen ? "other" : groupOf(form.paymentMethod);
-
   return (
     <>
       <Text style={styles.title}>{t("close.amountTitle")}</Text>
