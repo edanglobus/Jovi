@@ -41,6 +41,15 @@ design tokens in use.
   on Phone number; the screen stays
 - Session check on start shows a blank background screen (no flash of Welcome)
 
+- The flag is `EXPO_PUBLIC_EMAIL_LOGIN` (`on`/`off`, default off), read by `passwordLogin(config)`
+  in `@jovi/shared`. Not named `..._PASSWORD_...`: the config test refuses names that look secret
+- The button reads "Text me a sign-in code" (the approved design); the acceptance line's "Continue
+  with phone" means that button
+- Session on phones is split over several secure-store keys (`chunked-storage.ts`), since a
+  Supabase session is often bigger than the 2048 bytes one value may hold
+- Code boxes: one hidden input under six boxes, so paste and iOS "From Messages" fill all six
+- Sign out ends this phone's session only (`scope: "local"`); "sign out everywhere" is B44
+
 ## Out of scope
 
 - Invite screen (B38), email/username screens (B44), Forgot password, Login & security (B44)

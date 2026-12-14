@@ -26,7 +26,7 @@ Before writing code that touches an Expo, EAS or React Native API:
 npx expo install <package>   # ALWAYS, instead of pnpm add: picks SDK-compatible versions
 pnpm --filter @jovi/mobile dev   # loads the root .env; Expo alone reads only apps/mobile/.env
 pnpm --filter @jovi/mobile typecheck
-pnpm --filter @jovi/mobile test   # vitest, pure TS only (i18n, helpers)
+pnpm --filter @jovi/mobile test   # vitest, pure TS only: put screen logic in plain .ts files
 npx expo-doctor              # diagnose dependency and config issues
 ```
 
@@ -36,4 +36,8 @@ npx expo-doctor              # diagnose dependency and config issues
 - Expo Go has only its bundled native modules. A new native library needs a dev build
   (`eas build --profile development`)
 - Prefer Expo modules over third-party libraries
-- Tokens are stored with `expo-secure-store`, never AsyncStorage
+- Tokens are stored with `expo-secure-store`, never AsyncStorage (`features/auth/chunked-storage.ts`
+  splits the session over several keys)
+- Signed out, only `app/(auth)` exists; signed in, only `app/(tabs)` (`Stack.Protected` in the root
+  layout). Call the API with `api.call(route, input)` from `features/auth` (typed by the contract)
+- Login logic sits behind the `AuthClient` port (`features/auth/auth-client.ts`); tests use the fake

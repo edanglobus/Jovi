@@ -1,0 +1,84 @@
+// Figma "Components · Buttons" (node 42:270): Variant x Size x State. Primary (black) is the one
+// main action per screen, Accent for positive confirms, Tinted for second actions, Ghost for
+// links, Destructive for cancel and delete. Large buttons fill the width on screens.
+import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
+import { colors, radius, space, textStyles } from "../tokens";
+
+export type ButtonVariant = "primary" | "accent" | "tinted" | "ghost" | "destructive";
+export type ButtonSize = "large" | "medium" | "small";
+
+export interface ButtonProps {
+  label: string;
+  onPress: () => void;
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  disabled?: boolean;
+  /** Shows a spinner and blocks taps while an action runs. */
+  loading?: boolean;
+  /** Screen reader text when the label alone is not clear. */
+  accessibilityLabel?: string;
+}
+
+const fill: Record<ButtonVariant, { background: string; text: string }> = {
+  primary: { background: colors.ink, text: colors.surface },
+  accent: { background: colors.accent, text: colors.surface },
+  tinted: { background: colors.accentSoft, text: colors.accent },
+  ghost: { background: "transparent", text: colors.accent },
+  destructive: { background: colors.dangerSoft, text: colors.danger },
+};
+
+const sizes: Record<ButtonSize, { height: number; paddingHorizontal: number; text: object }> = {
+  large: { height: 54, paddingHorizontal: space.xl, text: textStyles.headline },
+  medium: { height: 44, paddingHorizontal: space.lg, text: textStyles.headline },
+  small: { height: 32, paddingHorizontal: space.md, text: textStyles.subhead },
+};
+
+// Small buttons look 32 high but still take a 44 pt tap (ui-and-design.md).
+const smallHitSlop = { top: 6, bottom: 6 };
+
+export function Button({
+  label,
+  onPress,
+  variant = "primary",
+  size = "large",
+  disabled = false,
+  loading = false,
+  accessibilityLabel,
+}: ButtonProps) {
+  const look = fill[variant];
+  const shape = sizes[size];
+  const blocked = disabled || loading;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{ disabled: blocked, busy: loading }}
+      disabled={blocked}
+      onPress={onPress}
+      hitSlop={size === "small" ? smallHitSlop : undefined}
+      style={({ pressed }) => [
+        styles.base,
+        {
+          minHeight: shape.height,
+          paddingHorizontal: shape.paddingHorizontal,
+          backgroundColor: look.background,
+          alignSelf: size === "large" ? "stretch" : "flex-start",
+        },
+        pressed && styles.pressed,
+        disabled && styles.disabled,
+      ]}
+    >
+      {loading ? (
+        <ActivityIndicator color={look.text} />
+      ) : (
+        <Text style={[shape.text, { color: look.text }]}>{label}</Text>
+      )}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  base: { alignItems: "center", justifyContent: "center", borderRadius: radius.sm },
+  pressed: { opacity: 0.85 },
+  disabled: { opacity: 0.45 },
+});

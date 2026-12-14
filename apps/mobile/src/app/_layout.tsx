@@ -5,13 +5,26 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 // Loads and checks the config at startup, so a bad build fails at once (config.md). On
 // purpose outside the ErrorBoundary: don't wrap it to "recover" from a wrong build.
 import "../config";
+import { useShellScreen } from "../features/auth";
 import { t } from "../i18n";
 
+// Signed out: only the sign-in screens exist. Signed in: only the tabs. A guard that turns off
+// sends the person to `index`, which picks the right side.
 export default function RootLayout() {
+  const screen = useShellScreen();
+  if (screen === "loading") return <View style={styles.loading} />;
   return (
     <>
       <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false }} />
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="index" />
+        <Stack.Protected guard={screen === "welcome"}>
+          <Stack.Screen name="(auth)" />
+        </Stack.Protected>
+        <Stack.Protected guard={screen === "tabs"}>
+          <Stack.Screen name="(tabs)" />
+        </Stack.Protected>
+      </Stack>
     </>
   );
 }
@@ -31,6 +44,7 @@ export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
 }
 
 const styles = StyleSheet.create({
+  loading: { flex: 1, backgroundColor: colors.background },
   screen: {
     flex: 1,
     alignItems: "center",

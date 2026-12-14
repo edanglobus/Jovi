@@ -35,6 +35,8 @@ const appConfigSchema = z.object({
   EXPO_PUBLIC_SUPABASE_URL: optionalEnv(baseUrlSchema),
   // Public by design (RLS protects data); still per environment.
   EXPO_PUBLIC_SUPABASE_ANON_KEY: optionalEnv(z.string()),
+  // `passwordLogin`: shows "Use email or username" on Welcome. Off until B44; the API decides.
+  EXPO_PUBLIC_EMAIL_LOGIN: optionalEnv(z.enum(["on", "off"])),
 });
 
 export type AppConfig = z.infer<typeof appConfigSchema>;
@@ -42,3 +44,7 @@ export const appConfigKeys = Object.keys(appConfigSchema.shape) as (keyof AppCon
 
 export const parseAppConfig = (env: Record<string, string | undefined>): AppConfig =>
   parseEnv(appConfigSchema, env, "App");
+
+/** Welcome shows the email or username way in. Only hides a button: the API decides (B44). */
+export const passwordLogin = (config: AppConfig): boolean =>
+  config.EXPO_PUBLIC_EMAIL_LOGIN === "on";
