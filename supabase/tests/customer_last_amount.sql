@@ -4,23 +4,27 @@
 -- jobs.last_done_amount is reached only through it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(9);
+select plan(12);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro, Ann is its tech, Bob owns Bob Locks.
+-- Cora works the desk at Key Pro: she sees customers but not jobs (customer.view, no job.view_all).
 insert into auth.users (id, phone, phone_confirmed_at) values
   ('00000000-0000-0000-0000-0000000083a0', '+15550008310', now()),
   ('00000000-0000-0000-0000-0000000083a1', '+15550008311', now()),
-  ('00000000-0000-0000-0000-0000000083b0', '+15550008320', now());
+  ('00000000-0000-0000-0000-0000000083b0', '+15550008320', now()),
+  ('00000000-0000-0000-0000-0000000083a2', '+15550008312', now());
 insert into identity.users (id, phone, name) values
   ('00000000-0000-0000-0000-0000000083a0', '+15550008310', 'Olive'),
   ('00000000-0000-0000-0000-0000000083a1', '+15550008311', 'Ann'),
-  ('00000000-0000-0000-0000-0000000083b0', '+15550008320', 'Bob');
+  ('00000000-0000-0000-0000-0000000083b0', '+15550008320', 'Bob'),
+  ('00000000-0000-0000-0000-0000000083a2', '+15550008312', 'Cora');
 insert into identity.businesses (id, name, time_zone, default_tech_percent) values
   ('00000000-0000-0000-0000-00000000830a', 'Key Pro', 'America/New_York', 40),
   ('00000000-0000-0000-0000-00000000830b', 'Bob Locks', 'America/Chicago', 35);
 insert into identity.roles (id, business_id, key, name) values
   ('00000000-0000-0000-0000-0000000083ad', '00000000-0000-0000-0000-00000000830a', 'owner', 'Owner'),
   ('00000000-0000-0000-0000-0000000083ae', '00000000-0000-0000-0000-00000000830a', 'technician', 'Technician'),
+  ('00000000-0000-0000-0000-0000000083af', '00000000-0000-0000-0000-00000000830a', 'desk', 'Desk'),
   ('00000000-0000-0000-0000-0000000083bd', '00000000-0000-0000-0000-00000000830b', 'owner', 'Owner');
 insert into identity.role_permissions (business_id, role_id, permission_key)
   select '00000000-0000-0000-0000-00000000830a'::uuid, '00000000-0000-0000-0000-0000000083ad'::uuid, key
@@ -30,10 +34,13 @@ insert into identity.role_permissions (business_id, role_id, permission_key)
     from identity.permissions
   union all
   select '00000000-0000-0000-0000-00000000830a', '00000000-0000-0000-0000-0000000083ae', k
-    from unnest(array['job.accept', 'job.update_status', 'job.close']) k;
+    from unnest(array['job.accept', 'job.update_status', 'job.close']) k
+  union all
+  select '00000000-0000-0000-0000-00000000830a', '00000000-0000-0000-0000-0000000083af', 'customer.view';
 insert into identity.memberships (business_id, user_id, role_id, tech_percent) values
   ('00000000-0000-0000-0000-00000000830a', '00000000-0000-0000-0000-0000000083a0', '00000000-0000-0000-0000-0000000083ad', null),
   ('00000000-0000-0000-0000-00000000830a', '00000000-0000-0000-0000-0000000083a1', '00000000-0000-0000-0000-0000000083ae', 40),
+  ('00000000-0000-0000-0000-00000000830a', '00000000-0000-0000-0000-0000000083a2', '00000000-0000-0000-0000-0000000083af', null),
   ('00000000-0000-0000-0000-00000000830b', '00000000-0000-0000-0000-0000000083b0', '00000000-0000-0000-0000-0000000083bd', null);
 insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes) values
   ('00000000-0000-0000-0000-0000000083e1', '00000000-0000-0000-0000-00000000830a', 'car_lockout', 'Car lockout', 'car', 30),
@@ -47,6 +54,7 @@ insert into customers.customers (id, business_id, phone, name, job_count) values
   ('00000000-0000-0000-0000-0000000083f5', '00000000-0000-0000-0000-00000000830a', '+15558300005', 'Gus', 1),
   ('00000000-0000-0000-0000-0000000083f6', '00000000-0000-0000-0000-00000000830a', '+15558300006', 'Hal', 1),
   ('00000000-0000-0000-0000-0000000083f7', '00000000-0000-0000-0000-00000000830a', '+15558300007', 'Ivy', 2),
+  ('00000000-0000-0000-0000-0000000083f8', '00000000-0000-0000-0000-00000000830a', '+15558300008', 'Jon', 2),
   ('00000000-0000-0000-0000-0000000083fb', '00000000-0000-0000-0000-00000000830b', '+15558300001', 'Carla B', 1),
   ('00000000-0000-0000-0000-0000000083fc', '00000000-0000-0000-0000-00000000830b', '+15558300006', 'Hal B', 1);
 
@@ -105,6 +113,9 @@ select pg_temp.done('63', 'b', 'fc', 30000, '2026-12-12 15:00Z');
 -- Ivy: a done job, then a later done job that was deleted.
 select pg_temp.done('71', 'a', 'f7', 11000, '2026-12-09 15:00Z');
 select pg_temp.done('72', 'a', 'f7', 22000, '2026-12-11 15:00Z', now());
+-- Jon: two done jobs closed at the same moment; the higher id (uuid v7: made later) wins.
+select pg_temp.done('81', 'a', 'f8', 13000, '2026-12-10 15:00Z');
+select pg_temp.done('82', 'a', 'f8', 14000, '2026-12-10 15:00Z');
 
 grant usage on schema extensions to jovi_api;
 
@@ -167,6 +178,11 @@ select is(
   pg_temp.amount('a', '+15558300007'), '11000'::jsonb,
   'Given a deleted done job, when the owner looks up the phone, then it is not the last job'
 );
+
+select is(
+  pg_temp.amount('a', '+15558300008'), '14000'::jsonb,
+  'Given two done jobs closed at the same time, when the owner looks up the phone, then the amount of the one with the higher id comes back'
+);
 reset role;
 
 -- Permissions
@@ -178,6 +194,23 @@ select throws_ok(
   'Given a tech of the business, when the database lookup runs as them, then it is refused (no amount)'
 );
 reset role;
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000083a2');
+select is(
+  (select jsonb_build_array(r ->> 'name', r -> 'last_job_amount_cents')
+     from customers.find_by_phone('00000000-0000-0000-0000-00000000830a', '+15558300001') r),
+  '["Carla", null]'::jsonb,
+  'Given a member who may see customers but not jobs (customer.view, no job.view_all), when they look up a phone, then they get the customer but the amount is null'
+);
+reset role;
+
+select ok(
+  exists (select 1 from pg_indexes
+           where schemaname = 'jobs' and indexname = 'jobs_customer_last_done'
+             and indexdef like '%(business_id, customer_id, closed_at DESC NULLS LAST, id DESC)%'
+             and indexdef like '%status = ''done''%' and indexdef like '%deleted_at IS NULL%'),
+  'Given jobs.jobs, when its indexes are checked, then a partial index serves the last done job per customer'
+);
 
 select ok(
   to_regprocedure('jobs.last_done_amount(uuid,uuid)') is not null

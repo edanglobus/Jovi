@@ -10,9 +10,9 @@ do not change (the chip is part of the loaded form).
 
 ## Routes
 
-| Method | Path                   | Access          | Errors (unchanged)                                                     |
-| ------ | ---------------------- | --------------- | ---------------------------------------------------------------------- |
-| POST   | `/v1/customers/lookup` | `customer.view` | 400 `validation_failed`, 401, 403 `permission_denied`, 404 `not_found` |
+| Method | Path                   | Access                                                       | Errors (unchanged)                                                     |
+| ------ | ---------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| POST   | `/v1/customers/lookup` | `customer.view` (amount only with `job.view_all`, else null) | 400 `validation_failed`, 401, 403 `permission_denied`, 404 `not_found` |
 
 - Answer changes (additive): `{ customer: CustomerLookup | null }`, where
   `CustomerLookup = Customer & { lastJobAmountCents: int >= 0 | null }`, null when the customer

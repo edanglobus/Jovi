@@ -17,7 +17,13 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke execute on function jobs.last_done_amount(uuid, uuid) from public, anon, authenticated;
 
--- Same checks and answer as before, plus last_job_amount_cents. Grants are kept by replace.
+-- Serves last_done_amount: one index step per lookup, matching its filter and order.
+create index jobs_customer_last_done on jobs.jobs
+  (business_id, customer_id, closed_at desc nulls last, id desc)
+  where status = 'done' and deleted_at is null;
+
+-- Same checks and answer as before, plus last_job_amount_cents. Job amounts are guarded by
+-- job.view_all, so a member with customer.view alone gets null. Grants are kept by replace.
 create or replace function customers.find_by_phone(business uuid, customer_phone text) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -36,6 +42,7 @@ begin
   end if;
   return jsonb_build_object('outcome', 'found') || customers.answer(saved)
     || jsonb_build_object('last_job_amount_cents',
-                          jobs.last_done_amount(saved.business_id, saved.id));
+                          case when platform.can(saved.business_id, 'job.view_all')
+                               then jobs.last_done_amount(saved.business_id, saved.id) end);
 end
 $$;

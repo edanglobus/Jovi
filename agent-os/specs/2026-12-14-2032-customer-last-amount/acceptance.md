@@ -16,6 +16,8 @@ app lines vitest in `apps/mobile/src/features/new-job/` (pure TS, no component r
 - [ ] Given a done job with amount 0, when the owner looks up the phone, then the amount is 0, not null
 - [ ] Given the same phone with a done job in business B, when the owner of business A looks it up in A, then A's amount comes back (null if A has no done job)
 - [ ] Given a deleted done job, when the owner looks up the phone, then it is not the last job
+- [ ] Given two done jobs closed at the same time, when the owner looks up the phone, then the amount of the one with the higher id comes back
+- [ ] Given `jobs.jobs`, when its indexes are checked, then a partial index serves the last done job per customer
 - [ ] Given `jobs.last_done_amount`, when its grants are checked, then no role (API, authenticated, anon) may run it directly
 
 ## API
@@ -41,6 +43,7 @@ app lines vitest in `apps/mobile/src/features/new-job/` (pure TS, no component r
 - [ ] Given a tech, when they look up a customer, then the answer is 403 and no amount comes back
 - [ ] Given a business the caller is not in, when they look up a customer in it, then the answer is 404
 - [ ] Given a tech of the business, when the database lookup runs as them, then it is refused (no amount)
+- [ ] Given a member who may see customers but not jobs (`customer.view`, no `job.view_all`), when they look up a phone, then they get the customer but the amount is null
 
 ## Out of scope
 

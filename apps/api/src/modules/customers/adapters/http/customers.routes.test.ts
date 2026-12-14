@@ -140,7 +140,10 @@ describe("POST /v1/customers/lookup", () => {
     const response = await lookup({ businessId: BUSINESS, phone: "5551234567" }, "ann");
 
     expect(response.status).toBe(403);
-    expect(await response.text()).not.toContain("18000");
+    const body = await response.text();
+    expect((JSON.parse(body) as ApiError).error.code).toBe("permission_denied");
+    expect(body).not.toContain("18000");
+    expect(body).not.toContain("lastJobAmountCents");
     expect(db.calls).toEqual([]);
   });
 
@@ -155,14 +158,6 @@ describe("POST /v1/customers/lookup", () => {
     const response = await lookup({ businessId: BUSINESS, phone: "12" }, "olive");
     expect(response.status).toBe(400);
     expect((await errorOf(response)).code).toBe("validation_failed");
-    expect(db.calls).toEqual([]);
-  });
-
-  it("given a tech, when they look up a customer, then the answer is 403", async () => {
-    const { lookup, db } = setup();
-    const response = await lookup({ businessId: BUSINESS, phone: "5551234567" }, "ann");
-    expect(response.status).toBe(403);
-    expect((await errorOf(response)).code).toBe("permission_denied");
     expect(db.calls).toEqual([]);
   });
 

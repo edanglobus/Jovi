@@ -7,7 +7,7 @@ export function customerChipText(customer: CustomerLookup): string {
   if (customer.pastJobCount === 0) return t("newJob.newCustomer");
   const count = t("newJob.pastJobs", { count: customer.pastJobCount });
   if (customer.lastJobAmountCents === null) return count;
-  const amount = formatMoney(customer.lastJobAmountCents as Cents, "en-US", "USD", {
+  const amount = formatMoney(customer.lastJobAmountCents as Cents, undefined, undefined, {
     trimZeroCents: true,
   });
   return t("newJob.lastAmount", { count, amount });
