@@ -17,7 +17,8 @@ Build order with dependencies: `backlog.md` (used by the `autopilot` skill).
 - F9 Monthly analytics; F10 search and filters; F11 in-app calendar
 - F12 History and Excel export
 - F15 Offline mode for techs; F17 notification settings and center
-- Locksmith trade pack only, generic core. Owner web = same Expo app on web, owner only
+- Locksmith trade pack only, generic core. Owner web = its own React app
+  (`apps/web`, ADR 0016), owner only, sharing contract and tokens through `packages/shared`
 
 ## V1: Full daily tool, more businesses
 

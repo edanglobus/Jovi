@@ -57,6 +57,8 @@ All runs commit as the same account, so ownership is a label, not a guess:
 - **New backlog rows**: take the number when you add the row, as the highest `B` number on
   `origin/pre-develop` and in every open PR's `backlog.md`, plus one. Read open PRs' rows with
   `gh api repos/edanglobus/jovi/pulls/<n>/files --jq '.[]|select(.filename=="agent-os/product/backlog.md")|.patch'`.
+  The backlog has two tables: read both when picking items, and add new rows only at the bottom
+  of the second one, "Continued (B95 and up)" (three-digit ids would re-pad the first table).
   Add new rows in their own small `docs(agents)` PR, labeled `autopilot`, and merge it right away, so the number is
   taken before anyone builds on it. If two runs took the same number, the second rows PR
   conflicts or shows a duplicate on `pre-develop`: renumber it there, before anything uses it
@@ -87,7 +89,8 @@ All runs commit as the same account, so ownership is a label, not a guess:
    one `needs-edan` issue asking Edan to promote `pre-develop` to `develop` and `main`, and keep
    building
 3. When CI is green and the AI review has run, run on its branch: `code-reviewer`,
-   `security-reviewer` (money, auth, RLS, permissions, secrets) and `spec-verifier`. Fix every
+   `security-reviewer` (money, auth, RLS, permissions, secrets), `db-reviewer` (SQL changed) and
+   `spec-verifier`. Fix every
    `blocker:`, push, wait for CI again (next run if it is still running). Each `gap:` becomes a
    new backlog row at the bottom (in the same PR) or a `needs-edan` issue if it is a product call
 4. All green, no blockers, "Matches spec: yes": set its backlog row to `done` in the PR, then

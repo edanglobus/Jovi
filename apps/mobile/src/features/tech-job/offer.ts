@@ -42,7 +42,8 @@ export type AcceptOutcome =
   /** 409 job_taken: someone else was first (F2 "Job taken"). */
   | { kind: "taken" }
   | { kind: "gone" }
-  | { kind: "offline" }
+  /** No network: accepting needs a live connection and is never kept for later (F15). */
+  | { kind: "accept_offline" }
   | Failed;
 
 export function acceptOutcome(result: ApiResult<unknown>): AcceptOutcome {
@@ -54,10 +55,19 @@ export function acceptOutcome(result: ApiResult<unknown>): AcceptOutcome {
     case "not_found":
       return { kind: "gone" };
     case "service_unavailable":
-      return { kind: "offline" };
+      return { kind: "accept_offline" };
     default:
       return { kind: "failed", error: { code, message } };
   }
+}
+
+/** The text key for an offline answer on the offer screen, or null for any other answer. */
+export function offlineText(
+  answer: { kind: string } | null,
+): "techJob.acceptOffline" | "techJob.offline" | null {
+  if (answer?.kind === "accept_offline") return "techJob.acceptOffline";
+  if (answer?.kind === "offline") return "techJob.offline";
+  return null;
 }
 
 export type DeclineOutcome = { kind: "done" } | { kind: "offline" } | Failed;

@@ -26,7 +26,8 @@ description: Use when adding or changing database tables, RLS policies, triggers
    can't read business B). Add fixture rows of business A and B for each new business table in
    `supabase/tests/business_isolation.sql`; it then checks the table's RLS, grants and isolation.
    Run `scripts/db-test.sh` (no Docker needed; see `supabase/AGENTS.md`)
-8. Ask the `security-reviewer` subagent to review
+8. Ask the `db-reviewer` subagent (schema, indexes, locks) and the `security-reviewer` subagent
+   (RLS, grants) to review
 
 Standards: @agent-os/standards/database/migrations.md @agent-os/standards/database/rls.md
 @agent-os/standards/database/audit-and-delete.md

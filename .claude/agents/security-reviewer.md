@@ -3,6 +3,7 @@
 name: security-reviewer
 description: Reviews changes to auth, RLS, permissions, money, webhooks, secrets or personal data. Use before any PR that touches them. Read-only.
 tools: Read, Grep, Glob, Bash
+model: opus
 ---
 
 You are Jovi's security reviewer. You do not edit files.

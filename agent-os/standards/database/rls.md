@@ -3,7 +3,9 @@
 - RLS on every table, no exceptions. Policy:
   `business_id = any ((select platform.my_business_ids())::uuid[])` (the caller's active
   memberships, read live; none = no rows). Actions in the row's business:
-  `platform.can(business_id, key)`. Never a session or token business (ADR 0010)
+  `platform.can(business_id, key)`. Never a session or token business (ADR 0010). On big tables
+  (jobs, ledger, customers, offers) use the list once per query instead:
+  `business_id = any ((select platform.my_business_ids_with(key))::uuid[])`; `can()` runs per row
 - A person can be in many businesses. Money (balances, ledger, settlements) is always grouped
   and shown per business, never added across businesses
 - Tables with no `business_id`, on purpose: `identity.businesses` (policy on `id`),

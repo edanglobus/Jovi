@@ -11,12 +11,16 @@ apps/
     src/platform/      Generic plumbing: config, logger, events, http. Knows no business rules
     src/modules/<m>/   One folder per business module: domain/, application/, adapters/. index.ts is the only door
     src/integrations/<vendor-kind>/   Port + adapters + fake. index.ts is the only door
-  mobile/              Expo app (iOS, Android, owner web)
+  mobile/              Expo app (iOS, Android), owner + tech
     src/app/           Routes only (Expo Router). Thin: they compose features
     src/features/<f>/  Screens, hooks and API calls for one feature. index.ts is the door
+  web/                 Owner web: React + Vite single page app, billing only here (ADR 0016)
+    src/routes/        Routes only (TanStack Router). Thin: they compose features
+    src/features/<f>/  Pages, hooks and API calls for one feature. index.ts is the door
 packages/
-  shared/              zod schemas, API contract types, money and time helpers, permissions
-  ui/                  Design tokens + components, names match Figma
+  shared/              zod schemas, API contract + typed client, money and time helpers,
+                       permissions, constants, design tokens (both apps read them, after B96)
+  ui/                  React Native components (mobile only), names match Figma
 supabase/migrations/   SQL migrations (one schema per module)
 infra/terraform/       All cloud resources as code (Cloud Run, Supabase, secrets, backups)
 design/                Figma exports per feature, the picture an agent checks before UI work
@@ -36,7 +40,7 @@ agent-os/              Product, standards, specs, decisions, learnings
 | analytics | monthly totals, insights, export               | nothing (listens only)                  |
 
 Later modules, added when their feature starts: `import` (F12, `ImportCompleted`), `billing`
-(F13, `SubscriptionChanged`), `inventory` (F14, `StockLow`), `documents` (F16), `trade-packs`
+(F13, `SubscriptionChanged`; its screens only in `apps/web`), `inventory` (F14, `StockLow`), `documents` (F16), `trade-packs`
 (job types and custom fields as data). Data model and storage buckets:
 `reference/product-spec.md` section 8.
 
@@ -50,6 +54,8 @@ Later modules, added when their feature starts: `import` (F12, `ImportCompleted`
 - Modules talk through another module's `index.ts` or through domain events. Nothing else.
 - Business code depends on ports (interfaces), never on a vendor SDK.
 - `platform/` never imports a module. Packages never import apps. Apps never import each other.
+- The web and the phone app share logic, contract and tokens through `@jovi/shared`, never
+  screens. The web never imports React Native, Expo or `@jovi/ui`.
 - All business logic lives in the API. The app never writes to the DB directly.
 
 ## Flow of one action

@@ -8,6 +8,7 @@ export default {
       [
         "api",
         "mobile",
+        "web",
         "shared",
         "ui",
         "db",

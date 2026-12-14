@@ -6,6 +6,18 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-14 [auth] GoTrue phone OTP has no try cap per code: 12 wrong codes, then the right one
+  still logs in. Wrong tries go app to Supabase, so the API can only count them if it owns the
+  code. A Send SMS hook that refuses leaves no stored code, but refused calls still spend the
+  project-wide hourly SMS cap, so any client can starve it (B43, ADR 0015)
+- 2026-12-14 [auth] Admin `generate_link` needs an email on the user, works with the email
+  provider off, and for an email nobody has it silently creates a stray user. A JWT the API signs
+  itself (ES256) has no session row and stays valid after sessions are deleted. With
+  `phone_provider_disabled` the clients cannot do phone OTP, signup or password sign-in (B43)
+- 2026-12-14 [tooling] Supabase CLI 3.6 config is `config.jsonc`; it turns phone login off with no
+  SMS provider enabled (local only: set dummy Twilio values). `supabase status -o env` gives
+  keys. `postgres` is not a superuser there: `grant jovi_api to postgres` before `set role`.
+  GoTrue never leaves `auth.users.encrypted_password` empty, even for phone-only users (B43)
 - 2026-12-14 [mobile] RN `start`/`end` styles already swap sides in right-to-left, so a manual
   `scaleX: -1` on top flips them back wrong. A shape drawn from start borders needs its rotation
   mirrored instead (`IconButton` chevron). Hermes has no global `crypto.randomUUID`: pass
@@ -168,8 +180,8 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-14 [mobile] `zod` is not reachable from the app through `@jovi/shared`: the app has its
   own `zod` dependency (same major) for device data like the New job draft (B12)
 - 2026-12-14 [mobile] `npx expo export --platform ios` bundles the app offline (`EXPO_OFFLINE=1`)
-  and catches import and bundling errors the vitest suite can't see (no component runner). Web
-  export needs `react-dom` and `react-native-web`, which the app doesn't have yet
+  and catches import and bundling errors the vitest suite can't see (no component runner). The
+  phone app has no web target (owner web is `apps/web`, ADR 0016)
 - 2026-12-14 [db] Close as "customer canceled" (B16) and the owner's cancel before taken (B66)
   both end in status `canceled`. Tell them apart by `tech_id` (set only once someone took it), or
   a retry check treats the other one as its own (B66 review)
@@ -182,7 +194,7 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-14 [mobile] The app has no component runner, so what a screen does after an answer
   (cache write, navigation, read again) goes in plain `.ts` functions (`afterAccept`, `afterMove`)
   that vitest can check; a hook only applies them (B15 spec review)
-- 2026-12-14 [mobile] `Alert.alert` does nothing on react-native-web (owner web), so a confirm
+- 2026-12-14 [mobile] `Alert.alert` does nothing on react-native-web (Storybook web), so a confirm
   question is an inline card (`ConfirmParts` in close job). A chip that opens more chips (Other →
   Check, Zelle, Venmo) must clear the old pick, or the screen shows one thing and sends another
   (B19 code review)
@@ -200,3 +212,26 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-14 [api] Cloud Run may throttle CPU between requests, so an in-process `setInterval` can
   run late. Fine while the database holds the truth and a sweep is safe to repeat; a real
   scheduler route is B93
+- 2026-12-14 [db] `platform.can()` in a policy runs per row; on jobs, ledger, customers and offers
+  use `platform.my_business_ids_with(key)` as `business_id = any ((select ...)::uuid[])` (one
+  initplan per query). `alter policy ... using (...)` swaps a policy with no drop, and the old
+  suites prove the same rows (B40)
+- 2026-12-14 [api] A guard in `mountRoute` (caller marked by `assertCan`/`assertMember`) fails a
+  handler that checks no business, and a test reads every `*.routes.ts` to find the route. Any
+  new route test with a fake handler must call `assertCan`/`assertMember` or the route gets 500 (B40)
+- 2026-12-14 [mobile] `api.call` sends the token signed in at that moment, so anything sent later
+  for a person (the close outbox) must check before each send that the same person is still
+  signed in, or it goes out under someone else's name (`createSendRounds` `isOwner`, B28
+  security review)
+- 2026-12-14 [mobile] A device-stored list must not be written after a failed read (locked
+  keychain), or the write replaces what could not be read; and an in-memory copy changes only
+  after the write worked, so the screen never says "saved" for data that is not on disk (B28)
+- 2026-12-14 [db] Supabase CLI v3 takes a database url as `db push --remote=<url>` (no
+  `--db-url`) and needs no `supabase/config.toml`. It prints only host and port. Hosted
+  migrations: `db-migrate.yml`; check a run against a local Postgres with the stub first
+- 2026-12-14 [config] Supabase renamed its keys: publishable (`sb_publishable_`, was anon) and
+  secret (`sb_secret_`, was service role). The app's name is `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+  and its schema refuses an `sb_secret_` value, which would ship inside the app
+- 2026-12-14 [docs] Biome formats Markdown tables: a wider cell re-pads every row, and open PRs
+  that touch the backlog then conflict on every line. Ids B100+ are 4 wide, so rows from B95 on
+  sit in a second table at the bottom of `backlog.md` (ADR 0016 PR)
