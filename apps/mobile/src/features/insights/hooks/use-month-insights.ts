@@ -3,7 +3,7 @@ import { getMonthInsights } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useFocusEffect } from "expo-router";
 import { useCallback } from "react";
-import { ApiFailure, api, valueOrThrow } from "../../auth";
+import { ApiFailure, api, isOffline, valueOrThrow } from "../../auth";
 import { insightsQuery, insightsState } from "../insights";
 
 export function useMonthInsights(businessId: string, month: string | null) {
@@ -21,6 +21,11 @@ export function useMonthInsights(businessId: string, month: string | null) {
     }, [refetch]),
   );
   const errorCode = query.error instanceof ApiFailure ? query.error.code : null;
-  const state = insightsState({ isPending: query.isPending, data: query.data, errorCode });
+  const state = insightsState({
+    isPending: query.isPending,
+    data: query.data,
+    errorCode,
+    offline: isOffline(query.error),
+  });
   return { query, state };
 }

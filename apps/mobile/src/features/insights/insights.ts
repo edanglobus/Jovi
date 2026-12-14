@@ -95,20 +95,22 @@ export const insightsBusiness = (businesses: BusinessActions): string | null =>
 
 export type InsightsState = "loading" | "offline" | "failed" | "gone" | "empty" | "ready";
 
-const lostAccess = (errorCode: string | null) =>
-  errorCode === "not_found" || errorCode === "permission_denied";
-
-/** Which state This month shows. A failed reload keeps the last numbers, unless access is gone. */
+/**
+ * Which state This month shows. A failed reload keeps the last numbers, unless access is gone.
+ * Lost access is only not_found: the API answers a refused member 404, never permission_denied.
+ * offline comes from the auth feature's isOffline.
+ */
 export function insightsState(query: {
   isPending: boolean;
   data: MonthInsights | undefined;
   errorCode: string | null;
+  offline: boolean;
 }): InsightsState {
-  if (lostAccess(query.errorCode)) return "gone";
+  if (query.errorCode === "not_found") return "gone";
   if (query.data) {
     const { jobsDone, jobsCanceled } = query.data.current;
     return jobsDone + jobsCanceled === 0 ? "empty" : "ready";
   }
   if (query.isPending) return "loading";
-  return query.errorCode === "service_unavailable" ? "offline" : "failed";
+  return query.offline ? "offline" : "failed";
 }

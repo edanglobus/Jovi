@@ -153,7 +153,7 @@ describe("insightsState", () => {
   it("given no job closed in the month, when This month shows, then it shows the empty state with No closed jobs in this period and Change date range", () => {
     const month = insights({ current: numbers({ businessProfitCents: 0 }) });
 
-    const state = insightsState({ isPending: false, data: month, errorCode: null });
+    const state = insightsState({ isPending: false, data: month, errorCode: null, offline: false });
 
     expect(state).toBe("empty");
     expect(t("insights.empty")).toBe("No closed jobs in this period");
@@ -161,7 +161,7 @@ describe("insightsState", () => {
   });
 
   it("given the month is loading, when This month shows, then it shows the loading state", () => {
-    const query = { isPending: true, data: undefined, errorCode: null };
+    const query = { isPending: true, data: undefined, errorCode: null, offline: false };
 
     const state = insightsState(query);
 
@@ -169,7 +169,12 @@ describe("insightsState", () => {
   });
 
   it("given the month failed to load, when This month shows, then it shows the retry state", () => {
-    const query = { isPending: false, data: undefined, errorCode: "internal_error" };
+    const query = {
+      isPending: false,
+      data: undefined,
+      errorCode: "internal_error",
+      offline: false,
+    };
 
     const state = insightsState(query);
 
@@ -177,7 +182,12 @@ describe("insightsState", () => {
   });
 
   it("given the phone is offline, when This month shows, then it shows the offline state", () => {
-    const query = { isPending: false, data: undefined, errorCode: "service_unavailable" };
+    const query = {
+      isPending: false,
+      data: undefined,
+      errorCode: "service_unavailable",
+      offline: true,
+    };
 
     const state = insightsState(query);
 
@@ -185,7 +195,12 @@ describe("insightsState", () => {
   });
 
   it("given a failed reload, when This month shows, then it keeps the last numbers read", () => {
-    const query = { isPending: false, data: insights(), errorCode: "service_unavailable" };
+    const query = {
+      isPending: false,
+      data: insights(),
+      errorCode: "service_unavailable",
+      offline: true,
+    };
 
     const state = insightsState(query);
 
@@ -193,7 +208,7 @@ describe("insightsState", () => {
   });
 
   it("given a reload that answers 404 (access gone), when This month shows, then the last numbers go too", () => {
-    const query = { isPending: false, data: insights(), errorCode: "not_found" };
+    const query = { isPending: false, data: insights(), errorCode: "not_found", offline: false };
 
     const state = insightsState(query);
 
