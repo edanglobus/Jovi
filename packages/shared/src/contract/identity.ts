@@ -61,6 +61,11 @@ export const createBusiness = defineRoute({
       code: "business_limit_reached",
       when: "The caller already owns 5 live businesses (a retry of a saved id still answers existing)",
     },
+    {
+      status: 409,
+      code: "phone_taken",
+      when: "Another live person already holds the caller's verified phone",
+    },
   ],
 });
 

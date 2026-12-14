@@ -66,4 +66,10 @@ describe("createBusiness", () => {
     expect(await run(OLIVE, input)).toEqual({ ok: false, error: "business_limit_reached" });
     expect(loads).toEqual([]);
   });
+
+  it("given a phone another live person has, when a business is created, then the answer is phone_taken and no pack is loaded", async () => {
+    const { run, loads } = setup({ outcome: "phone_taken" });
+    expect(await run(OLIVE, input)).toEqual({ ok: false, error: "phone_taken" });
+    expect(loads).toEqual([]);
+  });
 });

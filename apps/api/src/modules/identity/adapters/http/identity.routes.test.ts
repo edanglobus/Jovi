@@ -20,7 +20,8 @@ type Outcome =
   | "id_taken"
   | "phone_not_verified"
   | "unknown_time_zone"
-  | "business_limit_reached";
+  | "business_limit_reached"
+  | "phone_taken";
 
 /** A database that keeps the first business it is given, like identity.create_business. */
 function setup(outcome: Outcome = "created") {
@@ -124,6 +125,14 @@ describe("POST /v1/businesses", () => {
     const response = await setup("phone_not_verified").post(body);
     expect(response.status).toBe(409);
     expect(((await response.json()) as ApiError).error.code).toBe("phone_not_verified");
+  });
+
+  it("given the database answers phone_taken, when the business is posted, then the answer is 409 phone_taken and no pack is loaded", async () => {
+    const { post, db } = setup("phone_taken");
+    const response = await post(body);
+    expect(response.status).toBe(409);
+    expect(((await response.json()) as ApiError).error.code).toBe("phone_taken");
+    expect(db.calls.some((call) => !call.text.includes("create_business"))).toBe(false);
   });
 
   it("given a person who owns the most businesses, when the business is posted, then the answer is 409 business_limit_reached and no pack is loaded", async () => {

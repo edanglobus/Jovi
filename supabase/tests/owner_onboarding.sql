@@ -2,7 +2,7 @@
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(21);
 
 -- Fixtures, written as the database owner. Olive and Bob sign up as owners, Nia has no verified
 -- phone, Ann is a tech (added to Olive's business below).
@@ -294,6 +294,28 @@ reset role;
 select is(
   (select answer ->> 'outcome' from gil_first), 'created',
   'Given a tech in 5 businesses who owns none, when they create a business, then it is created'
+);
+
+-- Phone clash: Pam holds +15550000780 on a live identity row; Quin verifies the same number
+-- (a race with Auth's own uniqueness), so Quin's first business must answer phone_taken.
+insert into auth.users (id, phone, phone_confirmed_at) values
+  ('00000000-0000-0000-0000-0000000007a3', '+15550000780', now()),
+  ('00000000-0000-0000-0000-0000000007a4', '+15550000780', now());
+insert into identity.users (id, phone, name) values ('00000000-0000-0000-0000-0000000007a3', '+15550000780', 'Pam');
+create temp table phone_counts as select
+  (select count(*) from identity.businesses) b, (select count(*) from identity.users) u;
+grant select on phone_counts to jovi_api;
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000007a4');
+create temp table quin_first as
+  select identity.create_business('00000000-0000-0000-0000-0000000a4001', 'Quin Keys', 'America/Chicago', 35::smallint) as answer;
+reset role;
+select results_eq(
+  $$select answer ->> 'outcome', answer ? 'business',
+           (select count(*) from identity.businesses) = (select b from phone_counts),
+           (select count(*) from identity.users) = (select u from phone_counts)
+      from quin_first$$,
+  $$values ('phone_taken', false, true, true)$$,
+  'Given another live person holds the caller phone, when they create a business, then the answer is phone taken and nothing is saved'
 );
 
 select * from finish();
