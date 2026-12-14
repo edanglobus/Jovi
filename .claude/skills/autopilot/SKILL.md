@@ -25,7 +25,8 @@ never two runs on one branch).
 4. Held by a live run (heartbeat below younger than 90 minutes): tend (section 3) only PRs no
    run has claimed, then end with a one-line summary. Stale: remove the label, take it
 5. Heartbeat: post one comment `autopilot alive <run id> <utc time>` on the lane issue and keep its
-   id. PATCH it after every phase (`issues/comments/<id>`); `item-builder` does it too. Its
+   id right after winning the claim. A lock label with no heartbeat yet counts as live for 5
+   minutes after the winning claim comment. PATCH it after every phase (`issues/comments/<id>`); `item-builder` does it too. Its
    `updated_at` is the lane's pulse
 6. At the end, even after a failure: remove the label from the lane issue
 
