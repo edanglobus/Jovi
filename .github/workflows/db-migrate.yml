@@ -51,13 +51,14 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TARGET: ${{ inputs.environment || 'dev' }}
         run: |
           missing=""
           for name in DATABASE_URL SUPABASE_SECRET_KEY SUPABASE_ACCESS_TOKEN SUPABASE_URL SUPABASE_PUBLISHABLE_KEY; do
             [ -n "${!name}" ] || missing="$missing $name"
           done
           if [ -n "$missing" ]; then
-            echo "::error::Set in GitHub environment '${{ inputs.environment || 'dev' }}':$missing"
+            echo "::error::Set in GitHub environment '$TARGET':$missing"
             exit 1
           fi
           # GitHub masks the whole url; also mask its decoded password in case a tool prints it.

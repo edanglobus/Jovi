@@ -115,6 +115,7 @@ export async function runSmoke({ env, files, sql, fetch, log }) {
       : { state: "fail", detail: "role jovi_api is missing" },
   );
   await check("rls", async () => {
+    // Safe to put in SQL: createdSchemas only matches plain names ([a-z_][a-z0-9_]*). Keep it so.
     const schemas = createdSchemas(Object.values(files))
       .map((s) => `'${s}'`)
       .join(", ");
