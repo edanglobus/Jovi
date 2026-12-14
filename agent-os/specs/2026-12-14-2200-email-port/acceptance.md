@@ -9,6 +9,7 @@ reaches the real Resend API: adapter tests pass a fake `fetch`.
 - [ ] Given EMAIL_PROVIDER=postmark, when config loads, then it fails naming EMAIL_PROVIDER
 - [ ] Given EMAIL_PROVIDER=resend and no EMAIL_API_KEY, when config loads, then it fails naming EMAIL_API_KEY
 - [ ] Given EMAIL_PROVIDER=resend and no EMAIL_FROM, when config loads, then it fails naming EMAIL_FROM
+- [ ] Given an EMAIL_FROM display name with CR or LF, when config loads, then it fails naming EMAIL_FROM
 - [ ] Given an EMAIL_API_KEY that does not start with re_, when config loads, then it fails naming EMAIL_API_KEY and the message does not contain the value
 - [ ] Given an EMAIL_FROM that is not "a@b.c" or "Name <a@b.c>", when config loads, then it fails naming EMAIL_FROM
 - [ ] Given EMAIL_API_KEY= and EMAIL_FROM= empty as in .env.example, when config loads with the fake, then they are not set and it loads
@@ -18,12 +19,18 @@ reaches the real Resend API: adapter tests pass a fake `fetch`.
 ## Fake
 
 - [ ] Given the fake sender, when a message is sent, then it is kept in sent and the answer id is fake-1
+- [ ] Given the fake sender, when the caller changes the message after sending, then the kept copy does not change
+- [ ] Given the fake sender and a bad replyTo, when a message is sent, then it throws EmailSendFailed with reason rejected and keeps nothing
 
 ## Resend adapter (fake fetch)
 
 - [ ] Given the Resend adapter, when a message is sent, then it POSTs https://api.resend.com/emails with "Bearer <key>" and JSON from, to as a one-item list, subject, text and html, and answers the returned id
 - [ ] Given a senderName, when a message is sent, then from is the quoted name with the EMAIL_FROM address
 - [ ] Given a senderName with a line break, quote or angle bracket, when a message is sent, then those characters are removed from the from name
+- [ ] Given a senderName with a tab, a line separator U+2028 or a paragraph separator U+2029, when a message is sent, then it is removed from the from name
+- [ ] Given a bare a@b.c EMAIL_FROM and a senderName, when a message is sent, then from is the quoted name with that address
+- [ ] Given a replyTo that is not a plain email (CRLF, display name, list), when a message is sent, then it throws EmailSendFailed with reason rejected and nothing is sent
+- [ ] Given an unsubscribeUrl that is not an https URL without whitespace or <>, when a message is sent, then it throws EmailSendFailed with reason rejected and nothing is sent
 - [ ] Given a replyTo, when a message is sent, then the body has reply_to
 - [ ] Given an unsubscribeUrl, when a message is sent, then the body headers have List-Unsubscribe "<url>" and List-Unsubscribe-Post "List-Unsubscribe=One-Click"
 - [ ] Given an idempotencyKey, when a message is sent, then the request has the Idempotency-Key header

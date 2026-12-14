@@ -44,6 +44,26 @@ describe("fake email sender", () => {
     expect(fake.sent).toEqual([message]);
     expect(result.providerMessageId).toBe("fake-1");
   });
+
+  it("Given the fake sender, when the caller changes the message after sending, then the kept copy does not change", async () => {
+    const fake = createFakeEmailSender();
+    const mine = { ...message };
+
+    await fake.send(mine);
+    mine.subject = "changed";
+
+    expect(fake.sent[0]?.subject).toBe("Your receipt");
+  });
+
+  it("Given the fake sender and a bad replyTo, when a message is sent, then it throws EmailSendFailed with reason rejected and keeps nothing", async () => {
+    const fake = createFakeEmailSender();
+
+    const error = await fake.send({ ...message, replyTo: "a@b.c\r\nBcc: x@y.z" }).catch((e) => e);
+
+    expect(error).toBeInstanceOf(EmailSendFailed);
+    expect(error.reason).toBe("rejected");
+    expect(fake.sent).toEqual([]);
+  });
 });
 
 describe("Resend adapter", () => {
@@ -81,6 +101,69 @@ describe("Resend adapter", () => {
 
     expect(body(calls[0] as Call).from).toBe('"AceLocks" <jobs@mail.example.com>');
   });
+
+  it.each([
+    ["a tab", "Ace\tLocks"],
+    ["a line separator U+2028", "Ace\u2028Locks"],
+    ["a paragraph separator U+2029", "Ace\u2029Locks"],
+  ])(
+    "Given a senderName with %s, when a message is sent, then it is removed from the from name",
+    async (_, name) => {
+      const { fetch, calls } = fakeFetch(ok);
+
+      await sender(fetch).send({ ...message, senderName: name });
+
+      expect(body(calls[0] as Call).from).toBe('"AceLocks" <jobs@mail.example.com>');
+    },
+  );
+
+  it("Given a bare a@b.c EMAIL_FROM and a senderName, when a message is sent, then from is the quoted name with that address", async () => {
+    const { fetch, calls } = fakeFetch(ok);
+
+    await createResendEmailSender({ apiKey: key, from: "a@b.c", fetch }).send({
+      ...message,
+      senderName: "Ace Locks",
+    });
+
+    expect(body(calls[0] as Call).from).toBe('"Ace Locks" <a@b.c>');
+  });
+
+  it.each(["not-an-address", "a@b.c\r\nBcc: x@y.z", "Ann <ann@example.com>", "a@b.c, c@d.e"])(
+    "Given replyTo %j that is not a plain email, when a message is sent, then it throws EmailSendFailed with reason rejected and nothing is sent",
+    async (replyTo) => {
+      const { fetch, calls } = fakeFetch(ok);
+
+      const error = await sender(fetch)
+        .send({ ...message, replyTo })
+        .catch((e) => e);
+
+      expect(error).toBeInstanceOf(EmailSendFailed);
+      expect(error.reason).toBe("rejected");
+      expect(error.message).not.toContain(replyTo);
+      expect(calls).toHaveLength(0);
+    },
+  );
+
+  it.each([
+    "http://x.test/u/1",
+    "https://x.test/u/1>, <https://evil.test",
+    "https://x.test/u/1\r\nBcc: x@y.z",
+    "https://x.test/u 1",
+    "not a url",
+  ])(
+    "Given unsubscribeUrl %j that is not an https URL without whitespace or <>, when a message is sent, then it throws EmailSendFailed with reason rejected and nothing is sent",
+    async (unsubscribeUrl) => {
+      const { fetch, calls } = fakeFetch(ok);
+
+      const error = await sender(fetch)
+        .send({ ...message, unsubscribeUrl })
+        .catch((e) => e);
+
+      expect(error).toBeInstanceOf(EmailSendFailed);
+      expect(error.reason).toBe("rejected");
+      expect(calls).toHaveLength(0);
+    },
+  );
 
   it("Given a replyTo, when a message is sent, then the body has reply_to", async () => {
     const { fetch, calls } = fakeFetch(ok);

@@ -4,8 +4,8 @@ import { z } from "zod";
 // All env vars are read and checked here, once, at startup. Nowhere else reads process.env.
 // Rules: agent-os/standards/global/config.md. Every name here is in .env.example (a test checks).
 const address = String.raw`[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+`;
-// a@b.c or Name <a@b.c>
-const emailFromPattern = new RegExp(`^(${address}|[^<>]+ <${address}>)$`);
+// a@b.c or Name <a@b.c>. No CR or LF in the name: it goes into the From header.
+const emailFromPattern = new RegExp(`^(${address}|[^<>\\r\\n]+ <${address}>)$`);
 
 const configFields = z.object({
   // Which environment this is (local, dev, staging, prod). NODE_ENV is only the Node build mode.

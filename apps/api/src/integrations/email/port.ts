@@ -1,4 +1,5 @@
 // Email port. Business code depends on this interface, never on a vendor SDK.
+import { z } from "zod";
 
 export interface EmailMessage {
   /** One address: every V0 email goes to one customer or one user. */
@@ -44,4 +45,21 @@ export class EmailSendFailed extends Error {
     this.reason = reason;
     this.status = status;
   }
+}
+
+const plainEmail = z.email();
+// No whitespace or <>: the URL goes inside a List-Unsubscribe header as <url>.
+const headerSafeHttps = /^https:\/\/[^\s<>]+$/;
+
+/**
+ * Every adapter calls this first: replyTo and unsubscribeUrl end up in mail headers, so a bad
+ * value is refused before any send (no header injection). The error holds no value.
+ */
+export function checkMessage(message: EmailMessage): void {
+  const badReplyTo =
+    message.replyTo !== undefined && !plainEmail.safeParse(message.replyTo).success;
+  const badUnsubscribe =
+    message.unsubscribeUrl !== undefined &&
+    !(headerSafeHttps.test(message.unsubscribeUrl) && URL.canParse(message.unsubscribeUrl));
+  if (badReplyTo || badUnsubscribe) throw new EmailSendFailed("rejected");
 }

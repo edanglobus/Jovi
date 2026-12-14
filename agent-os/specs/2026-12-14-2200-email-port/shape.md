@@ -65,7 +65,11 @@ may carry personal data), and does not keep the fetch error as `cause`.
 `{ from, to: [to], subject, text, html?, reply_to?, headers? }`; answer `{ id }`.
 
 - `from`: `EMAIL_FROM` as is; with `senderName`, `"<name>" <address of EMAIL_FROM>`. The name
-  loses CR, LF, `"`, `<`, `>` and `\` first (no header injection)
+  loses control characters, line and paragraph separators, `"`, `<`, `>` and `\` first (no
+  header injection)
+- Before any send, both adapters call `checkMessage` (port): `replyTo` must be a plain email,
+  `unsubscribeUrl` an https URL with no whitespace or `<>`; else `EmailSendFailed("rejected")`.
+  The fake keeps a `structuredClone` of each message
 - `unsubscribeUrl`: body `headers` `List-Unsubscribe: <url>` and
   `List-Unsubscribe-Post: List-Unsubscribe=One-Click`
 - `idempotencyKey`: request header `Idempotency-Key`
@@ -73,11 +77,11 @@ may carry personal data), and does not keep the fetch error as `cause`.
 
 ## Config (fail fast, same names everywhere)
 
-| Name             | Schema                              | Local  | Deployed                     |
-| ---------------- | ----------------------------------- | ------ | ---------------------------- |
-| `EMAIL_PROVIDER` | `fake` or `resend`, default `fake`  | `fake` | Terraform, `fake` until B129 |
-| `EMAIL_API_KEY`  | optional, starts with `re_`         | empty  | Secret Manager (B129)        |
-| `EMAIL_FROM`     | optional, `a@b.c` or `Name <a@b.c>` | empty  | Terraform env (B129)         |
+| Name             | Schema                                                 | Local  | Deployed                     |
+| ---------------- | ------------------------------------------------------ | ------ | ---------------------------- |
+| `EMAIL_PROVIDER` | `fake` or `resend`, default `fake`                     | `fake` | Terraform, `fake` until B129 |
+| `EMAIL_API_KEY`  | optional, starts with `re_`                            | empty  | Secret Manager (B129)        |
+| `EMAIL_FROM`     | optional, `a@b.c` or `Name <a@b.c>` (no CR/LF in name) | empty  | Terraform env (B129)         |
 
 With `EMAIL_PROVIDER=resend`, `EMAIL_API_KEY` and `EMAIL_FROM` are required: `loadConfig` throws
 naming the missing ones (never values). The cross-check is a `superRefine` on top of the object

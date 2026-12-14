@@ -13,4 +13,4 @@ ADR 0020 points 2 and 3 (accepted by Edan) and product-spec "Integration rule" (
 - [x] 6. Terraform: `api.email_provider` (default `fake`, validation `fake`/`resend`) and
       `api.email_from` (default empty) to `EMAIL_PROVIDER` and `EMAIL_FROM` in the stack env;
       `EMAIL_API_KEY = "email-api-key"` commented in each `envs/*.tfvars` `secret_env`
-- [ ] 7. `pnpm verify` green, retro done, PR ready
+- [x] 7. `pnpm verify` green, retro done, PR ready

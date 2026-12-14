@@ -244,7 +244,13 @@ describe("email config (B123)", () => {
   });
 
   it("Given an EMAIL_FROM that is not a@b.c or Name <a@b.c>, when config loads, then it fails naming EMAIL_FROM", () => {
-    for (const bad of ["not-an-address", "Name <nope>", "a@b"]) {
+    for (const bad of [
+      "not-an-address",
+      "Name <nope>",
+      "a@b",
+      "Jovi\r\nBcc: x@y.z <jobs@mail.example.com>",
+      "Jovi\n <jobs@mail.example.com>",
+    ]) {
       expect(() => loadConfig({ ...required, ...resend, EMAIL_FROM: bad })).toThrow(/EMAIL_FROM/);
     }
     expect(loadConfig({ ...required, ...resend, EMAIL_FROM: "a@b.co" }).EMAIL_FROM).toBe("a@b.co");

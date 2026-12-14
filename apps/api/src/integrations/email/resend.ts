@@ -1,5 +1,5 @@
 // Resend adapter (ADR 0020). Tests pass a fake fetch; nothing here may log a message or the key.
-import { type EmailFailReason, type EmailSender, EmailSendFailed } from "./port";
+import { checkMessage, type EmailFailReason, type EmailSender, EmailSendFailed } from "./port";
 
 const url = "https://api.resend.com/emails";
 const timeoutMs = 10_000;
@@ -14,8 +14,8 @@ interface ResendOptions {
 /** The address part of EMAIL_FROM. */
 const addressOf = (from: string) => from.match(/<([^>]+)>\s*$/)?.[1] ?? from.trim();
 
-/** Drops characters that could break or inject a header. */
-const cleanName = (name: string) => name.replace(/[\r\n"<>\\]/g, "");
+/** Drops control characters, line and paragraph separators, quotes, <> and backslash (header safety). */
+const cleanName = (name: string) => name.replace(/[\p{Cc}\p{Zl}\p{Zp}"<>\\]/gu, "");
 
 function reasonFor(status: number): EmailFailReason {
   if (status === 400 || status === 422) return "rejected";
@@ -26,6 +26,7 @@ function reasonFor(status: number): EmailFailReason {
 export function createResendEmailSender({ apiKey, from, fetch }: ResendOptions): EmailSender {
   return {
     async send(message) {
+      checkMessage(message);
       const body = {
         from: message.senderName ? `"${cleanName(message.senderName)}" <${addressOf(from)}>` : from,
         to: [message.to],
