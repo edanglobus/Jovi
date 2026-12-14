@@ -14,8 +14,9 @@ Read @agent-os/standards/database/migrations.md, @agent-os/standards/database/mo
 and @agent-os/standards/database/audit-and-delete.md. Then review
 `git diff origin/pre-develop...HEAD -- supabase/ apps/api/` for:
 
-- Schema: table in its module's schema; `id uuid`, `business_id uuid not null`, `created_at`,
-  `updated_at`, `deleted_at`; money `bigint` named `*_cents` (never `numeric` or float); times
+- Schema: table in its module's schema; every business table has `id uuid`,
+  `business_id uuid not null`, `created_at`, `updated_at`, `deleted_at`, except append-only
+  ledger and audit tables (no `updated_at` or `deleted_at`); money `bigint` named `*_cents` (never `numeric` or float); times
   `timestamptz`; `text` over `varchar(n)`; `not null`, `check` and foreign keys with a chosen
   `on delete`
 - Indexes: every foreign key and `business_id` indexed; composite indexes put `business_id` and
