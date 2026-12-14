@@ -258,7 +258,7 @@ describe("POST /v1/jobs/{jobId}/close", () => {
     expect(db.calls.filter((call) => call.text.includes("close_job"))).toHaveLength(0);
   });
 
-  it("Given parts that cost more than the amount and no confirm, when the job is closed done, then it is refused with 409 `parts_above_amount_not_confirmed` and nothing is written (route)", async () => {
+  it("Given parts that cost more than the amount and no confirm, when the job is closed done, then it is refused with 409 `parts_above_amount_not_confirmed` and nothing is written", async () => {
     const { post, closes } = setup();
     const response = await post(JOB, done({ amountCents: 3000 }));
     expect(response.status).toBe(409);

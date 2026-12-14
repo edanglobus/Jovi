@@ -24,7 +24,7 @@ export type CloseJobInput = { businessId: string; jobId: string } & (
       parts: PartLine[];
       paymentMethod: PaymentMethod;
       paidTo?: MoneyParty | undefined;
-      /** The person confirmed parts that cost more than the amount (B35). */
+      /** The person confirmed parts that cost more than the amount (B32 rule). */
       confirmPartsAboveAmount?: boolean | undefined;
     }
   | { result: "customer_canceled"; cancelReason: string }
@@ -79,7 +79,7 @@ export const closeJob =
     if (
       input.result === "done" &&
       !input.confirmPartsAboveAmount &&
-      partsAboveAmount(input.amountCents, input.parts)
+      partsAboveAmount(input.amountCents as Cents, input.parts)
     ) {
       return err("parts_above_amount_not_confirmed");
     }

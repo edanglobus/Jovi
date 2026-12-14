@@ -24,7 +24,14 @@ script can skip the question.
 - Only the close route. The owner's amount correction (B17) is a deliberate owner action on a
   closed job; it keeps working without a flag (a later row if Edan wants it there too)
 - Rule lives in `jobs/domain/close-rules.ts` (pure)
+- Error order: the confirm check reads only the body, so it runs first. A job that isn't the
+  caller's or can't close yet may ask for the confirm before its 404 or 409. Nothing leaks; it
+  saves a read on every close
+- Nothing new is stored: a done close whose parts cost more than its amount was confirmed by
+  definition, and the close already keeps who closed it and the audit row
 
 ## Out of scope
 
 - The confirm popup (B19)
+- A confirm on the owner's amount correction (B17) when the new amount is below the parts: row
+  B78, for Edan to decide

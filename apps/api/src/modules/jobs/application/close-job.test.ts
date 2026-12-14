@@ -113,7 +113,7 @@ describe("closeJob", () => {
     },
   );
 
-  it("Given parts that cost more than the amount and no confirm, when the job is closed done, then it is refused with 409 `parts_above_amount_not_confirmed` and nothing is written", async () => {
+  it("Given parts that cost more than the amount and no confirm, when the job is closed done, then the use case refuses it as `parts_above_amount_not_confirmed` and nothing is written", async () => {
     let called = false;
     const closes: JobCloseRepo = {
       close: async () => {
@@ -149,7 +149,7 @@ describe("closeJob", () => {
     expect(writes).toHaveLength(1);
   });
 
-  it("Given a customer canceled close, when it is closed, then no confirm is asked", async () => {
+  it("Given a customer canceled close, when it is closed, then no confirm is asked (there are no parts)", async () => {
     const { closes } = fakeRepo(ann);
     const canceled = {
       businessId: BUSINESS,
