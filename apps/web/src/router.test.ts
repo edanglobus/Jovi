@@ -1,7 +1,9 @@
 // Spec: agent-os/specs/2026-12-14-2230-web-layout (Shell and sidebar). The eight section pages
 // hang on one pathless shell layout route; /log-in stays a bare page under the root.
+import { createMemoryHistory, createRouter } from "@tanstack/react-router";
 import { describe, expect, it } from "vitest";
-import { router } from "./router";
+import { NotFoundPage, ShellLayout } from "./features/shell";
+import { router, routeTree } from "./router";
 
 type RouteNode = { id: string; parentRoute?: RouteNode; options: Record<string, unknown> };
 const byPath = router.routesByPath as unknown as Record<string, RouteNode | undefined>;
@@ -42,5 +44,23 @@ describe("router", () => {
           shell?.options.notFoundComponent,
       ),
     ).toBe(true);
+  });
+
+  it("Given a URL that matches no page, when it opens, then the router lands on the splat route under the shell and shows NotFoundPage inside ShellLayout", async () => {
+    const memory = createRouter({
+      routeTree,
+      history: createMemoryHistory({ initialEntries: ["/nowhere"] }),
+    });
+
+    await memory.load();
+    const matches = memory.state.matches;
+    const byId = memory.routesById as unknown as Record<string, RouteNode | undefined>;
+    const leaf = byId[matches[matches.length - 1]?.routeId ?? ""];
+    const parent = byId[matches[matches.length - 2]?.routeId ?? ""];
+
+    expect(matches.map((match) => match.routeId)).toEqual(["__root__", "/shell", "/shell/$"]);
+    expect(matches.every((match) => match.status === "success")).toBe(true);
+    expect(leaf?.options.component).toBe(NotFoundPage);
+    expect(parent?.options.component).toBe(ShellLayout);
   });
 });

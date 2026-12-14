@@ -29,6 +29,7 @@ approved designs `design/components/15-web.png` (WebSidebar, PageHeader, table r
 - [ ] Given a selected row id, when the table renders, then that row is tinted and `aria-selected` is true, the others false
 - [ ] Given an open `Drawer`, when it renders, then it is a dialog named by its title, at the inline end, with a close button and a footer slot
 - [ ] Given an open drawer, when Escape is pressed or the close button is clicked, then `onClose` runs
+- [ ] Given an open drawer, when Tab is pressed on its last control or Shift+Tab on its first, then focus wraps inside the drawer
 - [ ] Given `EmptyState` with an action, when it renders, then it shows icon, title, body and the action button
 - [ ] Given `LoadingState`, when it renders, then a status region says "Loading…" and skeleton blocks show
 - [ ] Given `ErrorState`, when "Try again" is pressed, then `onRetry` runs

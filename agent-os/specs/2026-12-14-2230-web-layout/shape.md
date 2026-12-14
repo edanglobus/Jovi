@@ -31,7 +31,8 @@ next web items (B100 to B106) need. No API, contract or DB change.
      Enter selects it, the selected row is tinted and `aria-selected`
    - `Drawer` (Figma `Drawer`): side panel at the inline end, title, close button, body,
      footer actions slot; `role="dialog"` named by its title; Escape and the close button close
-     it; focus goes into it on open and back on close
+     it; focus goes into it on open and back on close; Tab and Shift+Tab wrap inside it
+     (`aria-modal`), plain `tabTarget` in `drawer.ts`
    - `EmptyState` (section 14): round icon, title, body, optional action button
    - `LoadingState`: "Loading…" text (`role="status"`) + skeleton blocks (01 Loading frame)
    - `ErrorState`: icon tile, title, body, "Try again" (01 Error frame)

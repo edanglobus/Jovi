@@ -4,7 +4,6 @@ import type { TextEntry } from "@jovi/shared";
 // later with the same keys. Words fit any service business, not only locksmiths.
 export const en = {
   "app.name": "Jovi",
-  "app.tagline": "Jobs, team and money in one place",
 
   // Log in (B97). Phone code only until password login (B37, B44).
   "logIn.title": "Log in to Jovi",

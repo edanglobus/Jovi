@@ -8,7 +8,6 @@ import {
   Banner,
   type BannerType,
   Drawer,
-  drawerKeyDown,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -16,6 +15,8 @@ import {
   PageHeader,
   Table,
 } from ".";
+import { DrawerPanel } from "./Drawer";
+import { tabTarget } from "./drawer";
 
 const columns = [
   { key: "customer", header: "Customer", cell: (row: Row) => row.customer },
@@ -126,20 +127,54 @@ describe("Drawer", () => {
 
   it("Given an open drawer, when Escape is pressed or the close button is clicked, then onClose runs", () => {
     const onClose = vi.fn();
-
-    drawerKeyDown({ key: "Escape" }, onClose);
-    drawerKeyDown({ key: "Enter" }, onClose);
-    const page = renderToString(
-      <Drawer open title="Job 1042" onClose={onClose}>
+    const tree = expand(
+      <DrawerPanel title="Job 1042" titleId="drawer-title" onClose={onClose}>
         <p>Drawer body</p>
-      </Drawer>,
+      </DrawerPanel>,
     );
+    const dialog = allOf(tree).find((element) => element.props.role === "dialog");
 
+    fire(dialog, "onKeyDown", { key: "Enter" });
+    expect(onClose).not.toHaveBeenCalled();
+    fire(dialog, "onKeyDown", { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
-    // The close button's click is onClose itself (no DOM in node tests): it must be rendered.
-    expect(page).toMatch(
-      /<button\b[^>]*type="button"[^>]*aria-label="Close"|<button\b[^>]*aria-label="Close"[^>]*type="button"/,
+    fire(buttonNamed(tree, "Close"), "onClick");
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it("Given an open drawer, when Tab is pressed on its last control or Shift+Tab on its first, then focus wraps inside the drawer", () => {
+    const [close, field, save] = ["close", "field", "save"];
+    const controls = [close, field, save];
+    const preventDefault = vi.fn();
+
+    expect(tabTarget({ key: "Tab", target: save, preventDefault }, controls)).toBe(close);
+    expect(tabTarget({ key: "Tab", shiftKey: true, target: close, preventDefault }, controls)).toBe(
+      save,
     );
+    expect(tabTarget({ key: "Tab", target: "panel", preventDefault }, controls)).toBe(close);
+    expect(preventDefault).toHaveBeenCalledTimes(3);
+    expect(tabTarget({ key: "Tab", target: field, preventDefault }, controls)).toBeUndefined();
+    expect(tabTarget({ key: "Escape", target: save, preventDefault }, controls)).toBeUndefined();
+    expect(preventDefault).toHaveBeenCalledTimes(3);
+
+    // Through the Drawer's own onKeyDown: Tab on its last control focuses the first.
+    const first = { focus: vi.fn() };
+    const last = { focus: vi.fn() };
+    const dialog = allOf(
+      expand(
+        <DrawerPanel title="Job 1042" titleId="drawer-title" onClose={() => undefined}>
+          <p>Drawer body</p>
+        </DrawerPanel>,
+      ),
+    ).find((element) => element.props.role === "dialog");
+    fire(dialog, "onKeyDown", {
+      key: "Tab",
+      target: last,
+      currentTarget: { querySelectorAll: () => [first, last] },
+      preventDefault,
+    });
+    expect(first.focus).toHaveBeenCalledTimes(1);
+    expect(last.focus).not.toHaveBeenCalled();
   });
 });
 

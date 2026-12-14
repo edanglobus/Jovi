@@ -14,7 +14,7 @@ import { settingsRoute } from "./routes/settings";
 import { shellRoute } from "./routes/shell";
 import { teamRoute } from "./routes/team";
 
-const routeTree = rootRoute.addChildren([
+export const routeTree = rootRoute.addChildren([
   shellRoute.addChildren([
     indexRoute,
     calendarRoute,

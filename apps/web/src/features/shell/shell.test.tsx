@@ -109,6 +109,8 @@ describe("WebSidebar", () => {
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
     expect((page.match(/<svg\b/g) ?? []).length).toBeGreaterThanOrEqual(8);
     expect(page).toMatch(/<nav\b/);
+    // The business header is out of scope (no API yet): no app name in its place.
+    expect(page).not.toContain(`>${t("app.name")}<`);
   });
 
   it('Given the person is on /jobs, when the sidebar shows, then only Jobs is marked active (aria-current="page")', () => {

@@ -55,13 +55,10 @@ export function WebSidebar({
         style={{
           display: "flex",
           alignItems: "center",
-          justifyContent: collapsed ? "center" : "space-between",
+          justifyContent: collapsed ? "center" : "flex-end",
           marginBlockEnd: "var(--space-lg)",
         }}
       >
-        {collapsed ? null : (
-          <span style={{ ...text("title2"), color: "var(--color-ink)" }}>{t("app.name")}</span>
-        )}
         <button
           type="button"
           aria-expanded={!collapsed}

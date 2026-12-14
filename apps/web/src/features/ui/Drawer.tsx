@@ -1,24 +1,20 @@
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type ReactNode, type RefObject, useEffect, useId, useRef } from "react";
 import { t } from "../../i18n";
-import { drawerKeyDown } from "./drawer";
+import { drawerKeyDown, FOCUSABLE } from "./drawer";
 import { Icon } from "./Icon";
 import { DRAWER_WIDTH } from "./layout";
 import { text } from "./styles";
 
-/** Side panel at the inline end (Figma Drawer); replaces the phone's bottom sheets. */
-export function Drawer({
-  open,
-  title,
-  onClose,
-  children,
-  footer,
-}: {
+type DrawerProps = {
   open: boolean;
   title: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
-}) {
+};
+
+/** Side panel at the inline end (Figma Drawer); replaces the phone's bottom sheets. */
+export function Drawer({ open, ...props }: DrawerProps) {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -29,6 +25,18 @@ export function Drawer({
     return () => before?.focus();
   }, [open]);
   if (!open) return null;
+  return <DrawerPanel {...props} titleId={titleId} panel={panel} />;
+}
+
+/** The open drawer without hooks, so tests can press its keys and buttons. */
+export function DrawerPanel({
+  title,
+  onClose,
+  children,
+  footer,
+  titleId,
+  panel,
+}: Omit<DrawerProps, "open"> & { titleId: string; panel?: RefObject<HTMLDivElement | null> }) {
   return (
     <div
       ref={panel}
@@ -36,7 +44,11 @@ export function Drawer({
       aria-modal="true"
       aria-labelledby={titleId}
       tabIndex={-1}
-      onKeyDown={(event) => drawerKeyDown(event, onClose)}
+      onKeyDown={(event) =>
+        drawerKeyDown(event, onClose, () => [
+          ...event.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE),
+        ])
+      }
       style={{
         position: "fixed",
         insetBlock: 0,
