@@ -13,7 +13,7 @@ export function toCents(dollars: number): Cents {
   return Math.round(dollars * 100) as Cents;
 }
 
-/** Shows cents as a US dollar string, like "$12.50". */
-export function formatCents(cents: Cents, locale = "en-US", currency = "USD"): string {
+/** Shows cents as money for a locale, like "$12.50" or "-$5.00". */
+export function formatMoney(cents: Cents, locale = "en-US", currency = "USD"): string {
   return new Intl.NumberFormat(locale, { style: "currency", currency }).format(cents / 100);
 }

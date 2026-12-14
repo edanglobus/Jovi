@@ -1,6 +1,7 @@
 // Jobs routes and shapes. Job types belong to the jobs module (architecture.md).
 // Create job spec: agent-os/specs/2026-12-13-2230-create-job
 import { z } from "zod";
+import { MAX_CLOSE_CENTS } from "../constants/limits";
 import { phoneSchema } from "../phone";
 import { fieldDefinitionSchema } from "../trade-packs";
 import { customerSchema } from "./customers";
@@ -163,8 +164,6 @@ export type MoneyParty = (typeof moneyParties)[number];
 export const defaultPaidTo = (method: PaymentMethod): MoneyParty =>
   method === "card" ? "business" : "tech";
 
-/** Upper limit for one amount or part line: $100,000. A typo, not a real job, above it. */
-export const MAX_CLOSE_CENTS = 10_000_000;
 const closeCents = z.int().min(0).max(MAX_CLOSE_CENTS);
 
 export const partLineSchema = z.object({

@@ -2,13 +2,11 @@
 // Specs: agent-os/specs/2026-12-13-1900-owner-onboarding, 2026-12-13-2005-tech-invites,
 // 2026-12-13-2205-disable-tech
 import { z } from "zod";
+import { DEFAULT_TECH_PERCENT } from "../constants/limits";
 import { phoneSchema } from "../phone";
 import { tradePackKeys } from "../trade-packs";
 import { jobTypeSchema } from "./jobs";
 import { defineRoute } from "./route";
-
-/** Split a new business starts with (product-spec F18). */
-export const DEFAULT_TECH_PERCENT = 35;
 
 /** True for an IANA time zone name the runtime knows ("America/New_York"). */
 export function isTimeZone(name: string): boolean {
@@ -59,9 +57,6 @@ export const createBusiness = defineRoute({
     { status: 409, code: "phone_not_verified", when: "The caller has no verified login phone" },
   ],
 });
-
-/** Days an invite link works (product-spec 8.6). */
-export const INVITE_DAYS = 7;
 
 export const inviteSchema = z.object({
   id: z.uuid(),

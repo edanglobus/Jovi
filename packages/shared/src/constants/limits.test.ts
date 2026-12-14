@@ -1,0 +1,24 @@
+import { describe, expect, it } from "vitest";
+import { createBusiness } from "../contract/identity";
+import { partLineSchema } from "../contract/jobs";
+import { DEFAULT_TECH_PERCENT, INVITE_DAYS, MAX_CLOSE_CENTS } from "./limits";
+
+describe("limits", () => {
+  it("given the shared limits, when read, then they match the spec and the contract uses them", () => {
+    expect(INVITE_DAYS).toBe(7);
+    expect(DEFAULT_TECH_PERCENT).toBe(35);
+    expect(MAX_CLOSE_CENTS).toBe(10_000_000);
+
+    const body = createBusiness.body?.parse({
+      id: "0193b6a4-7c1e-7d2a-9f00-1a2b3c4d5e6f",
+      name: "A",
+      tradePack: "locksmith",
+      timeZone: "UTC",
+    });
+    expect(body).toMatchObject({ defaultTechPercent: DEFAULT_TECH_PERCENT });
+    const close = (costCents: number) =>
+      partLineSchema.safeParse({ name: "Key", quantity: 1, costCents, paidBy: "tech" }).success;
+    expect(close(MAX_CLOSE_CENTS)).toBe(true);
+    expect(close(MAX_CLOSE_CENTS + 1)).toBe(false);
+  });
+});

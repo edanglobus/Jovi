@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { centsSchema, formatCents, toCents } from "./money";
+import { type Cents, centsSchema, formatMoney, toCents } from "./money";
 
 describe("money", () => {
   it("turns dollars into whole cents without float errors", () => {
@@ -8,7 +8,12 @@ describe("money", () => {
   });
 
   it("formats cents as dollars", () => {
-    expect(formatCents(toCents(1234.5))).toBe("$1,234.50");
+    expect(formatMoney(toCents(1234.5))).toBe("$1,234.50");
+  });
+
+  it("given cents, when formatMoney runs for en-US USD, then 1250 is $12.50 and -500 is -$5.00", () => {
+    expect(formatMoney(1250 as Cents, "en-US", "USD")).toBe("$12.50");
+    expect(formatMoney(-500 as Cents, "en-US", "USD")).toBe("-$5.00");
   });
 
   it("rejects cents that are not whole numbers", () => {

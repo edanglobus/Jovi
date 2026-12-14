@@ -17,6 +17,7 @@ Before writing code that touches an Expo, EAS or React Native API:
   screen from a feature, nothing more
 - `src/features/<f>/`: screens, hooks, API calls of one feature. `index.ts` is the door
 - UI from `@jovi/ui` only. Types and schemas from `@jovi/shared`
+- `src/i18n/`: every word on screen, `t("key")` (`standards/global/constants-and-text.md`)
 - Standards: `@agent-os/standards/mobile/features.md`, `components.md`, `ui-and-design.md`
 
 ## Commands
@@ -25,6 +26,7 @@ Before writing code that touches an Expo, EAS or React Native API:
 npx expo install <package>   # ALWAYS, instead of pnpm add: picks SDK-compatible versions
 pnpm --filter @jovi/mobile dev   # loads the root .env; Expo alone reads only apps/mobile/.env
 pnpm --filter @jovi/mobile typecheck
+pnpm --filter @jovi/mobile test   # vitest, pure TS only (i18n, helpers)
 npx expo-doctor              # diagnose dependency and config issues
 ```
 
