@@ -43,9 +43,9 @@ content.
 1. Find the screens in `INDEX.md` (or search `manifest.json` by name or Figma id)
 2. Open the PNGs for layout, then read the node with the Figma MCP (`get_design_context`) for
    spacing, tokens and text
-3. Build from `@jovi/ui` components with the names in `components/README.md` and the tokens in
+3. Phone: build from `@jovi/ui` components (web pages: `apps/web`, ADR 0016) with the names in `components/README.md` and the tokens in
    `tokens.md`
-4. Compare your screen to the PNG (Playwright screenshot of the web build, `new-screen` skill)
+4. Compare your screen to the PNG (Playwright screenshot, `new-screen` skill)
 5. Product questions still open for a flow are in `workflow/README.md`. Do not invent the answer;
    build the screen and leave the rule behind a clear default or ask
 

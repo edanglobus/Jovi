@@ -1,7 +1,8 @@
 # Mobile app (apps/mobile)
 
-Expo app for iOS, Android and the owner web. Owner and technician share one app with 4 tabs:
-Today, Jobs, Money, Me.
+Expo app for iOS and Android. Owner and technician share one app with 4 tabs: Today, Jobs,
+Money, Me. The owner web is a separate app (`apps/web`, ADR 0016): never build web-only screens
+here, and never import from `apps/web` (share through `@jovi/shared`).
 
 ## Expo changes fast: do not trust your training data
 
