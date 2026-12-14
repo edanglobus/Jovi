@@ -10,6 +10,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { errorMessage, t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { jobCloseState } from "../close-outbox";
+import { LocationDenied, LocationExplainer } from "../components/LocationViews";
 import { Message } from "../components/Message";
 import { StateView } from "../components/StateView";
 import { useCloseOutbox } from "../hooks/use-close-outbox";
@@ -19,7 +20,7 @@ import { screenState } from "../screen-state";
 import { callUrl, directionsUrl, jobButtons, mayClose } from "../work";
 
 export function JobScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
-  const { work, errorCode, move, moved } = useJobWork(businessId, jobId);
+  const { work, errorCode, moveTo, moving, moved, location } = useJobWork(businessId, jobId);
   const [linkFailed, setLinkFailed] = useState(false);
   const router = useRouter();
   const closer = mayClose(useSignedIn()?.businesses ?? {}, businessId);
@@ -31,6 +32,11 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
     errorCode,
   });
   if (state === "gone") return <Message title={t("techJob.noJob")} />;
+  // Asked on "On the way" (B87): the views stand in place of the job until answered.
+  if (location.view?.kind === "explainer") {
+    return <LocationExplainer busy={moving} onAnswer={location.explainer} />;
+  }
+  if (location.view?.kind === "denied") return <LocationDenied onAnswer={location.denied} />;
   if (state !== "ready" || !work.data) {
     return (
       <SafeAreaView style={styles.screen}>
@@ -89,10 +95,10 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
           <Button
             variant="accent"
             label={t(step.label)}
-            loading={move.isPending}
+            loading={moving}
             onPress={() => {
               if (step.to === "close") router.push(closeRoute(businessId, jobId, "done"));
-              else move.mutate(step.to);
+              else moveTo(step.to);
             }}
           />
         ) : null}

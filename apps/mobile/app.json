@@ -22,7 +22,21 @@
       "package": "app.jovi.mobile"
     },
     "scheme": "jovi",
-    "plugins": ["expo-router", "expo-secure-store"],
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Jovi adds your location to a job when you tap “On the way” or “Arrived”, so your business sees where you were at that step. Never in the background.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "motionUsagePermission": false,
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false
+        }
+      ]
+    ],
     "experiments": {
       "typedRoutes": true
     },
