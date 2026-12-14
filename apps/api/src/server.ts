@@ -1,6 +1,7 @@
 import { serve } from "@hono/node-server";
 import { createApp } from "./app";
 import { createPushSender } from "./integrations/push";
+import { createMessagingModule } from "./modules/messaging";
 import { configSummary, docsEnabled, loadConfig } from "./platform/config";
 import { createPostgresDb, unavailableDb } from "./platform/db";
 import { createSupabaseTokenVerifier, rejectAllTokens } from "./platform/http";
@@ -29,6 +30,7 @@ const verifyToken = config.SUPABASE_URL
 if (!config.DATABASE_URL) logger.warn("DATABASE_URL is not set: database calls answer 503");
 const db = config.DATABASE_URL ? createPostgresDb(config.DATABASE_URL) : unavailableDb;
 
+const push = createPushSender(config);
 const app = createApp({
   logger,
   errorReporter,
@@ -36,8 +38,12 @@ const app = createApp({
   verifyToken,
   docs: docsEnabled(config),
   db,
-  push: createPushSender(config),
+  push,
 });
+// F2: alert the owner of an offered job nobody took (B22). Without a database there is nothing to sweep.
+const stopOfferAlerts = config.DATABASE_URL
+  ? createMessagingModule({ db, push, logger, errorReporter }).startOfferAlerts()
+  : () => undefined;
 const server = serve({ fetch: app.fetch, port: config.PORT }, (info) => {
   logger.info("api started", { port: info.port });
 });
@@ -45,6 +51,7 @@ const server = serve({ fetch: app.fetch, port: config.PORT }, (info) => {
 // Cloud Run sends SIGTERM before stopping an instance. Finish open requests first.
 process.on("SIGTERM", () => {
   logger.info("api stopping");
+  stopOfferAlerts();
   server.close(() => {
     void db.close().finally(() => process.exit(0));
   });

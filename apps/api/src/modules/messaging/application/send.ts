@@ -2,7 +2,7 @@
 // Spec: agent-os/specs/2026-12-14-0900-notifications
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
-import type { NotificationsRepo, PushPort } from "./ports";
+import type { NotificationsRepo, PushPort, SavedNotification } from "./ports";
 
 interface SendDeps {
   notifications: NotificationsRepo;
@@ -36,16 +36,25 @@ export const notifyOffers =
       fail("notify offers failed", error);
       return;
     }
-    for (const { userId, notification } of saved) {
-      try {
-        await push.send({
-          userId,
-          notificationId: notification.id,
-          category: notification.category,
-          jobId: notification.jobId,
-        });
-      } catch (error) {
-        fail("push failed", error, { notificationId: notification.id });
-      }
-    }
+    await pushAll(push, saved, fail);
   };
+
+/** One push per saved row. A failed push is reported and the rest still go out. */
+export async function pushAll(
+  push: PushPort,
+  saved: SavedNotification[],
+  fail: (message: string, error: unknown, fields?: Record<string, unknown>) => void,
+) {
+  for (const { userId, notification } of saved) {
+    try {
+      await push.send({
+        userId,
+        notificationId: notification.id,
+        category: notification.category,
+        jobId: notification.jobId,
+      });
+    } catch (error) {
+      fail("push failed", error, { notificationId: notification.id });
+    }
+  }
+}

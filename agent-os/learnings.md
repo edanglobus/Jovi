@@ -193,3 +193,10 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
   it with `AppState` and `useIsFocused` (`features/board/hooks/use-app-active.ts`, B20)
 - 2026-12-14 [db] Day edges ("closed today") need the moment as an argument to test without a
   clock: `jobs.board_at(business, at)` is granted to no one and `jobs.board` passes `now()` (B20)
+- 2026-12-14 [api] A timer has no person, so it has no token: `db.asSystem` runs as `jovi_api` with
+  empty claims, and only a definer function made for it (`messaging.alert_unanswered_offers`, B22)
+  may be called that way. Make its limit count rows to write, not jobs, or jobs whose owners
+  turned the category off fill every batch forever
+- 2026-12-14 [api] Cloud Run may throttle CPU between requests, so an in-process `setInterval` can
+  run late. Fine while the database holds the truth and a sweep is safe to repeat; a real
+  scheduler route is B92

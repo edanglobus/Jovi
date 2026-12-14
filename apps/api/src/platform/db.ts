@@ -12,6 +12,11 @@ export type Query = <Row = Record<string, unknown>>(
 
 export interface Db {
   asCaller<T>(userId: string, work: (query: Query) => Promise<T>): Promise<T>;
+  /**
+   * For timers: no person, so no token claims (auth.uid() is null, `platform.can` says no).
+   * Only functions granted to jovi_api that need no caller may be called this way.
+   */
+  asSystem<T>(work: (query: Query) => Promise<T>): Promise<T>;
   close(): Promise<void>;
 }
 
@@ -48,22 +53,24 @@ const nothingToClose = async () => undefined;
  */
 export function createPostgresDb(url: string, maxConnections = 5): Db {
   const sql = postgres(url, { prepare: false, max: maxConnections, onnotice: ignoreNotice });
+  const run = async <T>(claims: string, work: (query: Query) => Promise<T>) =>
+    (await sql
+      .begin(async (tx) => {
+        // As jovi_api even when the url names a bigger role (local postgres), so dev runs with
+        // prod's grants. The legacy claim.sub would win in auth.uid(), so it is cleared.
+        await tx.unsafe("set local role jovi_api");
+        await tx.unsafe(
+          "select set_config('request.jwt.claims', $1, true), set_config('request.jwt.claim.sub', '', true)",
+          [claims],
+        );
+        const query: Query = async (text, params = []) =>
+          (await tx.unsafe(text, params as postgres.ParameterOrJSON<never>[])) as never;
+        return work(query);
+      })
+      .catch(rethrowMapped)) as T;
   return {
-    asCaller: async (userId, work) =>
-      (await sql
-        .begin(async (tx) => {
-          // As jovi_api even when the url names a bigger role (local postgres), so dev runs with
-          // prod's grants. The legacy claim.sub would win in auth.uid(), so it is cleared.
-          await tx.unsafe("set local role jovi_api");
-          await tx.unsafe(
-            "select set_config('request.jwt.claims', $1, true), set_config('request.jwt.claim.sub', '', true)",
-            [callerClaims(userId)],
-          );
-          const query: Query = async (text, params = []) =>
-            (await tx.unsafe(text, params as postgres.ParameterOrJSON<never>[])) as never;
-          return work(query);
-        })
-        .catch(rethrowMapped)) as Awaited<ReturnType<typeof work>>,
+    asCaller: (userId, work) => run(callerClaims(userId), work),
+    asSystem: (work) => run("", work),
     close: () => sql.end({ timeout: 5 }),
   };
 }
@@ -71,6 +78,13 @@ export function createPostgresDb(url: string, maxConnections = 5): Db {
 /** Deny by default: with no DATABASE_URL every call that needs the database answers 503. */
 export const unavailableDb: Db = {
   asCaller: async () => {
+    throw new AppError({
+      kind: "unavailable",
+      code: "database_unavailable",
+      message: "The database is not set up",
+    });
+  },
+  asSystem: async () => {
     throw new AppError({
       kind: "unavailable",
       code: "database_unavailable",
@@ -99,6 +113,16 @@ export function createFakeDb(answer: (text: string, params: readonly unknown[]) 
       try {
         return await work(async (text, params = []) => {
           calls.push({ userId, text, params });
+          return answer(text, params) as never;
+        });
+      } catch (error) {
+        throw mapDbError(error);
+      }
+    },
+    asSystem: async (work) => {
+      try {
+        return await work(async (text, params = []) => {
+          calls.push({ userId: "system", text, params });
           return answer(text, params) as never;
         });
       } catch (error) {
