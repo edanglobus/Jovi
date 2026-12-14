@@ -14,8 +14,11 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
 - **`public/config.json`** is committed with safe local values (every url empty = off). Each
   deployed environment serves its own file in its place (B107). It is public: never a secret
 - **Server data** through TanStack Query; the API decides, the web shows
-- **Text** through `t()`, styles from tokens (B96 moves them to `@jovi/shared`). Words fit any
-  service business
+- **Text** through `t()`. Words fit any service business
+- **Styles** use the CSS variables in `src/styles/tokens.css` (`var(--color-accent)`), made from
+  the `@jovi/shared` tokens by `pnpm --filter @jovi/web tokens`; a test fails when it is stale
+  and on any raw hex color elsewhere in `src/`. Start/end, never left/right (RTL lint)
+- **API calls** through `getApi()` (`src/api.ts`), the shared typed client
 - **Boundaries** (`pnpm boundaries`): no React Native, Expo or `@jovi/ui`; never import another
   app; features only through `index.ts`
 - **Tests**: Vitest in node next to the code; pages checked with `renderToString`. Keep page

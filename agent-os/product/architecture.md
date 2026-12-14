@@ -19,7 +19,7 @@ apps/
     src/features/<f>/  Pages, hooks and API calls for one feature. index.ts is the door
 packages/
   shared/              zod schemas, API contract + typed client, money and time helpers,
-                       permissions, constants, design tokens (both apps read them, after B96)
+                       permissions, constants, design tokens (both apps read them)
   ui/                  React Native components (mobile only), names match Figma
 supabase/migrations/   SQL migrations (one schema per module)
 infra/terraform/       All cloud resources as code (Cloud Run, Supabase, secrets, backups)
