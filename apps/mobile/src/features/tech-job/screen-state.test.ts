@@ -30,4 +30,16 @@ describe("screenState", () => {
   it("Given a refetch answered 404 while old data is still held, when the screen shows, then it is gone and the old data is not shown", () => {
     expect(screenState({ isPending: false, hasData: true, errorCode: "not_found" })).toBe("gone");
   });
+
+  it("Given a refetch answered 403 (tech disabled) while old data is held, when the screen shows, then it is gone", () => {
+    expect(screenState({ isPending: false, hasData: true, errorCode: "permission_denied" })).toBe(
+      "gone",
+    );
+  });
+
+  it("Given a refetch failed offline while data is held, when the screen shows, then the held job stays", () => {
+    expect(screenState({ isPending: false, hasData: true, errorCode: "service_unavailable" })).toBe(
+      "ready",
+    );
+  });
 });

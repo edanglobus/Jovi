@@ -63,5 +63,7 @@ way) and their state pictures in `technician-state-coverage-offline-and-stress-c
   addresses
 - Customer SMS "on the way" with tech and business name (product spec F3): B30, blocked on the
   Twilio account
+- "I'm on my way" opening Google Maps or Waze by itself (product spec F3): the Directions button
+  opens the phone's maps app; a Google Maps or Waze pick comes with B82
 - Cancel job / Reason prompt (job-flow design): a tech doesn't cancel (8.6); a customer who
   cancels is a close result, on the close screen (B19)

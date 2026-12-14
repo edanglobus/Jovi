@@ -9,7 +9,9 @@ export function screenState(query: {
   hasData: boolean;
   errorCode: string | null;
 }): ScreenState {
-  if (query.errorCode === "not_found") return "gone";
+  // Lost access the other way too: disabled, or the permission taken away (403).
+  if (query.errorCode === "not_found" || query.errorCode === "permission_denied") return "gone";
+  // Other failures (offline, 500) keep showing held data: the job may still be the tech's.
   if (query.hasData) return "ready";
   if (query.isPending) return "loading";
   return query.errorCode === "service_unavailable" ? "offline" : "failed";

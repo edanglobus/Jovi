@@ -85,7 +85,9 @@ describe("GET /v1/jobs/{jobId}/work", () => {
     const { get } = setup();
     const response = await get(DANS_JOB);
     expect(response.status).toBe(404);
-    expect((await errorOf(response)).code).toBe("not_found");
+    const text = await response.text();
+    expect(JSON.parse(text).error.code).toBe("not_found");
+    expect(text).not.toMatch(/Carla|\+1555|Main St/);
   });
 
   it("given a business the caller is not in, when they read a job, then 404 and the database is not asked", async () => {
