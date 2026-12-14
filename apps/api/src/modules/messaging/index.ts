@@ -8,17 +8,14 @@ import type { ErrorReporter } from "../../platform/monitoring";
 import type { OffersSent } from "../dispatch";
 import { createNotificationsRepo } from "./adapters/db/notifications.repo";
 import { mountMessagingRoutes } from "./adapters/http/messaging.routes";
-import {
-  alertUnansweredOffers,
-  OFFER_ALERT_SWEEP_MS,
-  startOfferAlerts,
-} from "./application/alerts";
+import { alertUnansweredOffers, OFFER_ALERT_SWEEP_MS, startTimer } from "./application/alerts";
 import {
   listNotifications,
   notificationSettings,
   readNotification,
   setNotificationSetting,
 } from "./application/center";
+import { remindScheduledJobs } from "./application/reminders";
 import { notifyOffers } from "./application/send";
 
 export { mountMessagingRoutes };
@@ -31,10 +28,16 @@ export function createMessagingModule(deps: {
 }) {
   const notifications = createNotificationsRepo(deps.db);
   const sweep = alertUnansweredOffers({ notifications, ...deps });
+  const remind = remindScheduledJobs({ notifications, ...deps });
   return {
     alertUnansweredOffers: sweep,
-    /** Starts the offer alert timer. Answers the function that stops it. */
-    startOfferAlerts: (intervalMs = OFFER_ALERT_SWEEP_MS) => startOfferAlerts(sweep, intervalMs),
+    remindScheduledJobs: remind,
+    /** Starts the timer for both sweeps (offer alerts, job reminders). Answers the function that stops it. */
+    startTimers: (intervalMs = OFFER_ALERT_SWEEP_MS) =>
+      startTimer(async () => {
+        await sweep();
+        await remind();
+      }, intervalMs),
     listNotifications: listNotifications({ notifications }),
     readNotification: readNotification({ notifications }),
     notificationSettings: notificationSettings({ notifications }),

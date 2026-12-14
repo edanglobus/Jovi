@@ -19,16 +19,17 @@ businesses and a team; the same image moves to Kubernetes with no code change.
 | 2 Growth (10-30 businesses) | + staging (second Supabase project and Cloud Run service), Cloud Scheduler                                | ~$96         |
 | 3 Scale                     | GKE Autopilot + Nginx ingress + Argo CD (+ Helm)                                                          | ~$270-310    |
 
-Customer SMS is usage cost: about 1.2 cents per SMS ($0.0083 Twilio + ~$0.004 carrier fee), 3 per
+V0 sends customer messages by email (Resend free tier: 3,000 a month, 100 a day; ADR 0020).
+From V1, customer SMS is usage cost: about 1.2 cents per SMS ($0.0083 Twilio + ~$0.004 carrier fee), 3 per
 job = about $37 per 1,000 jobs; build it into the price. One-time: Apple $99/year, Google Play $25,
 A2P 10DLC about $20 ($4.50 brand + $15 campaign vetting). SMS login codes also cost ~1.2 cents per
 login, so use long sessions.
 
 ## Tools: used, optional, not needed
 
-- **Used**: Supabase (Postgres, Auth phone OTP, Realtime, Storage), Cloud Run, Artifact Registry,
+- **Used**: Supabase (Postgres, Auth sessions, Realtime, Storage), Cloud Run, Artifact Registry,
   Secret Manager, GitHub Actions with Workload Identity Federation (no JSON keys), Docker
-  multi-stage image, EAS Build and EAS Update, Expo Push, Twilio SMS, Sentry free, Cloudflare DNS,
+  multi-stage image, EAS Build and EAS Update, Expo Push, Resend email (SMS from V1), Sentry free, Cloudflare DNS,
   Terraform (decision 0006).
 - **Not needed now**: Nginx (Cloud Run gives HTTPS and routing; needed only on a VPS or with a GKE
   ingress), Kubernetes and Argo CD (stage 3), Helm (with GKE only).

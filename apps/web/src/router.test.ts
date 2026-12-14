@@ -29,6 +29,16 @@ describe("router", () => {
     expect(shell?.parentRoute?.id).toBe("__root__");
   });
 
+  // Spec: agent-os/specs/2026-12-14-2300-web-dashboard (Permissions). Imported here so a missing
+  // feature fails only this test.
+  it('Given the `/` route, when it renders, then it shows the dashboard page, not "Coming soon"', async () => {
+    const dashboard = await import("./features/dashboard");
+
+    const component = byPath["/"]?.options.component;
+
+    expect(component).toBe(dashboard.DashboardPage);
+  });
+
   it("Given the log in page, when it shows, then there is no sidebar (it is not under the shell)", () => {
     const logIn = byPath["/log-in"];
 

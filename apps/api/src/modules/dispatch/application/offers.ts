@@ -8,12 +8,13 @@ export type OffersSent = DomainEvent<"OffersSent", { jobId: string; sentBy: stri
 
 export type DispatchError =
   | { code: "invalid"; problems: FieldProblem[] }
+  | { code: "tech_busy"; busyJobIds: string[] }
   | { code: "not_found" | "job_not_open" | "no_techs" | "job_taken" | "offer_answered" };
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: DispatchError };
 
 const NOT_A_TECH = "Not an active member who can accept jobs";
-const fail = (code: Exclude<DispatchError["code"], "invalid">) =>
+const fail = (code: Exclude<DispatchError["code"], "invalid" | "tech_busy">) =>
   ({ ok: false, error: { code } }) as const;
 const invalid = (problems: FieldProblem[]) =>
   ({ ok: false, error: { code: "invalid", problems } }) as const;
@@ -58,12 +59,20 @@ export const assignJob =
   ({ offers }: { offers: OffersRepo }) =>
   async (
     userId: string,
-    input: { businessId: string; jobId: string; techId: string },
+    input: { businessId: string; jobId: string; techId: string; allowOverlap?: boolean },
   ): Promise<Result<{ job: Job }>> => {
-    const saved = await offers.assign(userId, input.businessId, input.jobId, input.techId);
+    const saved = await offers.assign(
+      userId,
+      input.businessId,
+      input.jobId,
+      input.techId,
+      input.allowOverlap ?? false,
+    );
     switch (saved.outcome) {
       case "assigned":
         return { ok: true, value: { job: saved.job } };
+      case "tech_busy":
+        return { ok: false, error: { code: "tech_busy", busyJobIds: saved.busyJobIds } };
       case "bad_tech":
         return invalid([{ path: "techId", message: NOT_A_TECH }]);
       case "not_found":

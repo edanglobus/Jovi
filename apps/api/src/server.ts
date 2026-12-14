@@ -50,9 +50,9 @@ const app = createApp({
   trustedProxyCount: config.TRUSTED_PROXY_COUNT,
   limitsHmacSecret: config.LIMITS_HMAC_SECRET,
 });
-// F2: alert the owner of an offered job nobody took (B22). Without a database there is nothing to sweep.
-const stopOfferAlerts = config.DATABASE_URL
-  ? createMessagingModule({ db, push, logger, errorReporter }).startOfferAlerts()
+// Timers: offer alerts (B22) and job reminders (B23). Without a database there is nothing to sweep.
+const stopTimers = config.DATABASE_URL
+  ? createMessagingModule({ db, push, logger, errorReporter }).startTimers()
   : () => undefined;
 const server = serve({ fetch: app.fetch, port: config.PORT }, (info) => {
   logger.info("api started", { port: info.port });
@@ -61,7 +61,7 @@ const server = serve({ fetch: app.fetch, port: config.PORT }, (info) => {
 // Cloud Run sends SIGTERM before stopping an instance. Finish open requests first.
 process.on("SIGTERM", () => {
   logger.info("api stopping");
-  stopOfferAlerts();
+  stopTimers();
   server.close(() => {
     void db.close().finally(() => process.exit(0));
   });

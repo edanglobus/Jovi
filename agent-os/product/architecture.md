@@ -36,7 +36,7 @@ agent-os/              Product, standards, specs, decisions, learnings
 | jobs      | job types, create, status, close               | JobCreated, JobStatusChanged, JobClosed |
 | dispatch  | offers to techs, accept, fallback              | OffersSent, JobAccepted, OfferExpired   |
 | ledger    | split, balances, settlements (append-only)     | SettlementClosed                        |
-| messaging | notification center, settings, push, SMS       | MessageDelivered                        |
+| messaging | notification center, settings, push, email     | MessageDelivered                        |
 | analytics | monthly totals, insights, export               | nothing (listens only)                  |
 
 Later modules, added when their feature starts: `import` (F12, `ImportCompleted`), `billing`

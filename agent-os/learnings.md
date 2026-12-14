@@ -244,3 +244,58 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-14 [docs] Biome formats Markdown tables: a wider cell re-pads every row, and open PRs
   that touch the backlog then conflict on every line. Ids B100+ are 4 wide, so rows from B95 on
   sit in a second table at the bottom of `backlog.md` (ADR 0016 PR)
+- 2026-12-14 [web] Biome's CSS formatter lowercases hex colors and broke an exact-match drift test
+  on generated `tokens.css` -> keep byte-for-byte generated files out of the formatter (B96)
+- 2026-12-14 [shared] A `@jovi/shared` test using `node:fs` needs `@types/node` as a dev dependency
+  or typecheck fails with TS2688 (B96)
+- 2026-12-14 [ui] Local visual tests need `pnpm exec playwright install chromium-headless-shell`
+  and `pnpm build-storybook` inside `packages/ui` first; /opt/pw-browsers is an older build (B96, B97)
+- 2026-12-14 [web] A test helper in `src/` that imports vitest fails `pnpm boundaries`
+  (no-dev-deps-in-prod-code) -> put such helpers in `apps/web/test/` (B97)
+- 2026-12-14 [tooling] `check-structure` rejects a `*.test.ts` with no same-named source and no
+  `index.ts` in its folder -> name tests after the real (kebab-case) file, or put guard tests next to
+  a feature's `index.ts` (B97, B98, B100)
+- 2026-12-14 [deps] `pnpm add pkg@x.y.z` re-resolved unrelated lockfile snapshots -> write the range
+  in `package.json` and run plain `pnpm install` for a minimal diff (B97)
+- 2026-12-14 [web] TanStack Router shows the root's bare "Not Found" for unmatched URLs even with a
+  pathless layout `notFoundComponent` -> add a `$` catch-all route under the layout (B99)
+- 2026-12-14 [web] Components with hooks can't be walked by the test `expand()` helper -> keep markup
+  in a hook-free `XPanel` and hooks in a thin wrapper; fire the panel's handlers in tests (B99)
+- 2026-12-14 [web] `createRouter({ routeTree, history: createMemoryHistory() })` + `await load()`
+  works in node for route matching tests (B99)
+- 2026-12-14 [web] A still-loading second query read as "no data" let the Empty frame show too early
+  -> combine a page's queries in one plain `.ts` function; "loading" differs from "hidden"; a held
+  view after a failed reload needs its own "stale" state, not the offline banner (B100)
+- 2026-12-14 [shared] `formatDate` of a business `day` ("2026-12-15") in the business time zone shows
+  the day before -> format `${day}T12:00:00Z` in UTC, since `day` is already the business day (B100)
+- 2026-12-14 [web] vitest `projects` split by file name (`*.dom.test.*` -> happy-dom, rest node)
+  needs no per-file env comments; `createRoot` + React `act` is enough for focus and keyboard tests
+  -> name a test `.dom.test.tsx` when it needs a DOM (B120)
+- 2026-12-14 [agents] An item branch cut before a bookkeeping merge can fail `pnpm verify` on
+  `backlog.md` format -> merge `origin/pre-develop` before verifying, never edit backlog.md there (B120)
+- 2026-12-14 [agents] red tests can't be committed or pushed (pre-commit typecheck, pre-push
+  verify) -> test-writer leaves them uncommitted in the item clone; item-builder commits them with
+  the code in the build phase (B23, B26, B83, B90, B91)
+- 2026-12-14 [contract] a new route in `apiRoutes` (or its module's routes array) with no handler
+  fails the drift test -> write the `defineRoute` file in the spec phase, register it with the handler
+- 2026-12-14 [api] a contract change to an existing route's answer fails typecheck until the handler
+  returns the field -> put it in the first build commit, with the handler (B83)
+- 2026-12-14 [db] pgTAP as root has no role -> `su postgres -c "cd <clone> && scripts/db-test.sh <files>"`
+- 2026-12-14 [testing] `check-structure` refuses a test with no source of the same name -> name
+  route tests after the routes file (B23)
+- 2026-12-14 [database] all "now" jobs made in one transaction share `created_at`; with the overlap
+  rule a tech holding one is busy for the next -> fixtures pass `allow_overlap` or distinct times (B23)
+- 2026-12-14 [mobile] Biome's RTL rule refuses `left`/`right` even for absolute grid placement ->
+  use `start`/`end` from the first draft (B23)
+- 2026-12-14 [mobile] pure view functions over `useInfiniteQuery` pages (`linesView`) let vitest
+  cover paged lists with no component runner -> reuse for B89 (B91)
+- 2026-12-14 [mobile] `formatMoney` prints a hyphen for negatives -> signed money lines use
+  `ledgerLine` (U+2212), and "sees own only" is `seesOwnOnly` in `balance.ts` (B91)
+- 2026-12-14 [api] `mapDbError` turns 42501 into 403 -> a route whose contract answers 404 for a
+  non-member catches it and throws `notFound` itself (B26)
+- 2026-12-14 [mobile] a new signed-in stack screen needs its own `<Stack.Screen>` inside
+  `Stack.Protected` in `app/_layout.tsx` (B26)
+- 2026-12-14 [db] `if not x = any(...)` is null for a null x and skips the raise -> wrap membership
+  checks in `coalesce(..., false)` (B26)
+- 2026-12-14 [db] a preview read must not go through `for update` doors (`close_check`) -> give it
+  a lock-free door (`jobs.close_peek`) with the same checks (B90)

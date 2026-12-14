@@ -10,7 +10,8 @@ out by hand at the end of the week. Mistakes and lost jobs cost money and trust.
 
 - **Owner** of a locksmith business with 2-3 subcontractor technicians (pilot: Edan's brother).
 - **Technician** who gets jobs from the owner, often a subcontractor, often paid in cash.
-- **Customer** who gets SMS updates (on the way, receipt, review request). No app for them.
+- **Customer** who gets email updates (receipt, review request, on the way) when they give an email;
+  SMS later (ADR 0020). No app for them.
 
 ## Solution
 

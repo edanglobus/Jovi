@@ -4,7 +4,7 @@ Feature ids match `reference/product-spec.md`. Each feature gets its own folder 
 `agent-os/specs/` before any code is written. V0 acceptance lines: `reference/v0-acceptance.md`.
 Build order with dependencies: `backlog.md` (used by the `autopilot` skill).
 
-## V0: Pilot (one business, internal features, no external integrations except customer SMS)
+## V0: Pilot (one business, internal features, no external integrations except customer email)
 
 - F18 First-run onboarding (trade pack, default split, invite techs)
 - F1 Create a job (dynamic custom fields per job type, drafts, duplicate warning)
@@ -12,7 +12,8 @@ Build order with dependencies: `backlog.md` (used by the `autopilot` skill).
 - F3 Statuses: on the way, arrived, done, with time and GPS point
 - F4 Close the job: amount, parts, who paid, payment method, photo
 - F5 Automatic split, running balance, weekly settlement (append-only ledger)
-- F6 Customer SMS: on the way, receipt link, Google review request (the one integration)
+- F6 Customer email: receipt link, Google review request, on the way if built (the one integration;
+  ADR 0020). Login is email or username + password, no SMS code in V0
 - F7 Owner job board; F8 customer history
 - F9 Monthly analytics; F10 search and filters; F11 in-app calendar
 - F12 History and Excel export
@@ -22,6 +23,8 @@ Build order with dependencies: `backlog.md` (used by the `autopilot` skill).
 
 ## V1: Full daily tool, more businesses
 
+- Customer SMS as a second channel and phone code login (ADR 0020). Start A2P 10DLC registration
+  at least 6 weeks before the first text (carrier review takes days to weeks)
 - WhatsApp fallback for offers; smart dispatch and auto-dispatch rules
 - Advanced calendar (drag, availability, time off); sub-tasks, notes, before/after photos
 - F12 Excel import; F13 subscription and billing (Stripe, web only); F14 inventory;

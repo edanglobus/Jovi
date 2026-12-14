@@ -1,6 +1,6 @@
 # 0015 How the API makes a Supabase session, and who owns the SMS code
 
-Status: proposed (result of the B43 spike; the owner accepts it by merging)
+Status: accepted; point 4 (SMS code) superseded in part by 0020 for V0, the session path stands
 Date: 2026-12-14
 
 ## Context
