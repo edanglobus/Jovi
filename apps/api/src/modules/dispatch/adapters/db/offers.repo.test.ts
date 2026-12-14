@@ -120,10 +120,17 @@ describe("offers repo", () => {
     expect(accepted.db.calls[0]?.text).toContain("dispatch.accept_offer($1, $2)");
 
     const assigned = repoAnswering({ outcome: "assigned", job: savedJob });
-    expect(await assigned.repo.assign(OLIVE, BUSINESS, JOB, ANN)).toMatchObject({
+    expect(await assigned.repo.assign(OLIVE, BUSINESS, JOB, ANN, false)).toMatchObject({
       outcome: "assigned",
     });
-    expect(assigned.db.calls[0]?.params).toEqual([BUSINESS, JOB, ANN]);
+    expect(assigned.db.calls[0]?.text).toContain("dispatch.assign_job($1, $2, $3, $4)");
+    expect(assigned.db.calls[0]?.params).toEqual([BUSINESS, JOB, ANN, false]);
+
+    const busy = repoAnswering({ outcome: "tech_busy", busy_job_ids: [JOB] });
+    expect(await busy.repo.assign(OLIVE, BUSINESS, JOB, ANN, false)).toEqual({
+      outcome: "tech_busy",
+      busyJobIds: [JOB],
+    });
 
     const declined = repoAnswering({ outcome: "answered" });
     expect(await declined.repo.decline(ANN, BUSINESS, JOB)).toEqual({ outcome: "answered" });
