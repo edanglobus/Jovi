@@ -1,6 +1,6 @@
 # 0013 Optional password login next to the SMS code
 
-Status: accepted
+Status: accepted; superseded in part by 0020 (no SMS code login in V0)
 Date: 2026-12-13
 
 ## Context

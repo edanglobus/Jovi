@@ -1,5 +1,9 @@
 # Shape: Log in (B11 screens, auth methods)
 
+> **2026-12-14, ADR 0020**: no SMS code in V0. Login is email or username + password, and the
+> SMS code parts below (first login, forgot password, invite proof) move to V1. B126 writes the
+> V0 spec for login without SMS; the password, lockout and session parts here still hold.
+
 ## Scope
 
 How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
