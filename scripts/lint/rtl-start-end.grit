@@ -1,5 +1,6 @@
 // RTL-ready layout (standards/global/constants-and-text.md): styles say start/end, never
-// left/right, so a Hebrew layout flips by itself. On for apps/mobile and packages/ui (biome.json).
+// left/right, so a Hebrew layout flips by itself. On for apps/mobile, apps/web and packages/ui
+// (biome.json).
 language js
 
 or {

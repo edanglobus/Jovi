@@ -15,7 +15,8 @@
       "!supabase/.temp",
       "!**/storybook-static",
       "!**/test-results",
-      "!**/playwright-report"
+      "!**/playwright-report",
+      "!apps/web/src/styles/tokens.css"
     ]
   },
   "formatter": {
@@ -128,7 +129,7 @@
       }
     },
     {
-      "includes": ["apps/mobile/**", "packages/ui/**"],
+      "includes": ["apps/mobile/**", "apps/web/**", "packages/ui/**"],
       "plugins": ["./scripts/lint/rtl-start-end.grit"]
     }
   ]

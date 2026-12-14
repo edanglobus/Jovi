@@ -1,0 +1,83 @@
+/// <reference types="node" />
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { colors, radius, space, textStyles, typography } from "./index";
+
+const font = "Geist";
+
+describe("shared design tokens", () => {
+  it("Given @jovi/shared, then it exports colors, space, radius, textStyles and typography with the Figma values of 2026-12-12", () => {
+    const tokens = { colors, space, radius, textStyles, typography };
+
+    expect(tokens).toEqual({
+      colors: {
+        background: "#F2F2F4",
+        surface: "#FFFFFF",
+        warm: "#F7F6F3",
+        soft: "#EFEEEA",
+        separator: "#E3E3E8",
+        ink: "#111114",
+        inkMuted: "#5E5E66",
+        inkFaint: "#8A8A93",
+        accent: "#2F5BEA",
+        accentSoft: "#E7EDFD",
+        success: "#1E8E4E",
+        successSoft: "#E5F4EA",
+        warning: "#B25E00",
+        warningSoft: "#FFF1DF",
+        danger: "#C8372D",
+        dangerSoft: "#FBE9E7",
+      },
+      space: { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32 },
+      radius: { sm: 10, md: 14, lg: 20, xl: 28, full: 999 },
+      textStyles: {
+        largeTitle: {
+          fontFamily: font,
+          fontSize: 34,
+          lineHeight: 40,
+          fontWeight: "600",
+          letterSpacing: -0.8,
+        },
+        title1: { fontFamily: font, fontSize: 28, fontWeight: "600" },
+        title2: { fontFamily: font, fontSize: 22, fontWeight: "600" },
+        headline: { fontFamily: font, fontSize: 17, fontWeight: "600" },
+        body: { fontFamily: font, fontSize: 17, fontWeight: "400" },
+        callout: {
+          fontFamily: font,
+          fontSize: 15,
+          lineHeight: 20,
+          fontWeight: "400",
+          letterSpacing: -0.1,
+        },
+        subhead: { fontFamily: font, fontSize: 14, lineHeight: 18, fontWeight: "500" },
+        footnote: { fontFamily: font, fontSize: 13, fontWeight: "400" },
+        caption: { fontFamily: font, fontSize: 12, lineHeight: 16, fontWeight: "500" },
+        numberXl: { fontFamily: font, fontSize: 40, fontWeight: "600" },
+        numberL: { fontFamily: font, fontSize: 24, fontWeight: "600" },
+      },
+      typography: { fontFamily: "Geist", monoFamily: "Geist Mono", minSize: 12 },
+    });
+  });
+
+  // @jovi/ui pulls in React Native, which vitest in Node can't load, so its tokens file is read
+  // as text: it must re-export the shared tokens and hold no value of its own.
+  it("Given @jovi/ui, then colors, space, radius, textStyles and typography are still exported, and are the same objects @jovi/shared exports (no second copy of a value)", () => {
+    const uiTokens = readFileSync(new URL("../../ui/src/tokens.ts", import.meta.url), "utf8");
+    const uiIndex = readFileSync(new URL("../../ui/src/index.ts", import.meta.url), "utf8");
+    const uiPackage = JSON.parse(
+      readFileSync(new URL("../../ui/package.json", import.meta.url), "utf8"),
+    ) as { dependencies?: Record<string, string> };
+
+    const reExport = uiTokens.match(/export\s*\{([^}]*)\}\s*from\s*["']@jovi\/shared["']/);
+    const names = (reExport?.[1] ?? "").split(",").map((name) => name.trim());
+    expect(names).toEqual(
+      expect.arrayContaining(["colors", "space", "radius", "textStyles", "typography"]),
+    );
+    expect(uiTokens).not.toMatch(/#[0-9a-fA-F]{6}/);
+    expect(uiTokens).not.toMatch(/fontSize\s*:/);
+    expect(uiPackage.dependencies?.["@jovi/shared"]).toBe("workspace:*");
+    for (const name of ["colors", "space", "radius", "textStyles", "typography"]) {
+      expect(uiIndex).toMatch(new RegExp(`\\b${name}\\b`));
+    }
+  });
+});

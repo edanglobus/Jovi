@@ -93,3 +93,22 @@ test("given left/right styles in apps/api, when lint runs, then they are not fla
   assert.ok(!lint("apps/api/src", leftRight).out.includes(MESSAGE));
   assert.ok(!lint("apps/api/src", leftRightCorners).out.includes(MESSAGE));
 });
+
+test("given marginLeft or textAlign left in an apps/web style object, when lint runs, then it fails and says use start and end; start/end styles pass", () => {
+  const bad = `export const s = {
+  a: { marginLeft: 4 },
+  f: { textAlign: "left" },
+};
+`;
+  const good = `export const s = {
+  a: { marginInlineStart: 4, paddingInlineEnd: 2, textAlign: "start" },
+};
+`;
+
+  const failing = lint("apps/web/src", bad);
+  const passing = lint("apps/web/src", good);
+
+  assert.ok(failing.failed, `apps/web/src: lint should fail\n${failing.out}`);
+  assert.equal(failing.out.split(MESSAGE).length - 1, 2, failing.out);
+  assert.ok(!passing.failed && !passing.out.includes(MESSAGE), passing.out);
+});

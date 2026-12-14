@@ -5,6 +5,8 @@ permissions. No React, no Node-only APIs, no I/O.
 
 - `src/contract/`: the API contract (`defineRoute`, `apiRoutes`, `buildOpenApi`). Change it first,
   then `pnpm contract`. Rules: `@agent-os/standards/api/http-contract.md`
+- `src/tokens.ts`: design tokens (Figma variables, synced 2026-12-12), pure data. Change a value
+  only together with Figma, then `pnpm --filter @jovi/web tokens` (the web's `tokens.css`)
 
 - Import only from `@jovi/shared`. Export new things through `src/index.ts`
 - Everything here has tests. Money and permission code: every branch tested
