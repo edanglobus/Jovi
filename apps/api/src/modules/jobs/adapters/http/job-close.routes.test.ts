@@ -222,6 +222,7 @@ describe("POST /v1/jobs/{jobId}/close", () => {
 
     expect([missing.status, bad.status]).toEqual([400, 400]);
     expect((await errorOf(missing)).code).toBe("idempotency_key_required");
+    expect((await errorOf(bad)).code).toBe("idempotency_key_required");
   });
 
   it("given the same key and body again, when posted, then the first answer comes back and the job closes once; another body is 409 idempotency_key_reused", async () => {

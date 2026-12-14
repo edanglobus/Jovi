@@ -62,7 +62,10 @@ begin
   select * into saved from platform.idempotency_keys k
    where k.business_id = claim_idempotency_key.business and k.user_id = me
      and k.key = claim_idempotency_key.key;
-  if saved.request_hash <> claim_idempotency_key.request_hash or saved.answer is null then
+  -- A key answers for 24 hours (B68 deletes old ones); after that it is spent, so an old answer
+  -- with a customer's address never comes back.
+  if saved.request_hash <> claim_idempotency_key.request_hash or saved.answer is null
+     or saved.created_at < now() - interval '24 hours' then
     return jsonb_build_object('outcome', 'reused');
   end if;
   return jsonb_build_object('outcome', 'repeat', 'answer', saved.answer);
@@ -333,11 +336,19 @@ begin
     select close_job.business, close_job.job, line, btrim(p ->> 'name'), (p ->> 'quantity')::smallint,
            (p ->> 'cost_cents')::bigint, p ->> 'paid_by'
       from jsonb_array_elements(coalesce(close_job.money -> 'parts', '[]')) with ordinality as e(p, line);
+    -- The move must match the shares: whoever holds the money owes the other side its share.
+    if (close_job.money ->> 'balance_change_cents')::bigint is distinct from
+       (case saved.paid_to when 'tech' then 0 - saved.business_share_cents
+                           else saved.tech_share_cents end) then
+      raise exception 'the ledger move does not match the shares and who was paid'
+        using errcode = 'invalid_parameter_value';
+    end if;
     perform ledger.record_job_close(close_job.business, saved.tech_id, close_job.job,
                                     (close_job.money ->> 'balance_change_cents')::bigint);
   else
-    if close_job.money is not null then
-      raise exception 'a canceled job has no money' using errcode = 'invalid_parameter_value';
+    if close_job.money is not null or close_job.cancel_reason is null then
+      raise exception 'a canceled job needs a reason and has no money'
+        using errcode = 'invalid_parameter_value';
     end if;
     update jobs.jobs j set status = 'canceled', cancel_reason = btrim(close_job.cancel_reason),
            closed_at = now(), closed_by = auth.uid()

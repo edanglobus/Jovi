@@ -18,7 +18,7 @@ become pgTAP in `supabase/tests/close_job.sql`; the rest vitest.
 ## Database
 
 - [x] Given the tech's arrived job, when they close it as done with money, then the job is done with its amount, shares, method, payer, closer and time, its part lines are saved and one `job` ledger move for the tech has the balance change
-- [x] Given a close whose shares don't add up to the amount, when it is saved, then the database rejects it
+- [x] Given a close whose shares don't add up to the amount, or whose ledger move doesn't match the shares and who was paid, or a customer canceled close with no reason, when it is saved, then the database rejects it
 - [x] Given a job that is not arrived, when it is closed as done, then the answer is illegal and nothing is saved
 - [x] Given an accepted, on the way or arrived job, when it is closed as customer canceled with a reason, then it is canceled with the reason and no ledger move; a new or offered job answers illegal
 - [x] Given a done or canceled job, when it is closed again, then the answer is illegal and no second move is written
@@ -29,7 +29,8 @@ become pgTAP in `supabase/tests/close_job.sql`; the rest vitest.
 - [x] Given ledger moves, when a tech reads them, then they see only their own; the owner sees the business's; nobody sees another business's
 - [x] Given the new tables and columns, when their audit is checked, then every column is listed; amounts are not personal; the cancel reason and the stored answer are
 - [x] Given an idempotency key, when it is claimed the first time, then the answer is new; after its answer is saved, the same request answers repeat with that answer; another request answers reused
-- [x] Given a key claimed by one person, when another person or business claims it, then it is new for them
+- [x] Given a key claimed by one person, when another person sends the same key and request, or the same person uses it in another of their businesses, then it is new for them
+- [x] Given a key answered more than 24 hours ago, when it comes again, then it is reused and its answer never comes back
 - [x] Given the key, ledger and close functions, when their grants are checked, then only the API role runs the API's ones and nobody runs the ledger door directly
 
 ## API

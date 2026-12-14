@@ -40,8 +40,11 @@ money route also brings the idempotency key store (`standards/api/http-contract.
 - **The API splits, the database keeps it.** The use case reads the job and the percents with
   the job row locked, then splits with the ledger module's `splitJob` (B01, B32) and writes. The
   percent is the tech's membership percent, else the business default, else 35
-  (`DEFAULT_TECH_PERCENT`). A job's own percent is B65. The database checks that the shares add
-  up to the amount
+  (`DEFAULT_TECH_PERCENT`). A job's own percent is B65. The database checks that the shares add up to the amount and that the
+  ledger move matches the shares and who was paid. It takes the percent from the API: the API
+  read it from the locked job a moment before. Part names are not personal (a part, not a
+  person); the cancel reason is. Locking a closed job's money against later definer functions
+  comes with the owner's correction (B17)
 - **Part lines each have a payer** (glossary "Part line"). Each payer gets their parts back
   before the split: `splitPartLines` in the ledger domain, built on `splitJob`
 - **Who received the money**: `paidTo` defaults to the business for card and to the tech for
@@ -61,7 +64,9 @@ money route also brings the idempotency key store (`standards/api/http-contract.
   with another request is 409 `idempotency_key_reused`, two sends at once wait for each other on
   the key's unique index. A failed action (404, 409) keeps no key, so the caller can fix and
   retry. The request is a SHA-256 of the route, path params and parsed body. The stored answer
-  can hold personal data, so it is personal in the audit. Cleanup after 24 h is B68
+  can hold personal data, so it is personal in the audit. A key answers for 24 hours; after that
+  it is spent (`reused`), so an old answer with a customer's address never comes back. Deleting
+  old keys is B68
 - **Money columns are `bigint` cents** (`standards/database/money-and-time.md`). Amounts and
   shares are not personal, so the audit log keeps their before and after. The cancel reason is
   free text that may name the customer: personal

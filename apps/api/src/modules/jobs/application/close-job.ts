@@ -49,7 +49,7 @@ function decide(input: CloseJobInput, view: CloseView): CloseWrite {
   return {
     result: "done",
     money: {
-      amountCents: input.amountCents,
+      amountCents: input.amountCents as Cents,
       parts: input.parts,
       paymentMethod: input.paymentMethod,
       paidTo,

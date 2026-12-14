@@ -1,5 +1,6 @@
 // What the jobs use cases need from the outside. Adapters implement these.
 import type {
+  Cents,
   CloseResult,
   Customer,
   CustomFields,
@@ -68,14 +69,14 @@ export interface CloseView {
 }
 
 export interface CloseMoney {
-  amountCents: number;
+  amountCents: Cents;
   parts: PartLine[];
   paymentMethod: PaymentMethod;
   paidTo: MoneyParty;
   techPercent: number;
-  techShareCents: number;
-  businessShareCents: number;
-  balanceChangeCents: number;
+  techShareCents: Cents;
+  businessShareCents: Cents;
+  balanceChangeCents: Cents;
 }
 
 export type CloseWrite =

@@ -86,7 +86,8 @@ const closedAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.enum(["not_found", "illegal"]) }),
 ]);
 
-/** A stored answer is already in the API's shape. */
+/** A stored answer is already in the API's shape. Keys live 24 hours, so a schema change that
+ * adds a required field can break only retries from that window. */
 const storedAnswer = z.object({ job: jobSchema, close: closeSchema });
 
 /** The money in the database's snake case, for jobs.close_job. */

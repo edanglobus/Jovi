@@ -3,10 +3,11 @@
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(23);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro (default 40%); Ann (30%), Dan and
--- Eve (disabled) are its techs, Hal only accepts offers. Bob owns Bob Locks and does his own jobs.
+-- Eve (disabled) are its techs, Hal only accepts offers. Bob owns Bob Locks and does his own jobs;
+-- Dan is a tech there too.
 insert into auth.users (id, phone, phone_confirmed_at) values
   ('00000000-0000-0000-0000-0000000040a0', '+15550004010', now()),
   ('00000000-0000-0000-0000-0000000040a1', '+15550004011', now()),
@@ -28,7 +29,8 @@ insert into identity.roles (id, business_id, key, name) values
   ('00000000-0000-0000-0000-0000000040ad', '00000000-0000-0000-0000-00000000400a', 'owner', 'Owner'),
   ('00000000-0000-0000-0000-0000000040ae', '00000000-0000-0000-0000-00000000400a', 'technician', 'Technician'),
   ('00000000-0000-0000-0000-0000000040af', '00000000-0000-0000-0000-00000000400a', 'helper', 'Helper'),
-  ('00000000-0000-0000-0000-0000000040bd', '00000000-0000-0000-0000-00000000400b', 'owner', 'Owner');
+  ('00000000-0000-0000-0000-0000000040bd', '00000000-0000-0000-0000-00000000400b', 'owner', 'Owner'),
+  ('00000000-0000-0000-0000-0000000040be', '00000000-0000-0000-0000-00000000400b', 'technician', 'Technician');
 insert into identity.role_permissions (business_id, role_id, permission_key)
   select '00000000-0000-0000-0000-00000000400a'::uuid, '00000000-0000-0000-0000-0000000040ad'::uuid, key
     from identity.permissions
@@ -46,7 +48,8 @@ insert into identity.memberships (business_id, user_id, role_id, tech_percent) v
   ('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040a3', '00000000-0000-0000-0000-0000000040ae', null),
   ('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040a4', '00000000-0000-0000-0000-0000000040ae', null),
   ('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040a5', '00000000-0000-0000-0000-0000000040af', null),
-  ('00000000-0000-0000-0000-00000000400b', '00000000-0000-0000-0000-0000000040b0', '00000000-0000-0000-0000-0000000040bd', null);
+  ('00000000-0000-0000-0000-00000000400b', '00000000-0000-0000-0000-0000000040b0', '00000000-0000-0000-0000-0000000040bd', null),
+  ('00000000-0000-0000-0000-00000000400b', '00000000-0000-0000-0000-0000000040a3', '00000000-0000-0000-0000-0000000040be', null);
 insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes) values
   ('00000000-0000-0000-0000-0000000040e1', '00000000-0000-0000-0000-00000000400a', 'car_lockout', 'Car lockout', 'car', 30),
   ('00000000-0000-0000-0000-0000000040e3', '00000000-0000-0000-0000-00000000400b', 'rekey', 'Rekey', 'key', 60);
@@ -330,13 +333,29 @@ select is(
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000040a3');
 select is(
-  platform.claim_idempotency_key('00000000-0000-0000-0000-00000000400a', '00000000-0000-4000-8000-000000000001', repeat('b', 64)),
-  '{"outcome": "new"}'::jsonb,
-  'Given a key claimed by one person, when another person claims it, then it is new for them'
+  array[platform.claim_idempotency_key('00000000-0000-0000-0000-00000000400a', '00000000-0000-4000-8000-000000000001', repeat('a', 64)),
+        platform.claim_idempotency_key('00000000-0000-0000-0000-00000000400b', '00000000-0000-4000-8000-000000000002', repeat('c', 64))],
+  array['{"outcome": "new"}'::jsonb, '{"outcome": "new"}'::jsonb],
+  'Given a key claimed by one person, when another person sends the same key and request, then it is new for them'
 );
+select is(
+  platform.claim_idempotency_key('00000000-0000-0000-0000-00000000400a', '00000000-0000-4000-8000-000000000002', repeat('c', 64)),
+  '{"outcome": "new"}'::jsonb,
+  'Given a person in two businesses, when they use one key in both, then it is new in each'
+);
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000040a1');
 select ok(
   pg_temp.fails_with($q$select platform.claim_idempotency_key('00000000-0000-0000-0000-00000000400b', '00000000-0000-4000-8000-000000000001', repeat('a', 64))$q$, '42501'),
   'Given a business the caller is not in, when they claim a key there, then the database rejects it'
+);
+select pg_temp.as_owner();
+update platform.idempotency_keys set created_at = now() - interval '25 hours'
+ where key = '00000000-0000-4000-8000-000000000001' and user_id = '00000000-0000-0000-0000-0000000040a1';
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000040a1');
+select is(
+  platform.claim_idempotency_key('00000000-0000-0000-0000-00000000400a', '00000000-0000-4000-8000-000000000001', repeat('a', 64)),
+  '{"outcome": "reused"}'::jsonb,
+  'Given a key answered more than 24 hours ago, when it comes again, then it is spent and its answer never comes back'
 );
 
 select pg_temp.as_owner();

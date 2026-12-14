@@ -1,3 +1,4 @@
+import type { Cents } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createFakeDb } from "../../../../platform/db";
 import type { CloseRequest, CloseWrite } from "../../application/ports";
@@ -73,14 +74,14 @@ const request: CloseRequest = {
 const write: CloseWrite = {
   result: "done",
   money: {
-    amountCents: 20000,
+    amountCents: 20000 as Cents,
     parts: [{ name: "Cylinder", quantity: 1, costCents: 4000, paidBy: "tech" }],
     paymentMethod: "cash",
     paidTo: "tech",
     techPercent: 35,
-    techShareCents: 9600,
-    businessShareCents: 10400,
-    balanceChangeCents: -10400,
+    techShareCents: 9600 as Cents,
+    businessShareCents: 10400 as Cents,
+    balanceChangeCents: -10400 as Cents,
   },
 };
 
