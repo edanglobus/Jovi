@@ -3,7 +3,7 @@
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(23);
+select plan(25);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro (default 40%); Ann (30%), Dan and
 -- Eve (disabled) are its techs, Hal only accepts offers. Bob owns Bob Locks and does his own jobs;
@@ -205,6 +205,14 @@ select ok(
   pg_temp.fails_with($q$select pg_temp.done('c5', pg_temp.money(7800, 12000))$q$, '23514'),
   'Given a close whose shares don''t add up to the amount, when it is saved, then the database rejects it'
 );
+select ok(
+  pg_temp.fails_with($q$select pg_temp.done('c5', pg_temp.money() || '{"balance_change_cents": 7800}')$q$, '22023'),
+  'Given a ledger move that does not match the shares and who was paid, when it is saved, then the database rejects it'
+);
+select ok(
+  pg_temp.fails_with($q$select jobs.close_job('00000000-0000-0000-0000-00000000400a', pg_temp.job('c5'), 'customer_canceled', null, null)$q$, '22023'),
+  'Given a customer canceled close with no reason, when it is saved, then the database rejects it'
+);
 
 select is(
   array[pg_temp.done('c2') ->> 'outcome', jobs.close_view('00000000-0000-0000-0000-00000000400a', pg_temp.job('c2'), 'done') ->> 'outcome'],
@@ -355,7 +363,7 @@ select pg_temp.as_caller('00000000-0000-0000-0000-0000000040a1');
 select is(
   platform.claim_idempotency_key('00000000-0000-0000-0000-00000000400a', '00000000-0000-4000-8000-000000000001', repeat('a', 64)),
   '{"outcome": "reused"}'::jsonb,
-  'Given a key answered more than 24 hours ago, when it comes again, then it is spent and its answer never comes back'
+  'Given a key claimed more than 24 hours ago, when it comes again, then it is reused and its answer never comes back'
 );
 
 select pg_temp.as_owner();

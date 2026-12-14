@@ -30,7 +30,7 @@ become pgTAP in `supabase/tests/close_job.sql`; the rest vitest.
 - [x] Given the new tables and columns, when their audit is checked, then every column is listed; amounts are not personal; the cancel reason and the stored answer are
 - [x] Given an idempotency key, when it is claimed the first time, then the answer is new; after its answer is saved, the same request answers repeat with that answer; another request answers reused
 - [x] Given a key claimed by one person, when another person sends the same key and request, or the same person uses it in another of their businesses, then it is new for them
-- [x] Given a key answered more than 24 hours ago, when it comes again, then it is reused and its answer never comes back
+- [x] Given a key claimed more than 24 hours ago, when it comes again, then it is reused and its answer never comes back
 - [x] Given the key, ledger and close functions, when their grants are checked, then only the API role runs the API's ones and nobody runs the ledger door directly
 
 ## API
