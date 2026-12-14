@@ -22,7 +22,9 @@ Same method, path, access (`signed_in`), query and errors (400 `validation_faile
 /** A notification as the center lists it: with the words its row shows (B141). */
 export const listedNotificationSchema = notificationSchema.extend({
   businessName: z.string().describe("The name of the business it came from"),
-  jobTitle: z.string().nullable()
+  jobTitle: z
+    .string()
+    .nullable()
     .describe("The job's type name; null with no job, or when the caller may not see the job now"),
 });
 export type ListedNotification = z.infer<typeof listedNotificationSchema>;
