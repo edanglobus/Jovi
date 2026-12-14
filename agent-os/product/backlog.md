@@ -79,6 +79,10 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | B69 | Tech asks the owner for a fix of a closed job's amount; the owner corrects it (8.6 "asks for a fix"; from B17)                                                                  | F4       | B17                     | ready   |                                              |
 | B70 | Fix after settlement: a settled job's amount change is a new correction move in the open week (F12 "fixes are new correction moves"; from B18)                                  | F5, F12  | B18                     | ready   |                                              |
 | B71 | Monthly archive (settlement open/closed, period settlements with their jobs) and Excel export per settlement (F12; from B18)                                                    | F12      | B18, B27                | ready   |                                              |
+| B72 | Notifications for the other categories through `messaging.record`: job taken, job closed with amount, change or cancel on my job, week closed, stuck job (F17; from B21)        | F17      | B21                     | ready   |                                              |
+| B73 | Real push: Expo adapter behind the push port, device token register and remove, iOS time-sensitive offers, Android channels (F17; from B21)                                     | F17      | B21, B31                | blocked | Expo project and push credentials (Edan)     |
+| B74 | Notification center and settings screens: list, tap opens the job, category switches, offer switch locked (F17; from B21)                                                       | F17      | B21, B11                | ready   |                                              |
+| B75 | Quiet hours (only urgent pass) and an unavailable tech gets no offers (F17; from B21)                                                                                           | F17      | B21                     | ready   |                                              |
 
 Rules for editing this file:
 
