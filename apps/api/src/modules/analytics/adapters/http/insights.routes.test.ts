@@ -213,6 +213,7 @@ describe("GET /v1/insights/month", () => {
   it.each([
     ["a month not in yyyy-mm", `businessId=${BUSINESS}&month=2026-13`],
     ["a month with a day", `businessId=${BUSINESS}&month=2026-10-01`],
+    ["year 0000 (the database refuses it too)", `businessId=${BUSINESS}&month=0000-01`],
     ["a bad businessId", "businessId=nope&month=2026-10"],
   ])("given %s, when asked, then the answer is 400 validation_failed", async (_, query) => {
     const { get, db } = setup();

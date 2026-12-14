@@ -6,8 +6,8 @@ import { defineRoute } from "./route";
 /** business: every job (caller holds analytics.view_all). own: only the caller's jobs. */
 export const monthScopes = ["business", "own"] as const;
 
-/** A month as `yyyy-mm`, read in the business time zone. */
-export const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "yyyy-mm");
+/** A month as `yyyy-mm`, read in the business time zone. Year 0000 is no date, so it is refused. */
+export const monthSchema = z.string().regex(/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/, "yyyy-mm");
 
 export const monthNumbersSchema = z.object({
   /** Sum of amounts of jobs done (closed, not canceled) in the month. */

@@ -4990,7 +4990,7 @@ paths:
           required: false
           schema:
             type: string
-            pattern: ^\d{4}-(0[1-9]|1[0-2])$
+            pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
       responses:
         "200":
           description: Done
@@ -5003,7 +5003,7 @@ paths:
                     type: string
                   month:
                     type: string
-                    pattern: ^\d{4}-(0[1-9]|1[0-2])$
+                    pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
                   scope:
                     type: string
                     enum:
