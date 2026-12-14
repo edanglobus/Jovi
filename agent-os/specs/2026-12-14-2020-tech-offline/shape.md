@@ -1,5 +1,8 @@
 # Shape: Offline for techs, close outbox (B28)
 
+> 2026-12-14: the owner web is now its own app, `apps/web` (ADR 0016). Notes here about an
+> "owner web build" of this Expo app no longer apply.
+
 ## Scope
 
 F15's V0 acceptance on the tech's phone: a close sent with no network is kept on the phone and

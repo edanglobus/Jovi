@@ -20,7 +20,8 @@ pnpm db:admin         # pgAdmin on :5050 for the local DB (supabase/pgadmin/READ
 | Path              | What                                                                |
 | ----------------- | ------------------------------------------------------------------- |
 | `apps/api`        | TypeScript API (Hono), modular monolith, Docker image for Cloud Run |
-| `apps/mobile`     | Expo app (iOS, Android, owner web)                                  |
+| `apps/mobile`     | Expo app (iOS, Android) for owners and techs                        |
+| `apps/web`        | Owner web (React + Vite), billing lives here only (ADR 0016)        |
 | `packages/shared` | Schemas, types, money helpers shared by app and API                 |
 | `packages/ui`     | Design tokens and components (Figma names)                          |
 | `supabase`        | Database migrations and tests                                       |

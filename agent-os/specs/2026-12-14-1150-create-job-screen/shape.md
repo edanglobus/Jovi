@@ -1,5 +1,8 @@
 # Shape: Create job screen with draft saved on device (B12)
 
+> 2026-12-14: the owner web is now its own app, `apps/web` (ADR 0016). Notes here about an
+> "owner web build" of this Expo app no longer apply.
+
 ## Scope
 
 F1 on the phone: the owner opens **New job** from Today, types phone, name, address, picks a job
