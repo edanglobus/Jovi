@@ -4,4 +4,9 @@ useDefault = true
 
 [allowlist]
 description = "Known fake test values and IANA time zone names"
-regexes = ['''wrong-guess-\d+''', '''America/[A-Za-z_]+''']
+regexes = [
+  '''wrong-guess-\d+''',
+  '''America/[A-Za-z_]+''',
+  # Fake Supabase admin keys in auth-session tests (the first one is in B42's history).
+  '''sb_secret_(test0123456789|fake_test_key)''',
+]

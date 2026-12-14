@@ -5,7 +5,7 @@ import { createFakeErrorReporter } from "../../platform/monitoring";
 import { createFakeSessionMinter, createSessionMinter, createSupabaseSessionMinter } from "./index";
 
 const URL = "https://abc.supabase.co";
-const SECRET_KEY = "sb_secret_test0123456789";
+const SECRET_KEY = "sb_secret_fake_test_key";
 const USER = "0193b6a0-7c00-7000-8000-0000000042a1";
 const PHONE = "+15551234567";
 const PLACEHOLDER = "0193b6a0-7c00-7000-8000-0000000042e1@login.invalid";
