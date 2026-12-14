@@ -1,0 +1,217 @@
+// B26 acceptance, app side: the logic the This month screen calls. The API decides the numbers;
+// this only turns them into tiles, offers months and picks the state.
+// Spec: agent-os/specs/2026-12-14-2035-monthly-insights
+import type { MonthInsights, MonthNumbers } from "@jovi/shared";
+import { describe, expect, it } from "vitest";
+import { t } from "../../i18n";
+import { insightsQuery, insightsState, insightTiles, monthChoices } from "./insights";
+
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+
+const numbers = (parts: Partial<MonthNumbers> = {}): MonthNumbers => ({
+  revenueCents: 0,
+  jobsDone: 0,
+  jobsCanceled: 0,
+  averageCents: null,
+  cancelRateBasisPoints: null,
+  businessProfitCents: null,
+  earningsCents: null,
+  ...parts,
+});
+
+const insights = (parts: Partial<MonthInsights> = {}): MonthInsights => ({
+  timeZone: "America/New_York",
+  month: "2026-11",
+  scope: "business",
+  current: numbers({
+    revenueCents: 1842000,
+    jobsDone: 142,
+    jobsCanceled: 6,
+    averageCents: 13000,
+    cancelRateBasisPoints: 420,
+    businessProfitCents: 987000,
+  }),
+  previous: numbers({
+    revenueCents: 1645000,
+    jobsDone: 133,
+    jobsCanceled: 7,
+    averageCents: 12600,
+    cancelRateBasisPoints: 500,
+    businessProfitCents: 905000,
+  }),
+  ...parts,
+});
+
+describe("insightTiles", () => {
+  it("given the month's numbers for an owner, when This month shows, then tiles show Revenue, Business profit, Jobs, Avg. ticket and Cancel rate, money as dollars and the rate as 4.2%", () => {
+    const month = insights();
+
+    const tiles = insightTiles(month);
+
+    expect(tiles.map((tile) => [tile.label, tile.value])).toEqual([
+      ["Revenue", "$18,420"],
+      ["Business profit", "$9,870"],
+      ["Jobs", "142"],
+      ["Avg. ticket", "$130"],
+      ["Cancel rate", "4.2%"],
+    ]);
+  });
+
+  it("given the month's numbers for a tech, when This month shows, then My earnings takes the place of Business profit", () => {
+    const month = insights({
+      scope: "own",
+      current: numbers({
+        revenueCents: 35000,
+        jobsDone: 2,
+        jobsCanceled: 1,
+        averageCents: 17500,
+        cancelRateBasisPoints: 3333,
+        earningsCents: 13700,
+      }),
+      previous: numbers({
+        revenueCents: 8000,
+        jobsDone: 1,
+        averageCents: 8000,
+        cancelRateBasisPoints: 0,
+        earningsCents: 3200,
+      }),
+    });
+
+    const tiles = insightTiles(month);
+
+    expect(tiles.map((tile) => [tile.label, tile.value])).toEqual([
+      ["Revenue", "$350"],
+      ["My earnings", "$137"],
+      ["Jobs", "2"],
+      ["Avg. ticket", "$175"],
+      ["Cancel rate", "33.3%"],
+    ]);
+  });
+
+  it("given this month and last month, when a tile shows, then it shows the change against last month: up or down by money, count, or 0.8 pt for the cancel rate", () => {
+    const month = insights();
+
+    const tiles = insightTiles(month);
+
+    expect(tiles.map((tile) => tile.change)).toEqual([
+      { direction: "up", text: "$1,970" },
+      { direction: "up", text: "$820" },
+      { direction: "up", text: "9" },
+      { direction: "up", text: "$4" },
+      { direction: "down", text: "0.8 pt" },
+    ]);
+  });
+
+  it("given last month has no value, when a tile shows, then it shows no change", () => {
+    const month = insights({
+      previous: numbers({ revenueCents: 0, jobsDone: 0, businessProfitCents: 0 }),
+    });
+
+    const tiles = insightTiles(month);
+
+    const byLabel = Object.fromEntries(tiles.map((tile) => [tile.label, tile.change]));
+    expect(byLabel["Avg. ticket"]).toBeNull();
+    expect(byLabel["Cancel rate"]).toBeNull();
+    expect(byLabel.Revenue).toEqual({ direction: "up", text: "$18,420" });
+  });
+});
+
+describe("monthChoices", () => {
+  it("given the month picker, when it opens, then it offers the current month and the 11 before it", () => {
+    const current = "2026-03";
+
+    const choices = monthChoices(current);
+
+    expect(choices).toEqual([
+      "2026-03",
+      "2026-02",
+      "2026-01",
+      "2025-12",
+      "2025-11",
+      "2025-10",
+      "2025-09",
+      "2025-08",
+      "2025-07",
+      "2025-06",
+      "2025-05",
+      "2025-04",
+    ]);
+  });
+
+  it("given a month chosen in the picker, when it is read, then the call asks that month; with none chosen it asks the business's current month", () => {
+    const chosen = "2026-09";
+
+    const withMonth = insightsQuery(BUSINESS, chosen);
+    const withNone = insightsQuery(BUSINESS, null);
+
+    expect(withMonth).toEqual({ businessId: BUSINESS, month: "2026-09" });
+    expect(withNone).toEqual({ businessId: BUSINESS });
+  });
+});
+
+describe("insightsState", () => {
+  it("given no job closed in the month, when This month shows, then it shows the empty state with No closed jobs in this period and Change date range", () => {
+    const month = insights({ current: numbers({ businessProfitCents: 0 }) });
+
+    const state = insightsState({ isPending: false, data: month, errorCode: null, offline: false });
+
+    expect(state).toBe("empty");
+    expect(t("insights.empty")).toBe("No closed jobs in this period");
+    expect(t("insights.changeRange")).toBe("Change date range");
+  });
+
+  it("given the month is loading, when This month shows, then it shows the loading state", () => {
+    const query = { isPending: true, data: undefined, errorCode: null, offline: false };
+
+    const state = insightsState(query);
+
+    expect(state).toBe("loading");
+  });
+
+  it("given the month failed to load, when This month shows, then it shows the retry state", () => {
+    const query = {
+      isPending: false,
+      data: undefined,
+      errorCode: "internal_error",
+      offline: false,
+    };
+
+    const state = insightsState(query);
+
+    expect(state).toBe("failed");
+  });
+
+  it("given the phone is offline, when This month shows, then it shows the offline state", () => {
+    const query = {
+      isPending: false,
+      data: undefined,
+      errorCode: "service_unavailable",
+      offline: true,
+    };
+
+    const state = insightsState(query);
+
+    expect(state).toBe("offline");
+  });
+
+  it("given a failed reload, when This month shows, then it keeps the last numbers read", () => {
+    const query = {
+      isPending: false,
+      data: insights(),
+      errorCode: "service_unavailable",
+      offline: true,
+    };
+
+    const state = insightsState(query);
+
+    expect(state).toBe("ready");
+  });
+
+  it("given a reload that answers 404 (access gone), when This month shows, then the last numbers go too", () => {
+    const query = { isPending: false, data: insights(), errorCode: "not_found", offline: false };
+
+    const state = insightsState(query);
+
+    expect(state).toBe("gone");
+  });
+});
