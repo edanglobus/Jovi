@@ -106,12 +106,63 @@ export const refreshEvery = (view: {
   errorCode: string | null;
 }): number | false => (view.visible && !lostAccess(view.errorCode) ? DASHBOARD_REFRESH_MS : false);
 
+/** The page's states: the shared ones, a held board after a failed reload, and no business. */
+export type DashboardState = PageState | "stale" | "no_access";
+
 /**
- * Which state the dashboard shows. A failed reload keeps the board read before, unless access is
- * gone (removed from the business, or the permission taken away): then the held board goes too.
+ * Which state the dashboard shows. A failed reload keeps the board read before (offline banner
+ * for no connection, stale banner for any other failure), unless access is gone (removed from
+ * the business, or the permission taken away): then the held board goes too.
  */
-export function dashboardState(query: QueryView): PageState {
+export function dashboardState(query: QueryView): DashboardState {
   if (lostAccess(query.errorCode)) return "error";
-  const keepsBoard = query.hasData && query.errorCode !== "service_unavailable";
-  return pageState({ ...query, errorCode: keepsBoard ? null : query.errorCode });
+  const state = pageState(query);
+  return state === "error" && query.hasData ? "stale" : state;
 }
+
+/** What the cash card shows: hidden without `balance.view_all`, else the balances or why not. */
+export type CashView =
+  | { show: "hidden" }
+  | { show: "loading" }
+  | { show: "failed"; errorCode: string }
+  | { show: "ready"; balances: Balance[] };
+
+export function cashView(
+  asked: boolean,
+  query: { isPending: boolean; data: Balance[] | undefined; errorCode: string | null },
+): CashView {
+  if (!asked || lostAccess(query.errorCode)) return { show: "hidden" };
+  if (query.errorCode !== null) return { show: "failed", errorCode: query.errorCode };
+  if (query.data !== undefined) return { show: "ready", balances: query.data };
+  return query.isPending ? { show: "loading" } : { show: "hidden" };
+}
+
+/**
+ * The whole page's state from the board and the cash card. The Empty frame waits for balances,
+ * so it never shows while a tech may hold cash, and a failed cash card is not "no activity".
+ */
+export function dashboardView(input: {
+  businessId: string | null;
+  board: { isPending: boolean; data: Board | undefined; errorCode: string | null };
+  cash: CashView;
+  online: boolean;
+}): DashboardState {
+  // Unreachable through AuthGate (no `job.view_all` goes to the phone app page); kept explicit.
+  if (input.businessId === null) return "no_access";
+  const { board, cash } = input;
+  const cashWaits = cash.show === "loading";
+  const hasData = board.data !== undefined && !cashWaits;
+  return dashboardState({
+    isPending: board.isPending || cashWaits,
+    hasData,
+    isEmpty:
+      hasData &&
+      cash.show !== "failed" &&
+      isEmptyDashboard(board.data as Board, cash.show === "ready" ? cash.balances : null),
+    errorCode: board.errorCode,
+    online: input.online,
+  });
+}
+
+/** Milliseconds to the next whole minute, so "M min" counts move when the clock does. */
+export const msToNextMinute = (now: Date): number => 60_000 - (now.getTime() % 60_000);

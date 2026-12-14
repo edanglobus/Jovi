@@ -5,9 +5,9 @@ import { useBusinesses } from "../../auth";
 import { useOnline } from "../../ui";
 import { codeOf, readBalances, readBoard } from "../api";
 import {
+  cashView,
   dashboardBusiness,
-  dashboardState,
-  isEmptyDashboard,
+  dashboardView,
   refreshEvery,
   seesAllBalances,
 } from "../dashboard";
@@ -38,17 +38,30 @@ export function useDashboard() {
     gcTime: 0,
   });
 
-  const heldBalances = withBalances ? (balances.data ?? null) : null;
-  const state = dashboardState({
-    isPending: board.isPending,
-    hasData: board.data !== undefined,
-    isEmpty: board.data !== undefined && isEmptyDashboard(board.data, heldBalances),
-    errorCode: businessId === null ? "permission_denied" : codeOf(board.error),
+  const cash = cashView(withBalances, {
+    isPending: balances.isPending,
+    data: balances.data,
+    errorCode: balances.error ? (codeOf(balances.error) ?? "internal") : null,
+  });
+  const state = dashboardView({
+    businessId,
+    board: {
+      isPending: board.isPending,
+      data: board.data,
+      errorCode: board.error ? (codeOf(board.error) ?? "internal") : null,
+    },
+    cash,
     online,
   });
   const retry = () => {
     void board.refetch();
     if (withBalances) void balances.refetch();
   };
-  return { board: board.data, balances: heldBalances, state, retry };
+  return {
+    board: board.data,
+    balances: cash.show === "ready" ? cash.balances : null,
+    cashFailed: cash.show === "failed",
+    state,
+    retry,
+  };
 }

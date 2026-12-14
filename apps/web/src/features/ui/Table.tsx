@@ -16,12 +16,13 @@ const cellStyle = (state: TableRowState): CSSProperties => ({
 export function TableRow<Row extends { id: string }>({
   row,
   columns,
-  selected,
+  selected = false,
   onSelect,
 }: {
   row: Row;
   columns: Column<Row>[];
-  selected: boolean;
+  /** Only matters with onSelect; read-only rows leave it out. */
+  selected?: boolean;
   /** Left out: the row is read-only (not focusable, no click). */
   onSelect?: (id: string) => void;
 }) {

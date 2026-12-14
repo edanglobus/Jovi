@@ -5,12 +5,15 @@ import { describe, expect, it } from "vitest";
 import { balance, board, boardJob, busyBoard, minutesAgo, NOW } from "../../../test/board.fake";
 import {
   businessDayText,
+  cashView,
   DASHBOARD_REFRESH_MS,
   dashboardBusiness,
   dashboardState,
   dashboardStats,
+  dashboardView,
   elapsedText,
   isEmptyDashboard,
+  msToNextMinute,
   needsAttention,
   refreshEvery,
   seesAllBalances,
@@ -217,5 +220,74 @@ describe("dashboard permissions", () => {
 
     expect(forbidden).toBe("error");
     expect(notFound).toBe("error");
+  });
+});
+
+describe("dashboard balances and reloads", () => {
+  const view = (overrides: Partial<Parameters<typeof dashboardView>[0]> = {}) =>
+    dashboardView({
+      businessId: A,
+      board: { isPending: false, data: board(), errorCode: null },
+      cash: cashView(true, { isPending: false, data: [balance(-500)], errorCode: null }),
+      online: true,
+      ...overrides,
+    });
+
+  it('Given `balance.view_all` and balances still loading, when the board is empty, then the dashboard waits (loading), not "No activity today"', () => {
+    const waiting = cashView(true, { isPending: true, data: undefined, errorCode: null });
+
+    const state = view({ cash: waiting });
+
+    expect(waiting).toEqual({ show: "loading" });
+    expect(state).toBe("loading");
+  });
+
+  it('Given balances that fail to load, when the dashboard shows, then the cash card reads "Couldn\'t load" and the page is not empty', () => {
+    const failed = cashView(true, { isPending: false, data: undefined, errorCode: "internal" });
+
+    const state = view({ cash: failed });
+
+    expect(failed).toEqual({ show: "failed", errorCode: "internal" });
+    expect(state).toBe("ready");
+  });
+
+  it("Given balances answer 403 after `balance.view_all` is taken away, when the dashboard shows, then the cash card hides", () => {
+    const gone = cashView(true, {
+      isPending: false,
+      data: [balance(-500)],
+      errorCode: "permission_denied",
+    });
+
+    expect(gone).toEqual({ show: "hidden" });
+    expect(cashView(false, { isPending: true, data: undefined, errorCode: null })).toEqual({
+      show: "hidden",
+    });
+  });
+
+  it("Given a board was held, when a reload fails with any code but 403/404 while online, then the held board shows under the stale banner", () => {
+    const internal = dashboardState(query({ hasData: true, errorCode: "internal" }));
+    const view500 = view({ board: { isPending: false, data: busyBoard(), errorCode: "internal" } });
+
+    expect(internal).toBe("stale");
+    expect(view500).toBe("stale");
+  });
+
+  it("Given a person with no business giving `job.view_all`, when the dashboard shows, then the no access state shows, not the error", () => {
+    const state = view({
+      businessId: null,
+      board: { isPending: false, data: undefined, errorCode: null },
+    });
+
+    expect(state).toBe("no_access");
+  });
+});
+
+describe("dashboard minute tick", () => {
+  it('Given the time now, when the page waits for the next minute, then it waits to the start of the next minute so "M min" counts move', () => {
+    const at = (iso: string) => msToNextMinute(new Date(iso));
+
+    expect(at("2026-12-15T15:04:00.000Z")).toBe(60_000);
+    expect(at("2026-12-15T15:04:59.500Z")).toBe(500);
+    expect(at("2026-12-15T15:04:20.000Z")).toBe(40_000);
   });
 });

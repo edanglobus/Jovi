@@ -7,15 +7,15 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { balance, board, boardJob, busyBoard, minutesAgo, NOW } from "../../../../test/board.fake";
 import { buttonNamed, expand, fire, wordsOn } from "../../../../test/react-tree";
-import type { PageState } from "../../ui";
 import { DashboardPanel } from "..";
+import type { DashboardState } from "../dashboard";
 
 type PanelProps = ComponentProps<typeof DashboardPanel>;
 
 const props = (overrides: Partial<PanelProps> = {}): PanelProps => ({
   board: busyBoard() as Board | undefined,
   balances: null as Balance[] | null,
-  state: "ready" as PageState,
+  state: "ready" as DashboardState,
   now: NOW,
   onRetry: () => undefined,
   ...overrides,
@@ -232,5 +232,34 @@ describe("dashboard page permissions", () => {
     expect(words).toContain("Dashboard couldn't load");
     expect(words).not.toContain("Revenue today");
     expect(words).not.toContain("Car lockout");
+  });
+});
+
+describe("dashboard page balances, stale and no access", () => {
+  it('Given balances that fail to load, when the dashboard shows, then the cash card reads "Couldn\'t load"', () => {
+    const words = wordsOn(page({ balances: null, cashFailed: true }));
+
+    expect(wordsAfter(words, "Cash techs hold", 2)).toEqual(["—", "Couldn't load"]);
+  });
+
+  it("Given a reload failed but the board was held, when the dashboard shows, then a stale banner shows above the held board with Try again", () => {
+    const onRetry = vi.fn();
+    const view = props({ state: "stale", onRetry });
+
+    const words = wordsOn(renderToString(<DashboardPanel {...view} />));
+    fire(buttonNamed(expand(<DashboardPanel {...view} />), "Try again"), "onClick");
+
+    expect(words.indexOf("Couldn't refresh")).toBeGreaterThan(-1);
+    expect(words.indexOf("Revenue today")).toBeGreaterThan(words.indexOf("Couldn't refresh"));
+    expect(words).not.toContain("You're offline");
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given a person with no business giving `job.view_all`, when the dashboard shows, then "No access to the dashboard" shows, not "Dashboard couldn\'t load"', () => {
+    const words = wordsOn(page({ board: undefined, state: "no_access" }));
+
+    expect(words).toContain("No access to the dashboard");
+    expect(words).not.toContain("Dashboard couldn't load");
+    expect(words).not.toContain("Try again");
   });
 });

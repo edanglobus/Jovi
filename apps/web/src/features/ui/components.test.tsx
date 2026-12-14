@@ -14,6 +14,7 @@ import {
   OfflineBanner,
   PageHeader,
   Table,
+  TableRow,
 } from ".";
 import { DrawerPanel } from "./Drawer";
 import { tabTarget } from "./drawer";
@@ -103,6 +104,19 @@ describe("Table", () => {
     expect(bodyTr).toHaveLength(rows.length);
     expect(bodyTr.every((row) => row.props.onClick === undefined)).toBe(true);
     expect(bodyTr.every((row) => row.props.tabIndex === undefined)).toBe(true);
+  });
+
+  it("Given a read-only TableRow with no selected prop, when it renders, then it shows its cells unselected", () => {
+    const html = renderToString(
+      <table>
+        <tbody>
+          <TableRow row={rows[0] as Row} columns={columns} />
+        </tbody>
+      </table>,
+    );
+
+    expect(html).not.toContain("aria-selected");
+    expect(html).toContain("<td");
   });
 });
 

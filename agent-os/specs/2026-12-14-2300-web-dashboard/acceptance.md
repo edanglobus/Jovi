@@ -42,11 +42,19 @@ Empty, Loading, Error, Offline) and ADR 0016. Page logic is plain `.ts` in
 - [ ] Given the board failed to load, when the dashboard shows, then "Dashboard couldn't load" shows with Try again, and Try again asks again
 - [ ] Given the browser is offline or the API answers `service_unavailable`, when a board was read before, then the offline banner shows above the held board
 - [ ] Given no job today and no tech holding cash, when the dashboard shows, then "No activity today" shows in place of the cards and lists
+- [ ] Given `balance.view_all` and balances still loading, when the board is empty, then the loading state shows (never "No activity today" before balances answer)
+- [ ] Given balances that fail to load, when the dashboard shows, then the "Cash techs hold" card reads "Couldn't load" (not hidden) and the page is not empty
+- [ ] Given a board was held, when a reload fails with any code but 403/404 while online, then a "Couldn't refresh" banner with Try again shows above the held board
+- [ ] Given the dashboard stays on screen with unchanged data, when a minute passes, then "M min" counts move on
 
 ## Permissions (display only; the API decides)
 
+The API side of the balances gate lives in the DB: `/v1/balances` returns only the caller's own
+row unless they have `balance.view_all`.
+
 - [ ] Given a person with `job.view_all` in two businesses, when the dashboard opens, then it asks the board of the first business by id
 - [ ] Given the board answers 403 or 404 after a board was held, when the dashboard shows, then the held board no longer shows and the error state shows
+- [ ] Given a person with no business giving `job.view_all` (AuthGate sends them to the phone app page first, so only a race reaches it), when the dashboard shows, then "No access to the dashboard" shows, not "Dashboard couldn't load", and no board is asked
 - [ ] Given the `/` route, when it renders, then it shows the dashboard page, not "Coming soon"
 
 ## Out of scope
@@ -56,3 +64,6 @@ Empty, Loading, Error, Offline) and ADR 0016. Page logic is plain `.ts` in
 - On duty / who is free, cash per tech by name (member list route, B79 and B89)
 - Job number and customer on rows (board route leaves them out; change in `jobs.ts`: new backlog row)
 - Search, Ask Jovi, New job button, job drawer (B101), Open dispatch board (B104), business picker (B80, B41)
+- Supabase Realtime: the page polls every 4 s (a backlog row will track the switch)
+- Business city after the date in the header (board route has no city)
+- The Amount column comes from F7 ("Card: status, tech, time elapsed, amount"), not the design's table

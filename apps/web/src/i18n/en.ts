@@ -93,6 +93,11 @@ export const en = {
   "dashboard.error": "Dashboard couldn't load",
   "dashboard.empty": "No activity today",
   "dashboard.emptyBody": "New jobs, payments and closed jobs will appear here.",
+  "dashboard.cashFailed": "Couldn't load",
+  "dashboard.stale": "Couldn't refresh",
+  "dashboard.staleBody": "You're seeing the board from before. We'll keep trying.",
+  "dashboard.noAccess": "No access to the dashboard",
+  "dashboard.noAccessBody": "Ask the business owner for access to see today's jobs.",
 
   // Shown when config.json is missing or wrong. The detail goes to the console only.
   "start.error.title": "Jovi can't start",
