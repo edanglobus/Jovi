@@ -9,7 +9,8 @@ description: Use at the end of every task, before the PR. Turns what you learned
 Answer each question. Make the change in this same branch.
 
 1. **Surprise?** Something cost time or broke an assumption -> add one line at the top of the Log
-   in `agent-os/learnings.md` (`- YYYY-MM-DD [area] what happened -> what to do`)
+   in `agent-os/learnings.md` (`- YYYY-MM-DD [area] what happened -> what to do`). In an
+   autopilot item PR, put the line under `## Learnings` in the PR body instead (the run moves it)
 2. **Seen before?** The same learning is already there -> turn it into a standard
    (`/agent-os:discover-standards` or edit the file), add it to `agent-os/standards/index.yml`,
    delete the learning

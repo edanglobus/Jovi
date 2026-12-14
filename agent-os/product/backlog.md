@@ -126,6 +126,7 @@ conflict). New rows go at the bottom of this table.
 
 Rules for editing this file:
 
-- Autopilot only changes the Status and Blocked on columns of its own item, inside its PR
+- Autopilot only changes the Status and Blocked on columns of its own items, in a small
+  bookkeeping PR merged right away (never inside an item PR, so item PRs don't conflict here)
 - A new item found while building goes at the bottom as `ready` with its Needs, never above
   items already listed. Product changes are Edan's call
