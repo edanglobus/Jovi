@@ -93,8 +93,8 @@ All runs commit as the same account, so ownership is a label, not a guess:
 - **No overlap with open item PRs**: skip a row that would change the same module, migration
   folder, screen folder or shared file (`backlog.md` rows aside) as an open item PR. Compare
   with `gh api repos/edanglobus/jovi/pulls/<n>/files`. Two items in one module wait for each other
-- Build up to 20 items per run, one after another (Edan, 2026-12-14: up to 20 per 1.5-hour
-  window, was 10, before that 3 to 4). 20 is a ceiling, not a target: every rule applies to
+- Build up to 20 items per run, one after another (Edan, 2026-12-14: up to 20 per hourly
+  run, was 10, before that 3 to 4). 20 is a ceiling, not a target: every rule applies to
   each one, no rush. Start no new item once the run is 4 hours old, so its claims never reach the 5-hour stale
   limit. After an item's PR is ready for review, merge the ones step 3 allows (green CI, a real
   AI review that says ready, no reviewer blockers; nothing else) and pick the next: check the

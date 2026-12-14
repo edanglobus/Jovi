@@ -48,6 +48,8 @@ rather than cut a corner.
 
 ## Update 2026-12-14 (later)
 
-Edan raised the ceiling again, to up to 20 items per run (still one run per 1.5 hours). The cap
+Edan raised the ceiling again, to up to 20 items per run, and moved runs to every hour. The cap
 of open item PRs goes from 12 to 24 for the same reason. All other rules above stay, including
-the 4-hour start limit. 20 is a ceiling, not a target.
+the 4-hour start limit. Runs now overlap more often, so the overlap guard (claim label and
+claim comment) matters more: a run never touches a PR or branch another live run claimed.
+20 is a ceiling, not a target.
