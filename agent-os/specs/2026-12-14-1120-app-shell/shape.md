@@ -1,5 +1,8 @@
 # Shape: App shell and phone login (B11)
 
+> 2026-12-14: the owner web is now its own app, `apps/web` (ADR 0016). Notes here about an
+> "owner web build" of this Expo app no longer apply.
+
 Task 2 of `../2026-12-13-0840-login/` (Edan approved the login spec and design on 2026-12-13,
 issue #26), plus the shell the other screens hang on: four tabs, a typed API client and the
 design tokens in use.

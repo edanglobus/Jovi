@@ -49,15 +49,15 @@ for (const file of files) {
 
   // Every module, integration, feature and package has an index.ts door.
   const door = file.match(
-    /^(apps\/api\/src\/(?:modules|integrations)\/[^/]+|apps\/mobile\/src\/features\/[^/]+|packages\/[^/]+\/src)\//,
+    /^(apps\/api\/src\/(?:modules|integrations)\/[^/]+|apps\/(?:mobile|web)\/src\/features\/[^/]+|packages\/[^/]+\/src)\//,
   )?.[1];
   if (door && !existsSync(`${door}/index.ts`) && !existsSync(`${door}/index.tsx`)) {
     errors.push(`${door}: missing index.ts (the public door).`);
   }
 
   // Routes folder holds route files only: no components or hooks next to them.
-  if (/^apps\/mobile\/src\/app\/.*\/(components|hooks|utils)\//.test(file)) {
-    errors.push(`${file}: keep components and hooks in src/features/, not in src/app/.`);
+  if (/^apps\/(?:mobile\/src\/app|web\/src\/routes)\/.*\/(components|hooks|utils)\//.test(file)) {
+    errors.push(`${file}: keep components and hooks in src/features/, not in the routes folder.`);
   }
 
   // Tests sit next to the code they test, not in __tests__ folders.

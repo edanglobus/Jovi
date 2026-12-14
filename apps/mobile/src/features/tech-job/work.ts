@@ -37,7 +37,9 @@ export const mayClose = (businesses: BusinessActions, businessId: string): boole
   businesses[businessId]?.includes("job.close") ?? false;
 
 /** The job screen's buttons: the next step, and Customer canceled. Close needs job.close. */
-export function jobButtons(status: JobStatus, closer: boolean) {
+export function jobButtons(status: JobStatus, closer: boolean, closeWaiting = false) {
+  // A close saved offline waits for this job (F15): nothing more until it is sent.
+  if (closeWaiting) return { step: null, customerCanceled: false };
   const next = nextStep(status);
   return {
     step: next?.to === "close" && !closer ? null : next,

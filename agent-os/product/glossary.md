@@ -34,3 +34,4 @@ first. Source of truth for behavior: `reference/product-spec.md`.
 | Lead source       | Where the customer came from: Google, Yelp, repeat, referral, other                                                                         | `leadSource`                                   |
 | Entitlement       | What the subscription allows (e.g. `jobs.create` needs an active plan)                                                                      | `entitlement`                                  |
 | Cents             | All money is a whole number of cents                                                                                                        | `Cents`, fields end in `Cents`                 |
+| Mint a session    | The API makes a real Supabase session for a person after its own check (ADR 0015); the app never does                                       |
