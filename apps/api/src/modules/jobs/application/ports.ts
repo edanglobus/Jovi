@@ -137,7 +137,7 @@ export interface CorrectAnswer {
 
 export type CorrectOutcome =
   | { outcome: "corrected" | "repeat"; answer: CorrectAnswer }
-  | { outcome: "not_found" | "illegal" | "reused" };
+  | { outcome: "not_found" | "illegal" | "settled" | "reused" };
 
 export interface JobCorrectRepo {
   /**

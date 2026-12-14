@@ -62,4 +62,85 @@ export const listLedgerEntries = defineRoute({
   ],
 });
 
-export const ledgerRoutes = [listBalances, listLedgerEntries] as const;
+// Spec: agent-os/specs/2026-12-14-0700-settlement
+export const settlementSchema = z.object({
+  id: z.uuid(),
+  businessId: z.uuid(),
+  techId: z.uuid(),
+  amountCents: z
+    .int()
+    .describe(
+      "Sum of the entries it settled, from the tech's side: positive, the business paid the tech",
+    ),
+  entryCount: z.int(),
+  closedAt: z.iso.datetime(),
+  closedBy: z.uuid().nullable(),
+});
+export type Settlement = z.infer<typeof settlementSchema>;
+
+export const closeSettlement = defineRoute({
+  id: "closeSettlement",
+  method: "post",
+  path: "/v1/settlements",
+  tag: "ledger",
+  summary:
+    "Close week for one tech: settles every entry not settled yet, so the balance starts again at 0 and those jobs are locked",
+  access: "settlement.manage",
+  idempotent: true,
+  body: z.object({ businessId: z.uuid(), techId: z.uuid() }),
+  response: { status: 201, schema: z.object({ settlement: settlementSchema }) },
+  errors: [
+    notFound,
+    { status: 409, code: "nothing_to_settle", when: "The tech has no entries left to settle" },
+  ],
+});
+
+export const listSettlements = defineRoute({
+  id: "listSettlements",
+  method: "get",
+  path: "/v1/settlements",
+  tag: "ledger",
+  summary:
+    "A tech's settlements in one business, newest first: your own, or any tech's if you see every balance",
+  access: "balance.view_own",
+  query: pageQuerySchema.extend({ businessId: z.uuid(), techId: z.uuid() }),
+  response: { status: 200, schema: pageOf(settlementSchema) },
+  errors: [
+    { status: 400, code: "validation_failed", when: "A field is wrong, or the cursor is broken" },
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or asks for another tech's settlements without seeing every balance",
+    },
+  ],
+});
+
+export const getSettlement = defineRoute({
+  id: "getSettlement",
+  method: "get",
+  path: "/v1/settlements/{settlementId}",
+  tag: "ledger",
+  summary: "One settlement with the entries it settled, newest first. Read-only",
+  access: "balance.view_own",
+  params: z.object({ settlementId: z.uuid() }),
+  query: z.object({ businessId: z.uuid() }),
+  response: {
+    status: 200,
+    schema: z.object({ settlement: settlementSchema, entries: z.array(ledgerEntrySchema) }),
+  },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "No such settlement in the business, or another tech's without seeing every balance",
+    },
+  ],
+});
+
+export const ledgerRoutes = [
+  listBalances,
+  listLedgerEntries,
+  closeSettlement,
+  listSettlements,
+  getSettlement,
+] as const;

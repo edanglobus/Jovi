@@ -24,6 +24,8 @@ export function mountJobCorrectRoutes(app: Hono<AppEnv>, deps: JobCorrectRouteDe
         throw notFound("not_found", "Not found");
       case "illegal_status_change":
         throw conflict("illegal_status_change", "Only a done job has an amount to correct");
+      case "job_settled":
+        throw conflict("job_settled", "This job is in a closed settlement, so its money is locked");
       case "idempotency_key_reused":
         throw conflict(
           "idempotency_key_reused",

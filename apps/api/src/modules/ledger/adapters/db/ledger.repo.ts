@@ -8,7 +8,7 @@ const balancesAnswer = z
   .array(z.object({ tech_id: z.uuid(), balance_cents: z.int() }))
   .transform((rows) => rows.map((r) => ({ techId: r.tech_id, balanceCents: r.balance_cents })));
 
-const entryRow = z
+export const entryRow = z
   .object({
     id: z.uuid(),
     tech_id: z.uuid(),

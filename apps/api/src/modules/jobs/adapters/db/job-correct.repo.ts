@@ -24,7 +24,7 @@ const viewAnswer = z.discriminatedUnion("outcome", [
         parts: v.parts.map((p) => ({ costCents: p.cost_cents as Cents, paidBy: p.paid_by })),
       },
     })),
-  z.object({ outcome: z.enum(["not_found", "illegal"]) }),
+  z.object({ outcome: z.enum(["not_found", "illegal", "settled"]) }),
 ]);
 
 const correctedAnswer = z.discriminatedUnion("outcome", [
@@ -34,7 +34,7 @@ const correctedAnswer = z.discriminatedUnion("outcome", [
     close: closeRow,
     correction_cents: z.int(),
   }),
-  z.object({ outcome: z.enum(["not_found", "illegal"]) }),
+  z.object({ outcome: z.enum(["not_found", "illegal", "settled"]) }),
 ]);
 
 /** A stored answer is already in the API's shape (keys live 24 hours). */
@@ -52,7 +52,7 @@ const moneyJson = (money: CorrectMoney) =>
 
 /** Thrown inside the transaction to roll it back (the key claim too) with an outcome. */
 class Refused extends Error {
-  constructor(readonly outcome: "not_found" | "illegal") {
+  constructor(readonly outcome: "not_found" | "illegal" | "settled") {
     super(outcome);
   }
 }

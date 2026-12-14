@@ -60,6 +60,7 @@ describe("correctJobAmount", () => {
     ["not_found", "not_found"],
     ["illegal", "illegal_status_change"],
     ["reused", "idempotency_key_reused"],
+    ["settled", "job_settled"],
   ] as const)(
     "given the repo answers %s, when corrected, then the error is %s",
     async (outcome, error) => {

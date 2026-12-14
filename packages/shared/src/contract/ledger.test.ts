@@ -1,6 +1,15 @@
 // Spec: agent-os/specs/2026-12-14-0600-ledger-balance
 import { describe, expect, it } from "vitest";
-import { apiRoutes, listBalances, listLedgerEntries, permissionKeySchema } from "../index";
+import {
+  apiRoutes,
+  closeSettlement,
+  correctJobAmount,
+  getSettlement,
+  listBalances,
+  listLedgerEntries,
+  listSettlements,
+  permissionKeySchema,
+} from "../index";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const TECH = "0193b6a0-7c00-7000-8000-0000000000a1";
@@ -33,6 +42,31 @@ describe("ledger contract", () => {
     expect(served.map((route) => [route.method, route.path, route.access])).toEqual([
       ["get", "/v1/balances", "balance.view_own"],
       ["get", "/v1/ledger-entries", "balance.view_own"],
+      ["post", "/v1/settlements", "settlement.manage"],
+      ["get", "/v1/settlements", "balance.view_own"],
+      ["get", "/v1/settlements/{settlementId}", "balance.view_own"],
     ]);
+  });
+
+  it("given a settlement close, when it is read, then it is idempotent and lists nothing_to_settle", () => {
+    expect(closeSettlement.idempotent).toBe(true);
+    expect(closeSettlement.body.parse({ businessId: BUSINESS, techId: TECH })).toEqual({
+      businessId: BUSINESS,
+      techId: TECH,
+    });
+    expect(closeSettlement.errors.map((e) => e.code)).toContain("nothing_to_settle");
+  });
+
+  it("given the settlement reads, when parsed, then the list pages by tech and one opens by id", () => {
+    expect(listSettlements.query.parse({ businessId: BUSINESS, techId: TECH })).toEqual({
+      businessId: BUSINESS,
+      techId: TECH,
+      limit: 25,
+    });
+    expect(getSettlement.params.safeParse({ settlementId: "x" }).success).toBe(false);
+  });
+
+  it("given the correction route, when its errors are read, then a settled job is 409 job_settled", () => {
+    expect(correctJobAmount.errors.map((e) => e.code)).toContain("job_settled");
   });
 });

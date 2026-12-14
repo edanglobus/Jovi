@@ -13,6 +13,7 @@ const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const ARRIVED_JOB = "0193b6a0-7c00-7000-8000-0000000000c2";
+const SETTLED_JOB = "0193b6a0-7c00-7000-8000-0000000000c3";
 const KEY = "0193b6a0-7c00-7000-8000-0000000000f9";
 
 const callers: Record<string, Caller> = {
@@ -96,6 +97,7 @@ function setup() {
     if (text.includes("save_idempotency_answer")) keys.save(params);
     if (text.includes("correct_view")) {
       if (params[1] === ARRIVED_JOB) return [{ answer: { outcome: "illegal" } }];
+      if (params[1] === SETTLED_JOB) return [{ answer: { outcome: "settled" } }];
       return [{ answer: { outcome: "ready", tech_percent: 30, paid_to: "business", parts: [] } }];
     }
     if (text.includes("correct_amount")) {
@@ -177,6 +179,15 @@ describe("POST /v1/jobs/{jobId}/correct-amount", () => {
 
     expect(response.status).toBe(409);
     expect((await errorOf(response)).code).toBe("illegal_status_change");
+  });
+
+  it("given a settled job, when the owner corrects its amount, then the answer is 409 job_settled", async () => {
+    const { post, corrections } = setup();
+    const response = await post(SETTLED_JOB, body());
+
+    expect(response.status).toBe(409);
+    expect((await errorOf(response)).code).toBe("job_settled");
+    expect(corrections()).toBe(0);
   });
 
   it.each([10.5, -1, 10_000_001])(
