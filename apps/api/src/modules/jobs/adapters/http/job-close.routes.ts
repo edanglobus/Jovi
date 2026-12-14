@@ -27,6 +27,11 @@ export function mountJobCloseRoutes(app: Hono<AppEnv>, deps: JobCloseRouteDeps) 
           "illegal_status_change",
           "This job can't be closed that way from where it is now",
         );
+      case "parts_above_amount_not_confirmed":
+        throw conflict(
+          "parts_above_amount_not_confirmed",
+          "The parts cost more than the job. Ask the person to confirm, then send again",
+        );
       case "idempotency_key_reused":
         throw conflict(
           "idempotency_key_reused",

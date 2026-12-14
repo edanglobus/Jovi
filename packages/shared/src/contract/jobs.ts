@@ -223,6 +223,10 @@ export const closeJob = defineRoute({
         .enum(moneyParties)
         .optional()
         .describe("Who received the money; default: the business for card, else the tech"),
+      confirmPartsAboveAmount: z
+        .boolean()
+        .default(false)
+        .describe("The person confirmed parts that cost more than the amount (B32)"),
     }),
     z.object({
       businessId: z.uuid(),
@@ -241,6 +245,11 @@ export const closeJob = defineRoute({
       status: 409,
       code: "illegal_status_change",
       when: "Done needs an arrived job; customer canceled needs an accepted, on the way or arrived job",
+    },
+    {
+      status: 409,
+      code: "parts_above_amount_not_confirmed",
+      when: "The parts cost more than the amount and confirmPartsAboveAmount is not true",
     },
   ],
 });

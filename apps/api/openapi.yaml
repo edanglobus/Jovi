@@ -1320,6 +1320,10 @@ paths:
                       enum:
                         - tech
                         - business
+                    confirmPartsAboveAmount:
+                      default: false
+                      description: The person confirmed parts that cost more than the amount (B32)
+                      type: boolean
                   required:
                     - businessId
                     - result
@@ -1607,6 +1611,10 @@ paths:
 
             illegal_status_change: Done needs an arrived job; customer canceled needs an accepted,
             on the way or arrived job
+
+
+            parts_above_amount_not_confirmed: The parts cost more than the amount and
+            confirmPartsAboveAmount is not true
           content:
             application/json:
               schema:

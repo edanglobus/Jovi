@@ -257,4 +257,27 @@ describe("POST /v1/jobs/{jobId}/close", () => {
     expect(dans.status).toBe(404);
     expect(db.calls.filter((call) => call.text.includes("close_job"))).toHaveLength(0);
   });
+
+  it("Given parts that cost more than the amount and no confirm, when the job is closed done, then it is refused with 409 `parts_above_amount_not_confirmed` and nothing is written", async () => {
+    const { post, closes } = setup();
+    const response = await post(JOB, done({ amountCents: 3000 }));
+    expect(response.status).toBe(409);
+    expect((await errorOf(response)).code).toBe("parts_above_amount_not_confirmed");
+    expect(closes()).toBe(0);
+  });
+
+  it("Given a refused close for missing confirm, when the same Idempotency-Key is sent again with the confirm, then the job closes once", async () => {
+    const { post, closes } = setup();
+    const refused = await post(JOB, done({ amountCents: 3000 }));
+    const confirmed = await post(JOB, done({ amountCents: 3000, confirmPartsAboveAmount: true }));
+    const again = await post(JOB, done({ amountCents: 3000, confirmPartsAboveAmount: true }));
+
+    expect(refused.status).toBe(409);
+    expect(confirmed.status).toBe(200);
+    expect(await confirmed.json()).toMatchObject({
+      close: { money: { techShareCents: 3650, businessShareCents: -650 } },
+    });
+    expect(again.status).toBe(200);
+    expect(closes()).toBe(1);
+  });
 });
