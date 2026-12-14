@@ -1,20 +1,16 @@
 -- B24: the job list with search and filters (F10).
 -- Spec: agent-os/specs/2026-12-14-2130-search-filters
 
-create extension if not exists pg_trgm with schema extensions;
+-- `term` as an ILIKE "contains" pattern with \, % and _ matched as text (the default escape \).
+-- One place for the escaping both search functions need.
+create function platform.like_contains(term text) returns text
+language sql immutable set search_path = '' as $$
+  select '%' || replace(replace(replace(like_contains.term, '\', '\\'), '%', '\%'), '_', '\_') || '%'
+$$;
 
--- Text search on the job's own address and notes.
-create index jobs_address_trgm on jobs.jobs using gin (address extensions.gin_trgm_ops)
-  where deleted_at is null;
-create index jobs_notes_trgm on jobs.jobs using gin (notes extensions.gin_trgm_ops)
-  where deleted_at is null and notes is not null;
--- A tech's own list, and a customer's history (B25), newest first.
-create index jobs_business_tech_start
-  on jobs.jobs (business_id, tech_id, jobs.job_start(scheduled_at, created_at) desc)
-  where deleted_at is null;
-create index jobs_customer_start
-  on jobs.jobs (customer_id, jobs.job_start(scheduled_at, created_at) desc)
-  where deleted_at is null;
+revoke execute on function platform.like_contains(text) from public, anon, authenticated, service_role;
+
+-- Indexes for this search: 20261214213100_job_search_indexes.sql (own file, see migrations.md).
 
 -- Customers door for the job search: live customers of one business whose name holds `term`
 -- (any case, % and _ as text), or whose phone holds `digits` (null: no phone match). Reads
@@ -25,7 +21,7 @@ language sql stable set search_path = '' as $$
   select c.id from customers.customers c
    where c.business_id = search_ids.business and c.deleted_at is null
      and ((search_ids.term is not null
-           and c.name ilike '%' || replace(replace(replace(search_ids.term, '\', '\\'), '%', '\%'), '_', '\_') || '%')
+           and c.name ilike platform.like_contains(search_ids.term))
        or (search_ids.digits is not null and c.phone like '%' || search_ids.digits || '%'))
 $$;
 
@@ -34,11 +30,11 @@ revoke execute on function customers.search_ids(uuid, text, text)
 
 -- The job list (F10), run as the caller. Businesses: the caller's live ones, or only
 -- `business` (42501 when the caller is not live in it). Per business, job.view_all sees every
--- live job, anyone else only jobs they hold. Customer name and address show with
--- customer.view, or on the caller's own job until 24 h (TECH_CONTACT_HOURS) after close; the
--- search text matches only through what the caller sees. Amount and payment filters match done
--- jobs only. Answers {items: up to page_size jobs after (after_start, after_id), newest start
--- first; totals: one per business with a match, over every page}.
+-- live job, job.update_status only jobs the caller holds, anyone else none. Customer name and
+-- address show with customer.view, or on the caller's own job until 24 h (TECH_CONTACT_HOURS)
+-- after close; the search text matches only through what the caller sees. Amount and payment
+-- filters match done jobs only. Answers {items: up to page_size jobs after (after_start,
+-- after_id), newest start first; totals: one per business with a match, over every page}.
 create function jobs.search_jobs(
   business uuid, term text, statuses text[], tech_ids uuid[], job_type_ids uuid[], customer uuid,
   methods text[], min_cents integer, max_cents integer, from_at timestamptz, to_at timestamptz,
@@ -50,6 +46,9 @@ declare
   targets uuid[];
   see_all uuid[] := platform.my_business_ids_with('job.view_all');
   see_customers uuid[] := platform.my_business_ids_with('customer.view');
+  -- Own jobs need the live action for working them, as jobs.work_view does (a held job alone
+  -- is not a right: the role may have lost it since).
+  see_own uuid[] := platform.my_business_ids_with('job.update_status');
   pattern text;
   digits text;
   answer jsonb;
@@ -62,8 +61,9 @@ begin
     raise exception 'not a member of this business' using errcode = 'insufficient_privilege';
   end if;
   if search_jobs.term is not null then
-    pattern := '%' || replace(replace(replace(search_jobs.term, '\', '\\'), '%', '\%'), '_', '\_') || '%';
+    pattern := platform.like_contains(search_jobs.term);
     digits := nullif(regexp_replace(search_jobs.term, '[^0-9]', '', 'g'), '');
+    -- Keep in sync with PHONE_SEARCH_MIN_DIGITS (@jovi/shared; job-search.repo.test.ts checks).
     if length(digits) < 4 then
       digits := null;
     end if;
@@ -77,11 +77,12 @@ begin
   seen as (
     select j.*, jobs.job_start(j.scheduled_at, j.created_at) as start,
            (j.business_id = any (see_customers)
+            -- Keep in sync with TECH_CONTACT_HOURS (@jovi/shared; job-search.repo.test.ts checks).
             or (j.tech_id = me and (j.closed_at is null or j.closed_at > now() - interval '24 hours')))
              as contact
       from jobs.jobs j
      where j.business_id = any (targets) and j.deleted_at is null
-       and (j.business_id = any (see_all) or j.tech_id = me)
+       and (j.business_id = any (see_all) or (j.tech_id = me and j.business_id = any (see_own)))
        and (search_jobs.statuses is null or j.status = any (search_jobs.statuses))
        and (search_jobs.tech_ids is null or j.tech_id = any (search_jobs.tech_ids))
        and (search_jobs.job_type_ids is null or j.job_type_id = any (search_jobs.job_type_ids))

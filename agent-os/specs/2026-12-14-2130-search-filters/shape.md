@@ -14,9 +14,9 @@ the list rather than a second one.
 
 ## Route
 
-| Method | Path              | Access                          | Errors                                   |
-| ------ | ----------------- | ------------------------------- | ---------------------------------------- |
-| POST   | `/v1/jobs/search` | `signed_in` + `noBusinessCheck` | 400 `validation_failed`, 404 `not_found` |
+| Method | Path              | Access                          | Errors                                                                                                    |
+| ------ | ----------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| POST   | `/v1/jobs/search` | `signed_in` + `noBusinessCheck` | 400 `validation_failed`, 403 `permission_denied` (turned off after the token was issued), 404 `not_found` |
 
 Contract: `searchJobs` in `packages/shared/src/contract/jobs.ts` (with `jobListItemSchema`,
 `MAX_SEARCH_IDS`, `PHONE_SEARCH_MIN_DIGITS`, `TECH_CONTACT_HOURS`). It joins `jobRoutes` (and
@@ -41,8 +41,12 @@ Contract: `searchJobs` in `packages/shared/src/contract/jobs.ts` (with `jobListI
 - Businesses read = the caller's live active memberships (`platform.my_business_ids()`), or only
   `businessId` when given (`assertMember` in the API: 404 when not a member, and the database
   checks again). A disabled membership drops that business at once
-- Per business: `job.view_all` (checked live with `platform.can`) sees every live job; anyone
-  else sees only jobs they hold (`tech_id` = caller). Offers they have not taken are not theirs
+- Per business: `job.view_all` (checked live) sees every live job; `job.update_status` (checked
+  live, `platform.my_business_ids_with`) sees only jobs they hold (`tech_id` = caller); anyone
+  else sees none. Offers they have not taken are not theirs. `job.update_status` is the action
+  the role model gives whoever works jobs (technician role: `job.accept`, `job.update_status`,
+  `job.close`) and the one `jobs.work_view` checks for a tech reading their own job, so a role
+  that loses it stops seeing held jobs at once (security review)
 - `customerName` and `address` are filled when the caller has `customer.view` in that business,
   or the job is their own and not closed, or closed less than `TECH_CONTACT_HOURS` (24) ago.
   Else null. The 24 h is a constant now; "owner can change" (8.6) is a later setting
@@ -67,16 +71,28 @@ Contract: `searchJobs` in `packages/shared/src/contract/jobs.ts` (with `jobListI
 
 ## Database (`jobs.jobs` indexes only)
 
-New migration:
+Indexes in their own migration (`20261214213100_job_search_indexes.sql`), plain
+`create index if not exists`, not `concurrently`: `supabase db push` runs each file as one
+implicit transaction (`standards/database/migrations.md`). Fine at pilot size.
 
 - `create extension if not exists pg_trgm with schema extensions`
-- `jobs_address_trgm` GIN (`address extensions.gin_trgm_ops`) where `deleted_at is null`
-- `jobs_notes_trgm` GIN (`notes extensions.gin_trgm_ops`) where `deleted_at is null and notes is not null`
+- `jobs_address_trgm`, `jobs_notes_trgm` GIN (`gin_trgm_ops`) where `deleted_at is null`
 - `jobs_business_tech_start` (`business_id, tech_id, jobs.job_start(scheduled_at, created_at) desc`)
   where `deleted_at is null`: a tech's own list
 - `jobs_customer_start` (`customer_id, jobs.job_start(...) desc`) where `deleted_at is null`:
   customer history (B25)
 - The owner's unfiltered list uses the existing `jobs_business_start`
+- **Trigram indexes are not used by today's plan**: the search starts from the business's jobs
+  (and the caller's rights) and filters text on them, which is fast at pilot size (10k jobs
+  under 1 s). Past ~100k jobs in a business, start the text search from trigram matches on
+  address and notes instead (db review advice)
+
+Search migration (`20261214213000_job_search.sql`):
+
+- `platform.like_contains(term)`: the one ILIKE "contains" pattern with `\`, `%`, `_` escaped,
+  used by both search functions
+- `TECH_CONTACT_HOURS` and `PHONE_SEARCH_MIN_DIGITS` are repeated in the SQL with a keep-in-sync
+  comment; `job-search.repo.test.ts` fails when they drift
 - `jobs.search_jobs(...) returns jsonb`: security definer, granted to `jovi_api` only, runs as
   the caller (`asCaller`), reads businesses and actions live, answers `{ items, totals }` for
   `limit + 1` rows after the cursor. Names through `identity.member_name`, job type name and

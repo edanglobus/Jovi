@@ -3322,6 +3322,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "403":
+          description:
+            "permission_denied: The caller was turned off in the businessId business after the
+            token was issued"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "404":
           description: "not_found: The caller is not in the businessId business"
           content:

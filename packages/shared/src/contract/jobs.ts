@@ -588,6 +588,11 @@ export const searchJobs = defineRoute({
       code: "validation_failed",
       when: "A field is wrong, minAmountCents is above maxAmountCents, from is not before to, or the cursor is broken",
     },
+    {
+      status: 403,
+      code: "permission_denied",
+      when: "The caller was turned off in the businessId business after the token was issued",
+    },
     { status: 404, code: "not_found", when: "The caller is not in the businessId business" },
   ],
 });

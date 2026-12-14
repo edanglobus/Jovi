@@ -48,7 +48,9 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
   `platform.my_business_ids()` live
 - A list across the caller's businesses (ADR 0010: notifications, job search) uses `"signed_in"`
   plus `noBusinessCheck`, `assertMember` on an optional `businessId` filter, and a definer
-  function that scopes each business by the caller's live actions
+  function that scopes each business by the caller's live actions. List its 403
+  `permission_denied` (turned off after the token was issued) in `errors`: `errorsOf` adds 403
+  only for permission routes
 - A row the caller may not see is 404, not 403 (don't reveal it exists)
 
 ## Input, output, errors
