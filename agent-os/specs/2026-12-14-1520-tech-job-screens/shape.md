@@ -10,9 +10,9 @@ way) and their state pictures in `technician-state-coverage-offline-and-stress-c
 
 ## Routes
 
-| Method | Path                     | Access                                 | Errors                                   |
-| ------ | ------------------------ | -------------------------------------- | ---------------------------------------- |
-| GET    | `/v1/jobs/{jobId}/work`  | `job.update_status`, own active job    | 400 `validation_failed`, 404 `not_found` |
+| Method | Path                    | Access                              | Errors                                   |
+| ------ | ----------------------- | ----------------------------------- | ---------------------------------------- |
+| GET    | `/v1/jobs/{jobId}/work` | `job.update_status`, own active job | 400 `validation_failed`, 404 `not_found` |
 
 - Query: `businessId`. Answer 200: `{ job: Job, jobType: { name, icon }, customer: JobContact }`.
   Read through `jobs.work_view(business, job)`, a definer function granted to `jovi_api`. It
