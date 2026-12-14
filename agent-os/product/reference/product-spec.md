@@ -419,8 +419,8 @@ Modular monolith: one server, closed modules; any module can become a service la
   second business joins (roadmap V1). Techs join only by owner invite tied to their phone,
   expires in 7 days.
   1-hour JWT, rotating refresh token, tokens in expo-secure-store. Optional biometric lock, on by
-  default for owners. Devices screen with remote sign-out; disabling a tech revokes all sessions
-  at once but keeps history. V1: second factor for owners (authenticator or passkey).
+  default for owners. Devices screen with remote sign-out; disabling a tech closes that business
+  at once but keeps history (Edan, issue 52: sessions end only if no other active business). V1: second factor for owners (authenticator or passkey).
 - **Authorization**: code checks actions, never roles: `can(user, 'job.close', job)`. Roles are
   sets of permissions per business. Three layers: app hides (convenience only), API declares the
   permission per endpoint and denies by default, DB RLS is the last net. CASL shared in
