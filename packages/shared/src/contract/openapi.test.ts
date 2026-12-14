@@ -64,6 +64,7 @@ describe("OpenAPI document", () => {
       expect.objectContaining({ name: "Idempotency-Key", in: "header", required: true }),
     );
     expect(close.responses["400"].description).toContain("idempotency_key_required");
+    expect(close.responses["409"].description).toContain("idempotency_key_reused");
   });
 
   it("Given a route with its own error codes, when the document is built, then they are listed under their status", () => {

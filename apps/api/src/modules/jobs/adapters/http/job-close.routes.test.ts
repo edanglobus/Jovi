@@ -1,0 +1,259 @@
+import type { ApiError } from "@jovi/shared";
+import { describe, expect, it } from "vitest";
+import { createApp } from "../../../../app";
+import { createFakeDb } from "../../../../platform/db";
+import type { Caller } from "../../../../platform/http";
+import { createLogger } from "../../../../platform/logger";
+import { createFakeErrorReporter } from "../../../../platform/monitoring";
+
+const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
+const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
+const ON_THE_WAY_JOB = "0193b6a0-7c00-7000-8000-0000000000c2";
+const DANS_JOB = "0193b6a0-7c00-7000-8000-0000000000c3";
+const KEY = "0193b6a0-7c00-7000-8000-0000000000f9";
+
+const callers: Record<string, Caller> = {
+  ann: {
+    userId: ANN,
+    businesses: { [BUSINESS]: ["job.accept", "job.update_status", "job.close"] },
+  },
+  helper: { userId: ANN, businesses: { [BUSINESS]: ["job.accept"] } },
+};
+
+const savedJob = (status: string) => ({
+  id: JOB,
+  business_id: BUSINESS,
+  customer_id: "0193b6a0-7c00-7000-8000-0000000000f1",
+  job_type_id: "0193b6a0-7c00-7000-8000-0000000000e1",
+  status,
+  tech_id: ANN,
+  address: "1 Main St",
+  scheduled_at: null,
+  urgent: false,
+  quoted_price_cents: null,
+  lead_source: null,
+  notes: null,
+  custom_fields: {},
+  created_at: "2026-12-14T03:00:00+00:00",
+  stuck: false,
+});
+
+/** Saves money as jobs.close_job would and answers it back in snake case. */
+function closedAnswer(params: readonly unknown[]) {
+  const [, , result, money, reason] = params;
+  const m = money ? JSON.parse(String(money)) : null;
+  return {
+    outcome: "closed",
+    job: savedJob(result === "done" ? "done" : "canceled"),
+    close: {
+      result,
+      closed_at: "2026-12-14T04:00:00+00:00",
+      closed_by: ANN,
+      cancel_reason: reason ?? null,
+      money: m && {
+        ...m,
+        parts_cents: m.parts.reduce(
+          (sum: number, p: { cost_cents: number }) => sum + p.cost_cents,
+          0,
+        ),
+      },
+    },
+  };
+}
+
+/** Answers jobs.close_view: Dan's job is not Ann's; an on the way job can't be done. */
+function viewAnswer(params: readonly unknown[]) {
+  const [, job, result] = params;
+  if (job === DANS_JOB) return { outcome: "not_found" };
+  if (job === ON_THE_WAY_JOB && result === "done") return { outcome: "illegal" };
+  return { outcome: "ready", tech_id: ANN, tech_percent: 35, business_percent: 40 };
+}
+
+/** Keys like platform.idempotency_keys: a claim, then its saved answer. */
+function fakeKeys() {
+  const keys = new Map<string, { hash: string; answer?: unknown }>();
+  let pending: { key: string; hash: string } | undefined;
+  return {
+    claim(params: readonly unknown[]) {
+      const [, key, hash] = params.map(String);
+      const saved = keys.get(String(key));
+      if (!saved) {
+        pending = { key: String(key), hash: String(hash) };
+        return { outcome: "new" };
+      }
+      if (saved.hash !== hash) return { outcome: "reused" };
+      return { outcome: "repeat", answer: saved.answer };
+    },
+    save(params: readonly unknown[]) {
+      if (pending) keys.set(pending.key, { ...pending, answer: JSON.parse(String(params[2])) });
+    },
+  };
+}
+
+function setup() {
+  const keys = fakeKeys();
+  let closes = 0;
+  const db = createFakeDb((text, params) => {
+    if (text.includes("claim_idempotency_key")) return [{ claim: keys.claim(params) }];
+    if (text.includes("save_idempotency_answer")) keys.save(params);
+    if (text.includes("close_view")) return [{ answer: viewAnswer(params) }];
+    if (text.includes("close_job")) {
+      closes += 1;
+      return [{ answer: closedAnswer(params) }];
+    }
+    return [{}];
+  });
+  const app = createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken: async (token) => {
+      const found = callers[token];
+      if (!found) throw new Error("unknown test token");
+      return found;
+    },
+    db,
+  });
+  const post = (job: string, body: unknown, { token = "ann", key = KEY as string | null } = {}) =>
+    app.request(`/v1/jobs/${job}/close`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${token}`,
+        ...(key ? { "idempotency-key": key } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+  return { post, db, closes: () => closes };
+}
+
+const errorOf = async (response: Response) => ((await response.json()) as ApiError).error;
+const done = (change: Record<string, unknown> = {}) => ({
+  businessId: BUSINESS,
+  result: "done",
+  amountCents: 20000,
+  parts: [{ name: "Cylinder", quantity: 1, costCents: 4000, paidBy: "tech" }],
+  paymentMethod: "cash",
+  ...change,
+});
+
+describe("POST /v1/jobs/{jobId}/close", () => {
+  it("given a tech with an arrived job, when they post a done close, then they get 200 with the job done and the money split", async () => {
+    const { post } = setup();
+    const response = await post(JOB, done());
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      job: { id: JOB, status: "done" },
+      close: {
+        result: "done",
+        closedBy: ANN,
+        money: {
+          amountCents: 20000,
+          partsCents: 4000,
+          paidTo: "tech",
+          techPercent: 35,
+          techShareCents: 9600,
+          businessShareCents: 10400,
+          balanceChangeCents: -10400,
+        },
+      },
+    });
+  });
+
+  it("given no paidTo, when the method is card, then the business received the money; when cash, the tech did", async () => {
+    const { post } = setup();
+    const card = await post(JOB, done({ paymentMethod: "card" }));
+    const cash = await post(JOB, done(), { key: "0193b6a0-7c00-7000-8000-0000000000f8" });
+
+    expect(await card.json()).toMatchObject({
+      close: { money: { paidTo: "business", balanceChangeCents: 9600 } },
+    });
+    expect(await cash.json()).toMatchObject({ close: { money: { paidTo: "tech" } } });
+  });
+
+  it("given a customer canceled close with a reason, when posted, then they get 200 with the job canceled and money null; without a reason it is 400", async () => {
+    const { post } = setup();
+    const canceled = {
+      businessId: BUSINESS,
+      result: "customer_canceled",
+      cancelReason: "No one home",
+    };
+    const response = await post(JOB, canceled);
+    const noReason = await post(
+      JOB,
+      { businessId: BUSINESS, result: "customer_canceled" },
+      {
+        key: "0193b6a0-7c00-7000-8000-0000000000f8",
+      },
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      job: { status: "canceled" },
+      close: { result: "customer_canceled", cancelReason: "No one home", money: null },
+    });
+    expect(noReason.status).toBe(400);
+  });
+
+  it.each([
+    ["amountCents", { amountCents: 10.5 }],
+    ["amountCents", { amountCents: -1 }],
+    ["amountCents", { amountCents: 10_000_001 }],
+    [
+      "parts.0.quantity",
+      { parts: [{ name: "Cylinder", quantity: 0, costCents: 1, paidBy: "tech" }] },
+    ],
+    ["paymentMethod", { paymentMethod: "bitcoin" }],
+  ])("given a bad %s, when posted, then the answer is 400 at that field", async (path, change) => {
+    const { post, closes } = setup();
+    const response = await post(JOB, done(change));
+
+    expect(response.status).toBe(400);
+    expect((await errorOf(response)).details?.map((d) => d.path)).toContain(path);
+    expect(closes()).toBe(0);
+  });
+
+  it("given no Idempotency-Key or one that is not a UUID, when posted, then the answer is 400 idempotency_key_required", async () => {
+    const { post } = setup();
+    const missing = await post(JOB, done(), { key: null });
+    const bad = await post(JOB, done(), { key: "abc" });
+
+    expect([missing.status, bad.status]).toEqual([400, 400]);
+    expect((await errorOf(missing)).code).toBe("idempotency_key_required");
+  });
+
+  it("given the same key and body again, when posted, then the first answer comes back and the job closes once; another body is 409 idempotency_key_reused", async () => {
+    const { post, closes } = setup();
+    const first = await post(JOB, done());
+    const again = await post(JOB, done());
+    const other = await post(JOB, done({ amountCents: 30000 }));
+
+    expect(again.status).toBe(200);
+    expect(await again.json()).toEqual(await first.json());
+    expect(closes()).toBe(1);
+    expect(other.status).toBe(409);
+    expect((await errorOf(other)).code).toBe("idempotency_key_reused");
+  });
+
+  it("given a job that can't close from its status, when posted, then the answer is 409 illegal_status_change", async () => {
+    const { post } = setup();
+    const response = await post(ON_THE_WAY_JOB, done());
+
+    expect(response.status).toBe(409);
+    expect((await errorOf(response)).code).toBe("illegal_status_change");
+  });
+
+  it("given a caller without job.close, when they post, then the answer is 403; a business they are not in or another tech's job is 404", async () => {
+    const { post, db } = setup();
+    const helper = await post(JOB, done(), { token: "helper" });
+    const outside = await post(JOB, done({ businessId: OTHER_BUSINESS }));
+    const dans = await post(DANS_JOB, done());
+
+    expect(helper.status).toBe(403);
+    expect(outside.status).toBe(404);
+    expect(dans.status).toBe(404);
+    expect(db.calls.filter((call) => call.text.includes("close_job"))).toHaveLength(0);
+  });
+});

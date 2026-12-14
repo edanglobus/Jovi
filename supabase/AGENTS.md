@@ -46,6 +46,12 @@
 - Job statuses (B14): a trigger on `jobs.jobs` allows only the legal order (`jobs.is_legal_move`,
   23514 otherwise) and writes a `jobs.job_events` row per change (append-only). Test fixtures
   that need a done job walk it there (accepted, on_the_way, arrived, done), never jump
+- Close (B16): `jobs.close_view` locks the job and gives the percents, the API splits, then
+  `jobs.close_job` saves money, part lines (`jobs.job_parts`) and the tech's move through the
+  ledger door `ledger.record_job_close`. `ledger.entries` is append-only (trigger + grants), one
+  `job` move per job. Money routes claim their key with `platform.claim_idempotency_key` in the
+  same transaction. Ids in fixtures like `...0040a1` fail the API's zod `z.uuid()`: smoke the
+  repo against a local DB with real v4 ids
 - Real databases get migrations only through CI
 - Use the `db-migration` skill. Standards: `@agent-os/standards/database/`
 - The Supabase MCP in `.mcp.json` is read-only. Once the dev project exists, add

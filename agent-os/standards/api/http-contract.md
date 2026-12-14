@@ -71,9 +71,11 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
 
 - Routes that move money or must not run twice set `idempotent: true`. The caller sends a new
   `Idempotency-Key` UUID per action and the same one on retry; missing or not a UUID is 400
-  `idempotency_key_required`. The first money route (B16) adds the key store: a repeat returns
-  the first answer, same key with another body is 409 `idempotency_key_reused`. Keys are scoped by
-  business and user. Until then `contractProblems()` refuses any `idempotent` route
+  `idempotency_key_required`. Keys are scoped by business and user (`platform.idempotency_keys`)
+- The repo runs the action inside `onceOnly` (`platform/idempotency.ts`) in the same `asCaller`
+  transaction: a repeat returns the first answer without running again, the same key with another
+  request (`requestHash` of route, params and body) is 409 `idempotency_key_reused`. To refuse,
+  throw inside the work: the rollback drops the key too, so the caller can fix and retry (B16)
 
 ## Versions
 

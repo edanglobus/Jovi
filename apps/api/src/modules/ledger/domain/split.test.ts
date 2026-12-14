@@ -1,6 +1,14 @@
 import type { Cents } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { balanceChange, type JobSplit, pickSplitPercent, type SplitInput, splitJob } from "./split";
+import {
+  balanceChange,
+  type JobSplit,
+  type Party,
+  pickSplitPercent,
+  type SplitInput,
+  splitJob,
+  splitPartLines,
+} from "./split";
 
 const c = (value: number) => value as Cents;
 
@@ -210,5 +218,69 @@ describe("balanceChange", () => {
     const change = balanceChange(splitOk(lossExample), "business");
 
     expect(change).toBe(4650);
+  });
+});
+
+describe("splitPartLines", () => {
+  const lines = (...parts: [number, Party][]) =>
+    parts.map(([costCents, paidBy]) => ({ costCents: c(costCents), paidBy }));
+
+  it("given part lines paid by the tech and by the business, when the job is split, then each payer gets their parts back and the rest is split by the percent", () => {
+    const result = splitPartLines({
+      amount: c(20000),
+      parts: lines([3000, "tech"], [1000, "business"]),
+      techPercent: 35,
+    });
+
+    // Rest $160 at 35% = $56 to the tech, plus the tech's $30 parts.
+    expect(result).toEqual({ ok: true, value: { techShare: 8600, businessShare: 11400 } });
+  });
+
+  it.each([
+    ["tech", 20000, 4000],
+    ["business", 20000, 4000],
+    ["tech", 4000, 5000],
+    ["business", 4001, 5000],
+  ] as const)(
+    "given every part paid by the %s (amount %i, parts %i), when the job is split, then the shares match splitJob",
+    (payer, amount, parts) => {
+      const single = splitOk({
+        amount: c(amount),
+        partsCents: c(parts),
+        partsPaidBy: payer,
+        techPercent: 35,
+      });
+
+      expect(
+        splitPartLines({
+          amount: c(amount),
+          parts: lines([parts - 1000, payer], [1000, payer]),
+          techPercent: 35,
+        }),
+      ).toEqual({ ok: true, value: single });
+    },
+  );
+
+  it("given no part lines, when the job is split, then the whole amount is split by the percent", () => {
+    expect(splitPartLines({ amount: c(10001), parts: [], techPercent: 35 })).toEqual({
+      ok: true,
+      value: { techShare: 3500, businessShare: 6501 },
+    });
+  });
+
+  it("given a part line that is not whole cents, when the job is split, then it is refused", () => {
+    expect(
+      splitPartLines({ amount: c(100), parts: lines([1.5, "tech"]), techPercent: 35 }),
+    ).toEqual({ ok: false, error: "amount_not_cents" });
+  });
+});
+
+describe("the F4 close example", () => {
+  it("given the $200 job, $40 parts paid by the tech, 35% and cash to the tech, when it is closed, then the shares are $96 and $104 and the tech's move is -$104; paid to the business it is +$96", () => {
+    const split = splitOk(example);
+
+    expect(split).toEqual({ techShare: 9600, businessShare: 10400 });
+    expect(balanceChange(split, "tech")).toBe(-10400);
+    expect(balanceChange(split, "business")).toBe(9600);
   });
 });

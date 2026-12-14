@@ -54,6 +54,11 @@ function errorsOf(route: RouteContract): Listed[] {
       code: "idempotency_key_required",
       when: "The Idempotency-Key header is missing or not a UUID",
     });
+    list.push({
+      status: 409,
+      code: "idempotency_key_reused",
+      when: "This Idempotency-Key was sent before with another request. Make a new key per action",
+    });
   }
   if (route.access !== "public") {
     list.push(

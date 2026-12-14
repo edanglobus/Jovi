@@ -3,9 +3,11 @@
 export {
   balanceChange,
   type JobSplit,
+  type PartCost,
   type Party,
   pickSplitPercent,
   type SplitError,
   type SplitInput,
   splitJob,
+  splitPartLines,
 } from "./domain/split";

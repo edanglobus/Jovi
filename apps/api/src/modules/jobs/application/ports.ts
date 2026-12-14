@@ -1,11 +1,16 @@
 // What the jobs use cases need from the outside. Adapters implement these.
 import type {
+  CloseResult,
   Customer,
   CustomFields,
   FieldDefinition,
   Job,
+  JobClose,
   LeadSource,
+  MoneyParty,
   MovableStatus,
+  PartLine,
+  PaymentMethod,
   PhoneE164,
   StatusPoint,
 } from "@jovi/shared";
@@ -53,4 +58,51 @@ export interface JobStatusRepo {
     status: MovableStatus,
     point: StatusPoint | null,
   ): Promise<MoveOutcome>;
+}
+
+/** What the split needs, read with the job locked: the tech and both percents (null = unset). */
+export interface CloseView {
+  techId: string;
+  techPercent: number | null;
+  businessPercent: number | null;
+}
+
+export interface CloseMoney {
+  amountCents: number;
+  parts: PartLine[];
+  paymentMethod: PaymentMethod;
+  paidTo: MoneyParty;
+  techPercent: number;
+  techShareCents: number;
+  businessShareCents: number;
+  balanceChangeCents: number;
+}
+
+export type CloseWrite =
+  | { result: "done"; money: CloseMoney }
+  | { result: "customer_canceled"; cancelReason: string };
+
+export interface CloseRequest {
+  businessId: string;
+  jobId: string;
+  result: CloseResult;
+  /** The Idempotency-Key and its request's hash. */
+  key: string;
+  requestHash: string;
+}
+
+export type CloseOutcome =
+  | { outcome: "closed" | "repeat"; answer: { job: Job; close: JobClose } }
+  | { outcome: "not_found" | "illegal" | "reused" };
+
+export interface JobCloseRepo {
+  /**
+   * In one transaction: claims the key, locks the job and reads it, asks `decide` for the money,
+   * then closes the job and writes the tech's ledger move. A refusal keeps nothing.
+   */
+  close(
+    userId: string,
+    request: CloseRequest,
+    decide: (view: CloseView) => CloseWrite,
+  ): Promise<CloseOutcome>;
 }

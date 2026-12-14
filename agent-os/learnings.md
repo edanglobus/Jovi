@@ -6,6 +6,11 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-14 [db] `on conflict (business_id, user_id, key)` inside a PL/pgSQL function with a
+  parameter named `key` fails as ambiguous. Name the unique constraint and use
+  `on conflict on constraint <name>` (B16 idempotency keys)
+- 2026-12-14 [db] `array_agg(format(...) order by 1)` orders by the constant 1, not the first
+  column: the order is random. Order by the real expressions in pgTAP lists (B16)
 - 2026-12-14 [db] pgTAP runs in one session, so it can't see a deadlock between two callers. B13
   first locked the offer row, then the job: two accepts could deadlock (40P01 = 500). Lock the
   parent row first in every function that touches it, and smoke races with two connections (B13)
