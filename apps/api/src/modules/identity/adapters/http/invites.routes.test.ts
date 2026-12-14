@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeDb } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
-import { createLogger } from "../../../../platform/logger";
+import { createLogger, type Logger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
 
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
@@ -47,26 +47,41 @@ function setup(join: "joined" | "expired" | "not_found" = "joined", member = fal
     return [{ answer: { outcome: join } }];
   });
   const verifyToken = async (token: string): Promise<Caller> => {
-    const caller = callers[token];
+    // "u<n>" is one more person with no business yet (for the rate limit tests).
+    const caller =
+      callers[token] ?? (token.startsWith("u") ? { userId: token, businesses: {} } : undefined);
     if (!caller) throw new Error("unknown test token");
     return caller;
   };
+  const warns: { message: string; fields: Record<string, unknown> | undefined }[] = [];
+  const quiet = createLogger("fatal");
+  const logger: Logger = {
+    ...quiet,
+    warn: (message, fields) => warns.push({ message, fields }),
+    child: () => logger,
+  };
   const app = createApp({
-    logger: createLogger("fatal"),
+    logger,
     errorReporter: createFakeErrorReporter(),
     verifyToken,
     db,
   });
-  const post = (path: string, payload: unknown, token: string | null) =>
+  const post = (
+    path: string,
+    payload: unknown,
+    token: string | null,
+    extra: Record<string, string> = {},
+  ) =>
     app.request(path, {
       method: "POST",
       headers: {
+        ...extra,
         "content-type": "application/json",
         ...(token ? { authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify(payload),
     });
-  return { post, db };
+  return { post, db, warns };
 }
 
 const invite = { businessId: BUSINESS, phone: "(555) 123-4567", name: "Tia" };
@@ -163,5 +178,66 @@ describe("POST /v1/invites/join", () => {
     expect((await post("/v1/invites", invite, null)).status).toBe(401);
     expect((await post("/v1/invites/join", { token: TOKEN }, null)).status).toBe(401);
     expect(db.calls).toEqual([]);
+  });
+});
+
+describe("POST /v1/invites/join rate limit", () => {
+  const join = (post: ReturnType<typeof setup>["post"], token: string, ip = "1.1.1.1") =>
+    post("/v1/invites/join", { token: TOKEN }, token, { "x-forwarded-for": ip });
+
+  it("given a signed-in person, when they join 10 times in the window, then the 11th answers 429 rate_limited and the database is not called", async () => {
+    const { post, db } = setup();
+    for (let n = 0; n < 10; n++) expect((await join(post, "u1")).status).toBe(200);
+    const callsBefore = db.calls.length;
+
+    const refused = await join(post, "u1");
+
+    expect(refused.status).toBe(429);
+    expect((await errorOf(refused)).code).toBe("rate_limited");
+    expect(db.calls).toHaveLength(callsBefore);
+  });
+
+  it("given one person refused, when another person joins from the same address, then it works", async () => {
+    const { post } = setup();
+    for (let n = 0; n < 11; n++) await join(post, "u1");
+
+    expect((await join(post, "u2")).status).toBe(200);
+  });
+
+  it("given 30 calls from one address by different people, when another person joins from it, then 429; from another address it works", async () => {
+    const { post } = setup();
+    for (let n = 0; n < 30; n++) expect((await join(post, `u${100 + n}`)).status).toBe(200);
+
+    expect((await join(post, "u200")).status).toBe(429);
+    expect((await join(post, "u200", "2.2.2.2")).status).toBe(200);
+  });
+
+  it("given a refused address, when a person joins, then their own tries are not spent", async () => {
+    const { post } = setup();
+    for (let n = 0; n < 30; n++) await join(post, `u${100 + n}`);
+    for (let n = 0; n < 5; n++) expect((await join(post, "u300")).status).toBe(429);
+
+    // u300 asked 5 times from the blocked address; from a free address they still have 10 tries.
+    for (let n = 0; n < 10; n++) expect((await join(post, "u300", "3.3.3.3")).status).toBe(200);
+  });
+
+  it("given a caller who sends their own X-Forwarded-For entries, when the last entry is the same, then they share one limit", async () => {
+    const { post } = setup();
+    for (let n = 0; n < 30; n++) {
+      await join(post, `u${400 + n}`, `${n}.${n}.${n}.${n}, 9.9.9.9`);
+    }
+
+    expect((await join(post, "u500", "7.7.7.7, 9.9.9.9")).status).toBe(429);
+  });
+
+  it("given a refused call, when it is logged, then the log has the limit name and no IP, token or phone", async () => {
+    const { post, warns } = setup();
+    for (let n = 0; n < 11; n++) await join(post, "u1", "5.5.5.5");
+
+    const line = JSON.stringify(warns);
+    // The access log and error handler warn too; ours is the one that names the limit.
+    expect(warns.filter((w) => w.message.startsWith("join refused"))).toHaveLength(1);
+    expect(line).toContain("join_per_user");
+    expect(line).not.toMatch(/5\.5\.5\.5|u1"|ttttt/);
   });
 });

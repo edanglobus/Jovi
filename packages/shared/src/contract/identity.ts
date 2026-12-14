@@ -121,6 +121,11 @@ export const joinInvite = defineRoute({
       code: "invite_expired",
       when: "The invite is older than 7 days or replaced",
     },
+    {
+      status: 429,
+      code: "rate_limited",
+      when: "The person or their address joined too often in 15 minutes",
+    },
   ],
 });
 
