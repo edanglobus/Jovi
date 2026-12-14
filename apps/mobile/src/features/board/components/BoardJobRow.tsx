@@ -7,8 +7,6 @@ import { elapsedText } from "../board";
 
 export type RowKind = "needsYou" | "inProgress" | "later" | "closed";
 
-const since = (job: BoardJob, now: Date): string => elapsedText(job.since, now);
-
 function detail(job: BoardJob, kind: RowKind, timeZone: string): string {
   switch (kind) {
     case "needsYou":
@@ -27,7 +25,7 @@ function detail(job: BoardJob, kind: RowKind, timeZone: string): string {
     case "closed":
       return job.status === "done" && job.amountCents !== null
         ? t("board.doneFor", { amount: formatMoney(job.amountCents as Cents) })
-        : t("board.status.canceled");
+        : t("board.canceled");
   }
 }
 
@@ -46,7 +44,9 @@ export function BoardJobRow({
     return (
       <View style={styles.card}>
         <View style={styles.pill}>
-          <Text style={styles.pillText}>{t("board.noTechYet", { time: since(job, now) })}</Text>
+          <Text style={styles.pillText}>
+            {t("board.noTechYet", { time: elapsedText(job.since, now) })}
+          </Text>
         </View>
         <Text style={styles.title}>{job.jobType.name}</Text>
         <Text style={styles.muted}>{detail(job, kind, timeZone)}</Text>
@@ -59,7 +59,9 @@ export function BoardJobRow({
         <Text style={styles.rowTitle}>{job.jobType.name}</Text>
         <Text style={styles.muted}>{detail(job, kind, timeZone)}</Text>
       </View>
-      {kind === "inProgress" ? <Text style={styles.time}>{since(job, now)}</Text> : null}
+      {kind === "inProgress" ? (
+        <Text style={styles.time}>{elapsedText(job.since, now)}</Text>
+      ) : null}
     </View>
   );
 }
