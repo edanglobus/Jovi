@@ -19,8 +19,10 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
 - One field takes email or username. Has "@" means email, else username. The API looks either
   up and logs in to the same Supabase Auth user, so there is one user with phone, optional email
   and optional password
-- Email, username and password hash live only in `identity`, never in `auth.users`. The
-  Supabase email provider stays off, so no email OTP, magic link or recovery exists for them. A
+- The real email, username and password hash live only in `identity`, never in `auth.users`
+  (which holds only a placeholder email, see below, and GoTrue's own random hash that no one
+  knows). The Supabase email and phone providers stay off, so clients get no OTP, magic link,
+  recovery or password sign-in from Supabase. A
   trigger on `auth.users` refuses any write of a password hash, so a client with a session
   cannot set one through Supabase either
 - Username: 3 to 30 characters, letters, digits, "." and "_", saved lowercase so `Sam` and
@@ -44,12 +46,15 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   password sign-in directly, and Supabase cannot turn that grant off for clients only while the
   API still uses it. Supabase's password verification hook would fix that, but only on the
   Teams plan. Edan chose (2026-12-13, ADR 0013): Supabase holds no password. The API keeps its
-  own Argon2 hash in `identity` and, on a right password, must hand back a normal Supabase
-  session. Open: Supabase has no supported call that makes a session after an outside check
-  without the service key (admin link + verify, or our own signed JWT). The auth spike (B43,
-  task 3a) proves one way and names the key it needs. If it is the service key, it lives only
-  in one API adapter behind a port, from secrets, never in the app; the spike updates this line
-  and records the result in a new ADR (0013 stays as is)
+  own Argon2 hash in `identity` and, on a right password, hands back a normal Supabase session.
+  Settled by the B43 spike (ADR 0015, proof in `spike/`): the API gives each user a placeholder
+  email (`<random uuid>@login.invalid`, not personal, never shown) and mints the session with
+  admin `generate_link` + `verify`. That gives a real `auth.sessions` row and refresh token, runs
+  the access token hook (`businesses`) and is covered by session revocation (B29, B46). It needs
+  the Supabase **secret key** (`SUPABASE_SECRET_KEY`), only in one adapter behind a port with a
+  fake (`api/integrations`), from secrets, never in the app. Signing our own JWT was rejected
+  (no session row, survives revocation); a random one-time password was rejected (writes a hash
+  into `auth.users`, against the trigger above)
 - Email verify links go out through an email port with a fake (`api/integrations`); a link
   expires in 24 hours, works once, and only for the user who added the email
 - Known trade-off 1: anyone can block password login for a known name for 15 minutes. The owner
@@ -74,10 +79,11 @@ How a person gets into the app. Edan's decisions on 2026-12-13 (issue #26):
   end by a config value `TRUSTED_PROXY_COUNT` (1 for Cloud Run alone today, 2 behind a load
   balancer), never a value the client set. The API does not start without it. A request whose
   header is missing or too short counts under one shared "unknown" key, never skipped
-- Open: who owns the SMS code. Supabase phone OTP makes and checks the code, so the API cannot
-  count tries there; with Supabase's Send SMS hook the API sees every send and can cap sends.
-  If the API must count tries too, it owns the code and then needs the same session call as
-  passwords. The auth spike (B43) settles both before B42 and B37
+- The API owns the SMS code and all its counters (B43, ADR 0015). Supabase phone OTP cannot
+  cap tries (GoTrue accepts the right code after any number of wrong ones) and a hook cannot
+  stop a client from calling it directly, so the Supabase phone provider is turned off. The API
+  makes the code, sends it through the SMS port, counts tries, sends and IPs, then creates the
+  user if new and mints the session the same way as for a password. No Send SMS hook
 - Per-IP caps can hit people behind one carrier or office IP. Accepted for the pilot; the caps
   per number and per name do most of the work. Part of what Edan re-confirms before a second
   business

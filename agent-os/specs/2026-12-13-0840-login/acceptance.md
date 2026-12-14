@@ -5,7 +5,7 @@ Each line becomes one test with the same words. Tests are written before code.
 ## Phone and SMS code screens (B11)
 
 The US number check and the resend timer here are UI hints only; Supabase decides in B11, and
-B42 and B43 move the real checks into the API.
+B42 moves the real checks into the API (ADR 0015: the API owns the code).
 
 - [x] Given the app config flag `passwordLogin` is off (the default until B44), when Welcome shows, then only "Continue with phone" is shown (the flag only hides the button; the API decides)
 - [x] Given a valid US number, when the person asks for a code, then a 6-digit code is sent and the code screen opens
@@ -15,10 +15,15 @@ B42 and B43 move the real checks into the API.
 - [x] Given a wrong code, when it is sent, then the boxes show an error
 - [x] Given a code sent less than 30 s ago, when the person looks at resend, then it shows the time left
 
-## SMS code limits (B42, draft until B43)
+## SMS code limits (B42, settled by B43, ADR 0015)
 
-Pending B43: the auth spike confirms which side counts tries and sends, and rewrites any line
-below that the chosen side cannot meet before B42's red step starts.
+The API makes, sends and checks the code and keeps every counter; Supabase phone login is off.
+A right code ends in a session made through the `SessionMinter` port (fake in tests).
+
+- [ ] Given a code is asked for, when the API makes it, then it is 6 digits from a secure random source and only a keyed hash (HMAC) of it is stored
+- [ ] Given a right code for a number with no user, when it is typed, then the API creates the user (phone confirmed, placeholder email) and asks the minter for a session
+- [ ] Given a right code for a known user, when it is typed, then the API asks the minter for a session for that user and the code is spent
+- [ ] Given the minter fails, when the right code is typed, then the answer is a try-again message and the code is not spent
 
 - [ ] Given a code already used to log in, when it is sent again, then the API refuses it
 - [ ] Given a code sent less than 30 s ago, when a new one is asked for, then the API refuses it

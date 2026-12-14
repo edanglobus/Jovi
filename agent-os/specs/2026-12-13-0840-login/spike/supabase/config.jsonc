@@ -321,7 +321,7 @@
       // Local-only quirk: the CLI turns phone login off unless a provider is on. Dummy values; the
       // Send SMS hook below replaces real sending, so nothing goes to Twilio.
       "twilio": {
-        "enabled": true,
+        "enabled": false,
         "account_sid": "ACspikespikespikespikespikespikespi",
         "message_service_sid": "MGspikespikespikespikespikespikespi",
         // DO NOT commit your Twilio auth token to git. Use environment variable substitution instead:
