@@ -52,7 +52,8 @@
   `job` move per job. Money routes claim their key with `platform.claim_idempotency_key` in the
   same transaction. Ids in fixtures like `...0040a1` fail the API's zod `z.uuid()`: smoke the
   repo against a local DB with real v4 ids
-- Real databases get migrations only through CI
+- Real databases get migrations only through CI: `.github/workflows/db-migrate.yml` (develop ->
+  dev, or by hand), then `scripts/db-smoke.mjs` checks history, `jovi_api`, RLS and the keys
 - Use the `db-migration` skill. Standards: `@agent-os/standards/database/`
-- The Supabase MCP in `.mcp.json` is read-only. Once the dev project exists, add
-  `&project_ref=<dev ref>` to its URL so agents can never reach staging or prod
+- The Supabase MCP in `.mcp.json` is read-only and pinned to the dev project
+  (`project_ref=ckzgurctcvnydkqgppnw`), so agents can never reach staging or prod

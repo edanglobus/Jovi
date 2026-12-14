@@ -159,7 +159,8 @@ built from the business's Google Place ID. (Gets its own acceptance criteria.)
 ### F7. Owner job board (V0)
 
 Owner home. Tabs: Open now, Today, Closed. Card: status, tech, time elapsed, amount. Daily revenue
-and how much cash techs hold. Live via Supabase Realtime. Same screen on web (Expo web).
+and how much cash techs hold. Live via Supabase Realtime. Same screen on the owner web
+(`apps/web`, ADR 0016).
 
 ### F8. Customer history (V0)
 
@@ -323,7 +324,8 @@ both channels from one API.
 
 ## 8. Architecture
 
-Expo app (iOS, Android, web) with EAS Build and EAS Update. Supabase (Postgres, Auth with SMS
+Expo app (iOS, Android) with EAS Build and EAS Update; the owner web is its own React app
+(`apps/web`, ADR 0016). Supabase (Postgres, Auth with SMS
 code, Realtime, Storage) plus a TypeScript API that holds all business logic. Expo Push, Twilio
 SMS, WhatsApp (V1). Job queue for scheduled sends (review request, stuck alerts, WhatsApp after
 60 s). Google Places; deep links to Google Maps or Waze. Multi-tenant from day one with

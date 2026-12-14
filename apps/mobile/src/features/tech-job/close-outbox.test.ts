@@ -1,0 +1,360 @@
+// Spec: agent-os/specs/2026-12-14-2020-tech-offline (F15: a close with no network is kept and
+// sent once when the network is back)
+import type { ApiResult, JobClose } from "@jovi/shared";
+import { describe, expect, it } from "vitest";
+import type { CloseBody } from "./close-form";
+import {
+  type CloseStorage,
+  closeOrSave,
+  createCloseOutbox,
+  createSendRounds,
+  jobCloseState,
+  OUTBOX_KEY_PREFIX,
+  outboxSummary,
+  type SavedClose,
+  savedMoney,
+  waitingFor,
+} from "./close-outbox";
+
+const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
+const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
+const JOB_2 = "0193b6a0-7c00-7000-8000-0000000000c2";
+
+const body: CloseBody = {
+  businessId: BUSINESS,
+  result: "done",
+  amountCents: 18500,
+  parts: [],
+  paymentMethod: "cash",
+  paidTo: "tech",
+  confirmPartsAboveAmount: false,
+};
+const close: JobClose = {
+  result: "done",
+  closedAt: "2026-12-14T16:00:00.000Z",
+  closedBy: ANN,
+  cancelReason: null,
+  money: {
+    amountCents: 18500,
+    parts: [],
+    partsCents: 0,
+    paymentMethod: "cash",
+    paidTo: "tech",
+    techPercent: 35,
+    techShareCents: 6475,
+    businessShareCents: 12025,
+    balanceChangeCents: -12025,
+  },
+};
+type Sent = ApiResult<{ close: JobClose }>;
+const closed: Sent = { ok: true, value: { close } };
+const fail = (code: string, status = 409): Sent => ({
+  ok: false,
+  status,
+  error: { code, message: code },
+});
+const offline = fail("service_unavailable", 503);
+
+function memoryStorage(): CloseStorage & { values: Map<string, string> } {
+  const values = new Map<string, string>();
+  return {
+    values,
+    getItem: async (key) => values.get(key) ?? null,
+    setItem: async (key, value) => {
+      values.set(key, value);
+    },
+    removeItem: async (key) => {
+      values.delete(key);
+    },
+  };
+}
+
+const entry = (key: string, jobId = JOB, savedAt = 1) => ({
+  key,
+  businessId: BUSINESS,
+  jobId,
+  body,
+  savedAt,
+});
+
+describe("closeOrSave", () => {
+  it("Given a close sent with no network, when the answer comes back, then the exact body and its key are saved and the screen shows saved", async () => {
+    const storage = memoryStorage();
+    const outbox = createCloseOutbox(storage, ANN, () => 5);
+    const answer = await closeOrSave(
+      offline,
+      { key: "key-1", businessId: BUSINESS, jobId: JOB, body },
+      outbox,
+    );
+    expect(answer).toEqual({ kind: "saved" });
+    const again = await createCloseOutbox(storage, ANN).list();
+    expect(again).toEqual([{ ...entry("key-1", JOB, 5), notSent: null }]);
+  });
+
+  it("Given a close that reached the API, when the answer comes back, then nothing is saved and the answer is shown", async () => {
+    const outbox = createCloseOutbox(memoryStorage(), ANN);
+    const sent = { key: "key-1", businessId: BUSINESS, jobId: JOB, body };
+    expect(await closeOrSave(closed, sent, outbox)).toEqual({ kind: "closed", close });
+    expect(await closeOrSave(fail("illegal_status_change"), sent, outbox)).toEqual({
+      kind: "changed",
+    });
+    expect(await outbox.list()).toEqual([]);
+  });
+
+  it("Given the phone can't save it, when the close had no network, then the screen says offline as before", async () => {
+    const storage = memoryStorage();
+    storage.setItem = async () => {
+      throw new Error("keychain locked");
+    };
+    const outbox = createCloseOutbox(storage, ANN);
+    const sent = { key: "key-1", businessId: BUSINESS, jobId: JOB, body };
+    expect(await closeOrSave(offline, sent, outbox)).toEqual({ kind: "offline" });
+    // Not on disk, so the screens must not say it is saved.
+    expect(outbox.snapshot()).toEqual([]);
+    expect(waitingFor(outbox.snapshot(), JOB)).toBeUndefined();
+  });
+
+  it("Given the saved list can't be read (locked keychain), when a close is saved, then nothing already saved is written over, and a later read works again", async () => {
+    const storage = memoryStorage();
+    await createCloseOutbox(storage, ANN).save(entry("key-1"));
+    const getItem = storage.getItem;
+    let locked = true;
+    storage.getItem = async (key) => {
+      if (locked) throw new Error("keychain locked");
+      return getItem(key);
+    };
+    const outbox = createCloseOutbox(storage, ANN);
+    await expect(outbox.save(entry("key-2", JOB_2, 2))).rejects.toThrow();
+    locked = false;
+    await outbox.save(entry("key-2", JOB_2, 2));
+    expect((await outbox.list()).map((s) => s.key)).toEqual(["key-1", "key-2"]);
+  });
+});
+
+describe("send rounds", () => {
+  it("Given a saved close, when a round runs with the network back, then it is sent with the same body and key, removed, and the job is named", async () => {
+    const outbox = createCloseOutbox(memoryStorage(), ANN);
+    await outbox.save(entry("key-1"));
+    const sent: SavedClose[] = [];
+    const rounds = createSendRounds(outbox, async (saved) => {
+      sent.push(saved);
+      return closed;
+    });
+    const round = await rounds.run();
+    expect(sent.map((s) => [s.key, s.body])).toEqual([["key-1", body]]);
+    expect(round.closed.map((s) => s.jobId)).toEqual([JOB]);
+    expect(await outbox.list()).toEqual([]);
+  });
+
+  it("Given a saved close, when rounds run several times and two start at once, then every send uses the same key, rounds never overlap, and it leaves once", async () => {
+    const storage = memoryStorage();
+    await createCloseOutbox(storage, ANN).save(entry("key-1"));
+    // The app was closed and opened again: a new outbox over the same storage.
+    const outbox = createCloseOutbox(storage, ANN);
+    const keys: string[] = [];
+    let running = 0;
+    let most = 0;
+    const answers = [offline, offline, closed, closed];
+    const rounds = createSendRounds(outbox, async (saved) => {
+      running += 1;
+      most = Math.max(most, running);
+      keys.push(saved.key);
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      running -= 1;
+      return answers.shift() ?? closed;
+    });
+    await rounds.run();
+    await rounds.run();
+    const [a, b] = await Promise.all([rounds.run(), rounds.run()]);
+    await rounds.run();
+    expect(keys).toEqual(["key-1", "key-1", "key-1"]);
+    expect(most).toBe(1);
+    expect(a).toBe(b);
+    expect(a.closed.map((s) => s.key)).toEqual(["key-1"]);
+    expect(await createCloseOutbox(storage, ANN).list()).toEqual([]);
+  });
+
+  it("Given two saved closes, when the first still has no network, then the round stops and keeps both, oldest first", async () => {
+    const outbox = createCloseOutbox(memoryStorage(), ANN);
+    await outbox.save(entry("key-2", JOB_2, 2));
+    await outbox.save(entry("key-1", JOB, 1));
+    const keys: string[] = [];
+    const rounds = createSendRounds(outbox, async (saved) => {
+      keys.push(saved.key);
+      return offline;
+    });
+    expect((await rounds.run()).closed).toEqual([]);
+    expect(keys).toEqual(["key-1"]);
+    expect((await outbox.list()).map((s) => s.key)).toEqual(["key-1", "key-2"]);
+  });
+
+  it.each([
+    ["401", fail("unauthorized", 401)],
+    ["429", fail("rate_limited", 429)],
+    ["500", fail("internal_error", 500)],
+    ["503", offline],
+  ])(
+    "Given a saved close, when the API answers %s, then it stays waiting for the next round",
+    async (_, answer) => {
+      const outbox = createCloseOutbox(memoryStorage(), ANN);
+      await outbox.save(entry("key-1"));
+      await createSendRounds(outbox, async () => answer).run();
+      expect(await outbox.list()).toEqual([{ ...entry("key-1"), notSent: null }]);
+    },
+  );
+
+  it.each([
+    ["the job changed", fail("illegal_status_change")],
+    ["404", fail("not_found", 404)],
+    ["the parts question", fail("parts_above_amount_not_confirmed")],
+    ["a bad body", fail("validation_failed", 400)],
+  ])(
+    "Given a saved close, when the API answers %s, then it stays as not sent with the reason, is not sent again, and leaves when dismissed",
+    async (_, answer) => {
+      const outbox = createCloseOutbox(memoryStorage(), ANN);
+      await outbox.save(entry("key-1"));
+      let sends = 0;
+      const rounds = createSendRounds(outbox, async () => {
+        sends += 1;
+        return answer;
+      });
+      await rounds.run();
+      await rounds.run();
+      expect(sends).toBe(1);
+      const [saved] = await outbox.list();
+      expect(saved?.notSent).toEqual(answer.ok ? null : answer.error);
+      expect(waitingFor(await outbox.list(), JOB)).toBeUndefined();
+      await outbox.remove("key-1");
+      expect(await outbox.list()).toEqual([]);
+    },
+  );
+
+  it("Given a round in flight, when the person on the phone changes, then no further close is sent", async () => {
+    const outbox = createCloseOutbox(memoryStorage(), ANN);
+    await outbox.save(entry("key-1", JOB, 1));
+    await outbox.save(entry("key-2", JOB_2, 2));
+    let owner = true;
+    const keys: string[] = [];
+    const rounds = createSendRounds(
+      outbox,
+      async (saved) => {
+        keys.push(saved.key);
+        owner = false;
+        return closed;
+      },
+      () => owner,
+    );
+    expect((await rounds.run()).closed.map((s) => s.key)).toEqual(["key-1"]);
+    expect(keys).toEqual(["key-1"]);
+    expect((await outbox.list()).map((s) => s.key)).toEqual(["key-2"]);
+  });
+
+  it("Given a close the server keeps failing (500 or 429), when a round runs, then it stays waiting and the closes after it are still sent", async () => {
+    const outbox = createCloseOutbox(memoryStorage(), ANN);
+    await outbox.save(entry("key-1", JOB, 1));
+    await outbox.save(entry("key-2", JOB_2, 2));
+    const rounds = createSendRounds(outbox, async (saved) =>
+      saved.key === "key-1" ? fail("internal_error", 500) : closed,
+    );
+    expect((await rounds.run()).closed.map((s) => s.key)).toEqual(["key-2"]);
+    expect(await outbox.list()).toEqual([{ ...entry("key-1", JOB, 1), notSent: null }]);
+  });
+
+  it("Given a send that throws, when the round runs, then the close stays waiting and the next round can run", async () => {
+    const outbox = createCloseOutbox(memoryStorage(), ANN);
+    await outbox.save(entry("key-1"));
+    let calls = 0;
+    const rounds = createSendRounds(outbox, async () => {
+      calls += 1;
+      if (calls === 1) throw new Error("boom");
+      return closed;
+    });
+    await expect(rounds.run()).resolves.toEqual({ closed: [] });
+    expect((await rounds.run()).closed).toHaveLength(1);
+  });
+});
+
+describe("close outbox storage", () => {
+  it("Given a person's saved closes, when another person uses the phone, then they see and send none of them", async () => {
+    const storage = memoryStorage();
+    await createCloseOutbox(storage, ANN).save(entry("key-1"));
+    const olive = createCloseOutbox(storage, OLIVE);
+    expect(await olive.list()).toEqual([]);
+    let sends = 0;
+    await createSendRounds(olive, async () => {
+      sends += 1;
+      return closed;
+    }).run();
+    expect(sends).toBe(0);
+    expect([...storage.values.keys()]).toEqual([`${OUTBOX_KEY_PREFIX}.${ANN}`]);
+  });
+
+  it.each([
+    ["not JSON", "{oops"],
+    ["the wrong shape", JSON.stringify([{ key: 1 }])],
+    ["a bad body", JSON.stringify([{ ...entry("key-1"), body: { result: "x" }, notSent: null }])],
+  ])(
+    "Given saved data that is %s, when the list loads, then it is empty and nothing crashes",
+    async (_, saved) => {
+      const storage = memoryStorage();
+      storage.values.set(`${OUTBOX_KEY_PREFIX}.${ANN}`, saved);
+      expect(await createCloseOutbox(storage, ANN).list()).toEqual([]);
+    },
+  );
+
+  it("Given saves and a listener, when the list loads and changes, then the listener gets each new list", async () => {
+    const outbox = createCloseOutbox(memoryStorage(), ANN);
+    const seen: number[] = [];
+    const stop = outbox.subscribe((items) => seen.push(items.length));
+    await outbox.save(entry("key-1"));
+    await outbox.save(entry("key-1"));
+    await outbox.remove("key-1");
+    stop();
+    await outbox.save(entry("key-2"));
+    expect(seen).toEqual([0, 1, 1, 0]);
+    expect(outbox.snapshot().map((s) => s.key)).toEqual(["key-2"]);
+  });
+});
+
+describe("what the screens show", () => {
+  it("Given a close waiting for a job, when its screens ask, then they get it; another job gets none", () => {
+    const items: SavedClose[] = [{ ...entry("key-1"), notSent: null }];
+    expect(waitingFor(items, JOB)?.key).toBe("key-1");
+    expect(waitingFor(items, JOB_2)).toBeUndefined();
+  });
+
+  it("Given the saved list not read yet, or a close waiting for the job, when the job screen shows, then the close buttons hide; the note shows only for a waiting close", () => {
+    const items: SavedClose[] = [{ ...entry("key-1"), notSent: null }];
+    expect(jobCloseState(null, JOB)).toEqual({ hideClose: false, showSaved: false });
+    expect(jobCloseState({ ready: false, items: [] }, JOB)).toEqual({
+      hideClose: true,
+      showSaved: false,
+    });
+    expect(jobCloseState({ ready: true, items }, JOB)).toEqual({
+      hideClose: true,
+      showSaved: true,
+    });
+    expect(jobCloseState({ ready: true, items }, JOB_2)).toEqual({
+      hideClose: false,
+      showSaved: false,
+    });
+  });
+
+  it("Given waiting and not sent closes, when Today shows, then it counts the waiting ones and lists the not sent ones with their amount and method", () => {
+    const error = { code: "illegal_status_change", message: "changed" };
+    const items: SavedClose[] = [
+      { ...entry("key-1"), notSent: null },
+      { ...entry("key-2", JOB_2), notSent: null },
+      { ...entry("key-3"), notSent: error },
+    ];
+    const summary = outboxSummary(items);
+    expect(savedMoney(body)).toEqual({ amountCents: 18500, method: "cash" });
+    expect(
+      savedMoney({ businessId: BUSINESS, result: "customer_canceled", cancelReason: "No show" }),
+    ).toBeNull();
+    expect(summary.waiting).toBe(2);
+    expect(summary.notSent.map((s) => [s.key, s.notSent])).toEqual([["key-3", error]]);
+  });
+});
