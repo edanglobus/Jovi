@@ -48,7 +48,9 @@
   that need a done job walk it there (accepted, on_the_way, arrived, done), never jump
 - Close (B16): `jobs.close_view` locks the job and gives the percents, the API splits, then
   `jobs.close_job` saves money, part lines (`jobs.job_parts`) and the tech's move through the
-  ledger door `ledger.record_job_close`. `ledger.entries` is append-only (trigger + grants), one
+  ledger door `ledger.record_job_close`. The split preview (B90) runs the same checks through
+  `ledger.close_preview_view` -> `jobs.close_peek`, with no row lock and no write, so a preview
+  never blocks a close. `ledger.entries` is append-only (trigger + grants), one
   `job` move per job. Money routes claim their key with `platform.claim_idempotency_key` in the
   same transaction. Ids in fixtures like `...0040a1` fail the API's zod `z.uuid()`: smoke the
   repo against a local DB with real v4 ids
@@ -63,6 +65,11 @@
   once per call, not `can()` per row). Customer text goes through the door `customers.search_ids`,
   granted to no one. A new definer function granted to `jovi_api` must join the list in
   `tests/business_isolation.sql`
+- SMS login (B42): `identity.sms_codes`, `identity.sms_verify_attempts` and
+  `identity.login_emails` have no `business_id` (a login has none): RLS on, no policy, no table
+  grant to anyone: `jovi_api` uses only the `identity.sms_*` and login email definer
+  functions (ADR 0014). `identity.user_id_by_phone` reads
+  `auth.users` (a person who only logged in has no `identity.users` row)
 - Real databases get migrations only through CI: `.github/workflows/db-migrate.yml` (develop ->
   dev, or by hand), then `scripts/db-smoke.mjs` checks history, `jovi_api`, RLS and the keys
 - Use the `db-migration` skill. Standards: `@agent-os/standards/database/`

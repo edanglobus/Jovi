@@ -1,20 +1,48 @@
 // Module: identity. Businesses, users, roles and permissions. Publishes: TechnicianAdded.
 // This file is the only public door into the module. Other modules import from here only.
 import type { Db } from "../../platform/db";
+import type { Logger } from "../../platform/logger";
+import type { ErrorReporter } from "../../platform/monitoring";
 import { hashInviteToken, newInviteToken } from "./adapters/crypto/invite-token";
+import { createLimitsHmac, newSmsCode } from "./adapters/crypto/limits-hmac";
 import { createBusinessesRepo } from "./adapters/db/businesses.repo";
 import { createInvitesRepo } from "./adapters/db/invites.repo";
 import { createMembersRepo } from "./adapters/db/members.repo";
+import { createMemorySmsCodeStore } from "./adapters/db/sms-codes.memory";
+import { createSmsCodesRepo } from "./adapters/db/sms-codes.repo";
 import { mountIdentityRoutes } from "./adapters/http/identity.routes";
 import { createBusiness } from "./application/create-business";
 import { createInvite, joinInvite } from "./application/invites";
 import { disableMember } from "./application/members";
-import type { JobTypesLoader } from "./application/ports";
+import type { JobTypesLoader, LoginSessions, SmsCodeStore, SmsSender } from "./application/ports";
+import { sendSmsCode, verifySmsCode } from "./application/sms-codes";
 
-export type { JobTypesLoader };
-export { mountIdentityRoutes };
+export type { JobTypesLoader, SmsCodeStore };
+export { createMemorySmsCodeStore, mountIdentityRoutes };
 
-export function createIdentityModule(deps: { db: Db; jobTypes: JobTypesLoader }) {
+export interface IdentityModuleDeps {
+  db: Db;
+  jobTypes: JobTypesLoader;
+  logger: Logger;
+  errorReporter: ErrorReporter;
+  sms: SmsSender;
+  sessions: LoginSessions;
+  /** Not set: the Postgres store on `db`. */
+  smsCodes?: SmsCodeStore | undefined;
+  trustedProxyCount: number;
+  limitsHmacSecret: string;
+}
+
+export function createIdentityModule(deps: IdentityModuleDeps) {
+  const smsCodes = {
+    store: deps.smsCodes ?? createSmsCodesRepo(deps.db),
+    sms: deps.sms,
+    sessions: deps.sessions,
+    hmac: createLimitsHmac(deps.limitsHmacSecret),
+    newCode: newSmsCode,
+    logger: deps.logger,
+    errorReporter: deps.errorReporter,
+  };
   const invites = {
     invites: createInvitesRepo(deps.db),
     newToken: newInviteToken,
@@ -28,5 +56,8 @@ export function createIdentityModule(deps: { db: Db; jobTypes: JobTypesLoader })
       businesses: createBusinessesRepo(deps.db),
       jobTypes: deps.jobTypes,
     }),
+    sendSmsCode: sendSmsCode(smsCodes),
+    verifySmsCode: verifySmsCode(smsCodes),
+    trustedProxyCount: deps.trustedProxyCount,
   };
 }

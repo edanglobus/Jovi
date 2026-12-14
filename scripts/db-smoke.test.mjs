@@ -132,6 +132,14 @@ describe("db smoke check", () => {
     assert.match(out, /^warn token hook/m);
   });
 
+  it("Given the Management API refuses the access token, when the smoke check runs, then the hook check warns with the status and the run still passes", async () => {
+    const { ok, out } = await smoke({
+      status: { health: 200, jwks: 200, admin: 200, config: 403 },
+    });
+    assert.equal(ok, true);
+    assert.match(out, /^warn token hook: .*403/m);
+  });
+
   it("Given GOOGLE_MAPS_API_KEY set, when the smoke check runs, then the maps key check is ok and never shows the key; not set, it warns and still passes", async () => {
     const set = await smoke();
     assert.match(set.out, /^ok maps key$/m);

@@ -11,7 +11,7 @@ import {
   formatDate,
 } from "@jovi/shared";
 import { t } from "../../i18n";
-import { type PageState, pageState, type QueryView } from "../ui";
+import { msToNextMinute, type PageState, pageState, type QueryView, viewAllBusiness } from "../ui";
 
 const notTaken = new Set<BoardJob["status"]>(["new", "offered"]);
 const isNotTaken = (job: BoardJob) => notTaken.has(job.status);
@@ -83,12 +83,8 @@ export const businessDayText = (board: Board): string =>
     show: "weekdayDate",
   });
 
-/** The board's business: the first, by id, where the person sees every job (as the phone). */
-export const dashboardBusiness = (businesses: BusinessActions): string | null =>
-  Object.entries(businesses)
-    .filter(([, actions]) => actions.includes("job.view_all"))
-    .map(([id]) => id)
-    .sort()[0] ?? null;
+/** The board's business (now shared with the calendar in features/ui). */
+export const dashboardBusiness = viewAllBusiness;
 
 /** Cash techs hold shows only to those who see every balance in this business. */
 export const seesAllBalances = (businesses: BusinessActions, businessId: string): boolean =>
@@ -165,5 +161,5 @@ export function dashboardView(input: {
   });
 }
 
-/** Milliseconds to the next whole minute, so "M min" counts move when the clock does. */
-export const msToNextMinute = (now: Date): number => 60_000 - (now.getTime() % 60_000);
+/** Kept here for the dashboard's own callers; lives in features/ui with useNow. */
+export { msToNextMinute };

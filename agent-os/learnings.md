@@ -268,3 +268,50 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
   view after a failed reload needs its own "stale" state, not the offline banner (B100)
 - 2026-12-14 [shared] `formatDate` of a business `day` ("2026-12-15") in the business time zone shows
   the day before -> format `${day}T12:00:00Z` in UTC, since `day` is already the business day (B100)
+- 2026-12-14 [web] vitest `projects` split by file name (`*.dom.test.*` -> happy-dom, rest node)
+  needs no per-file env comments; `createRoot` + React `act` is enough for focus and keyboard tests
+  -> name a test `.dom.test.tsx` when it needs a DOM (B120)
+- 2026-12-14 [agents] An item branch cut before a bookkeeping merge can fail `pnpm verify` on
+  `backlog.md` format -> merge `origin/pre-develop` before verifying, never edit backlog.md there (B120)
+- 2026-12-14 [agents] red tests can't be committed or pushed (pre-commit typecheck, pre-push
+  verify) -> test-writer leaves them uncommitted in the item clone; item-builder commits them with
+  the code in the build phase (B23, B26, B83, B90, B91)
+- 2026-12-14 [contract] a new route in `apiRoutes` (or its module's routes array) with no handler
+  fails the drift test -> write the `defineRoute` file in the spec phase, register it with the handler
+- 2026-12-14 [api] a contract change to an existing route's answer fails typecheck until the handler
+  returns the field -> put it in the first build commit, with the handler (B83)
+- 2026-12-14 [db] pgTAP as root has no role -> `su postgres -c "cd <clone> && scripts/db-test.sh <files>"`
+- 2026-12-14 [testing] `check-structure` refuses a test with no source of the same name -> name
+  route tests after the routes file (B23)
+- 2026-12-14 [database] all "now" jobs made in one transaction share `created_at`; with the overlap
+  rule a tech holding one is busy for the next -> fixtures pass `allow_overlap` or distinct times (B23)
+- 2026-12-14 [mobile] Biome's RTL rule refuses `left`/`right` even for absolute grid placement ->
+  use `start`/`end` from the first draft (B23)
+- 2026-12-14 [mobile] pure view functions over `useInfiniteQuery` pages (`linesView`) let vitest
+  cover paged lists with no component runner -> reuse for B89 (B91)
+- 2026-12-14 [mobile] `formatMoney` prints a hyphen for negatives -> signed money lines use
+  `ledgerLine` (U+2212), and "sees own only" is `seesOwnOnly` in `balance.ts` (B91)
+- 2026-12-14 [api] `mapDbError` turns 42501 into 403 -> a route whose contract answers 404 for a
+  non-member catches it and throws `notFound` itself (B26)
+- 2026-12-14 [mobile] a new signed-in stack screen needs its own `<Stack.Screen>` inside
+  `Stack.Protected` in `app/_layout.tsx` (B26)
+- 2026-12-14 [db] `if not x = any(...)` is null for a null x and skips the raise -> wrap membership
+  checks in `coalesce(..., false)` (B26)
+- 2026-12-14 [db] a preview read must not go through `for update` doors (`close_check`) -> give it
+  a lock-free door (`jobs.close_peek`) with the same checks (B90)
+- 2026-12-14 [ci] A staged red test left unformatted fails `pnpm verify` at Biome -> test-writer runs
+  `biome format` on its new files before handing off (B136)
+- 2026-12-14 [testing] Design frames show 2025 sample dates ("Thursday, Dec 11"); copied as 2026-12-11
+  they name the wrong weekday -> check a pinned date's real weekday (B104)
+- 2026-12-14 [web] `vi.mock("../../api")` replaces the whole module, so helpers next to `getApi`
+  vanish in tests -> result helpers live in `apps/web/src/api-failure.ts` (B104)
+- 2026-12-14 [web] Newer Intl time formats put a narrow no-break space in "2:40 PM", so word checks
+  miss it -> build clock text with `t()` keys (B104)
+- 2026-12-14 [shared] a route added to a module's routes array breaks that module's route-list test
+  in `packages/shared/src/contract/<module>.test.ts` -> add its line in the same commit (B90)
+- 2026-12-14 [db] a new definer function granted to `jovi_api` fails `business_isolation.sql`
+  (definer allow list) only in the full pgTAP run -> add it there and run all of `scripts/db-test.sh` (B90)
+- 2026-12-14 [mobile] a plain `.ts` logic file can't import a feature door that also exports
+  screens (vitest can't load React Native) -> copy the small route shape or share a logic-only file (B74)
+- 2026-12-14 [mobile] `formatDate(..., show: "time")` gives `9:05 AM` (narrow space) on current
+  ICU -> replace ` ` when a test or layout expects a plain space (B74)

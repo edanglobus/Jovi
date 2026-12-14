@@ -609,6 +609,177 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /auth/sms-codes:
+    post:
+      operationId: sendSmsCode
+      summary:
+        Send a 6-digit login code to a phone (valid 10 minutes). The same answer whether or not the
+        phone has an account. A new code replaces the phone's earlier ones
+      tags:
+        - identity
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone:
+                  description: Typed any way; sent to its E.164 form
+                  type: string
+              required:
+                - phone
+      responses:
+        "202":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  resendAfterSeconds:
+                    type: integer
+                    exclusiveMinimum: 0
+                    maximum: 9007199254740991
+                  expiresInSeconds:
+                    type: integer
+                    exclusiveMinimum: 0
+                    maximum: 9007199254740991
+                required:
+                  - resendAfterSeconds
+                  - expiresInSeconds
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: >-
+            resend_too_soon: A code went to this phone less than 30 seconds ago
+
+
+            rate_limited: 5 codes to this phone or 20 from this address in the last hour, or the
+            daily cap for everyone
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: "database_busy: The database took too long. Nothing was saved; retry"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /auth/sms-codes/verify:
+    post:
+      operationId: verifySmsCode
+      summary:
+        "Log in with the phone's newest code: answers a Supabase session (creates the person on a
+        first login). 5 wrong tries spend the code"
+      tags:
+        - identity
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone:
+                  type: string
+                code:
+                  type: string
+                  pattern: ^[0-9]{6}$
+              required:
+                - phone
+                - code
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  session:
+                    type: object
+                    properties:
+                      accessToken:
+                        type: string
+                        minLength: 1
+                      refreshToken:
+                        type: string
+                        minLength: 1
+                      expiresAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        description: When the access token expires, ISO UTC
+                    required:
+                      - accessToken
+                      - refreshToken
+                      - expiresAt
+                    additionalProperties: false
+                required:
+                  - session
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description:
+            "code_invalid: The code is wrong, expired, used, replaced or out of tries, or none was
+            sent. Ask for a new code"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many codes tried from this address in 15 minutes"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: Sign-in could not finish. The code is not spent; retry
+
+            database_busy: The database took too long. Nothing was saved; retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/customers/lookup:
     post:
       operationId: lookupCustomer
@@ -4972,6 +5143,213 @@ paths:
           description:
             "not_found: No such settlement in the business, or another tech's without seeing every
             balance"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/jobs/{jobId}/close-preview:
+    post:
+      operationId: previewJobClose
+      summary:
+        The split a done close would make for this amount and these parts, with the job's percent.
+        Writes nothing
+      tags:
+        - ledger
+      security:
+        - bearer: []
+      x-permission: job.close
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                amountCents:
+                  type: integer
+                  minimum: 0
+                  maximum: 10000000
+                  description: What the customer paid, in cents
+                parts:
+                  default: []
+                  maxItems: 50
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                        minLength: 1
+                        maxLength: 100
+                      quantity:
+                        type: integer
+                        minimum: 1
+                        maximum: 999
+                      costCents:
+                        type: integer
+                        minimum: 0
+                        maximum: 10000000
+                        description: Cents for the whole line
+                      paidBy:
+                        type: string
+                        enum:
+                          - tech
+                          - business
+                    required:
+                      - name
+                      - quantity
+                      - costCents
+                      - paidBy
+                paymentMethod:
+                  type: string
+                  enum:
+                    - cash
+                    - card
+                    - check
+                    - zelle
+                    - venmo
+                paidTo:
+                  description: "Who received the money; default: the business for card, else the tech"
+                  type: string
+                  enum:
+                    - tech
+                    - business
+              required:
+                - businessId
+                - amountCents
+                - paymentMethod
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  preview:
+                    type: object
+                    properties:
+                      amountCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      partsCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Every part line
+                      techPartsCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: "Part lines the tech paid: they come back to the tech first"
+                      paidTo:
+                        type: string
+                        enum:
+                          - tech
+                          - business
+                      techPercent:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      techCutCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: "The tech's percent of the amount after parts: below zero when parts cost more"
+                      techShareCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: "What the tech keeps: their parts back plus their cut"
+                      businessShareCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      balanceChangeCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: "The ledger move the close would write: positive, the business owes the tech"
+                    required:
+                      - amountCents
+                      - partsCents
+                      - techPartsCents
+                      - paidTo
+                      - techPercent
+                      - techCutCents
+                      - techShareCents
+                      - businessShareCents
+                      - balanceChangeCents
+                    additionalProperties: false
+                required:
+                  - preview
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.close
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business, or no such job they can close"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: "illegal_status_change: The job is not arrived, so it can't close as done"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
           content:
             application/json:
               schema:

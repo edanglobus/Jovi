@@ -8,6 +8,8 @@ locals {
     "database-url-direct", # direct, for pg_dump and migrations
     "sentry-dsn",
     "supabase-service-role-key",
+    "supabase-secret-key", # sb_secret_..., the API mints sessions after an SMS code (B42)
+    "limits-hmac-secret",  # HMAC key of the SMS code limits (B42)
     "twilio-auth-token",
   ]
 }
@@ -49,6 +51,9 @@ module "api" {
     SMS_PROVIDER   = var.api.sms_provider
     PUSH_PROVIDER  = var.api.push_provider
     SUPABASE_URL   = module.supabase.api_url
+
+    # Cloud Run alone appends one X-Forwarded-For entry; 2 once a load balancer sits in front.
+    TRUSTED_PROXY_COUNT = tostring(var.api.trusted_proxy_count)
   }
 
   secret_env = { for env_name, secret in var.api.secret_env : env_name => module.secrets.ids[secret] }

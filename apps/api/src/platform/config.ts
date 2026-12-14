@@ -20,6 +20,14 @@ const configSchema = z.object({
   SUPABASE_URL: optionalEnv(baseUrlSchema),
   // The API's limited role jovi_api (ADR 0014). Not set: calls that need the database answer 503.
   DATABASE_URL: optionalEnv(z.string().regex(/^postgres(ql)?:\/\//, "Must be a postgres:// url")),
+  // Proxies in front that append to X-Forwarded-For: Cloud Run alone 1, behind a load balancer
+  // 2, local dev 0 (socket address). Required: a wrong guess breaks every limit by address.
+  TRUSTED_PROXY_COUNT: z.coerce.number().int().min(0).max(5),
+  // Keys the HMAC of phones, addresses and codes kept for limits (B42). Secret store.
+  LIMITS_HMAC_SECRET: z.string().min(32, "At least 32 characters"),
+  // Supabase Auth admin key (sb_secret_...), mints the session after an SMS code (ADR 0015).
+  // Not set, or not an sb_secret_ key: code login answers 503 (integrations/auth-session).
+  SUPABASE_SECRET_KEY: optionalEnv(z.string()),
   // Server only: never in a phone or web build. The key allows Places API (New) only (B82).
   GOOGLE_MAPS_API_KEY: optionalEnv(z.string().min(1)),
 });

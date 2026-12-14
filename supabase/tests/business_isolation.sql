@@ -250,6 +250,9 @@ select is(
       and format('%s.%s', n.nspname, c.relname) not in (
         'identity.users',        -- people in many businesses: identity_rls.sql
         'identity.permissions',  -- global catalog, read-only
+        'identity.sms_codes',    -- SMS login codes, before any business (B42): sms_codes.sql
+        'identity.sms_verify_attempts', -- per-address verify limit (B42): sms_codes.sql
+        'identity.login_emails', -- placeholder login emails (B42): sms_codes.sql
         'audit.columns')),       -- global list of audited columns, no one reads it
   '{}'::text[],
   'Given every table in the app schemas, when it is checked, then it has a business_id or is a named exception'
@@ -349,7 +352,15 @@ select is(
         'dispatch.send_offers(uuid,uuid,uuid[])',
         'identity.create_business(uuid,text,text,smallint)',
         'identity.create_invite(uuid,text,text,smallint,bytea)', 'identity.disable_member(uuid,uuid)',
-        'identity.join_invite(bytea)',
+        'identity.join_invite(bytea)', 'identity.login_email_of(uuid)',
+        'identity.phone_is_removed(text)', 'identity.save_login_email(uuid,text)',
+        'identity.sms_add_code(text,text,text,timestamp with time zone,timestamp with time zone)',
+        'identity.sms_add_wrong_try(uuid)', 'identity.sms_delete_old(timestamp with time zone)',
+        'identity.sms_mark_used(uuid,timestamp with time zone)', 'identity.sms_newest_code(text)',
+        'identity.sms_release_code(uuid,timestamp with time zone)',
+        'identity.sms_send_counts(text,text,timestamp with time zone,timestamp with time zone)',
+        'identity.sms_try_verify_call(text,timestamp with time zone,timestamp with time zone,integer)',
+        'identity.user_id_by_phone(text)',
         'jobs.board(uuid)', 'jobs.calendar(uuid,date,integer)', 'jobs.cancel_job(uuid,uuid,text)',
         'jobs.close_job(uuid,uuid,text,jsonb,text)', 'jobs.close_view(uuid,uuid,text)',
         'jobs.correct_amount(uuid,uuid,jsonb)', 'jobs.correct_view(uuid,uuid)',
@@ -358,7 +369,7 @@ select is(
         'jobs.move_status(uuid,uuid,text,double precision,double precision,double precision)',
         'jobs.search_jobs(uuid,text,text[],uuid[],uuid[],uuid,text[],integer,integer,timestamp with time zone,timestamp with time zone,timestamp with time zone,uuid,integer)',
         'jobs.work_view(uuid,uuid)',
-        'ledger.balances(uuid)', 'ledger.close_settlement(uuid,uuid)',
+        'ledger.balances(uuid)', 'ledger.close_preview_view(uuid,uuid)', 'ledger.close_settlement(uuid,uuid)',
         'ledger.entries_page(uuid,uuid,timestamp with time zone,uuid,integer)',
         'ledger.settlement_view(uuid,uuid)',
         'ledger.settlements_page(uuid,uuid,timestamp with time zone,uuid,integer)',

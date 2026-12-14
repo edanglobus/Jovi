@@ -11,9 +11,13 @@
 - Tables with no `business_id`, on purpose: `identity.businesses` (policy on `id`),
   `identity.users` (self, or `team.manage` over members) and global catalogs like
   `identity.permissions` (read-only for everyone signed in), and `audit.columns` (RLS on, no
-  policy, no one reads it)
+  policy, no one reads it), and the SMS login tables `identity.sms_codes`,
+  `identity.sms_verify_attempts`, `identity.login_emails` (B42: a login has no business yet; RLS
+  on, no policy, no table grant; `jovi_api` uses definer functions only)
 - Hide soft-deleted rows in policies (`deleted_at is null`)
 - Techs see only their own jobs and balances. Write the policy and a test that proves it
-- The API uses a limited DB role, not the service role key
+- The API uses a limited DB role, not the service role key. The Supabase secret key is used only
+  for Auth admin calls by the session minter, never for tables
+  ([ADR 0015](../../decisions/0015-session-after-api-check.md))
 - Service role only in named background jobs. Never in the app
 - Every RLS or permission change needs the `security-reviewer` agent and the owner's review
