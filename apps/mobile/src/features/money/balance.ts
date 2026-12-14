@@ -17,12 +17,13 @@ export function myBalance(balances: readonly Balance[], userId: string): MyBalan
  */
 export const balanceBusinesses = (businesses: BusinessActions): string[] =>
   Object.entries(businesses)
-    .filter(
-      ([, actions]) =>
-        actions.includes("balance.view_own") && !actions.includes("balance.view_all"),
-    )
+    .filter(([, actions]) => seesOwnOnly(actions))
     .map(([id]) => id)
     .sort();
+
+/** True when the person sees their own balance and lines, not everyone's (the owner, B89). */
+export const seesOwnOnly = (actions: readonly string[]): boolean =>
+  actions.includes("balance.view_own") && !actions.includes("balance.view_all");
 
 export type BalanceState = "loading" | "offline" | "failed" | "ready";
 
