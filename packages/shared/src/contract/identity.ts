@@ -248,6 +248,6 @@ export const identityRoutes = [
   createInvite,
   joinInvite,
   disableMember,
-  sendSmsCode,
-  verifySmsCode,
+  // B42 build phase adds sendSmsCode and verifySmsCode here with their handlers: the drift test
+  // (served routes = contract) runs in the pre-push hook, so a route can't be listed unserved.
 ] as const;

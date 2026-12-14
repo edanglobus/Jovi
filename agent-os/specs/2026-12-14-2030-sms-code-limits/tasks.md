@@ -5,8 +5,9 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-14. Ever
 product-spec 8.6, the login spec `2026-12-13-0840-login` (approved by Edan, issue #26) and ADR
 0015; the two open questions in `shape.md` are out of scope here
 
-- [x] 1. Save spec documentation; contract for `sendSmsCode` and `verifySmsCode` (`RouteError`
-      503), `pnpm contract`, `pnpm format`, commit `openapi.yaml` (the drift test stays red until 6)
+- [x] 1. Save spec documentation; contract for `sendSmsCode` and `verifySmsCode` (`RouteError` 503) in `contract/identity.ts`, exported but not yet in `identityRoutes`: the pre-push hook
+      runs the drift test (served = contract), so they join `identityRoutes` in task 6 with their
+      handlers, then `pnpm contract`, `pnpm format`, commit `openapi.yaml`
 - [ ] 2. Failing tests from `acceptance.md` (red): contract, client IP, config, identity send and
       verify, `SessionMinter` adapter, pgTAP `supabase/tests/sms_codes.sql`
 - [ ] 3. Migration (`db-migration` skill): three tables, policy, `identity.user_id_by_phone`
