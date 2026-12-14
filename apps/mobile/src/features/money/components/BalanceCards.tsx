@@ -1,11 +1,11 @@
 // Money tab: the person's own balance in each business (F5, ADR 0010), from the API. Owner
 // balances by tech wait on B89, the lines behind the number on B91, business names on B80.
-import { type Cents, formatMoney } from "@jovi/shared";
+import { formatMoney } from "@jovi/shared";
 import { Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
-import { balanceBusinesses } from "../balance";
+import { balanceBusinesses, balanceState } from "../balance";
 import { useMyBalance } from "../hooks/use-my-balance";
 
 export function BalanceCards() {
@@ -37,25 +37,30 @@ function BalanceCard({
   number: number | null;
 }) {
   const { query, errorCode } = useMyBalance(businessId, userId);
+  const state = balanceState({
+    isPending: query.isPending,
+    hasData: query.data !== undefined,
+    errorCode,
+  });
   const title = number === null ? t("money.yourBalance") : t("money.businessNumber", { number });
   return (
     <View style={styles.card}>
       <Text accessibilityRole="header" style={styles.muted}>
         {title}
       </Text>
-      {query.data ? (
+      {state === "ready" && query.data ? (
         <>
           <Text style={styles.label}>{t(`money.${query.data.kind}`)}</Text>
           {query.data.kind === "settled" ? null : (
-            <Text style={styles.amount}>{formatMoney(query.data.cents as Cents)}</Text>
+            <Text style={styles.amount}>{formatMoney(query.data.cents)}</Text>
           )}
         </>
-      ) : query.isPending ? (
+      ) : state === "loading" ? (
         <Text style={styles.muted}>{t("money.loading")}</Text>
       ) : (
         <>
           <Text style={styles.muted}>
-            {errorCode === "service_unavailable" ? t("money.offline") : t("money.failed")}
+            {state === "offline" ? t("money.offline") : t("money.failed")}
           </Text>
           <Button variant="tinted" label={t("money.retry")} onPress={() => void query.refetch()} />
         </>

@@ -14,10 +14,9 @@ import {
   removePart,
 } from "../close-form";
 
-const payers = [
-  { value: "business", label: t("close.paidBy.business") },
-  { value: "tech", label: t("close.paidBy.tech") },
-] as const;
+// Built on each render, so the words follow the locale (constants-and-text.md).
+const payers = () =>
+  (["business", "tech"] as const).map((value) => ({ value, label: t(`close.paidBy.${value}`) }));
 
 export function PartsEditor({
   parts,
@@ -113,7 +112,7 @@ function AddPart({ onAdd }: { onAdd: (part: PartDraft) => void }) {
       />
       <ChoiceChips
         label={t("close.partPaidBy")}
-        choices={payers}
+        choices={payers()}
         picked={paidBy}
         onPick={(value) => {
           if (value) setPaidBy(value);

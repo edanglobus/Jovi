@@ -67,24 +67,41 @@ export function pickMethod(form: CloseForm, method: PaymentMethod): CloseForm {
   };
 }
 
+export type MethodGroup = "cash" | "card" | "other";
+
+/** The group a method sits in on the screen: Check, Zelle and Venmo are under Other. */
+export const groupOf = (method: PaymentMethod | null): MethodGroup | null =>
+  method === "cash" || method === "card" ? method : method ? "other" : null;
+
+/** Cash or Card is the method. Other clears Cash or Card until Check, Zelle or Venmo is picked. */
+export function pickGroup(form: CloseForm, group: MethodGroup): CloseForm {
+  if (group !== "other") return pickMethod(form, group);
+  return groupOf(form.paymentMethod) === "other" ? form : { ...form, paymentMethod: null };
+}
+
 export const pickPaidTo = (form: CloseForm, paidTo: MoneyParty): CloseForm => ({
   ...form,
   paidTo,
   paidToByHand: true,
 });
 
+/** The contract caps one line's cost at the close limit: a bigger line is refused here. */
+const lineFits = (part: PartDraft): boolean => part.eachCents * part.count <= MAX_CLOSE_CENTS;
+
 export function addPart(parts: PartDraft[], part: PartDraft): PartDraft[] {
   if (parts.length >= MAX_PARTS || part.name.trim() === "" || part.eachCents <= 0) return parts;
-  return [...parts, part];
+  return lineFits(part) ? [...parts, part] : parts;
 }
 
 export const removePart = (parts: PartDraft[], index: number): PartDraft[] =>
   parts.filter((_, i) => i !== index);
 
 export const changeCount = (parts: PartDraft[], index: number, by: number): PartDraft[] =>
-  parts.map((part, i) =>
-    i === index ? { ...part, count: Math.min(MAX_COUNT, Math.max(1, part.count + by)) } : part,
-  );
+  parts.map((part, i) => {
+    if (i !== index) return part;
+    const next = { ...part, count: Math.min(MAX_COUNT, Math.max(1, part.count + by)) };
+    return lineFits(next) ? next : part;
+  });
 
 const lineCents = (part: PartDraft): number => part.eachCents * part.count;
 

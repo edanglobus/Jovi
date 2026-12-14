@@ -9,6 +9,8 @@ import {
   callUrl,
   canCloseAsCanceled,
   directionsUrl,
+  jobButtons,
+  mayClose,
   moveOutcome,
   nextStep,
 } from "./work";
@@ -163,5 +165,30 @@ describe("links", () => {
 
   it("Given the customer's phone, when Call is tapped, then the dialer opens it", () => {
     expect(callUrl("+15551112222")).toBe("tel:+15551112222");
+  });
+});
+
+describe("mayClose", () => {
+  it("Given a person with or without job.close in the job's business, when the job screen shows, then the close buttons show only with it", () => {
+    expect(mayClose({ b: ["job.close"] }, "b")).toBe(true);
+    expect(mayClose({ b: ["job.accept"], c: ["job.close"] }, "b")).toBe(false);
+    expect(mayClose({}, "b")).toBe(false);
+  });
+});
+
+describe("jobButtons", () => {
+  it("Given an arrived job and someone without job.close, when the job screen shows, then neither Close job nor Customer canceled shows", () => {
+    expect(jobButtons("arrived", false)).toEqual({ step: null, customerCanceled: false });
+  });
+
+  it("Given an arrived job and someone with job.close, when the job screen shows, then both show", () => {
+    expect(jobButtons("arrived", true)).toEqual({
+      step: { label: "techJob.closeJob", to: "close" },
+      customerCanceled: true,
+    });
+  });
+
+  it("Given an accepted job without job.close, when the job screen shows, then I'm on my way still shows", () => {
+    expect(jobButtons("accepted", false).step?.to).toBe("on_the_way");
   });
 });

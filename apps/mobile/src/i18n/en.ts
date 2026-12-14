@@ -212,7 +212,7 @@ export const en = {
   "money.failed": "We couldn't load your balance.",
   "money.offline": "No connection. Your balance shows when you're back online.",
   "money.retry": "Try again",
-  "money.none": "No business to show a balance for.",
+  "money.none": "No balance of your own to show here yet.",
 } as const satisfies Record<string, TextEntry>;
 
 export type TextKey = keyof typeof en;

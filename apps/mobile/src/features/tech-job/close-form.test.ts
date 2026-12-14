@@ -11,6 +11,7 @@ import {
   needsPartsConfirm,
   nextAction,
   partsTotals,
+  pickGroup,
   pickMethod,
   pickPaidTo,
   priceCents,
@@ -198,5 +199,40 @@ describe("nextAction", () => {
 
   it("Given Customer canceled, when the footer is tapped, then it sends", () => {
     expect(nextAction("canceled", 1, 0, [])).toBe("send");
+  });
+});
+
+describe("pickGroup", () => {
+  it("Given Cash was picked, when the tech taps Other, then no method is picked until Check, Zelle or Venmo is", () => {
+    const cash = pickMethod(emptyCloseForm(), "cash");
+    expect(pickGroup(cash, "other").paymentMethod).toBeNull();
+    expect(
+      closeBody(
+        businessId,
+        { kind: "done", form: { ...pickGroup(cash, "other"), amountText: "5" } },
+        false,
+      ),
+    ).toBeNull();
+  });
+
+  it("Given Zelle was picked, when the tech taps Other again, then Zelle stays", () => {
+    expect(pickGroup(pickMethod(emptyCloseForm(), "zelle"), "other").paymentMethod).toBe("zelle");
+  });
+
+  it("Given Cash or Card, when it is tapped, then it is the method with its paid to", () => {
+    expect(pickGroup(emptyCloseForm(), "card")).toMatchObject({
+      paymentMethod: "card",
+      paidTo: "business",
+    });
+  });
+});
+
+describe("part line limit", () => {
+  const big = { name: "Safe", eachCents: MAX_CLOSE_CENTS / 2, count: 1, paidBy: "tech" as const };
+
+  it("Given a line that would cost more than the close limit, when it is added or counted up, then it is refused", () => {
+    expect(addPart([], { ...big, count: 3 })).toEqual([]);
+    const parts = addPart([], big);
+    expect(changeCount(changeCount(parts, 0, 1), 0, 1)[0]?.count).toBe(2);
   });
 });

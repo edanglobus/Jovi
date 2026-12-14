@@ -2,6 +2,7 @@
 import {
   type ApiResult,
   activeJobStatuses,
+  type BusinessActions,
   type Job,
   type JobStatus,
   type MovableStatus,
@@ -27,9 +28,22 @@ export function nextStep(status: JobStatus): NextStep | null {
   }
 }
 
-/** F4: a customer who cancels is a close result, from any active job (not by the tech, 8.6). */
+/** F4: the customer canceled is a way to close any active job. The tech has no cancel of their own (8.6). */
 export const canCloseAsCanceled = (status: JobStatus): boolean =>
   (activeJobStatuses as readonly JobStatus[]).includes(status);
+
+/** Show Close job and Customer canceled only to someone who may close here (the API decides). */
+export const mayClose = (businesses: BusinessActions, businessId: string): boolean =>
+  businesses[businessId]?.includes("job.close") ?? false;
+
+/** The job screen's buttons: the next step, and Customer canceled. Close needs job.close. */
+export function jobButtons(status: JobStatus, closer: boolean) {
+  const next = nextStep(status);
+  return {
+    step: next?.to === "close" && !closer ? null : next,
+    customerCanceled: closer && canCloseAsCanceled(status),
+  };
+}
 
 export type MoveOutcome =
   | { kind: "moved" }

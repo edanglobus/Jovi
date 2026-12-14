@@ -1,7 +1,7 @@
 // Payment / Close job (design/mobile/payment): Enter amount, Parts used, Check and close, then
 // the API's split. Customer canceled asks only the reason (F4). The split before close is B90;
 // photo B67; receipt SMS B30. Spec: agent-os/specs/2026-12-14-1620-close-job-screens
-import { type Cents, formatMoney, type PaymentMethod } from "@jovi/shared";
+import { type Cents, formatMoney } from "@jovi/shared";
 import { Button, ChoiceChips, colors, radius, space, TextField, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
@@ -14,8 +14,10 @@ import {
   type CloseForm,
   closeBody,
   emptyCloseForm,
+  groupOf,
   nextAction,
   partsTotals,
+  pickGroup,
   pickMethod,
   pickPaidTo,
   typeAmount,
@@ -26,21 +28,19 @@ import { PartsEditor } from "../components/PartsEditor";
 import { useCloseJob } from "../hooks/use-close-job";
 import type { CloseMode } from "../routes";
 
-type Group = "cash" | "card" | "other";
-const groups = (["cash", "card", "other"] as const).map((value) => ({
-  value,
-  label: t(`close.method.${value}`),
-}));
-const others = (["check", "zelle", "venmo"] as const).map((value) => ({
-  value,
-  label: t(`close.method.${value}`),
-}));
-const receivers = (["tech", "business"] as const).map((value) => ({
-  value,
-  label: t(`close.paidTo.${value}`),
-}));
-const groupOf = (method: PaymentMethod | null): Group | null =>
-  method === "cash" || method === "card" ? method : method ? "other" : null;
+// Built on each render, so the words follow the locale (constants-and-text.md).
+const groups = () =>
+  (["cash", "card", "other"] as const).map((value) => ({
+    value,
+    label: t(`close.method.${value}`),
+  }));
+const others = () =>
+  (["check", "zelle", "venmo"] as const).map((value) => ({
+    value,
+    label: t(`close.method.${value}`),
+  }));
+const receivers = () =>
+  (["tech", "business"] as const).map((value) => ({ value, label: t(`close.paidTo.${value}`) }));
 
 export function CloseJobScreen({
   businessId,
@@ -130,6 +130,7 @@ export function CloseJobScreen({
 function AmountStep({ form, onChange }: { form: CloseForm; onChange: (form: CloseForm) => void }) {
   const [otherOpen, setOtherOpen] = useState(groupOf(form.paymentMethod) === "other");
   const group = otherOpen ? "other" : groupOf(form.paymentMethod);
+
   return (
     <>
       <Text style={styles.title}>{t("close.amountTitle")}</Text>
@@ -137,17 +138,18 @@ function AmountStep({ form, onChange }: { form: CloseForm; onChange: (form: Clos
       <Text style={styles.amount}>{formatMoney(amountCents(form.amountText) as Cents)}</Text>
       <ChoiceChips
         label={t("close.method")}
-        choices={groups}
+        choices={groups()}
         picked={group}
         onPick={(value) => {
+          if (!value) return;
           setOtherOpen(value === "other");
-          if (value === "cash" || value === "card") onChange(pickMethod(form, value));
+          onChange(pickGroup(form, value));
         }}
       />
       {group === "other" ? (
         <ChoiceChips
           label={t("close.otherMethod")}
-          choices={others}
+          choices={others()}
           picked={groupOf(form.paymentMethod) === "other" ? form.paymentMethod : null}
           onPick={(value) => {
             if (value) onChange(pickMethod(form, value));
@@ -157,7 +159,7 @@ function AmountStep({ form, onChange }: { form: CloseForm; onChange: (form: Clos
       {form.paymentMethod ? (
         <ChoiceChips
           label={t("close.paidTo")}
-          choices={receivers}
+          choices={receivers()}
           picked={form.paidTo}
           onPick={(value) => {
             if (value) onChange(pickPaidTo(form, value));
@@ -304,13 +306,13 @@ function Closed({
         ) : (
           <View style={styles.card}>
             <Text style={styles.muted}>{t("close.youKeep")}</Text>
-            <Text style={styles.amount}>{formatMoney(summary.keepCents as Cents)}</Text>
+            <Text style={styles.amount}>{formatMoney(summary.keepCents)}</Text>
             <Text style={styles.muted}>
-              {t("close.businessShare", { amount: formatMoney(summary.businessCents as Cents) })}
+              {t("close.businessShare", { amount: formatMoney(summary.businessCents) })}
             </Text>
             <Text style={styles.headline}>
               {t(`close.move.${summary.move.kind}`, {
-                amount: formatMoney(summary.move.cents as Cents),
+                amount: formatMoney(summary.move.cents),
               })}
             </Text>
           </View>
