@@ -3,7 +3,11 @@ import { z } from "zod";
 
 // All env vars are read and checked here, once, at startup. Nowhere else reads process.env.
 // Rules: agent-os/standards/global/config.md. Every name here is in .env.example (a test checks).
-const configSchema = z.object({
+const address = String.raw`[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+`;
+// a@b.c or Name <a@b.c>
+const emailFromPattern = new RegExp(`^(${address}|[^<>]+ <${address}>)$`);
+
+const configFields = z.object({
   // Which environment this is (local, dev, staging, prod). NODE_ENV is only the Node build mode.
   APP_ENV: appEnvSchema,
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -13,6 +17,11 @@ const configSchema = z.object({
   SENTRY_DSN: optionalEnv(z.url()),
   SMS_PROVIDER: z.enum(["fake", "twilio"]).default("fake"),
   PUSH_PROVIDER: z.enum(["fake", "expo"]).default("fake"),
+  // Customer email (ADR 0020). "fake" everywhere until B129 has a Resend key and domain.
+  EMAIL_PROVIDER: z.enum(["fake", "resend"]).default("fake"),
+  // Secret store. The prefix check makes a pasted wrong key fail at startup, not at first send.
+  EMAIL_API_KEY: optionalEnv(z.string().startsWith("re_", "Must start with re_")),
+  EMAIL_FROM: optionalEnv(z.string().regex(emailFromPattern, "Must be a@b.c or Name <a@b.c>")),
   // /docs and /openapi.json. Off unless "on" (local dev sets it in .env).
   API_DOCS: optionalEnv(z.enum(["on", "off"])),
   // Not set: every /v1 request is refused (deny by default). The trailing slash is dropped so
@@ -32,8 +41,17 @@ const configSchema = z.object({
   GOOGLE_MAPS_API_KEY: optionalEnv(z.string().min(1)),
 });
 
+// Checks across fields. Kept apart so apiConfigKeys can still read the object's shape.
+const configSchema = configFields.superRefine((config, ctx) => {
+  if (config.EMAIL_PROVIDER !== "resend") return;
+  for (const key of ["EMAIL_API_KEY", "EMAIL_FROM"] as const) {
+    if (!config[key])
+      ctx.addIssue({ code: "custom", path: [key], message: "Required with resend" });
+  }
+});
+
 export type Config = z.infer<typeof configSchema>;
-export const apiConfigKeys = Object.keys(configSchema.shape) as (keyof Config)[];
+export const apiConfigKeys = Object.keys(configFields.shape) as (keyof Config)[];
 
 /** Fails fast with the names of the bad variables, never their values (they may be secrets). */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -51,5 +69,6 @@ export const configSummary = (config: Config) => ({
   docs: docsEnabled(config),
   sms: config.SMS_PROVIDER,
   push: config.PUSH_PROVIDER,
+  email: config.EMAIL_PROVIDER,
   maps: Boolean(config.GOOGLE_MAPS_API_KEY),
 });
