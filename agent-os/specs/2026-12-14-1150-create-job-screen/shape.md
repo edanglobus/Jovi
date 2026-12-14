@@ -10,8 +10,8 @@ typed and comes back after the app is closed. Design: `design/mobile/owner-compa
 
 ## Routes
 
-| Method | Path            | Access                  | Errors                                    |
-| ------ | --------------- | ----------------------- | ----------------------------------------- |
+| Method | Path            | Access                 | Errors                                   |
+| ------ | --------------- | ---------------------- | ---------------------------------------- |
 | GET    | `/v1/job-types` | member of the business | 400 `validation_failed`, 404 `not_found` |
 
 - Query: `businessId`. Answer 200: `{ jobTypes: JobType[] }` (B07 `jobTypeSchema`), live types in
