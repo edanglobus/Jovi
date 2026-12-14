@@ -30,7 +30,7 @@ No route and no screen: the owner sees it in the center (B74 builds the screen).
 - **Timer**: `startOfferAlerts` in the API process sweeps every 60 s (`OFFER_ALERT_SWEEP_MS`),
   started in `server.ts`, stopped on SIGTERM. Errors are logged and reported, never crash the API.
   Limit: Cloud Run may throttle CPU between requests, so a sweep can run late. A real scheduler
-  (Cloud Scheduler calling an internal route) is backlog B92, not needed for the pilot's tests
+  (Cloud Scheduler calling an internal route) is backlog B93, not needed for the pilot's tests
 - **Push after commit** as in B21: the row is the source of truth, a failed push is logged
 - **Audit**: new rows go through the existing trigger; actor is null (system)
 

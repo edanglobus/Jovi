@@ -99,7 +99,7 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | B89 | Owner Balances screen: one total, a line per tech by name with jobs behind it, Close week from the phone (needs a member list route with names; F5; from B19)                             | F5       | B19, B79                | ready   |                                              |
 | B90 | Close split preview before close: the API answers the split for an amount and parts without writing, shown live on Parts used and as "You keep" on Check and close (F4 design; from B19)  | F4       | B19                     | ready   |                                              |
 | B91 | Tech's ledger lines under their balance: each job and correction behind the number, newest first (F5 "same balance and lines"; from B19)                                                  | F5       | B19                     | ready   |                                              |
-| B92 | Offer alert sweep from Cloud Scheduler: an internal route instead of the in-process timer (B22 review)                                                                                    | Platform | B22, B31                | blocked | First hosted project (Edan, B31)             |
+| B93 | Offer alert sweep from Cloud Scheduler: an internal route instead of the in-process timer (B22 review)                                                                                    | Platform | B22, B31                | blocked | First hosted project (Edan, B31)             |
 
 Rules for editing this file:
 

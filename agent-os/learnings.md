@@ -199,4 +199,4 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
   turned the category off fill every batch forever
 - 2026-12-14 [api] Cloud Run may throttle CPU between requests, so an in-process `setInterval` can
   run late. Fine while the database holds the truth and a sweep is safe to repeat; a real
-  scheduler route is B92
+  scheduler route is B93
