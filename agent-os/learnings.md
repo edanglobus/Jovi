@@ -200,3 +200,6 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-14 [mobile] A device-stored list must not be written after a failed read (locked
   keychain), or the write replaces what could not be read; and an in-memory copy changes only
   after the write worked, so the screen never says "saved" for data that is not on disk (B28)
+- 2026-12-14 [docs] Biome formats Markdown tables: a wider cell re-pads every row, and open PRs
+  that touch the backlog then conflict on every line. Ids B100+ are 4 wide, so rows from B95 on
+  sit in a second table at the bottom of `backlog.md` (ADR 0016 PR)
