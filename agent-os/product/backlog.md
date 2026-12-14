@@ -69,6 +69,8 @@ Status: `ready`, `in progress` (open PR), `done` (merged), `blocked` (see Blocke
 | B59 | Delete customer data on request (CCPA, product spec 8.6): erase a customer's personal data; rules shaped in its spec (B09 review)                                               | F8       | B09, B10                | ready   |                                              |
 | B60 | Customer save tests: a retried create job counts once; an update to name or address is logged as `changed` (B09 reviews)                                                        | F1       | B10                     | ready   |                                              |
 | B61 | Erase a customer's job data with B59: job `address`, `notes`, `custom_fields` hold personal data too (B10 review)                                                               | F8       | B59                     | ready   |                                              |
+| B62 | Offer area: city or ZIP and estimated distance on the offer, from structured addresses (B13 gap, F2)                                                                            | F2       | B13                     | ready   |                                              |
+| B63 | Two-connection DB test: two accepts, and assign against accept, at once give one winner and no 40P01 (B13 review)                                                               | F2       | B13, B49                | ready   |                                              |
 
 Rules for editing this file:
 
