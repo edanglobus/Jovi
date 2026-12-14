@@ -179,6 +179,44 @@ insert into jobs.job_types (business_id, key, name, icon, duration_minutes) valu
 insert into identity.invites (business_id, phone, name, tech_percent, token_hash, expires_at, invited_by) values
   ('00000000-0000-0000-0000-00000000000a', '+15550000040', 'Ivy', 35, sha256('a-invite'), now() + interval '7 days', '00000000-0000-0000-0000-0000000000a0'),
   ('00000000-0000-0000-0000-00000000000b', '+15550000040', 'Ivy', 35, sha256('b-invite'), now() + interval '7 days', '00000000-0000-0000-0000-0000000000b0');
+insert into customers.customers (business_id, phone, name, last_address, job_count) values
+  ('00000000-0000-0000-0000-00000000000a', '+15550000050', 'Cara', '1 Main St', 1),
+  ('00000000-0000-0000-0000-00000000000b', '+15550000050', 'Cara', '1 Main St', 1);
+insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by)
+  select gen_random_uuid(), c.business_id, c.id, t.id, '1 Main St', m.user_id
+    from customers.customers c
+    join jobs.job_types t on t.business_id = c.business_id
+    join identity.memberships m on m.business_id = c.business_id and m.tech_percent is null
+   where c.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+insert into dispatch.job_offers (business_id, job_id, tech_id, sent_by)
+  select j.business_id, j.id, m.user_id, j.created_by
+    from jobs.jobs j
+    join identity.memberships m on m.business_id = j.business_id
+   where m.user_id in ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1');
+insert into jobs.job_parts (business_id, job_id, line, name, quantity, cost_cents, paid_by)
+  select j.business_id, j.id, 1, 'Cylinder', 1, 3000, 'tech' from jobs.jobs j
+   where j.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+insert into ledger.entries (business_id, tech_id, job_id, kind, cents)
+  select j.business_id, m.user_id, j.id, 'job', -1000
+    from jobs.jobs j
+    join identity.memberships m on m.business_id = j.business_id
+   where m.user_id in ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1');
+insert into ledger.settlements (id, business_id, tech_id, amount_cents, entry_count)
+  select gen_random_uuid(), e.business_id, e.tech_id, e.cents, 1 from ledger.entries e
+   where e.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+insert into ledger.settlement_entries (business_id, settlement_id, entry_id)
+  select s.business_id, s.id, e.id from ledger.settlements s
+    join ledger.entries e on e.business_id = s.business_id and e.tech_id = s.tech_id
+   where s.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+insert into messaging.notifications (business_id, user_id, category, job_id)
+  select m.business_id, m.user_id, 'job_closed', null from identity.memberships m
+   where m.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+insert into messaging.settings (business_id, user_id, category, enabled)
+  select m.business_id, m.user_id, 'job_stuck', false from identity.memberships m
+   where m.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+insert into platform.idempotency_keys (business_id, user_id, key, request_hash, answer) values
+  ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a1', gen_random_uuid(), repeat('a', 64), '{}'),
+  ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000000b1', gen_random_uuid(), repeat('a', 64), '{}');
 
 -- Coverage
 
@@ -294,9 +332,30 @@ select is(
       and has_schema_privilege('jovi_api', n.oid, 'USAGE')
       and has_function_privilege('jovi_api', p.oid, 'EXECUTE')
       and p.prosecdef),
-  array['identity.create_business(uuid,text,text,smallint)',
-        'identity.create_invite(uuid,text,text,smallint,bytea)', 'identity.join_invite(bytea)',
-        'jobs.load_trade_pack(uuid,text,jsonb)'],
+  array['customers.find_by_phone(uuid,text)',
+        'dispatch.accept_offer(uuid,uuid)', 'dispatch.assign_job(uuid,uuid,uuid)',
+        'dispatch.decline_offer(uuid,uuid)', 'dispatch.offer_view(uuid,uuid)',
+        'dispatch.send_offers(uuid,uuid,uuid[])',
+        'identity.create_business(uuid,text,text,smallint)',
+        'identity.create_invite(uuid,text,text,smallint,bytea)', 'identity.disable_member(uuid,uuid)',
+        'identity.join_invite(bytea)',
+        'jobs.cancel_job(uuid,uuid,text)',
+        'jobs.close_job(uuid,uuid,text,jsonb,text)', 'jobs.close_view(uuid,uuid,text)',
+        'jobs.correct_amount(uuid,uuid,jsonb)', 'jobs.correct_view(uuid,uuid)',
+        'jobs.create_job(uuid,uuid,text,text,text,uuid,timestamp with time zone,boolean,integer,text,text,jsonb,boolean)',
+        'jobs.job_type_for_job(uuid,uuid)', 'jobs.list_job_types(uuid)', 'jobs.load_trade_pack(uuid,text,jsonb)',
+        'jobs.move_status(uuid,uuid,text,double precision,double precision,double precision)',
+        'jobs.work_view(uuid,uuid)',
+        'ledger.balances(uuid)', 'ledger.close_settlement(uuid,uuid)',
+        'ledger.entries_page(uuid,uuid,timestamp with time zone,uuid,integer)',
+        'ledger.settlement_view(uuid,uuid)',
+        'ledger.settlements_page(uuid,uuid,timestamp with time zone,uuid,integer)',
+        'messaging.mark_read(uuid)',
+        'messaging.notifications_page(uuid,timestamp with time zone,uuid,integer)',
+        'messaging.notify_offers(uuid,uuid)', 'messaging.set_setting(uuid,text,boolean)',
+        'messaging.settings_of(uuid)',
+        'platform.claim_idempotency_key(uuid,uuid,text)',
+        'platform.save_idempotency_answer(uuid,uuid,jsonb)'],
   'Given every security definer function, when its grants are checked, then the API role runs only the listed ones'
 );
 
@@ -354,7 +413,8 @@ select set_eq(
       ('Edit amount after close', 'job.change_amount_after_close'),
       ('Cancel job', 'job.cancel'),
       ('See customer details', 'customer.view'),
-      ('Balances and settlements', 'balance.view_all'), ('Balances and settlements', 'settlement.manage'),
+      ('Balances and settlements', 'balance.view_all'), ('Balances and settlements', 'balance.view_own'),
+      ('Balances and settlements', 'settlement.manage'),
       ('Monthly analytics', 'analytics.view_all'),
       ('Export to Excel', 'export.run'),
       ('Import from Excel', 'import.run'),

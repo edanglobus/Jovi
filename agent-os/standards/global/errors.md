@@ -22,7 +22,14 @@ Code: `apps/api/src/platform/errors.ts`, `platform/http/errors.ts`, `@jovi/share
 - Codes are snake_case, stable, and documented next to the function that returns them. The app
   switches on codes, never on messages
 - Kinds map to status: validation 400, unauthorized 401, forbidden 403, not_found 404,
-  conflict 409, rate_limited 429, unavailable 503, internal 500
+  conflict 409, too_large 413, rate_limited 429, unavailable 503, internal 500. `/v1` bodies
+  over 256 KiB answer 413 `body_too_large` before auth (`platform/http/body-limit.ts`)
+- Database errors are mapped once, in `platform/db` (`mapDbError`), for the real and the fake
+  database: 42501 (live rights said no, token is stale) answers 403 `permission_denied`. Other
+  codes stay unexpected until a spec maps them there. A business the caller is not in answers
+  404 from `assertCan` before the database is called, so a definer function may raise
+  `insufficient_privilege` for a missing action in a business; for a record the caller may not
+  know exists it returns `not_found`
 - A tech asking for another tech's job gets 404, not 403 (don't reveal it exists)
 - Every error body: `{ error: { code, message, requestId, details? } }` (`apiErrorSchema`)
 - 4xx messages are short, plain and safe to show. 5xx always say "Something went wrong"; the
@@ -47,7 +54,8 @@ Code: `apps/api/src/platform/errors.ts`, `platform/http/errors.ts`, `@jovi/share
 
 - The root `ErrorBoundary` in `src/app/_layout.tsx` catches render crashes: friendly screen,
   "Try again", report to Sentry
-- API calls parse failures with `parseApiError` and show the message for 4xx, a generic message
-  and the `requestId` for 5xx
+- API calls parse failures with `parseApiError`. For 4xx the app shows the i18n text for the
+  `code` (`constants-and-text.md`), falling back to `message` for an unknown code. For 5xx it
+  shows a generic message and the `requestId`
 - Offline is not an error: queue the action and show it as pending (F15)
 - Every screen has an error state with a retry action

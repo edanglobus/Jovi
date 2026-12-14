@@ -1,0 +1,91 @@
+// Figma "Components · Inputs & Search" (node 42:446): label above, helper below, an error
+// replaces the helper. An optional fixed prefix sits inside the field ("+1" on Phone number).
+import { useState } from "react";
+import { StyleSheet, Text, TextInput, type TextInputProps, View } from "react-native";
+import { colors, radius, space, textStyles } from "../tokens";
+
+export interface TextFieldProps
+  extends Pick<
+    TextInputProps,
+    | "value"
+    | "onChangeText"
+    | "placeholder"
+    | "keyboardType"
+    | "textContentType"
+    | "autoComplete"
+    | "autoFocus"
+    | "onSubmitEditing"
+    | "returnKeyType"
+    | "editable"
+    | "maxLength"
+  > {
+  label: string;
+  helper?: string;
+  /** Shown in red instead of the helper; the field gets a red border. */
+  error?: string | null;
+  prefix?: string;
+  /** Phones and codes read left to right in every language: the field doesn't flip. */
+  ltr?: boolean;
+}
+
+export function TextField({
+  label,
+  helper,
+  error,
+  prefix,
+  editable = true,
+  ltr = false,
+  ...input
+}: TextFieldProps) {
+  const [focused, setFocused] = useState(false);
+  const borderColor = error ? colors.danger : focused ? colors.accent : colors.separator;
+  const note = error ?? helper;
+  return (
+    <View style={styles.wrap}>
+      <Text style={styles.label}>{label}</Text>
+      <View
+        style={[styles.field, { borderColor }, !editable && styles.disabled, ltr && styles.ltr]}
+      >
+        {prefix ? <Text style={styles.prefix}>{prefix}</Text> : null}
+        <TextInput
+          {...input}
+          editable={editable}
+          accessibilityLabel={label}
+          placeholderTextColor={colors.inkFaint}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          style={styles.input}
+        />
+      </View>
+      {note ? (
+        <Text
+          accessibilityLiveRegion={error ? "polite" : "none"}
+          style={[styles.note, error ? styles.error : null]}
+        >
+          {note}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { gap: space.sm, alignSelf: "stretch" },
+  label: { ...textStyles.subhead, color: colors.inkMuted },
+  field: {
+    minHeight: 54,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    paddingHorizontal: space.lg,
+    borderWidth: 2,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+  },
+  disabled: { backgroundColor: colors.soft },
+  ltr: { direction: "ltr" },
+  prefix: { ...textStyles.body, color: colors.ink },
+  input: { ...textStyles.body, flex: 1, color: colors.ink, textAlign: "auto" },
+  note: { ...textStyles.caption, color: colors.inkMuted },
+  error: { color: colors.danger },
+});

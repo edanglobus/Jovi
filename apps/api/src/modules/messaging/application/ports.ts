@@ -1,0 +1,52 @@
+// What the messaging use cases need from the outside. Adapters implement these.
+import type { Notification, NotificationCategory } from "@jovi/shared";
+
+/** A center row with its owner and the raw database time (for the cursor). */
+export interface SavedNotification {
+  userId: string;
+  notification: Notification;
+  at: string;
+}
+
+export interface SavedSetting {
+  category: NotificationCategory;
+  enabled: boolean;
+}
+
+export type PageOutcome =
+  | { outcome: "ok"; notifications: SavedNotification[] }
+  | { outcome: "not_found" };
+
+export type SetOutcome = { outcome: "ok"; enabled: boolean } | { outcome: "locked" | "not_found" };
+
+/** Every call runs as the caller; the database keeps each person to their own rows. */
+export interface NotificationsRepo {
+  /** New job_offer rows for the job's open offers; empty when all were notified already. */
+  notifyOffers(userId: string, businessId: string, jobId: string): Promise<SavedNotification[]>;
+  page(
+    userId: string,
+    request: { businessId: string | null; before: { at: string; id: string } | null; rows: number },
+  ): Promise<PageOutcome>;
+  markRead(userId: string, notificationId: string): Promise<Notification | null>;
+  /** Saved settings only (no row = on); null when the caller is not in the business. */
+  settings(userId: string, businessId: string): Promise<SavedSetting[] | null>;
+  setSetting(
+    userId: string,
+    businessId: string,
+    category: NotificationCategory,
+    enabled: boolean,
+  ): Promise<SetOutcome>;
+}
+
+/**
+ * Sends one push to a person's phones. Same shape as the push integration's PushMessage, kept here
+ * because the application layer may not import integrations (boundaries).
+ */
+export interface PushPort {
+  send(message: {
+    userId: string;
+    notificationId: string;
+    category: NotificationCategory;
+    jobId: string | null;
+  }): Promise<void>;
+}

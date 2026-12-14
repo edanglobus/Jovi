@@ -1,0 +1,119 @@
+// Dispatch use cases (F2): send offers, direct assign, the tech's view, accept, decline.
+import type { FieldProblem, Job, JobContact, OfferView } from "@jovi/shared";
+import type { DomainEvent, EventBus } from "../../../platform/events";
+import type { Offer, OffersRepo } from "./ports";
+
+/** Published after offers are saved. Listeners: messaging (job_offer push). */
+export type OffersSent = DomainEvent<"OffersSent", { jobId: string; sentBy: string }>;
+
+export type DispatchError =
+  | { code: "invalid"; problems: FieldProblem[] }
+  | { code: "not_found" | "job_not_open" | "no_techs" | "job_taken" | "offer_answered" };
+
+type Result<T> = { ok: true; value: T } | { ok: false; error: DispatchError };
+
+const NOT_A_TECH = "Not an active member who can accept jobs";
+const fail = (code: Exclude<DispatchError["code"], "invalid">) =>
+  ({ ok: false, error: { code } }) as const;
+const invalid = (problems: FieldProblem[]) =>
+  ({ ok: false, error: { code: "invalid", problems } }) as const;
+
+export const sendOffers =
+  ({ offers, events }: { offers: OffersRepo; events: EventBus }) =>
+  async (
+    userId: string,
+    input: { businessId: string; jobId: string; techIds?: string[] | undefined },
+  ): Promise<Result<{ job: Job; offers: Offer[] }>> => {
+    const techIds = input.techIds ?? null;
+    const saved = await offers.send(userId, input.businessId, input.jobId, techIds);
+    switch (saved.outcome) {
+      case "sent": {
+        const sent: OffersSent = {
+          name: "OffersSent",
+          businessId: input.businessId,
+          occurredAt: new Date().toISOString(),
+          payload: { jobId: input.jobId, sentBy: userId },
+        };
+        await events.publish(sent);
+        return { ok: true, value: { job: saved.job, offers: saved.offers } };
+      }
+      case "bad_techs":
+        // Point at each bad entry of the list, so the screen marks the right person.
+        return invalid(
+          (techIds ?? [])
+            .map((id, index) => ({ id, index }))
+            .filter(({ id }) => saved.techIds.includes(id))
+            .map(({ index }) => ({ path: `techIds.${index}`, message: NOT_A_TECH })),
+        );
+      case "not_found":
+        return fail("not_found");
+      case "not_open":
+        return fail("job_not_open");
+      case "no_techs":
+        return fail("no_techs");
+    }
+  };
+
+export const assignJob =
+  ({ offers }: { offers: OffersRepo }) =>
+  async (
+    userId: string,
+    input: { businessId: string; jobId: string; techId: string },
+  ): Promise<Result<{ job: Job }>> => {
+    const saved = await offers.assign(userId, input.businessId, input.jobId, input.techId);
+    switch (saved.outcome) {
+      case "assigned":
+        return { ok: true, value: { job: saved.job } };
+      case "bad_tech":
+        return invalid([{ path: "techId", message: NOT_A_TECH }]);
+      case "not_found":
+        return fail("not_found");
+      case "not_open":
+        return fail("job_not_open");
+    }
+  };
+
+export const getOffer =
+  ({ offers }: { offers: OffersRepo }) =>
+  async (
+    userId: string,
+    businessId: string,
+    jobId: string,
+  ): Promise<Result<{ offer: OfferView }>> => {
+    const found = await offers.view(userId, businessId, jobId);
+    return found.outcome === "found"
+      ? { ok: true, value: { offer: found.offer } }
+      : fail("not_found");
+  };
+
+export const acceptOffer =
+  ({ offers }: { offers: OffersRepo }) =>
+  async (
+    userId: string,
+    businessId: string,
+    jobId: string,
+  ): Promise<Result<{ job: Job; customer: JobContact }>> => {
+    const answer = await offers.accept(userId, businessId, jobId);
+    switch (answer.outcome) {
+      case "accepted":
+        return { ok: true, value: { job: answer.job, customer: answer.customer } };
+      case "taken":
+        return fail("job_taken");
+      case "not_found":
+        return fail("not_found");
+    }
+  };
+
+export const declineOffer =
+  ({ offers }: { offers: OffersRepo }) =>
+  async (userId: string, businessId: string, jobId: string): Promise<Result<null>> => {
+    const answer = await offers.decline(userId, businessId, jobId);
+    switch (answer.outcome) {
+      case "declined":
+        return { ok: true, value: null };
+      case "answered":
+        return fail("offer_answered");
+      case "not_found":
+        return fail("not_found");
+    }
+  };

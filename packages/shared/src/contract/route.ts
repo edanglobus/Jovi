@@ -34,6 +34,12 @@ export interface RouteContract {
   errors?: readonly RouteError[];
 }
 
+/**
+ * Biggest request body /v1 takes. The API speaks JSON only (photos go to storage with a signed
+ * link) and the biggest V0 body is a few KiB, so more is a mistake or an attack (B47).
+ */
+export const MAX_BODY_BYTES = 256 * 1024;
+
 /** Keeps the literal types of a route so handlers get typed input and output. */
 export const defineRoute = <const R extends RouteContract>(route: R): R => route;
 
@@ -95,10 +101,6 @@ export function contractProblems(routes: readonly RouteContract[]): string[] {
     ids.add(route.id);
     keys.add(key);
     problems.push(...pathProblems(route), ...paramProblems(route));
-    // B16 builds the key store and drops this rule; until then a marked route only looks safe.
-    if (route.idempotent) {
-      problems.push(`${route.id}: idempotent routes wait for the key store (B16)`);
-    }
   }
   return problems;
 }

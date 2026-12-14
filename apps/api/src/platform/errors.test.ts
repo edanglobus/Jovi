@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { AppError, forbidden, notFound, unauthorized, validationFailed } from "./errors";
+import {
+  AppError,
+  bodyTooLarge,
+  forbidden,
+  notFound,
+  unauthorized,
+  validationFailed,
+} from "./errors";
 
 describe("AppError", () => {
   it("sets the HTTP status from its kind", () => {
@@ -7,6 +14,13 @@ describe("AppError", () => {
     expect(forbidden("not_your_job", "Not yours").status).toBe(403);
     expect(unauthorized().status).toBe(401);
     expect(validationFailed([{ path: "a", message: "b" }]).status).toBe(400);
+  });
+
+  it("Given the error kinds, when too_large is thrown, then the status is 413 and it is an expected (4xx) error", () => {
+    const error = bodyTooLarge();
+    expect(error.status).toBe(413);
+    expect(error.code).toBe("body_too_large");
+    expect(error.isExpected).toBe(true);
   });
 
   it("treats 5xx as unexpected and keeps the cause", () => {

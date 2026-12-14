@@ -41,7 +41,11 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
 - `/v1/*` always runs `auth` (Supabase Bearer JWT). Auth errors: 401 `not_signed_in`,
   `token_invalid`; 403 `no_business`, `permission_denied`; 503 `auth_unavailable` (retry, don't sign out)
 - `"signed_in"` callers may have no business: a route that touches business data always names a
-  permission key
+  permission key. One exception: the caller's own records (notifications, their settings) use `"signed_in"`
+  plus `assertMember(caller, businessId)` (404 when not a member); the database still keeps each
+  person to their own rows (B21). A second one: a business catalog every member reads (job
+  types, B12) uses `"signed_in"` plus `assertMember`, and its definer function checks
+  `platform.my_business_ids()` live
 - A row the caller may not see is 404, not 403 (don't reveal it exists)
 
 ## Input, output, errors
@@ -58,7 +62,8 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
 - The answer is checked after the handler ran, so a wrong shape on a write is a 500 after the save.
   Route tests always check the answer; a write the app may retry is `idempotent`
 - Errors: the one body `{ error: { code, message, requestId, details? } }` (`standards/global/errors.md`).
-  List each route-specific code in `errors: [{ status, code, when }]`
+  List each route-specific code in `errors: [{ status, code, when }]`. Common codes (400, 401,
+  403, 413 for a body over 256 KiB, 500) are added by `errorsOf` in `contract/openapi.ts`
 
 ## Lists
 
@@ -71,9 +76,11 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
 
 - Routes that move money or must not run twice set `idempotent: true`. The caller sends a new
   `Idempotency-Key` UUID per action and the same one on retry; missing or not a UUID is 400
-  `idempotency_key_required`. The first money route (B16) adds the key store: a repeat returns
-  the first answer, same key with another body is 409 `idempotency_key_reused`. Keys are scoped by
-  business and user. Until then `contractProblems()` refuses any `idempotent` route
+  `idempotency_key_required`. Keys are scoped by business and user (`platform.idempotency_keys`)
+- The repo runs the action inside `onceOnly` (`platform/idempotency.ts`) in the same `asCaller`
+  transaction: a repeat returns the first answer without running again, the same key with another
+  request (`requestHash` of route, params and body) is 409 `idempotency_key_reused`. To refuse,
+  throw inside the work: the rollback drops the key too, so the caller can fix and retry (B16)
 
 ## Versions
 

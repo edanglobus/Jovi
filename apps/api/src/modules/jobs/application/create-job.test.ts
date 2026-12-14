@@ -1,0 +1,114 @@
+import type { Customer, FieldDefinition, Job, PhoneE164 } from "@jovi/shared";
+import { describe, expect, it } from "vitest";
+import { createJob, type NewJob } from "./create-job";
+import type { JobsRepo, NewJobRow } from "./ports";
+
+const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
+const TYPE = "0193b6a0-7c00-7000-8000-0000000000e1";
+const CARLA = "0193b6a0-7c00-7000-8000-0000000000f1";
+
+const fields: FieldDefinition[] = [
+  { key: "car_make", label: "Car make", type: "text", required: true },
+  { key: "plate", label: "Plate", type: "text", required: false },
+];
+const customer: Customer = {
+  id: CARLA,
+  businessId: BUSINESS,
+  phone: "+15551234567",
+  name: "Carla",
+  pastJobCount: 1,
+  lastAddress: "1 Main St",
+};
+const job: Job = {
+  id: JOB,
+  businessId: BUSINESS,
+  customerId: CARLA,
+  jobTypeId: TYPE,
+  status: "new",
+  techId: null,
+  address: "1 Main St",
+  scheduledAt: null,
+  urgent: false,
+  quotedPriceCents: null,
+  leadSource: null,
+  notes: null,
+  customFields: { car_make: "Honda" },
+  createdAt: "2026-12-13T22:30:00.000Z",
+  stuck: false,
+};
+const input: NewJob = {
+  id: JOB,
+  businessId: BUSINESS,
+  phone: "+15551234567" as PhoneE164,
+  address: "1 Main St",
+  jobTypeId: TYPE,
+  urgent: false,
+  customFields: { car_make: "Honda", plate: " " },
+  allowOpenJob: false,
+};
+
+function fakeRepo(answer: Awaited<ReturnType<JobsRepo["create"]>>, typeFields = fields) {
+  const created: NewJobRow[] = [];
+  const repo: JobsRepo = {
+    jobTypeFields: async (_user, _business, id) => (id === TYPE ? typeFields : null),
+    create: async (_user, row) => {
+      created.push(row);
+      return answer;
+    },
+  };
+  return { repo, created };
+}
+
+describe("createJob", () => {
+  it("given valid input, when the job is created, then blank custom fields are left out and the job and customer come back", async () => {
+    const { repo, created } = fakeRepo({ outcome: "created", job, customer });
+    const result = await createJob({ jobs: repo })(OLIVE, input);
+    expect(result).toEqual({ ok: true, value: { job, customer } });
+    expect(created[0]?.customFields).toEqual({ car_make: "Honda" });
+  });
+
+  it("given a required custom field left out, when the job is created, then nothing is saved and the field is named", async () => {
+    const { repo, created } = fakeRepo({ outcome: "created", job, customer });
+    const result = await createJob({ jobs: repo })(OLIVE, { ...input, customFields: {} });
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        code: "invalid",
+        problems: [{ path: "customFields.car_make", message: "Required" }],
+      },
+    });
+    expect(created).toEqual([]);
+  });
+
+  it("given a job type not in the business, when the job is created, then jobTypeId is named", async () => {
+    const { repo } = fakeRepo({ outcome: "created", job, customer });
+    const result = await createJob({ jobs: repo })(OLIVE, { ...input, jobTypeId: JOB });
+    expect(result).toEqual({
+      ok: false,
+      error: { code: "invalid", problems: [{ path: "jobTypeId", message: "Unknown job type" }] },
+    });
+  });
+
+  it("given the database finds an open job, when the job is created, then its ids come back", async () => {
+    const { repo } = fakeRepo({ outcome: "open_job_exists", openJobIds: [CARLA] });
+    const result = await createJob({ jobs: repo })(OLIVE, input);
+    expect(result).toEqual({ ok: false, error: { code: "open_job_exists", openJobIds: [CARLA] } });
+  });
+
+  it("given the id is taken or the type was deleted meanwhile, when the job is created, then the matching error comes back", async () => {
+    expect(await createJob({ jobs: fakeRepo({ outcome: "id_taken" }).repo })(OLIVE, input)).toEqual(
+      {
+        ok: false,
+        error: { code: "job_id_taken" },
+      },
+    );
+    expect(
+      await createJob({ jobs: fakeRepo({ outcome: "unknown_job_type" }).repo })(OLIVE, input),
+    ).toEqual({
+      ok: false,
+      error: { code: "invalid", problems: [{ path: "jobTypeId", message: "Unknown job type" }] },
+    });
+  });
+});

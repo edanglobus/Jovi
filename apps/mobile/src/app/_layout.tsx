@@ -2,13 +2,35 @@ import { colors, space } from "@jovi/ui";
 import { type ErrorBoundaryProps, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+// Loads and checks the config at startup, so a bad build fails at once (config.md). On
+// purpose outside the ErrorBoundary: don't wrap it to "recover" from a wrong build.
+import "../config";
+import { useShellScreen } from "../features/auth";
+import { QueryProvider } from "../features/shell";
+import { t } from "../i18n";
 
+// Signed out: only the sign-in screens exist. Signed in: only the tabs. A guard that turns off
+// sends the person to `index`, which picks the right side.
 export default function RootLayout() {
+  const screen = useShellScreen();
+  if (screen === "loading") return <View style={styles.loading} />;
   return (
-    <>
+    <QueryProvider>
       <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false }} />
-    </>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="index" />
+        <Stack.Protected guard={screen === "welcome"}>
+          <Stack.Screen name="(auth)" />
+        </Stack.Protected>
+        <Stack.Protected guard={screen === "tabs"}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="new-job" options={{ presentation: "modal" }} />
+          <Stack.Screen name="offer/[jobId]" />
+          <Stack.Screen name="job/[jobId]" />
+          <Stack.Screen name="close/[jobId]" />
+        </Stack.Protected>
+      </Stack>
+    </QueryProvider>
   );
 }
 
@@ -17,16 +39,17 @@ export default function RootLayout() {
 export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
   return (
     <View style={styles.screen}>
-      <Text style={styles.title}>Something went wrong</Text>
-      <Text style={styles.body}>Your data is safe. Try again.</Text>
+      <Text style={styles.title}>{t("app.crash.title")}</Text>
+      <Text style={styles.body}>{t("app.crash.body")}</Text>
       <Pressable accessibilityRole="button" onPress={retry} style={styles.button}>
-        <Text style={styles.buttonText}>Try again</Text>
+        <Text style={styles.buttonText}>{t("app.crash.retry")}</Text>
       </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  loading: { flex: 1, backgroundColor: colors.background },
   screen: {
     flex: 1,
     alignItems: "center",

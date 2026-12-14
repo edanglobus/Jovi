@@ -1,0 +1,120 @@
+import type { PhoneE164 } from "@jovi/shared";
+import { describe, expect, it } from "vitest";
+import { createFakeDb } from "../../../../platform/db";
+import { createJobsRepo } from "./jobs.repo";
+
+const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
+const TYPE = "0193b6a0-7c00-7000-8000-0000000000e1";
+const CARLA = "0193b6a0-7c00-7000-8000-0000000000f1";
+
+const savedJob = {
+  id: JOB,
+  business_id: BUSINESS,
+  customer_id: CARLA,
+  job_type_id: TYPE,
+  status: "new",
+  tech_id: null,
+  address: "1 Main St",
+  // Postgres writes timestamptz in jsonb with an offset and microseconds.
+  scheduled_at: "2026-12-14T15:00:00+00:00",
+  urgent: true,
+  quoted_price_cents: 15000,
+  lead_source: "google",
+  notes: "Gate 42",
+  custom_fields: { car_make: "Honda" },
+  created_at: "2026-12-13T22:30:00.123456+00:00",
+  stuck: false,
+};
+const savedCustomer = {
+  id: CARLA,
+  business_id: BUSINESS,
+  phone: "+15551234567",
+  name: "Carla",
+  last_address: "1 Main St",
+  job_count: 1,
+};
+const row = {
+  id: JOB,
+  businessId: BUSINESS,
+  phone: "+15551234567" as PhoneE164,
+  address: "1 Main St",
+  jobTypeId: TYPE,
+  urgent: true,
+  customFields: { car_make: "Honda" },
+  allowOpenJob: false,
+};
+
+describe("jobs repo", () => {
+  it("given a job, when it is created, then create_job runs as the caller and the answer is mapped to UTC ISO times", async () => {
+    const db = createFakeDb(() => [
+      { answer: { outcome: "created", job: savedJob, customer: savedCustomer } },
+    ]);
+    const answer = await createJobsRepo(db).create(OLIVE, row);
+    expect(answer).toEqual({
+      outcome: "created",
+      job: {
+        id: JOB,
+        businessId: BUSINESS,
+        customerId: CARLA,
+        jobTypeId: TYPE,
+        status: "new",
+        techId: null,
+        address: "1 Main St",
+        scheduledAt: "2026-12-14T15:00:00.000Z",
+        urgent: true,
+        quotedPriceCents: 15000,
+        leadSource: "google",
+        notes: "Gate 42",
+        customFields: { car_make: "Honda" },
+        createdAt: "2026-12-13T22:30:00.123Z",
+        stuck: false,
+      },
+      customer: {
+        id: CARLA,
+        businessId: BUSINESS,
+        phone: "+15551234567",
+        name: "Carla",
+        pastJobCount: 1,
+        lastAddress: "1 Main St",
+      },
+    });
+    expect(db.calls[0]?.userId).toBe(OLIVE);
+    expect(db.calls[0]?.text).toContain("jobs.create_job(");
+    expect(db.calls[0]?.params).toEqual([
+      JOB,
+      BUSINESS,
+      "+15551234567",
+      null,
+      "1 Main St",
+      TYPE,
+      null,
+      true,
+      null,
+      null,
+      null,
+      JSON.stringify({ car_make: "Honda" }),
+      false,
+    ]);
+  });
+
+  it("given an open job, when it is created, then the open job ids come back", async () => {
+    const db = createFakeDb(() => [
+      { answer: { outcome: "open_job_exists", open_job_ids: [JOB] } },
+    ]);
+    expect(await createJobsRepo(db).create(OLIVE, row)).toEqual({
+      outcome: "open_job_exists",
+      openJobIds: [JOB],
+    });
+  });
+
+  it("given a job type, when its fields are read, then a missing one is null", async () => {
+    const fields = [{ key: "car_make", label: "Car make", type: "text", required: true }];
+    const found = createFakeDb(() => [{ answer: { outcome: "found", fields } }]);
+    const missing = createFakeDb(() => [{ answer: { outcome: "not_found" } }]);
+    expect(await createJobsRepo(found).jobTypeFields(OLIVE, BUSINESS, TYPE)).toEqual(fields);
+    expect(await createJobsRepo(missing).jobTypeFields(OLIVE, BUSINESS, TYPE)).toBeNull();
+    expect(found.calls[0]?.params).toEqual([BUSINESS, TYPE]);
+  });
+});

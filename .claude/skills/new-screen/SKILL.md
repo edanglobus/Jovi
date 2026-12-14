@@ -10,8 +10,8 @@ Before you build, look up the screen's group in `design/manifest.json`. Not ther
 `stale: true`? Stop. The rules (approved, stale, legacy) live in one place: "Figma first, then the
 repo" in `design/README.md`. Never build from a mockup.
 
-1. Open the screen's PNG and notes in `design/app/<NN-feature>/` or `design/web/` (see
-   `design/README.md`). Then get exact values from its Figma node with the Figma MCP
+1. Find the screen in `design/INDEX.md`, open its PNG and the notes in the section README under
+   `design/mobile/` or `design/web/` (see `design/README.md`). Then get exact values from its Figma node with the Figma MCP
    (`get_design_context`, node id in the README)
 2. Map every element to an `@jovi/ui` component with the same Figma name. Missing one? Build it in
    `packages/ui` first (@agent-os/standards/mobile/components.md)

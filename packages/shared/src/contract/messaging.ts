@@ -1,0 +1,112 @@
+// Messaging routes and shapes: the notification center and category settings (F17).
+// Spec: agent-os/specs/2026-12-14-0900-notifications
+import { z } from "zod";
+import { defineRoute, pageOf, pageQuerySchema } from "./route";
+
+/** Product spec F17. Who a category is for; the app shows those of the person's role. */
+export const notificationAudience = {
+  job_offer: "tech",
+  job_reminder: "tech",
+  job_changed: "tech",
+  week_closed: "tech",
+  job_taken: "owner",
+  job_not_taken: "owner",
+  job_closed: "owner",
+  job_stuck: "owner",
+  evening_summary: "owner",
+} as const;
+
+export type NotificationCategory = keyof typeof notificationAudience;
+
+export const notificationCategories = Object.keys(notificationAudience) as [
+  NotificationCategory,
+  ...NotificationCategory[],
+];
+
+/** Always on: a tech can't turn job offers off (F17). */
+export const lockedNotificationCategories: readonly NotificationCategory[] = ["job_offer"];
+
+export const notificationCategorySchema = z.enum(notificationCategories);
+
+export const notificationSchema = z.object({
+  id: z.uuid(),
+  businessId: z.uuid(),
+  category: notificationCategorySchema,
+  jobId: z.uuid().nullable().describe("The job a tap opens; null when it is not about one job"),
+  createdAt: z.iso.datetime(),
+  readAt: z.iso.datetime().nullable(),
+});
+export type Notification = z.infer<typeof notificationSchema>;
+
+export const notificationSettingSchema = z.object({
+  category: notificationCategorySchema,
+  audience: z.enum(["tech", "owner"]),
+  enabled: z.boolean(),
+  locked: z.boolean().describe("true: always on, the switch can't change it"),
+});
+export type NotificationSetting = z.infer<typeof notificationSettingSchema>;
+
+const notFound = {
+  status: 404,
+  code: "not_found",
+  when: "The caller is not in the business",
+} as const;
+
+export const listNotifications = defineRoute({
+  id: "listNotifications",
+  method: "get",
+  path: "/v1/notifications",
+  tag: "messaging",
+  summary: "Your notification center, newest first, across your businesses or filtered to one",
+  access: "signed_in",
+  query: pageQuerySchema.extend({ businessId: z.uuid().optional() }),
+  response: { status: 200, schema: pageOf(notificationSchema) },
+  errors: [
+    { status: 400, code: "validation_failed", when: "A field is wrong, or the cursor is broken" },
+    notFound,
+  ],
+});
+
+export const readNotification = defineRoute({
+  id: "readNotification",
+  method: "post",
+  path: "/v1/notifications/{notificationId}/read",
+  tag: "messaging",
+  summary: "Mark one of your notifications read; a second call keeps the first time",
+  access: "signed_in",
+  params: z.object({ notificationId: z.uuid() }),
+  response: { status: 200, schema: z.object({ notification: notificationSchema }) },
+  errors: [{ status: 404, code: "not_found", when: "Not one of your notifications" }],
+});
+
+export const listNotificationSettings = defineRoute({
+  id: "listNotificationSettings",
+  method: "get",
+  path: "/v1/notification-settings",
+  tag: "messaging",
+  summary: "Your notification categories in one business, each on or off",
+  access: "signed_in",
+  query: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: z.object({ settings: z.array(notificationSettingSchema) }) },
+  errors: [notFound],
+});
+
+export const setNotificationSetting = defineRoute({
+  id: "setNotificationSetting",
+  method: "put",
+  path: "/v1/notification-settings/{category}",
+  tag: "messaging",
+  summary: "Turn one notification category on or off in one business. Off stops it at once",
+  access: "signed_in",
+  params: z.object({ category: notificationCategorySchema }),
+  body: z.object({ businessId: z.uuid(), enabled: z.boolean() }),
+  response: { status: 200, schema: z.object({ setting: notificationSettingSchema }) },
+  errors: [notFound, { status: 409, code: "category_locked", when: "Job offers are always on" }],
+});
+
+export const messagingRoutes = [
+  listNotifications,
+  readNotification,
+  listNotificationSettings,
+  setNotificationSetting,
+] as const;

@@ -1,0 +1,143 @@
+// Job Flow / Job status (design/mobile/job-flow): the address, who to call and one next step
+// (F3), then Close job or Customer canceled (B19). The map and route wait on the Maps key
+// (B82); Message waits on customer SMS (B30).
+import { activeJobStatuses } from "@jovi/shared";
+import { Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { useRouter } from "expo-router";
+import { useState } from "react";
+import { Linking, Platform, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { errorMessage, t } from "../../../i18n";
+import { useSignedIn } from "../../auth";
+import { Message } from "../components/Message";
+import { StateView } from "../components/StateView";
+import { useJobWork } from "../hooks/use-job-work";
+import { closeRoute } from "../routes";
+import { screenState } from "../screen-state";
+import { callUrl, directionsUrl, jobButtons, mayClose } from "../work";
+
+export function JobScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
+  const { work, errorCode, move, moved } = useJobWork(businessId, jobId);
+  const [linkFailed, setLinkFailed] = useState(false);
+  const router = useRouter();
+  const closer = mayClose(useSignedIn()?.businesses ?? {}, businessId);
+  // "gone" comes before held data: a 404 must not leave the address and phone on screen (8.6).
+  const state = screenState({
+    isPending: work.isPending,
+    hasData: work.data !== undefined,
+    errorCode,
+  });
+  if (state === "gone") return <Message title={t("techJob.noJob")} />;
+  if (state !== "ready" || !work.data) {
+    return (
+      <SafeAreaView style={styles.screen}>
+        <StateView
+          state={state === "ready" ? "loading" : state}
+          onRetry={() => void work.refetch()}
+        />
+      </SafeAreaView>
+    );
+  }
+
+  // No app for the link (no maps or dialer): say so instead of failing quietly (errors.md).
+  const open = (url: string) => {
+    setLinkFailed(false);
+    Linking.openURL(url).catch(() => setLinkFailed(true));
+  };
+  const { job, jobType, customer } = work.data;
+  // Close job needs job.close; without it the arrived job shows no button (the API decides).
+  const { step, customerCanceled } = jobButtons(job.status, closer);
+  const os = Platform.OS === "ios" ? "ios" : "android";
+  return (
+    <SafeAreaView style={styles.screen}>
+      <View style={styles.card}>
+        <Text style={styles.label}>{t("techJob.headingTo")}</Text>
+        <Text style={styles.address}>{job.address}</Text>
+        {activeStatus(job.status) ? (
+          <Text style={styles.status}>{t(`techJob.status.${job.status}`)}</Text>
+        ) : null}
+      </View>
+      <View style={[styles.card, styles.bottom]}>
+        <Text style={styles.accentLabel}>{t("techJob.yourCustomer")}</Text>
+        <Text accessibilityRole="header" style={styles.name}>
+          {customer.name ?? customer.phone}
+        </Text>
+        <Text style={styles.muted}>{jobType.name}</Text>
+        <View style={styles.links}>
+          <View style={styles.link}>
+            <Button
+              variant="tinted"
+              label={t("techJob.directions")}
+              onPress={() => open(directionsUrl(job.address, os))}
+            />
+          </View>
+          <View style={styles.link}>
+            <Button
+              variant="tinted"
+              label={t("techJob.call")}
+              onPress={() => open(callUrl(customer.phone))}
+            />
+          </View>
+        </View>
+        {linkFailed ? <Text style={styles.problem}>{t("techJob.linkFailed")}</Text> : null}
+        {moved?.kind === "reload" ? <Text style={styles.note}>{t("techJob.moved")}</Text> : null}
+        {moved?.kind === "offline" ? (
+          <Text style={styles.problem}>{t("techJob.offline")}</Text>
+        ) : null}
+        {moved?.kind === "failed" ? (
+          <Text style={styles.problem}>{errorMessage(moved.error)}</Text>
+        ) : null}
+        {step ? (
+          <Button
+            variant="accent"
+            label={t(step.label)}
+            loading={move.isPending}
+            onPress={() => {
+              if (step.to === "close") router.push(closeRoute(businessId, jobId, "done"));
+              else move.mutate(step.to);
+            }}
+          />
+        ) : null}
+        {customerCanceled ? (
+          <Button
+            variant="ghost"
+            label={t("techJob.customerCanceled")}
+            onPress={() => router.push(closeRoute(businessId, jobId, "canceled"))}
+          />
+        ) : null}
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const activeStatus = (status: string): status is (typeof activeJobStatuses)[number] =>
+  (activeJobStatuses as readonly string[]).includes(status);
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    justifyContent: "space-between",
+    padding: space.lg,
+    gap: space.lg,
+    backgroundColor: colors.background,
+  },
+  card: {
+    gap: space.sm,
+    padding: space.xl,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.separator,
+  },
+  bottom: { gap: space.md },
+  label: { ...textStyles.subhead, color: colors.inkMuted },
+  accentLabel: { ...textStyles.subhead, color: colors.accent },
+  address: { ...textStyles.headline, color: colors.ink },
+  status: { ...textStyles.subhead, color: colors.accent },
+  name: { ...textStyles.largeTitle, color: colors.ink },
+  muted: { ...textStyles.callout, color: colors.inkMuted },
+  links: { flexDirection: "row", gap: space.md },
+  link: { flex: 1 },
+  note: { ...textStyles.footnote, color: colors.inkMuted, textAlign: "center" },
+  problem: { ...textStyles.footnote, color: colors.danger, textAlign: "center" },
+});

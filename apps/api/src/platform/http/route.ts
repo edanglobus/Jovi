@@ -50,7 +50,9 @@ function readIdempotencyKey(c: Context<AppEnv>): string {
 async function readJson(c: Context<AppEnv>): Promise<unknown> {
   try {
     return await c.req.json();
-  } catch {
+  } catch (error) {
+    // A body-limit or other planned error keeps its own answer (413 is not a bad field).
+    if (error instanceof AppError) throw error;
     // Not JSON is the caller's mistake, so it is a 400 like any other bad field.
     throw new AppError({
       kind: "validation",

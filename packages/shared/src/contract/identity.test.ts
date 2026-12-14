@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createBusiness, createInvite, isTimeZone, joinInvite } from "../index";
+import { createBusiness, createInvite, inviteSchema, isTimeZone, joinInvite } from "../index";
 
 const body = {
   id: "0193b6a0-7c00-7000-8000-00000000000a",
@@ -31,6 +31,12 @@ describe("createBusiness contract", () => {
       false,
     );
   });
+
+  it("given the contract, when its errors are read, then a person over the business cap gets 409 business_limit_reached", () => {
+    expect(createBusiness.errors).toContainEqual(
+      expect.objectContaining({ status: 409, code: "business_limit_reached" }),
+    );
+  });
 });
 
 describe("invite contracts", () => {
@@ -53,5 +59,19 @@ describe("invite contracts", () => {
   it("given a token too short to be one of ours, when the join body is parsed, then it fails", () => {
     expect(joinInvite.body.safeParse({ token: "abc" }).success).toBe(false);
     expect(joinInvite.body.safeParse({ token: "a".repeat(43) }).success).toBe(true);
+  });
+});
+
+describe("createInvite answer (B45)", () => {
+  it("given the invite answer, when its fields are listed, then it has only the invite's own fields and nothing about an account", () => {
+    expect(Object.keys(createInvite.response.schema.shape).sort()).toEqual(["invite", "token"]);
+    expect(Object.keys(inviteSchema.shape).sort()).toEqual([
+      "businessId",
+      "expiresAt",
+      "id",
+      "name",
+      "phone",
+      "techPercent",
+    ]);
   });
 });

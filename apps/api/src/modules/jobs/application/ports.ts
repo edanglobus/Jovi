@@ -1,0 +1,175 @@
+// What the jobs use cases need from the outside. Adapters implement these.
+import type {
+  Cents,
+  CloseResult,
+  Customer,
+  CustomFields,
+  FieldDefinition,
+  Job,
+  JobClose,
+  JobType,
+  JobWork,
+  LeadSource,
+  MoneyParty,
+  MovableStatus,
+  PartLine,
+  PaymentMethod,
+  PhoneE164,
+  StatusPoint,
+} from "@jovi/shared";
+
+export interface NewJobRow {
+  id: string;
+  businessId: string;
+  phone: PhoneE164;
+  customerName?: string | undefined;
+  address: string;
+  jobTypeId: string;
+  scheduledAt?: string | undefined;
+  urgent: boolean;
+  quotedPriceCents?: number | undefined;
+  leadSource?: LeadSource | undefined;
+  notes?: string | undefined;
+  customFields: CustomFields;
+  allowOpenJob: boolean;
+}
+
+export type CreateJobOutcome =
+  | { outcome: "created" | "existing"; job: Job; customer: Customer | null }
+  | { outcome: "open_job_exists"; openJobIds: string[] }
+  | { outcome: "id_taken" | "unknown_job_type" };
+
+export interface JobsRepo {
+  /** The live job type's fields in the business, or null. Runs as the caller. */
+  jobTypeFields(
+    userId: string,
+    businessId: string,
+    jobTypeId: string,
+  ): Promise<FieldDefinition[] | null>;
+  /** Creates the job and saves its customer in one transaction, or answers the saved job. */
+  create(userId: string, job: NewJobRow): Promise<CreateJobOutcome>;
+}
+
+export type MoveOutcome = { outcome: "moved"; job: Job } | { outcome: "illegal" | "not_found" };
+
+export type CancelOutcome =
+  | { outcome: "canceled"; job: Job }
+  | { outcome: "illegal" | "not_found" };
+
+export interface JobCancelRepo {
+  /** Cancels a new or offered job with a reason and closes its open offers. Needs job.cancel. */
+  cancel(userId: string, businessId: string, jobId: string, reason: string): Promise<CancelOutcome>;
+}
+
+export type WorkOutcome = { outcome: "found"; work: JobWork } | { outcome: "not_found" };
+
+export interface JobWorkRepo {
+  /** The caller's own active job with its job type and who to call. Needs job.update_status. */
+  view(userId: string, businessId: string, jobId: string): Promise<WorkOutcome>;
+}
+
+export interface JobStatusRepo {
+  /** Moves a job in legal order (own job, or any with job.view_all); the database records the event. */
+  move(
+    userId: string,
+    businessId: string,
+    jobId: string,
+    status: MovableStatus,
+    point: StatusPoint | null,
+  ): Promise<MoveOutcome>;
+}
+
+/** What the split needs, read with the job locked: the tech and both percents (null = unset). */
+export interface CloseView {
+  techId: string;
+  techPercent: number | null;
+  businessPercent: number | null;
+}
+
+export interface CloseMoney {
+  amountCents: Cents;
+  parts: PartLine[];
+  paymentMethod: PaymentMethod;
+  paidTo: MoneyParty;
+  techPercent: number;
+  techShareCents: Cents;
+  businessShareCents: Cents;
+  balanceChangeCents: Cents;
+}
+
+export type CloseWrite =
+  | { result: "done"; money: CloseMoney }
+  | { result: "customer_canceled"; cancelReason: string };
+
+export interface CloseRequest {
+  businessId: string;
+  jobId: string;
+  result: CloseResult;
+  /** The Idempotency-Key and its request's hash. */
+  key: string;
+  requestHash: string;
+}
+
+export type CloseOutcome =
+  | { outcome: "closed" | "repeat"; answer: { job: Job; close: JobClose } }
+  | { outcome: "not_found" | "illegal" | "reused" };
+
+export interface JobCloseRepo {
+  /**
+   * In one transaction: claims the key, locks the job and reads it, asks `decide` for the money,
+   * then closes the job and writes the tech's ledger move. A refusal keeps nothing.
+   */
+  close(
+    userId: string,
+    request: CloseRequest,
+    decide: (view: CloseView) => CloseWrite,
+  ): Promise<CloseOutcome>;
+}
+
+/** What a correction splits again, read with the job locked: the saved percent, payer, parts. */
+export interface CorrectView {
+  techPercent: number;
+  paidTo: MoneyParty;
+  parts: { costCents: Cents; paidBy: MoneyParty }[];
+}
+
+export interface CorrectMoney {
+  amountCents: Cents;
+  techShareCents: Cents;
+  businessShareCents: Cents;
+  balanceChangeCents: Cents;
+}
+
+export interface CorrectRequest {
+  businessId: string;
+  jobId: string;
+  key: string;
+  requestHash: string;
+}
+
+export interface CorrectAnswer {
+  job: Job;
+  close: JobClose;
+  correctionCents: Cents;
+}
+
+export type CorrectOutcome =
+  | { outcome: "corrected" | "repeat"; answer: CorrectAnswer }
+  | { outcome: "not_found" | "illegal" | "settled" | "reused" };
+
+export interface JobCorrectRepo {
+  /**
+   * In one transaction: claims the key, locks the done job and reads it, asks `decide` for the
+   * new split, then saves it and writes a correction entry for the difference.
+   */
+  correct(
+    userId: string,
+    request: CorrectRequest,
+    decide: (view: CorrectView) => CorrectMoney,
+  ): Promise<CorrectOutcome>;
+}
+
+/** Reads a business's job types (B12). Not a member: the database refuses (42501). */
+export interface JobTypesReader {
+  list(userId: string, businessId: string): Promise<JobType[]>;
+}

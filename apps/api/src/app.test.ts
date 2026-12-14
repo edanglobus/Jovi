@@ -1,4 +1,4 @@
-import { type ApiError, apiRoutes } from "@jovi/shared";
+import { type ApiError, apiRoutes, MAX_BODY_BYTES } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app";
 import { rejectAllTokens, toHonoPath } from "./platform/http";
@@ -32,6 +32,22 @@ describe("unknown route", () => {
 });
 
 describe("/v1 routes", () => {
+  it("Given a too-large body with no sign-in token, when it arrives, then it gets 413 before the token is checked", async () => {
+    const big = "a".repeat(MAX_BODY_BYTES + 1);
+    const sized = await app.request("/v1/jobs", {
+      method: "POST",
+      headers: { "content-type": "application/json", "content-length": String(big.length) },
+      body: big,
+    });
+    // No Content-Length: Node sends a string body like this as a stream.
+    const streamed = await app.request("/v1/jobs", { method: "POST", body: big });
+
+    for (const response of [sized, streamed]) {
+      expect(response.status).toBe(413);
+      expect(((await response.json()) as ApiError).error.code).toBe("body_too_large");
+    }
+  });
+
   it("Given a /v1 request without a token, when it arrives, then it gets 401 not_signed_in (any /v1 path)", async () => {
     const response = await app.request("/v1/anything");
     const body = (await response.json()) as ApiError;

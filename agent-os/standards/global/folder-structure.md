@@ -7,7 +7,7 @@ apps/<app>/                 runnable apps only: api, mobile
 packages/<pkg>/src/         shared code, index.ts is the door
 supabase/                   migrations/, tests/, pgadmin/ (local viewer config)
 infra/terraform/            bootstrap/, stack/, modules/<name>/, envs/<env>.*
-design/                     Figma exports: app/<NN-feature>/, web/<wN-area>/, components/, manifest.json
+design/                     Figma exports: mobile/<section>/, web/<section>/, components/, workflow/, brand/, INDEX.md, manifest.json
 agent-os/                   product/, standards/, specs/, decisions/, learnings.md
 scripts/                    repo tooling (CI and hook scripts), db/ for the DB test harness
 .claude/  .github/          agent and CI config
@@ -22,6 +22,8 @@ scripts/                    repo tooling (CI and hook scripts), db/ for the DB t
   `<vendor>.ts`
 - App: `apps/mobile/src/app/` routes only; `src/features/<feature>/` with `index.ts`,
   `screens/`, `components/`, `hooks/`, `api.ts`
+- Shared homes (`constants-and-text.md`): `packages/shared/src/constants/` for constants,
+  `apps/mobile/src/i18n/` for UI text (`en.ts`, later `he.ts`)
 - Tests sit next to their code as `*.test.ts(x)`. No `__tests__/` folders
 - Every module, integration, feature and package has an `index.ts`. Missing door = CI fails
 - Folder names: kebab-case, singular for a kind of thing (`integrations/sms`), plural for a

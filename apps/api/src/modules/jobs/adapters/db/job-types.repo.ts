@@ -1,7 +1,9 @@
-// Postgres side of job types: jobs.load_trade_pack (migration 20261213190000).
+// Postgres side of job types: jobs.load_trade_pack (migration 20261213190000) and
+// jobs.list_job_types (20261214120000).
 import { fieldDefinitionSchema, type JobType, type TradePack } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
+import type { JobTypesReader } from "../../application/ports";
 
 const jobTypeRow = z
   .object({
@@ -27,7 +29,7 @@ const jobTypeRow = z
     }),
   );
 
-export interface JobTypesRepo {
+export interface JobTypesRepo extends JobTypesReader {
   /** Adds the pack's job types the business lacks; answers all its live job types. */
   loadTradePack(userId: string, businessId: string, pack: TradePack): Promise<JobType[]>;
 }
@@ -50,6 +52,13 @@ export function createJobTypesRepo(db: Db): JobTypesRepo {
           "select jobs.load_trade_pack($1, $2, $3::text::jsonb) as answer",
           [businessId, pack.key, JSON.stringify(types)],
         );
+        return z.array(jobTypeRow).parse(row?.answer);
+      }),
+    list: (userId, businessId) =>
+      db.asCaller(userId, async (query) => {
+        const [row] = await query<{ answer: unknown }>("select jobs.list_job_types($1) as answer", [
+          businessId,
+        ]);
         return z.array(jobTypeRow).parse(row?.answer);
       }),
   };

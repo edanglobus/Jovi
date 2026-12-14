@@ -1,0 +1,13 @@
+# NEW · Customers (owner & dispatcher)
+
+Searchable customers table with phone, address, last job, jobs count and total spent; customer drawer; duplicate merge by phone; empty and long-content states.
+
+Web · approved 2026-12-13 · [Figma section](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=154-7237)
+
+| Screen                                            | Image                                            | Notes                                                                                                                                                 | Figma                                                                                   |
+| ------------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| **NEW** Customers / Customers list / Default      | [png](customers-customers-list-default.png)      | Customers · Customers list · Default: Owner and dispatcher only. Search by name, phone or street; duplicates by phone flagged; numbers right-aligned. | [`154:7240`](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=154-7240) |
+| **NEW** Customers / Customer detail / Drawer      | [png](customers-customer-detail-drawer.png)      | Customers · Customer detail · Drawer: Click a row: drawer with contact, money, every job. “New job” prefills the customer.                            | [`154:7646`](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=154-7646) |
+| **NEW** Customers / Merge duplicates / Modal      | [png](customers-merge-duplicates-modal.png)      | Customers · Merge duplicates · Modal: Merge two customers with the same phone. Shows what moves.                                                      | [`154:8092`](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=154-8092) |
+| **NEW** Customers / Customers list / Empty        | [png](customers-customers-list-empty.png)        | Customers · Customers list · Empty: No match. Suggests full number or street.                                                                         | [`154:8480`](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=154-8480) |
+| **NEW** Customers / Customers list / Long content | [png](customers-customers-list-long-content.png) | Customers · Customers list · Long content: Long company names truncate (full name on hover); missing phone shown as —; $0 rows stay.                  | [`154:8753`](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=154-8753) |

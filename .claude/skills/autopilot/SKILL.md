@@ -1,13 +1,13 @@
 ---
 
 name: autopilot
-description: Use when a scheduled run starts or someone says "autopilot". Tends open autopilot PRs, then builds up to two V0 backlog items end to end on pre-develop.
+description: Use when a scheduled run starts or someone says "autopilot". Tends open autopilot PRs, then builds up to 20 V0 backlog items end to end on pre-develop.
 ---
 
 # Autopilot run
 
-One run = keep branches in sync, tend open PRs, then build up to **2** new backlog items, one
-after the other. Runs can overlap: follow the overlap guard. Edan is not watching.
+One run = keep branches in sync, tend open PRs, then build **up to 20** new backlog items, one
+after the other, within the 24-open-PR cap. Runs can overlap: follow the overlap guard. Edan is not watching.
 Flow, merge rules and pace: `agent-os/decisions/0008-autopilot-pre-develop.md`.
 
 ## 1. Get the state
@@ -32,7 +32,7 @@ All runs commit as the same account, so ownership is a label, not a guess:
   Remove the label when you are done with it
   (`gh api -X DELETE repos/edanglobus/jovi/issues/<n>/labels/autopilot-running`), and always
   before your run ends, even after a failure
-- **Stale claim**: a label older than 3 hours (label event time in
+- **Stale claim**: a label older than 5 hours (label event time in
   `issues/<n>/events`) is from a run that died. You may remove it and take the PR
 - **Claim an item**: right before opening its draft PR, list open PRs; skip the item if one names
   its ID. Open the draft PR with `autopilot` and `autopilot-running`, then list again: if an open
@@ -78,15 +78,29 @@ All runs commit as the same account, so ownership is a label, not a guess:
 
 ## 4. Pick and build the next item
 
-- 6 or more item PRs still open: stop (step 6)
+- 24 or more item PRs still open: stop (step 6)
+- **UI built for change** (Edan, 2026-12-13): he fine-tunes the UI as it grows, so every UI
+  item must make later changes cheap in the app, API and DB. Screens are thin: logic in hooks and
+  the API, text through `t()`, values from tokens and `@jovi/shared` constants, small reusable
+  `@jovi/ui` components, the API client typed from the contract, flags and limits in config,
+  additive migrations. Build from the approved designs in `design/` (`design-sync` skill). While an open PR
+  changes `design/`, start no UI item: build backend items until it merges. A screen with no
+  approved design in `design/`: never invent it; set the row `blocked`, "Design missing (Edan)",
+  and move on. Screens use `t()` and shared constants (`standards/global/constants-and-text.md`),
+  so B54 is `done` before any screen ships
 - Take the first `ready` row whose `Needs` are all `done` and that has no open PR (search PR
   titles for its ID). Nothing to pick: stop
 - **No overlap with open item PRs**: skip a row that would change the same module, migration
   folder, screen folder or shared file (`backlog.md` rows aside) as an open item PR. Compare
   with `gh api repos/edanglobus/jovi/pulls/<n>/files`. Two items in one module wait for each other
-- After the first item's PR is ready for review, pick a second item: check the 6-PR cap and the
-  overlap rule again, and start from a fresh branch off `origin/pre-develop`. Don't start it if the run has used most of its context; end
-  with the summary instead
+- Build up to 20 items per run, one after another (Edan, 2026-12-14: up to 20 per hourly
+  run, was 10, before that 3 to 4). 20 is a ceiling, not a target: every rule applies to
+  each one, no rush. Start no new item once the run is 4 hours old, so its claims never reach the 5-hour stale
+  limit. After an item's PR is ready for review, merge the ones step 3 allows (green CI, a real
+  AI review that says ready, no reviewer blockers; nothing else) and pick the next: check the
+  24-PR cap and the overlap rule again, and start from a fresh branch off `origin/pre-develop`.
+  Don't start one if the run has used most of its context or quota; end with the summary
+  instead. An item you can't finish properly stays a draft PR with a note on what remains
 - Branch from `origin/pre-develop` (your session branch is fine, it is a `claude/` branch)
 - Open a **draft** PR into `pre-develop` right away, title `feat(<scope>): <slice> [b07]`
   (lower case: commitlint checks PR titles; scope from the commitlint `scope-enum`), label
@@ -111,7 +125,7 @@ All runs commit as the same account, so ownership is a label, not a guess:
 - Change repo settings, secrets, infra apply, hosted databases, or sign up for paid services
 - Skip, disable or weaken a test, hook, lint rule or boundary to get green
 - Build behavior the specs do not ask for, or reorder or edit other backlog rows
-- Start a third new item in the same run, or touch a PR another run has labeled
+- Start an 11th new item in the same run, or touch a PR another run has labeled
 
 ## 6. Finish
 

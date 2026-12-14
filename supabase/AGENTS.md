@@ -21,7 +21,7 @@
 - The API writes as role `jovi_api` (ADR 0014): it sets `request.jwt.claims` to the caller in each
   transaction and runs `security definer` functions granted only to `jovi_api` (B07:
   `identity.create_business`, `jobs.load_trade_pack`; B08: `identity.create_invite`,
-  `identity.join_invite`). A table only the API reads (`identity.invites`) gets RLS and no grant
+  `identity.join_invite`; B29: `identity.disable_member`). A table only the API reads (`identity.invites`) gets RLS and no grant
   to `authenticated`. Tests act as it with
   `set_config('request.jwt.claims', ...)` + `set local role jovi_api`, and grant it usage on
   `extensions` so pgTAP still resolves
@@ -35,6 +35,23 @@
   Test fixtures insert `auth.users` with `phone_confirmed_at` and the same phone
   Its triggers sit on Supabase's own `auth.users` and write `auth.users`/`auth.identities`; the
   stub can't prove the hosted role may do that, so check it on the first hosted project (B31)
+- `identity.disable_member` (B29) deletes the person's `auth.sessions` and `auth.refresh_tokens`
+  (stubbed like Supabase's). Same check on the first hosted project: the function owner may
+  delete there
+- Removing a person (`identity.users.deleted_at` set, B46) ends their sessions the same way. The
+  access token they already hold stays valid until it expires (at most an hour); live RLS
+  (`my_business_ids`, `can`) already blocks it. `identity.users` has no `business_id`, so its
+  trigger `identity.audit_user_change` writes one audit row per business the person is on (the
+  API must not record them again). A remove flow sets `deleted_at` before removing memberships
+- Job statuses (B14): a trigger on `jobs.jobs` allows only the legal order (`jobs.is_legal_move`,
+  23514 otherwise) and writes a `jobs.job_events` row per change (append-only). Test fixtures
+  that need a done job walk it there (accepted, on_the_way, arrived, done), never jump
+- Close (B16): `jobs.close_view` locks the job and gives the percents, the API splits, then
+  `jobs.close_job` saves money, part lines (`jobs.job_parts`) and the tech's move through the
+  ledger door `ledger.record_job_close`. `ledger.entries` is append-only (trigger + grants), one
+  `job` move per job. Money routes claim their key with `platform.claim_idempotency_key` in the
+  same transaction. Ids in fixtures like `...0040a1` fail the API's zod `z.uuid()`: smoke the
+  repo against a local DB with real v4 ids
 - Real databases get migrations only through CI
 - Use the `db-migration` skill. Standards: `@agent-os/standards/database/`
 - The Supabase MCP in `.mcp.json` is read-only. Once the dev project exists, add

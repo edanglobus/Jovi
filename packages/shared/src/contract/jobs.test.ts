@@ -1,0 +1,258 @@
+import { describe, expect, it } from "vitest";
+import {
+  activeJobStatuses,
+  apiRoutes,
+  cancelJob,
+  closeJob,
+  correctJobAmount,
+  createJob,
+  defaultPaidTo,
+  getJobWork,
+  listJobTypes,
+  moveJobStatus,
+  paymentMethods,
+} from "../index";
+import { buildOpenApi } from "./openapi";
+
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
+const TYPE = "0193b6a0-7c00-7000-8000-0000000000e1";
+
+const body = {
+  id: JOB,
+  businessId: BUSINESS,
+  phone: "(555) 123-4567",
+  address: "1 Main St",
+  jobTypeId: TYPE,
+};
+
+describe("createJob contract", () => {
+  it('given a phone typed as "(555) 123-4567", when the body is parsed, then it is E.164 and the defaults are set', () => {
+    expect(createJob.body.parse(body)).toEqual({
+      ...body,
+      phone: "+15551234567",
+      urgent: false,
+      customFields: {},
+      allowOpenJob: false,
+    });
+  });
+
+  it("given no phone, no address and no job type, when the body is parsed, then each is a separate issue", () => {
+    const result = createJob.body.safeParse({ id: JOB, businessId: BUSINESS, address: "  " });
+    expect(result.success).toBe(false);
+    const paths = result.error?.issues.map((issue) => issue.path.join(".")).sort();
+    expect(paths).toEqual(["address", "jobTypeId", "phone"]);
+  });
+
+  it("given a lead source that is not on the list, when the body is parsed, then it fails", () => {
+    expect(createJob.body.safeParse({ ...body, leadSource: "tv" }).success).toBe(false);
+  });
+
+  it("given the API routes, when they are listed, then create job is POST /v1/jobs for job.create", () => {
+    expect(apiRoutes).toContain(createJob);
+    expect(createJob.path).toBe("/v1/jobs");
+    expect(createJob.access).toBe("job.create");
+    expect(createJob.errors.map((error) => error.code)).toEqual(
+      expect.arrayContaining(["open_job_exists", "job_id_taken"]),
+    );
+  });
+});
+
+describe("moveJobStatus contract", () => {
+  const move = { businessId: BUSINESS, status: "on_the_way" };
+
+  it("given on the way or arrived, with or without a point, when the body is parsed, then it passes", () => {
+    expect(moveJobStatus.body.safeParse(move).success).toBe(true);
+    const located = { ...move, status: "arrived", location: { lat: 30.27, lng: -97.74 } };
+    expect(moveJobStatus.body.parse(located)).toEqual(located);
+  });
+
+  it("given done, canceled or another status, when the body is parsed, then it fails at status", () => {
+    for (const status of ["done", "canceled", "accepted", "new"]) {
+      const result = moveJobStatus.body.safeParse({ ...move, status });
+      expect(result.error?.issues.map((issue) => issue.path.join("."))).toEqual(["status"]);
+    }
+  });
+
+  it("given a point off the map or a bad accuracy, when the body is parsed, then each is a separate issue", () => {
+    const location = { lat: 91, lng: -181, accuracyMeters: -1 };
+    const result = moveJobStatus.body.safeParse({ ...move, location });
+    expect(result.error?.issues.map((issue) => issue.path.join(".")).sort()).toEqual([
+      "location.accuracyMeters",
+      "location.lat",
+      "location.lng",
+    ]);
+  });
+
+  it("given the route list, when it is read, then the status route is served", () => {
+    expect(apiRoutes).toContain(moveJobStatus);
+  });
+});
+
+describe("closeJob contract", () => {
+  const done = {
+    businessId: BUSINESS,
+    result: "done",
+    amountCents: 20000,
+    parts: [{ name: "Cylinder", quantity: 1, costCents: 4000, paidBy: "tech" }],
+    paymentMethod: "cash",
+  };
+
+  it("given a payment method, when its default payer is asked, then card is the business and cash, check, Zelle and Venmo are the tech", () => {
+    expect(paymentMethods).toEqual(["cash", "card", "check", "zelle", "venmo"]);
+    expect(paymentMethods.map((method) => [method, defaultPaidTo(method)])).toEqual([
+      ["cash", "tech"],
+      ["card", "business"],
+      ["check", "tech"],
+      ["zelle", "tech"],
+      ["venmo", "tech"],
+    ]);
+  });
+
+  it("given a done close, when the body is parsed, then it passes and parts default to none", () => {
+    expect(closeJob.body.parse(done)).toEqual({ ...done, confirmPartsAboveAmount: false });
+    const { parts: _parts, ...noParts } = done;
+    expect(closeJob.body.parse(noParts)).toEqual({
+      ...noParts,
+      parts: [],
+      confirmPartsAboveAmount: false,
+    });
+  });
+
+  it("Given the close route, when the OpenAPI is built, then it lists the confirm flag and 409 `parts_above_amount_not_confirmed`", () => {
+    expect(closeJob.errors.map((error) => error.code)).toContain(
+      "parts_above_amount_not_confirmed",
+    );
+    const close = JSON.stringify(buildOpenApi([closeJob]).paths["/v1/jobs/{jobId}/close"]);
+    expect(close).toContain("confirmPartsAboveAmount");
+    expect(close).toContain("parts_above_amount_not_confirmed");
+  });
+
+  it("given a customer canceled close, when the body is parsed, then it needs a reason", () => {
+    const canceled = {
+      businessId: BUSINESS,
+      result: "customer_canceled",
+      cancelReason: " No answer ",
+    };
+    expect(closeJob.body.parse(canceled)).toEqual({ ...canceled, cancelReason: "No answer" });
+    expect(closeJob.body.safeParse({ ...canceled, cancelReason: "  " }).success).toBe(false);
+    expect(
+      closeJob.body.safeParse({ businessId: BUSINESS, result: "customer_canceled" }).success,
+    ).toBe(false);
+  });
+
+  it.each([
+    ["amountCents", { amountCents: 100.5 }],
+    ["amountCents", { amountCents: -1 }],
+    ["amountCents", { amountCents: 10_000_001 }],
+    ["paymentMethod", { paymentMethod: "bitcoin" }],
+    ["paidTo", { paidTo: "customer" }],
+    ["parts.0.quantity", { parts: [{ ...done.parts[0], quantity: 0 }] }],
+    ["parts.0.costCents", { parts: [{ ...done.parts[0], costCents: 10_000_001 }] }],
+    ["parts.0.name", { parts: [{ ...done.parts[0], name: " " }] }],
+    ["parts.0.paidBy", { parts: [{ ...done.parts[0], paidBy: "customer" }] }],
+    ["parts", { parts: Array.from({ length: 51 }, () => done.parts[0]) }],
+  ])("given a bad %s, when the body is parsed, then it fails there", (path, change) => {
+    const result = closeJob.body.safeParse({ ...done, ...change });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.path.join("."))).toContain(path);
+  });
+
+  it("given the route list, when it is read, then close is an idempotent POST for job.close", () => {
+    expect(apiRoutes).toContain(closeJob);
+    expect(closeJob.path).toBe("/v1/jobs/{jobId}/close");
+    expect(closeJob.access).toBe("job.close");
+    expect(closeJob.idempotent).toBe(true);
+  });
+});
+
+describe("correctJobAmount contract", () => {
+  it("given a new amount, when the body is parsed, then it passes", () => {
+    expect(correctJobAmount.body.parse({ businessId: BUSINESS, amountCents: 20000 })).toEqual({
+      businessId: BUSINESS,
+      amountCents: 20000,
+    });
+  });
+
+  it("given an amount that is not whole cents, below zero or too big, when parsed, then it fails", () => {
+    for (const amountCents of [10.5, -1, 10_000_001]) {
+      expect(correctJobAmount.body.safeParse({ businessId: BUSINESS, amountCents }).success).toBe(
+        false,
+      );
+    }
+  });
+
+  it("given the route list, when it is read, then the correction is an idempotent POST for job.change_amount_after_close", () => {
+    expect(apiRoutes).toContain(correctJobAmount);
+    expect([correctJobAmount.method, correctJobAmount.path, correctJobAmount.access]).toEqual([
+      "post",
+      "/v1/jobs/{jobId}/correct-amount",
+      "job.change_amount_after_close",
+    ]);
+    expect(correctJobAmount.idempotent).toBe(true);
+  });
+});
+
+describe("listJobTypes contract", () => {
+  it("given a business id, when the query is parsed, then it is kept; a bad id is refused", () => {
+    expect(listJobTypes.query.parse({ businessId: BUSINESS })).toEqual({ businessId: BUSINESS });
+    expect(listJobTypes.query.safeParse({ businessId: "x" }).success).toBe(false);
+  });
+
+  it("given the API routes, when the OpenAPI document is built, then GET /v1/job-types is in it", () => {
+    expect(apiRoutes).toContain(listJobTypes);
+    const doc = buildOpenApi(apiRoutes) as { paths: Record<string, Record<string, unknown>> };
+    expect(doc.paths["/v1/job-types"]?.get).toBeDefined();
+  });
+});
+
+describe("cancelJob contract", () => {
+  it("given a reason with spaces, when the body is parsed, then it is trimmed", () => {
+    expect(
+      cancelJob.body.parse({ businessId: BUSINESS, reason: "  Customer found keys " }),
+    ).toEqual({ businessId: BUSINESS, reason: "Customer found keys" });
+  });
+
+  it("given a blank reason or one over 300 characters, when parsed, then it fails", () => {
+    for (const reason of ["   ", "x".repeat(301)]) {
+      expect(cancelJob.body.safeParse({ businessId: BUSINESS, reason }).success).toBe(false);
+    }
+  });
+
+  it("given the route list, when it is read, then cancel is a POST for job.cancel with 404 and 409", () => {
+    expect(apiRoutes).toContain(cancelJob);
+    expect([cancelJob.method, cancelJob.path, cancelJob.access]).toEqual([
+      "post",
+      "/v1/jobs/{jobId}/cancel",
+      "job.cancel",
+    ]);
+    expect(cancelJob.errors.map((e) => `${e.status} ${e.code}`)).toEqual([
+      "404 not_found",
+      "409 illegal_status_change",
+    ]);
+  });
+});
+
+describe("getJobWork contract", () => {
+  it("given the work route, when the contract is read, then it is a GET of the caller's own active job with only 404 as its error", () => {
+    expect(getJobWork.method).toBe("get");
+    expect(getJobWork.path).toBe("/v1/jobs/{jobId}/work");
+    expect(getJobWork.access).toBe("job.update_status");
+    expect(getJobWork.errors.map((e) => e.code)).toEqual(["not_found"]);
+    expect(apiRoutes).toContain(getJobWork);
+  });
+
+  it("given an answer with the customer's address and notes on the contact, when it is parsed, then only name and phone stay", () => {
+    const contact = getJobWork.response.schema.shape.customer.parse({
+      name: "Maria",
+      phone: "+15551234567",
+      address: "1 Main St",
+      notes: "x",
+    });
+    expect(contact).toEqual({ name: "Maria", phone: "+15551234567" });
+  });
+
+  it("given the active statuses, when they are read, then they are accepted, on the way and arrived", () => {
+    expect(activeJobStatuses).toEqual(["accepted", "on_the_way", "arrived"]);
+  });
+});

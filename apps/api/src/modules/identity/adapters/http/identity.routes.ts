@@ -5,14 +5,16 @@ import { conflict, validationFailed } from "../../../../platform/errors";
 import { type AppEnv, mountRoute } from "../../../../platform/http";
 import type { CreateBusinessError, createBusiness } from "../../application/create-business";
 import { type InviteRouteDeps, mountInviteRoutes } from "./invites.routes";
+import { type MemberRouteDeps, mountMemberRoutes } from "./members.routes";
 
-export interface IdentityRouteDeps extends InviteRouteDeps {
+export interface IdentityRouteDeps extends InviteRouteDeps, MemberRouteDeps {
   createBusiness: ReturnType<typeof createBusiness>;
 }
 
 const messages: Record<Exclude<CreateBusinessError, "unknown_time_zone">, string> = {
   business_id_taken: "This business id is already used. Make a new id and try again",
   phone_not_verified: "Sign in again with your phone number first",
+  business_limit_reached: "You own the most businesses one person can have",
 };
 
 export function mountIdentityRoutes(app: Hono<AppEnv>, deps: IdentityRouteDeps) {
@@ -28,4 +30,5 @@ export function mountIdentityRoutes(app: Hono<AppEnv>, deps: IdentityRouteDeps) 
   });
 
   mountInviteRoutes(app, deps);
+  mountMemberRoutes(app, deps);
 }

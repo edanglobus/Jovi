@@ -1,6 +1,11 @@
 // Jobs routes and shapes. Job types belong to the jobs module (architecture.md).
+// Create job spec: agent-os/specs/2026-12-13-2230-create-job
 import { z } from "zod";
+import { MAX_CLOSE_CENTS } from "../constants/limits";
+import { phoneSchema } from "../phone";
 import { fieldDefinitionSchema } from "../trade-packs";
+import { customerSchema, jobContactSchema } from "./customers";
+import { defineRoute } from "./route";
 
 export const jobTypeSchema = z.object({
   id: z.uuid(),
@@ -14,3 +19,373 @@ export const jobTypeSchema = z.object({
 });
 
 export type JobType = z.infer<typeof jobTypeSchema>;
+
+/** Most job types one business may hold; the list route answers them all, unpaged. */
+export const MAX_JOB_TYPES = 200;
+
+// Spec: agent-os/specs/2026-12-14-1150-create-job-screen
+export const listJobTypes = defineRoute({
+  id: "listJobTypes",
+  method: "get",
+  path: "/v1/job-types",
+  tag: "jobs",
+  summary:
+    "A business's live job types in pack order, with their custom fields. Any member may read them",
+  access: "signed_in",
+  query: z.object({ businessId: z.uuid() }),
+  response: {
+    status: 200,
+    schema: z.object({ jobTypes: z.array(jobTypeSchema).max(MAX_JOB_TYPES) }),
+  },
+  errors: [{ status: 404, code: "not_found", when: "The caller is not in the business" }],
+});
+
+/** Glossary statuses, in order. A job starts as new. */
+export const jobStatuses = [
+  "new",
+  "offered",
+  "accepted",
+  "on_the_way",
+  "arrived",
+  "done",
+  "canceled",
+] as const;
+export type JobStatus = (typeof jobStatuses)[number];
+
+export const leadSources = ["google", "yelp", "repeat", "referral", "other"] as const;
+export type LeadSource = (typeof leadSources)[number];
+
+/** A custom field value: text, number or yes/no, as the job type's field says. */
+export const customFieldValueSchema = z.union([z.string().max(200), z.number(), z.boolean()]);
+export const customFieldsSchema = z.record(z.string(), customFieldValueSchema);
+export type CustomFields = z.infer<typeof customFieldsSchema>;
+
+export const jobSchema = z.object({
+  id: z.uuid(),
+  businessId: z.uuid(),
+  customerId: z.uuid(),
+  jobTypeId: z.uuid(),
+  status: z.enum(jobStatuses),
+  techId: z.uuid().nullable().describe("Who the job was given to; null until accepted or assigned"),
+  address: z.string(),
+  scheduledAt: z.iso.datetime().nullable().describe("UTC; null = now"),
+  urgent: z.boolean(),
+  quotedPriceCents: z.int().nullable(),
+  leadSource: z.enum(leadSources).nullable(),
+  notes: z.string().nullable(),
+  customFields: customFieldsSchema,
+  createdAt: z.iso.datetime(),
+  stuck: z.boolean().describe("On the way for more than 60 minutes (F3)"),
+});
+
+export type Job = z.infer<typeof jobSchema>;
+
+export const createJob = defineRoute({
+  id: "createJob",
+  method: "post",
+  path: "/v1/jobs",
+  tag: "jobs",
+  summary:
+    "Create a job (status new) and save its customer by phone. Sending the same id again answers the saved job",
+  access: "job.create",
+  body: z.object({
+    id: z.uuid().describe("Made on the device (UUIDv7), so a retry is safe"),
+    businessId: z.uuid(),
+    phone: phoneSchema.describe("Typed any way; saved as E.164"),
+    customerName: z.string().trim().min(1).max(80).optional(),
+    address: z.string().trim().min(1).max(300),
+    jobTypeId: z.uuid(),
+    scheduledAt: z.iso.datetime().optional().describe("UTC; leave out for now"),
+    urgent: z.boolean().default(false),
+    quotedPriceCents: z.int().min(0).optional().describe("Cents"),
+    leadSource: z.enum(leadSources).optional(),
+    notes: z.string().trim().min(1).max(1000).optional(),
+    customFields: customFieldsSchema.default({}).describe("Keys from the job type's fields"),
+    allowOpenJob: z
+      .boolean()
+      .default(false)
+      .describe("Send true after the owner saw the open job warning"),
+  }),
+  response: {
+    status: 201,
+    schema: z.object({
+      job: jobSchema,
+      customer: customerSchema.nullable().describe("null when the caller may not see customers"),
+    }),
+  },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "A field is missing or wrong, a custom field breaks its job type (path customFields.<key>), or the job type is not in the business (path jobTypeId)",
+    },
+    { status: 404, code: "not_found", when: "The caller is not in the business" },
+    {
+      status: 409,
+      code: "open_job_exists",
+      when: "The phone has an open job and allowOpenJob is not true. details lists each open job (path openJobIds, message = job id) when the caller may see all jobs",
+    },
+    { status: 409, code: "job_id_taken", when: "Another job, not the caller's own, has this id" },
+  ],
+});
+
+/** The statuses the person doing a job sends. done and canceled come with close (B16). */
+export const movableStatuses = ["on_the_way", "arrived"] as const;
+export type MovableStatus = (typeof movableStatuses)[number];
+
+/** Where the phone was at a status change. Optional: only if the tech allows location. */
+export const statusPointSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  accuracyMeters: z.number().min(0).max(100_000).optional(),
+});
+
+export type StatusPoint = z.infer<typeof statusPointSchema>;
+
+// Spec: agent-os/specs/2026-12-14-0300-job-status
+export const moveJobStatus = defineRoute({
+  id: "moveJobStatus",
+  method: "post",
+  path: "/v1/jobs/{jobId}/status",
+  tag: "jobs",
+  summary:
+    "Move a job on the way or arrived, in legal order: your own, or any job if you see every job. Sending its current status again answers the job.",
+  access: "job.update_status",
+  params: z.object({ jobId: z.uuid() }),
+  body: z.object({
+    businessId: z.uuid(),
+    status: z.enum(movableStatuses),
+    location: statusPointSchema.optional().describe("The phone's GPS point, if allowed"),
+  }),
+  response: { status: 200, schema: z.object({ job: jobSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or no such job they can see",
+    },
+    {
+      status: 409,
+      code: "illegal_status_change",
+      when: "The job can't move to this status from its current one",
+    },
+  ],
+});
+
+/** How the customer paid (F4). Card means the business's own terminal. */
+export const paymentMethods = ["cash", "card", "check", "zelle", "venmo"] as const;
+export type PaymentMethod = (typeof paymentMethods)[number];
+
+/** Who paid for a part, or who received the customer's money. */
+export const moneyParties = ["tech", "business"] as const;
+export type MoneyParty = (typeof moneyParties)[number];
+
+/** Who received the money unless the tech switches it (issue #6): card goes to the business. */
+export const defaultPaidTo = (method: PaymentMethod): MoneyParty =>
+  method === "card" ? "business" : "tech";
+
+const closeCents = z.int().min(0).max(MAX_CLOSE_CENTS);
+
+export const partLineSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  quantity: z.int().min(1).max(999),
+  costCents: closeCents.describe("Cents for the whole line"),
+  paidBy: z.enum(moneyParties),
+});
+export type PartLine = z.infer<typeof partLineSchema>;
+
+export const closeResults = ["done", "customer_canceled"] as const;
+export type CloseResult = (typeof closeResults)[number];
+
+export const closeSchema = z.object({
+  result: z.enum(closeResults),
+  closedAt: z.iso.datetime(),
+  closedBy: z.uuid(),
+  cancelReason: z.string().nullable(),
+  money: z
+    .object({
+      amountCents: z.int(),
+      parts: z.array(partLineSchema),
+      partsCents: z.int(),
+      paymentMethod: z.enum(paymentMethods),
+      paidTo: z.enum(moneyParties),
+      techPercent: z.int(),
+      techShareCents: z.int(),
+      businessShareCents: z.int(),
+      balanceChangeCents: z
+        .int()
+        .describe("The tech's ledger move: positive, the business owes the tech"),
+    })
+    .nullable()
+    .describe("null when the customer canceled"),
+});
+export type JobClose = z.infer<typeof closeSchema>;
+
+// Spec: agent-os/specs/2026-12-14-0400-close-job
+export const closeJob = defineRoute({
+  id: "closeJob",
+  method: "post",
+  path: "/v1/jobs/{jobId}/close",
+  tag: "jobs",
+  summary:
+    "Close an arrived job with the money and parts, or close a taken job as customer canceled. Splits the money and writes the tech's ledger move",
+  access: "job.close",
+  idempotent: true,
+  params: z.object({ jobId: z.uuid() }),
+  body: z.discriminatedUnion("result", [
+    z.object({
+      businessId: z.uuid(),
+      result: z.literal("done"),
+      amountCents: closeCents.describe("What the customer paid, in cents"),
+      parts: z.array(partLineSchema).max(50).default([]),
+      paymentMethod: z.enum(paymentMethods),
+      paidTo: z
+        .enum(moneyParties)
+        .optional()
+        .describe("Who received the money; default: the business for card, else the tech"),
+      confirmPartsAboveAmount: z
+        .boolean()
+        .default(false)
+        .describe("The person confirmed parts that cost more than the amount (B32)"),
+    }),
+    z.object({
+      businessId: z.uuid(),
+      result: z.literal("customer_canceled"),
+      cancelReason: z.string().trim().min(1).max(300),
+    }),
+  ]),
+  response: { status: 200, schema: z.object({ job: jobSchema, close: closeSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or no such job they can close",
+    },
+    {
+      status: 409,
+      code: "illegal_status_change",
+      when: "Done needs an arrived job; customer canceled needs an accepted, on the way or arrived job",
+    },
+    {
+      status: 409,
+      code: "parts_above_amount_not_confirmed",
+      when: "The parts cost more than the amount and confirmPartsAboveAmount is not true",
+    },
+  ],
+});
+
+// Spec: agent-os/specs/2026-12-14-0600-ledger-balance
+export const correctJobAmount = defineRoute({
+  id: "correctJobAmount",
+  method: "post",
+  path: "/v1/jobs/{jobId}/correct-amount",
+  tag: "jobs",
+  summary:
+    "Change a done job's amount (owner). Splits it again with the job's percent, parts and payer, and writes a correction entry for the difference; the old entry stays",
+  access: "job.change_amount_after_close",
+  idempotent: true,
+  params: z.object({ jobId: z.uuid() }),
+  body: z.object({
+    businessId: z.uuid(),
+    amountCents: closeCents.describe("The new amount the customer paid, in cents"),
+  }),
+  response: {
+    status: 200,
+    schema: z.object({
+      job: jobSchema,
+      close: closeSchema,
+      correctionCents: z
+        .int()
+        .describe("The new correction entry, from the tech's side; 0 when nothing changed"),
+    }),
+  },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or no such job",
+    },
+    {
+      status: 409,
+      code: "illegal_status_change",
+      when: "Only a done job has an amount to correct",
+    },
+    {
+      status: 409,
+      code: "job_settled",
+      when: "The job is in a closed settlement, so its money is locked",
+    },
+  ],
+});
+
+// Spec: agent-os/specs/2026-12-14-1420-owner-cancel-job
+export const cancelJob = defineRoute({
+  id: "cancelJob",
+  method: "post",
+  path: "/v1/jobs/{jobId}/cancel",
+  tag: "jobs",
+  summary:
+    "Cancel a job no one has taken yet (new or offered) with a reason; its open offers close. Sending it again answers the canceled job. A taken job closes as customer canceled instead. Needs job.view_all too (the answer is the whole job)",
+  access: "job.cancel",
+  params: z.object({ jobId: z.uuid() }),
+  body: z.object({
+    businessId: z.uuid(),
+    reason: z.string().trim().min(1).max(300),
+  }),
+  response: { status: 200, schema: z.object({ job: jobSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or no such job",
+    },
+    {
+      status: 409,
+      code: "illegal_status_change",
+      when: "The job is already taken or closed (only a new or offered job is canceled here)",
+    },
+  ],
+});
+
+/** Job statuses a tech works in: the job is theirs and not closed. */
+export const activeJobStatuses = ["accepted", "on_the_way", "arrived"] as const;
+
+// Spec: agent-os/specs/2026-12-14-1520-tech-job-screens
+export const getJobWork = defineRoute({
+  id: "getJobWork",
+  method: "get",
+  path: "/v1/jobs/{jobId}/work",
+  tag: "jobs",
+  summary:
+    "Your own active job (accepted, on the way or arrived) as you work it: the job, its job type and who to call",
+  access: "job.update_status",
+  params: z.object({ jobId: z.uuid() }),
+  query: z.object({ businessId: z.uuid() }),
+  response: {
+    status: 200,
+    schema: z.object({
+      job: jobSchema,
+      jobType: z.object({ name: z.string(), icon: z.string() }),
+      customer: jobContactSchema,
+    }),
+  },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or it is not their own active job",
+    },
+  ],
+});
+
+export type JobWork = z.infer<typeof getJobWork.response.schema>;
+
+export const jobRoutes = [
+  listJobTypes,
+  createJob,
+  moveJobStatus,
+  closeJob,
+  correctJobAmount,
+  cancelJob,
+  getJobWork,
+] as const;

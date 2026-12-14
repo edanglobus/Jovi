@@ -60,4 +60,10 @@ describe("createBusiness", () => {
     const { run } = setup({ outcome: "phone_not_verified" });
     expect(await run(OLIVE, input)).toEqual({ ok: false, error: "phone_not_verified" });
   });
+
+  it("given a person who owns the most businesses, when one more is created, then the answer is business_limit_reached and no pack is loaded", async () => {
+    const { run, loads } = setup({ outcome: "business_limit_reached" });
+    expect(await run(OLIVE, input)).toEqual({ ok: false, error: "business_limit_reached" });
+    expect(loads).toEqual([]);
+  });
 });

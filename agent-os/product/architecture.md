@@ -30,9 +30,9 @@ agent-os/              Product, standards, specs, decisions, learnings
 | identity  | businesses, users, roles, permissions, invites | TechnicianAdded                         |
 | customers | customers, addresses, history                  | CustomerCreated                         |
 | jobs      | job types, create, status, close               | JobCreated, JobStatusChanged, JobClosed |
-| dispatch  | offers to techs, accept, fallback              | JobAccepted, OfferExpired               |
+| dispatch  | offers to techs, accept, fallback              | OffersSent, JobAccepted, OfferExpired   |
 | ledger    | split, balances, settlements (append-only)     | SettlementClosed                        |
-| messaging | push, SMS, WhatsApp, templates                 | MessageDelivered                        |
+| messaging | notification center, settings, push, SMS       | MessageDelivered                        |
 | analytics | monthly totals, insights, export               | nothing (listens only)                  |
 
 Later modules, added when their feature starts: `import` (F12, `ImportCompleted`), `billing`
@@ -42,7 +42,11 @@ Later modules, added when their feature starts: `import` (F12, `ImportCompleted`
 
 ## Rules (checked by `pnpm boundaries`)
 
-- A module owns its tables (its own Postgres schema). No other module reads them.
+- A module owns its tables (its own Postgres schema). No other module reads them. In the
+  database a module's door is its definer functions: another module's function may call them
+  (create job calls `customers.save_for_job` in its transaction), never its tables.
+- Locks on one job go in one order: the job row first (`jobs.dispatch_view`), then its offers,
+  so two changes to the same job never deadlock (B13).
 - Modules talk through another module's `index.ts` or through domain events. Nothing else.
 - Business code depends on ports (interfaces), never on a vendor SDK.
 - `platform/` never imports a module. Packages never import apps. Apps never import each other.
@@ -61,5 +65,7 @@ Errors and logs: every request gets a `requestId` and a request logger; one erro
 errors to `{ error: { code, message, requestId } }`, logs them and reports 5xx to Sentry. See
 `standards/global/errors.md` and `logging.md`.
 
-Example: `JobClosed` makes ledger write the split, messaging send the receipt and review request,
-and analytics update the month. A new feature is a new listener, not a change to jobs.
+Example: `JobClosed` makes messaging send the receipt and review request, and analytics update
+the month. A new feature is a new listener, not a change to jobs. Money is the exception: close
+writes the tech's ledger move in its own transaction through the ledger's database door
+(`ledger.record_job_close`, B16), so no money waits between two commits.

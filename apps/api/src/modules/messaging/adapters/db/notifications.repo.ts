@@ -1,0 +1,111 @@
+// Postgres side of NotificationsRepo: messaging.* functions (migration 20261214090000).
+import { type Notification, notificationCategorySchema } from "@jovi/shared";
+import { z } from "zod";
+import { type Db, utcTime } from "../../../../platform/db";
+import type { NotificationsRepo, SavedNotification } from "../../application/ports";
+
+const notificationRow = z
+  .object({
+    id: z.uuid(),
+    business_id: z.uuid(),
+    user_id: z.uuid(),
+    category: notificationCategorySchema,
+    job_id: z.uuid().nullable(),
+    created_at: z.string(),
+    read_at: z.string().nullable(),
+  })
+  .transform(
+    (n): SavedNotification => ({
+      userId: n.user_id,
+      notification: {
+        id: n.id,
+        businessId: n.business_id,
+        category: n.category,
+        jobId: n.job_id,
+        createdAt: utcTime.parse(n.created_at),
+        readAt: n.read_at === null ? null : utcTime.parse(n.read_at),
+      } satisfies Notification,
+      at: n.created_at,
+    }),
+  );
+
+const notifyAnswer = z.object({
+  outcome: z.literal("ok"),
+  notifications: z.array(notificationRow),
+});
+
+const pageAnswer = z.discriminatedUnion("outcome", [
+  z.object({ outcome: z.literal("ok"), notifications: z.array(notificationRow) }),
+  z.object({ outcome: z.literal("not_found") }),
+]);
+
+const readAnswer = z.discriminatedUnion("outcome", [
+  z.object({ outcome: z.literal("ok"), notification: notificationRow }),
+  z.object({ outcome: z.literal("not_found") }),
+]);
+
+const settingsAnswer = z.discriminatedUnion("outcome", [
+  z.object({
+    outcome: z.literal("ok"),
+    settings: z.array(z.object({ category: notificationCategorySchema, enabled: z.boolean() })),
+  }),
+  z.object({ outcome: z.literal("not_found") }),
+]);
+
+const setAnswer = z.discriminatedUnion("outcome", [
+  z.object({ outcome: z.literal("ok"), enabled: z.boolean() }),
+  z.object({ outcome: z.enum(["locked", "not_found"]) }),
+]);
+
+export function createNotificationsRepo(db: Db): NotificationsRepo {
+  /** One messaging function as the caller, its jsonb answer parsed. */
+  const call = <T>(userId: string, sql: string, params: unknown[], schema: z.ZodType<T>) =>
+    db.asCaller(userId, async (query) => {
+      const [row] = await query<{ answer: unknown }>(sql, params);
+      return schema.parse(row?.answer);
+    });
+
+  return {
+    notifyOffers: async (userId, businessId, jobId) =>
+      (
+        await call(
+          userId,
+          "select messaging.notify_offers($1, $2) as answer",
+          [businessId, jobId],
+          notifyAnswer,
+        )
+      ).notifications,
+    page: (userId, request) =>
+      call(
+        userId,
+        "select messaging.notifications_page($1, $2, $3, $4) as answer",
+        [request.businessId, request.before?.at ?? null, request.before?.id ?? null, request.rows],
+        pageAnswer,
+      ),
+    markRead: async (userId, notificationId) => {
+      const read = await call(
+        userId,
+        "select messaging.mark_read($1) as answer",
+        [notificationId],
+        readAnswer,
+      );
+      return read.outcome === "ok" ? read.notification.notification : null;
+    },
+    settings: async (userId, businessId) => {
+      const found = await call(
+        userId,
+        "select messaging.settings_of($1) as answer",
+        [businessId],
+        settingsAnswer,
+      );
+      return found.outcome === "ok" ? found.settings : null;
+    },
+    setSetting: (userId, businessId, category, enabled) =>
+      call(
+        userId,
+        "select messaging.set_setting($1, $2, $3) as answer",
+        [businessId, category, enabled],
+        setAnswer,
+      ),
+  };
+}

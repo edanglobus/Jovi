@@ -1,0 +1,15 @@
+# Onboarding & Login
+
+Everyone · Log in with a phone code, or with email or username and a password. Built from the login mockup approved on Dec 13 (spec F18). This Figma version waits for approval. Flat background, no glow (product owner, Dec 13).
+
+Mobile · approved 2026-12-13 · [Figma section](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=102-2999)
+
+| Screen                                                  | Image                                                            | Notes                                                                                | Figma                                                                                   |
+| ------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| Onboarding & Login / Welcome / Default                  | [png](onboarding-and-login-welcome-default.png)                  | Welcome: Product cards and the two ways in. Email login hidden until B37.            | [`102:2542`](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=102-2542) |
+| Onboarding & Login / Email or username / Default        | [png](onboarding-and-login-email-or-username-default.png)        | Email or username: One field takes either. Password with show. SMS fallback.         | [`102:2618`](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=102-2618) |
+| Onboarding & Login / Email or username / Wrong password | [png](onboarding-and-login-email-or-username-wrong-password.png) | Wrong password: One neutral error, never which field. Hint to use SMS.               | [`102:2678`](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=102-2678) |
+| Onboarding & Login / Phone number / Default             | [png](onboarding-and-login-phone-number-default.png)             | Phone number: US +1. The keyboard offers the number from Messages.                   | [`102:2737`](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=102-2737) |
+| Onboarding & Login / SMS code / Default                 | [png](onboarding-and-login-sms-code-default.png)                 | SMS code: 6 boxes, iOS fills from Messages, logs in at the 6th digit.                | [`102:2813`](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=102-2813) |
+| Onboarding & Login / Invitation / Invited person        | [png](onboarding-and-login-invitation-invited-person.png)        | Invited, new to Jovi: Invite link on a phone with no Jovi login: confirm by SMS.     | [`102:2892`](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=102-2892) |
+| Onboarding & Login / Notifications / Permission prompt  | [png](onboarding-and-login-notifications-permission-prompt.png)  | Turn on notifications: Shown before the iPhone system prompt, so the tech knows why. | [`20:685`](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=20-685)     |

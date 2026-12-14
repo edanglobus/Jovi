@@ -6,6 +6,30 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-14 [mobile] RN `start`/`end` styles already swap sides in right-to-left, so a manual
+  `scaleX: -1` on top flips them back wrong. A shape drawn from start borders needs its rotation
+  mirrored instead (`IconButton` chevron). Hermes has no global `crypto.randomUUID`: pass
+  `expo-crypto`'s `randomUUID` (B11 review)
+- 2026-12-14 [api] `app.request(url, { body: "..." })` in Node sends no Content-Length (the body
+  goes as a stream). A test of a Content-Length path must set the header itself. Hono 5
+  `bodyLimit` buffers a streamed body inside the middleware, before auth and the route (B47)
+- 2026-12-14 [tooling] Biome GritQL plugins: `( )` groups in a `r"..."` regex count as captures
+  ("regex pattern matched 3 variables"), so write `(?:...)`; plugins don't run on `--stdin-file-path`
+  and skip git-ignored files. Test a plugin by linting a short-lived file in the real folder (B54)
+- 2026-12-14 [git] `pnpm format` on a file with merge conflict markers rewrites them (`> > > >`),
+  so `grep '^<<<<<<<'` misses them. Resolve conflicts before formatting
+- 2026-12-14 [db] `on conflict (business_id, user_id, key)` inside a PL/pgSQL function with a
+  parameter named `key` fails as ambiguous. Name the unique constraint and use
+  `on conflict on constraint <name>` (B16 idempotency keys)
+- 2026-12-14 [db] `array_agg(format(...) order by 1)` orders by the constant 1, not the first
+  column: the order is random. Order by the real expressions in pgTAP lists (B16)
+- 2026-12-14 [db] pgTAP runs in one session, so it can't see a deadlock between two callers. B13
+  first locked the offer row, then the job: two accepts could deadlock (40P01 = 500). Lock the
+  parent row first in every function that touches it, and smoke races with two connections (B13)
+- 2026-12-13 [db] Local smoke of a repo through the real driver: `localhost` asks for a password;
+  connect over the socket, `postgres://$USER@/<db>?host=/var/run/postgresql` (B09)
+- 2026-12-13 [agents] Marking a row `done` can shrink the Status column again, so run `pnpm format`
+  on `backlog.md` after any status change, or CI `quality` fails (B08 merge)
 - 2026-12-13 [db] Hashes and other bytes: send hex text and `decode($n, 'hex')` in the SQL, so the
   `postgres` driver's Buffer mapping never matters (B08 invite token hash)
 - 2026-12-13 [agents] Setting a backlog row to `in progress` widens the Status column, and Biome then
@@ -97,12 +121,68 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
   them. Their tests are `scripts/*.test.mjs` on `node:test`, run by `pnpm test:scripts` (CI + verify)
 - 2026-12-12 [ci] Find "the image for this code" by git tree hash, not commit sha: the merge
   commit on `main` has a new sha but the same tree as the `develop` commit it promotes
-- 2026-12-13 [design] Login screens and brand (`design/app/00-login`, `design/brand`) are HTML
-  mockups, not in `manifest.json` -> re-render from `mockup.html` / `brand-sheet.html` (needs
-  network for Geist); replace with Figma exports once a frame exists
+- 2026-12-13 [design] Login screens now come from Figma (`design/mobile/onboarding-and-login`);
+  the HTML login mockups are gone. Brand (`design/brand`) is still HTML (`brand-sheet.html`)
+- 2026-12-13 [design] Figma `get_metadata` of a whole page is ~1 MB: the tool saves it to a file
+  (JSON array; the canvas XML is in one `.text` item, another item lists the selection). Take it
+  out with `jq`. Metadata fetched before a Figma edit gives wrong crops: the script now stops on a
+  size mismatch
 - 2026-12-13 [design] `scripts/design-export.py` has no automated test: the repo has no Python test
   runner and CI does not run the script (it needs real Figma exports and Pillow). Check its paths by
   hand with a small fixture (xml + old manifest + one PNG) when you change it; a test is a separate chore
 - 2026-12-13 [ci] claude-code-action skips (green check, no comment) when `claude-review.yml` differs
   from `main`. Any change to that workflow turns AI review off until it is promoted to `main`.
   Adding a label right after opening a PR cancels its review run (`labeled` trigger): rerun it
+- 2026-12-13 [db] Two open PRs can both take the next backlog number (B53 twice: #44 and #46).
+  The later one renumbers when it merges `pre-develop`; grep the PR body and spec for the old id
+- 2026-12-13 [db] A timestamptz inside `jsonb_build_object` comes out as `2026-12-13T22:30:00.123456+00:00`,
+  which `z.iso.datetime()` refuses (offset, microseconds). Repos map it with
+  `new Date(value).toISOString()` (`jobs.repo.ts`)
+- 2026-12-13 [security] A definer function that answers a saved row on retry must check the row is
+  the caller's own and filter its answer by the caller's actions: roles are per-business action
+  lists, so `job.create` alone must not read customers or other jobs (B10 security review)
+- 2026-12-13 [mobile] Expo loads `.env` files only from its own folder (`apps/mobile`), never the
+  monorepo root, so root `EXPO_PUBLIC_*` values were silently ignored. The mobile scripts now run
+  the Expo CLI under `node --env-file-if-exists=../../.env` (B53 review). Root values then win over
+  `apps/mobile/.env`: Expo never overwrites a var that is already set. Needs Node 22.9+
+- 2026-12-14 [api] The `yaml` reader stops at 100 aliases, and `stringify` makes an alias for every
+  repeated schema object, so the openapi drift test failed once the contract grew (B17).
+  `write-openapi.ts` now writes with `aliasDuplicateObjects: false`
+- 2026-12-14 [db] A custom setting (`set_config('jobs.x', ...)`) is no gate: any session can set it.
+  Pair it with `current_user` = the owner of the function that may set it (B17 closed-money lock)
+- 2026-12-14 [db] `ledger.entries` now has a foreign key from `settlement_entries`, so a plain
+  `truncate` fails on the key (0A000) before the read-only trigger runs. Tests use `cascade` and
+  check the trigger exists (B18)
+- 2026-12-14 [api] `apps/api/openapi.yaml` is checked by `biome check`, but the writer's line
+  wrapping differs from Biome's, so a fresh `pnpm contract` failed lint. The root `pnpm contract`
+  now formats the file after writing it (B21)
+- 2026-12-14 [api] The event bus is in memory (`createApp` makes one) and runs listeners after the
+  change is committed, inside the request. A listener must catch its own errors (messaging logs a
+  failed push) or the caller's request fails after its change was saved (B21)
+- 2026-12-14 [db] An offer can outlive a membership: door functions that list techs (like
+  `dispatch.open_offer_tech_ids`) re-check `identity.accepter_ids`, or a disabled tech still gets a
+  push (B21 security review)
+- 2026-12-14 [mobile] TanStack Query keeps answers after sign-out, and a query with
+  `enabled: false` still returns its cached data. `QueryProvider` clears the cache when the
+  signed-in person changes, so a customer lookup never reaches the next person on a shared phone (B12)
+- 2026-12-14 [mobile] `zod` is not reachable from the app through `@jovi/shared`: the app has its
+  own `zod` dependency (same major) for device data like the New job draft (B12)
+- 2026-12-14 [mobile] `npx expo export --platform ios` bundles the app offline (`EXPO_OFFLINE=1`)
+  and catches import and bundling errors the vitest suite can't see (no component runner). Web
+  export needs `react-dom` and `react-native-web`, which the app doesn't have yet
+- 2026-12-14 [db] Close as "customer canceled" (B16) and the owner's cancel before taken (B66)
+  both end in status `canceled`. Tell them apart by `tech_id` (set only once someone took it), or
+  a retry check treats the other one as its own (B66 review)
+- 2026-12-14 [security] Roles are per-business action lists, so a definer function that answers a
+  whole job must check `job.view_all` too, not just the action it does (B66 security review)
+- 2026-12-14 [mobile] TanStack Query keeps the last good `data` when a refetch fails, so a 404
+  after a job stops being the tech's would leave its address and phone on screen. Tech job
+  screens check "gone" before data (`features/tech-job/screen-state.ts`) and the work view uses
+  `gcTime: 0` (B15 security review)
+- 2026-12-14 [mobile] The app has no component runner, so what a screen does after an answer
+  (cache write, navigation, read again) goes in plain `.ts` functions (`afterAccept`, `afterMove`)
+  that vitest can check; a hook only applies them (B15 spec review)
+- 2026-12-14 [mobile] `Alert.alert` does nothing on react-native-web (owner web), so a confirm
+  question is an inline card (`ConfirmParts` in close job). A chip that opens more chips (Other →
+  Check, Zelle, Venmo) must clear the old pick, or the screen shows one thing and sends another
+  (B19 code review)

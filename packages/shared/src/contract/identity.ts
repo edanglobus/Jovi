@@ -1,13 +1,12 @@
 // Identity routes: businesses, people, roles, invites.
-// Specs: agent-os/specs/2026-12-13-1900-owner-onboarding, 2026-12-13-2005-tech-invites
+// Specs: agent-os/specs/2026-12-13-1900-owner-onboarding, 2026-12-13-2005-tech-invites,
+// 2026-12-13-2205-disable-tech
 import { z } from "zod";
+import { DEFAULT_TECH_PERCENT } from "../constants/limits";
 import { phoneSchema } from "../phone";
 import { tradePackKeys } from "../trade-packs";
 import { jobTypeSchema } from "./jobs";
 import { defineRoute } from "./route";
-
-/** Split a new business starts with (product-spec F18). */
-export const DEFAULT_TECH_PERCENT = 35;
 
 /** True for an IANA time zone name the runtime knows ("America/New_York"). */
 export function isTimeZone(name: string): boolean {
@@ -56,11 +55,13 @@ export const createBusiness = defineRoute({
     },
     { status: 409, code: "business_id_taken", when: "Another person's business has this id" },
     { status: 409, code: "phone_not_verified", when: "The caller has no verified login phone" },
+    {
+      status: 409,
+      code: "business_limit_reached",
+      when: "The caller already owns 5 live businesses (a retry of a saved id still answers existing)",
+    },
   ],
 });
-
-/** Days an invite link works (product-spec 8.6). */
-export const INVITE_DAYS = 7;
 
 export const inviteSchema = z.object({
   id: z.uuid(),
@@ -123,4 +124,32 @@ export const joinInvite = defineRoute({
   ],
 });
 
-export const identityRoutes = [createBusiness, createInvite, joinInvite] as const;
+export const memberSchema = z.object({
+  businessId: z.uuid(),
+  userId: z.uuid(),
+  active: z.boolean(),
+});
+
+export type Member = z.infer<typeof memberSchema>;
+
+export const disableMember = defineRoute({
+  id: "disableMember",
+  method: "post",
+  path: "/v1/members/disable",
+  tag: "identity",
+  summary:
+    "Disable a tech in a business: all their sessions end at once and the business's data is closed to them. Their jobs and history stay. Sending it again answers the same",
+  access: "team.manage",
+  body: z.object({ businessId: z.uuid(), userId: z.uuid() }),
+  response: { status: 200, schema: z.object({ member: memberSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller or the person is not in the business",
+    },
+    { status: 409, code: "not_a_technician", when: "The person is not a technician there" },
+  ],
+});
+
+export const identityRoutes = [createBusiness, createInvite, joinInvite, disableMember] as const;

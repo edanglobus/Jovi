@@ -118,7 +118,7 @@ describe("contract rules", () => {
     ]);
   });
 
-  it("Given a money route, when it is checked before the key store exists, then it is refused", () => {
+  it("Given a money route, when it is checked now that the key store exists, then it is allowed", () => {
     const close = defineRoute({
       ...base,
       id: "closeJob",
@@ -129,9 +129,7 @@ describe("contract rules", () => {
       params: z.object({ jobId: z.uuid() }),
     });
 
-    expect(contractProblems([close])).toEqual([
-      "closeJob: idempotent routes wait for the key store (B16)",
-    ]);
+    expect(contractProblems([close])).toEqual([]);
   });
 
   it("Given a list query, when limit is missing or out of range, then it defaults to 25 and refuses 0 or over 100", () => {

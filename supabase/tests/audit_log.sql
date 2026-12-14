@@ -23,7 +23,7 @@ select is(
            or (n.nspname, c.relname) = ('identity', 'businesses'))
       and not exists (select 1 from pg_trigger t
                        where t.tgrelid = c.oid and not t.tgisinternal
-                         and t.tgfoid = 'audit.capture_change()'::regprocedure)),
+                         and t.tgfoid in ('audit.capture_change()'::regprocedure, 'identity.audit_user_change()'::regprocedure))),
   '{}'::text[],
   'Given any table with a business_id column, when its triggers are checked, then it has the audit trigger'
 );
@@ -34,7 +34,7 @@ select is(
      from pg_trigger t
      join pg_class c on c.oid = t.tgrelid
      join pg_namespace n on n.oid = c.relnamespace
-    where t.tgfoid = 'audit.capture_change()'::regprocedure
+    where t.tgfoid in ('audit.capture_change()'::regprocedure, 'identity.audit_user_change()'::regprocedure)
       and not exists (select 1 from pg_attribute a
                        where a.attrelid = c.oid and a.attname = 'id' and not a.attisdropped
                          and a.atttypid = 'uuid'::regtype)),
@@ -49,7 +49,7 @@ select is(
      join pg_class c on c.oid = t.tgrelid
      join pg_namespace n on n.oid = c.relnamespace
      join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
-    where t.tgfoid = 'audit.capture_change()'::regprocedure
+    where t.tgfoid in ('audit.capture_change()'::regprocedure, 'identity.audit_user_change()'::regprocedure)
       and not exists (select 1 from audit.columns ac
                        where ac.table_name = format('%s.%s', n.nspname, c.relname)
                          and ac.column_name = a.attname)),

@@ -15,7 +15,11 @@ export interface NewBusiness extends NewBusinessRow {
   tradePack: TradePackKey;
 }
 
-export type CreateBusinessError = "business_id_taken" | "phone_not_verified" | "unknown_time_zone";
+export type CreateBusinessError =
+  | "business_id_taken"
+  | "phone_not_verified"
+  | "unknown_time_zone"
+  | "business_limit_reached";
 
 export interface CreateBusinessDeps {
   businesses: BusinessesRepo;

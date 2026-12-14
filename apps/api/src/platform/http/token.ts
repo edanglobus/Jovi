@@ -1,4 +1,4 @@
-import { type PermissionKey, permissionKeySchema } from "@jovi/shared";
+import { type PermissionKey, readBusinessesClaim } from "@jovi/shared";
 import { createRemoteJWKSet, errors, type JWTVerifyGetKey, jwtVerify } from "jose";
 import { z } from "zod";
 import { AppError } from "../errors";
@@ -35,27 +35,6 @@ const claimsSchema = z.object({
   businesses: z.unknown().optional(),
 });
 
-const businessIdSchema = z.uuid();
-
-/** Only known keys count. Anything else in the claim is dropped, never trusted. */
-function readPermissions(claim: unknown): PermissionKey[] {
-  if (!Array.isArray(claim)) return [];
-  return claim.flatMap((key) => {
-    const parsed = permissionKeySchema.safeParse(key);
-    return parsed.success ? [parsed.data] : [];
-  });
-}
-
-/** Only business ids that are UUIDs count; a null-prototype map so no key reaches Object's. */
-function readBusinesses(claim: unknown): Record<string, PermissionKey[]> {
-  const businesses: Record<string, PermissionKey[]> = Object.create(null);
-  if (typeof claim !== "object" || claim === null || Array.isArray(claim)) return businesses;
-  for (const [id, keys] of Object.entries(claim)) {
-    if (businessIdSchema.safeParse(id).success) businesses[id] = readPermissions(keys);
-  }
-  return businesses;
-}
-
 /**
  * Checks Supabase access tokens with the project's public keys (JWKS). Shared-secret HS256
  * tokens are refused: Supabase advises asymmetric keys. Tests pass a local key set.
@@ -75,7 +54,7 @@ export function createSupabaseTokenVerifier(
         algorithms: ["ES256", "RS256"],
       });
       const claims = claimsSchema.parse(payload);
-      return { userId: claims.sub, businesses: readBusinesses(claims.businesses) };
+      return { userId: claims.sub, businesses: readBusinessesClaim(claims.businesses) };
     } catch (error) {
       if (isBadToken(error)) throw tokenInvalid(error);
       throw new AppError({

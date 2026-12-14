@@ -1,6 +1,6 @@
 import type { PermissionKey } from "@jovi/shared";
 import type { MiddlewareHandler } from "hono";
-import { AppError, forbidden, notFound } from "../errors";
+import { AppError, forbidden, notFound, permissionDenied } from "../errors";
 import type { AppEnv } from "./context";
 import type { Caller, TokenVerifier } from "./token";
 
@@ -19,7 +19,6 @@ export function auth(verify: TokenVerifier): MiddlewareHandler<AppEnv> {
 }
 
 const noBusiness = () => forbidden("no_business", "Join a business first");
-const permissionDenied = () => forbidden("permission_denied", "You can't do this");
 
 /**
  * Route gate: the caller holds the action in at least one of their businesses (8.6: deny by
@@ -47,10 +46,14 @@ export function requirePermission(key: PermissionKey): MiddlewareHandler<AppEnv>
  * A member without the action: 403.
  */
 export function assertCan(caller: Caller, businessId: string, key: PermissionKey): void {
-  const ids = Object.keys(caller.businesses);
-  if (ids.length === 0) throw noBusiness();
+  if (Object.keys(caller.businesses).length === 0) throw noBusiness();
+  assertMember(caller, businessId);
+  if (!caller.businesses[businessId]?.includes(key)) throw permissionDenied();
+}
+
+/** For the caller's own records (notifications, settings): any member, any role. Not one: 404. */
+export function assertMember(caller: Caller, businessId: string): void {
   if (!Object.hasOwn(caller.businesses, businessId)) {
     throw notFound("not_found", "Not found");
   }
-  if (!caller.businesses[businessId]?.includes(key)) throw permissionDenied();
 }
