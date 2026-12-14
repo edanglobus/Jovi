@@ -244,3 +244,27 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-14 [docs] Biome formats Markdown tables: a wider cell re-pads every row, and open PRs
   that touch the backlog then conflict on every line. Ids B100+ are 4 wide, so rows from B95 on
   sit in a second table at the bottom of `backlog.md` (ADR 0016 PR)
+- 2026-12-14 [web] Biome's CSS formatter lowercases hex colors and broke an exact-match drift test
+  on generated `tokens.css` -> keep byte-for-byte generated files out of the formatter (B96)
+- 2026-12-14 [shared] A `@jovi/shared` test using `node:fs` needs `@types/node` as a dev dependency
+  or typecheck fails with TS2688 (B96)
+- 2026-12-14 [ui] Local visual tests need `pnpm exec playwright install chromium-headless-shell`
+  and `pnpm build-storybook` inside `packages/ui` first; /opt/pw-browsers is an older build (B96, B97)
+- 2026-12-14 [web] A test helper in `src/` that imports vitest fails `pnpm boundaries`
+  (no-dev-deps-in-prod-code) -> put such helpers in `apps/web/test/` (B97)
+- 2026-12-14 [tooling] `check-structure` rejects a `*.test.ts` with no same-named source and no
+  `index.ts` in its folder -> name tests after the real (kebab-case) file, or put guard tests next to
+  a feature's `index.ts` (B97, B98, B100)
+- 2026-12-14 [deps] `pnpm add pkg@x.y.z` re-resolved unrelated lockfile snapshots -> write the range
+  in `package.json` and run plain `pnpm install` for a minimal diff (B97)
+- 2026-12-14 [web] TanStack Router shows the root's bare "Not Found" for unmatched URLs even with a
+  pathless layout `notFoundComponent` -> add a `$` catch-all route under the layout (B99)
+- 2026-12-14 [web] Components with hooks can't be walked by the test `expand()` helper -> keep markup
+  in a hook-free `XPanel` and hooks in a thin wrapper; fire the panel's handlers in tests (B99)
+- 2026-12-14 [web] `createRouter({ routeTree, history: createMemoryHistory() })` + `await load()`
+  works in node for route matching tests (B99)
+- 2026-12-14 [web] A still-loading second query read as "no data" let the Empty frame show too early
+  -> combine a page's queries in one plain `.ts` function; "loading" differs from "hidden"; a held
+  view after a failed reload needs its own "stale" state, not the offline banner (B100)
+- 2026-12-14 [shared] `formatDate` of a business `day` ("2026-12-15") in the business time zone shows
+  the day before -> format `${day}T12:00:00Z` in UTC, since `day` is already the business day (B100)
