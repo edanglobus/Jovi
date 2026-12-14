@@ -12,6 +12,7 @@ Each line becomes one test with the same words.
 - [x] Given the publishable and secret keys swapped, when the smoke check runs, then the key kind check fails
 - [x] Given Auth answers 401 to the secret key, when the smoke check runs, then that check fails with the status code
 - [x] Given the custom access token hook is off, when the smoke check runs, then it warns and still passes
+- [x] Given the Management API refuses the access token, when the smoke check runs, then the hook check warns with the status and the run still passes
 - [x] Given any check fails or throws, when the output is read, then no env value (url, password, key, token) appears in it
 - [x] Given a SUPABASE_URL that is not https://<ref>.supabase.co, when the smoke check runs, then it fails before any key is sent
 - [x] Given a database url, when it is turned into psql settings, then host, port, user, password and database go to PG* env vars and ssl is required

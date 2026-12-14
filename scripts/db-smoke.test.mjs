@@ -130,6 +130,14 @@ describe("db smoke check", () => {
     assert.match(out, /^warn token hook/m);
   });
 
+  it("Given the Management API refuses the access token, when the smoke check runs, then the hook check warns with the status and the run still passes", async () => {
+    const { ok, out } = await smoke({
+      status: { health: 200, jwks: 200, admin: 200, config: 403 },
+    });
+    assert.equal(ok, true);
+    assert.match(out, /^warn token hook: .*403/m);
+  });
+
   it("Given any check fails or throws, when the output is read, then no env value (url, password, key, token) appears in it", async () => {
     const runs = [
       await smoke({ throwSql: true }),

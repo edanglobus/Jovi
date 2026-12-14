@@ -143,7 +143,13 @@ export async function runSmoke({ env, files, sql, fetch, log }) {
     const res = await fetch(`https://api.supabase.com/v1/projects/${ref}/config/auth`, {
       headers: { Authorization: `Bearer ${env.SUPABASE_ACCESS_TOKEN}` },
     });
-    if (res.status !== 200) return { state: "fail", detail: `access token: status ${res.status}` };
+    // Only this check uses the token, so a refused token warns: the database itself is fine.
+    if (res.status !== 200) {
+      return {
+        state: "warn",
+        detail: `access token refused (status ${res.status}), hook not checked`,
+      };
+    }
     const auth = await res.json();
     const on =
       auth?.hook_custom_access_token_enabled === true &&
