@@ -11,7 +11,8 @@ const noOffer = {
   when: "The caller is not in the business or has no offer",
 } as const;
 
-export const offerStates = ["open", "declined", "accepted", "taken"] as const;
+// canceled: the owner canceled the job before anyone took it (B66).
+export const offerStates = ["open", "declined", "accepted", "taken", "canceled"] as const;
 export type OfferState = (typeof offerStates)[number];
 
 export const offerSchema = z.object({

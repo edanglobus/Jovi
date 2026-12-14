@@ -15,3 +15,6 @@
 - **Accept on a canceled offer** answers `not_found` (was: `taken`): `dispatch.accept_offer` is
   re-created with that one change
 - Migration `20261214142000_cancel_job.sql`
+- **Contract**: `offerStates` gains `canceled` (the tech's offer view and the owner's offer list
+  show it), so `openapi.yaml` changes for the dispatch routes too
+- Security definer list in `supabase/tests/business_isolation.sql` gains `jobs.cancel_job`

@@ -87,6 +87,25 @@ describe("offers repo", () => {
     expect(db.calls[0]?.text).toContain("dispatch.offer_view($1, $2)");
   });
 
+  it("given an offer of a job the owner canceled (B66), when the tech reads it, then its state is canceled", async () => {
+    const { repo } = repoAnswering({
+      outcome: "found",
+      offer: {
+        job_id: JOB,
+        business_id: BUSINESS,
+        job_type: { name: "Car lockout", icon: "car" },
+        urgent: false,
+        scheduled_at: null,
+        sent_at: SENT,
+        state: "canceled",
+      },
+    });
+    expect(await repo.view(ANN, BUSINESS, JOB)).toMatchObject({
+      outcome: "found",
+      offer: { state: "canceled" },
+    });
+  });
+
   it("given an accept, assign and decline, when they run, then each calls its function and maps the answer", async () => {
     const accepted = repoAnswering({
       outcome: "accepted",

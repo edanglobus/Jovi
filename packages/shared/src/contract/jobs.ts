@@ -318,10 +318,40 @@ export const correctJobAmount = defineRoute({
   ],
 });
 
+// Spec: agent-os/specs/2026-12-14-1420-owner-cancel-job
+export const cancelJob = defineRoute({
+  id: "cancelJob",
+  method: "post",
+  path: "/v1/jobs/{jobId}/cancel",
+  tag: "jobs",
+  summary:
+    "Cancel a job no one has taken yet (new or offered) with a reason; its open offers close. Sending it again answers the canceled job. A taken job closes as customer canceled instead",
+  access: "job.cancel",
+  params: z.object({ jobId: z.uuid() }),
+  body: z.object({
+    businessId: z.uuid(),
+    reason: z.string().trim().min(1).max(300),
+  }),
+  response: { status: 200, schema: z.object({ job: jobSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or no such job",
+    },
+    {
+      status: 409,
+      code: "illegal_status_change",
+      when: "The job is already taken or closed (only a new or offered job is canceled here)",
+    },
+  ],
+});
+
 export const jobRoutes = [
   listJobTypes,
   createJob,
   moveJobStatus,
   closeJob,
   correctJobAmount,
+  cancelJob,
 ] as const;

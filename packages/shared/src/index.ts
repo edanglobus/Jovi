@@ -68,6 +68,7 @@ export {
 export {
   type CloseResult,
   type CustomFields,
+  cancelJob,
   closeJob,
   closeResults,
   closeSchema,
