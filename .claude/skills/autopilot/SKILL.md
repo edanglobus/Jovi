@@ -1,13 +1,13 @@
 ---
 
 name: autopilot
-description: Use when a scheduled run starts or someone says "autopilot". Tends open autopilot PRs, then builds up to 10 V0 backlog items end to end on pre-develop.
+description: Use when a scheduled run starts or someone says "autopilot". Tends open autopilot PRs, then builds up to 20 V0 backlog items end to end on pre-develop.
 ---
 
 # Autopilot run
 
-One run = keep branches in sync, tend open PRs, then build **up to 10** new backlog items, one
-after the other, within the 12-open-PR cap. Runs can overlap: follow the overlap guard. Edan is not watching.
+One run = keep branches in sync, tend open PRs, then build **up to 20** new backlog items, one
+after the other, within the 24-open-PR cap. Runs can overlap: follow the overlap guard. Edan is not watching.
 Flow, merge rules and pace: `agent-os/decisions/0008-autopilot-pre-develop.md`.
 
 ## 1. Get the state
@@ -78,7 +78,7 @@ All runs commit as the same account, so ownership is a label, not a guess:
 
 ## 4. Pick and build the next item
 
-- 12 or more item PRs still open: stop (step 6)
+- 24 or more item PRs still open: stop (step 6)
 - **UI built for change** (Edan, 2026-12-13): he fine-tunes the UI as it grows, so every UI
   item must make later changes cheap in the app, API and DB. Screens are thin: logic in hooks and
   the API, text through `t()`, values from tokens and `@jovi/shared` constants, small reusable
@@ -93,12 +93,12 @@ All runs commit as the same account, so ownership is a label, not a guess:
 - **No overlap with open item PRs**: skip a row that would change the same module, migration
   folder, screen folder or shared file (`backlog.md` rows aside) as an open item PR. Compare
   with `gh api repos/edanglobus/jovi/pulls/<n>/files`. Two items in one module wait for each other
-- Build up to 10 items per run, one after another (Edan, 2026-12-14: up to 10 per 1.5-hour
-  window, was 3 to 4). 10 is a ceiling, not a target: every rule applies to each one, no rush.
-  Start no new item once the run is 4 hours old, so its claims never reach the 5-hour stale
+- Build up to 20 items per run, one after another (Edan, 2026-12-14: up to 20 per hourly
+  run, was 10, before that 3 to 4). 20 is a ceiling, not a target: every rule applies to
+  each one, no rush. Start no new item once the run is 4 hours old, so its claims never reach the 5-hour stale
   limit. After an item's PR is ready for review, merge the ones step 3 allows (green CI, a real
   AI review that says ready, no reviewer blockers; nothing else) and pick the next: check the
-  12-PR cap and the overlap rule again, and start from a fresh branch off `origin/pre-develop`.
+  24-PR cap and the overlap rule again, and start from a fresh branch off `origin/pre-develop`.
   Don't start one if the run has used most of its context or quota; end with the summary
   instead. An item you can't finish properly stays a draft PR with a note on what remains
 - Branch from `origin/pre-develop` (your session branch is fine, it is a `claude/` branch)
