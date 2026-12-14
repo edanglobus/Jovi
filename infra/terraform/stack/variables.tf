@@ -48,12 +48,12 @@ variable "site_url" {
 variable "api" {
   description = "Cloud Run sizing and settings."
   type = object({
-    min_instances       = optional(number, 0)
-    max_instances       = optional(number, 3)
-    log_level           = optional(string, "info")
-    sms_provider        = optional(string, "fake")
-    push_provider       = optional(string, "fake")
-    email_provider      = optional(string, "fake")
+    min_instances  = optional(number, 0)
+    max_instances  = optional(number, 3)
+    log_level      = optional(string, "info")
+    sms_provider   = optional(string, "fake")
+    push_provider  = optional(string, "fake")
+    email_provider = optional(string, "fake")
     # Verified sender, a@b.c or Name <a@b.c>. Required with resend (B129).
     email_from          = optional(string, "")
     deletion_protection = optional(bool, true)
