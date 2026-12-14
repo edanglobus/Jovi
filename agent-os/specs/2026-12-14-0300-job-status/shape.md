@@ -9,8 +9,8 @@ job on the way for more than 60 minutes is stuck.
 
 ## Routes
 
-| Method | Path                      | Access              | Errors                                                                                                   |
-| ------ | ------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------- |
+| Method | Path                      | Access              | Errors                                                                                         |
+| ------ | ------------------------- | ------------------- | ---------------------------------------------------------------------------------------------- |
 | POST   | `/v1/jobs/{jobId}/status` | `job.update_status` | 400 `validation_failed`, 403 `permission_denied`, 404 `not_found`, 409 `illegal_status_change` |
 
 - Body: `businessId`, `status` (`on_the_way` or `arrived`), `location?` (`lat` -90..90, `lng`
