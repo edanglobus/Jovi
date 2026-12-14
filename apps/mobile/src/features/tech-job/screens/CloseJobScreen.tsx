@@ -177,7 +177,7 @@ function AmountStep({ form, onChange }: { form: CloseForm; onChange: (form: Clos
   );
 }
 
-/** F4: "Are you sure? The parts cost more than the job." Inline, since Alert does nothing on web. */
+/** F4: "Are you sure? The parts cost more than the job." Inline, as in the design, and testable. */
 function ConfirmParts({
   sending,
   onAnswer,
