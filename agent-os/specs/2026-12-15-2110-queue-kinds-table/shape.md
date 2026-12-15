@@ -9,7 +9,7 @@ the database ties them: a caller (a bug, or a later use case written by hand) ca
 action it holds with an owner-only kind, and the check passes. The kind's action now lives in
 SQL, in one row per kind, and `platform.enqueue` reads it itself.
 
-## Database (migration `20261215211000_queue_kinds.sql`)
+## Database (migration `20261215215000_queue_kinds.sql`)
 
 - New table `platform.queue_kinds`: `kind text primary key` (same name rule as
   `platform.queue.kind`), `action text not null references identity.permissions (key)`, plus an

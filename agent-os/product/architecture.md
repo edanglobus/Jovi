@@ -69,9 +69,9 @@ App -> HTTP /v1/... -> middleware: requestContext -> auth -> requirePermission
     -> after commit: outbox deliverer (platform/outbox.ts; right away and a 10 s timer,
        retries with backoff) -> event bus -> listeners in other modules (idempotent)
 
-Slow work (B172, B200): use case -> enqueue(query, kind, ...) in the same transaction
-    (platform/queue.ts; defineQueueKind names the action and payload schema, platform.enqueue
-    checks the action live) -> queue worker (10 s timer) -> one queueHandler per kind, outside any
+Slow work (B172, B200, B224): use case -> enqueue(query, kind, ...) in the same transaction
+    (platform/queue.ts; defineQueueKind names the payload schema, the kind's action is a
+    platform.queue_kinds row that platform.enqueue reads and checks live) -> queue worker (10 s timer) -> one queueHandler per kind, outside any
     transaction (idempotent, 5 minute limit with a signal, 5 tries, then parked)
 ```
 
