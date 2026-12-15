@@ -84,7 +84,7 @@ describe("address search", () => {
     search.type("9 Oak");
     await vi.advanceTimersByTimeAsync(300);
 
-    const street = await search.pick({ kind: "suggestion", ...one("p1", "9 Oak Ave") });
+    const { street } = await search.pick({ kind: "suggestion", ...one("p1", "9 Oak Ave") });
     search.type("9 Oakw");
     await vi.advanceTimersByTimeAsync(300);
 
@@ -96,7 +96,7 @@ describe("address search", () => {
   it("Given the owner picks the past row, when it is picked, then the street field holds the last address and no API call is made", async () => {
     const { search, resolve, suggest } = setup();
 
-    const street = await search.pick({ kind: "past", text: "9 Oak Ave, Austin, TX" });
+    const { street } = await search.pick({ kind: "past", text: "9 Oak Ave, Austin, TX" });
 
     expect(street).toBe("9 Oak Ave, Austin, TX");
     expect(resolve).not.toHaveBeenCalled();
@@ -129,8 +129,38 @@ describe("address search", () => {
     });
     const { search } = setup({ resolve });
 
-    const street = await search.pick({ kind: "suggestion", ...one("p1", "9 Oak Ave") });
+    const { street } = await search.pick({ kind: "suggestion", ...one("p1", "9 Oak Ave") });
 
     expect(street).toBe("9 Oak Ave, Austin, TX");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-1740-new-job-picked-place (B207, New job form)
+describe("address search pick with its place", () => {
+  it("Given the owner picks a suggestion, when the pick resolves, then the answer keeps that `placeId` with the filled street", async () => {
+    const { search } = setup();
+
+    const pick = await search.pick({ kind: "suggestion", ...one("p1", "9 Oak Ave") });
+
+    expect(pick).toEqual({ street: "9 Oak Ave, Austin, TX 78701, USA", placeId: "p1" });
+  });
+
+  it("Given resolve fails on a pick, when the street is filled with the suggestion text, then the answer still keeps the `placeId`", async () => {
+    const resolve = vi.fn<AddressSearchDeps["resolve"]>(async () => {
+      throw new Error("maps_unavailable");
+    });
+    const { search } = setup({ resolve });
+
+    const pick = await search.pick({ kind: "suggestion", ...one("p1", "9 Oak Ave") });
+
+    expect(pick).toEqual({ street: "9 Oak Ave, Austin, TX", placeId: "p1" });
+  });
+
+  it("Given the owner picks the past address row, when it fills the street, then the answer has no `placeId`", async () => {
+    const { search } = setup();
+
+    const pick = await search.pick({ kind: "past", text: "9 Oak Ave, Austin, TX" });
+
+    expect(pick).toEqual({ street: "9 Oak Ave, Austin, TX", placeId: null });
   });
 });

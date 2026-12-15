@@ -33,6 +33,7 @@ import { getFreeTechs } from "./application/get-free-techs";
 import { getMySchedule } from "./application/get-my-schedule";
 import { getWork } from "./application/get-work";
 import { moveStatus } from "./application/move-status";
+import { placeLookup } from "./application/place-lookup";
 import { resolveAddress } from "./application/resolve-address";
 import { listSavedFilters, saveFilters } from "./application/saved-filters";
 import { searchJobs } from "./application/search-jobs";
@@ -46,16 +47,17 @@ export function createJobsModule(deps: {
   db: Db;
   maps: MapsProvider;
   outbox: Pick<OutboxDeliverer, "deliverDue">;
-  logger: Pick<Logger, "warn">;
+  logger: Pick<Logger, "warn" | "error">;
 }) {
   const addresses = createAddressFinder(deps.maps);
   const rights = createJobCreateCheck(deps.db);
   const savedFilters = createSavedFiltersRepo(deps.db);
   const jobs = createJobsRepo(deps.db, deps.logger);
+  const places = placeLookup({ addresses, rights, logger: deps.logger });
   return {
     jobTypes: createJobTypesRepo(deps.db),
-    createJob: createJob({ jobs }),
-    editJob: editJob({ jobs, edits: createJobEditRepo(deps.db), outbox: deps.outbox }),
+    createJob: createJob({ jobs, places }),
+    editJob: editJob({ jobs, edits: createJobEditRepo(deps.db), outbox: deps.outbox, places }),
     moveStatus: moveStatus({ statuses: createJobStatusRepo(deps.db) }),
     closeJob: closeJob({ closes: createJobCloseRepo(deps.db, deps.logger) }),
     correctJobAmount: correctJobAmount({ corrections: createJobCorrectRepo(deps.db, deps.logger) }),

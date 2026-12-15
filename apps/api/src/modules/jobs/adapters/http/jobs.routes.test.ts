@@ -1,7 +1,12 @@
 import { type ApiError, MAX_QUOTED_PRICE_CENTS } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
-import { createFakeDb, dbRefused } from "../../../../platform/db";
+import {
+  createFakeMapsProvider,
+  type MapsProvider,
+  MapsUnavailable,
+} from "../../../../integrations/maps";
+import { createFakeDb, dbRefused, type FakeDbCall } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
@@ -23,6 +28,13 @@ const callers: Record<string, Caller> = {
   olive: { userId: OLIVE, businesses: { [BUSINESS]: ["job.create", "customer.view"] } },
   ann: { userId: ANN, businesses: { [BUSINESS]: ["job.accept"] } },
 };
+
+/** Options for one test app (B207): the maps fake, captured log lines, a refused live check. */
+interface SetupOptions {
+  maps?: MapsProvider;
+  lines?: string[];
+  liveCheckRefused?: boolean;
+}
 
 const savedCustomer = (phone: unknown) => ({
   id: CARLA,
@@ -47,57 +59,72 @@ function savedAfterCreate(text: string, params: readonly unknown[]) {
   return undefined;
 }
 
+/** What jobs.job_type_for_job, jobs.create_job and the saves after it answer. */
+function answerJobs(text: string, params: readonly unknown[]) {
+  const saved = savedAfterCreate(text, params);
+  if (saved) return [{ answer: saved }];
+  if (text.includes("job_type_for_job")) {
+    if (params[1] !== TYPE) return [{ answer: { outcome: "not_found" } }];
+    const fields = [{ key: "car_make", label: "Car make", type: "text", required: true }];
+    return [{ answer: { outcome: "found", fields } }];
+  }
+  // Like the database: more than 5 minutes before now is refused.
+  if (typeof params[6] === "string" && Date.parse(params[6]) < Date.now() - 5 * 60_000) {
+    return [{ answer: { outcome: "scheduled_in_past" } }];
+  }
+  if (params[0] === TAKEN) return [{ answer: { outcome: "id_taken" } }];
+  if (params[2] === BUSY_PHONE && params[12] === false) {
+    return [{ answer: { outcome: "open_job_exists", open_job_ids: [OPEN_JOB] } }];
+  }
+  const job = {
+    id: params[0],
+    business_id: params[1],
+    number: 1001,
+    customer_id: CARLA,
+    job_type_id: params[5],
+    status: "new",
+    tech_id: null,
+    address: params[4],
+    scheduled_at: null,
+    urgent: params[7],
+    quoted_price_cents: null,
+    lead_source: null,
+    notes: null,
+    custom_fields: JSON.parse(String(params[11])),
+    created_at: "2026-12-13T22:30:00+00:00",
+    stuck: false,
+  };
+  return [
+    { answer: { outcome: createdOrReplay(params[0]), job, customer: savedCustomer(params[2]) } },
+  ];
+}
+
+/** B29: the live job.create check before a paid maps call; refused throws like the database. */
+function liveCheck(refused: boolean | undefined) {
+  if (refused) throw dbRefused();
+  return [{ check_job_create: null }];
+}
+
 /** A database that answers like jobs.job_type_for_job and jobs.create_job. */
-function setup() {
-  const db = createFakeDb((text, params) => {
-    const saved = savedAfterCreate(text, params);
-    if (saved) return [{ answer: saved }];
-    if (text.includes("job_type_for_job")) {
-      if (params[1] !== TYPE) return [{ answer: { outcome: "not_found" } }];
-      const fields = [{ key: "car_make", label: "Car make", type: "text", required: true }];
-      return [{ answer: { outcome: "found", fields } }];
-    }
-    // Like the database: more than 5 minutes before now is refused.
-    if (typeof params[6] === "string" && Date.parse(params[6]) < Date.now() - 5 * 60_000) {
-      return [{ answer: { outcome: "scheduled_in_past" } }];
-    }
-    if (params[0] === TAKEN) return [{ answer: { outcome: "id_taken" } }];
-    if (params[2] === BUSY_PHONE && params[12] === false) {
-      return [{ answer: { outcome: "open_job_exists", open_job_ids: [OPEN_JOB] } }];
-    }
-    const job = {
-      id: params[0],
-      business_id: params[1],
-      number: 1001,
-      customer_id: CARLA,
-      job_type_id: params[5],
-      status: "new",
-      tech_id: null,
-      address: params[4],
-      scheduled_at: null,
-      urgent: params[7],
-      quoted_price_cents: null,
-      lead_source: null,
-      notes: null,
-      custom_fields: JSON.parse(String(params[11])),
-      created_at: "2026-12-13T22:30:00+00:00",
-      stuck: false,
-    };
-    return [
-      { answer: { outcome: createdOrReplay(params[0]), job, customer: savedCustomer(params[2]) } },
-    ];
-  });
+function setup(options: SetupOptions = {}) {
+  const db = createFakeDb((text, params) =>
+    text.includes("check_job_create")
+      ? liveCheck(options.liveCheckRefused)
+      : answerJobs(text, params),
+  );
   // Which asCaller transaction each call ran in, so a test can see two calls share one.
   const transactionOf: { text: string; transaction: number }[] = [];
   let transactions = 0;
+  const { lines } = options;
   const app = createApp({
-    logger: createLogger("fatal"),
+    logger: lines ? createLogger("debug", {}, (line) => lines.push(line)) : createLogger("fatal"),
     errorReporter: createFakeErrorReporter(),
     verifyToken: async (token) => {
       const caller = callers[token];
       if (!caller) throw new Error("unknown test token");
       return caller;
     },
+    ...(options.maps ? { maps: options.maps } : {}),
     db: {
       ...db,
       asCaller: (userId, work) => {
@@ -120,7 +147,18 @@ function setup() {
       },
       body: JSON.stringify(payload),
     });
-  return { post, db, transactionOf };
+  // B207: suggest shares the per-caller address limit with create and edit lookups.
+  const suggest = (text: string) =>
+    app.request("/v1/addresses/suggest", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer olive" },
+      body: JSON.stringify({
+        businessId: BUSINESS,
+        text,
+        sessionToken: "0193b6a0-7c00-7000-8000-0000000000aa",
+      }),
+    });
+  return { post, suggest, db, transactionOf };
 }
 
 const body = {
@@ -609,21 +647,44 @@ describe("PUT /v1/jobs/{jobId}/percent", () => {
   });
 });
 
-// Spec: agent-os/specs/2026-12-15-1140-offer-area (Saving the place, Permissions)
-const brooklyn = { lat: 40.6635, lng: -73.9826, city: "Brooklyn", postalCode: "11215" };
+// Spec: agent-os/specs/2026-12-15-1140-offer-area (Saving the place), changed by
+// agent-os/specs/2026-12-15-1740-new-job-picked-place (B207): the API looks up `placeId` itself.
+const BROOKLYN_PLACE = "fake-412-7th-ave";
 const placeOf = (call: { params: readonly unknown[] } | undefined) => {
   const sent = call?.params[2];
   return typeof sent === "string" ? JSON.parse(sent) : sent;
 };
 
-describe("POST /v1/jobs with a place", () => {
-  it("Given an owner, when they create a job with a `place`, then the job's place is saved with its city, ZIP, lat and lng", async () => {
-    const { post, db, transactionOf } = setup();
+/** The maps fake, counting each resolve; `down` makes resolve throw MapsUnavailable. */
+function countingMaps(down?: "unavailable" | "not_allowed") {
+  const maps = createFakeMapsProvider();
+  const resolves: { placeId: string; sessionToken: string }[] = [];
+  return {
+    ...maps,
+    resolves,
+    resolve: async (input: { placeId: string; sessionToken: string }) => {
+      resolves.push(input);
+      if (down) throw new MapsUnavailable(down);
+      return maps.resolve(input);
+    },
+  };
+}
 
-    const response = await post({ ...body, place: brooklyn });
+const placeSaves = (db: { calls: FakeDbCall[] }) =>
+  db.calls.filter((call) => call.text.includes("save_place"));
+const savedNoPlace = (db: { calls: FakeDbCall[] }) =>
+  placeSaves(db).every((call) => placeOf(call) === null);
+
+describe("POST /v1/jobs with a placeId", () => {
+  it("Given an owner, when they create a job with a `placeId` the fake maps knows, then the job's place is saved with that place's city, ZIP, lat and lng", async () => {
+    const maps = countingMaps();
+    const { post, db, transactionOf } = setup({ maps });
+
+    const response = await post({ ...body, placeId: BROOKLYN_PLACE });
 
     expect(response.status).toBe(201);
-    const saves = db.calls.filter((call) => call.text.includes("save_place"));
+    expect(maps.resolves.map((call) => call.placeId)).toEqual([BROOKLYN_PLACE]);
+    const saves = placeSaves(db);
     expect(saves).toHaveLength(1);
     expect(saves[0]?.userId).toBe(OLIVE);
     expect(saves[0]?.params.slice(0, 2)).toEqual([BUSINESS, JOB]);
@@ -642,53 +703,171 @@ describe("POST /v1/jobs with a place", () => {
     );
   });
 
-  it("Given a replay of a job already made (create_job answers existing), when it has a `place`, then the place is not saved again", async () => {
-    const { post, db } = setup();
-
-    const response = await post({ ...body, id: REPLAY, place: brooklyn });
-
-    expect(response.status).toBeLessThan(300);
-    expect(db.calls.some((call) => call.text.includes("create_job"))).toBe(true);
-    expect(db.calls.some((call) => call.text.includes("save_place"))).toBe(false);
-  });
-
-  it("Given an owner, when they create a job with no `place`, then no place is saved", async () => {
-    const { post, db } = setup();
+  it("Given an owner, when they create a job with no `placeId`, then maps is not asked and no place is saved", async () => {
+    const maps = countingMaps();
+    const { post, db } = setup({ maps });
 
     const response = await post(body);
 
     expect(response.status).toBe(201);
-    const saves = db.calls.filter((call) => call.text.includes("save_place"));
-    expect(saves.every((call) => placeOf(call) === null)).toBe(true);
+    expect(maps.resolves).toEqual([]);
+    expect(savedNoPlace(db)).toBe(true);
   });
 
-  it.each([
-    ["lat out of range", { ...brooklyn, lat: 90.5 }, "place.lat"],
-    ["lng out of range", { ...brooklyn, lng: -180.5 }, "place.lng"],
-    ["a city over 100 characters", { ...brooklyn, city: "x".repeat(101) }, "place.city"],
-  ])(
-    "Given a `place` with %s, when the owner creates a job, then the answer is 400 at `place.<field>` and no job is made",
-    async (_name, place, path) => {
-      const { post, db } = setup();
+  it("Given a `placeId` maps does not know, when the owner creates a job, then the job is created (201) with no place", async () => {
+    const maps = countingMaps();
+    const { post, db } = setup({ maps });
 
-      const response = await post({ ...body, place });
+    const response = await post({ ...body, placeId: "unknown-place" });
+
+    expect(response.status).toBe(201);
+    expect(maps.resolves.map((call) => call.placeId)).toEqual(["unknown-place"]);
+    expect(db.calls.some((call) => call.text.includes("create_job"))).toBe(true);
+    expect(savedNoPlace(db)).toBe(true);
+  });
+
+  it.each(["unavailable", "not_allowed"] as const)(
+    "Given maps %s, when the owner creates a job with a `placeId`, then the job is created (201) with no place and the log has the reason only",
+    async (reason) => {
+      const maps = countingMaps(reason);
+      const lines: string[] = [];
+      const { post, db } = setup({ maps, lines });
+
+      const response = await post({ ...body, placeId: BROOKLYN_PLACE });
+
+      expect(response.status).toBe(201);
+      expect(maps.resolves).toHaveLength(1);
+      expect(db.calls.some((call) => call.text.includes("create_job"))).toBe(true);
+      expect(savedNoPlace(db)).toBe(true);
+      expect(lines.some((line) => line.includes(reason))).toBe(true);
+      expect(lines.join("\n")).not.toContain(BROOKLYN_PLACE);
+    },
+  );
+
+  it.each([
+    ["a slash", "places/abc"],
+    ["a dot", "abc.def"],
+    ["an empty string", ""],
+    ["over 300 characters", "a".repeat(301)],
+  ])(
+    "Given a `placeId` that breaks the rule (%s), when sent, then the answer is 400 at `placeId` and no job is made",
+    async (_name, placeId) => {
+      const maps = countingMaps();
+      const { post, db } = setup({ maps });
+
+      const response = await post({ ...body, placeId });
 
       expect(response.status).toBe(400);
       const error = await errorOf(response);
       expect(error.code).toBe("validation_failed");
-      expect(error.details?.map((detail) => detail.path)).toEqual([path]);
+      expect(error.details?.map((detail) => detail.path)).toEqual(["placeId"]);
+      expect(maps.resolves).toEqual([]);
       expect(db.calls.some((call) => call.text.includes("create_job"))).toBe(false);
-      expect(db.calls.some((call) => call.text.includes("save_place"))).toBe(false);
     },
   );
 
-  it("Given a tech, when they create a job with a `place`, then the answer is 403 and no place is saved", async () => {
-    const { post, db } = setup();
+  it("Given a body with a `place` (lat, lng, city) and no `placeId`, when the owner creates a job, then no place is saved (the API never takes a point from the phone)", async () => {
+    const maps = countingMaps();
+    const { post, db } = setup({ maps });
+    const place = { lat: 40.6635, lng: -73.9826, city: "Brooklyn", postalCode: "11215" };
 
-    const response = await post({ ...body, place: brooklyn }, "ann");
+    const response = await post({ ...body, place });
+
+    expect(response.status).toBe(201);
+    expect(maps.resolves).toEqual([]);
+    expect(savedNoPlace(db)).toBe(true);
+  });
+
+  it("Given a replay of a job already made (`existing`), when it has a `placeId`, then the place is not saved again", async () => {
+    const { post, db } = setup({ maps: countingMaps() });
+
+    const response = await post({ ...body, id: REPLAY, placeId: BROOKLYN_PLACE });
+
+    expect(response.status).toBeLessThan(300);
+    expect(db.calls.some((call) => call.text.includes("create_job"))).toBe(true);
+    expect(placeSaves(db)).toEqual([]);
+  });
+
+  it("Given a caller over the address limit (60 a minute, shared with suggest and resolve), when they create a job with a `placeId`, then maps is not asked and the job is created with no place", async () => {
+    const maps = countingMaps();
+    const { post, suggest, db } = setup({ maps });
+    for (let i = 0; i < 60; i++) await suggest("412 7th");
+
+    const response = await post({ ...body, placeId: BROOKLYN_PLACE });
+
+    expect(response.status).toBe(201);
+    expect(maps.resolves).toEqual([]);
+    expect(db.calls.some((call) => call.text.includes("create_job"))).toBe(true);
+    expect(savedNoPlace(db)).toBe(true);
+  });
+
+  it("Given a caller who made 60 creates with a `placeId` in the last minute, when they call suggest, then it is 429 rate_limited (the limit is shared, derived)", async () => {
+    const maps = countingMaps();
+    const { post, suggest } = setup({ maps });
+    for (let i = 0; i < 60; i++) {
+      const id = `0193b6a0-7c00-7000-8000-0000000001${String(i).padStart(2, "0")}`;
+      await post({ ...body, id, placeId: BROOKLYN_PLACE });
+    }
+
+    const response = await suggest("412 7th");
+
+    expect(maps.resolves).toHaveLength(60);
+    expect(response.status).toBe(429);
+    expect((await errorOf(response)).code).toBe("rate_limited");
+  });
+
+  it("Given a create with a `placeId`, when it is logged, then the log has no place id, address, lat or lng", async () => {
+    const lines: string[] = [];
+    const maps = countingMaps();
+    const { post } = setup({ maps, lines });
+
+    const response = await post({ ...body, placeId: BROOKLYN_PLACE });
+
+    expect(response.status).toBe(201);
+    expect(maps.resolves).toHaveLength(1);
+    expect(lines.length).toBeGreaterThan(0);
+    const logged = lines.join("\n");
+    for (const secret of [BROOKLYN_PLACE, "412 7th Ave", "40.6635", "-73.9826"]) {
+      expect(logged).not.toContain(secret);
+    }
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-1740-new-job-picked-place (B207, Permissions)
+describe("POST /v1/jobs with a placeId, permissions", () => {
+  it("Given a tech (no `job.create`), when they create a job with a `placeId`, then the answer is 403, maps is not asked and nothing is saved", async () => {
+    const maps = countingMaps();
+    const { post, db } = setup({ maps });
+
+    const response = await post({ ...body, placeId: BROOKLYN_PLACE }, "ann");
 
     expect(response.status).toBe(403);
+    expect(maps.resolves).toEqual([]);
     expect(db.calls).toEqual([]);
+  });
+
+  it("Given a caller not in the business, when they create a job with a `placeId`, then the answer is 404 and maps is not asked", async () => {
+    const maps = countingMaps();
+    const { post, db } = setup({ maps });
+
+    const response = await post({ ...body, businessId: OTHER_BUSINESS, placeId: BROOKLYN_PLACE });
+
+    expect(response.status).toBe(404);
+    expect(maps.resolves).toEqual([]);
+    expect(db.calls).toEqual([]);
+  });
+
+  it("Given an owner whose `job.create` right was removed after the token was made, when they create a job with a `placeId`, then maps is not asked (live check before the paid call)", async () => {
+    const maps = countingMaps();
+    const { post, db } = setup({ maps, liveCheckRefused: true });
+
+    await post({ ...body, placeId: BROOKLYN_PLACE });
+
+    expect(maps.resolves).toEqual([]);
+    expect(db.calls.filter((call) => call.text.includes("check_job_create"))).toEqual([
+      { userId: OLIVE, text: "select jobs.check_job_create($1)", params: [BUSINESS] },
+    ]);
+    expect(placeSaves(db)).toEqual([]);
   });
 });
 

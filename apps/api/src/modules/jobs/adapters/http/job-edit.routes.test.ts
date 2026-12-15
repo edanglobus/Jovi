@@ -2,6 +2,11 @@
 import { type ApiError, MAX_QUOTED_PRICE_CENTS } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
+import {
+  createFakeMapsProvider,
+  type MapsProvider,
+  MapsUnavailable,
+} from "../../../../integrations/maps";
 import { createFakePushSender } from "../../../../integrations/push";
 import { createFakeDb, type FakeDbCall } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
@@ -28,6 +33,11 @@ const callers: Record<string, Caller> = {
   olive: { userId: OLIVE, businesses: { [BUSINESS]: ["job.create", "job.view_all"] } },
   ann: { userId: ANN, businesses: { [BUSINESS]: ["job.accept", "job.update_status"] } },
   cal: { userId: CAL, businesses: { [BUSINESS]: ["job.create"] } },
+  // B207: the owner of business B.
+  bob: {
+    userId: "0193b6a0-7c00-7000-8000-0000000000b0",
+    businesses: { [OTHER_BUSINESS]: ["job.create", "job.view_all"] },
+  },
 };
 
 const jobRowOf = (id: string, changes: Record<string, unknown>) => ({
@@ -66,7 +76,9 @@ function typeAnswer(type: unknown) {
 const isPast = (at: unknown) => typeof at === "string" && Date.parse(at) < Date.now() - 5 * 60_000;
 
 /** Answers like jobs.edit_job: c1 is new, c3 accepted by Ann, c5 done, c6 canceled. */
-function editAnswer(job: unknown, changes: Record<string, unknown>) {
+function editAnswer(job: unknown, changes: Record<string, unknown>, business: unknown = BUSINESS) {
+  // Every job here is business A's: business B sees none of them.
+  if (business !== BUSINESS) return { outcome: "not_found" };
   if (job === DONE_JOB || job === CANCELED_JOB) return { outcome: "illegal" };
   if (job !== NEW_JOB && job !== ACCEPTED_JOB) return { outcome: "not_found" };
   if (changes.job_type_id === DELETED_TYPE) return { outcome: "unknown_job_type" };
@@ -86,7 +98,7 @@ const savedFor = (job: unknown) => ({
 });
 
 /** A database for the edit route, with the outbox (B76): claim_events hands each row out once. */
-function setup() {
+function setup(options: { maps?: MapsProvider } = {}) {
   const waiting: unknown[] = [];
   const db = createFakeDb((text, params) => {
     // B62: jobs.save_place answers {outcome: saved | not_found}.
@@ -94,7 +106,7 @@ function setup() {
     if (text.includes("job_type_for_job")) return [{ answer: typeAnswer(params[1]) }];
     if (text.includes("claim_events")) return waiting.splice(0);
     if (!text.includes("edit_job")) return [];
-    const answer = editAnswer(params[1], changesOf({ userId: "", text, params }));
+    const answer = editAnswer(params[1], changesOf({ userId: "", text, params }), params[0]);
     if (answer.tech_notified) waiting.push(savedFor(params[1]));
     return [{ answer }];
   });
@@ -123,6 +135,7 @@ function setup() {
       },
     },
     push,
+    ...(options.maps ? { maps: options.maps } : {}),
   });
   const patch = (job: string, body: unknown, token = "olive") =>
     app.request(`/v1/jobs/${job}`, {
@@ -363,28 +376,46 @@ describe("PATCH /v1/jobs/{jobId}", () => {
   });
 });
 
-// Spec: agent-os/specs/2026-12-15-1140-offer-area (Saving the place, Permissions)
-describe("PATCH /v1/jobs/{jobId} with a place", () => {
-  const bronx = { lat: 40.82, lng: -73.925, city: "Bronx", postalCode: "10451" };
+// Spec: agent-os/specs/2026-12-15-1140-offer-area (Saving the place), changed by
+// agent-os/specs/2026-12-15-1740-new-job-picked-place (B207): the API looks up `placeId` itself.
+const BRONX_PLACE = "fake-120-7th-ave";
 
-  it("Given a job with a place, when the owner edits the address with a new `place`, then the new place replaces the old", async () => {
-    const { patch, saveCalls, transactionOf } = setup();
+/** The maps fake, counting each resolve; `down` makes resolve throw MapsUnavailable. */
+function countingMaps(down?: "unavailable" | "not_allowed") {
+  const maps = createFakeMapsProvider();
+  const resolves: { placeId: string; sessionToken: string }[] = [];
+  return {
+    ...maps,
+    resolves,
+    resolve: async (input: { placeId: string; sessionToken: string }) => {
+      resolves.push(input);
+      if (down) throw new MapsUnavailable(down);
+      return maps.resolve(input);
+    },
+  };
+}
+
+describe("PATCH /v1/jobs/{jobId} with a placeId", () => {
+  it("Given a job with a place, when the owner edits the address with a `placeId`, then the resolved place replaces the old one", async () => {
+    const maps = countingMaps();
+    const { patch, saveCalls, transactionOf } = setup({ maps });
 
     const response = await patch(NEW_JOB, {
       businessId: BUSINESS,
-      address: "1 E 161st St, Bronx, NY 10451, USA",
-      place: bronx,
+      address: "120 7th Ave, New York, NY 10011, USA",
+      placeId: BRONX_PLACE,
     });
 
     expect(response.status).toBe(200);
+    expect(maps.resolves.map((call) => call.placeId)).toEqual([BRONX_PLACE]);
     expect(saveCalls()).toHaveLength(1);
     expect(saveCalls()[0]?.userId).toBe(OLIVE);
     expect(saveCalls()[0]?.params.slice(0, 2)).toEqual([BUSINESS, NEW_JOB]);
     expect(changesOf(saveCalls()[0])).toEqual({
-      city: "Bronx",
-      postal_code: "10451",
-      lat: 40.82,
-      lng: -73.925,
+      city: "New York",
+      postal_code: "10011",
+      lat: 40.7397,
+      lng: -73.9971,
     });
     const edit = transactionOf.find((call) => call.text.includes("edit_job"));
     const save = transactionOf.find((call) => call.text.includes("save_place"));
@@ -392,71 +423,125 @@ describe("PATCH /v1/jobs/{jobId} with a place", () => {
   });
 
   it.each([
-    ["no `place`", {}],
-    ["`place` null", { place: null }],
+    ["unknown to maps", undefined, "unknown-place"],
+    ["with maps unavailable", "unavailable" as const, BRONX_PLACE],
+    ["with maps not allowed", "not_allowed" as const, BRONX_PLACE],
   ])(
-    "Given a job with a place, when the owner edits the address with %s, then the place is cleared",
-    async (_name, extra) => {
-      const { patch, saveCalls } = setup();
+    "Given a job with a place, when the owner edits the address with a `placeId` maps cannot resolve (%s), then the place is cleared",
+    async (_name, down, placeId) => {
+      const maps = countingMaps(down);
+      const { patch, saveCalls } = setup({ maps });
 
-      const response = await patch(NEW_JOB, {
-        businessId: BUSINESS,
-        address: "2 Oak St",
-        ...extra,
-      });
+      const response = await patch(NEW_JOB, { businessId: BUSINESS, address: "2 Oak St", placeId });
 
       expect(response.status).toBe(200);
+      expect(maps.resolves.map((call) => call.placeId)).toEqual([placeId]);
       expect(saveCalls()).toHaveLength(1);
       expect(saveCalls()[0]?.params.slice(0, 2)).toEqual([BUSINESS, NEW_JOB]);
       expect(changesOf(saveCalls()[0]) ?? null).toBeNull();
     },
   );
 
-  it("Given a job with a place, when the owner edits other fields only, then the place stays", async () => {
-    const { patch, saveCalls } = setup();
+  it("Given a job with a place, when the owner edits the address with no `placeId`, then the place is cleared and maps is not asked", async () => {
+    const maps = countingMaps();
+    const { patch, saveCalls } = setup({ maps });
+
+    const response = await patch(NEW_JOB, { businessId: BUSINESS, address: "2 Oak St" });
+
+    expect(response.status).toBe(200);
+    expect(maps.resolves).toEqual([]);
+    expect(saveCalls()).toHaveLength(1);
+    expect(changesOf(saveCalls()[0]) ?? null).toBeNull();
+  });
+
+  it("Given a job with a place, when the owner edits the address with an old `place` body and no `placeId`, then the place is cleared (derived: the API never takes a point)", async () => {
+    const maps = countingMaps();
+    const { patch, saveCalls } = setup({ maps });
+    const place = { lat: 40.82, lng: -73.925, city: "Bronx", postalCode: "10451" };
+
+    const response = await patch(NEW_JOB, { businessId: BUSINESS, address: "2 Oak St", place });
+
+    expect(response.status).toBe(200);
+    expect(maps.resolves).toEqual([]);
+    expect(saveCalls()).toHaveLength(1);
+    expect(changesOf(saveCalls()[0]) ?? null).toBeNull();
+  });
+
+  it("Given a job with a place, when the owner edits other fields only, then the place stays and maps is not asked", async () => {
+    const maps = countingMaps();
+    const { patch, saveCalls } = setup({ maps });
 
     const response = await patch(NEW_JOB, { businessId: BUSINESS, notes: "Back door" });
 
     expect(response.status).toBe(200);
+    expect(maps.resolves).toEqual([]);
     expect(saveCalls()).toEqual([]);
   });
 
-  it("Given an edit with `place` and no `address`, when sent, then the answer is 400 at `place`", async () => {
-    const { patch, db } = setup();
+  it("Given an edit with `placeId` and no `address`, when sent, then the answer is 400 at `placeId` and maps is not asked", async () => {
+    const maps = countingMaps();
+    const { patch, db } = setup({ maps });
 
-    const response = await patch(NEW_JOB, { businessId: BUSINESS, notes: "x", place: bronx });
+    const response = await patch(NEW_JOB, {
+      businessId: BUSINESS,
+      notes: "x",
+      placeId: BRONX_PLACE,
+    });
 
     expect(response.status).toBe(400);
     const error = await errorOf(response);
     expect(error.code).toBe("validation_failed");
-    expect(error.details?.map((detail) => detail.path)).toEqual(["place"]);
+    expect(error.details?.map((detail) => detail.path)).toEqual(["placeId"]);
+    expect(maps.resolves).toEqual([]);
     expect(db.calls).toEqual([]);
   });
 
-  it("Given a `place` with lat out of range, when the owner edits a job, then the answer is 400 at `place.lat` and nothing is saved", async () => {
-    const { patch, db } = setup();
+  it("Given a `placeId` that breaks the rule, when the owner edits a job, then the answer is 400 at `placeId` and nothing is saved (derived)", async () => {
+    const maps = countingMaps();
+    const { patch, db } = setup({ maps });
 
     const response = await patch(NEW_JOB, {
       businessId: BUSINESS,
       address: "2 Oak St",
-      place: { ...bronx, lat: -91 },
+      placeId: "places/abc",
     });
 
     expect(response.status).toBe(400);
-    expect((await errorOf(response)).details?.map((detail) => detail.path)).toEqual(["place.lat"]);
+    expect((await errorOf(response)).details?.map((detail) => detail.path)).toEqual(["placeId"]);
+    expect(maps.resolves).toEqual([]);
     expect(db.calls).toEqual([]);
   });
+});
 
-  it("Given a tech, when they edit a job with a `place`, then the answer is 403 and no place is saved", async () => {
-    const { patch, db } = setup();
+// Spec: agent-os/specs/2026-12-15-1740-new-job-picked-place (B207, Permissions)
+describe("PATCH /v1/jobs/{jobId} with a placeId, permissions", () => {
+  it("Given a tech (no `job.create`), when they edit a job with a `placeId`, then the answer is 403, maps is not asked and nothing is saved", async () => {
+    const maps = countingMaps();
+    const { patch, db } = setup({ maps });
 
     const response = await patch(
       ACCEPTED_JOB,
-      { businessId: BUSINESS, address: "2 Oak St", place: bronx },
+      { businessId: BUSINESS, address: "2 Oak St", placeId: BRONX_PLACE },
       "ann",
     );
 
     expect(response.status).toBe(403);
+    expect(maps.resolves).toEqual([]);
     expect(db.calls).toEqual([]);
+  });
+
+  it("Given business A's job, when business B's owner edits it with a `placeId`, then the answer is not found and no place is saved", async () => {
+    const maps = countingMaps();
+    const { patch, saveCalls } = setup({ maps });
+
+    const response = await patch(
+      NEW_JOB,
+      { businessId: OTHER_BUSINESS, address: "2 Oak St", placeId: BRONX_PLACE },
+      "bob",
+    );
+
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+    expect(saveCalls()).toEqual([]);
   });
 });

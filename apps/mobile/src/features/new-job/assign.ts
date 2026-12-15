@@ -11,7 +11,7 @@ import {
   type JobType,
 } from "@jovi/shared";
 import { t } from "../../i18n";
-import { type NewJobDraft, toCreateBody } from "./form";
+import { type NewJobDraft, toCreateBody, withStreet } from "./form";
 import { outcomeOf, type SendOutcome } from "./send";
 
 /** New job's route params from a slot; no tech without `job.assign` or for Unassigned. */
@@ -50,10 +50,9 @@ export function customerFromParams(
 
 /** The customer's phone, name and street replace the draft's; the apt note belonged to the old address. */
 export const draftFromCustomer = (draft: NewJobDraft, customer: CustomerParams): NewJobDraft => ({
-  ...draft,
+  ...withStreet(draft, customer.address ?? ""),
   phone: customer.phone,
   customerName: customer.name ?? "",
-  street: customer.address ?? "",
   aptNote: "",
 });
 

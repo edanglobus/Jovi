@@ -13,8 +13,8 @@ import { type AddressRow, addressRows } from "../address-suggest";
 export function useAddressSuggestions(input: {
   businessId: string;
   lastAddress: string | null;
-  /** Fills the street field with a picked row. */
-  onPick: (street: string) => void;
+  /** Fills the street field with a picked row; placeId null for the past address. */
+  onPick: (pick: { street: string; placeId: string | null }) => void;
 }) {
   const { businessId, onPick } = input;
   const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);

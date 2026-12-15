@@ -53,7 +53,12 @@ function setup(answer: EditOutcome) {
       deliverLimits.push(limit);
     },
   };
-  return { run: editJob({ jobs, edits, outbox }), edited, typesRead, deliverLimits };
+  return {
+    run: editJob({ jobs, edits, outbox, places: async () => null }),
+    edited,
+    typesRead,
+    deliverLimits,
+  };
 }
 
 describe("editJob", () => {

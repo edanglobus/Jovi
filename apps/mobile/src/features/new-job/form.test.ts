@@ -1,10 +1,12 @@
 // Spec: agent-os/specs/2026-12-14-1150-create-job-screen (F1 lines)
 import type { Customer, JobType } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
+import { createDraftStore, type DraftStorage } from "./draft-store";
 import {
   emptyDraft,
   fieldErrorsFrom,
   fillFromCustomer,
+  fillFromPick,
   formProblems,
   isBlankDraft,
   lookupPhone,
@@ -268,5 +270,141 @@ describe("When", () => {
     const draft = { ...emptyDraft(JOB), when: "scheduled" as const, scheduledAt: LATER };
 
     expect(isBlankDraft(draft)).toBe(false);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-1740-new-job-picked-place (B207, New job form)
+describe("New job sends the picked place", () => {
+  const PICKED_STREET = "9 Oak Ave, Austin, TX 78701, USA";
+  const PLACE = "fake-9-oak-ave";
+  const picked = {
+    ...filled,
+    street: PICKED_STREET,
+    picked: { placeId: PLACE, street: PICKED_STREET },
+  };
+  const bodyOf = (draft: Parameters<typeof toCreateBody>[0]) =>
+    toCreateBody(draft, { businessId: BUSINESS, jobType: carLockout }) as Record<string, unknown>;
+
+  function memoryStorage(): DraftStorage & { values: Map<string, string> } {
+    const values = new Map<string, string>();
+    return {
+      values,
+      getItem: async (key) => values.get(key) ?? null,
+      setItem: async (key, value) => {
+        values.set(key, value);
+      },
+      removeItem: async (key) => {
+        values.delete(key);
+      },
+    };
+  }
+
+  it("Given the owner picks a suggestion, when the pick resolves, then the draft keeps that `placeId` with the filled street", () => {
+    const draft = { ...filled, street: "9 Oak" };
+
+    const next = fillFromPick(draft, { street: PICKED_STREET, placeId: PLACE });
+
+    expect(next.street).toBe(PICKED_STREET);
+    expect(next.picked).toEqual({ placeId: PLACE, street: PICKED_STREET });
+  });
+
+  it("Given the owner picks the past address row, when it fills the street, then the draft has no `placeId`", () => {
+    const draft = picked;
+
+    const next = fillFromPick(draft, { street: "1 Old Rd, Queens", placeId: null });
+
+    expect(next.street).toBe("1 Old Rd, Queens");
+    expect(next.picked).toBeNull();
+    expect(bodyOf(next)).not.toHaveProperty("placeId");
+  });
+
+  it("Given a picked street, when the Create job body is built, then it has `address` and that `placeId`", () => {
+    const draft = picked;
+
+    const body = bodyOf(draft);
+
+    expect(body.address).toBe(PICKED_STREET);
+    expect(body.placeId).toBe(PLACE);
+  });
+
+  it("Given a picked street with an apt note, when the Create job body is built, then it still has the `placeId`", () => {
+    const draft = { ...picked, aptNote: "Apt 4B" };
+
+    const body = bodyOf(draft);
+
+    expect(body.address).toBe(`${PICKED_STREET} · Apt 4B`);
+    expect(body.placeId).toBe(PLACE);
+  });
+
+  it("Given the owner changes the street after a pick, when the Create job body is built, then it has no `placeId`", () => {
+    const draft = { ...picked, street: "11 Oak Ave, Austin, TX 78701, USA" };
+
+    const body = bodyOf(draft);
+
+    expect(body.address).toBe("11 Oak Ave, Austin, TX 78701, USA");
+    expect(body).not.toHaveProperty("placeId");
+  });
+
+  it("Given a picked street with only spaces added around it, when the Create job body is built, then it still has the `placeId` (derived: compared trimmed)", () => {
+    const draft = { ...picked, street: `  ${PICKED_STREET} ` };
+
+    const body = bodyOf(draft);
+
+    expect(body.placeId).toBe(PLACE);
+  });
+
+  it("Given a typed street with no pick, when the Create job body is built, then it has no `placeId`", () => {
+    const draft = { ...filled, street: "9 Oak Ave", picked: null };
+
+    const body = bodyOf(draft);
+
+    expect(emptyDraft(JOB).picked).toBeNull();
+    expect(body).not.toHaveProperty("placeId");
+  });
+
+  it("Given a draft saved before this change, when it is loaded, then it loads with no pick", async () => {
+    const storage = memoryStorage();
+    const store = createDraftStore(storage, "0193b6a0-7c00-7000-8000-0000000000a0", BUSINESS);
+    const { picked: _picked, ...older } = { ...filled, picked: null };
+    await storage.setItem(store.key, JSON.stringify({ savedAt: Date.now(), draft: older }));
+
+    const loaded = await store.load();
+
+    expect(loaded?.street).toBe("1 Main St");
+    expect(loaded?.picked).toBeNull();
+  });
+
+  it("Given a draft with a pick, when it is saved and loaded again, then the pick is still there", async () => {
+    const store = createDraftStore(
+      memoryStorage(),
+      "0193b6a0-7c00-7000-8000-0000000000a0",
+      BUSINESS,
+    );
+    await store.save(picked);
+
+    const loaded = await store.load();
+
+    expect(loaded?.picked).toEqual({ placeId: PLACE, street: PICKED_STREET });
+    expect(bodyOf(loaded ?? picked).placeId).toBe(PLACE);
+  });
+
+  it("Given a known customer that fills an empty street, when it fills the form, then the pick is cleared", () => {
+    const draft = { ...picked, street: "" };
+    const customer = { name: "Carla", lastAddress: "1 Old Rd, Queens" } as Customer;
+
+    const next = fillFromCustomer(draft, customer);
+
+    expect(next.street).toBe("1 Old Rd, Queens");
+    expect(next.picked).toBeNull();
+  });
+
+  it("Given a known customer that keeps the picked street, when it fills the form, then the pick stays (derived)", () => {
+    const draft = picked;
+    const customer = { name: "Carla", lastAddress: "1 Old Rd, Queens" } as Customer;
+
+    const next = fillFromCustomer(draft, customer);
+
+    expect(next.street).toBe(PICKED_STREET);
+    expect(next.picked).toEqual({ placeId: PLACE, street: PICKED_STREET });
   });
 });

@@ -4,7 +4,11 @@ import type { Hono } from "hono";
 import { AppError, conflict, validationFailed } from "../../../../platform/errors";
 import { type AppEnv, assertCan, mountRoute } from "../../../../platform/http";
 import type { createJob } from "../../application/create-job";
-import { type AddressRouteDeps, mountAddressRoutes } from "./addresses.routes";
+import {
+  type AddressRouteDeps,
+  createAddressLimiter,
+  mountAddressRoutes,
+} from "./addresses.routes";
 import { type BoardRouteDeps, mountBoardRoutes } from "./board.routes";
 import { type CalendarRouteDeps, mountCalendarRoutes } from "./calendar.routes";
 import { type FreeTechsRouteDeps, mountFreeTechsRoutes } from "./free-techs.routes";
@@ -40,12 +44,14 @@ export interface JobRouteDeps
 }
 
 export function mountJobRoutes(app: Hono<AppEnv>, deps: JobRouteDeps) {
+  // Shared by every Places call: suggest, resolve and the create and edit lookups (B207).
+  const addressLimit = createAddressLimiter();
   mountJobTypesRoutes(app, deps);
   mountJobStatusRoutes(app, deps);
   mountJobCloseRoutes(app, deps);
   mountJobCorrectRoutes(app, deps);
   mountJobCancelRoutes(app, deps);
-  mountJobEditRoutes(app, deps);
+  mountJobEditRoutes(app, deps, addressLimit);
   mountJobPercentRoutes(app, deps);
   mountJobWorkRoutes(app, deps);
   mountBoardRoutes(app, deps);
@@ -54,10 +60,12 @@ export function mountJobRoutes(app: Hono<AppEnv>, deps: JobRouteDeps) {
   mountMyScheduleRoutes(app, deps);
   mountJobSearchRoutes(app, deps);
   mountSavedFiltersRoutes(app, deps);
-  mountAddressRoutes(app, deps);
+  mountAddressRoutes(app, deps, addressLimit);
   mountRoute(app, createJobRoute, async ({ caller, body }) => {
     assertCan(caller, body.businessId, "job.create");
-    const result = await deps.createJob(caller.userId, body);
+    // Over the address limit: no lookup, the job saves with no place.
+    const placeId = body.placeId && addressLimit.hit(caller.userId) ? body.placeId : undefined;
+    const result = await deps.createJob(caller.userId, { ...body, placeId });
     if (result.ok) return result.value;
     switch (result.error.code) {
       case "invalid":

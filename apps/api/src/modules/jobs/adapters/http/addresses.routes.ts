@@ -6,7 +6,7 @@ import {
 import type { Context, Hono } from "hono";
 import { AppError, notFound, rateLimited } from "../../../../platform/errors";
 import { type AppEnv, assertCan, mountRoute } from "../../../../platform/http";
-import { createRateLimiter } from "../../../../platform/rate-limit";
+import { createRateLimiter, type RateLimiter } from "../../../../platform/rate-limit";
 import type { AddressLookupFailure } from "../../application/ports";
 import type { resolveAddress } from "../../application/resolve-address";
 import type { suggestAddresses } from "../../application/suggest-addresses";
@@ -18,6 +18,10 @@ export interface AddressRouteDeps {
 
 // Each call costs Places budget (ADR 0019). 300 ms typing wait in the app keeps normal use far below.
 const ADDRESS_CALLS_PER_MINUTE = 60;
+
+/** One per-caller limit for every Places call: suggest, resolve and the job place lookup (B207). */
+export const createAddressLimiter = () =>
+  createRateLimiter({ limit: ADDRESS_CALLS_PER_MINUTE, windowMs: 60_000 });
 
 const mapsUnavailable = (c: Context<AppEnv>, reason: AddressLookupFailure) => {
   // not_allowed is our key or its limits: a config problem worth an alert.
@@ -31,8 +35,11 @@ const mapsUnavailable = (c: Context<AppEnv>, reason: AddressLookupFailure) => {
   });
 };
 
-export function mountAddressRoutes(app: Hono<AppEnv>, deps: AddressRouteDeps) {
-  const perCaller = createRateLimiter({ limit: ADDRESS_CALLS_PER_MINUTE, windowMs: 60_000 });
+export function mountAddressRoutes(
+  app: Hono<AppEnv>,
+  deps: AddressRouteDeps,
+  perCaller: RateLimiter,
+) {
   const countHit = (userId: string) => {
     if (!perCaller.hit(userId)) throw rateLimited("address_per_user");
   };

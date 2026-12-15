@@ -39,6 +39,8 @@ export const draftSchema = z
     scheduledAt: z.iso.datetime().nullable().default(null),
     /** "Assign directly" to this tech after Create job (B137); null keeps drafts saved before. */
     assignTo: z.object({ id: z.uuid(), name: z.string() }).nullable().default(null),
+    /** The suggestion the street came from (B207); sent only while the street is unchanged. */
+    picked: z.object({ placeId: z.string(), street: z.string() }).nullable().default(null),
     /** Who gets it (B79). Left out by drafts saved before: filled in below. */
     who: z.enum(whoChoices).optional(),
   })
@@ -77,6 +79,7 @@ export const emptyDraft = (id: string): NewJobDraft => ({
   when: "now",
   scheduledAt: null,
   assignTo: null,
+  picked: null,
   who: "all",
 });
 
@@ -144,12 +147,28 @@ export function formProblems(
   return problems;
 }
 
+/** A new street keeps the pick only when it is the picked street. */
+export const withStreet = (draft: NewJobDraft, street: string): NewJobDraft => ({
+  ...draft,
+  street,
+  picked: street === draft.street ? draft.picked : null,
+});
+
+/** Fills the street from an address row; placeId null (the past address row) sends no place. */
+export const fillFromPick = (
+  draft: NewJobDraft,
+  pick: { street: string; placeId: string | null },
+): NewJobDraft => ({
+  ...draft,
+  street: pick.street,
+  picked: pick.placeId ? { placeId: pick.placeId, street: pick.street } : null,
+});
+
 /** Fills name and address from a known customer, only where nothing was typed. */
 export function fillFromCustomer(draft: NewJobDraft, customer: Customer): NewJobDraft {
   return {
-    ...draft,
+    ...withStreet(draft, blank(draft.street) ? (customer.lastAddress ?? "") : draft.street),
     customerName: blank(draft.customerName) ? (customer.name ?? "") : draft.customerName,
-    street: blank(draft.street) ? (customer.lastAddress ?? "") : draft.street,
   };
 }
 
@@ -192,6 +211,8 @@ export function toCreateBody(
     notes: optional(draft.notes),
     customFields: customFieldValues(draft, options.jobType),
     allowOpenJob: options.allowOpenJob ?? false,
+    // Only while the street is the picked one; the API looks the place up (B207).
+    placeId: draft.picked?.street.trim() === street ? draft.picked.placeId : undefined,
   };
   // Leave out what was not typed, so the body is what the owner gave.
   return Object.fromEntries(

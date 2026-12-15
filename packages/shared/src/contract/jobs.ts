@@ -119,6 +119,10 @@ export const addressPlaceSchema = z.object({
 
 export type AddressPlace = z.infer<typeof addressPlaceSchema>;
 
+// Spec: agent-os/specs/2026-12-15-1740-new-job-picked-place (B207)
+/** A Places id from suggestAddresses. The API looks it up itself; the phone never sends a point. */
+export const placeIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,300}$/);
+
 export const createJob = defineRoute({
   id: "createJob",
   method: "post",
@@ -148,9 +152,11 @@ export const createJob = defineRoute({
     leadSource: z.enum(leadSources).optional(),
     notes: z.string().trim().min(1).max(1000).optional(),
     customFields: customFieldsSchema.default({}).describe("Keys from the job type's fields"),
-    place: addressPlaceSchema
+    placeId: placeIdSchema
       .optional()
-      .describe("Send with an address picked from resolveAddress; gives the offer its area"),
+      .describe(
+        "The picked suggestion's placeId. The API looks up its city, ZIP and point for the offer's area; if that fails the job still saves with no place",
+      ),
     allowOpenJob: z
       .boolean()
       .default(false)
@@ -437,10 +443,11 @@ export const editJob = defineRoute({
     .object({
       businessId: z.uuid(),
       ...jobEditFields.shape,
-      place: addressPlaceSchema
-        .nullable()
+      placeId: placeIdSchema
         .optional()
-        .describe("Send with a new address. A new address without it clears the place"),
+        .describe(
+          "Send with a new address picked from suggestAddresses. A new address without it, or one the API can't look up, clears the place",
+        ),
     })
     .refine((body) => Object.keys(jobEditFields.shape).some((key) => key in body), {
       message: "Send at least one field to change",
@@ -449,9 +456,9 @@ export const editJob = defineRoute({
       message: "Send jobTypeId and customFields together",
       path: ["customFields"],
     })
-    .refine((body) => body.place === undefined || body.address !== undefined, {
-      message: "Send place only with a new address",
-      path: ["place"],
+    .refine((body) => body.placeId === undefined || body.address !== undefined, {
+      message: "Send placeId only with a new address",
+      path: ["placeId"],
     }),
   response: {
     status: 200,
@@ -1060,10 +1067,7 @@ export const resolveAddress = defineRoute({
   access: "job.create",
   body: z.object({
     businessId: z.uuid(),
-    placeId: z
-      .string()
-      .regex(/^[A-Za-z0-9_-]{1,300}$/)
-      .describe("From suggestAddresses"),
+    placeId: placeIdSchema.describe("From suggestAddresses"),
     sessionToken: addressSessionToken,
   }),
   response: { status: 200, schema: z.object({ address: resolvedAddressSchema }) },

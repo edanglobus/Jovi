@@ -1,9 +1,11 @@
 // Create a job (F1): check custom fields against the job type, then save job and customer.
 import { type Customer, type Job, scheduledInPast } from "@jovi/shared";
 import { customFieldProblems, type FieldProblem, withoutBlanks } from "../domain/custom-fields";
+import type { PlaceLookup } from "./place-lookup";
 import type { JobsRepo, NewJobRow } from "./ports";
 
-export type NewJob = NewJobRow;
+/** placeId: the picked suggestion; the API looks up its place (B207). */
+export type NewJob = Omit<NewJobRow, "place"> & { placeId?: string | undefined };
 
 export type CreateJobError =
   | { code: "invalid"; problems: FieldProblem[] }
@@ -20,15 +22,20 @@ const unknownJobType: CreateJobResult = {
 };
 
 export const createJob =
-  ({ jobs }: { jobs: JobsRepo }) =>
-  async (userId: string, input: NewJob): Promise<CreateJobResult> => {
+  ({ jobs, places }: { jobs: JobsRepo; places: PlaceLookup }) =>
+  async (userId: string, { placeId, ...input }: NewJob): Promise<CreateJobResult> => {
     const fields = await jobs.jobTypeFields(userId, input.businessId, input.jobTypeId);
     if (!fields) return unknownJobType;
     const customFields = withoutBlanks(input.customFields);
     const problems = customFieldProblems(fields, customFields);
     if (problems.length > 0) return { ok: false, error: { code: "invalid", problems } };
 
-    const saved = await jobs.create(userId, { ...input, customFields });
+    const place = placeId ? await places(userId, input.businessId, placeId) : null;
+    const saved = await jobs.create(userId, {
+      ...input,
+      customFields,
+      ...(place ? { place } : {}),
+    });
     switch (saved.outcome) {
       case "created":
       case "existing":
