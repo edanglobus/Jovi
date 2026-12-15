@@ -10,8 +10,10 @@ import {
   OfflineBanner,
   PageHeader,
 } from "../../ui";
+import { highlightCards } from "../breakdowns";
 import { compareHref, sameMonthLastYear } from "../compare";
 import { ExportButton } from "../components/ExportButton";
+import { Highlights } from "../components/Highlights";
 import { InsightTiles, InsightTilesLoading } from "../components/InsightTiles";
 import { MonthMenu } from "../components/MonthMenu";
 import { useInsights } from "../hooks/use-insights";
@@ -22,6 +24,7 @@ import {
   monthBefore,
   monthName,
 } from "../insights";
+import { BreakdownCards, type BreakdownsProps } from "./insights-breakdowns";
 
 /** The month chip, then "vs {last month}" and "Compare…" (design This month). */
 function MonthChips({
@@ -44,7 +47,7 @@ function MonthChips({
   );
 }
 
-type BodyProps = {
+type BodyProps = BreakdownsProps & {
   month: MonthInsights | undefined;
   state: InsightsState;
   choices: string[];
@@ -67,7 +70,13 @@ function InsightsBody({
   onPick,
   onRetryExport,
   onRetry,
+  ...cards
 }: BodyProps) {
+  const shown = month && state !== "empty" ? month : null;
+  const highlights =
+    shown && cards.breakdownsView === "ready" && cards.breakdowns
+      ? highlightCards(cards.breakdowns)
+      : [];
   return (
     <>
       {banner ? (
@@ -104,7 +113,9 @@ function InsightsBody({
           action={{ label: t("insights.changeRange"), onPress: () => onMenu(true) }}
         />
       ) : null}
-      {month && state !== "empty" ? <InsightTiles tiles={insightTiles(month)} /> : null}
+      {shown ? <Highlights cards={highlights} /> : null}
+      {shown ? <InsightTiles tiles={insightTiles(shown)} /> : null}
+      {shown ? <BreakdownCards {...cards} /> : null}
     </>
   );
 }
@@ -124,7 +135,8 @@ export function InsightsPanel({
   onExport,
   onRetryExport,
   onRetry,
-}: {
+  ...cards
+}: BreakdownsProps & {
   month: MonthInsights | undefined;
   state: InsightsState;
   choices: string[];
@@ -188,6 +200,7 @@ export function InsightsPanel({
         onPick={onPick}
         onRetryExport={onRetryExport}
         onRetry={onRetry}
+        {...cards}
       />
     </>
   );

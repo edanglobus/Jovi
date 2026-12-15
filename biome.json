@@ -94,7 +94,8 @@
         "apps/mobile/src/app/**",
         "**/.dependency-cruiser.cjs",
         "**/*.stories.tsx",
-        "**/.storybook/**"
+        "**/.storybook/**",
+        "scripts/load/*.k6.js"
       ],
       "linter": {
         "rules": {

@@ -1,4 +1,4 @@
-// Postgres side of JobEditRepo: jobs.edit_job (migration 20261215103000), then jobs.save_place.
+// Postgres side of JobEditRepo: jobs.edit_job (migration 20261215103050), then jobs.save_place.
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import type { JobChanges, JobEditRepo } from "../../application/ports";

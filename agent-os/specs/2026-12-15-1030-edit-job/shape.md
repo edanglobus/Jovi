@@ -36,7 +36,7 @@ category `job_changed` (tech, B21). A closed job is not edited here: its amount 
   crash never notifies twice or loses the row. Why not a `JobChanged` event with a messaging
   listener: listeners get no event id, so a redelivered event would notify twice; the cron
   sweeps already use this pattern (20261215082000)
-- **Migration** `20261215103000_edit_job.sql` (reserved). pgTAP `supabase/tests/edit_job.sql`.
+- **Migration** `20261215103050_edit_job.sql` (reserved). pgTAP `supabase/tests/edit_job.sql`.
   Security definer list in `supabase/tests/business_isolation.sql` gains `jobs.edit_job` only;
   `edit_job.sql` checks that no app role runs `messaging.notify_job_changed`
 - **No change** to tables: rows only in `jobs.jobs`, `messaging.notifications`, `platform.outbox`
