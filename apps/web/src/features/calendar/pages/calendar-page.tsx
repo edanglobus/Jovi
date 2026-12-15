@@ -1,42 +1,86 @@
 import type { Calendar } from "@jovi/shared";
 import { useState } from "react";
 import { t } from "../../../i18n";
-import {
-  Banner,
-  EmptyState,
-  ErrorState,
-  LoadingState,
-  OfflineBanner,
-  PageHeader,
-  useNow,
-} from "../../ui";
+import { EmptyState, LoadingState, PageHeader, useNow } from "../../ui";
 import {
   browserDay,
   businessToday,
+  byTech,
   type CalendarPageState,
+  type CalendarView,
   nowLine,
   shiftDay,
+  shownDay,
+  toolbarTitle,
   weekdayName,
+  weekStart,
+  weekTitle,
 } from "../calendar";
 import { DayGrid } from "../components/DayGrid";
+import { LoadError } from "../components/LoadError";
+import { StateBanner } from "../components/StateBanner";
+import { TechFilter } from "../components/TechFilter";
 import { Toolbar } from "../components/Toolbar";
+import { WeekEmpty } from "../components/WeekEmpty";
+import { WeekGrid } from "../components/WeekGrid";
 import { useCalendar } from "../hooks/use-calendar";
 
-/** The calendar without hooks (data and state come in), so it renders in node tests. */
-export function CalendarPanel({
-  calendar,
-  state,
-  now,
-  onDay,
-  onRetry,
-}: {
+type PanelProps = {
   calendar: Calendar | undefined;
   state: CalendarPageState;
   now: Date;
+  view: CalendarView;
+  /** The asked day (`yyyy-mm-dd`); the Week shows the week that holds it. */
+  day: string;
+  /** The Week's tech filter; null = All techs. */
+  techId: string | null;
   /** Asks the calendar of another business day (`yyyy-mm-dd`). */
   onDay: (day: string) => void;
+  onView: (view: CalendarView) => void;
+  onTech: (techId: string | null) => void;
   onRetry: () => void;
+};
+
+/** The held day or week under the toolbar. */
+function Grid({
+  calendar,
+  now,
+  view,
+  techId,
+  onDay,
+  onView,
+  today,
+}: PanelProps & {
+  calendar: Calendar;
+  today: string;
 }) {
+  if (view === "day") {
+    return (
+      <DayGrid calendar={calendar} nowMinute={nowLine(now, calendar.from, calendar.timeZone)} />
+    );
+  }
+  const shown = byTech(calendar, techId);
+  const thisWeek = weekStart(today) === calendar.from;
+  return (
+    <WeekGrid
+      calendar={shown}
+      today={today}
+      nowMinute={thisWeek ? nowLine(now, today, calendar.timeZone) : null}
+      onOpenDay={(open) => {
+        onDay(open);
+        onView("day");
+      }}
+    >
+      {shown.jobs.length === 0 ? (
+        <WeekEmpty range={weekTitle(calendar.from)} onThisWeek={() => onDay(today)} />
+      ) : null}
+    </WeekGrid>
+  );
+}
+
+/** The calendar without hooks (data and state come in), so it renders in node tests. */
+export function CalendarPanel(props: PanelProps) {
+  const { calendar, state, now, view, day, techId, onDay, onView, onTech, onRetry } = props;
   const header = <PageHeader title={t("calendar.title")} />;
   if (state === "loading") {
     return (
@@ -54,23 +98,33 @@ export function CalendarPanel({
       </>
     );
   }
+  const shown = shownDay(view, calendar, day);
+  const today = calendar ? businessToday(now, calendar.timeZone) : browserDay(now);
+  const toolbar = (
+    <Toolbar
+      view={view}
+      title={toolbarTitle(view, shown)}
+      onBack={() => onDay(shiftDay(shown, view, -1))}
+      onAhead={() => onDay(shiftDay(shown, view, 1))}
+      onToday={() => onDay(today)}
+      onView={onView}
+      filter={
+        view === "week" && calendar ? (
+          <TechFilter techs={calendar.techs} techId={techId} onTech={onTech} />
+        ) : undefined
+      }
+    />
+  );
   if (state === "error" || (state !== "offline" && !calendar)) {
     return (
       <>
         {header}
-        <ErrorState title={t("calendar.error")} onRetry={onRetry} />
+        {toolbar}
+        <LoadError onRetry={onRetry} />
       </>
     );
   }
-  const toolbar = calendar ? (
-    <Toolbar
-      day={calendar.from}
-      onBack={() => onDay(shiftDay(calendar.from, "day", -1))}
-      onAhead={() => onDay(shiftDay(calendar.from, "day", 1))}
-      onToday={() => onDay(businessToday(now, calendar.timeZone))}
-    />
-  ) : null;
-  if (state === "empty" && calendar) {
+  if (view === "day" && state === "empty" && calendar) {
     return (
       <>
         {header}
@@ -87,32 +141,37 @@ export function CalendarPanel({
   return (
     <>
       {header}
-      {state === "offline" ? <OfflineBanner onRetry={onRetry} /> : null}
-      {state === "stale" ? (
-        <Banner
-          type="warning"
-          title={t("calendar.stale")}
-          body={t("calendar.staleBody")}
-          action={{ label: t("ui.error.retry"), onPress: onRetry }}
-        />
-      ) : null}
+      <StateBanner state={state} onRetry={onRetry} />
       {calendar ? (
         <>
           {toolbar}
-          <DayGrid calendar={calendar} nowMinute={nowLine(now, calendar.from, calendar.timeZone)} />
+          <Grid {...props} calendar={calendar} today={today} />
         </>
       ) : null}
     </>
   );
 }
 
-/** `/calendar`: one business day, a column per tech plus Unassigned (F11). */
+/** `/calendar`: one business day by tech, or its week (F11). View and day are page state. */
 export function CalendarPage() {
   // The browser's date first: the business time zone is known only after the first read.
   const [day, setDay] = useState(() => browserDay(new Date()));
-  const { calendar, state, retry } = useCalendar(day);
+  const [view, setView] = useState<CalendarView>("day");
+  const [techId, setTechId] = useState<string | null>(null);
+  const { calendar, state, retry } = useCalendar(view, day);
   const now = useNow();
   return (
-    <CalendarPanel calendar={calendar} state={state} now={now} onDay={setDay} onRetry={retry} />
+    <CalendarPanel
+      calendar={calendar}
+      state={state}
+      now={now}
+      view={view}
+      day={day}
+      techId={techId}
+      onDay={setDay}
+      onView={setView}
+      onTech={setTechId}
+      onRetry={retry}
+    />
   );
 }

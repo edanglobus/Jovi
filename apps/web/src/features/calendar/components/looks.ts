@@ -37,3 +37,5 @@ export const HOUR_HEIGHT = 52;
 export const HEAD_HEIGHT = 48;
 export const RAIL_WIDTH = 64;
 export const COLUMN_MIN_WIDTH = 180;
+/** A Week day column's least width (seven fit a laptop screen, as the design). */
+export const WEEK_COLUMN_MIN_WIDTH = 120;

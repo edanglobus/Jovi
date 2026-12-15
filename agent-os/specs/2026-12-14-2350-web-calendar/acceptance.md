@@ -37,7 +37,7 @@ Logic in plain `.ts` tested in node; the page with `renderToString`.
 ## States (design 02 Loading, Error, Empty, Offline)
 
 - [ ] Given the calendar is loading with nothing held, when the page shows, then the loading state shows
-- [ ] Given the calendar failed to load, when the page shows, then "Calendar couldn't load" shows with Try again, and Try again asks again
+- [ ] Given the calendar failed to load, when the page shows, then "Calendar couldn't load" shows with Try again, and Try again asks again (B146 changed it to the design 188:10186: toolbar stays, "Couldn't load the calendar" and its body)
 - [ ] Given a day was held, when the browser is offline or the API answers `service_unavailable`, then the offline banner shows above the held day
 - [ ] Given a day was held, when a reload fails with another code while online, then a "Couldn't refresh" banner shows above the held day
 - [ ] Given no job on the asked day, when the page shows, then "No jobs scheduled for Thursday" shows with its body and no Create job button

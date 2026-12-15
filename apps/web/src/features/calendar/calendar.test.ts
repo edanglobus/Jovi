@@ -1,9 +1,11 @@
 // Spec: agent-os/specs/2026-12-14-2350-web-calendar (Day grid, Day and now, Live, States,
-// Permissions). Page logic in plain .ts, tested in node.
+// Permissions) and agent-os/specs/2026-12-15-0010-web-week-view (Week). Page logic in plain .ts,
+// tested in node.
 import type { Calendar, CalendarJob } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import {
   businessToday,
+  byTech,
   CALENDAR_REFRESH_MS,
   calendarState,
   dayColumns,
@@ -11,6 +13,10 @@ import {
   gridHours,
   refreshEvery,
   statusLook,
+  weekBlockLine,
+  weekHeads,
+  weekHours,
+  weekTitle,
 } from "./calendar";
 
 const CHICAGO = "America/Chicago";
@@ -135,5 +141,86 @@ describe("calendar states", () => {
   it("Given the calendar answers 403 or 404 after a day was held, when the page shows, then the held day no longer shows and the error state shows", () => {
     expect(calendarState(query({ errorCode: "permission_denied" }))).toBe("error");
     expect(calendarState(query({ errorCode: "not_found" }))).toBe("error");
+  });
+});
+
+// The spec's week dates come from the design's 2025 frames (Monday Dec 8, Thursday Dec 11);
+// in 2026 those days fall on other weekdays, so the week tests pin them in 2025.
+const MIKE = "0193b6a0-7c00-7000-8000-0000000000a3";
+
+const week = (jobs: CalendarJob[] = [], from = "2025-12-08"): Calendar => ({
+  timeZone: CHICAGO,
+  from,
+  days: 7,
+  techs: [
+    { id: DANI, name: "Dani" },
+    { id: MIKE, name: "Mike" },
+  ],
+  jobs,
+});
+
+describe("calendar week", () => {
+  it('Given a week calendar from 2025-12-08, when the toolbar shows, then it reads "Dec 8 – 14"; given 2025-12-29, then "Dec 29 – Jan 4"', () => {
+    expect(weekTitle("2025-12-08")).toBe("Dec 8 – 14");
+    expect(weekTitle("2025-12-29")).toBe("Dec 29 – Jan 4");
+  });
+
+  it("Given a week calendar from 2025-12-08, when the grid shows, then seven day heads read MON 8 to SUN 14 in that order", () => {
+    const heads = weekHeads("2025-12-08", "2025-12-20");
+
+    expect(heads.map((head) => `${head.weekday} ${head.date}`)).toEqual([
+      "MON 8",
+      "TUE 9",
+      "WED 10",
+      "THU 11",
+      "FRI 12",
+      "SAT 13",
+      "SUN 14",
+    ]);
+    expect(heads.map((head) => head.day)).toEqual([
+      "2025-12-08",
+      "2025-12-09",
+      "2025-12-10",
+      "2025-12-11",
+      "2025-12-12",
+      "2025-12-13",
+      "2025-12-14",
+    ]);
+  });
+
+  it("Given business today is 2025-12-11, when the week of 2025-12-08 shows, then the THU 11 head is marked today and no other", () => {
+    const heads = weekHeads("2025-12-08", "2025-12-11");
+
+    expect(heads.filter((head) => head.today).map((head) => head.day)).toEqual(["2025-12-11"]);
+  });
+
+  it('Given a job accepted by Mike starting 2025-12-08 09:30 business time for 60 minutes, when the grid shows, then its block reads "Mike · 9:30"', () => {
+    const mikes = job({ techId: MIKE, start: "2025-12-08T15:30:00.000Z" }); // 9:30 in Chicago
+
+    expect(weekBlockLine(week([mikes]), mikes)).toBe("Mike · 9:30");
+  });
+
+  it('Given a job not taken yet at 15:00, when its block shows, then it reads "Unassigned · 3:00"', () => {
+    const open = job({ status: "offered", techId: null, start: "2025-12-09T21:00:00.000Z" });
+
+    expect(weekBlockLine(week([open]), open)).toBe("Unassigned · 3:00");
+  });
+
+  it("Given no job of the week before 8 AM or after 8 PM, when the grid shows, then the hours run 8 AM to 8 PM; given one job on Wednesday 6:30 to 7:30 AM, then they start at 6 AM", () => {
+    const monday = job({ start: "2025-12-08T16:00:00.000Z" }); // Mon 10:00
+    const wednesdayEarly = job({ start: "2025-12-10T12:30:00.000Z" }); // Wed 6:30
+
+    expect(weekHours(week([monday]))).toEqual({ from: 8, to: 20 });
+    expect(weekHours(week([monday, wednesdayEarly])).from).toBe(6);
+  });
+
+  it("Given a week with jobs of Mike, Dani and one not taken, when the filter is All techs, then all three show; given Dani is picked, then only Dani's jobs show", () => {
+    const danis = job({ id: "0193b6a0-7c00-7000-8000-0000000000d1", techId: DANI });
+    const mikes = job({ id: "0193b6a0-7c00-7000-8000-0000000000d2", techId: MIKE });
+    const open = job({ id: "0193b6a0-7c00-7000-8000-0000000000d3", techId: null });
+    const all = week([danis, mikes, open]);
+
+    expect(byTech(all, null).jobs).toEqual([danis, mikes, open]);
+    expect(byTech(all, DANI).jobs).toEqual([danis]);
   });
 });

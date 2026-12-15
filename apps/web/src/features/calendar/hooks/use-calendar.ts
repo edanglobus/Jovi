@@ -1,20 +1,27 @@
-// The asked day of the calendar, asked again every 15 s while the page shows and the tab is
+// The asked day (or the week that holds it) of the calendar, asked again every 15 s while the page shows and the tab is
 // visible. Leaving the page stops the query.
 import { useQuery } from "@tanstack/react-query";
 import { codeOf } from "../../../api-failure";
 import { useBusinesses } from "../../auth";
 import { useOnline, useVisible, viewAllBusiness } from "../../ui";
 import { readCalendar } from "../api";
-import { type CalendarPageState, calendarState, refreshEvery } from "../calendar";
+import {
+  type CalendarPageState,
+  type CalendarView,
+  calendarRequest,
+  calendarState,
+  refreshEvery,
+} from "../calendar";
 
-export function useCalendar(day: string) {
+export function useCalendar(view: CalendarView, day: string) {
   const businessId = viewAllBusiness(useBusinesses());
   const visible = useVisible();
   const online = useOnline();
 
   const query = useQuery({
-    queryKey: ["calendar", businessId, day],
-    queryFn: () => readCalendar(businessId as string, day),
+    // Keyed by what is asked, so a day change inside the shown week asks nothing new.
+    queryKey: ["calendar", businessId, calendarRequest(view, day)],
+    queryFn: () => readCalendar(businessId as string, view, day),
     enabled: businessId !== null,
     refetchInterval: (current) => refreshEvery({ visible, errorCode: codeOf(current.state.error) }),
     staleTime: 0,

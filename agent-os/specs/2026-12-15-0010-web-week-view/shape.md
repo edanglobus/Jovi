@@ -61,15 +61,16 @@ and `@jovi/shared` already has `weekStart`, `calendarRequest("week", day)`, `wee
    this week" / "Jobs you create or schedule for {range} show up here." / "Go to this week"
    (Today's week). Day empty stays as B104
 8. **UI built for change**: pure logic in `calendar.ts` (`week.ts` if it grows), the page stays
-   thin (`CalendarPanel` gets `view`, `day`, `techId`), components `WeekGrid`, `WeekBlock`,
+   thin (`CalendarPanel` gets `view`, `day`, `techId`), components `WeekGrid` (reuses `Block` with a `detail` line),
    `ViewSwitch`, `TechFilter` in `components/`, words in `src/i18n/en.ts`, colors and sizes from
    token CSS variables and `looks.ts`
 
 ## Decisions (autopilot, small and reversible)
 
 - **Day opens first**: the frame named "Week / Default" is the Week's default state, not the
-  page's first view; B104's behavior stays. The view is page state, not in the URL (no change
-  to `routes/calendar.tsx` needed)
+  page's first view; B104's behavior stays
+- **View and day stay in page state, not the URL** (decided in the build run): small and
+  reversible, no change to `routes/calendar.tsx`; a deep link can move them to search params later
 - **Switching views keeps `day`**: Week shows `day`'s week; back to Day shows `day` (or the
   clicked day)
 - **Filter is Week only** (the Day frames have none; Day already splits by tech). A native
@@ -77,6 +78,8 @@ and `@jovi/shared` already has `weekStart`, `calendarRequest("week", day)`, `wee
 - **Header subtitle** ("Click a day to open it, click a job to open it…"): not shown, it
   promises the job drawer (B101), as B104 dropped the Day one
 - **Week empty with a filter**: the card shows when the filtered week has no job
+- **Load error has its own `LoadError`** in `components/`: the shared `ErrorState` has a fixed
+  body; giving it a `body` prop is a later `ui` change
 - **A job ending after midnight** is drawn in its start day, cut at the grid's end (as Day)
 
 ## Out of scope
