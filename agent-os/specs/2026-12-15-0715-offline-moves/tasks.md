@@ -11,5 +11,5 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-15
 - [x] 6. Offline signal from API answers (`features/auth`), bar in `features/shell` `TabScreen` on every tab, Today keeps the "not sent" rows
 - [x] 7. `pnpm verify` green, reviewers, retro done, PR ready
 - [x] 8. Review fixes: a resent move refused 409 counts as sent once the job is at or past it;
-  saved reads expire after 24 h, are wiped at start for anyone not signed in (index of users) and
-  on sign out (awaited); job work key per person, one `trySave`, old stores leave memory
+      saved reads expire after 24 h, are wiped at start for anyone not signed in (index of users) and
+      on sign out (awaited); job work key per person, one `trySave`, old stores leave memory
