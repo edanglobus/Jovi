@@ -1,7 +1,7 @@
 import type { JobListItem } from "@jovi/shared";
 import { t } from "../../../i18n";
 import { type Column, muted, oneLine, StatusPill, Table, text } from "../../ui";
-import { shortDateTime, totalText } from "../jobs";
+import { numberText, shortDateTime, totalText } from "../jobs";
 
 /** The urgent mark beside the status pill. */
 export function UrgentMark() {
@@ -13,6 +13,11 @@ export function UrgentMark() {
 }
 
 const columns = (timeZone: string): Column<JobListItem>[] => [
+  {
+    key: "job",
+    header: t("jobs.column.job"),
+    cell: (job) => <span style={{ ...muted, whiteSpace: "nowrap" }}>{numberText(job)}</span>,
+  },
   {
     key: "service",
     header: t("jobs.column.service"),

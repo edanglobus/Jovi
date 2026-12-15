@@ -31,15 +31,27 @@ const savedCustomer = (phone: unknown) => ({
   name: "Carla",
   last_address: "1 Main St",
   job_count: 1,
+  email: null,
 });
 
 const createdOrReplay = (id: unknown) => (id === REPLAY ? "existing" : "created");
 
+/** What the calls after jobs.create_job answer, or undefined for any other call. */
+function savedAfterCreate(text: string, params: readonly unknown[]) {
+  // B62: jobs.save_place answers {outcome: saved | not_found}.
+  if (text.includes("save_place")) return { outcome: "saved" };
+  // B124: jobs.save_customer_email answers {outcome: saved, customer} with the saved email.
+  if (text.includes("save_customer_email")) {
+    return { outcome: "saved", customer: { ...savedCustomer("+15551234567"), email: params[2] } };
+  }
+  return undefined;
+}
+
 /** A database that answers like jobs.job_type_for_job and jobs.create_job. */
 function setup() {
   const db = createFakeDb((text, params) => {
-    // B62: jobs.save_place answers {outcome: saved | not_found}.
-    if (text.includes("save_place")) return [{ answer: { outcome: "saved" } }];
+    const saved = savedAfterCreate(text, params);
+    if (saved) return [{ answer: saved }];
     if (text.includes("job_type_for_job")) {
       if (params[1] !== TYPE) return [{ answer: { outcome: "not_found" } }];
       const fields = [{ key: "car_make", label: "Car make", type: "text", required: true }];
@@ -323,6 +335,7 @@ describe("job number in the answers", () => {
           name: "Carla",
           last_address: "1 Main St",
           job_count: 1,
+          email: null,
         },
       };
     });
@@ -676,5 +689,42 @@ describe("POST /v1/jobs with a place", () => {
 
     expect(response.status).toBe(403);
     expect(db.calls).toEqual([]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-1700-customer-email (B124). Optional customer email at create.
+describe("POST /v1/jobs with customerEmail", () => {
+  it("Given an owner, when they create a job with customerEmail, then the customer is saved with that email and the answer's customer shows it", async () => {
+    const { post, db, transactionOf } = setup();
+
+    const response = await post({ ...body, customerEmail: " Dana@Example.COM " });
+
+    expect(response.status).toBe(201);
+    const saves = db.calls.filter((call) => call.text.includes("save_customer_email"));
+    expect(saves).toHaveLength(1);
+    expect(saves[0]?.userId).toBe(OLIVE);
+    expect(saves[0]?.params.slice(0, 3)).toEqual([BUSINESS, JOB, "dana@example.com"]);
+    // Saved right after the job, in the same transaction.
+    const create = transactionOf.find((call) => call.text.includes("create_job"));
+    const save = transactionOf.find((call) => call.text.includes("save_customer_email"));
+    expect(save?.transaction).toBe(create?.transaction);
+    expect(transactionOf.indexOf(save as never)).toBeGreaterThan(
+      transactionOf.indexOf(create as never),
+    );
+    const answer = (await response.json()) as { customer: Record<string, unknown> };
+    expect(answer.customer).toMatchObject({ id: CARLA, email: "dana@example.com" });
+  });
+
+  it('Given a createJob with customerEmail "dana@", when it is sent, then it answers 400 validation_failed at path customerEmail and no job is saved', async () => {
+    const { post, db } = setup();
+
+    const response = await post({ ...body, customerEmail: "dana@" });
+
+    expect(response.status).toBe(400);
+    const error = await errorOf(response);
+    expect(error.code).toBe("validation_failed");
+    expect(error.details?.map((detail) => detail.path)).toEqual(["customerEmail"]);
+    expect(db.calls.some((call) => call.text.includes("create_job"))).toBe(false);
+    expect(db.calls.some((call) => call.text.includes("save_customer_email"))).toBe(false);
   });
 });

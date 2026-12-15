@@ -2,7 +2,7 @@ import type { JobListItem } from "@jovi/shared";
 import type { ReactNode } from "react";
 import { t } from "../../../i18n";
 import { Drawer, muted, StatusPill, text } from "../../ui";
-import { shortDateTime, totalText } from "../jobs";
+import { jobTitle, shortDateTime, totalText } from "../jobs";
 import { UrgentMark } from "./JobsTable";
 
 function Part({ name, children }: { name: string; children: ReactNode }) {
@@ -44,7 +44,7 @@ export function JobDrawer({
 }) {
   if (!job) return null;
   return (
-    <Drawer open title={job.jobType.name} onClose={onClose}>
+    <Drawer open title={jobTitle(job)} onClose={onClose}>
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "var(--space-sm)" }}>
           <StatusPill status={job.status} />

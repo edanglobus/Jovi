@@ -2285,6 +2285,11 @@ paths:
                             type:
                               - string
                               - "null"
+                          email:
+                            description: null when the customer gave none
+                            type:
+                              - string
+                              - "null"
                           lastJobAmountCents:
                             anyOf:
                               - type: integer
@@ -2299,6 +2304,7 @@ paths:
                           - name
                           - pastJobCount
                           - lastAddress
+                          - email
                           - lastJobAmountCents
                         additionalProperties: false
                       - type: "null"
@@ -2710,6 +2716,11 @@ paths:
                         type:
                           - string
                           - "null"
+                      email:
+                        description: null when the customer gave none
+                        type:
+                          - string
+                          - "null"
                     required:
                       - id
                       - businessId
@@ -2717,6 +2728,7 @@ paths:
                       - name
                       - pastJobCount
                       - lastAddress
+                      - email
                     additionalProperties: false
                 required:
                   - customer
@@ -2939,6 +2951,9 @@ paths:
                   type: string
                   minLength: 1
                   maxLength: 80
+                customerEmail:
+                  description: Saved on the customer; leave out to keep the saved one
+                  type: string
                 address:
                   type: string
                   minLength: 1
@@ -3165,6 +3180,11 @@ paths:
                             type:
                               - string
                               - "null"
+                          email:
+                            description: null when the customer gave none
+                            type:
+                              - string
+                              - "null"
                         required:
                           - id
                           - businessId
@@ -3172,6 +3192,7 @@ paths:
                           - name
                           - pastJobCount
                           - lastAddress
+                          - email
                         additionalProperties: false
                       - type: "null"
                     description: null when the caller may not see customers
@@ -3187,7 +3208,8 @@ paths:
             validation_failed: A field is missing or wrong, a custom field breaks its job type (path
             customFields.<key>), or the job type is not in the business (path jobTypeId), or
             scheduledAt is more than 5 minutes (SCHEDULED_AT_GRACE_MINUTES) in the past (path
-            scheduledAt). Sending the same id again answers the saved job, never this
+            scheduledAt), or customerEmail is not an email (path customerEmail). Sending the same id
+            again answers the saved job, never this
           content:
             application/json:
               schema:
@@ -3573,6 +3595,9 @@ paths:
                       default: false
                       description: The person confirmed parts that cost more than the amount (B32)
                       type: boolean
+                    customerEmail:
+                      description: Saved on the job's customer; leave out to keep the saved one
+                      type: string
                   required:
                     - businessId
                     - result
@@ -4379,9 +4404,10 @@ paths:
     post:
       operationId: cancelJob
       summary:
-        Cancel a job no one has taken yet (new or offered) with a reason; its open offers close.
-        Sending it again answers the canceled job. A taken job closes as customer canceled instead.
-        Needs job.view_all too (the answer is the whole job)
+        Cancel a job that is not closed (new, offered, accepted, on the way or arrived) with a
+        reason; its open offers and its tech's accepted offer close, and a taken job's tech gets a
+        job_changed notification. No money moves. Sending it again, or canceling a job already
+        canceled, answers the canceled job. Needs job.view_all too (the answer is the whole job)
       tags:
         - jobs
       security:
@@ -4528,8 +4554,12 @@ paths:
                       - createdAt
                       - stuck
                     additionalProperties: false
+                  techNotified:
+                    type: boolean
+                    description: True when this cancel saved a job_changed notification for the job's tech
                 required:
                   - job
+                  - techNotified
                 additionalProperties: false
         "400":
           description: "validation_failed: A field is missing or wrong; details names each one"
@@ -4563,8 +4593,8 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "409":
           description:
-            "illegal_status_change: The job is already taken or closed (only a new or offered job
-            is canceled here)"
+            "illegal_status_change: The job is done (a done job is not canceled; its amount is
+            fixed with correctJobAmount)"
           content:
             application/json:
               schema:

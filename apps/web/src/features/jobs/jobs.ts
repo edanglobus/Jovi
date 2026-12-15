@@ -9,6 +9,7 @@ import {
   type Cents,
   DEFAULT_LOCALE,
   formatMoney,
+  type JobListItem,
   type JobSearch,
   type JobSearchPage,
   type JobStatus,
@@ -177,6 +178,14 @@ export function showingText(page: JobSearchPage, pageNumber: number): string {
     count: totalsOf(page).jobs,
   });
 }
+
+/** The job number in the Job column (design web 03, issue 150). */
+export const numberText = (job: { number: number }): string =>
+  t("jobs.number", { number: job.number });
+
+/** "Water heater repair · " and the job number: the drawer title. */
+export const jobTitle = (job: Pick<JobListItem, "number" | "jobType">): string =>
+  t("jobs.rowTitle", { type: job.jobType.name, number: job.number });
 
 /** "Dec 15, 9:30 PM" in the business time zone, whatever the browser's. */
 export const shortDateTime = (at: string, timeZone: string): string =>

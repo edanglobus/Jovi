@@ -1,4 +1,4 @@
-// HTTP side of cancel before taken (spec 2026-12-14-1420-owner-cancel-job).
+// HTTP side of cancel (specs 2026-12-14-1420-owner-cancel-job, 2026-12-15-1700-cancel-taken-job).
 import { cancelJob as cancelJobRoute } from "@jovi/shared";
 import type { Hono } from "hono";
 import { conflict, notFound } from "../../../../platform/errors";
@@ -18,10 +18,7 @@ export function mountJobCancelRoutes(app: Hono<AppEnv>, deps: JobCancelRouteDeps
     if (result.ok) return result.value;
     switch (result.error) {
       case "illegal_status_change":
-        throw conflict(
-          "illegal_status_change",
-          "This job is already taken or closed. Close a taken job as customer canceled",
-        );
+        throw conflict("illegal_status_change", "This job is done");
       case "not_found":
         throw notFound("not_found", "Not found");
     }

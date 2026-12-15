@@ -509,3 +509,14 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-15 [web] (#307) TanStack keeps `status: "error"` while a refetch after an error runs, so `isLoadingError || isRefetchError` still hides held data during Try again -> use `failed && !isFetching` for the error view and show loading meanwhile
 - 2026-12-15 [web] (#311) `insightsState` returns `offline`/`stale` before `empty`, so a held empty answer loses the empty flag -> pass a separate `empty` prop (from the answer) to the panel, as `ArchivePanel` does
 - 2026-12-15 [web] (#312) one more branch in `useInsights` hit Biome's cognitive complexity max (15) -> move a hook's reset/state block into a small local hook in the same file (`useBusinessReset`) instead of growing the main hook
+- 2026-12-15 [web] (#313) the raw hex color check (`css-variables.test.ts`) also flags `#150` or `#1043` in comments of web source, so job numbers and issue refs in web comments trip it -> write "issue 150" and build numbers with `t("...", { number })` or a test helper, never a literal
+- 2026-12-15 [tooling] (#313) `prettier --write` on spec markdown fights Biome's list indent and the pre-push `verify:changed` refuses it -> format markdown with `pnpm exec biome check --write`, not prettier
+- 2026-12-15 [api] (#277) a DB-only test named after a migration (outbox-cleanup.db.test.ts) failed `pnpm structure`: x.db.test.ts needs x.ts next to it -> name SQL-only DB tests after the platform file they belong to (outbox.db.test.ts)
+- 2026-12-15 [api] (#296) making a field required on jobSchema breaks job fixtures in every module that reads jobs through jobRow (dispatch, ledger, messaging) -> grep job fixtures in all modules before scoping
+- 2026-12-15 [ci] (#297) PR CI tests the merge with pre-develop, so "passes locally" can mean pre-develop moved -> merge origin/pre-develop before hunting a CI-only failure
+- 2026-12-15 [git] (#292) commitlint has no `files` scope -> use `api` for files module commits
+- 2026-12-15 [contract] (#308) a required field added to an existing route's answer fails typecheck at the spec step -> add it with the red tests
+- 2026-12-15 [database] (#292, #296) another lane merged a later migration version while our PR waited, so ours sorted before it -> list pre-develop migrations right before merging and rename unmerged ones to sort last
+- 2026-12-15 [database] (#309) an audit.log insert row lists every column in changed_columns, nulls too -> a test that counts writes of one column filters on action `<table>.update`
+- 2026-12-15 [contract] (#309) `z.email().trim()` checks before it trims -> trim and lower case first, then `.pipe(z.email().max(254))`
+- 2026-12-15 [database] (#309) a definer save function answered the whole customer to a tech without customer.view -> a writer's answer is gated by the read permission, like the readers

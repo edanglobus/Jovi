@@ -279,3 +279,101 @@ describe("job percent through the real routes", () => {
     expect([job?.job_percent, job?.tech_percent]).toEqual([null, 35]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-15-1700-customer-email (B124). Optional customer email at create.
+describe("customer email through POST /v1/jobs on a real database", () => {
+  /** The customer's saved email; to_jsonb so a missing column reads as undefined. */
+  const savedEmail = async (businessId: string, phone: string) => {
+    const [row] = await db.admin<{ email: string | null }[]>`
+      select to_jsonb(c) -> 'email' as email from customers.customers c
+       where business_id = ${businessId} and phone = ${phone} and deleted_at is null`;
+    return row?.email;
+  };
+
+  async function creator(ownerPhone: string) {
+    const owner = await ownerWithBusiness(ownerPhone);
+    const { bearer } = await db.tokenFor(owner.userId);
+    const create = (phone: string, more: Record<string, unknown> = {}, id = randomUUID()) =>
+      db.app().request("/v1/jobs", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${bearer}` },
+        body: JSON.stringify({
+          id,
+          businessId: owner.businessId,
+          phone,
+          address: "1 Main St",
+          jobTypeId: owner.jobTypeId,
+          customFields: {},
+          allowOpenJob: true,
+          ...more,
+        }),
+      });
+    return { ...owner, create };
+  }
+
+  it("Given an owner, when they create a job with customerEmail, then the customer is saved with that email and the answer's customer shows it", async () => {
+    const owner = await creator("+15125553241");
+
+    const response = await owner.create("+15125559401", { customerEmail: " Dana@Example.COM " });
+
+    expect(response.status).toBe(201);
+    const answer = (await response.json()) as { customer: Record<string, unknown> };
+    expect(answer.customer).toMatchObject({ email: "dana@example.com" });
+    expect(await savedEmail(owner.businessId, "+15125559401")).toBe("dana@example.com");
+  });
+
+  it("Given a customer with a saved email, when a new job is created for their phone without customerEmail, then the saved email stays", async () => {
+    const owner = await creator("+15125553242");
+    const first = await owner.create("+15125559402", { customerEmail: "dana@example.com" });
+
+    const second = await owner.create("+15125559402");
+
+    expect([first.status, second.status]).toEqual([201, 201]);
+    const answer = (await second.json()) as { customer: Record<string, unknown> };
+    expect(answer.customer).toMatchObject({ pastJobCount: 2, email: "dana@example.com" });
+    expect(await savedEmail(owner.businessId, "+15125559402")).toBe("dana@example.com");
+  });
+
+  it("Given a customer with a saved email, when a new job is created for their phone with another email, then the new email is saved", async () => {
+    const owner = await creator("+15125553243");
+    await owner.create("+15125559403", { customerEmail: "dana@example.com" });
+
+    const second = await owner.create("+15125559403", { customerEmail: "dana.ray@example.com" });
+
+    expect(second.status).toBe(201);
+    const answer = (await second.json()) as { customer: Record<string, unknown> };
+    expect(answer.customer).toMatchObject({ email: "dana.ray@example.com" });
+    expect(await savedEmail(owner.businessId, "+15125559403")).toBe("dana.ray@example.com");
+  });
+
+  it("Given a job created with customerEmail, when the same job id is sent again with another email, then the saved job answers and the email does not change", async () => {
+    const owner = await creator("+15125553244");
+    const id = randomUUID();
+    const first = await owner.create("+15125559404", { customerEmail: "dana@example.com" }, id);
+
+    const again = await owner.create("+15125559404", { customerEmail: "other@example.com" }, id);
+
+    expect(first.status).toBe(201);
+    expect(again.status).toBeLessThan(300);
+    expect(((await again.json()) as { job: { id: string } }).job.id).toBe(id);
+    expect(await savedEmail(owner.businessId, "+15125559404")).toBe("dana@example.com");
+  });
+
+  it('Given a createJob with customerEmail "dana@", when it is sent, then it answers 400 validation_failed at path customerEmail and no job is saved', async () => {
+    const owner = await creator("+15125553245");
+    const id = randomUUID();
+
+    const response = await owner.create("+15125559405", { customerEmail: "dana@" }, id);
+
+    expect(response.status).toBe(400);
+    const error = (
+      (await response.json()) as { error: { code: string; details?: { path: string }[] } }
+    ).error;
+    expect(error.code).toBe("validation_failed");
+    expect(error.details?.map((detail) => detail.path)).toEqual(["customerEmail"]);
+    const [saved] = await db.admin<
+      { n: number }[]
+    >`select count(*)::int as n from jobs.jobs where id = ${id}`;
+    expect(saved?.n).toBe(0);
+  });
+});

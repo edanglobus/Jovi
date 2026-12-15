@@ -240,6 +240,19 @@ describe("cancelJob contract", () => {
       "409 illegal_status_change",
     ]);
   });
+
+  // Spec: agent-os/specs/2026-12-15-1700-cancel-taken-job (B108)
+  it("given a cancel answer, when it is read, then it carries techNotified (true when the job's tech got a job_changed notification)", () => {
+    const shape = cancelJob.response.schema.shape as Record<string, unknown>;
+
+    const techNotified = shape.techNotified as
+      | { safeParse: (value: unknown) => { success: boolean } }
+      | undefined;
+
+    expect(Object.keys(shape).sort()).toEqual(["job", "techNotified"]);
+    expect(techNotified?.safeParse(true).success).toBe(true);
+    expect(techNotified?.safeParse(undefined).success).toBe(false);
+  });
 });
 
 describe("editJob contract", () => {
@@ -485,5 +498,74 @@ describe("jobSchema contract", () => {
 
     expect(checkedBelow.error?.issues.map((i) => i.path.join("."))).toEqual(["number"]);
     expect(checkedFirst.data).toMatchObject({ number: 1001 });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-1700-customer-email (B124). Optional customer email.
+describe("customer email in createJob and closeJob (B124)", () => {
+  const done = {
+    businessId: BUSINESS,
+    result: "done",
+    amountCents: 20000,
+    paymentMethod: "cash",
+  };
+
+  it('Given a createJob body with customerEmail " Dana@Example.COM ", when it is parsed, then customerEmail is "dana@example.com"', () => {
+    const typed = { ...body, customerEmail: " Dana@Example.COM " };
+
+    const parsed = createJob.body.parse(typed);
+
+    expect(parsed).toMatchObject({ customerEmail: "dana@example.com" });
+  });
+
+  it('Given a createJob body with customerEmail "dana@", when it is parsed, then it is refused at path customerEmail', () => {
+    const typed = { ...body, customerEmail: "dana@" };
+
+    const result = createJob.body.safeParse(typed);
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.path.join("."))).toEqual(["customerEmail"]);
+  });
+
+  it("Given a createJob body with a customerEmail over 254 characters, when it is parsed, then it is refused", () => {
+    const long = `${"a".repeat(64)}@${"b".repeat(63)}.${"c".repeat(63)}.${"d".repeat(63)}.com`;
+
+    const result = createJob.body.safeParse({ ...body, customerEmail: long });
+
+    expect(long.length).toBeGreaterThan(254);
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.path.join("."))).toEqual(["customerEmail"]);
+  });
+
+  it.each(["dána@example.com", "dana@exämple.com", "дана@example.com"])(
+    "Given a createJob body with the non-ASCII customerEmail %s, when it is parsed, then it is refused (the database check takes ASCII only)",
+    (email) => {
+      const result = createJob.body.safeParse({ ...body, customerEmail: email });
+
+      expect(result.success).toBe(false);
+      expect(result.error?.issues.map((issue) => issue.path.join("."))).toContain("customerEmail");
+    },
+  );
+
+  it("Given a createJob body without customerEmail, when it is parsed, then it is accepted", () => {
+    const typed = body;
+
+    const result = createJob.body.safeParse(typed);
+
+    expect(result.success).toBe(true);
+    expect(result.data).not.toHaveProperty("customerEmail");
+    expect(createJob.body.shape).toHaveProperty("customerEmail");
+  });
+
+  it("Given a done closeJob body with customerEmail, when it is parsed, then it is accepted; a bad one is refused at path customerEmail", () => {
+    const good = { ...done, customerEmail: "Dana@Example.com" };
+    const bad = { ...done, customerEmail: "dana@" };
+
+    const parsedGood = closeJob.body.safeParse(good);
+    const parsedBad = closeJob.body.safeParse(bad);
+
+    expect(parsedGood.data).toMatchObject({ customerEmail: "dana@example.com" });
+    expect(parsedBad.success).toBe(false);
+    expect(parsedBad.error?.issues.map((issue) => issue.path.join("."))).toEqual(["customerEmail"]);
   });
 });

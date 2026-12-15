@@ -109,6 +109,19 @@ function setup() {
     if (text.includes("claim_idempotency_key")) return [{ claim: keys.claim(params) }];
     if (text.includes("save_idempotency_answer")) keys.save(params);
     if (text.includes("close_view")) return [{ answer: viewAnswer(params) }];
+    // B124: jobs.save_customer_email answers {outcome: saved, customer} with the saved email.
+    if (text.includes("save_customer_email")) {
+      const customer = {
+        id: "0193b6a0-7c00-7000-8000-0000000000f1",
+        business_id: BUSINESS,
+        phone: "+15551234567",
+        name: "Carla",
+        last_address: "1 Main St",
+        job_count: 1,
+        email: params[2],
+      };
+      return [{ answer: { outcome: "saved", customer } }];
+    }
     if (text.includes("close_job")) {
       closes += 1;
       return [{ answer: closedAnswer(params) }];
@@ -315,5 +328,73 @@ describe("POST /v1/jobs/{jobId}/close", () => {
     expect(response.status).toBe(200);
     const answer = (await response.json()) as { job: { number?: number } };
     expect(answer.job.number).toBe(1042);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-1700-customer-email (B124). Optional customer email at close.
+describe("POST /v1/jobs/{jobId}/close with customerEmail", () => {
+  const emailSaves = (db: ReturnType<typeof setup>["db"]) =>
+    db.calls.filter((call) => call.text.includes("save_customer_email"));
+
+  it("Given a tech with their own arrived job, when they close it done with customerEmail, then the job's customer is saved with that email", async () => {
+    const { post, db } = setup();
+
+    const response = await post(JOB, done({ customerEmail: " Dana@Example.COM " }));
+
+    expect(response.status).toBe(200);
+    const saves = emailSaves(db);
+    expect(saves).toHaveLength(1);
+    expect(saves[0]?.userId).toBe(ANN);
+    expect(saves[0]?.params.slice(0, 3)).toEqual([BUSINESS, JOB, "dana@example.com"]);
+    const close = db.calls.findIndex((call) => call.text.includes("close_job"));
+    expect(db.calls.indexOf(saves[0] as never)).toBeGreaterThan(close);
+  });
+
+  it("Given a done close with customerEmail, when the same Idempotency-Key is sent again, then the same answer comes back and the email is written once", async () => {
+    const { post, db, closes } = setup();
+
+    const first = await post(JOB, done({ customerEmail: "dana@example.com" }));
+    const again = await post(JOB, done({ customerEmail: "dana@example.com" }));
+
+    expect(again.status).toBe(200);
+    expect(await again.json()).toEqual(await first.json());
+    expect(closes()).toBe(1);
+    expect(emailSaves(db)).toHaveLength(1);
+  });
+
+  it("Given a done close with customerEmail, when it is answered, then the close answer has no email in it", async () => {
+    const { post, db } = setup();
+
+    const response = await post(JOB, done({ customerEmail: "dana@example.com" }));
+
+    expect(response.status).toBe(200);
+    expect(emailSaves(db)).toHaveLength(1);
+    const text = await response.text();
+    expect(text).not.toContain("dana@example.com");
+    expect(text).not.toContain("email");
+  });
+
+  it("Given a done close with a bad customerEmail, when it is sent, then it answers 400 validation_failed and the job stays open", async () => {
+    const { post, db, closes } = setup();
+
+    const response = await post(JOB, done({ customerEmail: "dana@" }));
+
+    expect(response.status).toBe(400);
+    const error = await errorOf(response);
+    expect(error.code).toBe("validation_failed");
+    expect(error.details?.map((detail) => detail.path)).toEqual(["customerEmail"]);
+    expect(closes()).toBe(0);
+    expect(emailSaves(db)).toHaveLength(0);
+  });
+
+  it("Given a tech without customer.view, when they close their job done with customerEmail, then the email is saved and nothing in the answer shows the customer's email", async () => {
+    const { post, db } = setup();
+
+    const response = await post(JOB, done({ customerEmail: "dana@example.com" }));
+
+    expect(callers.ann?.businesses[BUSINESS]).not.toContain("customer.view");
+    expect(response.status).toBe(200);
+    expect(emailSaves(db)).toHaveLength(1);
+    expect(await response.text()).not.toContain("dana@example.com");
   });
 });

@@ -107,6 +107,34 @@ const plain = (html: string) =>
     .join(" ")
     .replace(/\s+/g, " ");
 
+/** A job number as shown ("#" and the number): built, never written, so the raw hex color
+ * check skips it (learnings, PR 280). A declaration, so test names above can use it. */
+function jobNumber(n: number) {
+  return `#${n}`;
+}
+
+/** Words of the header row's cells, in order. */
+const headerCells = (html: string) =>
+  [
+    ...(html.match(/<thead\b[^>]*>(.*?)<\/thead>/s)?.[1] ?? "").matchAll(
+      /<th\b[^>]*>(.*?)<\/th>/gs,
+    ),
+  ].map((match) => wordsOn(match[0] ?? "").join(" "));
+
+/** Words of each body row's first cell, in order. */
+const firstCells = (html: string) =>
+  [
+    ...(html.match(/<tbody\b[^>]*>(.*?)<\/tbody>/s)?.[1] ?? "").matchAll(
+      /<tr\b[^>]*>\s*<td\b[^>]*>(.*?)<\/td>/gs,
+    ),
+  ].map((match) => wordsOn(match[0] ?? "").join(" "));
+
+/** The open drawer's title (the shared Drawer's <h2> inside role="dialog"). */
+const drawerTitle = (html: string) =>
+  wordsOn(
+    html.slice(html.indexOf('role="dialog"')).match(/<h2\b[^>]*>(.*?)<\/h2>/s)?.[0] ?? "",
+  ).join(" ");
+
 const view = (parts: { hasData: boolean; errorCode: string | null; online?: boolean }) => ({
   isPending: false,
   isEmpty: false,
@@ -249,5 +277,26 @@ describe("jobs page permissions", () => {
     expect(gone).toBe("error");
     expect(words).toContain("Jobs couldn't load");
     expect(words).not.toContain("Drain cleaning");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-1710-job-number-screens (Web: jobs table and drawer).
+describe("jobs page job number", () => {
+  it(`Given a jobs page with job 1043, when the table shows, then the first column "Job" shows "${jobNumber(1043)}"`, () => {
+    const html = page({ page: answer([job({ number: 1043 })]) });
+
+    const headers = headerCells(html);
+    const [first] = firstCells(html);
+
+    expect(headers[0]).toBe("Job");
+    expect(first).toBe(jobNumber(1043));
+  });
+
+  it(`Given job 1043 of type "Water heater repair", when its drawer opens, then the title is "Water heater repair · ${jobNumber(1043)}"`, () => {
+    const heater = job({ number: 1043, jobType: { name: "Water heater repair", icon: "wrench" } });
+
+    const html = page({ page: answer([heater]), selectedId: heater.id });
+
+    expect(drawerTitle(html)).toBe(`Water heater repair · ${jobNumber(1043)}`);
   });
 });

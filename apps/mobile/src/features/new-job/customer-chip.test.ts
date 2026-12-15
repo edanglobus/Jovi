@@ -10,6 +10,7 @@ const carla = (pastJobCount: number, lastJobAmountCents: number | null): Custome
   name: "Carla",
   pastJobCount,
   lastAddress: "9 Oak Ave, Austin",
+  email: null,
   lastJobAmountCents,
 });
 

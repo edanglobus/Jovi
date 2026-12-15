@@ -46,6 +46,8 @@ export interface NewJobRow {
   allowOpenJob: boolean;
   /** Saved with the job in the same transaction; left out: no place. */
   place?: AddressPlace | undefined;
+  /** Saved on the customer after the job (B124); left out: the saved one stays. */
+  customerEmail?: string | undefined;
 }
 
 export type CreateJobOutcome =
@@ -67,11 +69,11 @@ export interface JobsRepo {
 export type MoveOutcome = { outcome: "moved"; job: Job } | { outcome: "illegal" | "not_found" };
 
 export type CancelOutcome =
-  | { outcome: "canceled"; job: Job }
+  | { outcome: "canceled"; job: Job; techNotified: boolean }
   | { outcome: "illegal" | "not_found" };
 
 export interface JobCancelRepo {
-  /** Cancels a new or offered job with a reason and closes its open offers. Needs job.cancel. */
+  /** Cancels a job not yet done with a reason, closes its offers, tells a tech who held it. Needs job.cancel. */
   cancel(userId: string, businessId: string, jobId: string, reason: string): Promise<CancelOutcome>;
 }
 
@@ -172,6 +174,8 @@ export interface CloseRequest {
   /** The Idempotency-Key and its request's hash. */
   key: string;
   requestHash: string;
+  /** A done close only: saved on the job's customer in the same transaction (B124). */
+  customerEmail?: string | undefined;
 }
 
 export type CloseOutcome =
