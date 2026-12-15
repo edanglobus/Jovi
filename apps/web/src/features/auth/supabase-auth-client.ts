@@ -1,14 +1,20 @@
-// AuthClient on Supabase phone OTP for the owner web (login spec, B11). The only web file that
-// imports supabase-js. Same calls as the phone adapter; the session lives in the tab only.
+// AuthClient on Supabase phone OTP for the owner web (login spec, B11), and LiveJobs on Supabase
+// Realtime on the same client (B122), so the channel carries the tab's session token. The only
+// web file that imports supabase-js. Same calls as the phone adapter; the session lives in the tab only.
 // The publishable key is public by design; RLS and the API protect data.
 import { type AuthClient, type AuthSession, err, ok } from "@jovi/shared";
-import { createClient, type Session } from "@supabase/supabase-js";
+import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
+import type { LiveJobs } from "./live-jobs";
 import { tabStorage } from "./tab-storage";
 
 const toSession = (session: Session | null): AuthSession | null =>
   session ? { accessToken: session.access_token, userId: session.user.id } : null;
 
-export function createSupabaseAuthClient(url: string, publishableKey: string): AuthClient {
+/** One Supabase client for the tab: sign in and the live jobs watch. */
+export function createSupabaseWeb(
+  url: string,
+  publishableKey: string,
+): { authClient: AuthClient; liveJobs: LiveJobs } {
   const supabase = createClient(url, publishableKey, {
     auth: {
       storage: tabStorage,
@@ -20,6 +26,42 @@ export function createSupabaseAuthClient(url: string, publishableKey: string): A
     global: { fetch: (input, init) => fetch(input, init) },
   });
 
+  return { authClient: authClientOn(supabase), liveJobs: liveJobsOn(supabase) };
+}
+
+function liveJobsOn(supabase: SupabaseClient): LiveJobs {
+  return {
+    watch(businessId, { onChange, onStatus }) {
+      let stopped = false;
+      onStatus("connecting");
+      const channel = supabase
+        .channel(`jobs:${businessId}`)
+        .on(
+          "postgres_changes",
+          // jobs.board_changes: one signal row per business, no personal data (ADR 0011).
+          {
+            event: "*",
+            schema: "jobs",
+            table: "board_changes",
+            filter: `business_id=eq.${businessId}`,
+          },
+          // Never pass the row on: the dashboard asks the API again.
+          () => {
+            if (!stopped) onChange();
+          },
+        )
+        .subscribe((status) => {
+          if (!stopped) onStatus(status === "SUBSCRIBED" ? "live" : "down");
+        });
+      return () => {
+        stopped = true;
+        void supabase.removeChannel(channel);
+      };
+    },
+  };
+}
+
+function authClientOn(supabase: SupabaseClient): AuthClient {
   return {
     async sendCode(phone) {
       const { error } = await supabase.auth.signInWithOtp({ phone });

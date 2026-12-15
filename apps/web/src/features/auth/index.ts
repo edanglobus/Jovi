@@ -2,5 +2,6 @@
 export { LOG_IN_PATH } from "./auth-gate";
 export { AuthGate } from "./components/AuthGate";
 export { useBusinesses } from "./hooks/use-session";
+export type { LiveJobListeners, LiveJobs, LiveStatus } from "./live-jobs";
 export { LogInPage, UsePhoneAppPage } from "./pages/auth-pages";
 export { getWebAuth, logOut, pageFor, type WebPage } from "./web-auth";
