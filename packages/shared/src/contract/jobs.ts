@@ -879,6 +879,91 @@ export const searchJobs = defineRoute({
 
 export type JobSearchPage = z.infer<typeof searchJobs.response.schema>;
 
+// Spec: agent-os/specs/2026-12-15-1025-search-extras (B153). Saved filters are the caller's own
+// records in one business (product spec F10: "Saved filters ... data per business").
+/** Most saved filter sets one person keeps in one business. */
+export const MAX_SAVED_FILTERS = 20;
+
+/** Date picks of the filter sheet, kept relative so a saved set still means "this week" later. */
+export const savedDateRanges = ["this_week", "this_month", "last_month"] as const;
+
+export type SavedDateRange = (typeof savedDateRanges)[number];
+
+/** The sheet's picks as saved. No search text and no amounts: the sheet does not save them. */
+export const savedJobFiltersSchema = z.object({
+  date: z
+    .enum(savedDateRanges)
+    .optional()
+    .describe("Turned into from and to by the business time zone"),
+  statuses: z.array(z.enum(jobStatuses)).min(1).max(jobStatuses.length).optional(),
+  // Stored as given and never trusted: searchJobs re-filters them (a tech sees only own jobs).
+  techIds: z.array(z.uuid()).min(1).max(MAX_SEARCH_IDS).optional(),
+  paymentMethods: z.array(z.enum(paymentMethods)).min(1).max(paymentMethods.length).optional(),
+});
+
+/** A set to save holds at least one pick (an empty set is the plain list). */
+const newSavedJobFiltersSchema = savedJobFiltersSchema.refine(
+  (f) => Object.values(f).some((value) => value !== undefined),
+  { message: "Pick at least one filter" },
+);
+
+export type SavedJobFilters = z.infer<typeof savedJobFiltersSchema>;
+
+export const savedFilterSchema = z.object({
+  id: z.uuid(),
+  businessId: z.uuid(),
+  name: z.string(),
+  filters: savedJobFiltersSchema,
+  updatedAt: z.iso.datetime(),
+});
+
+export type SavedFilter = z.infer<typeof savedFilterSchema>;
+
+const savedFiltersNotFound = {
+  status: 404,
+  code: "not_found",
+  when: "The caller is not in the business",
+} as const;
+
+export const listSavedFilters = defineRoute({
+  id: "listSavedFilters",
+  method: "get",
+  path: "/v1/saved-filters",
+  tag: "jobs",
+  summary: "Your saved job filter sets in one business, last changed first, unpaged",
+  access: "signed_in",
+  query: z.object({ businessId: z.uuid() }),
+  response: {
+    status: 200,
+    schema: z.object({ savedFilters: z.array(savedFilterSchema).max(MAX_SAVED_FILTERS) }),
+  },
+  errors: [savedFiltersNotFound],
+});
+
+export const saveFilters = defineRoute({
+  id: "saveFilters",
+  method: "post",
+  path: "/v1/saved-filters",
+  tag: "jobs",
+  summary:
+    "Save a job filter set under a name in one business. Your set with the same name (case does not matter) is replaced, so sending it again answers the same",
+  access: "signed_in",
+  body: z.object({
+    businessId: z.uuid(),
+    name: z.string().trim().min(1).max(60),
+    filters: newSavedJobFiltersSchema,
+  }),
+  response: { status: 200, schema: z.object({ savedFilter: savedFilterSchema }) },
+  errors: [
+    savedFiltersNotFound,
+    {
+      status: 422,
+      code: "too_many_saved_filters",
+      when: "You already keep MAX_SAVED_FILTERS (20) sets in this business and the name is new",
+    },
+  ],
+});
+
 // Spec: agent-os/specs/2026-12-15-0156-address-autocomplete (B82, ADR 0019). POST, not GET: the
 // typed address is personal data and must stay out of URLs and access logs.
 const addressSessionToken = z
@@ -976,6 +1061,8 @@ export const jobRoutes = [
   getFreeTechs,
   getMySchedule,
   searchJobs,
+  listSavedFilters,
+  saveFilters,
   suggestAddresses,
   resolveAddress,
 ] as const;

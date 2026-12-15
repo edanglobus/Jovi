@@ -17,6 +17,7 @@ import { createCustomersModule, mountCustomerRoutes } from "./modules/customers"
 import {
   createDispatchModule,
   mountDispatchRoutes,
+  mountHandBackRoutes,
   mountUnavailableRoutes,
 } from "./modules/dispatch";
 import { createFilesModule, mountFileRoutes } from "./modules/files";
@@ -45,6 +46,7 @@ import {
 import type { Logger } from "./platform/logger";
 import type { ErrorReporter } from "./platform/monitoring";
 import { createOutboxDeliverer } from "./platform/outbox";
+import { createQueueWorker } from "./platform/queue";
 
 export interface AppDeps {
   logger: Logger;
@@ -128,6 +130,7 @@ export function createApp(deps: AppDeps) {
   const dispatch = createDispatchModule({ db, outbox });
   mountDispatchRoutes(app, dispatch);
   mountUnavailableRoutes(app, dispatch);
+  mountHandBackRoutes(app, dispatch);
   mountLedgerRoutes(app, createLedgerModule({ db }));
   const analytics = createAnalyticsModule({
     db,
@@ -148,6 +151,14 @@ export function createApp(deps: AppDeps) {
   mountFileRoutes(app, createFilesModule({ db, storage: deps.storage ?? createFakeFileStorage() }));
   subscribeMessaging(events, messaging);
 
-  // server.ts starts the outbox timer; tests start none.
-  return Object.assign(app, { outbox });
+  // Background work (B172). No handlers yet: modules add theirs through index.ts (B173 and later).
+  const queue = createQueueWorker({
+    db,
+    handlers: {},
+    logger: deps.logger,
+    errorReporter: deps.errorReporter,
+  });
+
+  // server.ts starts the outbox and queue timers; tests start none.
+  return Object.assign(app, { outbox, queue });
 }

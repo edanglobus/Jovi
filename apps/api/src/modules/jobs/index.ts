@@ -1,4 +1,4 @@
-// Module: jobs. Create jobs, address search for a new job, the owner's board and calendar, who is free for a job, the tech's own schedule, the job list and search, change status, the tech's work view, edit, close and cancel jobs, correct amounts, the owner's percent on one job, job types. Publishes: JobCreated, JobStatusChanged, JobClosed.
+// Module: jobs. Create jobs, address search for a new job, the owner's board and calendar, who is free for a job, the tech's own schedule, the job list and search, saved filter sets, change status, the tech's work view, edit, close and cancel jobs, correct amounts, the owner's percent on one job, job types. Publishes: JobCreated, JobStatusChanged, JobClosed.
 // This file is the only public door into the module. Other modules import from here only.
 import type { MapsProvider } from "../../integrations/maps";
 import type { Db } from "../../platform/db";
@@ -18,6 +18,7 @@ import { createJobTypesRepo, type JobTypesRepo } from "./adapters/db/job-types.r
 import { createJobWorkRepo } from "./adapters/db/job-work.repo";
 import { createJobsRepo, jobRow } from "./adapters/db/jobs.repo";
 import { createMyScheduleRepo } from "./adapters/db/my-schedule.repo";
+import { createSavedFiltersRepo } from "./adapters/db/saved-filters.repo";
 import { mountJobRoutes } from "./adapters/http/jobs.routes";
 import { createAddressFinder } from "./adapters/maps/address-finder";
 import { cancelJob } from "./application/cancel-job";
@@ -32,6 +33,7 @@ import { getMySchedule } from "./application/get-my-schedule";
 import { getWork } from "./application/get-work";
 import { moveStatus } from "./application/move-status";
 import { resolveAddress } from "./application/resolve-address";
+import { listSavedFilters, saveFilters } from "./application/saved-filters";
 import { searchJobs } from "./application/search-jobs";
 import { setJobPercent } from "./application/set-job-percent";
 import { suggestAddresses } from "./application/suggest-addresses";
@@ -46,6 +48,7 @@ export function createJobsModule(deps: {
 }) {
   const addresses = createAddressFinder(deps.maps);
   const rights = createJobCreateCheck(deps.db);
+  const savedFilters = createSavedFiltersRepo(deps.db);
   const jobs = createJobsRepo(deps.db);
   return {
     jobTypes: createJobTypesRepo(deps.db),
@@ -62,6 +65,8 @@ export function createJobsModule(deps: {
     getFreeTechs: getFreeTechs({ freeTechs: createFreeTechsRepo(deps.db) }),
     getMySchedule: getMySchedule({ schedules: createMyScheduleRepo(deps.db) }),
     searchJobs: searchJobs({ searches: createJobSearchRepo(deps.db) }),
+    listSavedFilters: listSavedFilters({ savedFilters }),
+    saveFilters: saveFilters({ savedFilters }),
     suggestAddresses: suggestAddresses({ addresses, rights }),
     resolveAddress: resolveAddress({ addresses, rights }),
   };

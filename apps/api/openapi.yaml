@@ -6090,6 +6090,345 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/saved-filters:
+    get:
+      operationId: listSavedFilters
+      summary: Your saved job filter sets in one business, last changed first, unpaged
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission: signed_in
+      parameters:
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  savedFilters:
+                    maxItems: 20
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        businessId:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        name:
+                          type: string
+                        filters:
+                          type: object
+                          properties:
+                            date:
+                              description: Turned into from and to by the business time zone
+                              type: string
+                              enum:
+                                - this_week
+                                - this_month
+                                - last_month
+                            statuses:
+                              minItems: 1
+                              maxItems: 7
+                              type: array
+                              items:
+                                type: string
+                                enum:
+                                  - new
+                                  - offered
+                                  - accepted
+                                  - on_the_way
+                                  - arrived
+                                  - done
+                                  - canceled
+                            techIds:
+                              minItems: 1
+                              maxItems: 50
+                              type: array
+                              items:
+                                type: string
+                                format: uuid
+                                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            paymentMethods:
+                              minItems: 1
+                              maxItems: 5
+                              type: array
+                              items:
+                                type: string
+                                enum:
+                                  - cash
+                                  - card
+                                  - check
+                                  - zelle
+                                  - venmo
+                          additionalProperties: false
+                        updatedAt:
+                          type: string
+                          format: date-time
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      required:
+                        - id
+                        - businessId
+                        - name
+                        - filters
+                        - updatedAt
+                      additionalProperties: false
+                required:
+                  - savedFilters
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    post:
+      operationId: saveFilters
+      summary:
+        Save a job filter set under a name in one business. Your set with the same name (case does
+        not matter) is replaced, so sending it again answers the same
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission: signed_in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 60
+                filters:
+                  type: object
+                  properties:
+                    date:
+                      description: Turned into from and to by the business time zone
+                      type: string
+                      enum:
+                        - this_week
+                        - this_month
+                        - last_month
+                    statuses:
+                      minItems: 1
+                      maxItems: 7
+                      type: array
+                      items:
+                        type: string
+                        enum:
+                          - new
+                          - offered
+                          - accepted
+                          - on_the_way
+                          - arrived
+                          - done
+                          - canceled
+                    techIds:
+                      minItems: 1
+                      maxItems: 50
+                      type: array
+                      items:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                    paymentMethods:
+                      minItems: 1
+                      maxItems: 5
+                      type: array
+                      items:
+                        type: string
+                        enum:
+                          - cash
+                          - card
+                          - check
+                          - zelle
+                          - venmo
+              required:
+                - businessId
+                - name
+                - filters
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  savedFilter:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      businessId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      name:
+                        type: string
+                      filters:
+                        type: object
+                        properties:
+                          date:
+                            description: Turned into from and to by the business time zone
+                            type: string
+                            enum:
+                              - this_week
+                              - this_month
+                              - last_month
+                          statuses:
+                            minItems: 1
+                            maxItems: 7
+                            type: array
+                            items:
+                              type: string
+                              enum:
+                                - new
+                                - offered
+                                - accepted
+                                - on_the_way
+                                - arrived
+                                - done
+                                - canceled
+                          techIds:
+                            minItems: 1
+                            maxItems: 50
+                            type: array
+                            items:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          paymentMethods:
+                            minItems: 1
+                            maxItems: 5
+                            type: array
+                            items:
+                              type: string
+                              enum:
+                                - cash
+                                - card
+                                - check
+                                - zelle
+                                - venmo
+                        additionalProperties: false
+                      updatedAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    required:
+                      - id
+                      - businessId
+                      - name
+                      - filters
+                      - updatedAt
+                    additionalProperties: false
+                required:
+                  - savedFilter
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description:
+            "too_many_saved_filters: You already keep MAX_SAVED_FILTERS (20) sets in this business
+            and the name is new"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/addresses/suggest:
     post:
       operationId: suggestAddresses
@@ -6514,6 +6853,7 @@ paths:
                             - accepted
                             - taken
                             - canceled
+                            - handed_back
                       required:
                         - techId
                         - sentAt
@@ -6882,6 +7222,7 @@ paths:
                           - accepted
                           - taken
                           - canceled
+                          - handed_back
                     required:
                       - jobId
                       - businessId
@@ -7494,6 +7835,125 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "404":
           description: "not_found: The caller is not in the business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/jobs/{jobId}/hand-back:
+    post:
+      operationId: handBackJob
+      summary:
+        Give back a job you hold before you arrive, with a reason. It goes back to Unassigned and
+        the office is notified
+      tags:
+        - dispatch
+      security:
+        - bearer: []
+      x-permission: job.accept
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 300
+              required:
+                - businessId
+                - reason
+      responses:
+        "204":
+          description: Done, no body
+        "400":
+          description: >-
+            validation_failed: A field is missing or wrong; details names each one
+
+
+            idempotency_key_required: The Idempotency-Key header is missing or not a UUID
+
+
+            validation_failed: businessId or jobId is not a UUID, or the reason is empty or longer
+            than 300 characters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.accept
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description:
+            "not_found: The caller is not in the business, no such job, or the caller does not hold
+            the job"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: >-
+            idempotency_key_reused: This Idempotency-Key was sent before with another request. Make
+            a new key per action
+
+
+            illegal_status_change: The job is arrived, done or canceled (only an accepted or on the
+            way job is given back)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
           content:
             application/json:
               schema:
@@ -9097,6 +9557,7 @@ paths:
                             - week_closed
                             - job_taken
                             - job_not_taken
+                            - job_handed_back
                             - job_closed
                             - job_stuck
                             - evening_summary
@@ -9227,6 +9688,7 @@ paths:
                           - week_closed
                           - job_taken
                           - job_not_taken
+                          - job_handed_back
                           - job_closed
                           - job_stuck
                           - evening_summary
@@ -9333,6 +9795,7 @@ paths:
                             - week_closed
                             - job_taken
                             - job_not_taken
+                            - job_handed_back
                             - job_closed
                             - job_stuck
                             - evening_summary
@@ -9413,6 +9876,7 @@ paths:
               - week_closed
               - job_taken
               - job_not_taken
+              - job_handed_back
               - job_closed
               - job_stuck
               - evening_summary
@@ -9452,6 +9916,7 @@ paths:
                           - week_closed
                           - job_taken
                           - job_not_taken
+                          - job_handed_back
                           - job_closed
                           - job_stuck
                           - evening_summary

@@ -18,6 +18,11 @@ export const States: StoryObj = {
       <TextField label="Phone number" prefix="+1" value="(555) 214-0198" />
       <TextField label="Phone number" prefix="+1" value="555" error="Enter a valid US number" />
       <TextField label="Customer name" value="Maria Lopez" editable={false} />
+      <TextField
+        label="Note"
+        multiline
+        value="The gate code does not work and the customer moved the time twice. Can't make it."
+      />
     </View>
   ),
 };
