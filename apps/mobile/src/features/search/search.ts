@@ -61,7 +61,7 @@ const statusesOf: Record<StatusPick, JobStatus[]> = {
 };
 
 export const noPicks = (): SearchPicks => ({ date: null, status: null, tech: null, payment: null });
-export const resetPicks = (_picks: SearchPicks): SearchPicks => noPicks();
+export const resetPicks = (): SearchPicks => noPicks();
 /** Clear filters on the empty state: no picks and no search text. */
 export const clearAll = () => ({ picks: noPicks(), q: "" });
 
@@ -141,9 +141,9 @@ export function jobsLine(totals: JobSearchPage["totals"], businessId: string) {
 export const showButtonLabel = (totals: JobSearchPage["totals"], businessId: string): string =>
   t("search.showJobs", { count: totalsOf(totals, businessId).jobs });
 
+// No job type icon or chevron yet: @jovi/ui has neither (IconButton draws only chevron-back).
 export interface JobRow {
   id: string;
-  icon: string;
   title: string;
   subtitle: string;
   amount: string;
@@ -157,7 +157,6 @@ export function jobRow(item: JobListItem, timeZone: string): JobRow {
   const who = item.customerName ?? item.techName;
   return {
     id: item.id,
-    icon: item.jobType.icon,
     title: t("search.rowTitle", { type: item.jobType.name, number: item.number }),
     subtitle: who === null ? day : `${who} · ${day}`,
     amount:
@@ -294,7 +293,10 @@ export async function pressShow(input: PressShowInput): Promise<{ message: strin
             ? t("search.tooMany", { count: MAX_SAVED_FILTERS })
             : t("search.saveFailed");
       }
-    } catch {
+    } catch (error) {
+      // A throw outside the API answer: the filters still apply. Logged with a constant text and
+      // the error's name only (no filter data); Sentry waits on ADR 0005, as use-close-preview.
+      console.error("saved filter save failed", error instanceof Error ? error.name : "unknown");
       message = t("search.saveFailed");
     }
   }
@@ -308,7 +310,6 @@ export type JobsListState = "loading" | "offline" | "failed" | "empty" | "ready"
 export function jobsListState(query: {
   isPending: boolean;
   data: JobSearchPage | undefined;
-  errorCode: string | null;
   offline: boolean;
 }): JobsListState {
   if (query.data) return query.data.items.length === 0 ? "empty" : "ready";

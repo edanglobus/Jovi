@@ -43,7 +43,8 @@ The web jobs table (B101) reads tech names from `getCalendar`.
 - Access: the caller's own records in one business (http-contract "own records" rule, like
   notification settings): `signed_in`, `assertMember` (404 when not a member), and the database
   keeps each person to their own rows. Every member may save (design: "Everyone")
-- `techIds` are stored as given: the search scopes them anyway (a tech only ever sees own jobs)
+- `techIds` are stored as given and never trusted: `searchJobs` re-filters them (a tech only ever
+  sees own jobs)
 
 ## Database (jobs module)
 
@@ -64,7 +65,8 @@ in `business_isolation.sql`. The 20 cap is checked in the same transaction as th
 - **Line**: "N jobs" and "$X total" from `totals` of that business
 - **Rows**: job type icon, "Job type · #number", "Customer · Mon d" (customer null: tech name),
   amount for done jobs, chevron. Paging on scroll (`nextCursor`). Rows open nothing yet (the past
-  job screen is its own row, as B27)
+  job screen is its own row, as B27). The job type icon and the chevron wait for `@jovi/ui`
+  icons (it has only chevron-back), so rows draw text only for now
 - **Filter sheet** (own component in `features/search`): Date (This week, this month's name,
   Last month; bounds by the business time zone with `monthBounds`), Status (Open / Done /
   Canceled, as B24/B27), **Technician** (owner only: names from `getCalendar` `techs` for today,
@@ -77,8 +79,8 @@ in `business_isolation.sql`. The 20 cap is checked in the same transaction as th
   `listSavedFilters`), the toggle shows on and Show does not save again. On 422 the sheet says
   "You keep 20 saved filters already" and the filters still apply
 - **States**: Empty, Loading, Error (Try again refetches), Offline (Check connection refetches),
-  text through `t()`; the state card follows `my-schedule`'s `StateCard` (move it down to
-  `@jovi/ui` when both use it: never import sideways)
+  text through `t()`; the card is `StateCard` from `@jovi/ui` (moved down from `my-schedule`,
+  which uses it too)
 - Screen thin: query bodies, chip labels, save name, date bounds in plain `.ts` (vitest)
 
 ## Decisions (autopilot, small and reversible)
@@ -97,6 +99,10 @@ in `business_isolation.sql`. The 20 cap is checked in the same transaction as th
   filtered job list (owner: cash techs hold for these jobs? tech: their unpaid share?). It is
   ledger data, not job data
 - **Area filter**: no group in the approved sheet, and no areas yet (B62)
+- **Job type filter** (F10 lists a job type chip): no Job type group in the approved sheet. Comes
+  with a design that shows it
+- **"Cash not handed in"** saved filter (F10 example): needs a hand-in state per job, which is
+  ledger data, not a job filter; the sheet saves only its own groups (same question as "owed to you")
 - **Amount slider** (no range slider in `@jovi/ui`) and **Custom date** (no date picker design)
 - Search everything screen (results grouped by type) and the "Search or create a job…" bar
 - Delete or rename a saved set; the same filters in insights

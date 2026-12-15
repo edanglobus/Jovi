@@ -2,7 +2,7 @@
 // a page at a time.
 import { getMonthInsights, searchJobs } from "@jovi/shared";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { ApiFailure, api, isOffline, valueOrThrow } from "../../auth";
+import { api, isOffline, valueOrThrow } from "../../auth";
 import {
   businessToday,
   type JobsListState,
@@ -42,7 +42,6 @@ export function useJobsList(businessId: string, picks: SearchPicks, q: string) {
   const state: JobsListState = jobsListState({
     isPending: numbers.isPending || list.isPending,
     data: first,
-    errorCode: failed instanceof ApiFailure ? failed.code : null,
     offline: isOffline(failed),
   });
   return {

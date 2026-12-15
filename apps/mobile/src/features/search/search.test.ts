@@ -222,8 +222,9 @@ describe("filter sheet", () => {
   it("given picks, when Reset is pressed, then every group is cleared", () => {
     const picked = picks({ tech: dani, payment: "cash", date: "this_month", status: "done" });
 
-    const reset = resetPicks(picked);
+    const reset = resetPicks();
 
+    expect(filtersChip(picked)).toBe("Filters · 4");
     expect(reset).toEqual({ date: null, status: null, tech: null, payment: null });
     expect(filtersChip(reset)).toBe("Filters");
   });
@@ -308,7 +309,7 @@ describe("Save as", () => {
 });
 
 describe("states", () => {
-  const none = { isPending: false, data: undefined, errorCode: null, offline: false };
+  const none = { isPending: false, data: undefined, offline: false };
 
   it("given the list loading, when it shows, then “Loading filtered jobs…” shows", () => {
     const state = jobsListState({ ...none, isPending: true });
@@ -337,7 +338,7 @@ describe("states", () => {
   });
 
   it("given the search fails, when it shows, then “Filtered jobs couldn't load” and Try again show; Try again asks again", () => {
-    const state = jobsListState({ ...none, errorCode: "internal_error" });
+    const state = jobsListState(none);
 
     const card = stateCard(state);
 
@@ -354,7 +355,7 @@ describe("states", () => {
   });
 
   it("given no connection, when it shows, then “You're offline” and Check connection show", () => {
-    const state = jobsListState({ ...none, errorCode: "service_unavailable", offline: true });
+    const state = jobsListState({ ...none, offline: true });
 
     const card = stateCard(state);
 

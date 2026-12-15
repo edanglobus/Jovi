@@ -121,7 +121,7 @@ export function FilterSheet({
             <Button
               variant="ghost"
               label={t("search.reset")}
-              onPress={() => onChange(resetPicks(picks))}
+              onPress={() => onChange(resetPicks())}
             />
           </View>
           <View style={styles.show}>

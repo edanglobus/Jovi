@@ -1,19 +1,19 @@
 // Jobs tab (design search-and-filters-shared Jobs / Filtered and states-search-and-filters): the
 // search box, the Filters chip and one chip per pick, "N jobs · $X total", and the job rows.
 // Rendered as TabScreen children, so the tab title and Customers link stay the shell's.
-import { colors, radius, space, textStyles } from "@jovi/ui";
+import { colors, radius, StateCard, type StateCardTone, space, textStyles } from "@jovi/ui";
 import { useEffect, useMemo, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
-import { t } from "../../../i18n";
+import { type TextKey, t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { FilterSheet } from "../components/FilterSheet";
 import { SearchBox } from "../components/SearchBox";
-import { StateCard } from "../components/StateCard";
 import { useFilterSheet } from "../hooks/use-filter-sheet";
 import { useJobsList } from "../hooks/use-jobs-list";
 import {
   clearAll,
   filtersChip,
+  type JobsListState,
   jobRow,
   jobsBusiness,
   jobsLine,
@@ -27,6 +27,17 @@ import {
   stateCard,
 } from "../search";
 import { createSearchBox } from "../search-box";
+
+// Each state's card fill and its second line (the title and button come from stateCard).
+const looks: Record<
+  Exclude<JobsListState, "ready">,
+  { tone: StateCardTone; body: TextKey | null }
+> = {
+  loading: { tone: "neutral", body: null },
+  empty: { tone: "neutral", body: "search.emptyBody" },
+  failed: { tone: "danger", body: "search.failedBody" },
+  offline: { tone: "warning", body: "search.offlineBody" },
+};
 
 export function JobsList() {
   const signedIn = useSignedIn();
@@ -124,10 +135,18 @@ function Jobs({ businessId, actions }: { businessId: string; actions: readonly s
       <View style={styles.screen}>
         {top}
         <StateCard
-          state={state}
+          tone={looks[state].tone}
           title={card.title}
-          action={card.action}
-          onAction={() => runStateAction(card.action, { refetch: jobs.refetch, clear })}
+          body={looks[state].body ? t(looks[state].body) : null}
+          action={
+            card.action
+              ? {
+                  label: card.action.label,
+                  variant: "accent",
+                  onPress: () => runStateAction(card.action, { refetch: jobs.refetch, clear }),
+                }
+              : null
+          }
         />
         {sheetView}
       </View>

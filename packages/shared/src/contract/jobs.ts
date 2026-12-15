@@ -822,6 +822,7 @@ export const savedJobFiltersSchema = z.object({
     .optional()
     .describe("Turned into from and to by the business time zone"),
   statuses: z.array(z.enum(jobStatuses)).min(1).max(jobStatuses.length).optional(),
+  // Stored as given and never trusted: searchJobs re-filters them (a tech sees only own jobs).
   techIds: z.array(z.uuid()).min(1).max(MAX_SEARCH_IDS).optional(),
   paymentMethods: z.array(z.enum(paymentMethods)).min(1).max(paymentMethods.length).optional(),
 });

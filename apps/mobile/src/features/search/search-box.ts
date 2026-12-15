@@ -1,6 +1,6 @@
 // The Jobs tab search box: waits for typing to stop (product spec F10: 250 ms), then asks with
 // `q`, or without it under MIN_QUERY_CHARS (the API refuses a shorter `q`). Plain TS so it is
-// tested without React; hooks/use-jobs-search.ts wraps it.
+// tested without React; screens/JobsList.tsx wraps it.
 
 export const SEARCH_TYPING_WAIT_MS = 250;
 /** jobFiltersSchema `q` takes 2 to 100 characters. */

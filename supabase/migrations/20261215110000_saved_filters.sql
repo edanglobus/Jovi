@@ -18,8 +18,8 @@ create table jobs.saved_filters (
 -- One live name per person and business, any case: a save under it replaces the set.
 create unique index saved_filters_one_name on jobs.saved_filters (business_id, user_id, lower(name))
   where deleted_at is null;
--- The unique key starts with business_id; this one serves user_id (the FK and per-person reads).
-create index saved_filters_user on jobs.saved_filters (user_id);
+-- Plain index for per-person reads in one business (every index leads with business_id).
+create index saved_filters_user on jobs.saved_filters (business_id, user_id);
 -- No set_updated_at trigger: save_filters sets updated_at itself with clock_timestamp(), so two
 -- saves in one transaction still order (the list is "last changed first").
 
@@ -29,7 +29,7 @@ insert into audit.columns (table_name, column_name, personal) values
   ('jobs.saved_filters', 'id', false),
   ('jobs.saved_filters', 'business_id', false),
   ('jobs.saved_filters', 'user_id', false),
-  ('jobs.saved_filters', 'name', false),
+  ('jobs.saved_filters', 'name', true),
   ('jobs.saved_filters', 'filters', false),
   ('jobs.saved_filters', 'created_at', false),
   ('jobs.saved_filters', 'updated_at', false),
