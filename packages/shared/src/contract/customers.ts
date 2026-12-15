@@ -161,4 +161,9 @@ export const getCustomer = defineRoute({
   ],
 });
 
-export const customerRoutes = [lookupCustomer, eraseCustomer] as const;
+export const customerRoutes = [
+  lookupCustomer,
+  eraseCustomer,
+  searchCustomers,
+  getCustomer,
+] as const;

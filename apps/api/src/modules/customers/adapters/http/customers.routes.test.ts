@@ -1,4 +1,4 @@
-import type { ApiError } from "@jovi/shared";
+import type { ApiError, Customer } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeDb, dbRefused } from "../../../../platform/db";
@@ -217,5 +217,380 @@ describe("POST /v1/customers/{customerId}/erase", () => {
     expect(response.status).toBe(403);
     expect((await errorOf(response)).code).toBe("permission_denied");
     expect(db.calls).toEqual([]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-0157-customer-history (B25). Who sees which customer, the
+// search rules and the money sums live in the database (supabase/tests/customer_history.sql and
+// customer-history.routes.db.test.ts). These tests check the routes: input, paging, the call to
+// the database, and the answer.
+//
+// Database doors the builder must match:
+//   `select customers.search($1..$6) as answer`: $1 business uuid|null (null = every business
+//   the caller may see), $2 term text|null (the trimmed q), $3 digits text|null (digits of q, only
+//   when q has 4 or more), $4 after_created ts|null, $5 after_id uuid|null, $6 page_size
+//   (limit + 1). Answers jsonb { items: [{ id, business_id, name, phone, past_job_count,
+//   spent_cents, created_at }], total } with up to page_size items.
+//   `select customers.by_id($1, $2) as answer`: $1 business, $2 customer. Answers
+//   { outcome: "found", id, business_id, phone, name, last_address, job_count } or
+//   { outcome: "not_found" }.
+describe("customer history (B25)", () => {
+  const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
+  const MIKE = "0193b6a0-7c00-7000-8000-0000000000a1";
+  const BOB = "0193b6a0-7c00-7000-8000-0000000000b0";
+  const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+  const SECOND_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000c";
+  const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
+  const MARIA = "0193b6a0-7c00-7000-8000-0000000000e1";
+  const customerId = (n: number) =>
+    `0193b6a0-7c00-7000-8000-0000000002${String(n).padStart(2, "0")}`;
+
+  interface ListPage {
+    items: {
+      id: string;
+      businessId: string;
+      name: string | null;
+      phone: string;
+      pastJobCount: number;
+      spentCents: number;
+    }[];
+    nextCursor: string | null;
+    total: number;
+  }
+
+  const callers: Record<string, Caller> = {
+    olive: {
+      userId: OLIVE,
+      businesses: {
+        [BUSINESS]: ["customer.view"],
+        [SECOND_BUSINESS]: ["customer.view"],
+      },
+    },
+    mike: { userId: MIKE, businesses: { [BUSINESS]: ["job.accept"] } },
+    bob: { userId: BOB, businesses: { [OTHER_BUSINESS]: ["customer.view"] } },
+  };
+
+  // Postgres writes timestamptz in jsonb with an offset and microseconds.
+  const createdOf = (n: number) =>
+    `2026-12-14T${String(20 - n).padStart(2, "0")}:00:00.123456+00:00`;
+  const row = (n: number, more: Record<string, unknown> = {}) => ({
+    id: customerId(n),
+    business_id: BUSINESS,
+    name: "Maria Lopez",
+    phone: "+15551234567",
+    past_job_count: 4,
+    spent_cents: 22550,
+    created_at: createdOf(n),
+    ...more,
+  });
+
+  const found = (businessId: string) => ({
+    outcome: "found",
+    id: MARIA,
+    business_id: businessId,
+    phone: "+15551234567",
+    name: "Maria Lopez",
+    last_address: "2100 Ross Ave",
+    job_count: 4,
+  });
+
+  function setup(rows: Record<string, unknown>[] = [row(1)], total = rows.length) {
+    const db = createFakeDb((text) => [
+      {
+        answer: text.includes("customers.by_id(") ? found(BUSINESS) : { items: rows, total },
+      },
+    ]);
+    const app = createApp({
+      logger: createLogger("fatal"),
+      errorReporter: createFakeErrorReporter(),
+      verifyToken: async (token) => {
+        const found = callers[token];
+        if (!found) throw new Error("unknown test token");
+        return found;
+      },
+      db,
+    });
+    const headers = (token: string | null) => ({
+      "content-type": "application/json",
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    });
+    const search = (body: unknown, token: string | null = "olive") =>
+      app.request("/v1/customers/search", {
+        method: "POST",
+        headers: headers(token),
+        body: JSON.stringify(body),
+      });
+    const get = (id: string, query: string, token: string | null = "olive") =>
+      app.request(`/v1/customers/${id}${query}`, { headers: headers(token) });
+    return { search, get, db, app };
+  }
+
+  const errorOf = async (response: Response) => ((await response.json()) as ApiError).error;
+
+  describe("POST /v1/customers/search", () => {
+    it("given an owner with customers, when they list with no search, then they get their business's customers newest first, `limit` per page, and `nextCursor` reads the next page with no customer twice or missing; the last page has `nextCursor` null", async () => {
+      const { search, db } = setup([row(1), row(2), row(3)]);
+
+      const first = await search({ limit: 2 });
+
+      expect(first.status).toBe(200);
+      const page = (await first.json()) as ListPage;
+      expect(page.items.map((i) => i.id)).toEqual([customerId(1), customerId(2)]);
+      expect(page.items[0]).toEqual({
+        id: customerId(1),
+        businessId: BUSINESS,
+        name: "Maria Lopez",
+        phone: "+15551234567",
+        pastJobCount: 4,
+        spentCents: 22550,
+      });
+      expect(page.nextCursor).toEqual(expect.any(String));
+      expect(db.calls[0]?.text).toContain("customers.search(");
+      expect(db.calls[0]?.userId).toBe(OLIVE);
+      expect(db.calls[0]?.params[5]).toBe(3);
+      expect(db.calls[0]?.params[3]).toBeNull();
+
+      const { search: next, db: nextDb } = setup([row(3)]);
+      const second = await next({ limit: 2, cursor: page.nextCursor });
+
+      // The second page starts after the last customer shown, by (created_at, id).
+      expect(new Date(String(nextDb.calls[0]?.params[3])).toISOString()).toBe(
+        "2026-12-14T18:00:00.123Z",
+      );
+      expect(nextDb.calls[0]?.params[4]).toBe(customerId(2));
+      expect(((await second.json()) as ListPage).nextCursor).toBeNull();
+    });
+
+    it("given matching customers on two pages, when the first page is read, then `total` counts every matching customer", async () => {
+      const { search } = setup([row(1), row(2), row(3)], 23);
+
+      const response = await search({ limit: 2 });
+
+      const page = (await response.json()) as ListPage;
+      expect(page.items).toHaveLength(2);
+      expect(page.total).toBe(23);
+    });
+
+    it('given a customer with phone +15551234567, when the owner searches "1234" or "555-12 34", then that customer is found (only digits count)', async () => {
+      const { search, db } = setup();
+
+      await search({ q: "1234" });
+      await search({ q: "555-12 34" });
+
+      expect(db.calls[0]?.params.slice(1, 3)).toEqual(["1234", "1234"]);
+      expect(db.calls[1]?.params.slice(1, 3)).toEqual(["555-12 34", "5551234"]);
+    });
+
+    it("given a search of 3 digits, when it runs, then it does not match phones", async () => {
+      const { search, db } = setup();
+
+      await search({ q: "123" });
+
+      expect(db.calls[0]?.params[1]).toBe("123");
+      expect(db.calls[0]?.params[2]).toBeNull();
+    });
+
+    it("given a person active in two businesses, when they list with no `businessId`, then customers of both come in one list, each with its own `businessId` and `spentCents` of that business only", async () => {
+      const { search, db } = setup([
+        row(1, { spent_cents: 100 }),
+        row(2, { business_id: SECOND_BUSINESS, spent_cents: 200 }),
+      ]);
+
+      const response = await search({});
+
+      const page = (await response.json()) as ListPage;
+      expect(page.items.map((i) => [i.businessId, i.spentCents])).toEqual([
+        [BUSINESS, 100],
+        [SECOND_BUSINESS, 200],
+      ]);
+      expect(db.calls[0]?.params[0]).toBeNull();
+    });
+
+    it("given a person active in two businesses, when they list with one `businessId`, then the database is asked for that business only", async () => {
+      const { search, db } = setup();
+
+      await search({ businessId: SECOND_BUSINESS });
+
+      expect(db.calls[0]?.params[0]).toBe(SECOND_BUSINESS);
+    });
+
+    it("given a user of business A, when they list with `businessId` of business B, then 404 `not_found`", async () => {
+      const { search, db } = setup();
+
+      const response = await search({ businessId: BUSINESS }, "bob");
+
+      expect(response.status).toBe(404);
+      expect((await errorOf(response)).code).toBe("not_found");
+      expect(db.calls).toHaveLength(0);
+
+      const own = await search({ businessId: OTHER_BUSINESS }, "bob");
+
+      expect(own.status).toBe(200);
+      expect(db.calls).toHaveLength(1);
+    });
+
+    it("given a tech (no customer.view), when they list customers, then they get no customer and `total` 0 (the database keeps them out; not an error)", async () => {
+      const { search, db } = setup([], 0);
+
+      const response = await search({}, "mike");
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ items: [], nextCursor: null, total: 0 });
+      expect(db.calls[0]?.userId).toBe(MIKE);
+    });
+
+    it.each([
+      ["a `q` of 1 character", { q: "a" }],
+      ["a `q` over 100", { q: "a".repeat(101) }],
+      ["a cursor the API did not make", { cursor: "not-ours" }],
+    ])(
+      "given a `q` of 1 character or over 100, or a cursor the API did not make, when listing customers (%s), then 400 `validation_failed`",
+      async (_, body) => {
+        const { search, db } = setup();
+
+        const response = await search(body);
+
+        expect(response.status).toBe(400);
+        expect((await errorOf(response)).code).toBe("validation_failed");
+        expect(db.calls).toHaveLength(0);
+      },
+    );
+
+    it("given no token, when listing customers, then 401 `not_signed_in`", async () => {
+      const { search } = setup();
+
+      const response = await search({}, null);
+
+      expect(response.status).toBe(401);
+      expect((await errorOf(response)).code).toBe("not_signed_in");
+    });
+
+    it("given a caller whose token still lists customer.view, when the database refuses with 42501, then 403 `permission_denied` and the database's message is not shown", async () => {
+      const app = createApp({
+        logger: createLogger("fatal"),
+        errorReporter: createFakeErrorReporter(),
+        verifyToken: async () => callers.olive as Caller,
+        db: createFakeDb(() => {
+          throw dbRefused("secret database words");
+        }),
+      });
+
+      const response = await app.request("/v1/customers/search", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: "Bearer olive" },
+        body: JSON.stringify({ businessId: BUSINESS }),
+      });
+
+      const text = await response.text();
+      expect(response.status).toBe(403);
+      expect((JSON.parse(text) as ApiError).error.code).toBe("permission_denied");
+      expect(text).not.toContain("secret database words");
+    });
+  });
+
+  describe("GET /v1/customers/{customerId}", () => {
+    it("given an owner and a customer of their business, when they get the customer, then they get 200 with name, phone, last address and past job count", async () => {
+      const { get, db } = setup();
+
+      const response = await get(MARIA, `?businessId=${BUSINESS}`);
+
+      expect(response.status).toBe(200);
+      const body = (await response.json()) as { customer: Customer };
+      expect(body.customer).toEqual({
+        id: MARIA,
+        businessId: BUSINESS,
+        phone: "+15551234567",
+        name: "Maria Lopez",
+        lastAddress: "2100 Ross Ave",
+        pastJobCount: 4,
+      });
+      expect(db.calls[0]?.text).toContain("customers.by_id(");
+      expect(db.calls[0]?.params).toEqual([BUSINESS, MARIA]);
+    });
+
+    it("given an erased customer, when the owner gets them, then 404 `not_found`", async () => {
+      const db = createFakeDb(() => [{ answer: { outcome: "not_found" } }]);
+      const app = createApp({
+        logger: createLogger("fatal"),
+        errorReporter: createFakeErrorReporter(),
+        verifyToken: async () => callers.olive as Caller,
+        db,
+      });
+
+      const response = await app.request(`/v1/customers/${MARIA}?businessId=${BUSINESS}`, {
+        headers: { authorization: "Bearer olive" },
+      });
+
+      expect(response.status).toBe(404);
+      expect((await errorOf(response)).code).toBe("not_found");
+      expect(db.calls[0]?.text).toContain("customers.by_id(");
+    });
+
+    it("given a customerId that is not a UUID or no `businessId`, when the owner gets it, then 400 `validation_failed`", async () => {
+      const { get, db } = setup();
+
+      const badId = await get("not-a-uuid", `?businessId=${BUSINESS}`);
+      const noBusiness = await get(MARIA, "");
+
+      expect(badId.status).toBe(400);
+      expect((await errorOf(badId)).code).toBe("validation_failed");
+      expect(noBusiness.status).toBe(400);
+      expect((await errorOf(noBusiness)).code).toBe("validation_failed");
+      expect(db.calls).toHaveLength(0);
+    });
+
+    it("given a tech (no customer.view), when they get a customer of their own job, then 403 `permission_denied`", async () => {
+      const { get, db } = setup();
+
+      const response = await get(MARIA, `?businessId=${BUSINESS}`, "mike");
+
+      expect(response.status).toBe(403);
+      expect((await errorOf(response)).code).toBe("permission_denied");
+      expect(db.calls).toHaveLength(0);
+    });
+
+    it("given a user of business A, when they get a customer of business B, then 404 `not_found`", async () => {
+      const { get, db } = setup();
+
+      const response = await get(MARIA, `?businessId=${BUSINESS}`, "bob");
+
+      expect(response.status).toBe(404);
+      expect((await errorOf(response)).code).toBe("not_found");
+      expect(db.calls).toHaveLength(0);
+
+      const own = await get(MARIA, `?businessId=${OTHER_BUSINESS}`, "bob");
+
+      expect(own.status).toBe(200);
+      expect(db.calls).toHaveLength(1);
+    });
+
+    it("given no token, when getting a customer, then 401 `not_signed_in`", async () => {
+      const { get } = setup();
+
+      const response = await get(MARIA, `?businessId=${BUSINESS}`, null);
+
+      expect(response.status).toBe(401);
+      expect((await errorOf(response)).code).toBe("not_signed_in");
+    });
+
+    it("given a caller whose token still lists customer.view, when the database refuses with 42501, then 403 `permission_denied` and the database's message is not shown", async () => {
+      const app = createApp({
+        logger: createLogger("fatal"),
+        errorReporter: createFakeErrorReporter(),
+        verifyToken: async () => callers.olive as Caller,
+        db: createFakeDb(() => {
+          throw dbRefused("secret database words");
+        }),
+      });
+
+      const response = await app.request(`/v1/customers/${MARIA}?businessId=${BUSINESS}`, {
+        headers: { authorization: "Bearer olive" },
+      });
+
+      const text = await response.text();
+      expect(response.status).toBe(403);
+      expect((JSON.parse(text) as ApiError).error.code).toBe("permission_denied");
+      expect(text).not.toContain("secret database words");
+    });
   });
 });
