@@ -26,6 +26,7 @@ limits in identity). Not in handlers, not in SQL: the API passes the caps to the
 
 Worst case per person before B174 cleans up: 50 pending x 10 MB = 500 MB a day, and 60 starts
 in 15 minutes. Fine for a pilot of 2-3 techs; one line each to change.
+The 60 starts per 15 minutes is per person across all their businesses (keyed on the user id).
 
 ## Rules
 
@@ -45,8 +46,9 @@ max_pending_user integer, pending_hours integer)`. After the rights check and th
   cap; nothing is inserted. A null or below 1 cap raises (the API always sends them). Grants as
   before (`jovi_api` only, `revoke ... from public`); `business_isolation.sql` gets the new
   signature
-- **Index**: `files_attachments_pending_by_uploader on files.attachments (uploaded_by,
-business_id, job_id, created_at) where state = 'pending' and deleted_at is null`
+- **Index** (own migration `20261215170900_files_pending_index.sql`, `if not exists`):
+  `files_attachments_pending_by_uploader on files.attachments (uploaded_by, business_id,
+created_at) include (job_id) where state = 'pending' and deleted_at is null`
 - **Answers** (contract `startAttachmentUpload` errors, added):
   - 429 `rate_limited` "Too many tries. Try again in a few minutes" (log limit
     `attachment_start_per_user`)

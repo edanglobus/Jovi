@@ -3,11 +3,9 @@
 -- (apps/api/src/modules/files/application/limits.ts); only pending rows of the last
 -- `pending_hours` count, so an abandoned row never locks a person out.
 
--- Counting the caller's pending files reads this, not the whole table.
-create index files_attachments_pending_by_uploader
-  on files.attachments (uploaded_by, business_id, job_id, created_at)
-  where state = 'pending' and deleted_at is null;
+-- The count reads files_attachments_pending_by_uploader (20261215170900_files_pending_index.sql).
 
+-- Dropped on purpose: kept as an overload, a caller could skip the caps.
 drop function files.start_upload(uuid, uuid, uuid, text, text, integer, text);
 
 -- Saves a pending file, or answers the same pending one again (a fresh link, never capped).

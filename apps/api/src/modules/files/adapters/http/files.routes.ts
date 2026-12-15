@@ -72,7 +72,7 @@ function tokenOf(caller: Caller): string {
 }
 
 /** A separate code from rate_limited, so the phone finishes its outbox rather than waits. */
-const tooManyPending = (limit: string) =>
+const tooManyPending = (limit: "attachment_pending_per_job" | "attachment_pending_per_user") =>
   new AppError({
     kind: "rate_limited",
     code: "too_many_pending_files",

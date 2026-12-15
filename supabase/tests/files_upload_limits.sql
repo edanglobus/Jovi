@@ -232,7 +232,7 @@ select ok(
 -- Schema
 
 select results_eq(
-  $$select indexdef ~ '\(uploaded_by, business_id, job_id, created_at\) WHERE \(\(state = ''pending''::text\) AND \(deleted_at IS NULL\)\)'
+  $$select indexdef ~ '\(uploaded_by, business_id, created_at\) INCLUDE \(job_id\) WHERE \(\(state = ''pending''::text\) AND \(deleted_at IS NULL\)\)'
       from pg_indexes
      where schemaname = 'files' and tablename = 'attachments'
        and indexname = 'files_attachments_pending_by_uploader'$$,
