@@ -265,6 +265,7 @@ describe("getJobWork contract", () => {
 describe("getBoard contract", () => {
   const row = {
     id: JOB,
+    number: 1001,
     status: "offered",
     urgent: false,
     scheduledAt: null,

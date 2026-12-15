@@ -16,6 +16,7 @@ first. Source of truth for behavior: `reference/product-spec.md`.
 | Technician (tech) | Does the jobs. Usually a subcontractor                                                                                                      | role `technician` (never "worker", "employee") |
 | Customer          | Person who needs the service. Gets email (SMS in V1), has no account                                                                        | `customer`                                     |
 | Job               | One service call at an address                                                                                                              | `job` (never "task", "order", "ticket")        |
+| Job number        | Running number per business from 1001, shown as #1042. For people; the id stays a UUID                                                      | `number`, `JOB_NUMBER_START`                   |
 | Job type          | Kind of job (lockout, rekey...). Defines custom fields, duration, price range                                                               | `jobType`                                      |
 | Trade pack        | Data bundle for one trade: job types, fields, parts catalog, terms, templates                                                               | `tradePack`                                    |
 | Custom field      | A per-trade field defined as data, value stored in `custom_fields`                                                                          | `fieldDefinition`, `customFields`              |

@@ -28,6 +28,7 @@ const item = (parts: Partial<CustomerListItem> = {}): CustomerListItem => ({
 const job = (parts: Partial<JobListItem> = {}): JobListItem => ({
   id: "0193b6a0-7c00-7000-8000-0000000000c1",
   businessId: KEY_PRO,
+  number: 1001,
   status: "done",
   urgent: false,
   jobType: { name: "Car lockout", icon: "car" },

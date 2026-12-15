@@ -1,5 +1,5 @@
-// Postgres side of JobSearchRepo: jobs.search_jobs (migration 20261214213000).
-import { type JobListItem, jobStatuses, paymentMethods } from "@jovi/shared";
+// Postgres side of JobSearchRepo: jobs.search_jobs (migration 20261214213000, number 20261215062200).
+import { type JobListItem, jobNumberSchema, jobStatuses, paymentMethods } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
 import type { JobSearchRepo, JobSearchRows } from "../../application/ports";
@@ -8,6 +8,7 @@ const itemRow = z
   .object({
     id: z.uuid(),
     business_id: z.uuid(),
+    number: jobNumberSchema,
     status: z.enum(jobStatuses),
     urgent: z.boolean(),
     job_type: z.object({ name: z.string(), icon: z.string() }),
@@ -27,6 +28,7 @@ const itemRow = z
     item: {
       id: r.id,
       businessId: r.business_id,
+      number: r.number,
       status: r.status,
       urgent: r.urgent,
       jobType: r.job_type,

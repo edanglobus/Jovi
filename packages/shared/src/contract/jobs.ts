@@ -80,6 +80,18 @@ export const jobSchema = z.object({
 
 export type Job = z.infer<typeof jobSchema>;
 
+// Spec: agent-os/specs/2026-12-15-0552-job-number
+/** The first job number of every business (issue #150). */
+export const JOB_NUMBER_START = 1001;
+export const jobNumberSchema = z
+  .int()
+  .min(JOB_NUMBER_START)
+  .describe("Running number per business, shown as #1042; not the job id");
+
+/** A job with its number. A follow-up moves the number onto jobSchema itself (spec shape.md). */
+export const numberedJobSchema = jobSchema.extend({ number: jobNumberSchema });
+export type NumberedJob = z.infer<typeof numberedJobSchema>;
+
 export const createJob = defineRoute({
   id: "createJob",
   method: "post",
@@ -109,7 +121,7 @@ export const createJob = defineRoute({
   response: {
     status: 201,
     schema: z.object({
-      job: jobSchema,
+      job: numberedJobSchema,
       customer: customerSchema.nullable().describe("null when the caller may not see customers"),
     }),
   },
@@ -384,6 +396,7 @@ export type JobWork = z.infer<typeof getJobWork.response.schema>;
 /** One job on the owner's board: no address, phone or customer (the board does not need them). */
 export const boardJobSchema = z.object({
   id: z.uuid(),
+  number: jobNumberSchema,
   status: z.enum(jobStatuses),
   urgent: z.boolean(),
   scheduledAt: z.iso.datetime().nullable(),
@@ -621,6 +634,7 @@ export const MAX_SEARCH_IDS = 50;
 export const jobListItemSchema = z.object({
   id: z.uuid(),
   businessId: z.uuid(),
+  number: jobNumberSchema,
   status: z.enum(jobStatuses),
   urgent: z.boolean(),
   jobType: z.object({ name: z.string(), icon: z.string() }),
@@ -650,7 +664,7 @@ export const jobFiltersSchema = z.object({
     .min(2)
     .max(100)
     .optional()
-    .describe("Part of the customer name, phone digits, address or notes"),
+    .describe("Part of the customer name, phone digits, address or notes, or a job number (#1042)"),
   statuses: z.array(z.enum(jobStatuses)).min(1).max(jobStatuses.length).optional(),
   techIds: z.array(z.uuid()).min(1).max(MAX_SEARCH_IDS).optional(),
   jobTypeIds: z.array(z.uuid()).min(1).max(MAX_SEARCH_IDS).optional(),

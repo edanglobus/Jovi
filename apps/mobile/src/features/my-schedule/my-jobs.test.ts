@@ -41,6 +41,7 @@ const job = (id: string, parts: Partial<ScheduleJob> = {}): ScheduleJob => ({
 const row = (id: string, parts: Partial<JobListItem> = {}): JobListItem => ({
   id: `0193b6a0-7c00-7000-8000-0000000000${id}`,
   businessId: KEY_PRO,
+  number: 1001,
   status: "arrived",
   urgent: false,
   jobType: { name: "House lockout", icon: "home" },
