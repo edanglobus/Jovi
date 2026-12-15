@@ -488,6 +488,7 @@ select set_eq(
       ('Edit amount after close', 'job.change_amount_after_close'),
       ('Cancel job', 'job.cancel'),
       ('See customer details', 'customer.view'),
+      ('Erase customer data (CCPA)', 'customer.erase'),
       ('Balances and settlements', 'balance.view_all'), ('Balances and settlements', 'balance.view_own'),
       ('Balances and settlements', 'settlement.manage'),
       ('Monthly analytics', 'analytics.view_all'),

@@ -1,0 +1,18 @@
+# Tasks: Delete customer data on request (B59)
+
+Status: approved
+Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-15
+
+Approval note: every line traces to `reference/product-spec.md` 8.6, `reference/v0-acceptance.md`
+and ADR 0011. Backups need a product decision: issue #189, out of scope.
+
+- [x] 1. Save spec documentation; contract `eraseCustomer` written and exported (not in routes yet).
+      The contract needs the key, so `customer.erase` is already in `permissionKeys`, in
+      `20261215005900_customer_erase.sql` (catalog + owner backfill) and in the matrix lists
+      (`identity_schema.sql`, `business_isolation.sql`, `permission-matrix.md`)
+- [ ] 2. Red (`test-writer`): add `eraseCustomer` to `customerRoutes`, `pnpm contract`, stage
+      `openapi.yaml`; `supabase/tests/customer_erase.sql` and route tests from acceptance
+- [ ] 3. Same migration file (not merged yet): phone nullable when erased,
+      `jobs.customer_has_open_job`, `customers.erase`
+- [ ] 4. API: repo `erase`, use case, `mountRoute` handler with `assertCan`
+- [ ] 5. `pnpm verify` green, reviewers (`security-reviewer`, `db-reviewer`), retro, PR ready

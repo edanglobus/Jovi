@@ -50,4 +50,41 @@ export const lookupCustomer = defineRoute({
   errors: [{ status: 404, code: "not_found", when: "The caller is not in the business" }],
 });
 
+/** What an erase answers: the personal values are gone, so only ids and when. */
+export const erasedCustomerSchema = z.object({
+  id: z.uuid(),
+  businessId: z.uuid(),
+  erasedAt: z.iso.datetime(),
+});
+
+export type ErasedCustomer = z.infer<typeof erasedCustomerSchema>;
+
+// Spec: agent-os/specs/2026-12-15-0059-customer-erase. POST, not DELETE: an erase is final, a
+// DELETE is a soft delete with a restore window.
+export const eraseCustomer = defineRoute({
+  id: "eraseCustomer",
+  method: "post",
+  path: "/v1/customers/{customerId}/erase",
+  tag: "customers",
+  summary:
+    "Erase a customer's phone, name and last address on request (CCPA). Jobs, amounts and ledger lines stay. Sending it again answers the first erase",
+  access: "customer.erase",
+  params: z.object({ customerId: z.uuid() }),
+  body: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: z.object({ customer: erasedCustomerSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or no such customer",
+    },
+    {
+      status: 409,
+      code: "customer_has_open_job",
+      when: "The customer has a job that is not done or canceled; close or cancel it first",
+    },
+  ],
+});
+
+// eraseCustomer joins this list with its red tests (the drift test refuses an unserved route).
 export const customerRoutes = [lookupCustomer] as const;

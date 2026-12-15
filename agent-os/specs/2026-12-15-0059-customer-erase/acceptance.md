@@ -1,0 +1,55 @@
+# Acceptance: Delete customer data on request (B59)
+
+Sources: `reference/product-spec.md` 8.6 ("delete customer data on request (CCPA)", permission
+matrix, append-only audit log); `reference/v0-acceptance.md` Security, F1, F5; ADR 0011; the
+ledger append-only rule. DB lines are pgTAP in `supabase/tests/customer_erase.sql`, route lines
+in `apps/api/src/modules/customers/adapters/http/customers.routes*.test.ts`.
+
+## Erase
+
+- [ ] Given a customer with a phone, name and last address, when the owner erases them, then the row's phone, name and last address are null and the answer has the customer id and an erasedAt time
+- [ ] Given an erased customer, when the owner looks up the old phone, then the answer is customer null
+- [ ] Given an erased customer, when the owner creates a job with the old phone, then a new customer is saved with a job count of 1 and the erased row stays erased
+- [ ] Given an erased customer, when the owner erases them again, then the answer is 200 with the first erasedAt and no new audit row is written
+- [ ] Given an erased customer, when any row of `customers.customers` is read with the service role, then no row of that customer holds the old phone, name or address
+- [ ] Given a customer with an open job (new, offered, accepted, on_the_way or arrived), when the owner erases them, then the answer is 409 `customer_has_open_job` and nothing changes
+- [ ] Given a customer whose jobs are all done or canceled, when the owner erases them, then the erase succeeds
+
+## What is kept
+
+- [ ] Given a customer with done jobs and ledger lines, when the owner erases them, then every job row, job amount and ledger line of those jobs is unchanged and the tech's balance is the same
+- [ ] Given a customer with a job count of 3, when the owner erases them, then the job count stays 3
+- [ ] Given an erased customer with a done job, when the owner lists or searches jobs, then the job still shows with customerName null
+- [ ] Given an erased customer, when searching jobs by the old phone digits or name, then none of their jobs is found through the customer
+
+## Audit log (ADR 0011)
+
+- [ ] Given an erase, when the audit log is read, then one row for the customer names `phone`, `name`, `last_address` and `deleted_at` among the changed columns, by the owner, at the erase time
+- [ ] Given an erase, when that audit row is read, then phone, name and last address are "changed" before and after, never a value, and deleted_at keeps its new value
+- [ ] Given an erased customer, when every audit row of that customer is read, then none holds the old phone, name or address
+- [ ] Given an erase, when anyone tries to update or delete its audit row, then the database refuses (append-only)
+
+## Errors (route)
+
+- [ ] Given a body without businessId or a customerId that is not a UUID, when the owner calls erase, then the answer is 400 `validation_failed`
+- [ ] Given a customer id that does not exist in the business, when the owner calls erase, then the answer is 404 `not_found`
+
+## Permissions
+
+- [ ] Given a new business, when its roles are read, then the owner role has `customer.erase` and the technician role does not
+- [ ] Given an existing business from before this change, when its owner role is read, then it has `customer.erase`
+- [ ] Given a tech of the business, when they call erase, then the answer is 403 `permission_denied` and the customer is unchanged
+- [ ] Given a tech, when they call `customers.erase` in the database directly, then it is refused and the customer is unchanged
+- [ ] Given the owner of business B, when they erase a customer of business A, then the answer is 404 `not_found` and A's customer is unchanged
+- [ ] Given the API role, when it calls `jobs.customer_has_open_job` directly, then it is refused (granted to no one)
+- [ ] Given the permission catalog, when the keys are compared, then `permissionKeys` in `@jovi/shared` and `identity.permissions` both have `customer.erase`
+
+## Out of scope
+
+- Erased values in backups (hourly 7 d, daily 90 d, monthly 7 y) and re-erase after a restore: needs Edan, issue #189
+- Job `address`, `notes`, `custom_fields` of the customer's jobs: B61
+- GPS points of `job_events`: B64
+- Customer email, photos (`job-media`) and messages: no such data is stored yet; each feature that adds them must join the erase
+- Who besides the owner may erase (partner, dispatcher): V1 roles
+- The owner's erase screen in the app: no design yet; the API comes first
+- Finding a customer by request details other than the id (the owner looks them up by phone first)
