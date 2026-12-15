@@ -5,8 +5,8 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(36);
 
--- Olive owns Key Pro (New York). Ann and Dan are its techs, Dee its dispatcher (B121: sees every
--- job, no customer.view). Bob owns Bob Locks (Chicago).
+-- Olive owns Key Pro (New York). Ann and Dan are its techs, Dee its helper (B121: a custom role that
+-- sees every job but has no customer.view; dispatchers see customer details, spec 8.6). Bob owns Bob Locks (Chicago).
 insert into auth.users (id, phone, phone_confirmed_at) values
   ('00000000-0000-0000-0000-0000000040a0', '+15550004010', now()),
   ('00000000-0000-0000-0000-0000000040a1', '+15550004011', now()),
@@ -25,7 +25,7 @@ insert into identity.businesses (id, name, time_zone, default_tech_percent) valu
 insert into identity.roles (id, business_id, key, name) values
   ('00000000-0000-0000-0000-0000000040ad', '00000000-0000-0000-0000-00000000400a', 'owner', 'Owner'),
   ('00000000-0000-0000-0000-0000000040ae', '00000000-0000-0000-0000-00000000400a', 'technician', 'Technician'),
-  ('00000000-0000-0000-0000-0000000040af', '00000000-0000-0000-0000-00000000400a', 'dispatcher', 'Dispatcher'),
+  ('00000000-0000-0000-0000-0000000040af', '00000000-0000-0000-0000-00000000400a', 'helper', 'Helper'),
   ('00000000-0000-0000-0000-0000000040bd', '00000000-0000-0000-0000-00000000400b', 'owner', 'Owner');
 insert into identity.role_permissions (business_id, role_id, permission_key)
   select '00000000-0000-0000-0000-00000000400a'::uuid, '00000000-0000-0000-0000-0000000040ad'::uuid, key
@@ -51,8 +51,8 @@ insert into customers.customers (id, business_id, phone, name, last_address, job
   ('00000000-0000-0000-0000-0000000040f1', '00000000-0000-0000-0000-00000000400a', '+15551114444', 'Derrick Cho', '1 Main St', 9),
   ('00000000-0000-0000-0000-0000000040f2', '00000000-0000-0000-0000-00000000400a', '+15551115555', null, '2 Main St', 1),
   ('00000000-0000-0000-0000-0000000040f4', '00000000-0000-0000-0000-00000000400a', '+15551116666', 'Erin Gone', '3 Main St', 1),
-  -- B121: Bob Locks has its own customer with Derrick's name and phone.
-  ('00000000-0000-0000-0000-0000000040f3', '00000000-0000-0000-0000-00000000400b', '+15551114444', 'Derrick Cho', null, 1);
+  -- B121: Bob Locks has its own customer with Derrick's phone but another name.
+  ('00000000-0000-0000-0000-0000000040f3', '00000000-0000-0000-0000-00000000400b', '+15551114444', 'Derek Choi', null, 1);
 
 -- The board is read at 2026-12-14 12:00 New York (17:00 UTC). Key Pro jobs:
 -- d1 new, made 10:00 NY; d2 offered to Ann and Dan; d3 Ann on the way; d4 scheduled 15:00 NY
@@ -228,8 +228,10 @@ select ok((select pg_temp.ids(board, 'open_now') like '%d2%' from ob),
 select ok((select bool_and(not (r ?| array['phone', 'customer_phone', 'address', 'last_address']))
              from ob, jsonb_array_elements((board->'open_now') || (board->'today') || (board->'closed')) r),
   'a board row carries no customer phone or address');
-select is(pg_temp.name_of(pg_temp.board_as('00000000-0000-0000-0000-0000000040b0', '00000000-0000-0000-0000-00000000400b', '2026-12-14 17:00Z'), 'open_now', 'db'),
-  '"Derrick Cho"'::jsonb, 'two businesses with a same name and phone customer: each row has its own business''s customer');
+select ok(pg_temp.name_of(pg_temp.board_as('00000000-0000-0000-0000-0000000040b0', '00000000-0000-0000-0000-00000000400b', '2026-12-14 17:00Z'), 'open_now', 'db')
+            = '"Derek Choi"'::jsonb
+          and (select pg_temp.name_of(board, 'open_now', 'd1') from ob) = '"Derrick Cho"'::jsonb,
+  'two businesses with a same phone customer: each row has its own business''s customer name');
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000040a4');
 select ok(pg_temp.all_names_null(jobs.board('00000000-0000-0000-0000-00000000400a')),
   'a person with job.view_all but without customer.view sees every customer_name null');

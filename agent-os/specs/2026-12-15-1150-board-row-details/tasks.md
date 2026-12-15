@@ -13,4 +13,4 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-15
       `customer_name` behind `customer.view`), `board.repo.ts` parses it; refactor
 - [x] 4. Docs: owner-board `shape.md` note (board now carries the customer name), permission
       matrix row "See customer details" names `board.sql` (B121)
-- [ ] 5. `pnpm verify` green, retro done, PR ready
+- [x] 5. `pnpm verify` green, retro done, PR ready

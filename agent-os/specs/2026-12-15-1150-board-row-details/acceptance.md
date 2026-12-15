@@ -24,7 +24,7 @@ and the database function (`supabase/tests/board.sql`).
 - [x] Given a person with `job.view_all` but without `customer.view` in the business, when they ask the board, then every row carries `customerName` null
 - [x] Given an owner whose `customer.view` is taken away after the token was issued, when they ask the board, then names are null (checked live)
 - [x] Given a tech (no `job.view_all`), when they ask the board, then the answer is still 403 and the database refuses (42501)
-- [x] Given two businesses with customers of the same name and phone, when the owner of one asks the board, then each row's name is its own business's customer
+- [x] Given two businesses with customers of the same phone (different names), when the owner of one asks the board, then each row's name is its own business's customer
 
 ## Out of scope
 
