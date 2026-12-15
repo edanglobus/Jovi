@@ -93,7 +93,7 @@ export const seesAllBalances = (businesses: BusinessActions, businessId: string)
 /** How often the board asks again while it shows: under 5 s (v0 acceptance F3, "live"). */
 export const DASHBOARD_REFRESH_MS = 4000;
 
-const lostAccess = (errorCode: string | null) =>
+export const lostAccess = (errorCode: string | null) =>
   errorCode === "not_found" || errorCode === "permission_denied";
 
 /** Ask again only while the tab is visible and access is not gone. */
