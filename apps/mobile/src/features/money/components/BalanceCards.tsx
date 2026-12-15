@@ -3,6 +3,7 @@
 // number sit under it (B91).
 import { formatMoney } from "@jovi/shared";
 import { Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { useRouter } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
@@ -10,6 +11,7 @@ import { balanceBusinesses, balanceState } from "../balance";
 import { useMyBalance } from "../hooks/use-my-balance";
 import { linesAsk } from "../ledger-lines";
 import { ownerBalanceBusinesses } from "../owner-balances";
+import { openQuestionLine } from "../question-line";
 import { LedgerLines } from "./LedgerLines";
 import { OwnerBalances } from "./OwnerBalances";
 
@@ -54,6 +56,7 @@ function BalanceCard({
   actions: readonly string[];
   number: number | null;
 }) {
+  const router = useRouter();
   const ask = linesAsk(actions, businessId, userId);
   const { query, errorCode } = useMyBalance(businessId, userId);
   const state = balanceState({
@@ -85,7 +88,13 @@ function BalanceCard({
           <Button variant="tinted" label={t("money.retry")} onPress={() => void query.refetch()} />
         </>
       )}
-      {ask ? <LedgerLines businessId={ask.businessId} techId={ask.techId} /> : null}
+      {ask ? (
+        <LedgerLines
+          businessId={ask.businessId}
+          techId={ask.techId}
+          onAskFix={openQuestionLine(ask.businessId, (href) => router.push(href))}
+        />
+      ) : null}
     </View>
   );
 }
