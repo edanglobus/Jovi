@@ -14,8 +14,10 @@ become pgTAP in `supabase/tests/disable_one_business.sql`. B29 lines in
 - [ ] Given a tech whose only other membership is disabled, when the owner disables them, then every session and refresh token of that person is gone
 - [ ] Given a tech whose only other membership is removed, when the owner disables them, then every session and refresh token of that person is gone
 - [ ] Given a tech whose only other business is removed, when the owner disables them, then every session and refresh token of that person is gone
+- [ ] Given a tech whose only other membership has a removed role, when the owner disables them, then every session and refresh token of that person is gone
 - [ ] Given a tech with only a pending invite to another business, when the owner disables them, then every session and refresh token of that person is gone
 - [ ] Given a tech also active in another business with a remembered web session, when the owner disables them, then `identity.web_session_ends_at` still answers its end time
+- [ ] Given two owners disabling the same tech in their two businesses at the same time, when both calls finish, then every session and refresh token of that person is gone (the second call waits on a lock of all the person's memberships; needs two sessions, so checked by review, not pgTAP)
 
 ## Permissions
 

@@ -21,7 +21,8 @@ so `apps/api/openapi.yaml` is regenerated with `pnpm contract`.
   not removed). A disabled, removed or deleted-business membership does not count. A pending
   invite does not count (not a membership yet)
 - **The check runs after the change**, in the same call and under the membership row lock, so
-  the business being disabled never counts as "other"
+  the business being disabled never counts as "other". All the person's memberships are
+  locked first (id order), so two owners disabling the same person at once can't both skip it
 - **Other business left**: no `auth.sessions` or `auth.refresh_tokens` row of the person is
   deleted. Their current token may still list the disabled business in its claims until it
   refreshes (up to 1 hour), but live RLS (`my_business_ids()`, `can()`) refuses it at once

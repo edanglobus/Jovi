@@ -3,11 +3,11 @@
 -- The API calls identity.disable_member as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(11);
+select plan(12);
 
--- Fixtures, written as the database owner. Olive owns Key Pro; Tia, Dan, Rae, Gil and Pat are
--- its techs. Bob owns Bob Locks: Tia is active there, Dan is disabled there, Rae was removed
--- there, Pat only has an open invite there. Gus owned Gone Co, a removed business where Gil
+-- Fixtures, written as the database owner. Olive owns Key Pro; Tia, Dan, Rae, Gil, Pat and Ria
+-- are its techs. Bob owns Bob Locks: Tia is active there, Dan is disabled there, Rae was removed
+-- there, Pat only has an open invite there, Ria is active there with a removed role. Gus owned Gone Co, a removed business where Gil
 -- is still an active tech.
 insert into auth.users (id, phone, phone_confirmed_at) values
   ('00000000-0000-0000-0000-0000000117a0', '+15550117000', now()),
@@ -16,6 +16,7 @@ insert into auth.users (id, phone, phone_confirmed_at) values
   ('00000000-0000-0000-0000-0000000117a3', '+15550117003', now()),
   ('00000000-0000-0000-0000-0000000117a4', '+15550117004', now()),
   ('00000000-0000-0000-0000-0000000117a5', '+15550117005', now()),
+  ('00000000-0000-0000-0000-0000000117a6', '+15550117006', now()),
   ('00000000-0000-0000-0000-0000000117b0', '+15550117010', now()),
   ('00000000-0000-0000-0000-0000000117c0', '+15550117020', now());
 insert into identity.users (id, phone, name) values
@@ -25,19 +26,21 @@ insert into identity.users (id, phone, name) values
   ('00000000-0000-0000-0000-0000000117a3', '+15550117003', 'Rae'),
   ('00000000-0000-0000-0000-0000000117a4', '+15550117004', 'Gil'),
   ('00000000-0000-0000-0000-0000000117a5', '+15550117005', 'Pat'),
+  ('00000000-0000-0000-0000-0000000117a6', '+15550117006', 'Ria'),
   ('00000000-0000-0000-0000-0000000117b0', '+15550117010', 'Bob'),
   ('00000000-0000-0000-0000-0000000117c0', '+15550117020', 'Gus');
 insert into identity.businesses (id, name, time_zone, deleted_at) values
   ('00000000-0000-0000-0000-00000001170a', 'Key Pro', 'America/New_York', null),
   ('00000000-0000-0000-0000-00000001170b', 'Bob Locks', 'America/Chicago', null),
   ('00000000-0000-0000-0000-00000001170c', 'Gone Co', 'America/Denver', now());
-insert into identity.roles (id, business_id, key, name) values
-  ('00000000-0000-0000-0000-0000000117ad', '00000000-0000-0000-0000-00000001170a', 'owner', 'Owner'),
-  ('00000000-0000-0000-0000-0000000117ae', '00000000-0000-0000-0000-00000001170a', 'technician', 'Technician'),
-  ('00000000-0000-0000-0000-0000000117bd', '00000000-0000-0000-0000-00000001170b', 'owner', 'Owner'),
-  ('00000000-0000-0000-0000-0000000117be', '00000000-0000-0000-0000-00000001170b', 'technician', 'Technician'),
-  ('00000000-0000-0000-0000-0000000117cd', '00000000-0000-0000-0000-00000001170c', 'owner', 'Owner'),
-  ('00000000-0000-0000-0000-0000000117ce', '00000000-0000-0000-0000-00000001170c', 'technician', 'Technician');
+insert into identity.roles (id, business_id, key, name, deleted_at) values
+  ('00000000-0000-0000-0000-0000000117ad', '00000000-0000-0000-0000-00000001170a', 'owner', 'Owner', null),
+  ('00000000-0000-0000-0000-0000000117ae', '00000000-0000-0000-0000-00000001170a', 'technician', 'Technician', null),
+  ('00000000-0000-0000-0000-0000000117bd', '00000000-0000-0000-0000-00000001170b', 'owner', 'Owner', null),
+  ('00000000-0000-0000-0000-0000000117be', '00000000-0000-0000-0000-00000001170b', 'technician', 'Technician', null),
+  ('00000000-0000-0000-0000-0000000117bf', '00000000-0000-0000-0000-00000001170b', 'helper', 'Helper', now()),
+  ('00000000-0000-0000-0000-0000000117cd', '00000000-0000-0000-0000-00000001170c', 'owner', 'Owner', null),
+  ('00000000-0000-0000-0000-0000000117ce', '00000000-0000-0000-0000-00000001170c', 'technician', 'Technician', null);
 insert into identity.role_permissions (business_id, role_id, permission_key)
   select '00000000-0000-0000-0000-00000001170a'::uuid, '00000000-0000-0000-0000-0000000117ad'::uuid, key
     from identity.permissions
@@ -61,11 +64,13 @@ insert into identity.memberships (business_id, user_id, role_id, tech_percent, a
   ('00000000-0000-0000-0000-00000001170a', '00000000-0000-0000-0000-0000000117a3', '00000000-0000-0000-0000-0000000117ae', 30, true, null),
   ('00000000-0000-0000-0000-00000001170a', '00000000-0000-0000-0000-0000000117a4', '00000000-0000-0000-0000-0000000117ae', 30, true, null),
   ('00000000-0000-0000-0000-00000001170a', '00000000-0000-0000-0000-0000000117a5', '00000000-0000-0000-0000-0000000117ae', 30, true, null),
-  -- Bob Locks: Tia active, Dan disabled, Rae removed
+  ('00000000-0000-0000-0000-00000001170a', '00000000-0000-0000-0000-0000000117a6', '00000000-0000-0000-0000-0000000117ae', 30, true, null),
+  -- Bob Locks: Tia active, Dan disabled, Rae removed, Ria active with a removed role
   ('00000000-0000-0000-0000-00000001170b', '00000000-0000-0000-0000-0000000117b0', '00000000-0000-0000-0000-0000000117bd', null, true, null),
   ('00000000-0000-0000-0000-00000001170b', '00000000-0000-0000-0000-0000000117a1', '00000000-0000-0000-0000-0000000117be', 40, true, null),
   ('00000000-0000-0000-0000-00000001170b', '00000000-0000-0000-0000-0000000117a2', '00000000-0000-0000-0000-0000000117be', 40, false, null),
   ('00000000-0000-0000-0000-00000001170b', '00000000-0000-0000-0000-0000000117a3', '00000000-0000-0000-0000-0000000117be', 40, true, now()),
+  ('00000000-0000-0000-0000-00000001170b', '00000000-0000-0000-0000-0000000117a6', '00000000-0000-0000-0000-0000000117bf', 40, true, null),
   -- Gone Co (removed): Gil still active
   ('00000000-0000-0000-0000-00000001170c', '00000000-0000-0000-0000-0000000117c0', '00000000-0000-0000-0000-0000000117cd', null, true, null),
   ('00000000-0000-0000-0000-00000001170c', '00000000-0000-0000-0000-0000000117a4', '00000000-0000-0000-0000-0000000117ce', 40, true, null);
@@ -78,7 +83,8 @@ insert into auth.sessions (id, user_id) values
   ('00000000-0000-0000-0000-0000000117f2', '00000000-0000-0000-0000-0000000117a2'),
   ('00000000-0000-0000-0000-0000000117f3', '00000000-0000-0000-0000-0000000117a3'),
   ('00000000-0000-0000-0000-0000000117f4', '00000000-0000-0000-0000-0000000117a4'),
-  ('00000000-0000-0000-0000-0000000117f5', '00000000-0000-0000-0000-0000000117a5');
+  ('00000000-0000-0000-0000-0000000117f5', '00000000-0000-0000-0000-0000000117a5'),
+  ('00000000-0000-0000-0000-0000000117f7', '00000000-0000-0000-0000-0000000117a6');
 insert into auth.refresh_tokens (token, user_id, session_id) values
   ('tia-1', '00000000-0000-0000-0000-0000000117a1', '00000000-0000-0000-0000-0000000117f1'),
   ('tia-web', '00000000-0000-0000-0000-0000000117a1', '00000000-0000-0000-0000-0000000117f6'),
@@ -90,7 +96,9 @@ insert into auth.refresh_tokens (token, user_id, session_id) values
   ('gil-1', '00000000-0000-0000-0000-0000000117a4', '00000000-0000-0000-0000-0000000117f4'),
   ('gil-old', '00000000-0000-0000-0000-0000000117a4', null),
   ('pat-1', '00000000-0000-0000-0000-0000000117a5', '00000000-0000-0000-0000-0000000117f5'),
-  ('pat-old', '00000000-0000-0000-0000-0000000117a5', null);
+  ('pat-old', '00000000-0000-0000-0000-0000000117a5', null),
+  ('ria-1', '00000000-0000-0000-0000-0000000117a6', '00000000-0000-0000-0000-0000000117f7'),
+  ('ria-old', '00000000-0000-0000-0000-0000000117a6', null);
 
 -- Tia's web session is remembered (B118); the answer is its end time.
 create temp table tia_web as select identity.remember_web_session(
@@ -145,7 +153,8 @@ create temp table answers as select
   identity.disable_member('00000000-0000-0000-0000-00000001170a', '00000000-0000-0000-0000-0000000117a2') as dan,
   identity.disable_member('00000000-0000-0000-0000-00000001170a', '00000000-0000-0000-0000-0000000117a3') as rae,
   identity.disable_member('00000000-0000-0000-0000-00000001170a', '00000000-0000-0000-0000-0000000117a4') as gil,
-  identity.disable_member('00000000-0000-0000-0000-00000001170a', '00000000-0000-0000-0000-0000000117a5') as pat;
+  identity.disable_member('00000000-0000-0000-0000-00000001170a', '00000000-0000-0000-0000-0000000117a5') as pat,
+  identity.disable_member('00000000-0000-0000-0000-00000001170a', '00000000-0000-0000-0000-0000000117a6') as ria;
 reset role;
 
 select results_eq(
@@ -220,6 +229,13 @@ select results_eq(
       from answers a, pg_temp.sign_ins('00000000-0000-0000-0000-0000000117a5') s$$,
   $$values ('disabled', 0, 0, true)$$,
   'Given a tech with only a pending invite to another business, when the owner disables them, then every session and refresh token of that person is gone'
+);
+
+select results_eq(
+  $$select a.ria ->> 'outcome', s.sessions, s.refresh_tokens
+      from answers a, pg_temp.sign_ins('00000000-0000-0000-0000-0000000117a6') s$$,
+  $$values ('disabled', 0, 0)$$,
+  'Given a tech whose only other membership has a removed role, when the owner disables them, then every session and refresh token of that person is gone'
 );
 
 -- Asked as the API, like the web login does.

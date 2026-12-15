@@ -37,9 +37,10 @@
   Test fixtures insert `auth.users` with `phone_confirmed_at` and the same phone
   Its triggers sit on Supabase's own `auth.users` and write `auth.users`/`auth.identities`; the
   stub can't prove the hosted role may do that, so check it on the first hosted project (B31)
-- `identity.disable_member` (B29, B117) deletes the person's `auth.sessions` and `auth.refresh_tokens`
-  (stubbed like Supabase's) only when no other active business is left. Same check on the first hosted project: the function owner may
-  delete there
+- `identity.disable_member` (B29, B117) deletes the person's `auth.sessions` and
+  `auth.refresh_tokens` (stubbed like Supabase's) only when no other active business is left.
+  It locks all the person's memberships first, so two owners at once can't both keep them.
+  Same check on the first hosted project: the function owner may delete there
 - Web "Stay logged in" (B118): `identity.remember_web_session` sets `auth.sessions.not_after` to
   log in + `interval '720 hours'` (only earlier, never later; hours, as days follow DST) and
   `identity.web_session_ends_at(session_id, user_id)` reads that user's; both

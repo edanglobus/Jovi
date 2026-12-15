@@ -1,8 +1,8 @@
 -- Disabling a tech closes only that business (B117, Edan on issue 52).
 -- Spec: agent-os/specs/2026-12-15-1030-disable-one-business
--- From 20261215064000_re_enable_tech.sql; only the session lines changed. Their sessions end
--- only when no other active business is left. Live RLS refuses the disabled business at once,
--- whatever the old token's claims say.
+-- From 20261215064000_re_enable_tech.sql; only the lock and session lines changed. Their
+-- sessions end only when no other active business is left. Live RLS refuses the disabled
+-- business at once, whatever the old token's claims say.
 
 -- Answers {outcome, member}: disabled | protected_member | not_found. Only disabled names the member.
 create or replace function identity.disable_member(business uuid, member uuid) returns jsonb
@@ -15,6 +15,13 @@ begin
     raise exception 'only someone who manages the team can disable a tech'
       using errcode = 'insufficient_privilege';
   end if;
+
+  -- Two owners disabling the same person in two businesses at once would each still see the
+  -- other membership as active, so neither would end the sessions. Locking all the person's
+  -- memberships first, in id order (no deadlock), makes the second call wait and then see the
+  -- first one's change.
+  perform 1 from identity.memberships m where m.user_id = disable_member.member
+    order by m.id for update;
 
   select m.* into membership from identity.memberships m
     join identity.users u on u.id = m.user_id and u.deleted_at is null
@@ -48,7 +55,8 @@ begin
     -- Supabase sessions belong to a person, not a business, so they end only when no other
     -- active business is left (same rule as platform.my_business_ids()). Checked after the
     -- update, so this business never counts. Refresh tokens of a session go with it
-    -- (cascade); older ones without a session go by user.
+    -- (cascade); older ones without a session go by user. No identity.users.deleted_at join:
+    -- the member select above already found the person not removed.
     if not exists (
       select 1 from identity.memberships m
         join identity.businesses b on b.id = m.business_id and b.deleted_at is null
