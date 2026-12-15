@@ -215,5 +215,6 @@ export const dispatchRoutes = [
   getOffer,
   acceptOffer,
   declineOffer,
-  // getAvailability, setAvailability join here with their handlers (build phase, B75)
+  getAvailability,
+  setAvailability,
 ] as const;

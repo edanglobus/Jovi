@@ -1,10 +1,12 @@
-// Spec: agent-os/specs/2026-12-14-0900-notifications
+// Spec: agent-os/specs/2026-12-14-0900-notifications, quiet hours: 2026-12-14-2350-quiet-hours
 import {
   type ApiError,
+  apiRoutes,
   type ListedNotification,
   listedNotificationSchema,
   type Notification,
   type NotificationSetting,
+  type RouteContract,
 } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
@@ -302,5 +304,90 @@ describe("sending job offers", () => {
     expect(response.status).toBe(201);
     expect(errors).toContain("push failed");
     expect(reporter.captured.map((c) => c.context.eventName)).toEqual(["OffersSent", "OffersSent"]);
+  });
+});
+
+describe("quiet hours and availability contract (B75)", () => {
+  it("given the contract, when the new routes are read, then getQuietHours and setQuietHours are GET/PUT /v1/quiet-hours (signed_in), and getAvailability and setAvailability are GET/PUT /v1/availability (job.accept), with the errors in shape.md", () => {
+    const wanted = ["getQuietHours", "setQuietHours", "getAvailability", "setAvailability"];
+
+    const found = (apiRoutes as readonly RouteContract[]).filter((route) =>
+      wanted.includes(route.id),
+    );
+
+    expect(
+      found.map((route) => [
+        route.id,
+        route.method,
+        route.path,
+        route.access,
+        (route.errors ?? []).map((error) => `${error.status} ${error.code}`),
+      ]),
+    ).toEqual([
+      ["getAvailability", "get", "/v1/availability", "job.accept", ["404 not_found"]],
+      ["setAvailability", "put", "/v1/availability", "job.accept", ["404 not_found"]],
+      ["getQuietHours", "get", "/v1/quiet-hours", "signed_in", ["404 not_found"]],
+      [
+        "setQuietHours",
+        "put",
+        "/v1/quiet-hours",
+        "signed_in",
+        ["400 validation_failed", "404 not_found"],
+      ],
+    ]);
+  });
+});
+
+describe("quiet hours (B75)", () => {
+  it("given a time not HH:MM or end equal to start, when quiet hours are put, then 400 validation_failed", async () => {
+    const { call, db } = setup();
+    const put = (quietHours: unknown) =>
+      call("PUT", "/v1/quiet-hours", "ann", { businessId: BUSINESS, quietHours });
+
+    const answers = [
+      await put({ start: "7:00", end: "22:00" }),
+      await put({ start: "22:00", end: "24:00" }),
+      await put({ start: "22:00", end: "22:00" }),
+    ];
+
+    expect(answers.map((a) => a.status)).toEqual([400, 400, 400]);
+    for (const answer of answers) expect((await errorOf(answer)).code).toBe("validation_failed");
+    expect(db.calls).toHaveLength(0);
+  });
+
+  it("given a business the caller is not in, when they get or put quiet hours, then 404", async () => {
+    const { call, db } = setup();
+
+    const read = await call("GET", `/v1/quiet-hours?businessId=${OTHER_BUSINESS}`);
+    const change = await call("PUT", "/v1/quiet-hours", "ann", {
+      businessId: OTHER_BUSINESS,
+      quietHours: { start: "22:00", end: "07:00" },
+    });
+
+    expect([read.status, change.status]).toEqual([404, 404]);
+    // "Not found" from the member check, not "No such route".
+    for (const answer of [read, change]) {
+      expect(await errorOf(answer)).toMatchObject({ code: "not_found", message: "Not found" });
+    }
+    expect(db.calls).toHaveLength(0);
+  });
+});
+
+describe("sending job offers in quiet hours (B75)", () => {
+  it("given offers to two techs where one is in quiet hours and the job is not urgent, when the offer route answers, then only the other tech got a push and both centers hold the notification", async () => {
+    const quiet = { ...row(1, ANN), push: false };
+    const awake = { ...row(2, DAN), push: true };
+    const { call, push } = setup({
+      answer: { notify_offers: () => ({ outcome: "ok", notifications: [quiet, awake] }) },
+    });
+
+    const response = await call("POST", `/v1/jobs/${JOB}/offers`, "olive", {
+      businessId: BUSINESS,
+    });
+
+    expect(response.status).toBe(201);
+    expect(push.sent).toEqual([
+      { userId: DAN, notificationId: awake.id, category: "job_offer", jobId: JOB },
+    ]);
   });
 });

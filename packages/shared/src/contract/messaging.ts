@@ -165,5 +165,6 @@ export const messagingRoutes = [
   readNotification,
   listNotificationSettings,
   setNotificationSetting,
-  // getQuietHours, setQuietHours join here with their handlers (build phase, B75)
+  getQuietHours,
+  setQuietHours,
 ] as const;
