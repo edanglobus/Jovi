@@ -3555,6 +3555,166 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/my-schedule:
+    get:
+      operationId: getMySchedule
+      summary:
+        Your own taken jobs (accepted, on the way, arrived) that start in the asked days, across
+        every business where you work jobs, by each business time zone
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission: signed_in
+      parameters:
+        - name: from
+          in: query
+          required: false
+          schema:
+            description: First day, `yyyy-mm-dd` in each business time zone; leave out for each one's today
+            type: string
+            format: date
+            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+        - name: days
+          in: query
+          required: false
+          schema:
+            default: 7
+            type: integer
+            minimum: 1
+            maximum: 7
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  businesses:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        name:
+                          type: string
+                        timeZone:
+                          type: string
+                        today:
+                          type: string
+                          format: date
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                      required:
+                        - id
+                        - name
+                        - timeZone
+                        - today
+                      additionalProperties: false
+                  jobs:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        businessId:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        status:
+                          type: string
+                          enum:
+                            - accepted
+                            - on_the_way
+                            - arrived
+                        urgent:
+                          type: boolean
+                        jobType:
+                          type: object
+                          properties:
+                            name:
+                              type: string
+                            icon:
+                              type: string
+                          required:
+                            - name
+                            - icon
+                          additionalProperties: false
+                        address:
+                          type: string
+                        start:
+                          type: string
+                          format: date-time
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        scheduledAt:
+                          anyOf:
+                            - type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            - type: "null"
+                        minutes:
+                          type: integer
+                          minimum: 1
+                          maximum: 9007199254740991
+                        day:
+                          type: string
+                          format: date
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                      required:
+                        - id
+                        - businessId
+                        - status
+                        - urgent
+                        - jobType
+                        - address
+                        - start
+                        - scheduledAt
+                        - minutes
+                        - day
+                      additionalProperties: false
+                required:
+                  - businesses
+                  - jobs
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            validation_failed: A field is wrong, or days is not 1 to 7
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/jobs/search:
     post:
       operationId: searchJobs
@@ -4939,6 +5099,11 @@ paths:
                           type: string
                           format: date-time
                           pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        jobTypeName:
+                          description: The job's type name, e.g. Repair; null when the entry has no job
+                          type:
+                            - string
+                            - "null"
                       required:
                         - id
                         - techId
@@ -4947,6 +5112,7 @@ paths:
                         - cents
                         - createdBy
                         - createdAt
+                        - jobTypeName
                       additionalProperties: false
                   nextCursor:
                     type:
@@ -6324,12 +6490,57 @@ paths:
                       - businessProfitCents
                       - earningsCents
                     additionalProperties: false
+                  myMonth:
+                    anyOf:
+                      - type: object
+                        properties:
+                          averageEarningsCents:
+                            anyOf:
+                              - type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              - type: "null"
+                          bestDays:
+                            minItems: 7
+                            maxItems: 7
+                            type: array
+                            items:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                          byJobType:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                jobTypeId:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                name:
+                                  type: string
+                                earningsCents:
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                              required:
+                                - jobTypeId
+                                - name
+                                - earningsCents
+                              additionalProperties: false
+                        required:
+                          - averageEarningsCents
+                          - bestDays
+                          - byJobType
+                        additionalProperties: false
+                      - type: "null"
                 required:
                   - timeZone
                   - month
                   - scope
                   - current
                   - previous
+                  - myMonth
                 additionalProperties: false
         "400":
           description: |-

@@ -85,3 +85,14 @@ describe("router calendar", () => {
     expect(component).toBe(calendar.CalendarPage);
   });
 });
+
+// Spec: agent-os/specs/2026-12-15-0030-web-jobs-table (Table).
+describe("router jobs", () => {
+  it('Given the `/jobs` route, when it renders, then it shows the jobs page, not "Coming soon"', async () => {
+    const jobs = await import("./features/jobs");
+
+    const component = byPath["/jobs"]?.options.component;
+
+    expect(component).toBe(jobs.JobsPage);
+  });
+});

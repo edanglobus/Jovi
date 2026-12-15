@@ -38,7 +38,7 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   `features/shell/nav.ts`, shown by action (display only). A new section page swaps one
   `routes/<section>.tsx` from `ComingSoonPage` to its page
 - **Components**: `features/ui` (door `index.ts`) holds `PageHeader`, `Table`, `Drawer`,
-  `EmptyState`, `LoadingState`, `ErrorState` (optional page `title`), `Banner`/`OfflineBanner`,
+  `StatusPill` (glossary status words, keys `status.*`), `EmptyState`, `LoadingState` (optional `label`), `ErrorState` (optional `title`, `body`, `minBlockSize` card), `Banner`/`OfflineBanner`,
   `Button`, `Icon`. Reuse them, named like the Figma library. `Table` without `onSelect` has
   read-only rows. Links use `AppLink` (plain `<a>` in tests, the router's
   `Link` inside the shell)

@@ -1,15 +1,8 @@
 import type { Calendar } from "@jovi/shared";
 import { text } from "../../ui";
-import {
-  type DayColumn,
-  dayColumns,
-  gridHours,
-  hourLabel,
-  lanes,
-  placeBlock,
-  timeLabel,
-} from "../calendar";
+import { type DayColumn, dayColumns, gridHours, lanes, placeBlock, timeLabel } from "../calendar";
 import { Block } from "./Block";
+import { HourRail } from "./HourRail";
 import { COLUMN_MIN_WIDTH, HEAD_HEIGHT, HOUR_HEIGHT, RAIL_WIDTH } from "./looks";
 
 const cut = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } as const;
@@ -75,27 +68,7 @@ export function DayGrid({ calendar, nowMinute }: { calendar: Calendar; nowMinute
       }}
     >
       <div style={{ position: "relative", display: "flex", minInlineSize: "fit-content" }}>
-        <div style={{ flexShrink: 0, inlineSize: RAIL_WIDTH, position: "relative" }}>
-          <div
-            style={{ blockSize: HEAD_HEIGHT, borderBlockEnd: "1px solid var(--color-separator)" }}
-          />
-          <div style={{ position: "relative", blockSize: bodyHeight + HOUR_HEIGHT / 2 }}>
-            {hours.map((hour) => (
-              <span
-                key={hour}
-                style={{
-                  ...text("caption"),
-                  position: "absolute",
-                  insetBlockStart: (hour - from) * HOUR_HEIGHT,
-                  insetInlineStart: "var(--space-sm)",
-                  color: "var(--color-ink-muted)",
-                }}
-              >
-                {hourLabel(hour)}
-              </span>
-            ))}
-          </div>
-        </div>
+        <HourRail from={from} hours={hours} bodyHeight={bodyHeight} />
         {columns.map((column) => {
           const placed = lanes(column.jobs, calendar.from, calendar.timeZone);
           return (

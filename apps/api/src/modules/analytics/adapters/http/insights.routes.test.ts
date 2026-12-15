@@ -13,6 +13,8 @@ const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
 const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
+const CAR_LOCKOUT = "0193b6a0-7c00-7000-8000-0000000000e1";
+const REKEY = "0193b6a0-7c00-7000-8000-0000000000e2";
 
 const callers: Record<string, Caller> = {
   olive: { userId: OLIVE, businesses: { [BUSINESS]: ["analytics.view_all", "job.view_all"] } },
@@ -50,6 +52,7 @@ const businessAnswer = {
     cancel_rate_basis_points: 0,
     business_profit_cents: 5400,
   },
+  my_month: null,
 };
 
 const ownAnswer = {
@@ -66,6 +69,11 @@ const ownAnswer = {
     earnings_cents: 13700,
   },
   previous: { ...empty, business_profit_cents: null, earnings_cents: 0 },
+  my_month: {
+    average_earnings_cents: 6850,
+    best_days: [0, 0, 0, 0, 0, 0, 13700],
+    by_job_type: [{ job_type_id: CAR_LOCKOUT, name: "Car lockout", earnings_cents: 13700 }],
+  },
 };
 
 function setup(answer: unknown = businessAnswer, refuse = false) {
@@ -119,6 +127,7 @@ describe("GET /v1/insights/month", () => {
         businessProfitCents: 5400,
         earningsCents: null,
       },
+      myMonth: null,
     });
     expect(db.calls[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS, "2026-10"] });
     expect(db.calls[0]?.text).toContain("analytics.month_numbers($1, $2)");
@@ -223,5 +232,85 @@ describe("GET /v1/insights/month", () => {
     expect(response.status).toBe(400);
     expect((await errorOf(response)).code).toBe("validation_failed");
     expect(db.calls).toHaveLength(0);
+  });
+  // B144: Tech "My month". The numbers are decided by analytics.month_numbers (month_numbers.sql).
+  it("given a tech with 3 done jobs in the month, when they ask the month, then myMonth carries the average earnings, best days and job types the database decided", async () => {
+    const answer = {
+      ...ownAnswer,
+      my_month: {
+        average_earnings_cents: 9660,
+        best_days: [0, 5000, 0, 0, 0, 20000, 3980],
+        by_job_type: [
+          { job_type_id: CAR_LOCKOUT, name: "Car lockout", earnings_cents: 23980 },
+          { job_type_id: REKEY, name: "Rekey", earnings_cents: 5000 },
+        ],
+      },
+    };
+    const { get } = setup(answer);
+
+    const response = await get(`businessId=${BUSINESS}&month=2026-10`, "ann");
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { scope: string; myMonth: unknown };
+    expect(body.scope).toBe("own");
+    expect(body.myMonth).toEqual({
+      averageEarningsCents: 9660,
+      bestDays: [0, 5000, 0, 0, 0, 20000, 3980],
+      byJobType: [
+        { jobTypeId: CAR_LOCKOUT, name: "Car lockout", earningsCents: 23980 },
+        { jobTypeId: REKEY, name: "Rekey", earningsCents: 5000 },
+      ],
+    });
+  });
+
+  it("given a tech with no done job in the month, when they ask the month, then averageEarningsCents is null, bestDays is seven 0s and byJobType is empty", async () => {
+    const answer = {
+      ...ownAnswer,
+      current: { ...empty, business_profit_cents: null },
+      my_month: { average_earnings_cents: null, best_days: [0, 0, 0, 0, 0, 0, 0], by_job_type: [] },
+    };
+    const { get } = setup(answer);
+
+    const response = await get(`businessId=${BUSINESS}&month=2026-06`, "ann");
+
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { myMonth: unknown }).myMonth).toEqual({
+      averageEarningsCents: null,
+      bestDays: [0, 0, 0, 0, 0, 0, 0],
+      byJobType: [],
+    });
+  });
+
+  it("given an owner (analytics.view_all), when they ask a month, then myMonth is null and the owner answer is unchanged", async () => {
+    const { get } = setup();
+
+    const response = await get(`businessId=${BUSINESS}&month=2026-10`);
+
+    const body = (await response.json()) as { myMonth: unknown; scope: string };
+    expect(body.scope).toBe("business");
+    expect(body.myMonth).toBeNull();
+  });
+
+  it("given a month asked, when the answer comes, then the month before has no myMonth of its own", async () => {
+    const { get } = setup(ownAnswer);
+
+    const response = await get(`businessId=${BUSINESS}&month=2026-10`, "ann");
+
+    const body = (await response.json()) as { previous: Record<string, unknown> };
+    expect(body.previous).not.toHaveProperty("myMonth");
+    expect(body.previous).not.toHaveProperty("bestDays");
+    expect(body.previous).not.toHaveProperty("byJobType");
+  });
+
+  it("given a database answer with six best days, when it is read, then the API does not pass it on", async () => {
+    const answer = {
+      ...ownAnswer,
+      my_month: { ...ownAnswer.my_month, best_days: [0, 0, 0, 0, 0, 0] },
+    };
+    const { get } = setup(answer);
+
+    const response = await get(`businessId=${BUSINESS}&month=2026-10`, "ann");
+
+    expect(response.status).toBe(500);
   });
 });

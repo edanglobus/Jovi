@@ -1,5 +1,6 @@
-// A tech's ledger lines, a page at a time (F5). Spec: agent-os/specs/2026-12-14-0600-ledger-balance
-import { err, type LedgerEntry, ok, type Result } from "@jovi/shared";
+// A tech's ledger lines, a page at a time (F5). Spec: agent-os/specs/2026-12-14-0600-ledger-balance,
+// 2026-12-15-0142-ledger-line-labels (each line with its job type name)
+import { err, type ListedLedgerEntry, ok, type Result } from "@jovi/shared";
 import { decodeCursor, pageOfRows } from "../../../platform/cursor";
 import type { LedgerRepo } from "./ports";
 
@@ -17,7 +18,9 @@ export const listLedgerEntries =
   async (
     userId: string,
     input: ListEntriesInput,
-  ): Promise<Result<{ items: LedgerEntry[]; nextCursor: string | null }, ListEntriesError>> => {
+  ): Promise<
+    Result<{ items: ListedLedgerEntry[]; nextCursor: string | null }, ListEntriesError>
+  > => {
     const before = input.cursor === undefined ? null : decodeCursor(input.cursor);
     if (input.cursor !== undefined && before === null) return err("bad_cursor");
     // One row more than asked tells whether another page follows.

@@ -254,6 +254,19 @@ describe("ErrorState", () => {
     expect(page).toContain(html("Jobs couldn't load"));
     expect(page).not.toContain("Something went wrong");
   });
+
+  it("Given ErrorState with a body and a least height, when it renders, then that body shows on a surface card of that height", () => {
+    const page = renderToString(
+      <ErrorState onRetry={() => undefined} body="Your jobs are safe." minBlockSize={480} />,
+    );
+    const plain = renderToString(<ErrorState onRetry={() => undefined} />);
+
+    expect(page).toContain("Your jobs are safe.");
+    expect(page).toMatch(/min-block-size:\s*480px/);
+    expect(page).toMatch(/role="alert" style="[^"]*background:\s*var\(--color-surface\)/);
+    expect(plain).not.toContain("min-block-size");
+    expect(plain).not.toMatch(/role="alert" style="[^"]*background:/);
+  });
 });
 
 describe("Banner", () => {
