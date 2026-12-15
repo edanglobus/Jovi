@@ -66,8 +66,7 @@ Read only. **No API, contract or DB change**: the page reuses B71's `listHistory
   the page is reached by its URL only. Candidate row: "Full year chip on This month opens
   History at that year (F12; from B190, B189)"
 - **Avg. ticket** column: `listHistoryMonths` has no average; adding `averageCents` is an API and
-  migration change. Candidate row: "Avg. ticket on web History: `averageCents` in
-  listHistoryMonths (F12; from B189)"
+  migration change. Built in B210: `agent-os/specs/2026-12-15-1630-archive-avg-ticket`
 - **Export to Excel** on History: no route exports the months list (B71 out of scope). Candidate
   row: "Export the months list to Excel on web History (F12; from B71, B189)"
 - **Search box** in the header ("Search name, phone, address, job #"): the shell's search, not

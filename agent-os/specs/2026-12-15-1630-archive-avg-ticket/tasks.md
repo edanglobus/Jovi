@@ -6,12 +6,12 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-15
 new product decision. The average rule is B26's.)
 
 - [x] 1. Save spec documentation
-- [ ] 2. Failing tests (red) and the contract: `historyMonthSchema.averageCents` (shape.md),
+- [x] 2. Failing tests (red) and the contract: `historyMonthSchema.averageCents` (shape.md),
       `pnpm contract`; `supabase/tests/history_months.sql`; `archive.routes.test.ts`;
       web `archive.test.ts` and `pages/archive-page.test.tsx`; fixtures in
       `apps/mobile/src/features/history/archive.test.ts` and other `HistoryMonth` fixtures
-- [ ] 3. Migration `20261215163000_archive_average.sql` (`create or replace analytics.history_months`)
-- [ ] 4. `adapters/db/archive.repo.ts` reads `average_cents`
-- [ ] 5. Web: `archive.ts` `average`, `pages/archive-page.tsx` Avg. ticket column
-- [ ] 6. Docs: B189 shape Out of scope line points here
+- [x] 3. Migration `20261215163000_archive_average.sql` (`create or replace analytics.history_months`)
+- [x] 4. `adapters/db/archive.repo.ts` reads `average_cents`
+- [x] 5. Web: `archive.ts` `average`, `pages/archive-page.tsx` Avg. ticket column
+- [x] 6. Docs: B189 shape Out of scope line points here
 - [ ] 7. `pnpm verify` green, reviewers (code-reviewer, spec-verifier, security-reviewer, db-reviewer), retro, PR ready

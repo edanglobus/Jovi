@@ -114,6 +114,7 @@ const month = (id: string, parts: Partial<HistoryMonth> = {}): HistoryMonth => (
   month: id,
   revenueCents: 1500000,
   jobsDone: 120,
+  averageCents: 12500,
   businessProfitCents: 800000,
   earningsCents: null,
   settlement: "closed",

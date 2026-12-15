@@ -5,7 +5,8 @@
 // - `yearChips(years, pressed)`: `{ label, year, pressed }[]`, one per year then All time
 //   (`year` "all")
 // - `archiveRows(months, year)`: the answer's months (newest first) and the pressed year give
-//   the rows shown, each `{ id, month, name, revenue, profit, jobs, settlement, vsPrev, href }`;
+//   the rows shown, each `{ id, month, name, revenue, profit, jobs, average, settlement, vsPrev,
+//   href }` (`average`: B210, agent-os/specs/2026-12-15-1630-archive-avg-ticket);
 //   `settlement` is the answer's "open" or "closed", `href` the This month link
 import type { HistoryMonth } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
@@ -15,6 +16,7 @@ const month = (id: string, parts: Partial<HistoryMonth> = {}): HistoryMonth => (
   month: id,
   revenueCents: 1500000,
   jobsDone: 120,
+  averageCents: 12500,
   businessProfitCents: 800000,
   earningsCents: null,
   settlement: "closed",
@@ -24,7 +26,12 @@ const month = (id: string, parts: Partial<HistoryMonth> = {}): HistoryMonth => (
 // Newest first, as the API answers: December 2026 back to November 2025 (design Monthly archive).
 const MONTHS: HistoryMonth[] = [
   month("2026-12", { revenueCents: 600000, settlement: "open" }),
-  month("2026-11", { revenueCents: 1842000, businessProfitCents: 987000, jobsDone: 142 }),
+  month("2026-11", {
+    revenueCents: 1842000,
+    businessProfitCents: 987000,
+    jobsDone: 142,
+    averageCents: 12972,
+  }),
   month("2026-10", { revenueCents: 1640000 }),
   month("2026-09", { revenueCents: 1480000 }),
   month("2026-08", { revenueCents: 1500000 }),
@@ -160,12 +167,37 @@ describe("archive rows", () => {
   });
 
   it('Given a month with no jobs, when its row shows, then it reads "$0" and "0", not an empty state', () => {
-    const months = [month("2026-12", { revenueCents: 0, businessProfitCents: 0, jobsDone: 0 })];
+    const months = [
+      month("2026-12", {
+        revenueCents: 0,
+        businessProfitCents: 0,
+        jobsDone: 0,
+        averageCents: null,
+      }),
+    ];
 
     const rows = archiveRows(months, 2026);
 
     expect(rows).toHaveLength(1);
     expect(row(rows, "2026-12")).toMatchObject({ revenue: "$0", profit: "$0", jobs: "0" });
+  });
+});
+
+describe("archive avg. ticket", () => {
+  it('Given November 2026 with `averageCents` 12972, when its row shows, then Avg. ticket reads "$130"', () => {
+    const rows = archiveRows(MONTHS, 2026);
+
+    const november = row(rows, "2026-11");
+
+    expect(november.average).toBe("$130");
+  });
+
+  it('Given a month with `averageCents` null, when its row shows, then Avg. ticket reads "—"', () => {
+    const months = [month("2026-12", { revenueCents: 0, jobsDone: 0, averageCents: null })];
+
+    const rows = archiveRows(months, 2026);
+
+    expect(row(rows, "2026-12").average).toBe("—");
   });
 });
 

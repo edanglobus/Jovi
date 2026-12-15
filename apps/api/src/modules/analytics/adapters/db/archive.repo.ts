@@ -1,5 +1,5 @@
 // Postgres side of HistoryMonthsRepo and SettlementExportRepo: analytics.history_months and
-// analytics.settlement_export (migration 20261215090000).
+// analytics.settlement_export (migrations 20261215090000, 20261215163000).
 import {
   type HistoryMonth,
   ledgerEntryKinds,
@@ -16,6 +16,7 @@ const monthRow = z
     month: z.string(),
     revenue_cents: z.int(),
     jobs_done: z.int(),
+    average_cents: z.int().nullable(),
     business_profit_cents: z.int().nullable(),
     earnings_cents: z.int().nullable(),
     settlement: z.enum(monthSettlementStates),
@@ -25,6 +26,7 @@ const monthRow = z
       month: m.month,
       revenueCents: m.revenue_cents,
       jobsDone: m.jobs_done,
+      averageCents: m.average_cents,
       businessProfitCents: m.business_profit_cents,
       earningsCents: m.earnings_cents,
       settlement: m.settlement,
