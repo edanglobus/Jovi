@@ -36,6 +36,10 @@ create index if not exists settlements_closed_by on ledger.settlements (closed_b
 create index if not exists settlement_entries_business_entry on ledger.settlement_entries (business_id, entry_id);
 create index if not exists settlement_entries_business_settlement
   on ledger.settlement_entries (business_id, settlement_id);
+-- B69's table: its (business_id, job_id) index is partial on open asks, and its answered entry
+-- index on `answered_entry_id is not null`; the rule counts only `deleted_at is null`, so plain ones.
+create index if not exists fix_requests_business_job on ledger.fix_requests (business_id, job_id);
+create index if not exists fix_requests_answered_entry_all on ledger.fix_requests (answered_entry_id);
 
 -- messaging
 create index if not exists notifications_business_job on messaging.notifications (business_id, job_id);

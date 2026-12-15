@@ -69,7 +69,7 @@ A new hot query joins this list in its own spec. All seeded rows roll back with 
 Measured on `pre-develop` at bbf235d (all migrations applied): check 3 passes (22 policies, all
 wrapped). Check 1 fails on 4 tables, check 2 on 28 foreign keys. Fix migration
 `20261215111000_fk_indexes.sql`, indexes only (`create index if not exists`, not `concurrently`,
-per `standards/database/migrations.md`), 26 indexes:
+per `standards/database/migrations.md`), 26 indexes (28 after B69 merged during the build):
 
 | Table                       | New indexes                                                                                            |
 | --------------------------- | ------------------------------------------------------------------------------------------------------ |
@@ -83,6 +83,7 @@ per `standards/database/migrations.md`), 26 indexes:
 | `ledger.entries`            | `(business_id, job_id)`, `(tech_id)`, `(created_by)`                                                   |
 | `ledger.settlements`        | `(tech_id)`, `(closed_by)`                                                                             |
 | `ledger.settlement_entries` | `(business_id, entry_id)`, `(business_id, settlement_id)`                                              |
+| `ledger.fix_requests`       | `(business_id, job_id)`, `(answered_entry_id)` (B69 merged during the build)                           |
 | `messaging.notifications`   | `(business_id, job_id)`                                                                                |
 | `messaging.settings`        | `(user_id)`                                                                                            |
 | `messaging.quiet_hours`     | `(user_id)`                                                                                            |
