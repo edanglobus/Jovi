@@ -30,13 +30,9 @@ async function notMemberIsNotFound<T>(run: () => Promise<T>): Promise<T> {
 export function mountArchiveRoutes(app: Hono<AppEnv>, deps: ArchiveRouteDeps) {
   mountRoute(app, listHistoryMonthsRoute, async ({ caller, query }) => {
     // Any member reads their own months; the database widens to the business by analytics.view_all.
-    // The database checks the caller live first (a non-member is refused there, 404), then the
-    // token's businesses are checked too before anything is answered.
-    const months = await notMemberIsNotFound(() =>
-      deps.listHistoryMonths(caller.userId, query.businessId),
-    );
+    // The token is checked first; the database checks again live (removed since the token: 404).
     assertMember(caller, query.businessId);
-    return months;
+    return notMemberIsNotFound(() => deps.listHistoryMonths(caller.userId, query.businessId));
   });
 
   mountRoute(app, exportSettlementRoute, async ({ caller, params, query }) => {

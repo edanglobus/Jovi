@@ -53,6 +53,7 @@ permissions".
 - [ ] Given a tech, when they export another tech's settlement, then 404 `not_found`
 - [ ] Given a tech's own settled job closed 24 hours ago or more, when they export the settlement, then its Customer cell is empty
 - [ ] Given a user of business A, when they list months or export with `businessId` of business B, then 404 `not_found`
+- [ ] Given a dispatcher without `balance.view_own`, when they export a settlement, then 403 `permission_denied`
 - [ ] Given a user of business A, when they export a settlement of business B with `businessId` of A, then 404 `not_found`
 - [ ] Given an owner turned off in the business after the token was issued, when they list months, then 404 `not_found`
 

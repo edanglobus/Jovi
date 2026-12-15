@@ -24,10 +24,10 @@ Designs (approved 2026-12-13):
 Contract in `packages/shared/src/contract/analytics.ts` (exported from `@jovi/shared`), not yet
 in `analyticsRoutes`: `test-writer` adds them with the red tests and runs `pnpm contract`.
 
-| Method | Path                                     | Access             | Errors                                   |
-| ------ | ---------------------------------------- | ------------------ | ---------------------------------------- |
-| GET    | `/v1/history/months`                     | `signed_in`        | 400 `validation_failed`, 404 `not_found` |
-| GET    | `/v1/exports/settlements/{settlementId}` | `balance.view_own` | 400 `validation_failed`, 404 `not_found` |
+| Method | Path                                     | Access             | Errors                                                            |
+| ------ | ---------------------------------------- | ------------------ | ----------------------------------------------------------------- |
+| GET    | `/v1/history/months`                     | `signed_in`        | 400 `validation_failed`, 404 `not_found`                          |
+| GET    | `/v1/exports/settlements/{settlementId}` | `balance.view_own` | 400 `validation_failed`, 403 `permission_denied`, 404 `not_found` |
 
 ### `listHistoryMonths` (query `businessId`)
 
@@ -68,7 +68,7 @@ in `analyticsRoutes`: `test-writer` adds them with the red tests and runs `pnpm 
   caller, reading `ledger.settlements`, `settlement_entries`, `ledger_entries` and the job fields
   through a jobs door function granted to no one (pattern `jobs.closed_in`). No edit of files in
   `apps/api/src/modules/jobs` or `ledger` (jobs: open PR #240)
-- **Audit**: one `export.run` entry for the business, no personal value (as B27)
+- **Audit**: one `export.run` entry for the business, row = the settlement id, no personal value (as B27)
 - Read-only: the route writes no ledger row; a settled settlement cannot change (v0-acceptance
   "An old settlement opens read-only")
 

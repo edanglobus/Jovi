@@ -9558,6 +9558,8 @@ paths:
             no_business: The caller belongs to no business
 
             permission_denied: The caller lacks balance.view_own
+
+            permission_denied: The caller may not see balances (dispatcher: no balance.view_own)
           content:
             application/json:
               schema:

@@ -1,11 +1,10 @@
 // Excel export of one closed settlement (F12, B71): its jobs, its moves and its total. The
 // database decides who may read it and which customer names show; this only lays it out.
 // Spec: agent-os/specs/2026-12-15-0800-monthly-archive
-import { randomUUID } from "node:crypto";
 import { type SettlementExport, XLSX_MIME_TYPE } from "@jovi/shared";
 import type { AuditLog } from "../../../platform/audit";
-import { dollars, localTime, MONEY_FORMAT } from "./export-jobs";
 import type { SettlementExportRepo, SettlementForExport, SheetCell, SheetPort } from "./ports";
+import { dollars, localTime, MONEY_FORMAT } from "./sheet-cells";
 
 const kindWords: Record<SettlementForExport["moves"][number]["kind"], string> = {
   job: "Job",
@@ -79,7 +78,8 @@ export const exportSettlement =
       actorUserId: userId,
       action: "export.run",
       tableName: "ledger.settlements",
-      rowId: randomUUID(),
+      // The settlement exported, so the log says which one.
+      rowId: settlementId,
       before: null,
       after: { jobs: read.jobs.length },
       device: null,

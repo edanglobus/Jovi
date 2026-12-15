@@ -234,6 +234,11 @@ export const exportSettlement = defineRoute({
   errors: [
     { status: 400, code: "validation_failed", when: "settlementId or businessId is wrong" },
     {
+      status: 403,
+      code: "permission_denied",
+      when: "The caller may not see balances (dispatcher: no balance.view_own)",
+    },
+    {
       status: 404,
       code: "not_found",
       when: "No such settlement in the business, or another tech's without seeing every balance",

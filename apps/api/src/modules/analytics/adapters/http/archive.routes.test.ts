@@ -28,6 +28,7 @@ import { createFakeErrorReporter } from "../../../../platform/monitoring";
 
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
 const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
+const DINA = "0193b6a0-7c00-7000-8000-0000000000a3";
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
 const SETTLEMENT = "0193b6a0-7c00-7000-8000-0000000000d1";
@@ -51,6 +52,8 @@ const callers: Record<string, Caller> = {
     },
   },
   ann: { userId: ANN, businesses: { [BUSINESS]: ["job.accept", "job.close", "balance.view_own"] } },
+  // Matrix "Export to Excel: dispatcher no": no balance.view_own.
+  dina: { userId: DINA, businesses: { [BUSINESS]: ["job.create", "job.assign", "job.view_all"] } },
 };
 
 const month = (m: string, parts: Record<string, unknown> = {}) => ({
@@ -337,7 +340,8 @@ describe("GET /v1/history/months permissions", () => {
 
     expect(response.status).toBe(404);
     expect((await errorOf(response)).code).toBe("not_found");
-    expect(db.calls.some((c) => c.text.includes("analytics.history_months"))).toBe(true);
+    // The token already says "not a member": the database is not asked.
+    expect(db.calls).toHaveLength(0);
   });
 
   it("given an owner turned off in the business after the token was issued, when they list months, then 404 not_found", async () => {
@@ -438,6 +442,15 @@ describe("GET /v1/exports/settlements/{settlementId}", () => {
     expect(JSON.stringify(entries)).not.toMatch(/Carla|Bea|Ann/);
   });
 
+  it("given an export, when it is done, then the export.run audit entry names the settlement as its row", async () => {
+    const { exportSettlement, audit } = setup();
+
+    await exportSettlement();
+
+    const entries = audit.entries().filter((e) => e.action === "export.run");
+    expect(entries[0]).toMatchObject({ tableName: "ledger.settlements", rowId: SETTLEMENT });
+  });
+
   it("given a settlement exported twice, when compared, then no ledger, settlement or job row changed (read-only)", async () => {
     const { exportSettlement, db } = setup();
 
@@ -531,6 +544,18 @@ describe("GET /v1/exports/settlements/{settlementId} permissions", () => {
 
     expect(response.status).toBe(404);
     expect((await errorOf(response)).code).toBe("not_found");
+  });
+
+  it("given a dispatcher without balance.view_own, when they export a settlement, then 403 permission_denied", async () => {
+    const { exportSettlement, spreadsheet, audit, db } = setup();
+
+    const response = await exportSettlement(SETTLEMENT, { token: "dina" });
+
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("permission_denied");
+    expect(db.calls).toHaveLength(0);
+    expect(spreadsheet.built).toHaveLength(0);
+    expect(audit.entries()).toHaveLength(0);
   });
 
   it("given a user of business A, when they export a settlement of business B with businessId of A, then 404 not_found", async () => {
