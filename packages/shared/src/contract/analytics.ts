@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { MAX_MONTHLY_GOAL_CENTS } from "../constants/limits";
 import { checkJobFilters, jobFiltersSchema } from "./jobs";
+import { settlementSchema } from "./ledger";
 import { defineRoute } from "./route";
 
 /** business: every job (caller holds analytics.view_all). own: only the caller's jobs. */
@@ -155,4 +156,102 @@ export const setMonthlyGoal = defineRoute({
   ],
 });
 
-export const analyticsRoutes = [getMonthInsights, setMonthlyGoal, exportJobs] as const;
+// Monthly archive and Excel export per settlement (F12, B71).
+// Spec: agent-os/specs/2026-12-15-0800-monthly-archive
+
+/** Most months the archive answers, newest first (10 years). */
+export const HISTORY_MAX_MONTHS = 120;
+
+/**
+ * open: the month is not over, or a ledger move written in it (in the caller's scope) is not
+ * settled yet. closed: the month is over and every such move is in a settlement.
+ */
+export const monthSettlementStates = ["open", "closed"] as const;
+
+export const historyMonthSchema = z.object({
+  month: monthSchema,
+  /** Sum of amounts of jobs done in the month (as getMonthInsights). */
+  revenueCents: z.int(),
+  jobsDone: z.int(),
+  /** Only in scope business, else null. */
+  businessProfitCents: z.int().nullable(),
+  /** Only in scope own, else null. */
+  earningsCents: z.int().nullable(),
+  settlement: z.enum(monthSettlementStates),
+});
+export type HistoryMonth = z.infer<typeof historyMonthSchema>;
+
+export const listHistoryMonths = defineRoute({
+  id: "listHistoryMonths",
+  method: "get",
+  path: "/v1/history/months",
+  tag: "analytics",
+  summary:
+    "Every month since the business started, newest first, with its numbers and settlement open or closed: every job if you see all analytics, else only your own",
+  access: "signed_in",
+  query: z.object({ businessId: z.uuid() }),
+  response: {
+    status: 200,
+    schema: z.object({
+      /** IANA zone of the business; months follow it. */
+      timeZone: z.string(),
+      scope: z.enum(monthScopes),
+      /** One line per year that has a month below, newest first: sums of its months. */
+      years: z.array(z.object({ year: z.int(), revenueCents: z.int(), jobsDone: z.int().min(0) })),
+      /** From the current month back to the business's first month, at most HISTORY_MAX_MONTHS. */
+      months: z.array(historyMonthSchema),
+    }),
+  },
+  errors: [
+    { status: 400, code: "validation_failed", when: "businessId is wrong" },
+    { status: 404, code: "not_found", when: "The caller is not in the business" },
+  ],
+});
+
+export type HistoryMonths = z.infer<typeof listHistoryMonths.response.schema>;
+
+export const exportSettlement = defineRoute({
+  id: "exportSettlement",
+  method: "get",
+  path: "/v1/exports/settlements/{settlementId}",
+  tag: "analytics",
+  summary:
+    "An Excel file of one closed settlement: its jobs, its ledger moves and its total. Your own, or any tech's if you see every balance. Read-only",
+  access: "balance.view_own",
+  params: z.object({ settlementId: z.uuid() }),
+  query: z.object({ businessId: z.uuid() }),
+  response: {
+    status: 200,
+    schema: z.object({
+      /** The .xlsx file, base64. Sheets: Jobs, Moves, Summary. */
+      fileBase64: z.base64(),
+      mimeType: z.literal(XLSX_MIME_TYPE),
+      settlement: settlementSchema,
+      /** Jobs in the Jobs sheet: distinct jobs of the settled moves. */
+      jobs: z.int().min(0),
+    }),
+  },
+  errors: [
+    { status: 400, code: "validation_failed", when: "settlementId or businessId is wrong" },
+    {
+      status: 403,
+      code: "permission_denied",
+      when: "The caller may not see balances (dispatcher: no balance.view_own)",
+    },
+    {
+      status: 404,
+      code: "not_found",
+      when: "No such settlement in the business, or another tech's without seeing every balance",
+    },
+  ],
+});
+
+export type SettlementExport = z.infer<typeof exportSettlement.response.schema>;
+
+export const analyticsRoutes = [
+  getMonthInsights,
+  setMonthlyGoal,
+  exportJobs,
+  listHistoryMonths,
+  exportSettlement,
+] as const;

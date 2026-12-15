@@ -523,6 +523,32 @@ export const en = {
     one: "Jovi · {month} · 1 job.xlsx",
     other: "Jovi · {month} · {count} jobs.xlsx",
   },
+  // The months archive (B71)
+  "archive.eyebrow": "Money",
+  "archive.title": "History",
+  "archive.subtitle":
+    "Every month since you started. Tap a month to see its numbers and closed jobs.",
+  "archive.back": "History & Export",
+  "archive.year": {
+    one: "{revenue} revenue · 1 job so far",
+    other: "{revenue} revenue · {count} jobs so far",
+  },
+  "archive.ownerLine": {
+    one: "{revenue} · profit {profit} · 1 job",
+    other: "{revenue} · profit {profit} · {count} jobs",
+  },
+  "archive.techLine": {
+    one: "{revenue} · earned {earned} · 1 job",
+    other: "{revenue} · earned {earned} · {count} jobs",
+  },
+  "archive.open": "Open",
+  "archive.closed": "Closed",
+  "archive.loading": "Loading monthly history…",
+  "archive.empty": "No history for this month",
+  "archive.emptyBody": "Nothing has been closed in this month yet.",
+  "archive.failed": "Monthly history couldn't load",
+  "archive.settlementOpen": "Settlement open. Export sends exactly what you see.",
+  "archive.settlementClosed": "Settlement closed. Export sends exactly what you see.",
   // The tech's My schedule (B138)
   "mySchedule.open": "My schedule",
   "mySchedule.back": "Today",

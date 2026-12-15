@@ -364,8 +364,9 @@ select is(
       and has_schema_privilege('jovi_api', n.oid, 'USAGE')
       and has_function_privilege('jovi_api', p.oid, 'EXECUTE')
       and p.prosecdef),
-  array['analytics.business_time_zone(uuid)',
+  array['analytics.business_time_zone(uuid)', 'analytics.history_months(uuid)',
         'analytics.month_numbers(uuid,text)', 'analytics.set_monthly_goal(uuid,bigint)',
+        'analytics.settlement_export(uuid,uuid)',
         'audit.record_export(uuid,integer)',
         'customers.by_id(uuid,uuid)', 'customers.erase(uuid,uuid)',
         'customers.find_by_phone(uuid,text)',

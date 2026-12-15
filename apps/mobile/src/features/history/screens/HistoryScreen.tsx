@@ -1,0 +1,156 @@
+// History & Export / History (design owner-companion-history-and-export and its states): one card
+// per year, then its months newest first with the settlement pill; a month opens Month detail.
+import { Button, colors, IconButton, radius, space, textStyles } from "@jovi/ui";
+import { useRouter } from "expo-router";
+import { Fragment } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { type TextKey, t } from "../../../i18n";
+import { useSignedIn } from "../../auth";
+import { type ArchiveState, monthRoute } from "../archive";
+import { SettlementPill } from "../components/SettlementPill";
+import { historyBusiness } from "../history";
+import { useHistoryMonths } from "../hooks/use-history-months";
+
+export function HistoryScreen() {
+  const signedIn = useSignedIn();
+  const businessId = signedIn ? historyBusiness(signedIn.businesses) : null;
+  if (!businessId) return null;
+  return <History businessId={businessId} />;
+}
+
+interface StateLook {
+  title: TextKey;
+  body?: TextKey;
+  action?: TextKey;
+  tone: "plain" | "danger" | "warning";
+}
+
+const looks: Record<Exclude<ArchiveState, "ready">, StateLook> = {
+  loading: { title: "archive.loading", tone: "plain" },
+  empty: { title: "archive.empty", body: "archive.emptyBody", tone: "plain" },
+  failed: {
+    title: "archive.failed",
+    body: "history.failedBody",
+    action: "history.retry",
+    tone: "danger",
+  },
+  offline: {
+    title: "history.offline",
+    body: "history.offlineBody",
+    action: "history.checkConnection",
+    tone: "warning",
+  },
+  gone: { title: "history.gone", tone: "plain" },
+};
+
+function History({ businessId }: { businessId: string }) {
+  const router = useRouter();
+  const archive = useHistoryMonths(businessId);
+  const back = () => router.back();
+
+  if (archive.state !== "ready") {
+    const look = looks[archive.state];
+    const tone =
+      look.tone === "danger"
+        ? styles.danger
+        : look.tone === "warning"
+          ? styles.warning
+          : styles.surface;
+    return (
+      <SafeAreaView style={styles.screen}>
+        <View style={styles.backRow}>
+          <IconButton icon="chevron-back" accessibilityLabel={t("archive.back")} onPress={back} />
+          <Text style={styles.muted}>{t("archive.back")}</Text>
+        </View>
+        <View style={styles.stateBody}>
+          <Text accessibilityRole="header" style={styles.title}>
+            {t("archive.title")}
+          </Text>
+          <View style={[styles.card, tone]}>
+            <Text style={look.body ? styles.headline : styles.muted}>{t(look.title)}</Text>
+            {look.body ? <Text style={styles.muted}>{t(look.body)}</Text> : null}
+          </View>
+        </View>
+        {look.action ? (
+          <View style={styles.bottom}>
+            <Button variant="accent" label={t(look.action)} onPress={archive.retry} />
+          </View>
+        ) : null}
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.screen}>
+      <View style={styles.backRow}>
+        <IconButton icon="chevron-back" accessibilityLabel={t("archive.back")} onPress={back} />
+      </View>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.muted}>{t("archive.eyebrow")}</Text>
+        <Text accessibilityRole="header" style={styles.title}>
+          {t("archive.title")}
+        </Text>
+        <Text style={styles.muted}>{t("archive.subtitle")}</Text>
+        {archive.sections.map((section) => (
+          <View key={section.year} style={[styles.card, styles.surface]}>
+            <View accessible accessibilityLabel={section.title}>
+              <Text style={styles.year}>{section.year}</Text>
+              <Text style={styles.muted}>{section.line}</Text>
+            </View>
+            {section.months.map((row, index) => (
+              <Fragment key={row.month}>
+                {index > 0 ? <View style={styles.separator} /> : null}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${row.title}, ${row.line}, ${row.pillLabel}`}
+                  onPress={() => router.push(monthRoute(row.month))}
+                  style={styles.row}
+                >
+                  <View style={styles.rowText}>
+                    <Text style={styles.rowTitle}>{row.title}</Text>
+                    <Text style={styles.muted}>{row.line}</Text>
+                  </View>
+                  <SettlementPill settlement={row.pill} label={row.pillLabel} />
+                  <Text style={styles.chevron}>›</Text>
+                </Pressable>
+              </Fragment>
+            ))}
+          </View>
+        ))}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  backRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+    paddingHorizontal: space.lg,
+  },
+  content: { gap: space.md, padding: space.lg },
+  stateBody: { flex: 1, gap: space.xl, padding: space.lg },
+  bottom: { padding: space.lg },
+  title: { ...textStyles.largeTitle, color: colors.ink },
+  year: { ...textStyles.title2, color: colors.ink },
+  card: {
+    gap: space.md,
+    padding: space.lg,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.separator,
+  },
+  surface: { backgroundColor: colors.surface },
+  danger: { backgroundColor: colors.dangerSoft },
+  warning: { backgroundColor: colors.warningSoft },
+  separator: { height: 1, backgroundColor: colors.separator },
+  row: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.sm },
+  rowText: { flex: 1, gap: space.xs },
+  rowTitle: { ...textStyles.headline, color: colors.ink },
+  chevron: { ...textStyles.body, color: colors.inkFaint },
+  headline: { ...textStyles.headline, color: colors.ink },
+  muted: { ...textStyles.callout, color: colors.inkMuted },
+});

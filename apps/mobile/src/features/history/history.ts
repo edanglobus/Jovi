@@ -92,7 +92,7 @@ const money = new Intl.NumberFormat(LOCALE, {
   currency: "USD",
   maximumFractionDigits: 0,
 });
-const wholeDollars = (cents: number) => money.format(cents / 100);
+export const wholeDollars = (cents: number) => money.format(cents / 100);
 
 export interface HistoryRow {
   id: string;
