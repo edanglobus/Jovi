@@ -22,7 +22,8 @@
 - The API writes as role `jovi_api` (ADR 0014): it sets `request.jwt.claims` to the caller in each
   transaction and runs `security definer` functions granted only to `jovi_api` (B07:
   `identity.create_business`, `jobs.load_trade_pack`; B08: `identity.create_invite`,
-  `identity.join_invite`; B29: `identity.disable_member`; B113: `identity.business_details`, `identity.update_business`). A table only the API reads (`identity.invites`) gets RLS and no grant
+  `identity.join_invite`; B29: `identity.disable_member`; B113: `identity.business_details`, `identity.update_business`; B82: `jobs.check_job_create`, a live
+  right check before a paid vendor call; B27: `analytics.business_time_zone`, `audit.record_export` (never raw `audit.record`)). A table only the API reads (`identity.invites`) gets RLS and no grant
   to `authenticated`. Tests act as it with
   `set_config('request.jwt.claims', ...)` + `set local role jovi_api`, and grant it usage on
   `extensions` so pgTAP still resolves
@@ -39,6 +40,11 @@
 - `identity.disable_member` (B29) deletes the person's `auth.sessions` and `auth.refresh_tokens`
   (stubbed like Supabase's). Same check on the first hosted project: the function owner may
   delete there
+- Web "Stay logged in" (B118): `identity.remember_web_session` sets `auth.sessions.not_after` to
+  log in + `interval '720 hours'` (only earlier, never later; hours, as days follow DST) and
+  `identity.web_session_ends_at(session_id, user_id)` reads that user's; both
+  `plpgsql`, granted only to `jovi_api`. `not_after` is the API's only write into `auth` (log out
+  goes through GoTrue). Undocumented GoTrue column: check it on the first hosted project (B107)
 - Removing a person (`identity.users.deleted_at` set, B46) ends their sessions the same way. The
   access token they already hold stays valid until it expires (at most an hour); live RLS
   (`my_business_ids`, `can`) already blocks it. `identity.users` has no `business_id`, so its

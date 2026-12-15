@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appConfigKeys, parseAppConfig, passwordLogin } from "./app-config";
+import { appConfigKeys, parseAppConfig, passwordLogin, webStayLoggedIn } from "./app-config";
 
 describe("parseAppConfig", () => {
   it("Given no EXPO_PUBLIC_ values, when the app config loads, then APP_ENV is local and the API url is not set", () => {
@@ -92,5 +92,26 @@ describe("parseAppConfig", () => {
       parseAppConfig({ EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: jwt("anon") })
         .EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     ).toBeDefined();
+  });
+
+  // B118: spec agent-os/specs/2026-12-15-0135-web-stay-logged-in
+  it("Given the shared app config, when EXPO_PUBLIC_WEB_STAY_LOGGED_IN is missing it reads as off, on/off parse, anything else is refused naming the key", () => {
+    const missing = parseAppConfig({});
+    const empty = parseAppConfig({ EXPO_PUBLIC_WEB_STAY_LOGGED_IN: "" });
+    const on = parseAppConfig({ EXPO_PUBLIC_WEB_STAY_LOGGED_IN: "on" });
+    const off = parseAppConfig({ EXPO_PUBLIC_WEB_STAY_LOGGED_IN: "off" });
+
+    expect(appConfigKeys).toContain("EXPO_PUBLIC_WEB_STAY_LOGGED_IN");
+    expect(webStayLoggedIn(missing)).toBe(false);
+    expect(webStayLoggedIn(empty)).toBe(false);
+    expect(webStayLoggedIn(on)).toBe(true);
+    expect(webStayLoggedIn(off)).toBe(false);
+    expect(on.EXPO_PUBLIC_WEB_STAY_LOGGED_IN).toBe("on");
+    expect(() => parseAppConfig({ EXPO_PUBLIC_WEB_STAY_LOGGED_IN: "yes" })).toThrow(
+      /EXPO_PUBLIC_WEB_STAY_LOGGED_IN/,
+    );
+    expect(() => parseAppConfig({ EXPO_PUBLIC_WEB_STAY_LOGGED_IN: "true" })).toThrow(
+      /EXPO_PUBLIC_WEB_STAY_LOGGED_IN/,
+    );
   });
 });

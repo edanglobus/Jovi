@@ -100,7 +100,8 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
 
    Then list it under `api.secret_env` in that env's tfvars, so Cloud Run mounts it.
    `limits-hmac-secret` (32+ random characters, e.g. `openssl rand -hex 32`) is required: the API
-   does not start without it. `supabase-secret-key` is the project's `sb_secret_...` key; without
+   does not start without it, and in staging and prod so is `google-maps-api-key` (B82).
+   `supabase-secret-key` is the project's `sb_secret_...` key; without
    it SMS code login answers 503.
    Rotating either: add a new version, then redeploy. Rotating `limits-hmac-secret` resets the
    live SMS limits (at most one day of counters) and voids codes sent in the last 10 minutes, so
@@ -189,3 +190,10 @@ After a provider upgrade run, in both folders,
 - Migrations CI for staging and prod (dev is done: `db-migrate.yml`)
 - Backups in a separate GCP project, so losing a project can't take its backups with it
 - Helm chart: only when we move to GKE (stage 3). Cloud Run does not use Helm
+- Web hosting (B107), for "Stay logged in" (B118): forward `/auth/web-session/*` to the API on the
+  web's own origin, then set `EXPO_PUBLIC_WEB_STAY_LOGGED_IN=on` and `TRUSTED_PROXY_COUNT=2`; first
+  check `auth.sessions.not_after` on the hosted project. GoTrue's per-IP refresh limit is now
+  shared by all web users (refresh comes from the API): watch it. Until then the committed
+  `apps/web/public/config.json` ships the flag `off`. With `TRUSTED_PROXY_COUNT` left at its
+  default behind the web host, the API's own per-IP limit (30 per 10 min) sees one address for
+  every web user: set it to the real hop count before turning the flag on

@@ -11,12 +11,14 @@ import {
 import { type InviteRouteDeps, mountInviteRoutes } from "./invites.routes";
 import { type MemberRouteDeps, mountMemberRoutes } from "./members.routes";
 import { mountSmsCodeRoutes, type SmsCodeRouteDeps } from "./sms-codes.routes";
+import { mountWebSessionRoutes, type WebSessionRouteDeps } from "./web-sessions.routes";
 
 export interface IdentityRouteDeps
   extends BusinessDetailsRouteDeps,
     InviteRouteDeps,
     MemberRouteDeps,
-    SmsCodeRouteDeps {
+    SmsCodeRouteDeps,
+    WebSessionRouteDeps {
   createBusiness: ReturnType<typeof createBusiness>;
 }
 
@@ -44,4 +46,5 @@ export function mountIdentityRoutes(app: Hono<AppEnv>, deps: IdentityRouteDeps) 
   mountMemberRoutes(app, deps);
   // Public, outside /v1 (app.ts limits their body on /auth/*).
   mountSmsCodeRoutes(app, deps);
+  mountWebSessionRoutes(app, deps);
 }

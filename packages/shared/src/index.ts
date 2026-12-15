@@ -20,6 +20,7 @@ export {
   toUsPhone,
   typeCode,
   unconfiguredAuthClient,
+  type VerifyOptions,
   type WelcomeWay,
   welcomeWays,
 } from "./auth";
@@ -49,6 +50,7 @@ export {
   parseAppConfig,
   parseEnv,
   passwordLogin,
+  webStayLoggedIn,
 } from "./config/app-config";
 export {
   DEFAULT_TECH_PERCENT,
@@ -73,7 +75,10 @@ export {
 } from "./constants/locales";
 export {
   analyticsRoutes,
+  EXPORT_MAX_JOBS,
+  exportJobs,
   getMonthInsights,
+  type JobsExport,
   type MonthInsights,
   type MonthNumbers,
   type MyMonth,
@@ -82,6 +87,7 @@ export {
   monthScopes,
   myMonthSchema,
   setMonthlyGoal,
+  XLSX_MIME_TYPE,
 } from "./contract/analytics";
 export {
   type ApiClient,
@@ -94,15 +100,21 @@ export {
 } from "./contract/client";
 export {
   type Customer,
+  type CustomerListItem,
   type CustomerLookup,
+  type CustomerSearch,
+  type CustomerSearchPage,
+  customerListItemSchema,
   customerLookupSchema,
   customerSchema,
   type ErasedCustomer,
   eraseCustomer,
   erasedCustomerSchema,
+  getCustomer,
   type JobContact,
   jobContactSchema,
   lookupCustomer,
+  searchCustomers,
 } from "./contract/customers";
 export {
   type Availability,
@@ -132,6 +144,7 @@ export {
   createBusiness,
   createInvite,
   disableMember,
+  endWebSession,
   getBusinessDetails,
   type Invite,
   inviteSchema,
@@ -141,13 +154,20 @@ export {
   loginSessionSchema,
   type Member,
   memberSchema,
+  refreshWebSession,
   sendSmsCode,
   smsCodeSchema,
+  startWebSession,
   updateBusinessDetails,
   verifySmsCode,
+  WEB_SESSION_HEADER,
+  type WebAccess,
+  webAccessSchema,
 } from "./contract/identity";
 export {
+  type AddressSuggestion,
   activeJobStatuses,
+  addressSuggestionSchema,
   type Board,
   type BoardJob,
   boardJobSchema,
@@ -157,6 +177,7 @@ export {
   type CustomFields,
   calendarJobSchema,
   cancelJob,
+  checkJobFilters,
   closeJob,
   closeResults,
   closeSchema,
@@ -175,12 +196,14 @@ export {
   getMySchedule,
   type Job,
   type JobClose,
+  type JobFilters,
   type JobListItem,
   type JobSearch,
   type JobSearchPage,
   type JobStatus,
   type JobType,
   type JobWork,
+  jobFiltersSchema,
   jobListItemSchema,
   jobSchema,
   jobStatuses,
@@ -200,11 +223,15 @@ export {
   type PaymentMethod,
   partLineSchema,
   paymentMethods,
+  type ResolvedAddress,
+  resolveAddress,
+  resolvedAddressSchema,
   type ScheduleJob,
   type StatusPoint,
   scheduleJobSchema,
   searchJobs,
   statusPointSchema,
+  suggestAddresses,
   techClashSchema,
 } from "./contract/jobs";
 export {

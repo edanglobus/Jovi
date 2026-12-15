@@ -641,45 +641,50 @@ export type JobListItem = z.infer<typeof jobListItemSchema>;
 
 const filterCents = z.int().min(0).max(MAX_CLOSE_CENTS);
 
-const jobSearchSchema = pageQuerySchema
-  .extend({
-    businessId: z.uuid().optional().describe("Leave out for every business you are in (ADR 0010)"),
-    q: z
-      .string()
-      .trim()
-      .min(2)
-      .max(100)
-      .optional()
-      .describe("Part of the customer name, phone digits, address or notes"),
-    statuses: z.array(z.enum(jobStatuses)).min(1).max(jobStatuses.length).optional(),
-    techIds: z.array(z.uuid()).min(1).max(MAX_SEARCH_IDS).optional(),
-    jobTypeIds: z.array(z.uuid()).min(1).max(MAX_SEARCH_IDS).optional(),
-    customerId: z.uuid().optional(),
-    paymentMethods: z
-      .array(z.enum(paymentMethods))
-      .min(1)
-      .max(paymentMethods.length)
-      .optional()
-      .describe("Done jobs paid this way"),
-    minAmountCents: filterCents.optional().describe("Done jobs of at least this amount"),
-    maxAmountCents: filterCents.optional().describe("Done jobs of at most this amount"),
-    from: z.iso.datetime().optional().describe("UTC; jobs that start at or after it"),
-    to: z.iso.datetime().optional().describe("UTC; jobs that start before it"),
-  })
-  .refine(
-    (f) =>
-      f.minAmountCents === undefined ||
-      f.maxAmountCents === undefined ||
-      f.minAmountCents <= f.maxAmountCents,
-    { path: ["maxAmountCents"], message: "Must not be below minAmountCents" },
-  )
-  .refine(
-    (f) => f.from === undefined || f.to === undefined || Date.parse(f.from) < Date.parse(f.to),
-    {
-      path: ["to"],
-      message: "Must be after from",
-    },
-  );
+/** The filters of the job list (F10). Search and the Excel export (B27) take the same ones. */
+export const jobFiltersSchema = z.object({
+  businessId: z.uuid().optional().describe("Leave out for every business you are in (ADR 0010)"),
+  q: z
+    .string()
+    .trim()
+    .min(2)
+    .max(100)
+    .optional()
+    .describe("Part of the customer name, phone digits, address or notes"),
+  statuses: z.array(z.enum(jobStatuses)).min(1).max(jobStatuses.length).optional(),
+  techIds: z.array(z.uuid()).min(1).max(MAX_SEARCH_IDS).optional(),
+  jobTypeIds: z.array(z.uuid()).min(1).max(MAX_SEARCH_IDS).optional(),
+  customerId: z.uuid().optional(),
+  paymentMethods: z
+    .array(z.enum(paymentMethods))
+    .min(1)
+    .max(paymentMethods.length)
+    .optional()
+    .describe("Done jobs paid this way"),
+  minAmountCents: filterCents.optional().describe("Done jobs of at least this amount"),
+  maxAmountCents: filterCents.optional().describe("Done jobs of at most this amount"),
+  from: z.iso.datetime().optional().describe("UTC; jobs that start at or after it"),
+  to: z.iso.datetime().optional().describe("UTC; jobs that start before it"),
+});
+
+export type JobFilters = z.infer<typeof jobFiltersSchema>;
+
+/** Checks across filter fields, for any schema built on `jobFiltersSchema`. */
+export const checkJobFilters = <S extends z.ZodType<JobFilters>>(schema: S): S =>
+  schema
+    .refine(
+      (f) =>
+        f.minAmountCents === undefined ||
+        f.maxAmountCents === undefined ||
+        f.minAmountCents <= f.maxAmountCents,
+      { path: ["maxAmountCents"], message: "Must not be below minAmountCents" },
+    )
+    .refine(
+      (f) => f.from === undefined || f.to === undefined || Date.parse(f.from) < Date.parse(f.to),
+      { path: ["to"], message: "Must be after from" },
+    );
+
+const jobSearchSchema = checkJobFilters(pageQuerySchema.extend(jobFiltersSchema.shape));
 
 export type JobSearch = z.infer<typeof jobSearchSchema>;
 
@@ -726,6 +731,88 @@ export const searchJobs = defineRoute({
 
 export type JobSearchPage = z.infer<typeof searchJobs.response.schema>;
 
+// Spec: agent-os/specs/2026-12-15-0156-address-autocomplete (B82, ADR 0019). POST, not GET: the
+// typed address is personal data and must stay out of URLs and access logs.
+const addressSessionToken = z
+  .uuid()
+  .describe("Made on the device for one address search; the same token on suggest and resolve");
+
+/** One address suggestion: the vendor's place id is only a handle for resolveAddress. */
+export const addressSuggestionSchema = z.object({
+  placeId: z.string().describe("Pass to resolveAddress as is"),
+  mainText: z.string().describe("Street line, e.g. 412 7th Ave"),
+  secondaryText: z.string().nullable().describe("City, state and zip; null when none"),
+});
+
+export type AddressSuggestion = z.infer<typeof addressSuggestionSchema>;
+
+export const suggestAddresses = defineRoute({
+  id: "suggestAddresses",
+  method: "post",
+  path: "/v1/addresses/suggest",
+  tag: "jobs",
+  summary: "Address suggestions for a new job while the address is typed, at most 5",
+  access: "job.create",
+  body: z.object({
+    businessId: z.uuid(),
+    text: z.string().trim().min(3).max(200),
+    sessionToken: addressSessionToken,
+  }),
+  response: {
+    status: 200,
+    schema: z.object({ suggestions: z.array(addressSuggestionSchema).max(5) }),
+  },
+  errors: [
+    { status: 404, code: "not_found", when: "The caller is not in the business" },
+    { status: 429, code: "rate_limited", when: "Too many address searches by this caller" },
+    {
+      status: 503,
+      code: "maps_unavailable",
+      when: "The address service is down or refused us. Keep typing; the address can be sent as typed",
+    },
+  ],
+});
+
+/** The full address of a picked suggestion and where it is. */
+export const resolvedAddressSchema = z.object({
+  text: z.string().describe("The full address, e.g. 412 7th Ave, Brooklyn, NY 11215, USA"),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+});
+
+export type ResolvedAddress = z.infer<typeof resolvedAddressSchema>;
+
+export const resolveAddress = defineRoute({
+  id: "resolveAddress",
+  method: "post",
+  path: "/v1/addresses/resolve",
+  tag: "jobs",
+  summary: "The full address and its lat and lng for a picked suggestion. Ends the search session",
+  access: "job.create",
+  body: z.object({
+    businessId: z.uuid(),
+    placeId: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{1,300}$/)
+      .describe("From suggestAddresses"),
+    sessionToken: addressSessionToken,
+  }),
+  response: { status: 200, schema: z.object({ address: resolvedAddressSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or the address service does not know the place",
+    },
+    { status: 429, code: "rate_limited", when: "Too many address searches by this caller" },
+    {
+      status: 503,
+      code: "maps_unavailable",
+      when: "The address service is down or refused us. The suggestion text can be sent as typed",
+    },
+  ],
+});
+
 export const jobRoutes = [
   listJobTypes,
   createJob,
@@ -739,4 +826,6 @@ export const jobRoutes = [
   getFreeTechs,
   getMySchedule,
   searchJobs,
+  suggestAddresses,
+  resolveAddress,
 ] as const;

@@ -20,7 +20,9 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   and on any raw hex color elsewhere in `src/`. Start/end, never left/right (RTL lint)
 - **API calls** through `getApi()` (`src/api.ts`), the shared typed client. It carries the session
 - **Session**: supabase-js with `storage: tabStorage` (the tab's `sessionStorage`), never
-  `localStorage`; a closed tab signs out. Sign-in logic comes from `@jovi/shared` (`packages/shared/src/auth/`);
+  `localStorage`; a closed tab signs out. With "Stay logged in for 30 days" (B118) the refresh
+  token lives only in the API's HttpOnly `__Host-` cookie (`/auth/web-session/*` on the web's own
+  origin) and the access token only in memory; the box shows only with `EXPO_PUBLIC_WEB_STAY_LOGGED_IN=on`. Sign-in logic comes from `@jovi/shared` (`packages/shared/src/auth/`);
   only `features/auth/supabase-auth-client.ts` imports supabase-js
 - **Live data** (B122): `getWebAuth().liveJobs` (`LiveJobs` port, Supabase Realtime on the same
   client, so it carries the session) tells a page a job changed; the page only asks the API

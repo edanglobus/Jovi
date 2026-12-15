@@ -3,11 +3,15 @@ import {
   apiRoutes,
   createBusiness,
   createInvite,
+  endWebSession,
   inviteSchema,
   isTimeZone,
   joinInvite,
+  refreshWebSession,
   sendSmsCode,
+  startWebSession,
   verifySmsCode,
+  WEB_SESSION_HEADER,
 } from "../index";
 
 const body = {
@@ -133,6 +137,59 @@ describe("sms code contracts (B42)", () => {
     expect(Object.keys(session.shape).sort()).toEqual(["accessToken", "expiresAt", "refreshToken"]);
     expect(errorsOf(verifySmsCode)).toEqual(
       expect.arrayContaining(["422 code_invalid", "429 rate_limited", "503 auth_unavailable"]),
+    );
+  });
+});
+
+describe("web session contracts (B118)", () => {
+  const errorsOf = (route: { errors: readonly { status: number; code: string }[] }) =>
+    route.errors.map((e) => `${e.status} ${e.code}`);
+
+  it("given the contract, when the three web session routes are read, then they are served, public, under /auth/web-session, and none answers a refresh token", () => {
+    const served = apiRoutes.map((route) => route.id as string);
+    const routes = [startWebSession, refreshWebSession, endWebSession];
+
+    const shapes = [startWebSession, refreshWebSession].map((route) =>
+      Object.keys(route.response.schema.shape).sort(),
+    );
+
+    expect(served).toEqual(
+      expect.arrayContaining(["startWebSession", "refreshWebSession", "endWebSession"]),
+    );
+    expect(routes.map((route) => `${route.method} ${route.path} ${route.access}`)).toEqual([
+      "post /auth/web-session public",
+      "post /auth/web-session/refresh public",
+      "post /auth/web-session/log-out public",
+    ]);
+    expect(shapes).toEqual([
+      ["accessToken", "expiresAt"],
+      ["accessToken", "expiresAt"],
+    ]);
+    expect(endWebSession.response.status).toBe(204);
+    expect(WEB_SESSION_HEADER).toBe("x-jovi-web");
+  });
+
+  it("given a start body that is empty, too long or the wrong type, when it is parsed, then it fails", () => {
+    expect(startWebSession.body.safeParse({}).success).toBe(false);
+    expect(startWebSession.body.safeParse({ refreshToken: "" }).success).toBe(false);
+    expect(startWebSession.body.safeParse({ refreshToken: "r".repeat(513) }).success).toBe(false);
+    expect(startWebSession.body.safeParse({ refreshToken: 42 }).success).toBe(false);
+    expect(startWebSession.body.safeParse({ refreshToken: "r".repeat(40) }).success).toBe(true);
+  });
+
+  it("given the contract, when the web session errors are read, then start and refresh list 422 session_invalid, 403 web_header_missing, 429, 503 auth_unavailable and 503 database_busy, and log out lists no 422", () => {
+    const expected = [
+      "422 session_invalid",
+      "403 web_header_missing",
+      "429 rate_limited",
+      "503 auth_unavailable",
+      "503 database_busy",
+    ];
+
+    expect(errorsOf(startWebSession)).toEqual(expect.arrayContaining(expected));
+    expect(errorsOf(refreshWebSession)).toEqual(expect.arrayContaining(expected));
+    expect(errorsOf(endWebSession).sort()).toEqual(
+      ["403 web_header_missing", "429 rate_limited", "503 auth_unavailable"].sort(),
     );
   });
 });

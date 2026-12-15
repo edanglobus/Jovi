@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CONFIGURED, loadPage, stubBrowser } from "../../../../test/auth.fake";
+import { CONFIGURED, loadPage, STAY_LOGGED_IN, stubBrowser } from "../../../../test/auth.fake";
 import { en } from "../../../i18n/en";
 
 const featureRoot = fileURLToPath(new URL("..", import.meta.url));
@@ -124,4 +124,35 @@ describe("text and styles", () => {
     expect(rawColors).toEqual([]);
     expect(sources.some((source) => source.includes("var(--color-"))).toBe(true);
   });
+});
+
+// B118: spec agent-os/specs/2026-12-15-0135-web-stay-logged-in
+describe("stay logged in checkbox (B118)", () => {
+  const STAY = "Stay logged in for 30 days";
+  const checkboxes = (page: string) => [...page.matchAll(/<input[^>]*type="checkbox"[^>]*>/g)];
+
+  it('Given EXPO_PUBLIC_WEB_STAY_LOGGED_IN is on, when the log in page opens on the phone step, then a "Stay logged in for 30 days" checkbox shows unchecked', async () => {
+    const { logIn } = await renderPages(STAY_LOGGED_IN);
+
+    const boxes = checkboxes(logIn);
+
+    expect(boxes).toHaveLength(1);
+    expect(boxes[0]?.[0]).not.toMatch(/\schecked/);
+    expect(wordsOn(logIn)).toContain(STAY);
+  });
+
+  it.each([
+    ["off", { ...CONFIGURED, EXPO_PUBLIC_WEB_STAY_LOGGED_IN: "off" }],
+    ["missing", CONFIGURED],
+  ])(
+    "Given the flag is %s, when the log in page opens, then no checkbox shows",
+    async (_case, values) => {
+      const { logIn } = await renderPages(values);
+
+      const boxes = checkboxes(logIn);
+
+      expect(boxes).toEqual([]);
+      expect(wordsOn(logIn)).not.toContain(STAY);
+    },
+  );
 });

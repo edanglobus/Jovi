@@ -18,6 +18,7 @@ import { t } from "../../../i18n";
 import { isOffline, useSignedIn } from "../../auth";
 import { assignFailedNote, overlapDialog, type SlotParams, whoGetsIt } from "../assign";
 import { jobBusinessId } from "../business";
+import { AddressSuggestions } from "../components/AddressSuggestions";
 import { CustomerCard } from "../components/CustomerCard";
 import { CustomFieldInput } from "../components/CustomFieldInput";
 import { JobTypeTiles } from "../components/JobTypeTiles";
@@ -25,6 +26,7 @@ import { OpenJobWarning } from "../components/OpenJobWarning";
 import { OverlapDialog } from "../components/OverlapDialog";
 import { WhenField } from "../components/WhenField";
 import { WhoGetsIt } from "../components/WhoGetsIt";
+import { useAddressSuggestions } from "../hooks/use-address-suggestions";
 import { type NewJobForm, useNewJob } from "../hooks/use-new-job";
 
 const close = () => (router.canGoBack() ? router.back() : router.replace("/today"));
@@ -77,6 +79,11 @@ function NewJobSheet(props: {
 }) {
   const form = useNewJob({ ...props, onCreated: close });
   const { draft, errors } = form;
+  const addresses = useAddressSuggestions({
+    businessId: props.businessId,
+    lastAddress: form.customer?.lastAddress ?? null,
+    onPick: (street) => form.update("street", street),
+  });
   return (
     <SafeAreaView edges={["top", "bottom"]} style={styles.screen}>
       <View style={styles.header}>
@@ -113,10 +120,15 @@ function NewJobSheet(props: {
             <TextField
               label={t("newJob.street")}
               value={draft.street}
-              onChangeText={(value) => form.update("street", value)}
+              onChangeText={(value) => {
+                form.update("street", value);
+                addresses.type(value);
+              }}
               error={errors.address ?? null}
+              helper={t("newJob.address.hint")}
               textContentType="fullStreetAddress"
             />
+            <AddressSuggestions rows={addresses.rows} onPick={(row) => void addresses.pick(row)} />
             <TextField
               label={t("newJob.apt")}
               placeholder={t("newJob.aptHint")}
