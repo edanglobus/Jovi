@@ -1,0 +1,139 @@
+// One tech's balance and lines, opened from the owner's Balances (F5 "the tech sees the same
+// screen", B89): the B19 card words, B91 LedgerLines for that tech, and Close week for someone
+// who settles. Spec: agent-os/specs/2026-12-15-0630-owner-balances
+import { type Cents, formatMoney } from "@jovi/shared";
+import { Button, colors, IconButton, radius, space, textStyles } from "@jovi/ui";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { t } from "../../../i18n";
+import { useSignedIn } from "../../auth";
+import { LedgerLines } from "../components/LedgerLines";
+import { SettleDialog } from "../components/SettleDialog";
+import { useOwnerBalances } from "../hooks/use-owner-balances";
+import { useSettle } from "../hooks/use-settle";
+import { canCloseWeek, techBalanceLabel, techName, techScreenAsk } from "../owner-balances";
+import { settleDialog } from "../settle";
+
+export function TechBalanceScreen() {
+  const signedIn = useSignedIn();
+  const params = useLocalSearchParams<{ businessId?: string; techId?: string }>();
+  const businessId = params.businessId ?? "";
+  const actions = signedIn?.businesses[businessId] ?? [];
+  const ask = techScreenAsk(actions, businessId, params.techId ?? "");
+  if (!ask) return null;
+  return <TechBalance businessId={ask.businessId} techId={ask.techId} actions={actions} />;
+}
+
+function TechBalance({
+  businessId,
+  techId,
+  actions,
+}: {
+  businessId: string;
+  techId: string;
+  actions: readonly string[];
+}) {
+  const router = useRouter();
+  const { query, view } = useOwnerBalances(businessId);
+  const settle = useSettle(businessId, techId);
+  const row = query.data?.find((one) => one.techId === techId) ?? null;
+  const cents = row?.balanceCents ?? 0;
+  const name = techName(row?.techName ?? null);
+  const words = row !== null && settle.isOpen ? settleDialog(row) : null;
+  const failed = settle.outcome?.kind === "failed" ? settle.outcome.text : null;
+  const ready = view.state === "ready" || view.state === "empty";
+  return (
+    <SafeAreaView style={styles.screen}>
+      <View style={styles.bar}>
+        <IconButton
+          icon="chevron-back"
+          accessibilityLabel={t("money.owner.back")}
+          onPress={() => router.back()}
+        />
+        <Text style={styles.barText}>{t("money.owner.back")}</Text>
+      </View>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.card}>
+          {ready ? (
+            <BalanceHead
+              cents={cents}
+              name={name}
+              note={settle.outcome?.kind === "already_settled" ? settle.outcome.text : null}
+              onCloseWeek={canCloseWeek(actions, cents) ? settle.open : null}
+            />
+          ) : (
+            <NotReady
+              message={view.message}
+              onRetry={view.state === "loading" ? null : () => void query.refetch()}
+            />
+          )}
+          <LedgerLines businessId={businessId} techId={techId} />
+        </View>
+      </ScrollView>
+      <SettleDialog
+        words={words}
+        failed={failed}
+        sending={settle.sending}
+        onConfirm={() => void settle.confirm()}
+        onCancel={settle.cancel}
+      />
+    </SafeAreaView>
+  );
+}
+
+/** The tech's balance, words as on their own card, and Close week for someone who settles. */
+function BalanceHead({
+  cents,
+  name,
+  note,
+  onCloseWeek,
+}: {
+  cents: number;
+  name: string;
+  note: string | null;
+  onCloseWeek: (() => void) | null;
+}) {
+  return (
+    <>
+      <Text accessibilityRole="header" style={styles.label}>
+        {techBalanceLabel(cents, name)}
+      </Text>
+      {cents === 0 ? null : (
+        <Text style={styles.amount}>{formatMoney(Math.abs(cents) as Cents)}</Text>
+      )}
+      {note ? <Text style={styles.muted}>{note}</Text> : null}
+      {onCloseWeek ? (
+        <Button variant="accent" label={t("money.owner.closeWeek")} onPress={onCloseWeek} />
+      ) : null}
+    </>
+  );
+}
+
+/** Loading, offline or failed with nothing read yet; Try again where a read failed. */
+function NotReady({ message, onRetry }: { message: string | null; onRetry: (() => void) | null }) {
+  return (
+    <>
+      <Text style={styles.muted}>{message}</Text>
+      {onRetry ? <Button variant="tinted" label={t("money.retry")} onPress={onRetry} /> : null}
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  bar: { flexDirection: "row", alignItems: "center", paddingHorizontal: space.lg },
+  barText: { ...textStyles.body, color: colors.accent },
+  content: { padding: space.xxl, gap: space.lg },
+  card: {
+    gap: space.sm,
+    padding: space.xl,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.separator,
+    backgroundColor: colors.surface,
+  },
+  label: { ...textStyles.headline, color: colors.ink },
+  amount: { ...textStyles.numberXl, color: colors.ink },
+  muted: { ...textStyles.callout, color: colors.inkMuted },
+});

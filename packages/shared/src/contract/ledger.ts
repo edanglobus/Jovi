@@ -1,5 +1,5 @@
 // Ledger routes and shapes: balances and a tech's lines (F5).
-// Spec: agent-os/specs/2026-12-14-0600-ledger-balance
+// Spec: agent-os/specs/2026-12-14-0600-ledger-balance, 2026-12-15-0630-owner-balances (B89 techName)
 import { z } from "zod";
 import { MAX_CLOSE_CENTS } from "../constants/limits";
 import { moneyParties, partLineSchema, paymentMethods } from "./jobs";
@@ -31,6 +31,10 @@ export type ListedLedgerEntry = z.infer<typeof listedLedgerEntrySchema>;
 
 export const balanceSchema = z.object({
   techId: z.uuid(),
+  techName: z
+    .string()
+    .nullable()
+    .describe("The tech's name as the business sees it; null when the person was deleted"),
   balanceCents: z.int().describe("Positive: the business owes the tech. Never stored"),
 });
 export type Balance = z.infer<typeof balanceSchema>;

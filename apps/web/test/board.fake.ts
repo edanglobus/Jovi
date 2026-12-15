@@ -42,7 +42,11 @@ export function board(overrides: Partial<Board> = {}): Board {
   };
 }
 
-export const balance = (balanceCents: number): Balance => ({ techId: id(), balanceCents });
+export const balance = (balanceCents: number): Balance => ({
+  techId: id(),
+  techName: null,
+  balanceCents,
+});
 
 /** 1 new, 1 offered, 2 taken, 1 later today, 3 closed (2 done, 1 canceled). */
 export function busyBoard(): Board {
