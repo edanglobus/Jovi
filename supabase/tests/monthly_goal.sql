@@ -3,7 +3,7 @@
 -- The API calls the functions as jovi_api with the caller's claims.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(23);
+select plan(24);
 
 -- Olive owns Key Pro. Ann and Dan are its techs; Ann is also a tech of Bob Locks. Eve was a
 -- tech of Key Pro and is disabled. Bob owns Bob Locks only.
@@ -246,6 +246,18 @@ select ok(
                 and indkey[0] = (select attnum from pg_attribute
                                   where attrelid = 'analytics.monthly_goals'::regclass and attname = 'user_id')),
   'Given analytics.monthly_goals, when its shape is read, then goal_cents is bigint, updated_at has the platform trigger, both keys restrict delete, and user_id has an index'
+);
+
+-- Inserts don't fire the trigger, so an old updated_at stays until the goal is overwritten.
+insert into analytics.monthly_goals (business_id, user_id, goal_cents, updated_at)
+  values (pg_temp.bob_locks(), pg_temp.bob(), 200000, '2020-01-01');
+select pg_temp.as_caller(pg_temp.bob());
+select analytics.set_monthly_goal(pg_temp.bob_locks(), 600000);
+select pg_temp.as_owner();
+select ok(
+  (select goal_cents = 600000 and updated_at > '2020-01-01' from analytics.monthly_goals
+    where business_id = pg_temp.bob_locks() and user_id = pg_temp.bob()),
+  'Given a stored goal, when it is overwritten, then updated_at moves forward'
 );
 
 -- Audit and grants

@@ -14,6 +14,7 @@ export const permissionKeys = [
   "job.change_amount_after_close",
   "job.cancel",
   "customer.view",
+  "customer.erase",
   "balance.view_all",
   "balance.view_own",
   "settlement.manage",

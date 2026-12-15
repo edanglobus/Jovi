@@ -1,5 +1,5 @@
 // Dispatch routes: send a job to techs, the tech's redacted offer, accept, decline, direct assign.
-// Spec: agent-os/specs/2026-12-14-0020-offer-accept
+// Spec: agent-os/specs/2026-12-14-0020-offer-accept, availability: 2026-12-14-2350-quiet-hours
 import { z } from "zod";
 import { jobContactSchema } from "./customers";
 import { jobSchema } from "./jobs";
@@ -60,7 +60,7 @@ export const sendOffers = defineRoute({
     {
       status: 400,
       code: "validation_failed",
-      when: "A field is wrong, or a tech is not an active member who can accept (path techIds.<n>)",
+      when: "A field is wrong, or a tech is not an active member who can accept, or is unavailable (path techIds.<n>)",
     },
     { status: 404, code: "not_found", when: "The caller is not in the business, or no such job" },
     {
@@ -71,7 +71,7 @@ export const sendOffers = defineRoute({
     {
       status: 409,
       code: "no_techs",
-      when: "Sent to everyone, but no one else in the business can accept jobs",
+      when: "Sent to everyone, but no one else in the business who can accept is available",
     },
   ],
 });
@@ -173,4 +173,54 @@ export const declineOffer = defineRoute({
   ],
 });
 
-export const dispatchRoutes = [sendOffers, assignJob, getOffer, acceptOffer, declineOffer] as const;
+/** F17: an unavailable tech gets no offers in that business. */
+export const availabilitySchema = z.object({
+  available: z.boolean().describe("false: no new offers in this business until turned on again"),
+});
+export type Availability = z.infer<typeof availabilitySchema>;
+
+const badAvailabilityInput = {
+  status: 400,
+  code: "validation_failed",
+  when: "businessId is not a UUID, or available is not true or false",
+} as const;
+
+const notInBusiness = {
+  status: 404,
+  code: "not_found",
+  when: "The caller is not in the business",
+} as const;
+
+export const getAvailability = defineRoute({
+  id: "getAvailability",
+  method: "get",
+  path: "/v1/availability",
+  tag: "dispatch",
+  summary: "Whether you get new job offers in one business",
+  access: "job.accept",
+  query: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: z.object({ availability: availabilitySchema }) },
+  errors: [badAvailabilityInput, notInBusiness],
+});
+
+export const setAvailability = defineRoute({
+  id: "setAvailability",
+  method: "put",
+  path: "/v1/availability",
+  tag: "dispatch",
+  summary: "Turn new job offers to you on or off in one business. Open offers stay",
+  access: "job.accept",
+  body: z.object({ businessId: z.uuid(), available: z.boolean() }),
+  response: { status: 200, schema: z.object({ availability: availabilitySchema }) },
+  errors: [badAvailabilityInput, notInBusiness],
+});
+
+export const dispatchRoutes = [
+  sendOffers,
+  assignJob,
+  getOffer,
+  acceptOffer,
+  declineOffer,
+  getAvailability,
+  setAvailability,
+] as const;

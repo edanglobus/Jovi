@@ -5,12 +5,14 @@ import type { Logger } from "../../platform/logger";
 import type { ErrorReporter } from "../../platform/monitoring";
 import { hashInviteToken, newInviteToken } from "./adapters/crypto/invite-token";
 import { createLimitsHmac, newSmsCode } from "./adapters/crypto/limits-hmac";
+import { createBusinessDetailsRepo } from "./adapters/db/business-details.repo";
 import { createBusinessesRepo } from "./adapters/db/businesses.repo";
 import { createInvitesRepo } from "./adapters/db/invites.repo";
 import { createMembersRepo } from "./adapters/db/members.repo";
 import { createMemorySmsCodeStore } from "./adapters/db/sms-codes.memory";
 import { createSmsCodesRepo } from "./adapters/db/sms-codes.repo";
 import { mountIdentityRoutes } from "./adapters/http/identity.routes";
+import { getBusinessDetails, updateBusinessDetails } from "./application/business-details";
 import { createBusiness } from "./application/create-business";
 import { createInvite, joinInvite } from "./application/invites";
 import { disableMember } from "./application/members";
@@ -48,7 +50,10 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     newToken: newInviteToken,
     hashToken: hashInviteToken,
   };
+  const details = { businesses: createBusinessDetailsRepo(deps.db) };
   return {
+    getBusinessDetails: getBusinessDetails(details),
+    updateBusinessDetails: updateBusinessDetails(details),
     createInvite: createInvite(invites),
     joinInvite: joinInvite(invites),
     disableMember: disableMember({ members: createMembersRepo(deps.db) }),

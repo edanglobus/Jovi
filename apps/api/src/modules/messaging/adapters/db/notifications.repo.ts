@@ -1,4 +1,5 @@
-// Postgres side of NotificationsRepo: messaging.* functions (migration 20261214090000).
+// Postgres side of NotificationsRepo: messaging.* functions (migrations 20261214090000,
+// 20261215010000 quiet hours).
 import {
   type ListedNotification,
   type Notification,
@@ -6,7 +7,12 @@ import {
 } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime } from "../../../../platform/db";
-import type { ListedRow, NotificationsRepo, SavedNotification } from "../../application/ports";
+import type {
+  ListedRow,
+  NotificationsRepo,
+  QuietHoursOutcome,
+  SavedNotification,
+} from "../../application/ports";
 
 const notificationFields = z.object({
   id: z.uuid(),
@@ -27,13 +33,17 @@ const toNotification = (n: z.infer<typeof notificationFields>): Notification => 
   readAt: n.read_at === null ? null : utcTime.parse(n.read_at),
 });
 
-const notificationRow = notificationFields.transform(
+/** A row a sender just wrote, with whether to push it now (B75 quiet hours). */
+const sentRow = notificationFields.extend({ push: z.boolean() }).transform(
   (n): SavedNotification => ({
     userId: n.user_id,
     notification: toNotification(n),
     at: n.created_at,
+    push: n.push,
   }),
 );
+
+const notificationRow = notificationFields.transform(toNotification);
 
 /** A page row: the saved row plus the words the center shows (migration 20261214235500). */
 const listedRow = notificationFields
@@ -51,7 +61,7 @@ const listedRow = notificationFields
 
 const notifyAnswer = z.object({
   outcome: z.literal("ok"),
-  notifications: z.array(notificationRow),
+  notifications: z.array(sentRow),
 });
 
 const pageAnswer = z.discriminatedUnion("outcome", [
@@ -71,6 +81,19 @@ const settingsAnswer = z.discriminatedUnion("outcome", [
   }),
   z.object({ outcome: z.literal("not_found") }),
 ]);
+
+const quietHoursAnswer = z
+  .discriminatedUnion("outcome", [
+    z.object({
+      outcome: z.literal("ok"),
+      quiet_hours: z.object({ start: z.string(), end: z.string() }).nullable(),
+    }),
+    z.object({ outcome: z.literal("not_found") }),
+  ])
+  .transform(
+    (a): QuietHoursOutcome =>
+      a.outcome === "ok" ? { outcome: "ok", quietHours: a.quiet_hours } : a,
+  );
 
 const setAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("ok"), enabled: z.boolean() }),
@@ -131,7 +154,7 @@ export function createNotificationsRepo(db: Db): NotificationsRepo {
         [notificationId],
         readAnswer,
       );
-      return read.outcome === "ok" ? read.notification.notification : null;
+      return read.outcome === "ok" ? read.notification : null;
     },
     settings: async (userId, businessId) => {
       const found = await call(
@@ -148,6 +171,15 @@ export function createNotificationsRepo(db: Db): NotificationsRepo {
         "select messaging.set_setting($1, $2, $3) as answer",
         [businessId, category, enabled],
         setAnswer,
+      ),
+    quietHours: (userId, businessId) =>
+      call(userId, "select messaging.quiet_hours_of($1) as answer", [businessId], quietHoursAnswer),
+    setQuietHours: (userId, businessId, quietHours) =>
+      call(
+        userId,
+        "select messaging.set_quiet_hours($1, $2::time, $3::time) as answer",
+        [businessId, quietHours?.start ?? null, quietHours?.end ?? null],
+        quietHoursAnswer,
       ),
   };
 }
