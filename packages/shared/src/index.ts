@@ -140,11 +140,13 @@ export {
   handBackJob,
   listUnavailableTechs,
   MAX_HAND_BACK_REASON,
+  measureOfferDistance,
   type OfferState,
   type OfferView,
   offerSchema,
   offerStates,
   offerViewSchema,
+  phonePointSchema,
   sendOffers,
   setAvailability,
 } from "./contract/dispatch";

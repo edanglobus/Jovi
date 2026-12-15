@@ -135,6 +135,35 @@ export const getOffer = defineRoute({
   errors: [noOffer],
 });
 
+// Spec: agent-os/specs/2026-12-15-1140-offer-area
+/** Where the phone is, sent in the body so it stays out of URLs and logs. Never saved. */
+export const phonePointSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+});
+
+export const measureOfferDistance = defineRoute({
+  id: "measureOfferDistance",
+  method: "post",
+  path: "/v1/jobs/{jobId}/offer/distance",
+  tag: "dispatch",
+  summary: "About how far the offered job is from the phone, in a straight line. Not saved",
+  access: "job.accept",
+  params: jobParams,
+  body: z.object({ businessId: z.uuid(), from: phonePointSchema }),
+  response: {
+    status: 200,
+    schema: z.object({
+      miles: z
+        .number()
+        .min(0)
+        .nullable()
+        .describe("Straight line, rounded to 0.1 mi; null when the job has no picked address"),
+    }),
+  },
+  errors: [noOffer],
+});
+
 export const acceptOffer = defineRoute({
   id: "acceptOffer",
   method: "post",
