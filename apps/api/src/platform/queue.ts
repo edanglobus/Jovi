@@ -204,6 +204,7 @@ const claimedRow = z.object({
   kind: z.string(),
   payload: z.unknown(),
   tries: z.number(),
+  // claim_queue never answers a `dropped` row (its requester lost the right): no handler runs.
   state: z.enum(["waiting", "parked"]),
 });
 
