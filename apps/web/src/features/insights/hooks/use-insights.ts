@@ -2,7 +2,7 @@
 // Try again (TanStack Query); no polling.
 import { type JobFilters, type MonthInsights, monthChoices } from "@jovi/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { codeOf } from "../../../api-failure";
 import { useBusinesses } from "../../auth";
 import { useOnline, viewAllBusiness } from "../../ui";
@@ -15,6 +15,7 @@ import {
   insightsQuery,
   insightsState,
   isEmptyMonth,
+  mayExport,
 } from "../insights";
 
 type ExportAsk = { body: JobFilters; month: string };
@@ -32,25 +33,37 @@ function useExport(businessId: string | null, month: MonthInsights | undefined, 
       return answer;
     },
   });
+  // A new business drops the last run, so B never shows or retries A's export (businessId is
+  // read only to rerun this on change).
+  const { reset } = run;
+  useEffect(() => {
+    if (businessId !== undefined) reset();
+  }, [businessId, reset]);
+  // Until the reset lands, a run for another business counts as none.
+  const last = run.variables?.body.businessId === businessId ? run : null;
   const ask =
     businessId && month ? { body: exportBody(businessId, month), month: month.month } : null;
-  const errorCode = run.error ? (codeOf(run.error) ?? "internal") : null;
+  const errorCode = last?.error ? (codeOf(last.error) ?? "internal") : null;
   return {
     exporting: run.isPending,
     canExport: online && ask !== null && !run.isPending,
-    banner: run.isIdle ? null : exportBanner({ answer: run.data, errorCode }, businessId ?? ""),
+    banner:
+      !last || last.isIdle
+        ? null
+        : exportBanner({ answer: last.data, errorCode }, businessId ?? ""),
     onExport: () => {
       if (ask && online && !run.isPending) run.mutate(ask);
     },
     onRetryExport: () => {
-      if (run.variables && !run.isPending) run.mutate(run.variables);
+      if (last?.variables && !run.isPending) run.mutate(last.variables);
     },
-    reset: run.reset,
+    reset,
   };
 }
 
 export function useInsights() {
-  const businessId = viewAllBusiness(useBusinesses(), "analytics.view_all");
+  const businesses = useBusinesses();
+  const businessId = viewAllBusiness(businesses, "analytics.view_all");
   const online = useOnline();
   // null: the business's current month, as the API answers it.
   const [picked, setPicked] = useState<string | null>(null);
@@ -90,6 +103,7 @@ export function useInsights() {
     state,
     choices: current ? monthChoices(current) : [],
     menuOpen,
+    showExport: mayExport(businesses, businessId),
     ...exporter,
     onMenu: (open: boolean) => setMenuOpen(open),
     onPick: (value: string) => {

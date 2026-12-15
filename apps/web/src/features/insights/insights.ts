@@ -2,6 +2,7 @@
 // turns them into tiles, offers months, builds the export ask and picks the page state.
 // Spec: agent-os/specs/2026-12-15-0555-web-insights
 import {
+  type BusinessActions,
   type Cents,
   EXPORT_MAX_JOBS,
   formatMoney,
@@ -10,6 +11,7 @@ import {
   type MonthInsights,
   type MonthNumbers,
   monthBounds,
+  monthChoices,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import { pageState, type QueryView, type StatChange } from "../ui";
@@ -39,19 +41,20 @@ const rate = (basisPoints: number) => `${(basisPoints / 100).toFixed(1)}%`;
 const show = (kind: Kind, value: number) =>
   kind === "rate" ? rate(value) : kind === "count" ? String(value) : dollars(value);
 
-/** "Oct" for "2026-10"; "October 2026" with `long`. Months are labels, so no time zone shift. */
-export const monthName = (month: string, form: "long" | "short" = "long") =>
-  new Intl.DateTimeFormat(LOCALE, {
-    month: form,
-    ...(form === "long" ? { year: "numeric" } : {}),
-    timeZone: "UTC",
-  }).format(new Date(`${month}-01T00:00:00Z`));
+const MONTH_FORMS = {
+  long: { month: "long", year: "numeric" },
+  short: { month: "short" },
+  shortYear: { month: "short", year: "numeric" },
+} as const;
 
-const monthBefore = (month: string) => {
-  const [year, m] = month.split("-").map(Number) as [number, number];
-  const index = year * 12 + m - 2;
-  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
-};
+/** "October 2026", "Oct" or "Oct 2026" for "2026-10". Months are labels, so no time zone shift. */
+export const monthName = (month: string, form: keyof typeof MONTH_FORMS = "long") =>
+  new Intl.DateTimeFormat(LOCALE, { ...MONTH_FORMS[form], timeZone: "UTC" }).format(
+    new Date(`${month}-01T00:00:00Z`),
+  );
+
+// The month picker's second entry is the month before.
+const monthBefore = (month: string) => monthChoices(month)[1] as string;
 
 function changeOf(kind: Kind, now: number | null, before: number | null, vs: string) {
   if (now === null || before === null) return null;
@@ -116,14 +119,16 @@ export const exportBody = (businessId: string, month: MonthInsights): JobFilters
 
 /** "Jovi · Nov 2026 · 142 jobs.xlsx", the phone's file name. */
 export const exportFileName = (month: string, jobs: number) =>
-  t("insights.fileName", {
-    month: new Intl.DateTimeFormat(LOCALE, {
-      month: "short",
-      year: "numeric",
-      timeZone: "UTC",
-    }).format(new Date(`${month}-01T00:00:00Z`)),
-    count: jobs,
-  });
+  t("insights.fileName", { month: monthName(month, "shortYear"), count: jobs });
+
+/**
+ * Export to Excel shows only with `export.run` and `job.view_all` in the business: the export
+ * reads jobs by job view-all, so its totals match the screen (8.6, v0-acceptance F12).
+ */
+export const mayExport = (businesses: BusinessActions, businessId: string | null) => {
+  const actions = businessId ? (businesses[businessId] ?? []) : [];
+  return actions.includes("export.run") && actions.includes("job.view_all");
+};
 
 export type ExportBanner = {
   type: "success" | "error";

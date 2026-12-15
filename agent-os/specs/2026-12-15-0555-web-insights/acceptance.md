@@ -52,10 +52,14 @@ the page with `renderToString`.
 - [ ] Given a person with `analytics.view_all` in two businesses, when the page opens, then it asks the month and exports with the first business by id
 - [ ] Given a person with no business giving `analytics.view_all`, when the page shows, then "No access to insights" shows and nothing is asked
 - [ ] Given business A's numbers are shown, when the business in view changes to B, then A's numbers are not kept while B's load
+- [ ] Given A's export failed, when the business in view changes to B, then A's banner is gone and B's page cannot send A's export again
+- [ ] Given a person with `analytics.view_all` but not both `export.run` and `job.view_all`, when the page shows, then Export to Excel does not show and nothing is exported (the export scopes by job view-all, so its totals match the screen, v0-acceptance F12)
 - [ ] Given the month answers 403 or 404, when the page shows, then the held numbers no longer show and the error state shows
 
 ## Out of scope
 
 - Monthly archive, compare periods, full year, balances and settlements (B102), highlights,
-  6-month revenue, profit by job type, by technician, new reviews, click to open filtered jobs,
-  close-date filter, export on the Jobs page, technician payroll (needs-edan). See `shape.md`
+  6-month revenue, profit by job type, by technician, breakdowns by city or area, payment
+  method, lead source and day or hour (F9), the "summary per tech" Excel sheet (F12), new
+  reviews, click to open filtered jobs, close-date filter, export on the Jobs page, technician
+  payroll (needs-edan, issue #220). See `shape.md`

@@ -21,7 +21,7 @@ v0-acceptance "F9, F12". Read only. **No API, contract or DB change**: two exist
   percent split, F5, and there are no hours or pay rates in V0; F12 says Excel, not CSV), and
   **states from 07** (skeleton tiles, empty "No collected revenue in this period" + "Change date
   range", error "Reports couldn't load" + Try again, offline banner over the held numbers with
-  Export off). The payroll table is a needs-edan question (see Out of scope)
+  Export off). The payroll table is a needs-edan question, issue #220 (see Out of scope)
 
 ## Routes used (existing only)
 
@@ -50,7 +50,10 @@ v0-acceptance "F9, F12". Read only. **No API, contract or DB change**: two exist
    file name; count from `jobs`), then a success banner "Downloaded 142 jobs · $18,420.00" from
    `totals`. While it runs the button reads "Exporting…" and is off. 422 `export_too_large`:
    banner "Too many jobs to export" naming `EXPORT_MAX_JOBS`; other failure: banner "Export
-   failed" with Try again; offline: the button is off (07 Offline)
+   failed" with Try again; offline: the button is off (07 Offline). The button shows only when
+   the person has `export.run` and `job.view_all` in that business (8.6; the export scopes by job
+   view-all, so its totals match the screen, v0-acceptance F12). A business change clears the
+   export banner and its Try again
 5. **States** (`pageState`, 07 frames): loading (five skeleton tiles, "Calculating revenue…"),
    error ("Reports couldn't load", Try again asks again), empty (no job done or canceled in the
    month: "No collected revenue in this period", "Choose a different month.", Change date range
@@ -94,6 +97,11 @@ v0-acceptance "F9, F12". Read only. **No API, contract or DB change**: two exist
   technician**, response times: need new analytics routes. Row: "Monthly breakdowns API and
   web cards: 6-month revenue, profit by job type, revenue by tech, 2-3 rule-based highlights
   (F9; from B106)"
+- **Breakdowns by city or area, payment method, lead source, and day and hour** (F9): need new
+  analytics routes. Row: "Monthly breakdowns on web by city or area, payment method, lead source
+  and day or hour (F9; from B106)"
+- **"Summary per tech" sheet** in the Excel file (F12): the B27 export has one jobs sheet. Row:
+  "Excel export: add a summary per tech sheet (F12; from B106)"
 - **New reviews** tile: no reviews data in V0
 - **Click a bar or tile to open the filtered jobs** (F9, F10): with the breakdowns row; the jobs
   page keeps filters in page state, not the URL (issue #183)
@@ -102,7 +110,7 @@ v0-acceptance "F9, F12". Read only. **No API, contract or DB change**: two exist
 - **Export on the Jobs page** (design 03 "Export CSV"): "Export to Excel on the web Jobs page,
   exactly its filters (F12; from B106)"
 - **Technician payroll table**, "Technician pay MTD", "Export payroll CSV", "All technicians" and
-  "All job types" chips (07): **needs-edan**. Pay by approved hours x hourly rate is not in the
+  "All job types" chips (07): **needs-edan**, issue #220. Pay by approved hours x hourly rate is not in the
   product (F5 pays a percent split). Is it a new product decision, or should the web show tech
   shares from the ledger (B102)?
 - Ledger moves sheet, PDF, Storage export with signed link (B27 follow-ups)

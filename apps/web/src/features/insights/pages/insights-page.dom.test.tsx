@@ -87,6 +87,9 @@ const exportAnswer = (): Answer => ({
   },
 });
 
+// Sees insights, every job and may export: what the export button needs (8.6, F12).
+const OWNER = ["analytics.view_all", "job.view_all", "export.run"];
+
 const failed = (code: string): Answer => ({ ok: false, error: { code } });
 const never = () => new Promise(() => undefined);
 
@@ -180,8 +183,8 @@ beforeEach(() => {
   api.exported.length = 0;
   api.month = monthAnswer();
   api.exportJobs = exportAnswer;
-  // Two businesses giving `analytics.view_all`; the page shows the first by id (A).
-  auth.businesses = { [B]: ["analytics.view_all"], [A]: ["analytics.view_all"] };
+  // Two businesses giving insights and the export; the page shows the first by id (A).
+  auth.businesses = { [B]: OWNER, [A]: OWNER };
   online = true;
   vi.spyOn(window.navigator, "onLine", "get").mockImplementation(() => online);
   download.blobs.length = 0;
@@ -479,6 +482,36 @@ describe("insights page permissions", () => {
     expect(api.monthAsked.at(-1)?.businessId).toBe(B);
     expect(shown()).not.toContain("$18,420");
     expect(shown()).toContain("Calculating revenue…");
+  });
+
+  it("Given A's export failed, when the business in view changes to B, then A's banner is gone and B's page cannot send A's export again", async () => {
+    api.exportJobs = () => failed("internal");
+    await open();
+    await press(exportButton());
+    expect(bannerWith("Export failed")).toBeDefined();
+
+    auth.businesses = { [B]: OWNER };
+    await open();
+
+    expect(api.monthAsked.at(-1)?.businessId).toBe(B);
+    expect(bannerWith("Export failed")).toBeUndefined();
+    expect(button("Try again")).toBeUndefined();
+    expect(api.exported.map((one) => one.businessId)).toEqual([A]);
+  });
+
+  it("Given a person with `analytics.view_all` but not both `export.run` and `job.view_all`, when the page shows, then Export to Excel does not show and nothing is exported", async () => {
+    for (const actions of [
+      ["analytics.view_all"],
+      ["analytics.view_all", "export.run"],
+      ["analytics.view_all", "job.view_all"],
+    ]) {
+      auth.businesses = { [A]: actions };
+      await open();
+
+      expect(shown(), actions.join()).toContain("$18,420");
+      expect(exportButton(), actions.join()).toBeUndefined();
+    }
+    expect(api.exported).toEqual([]);
   });
 
   it("Given the month answers 403 or 404, when the page shows, then the held numbers no longer show and the error state shows", async () => {

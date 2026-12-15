@@ -79,6 +79,7 @@ export function InsightsPanel({
   state,
   choices,
   menuOpen,
+  showExport,
   exporting,
   canExport,
   banner,
@@ -92,6 +93,8 @@ export function InsightsPanel({
   state: InsightsState;
   choices: string[];
   menuOpen: boolean;
+  /** `export.run` and `job.view_all` in the business; else no button. */
+  showExport: boolean;
   exporting: boolean;
   canExport: boolean;
   banner: ExportBanner | null;
@@ -106,7 +109,7 @@ export function InsightsPanel({
       title={month ? monthName(month.month) : t("insights.title")}
       subtitle={t("insights.subtitle")}
       actions={
-        state === "no_access" ? undefined : (
+        state === "no_access" || !showExport ? undefined : (
           <ExportButton on={canExport} exporting={exporting} onPress={onExport} />
         )
       }
