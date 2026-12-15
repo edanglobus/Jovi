@@ -1,0 +1,133 @@
+// The tech's "My schedule" (F11, B138). The API picks the jobs and the days by each business
+// time zone; this groups them, labels them and shows times in that zone, never the phone's.
+// Spec: agent-os/specs/2026-12-15-0025-my-schedule
+import {
+  addDays,
+  DEFAULT_LOCALE,
+  JOB_REMINDER_MINUTES,
+  type MySchedule,
+  type NotificationSetting,
+  type ScheduleJob,
+} from "@jovi/shared";
+import { t } from "../../i18n";
+
+type Business = MySchedule["businesses"][number];
+
+/** Today shows the "My schedule" row to someone who works jobs in any business. */
+export const hasScheduleRow = (businesses: Record<string, readonly string[]>): boolean =>
+  Object.values(businesses).some((actions) => actions.includes("job.update_status"));
+
+const businessOf = (schedule: MySchedule, id: string): Business | undefined =>
+  schedule.businesses.find((business) => business.id === id);
+
+/** The business's name and zone for a row; the API lists every business its jobs come from. */
+export const rowBusiness = (schedule: MySchedule, job: ScheduleJob) => {
+  const business = businessOf(schedule, job.businessId);
+  return { name: business?.name ?? "", timeZone: business?.timeZone ?? "UTC" };
+};
+
+/** "Thu, Dec 11" for a `yyyy-mm-dd` day. */
+const dayName = (day: string): string =>
+  new Intl.DateTimeFormat(DEFAULT_LOCALE, {
+    timeZone: "UTC",
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  }).format(new Date(`${day}T00:00:00Z`));
+
+/** "Today · Thu, Dec 11", "Tomorrow · Fri, Dec 12", else "Sat, Dec 13", against the business's today. */
+function dayTitle(day: string, today: string | undefined): string {
+  const date = dayName(day);
+  if (day === today) return t("mySchedule.today", { date });
+  if (today && day === addDays(today, 1)) return t("mySchedule.tomorrow", { date });
+  return date;
+}
+
+export interface AgendaGroup {
+  title: string;
+  jobs: ScheduleJob[];
+}
+
+/** Jobs grouped by day title, in the API's order (by start); `businessId` null = all businesses. */
+export function agendaGroups(schedule: MySchedule, businessId: string | null): AgendaGroup[] {
+  const groups: AgendaGroup[] = [];
+  for (const job of schedule.jobs) {
+    if (businessId !== null && job.businessId !== businessId) continue;
+    const title = dayTitle(job.day, businessOf(schedule, job.businessId)?.today);
+    const group = groups.find((g) => g.title === title);
+    if (group) group.jobs.push(job);
+    else groups.push({ title, jobs: [job] });
+  }
+  return groups;
+}
+
+const clock = (iso: string, timeZone: string): string =>
+  new Intl.DateTimeFormat(DEFAULT_LOCALE, { timeZone, hour: "numeric", minute: "2-digit" }).format(
+    new Date(iso),
+  );
+
+/** "2:00 PM" in the job's business zone. */
+export const timeLabel = (job: ScheduleJob, timeZone: string): string => clock(job.start, timeZone);
+
+export type PillTone = "scheduled" | "working";
+
+/** Accepted = Scheduled; on the way and arrived = Working. */
+export const statusPill = (status: ScheduleJob["status"]): { tone: PillTone; label: string } =>
+  status === "accepted"
+    ? { tone: "scheduled", label: t("mySchedule.scheduled") }
+    : { tone: "working", label: t("mySchedule.working") };
+
+/**
+ * "Reminder at 1:30 PM" for an accepted job with a scheduled time, unless the tech turned
+ * job_reminder off in that business. Settings not read yet count as on (the default).
+ */
+export function reminderLine(
+  job: ScheduleJob,
+  timeZone: string,
+  settings: ReadonlyMap<string, readonly NotificationSetting[]>,
+): string | null {
+  if (job.status !== "accepted" || job.scheduledAt === null) return null;
+  const reminder = settings.get(job.businessId)?.find((s) => s.category === "job_reminder");
+  if (reminder && !reminder.enabled) return null;
+  const at = new Date(Date.parse(job.scheduledAt) - JOB_REMINDER_MINUTES * 60_000).toISOString();
+  return t("mySchedule.reminder", { time: clock(at, timeZone) });
+}
+
+export interface BusinessChip {
+  /** null = All businesses. */
+  id: string | null;
+  label: string;
+}
+
+/** "All businesses · N" and one chip per business, only with two or more businesses. */
+export function businessChips(schedule: MySchedule): BusinessChip[] {
+  if (schedule.businesses.length < 2) return [];
+  return [
+    { id: null, label: t("mySchedule.allBusinesses", { count: schedule.businesses.length }) },
+    ...schedule.businesses.map((business) => ({ id: business.id, label: business.name })),
+  ];
+}
+
+/** "2 businesses · a reminder 30 min before each scheduled job". */
+export const subtitle = (businesses: number): string =>
+  t("mySchedule.subtitle", { count: businesses, minutes: JOB_REMINDER_MINUTES });
+
+/** How often My schedule asks again while it shows (spec: 15 s, as the calendar). */
+export const SCHEDULE_REFRESH_MS = 15_000;
+
+/** Ask again only while My schedule is on screen and the app is in front. */
+export const refreshEvery = (view: { appActive: boolean; focused: boolean }): number | false =>
+  view.appActive && view.focused ? SCHEDULE_REFRESH_MS : false;
+
+export type ScheduleState = "loading" | "offline" | "failed" | "ready";
+
+/** A failed reload keeps the last read. */
+export function scheduleState(query: {
+  isPending: boolean;
+  hasData: boolean;
+  errorCode: string | null;
+}): ScheduleState {
+  if (query.hasData) return "ready";
+  if (query.isPending) return "loading";
+  return query.errorCode === "service_unavailable" ? "offline" : "failed";
+}

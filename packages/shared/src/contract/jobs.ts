@@ -674,5 +674,6 @@ export const jobRoutes = [
   getJobWork,
   getBoard,
   getCalendar,
+  getMySchedule,
   searchJobs,
 ] as const;

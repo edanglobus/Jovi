@@ -3,8 +3,8 @@ import { getBoard } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useIsFocused } from "expo-router";
 import { ApiFailure, api, valueOrThrow } from "../../auth";
+import { useAppActive } from "../../shell";
 import { boardState, refreshEvery } from "../board";
-import { useAppActive } from "./use-app-active";
 
 const codeOf = (error: unknown) => (error instanceof ApiFailure ? error.code : null);
 
