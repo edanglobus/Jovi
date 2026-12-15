@@ -126,6 +126,30 @@ export const getBusinessDetails = defineRoute({
   errors: [businessNotFound],
 });
 
+// Spec: agent-os/specs/2026-12-15-1150-business-time-zone (B164). Not served yet: it joins
+// identityRoutes with its handler (drift test).
+export const getBusinessTimeZone = defineRoute({
+  id: "getBusinessTimeZone",
+  method: "get",
+  path: "/v1/businesses/{businessId}/time-zone",
+  tag: "identity",
+  summary:
+    "The business time zone, for any active member: the phone shows dates in it, never the phone's zone",
+  access: "signed_in",
+  params: businessParams,
+  response: {
+    status: 200,
+    schema: z.object({ timeZone: z.string().describe("IANA name, such as America/New_York") }),
+  },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not an active member of the business, or it was removed",
+    },
+  ],
+});
+
 export const updateBusinessDetails = defineRoute({
   id: "updateBusinessDetails",
   method: "patch",
