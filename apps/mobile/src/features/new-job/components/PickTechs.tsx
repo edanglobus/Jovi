@@ -3,7 +3,7 @@
 import { Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { type TextKey, t } from "../../../i18n";
-import { type PickStepView, pickButton } from "../pick-techs";
+import { type PickRow, type PickStepView, pickButton } from "../pick-techs";
 
 const stateBody: Record<"error" | "offline" | "empty", TextKey> = {
   error: "newJob.pick.errorBody",
@@ -13,10 +13,10 @@ const stateBody: Record<"error" | "offline" | "empty", TextKey> = {
 
 export function PickTechs(props: {
   view: PickStepView;
-  ticked: string[];
+  ticked: readonly string[];
   message: string | null;
   sending: boolean;
-  onTick: (techId: string) => void;
+  onTick: (row: PickRow) => void;
   onSend: () => void;
   onReload: () => void;
   onClose: () => void;
@@ -51,13 +51,15 @@ export function PickTechs(props: {
           <View style={styles.card}>
             {view.rows.map((row) => {
               const on = props.ticked.includes(row.id);
+              const off = row.unavailable === true;
               return (
                 <Pressable
                   key={row.id}
                   accessibilityRole="checkbox"
-                  accessibilityState={{ checked: on }}
-                  onPress={() => props.onTick(row.id)}
-                  style={[styles.row, on && styles.ticked]}
+                  accessibilityState={{ checked: on, disabled: off }}
+                  disabled={off}
+                  onPress={off ? undefined : () => props.onTick(row)}
+                  style={[styles.row, on && styles.ticked, off && styles.unavailable]}
                 >
                   <View style={styles.avatar}>
                     <Text style={styles.initial}>{row.name.slice(0, 1).toUpperCase()}</Text>
@@ -128,6 +130,8 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.lg },
   ticked: { backgroundColor: colors.accentSoft },
+  // Same faded look as a disabled @jovi/ui Button.
+  unavailable: { opacity: 0.45 },
   avatar: {
     width: 40,
     height: 40,

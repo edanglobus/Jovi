@@ -21,7 +21,7 @@ const sections: {
 ];
 
 export function BusinessBoard({ businessId }: { businessId: string }) {
-  const { board, state } = useBoard(businessId);
+  const { board, state, unavailableIds } = useBoard(businessId);
 
   if (state !== "ready" || !board.data) {
     return (
@@ -74,7 +74,14 @@ export function BusinessBoard({ businessId }: { businessId: string }) {
               <Text style={styles.muted}>{t(hint)}</Text>
             ) : null}
             {lists[kind].map((job) => (
-              <BoardJobRow key={job.id} job={job} kind={kind} now={now} timeZone={data.timeZone} />
+              <BoardJobRow
+                key={job.id}
+                job={job}
+                kind={kind}
+                now={now}
+                timeZone={data.timeZone}
+                unavailableIds={unavailableIds}
+              />
             ))}
           </View>
         ),

@@ -8,7 +8,11 @@ import { createFakeSmsProvider, type SmsProvider } from "./integrations/sms";
 import { createFakeSpreadsheetWriter, type SpreadsheetWriter } from "./integrations/spreadsheet";
 import { createAnalyticsModule, mountExportRoutes, mountInsightsRoutes } from "./modules/analytics";
 import { createCustomersModule, mountCustomerRoutes } from "./modules/customers";
-import { createDispatchModule, mountDispatchRoutes } from "./modules/dispatch";
+import {
+  createDispatchModule,
+  mountDispatchRoutes,
+  mountUnavailableRoutes,
+} from "./modules/dispatch";
 import { createIdentityModule, mountIdentityRoutes, type SmsCodeStore } from "./modules/identity";
 import { createJobsModule, mountJobRoutes } from "./modules/jobs";
 import { createLedgerModule, mountLedgerRoutes } from "./modules/ledger";
@@ -108,7 +112,9 @@ export function createApp(deps: AppDeps) {
   mountIdentityRoutes(app, identity);
   mountCustomerRoutes(app, createCustomersModule({ db }));
   mountJobRoutes(app, jobs);
-  mountDispatchRoutes(app, createDispatchModule({ db, outbox }));
+  const dispatch = createDispatchModule({ db, outbox });
+  mountDispatchRoutes(app, dispatch);
+  mountUnavailableRoutes(app, dispatch);
   mountLedgerRoutes(app, createLedgerModule({ db }));
   const analytics = createAnalyticsModule({
     db,

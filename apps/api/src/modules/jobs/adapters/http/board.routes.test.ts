@@ -32,6 +32,7 @@ function setup(refuse = false) {
               urgent: false,
               scheduled_at: null,
               job_type: { name: "Car lockout", icon: "car" },
+              tech_id: null,
               tech_name: null,
               since: "2026-12-14T15:00:00+00:00",
               offered_to: 3,

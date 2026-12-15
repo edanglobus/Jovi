@@ -22,6 +22,7 @@ export function boardJob(overrides: Partial<BoardJob> = {}): BoardJob {
     urgent: false,
     scheduledAt: null,
     jobType: { name: "Lockout", icon: "key" },
+    techId: null,
     techName: null,
     since: minutesAgo(5),
     offeredTo: 0,

@@ -5,6 +5,7 @@ import {
   assignJob,
   declineOffer,
   getOffer,
+  listUnavailableTechs,
   offerViewSchema,
   sendOffers,
 } from "../index";
@@ -55,5 +56,23 @@ describe("dispatch contract", () => {
       "job.accept",
     ]);
     expect(acceptOffer.errors.map((error) => error.code)).toContain("job_taken");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-0800-unavailable-mark (acceptance "API").
+describe("listUnavailableTechs contract", () => {
+  it("given the contract, when `listUnavailableTechs` is read, then it is `GET /v1/unavailable-techs`, access `job.view_all`, answers 200 `{ techIds }` and lists 400 `validation_failed` and 404 `not_found`", () => {
+    const route = listUnavailableTechs;
+
+    const errors = route.errors.map((error) => `${error.status} ${error.code}`);
+    const answer = route.response.schema.parse({ techIds: [TECH] });
+
+    expect(route.method).toBe("get");
+    expect(route.path).toBe("/v1/unavailable-techs");
+    expect(route.access).toBe("job.view_all");
+    expect(route.response.status).toBe(200);
+    expect(answer).toEqual({ techIds: [TECH] });
+    expect(errors).toEqual(expect.arrayContaining(["400 validation_failed", "404 not_found"]));
+    expect(apiRoutes).toContain(listUnavailableTechs);
   });
 });

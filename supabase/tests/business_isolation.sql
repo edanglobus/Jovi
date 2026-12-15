@@ -374,6 +374,7 @@ select is(
         'dispatch.availability_of(uuid)',
         'dispatch.decline_offer(uuid,uuid)', 'dispatch.offer_view(uuid,uuid)',
         'dispatch.send_offers(uuid,uuid,uuid[])', 'dispatch.set_availability(uuid,boolean)',
+        'dispatch.unavailable_techs(uuid)',
         'identity.business_details(uuid)', 'identity.cancel_invite(uuid,uuid)',
         'identity.create_business(uuid,text,text,smallint)',
         'identity.create_invite(uuid,text,text,smallint,bytea)', 'identity.disable_member(uuid,uuid)', 'identity.enable_member(uuid,uuid)',

@@ -3,7 +3,7 @@
 -- jobs.board_at takes the moment, so day edges test without a clock.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(26);
 
 -- Olive owns Key Pro (New York). Ann and Dan are its techs. Bob owns Bob Locks (Chicago).
 insert into auth.users (id, phone, phone_confirmed_at) values
@@ -136,6 +136,10 @@ select is((select r->>'offered_to' from b, jsonb_array_elements(board->'open_now
   '2', 'an offered job says how many techs hold its offer');
 select is((select r->>'tech_name' from b, jsonb_array_elements(board->'open_now') r where r->>'id' like '%d3'),
   'Ann', 'a taken job carries its tech name');
+select is((select (r->>'tech_id')::uuid from b, jsonb_array_elements(board->'open_now') r where r->>'id' like '%d3'),
+  '00000000-0000-0000-0000-0000000040a1'::uuid, 'a taken job carries its tech id (B149: the board marks unavailable techs)');
+select is((select r->'tech_id' from b, jsonb_array_elements(board->'open_now') r where r->>'id' like '%d1'),
+  'null'::jsonb, 'a job no one took has a null tech id');
 select is((select (r->>'since')::timestamptz from b, jsonb_array_elements(board->'open_now') r where r->>'id' like '%d3'),
   '2026-12-14 16:48Z'::timestamptz, 'a taken job is timed from its last move');
 select is((select (r->>'since')::timestamptz from b, jsonb_array_elements(board->'open_now') r where r->>'id' like '%d1'),

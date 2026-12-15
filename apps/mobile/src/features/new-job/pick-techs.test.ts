@@ -3,7 +3,7 @@ import type { ApiResult, FreeTechs, JobType } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createDispatchFlow } from "./dispatch-flow";
 import { emptyDraft } from "./form";
-import { pickButton, pickRows, pickStepView } from "./pick-techs";
+import { pickButton, pickRows, pickStepView, tapRow } from "./pick-techs";
 import { withWho } from "./who";
 
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
@@ -81,6 +81,10 @@ function fakeCall(answers: Record<string, ApiResult<unknown>[]>) {
   };
   return { call, sent, routes: () => sent.map((s) => s.route) };
 }
+const sentTo = (fake: ReturnType<typeof fakeCall>, route: string) =>
+  fake.sent.find((s) => s.route === route);
+/** `listUnavailableTechs` answers no one (B149), for tests about the free techs only. */
+const noneUnavailable = { listUnavailableTechs: [ok({ techIds: [] })] };
 const draft = {
   ...withWho(emptyDraft(JOB), "pick"),
   phone: "(555) 123-4567",
@@ -92,16 +96,19 @@ const flowOf = (fake: ReturnType<typeof fakeCall>, businessId = BUSINESS) =>
 
 describe("Pick techs", () => {
   it("Given Pick techs, when the owner taps Send job, then Create job is sent, then the Pick techs step loads `getFreeTechs` for the new job", async () => {
-    const fake = fakeCall({ createJob: [created], getFreeTechs: [ok(list)] });
+    const fake = fakeCall({ createJob: [created], getFreeTechs: [ok(list)], ...noneUnavailable });
     const flow = flowOf(fake);
 
     const outcome = await flow.send(draft, JOB_TYPE);
     await flow.loadFreeTechs();
 
     expect(outcome).toEqual({ kind: "pick_techs" });
-    expect(fake.routes()).toEqual(["createJob", "getFreeTechs"]);
-    expect(fake.sent[1]?.input.params).toEqual({ jobId: JOB });
-    expect(fake.sent[1]?.input.query).toEqual({ businessId: BUSINESS });
+    expect(fake.routes().filter((route) => route !== "listUnavailableTechs")).toEqual([
+      "createJob",
+      "getFreeTechs",
+    ]);
+    expect(sentTo(fake, "getFreeTechs")?.input.params).toEqual({ jobId: JOB });
+    expect(sentTo(fake, "getFreeTechs")?.input.query).toEqual({ businessId: BUSINESS });
   });
 
   it('Given the answer lists the owner, Dani (free) and Mike (one clash ending 3:30 PM), when the list shows, then only Dani "Free now" and Mike "On a job · done about 3:30" are rows, none ticked, and the button is off', () => {
@@ -197,6 +204,7 @@ describe("Pick techs", () => {
     const fake = fakeCall({
       createJob: [created],
       getFreeTechs: [fail(500, "internal"), offline, ok(list)],
+      listUnavailableTechs: [ok({ techIds: [] }), ok({ techIds: [] }), ok({ techIds: [] })],
     });
     const flow = flowOf(fake);
     await flow.send(draft, JOB_TYPE);
@@ -209,13 +217,13 @@ describe("Pick techs", () => {
   });
 
   it("Given a person in businesses A and B creating in B, when the Pick techs list loads, then `getFreeTechs` asks with B", async () => {
-    const fake = fakeCall({ createJob: [created], getFreeTechs: [ok(list)] });
+    const fake = fakeCall({ createJob: [created], getFreeTechs: [ok(list)], ...noneUnavailable });
     const flow = flowOf(fake, BUSINESS_B);
     await flow.send(draft, JOB_TYPE);
 
     await flow.loadFreeTechs();
 
-    expect(fake.sent[1]?.input.query).toEqual({ businessId: BUSINESS_B });
+    expect(sentTo(fake, "getFreeTechs")?.input.query).toEqual({ businessId: BUSINESS_B });
   });
 
   it("Given a disabled tech, when the owner picks techs, then that tech is not in the list (B145 `getFreeTechs`, unchanged)", () => {
@@ -228,5 +236,88 @@ describe("Pick techs", () => {
     );
 
     expect(rows.map((r) => r.name)).toEqual(["Dani"]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-0800-unavailable-mark (acceptance "Send picker (Pick techs)").
+describe("Pick techs: unavailable techs (B149)", () => {
+  // The API sends Mike first; both are free.
+  const bothFree: FreeTechs = {
+    ...list,
+    techs: [tech(OWNER, "Olive"), tech(MIKE, "Mike"), tech(DANI, "Dani")],
+  };
+
+  it('Given Dani free and Mike unavailable, when the Pick techs list shows, then Dani reads "Free now" first and Mike reads "Unavailable" last', () => {
+    const rows = pickRows(bothFree, { selfId: OWNER, scheduled: false, unavailableIds: [MIKE] });
+
+    expect(rows.map((row) => [row.name, row.detail])).toEqual([
+      ["Dani", "Free now"],
+      ["Mike", "Unavailable"],
+    ]);
+  });
+
+  it('Given an unavailable tech\'s row, when the owner taps it, then it is not ticked and the button stays "Send to 0 techs"', () => {
+    const rows = pickRows(bothFree, { selfId: OWNER, scheduled: false, unavailableIds: [MIKE] });
+    const mike = rows.find((row) => row.id === MIKE);
+    const dani = rows.find((row) => row.id === DANI);
+    if (!mike || !dani) throw new Error("rows missing");
+
+    const ticked = tapRow([], mike);
+
+    expect(ticked).toEqual([]);
+    expect(pickButton(ticked)).toEqual({ label: "Send to 0 techs", disabled: true });
+    expect(tapRow([], dani)).toEqual([DANI]);
+  });
+
+  it('Given a tech who is unavailable and on a job, when the row shows, then it reads "Unavailable"', () => {
+    const rows = pickRows(list, { selfId: OWNER, scheduled: false, unavailableIds: [MIKE] });
+
+    expect(rows.find((row) => row.id === MIKE)?.detail).toBe("Unavailable");
+  });
+
+  it.each([
+    ["fails", fail(500, "internal")],
+    ["is offline", offline],
+  ])(
+    "Given the unavailable list fails or the phone is offline (%s), when the free techs load, then the rows show with no mark",
+    async (_, answer) => {
+      const fake = fakeCall({
+        createJob: [created],
+        getFreeTechs: [ok(bothFree)],
+        listUnavailableTechs: [answer],
+      });
+      const flow = flowOf(fake);
+      await flow.send(draft, JOB_TYPE);
+
+      const load = await flow.loadFreeTechs();
+
+      if (load.kind !== "loaded") throw new Error(`expected loaded, got ${load.kind}`);
+      expect(load.unavailableIds).toEqual([]);
+      const rows = pickRows(load.data, {
+        selfId: OWNER,
+        scheduled: false,
+        unavailableIds: load.unavailableIds,
+      });
+      expect(rows.map((row) => [row.name, row.detail])).toEqual([
+        ["Mike", "Free now"],
+        ["Dani", "Free now"],
+      ]);
+    },
+  );
+
+  it("Given the Pick techs step opens, when it loads, then it asks `getFreeTechs` and `listUnavailableTechs` for the same business", async () => {
+    const fake = fakeCall({
+      createJob: [created],
+      getFreeTechs: [ok(bothFree)],
+      listUnavailableTechs: [ok({ techIds: [MIKE] })],
+    });
+    const flow = flowOf(fake, BUSINESS_B);
+    await flow.send(draft, JOB_TYPE);
+
+    const load = await flow.loadFreeTechs();
+
+    expect(sentTo(fake, "getFreeTechs")?.input.query).toEqual({ businessId: BUSINESS_B });
+    expect(sentTo(fake, "listUnavailableTechs")?.input.query).toEqual({ businessId: BUSINESS_B });
+    expect(load).toMatchObject({ kind: "loaded", unavailableIds: [MIKE] });
   });
 });

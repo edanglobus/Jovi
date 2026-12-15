@@ -129,6 +129,7 @@ export {
   dispatchRoutes,
   getAvailability,
   getOffer,
+  listUnavailableTechs,
   type OfferState,
   type OfferView,
   offerSchema,

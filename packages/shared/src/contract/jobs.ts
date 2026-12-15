@@ -459,6 +459,8 @@ export const boardJobSchema = z.object({
   urgent: z.boolean(),
   scheduledAt: z.iso.datetime().nullable(),
   jobType: z.object({ name: z.string(), icon: z.string() }),
+  /** So the board can mark the tech unavailable (B149). */
+  techId: z.uuid().nullable(),
   /** The tech who took it; null while no one has. */
   techName: z.string().nullable(),
   /** Made (not taken yet), last moved (taken) or closed (closed). */

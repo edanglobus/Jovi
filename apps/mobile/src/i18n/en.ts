@@ -155,6 +155,7 @@ export const en = {
   "newJob.pick.freeNow": "Free now",
   "newJob.pick.freeThen": "Free then",
   "newJob.pick.onJob": "On a job · done about {time}",
+  "newJob.pick.unavailable": "Unavailable",
   "newJob.pick.send": { one: "Send to {count} tech", other: "Send to {count} techs" },
   "newJob.pick.loading": "Loading techs…",
   "newJob.pick.error": "Offer recipients couldn't load",
@@ -394,6 +395,7 @@ export const en = {
   "board.offeredTo": { one: "Offered to {count} tech", other: "Offered to {count} techs" },
   "board.notSent": "Not sent to techs yet",
   "board.techStatus": "{tech} · {status}",
+  "board.techUnavailable": "{tech} · {status} · Unavailable",
   "board.someone": "A tech",
   "board.doneFor": "Done · {amount}",
   // Status words go mid-sentence ("Ann · on the way"); a canceled close shows alone.

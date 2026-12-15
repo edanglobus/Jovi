@@ -1,5 +1,6 @@
 // Dispatch routes: send a job to techs, the tech's redacted offer, accept, decline, direct assign.
-// Spec: agent-os/specs/2026-12-14-0020-offer-accept, availability: 2026-12-14-2350-quiet-hours
+// Spec: agent-os/specs/2026-12-14-0020-offer-accept, availability: 2026-12-14-2350-quiet-hours,
+// who is unavailable: 2026-12-15-0800-unavailable-mark
 import { z } from "zod";
 import { jobContactSchema } from "./customers";
 import { jobSchema } from "./jobs";
@@ -215,6 +216,30 @@ export const setAvailability = defineRoute({
   errors: [badAvailabilityInput, notInBusiness],
 });
 
+/** B149: the office sees which techs turned new offers off in its own business. */
+export const listUnavailableTechs = defineRoute({
+  id: "listUnavailableTechs",
+  method: "get",
+  path: "/v1/unavailable-techs",
+  tag: "dispatch",
+  summary:
+    "Techs of one business who turned new job offers off there (the board and send picker mark them)",
+  access: "job.view_all",
+  query: z.object({ businessId: z.uuid() }),
+  response: {
+    status: 200,
+    schema: z.object({
+      techIds: z
+        .array(z.uuid())
+        .describe("Active members who can take jobs and are unavailable in this business; sorted"),
+    }),
+  },
+  errors: [
+    { status: 400, code: "validation_failed", when: "businessId is not a UUID" },
+    notInBusiness,
+  ],
+});
+
 export const dispatchRoutes = [
   sendOffers,
   assignJob,
@@ -223,4 +248,5 @@ export const dispatchRoutes = [
   declineOffer,
   getAvailability,
   setAvailability,
+  listUnavailableTechs,
 ] as const;

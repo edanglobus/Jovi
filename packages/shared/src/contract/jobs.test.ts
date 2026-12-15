@@ -270,6 +270,7 @@ describe("getBoard contract", () => {
     urgent: false,
     scheduledAt: null,
     jobType: { name: "Lockout", icon: "key" },
+    techId: null,
     techName: null,
     since: "2026-12-14T10:00:00.000Z",
     offeredTo: 3,
@@ -291,6 +292,15 @@ describe("getBoard contract", () => {
       phone: "+15551234567",
     });
     expect(parsed).toEqual(row);
+  });
+
+  // Spec: agent-os/specs/2026-12-15-0800-unavailable-mark
+  it("given an In progress board row, when it is parsed, then it keeps its techId; a job no one took has techId null", () => {
+    const shape = getBoard.response.schema.shape.openNow.element;
+    const taken = { ...row, status: "on_the_way", techId: JOB, techName: "Dani", offeredTo: 0 };
+    expect(shape.parse(taken).techId).toBe(JOB);
+    expect(shape.parse(row).techId).toBeNull();
+    expect(shape.safeParse({ ...row, techId: undefined }).success).toBe(false);
   });
 
   it("given a board, when it is parsed, then it keeps the business day, zone and revenue", () => {
