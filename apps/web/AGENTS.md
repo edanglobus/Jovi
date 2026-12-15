@@ -58,7 +58,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `/v1/settlements` per tech (10 newest) opening a read-only settlement. Every query sits under
   `moneyKey(businessId)`, so a settle-up reads all again. Open fix requests (B196,
   `/v1/fix-requests` `state` open, 20 a page): a questions line under the header opens a read-only
-  questions drawer, a tech with an ask reads "(disputed)"; logic in `questions.ts`. Word-free balance logic
+  questions drawer, a tech with an ask reads "(disputed)"; logic in `questions.ts`. The open drawer
+  is never empty (B214, `questionsDrawerState`): asks, loading, error with Try again, or none open. Word-free balance logic
   (`balanceTotals`, `compareBalances`, `settleSide`) is in `@jovi/shared`, shared with the phone
 - `src/features/ui/`: web components (`PageHeader`, `Table`, `Drawer`, `StatusPill`, `Pill`, `StatCard`, states, banners,
   `SearchBox`, `PagingFooter`), `pageState`, `useOnline`, `useVisible`, `useNow`,

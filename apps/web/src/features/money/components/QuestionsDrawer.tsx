@@ -1,8 +1,17 @@
 import type { FixRequest } from "@jovi/shared";
 import { t } from "../../../i18n";
-import { Button, cardStyle, Drawer, muted, text } from "../../ui";
+import {
+  Button,
+  cardStyle,
+  Drawer,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  muted,
+  text,
+} from "../../ui";
 import type { QuestionsView } from "../hooks/use-questions";
-import { askBlock, questionsTitle } from "../questions";
+import { askBlock, questionsDrawerState, questionsTitle } from "../questions";
 
 function Ask({ ask, timeZone, name }: { ask: FixRequest; timeZone: string; name: boolean }) {
   const block = askBlock(ask, timeZone);
@@ -19,6 +28,19 @@ function Ask({ ask, timeZone, name }: { ask: FixRequest; timeZone: string; name:
   );
 }
 
+/** The drawer body when no ask shows: loading, the error with Try again, or none open. */
+function NoAsks({ state, onRetry }: { state: "loading" | "error" | "empty"; onRetry: () => void }) {
+  if (state === "loading") return <LoadingState label={t("money.questions.loading")} />;
+  if (state === "error") return <ErrorState title={t("money.questions.error")} onRetry={onRetry} />;
+  return (
+    <EmptyState
+      icon="check"
+      title={t("money.questions.empty")}
+      body={t("money.questions.emptyBody")}
+    />
+  );
+}
+
 /** Every open ask, newest first (design Payroll / Dispute / Drawer). Read only: no answer yet. */
 export function QuestionsDrawer({
   questions,
@@ -29,8 +51,15 @@ export function QuestionsDrawer({
   timeZone: string | null;
   onClose: () => void;
 }) {
+  const state = questionsDrawerState(questions, timeZone);
   const { asks } = questions;
-  if (!asks || asks.length === 0 || timeZone === null) return null;
+  if (state !== "ready" || !asks || timeZone === null) {
+    return (
+      <Drawer open title={t("money.questions.titleMany")} onClose={onClose}>
+        <NoAsks state={state === "ready" ? "loading" : state} onRetry={questions.onRetry} />
+      </Drawer>
+    );
+  }
   const { title, names } = questionsTitle(asks);
   return (
     <Drawer open title={title} onClose={onClose}>
