@@ -240,6 +240,19 @@ describe("cancelJob contract", () => {
       "409 illegal_status_change",
     ]);
   });
+
+  // Spec: agent-os/specs/2026-12-15-1700-cancel-taken-job (B108)
+  it("given a cancel answer, when it is read, then it carries techNotified (true when the job's tech got a job_changed notification)", () => {
+    const shape = cancelJob.response.schema.shape as Record<string, unknown>;
+
+    const techNotified = shape.techNotified as
+      | { safeParse: (value: unknown) => { success: boolean } }
+      | undefined;
+
+    expect(Object.keys(shape).sort()).toEqual(["job", "techNotified"]);
+    expect(techNotified?.safeParse(true).success).toBe(true);
+    expect(techNotified?.safeParse(undefined).success).toBe(false);
+  });
 });
 
 describe("editJob contract", () => {

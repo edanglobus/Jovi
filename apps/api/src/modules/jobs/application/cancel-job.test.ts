@@ -28,25 +28,34 @@ const job: Job = {
 
 function setup(answer: CancelOutcome) {
   const calls: unknown[][] = [];
+  const deliverLimits: (number | undefined)[] = [];
   const cancels: JobCancelRepo = {
     cancel: async (...args) => {
       calls.push(args);
       return answer;
     },
   };
-  return { run: cancelJob({ cancels }), calls };
+  const outbox = {
+    deliverDue: async (limit?: number) => {
+      deliverLimits.push(limit);
+    },
+  };
+  return { run: cancelJob({ cancels, outbox }), calls, deliverLimits };
 }
 
 const input = { businessId: BUSINESS, jobId: JOB, reason: "Customer found keys" };
 
 describe("cancelJob", () => {
-  it("given a new or offered job, when it is canceled, then the canceled job comes back and the reason reaches the database", async () => {
-    const { run, calls } = setup({ outcome: "canceled", job });
-    expect(await run(OLIVE, input)).toEqual({ ok: true, value: { job } });
+  it("given a new or offered job, when it is canceled, then the canceled job comes back with techNotified false and the reason reaches the database", async () => {
+    const { run, calls } = setup({ outcome: "canceled", job, techNotified: false });
+
+    const answer = await run(OLIVE, input);
+
+    expect(answer).toEqual({ ok: true, value: { job, techNotified: false } });
     expect(calls).toEqual([[OLIVE, BUSINESS, JOB, "Customer found keys"]]);
   });
 
-  it("given a taken job, when it is canceled, then the answer is illegal_status_change", async () => {
+  it("given a done job, when it is canceled, then the answer is illegal_status_change", async () => {
     const { run } = setup({ outcome: "illegal" });
     expect(await run(OLIVE, input)).toEqual({ ok: false, error: "illegal_status_change" });
   });
@@ -54,5 +63,34 @@ describe("cancelJob", () => {
   it("given no such job, when it is canceled, then the answer is not_found", async () => {
     const { run } = setup({ outcome: "not_found" });
     expect(await run(OLIVE, input)).toEqual({ ok: false, error: "not_found" });
+  });
+
+  // Spec: agent-os/specs/2026-12-15-1700-cancel-taken-job (B108)
+  it("given a cancel answered with the tech notified, when the use case runs, then it asks the outbox to deliver once (5 rows) and answers techNotified true", async () => {
+    const taken: Job = { ...job, techId: "0193b6a0-7c00-7000-8000-0000000000a1" };
+    const { run, deliverLimits } = setup({ outcome: "canceled", job: taken, techNotified: true });
+
+    const answer = await run(OLIVE, input);
+
+    expect(answer).toEqual({ ok: true, value: { job: taken, techNotified: true } });
+    expect(deliverLimits).toEqual([5]);
+  });
+
+  it("given a cancel answered not notified, illegal or not found, when the use case runs, then it does not ask the outbox", async () => {
+    const answers: CancelOutcome[] = [
+      { outcome: "canceled", job, techNotified: false },
+      { outcome: "illegal" },
+      { outcome: "not_found" },
+    ];
+
+    const asked = await Promise.all(
+      answers.map(async (answer) => {
+        const { run, deliverLimits } = setup(answer);
+        await run(OLIVE, input);
+        return deliverLimits;
+      }),
+    );
+
+    expect(asked).toEqual([[], [], []]);
   });
 });

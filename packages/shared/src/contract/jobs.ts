@@ -379,7 +379,15 @@ export const cancelJob = defineRoute({
     businessId: z.uuid(),
     reason: z.string().trim().min(1).max(300),
   }),
-  response: { status: 200, schema: z.object({ job: jobSchema }) },
+  response: {
+    status: 200,
+    schema: z.object({
+      job: jobSchema,
+      techNotified: z
+        .boolean()
+        .describe("True when this cancel saved a job_changed notification for the job's tech"),
+    }),
+  },
   errors: [
     {
       status: 404,

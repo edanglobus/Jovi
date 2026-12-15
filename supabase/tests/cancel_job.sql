@@ -181,8 +181,8 @@ select pg_temp.as_caller('00000000-0000-0000-0000-0000000020a0');
 select results_eq(
   $$select jobs.cancel_job('00000000-0000-0000-0000-00000000200a', '00000000-0000-0000-0000-0000000020c3', 'Late') ->> 'outcome',
            pg_temp.status_of('00000000-0000-0000-0000-0000000020c3')$$,
-  $$values ('illegal', 'accepted')$$,
-  'Given an accepted job, when the owner cancels it, then the answer is illegal and nothing changes'
+  $$values ('canceled', 'canceled')$$,
+  'Given an accepted job, when the owner cancels it, then it is canceled (B108 opens cancel to taken jobs)'
 );
 select results_eq(
   $$select jobs.cancel_job('00000000-0000-0000-0000-00000000200a', '00000000-0000-0000-0000-0000000020c1', 'Again') -> 'job' ->> 'status',
@@ -194,8 +194,8 @@ select results_eq(
 select results_eq(
   $$select jobs.cancel_job('00000000-0000-0000-0000-00000000200a', '00000000-0000-0000-0000-0000000020c5', 'Again') ->> 'outcome',
            pg_temp.reason_of('00000000-0000-0000-0000-0000000020c5')$$,
-  $$values ('illegal', 'Customer left')$$,
-  'Given a taken job closed as customer canceled, when the owner cancels it here, then the answer is illegal and its reason stays'
+  $$values ('canceled', 'Customer left')$$,
+  'Given a taken job closed as customer canceled, when the owner cancels it here, then the job comes back unchanged and its reason stays (B108)'
 );
 select is(
   jobs.cancel_job('00000000-0000-0000-0000-00000000200a', '00000000-0000-0000-0000-0000000020c9', 'Not mine') ->> 'outcome',

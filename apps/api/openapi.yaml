@@ -4529,8 +4529,12 @@ paths:
                       - createdAt
                       - stuck
                     additionalProperties: false
+                  techNotified:
+                    type: boolean
+                    description: True when this cancel saved a job_changed notification for the job's tech
                 required:
                   - job
+                  - techNotified
                 additionalProperties: false
         "400":
           description: "validation_failed: A field is missing or wrong; details names each one"

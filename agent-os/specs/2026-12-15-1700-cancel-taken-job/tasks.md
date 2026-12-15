@@ -13,11 +13,11 @@ database can't tell the two cancels apart.
       summary and 409 text changed (409 only for done), `pnpm contract` run. The answer's
       `techNotified` is not in the contract yet: a required answer field fails typecheck until
       the route sends it, so `test-writer` adds it with the red contract test
-- [ ] 2. Red (`test-writer`): pgTAP `supabase/tests/cancel_taken_job.sql`; update the B66 lines
+- [x] 2. Red (`test-writer`): pgTAP `supabase/tests/cancel_taken_job.sql`; update the B66 lines
       in `supabase/tests/cancel_job.sql` that this spec changes (taken job, closed as customer
       canceled); `cancel-job.test.ts` (outbox deliver), `job-cancel.routes.test.ts`, a db route
       test for the push; contract test for `techNotified`
-- [ ] 3. Green, database: `supabase/migrations/20261215180000_cancel_taken_job.sql`
+- [x] 3. Green, database: `supabase/migrations/20261215180000_cancel_taken_job.sql`
       (`jobs.cancel_job` replaced whole, `dispatch.cancel_offers`, drop `cancel_open_offers`)
-- [ ] 4. Green, API: repo reads `tech_notified`, use case takes `outbox`, route 409 text, wiring
+- [x] 4. Green, API: repo reads `tech_notified`, use case takes `outbox`, route 409 text, wiring
 - [ ] 5. `pnpm verify` green, reviews (`db-reviewer`, `security-reviewer`), retro, PR ready

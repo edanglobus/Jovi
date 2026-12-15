@@ -67,11 +67,11 @@ export interface JobsRepo {
 export type MoveOutcome = { outcome: "moved"; job: Job } | { outcome: "illegal" | "not_found" };
 
 export type CancelOutcome =
-  | { outcome: "canceled"; job: Job }
+  | { outcome: "canceled"; job: Job; techNotified: boolean }
   | { outcome: "illegal" | "not_found" };
 
 export interface JobCancelRepo {
-  /** Cancels a new or offered job with a reason and closes its open offers. Needs job.cancel. */
+  /** Cancels a job not yet done with a reason, closes its offers, tells a tech who held it. Needs job.cancel. */
   cancel(userId: string, businessId: string, jobId: string, reason: string): Promise<CancelOutcome>;
 }
 
