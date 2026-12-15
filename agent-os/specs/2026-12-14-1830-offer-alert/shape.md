@@ -24,7 +24,7 @@ No route and no screen: the owner sees it in the center (B74 builds the screen).
 - **A declined offer is not an answer to the job**: the job is still not taken, so it alerts too
 - **Who is the owner**: members whose role holds `job.assign` (`identity.permission_holder_ids`),
   not a role name (permissions check actions, not roles)
-- **Set time**: constant `OFFER_ALERT_MINUTES = 10` in `@jovi/shared`. Product spec says only
+- **Set time**: constant `OFFER_ALERT_MINUTES = 10` in `@jovi/shared` (5 since B93, ADR 0018). Product spec says only
   "X minutes". Reversible: one number, no data, no env var (it is a product rule, not a
   deployment setting). A per-business setting later if Edan wants it (see Open question)
 - **Timer**: `startOfferAlerts` in the API process sweeps every 60 s (`OFFER_ALERT_SWEEP_MS`),
