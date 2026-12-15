@@ -25,6 +25,8 @@ import type {
   PaymentMethod,
   PhoneE164,
   ResolvedAddress,
+  SavedFilter,
+  SavedJobFilters,
   StatusPoint,
 } from "@jovi/shared";
 
@@ -297,4 +299,24 @@ export interface JobPercentRepo {
     jobId: string,
     jobPercent: number | null,
   ): Promise<JobPercentOutcome>;
+}
+
+/** jobs.list_saved_filters and jobs.save_filters answers (B153). */
+export type SavedFiltersList =
+  | { outcome: "ok"; savedFilters: SavedFilter[] }
+  | { outcome: "not_found" };
+export type SaveFiltersOutcome =
+  | { outcome: "ok"; savedFilter: SavedFilter }
+  | { outcome: "not_found" | "too_many" };
+
+export interface SavedFiltersRepo {
+  /** The caller's own live sets in one business, last changed first. */
+  list(userId: string, businessId: string): Promise<SavedFiltersList>;
+  /** Saves under a name; the caller's set with the same name (any case) is replaced. */
+  save(
+    userId: string,
+    businessId: string,
+    name: string,
+    filters: SavedJobFilters,
+  ): Promise<SaveFiltersOutcome>;
 }
