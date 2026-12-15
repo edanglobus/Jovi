@@ -1,4 +1,4 @@
-import type { Job } from "@jovi/shared";
+import type { Job, JobContact } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { acceptOffer, assignJob, declineOffer, getOffer, sendOffers } from "./offers";
 import type { OffersRepo } from "./ports";
@@ -101,6 +101,20 @@ describe("dispatch use cases", () => {
     expect(asked.limits).toEqual([5]);
   });
 
+  it("given an accept answered accepted, when the use case runs, then it asks the outbox to deliver once; taken and not found do not", async () => {
+    const { asked, outbox: counting } = outboxCounting();
+    const customer = { name: "Carla" } as JobContact;
+    const run = (answer: unknown) =>
+      acceptOffer({ offers: repo(answer), outbox: counting })(ANN, BUSINESS, JOB);
+
+    const accepted = await run({ outcome: "accepted", job, customer });
+    await run({ outcome: "taken" });
+    await run({ outcome: "not_found" });
+
+    expect(accepted).toEqual({ ok: true, value: { job, customer } });
+    expect(asked.limits).toEqual([5]);
+  });
+
   it("given each assign outcome, when a job is assigned, then it maps to a result", async () => {
     const input = { businessId: BUSINESS, jobId: JOB, techId: ANN };
     const assign = (outcome: unknown) => assignJob({ offers: repo(outcome) })(OLIVE, input);
@@ -120,9 +134,12 @@ describe("dispatch use cases", () => {
 
   it("given each tech outcome, when they view, accept or decline, then it maps to a result", async () => {
     const run = <T>(
-      use: (deps: { offers: OffersRepo }) => (u: string, b: string, j: string) => T,
+      use: (deps: {
+        offers: OffersRepo;
+        outbox: typeof outbox;
+      }) => (u: string, b: string, j: string) => T,
       answer: unknown,
-    ) => use({ offers: repo(answer) })(ANN, BUSINESS, JOB);
+    ) => use({ offers: repo(answer), outbox })(ANN, BUSINESS, JOB);
     expect(await run(getOffer, { outcome: "not_found" })).toMatchObject({
       error: { code: "not_found" },
     });

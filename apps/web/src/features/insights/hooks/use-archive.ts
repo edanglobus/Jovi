@@ -6,8 +6,16 @@ import { codeOf } from "../../../api-failure";
 import { useBusinesses } from "../../auth";
 import { useOnline, viewAllBusiness } from "../../ui";
 import { readHistoryMonths } from "../api";
-import { type ArchiveYear, archiveRows, archiveYear, yearChips } from "../archive";
-import { insightsState } from "../insights";
+import {
+  type ArchiveYear,
+  archiveExportBody,
+  archiveFileName,
+  archiveRows,
+  archiveYear,
+  yearChips,
+} from "../archive";
+import { insightsState, mayExport } from "../insights";
+import { useExport } from "./use-export";
 
 export function useArchive() {
   const businesses = useBusinesses();
@@ -33,12 +41,27 @@ export function useArchive() {
   const answer = state === "error" ? undefined : query.data;
   const years = answer?.years.map((one) => one.year) ?? [];
   const year = archiveYear(search, years);
+  // The pressed year's jobs (B211); nothing to ask until the months (and time zone) are held.
+  const exporter = useExport(
+    businessId,
+    online,
+    businessId && answer
+      ? {
+          body: archiveExportBody(businessId, year, answer.timeZone),
+          fileName: (jobs) => archiveFileName(year, jobs),
+        }
+      : null,
+  );
   return {
     state,
     chips: answer ? yearChips(years, year) : [],
     rows: answer ? archiveRows(answer.months, year) : [],
+    showExport: mayExport(businesses, businessId),
+    ...exporter,
     onYear: (next: ArchiveYear) => {
       void navigate({ to: "/insights/history", search: { year: next } });
+      // No banner from another year.
+      exporter.reset();
     },
     onRetry: () => {
       void query.refetch();

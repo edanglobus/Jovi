@@ -8,7 +8,7 @@ import type { Db } from "../../platform/db";
 import type { Logger } from "../../platform/logger";
 import type { ErrorReporter } from "../../platform/monitoring";
 import type { MintedSession, RefreshedSession, SessionMinter } from "./port";
-import { authUnavailable, logMinted } from "./unavailable";
+import { authUnavailable, logMinted, sessionMayExist } from "./unavailable";
 
 export interface SupabaseSessionMinterDeps {
   url: string;
@@ -158,37 +158,45 @@ export function createSupabaseSessionMinter(deps: SupabaseSessionMinterDeps): Se
         throw new AuthCallFailed("create_user", created.status);
       }),
 
-    mint: (userId) =>
-      wrap(async (): Promise<MintedSession> => {
-        const user = await expectOk(userBody, "get_user", "GET", `/admin/users/${userId}`);
-        const stored = await storedEmail(userId);
-        // generate_link makes a user for any unknown email (spike j): only mint for the
-        // placeholder this API stored for this very user.
-        if (!stored || user.email !== stored) {
-          deps.errorReporter.capture(
-            new Error("session_mint_refused: email is not the placeholder"),
-            {
-              userId,
-              alert: "session_mint_refused",
-            },
-          );
-          throw new AuthCallFailed("check_email", 409);
-        }
-        const link = await expectOk(linkBody, "generate_link", "POST", "/admin/generate_link", {
-          type: "magiclink",
-          email: stored,
+    mint: async (userId) => {
+      // Supabase issues the session inside verify: from that request on, it may exist.
+      let verifySent = false;
+      try {
+        return await wrap(async (): Promise<MintedSession> => {
+          const user = await expectOk(userBody, "get_user", "GET", `/admin/users/${userId}`);
+          const stored = await storedEmail(userId);
+          // generate_link makes a user for any unknown email (spike j): only mint for the
+          // placeholder this API stored for this very user.
+          if (!stored || user.email !== stored) {
+            deps.errorReporter.capture(
+              new Error("session_mint_refused: email is not the placeholder"),
+              {
+                userId,
+                alert: "session_mint_refused",
+              },
+            );
+            throw new AuthCallFailed("check_email", 409);
+          }
+          const link = await expectOk(linkBody, "generate_link", "POST", "/admin/generate_link", {
+            type: "magiclink",
+            email: stored,
+          });
+          verifySent = true;
+          const session = await expectOk(sessionBody, "verify", "POST", "/verify", {
+            type: "magiclink",
+            token_hash: link.hashed_token,
+          });
+          logMinted(deps.logger, userId);
+          return {
+            accessToken: session.access_token,
+            refreshToken: session.refresh_token,
+            expiresAt: new Date(session.expires_at * 1000).toISOString(),
+          };
         });
-        const session = await expectOk(sessionBody, "verify", "POST", "/verify", {
-          type: "magiclink",
-          token_hash: link.hashed_token,
-        });
-        logMinted(deps.logger, userId);
-        return {
-          accessToken: session.access_token,
-          refreshToken: session.refresh_token,
-          expiresAt: new Date(session.expires_at * 1000).toISOString(),
-        };
-      }),
+      } catch (error) {
+        throw verifySent ? sessionMayExist(error) : error;
+      }
+    },
 
     refresh: (refreshToken) =>
       wrap(async (): Promise<RefreshedSession | "ended"> => {

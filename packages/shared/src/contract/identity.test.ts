@@ -121,6 +121,14 @@ describe("sms code contracts (B42)", () => {
     );
   });
 
+  it("given the contract, when sendSmsCode is read, then it lists 503 sms_unavailable", () => {
+    const route = sendSmsCode;
+
+    const errors = errorsOf(route);
+
+    expect(errors).toContain("503 sms_unavailable");
+  });
+
   it("given the contract, when verifySmsCode is read, then it is POST /auth/sms-codes/verify, public, answers 200 { session: { accessToken, refreshToken, expiresAt } } and lists 422 code_invalid, 429 rate_limited and 503 auth_unavailable", () => {
     const served = apiRoutes.map((route) => route.id as string);
 

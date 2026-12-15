@@ -16,6 +16,11 @@ Code: `apps/api/src/platform/errors.ts`, `platform/http/errors.ts`, `@jovi/share
   (`useErrorMessage`)
 - Wrap a low-level error with context and keep it as `cause`:
   `throw new AppError({ kind: "unavailable", code: "sms_unavailable", message, cause })`
+- A vendor error that may hold personal data (a phone): catch it where it happens, log and report
+  a constant with the request logger and `{ requestId, route }`, return `err(code)`; the route
+  throws `AppError({ ..., reported: true })`. `reported` with a `cause` throws (the cause would
+  go unlogged). The handler writes one constant warn line (`reported error`, code, route) and
+  answers the hidden 5xx with no second error log or report
 
 ## Codes and HTTP
 

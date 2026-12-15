@@ -353,6 +353,8 @@ export const historyMonthSchema = z.object({
   /** Sum of amounts of jobs done in the month (as getMonthInsights). */
   revenueCents: z.int(),
   jobsDone: z.int(),
+  /** revenueCents / jobsDone, rounded half up; null with no job done (as getMonthInsights). */
+  averageCents: z.int().nullable(),
   /** Only in scope business, else null. */
   businessProfitCents: z.int().nullable(),
   /** Only in scope own, else null. */
