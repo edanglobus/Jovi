@@ -87,8 +87,9 @@ export const rowOpen = (job: ScheduleJob): { businessId: string; jobId: string }
 const EARLIER_LIMIT = 100;
 
 /**
- * The search for my still-open jobs that started before today: before the earliest business
- * midnight, so today's started jobs (already on the agenda) don't fill the page. Only my own
+ * The search for my still-open jobs that started before today: before the latest business
+ * midnight, so no business's yesterday is cut off (earlierJobs drops each business's today
+ * rows) and later days (already on the agenda) don't fill the page. Only my own
  * (ADR 0010): an owner who also works jobs sees everyone's. null with no business to ask about.
  */
 export function earlierJobsSearch(
@@ -100,7 +101,7 @@ export function earlierJobsSearch(
   return {
     statuses: [...activeJobStatuses],
     techIds: [userId],
-    to: new Date(Math.min(...midnights)).toISOString(),
+    to: new Date(Math.max(...midnights)).toISOString(),
     limit: EARLIER_LIMIT,
   };
 }

@@ -106,11 +106,26 @@ describe("earlier jobs search", () => {
     });
   });
 
-  it("given businesses in two zones, when earlier jobs are read, then the search stops at the earliest start of today among them", () => {
-    // New York midnight (05:00 UTC) comes before Chicago midnight (06:00 UTC).
+  it("given businesses in two zones, when earlier jobs are read, then the search stops at the latest start of today among them, so no business's yesterday is missed", () => {
+    // Chicago midnight (06:00 UTC) comes after New York midnight (05:00 UTC).
     const search = earlierJobsSearch(ME, [bobLocks, keyPro]);
 
-    expect(search?.to).toBe("2026-12-15T05:00:00.000Z");
+    expect(search?.to).toBe("2026-12-15T06:00:00.000Z");
+  });
+
+  it("given an open Chicago job that started 23:30 Dec 14 Chicago time (05:30 UTC, already Dec 15 in New York), when earlier jobs show, then it is a row and a New York job at that time is not", () => {
+    const both = schedule({ businesses: [keyPro, bobLocks] });
+    const rows = [
+      row("d1", { businessId: BOB_LOCKS, start: "2026-12-15T05:30:00.000Z" }),
+      row("d2", { businessId: KEY_PRO, start: "2026-12-15T05:30:00.000Z" }),
+    ];
+    const search = earlierJobsSearch(ME, both.businesses);
+
+    const earlier = earlierJobs(both, rows, ME);
+
+    expect((rows[0]?.start ?? "") < (search?.to ?? "")).toBe(true);
+    expect(short(earlier)).toEqual(["d1"]);
+    expect(earlier[0]?.day).toBe("2026-12-14");
   });
 
   it("given no business on My schedule, when earlier jobs would be read, then there is no search", () => {
