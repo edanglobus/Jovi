@@ -162,10 +162,13 @@ export const measureOfferDistance = defineRoute({
         .number()
         .min(0)
         .nullable()
-        .describe("Straight line, rounded to 0.1 mi; null when the job has no picked address"),
+        .describe("Straight line, rounded to 0.5 mi; null when the job has no picked address"),
     }),
   },
-  errors: [noOffer],
+  errors: [
+    { ...noOffer, when: "The caller is not in the business or has no open offer" },
+    { status: 429, code: "rate_limited", when: "Too many measures of this job by this caller" },
+  ],
 });
 
 export const acceptOffer = defineRoute({

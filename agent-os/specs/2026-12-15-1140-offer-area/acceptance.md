@@ -19,6 +19,7 @@ only). Design: `design/mobile/job-offer` (Offer / New). Database lines become pg
 
 - [ ] Given an owner, when they create a job with a `place`, then the job's place is saved with its city, ZIP, lat and lng
 - [ ] Given an owner, when they create a job with no `place`, then no place is saved
+- [ ] Given a replay of a job already made (create_job answers `existing`), when it has a `place`, then the place is not saved again
 - [ ] Given a `place` with lat out of range, or a city over 100 characters, when the owner creates a job, then the answer is 400 at `place.<field>` and no job is made
 - [ ] Given a job with a place, when the owner edits the address with a new `place`, then the new place replaces the old
 - [ ] Given a job with a place, when the owner edits the address with no `place`, then the place is cleared
@@ -35,24 +36,26 @@ only). Design: `design/mobile/job-offer` (Offer / New). Database lines become pg
 
 ## Offer distance
 
-- [ ] Given an open offer for a job with a place, when the tech sends their position, then `miles` is the straight-line distance rounded to 0.1
+- [ ] Given an open offer for a job with a place, when the tech sends their position, then `miles` is the straight-line distance rounded to 0.5 (coarse, so many calls cannot pin down the door)
 - [ ] Given the tech at the job's point, when they measure, then `miles` is 0
 - [ ] Given a job with no place, when the tech measures, then `miles` is null
 - [ ] Given a position out of range, when the tech measures, then the answer is 400 at `from.lat` or `from.lng`
 - [ ] Given a measure request, when it is logged, then the log has no lat or lng
-- [ ] Given two points 1 degree of latitude apart, when the distance is worked out, then it is 69.1 mi
+- [ ] Given a tech who measured one job 10 times this hour, when they measure it again, then the answer is 429 `rate_limited` and the database is not asked; another job or another tech has its own count
+- [ ] Given two points 1 degree of latitude apart, when the distance is worked out, then it is 69 mi (0.5 mi steps)
 
 ## Offer card (app)
 
-- [ ] Given an open offer with area "Brooklyn", 2.4 mi and no time, when the card is built, then the meta line is "Brooklyn · 2.4 mi · Now"
+- [ ] Given an open offer with area "Brooklyn", 2.5 mi and no time, when the card is built, then the meta line is "Brooklyn · 2.5 mi · Now"
 - [ ] Given an open offer with no area and no distance, when the card is built, then the meta line is only the time
 - [ ] Given location not granted, when the offer screen opens, then it does not ask for location and shows no distance
 - [ ] Given the distance call fails or the phone is offline, when the offer screen opens, then the card shows without distance and Accept still works
+- [ ] Given the distance call throws, when the offer screen opens, then only the error's name is logged (never the point)
 
 ## Permissions
 
 - [ ] Given a tech with no offer for the job, when they get the offer or measure, then the answer is 404
-- [ ] Given a tech who declined, or whose offer was taken, when they measure, then the answer is still only `miles` (never the point)
+- [ ] Given a tech who declined, accepted, or whose offer was taken, when they measure, then the answer is `not_found` (the point only while their offer is open)
 - [ ] Given a business the caller is not in, when they measure, then the answer is 404
 - [ ] Given an owner without `job.accept` rights in a business (a role with it removed), when they measure, then the answer is 403
 - [ ] Given a tech, when they create or edit a job with a `place`, then the answer is 403 and no place is saved

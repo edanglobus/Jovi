@@ -5,11 +5,12 @@
 -- (20261215071000_erase_job_gps.sql).
 
 -- The picked place of a job (Places details, ADR 0019): one row per job with a picked address.
--- Read and written only through the functions below, like the job address.
+-- Read and written only through the functions below, like the job address. Only saved_at, no
+-- created_at or updated_at: a save replaces the whole row (upsert), so its last save is all we keep.
 create table jobs.job_places (
   -- id: the audit log names each row by it.
   id uuid primary key default gen_random_uuid(),
-  job_id uuid not null unique,
+  job_id uuid not null,
   business_id uuid not null references identity.businesses (id) on delete restrict,
   city text check (city is null or (char_length(city) between 1 and 100 and city = btrim(city))),
   postal_code text check (postal_code is null
@@ -18,11 +19,11 @@ create table jobs.job_places (
   lat double precision not null check (lat between -90 and 90),
   lng double precision not null check (lng between -180 and 180),
   saved_at timestamptz not null default now(),
+  -- One place per job; leads with business_id like every index, and serves lookups by job.
+  unique (business_id, job_id),
   -- The place's business is always the job's.
   foreign key (business_id, job_id) references jobs.jobs (business_id, id)
 );
--- Every index leads with business_id; the unique job_id index serves lookups by job.
-create index job_places_business on jobs.job_places (business_id, job_id);
 
 create trigger audit after insert or update or delete on jobs.job_places
   for each row execute function audit.capture_change();
@@ -66,7 +67,7 @@ begin
           nullif(btrim(save_place.place ->> 'postal_code'), ''),
           (save_place.place ->> 'lat')::double precision,
           (save_place.place ->> 'lng')::double precision)
-  on conflict (job_id) do update
+  on conflict (business_id, job_id) do update
      set city = excluded.city, postal_code = excluded.postal_code, lat = excluded.lat,
          lng = excluded.lng, saved_at = now();
   return jsonb_build_object('outcome', 'saved');
@@ -109,9 +110,10 @@ begin
 end
 $$;
 
--- The job's point for the caller's own offer, any state, so the API can answer miles. The point
--- never leaves the API. Needs job.accept. Answers {outcome}: found {point: {lat, lng} | null} |
--- not_found (same checks as offer_view).
+-- The job's point for the caller's own open offer, so the API can answer miles. Declined, taken,
+-- accepted or canceled offers answer not_found: past the offer there is no reason to measure, and
+-- each call narrows down where the customer is. The point never leaves the API. Needs job.accept.
+-- Answers {outcome}: found {point: {lat, lng} | null} | not_found.
 create function dispatch.offer_point(business uuid, job uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -123,7 +125,7 @@ begin
   end if;
   if not exists (select 1 from dispatch.job_offers o
                   where o.job_id = offer_point.job and o.business_id = offer_point.business
-                    and o.tech_id = auth.uid())
+                    and o.tech_id = auth.uid() and o.answer is null)
      or jobs.dispatch_view(offer_point.business, offer_point.job) is null then
     return jsonb_build_object('outcome', 'not_found');
   end if;

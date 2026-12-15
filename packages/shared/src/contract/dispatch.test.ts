@@ -6,6 +6,7 @@ import {
   declineOffer,
   getOffer,
   listUnavailableTechs,
+  measureOfferDistance,
   offerViewSchema,
   sendOffers,
 } from "../index";
@@ -75,5 +76,11 @@ describe("listUnavailableTechs contract", () => {
     expect(answer).toEqual({ techIds: [TECH] });
     expect(errors).toEqual(expect.arrayContaining(["400 validation_failed", "404 not_found"]));
     expect(apiRoutes).toContain(listUnavailableTechs);
+  });
+
+  it("Given the contract, when measureOfferDistance is read, then it lists 404 not_found and 429 rate_limited (B62)", () => {
+    expect(measureOfferDistance.errors.map((error) => `${error.status} ${error.code}`)).toEqual(
+      expect.arrayContaining(["404 not_found", "429 rate_limited"]),
+    );
   });
 });

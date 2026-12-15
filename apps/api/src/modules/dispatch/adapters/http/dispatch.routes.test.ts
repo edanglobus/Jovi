@@ -586,8 +586,9 @@ describe("POST /v1/jobs/{jobId}/hand-back", () => {
 
 // Spec: agent-os/specs/2026-12-15-1140-offer-area (Offer area, Offer distance, Permissions)
 // The job's point, as dispatch.offer_point answers it: {outcome: found, point: {lat, lng} | null}
-// or {outcome: not_found}. Ann's offer for JOB is open, Dan's was taken, Eve declined; ACCEPTED_JOB
-// has no place; NO_OFFER_JOB is no offer of hers.
+// or {outcome: not_found}, the point only while the caller's offer is open. Ann's offer for JOB is
+// open, Dan's was taken, Eve declined (so not found for them); ACCEPTED_JOB has no place;
+// NO_OFFER_JOB is no offer of hers.
 const JOB_POINT = { lat: 40.6635, lng: -73.9826 };
 const AREA_JOB = "0193b6a0-7c00-7000-8000-0000000000c5";
 const ZIP_JOB = "0193b6a0-7c00-7000-8000-0000000000c6";
@@ -598,6 +599,7 @@ const REFUSED_JOB = "0193b6a0-7c00-7000-8000-0000000000c7";
 function offerPointAnswer(params: Params) {
   if (params[1] === REFUSED_JOB) throw dbRefused();
   if (params[1] === NO_OFFER_JOB) return { outcome: "not_found" };
+  if (caller(params) === DAN || caller(params) === EVE) return { outcome: "not_found" };
   if (params[1] === ACCEPTED_JOB) return { outcome: "found", point: null };
   return { outcome: "found", point: JOB_POINT };
 }
@@ -646,7 +648,7 @@ function measureSetup(extraCallers: Record<string, Caller> = {}) {
   return { measure, getOffer, db, lines };
 }
 
-// 0.03 degrees of latitude north of the job: 3958.8 * 0.03 * pi / 180 = 2.07 mi.
+// 0.03 degrees of latitude north of the job: 3958.8 * 0.03 * pi / 180 = 2.07 mi, so 2 in 0.5 steps.
 const NEAR = { lat: 40.6935, lng: -73.9826 };
 
 describe("GET /v1/jobs/{jobId}/offer area", () => {
@@ -697,13 +699,13 @@ describe("GET /v1/jobs/{jobId}/offer area", () => {
 });
 
 describe("POST /v1/jobs/{jobId}/offer/distance", () => {
-  it("Given an open offer for a job with a place, when the tech sends their position, then `miles` is the straight-line distance rounded to 0.1", async () => {
+  it("Given an open offer for a job with a place, when the tech sends their position, then `miles` is the straight-line distance rounded to 0.5", async () => {
     const { measure, db } = measureSetup();
 
     const response = await measure(JOB, NEAR);
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ miles: 2.1 });
+    expect(await response.json()).toEqual({ miles: 2 });
     const asked = db.calls.find((call) => call.text.includes("offer_point"));
     expect(asked?.params.slice(0, 2)).toEqual([BUSINESS, JOB]);
     expect(asked?.userId).toBe(ANN);
@@ -773,7 +775,7 @@ describe("POST /v1/jobs/{jobId}/offer/distance permissions", () => {
     ["who declined", "eve"],
     ["whose offer was taken", "dan"],
   ])(
-    "Given a tech %s, when they measure, then the answer is still only `miles` (never the point)",
+    "Given a tech %s, when they measure, then the answer is 404 `not_found` (miles only while the offer is open)",
     async (_name, token) => {
       const { measure } = measureSetup({
         eve: { userId: EVE, businesses: { [BUSINESS]: ["job.accept"] } },
@@ -781,10 +783,10 @@ describe("POST /v1/jobs/{jobId}/offer/distance permissions", () => {
 
       const response = await measure(JOB, NEAR, token);
 
-      expect(response.status).toBe(200);
+      expect(response.status).toBe(404);
       const text = await response.text();
-      expect(Object.keys(JSON.parse(text) as object)).toEqual(["miles"]);
-      expect(text).not.toMatch(/40\.66|73\.98|lat|lng|point/);
+      expect((JSON.parse(text) as ApiError).error.code).toBe("not_found");
+      expect(text).not.toMatch(/40\.66|73\.98|"lat"|"lng"|miles/);
     },
   );
 
@@ -821,5 +823,30 @@ describe("POST /v1/jobs/{jobId}/offer/distance permissions", () => {
 
     expect(response.status).toBe(403);
     expect(db.calls).toEqual([]);
+  });
+});
+
+describe("POST /v1/jobs/{jobId}/offer/distance rate limit", () => {
+  it("Given a tech who measured one job 10 times this hour, when they measure it again, then the answer is 429 `rate_limited` and the database is not asked", async () => {
+    const { measure, db } = measureSetup();
+    for (let i = 0; i < 10; i += 1) expect((await measure(JOB, NEAR)).status).toBe(200);
+    const asked = db.calls.length;
+
+    const response = await measure(JOB, NEAR);
+
+    expect(response.status).toBe(429);
+    expect((await errorOf(response)).code).toBe("rate_limited");
+    expect(db.calls.length).toBe(asked);
+  });
+
+  it("Given a tech at the limit for one job, when they or another tech measure a different job or the same job, then each has their own count", async () => {
+    const { measure } = measureSetup();
+    for (let i = 0; i < 10; i += 1) await measure(JOB, NEAR);
+
+    const otherJob = await measure(ACCEPTED_JOB, NEAR);
+    const otherTech = await measure(JOB, NEAR, "dan");
+
+    expect(otherJob.status).toBe(200);
+    expect(otherTech.status).toBe(404);
   });
 });

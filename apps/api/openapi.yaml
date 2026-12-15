@@ -7415,7 +7415,7 @@ paths:
                       - type: number
                         minimum: 0
                       - type: "null"
-                    description: Straight line, rounded to 0.1 mi; null when the job has no picked address
+                    description: Straight line, rounded to 0.5 mi; null when the job has no picked address
                 required:
                   - miles
                 additionalProperties: false
@@ -7444,13 +7444,19 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "404":
-          description: "not_found: The caller is not in the business or has no offer"
+          description: "not_found: The caller is not in the business or has no open offer"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "413":
           description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many measures of this job by this caller"
           content:
             application/json:
               schema:

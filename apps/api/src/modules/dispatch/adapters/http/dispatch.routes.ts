@@ -10,8 +10,15 @@ import {
   setAvailability as setAvailabilityRoute,
 } from "@jovi/shared";
 import type { Hono } from "hono";
-import { AppError, conflict, notFound, validationFailed } from "../../../../platform/errors";
+import {
+  AppError,
+  conflict,
+  notFound,
+  rateLimited,
+  validationFailed,
+} from "../../../../platform/errors";
 import { type AppEnv, assertCan, mountRoute } from "../../../../platform/http";
+import { createRateLimiter } from "../../../../platform/rate-limit";
 import type { getAvailability, setAvailability } from "../../application/availability";
 import type { measureOfferDistance } from "../../application/measure-distance";
 import type {
@@ -71,7 +78,13 @@ async function notMemberIsNotFound<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
+// The app measures once per offer screen. A cap per tech and job stops many made-up `from`
+// points from pinning down the customer's door (with the 0.5 mi steps).
+const MEASURES_PER_JOB_PER_HOUR = 10;
+
 export function mountDispatchRoutes(app: Hono<AppEnv>, deps: DispatchRouteDeps) {
+  const measures = createRateLimiter({ limit: MEASURES_PER_JOB_PER_HOUR, windowMs: 3_600_000 });
+
   mountRoute(app, sendOffersRoute, async ({ caller, params, body }) => {
     assertCan(caller, body.businessId, "job.assign");
     const result = await deps.sendOffers(caller.userId, { ...body, jobId: params.jobId });
@@ -96,6 +109,9 @@ export function mountDispatchRoutes(app: Hono<AppEnv>, deps: DispatchRouteDeps) 
   // B62: the phone's point comes in the body and is never logged; only miles go back.
   mountRoute(app, measureOfferDistanceRoute, async ({ caller, params, body }) => {
     assertCan(caller, body.businessId, "job.accept");
+    if (!measures.hit(`${caller.userId}:${params.jobId}`)) {
+      throw rateLimited("offer_distance_per_user_job");
+    }
     const result = await notMemberIsNotFound(() =>
       deps.measureOfferDistance(caller.userId, body.businessId, params.jobId, body.from),
     );

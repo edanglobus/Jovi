@@ -6,7 +6,7 @@
 -- {outcome: found, point: {lat, lng} | null} | {outcome: not_found}.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(23);
+select plan(24);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro; Ann, Dan and Eve are its techs;
 -- Max is a boss whose role has every action but job.accept. Bob owns Bob Locks.
@@ -326,8 +326,8 @@ select is(
 select pg_temp.as_caller('00000000-0000-0000-0000-0000001620a3');
 select is(
   pg_temp.point(pg_temp.job(1)),
-  'found 40.6635 -73.9826',
-  'Given a tech who declined, when they measure, then the same checks as the offer apply (the API answers only miles)'
+  'not_found',
+  'Given a tech who declined, when they measure, then the answer is not found (the point only while the offer is open)'
 );
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000001620a1');
@@ -367,8 +367,15 @@ select dispatch.accept_offer('00000000-0000-0000-0000-00000016200a', pg_temp.job
 select pg_temp.as_caller('00000000-0000-0000-0000-0000001620a4');
 select is(
   pg_temp.point(pg_temp.job(1)),
-  'found 40.6635 -73.9826',
-  'Given a tech whose offer was taken, when they measure, then the same checks as the offer apply (the API answers only miles)'
+  'not_found',
+  'Given a tech whose offer was taken, when they measure, then the answer is not found'
+);
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000001620a1');
+select is(
+  pg_temp.point(pg_temp.job(1)),
+  'not_found',
+  'Given a tech who accepted the offer, when they measure, then the answer is not found (the offer is no longer open)'
 );
 
 select * from finish();
