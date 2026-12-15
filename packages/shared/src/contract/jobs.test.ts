@@ -8,6 +8,7 @@ import {
   createJob,
   defaultPaidTo,
   getBoard,
+  getFreeTechs,
   getJobWork,
   listJobTypes,
   moveJobStatus,
@@ -308,5 +309,49 @@ describe("searchJobs contract", () => {
     expect(searchJobs.errors).toContainEqual(
       expect.objectContaining({ status: 403, code: "permission_denied" }),
     );
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-0107-free-techs
+describe("getFreeTechs contract", () => {
+  const MIKE = "0193b6a0-7c00-7000-8000-0000000000a1";
+
+  it("given the route list, when it is read, then who is free is a GET under the job for job.assign, with 404 as its own error", () => {
+    const route = getFreeTechs;
+
+    const codes = route.errors.map((e) => e.code);
+
+    expect(route.method).toBe("get");
+    expect(route.path).toBe("/v1/jobs/{jobId}/free-techs");
+    expect(route.access).toBe("job.assign");
+    expect(codes).toContain("not_found");
+    expect(apiRoutes).toContain(getFreeTechs);
+  });
+
+  it("given any tech in the answer, when it is read, then it has only id, name, current, overlap minutes, free times and clash job ids and times: no customer, address, phone, money or job type", () => {
+    const tech = {
+      id: MIKE,
+      name: "Mike",
+      current: false,
+      overlapMinutes: 30,
+      freeFrom: null,
+      freeUntil: null,
+      clashes: [
+        { jobId: JOB, start: "2026-12-15T21:30:00.000Z", minutes: 60, address: "1 Main St" },
+      ],
+    };
+
+    const parsed = getFreeTechs.response.schema.shape.techs.element.parse({
+      ...tech,
+      phone: "+15551234567",
+      customerName: "Carla",
+      amountCents: 18000,
+      jobType: { name: "Rekey", icon: "key" },
+    });
+
+    expect(parsed).toEqual({
+      ...tech,
+      clashes: [{ jobId: JOB, start: "2026-12-15T21:30:00.000Z", minutes: 60 }],
+    });
   });
 });

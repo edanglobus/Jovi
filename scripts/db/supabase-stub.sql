@@ -74,3 +74,23 @@ language sql stable as $$
     nullif(current_setting('request.jwt.claims', true), '')
   )::jsonb
 $$;
+
+-- pg_cron needs shared_preload_libraries and one fixed database, so plain Postgres can't load it.
+-- A small copy of its job table and cron.schedule, which replaces a job of the same name.
+create schema if not exists cron;
+
+create table if not exists cron.job (
+  jobid bigserial primary key,
+  schedule text not null,
+  command text not null,
+  jobname text unique,
+  active boolean not null default true
+);
+
+create or replace function cron.schedule(job_name text, schedule text, command text) returns bigint
+language sql as $$
+  insert into cron.job (jobname, schedule, command)
+  values (job_name, schedule, command)
+  on conflict (jobname) do update set schedule = excluded.schedule, command = excluded.command
+  returning jobid
+$$;

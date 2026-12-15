@@ -22,7 +22,7 @@
 - The API writes as role `jovi_api` (ADR 0014): it sets `request.jwt.claims` to the caller in each
   transaction and runs `security definer` functions granted only to `jovi_api` (B07:
   `identity.create_business`, `jobs.load_trade_pack`; B08: `identity.create_invite`,
-  `identity.join_invite`; B29: `identity.disable_member`). A table only the API reads (`identity.invites`) gets RLS and no grant
+  `identity.join_invite`; B29: `identity.disable_member`; B113: `identity.business_details`, `identity.update_business`). A table only the API reads (`identity.invites`) gets RLS and no grant
   to `authenticated`. Tests act as it with
   `set_config('request.jwt.claims', ...)` + `set local role jovi_api`, and grant it usage on
   `extensions` so pgTAP still resolves
@@ -65,6 +65,12 @@
   moves them to pg_cron with B93). Test it by running as `jovi_api` with
   `request.jwt.claims` empty. The sweeps read `jobs.jobs` directly (no person, one query; the
   B22 pattern) and check techs with `identity.accepter_ids` so a disabled tech gets nothing
+- pg_cron (B68, ADR 0018): `delete-old-idempotency-keys` (`17 * * * *`) runs
+  `platform.delete_old_idempotency_keys()` as the owner, granted to no one. Jobs are made in
+  migrations with `cron.schedule(name, ...)` (replaces by name, safe to repeat). Plain Postgres
+  can't load pg_cron, so `scripts/db/supabase-stub.sql` makes a small `cron` schema and the
+  migration enables the extension only when there is no `cron` schema. Tests can't see the real
+  scheduler: after `db-migrate` reaches dev, check `select * from cron.job` there
 - Job search (B24): `jobs.search_jobs` scopes each business by live actions (`my_business_ids_with`
   once per call, not `can()` per row). Customer text goes through the door `customers.search_ids`,
   granted to no one. A new definer function granted to `jovi_api` must join the list in

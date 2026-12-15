@@ -1,8 +1,9 @@
-// Module: jobs. Create jobs, the owner's board and calendar, the tech's own schedule, the job list and search, change status, the tech's work view, close and cancel jobs, correct amounts, job types. Publishes: JobCreated, JobStatusChanged, JobClosed.
+// Module: jobs. Create jobs, the owner's board and calendar, who is free for a job, the tech's own schedule, the job list and search, change status, the tech's work view, close and cancel jobs, correct amounts, job types. Publishes: JobCreated, JobStatusChanged, JobClosed.
 // This file is the only public door into the module. Other modules import from here only.
 import type { Db } from "../../platform/db";
 import { createBoardRepo } from "./adapters/db/board.repo";
 import { createCalendarRepo } from "./adapters/db/calendar.repo";
+import { createFreeTechsRepo } from "./adapters/db/free-techs.repo";
 import { createJobCancelRepo } from "./adapters/db/job-cancel.repo";
 import { createJobCloseRepo } from "./adapters/db/job-close.repo";
 import { createJobCorrectRepo } from "./adapters/db/job-correct.repo";
@@ -19,6 +20,7 @@ import { correctJobAmount } from "./application/correct-amount";
 import { createJob } from "./application/create-job";
 import { getBoard } from "./application/get-board";
 import { getCalendar } from "./application/get-calendar";
+import { getFreeTechs } from "./application/get-free-techs";
 import { getMySchedule } from "./application/get-my-schedule";
 import { getWork } from "./application/get-work";
 import { moveStatus } from "./application/move-status";
@@ -38,6 +40,7 @@ export function createJobsModule(deps: { db: Db }) {
     getWork: getWork({ works: createJobWorkRepo(deps.db) }),
     getBoard: getBoard({ boards: createBoardRepo(deps.db) }),
     getCalendar: getCalendar({ calendars: createCalendarRepo(deps.db) }),
+    getFreeTechs: getFreeTechs({ freeTechs: createFreeTechsRepo(deps.db) }),
     getMySchedule: getMySchedule({ schedules: createMyScheduleRepo(deps.db) }),
     searchJobs: searchJobs({ searches: createJobSearchRepo(deps.db) }),
   };

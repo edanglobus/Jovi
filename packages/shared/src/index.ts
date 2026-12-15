@@ -117,10 +117,16 @@ export {
 } from "./contract/dispatch";
 export {
   type Business,
+  type BusinessAddress,
+  type BusinessDetails,
+  businessAddressInput,
+  businessAddressSchema,
+  businessDetailsSchema,
   businessSchema,
   createBusiness,
   createInvite,
   disableMember,
+  getBusinessDetails,
   type Invite,
   inviteSchema,
   isTimeZone,
@@ -131,6 +137,7 @@ export {
   memberSchema,
   sendSmsCode,
   smsCodeSchema,
+  updateBusinessDetails,
   verifySmsCode,
 } from "./contract/identity";
 export {
@@ -152,8 +159,12 @@ export {
   customFieldsSchema,
   customFieldValueSchema,
   defaultPaidTo,
+  type FreeTech,
+  type FreeTechs,
+  freeTechSchema,
   getBoard,
   getCalendar,
+  getFreeTechs,
   getJobWork,
   getMySchedule,
   type Job,
@@ -188,6 +199,7 @@ export {
   scheduleJobSchema,
   searchJobs,
   statusPointSchema,
+  techClashSchema,
 } from "./contract/jobs";
 export {
   type Balance,

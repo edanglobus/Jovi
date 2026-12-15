@@ -364,3 +364,4 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-15 [mobile] Biome's complexity limit of 15 trips on one function that builds a text line with optional parts -> move each optional part into its own small helper.
 - 2026-12-15 [db] a pgTAP test that reads `page -> 'entries' -> 0` breaks when the newest entry is a different kind -> pick the entry with `jsonb_array_elements` and a filter on `job_id`/`kind`.
 - 2026-12-15 [api] `record-checks.test.ts` finds a handler's end by the text `\n  });`, so a one-line arrow handler fails it -> write `mountRoute` handlers with braces; a new `noBusinessCheck` route must also be added to its allow list (do it with the red tests).
+- 2026-12-15 [db] two runs picked the same migration timestamp (`20261215020000`) on different branches; Supabase keeps one row per version -> before marking a PR ready, check its migration versions against `origin/pre-develop` and rename to a later one
