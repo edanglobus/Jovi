@@ -1,15 +1,28 @@
 // The tech's schedule for this week, asked again every 15 s while it shows and the app is in
-// front, plus each business's notification switches for the reminder line.
-import { getMySchedule, listNotificationSettings, type NotificationSetting } from "@jovi/shared";
-import { useQueries, useQuery } from "@tanstack/react-query";
+// front, plus each business's notification switches for the reminder line, and my still-open
+// jobs from before today (B88), read with it from the job search.
+import {
+  getMySchedule,
+  listNotificationSettings,
+  type NotificationSetting,
+  searchJobs,
+} from "@jovi/shared";
+import { skipToken, useQueries, useQuery } from "@tanstack/react-query";
 import { useIsFocused } from "expo-router";
-import { api, isOffline, valueOrThrow } from "../../auth";
+import { api, isOffline, useSignedIn, valueOrThrow } from "../../auth";
 import { useAppActive } from "../../shell";
-import { refreshEvery, scheduleState } from "../schedule";
+import {
+  earlierJobs,
+  earlierJobsSearch,
+  earlierQueryTiming,
+  refreshEvery,
+  scheduleState,
+} from "../schedule";
 
 export function useMySchedule() {
   const focused = useIsFocused();
   const appActive = useAppActive();
+  const userId = useSignedIn()?.userId;
   const schedule = useQuery({
     queryKey: ["mySchedule"],
     // No `from`: the API starts at each business's today; days default to 7.
@@ -36,10 +49,26 @@ export function useMySchedule() {
         }),
       ),
   });
+  // Its failure or offline never replaces the agenda states: the agenda shows without it.
+  // Needs the schedule's businesses for "before today"; `to` in the key moves it at midnight.
+  const search =
+    schedule.data && userId ? earlierJobsSearch(userId, schedule.data.businesses) : null;
+  const earlierRows = useQuery({
+    queryKey: ["mySchedule", "earlier", userId, search?.to],
+    // skipToken: no search (no user or schedule yet) means no read, so no stand-in body.
+    queryFn: search
+      ? async () => valueOrThrow(await api.call(searchJobs, { body: search })).items
+      : skipToken,
+    ...earlierQueryTiming({ appActive, focused }),
+  });
+  const earlier =
+    schedule.data && earlierRows.data && userId
+      ? earlierJobs(schedule.data, earlierRows.data, userId)
+      : undefined;
   const state = scheduleState({
     isPending: schedule.isPending,
     hasData: schedule.data !== undefined,
     offline: isOffline(schedule.error),
   });
-  return { schedule, settings, state };
+  return { schedule, earlier, settings, state };
 }
