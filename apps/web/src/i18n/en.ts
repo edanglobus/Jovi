@@ -23,6 +23,8 @@ export const en = {
   "logIn.code.resend": "Resend code",
   "logIn.code.wrong": "That code didn't work. Check it and try again.",
   "logIn.code.failed": "We couldn't check the code. Try again.",
+  "logIn.stayLoggedIn": "Stay logged in for 30 days",
+  "logOut.failed": "We couldn't log you out. Try again.",
 
   // Signed in without owner actions (a tech): the web is for owners (ADR 0016).
   "usePhoneApp.title": "Use the Jovi phone app",

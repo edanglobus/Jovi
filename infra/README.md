@@ -189,3 +189,7 @@ After a provider upgrade run, in both folders,
 - Migrations CI for staging and prod (dev is done: `db-migrate.yml`)
 - Backups in a separate GCP project, so losing a project can't take its backups with it
 - Helm chart: only when we move to GKE (stage 3). Cloud Run does not use Helm
+- Web hosting (B107), for "Stay logged in" (B118): forward `/auth/web-session/*` to the API on the
+  web's own origin, then set `EXPO_PUBLIC_WEB_STAY_LOGGED_IN=on` and `TRUSTED_PROXY_COUNT=2`; first
+  check `auth.sessions.not_after` on the hosted project. GoTrue's per-IP refresh limit is now
+  shared by all web users (refresh comes from the API): watch it

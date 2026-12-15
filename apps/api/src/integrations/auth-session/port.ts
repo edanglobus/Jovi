@@ -9,6 +9,13 @@ export interface MintedSession {
   expiresAt: string;
 }
 
+/** A rotated session: the new token pair, and whose session it is (read from the new access token). */
+export interface RefreshedSession {
+  session: MintedSession;
+  userId: string;
+  sessionId: string;
+}
+
 export interface SessionMinter {
   /**
    * The Supabase user with this E.164 phone, made on a first login; the same id on every call.
@@ -17,4 +24,11 @@ export interface SessionMinter {
   ensurePhoneUser(phone: string): Promise<string | null>;
   /** A session for this user. Fails closed: never a session for an unknown or odd user. */
   mint(userId: string): Promise<MintedSession>;
+  /**
+   * Rotates a refresh token (B118): the sent one is used up. "ended" when Supabase refuses it
+   * (unknown, used, revoked, past `not_after`); throws unavailable when Auth can't be reached.
+   */
+  refresh(refreshToken: string): Promise<RefreshedSession | "ended">;
+  /** Ends this access token's session only (`logout?scope=local`); already gone is done too. */
+  logOut(accessToken: string): Promise<void>;
 }

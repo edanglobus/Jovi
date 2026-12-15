@@ -8,6 +8,11 @@ export interface AuthSession {
   userId: string;
 }
 
+/** How a log in is kept. `remember`: the web's "Stay logged in for 30 days" box (B118). */
+export interface VerifyOptions {
+  remember?: boolean;
+}
+
 export interface AuthClient {
   /** Asks for a sign-in SMS code. */
   sendCode(phone: PhoneE164): Promise<Result<null, "send_failed">>;
@@ -15,6 +20,7 @@ export interface AuthClient {
   verifyCode(
     phone: PhoneE164,
     code: string,
+    options?: VerifyOptions,
   ): Promise<Result<AuthSession, "wrong_code" | "verify_failed">>;
   /** The saved session (refreshed if needed), or null. */
   getSession(): Promise<AuthSession | null>;

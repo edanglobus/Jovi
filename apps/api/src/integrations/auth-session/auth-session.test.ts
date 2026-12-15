@@ -488,8 +488,8 @@ describe("Supabase session adapter: refresh (B118)", () => {
     },
   );
 
-  it.each([500, 502, 503])(
-    "given the Supabase session adapter, when the token endpoint answers %i for a refresh, then it throws unavailable",
+  it.each([429, 500, 502, 503])(
+    "given the Supabase session adapter, when the token endpoint answers %i for a refresh, then it throws unavailable (a rate limit is not a dead session)",
     async (status) => {
       const { minter } = authStub(() => jsonAnswer(status, { msg: "down" }));
 

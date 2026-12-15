@@ -39,6 +39,10 @@
 - `identity.disable_member` (B29) deletes the person's `auth.sessions` and `auth.refresh_tokens`
   (stubbed like Supabase's). Same check on the first hosted project: the function owner may
   delete there
+- Web "Stay logged in" (B118): `identity.remember_web_session` sets `auth.sessions.not_after` to
+  log in + 30 days (only earlier, never later) and `identity.web_session_ends_at` reads it; both
+  `plpgsql`, granted only to `jovi_api`. `not_after` is the API's only write into `auth` (log out
+  goes through GoTrue). Undocumented GoTrue column: check it on the first hosted project (B107)
 - Removing a person (`identity.users.deleted_at` set, B46) ends their sessions the same way. The
   access token they already hold stays valid until it expires (at most an hour); live RLS
   (`my_business_ids`, `can`) already blocks it. `identity.users` has no `business_id`, so its

@@ -111,7 +111,8 @@ live token nobody holds:
    - `refresh(refreshToken)`: Supabase `POST /auth/v1/token?grant_type=refresh_token`, answering
      `{ session, userId, sessionId }` (read from the new access token that Supabase just sent
      over TLS), `ended` for a 4xx (unknown, used, revoked, past `not_after`), throwing
-     `LoginUnavailable`-style for 5xx or network
+     `LoginUnavailable`-style for 429, 5xx or network (a GoTrue rate limit, shared by all web
+     users behind the API, must not clear anyone's cookie)
    - `logOut(accessToken)`: Supabase `POST /auth/v1/logout?scope=local` with that bearer; 2xx,
      401, 403 or 404 (already gone) answer done; 5xx or network throw unavailable
      The fake keeps sessions in memory and models rotation, reuse, `not_after` and log out
@@ -147,6 +148,10 @@ live token nobody holds:
      Email or username tab; B134 moves it there with the same component). Its value is read
      when the code is accepted. **Shown only when the config flag is on** (item 9)
    - Box off: the B97 path, unchanged (tab storage, supabase-js refreshes)
+   - Box on: the code is checked with supabase-js storage held in memory, so the session never
+     touches the tab; start ok forgets it (no `signOut`), start failed moves it to the tab
+   - A timed refresh that answers 422 stops the timer; the next API 401 tries once more, then
+     calls `endWebSession` and log in shows (a failed one, 503 or network, retries in 30 s)
    - Box on: right after the code is accepted the web calls `startWebSession` with the new
      access token as bearer and the new refresh token in the body, then forgets the whole
      supabase-js session (memory only client, no `storage` write, `autoRefreshToken` off, never

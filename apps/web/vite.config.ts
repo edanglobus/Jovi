@@ -5,4 +5,7 @@ import { defineConfig } from "vite";
 export default defineConfig({
   plugins: [react()],
   envPrefix: "JOVI_BUILD_ONLY_",
+  // B118: the remembered session cookie is first-party only on the web's own origin, so the dev
+  // server forwards these routes to the local API. Hosted: the web's host does it (B107).
+  server: { proxy: { "/auth/web-session": "http://localhost:8080" } },
 });

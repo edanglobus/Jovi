@@ -164,10 +164,31 @@ export interface SmsSender {
   send(message: { to: string; body: string }): Promise<unknown>;
 }
 
+/** A Supabase token pair as the session port answers it. */
+export interface TokenPair {
+  accessToken: string;
+  refreshToken: string;
+  expiresAt: string;
+}
+
 /** The session port (integrations/auth-session), as identity uses it. */
 export interface LoginSessions {
   ensurePhoneUser(phone: string): Promise<string | null>;
-  mint(userId: string): Promise<{ accessToken: string; refreshToken: string; expiresAt: string }>;
+  mint(userId: string): Promise<TokenPair>;
+  /** Rotates a refresh token (B118); "ended" when Supabase refuses it, throws when Auth is down. */
+  refresh(
+    refreshToken: string,
+  ): Promise<{ session: TokenPair; userId: string; sessionId: string } | "ended">;
+  /** Ends this access token's session only. Throws when Auth is down. */
+  logOut(accessToken: string): Promise<void>;
+}
+
+/** The two definer functions on `auth.sessions.not_after` (B118). */
+export interface WebSessionStore {
+  /** Caps the user's session at log in + 30 days and answers the cap; null when no such session. */
+  remember(sessionId: string, userId: string): Promise<Date | null>;
+  /** The session's cap; null when it is gone or was never remembered. */
+  endsAt(sessionId: string): Promise<Date | null>;
 }
 
 /** Keyed HMACs of phones, addresses and codes (adapters/crypto/limits-hmac.ts). */

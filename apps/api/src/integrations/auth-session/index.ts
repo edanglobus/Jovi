@@ -8,7 +8,7 @@ import { unavailableSessionMinter } from "./unavailable";
 
 export type { FakeAuthUser } from "./fake";
 export { createFakeSessionMinter } from "./fake";
-export type { MintedSession, SessionMinter } from "./port";
+export type { MintedSession, RefreshedSession, SessionMinter } from "./port";
 export { createSupabaseSessionMinter };
 
 /**

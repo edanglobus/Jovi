@@ -20,6 +20,7 @@ export {
   toUsPhone,
   typeCode,
   unconfiguredAuthClient,
+  type VerifyOptions,
   type WelcomeWay,
   welcomeWays,
 } from "./auth";
@@ -49,6 +50,7 @@ export {
   parseAppConfig,
   parseEnv,
   passwordLogin,
+  webStayLoggedIn,
 } from "./config/app-config";
 export {
   DEFAULT_TECH_PERCENT,

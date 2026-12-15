@@ -1,6 +1,7 @@
 // Module: identity. Businesses, users, roles and permissions. Publishes: TechnicianAdded.
 // This file is the only public door into the module. Other modules import from here only.
 import type { Db } from "../../platform/db";
+import type { TokenVerifier } from "../../platform/http";
 import type { Logger } from "../../platform/logger";
 import type { ErrorReporter } from "../../platform/monitoring";
 import { hashInviteToken, newInviteToken } from "./adapters/crypto/invite-token";
@@ -11,6 +12,7 @@ import { createInvitesRepo } from "./adapters/db/invites.repo";
 import { createMembersRepo } from "./adapters/db/members.repo";
 import { createMemorySmsCodeStore } from "./adapters/db/sms-codes.memory";
 import { createSmsCodesRepo } from "./adapters/db/sms-codes.repo";
+import { createWebSessionsRepo } from "./adapters/db/web-sessions.repo";
 import { mountIdentityRoutes } from "./adapters/http/identity.routes";
 import { getBusinessDetails, updateBusinessDetails } from "./application/business-details";
 import { createBusiness } from "./application/create-business";
@@ -18,6 +20,7 @@ import { createInvite, joinInvite } from "./application/invites";
 import { disableMember } from "./application/members";
 import type { JobTypesLoader, LoginSessions, SmsCodeStore, SmsSender } from "./application/ports";
 import { sendSmsCode, verifySmsCode } from "./application/sms-codes";
+import { createWebSessions } from "./application/web-sessions";
 
 export type { JobTypesLoader, SmsCodeStore };
 export { createMemorySmsCodeStore, mountIdentityRoutes };
@@ -33,6 +36,8 @@ export interface IdentityModuleDeps {
   smsCodes?: SmsCodeStore | undefined;
   trustedProxyCount: number;
   limitsHmacSecret: string;
+  /** Web session start checks the bearer with the app's verifier (B118). */
+  verifyToken: TokenVerifier;
 }
 
 export function createIdentityModule(deps: IdentityModuleDeps) {
@@ -63,6 +68,13 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     }),
     sendSmsCode: sendSmsCode(smsCodes),
     verifySmsCode: verifySmsCode(smsCodes),
+    webSessions: createWebSessions({
+      sessions: deps.sessions,
+      store: createWebSessionsRepo(deps.db),
+      logger: deps.logger,
+      now: () => Date.now(),
+    }),
+    verifyToken: deps.verifyToken,
     trustedProxyCount: deps.trustedProxyCount,
   };
 }

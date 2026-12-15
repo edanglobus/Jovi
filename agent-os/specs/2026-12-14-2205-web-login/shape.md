@@ -66,7 +66,8 @@ the phone app, until B42 moves it into the API (then both apps change their adap
 ## Out of scope
 
 - Email or username + password, forgot password, the 5-tries lock message: B37, B44
-- "Stay logged in for 30 days": conflicts with tab storage; needs Edan (needs-edan issue)
+- "Stay logged in for 30 days": decided on issue 111, built in B118
+  (`agent-os/specs/2026-12-15-0135-web-stay-logged-in`)
 - "New business? Start free trial" (web sign up, billing) and the Privacy, Terms, Help links
   (no pages or URLs yet): not shown
 - Session expired modal (keeps the page and form text): B99 or later; a 401 goes to `/log-in`
