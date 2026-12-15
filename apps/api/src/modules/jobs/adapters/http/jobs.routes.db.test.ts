@@ -90,6 +90,35 @@ describe("job number through POST /v1/jobs on a real database", () => {
   });
 });
 
+describe("past scheduledAt through POST /v1/jobs on a real database", () => {
+  it("given a retry of a saved job whose scheduledAt has passed, when POST /v1/jobs is sent with the same id, then it answers 201 with the saved job", async () => {
+    const owner = await ownerWithBusiness("+15125553021");
+    const { bearer } = await db.tokenFor(owner.userId);
+    const id = randomUUID();
+    const post = (scheduledAt: string) =>
+      db.app().request("/v1/jobs", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${bearer}` },
+        body: JSON.stringify({
+          id,
+          businessId: owner.businessId,
+          phone: "+15125559321",
+          address: "1 Main St",
+          jobTypeId: owner.jobTypeId,
+          customFields: {},
+          scheduledAt,
+        }),
+      });
+    const first = await post(new Date(Date.now() - 4 * 60_000).toISOString());
+
+    const again = await post(new Date(Date.now() - 60 * 60_000).toISOString());
+
+    expect(first.status).toBe(201);
+    expect(again.status).toBe(201);
+    expect(((await again.json()) as { job: { id: string } }).job.id).toBe(id);
+  });
+});
+
 // B65 job percent through the real routes. Spec: agent-os/specs/2026-12-15-0628-job-percent.
 // The rules are in supabase/tests/job_percent.sql.
 const send = (

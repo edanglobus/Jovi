@@ -39,6 +39,10 @@ function setup() {
       const fields = [{ key: "car_make", label: "Car make", type: "text", required: true }];
       return [{ answer: { outcome: "found", fields } }];
     }
+    // Like the database: more than 5 minutes before now is refused.
+    if (typeof params[6] === "string" && Date.parse(params[6]) < Date.now() - 5 * 60_000) {
+      return [{ answer: { outcome: "scheduled_in_past" } }];
+    }
     if (params[0] === TAKEN) return [{ answer: { outcome: "id_taken" } }];
     if (params[2] === BUSY_PHONE && params[12] === false) {
       return [{ answer: { outcome: "open_job_exists", open_job_ids: [OPEN_JOB] } }];
@@ -186,6 +190,35 @@ describe("POST /v1/jobs", () => {
     const response = await post({ ...body, businessId: OTHER_BUSINESS });
     expect(response.status).toBe(404);
     expect(db.calls).toEqual([]);
+  });
+
+  it("given a body with scheduledAt more than 5 minutes ago, when POST /v1/jobs is called, then it answers 400 validation_failed with details scheduledAt Pick a time later than now", async () => {
+    const scheduledAt = new Date(Date.now() - 6 * 60_000).toISOString();
+
+    const response = await setup().post({ ...body, scheduledAt });
+
+    expect(response.status).toBe(400);
+    const error = await errorOf(response);
+    expect(error.code).toBe("validation_failed");
+    expect(error.details).toEqual([{ path: "scheduledAt", message: "Pick a time later than now" }]);
+  });
+
+  it("given a person without job.create, when they send a past scheduledAt, then they get 403 permission_denied", async () => {
+    const scheduledAt = new Date(Date.now() - 60 * 60_000).toISOString();
+
+    const response = await setup().post({ ...body, scheduledAt }, "ann");
+
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("permission_denied");
+  });
+
+  it("given owner A, when they send a past scheduledAt for business B, then they get 404 not_found", async () => {
+    const scheduledAt = new Date(Date.now() - 60 * 60_000).toISOString();
+
+    const response = await setup().post({ ...body, businessId: OTHER_BUSINESS, scheduledAt });
+
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
   });
 
   it("given no token, when a job is posted, then the answer is 401", async () => {

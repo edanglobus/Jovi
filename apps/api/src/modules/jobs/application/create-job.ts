@@ -1,5 +1,5 @@
 // Create a job (F1): check custom fields against the job type, then save job and customer.
-import type { Customer, CustomFields, NumberedJob } from "@jovi/shared";
+import { type Customer, type CustomFields, type NumberedJob, scheduledInPast } from "@jovi/shared";
 import { customFieldProblems, type FieldProblem } from "../domain/custom-fields";
 import type { JobsRepo, NewJobRow } from "./ports";
 
@@ -46,5 +46,8 @@ export const createJob =
       case "unknown_job_type":
         // Deleted between the two calls.
         return unknownJobType;
+      case "scheduled_in_past":
+        // The database clock decides, so a wrong phone clock can't save a past time.
+        return { ok: false, error: { code: "invalid", problems: [{ ...scheduledInPast }] } };
     }
   };

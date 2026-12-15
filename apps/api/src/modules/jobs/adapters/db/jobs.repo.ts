@@ -66,7 +66,7 @@ const createAnswer = z.discriminatedUnion("outcome", [
   z
     .object({ outcome: z.literal("open_job_exists"), open_job_ids: z.array(z.uuid()) })
     .transform((a): CreateJobOutcome => ({ outcome: a.outcome, openJobIds: a.open_job_ids })),
-  z.object({ outcome: z.enum(["id_taken", "unknown_job_type"]) }),
+  z.object({ outcome: z.enum(["id_taken", "unknown_job_type", "scheduled_in_past"]) }),
 ]);
 
 const typeAnswer = z.discriminatedUnion("outcome", [
