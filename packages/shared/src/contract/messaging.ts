@@ -1,6 +1,7 @@
 // Messaging routes and shapes: the notification center and category settings (F17).
 // Spec: agent-os/specs/2026-12-14-0900-notifications, quiet hours: 2026-12-14-2350-quiet-hours
 import { z } from "zod";
+import { definePage, pageTokenSchema } from "./page";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
 
 /** Product spec F17. Who a category is for; the app shows those of the person's role. */
@@ -169,3 +170,29 @@ export const messagingRoutes = [
   getQuietHours,
   setQuietHours,
 ] as const;
+
+// Email unsubscribe pages (B125, ADR 0020 point 4, CAN-SPAM). No login: the token is the proof.
+// Spec: agent-os/specs/2026-12-15-1950-email-unsubscribe
+const unsubscribeParams = z.object({ token: pageTokenSchema });
+
+export const showUnsubscribe = definePage({
+  id: "showUnsubscribe",
+  method: "get",
+  path: "/email/unsubscribe/{token}",
+  tag: "messaging",
+  summary:
+    "The footer link: a page with the business name and one Unsubscribe button. Changes nothing (mail scanners open links)",
+  params: unsubscribeParams,
+});
+
+export const confirmUnsubscribe = definePage({
+  id: "confirmUnsubscribe",
+  method: "post",
+  path: "/email/unsubscribe/{token}",
+  tag: "messaging",
+  summary:
+    "The button, and the mail app's one-click unsubscribe (List-Unsubscribe-Post): adds the address to the business's suppression list",
+  params: unsubscribeParams,
+});
+
+export const messagingPages = [showUnsubscribe, confirmUnsubscribe] as const;

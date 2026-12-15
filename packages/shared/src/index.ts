@@ -348,12 +348,14 @@ export {
   settlementSchema,
 } from "./contract/ledger";
 export {
+  confirmUnsubscribe,
   getQuietHours,
   type ListedNotification,
   listedNotificationSchema,
   listNotificationSettings,
   listNotifications,
   lockedNotificationCategories,
+  messagingPages,
   type Notification,
   type NotificationCategory,
   type NotificationSetting,
@@ -367,8 +369,15 @@ export {
   readNotification,
   setNotificationSetting,
   setQuietHours,
+  showUnsubscribe,
 } from "./contract/messaging";
 export { buildOpenApi } from "./contract/openapi";
+export {
+  definePage,
+  MAX_PAGE_BODY_BYTES,
+  type PageRoute,
+  pageTokenSchema,
+} from "./contract/page";
 export {
   contractProblems,
   defineRoute,
@@ -380,7 +389,7 @@ export {
   type RouteContract,
   type RouteError,
 } from "./contract/route";
-export { apiRoutes, getHealth } from "./contract/routes";
+export { apiRoutes, getHealth, pageRoutes } from "./contract/routes";
 export {
   type ApiError,
   apiErrorSchema,
