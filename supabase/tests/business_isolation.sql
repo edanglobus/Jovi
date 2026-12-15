@@ -310,6 +310,7 @@ select is(
         'identity.sms_verify_attempts', -- per-address verify limit (B42): sms_codes.sql
         'identity.login_emails', -- placeholder login emails (B42): sms_codes.sql
         'platform.rate_limit_counters', -- shared rate limit counters, keys as HMAC (B178): rate_limits.sql
+        'platform.queue_kinds',  -- global catalog of queue kinds and their action (B224): queue.sql
         'audit.columns')),       -- global list of audited columns, no one reads it
   '{}'::text[],
   'Given every table in the app schemas, when it is checked, then it has a business_id or is a named exception'
@@ -446,13 +447,16 @@ select is(
         'identity.update_business(uuid,text,text,boolean,text,jsonb,boolean)',
         'identity.user_id_by_phone(text)',
         'identity.web_session_ends_at(uuid,uuid)',
+        'jobs.add_job_type(uuid,text,text,integer,integer,integer)',
+        'jobs.archive_job_type(uuid,uuid)',
         'jobs.board(uuid)', 'jobs.calendar(uuid,date,integer)', 'jobs.cancel_job(uuid,uuid,text)',
         'jobs.check_job_create(uuid)',
         'jobs.close_job(uuid,uuid,text,jsonb,text)', 'jobs.close_view(uuid,uuid,text)',
         'jobs.correct_amount(uuid,uuid,jsonb)', 'jobs.correct_view(uuid,uuid)',
         'jobs.create_job(uuid,uuid,text,text,text,uuid,timestamp with time zone,boolean,integer,text,text,jsonb,boolean)',
-        'jobs.edit_job(uuid,uuid,jsonb)',
-        'jobs.free_techs(uuid,uuid)', 'jobs.job_type_for_job(uuid,uuid)', 'jobs.list_job_types(uuid)',
+        'jobs.edit_job(uuid,uuid,jsonb)', 'jobs.edit_job_type(uuid,uuid,jsonb)',
+        'jobs.free_techs(uuid,uuid)', 'jobs.job_type_for_edit(uuid,uuid,uuid)',
+        'jobs.job_type_for_job(uuid,uuid)', 'jobs.list_job_types(uuid)',
         'jobs.list_saved_filters(uuid)', 'jobs.load_trade_pack(uuid,text,jsonb)',
         'jobs.move_status(uuid,uuid,text,double precision,double precision,double precision)',
         'jobs.my_schedule(date,integer)', 'jobs.save_customer_email(uuid,uuid,text)',
@@ -480,12 +484,12 @@ select is(
         'platform.add_event(uuid,text,timestamp with time zone,jsonb)',
         'platform.claim_events(integer)',
         'platform.claim_idempotency_key(uuid,uuid,text)', 'platform.claim_queue(integer)',
-        'platform.enqueue(uuid,text,text,jsonb,timestamp with time zone)',
+        'platform.enqueue(uuid,text,jsonb,timestamp with time zone)',
         'platform.event_delivered(uuid)', 'platform.event_failed(uuid,text)',
         'platform.queue_done(uuid)', 'platform.queue_failed(uuid,text)',
         'platform.save_idempotency_answer(uuid,uuid,jsonb)',
         'platform.take_rate_limits_wait(text[],text[],integer[],integer[])'],
-  'Given every security definer function, when its grants are checked, then the API role runs only the listed ones, with the new `platform.take_rate_limits_wait(text[],text[],integer[],integer[])` (`take_rate_limits` now wraps it as security invoker)'
+  'Given every security definer function, when its grants are checked, then the API role runs only the listed ones, with the new `platform.enqueue(uuid,text,jsonb,timestamp with time zone)` and `platform.take_rate_limits_wait(text[],text[],integer[],integer[])` (`take_rate_limits` now wraps it as security invoker)'
 );
 
 -- Permissions

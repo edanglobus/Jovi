@@ -1,5 +1,5 @@
 // Spec: agent-os/specs/2026-12-14-1150-create-job-screen
-import type { ApiError } from "@jovi/shared";
+import { type ApiError, MAX_QUOTED_PRICE_CENTS } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeDb, dbRefused } from "../../../../platform/db";
@@ -109,5 +109,341 @@ describe("GET /v1/job-types with a stale token", () => {
 
     expect(res.status).toBe(403);
     expect(((await res.json()) as ApiError).error.code).toBe("permission_denied");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-2100-edit-job-types (B112). The database answers like
+// jobs.add_job_type, jobs.edit_job_type and jobs.archive_job_type (supabase/tests/edit_job_types.sql).
+const USED_TYPE = carLockout.id;
+const UNUSED_TYPE = "0193b6a0-7c00-7000-8000-0000000000e2";
+const NEW_VERSION = "0193b6a0-7c00-7000-8000-0000000000e3";
+const ADDED_TYPE = "0193b6a0-7c00-7000-8000-0000000000e4";
+const GONE_TYPE = "0193b6a0-7c00-7000-8000-0000000000e9";
+const ARCHIVED_AT = "2026-12-15T21:00:00+00:00";
+
+const managers: Record<string, Caller> = {
+  olive: { userId: OLIVE, businesses: { [BUSINESS]: ["job.create", "business.manage"] } },
+  ann: { userId: ANN, businesses: { [BUSINESS]: ["job.accept", "job.update_status"] } },
+  bob: { userId: BOB, businesses: { [OTHER_BUSINESS]: ["job.create", "business.manage"] } },
+};
+
+/** Keys like platform.idempotency_keys: a claim, then its saved answer. */
+function fakeKeys() {
+  const keys = new Map<string, { hash: string; answer?: unknown }>();
+  let pending: { key: string; hash: string } | undefined;
+  return {
+    claim(params: readonly unknown[]) {
+      const [, key, hash] = params.map(String);
+      const saved = keys.get(String(key));
+      if (!saved) {
+        pending = { key: String(key), hash: String(hash) };
+        return { outcome: "new" };
+      }
+      if (saved.hash !== hash) return { outcome: "reused" };
+      return { outcome: "repeat", answer: saved.answer };
+    },
+    save(params: readonly unknown[]) {
+      if (pending) keys.set(pending.key, { ...pending, answer: JSON.parse(String(params[2])) });
+    },
+  };
+}
+
+type TypeRow = Record<string, unknown> & { id: string };
+
+/** Answers like jobs.add_job_type: "Lockout" is taken, "Full" finds 200 live types. */
+function addAnswer(live: TypeRow[], params: readonly unknown[]) {
+  const [, name, icon, duration, min, max] = params;
+  if (String(name).toLowerCase() === "lockout") return { outcome: "name_taken" };
+  if (name === "Full") return { outcome: "full" };
+  const added = {
+    id: ADDED_TYPE,
+    key: "garage_door",
+    name,
+    icon,
+    duration_minutes: duration,
+    price_min_cents: min,
+    price_max_cents: max,
+    fields: [],
+  };
+  live.push(added);
+  return { outcome: "added", job_type: added };
+}
+
+/** Answers like jobs.edit_job_type: Car lockout (a job uses it) comes back as a new version. */
+function editAnswer(live: TypeRow[], params: readonly unknown[]) {
+  const [, id, changes] = params;
+  const sent = JSON.parse(String(changes)) as Record<string, unknown>;
+  const at = live.findIndex((type) => type.id === id);
+  const found = live[at];
+  if (!found) return { outcome: "not_found" };
+  if (sent.name === "Lockout") return { outcome: "name_taken" };
+  const min = sent.price_min_cents ?? found.price_min_cents;
+  const max = sent.price_max_cents ?? found.price_max_cents;
+  if (min != null && max != null && Number(min) > Number(max)) {
+    return { outcome: "price_range_invalid" };
+  }
+  const edited = { ...found, ...sent, id: id === USED_TYPE ? NEW_VERSION : found.id };
+  live.splice(at, 1, edited);
+  return { outcome: "edited", job_type: edited };
+}
+
+/** Answers like jobs.archive_job_type. */
+function archiveAnswer(live: TypeRow[], params: readonly unknown[]) {
+  const at = live.findIndex((type) => type.id === params[1]);
+  if (at < 0) return { outcome: "not_found" };
+  live.splice(at, 1);
+  return { outcome: "archived", archived_at: ARCHIVED_AT };
+}
+
+const answers: [string, (live: TypeRow[], params: readonly unknown[]) => unknown][] = [
+  ["list_job_types", (live) => live],
+  ["add_job_type", addAnswer],
+  ["edit_job_type", editAnswer],
+  ["archive_job_type", archiveAnswer],
+];
+
+/** A business with Car lockout (a job uses it) and Safe opening (no job does), like the database. */
+function manageSetup() {
+  const keys = fakeKeys();
+  const safeOpening = {
+    ...carLockout,
+    id: UNUSED_TYPE,
+    key: "safe_opening",
+    name: "Safe opening",
+    fields: [],
+  };
+  const live: TypeRow[] = [carLockout, safeOpening];
+  const db = createFakeDb((text, params) => {
+    if (text.includes("claim_idempotency_key")) return [{ claim: keys.claim(params) }];
+    if (text.includes("save_idempotency_answer")) keys.save(params);
+    const answer = answers.find(([name]) => text.includes(name));
+    return answer ? [{ answer: answer[1](live, params) }] : [];
+  });
+  const app = createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken: async (token) => {
+      const caller = managers[token];
+      if (!caller) throw new Error("unknown test token");
+      return caller;
+    },
+    db,
+  });
+  const send = (method: string, path: string, body: unknown, token = "olive", key?: string) =>
+    app.request(path, {
+      method,
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${token}`,
+        ...(key ? { "idempotency-key": key } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+  const add = (body: Record<string, unknown>, token = "olive", key = crypto.randomUUID()) =>
+    send("POST", "/v1/job-types", { ...garageDoor, ...body }, token, key);
+  const edit = (id: string, body: Record<string, unknown>, token = "olive") =>
+    send("PATCH", `/v1/job-types/${id}`, { businessId: BUSINESS, ...body }, token);
+  const archive = (id: string, token = "olive", businessId = BUSINESS) =>
+    send("POST", `/v1/job-types/${id}/archive`, { businessId }, token);
+  const list = async () => {
+    const res = await app.request(`/v1/job-types?businessId=${BUSINESS}`, {
+      headers: { authorization: "Bearer olive" },
+    });
+    return ((await res.json()) as { jobTypes: { id: string }[] }).jobTypes.map((type) => type.id);
+  };
+  const writes = () =>
+    db.calls.filter((call) => /add_job_type|edit_job_type|archive_job_type/.test(call.text));
+  return { add, edit, archive, list, writes, db };
+}
+
+const garageDoor = {
+  businessId: BUSINESS,
+  name: " Garage door ",
+  icon: "wrench",
+  durationMinutes: 45,
+  priceMinCents: 5000,
+  priceMaxCents: 9000,
+};
+
+const errorOf = async (res: Response) => ((await res.json()) as ApiError).error;
+
+describe("POST /v1/job-types", () => {
+  it("Given an owner, when `POST /v1/job-types` is sent, then the answer is 201 with the new job type, and a retry with the same `Idempotency-Key` answers the same type", async () => {
+    const { add, writes } = manageSetup();
+    const key = crypto.randomUUID();
+
+    const first = await add({}, "olive", key);
+    const again = await add({}, "olive", key);
+
+    expect(first.status).toBe(201);
+    const body = await first.json();
+    expect(body).toEqual({
+      jobType: {
+        id: ADDED_TYPE,
+        key: "garage_door",
+        name: "Garage door",
+        icon: "wrench",
+        durationMinutes: 45,
+        priceMinCents: 5000,
+        priceMaxCents: 9000,
+        fields: [],
+      },
+    });
+    expect(again.status).toBe(201);
+    expect(await again.json()).toEqual(body);
+    expect(writes()).toHaveLength(1);
+    expect(writes()[0]?.params).toEqual([BUSINESS, "Garage door", "wrench", 45, 5000, 9000]);
+  });
+
+  it("Given a blank or over 60 character name, an icon not in `jobTypeIcons`, a duration outside 5-1440, a negative price, a price above `MAX_QUOTED_PRICE_CENTS`, or min above max, when it is sent, then the answer is 400 `validation_failed` with that field's path", async () => {
+    const { add, writes } = manageSetup();
+    const cases: [Record<string, unknown>, string][] = [
+      [{ name: "   " }, "name"],
+      [{ name: "x".repeat(61) }, "name"],
+      [{ icon: "rocket" }, "icon"],
+      [{ durationMinutes: 4 }, "durationMinutes"],
+      [{ durationMinutes: 1441 }, "durationMinutes"],
+      [{ priceMinCents: -1 }, "priceMinCents"],
+      [{ priceMaxCents: MAX_QUOTED_PRICE_CENTS + 1 }, "priceMaxCents"],
+      [{ priceMinCents: 9001 }, "priceMinCents"],
+    ];
+
+    for (const [change, path] of cases) {
+      const res = await add(change);
+      expect(res.status).toBe(400);
+      const error = await errorOf(res);
+      expect(error.code).toBe("validation_failed");
+      expect(error.details?.map((d) => d.path)).toContain(path);
+    }
+    expect(writes()).toEqual([]);
+  });
+
+  it("Given a name a live type has, when a type is added, then the answer is 409 `job_type_name_taken`; given 200 live types, an add answers 409 `job_types_full`", async () => {
+    const { add } = manageSetup();
+
+    const taken = await add({ name: "Lockout" });
+    const full = await add({ name: "Full" });
+
+    expect(taken.status).toBe(409);
+    expect((await errorOf(taken)).code).toBe("job_type_name_taken");
+    expect(full.status).toBe(409);
+    expect((await errorOf(full)).code).toBe("job_types_full");
+  });
+});
+
+describe("PATCH /v1/job-types/{jobTypeId}", () => {
+  it("Given an owner, when `PATCH /v1/job-types/{jobTypeId}` renames a type jobs use, then the answer is 200 with the new id and new name, and `GET /v1/job-types` lists the new one only", async () => {
+    const { edit, list, writes } = manageSetup();
+
+    const res = await edit(USED_TYPE, { name: " Auto lockout " });
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { jobType: { id: string; name: string } };
+    expect([body.jobType.id, body.jobType.name]).toEqual([NEW_VERSION, "Auto lockout"]);
+    expect(writes()[0]?.text).toBe("select jobs.edit_job_type($1, $2, $3::text::jsonb) as answer");
+    expect(writes()[0]?.params.slice(0, 2)).toEqual([BUSINESS, USED_TYPE]);
+    expect(JSON.parse(String(writes()[0]?.params[2]))).toEqual({ name: "Auto lockout" });
+    const listed = await list();
+    expect(listed).toContain(NEW_VERSION);
+    expect(listed).not.toContain(USED_TYPE);
+  });
+
+  it("Given a price change, when it is sent, then the database gets the changed price columns only", async () => {
+    const { edit, writes } = manageSetup();
+
+    const res = await edit(UNUSED_TYPE, { priceMinCents: 7000, priceMaxCents: null });
+
+    expect(res.status).toBe(200);
+    expect(JSON.parse(String(writes()[0]?.params[2]))).toEqual({
+      price_min_cents: 7000,
+      price_max_cents: null,
+    });
+  });
+
+  it("Given a `PATCH` with only `businessId`, when it is sent, then the answer is 400 `validation_failed`", async () => {
+    const { edit, writes } = manageSetup();
+
+    const res = await edit(USED_TYPE, {});
+
+    expect(res.status).toBe(400);
+    expect((await errorOf(res)).code).toBe("validation_failed");
+    expect(writes()).toEqual([]);
+  });
+
+  it("Given a name a live type has, when a type is renamed to it, then the answer is 409 `job_type_name_taken`", async () => {
+    const { edit } = manageSetup();
+
+    const res = await edit(UNUSED_TYPE, { name: "Lockout" });
+
+    expect(res.status).toBe(409);
+    expect((await errorOf(res)).code).toBe("job_type_name_taken");
+  });
+
+  it("Given a price change that leaves min above the stored max, when it is sent, then the answer is 400 with path `priceMinCents`", async () => {
+    const { edit } = manageSetup();
+
+    const res = await edit(USED_TYPE, { priceMinCents: 20000 });
+
+    expect(res.status).toBe(400);
+    const error = await errorOf(res);
+    expect(error.code).toBe("validation_failed");
+    expect(error.details?.map((d) => d.path)).toEqual(["priceMinCents"]);
+  });
+});
+
+describe("POST /v1/job-types/{jobTypeId}/archive", () => {
+  it("Given an owner, when `POST /v1/job-types/{jobTypeId}/archive` is sent, then the answer is 200 with `archivedAt` and `GET /v1/job-types` leaves the type out", async () => {
+    const { archive, list, writes } = manageSetup();
+
+    const res = await archive(UNUSED_TYPE);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ archivedAt: "2026-12-15T21:00:00.000Z" });
+    expect(writes()[0]?.params).toEqual([BUSINESS, UNUSED_TYPE]);
+    expect(await list()).not.toContain(UNUSED_TYPE);
+  });
+
+  it("Given an archived, missing or another business's job type, when it is edited or archived, then the answer is 404 `not_found`", async () => {
+    const { edit, archive } = manageSetup();
+
+    const answers = [await edit(GONE_TYPE, { name: "Rekey all" }), await archive(GONE_TYPE)];
+
+    for (const res of answers) {
+      expect(res.status).toBe(404);
+      expect((await errorOf(res)).code).toBe("not_found");
+    }
+  });
+});
+
+describe("job type permissions", () => {
+  it("Given a tech (no `business.manage`), when they add, edit or archive a job type, then the API answers 403", async () => {
+    const { add, edit, archive, writes } = manageSetup();
+
+    const answers = [
+      await add({}, "ann"),
+      await edit(USED_TYPE, { name: "Mine" }, "ann"),
+      await archive(USED_TYPE, "ann"),
+    ];
+
+    for (const res of answers) {
+      expect(res.status).toBe(403);
+      expect((await errorOf(res)).code).toBe("permission_denied");
+    }
+    expect(writes()).toEqual([]);
+  });
+
+  it("Given an owner of business A, when they edit or archive a job type of business B, then the answer is 404 and nothing changes", async () => {
+    const { edit, archive, writes } = manageSetup();
+
+    const answers = [
+      await edit(USED_TYPE, { name: "Mine" }, "bob"),
+      await archive(USED_TYPE, "bob"),
+    ];
+
+    for (const res of answers) {
+      expect(res.status).toBe(404);
+      expect((await errorOf(res)).code).toBe("not_found");
+    }
+    expect(writes()).toEqual([]);
   });
 });

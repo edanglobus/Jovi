@@ -145,6 +145,15 @@ export function createJobsRepo(db: Db, logger: Pick<Logger, "warn">): JobsRepo {
         const answer = typeAnswer.parse(row?.answer);
         return answer.outcome === "found" ? answer.fields : null;
       }),
+    jobTypeFieldsForEdit: (userId, businessId, jobId, jobTypeId) =>
+      db.asCaller(userId, async (query) => {
+        const [row] = await query<{ answer: unknown }>(
+          "select jobs.job_type_for_edit($1, $2, $3) as answer",
+          [businessId, jobId, jobTypeId],
+        );
+        const answer = typeAnswer.parse(row?.answer);
+        return answer.outcome === "found" ? answer.fields : null;
+      }),
     create: (userId, job) =>
       db.asCaller(userId, async (query) => {
         // Sent as text: a string bound to a jsonb param is read as one JSON string, not an object.

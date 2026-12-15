@@ -1,9 +1,11 @@
-import type { Calendar } from "@jovi/shared";
+import type { Calendar, CalendarJob } from "@jovi/shared";
 import { text } from "../../ui";
+import type { PreviewBlock as Preview } from "../assign";
 import { type DayColumn, dayColumns, gridHours, lanes, placeBlock, timeLabel } from "../calendar";
 import { Block } from "./Block";
 import { HourRail } from "./HourRail";
 import { COLUMN_MIN_WIDTH, HEAD_HEIGHT, HOUR_HEIGHT, RAIL_WIDTH } from "./looks";
+import { PreviewBlock } from "./PreviewBlock";
 
 const cut = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } as const;
 
@@ -50,8 +52,20 @@ function ColumnHead({ column }: { column: DayColumn }) {
 /**
  * The day: hour rail, Unassigned then one column per tech, blocks by business time, and the
  * red now line when the day is today in the business time zone. Scrolls sideways with many techs.
+ * With a picked tech in the assign drawer, a dashed preview shows in that tech's column.
  */
-export function DayGrid({ calendar, nowMinute }: { calendar: Calendar; nowMinute: number | null }) {
+export function DayGrid({
+  calendar,
+  nowMinute,
+  preview = null,
+  opener,
+}: {
+  calendar: Calendar;
+  nowMinute: number | null;
+  preview?: Preview | null;
+  /** What a press on a job's block does, or undefined when it does nothing. */
+  opener?: (job: CalendarJob) => (() => void) | undefined;
+}) {
   const { from, to } = gridHours(calendar);
   const hours = Array.from({ length: to - from + 1 }, (_, i) => from + i);
   const bodyHeight = (to - from) * HOUR_HEIGHT;
@@ -96,8 +110,12 @@ export function DayGrid({ calendar, nowMinute }: { calendar: Calendar; nowMinute
                     {...placeBlock(job, calendar.from, calendar.timeZone)}
                     firstHour={from}
                     lane={placed.get(job.id) ?? { lane: 0, of: 1 }}
+                    onOpen={opener?.(job)}
                   />
                 ))}
+                {preview && preview.techId === column.techId ? (
+                  <PreviewBlock preview={preview} firstHour={from} />
+                ) : null}
               </div>
             </div>
           );

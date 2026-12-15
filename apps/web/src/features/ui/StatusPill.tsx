@@ -18,6 +18,9 @@ export function StatusPill({ status }: { status: JobStatus }) {
   return <Pill label={t(`status.${status}`)} look={LOOK[status]} />;
 }
 
+/** A status's text colour, for status words shown without the pill (a drawer's eyebrow). */
+export const statusColor = (status: JobStatus): string => LOOK[status].color;
+
 /** Pill tones for other statuses (B102 money: owes you, you owe, settled). */
 export const PILL_TONES = {
   warning: LOOK.offered,

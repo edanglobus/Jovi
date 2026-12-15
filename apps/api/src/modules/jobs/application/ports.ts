@@ -62,6 +62,13 @@ export interface JobsRepo {
     businessId: string,
     jobTypeId: string,
   ): Promise<FieldDefinition[] | null>;
+  /** Like jobTypeFields, plus the job's own type when archived (renamed since, B112). */
+  jobTypeFieldsForEdit(
+    userId: string,
+    businessId: string,
+    jobId: string,
+    jobTypeId: string,
+  ): Promise<FieldDefinition[] | null>;
   /** Creates the job and saves its customer in one transaction, or answers the saved job. */
   create(userId: string, job: NewJobRow): Promise<CreateJobOutcome>;
 }
@@ -240,6 +247,52 @@ export interface JobCorrectRepo {
 /** Reads a business's job types (B12). Not a member: the database refuses (42501). */
 export interface JobTypesReader {
   list(userId: string, businessId: string): Promise<JobType[]>;
+}
+
+/** A new job type (B112); prices in cents, null: no price. */
+export interface NewJobType {
+  businessId: string;
+  name: string;
+  icon: string;
+  durationMinutes: number;
+  priceMinCents: number | null;
+  priceMaxCents: number | null;
+}
+
+/** The fields an edit changes; a key left out stays as it is, null clears a price. */
+export interface JobTypeChanges {
+  name?: string | undefined;
+  priceMinCents?: number | null | undefined;
+  priceMaxCents?: number | null | undefined;
+}
+
+export type AddJobTypeOutcome =
+  | { outcome: "added"; jobType: JobType }
+  | { outcome: "reused" | "name_taken" | "full" };
+
+export type EditJobTypeOutcome =
+  | { outcome: "edited"; jobType: JobType }
+  | { outcome: "not_found" | "name_taken" | "price_range_invalid" };
+
+export type ArchiveJobTypeOutcome =
+  | { outcome: "archived"; archivedAt: string }
+  | { outcome: "not_found" };
+
+export interface JobTypesWriter {
+  /** Adds a job type once per Idempotency-Key (a retry answers the first type). Needs business.manage. */
+  add(
+    userId: string,
+    jobType: NewJobType,
+    once: { key: string; requestHash: string },
+  ): Promise<AddJobTypeOutcome>;
+  /** Renames or reprices; a type jobs use comes back as a new version (new id). */
+  edit(
+    userId: string,
+    businessId: string,
+    jobTypeId: string,
+    changes: JobTypeChanges,
+  ): Promise<EditJobTypeOutcome>;
+  archive(userId: string, businessId: string, jobTypeId: string): Promise<ArchiveJobTypeOutcome>;
 }
 
 /** Filters of one job search page, as the database takes them (spec 2026-12-14-2130-search-filters). */

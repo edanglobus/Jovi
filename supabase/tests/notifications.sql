@@ -442,8 +442,9 @@ select is(
 
 select is(
   array[(pg_temp.row_of('t_eve', 'db', 'job_changed') is not null)::text, pg_temp.row_of('t_eve', 'db', 'job_changed') ->> 'job_title'],
-  array['true', null],
-  'Given a job whose job type was deleted, when the page is read, then the job title is null'
+  array['true', 'Old safe'],
+  -- B112 (spec 2026-12-15-2100-edit-job-types): an archived or renamed type keeps its name on old jobs.
+  'Given a job whose job type was archived, when the page is read, then the job title is the archived type''s name'
 );
 
 select is(
@@ -462,7 +463,7 @@ select ok(
 select is(
   (select array_agg(distinct n ->> 'business_name') || array_agg(distinct n ->> 'job_title') filter (where n ->> 'job_title' is not null)
      from answers, jsonb_array_elements(answer -> 'notifications') n where name = 't_eve_a'),
-  array['Key Pro', 'Car lockout'],
+  array['Key Pro', 'Car lockout', 'Old safe'],
   'Given a person in business A and B, when the page is read with a filter on A, then no row, business name or job title of B comes back'
 );
 
