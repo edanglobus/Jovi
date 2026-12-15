@@ -1,11 +1,13 @@
-// Postgres side of JobCancelRepo: jobs.cancel_job (migration 20261214142000).
+// Postgres side of JobCancelRepo: jobs.cancel_job (migration 20261215180000).
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import type { JobCancelRepo } from "../../application/ports";
 import { jobRow } from "./jobs.repo";
 
 const cancelAnswer = z.discriminatedUnion("outcome", [
-  z.object({ outcome: z.literal("canceled"), job: jobRow }),
+  z
+    .object({ outcome: z.literal("canceled"), job: jobRow, tech_notified: z.boolean() })
+    .transform((a) => ({ outcome: a.outcome, job: a.job, techNotified: a.tech_notified })),
   z.object({ outcome: z.enum(["illegal", "not_found"]) }),
 ]);
 
