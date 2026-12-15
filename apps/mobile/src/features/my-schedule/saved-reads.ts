@@ -40,10 +40,13 @@ export class ReadFailure extends Error {
 
 const jobKey = (businessId: string, jobId: string) => `${businessId}.${jobId}`;
 
+const savedJobSchema = z.object({ savedAt: z.number(), work: getJobWork.response.schema });
+// Jobs are checked one by one: a job saved by an older app (say, with no number) drops alone and
+// the schedule stays.
 const savedSchema = z.object({
   savedAt: z.number(),
   schedule: getMySchedule.response.schema,
-  jobs: z.record(z.string(), z.object({ savedAt: z.number(), work: getJobWork.response.schema })),
+  jobs: z.record(z.string(), z.unknown()),
 });
 type Saved = {
   savedAt: number;
@@ -167,11 +170,19 @@ export function createSavedReads(
   /** The saved copy within the limit; an old schedule takes its jobs with it, an old job goes. */
   const read = async (): Promise<Saved | null> => {
     let saved: Saved;
+    let jobCount: number;
     try {
       const raw = await storage.getItem(storageKey);
       const parsed = savedSchema.safeParse(raw === null ? null : JSON.parse(raw));
       if (!parsed.success) return null;
-      saved = parsed.data as Saved;
+      const { jobs: rawJobs, ...rest } = parsed.data;
+      jobCount = Object.keys(rawJobs).length;
+      const jobs: Saved["jobs"] = {};
+      for (const [key, value] of Object.entries(rawJobs)) {
+        const job = savedJobSchema.safeParse(value);
+        if (job.success) jobs[key] = job.data as Saved["jobs"][string];
+      }
+      saved = { ...(rest as Omit<Saved, "jobs">), jobs };
     } catch {
       return null;
     }
@@ -180,7 +191,7 @@ export function createSavedReads(
       return null;
     }
     const fresh = Object.entries(saved.jobs).filter(([, job]) => !tooOld(job.savedAt));
-    if (fresh.length === Object.keys(saved.jobs).length) return saved;
+    if (fresh.length === jobCount) return saved;
     const kept = { ...saved, jobs: Object.fromEntries(fresh) };
     await write(kept);
     return kept;
