@@ -9,11 +9,16 @@
 // are a <table>, one <tr> per month, its Month cell a link to This month; banners are the shared
 // Banner; This month's month chip is a button with aria-haspopup="menu" whose menu is role="menu"
 // with one role="menuitemradio" per month.
+// B211 (agent-os/specs/2026-12-15-1700-archive-export): Export to Excel is the B106 button in the
+// History header ("Exporting…" while it runs); it asks `exportJobs` for the pressed year and the
+// download is caught at URL.createObjectURL and the link's click, as on This month.
 import {
+  exportJobs,
   type HistoryMonth,
   listHistoryMonths,
   type MonthNumbers,
   monthChoices,
+  XLSX_MIME_TYPE,
 } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -42,25 +47,36 @@ const api = vi.hoisted(() => ({
   routes: [] as unknown[],
   historyAsked: [] as Record<string, unknown>[],
   monthAsked: [] as Record<string, unknown>[],
+  exported: [] as Record<string, unknown>[],
   history: (_query: Record<string, unknown>): unknown => undefined,
+  exportJobs: (_body: Record<string, unknown>): unknown => undefined,
 }));
 vi.mock("../../../api", () => ({
   getApi: () => ({
     call: async (route: { id?: string }, input: Record<string, Record<string, unknown>>) => {
       api.routes.push(route);
-      if (route.id === "listHistoryMonths") {
-        api.historyAsked.push(input);
-        return api.history(input.query ?? {});
-      }
-      if (route.id === "getMonthInsights") {
-        api.monthAsked.push(input.query ?? {});
-        return monthAnswer(input.query ?? {});
-      }
-      if (route.id === "getMonthBreakdowns") return noBreakdowns(input.query ?? {});
-      return { ok: false, error: { code: "internal" } };
+      const answer = route.id ? fakeRoutes[route.id] : undefined;
+      return answer ? answer(input) : { ok: false, error: { code: "internal" } };
     },
   }),
 }));
+
+/** The fake API's answer per route id; each keeps what it was asked. */
+const fakeRoutes: Record<string, (input: Record<string, Record<string, unknown>>) => unknown> = {
+  listHistoryMonths: (input) => {
+    api.historyAsked.push(input);
+    return api.history(input.query ?? {});
+  },
+  getMonthInsights: (input) => {
+    api.monthAsked.push(input.query ?? {});
+    return monthAnswer(input.query ?? {});
+  },
+  getMonthBreakdowns: (input) => noBreakdowns(input.query ?? {}),
+  exportJobs: (input) => {
+    api.exported.push(input.body ?? {});
+    return api.exportJobs(input.body ?? {});
+  },
+};
 const auth = vi.hoisted(() => ({ businesses: {} as Record<string, string[]> }));
 vi.mock("../../auth", () => ({ useBusinesses: () => auth.businesses }));
 
@@ -114,6 +130,7 @@ const month = (id: string, parts: Partial<HistoryMonth> = {}): HistoryMonth => (
   month: id,
   revenueCents: 1500000,
   jobsDone: 120,
+  averageCents: 12500,
   businessProfitCents: 800000,
   earningsCents: null,
   settlement: "closed",
@@ -144,6 +161,27 @@ const historyAnswer =
       months,
     },
   });
+
+// "PK\x03\x04": an xlsx starts as a zip.
+const FILE_BASE64 = "UEsDBA==";
+const FILE_BYTES = [80, 75, 3, 4];
+
+/** The export's answer: the file's own count and per-business totals (B27). */
+const exportAnswer =
+  (jobs = 1204, totals = [{ businessId: A, jobs: 1204, amountCents: 15240000 }]) =>
+  (): Answer => ({
+    ok: true,
+    value: { fileBase64: FILE_BASE64, mimeType: XLSX_MIME_TYPE, jobs, totals },
+  });
+
+// Sees insights, every job and may export: what the export button needs (8.6, F12).
+const OWNER = ["analytics.view_all", "job.view_all", "export.run"];
+
+/** What the download caught: blobs given to createObjectURL and links clicked. */
+const download = {
+  blobs: [] as Blob[],
+  clicks: [] as { name: string; href: string | null }[],
+};
 
 const failed = (code: string): Answer => ({ ok: false, error: { code } });
 const never = () => new Promise(() => undefined);
@@ -242,6 +280,9 @@ const isAbove = (first: Element | undefined, second: Element | undefined) =>
   Boolean(
     first && second && first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
   );
+const exportButton = () => button("Export to Excel") ?? button("Exporting…");
+const bannerButton = (banner: HTMLElement | undefined, name: string) =>
+  [...(banner?.querySelectorAll("button") ?? [])].find((one) => words(one) === name);
 const location = () => router.state.location;
 const search = () => location().search as Record<string, unknown>;
 
@@ -280,7 +321,24 @@ beforeEach(() => {
   api.routes.length = 0;
   api.historyAsked.length = 0;
   api.monthAsked.length = 0;
+  api.exported.length = 0;
   api.history = historyAnswer();
+  api.exportJobs = exportAnswer();
+  download.blobs.length = 0;
+  download.clicks.length = 0;
+  URL.createObjectURL = vi.fn((blob: Blob) => {
+    download.blobs.push(blob);
+    return "blob:jovi/1";
+  });
+  URL.revokeObjectURL = vi.fn();
+  // Only the download's link is caught; a month's link still moves through the router.
+  const click = HTMLAnchorElement.prototype.click;
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    if (!this.download) return click.call(this);
+    download.clicks.push({ name: this.download, href: this.getAttribute("href") });
+  });
   // Two businesses giving insights; the page shows the first by id (A).
   auth.businesses = { [B]: ["analytics.view_all"], [A]: ["analytics.view_all"] };
   online = true;
@@ -532,12 +590,211 @@ describe("archive page permissions", () => {
     }
   });
 
-  it("Given the History page, when it shows, then there is no Export to Excel button", async () => {
-    auth.businesses = { [A]: ["analytics.view_all", "job.view_all", "export.run"] };
+  it("Given a person without `export.run` or without `job.view_all` in the business, when the History page shows, then there is no Export to Excel button", async () => {
+    for (const actions of [
+      ["analytics.view_all", "job.view_all"],
+      ["analytics.view_all", "export.run"],
+    ]) {
+      auth.businesses = { [A]: actions };
+
+      await open();
+
+      expect(monthRow("November 2026"), actions.join()).toBeDefined();
+      expect(exportButton(), actions.join()).toBeUndefined();
+    }
+    expect(api.exported).toEqual([]);
+  });
+
+  it("Given a person with no business giving `analytics.view_all`, when the page shows, then there is no Export to Excel button and nothing is asked", async () => {
+    auth.businesses = { [A]: ["job.view_all", "export.run"] };
 
     await open();
 
-    expect(monthRow("November 2026")).toBeDefined();
-    expect(button("Export to Excel")).toBeUndefined();
+    expect(shown()).toContain("No access to insights");
+    expect(exportButton()).toBeUndefined();
+    expect(api.routes).toEqual([]);
+  });
+
+  it("Given an export banner for business A, when the business in view changes to B, then A's banner goes and Try again never asks with A's id", async () => {
+    auth.businesses = { [B]: OWNER, [A]: OWNER };
+    api.exportJobs = () => failed("internal");
+    await open();
+    await press(exportButton());
+    expect(bannerWith("Export failed")).toBeDefined();
+
+    auth.businesses = { [B]: OWNER };
+    await open();
+    const afterChange = bannerWith("Export failed");
+    await press(exportButton());
+    await press(bannerButton(bannerWith("Export failed"), "Try again"));
+
+    expect(api.historyAsked.at(-1)?.query).toEqual({ businessId: B });
+    expect(afterChange).toBeUndefined();
+    expect(api.exported.map((one) => one.businessId)).toEqual([A, B, B]);
+  });
+});
+
+describe("archive page export to excel", () => {
+  beforeEach(() => {
+    auth.businesses = { [B]: OWNER, [A]: OWNER };
+  });
+
+  it('Given `export.run` and `job.view_all` in the business, when the History page shows, then the header shows "Export to Excel"', async () => {
+    await open();
+
+    const shownButton = button("Export to Excel") as HTMLButtonElement | undefined;
+
+    expect(shownButton).toBeDefined();
+    expect(shownButton?.disabled).toBe(false);
+    expect(isAbove(shownButton, table())).toBe(true);
+  });
+
+  it("Given the months are still loading, or the browser is offline, when the page shows, then Export to Excel is off", async () => {
+    api.history = never;
+    await open();
+    const loading = exportButton() as HTMLButtonElement | undefined;
+    await press(loading);
+    act(() => root.unmount());
+    root = createRoot(host);
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    api.history = historyAnswer();
+    online = false;
+    router = makeRouter("/insights/history");
+
+    await open();
+    const offline = exportButton() as HTMLButtonElement | undefined;
+    await press(offline);
+
+    expect(loading).toBeDefined();
+    expect(loading?.disabled).toBe(true);
+    expect(offline).toBeDefined();
+    expect(offline?.disabled).toBe(true);
+    expect(api.exported).toEqual([]);
+  });
+
+  it('Given an export is running, when the button shows, then it reads "Exporting…" and is off, and a second press asks nothing', async () => {
+    api.exportJobs = never;
+    await open();
+
+    await press(exportButton());
+    const running = button("Exporting…") as HTMLButtonElement | undefined;
+    await press(running);
+
+    expect(running).toBeDefined();
+    expect(running?.disabled).toBe(true);
+    expect(api.exported).toHaveLength(1);
+  });
+
+  it("Given the 2025 chip pressed after 2026, when the owner exports, then the ask holds 2025's bounds, not 2026's", async () => {
+    await open();
+    await press(exportButton());
+
+    await press(yearChip("2025"));
+    await press(exportButton());
+
+    expect(api.routes).toContain(exportJobs);
+    expect(api.exported).toHaveLength(2);
+    expect(api.exported[0]).toMatchObject({
+      businessId: A,
+      from: "2026-01-01T06:00:00.000Z",
+      to: "2027-01-01T06:00:00.000Z",
+    });
+    expect(api.exported[1]).toEqual({
+      businessId: A,
+      from: "2025-01-01T06:00:00.000Z",
+      to: "2026-01-01T06:00:00.000Z",
+      statuses: ["done", "canceled"],
+    });
+  });
+
+  it('Given the export answers 1204 jobs for 2026, when the file downloads, then it is named "Jovi · 2026 · 1,204 jobs.xlsx" with the answered MIME type and bytes; given All time and 1 job, "Jovi · All time · 1 job.xlsx"', async () => {
+    await open();
+    await press(exportButton());
+    api.exportJobs = exportAnswer(1, [{ businessId: A, jobs: 1, amountCents: 12500 }]);
+
+    await press(yearChip("All time"));
+    await press(exportButton());
+
+    expect(api.exported[1]).toEqual({ businessId: A, statuses: ["done", "canceled"] });
+    expect(download.clicks.map((one) => one.name)).toEqual([
+      "Jovi · 2026 · 1,204 jobs.xlsx",
+      "Jovi · All time · 1 job.xlsx",
+    ]);
+    const blob = download.blobs[0];
+    expect(blob?.type).toBe(XLSX_MIME_TYPE);
+    expect([...new Uint8Array((await blob?.arrayBuffer()) ?? new ArrayBuffer(0))]).toEqual(
+      FILE_BYTES,
+    );
+  });
+
+  it('Given the export answers 1204 jobs and totals 15240000 for the business, when it is done, then the banner reads "Downloaded 1,204 jobs · $152,400" and "The file is in your downloads."', async () => {
+    api.exportJobs = exportAnswer(1204, [{ businessId: A, jobs: 1204, amountCents: 15240000 }]);
+    await open();
+
+    await press(exportButton());
+
+    const banner = bannerWith("Downloaded");
+    expect(banner).toBeDefined();
+    expect(words(banner as HTMLElement)).toContain("Downloaded 1,204 jobs · $152,400");
+    expect(words(banner as HTMLElement)).toContain("The file is in your downloads.");
+    expect(isAbove(banner, table())).toBe(true);
+  });
+
+  it('Given the export answers 422 `export_too_large`, when it is done, then the banner reads "Too many jobs to export" and "One file holds up to 10,000 jobs." with no Try again', async () => {
+    api.exportJobs = () => failed("export_too_large");
+    await open("/insights/history?year=all");
+
+    await press(exportButton());
+
+    const banner = bannerWith("Too many jobs to export");
+    expect(banner).toBeDefined();
+    expect(words(banner as HTMLElement)).toContain("One file holds up to 10,000 jobs.");
+    expect(bannerButton(banner, "Try again")).toBeUndefined();
+    expect(download.clicks).toEqual([]);
+  });
+
+  it('Given the export fails with another error, when it is done, then the banner reads "Export failed" with Try again, and Try again asks the same year again', async () => {
+    api.exportJobs = () => failed("internal");
+    await open("/insights/history?year=2025");
+    await press(exportButton());
+    const banner = bannerWith("Export failed");
+
+    await press(bannerButton(banner, "Try again"));
+
+    expect(banner).toBeDefined();
+    expect(api.exported).toHaveLength(2);
+    expect(api.exported[0]).toMatchObject({ from: "2025-01-01T06:00:00.000Z" });
+    expect(api.exported[1]).toEqual(api.exported[0]);
+    expect(download.clicks).toEqual([]);
+  });
+
+  it("Given a banner after exporting 2026, when the owner presses another chip, then the banner goes", async () => {
+    await open();
+    await press(exportButton());
+    const before = bannerWith("Downloaded");
+
+    await press(yearChip("2025"));
+
+    expect(before).toBeDefined();
+    expect(yearChip("2025")?.getAttribute("aria-pressed")).toBe("true");
+    expect(bannerWith("Downloaded")).toBeUndefined();
+  });
+
+  it("Given This month, when the owner exports, then it still asks the month's bounds and names the file as before (shared export hook)", async () => {
+    api.exportJobs = exportAnswer(142, [{ businessId: A, jobs: 142, amountCents: 1842000 }]);
+    await open("/insights");
+
+    await press(exportButton());
+
+    expect(api.exported).toEqual([
+      {
+        businessId: A,
+        from: "2026-12-01T06:00:00.000Z",
+        to: "2027-01-01T06:00:00.000Z",
+        statuses: ["done", "canceled"],
+      },
+    ]);
+    expect(download.clicks.map((one) => one.name)).toEqual(["Jovi · Dec 2026 · 142 jobs.xlsx"]);
+    expect(bannerWith("Downloaded 142 jobs · $18,420.00")).toBeDefined();
   });
 });

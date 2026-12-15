@@ -5,16 +5,38 @@
 // - `yearChips(years, pressed)`: `{ label, year, pressed }[]`, one per year then All time
 //   (`year` "all")
 // - `archiveRows(months, year)`: the answer's months (newest first) and the pressed year give
-//   the rows shown, each `{ id, month, name, revenue, profit, jobs, settlement, vsPrev, href }`;
+//   the rows shown, each `{ id, month, name, revenue, profit, jobs, average, settlement, vsPrev,
+//   href }` (`average`: B210, agent-os/specs/2026-12-15-1630-archive-avg-ticket);
 //   `settlement` is the answer's "open" or "closed", `href` the This month link
-import type { HistoryMonth } from "@jovi/shared";
+// B211 (agent-os/specs/2026-12-15-1700-archive-export), the export ask:
+// - `archiveExportBody(businessId, year, timeZone)`: the `exportJobs` body (`JobFilters`) for a
+//   year (its bounds in the business time zone) or "all" (no bounds)
+// - `archiveFileName(year, jobs)`: the file name, from the `insights.fileName` words
+import type { HistoryMonth, JobFilters } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { archiveRows, archiveYear, yearChips } from "./archive";
+import * as archive from "./archive";
+import { type ArchiveYear, archiveRows, archiveYear, yearChips } from "./archive";
+
+// Read through the module so the red step fails on the missing behavior, not on a type error.
+const missing = (name: string) => () => {
+  throw new Error(`archive.ts does not export ${name}`);
+};
+const archiveExportBody =
+  ((archive as Record<string, unknown>).archiveExportBody as
+    | ((businessId: string, year: ArchiveYear, timeZone: string) => JobFilters)
+    | undefined) ?? missing("archiveExportBody");
+const archiveFileName =
+  ((archive as Record<string, unknown>).archiveFileName as
+    | ((year: ArchiveYear, jobs: number) => string)
+    | undefined) ?? missing("archiveFileName");
+
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 
 const month = (id: string, parts: Partial<HistoryMonth> = {}): HistoryMonth => ({
   month: id,
   revenueCents: 1500000,
   jobsDone: 120,
+  averageCents: 12500,
   businessProfitCents: 800000,
   earningsCents: null,
   settlement: "closed",
@@ -24,7 +46,12 @@ const month = (id: string, parts: Partial<HistoryMonth> = {}): HistoryMonth => (
 // Newest first, as the API answers: December 2026 back to November 2025 (design Monthly archive).
 const MONTHS: HistoryMonth[] = [
   month("2026-12", { revenueCents: 600000, settlement: "open" }),
-  month("2026-11", { revenueCents: 1842000, businessProfitCents: 987000, jobsDone: 142 }),
+  month("2026-11", {
+    revenueCents: 1842000,
+    businessProfitCents: 987000,
+    jobsDone: 142,
+    averageCents: 12972,
+  }),
   month("2026-10", { revenueCents: 1640000 }),
   month("2026-09", { revenueCents: 1480000 }),
   month("2026-08", { revenueCents: 1500000 }),
@@ -160,12 +187,37 @@ describe("archive rows", () => {
   });
 
   it('Given a month with no jobs, when its row shows, then it reads "$0" and "0", not an empty state', () => {
-    const months = [month("2026-12", { revenueCents: 0, businessProfitCents: 0, jobsDone: 0 })];
+    const months = [
+      month("2026-12", {
+        revenueCents: 0,
+        businessProfitCents: 0,
+        jobsDone: 0,
+        averageCents: null,
+      }),
+    ];
 
     const rows = archiveRows(months, 2026);
 
     expect(rows).toHaveLength(1);
     expect(row(rows, "2026-12")).toMatchObject({ revenue: "$0", profit: "$0", jobs: "0" });
+  });
+});
+
+describe("archive avg. ticket", () => {
+  it('Given November 2026 with `averageCents` 12972, when its row shows, then Avg. ticket reads "$130"', () => {
+    const rows = archiveRows(MONTHS, 2026);
+
+    const november = row(rows, "2026-11");
+
+    expect(november.average).toBe("$130");
+  });
+
+  it('Given a month with `averageCents` null, when its row shows, then Avg. ticket reads "—"', () => {
+    const months = [month("2026-12", { revenueCents: 0, jobsDone: 0, averageCents: null })];
+
+    const rows = archiveRows(months, 2026);
+
+    expect(row(rows, "2026-12").average).toBe("—");
   });
 });
 
@@ -176,5 +228,38 @@ describe("archive open a month", () => {
     const november = row(rows, "2026-11");
 
     expect(november.href).toBe("/insights?month=2026-11");
+  });
+});
+
+describe("archive export ask", () => {
+  it("Given business time zone America/New_York and the 2026 chip pressed, when the owner exports, then `exportJobs` gets the business id, from `2026-01-01T05:00:00.000Z`, to `2027-01-01T05:00:00.000Z` and statuses done and canceled, and nothing else", () => {
+    const year = archiveYear({ year: 2026 }, YEARS);
+
+    const body = archiveExportBody(BUSINESS, year, "America/New_York");
+
+    expect(body).toEqual({
+      businessId: BUSINESS,
+      from: "2026-01-01T05:00:00.000Z",
+      to: "2027-01-01T05:00:00.000Z",
+      statuses: ["done", "canceled"],
+    });
+  });
+
+  it("Given the All time chip pressed, when the owner exports, then `exportJobs` gets the business id and statuses done and canceled, with no from or to", () => {
+    const year = archiveYear({ year: "all" }, YEARS);
+
+    const body = archiveExportBody(BUSINESS, year, "America/New_York");
+
+    expect(body).toEqual({ businessId: BUSINESS, statuses: ["done", "canceled"] });
+  });
+
+  it('Given the export answers 1204 jobs for 2026, when the file downloads, then it is named "Jovi · 2026 · 1,204 jobs.xlsx" with the answered MIME type and bytes; given All time and 1 job, "Jovi · All time · 1 job.xlsx"', () => {
+    const year = archiveYear({ year: 2026 }, YEARS);
+
+    const named = archiveFileName(year, 1204);
+    const allTime = archiveFileName("all", 1);
+
+    expect(named).toBe("Jovi · 2026 · 1,204 jobs.xlsx");
+    expect(allTime).toBe("Jovi · All time · 1 job.xlsx");
   });
 });

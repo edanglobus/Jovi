@@ -17,8 +17,10 @@ import {
   tableCard,
 } from "../../ui";
 import type { ArchiveRow, ArchiveYear, YearChip } from "../archive";
+import { ExportButton } from "../components/ExportButton";
+import { ExportResult } from "../components/ExportResult";
 import { useArchive } from "../hooks/use-archive";
-import type { InsightsState } from "../insights";
+import type { ExportBanner, InsightsState } from "../insights";
 
 const bold: CSSProperties = { ...oneLine, fontWeight: "var(--text-headline-font-weight)" };
 
@@ -55,6 +57,7 @@ const columns = (): Column<ArchiveRow>[] => [
         <Pill label={t("insights.settlementClosed")} tone="success" />
       ),
   },
+  { key: "average", header: t("insights.avgTicket"), cell: (row) => value(row.average) },
   { key: "vsPrev", header: t("insights.vsPrev"), cell: (row) => value(row.vsPrev) },
 ];
 
@@ -83,22 +86,43 @@ function YearChips({ chips, onYear }: { chips: YearChip[]; onYear: (year: Archiv
   );
 }
 
-/** The page without hooks (data and state come in). No Export to Excel (out of scope). */
+/** The page without hooks (data and state come in). Export to Excel: the pressed year (B211). */
 export function ArchivePanel({
   state,
   chips,
   rows,
+  showExport,
+  exporting,
+  canExport,
+  banner,
   onYear,
+  onExport,
+  onRetryExport,
   onRetry,
 }: {
   state: InsightsState;
   chips: YearChip[];
   rows: ArchiveRow[];
+  /** `export.run` and `job.view_all` in the business; else no button. */
+  showExport: boolean;
+  exporting: boolean;
+  canExport: boolean;
+  banner: ExportBanner | null;
   onYear: (year: ArchiveYear) => void;
+  onExport: () => void;
+  onRetryExport: () => void;
   onRetry: () => void;
 }) {
   const header = (
-    <PageHeader title={t("insights.historyTitle")} subtitle={t("insights.historySubtitle")} />
+    <PageHeader
+      title={t("insights.historyTitle")}
+      subtitle={t("insights.historySubtitle")}
+      actions={
+        state === "no_access" || !showExport ? undefined : (
+          <ExportButton on={canExport} exporting={exporting} onPress={onExport} />
+        )
+      }
+    />
   );
   if (state === "no_access") {
     return (
@@ -127,6 +151,7 @@ export function ArchivePanel({
   return (
     <>
       {header}
+      <ExportResult banner={banner} onRetry={onRetryExport} />
       {state === "offline" ? <OfflineBanner onRetry={onRetry} /> : null}
       {state === "stale" ? (
         <Banner

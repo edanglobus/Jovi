@@ -14,7 +14,7 @@ export type DispatchError =
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: DispatchError };
 
-/** Rows one offer send delivers; the timer takes the rest. Technical default. */
+/** Rows one offer send or accept delivers; the timer takes the rest. Technical default. */
 const REQUEST_DELIVER_MAX = 5;
 const NOT_A_TECH = "Not an active member who can accept jobs";
 const NOT_AVAILABLE = "Not available for offers";
@@ -100,7 +100,7 @@ export const getOffer =
   };
 
 export const acceptOffer =
-  ({ offers }: { offers: OffersRepo }) =>
+  ({ offers, outbox }: { offers: OffersRepo; outbox: Pick<OutboxDeliverer, "deliverDue"> }) =>
   async (
     userId: string,
     businessId: string,
@@ -109,6 +109,9 @@ export const acceptOffer =
     const answer = await offers.accept(userId, businessId, jobId);
     switch (answer.outcome) {
       case "accepted":
+        // The office's job_taken push waits in the outbox (B72): send it now, like sendOffers.
+        // Runs on every accepted answer (first or repeat); deliverDue never throws; the timer retries.
+        await outbox.deliverDue(REQUEST_DELIVER_MAX);
         return { ok: true, value: { job: answer.job, customer: answer.customer } };
       case "taken":
         return fail("job_taken");
