@@ -1,4 +1,4 @@
-// Module: jobs. Create jobs, the owner's board and calendar, change status, the tech's work view, close and cancel jobs, correct amounts, job types. Publishes: JobCreated, JobStatusChanged, JobClosed.
+// Module: jobs. Create jobs, the owner's board and calendar, the job list and search, change status, the tech's work view, close and cancel jobs, correct amounts, job types. Publishes: JobCreated, JobStatusChanged, JobClosed.
 // This file is the only public door into the module. Other modules import from here only.
 import type { Db } from "../../platform/db";
 import { createBoardRepo } from "./adapters/db/board.repo";
@@ -6,6 +6,7 @@ import { createCalendarRepo } from "./adapters/db/calendar.repo";
 import { createJobCancelRepo } from "./adapters/db/job-cancel.repo";
 import { createJobCloseRepo } from "./adapters/db/job-close.repo";
 import { createJobCorrectRepo } from "./adapters/db/job-correct.repo";
+import { createJobSearchRepo } from "./adapters/db/job-search.repo";
 import { createJobStatusRepo } from "./adapters/db/job-status.repo";
 import { createJobTypesRepo, type JobTypesRepo } from "./adapters/db/job-types.repo";
 import { createJobWorkRepo } from "./adapters/db/job-work.repo";
@@ -19,6 +20,7 @@ import { getBoard } from "./application/get-board";
 import { getCalendar } from "./application/get-calendar";
 import { getWork } from "./application/get-work";
 import { moveStatus } from "./application/move-status";
+import { searchJobs } from "./application/search-jobs";
 
 export type { JobTypesRepo };
 export { jobRow, mountJobRoutes };
@@ -34,5 +36,6 @@ export function createJobsModule(deps: { db: Db }) {
     getWork: getWork({ works: createJobWorkRepo(deps.db) }),
     getBoard: getBoard({ boards: createBoardRepo(deps.db) }),
     getCalendar: getCalendar({ calendars: createCalendarRepo(deps.db) }),
+    searchJobs: searchJobs({ searches: createJobSearchRepo(deps.db) }),
   };
 }

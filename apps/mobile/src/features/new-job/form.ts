@@ -28,6 +28,10 @@ export const draftSchema = z.object({
   price: z.string(),
   leadSource: z.enum(leadSources).nullable(),
   notes: z.string(),
+  /** "now", or a time picked in the business time zone. Defaults keep drafts saved before B81. */
+  when: z.enum(["now", "scheduled"]).default("now"),
+  /** The picked time in UTC; null until one is picked, and cleared by "Now". */
+  scheduledAt: z.iso.datetime().nullable().default(null),
 });
 
 export type NewJobDraft = z.infer<typeof draftSchema>;
@@ -41,7 +45,8 @@ export type FormProblem =
   | "phoneInvalid"
   | "priceInvalid"
   | "numberInvalid"
-  | "jobTypeMissing";
+  | "jobTypeMissing"
+  | "scheduledPast";
 
 export const emptyDraft = (id: string): NewJobDraft => ({
   id,
@@ -55,6 +60,8 @@ export const emptyDraft = (id: string): NewJobDraft => ({
   price: "",
   leadSource: null,
   notes: "",
+  when: "now",
+  scheduledAt: null,
 });
 
 const blank = (value: string | boolean | undefined) =>
@@ -102,6 +109,7 @@ function customFieldProblems(draft: NewJobDraft, jobType: JobType | undefined) {
 export function formProblems(
   draft: NewJobDraft,
   jobType: JobType | undefined,
+  now: Date = new Date(),
 ): Record<string, FormProblem> {
   const problems: Record<string, FormProblem> = {};
   if (blank(draft.phone)) problems.phone = "required";
@@ -112,6 +120,11 @@ export function formProblems(
   else if (jobType === undefined) problems.jobTypeId = "jobTypeMissing";
   Object.assign(problems, customFieldProblems(draft, jobType));
   if (priceCents(draft.price) === undefined) problems.quotedPriceCents = "priceInvalid";
+  if (draft.when === "scheduled") {
+    if (draft.scheduledAt === null) problems.scheduledAt = "required";
+    // Picked earlier, or an old draft: a job can't be booked in the past.
+    else if (Date.parse(draft.scheduledAt) <= now.getTime()) problems.scheduledAt = "scheduledPast";
+  }
   return problems;
 }
 
@@ -156,6 +169,8 @@ export function toCreateBody(
     address: apt ? `${street} · ${apt}` : street,
     jobTypeId: options.jobType.id,
     urgent: draft.urgent,
+    // "Now" sends no time, even if one was picked before.
+    scheduledAt: draft.when === "scheduled" ? (draft.scheduledAt ?? undefined) : undefined,
     quotedPriceCents: cents ?? undefined,
     leadSource: draft.leadSource ?? undefined,
     notes: optional(draft.notes),

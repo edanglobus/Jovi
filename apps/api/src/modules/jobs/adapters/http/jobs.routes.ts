@@ -9,6 +9,7 @@ import { type CalendarRouteDeps, mountCalendarRoutes } from "./calendar.routes";
 import { type JobCancelRouteDeps, mountJobCancelRoutes } from "./job-cancel.routes";
 import { type JobCloseRouteDeps, mountJobCloseRoutes } from "./job-close.routes";
 import { type JobCorrectRouteDeps, mountJobCorrectRoutes } from "./job-correct.routes";
+import { type JobSearchRouteDeps, mountJobSearchRoutes } from "./job-search.routes";
 import { type JobStatusRouteDeps, mountJobStatusRoutes } from "./job-status.routes";
 import { type JobTypesRouteDeps, mountJobTypesRoutes } from "./job-types.routes";
 import { type JobWorkRouteDeps, mountJobWorkRoutes } from "./job-work.routes";
@@ -21,7 +22,8 @@ export interface JobRouteDeps
     JobTypesRouteDeps,
     JobWorkRouteDeps,
     BoardRouteDeps,
-    CalendarRouteDeps {
+    CalendarRouteDeps,
+    JobSearchRouteDeps {
   createJob: ReturnType<typeof createJob>;
 }
 
@@ -34,6 +36,7 @@ export function mountJobRoutes(app: Hono<AppEnv>, deps: JobRouteDeps) {
   mountJobWorkRoutes(app, deps);
   mountBoardRoutes(app, deps);
   mountCalendarRoutes(app, deps);
+  mountJobSearchRoutes(app, deps);
   mountRoute(app, createJobRoute, async ({ caller, body }) => {
     assertCan(caller, body.businessId, "job.create");
     const result = await deps.createJob(caller.userId, body);

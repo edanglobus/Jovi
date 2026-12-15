@@ -11,23 +11,28 @@ import {
   unconfiguredAuthClient,
 } from "@jovi/shared";
 import { getConfig } from "../../config";
-import { createSupabaseAuthClient } from "./supabase-auth-client";
+import { type LiveJobs, unconfiguredLiveJobs } from "./live-jobs";
+import { createSupabaseWeb } from "./supabase-auth-client";
 
 interface WebAuth {
   authClient: AuthClient;
   sessionStore: SessionStore;
+  liveJobs: LiveJobs;
 }
 
 let webAuth: WebAuth | undefined;
 
-/** Built after config loaded (main.tsx). No Supabase in config: sign-in fails closed. */
+/** Built after config loaded (main.tsx). No Supabase in config: sign-in fails closed, live stays down. */
 export function getWebAuth(): WebAuth {
   if (!webAuth) {
     const config = getConfig();
     const url = config.EXPO_PUBLIC_SUPABASE_URL;
     const key = config.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-    const authClient = url && key ? createSupabaseAuthClient(url, key) : unconfiguredAuthClient;
-    webAuth = { authClient, sessionStore: createSessionStore(authClient) };
+    const { authClient, liveJobs } =
+      url && key
+        ? createSupabaseWeb(url, key)
+        : { authClient: unconfiguredAuthClient, liveJobs: unconfiguredLiveJobs };
+    webAuth = { authClient, liveJobs, sessionStore: createSessionStore(authClient) };
   }
   return webAuth;
 }
