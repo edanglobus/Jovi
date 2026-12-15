@@ -32,6 +32,13 @@ in `apps/api/src/modules/customers/adapters/http/customers.routes*.test.ts`.
 - [ ] Given an erase, when the audit log of the customer's jobs is read, then one update row per job names `address`, `notes` and `custom_fields`, all "changed" before and after, and no audit row of those jobs holds the old address or notes
 - [ ] Given the API role, when it calls `jobs.erase_customer_details` directly, then it is refused (granted to no one)
 
+## Stored answers (idempotency keys)
+
+- [ ] Given a close and a correct amount of the customer's jobs saved under Idempotency-Keys, and a settlement and another customer's close saved too, when the owner erases the customer, then the two answers of that customer's jobs are null and the other answers are unchanged
+- [ ] Given an erased customer whose job close was saved under a key, when the tech sends that key again, then the database answers `reused` with no answer
+- [ ] Given a tech who closed a job with an Idempotency-Key, when the owner erases the customer and the tech sends the same close with the same key within 24 hours, then the answer is 409 `idempotency_key_reused` without the old address or notes, and the job stays closed with one ledger move
+- [ ] Given the API role, when it calls `jobs.customer_job_ids` or `platform.forget_answers` directly, then it is refused (granted to no one)
+
 ## Audit log (ADR 0011)
 
 - [ ] Given an erase, when the audit log is read, then one row for the customer names `phone`, `name`, `last_address` and `deleted_at` among the changed columns, by the owner, at the erase time
@@ -57,7 +64,7 @@ in `apps/api/src/modules/customers/adapters/http/customers.routes*.test.ts`.
 ## Out of scope
 
 - Erased values in backups (hourly 7 d, daily 90 d, monthly 7 y) and re-erase after a restore: needs Edan, issue #189
-- A canceled job's `cancel_reason` (personal in ADR 0011, locked by `jobs.lock_closed_money`): not in the B61 row, follow-up named in the PR
+- A canceled job's `cancel_reason` (personal in ADR 0011, locked by `jobs.lock_closed_money`): not in the B61 row, backlog row (bookkeeping)
 - GPS points of `job_events`: B64
 - Customer email, photos (`job-media`) and messages: no such data is stored yet; each feature that adds them must join the erase
 - Who besides the owner may erase (partner, dispatcher): V1 roles

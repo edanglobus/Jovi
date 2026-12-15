@@ -379,6 +379,56 @@ describe("POST /v1/customers/{customerId}/erase against the real database", () =
     expect((await errorOf(response)).code).toBe("permission_denied");
     expect(await customerRow(carla)).toEqual(before);
   });
+
+  it("Given a tech who closed a job with an Idempotency-Key, when the owner erases the customer and the tech sends the same close with the same key within 24 hours, then the answer is 409 idempotency_key_reused without the old address or notes, and the job stays closed with one ledger move", async () => {
+    const a = await ownerWithBusiness("+15125550414");
+    const tech = await techOf(a.businessId, "+15125550415");
+    const carla = await customerOf(a.businessId, "+15125550494", "Carla Ruiz", 1);
+    const jobId = randomUUID();
+    await db.admin`
+      insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, notes,
+                             custom_fields, created_by, status, tech_id)
+      values (${jobId}, ${a.businessId}, ${carla}, ${await jobTypeOf(a.businessId)},
+              '9 Oak Ave, Austin', 'Gate code 4411', ${db.admin.json({ plate: "7CARLA1" })},
+              ${a.userId}, 'arrived', ${tech})`;
+    const key = randomUUID();
+    const closeJob = async () => {
+      const { bearer } = await db.tokenFor(tech);
+      return db.app().request(`/v1/jobs/${jobId}/close`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${bearer}`,
+          "idempotency-key": key,
+        },
+        body: JSON.stringify({
+          businessId: a.businessId,
+          result: "done",
+          amountCents: 18000,
+          parts: [],
+          paymentMethod: "cash",
+        }),
+      });
+    };
+    const first = await closeJob();
+    expect(first.status, await first.clone().text()).toBe(200);
+    expect(await first.text()).toContain("Gate code 4411");
+    expect((await erase(a.userId, a.businessId, carla)).status).toBe(200);
+
+    const replay = await closeJob();
+
+    const text = await replay.text();
+    expect(replay.status).toBe(409);
+    expect((JSON.parse(text) as ApiError).error.code).toBe("idempotency_key_reused");
+    expect(text).not.toContain("9 Oak Ave");
+    expect(text).not.toContain("Gate code 4411");
+    expect(text).not.toContain("7CARLA1");
+    const [kept] = await db.admin<{ status: string; moves: number }[]>`
+      select j.status,
+             (select count(*)::int from ledger.entries e where e.job_id = j.id) as moves
+        from jobs.jobs j where j.id = ${jobId}`;
+    expect(kept).toEqual({ status: "done", moves: 1 });
+  });
 });
 
 const errorOf = async (response: Response) => ((await response.json()) as ApiError).error;

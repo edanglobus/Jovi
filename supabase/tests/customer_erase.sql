@@ -4,7 +4,7 @@
 -- the audit log are read as the database owner or the service role.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(25);
+select plan(29);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro, Ann is its tech, Bob owns Bob Locks.
 insert into auth.users (id, phone, phone_confirmed_at) values
@@ -88,6 +88,21 @@ insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, notes
    '00000000-0000-0000-0000-0000000059e1', '2 Pine St, Austin', 'Ring twice for Dana', '{"plate": "7DANA11"}',
    '00000000-0000-0000-0000-0000000059a0', 'done',
    '00000000-0000-0000-0000-0000000059a1', 5000, 'card', 'business', 40, 2000, 3000, now(), '00000000-0000-0000-0000-0000000059a1');
+
+-- Ann's saved answers (kept 24 h): a close and a correct amount of Carla's jobs, a settlement, and
+-- a close of Ari's job. The answers hold the job as the API answered it.
+insert into platform.idempotency_keys (business_id, user_id, key, request_hash, answer) values
+  ('00000000-0000-0000-0000-00000000590a', '00000000-0000-0000-0000-0000000059a1', '00000000-0000-0000-0000-00000059ee01', repeat('a', 64),
+   '{"job": {"id": "00000000-0000-0000-0000-000000005901", "customerId": "00000000-0000-0000-0000-0000000059f1", "address": "1 Main St, Austin", "notes": "Gate code 4411 for Carla", "customFields": {"plate": "7CARLA1"}}, "close": {"amountCents": 10000}}'),
+  ('00000000-0000-0000-0000-00000000590a', '00000000-0000-0000-0000-0000000059a1', '00000000-0000-0000-0000-00000059ee02', repeat('b', 64),
+   '{"close": {"amountCents": 20000}, "correctionCents": 0, "job": {"id": "00000000-0000-0000-0000-000000005902", "address": "1 Main St, Austin"}}'),
+  ('00000000-0000-0000-0000-00000000590a', '00000000-0000-0000-0000-0000000059a1', '00000000-0000-0000-0000-00000059ee03', repeat('c', 64),
+   '{"settlement": {"id": "00000000-0000-0000-0000-00000059ee51", "techId": "00000000-0000-0000-0000-0000000059a1", "amountCents": -12000}}'),
+  ('00000000-0000-0000-0000-00000000590a', '00000000-0000-0000-0000-0000000059a1', '00000000-0000-0000-0000-00000059ee04', repeat('d', 64),
+   '{"job": {"id": "00000000-0000-0000-0000-0000000059c5", "address": "15 Open St, Austin"}}');
+create temp table answers_before as
+  select key, answer from platform.idempotency_keys
+   where business_id = '00000000-0000-0000-0000-00000000590a';
 
 grant usage on schema extensions to jovi_api;
 
@@ -348,6 +363,42 @@ select results_eq(
      where s = '00000000-0000-0000-0000-0000000059f1'$$,
   $$values (0, true)$$,
   'Given an erased customer, when searching jobs by the old phone digits or name, then none of their jobs is found through the customer'
+);
+
+-- Stored answers (idempotency keys)
+
+select results_eq(
+  $$select k.key::text, k.answer is null, k.answer is not distinct from b.answer
+      from platform.idempotency_keys k join answers_before b using (key)
+     order by k.key$$,
+  $$values ('00000000-0000-0000-0000-00000059ee01', true, false),
+           ('00000000-0000-0000-0000-00000059ee02', true, false),
+           ('00000000-0000-0000-0000-00000059ee03', false, true),
+           ('00000000-0000-0000-0000-00000059ee04', false, true)$$,
+  'Given a close and a correct amount of the customer''s jobs saved under Idempotency-Keys, and a settlement and another customer''s close saved too, when the owner erases the customer, then the two answers of that customer''s jobs are null and the other answers are unchanged'
+);
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000059a1');
+create temp table replay as
+  select platform.claim_idempotency_key('00000000-0000-0000-0000-00000000590a',
+           '00000000-0000-0000-0000-00000059ee01', repeat('a', 64)) as answer;
+reset role;
+select is(
+  (select answer from replay),
+  '{"outcome": "reused"}'::jsonb,
+  'Given an erased customer whose job close was saved under a key, when the tech sends that key again, then the database answers `reused` with no answer'
+);
+
+select is(
+  pg_temp.runners('jobs.customer_job_ids(uuid,uuid)'),
+  '{}'::text[],
+  'Given the API role, when it calls `jobs.customer_job_ids` directly, then it is refused (granted to no one)'
+);
+
+select is(
+  pg_temp.runners('platform.forget_answers(uuid,uuid[])'),
+  '{}'::text[],
+  'Given the API role, when it calls `platform.forget_answers` directly, then it is refused (granted to no one)'
 );
 
 -- Audit log (ADR 0011)

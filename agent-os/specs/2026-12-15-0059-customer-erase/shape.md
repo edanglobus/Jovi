@@ -48,6 +48,16 @@ Not `idempotent` (no money moves): erasing an erased customer answers 200 with t
   erase); `lock_closed_money` and `check_status_move` don't fire on these columns. Readers of the
   address (job list, work view, close view, calendar, my schedule) show `erased`; the board shows
   no address
+- Stored answers: a money route's saved answer (`platform.idempotency_keys.answer`, kept 24 h)
+  holds the job with its address, notes and custom fields. `customers.erase` reads the customer's
+  job ids through a jobs door `jobs.customer_job_ids(business, customer)` and passes them, with
+  the customer id, to a platform door `platform.forget_answers(business, ids)` (both definer,
+  granted to no one). It scrubs, not deletes: every answer of the business that holds any of the
+  ids anywhere (any shape: close, correct amount, later routes) is set to null. A null answer
+  makes `claim_idempotency_key` answer `reused`, so a replay of the same key gets 409
+  `idempotency_key_reused` and runs nothing. Deleting the row would make the replay a new send:
+  close would then refuse (the job is done), but a correct amount would run again. The 24 h
+  cleanup (B68) deletes the row later
 - The existing audit trigger writes the row: action `customers.customers.update`, changed
   columns named, personal values `"changed"`, `deleted_at` value kept (ADR 0011). No extra row
 - Kept as is: `job_count`, `jobs.jobs` rows (but address, notes, custom fields) and amounts, `ledger.entries` (append-only, v0
