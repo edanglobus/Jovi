@@ -197,6 +197,12 @@ insert into dispatch.job_offers (business_id, job_id, tech_id, sent_by)
     from jobs.jobs j
     join identity.memberships m on m.business_id = j.business_id
    where m.user_id in ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1');
+-- dispatch.hand_backs (B115): one hand-back per tech's job, written as the owner (append-only).
+insert into dispatch.hand_backs (business_id, job_id, tech_id, reason, from_status)
+  select j.business_id, j.id, m.user_id, 'Flat tire', 'accepted'
+    from jobs.jobs j
+    join identity.memberships m on m.business_id = j.business_id
+   where m.user_id in ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1');
 insert into jobs.job_parts (business_id, job_id, line, name, quantity, cost_cents, paid_by)
   select j.business_id, j.id, 1, 'Cylinder', 1, 3000, 'tech' from jobs.jobs j
    where j.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
@@ -394,7 +400,8 @@ select is(
         'customers.search(uuid,text,text,timestamp with time zone,uuid,integer)',
         'dispatch.accept_offer(uuid,uuid)', 'dispatch.assign_job(uuid,uuid,uuid,boolean)',
         'dispatch.availability_of(uuid)',
-        'dispatch.decline_offer(uuid,uuid)', 'dispatch.offer_view(uuid,uuid)',
+        'dispatch.decline_offer(uuid,uuid)', 'dispatch.hand_back(uuid,uuid,text)',
+        'dispatch.offer_view(uuid,uuid)',
         'dispatch.send_offers(uuid,uuid,uuid[])', 'dispatch.set_availability(uuid,boolean)',
         'dispatch.unavailable_techs(uuid)',
         'files.finish_upload(uuid,uuid)',

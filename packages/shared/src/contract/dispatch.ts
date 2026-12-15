@@ -1,6 +1,6 @@
 // Dispatch routes: send a job to techs, the tech's redacted offer, accept, decline, direct assign.
 // Spec: agent-os/specs/2026-12-14-0020-offer-accept, availability: 2026-12-14-2350-quiet-hours,
-// who is unavailable: 2026-12-15-0800-unavailable-mark
+// who is unavailable: 2026-12-15-0800-unavailable-mark, hand back: 2026-12-15-1025-hand-back
 import { z } from "zod";
 import { jobContactSchema } from "./customers";
 import { jobSchema } from "./jobs";
@@ -13,8 +13,16 @@ const noOffer = {
   when: "The caller is not in the business or has no offer",
 } as const;
 
-// canceled: the owner canceled the job before anyone took it (B66).
-export const offerStates = ["open", "declined", "accepted", "taken", "canceled"] as const;
+// canceled: the owner canceled the job before anyone took it (B66). handed_back: the tech gave
+// the accepted job back (B115); it is not offered to them again.
+export const offerStates = [
+  "open",
+  "declined",
+  "accepted",
+  "taken",
+  "canceled",
+  "handed_back",
+] as const;
 export type OfferState = (typeof offerStates)[number];
 
 export const offerSchema = z.object({
@@ -240,6 +248,44 @@ export const listUnavailableTechs = defineRoute({
   ],
 });
 
+/** Most characters in a hand-back reason, as in a cancel reason. */
+export const MAX_HAND_BACK_REASON = 300;
+
+/** B115: the tech who holds a job gives it back before arriving; it goes back to Unassigned. */
+export const handBackJob = defineRoute({
+  id: "handBackJob",
+  method: "post",
+  path: "/v1/jobs/{jobId}/hand-back",
+  tag: "dispatch",
+  summary:
+    "Give back a job you hold before you arrive, with a reason. It goes back to Unassigned and the office is notified",
+  access: "job.accept",
+  idempotent: true,
+  params: jobParams,
+  body: z.object({
+    businessId: z.uuid(),
+    reason: z.string().trim().min(1).max(MAX_HAND_BACK_REASON),
+  }),
+  response: { status: 204 },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "businessId or jobId is not a UUID, or the reason is empty or longer than 300 characters",
+    },
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, no such job, or the caller does not hold the job",
+    },
+    {
+      status: 409,
+      code: "illegal_status_change",
+      when: "The job is arrived, done or canceled (only an accepted or on the way job is given back)",
+    },
+  ],
+});
+
 export const dispatchRoutes = [
   sendOffers,
   assignJob,
@@ -249,4 +295,5 @@ export const dispatchRoutes = [
   getAvailability,
   setAvailability,
   listUnavailableTechs,
+  handBackJob,
 ] as const;

@@ -18,6 +18,7 @@ export interface TextFieldProps
     | "returnKeyType"
     | "editable"
     | "maxLength"
+    | "multiline"
   > {
   label: string;
   helper?: string;
@@ -54,7 +55,7 @@ export function TextField({
           placeholderTextColor={colors.inkFaint}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          style={styles.input}
+          style={[styles.input, input.multiline && styles.multiline]}
         />
       </View>
       {note ? (
@@ -86,6 +87,9 @@ const styles = StyleSheet.create({
   ltr: { direction: "ltr" },
   prefix: { ...textStyles.body, color: colors.ink },
   input: { ...textStyles.body, flex: 1, color: colors.ink, textAlign: "auto" },
+  // A long note wraps in full and the field grows with it. The min height (about three lines)
+  // keeps a short note readable where the field can't grow (web shows two rows by default).
+  multiline: { minHeight: 96, paddingVertical: space.md, textAlignVertical: "top" },
   note: { ...textStyles.caption, color: colors.inkMuted },
   error: { color: colors.danger },
 });

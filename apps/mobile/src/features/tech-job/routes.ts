@@ -9,3 +9,7 @@ export type CloseMode = "done" | "canceled";
 
 export const closeRoute = (businessId: string, jobId: string, mode: CloseMode) =>
   ({ pathname: "/close/[jobId]", params: { jobId, businessId, mode } }) as const;
+
+/** B115: the Reason prompt for giving the job back. */
+export const handBackRoute = (businessId: string, jobId: string) =>
+  ({ pathname: "/hand-back/[jobId]", params: { jobId, businessId } }) as const;
