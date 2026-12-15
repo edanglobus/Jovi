@@ -218,6 +218,10 @@ insert into messaging.notifications (business_id, user_id, category, job_id)
 insert into messaging.settings (business_id, user_id, category, enabled)
   select m.business_id, m.user_id, 'job_stuck', false from identity.memberships m
    where m.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+-- analytics.monthly_goals (B159): one goal per member, the owner's too, so each sees their own row.
+insert into analytics.monthly_goals (business_id, user_id, goal_cents)
+  select m.business_id, m.user_id, 450000 from identity.memberships m
+   where m.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
 insert into messaging.quiet_hours (business_id, user_id, starts, ends)
   select m.business_id, m.user_id, '22:00', '07:00' from identity.memberships m
    where m.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
@@ -356,7 +360,8 @@ select is(
       and has_schema_privilege('jovi_api', n.oid, 'USAGE')
       and has_function_privilege('jovi_api', p.oid, 'EXECUTE')
       and p.prosecdef),
-  array['analytics.month_numbers(uuid,text)', 'customers.erase(uuid,uuid)',
+  array['analytics.month_numbers(uuid,text)', 'analytics.set_monthly_goal(uuid,bigint)',
+        'customers.erase(uuid,uuid)',
         'customers.find_by_phone(uuid,text)',
         'dispatch.accept_offer(uuid,uuid)', 'dispatch.assign_job(uuid,uuid,uuid,boolean)',
         'dispatch.availability_of(uuid)',
@@ -464,15 +469,16 @@ select is(
         'identity.roles', 'jobs.job_types'],
   'Given Dan owns business A and is a tech in B, when he reads every business table, then in B he sees only the rows a tech sees by membership alone'
 );
--- Narrowed: these four tables hold only the caller's own rows, so Dan sees none of the owner's.
+-- Narrowed: these five tables hold only the caller's own rows, so Dan sees none of the owner's.
 -- The exact table list for B above still catches any leak of them across businesses.
 select is(
   isolation_test.tables_seen('00000000-0000-0000-0000-00000000000a'),
   (select array(select t from unnest(tables) t
-                 where t not in ('dispatch.availability', 'messaging.notifications',
+                 where t not in ('analytics.monthly_goals', 'dispatch.availability',
+                                 'messaging.notifications',
                                  'messaging.quiet_hours', 'messaging.settings'))
      from owner_a_tables),
-  'Given the same Dan, when he reads every business table, then in A he sees the same tables as the owner of A, bar the owner''s own notifications, quiet hours and availability'
+  'Given the same Dan, when he reads every business table, then in A he sees the same tables as the owner of A, bar the owner''s own notifications, quiet hours, availability and goal'
 );
 reset role;
 
@@ -485,7 +491,8 @@ select is(
   isolation_test.tables_seen('00000000-0000-0000-0000-00000000000b')
     || isolation_test.tables_seen('00000000-0000-0000-0000-00000000000a'),
   (select array(select t from unnest(tables) t
-                 where t not in ('dispatch.availability', 'messaging.notifications',
+                 where t not in ('analytics.monthly_goals', 'dispatch.availability',
+                                 'messaging.notifications',
                                  'messaging.quiet_hours', 'messaging.settings'))
      from owner_a_tables),
   'Given Dan membership in B is disabled, when he reads every business table, then he sees no row of B and A is unchanged'
