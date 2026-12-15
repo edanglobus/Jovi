@@ -18,13 +18,13 @@ Build rows take their acceptance sections. Each row writes its own contract rout
     B131; SMS code screens off in V0
   - acceptance: Emailed codes, Sign up, Phone rules, Forgot password (routes)
 - [ ] 3. **B37** password login API (login spec task 5, with this spec's changes): login route,
-     lockout with "Forgot password", reset clears lock and sessions, Me > Login & security
-     changes by current password and new-email code. Acceptance: Log in, Forgot password (lock and
-     sessions), plus the login spec B37 lines that do not mention SMS
+      lockout with "Forgot password", reset clears lock and sessions, Me > Login & security
+      changes by current password and new-email code. Acceptance: Log in, Forgot password (lock and
+      sessions), plus the login spec B37 lines that do not mention SMS
 - [ ] 4. **B38** invite by share sheet and join: share text and `#` link in the phone app,
-     `/auth/invites/preview`, `join_invite` without the phone match (new migration), team list
-     login email, Invitation screen and Join sheet. Acceptance: Invite by share sheet and join
+      `/auth/invites/preview`, `join_invite` without the phone match (new migration), team list
+      login email, Invitation screen and Join sheet. Acceptance: Invite by share sheet and join
 - [ ] 5. **B134** web log in by email or username + password and forgot password (needs B37,
-     B131). Acceptance: Web
+      B131). Acceptance: Web
 - [ ] 6. Each row: Permissions lines that touch it, `pnpm verify` green, security-reviewer,
-     retro, PR
+      retro, PR
