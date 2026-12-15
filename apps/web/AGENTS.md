@@ -42,7 +42,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `/v1/insights/month` (first business with `analytics.view_all`), a month menu (`monthChoices`
   from `@jovi/shared`, as the phone) and Export to Excel (`/v1/exports/jobs`, the month's done and
   canceled jobs by `monthBounds`, downloaded by `download.ts`; `hooks/use-export.ts`, shared
-  with History, runs one at a time: a month pick or year chip keeps a running export, and its
+  with History, runs one at a time per business: runs live in the mutation cache keyed
+  `["insights", "export", businessId]`, so a business change or remount keeps them running and
+  shows none of A's state on B, B217; a month pick or year chip keeps a running export, and its
   banner shows only on the month or year it asked for, B213). Logic in `insights.ts`;
   `InsightsPanel` is the page without hooks. `/insights/compare` (B190): Compare periods, two
   months in the URL search (`month`, `with`, read by `compareMonths`, changed by navigating), one

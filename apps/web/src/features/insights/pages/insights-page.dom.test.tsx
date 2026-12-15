@@ -748,3 +748,45 @@ describe("insights page month pick while exporting", () => {
     expect(api.exported).toHaveLength(1);
   });
 });
+
+// B217 (agent-os/specs/2026-12-15-1726-export-business-change): the shared export hook when the
+// business in view changes while an export runs (no new mount, as the real store tells it).
+describe("insights page business change while exporting", () => {
+  it("Given an export of A's month in view is running, when the business in view changes to B, then B's button is on and a press asks B's month with B's id", async () => {
+    api.month = (query) => monthAnswer(query.businessId === B ? "2026-10" : "2026-11")(query);
+    api.exportJobs = never;
+    await open();
+    await press(exportButton());
+
+    await changeBusinesses({ [B]: OWNER });
+    const shownButton = button("Export to Excel") as HTMLButtonElement | undefined;
+    const onBeforePress = shownButton?.disabled === false;
+    await press(shownButton);
+
+    expect(title()).toBe("October 2026");
+    expect(onBeforePress).toBe(true);
+    expect(api.exported).toHaveLength(2);
+    expect(api.exported[1]).toEqual({
+      businessId: B,
+      from: "2026-10-01T05:00:00.000Z",
+      to: "2026-11-01T05:00:00.000Z",
+      statuses: ["done", "canceled"],
+    });
+  });
+
+  it('Given an export for A is running and the business changed to B and back to A, when the button shows, then it reads "Exporting…" and is off, and a press asks nothing more', async () => {
+    api.exportJobs = never;
+    await open();
+    await press(exportButton());
+    await changeBusinesses({ [B]: OWNER });
+
+    await changeBusinesses({ [B]: OWNER, [A]: OWNER });
+    const running = button("Exporting…") as HTMLButtonElement | undefined;
+    await press(exportButton());
+
+    expect(api.monthAsked.at(-1)?.businessId).toBe(A);
+    expect(running).toBeDefined();
+    expect(running?.disabled).toBe(true);
+    expect(api.exported.map((one) => one.businessId)).toEqual([A]);
+  });
+});

@@ -1,7 +1,13 @@
 // Export to Excel, shared by This month (B106) and History (B211): ask, download, then the banner.
 import type { JobFilters } from "@jovi/shared";
-import { useMutation } from "@tanstack/react-query";
-import { useEffect } from "react";
+import {
+  type Mutation,
+  type MutationState,
+  useMutation,
+  useMutationState,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { useState } from "react";
 import { codeOf } from "../../../api-failure";
 import { readExport } from "../api";
 import { downloadFile } from "../download";
@@ -9,6 +15,15 @@ import { exportBanner } from "../insights";
 
 /** What to export and how to name the file once the job count is known. */
 export type ExportAsk = { body: JobFilters; fileName: (jobs: number) => string };
+
+/** A run as the mutation cache holds it: its id (newer is larger) and a copy of its state. */
+type Run = {
+  id: number;
+  state: MutationState<Awaited<ReturnType<typeof readExport>>, unknown, ExportAsk>;
+};
+
+// A copy of the state, not the mutation: the mutation object stays the same, so it never renders.
+const asRun = (one: Mutation): Run => ({ id: one.mutationId, state: one.state as Run["state"] });
 
 /** Same business and same bounds: a run for another year or month is not this view's (B213). */
 function sameAsk(asked: ExportAsk | undefined, ask: ExportAsk | null, businessId: string | null) {
@@ -19,9 +34,20 @@ function sameAsk(asked: ExportAsk | undefined, ask: ExportAsk | null, businessId
   );
 }
 
-/** One run at a time; off while offline or with nothing to ask. */
+/** The newest ended run: it and older ones ended away from view (or were dropped), so none shows. */
+const lastEnded = (runs: Run[]) =>
+  Math.max(0, ...runs.filter((one) => one.state.status !== "pending").map((one) => one.id));
+
+/**
+ * One run at a time per business (B217). Runs live in the mutation cache keyed by business, so a
+ * business change or a remount still sees a running export; off while offline or with nothing to ask.
+ */
 export function useExport(businessId: string | null, online: boolean, ask: ExportAsk | null) {
+  const mutationKey = ["insights", "export", businessId];
+  const cache = useQueryClient().getMutationCache();
+  const cached = (): Run[] => cache.findAll({ mutationKey, exact: true }).map(asRun);
   const run = useMutation({
+    mutationKey,
     mutationFn: async (asked: ExportAsk) => {
       const answer = await readExport(asked.body);
       downloadFile(document, {
@@ -32,31 +58,35 @@ export function useExport(businessId: string | null, online: boolean, ask: Expor
       return answer;
     },
   });
-  // A new business drops the last run, so B never shows or retries A's export (businessId is
-  // read only to rerun this on change).
-  const { reset } = run;
-  useEffect(() => {
-    if (businessId !== undefined) reset();
-  }, [businessId, reset]);
-  // A run for another business (until the reset lands), year or month counts as none.
-  const last = sameAsk(run.variables, ask, businessId) ? run : null;
+  const runs = useMutationState({
+    filters: { mutationKey, exact: true },
+    select: asRun,
+  });
+  // Runs that ended before this business came into view never show (set during render, so the
+  // first frame on a new business has no old banner).
+  const [view, setView] = useState(() => ({ businessId, hidden: lastEnded(cached()) }));
+  if (view.businessId !== businessId) setView({ businessId, hidden: lastEnded(cached()) });
+  const exporting = runs.some((one) => one.state.status === "pending");
+  // The newest run of this business since it came into view, if it asked for this year or month.
+  const newest = runs.filter((one) => one.id > view.hidden).at(-1);
+  const last = newest && sameAsk(newest.state.variables, ask, businessId) ? newest.state : null;
   const errorCode = last?.error ? (codeOf(last.error) ?? "internal") : null;
   return {
-    exporting: run.isPending,
-    canExport: online && ask !== null && !run.isPending,
+    exporting,
+    canExport: online && ask !== null && !exporting,
     banner:
-      !last || last.isIdle
+      !last || last.status === "idle"
         ? null
         : exportBanner({ answer: last.data, errorCode }, businessId ?? ""),
     onExport: () => {
-      if (ask && online && !run.isPending) run.mutate(ask);
+      if (ask && online && !exporting) run.mutate(ask);
     },
     onRetryExport: () => {
-      if (last?.variables && !run.isPending) run.mutate(last.variables);
+      if (last?.variables && !exporting) run.mutate(last.variables);
     },
     // A running export is kept (its file still downloads); only a finished one is dropped.
     reset: () => {
-      if (!run.isPending) reset();
+      if (!exporting) setView({ businessId, hidden: lastEnded(cached()) });
     },
   };
 }
