@@ -4,12 +4,12 @@
 import type { ApiResult, Attachment } from "@jovi/shared";
 import type { PhotoDevice } from "./photo-device";
 
-/** A kept photo as the action list holds it. Never a signed link. */
+/** A kept photo as the action list holds it: its file name only, never a signed link. */
 export interface PhotoToSend {
   attachmentId: string;
   businessId: string;
   jobId: string;
-  fileUri: string;
+  fileName: string;
   mimeType: string;
   sizeBytes: number;
   sha256: string;
@@ -68,10 +68,11 @@ export async function sendPhoto(
   device: PhotoDevice,
 ): Promise<PhotoSendAnswer> {
   // The list is read back from storage: only the person's own kept photo is ever sent.
-  if (!device.isKept(photo.fileUri)) {
+  const fileUri = device.keptUri(photo.fileName);
+  if (fileUri === null) {
     return failed({ code: "photo_not_kept", message: "The photo is not one this phone kept" });
   }
-  if (!(await device.exists(photo.fileUri))) {
+  if (!(await device.exists(fileUri))) {
     return failed({ code: "photo_missing", message: "The photo is no longer on this phone" });
   }
   const started = await senders.start({
@@ -89,7 +90,7 @@ export async function sendPhoto(
     return failed(started.error);
   }
   // The link is used here only: never saved, logged or put in a reason.
-  const put = await device.put(started.value.upload.url, photo.fileUri, photo.mimeType);
+  const put = await device.put(started.value.upload.url, fileUri, photo.mimeType);
   if (put.kind === "unreachable") return { kind: "wait" };
   if (put.kind === "refused") {
     return failed({ code: "upload_refused", message: `Storage refused the file (${put.status})` });

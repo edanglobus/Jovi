@@ -7,9 +7,10 @@ import type * as ExpoFetch from "expo/fetch";
 import type * as ExpoCrypto from "expo-crypto";
 import type * as ExpoFileSystem from "expo-file-system";
 import type * as ExpoImageManipulator from "expo-image-manipulator";
-import { isKeptPhotoUri } from "./kept-folder";
+import { isKeptPhotoUri, keptPhotoUri } from "./kept-folder";
 import type { PhotoDevice, PutAnswer } from "./photo-device";
 import { putAnswerFor } from "./put-answer";
+import { createShrunkFiles } from "./shrunk-files";
 
 // secure folder names: letters, digits and "-" only.
 const folderPart = (id: string) => id.replace(/[^A-Za-z0-9-]/g, "");
@@ -25,12 +26,13 @@ function adapter(userId: string): PhotoDevice {
   const { fetch } = require("expo/fetch") as typeof ExpoFetch;
   const folder = () => new Directory(Paths.document, "photos", folderPart(userId));
   const isKept = (uri: string) => isKeptPhotoUri(uri, folder().uri);
+  const shrunk = createShrunkFiles();
 
   return {
     async shrink(uri, size, quality) {
       const image = await ImageManipulator.manipulate(uri).resize(size).renderAsync();
       const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: quality });
-      return { uri: saved.uri, width: saved.width, height: saved.height };
+      return { uri: shrunk.add(saved.uri), width: saved.width, height: saved.height };
     },
     readBytes: (uri) => new File(uri).bytes(),
     async writeKept(name, bytes) {
@@ -41,12 +43,12 @@ function adapter(userId: string): PhotoDevice {
       return file.uri;
     },
     async remove(uri) {
-      // The shrinker's cache file, or a kept photo: never any other file.
-      if (!isKept(uri) && !uri.startsWith(Paths.cache.uri)) return;
+      // A kept photo, or the exact file the shrinker returned: never any other file.
+      if (!isKept(uri) && !shrunk.take(uri)) return;
       const file = new File(uri);
       if (file.exists) file.delete();
     },
-    isKept,
+    keptUri: (name) => keptPhotoUri(name, folder().uri),
     exists: async (uri) => new File(uri).exists,
     sha256: async (bytes) =>
       hex(await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, bytes as BufferSource)),

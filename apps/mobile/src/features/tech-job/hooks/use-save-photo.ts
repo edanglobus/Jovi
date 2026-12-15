@@ -4,6 +4,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { randomUUID } from "expo-crypto";
 import { useCallback } from "react";
+import { t } from "../../../i18n";
 import type { PhotoResult } from "../../photos";
 import type { SavedPhoto } from "../close-outbox";
 import { type PhotoToSave, savePhoto } from "../save-photo";
@@ -18,7 +19,8 @@ export function useSavePhoto() {
       const device = outbox?.device;
       if (!outbox || !device) {
         // Signed out, or a build without the shrinker: a raw photo is never sent.
-        return { ok: false, error: { code: "photo_not_saved", message: "Photos need an update" } };
+        const code = "photo_needs_update";
+        return { ok: false, error: { code, message: t(`errors.${code}`) } };
       }
       const answer = await savePhoto(input, { queue: outbox, device, newId: randomUUID });
       if (answer.ok) sendRound(outbox, queryClient);

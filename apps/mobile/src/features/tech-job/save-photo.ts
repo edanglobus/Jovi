@@ -1,7 +1,7 @@
 // Saves a picked job photo (B171): a new id made on the phone, shrunk and cleaned, kept, then
 // put in the one action list behind what was saved before. A round sends it.
 // Spec: agent-os/specs/2026-12-15-1510-photo-shrink
-import { type PhotoDevice, type PhotoResult, preparePhoto } from "../photos";
+import { keptPhotoName, type PhotoDevice, type PhotoResult, preparePhoto } from "../photos";
 import type { ActionQueue, SavedPhoto } from "./close-outbox";
 
 export interface PhotoToSave {
@@ -27,7 +27,8 @@ export async function savePhoto(
     jobId: input.jobId,
     attachmentId,
     kind: "photo",
-    fileUri: prepared.value.uri,
+    // The name only: the folder can move on an app update (keptUri builds the uri).
+    fileName: keptPhotoName(attachmentId),
     mimeType: prepared.value.mimeType,
     sizeBytes: prepared.value.sizeBytes,
     sha256: prepared.value.sha256,

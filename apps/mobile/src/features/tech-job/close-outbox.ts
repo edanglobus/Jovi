@@ -14,7 +14,13 @@ import {
 } from "@jovi/shared";
 import { z } from "zod";
 import { t } from "../../i18n";
-import { type PhotoDevice, type PhotoSenders, sendPhoto } from "../photos";
+import {
+  keptPhotoName,
+  nameFromOldUri,
+  type PhotoDevice,
+  type PhotoSenders,
+  sendPhoto,
+} from "../photos";
 import type { CloseBody } from "./close-form";
 import { type CloseOutcome, closeOutcome } from "./close-send";
 import { type MoveOutcome, moveOutcome } from "./work";
@@ -51,20 +57,45 @@ interface SavedBase {
 export type SavedMove = SavedBase & { kind: "move"; body: MoveBody };
 export type SavedClose = SavedBase & { kind: "close"; body: CloseBody };
 
-// A kept photo waiting for B170's routes. Never a signed link: each send asks a fresh one.
-const photoBodySchema = z.object({
-  businessId: z.uuid(),
-  jobId: z.uuid(),
-  attachmentId: z.uuid(),
-  kind: z.literal("photo"),
-  fileUri: z.string().min(1),
-  mimeType: z.literal("image/jpeg"),
-  sizeBytes: z.int().min(1),
-  sha256: z.string().regex(/^[0-9a-f]{64}$/),
-});
+// A kept photo waiting for B170's routes. Never a signed link: each send asks a fresh one. Only
+// the file name is saved: iOS may move the documents folder on an app update or restore.
+const photoBodySchema = z
+  .object({
+    businessId: z.uuid(),
+    jobId: z.uuid(),
+    attachmentId: z.uuid(),
+    kind: z.literal("photo"),
+    fileName: z.string().min(1),
+    mimeType: z.literal("image/jpeg"),
+    sizeBytes: z.int().min(1),
+    sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  })
+  .refine((body) => body.fileName === keptPhotoName(body.attachmentId));
 export type PhotoBody = z.infer<typeof photoBodySchema>;
+
+// An older build saved the whole `fileUri`: only its own `<id>.jpg` name is read from it.
+const fromOldUri = (body: unknown) => {
+  const old = body as { fileUri?: unknown; attachmentId?: unknown; fileName?: unknown };
+  if (old?.fileName !== undefined || typeof old?.fileUri !== "string") return body;
+  if (typeof old.attachmentId !== "string") return body;
+  const { fileUri, ...rest } = old;
+  const fileName = nameFromOldUri(old.fileUri, old.attachmentId);
+  return fileName === null ? rest : { ...rest, fileName };
+};
+
+/**
+ * Rounds in a row a photo may answer "wait" (Storage or the server failing, not no network)
+ * before it is set aside as not sent: while it waits it holds its job's close, which is money.
+ */
+export const MAX_PHOTO_WAITS = 10;
+
 /** `key` is the attachment id, made on the phone when the photo is saved. */
-export type SavedPhoto = SavedBase & { kind: "photo"; body: PhotoBody };
+export type SavedPhoto = SavedBase & {
+  kind: "photo";
+  body: PhotoBody;
+  /** Rounds it answered "wait" so far; saved, so a restart does not reset it. */
+  waits?: number;
+};
 export type SavedAction = SavedMove | SavedClose | SavedPhoto;
 
 type New<T> = Omit<T, "notSent" | "savedAt"> & { savedAt?: number };
@@ -88,7 +119,12 @@ const savedSchema = z.array(
     .discriminatedUnion("kind", [
       z.object({ ...entryShape, kind: z.literal("move"), body: bodyOf(moveJobStatus.body) }),
       z.object({ ...entryShape, kind: z.literal("close"), body: bodyOf(closeJob.body) }),
-      z.object({ ...entryShape, kind: z.literal("photo"), body: bodyOf(photoBodySchema) }),
+      z.object({
+        ...entryShape,
+        kind: z.literal("photo"),
+        body: z.preprocess(fromOldUri, photoBodySchema),
+        waits: z.int().min(0).optional(),
+      }),
     ])
     .refine(sameBusiness),
 );
@@ -199,6 +235,13 @@ export function createActionQueue(
         { ...entry, savedAt: entry.savedAt ?? now(), notSent: null } as SavedAction,
       ]),
     remove: (key: string) => change((list) => list.filter((s) => s.key !== key)),
+    /** A photo answered "wait" once more; answers nothing, the list holds the count. */
+    countWait: (key: string) =>
+      change((list) =>
+        list.map((s) =>
+          s.key === key && s.kind === "photo" ? { ...s, waits: (s.waits ?? 0) + 1 } : s,
+        ),
+      ),
     markNotSent: (key: string, error: NotSentReason) =>
       change((list) =>
         list.map((s) =>
@@ -281,14 +324,16 @@ const atOrPast = (status: JobStatus, saved: MovableStatus) =>
 /** B170's two routes and the phone's files; without them (an old build) photos just wait. */
 export type PhotoRoundParts = PhotoSenders & { device: PhotoDevice };
 
-type FileRemover = Pick<PhotoDevice, "remove" | "isKept">;
+type FileRemover = Pick<PhotoDevice, "remove" | "keptUri">;
 
-// Only the person's own kept photo is deleted: the uri was read back from storage.
-const removeFile = (device: FileRemover | null, saved: SavedAction) =>
-  saved.kind === "photo" && device?.isKept(saved.body.fileUri)
+// Only the person's own kept photo is deleted: the name was read back from storage.
+const removeFile = (device: FileRemover | null, saved: SavedAction) => {
+  const uri = saved.kind === "photo" ? device?.keptUri(saved.body.fileName) : null;
+  return device && uri
     ? // A file left behind only takes space; reporting waits on Sentry (ADR 0005).
-      device.remove(saved.body.fileUri).catch(() => undefined)
+      device.remove(uri).catch(() => undefined)
     : Promise.resolve();
+};
 
 /**
  * Sends the waiting actions, oldest first, one round at a time: a round asked for while one runs
@@ -298,7 +343,7 @@ const removeFile = (device: FileRemover | null, saved: SavedAction) =>
  * sent: the order is kept (B170 takes files only while the job is active).
  */
 export function createActionRounds(
-  queue: Pick<ActionQueue, "list" | "remove" | "markNotSent">,
+  queue: Pick<ActionQueue, "list" | "remove" | "markNotSent" | "countWait">,
   senders: Senders,
   isOwner: () => boolean = () => true,
   photos?: PhotoRoundParts,
@@ -337,6 +382,19 @@ export function createActionRounds(
     return stopRound.has(read.error.code) ? "stop" : "kept";
   };
 
+  /** One more "wait"; at the cap it is not sent, so its job's close can go. */
+  const waited = async (saved: SavedPhoto): Promise<"wait" | "notSent"> => {
+    if ((saved.waits ?? 0) + 1 < MAX_PHOTO_WAITS) {
+      await queue.countWait(saved.key);
+      return "wait";
+    }
+    await queue.markNotSent(saved.key, {
+      code: "photo_stuck",
+      message: "The photo could not be uploaded after many tries",
+    });
+    return "notSent";
+  };
+
   /** Sends a photo. "wait" holds its job's later actions; a photo not sent holds nothing. */
   const sendOnePhoto = async (
     saved: SavedPhoto,
@@ -346,9 +404,9 @@ export function createActionRounds(
     if (!isOwner()) return "stop";
     const answer = await sendPhoto(saved.body, photos, photos.device);
     if (answer.kind === "sent") return sent(saved, round);
-    if (answer.kind === "wait") return "wait";
+    if (answer.kind === "wait") return waited(saved);
     if (stopRound.has(answer.error.code)) return "stop";
-    if (tryLater.has(answer.error.code)) return "wait";
+    if (tryLater.has(answer.error.code)) return waited(saved);
     await queue.markNotSent(saved.key, answer.error);
     return "notSent";
   };

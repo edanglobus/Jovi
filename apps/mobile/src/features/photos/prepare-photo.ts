@@ -2,6 +2,7 @@
 // in the person's photo folder named by its attachment id. Spec: agent-os/specs/2026-12-15-1510-photo-shrink
 import { storageBuckets } from "@jovi/shared";
 import { cleanJpeg } from "./jpeg-clean";
+import { keptPhotoName } from "./kept-folder";
 import type { PhotoDevice } from "./photo-device";
 import { type PhotoResult, photoFail, photoOk } from "./photo-result";
 import { fitLongEdge, PHOTO_LONG_EDGE, PHOTO_QUALITY } from "./photo-size";
@@ -55,7 +56,7 @@ export async function preparePhoto(
   }
   try {
     const sha256 = await device.sha256(cleaned.value);
-    const uri = await device.writeKept(`${input.attachmentId}.jpg`, cleaned.value);
+    const uri = await device.writeKept(keptPhotoName(input.attachmentId), cleaned.value);
     return photoOk({
       uri,
       mimeType: PHOTO_MIME_TYPE,

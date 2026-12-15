@@ -57,6 +57,8 @@ export const en = {
   "errors.photo_too_big": "This photo is too big to send.",
   "errors.photo_unreadable": "This photo can't be read. Try another one.",
   "errors.photo_not_saved": "The photo couldn't be saved on this phone. Try again.",
+  "errors.photo_needs_update": "Update the app to add photos.",
+  "errors.photo_stuck": "The photo couldn't be uploaded after many tries.",
   "errors.upload_refused": "The photo upload was refused.",
 
   // New job (B12). Design: design/mobile/owner-companion-new-job

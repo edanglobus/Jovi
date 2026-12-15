@@ -12,8 +12,10 @@ senders). Tests are written before code.
 - [ ] Given a HEIC or PNG photo, when it is prepared, then the kept file is `image/jpeg`
 - [ ] Given a prepared photo, when it is kept, then its `sha256` is the hex hash of the kept bytes and `sizeBytes` is their length
 - [ ] Given a prepared photo, when it is kept, then it is in the person's photo folder named by its attachment id and the shrinker's cache file is removed
+- [x] Given a cache uri other than the exact one the shrinker returned (another file, a `..` step), when it is removed, then it is not deleted
 - [ ] Given a prepared photo over the `job-media` limit, when it is saved, then the answer is `photo_too_big` and nothing is kept or queued
 - [ ] Given the action list can't be saved (locked keychain), when a photo is saved, then the answer is `photo_not_saved` and no kept file is left
+- [x] Given a build without the shrinker, when a photo is saved, then the answer is `photo_needs_update` with the app's words for it
 
 ## Metadata removed
 
@@ -34,6 +36,8 @@ senders). Tests are written before code.
 - [ ] Given a saved photo whose body names another business than its entry, when the list is read, then it is dropped
 - [ ] Given a waiting photo, when the waiting count is shown, then the photo is counted
 - [ ] Given a saved photo, when the list or a not-sent reason is read, then no signed url is in it
+- [x] Given a saved photo, when the list is saved, then only its file name `<id>.jpg` is in it, no whole uri
+- [x] Given an entry an older build saved with a whole file uri, when the list is read, then only an own `<id>.jpg` name is kept from it
 
 ## Upload and retry
 
@@ -46,6 +50,8 @@ senders). Tests are written before code.
 - [ ] Given Storage answers 409 to the PUT, when a round sends a photo, then finish is asked and a finished answer removes the photo
 - [ ] Given start answers 409 `attachment_id_taken`, when a round sends a photo, then finish is asked and a finished answer removes the photo
 - [ ] Given finish answers 409 `file_missing`, when a round sends a photo, then it waits and the next round uploads it again
+- [x] Given the documents folder moved after the photo was saved (app update or restore), when a round runs, then the photo is sent from the new folder
+- [x] Given a photo answers wait `MAX_PHOTO_WAITS` rounds (counted in the list, across restarts), when the last one ends, then it is marked not sent with `photo_stuck`, its file stays and its job's close is sent
 - [ ] Given a saved photo whose file is outside the person's kept-photos folder, when a round sends it, then it is marked not sent with `photo_not_kept`, no call is made and the file is not touched
 - [ ] Given a kept photo in the person's folder, when it is checked, then it is kept; another person's folder, a sub folder, a step up or another file is not
 - [ ] Given the kept file is gone, when a round sends a photo, then it is marked not sent with `photo_missing` and no call is made

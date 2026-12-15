@@ -1,6 +1,14 @@
-// The answer of a photo step: a value, or a local error code (errors.md) the screen shows.
+// The answer of a photo step: a value, or a local error code (errors.md) the screen shows. Each
+// code has words in i18n/en.ts as `errors.<code>`.
 
-export type PhotoErrorCode = "photo_too_big" | "photo_unreadable" | "photo_not_saved";
+export const photoErrorCodes = [
+  "photo_too_big",
+  "photo_unreadable",
+  "photo_not_saved",
+  // A build without the shrinker: a raw photo is never sent.
+  "photo_needs_update",
+] as const;
+export type PhotoErrorCode = (typeof photoErrorCodes)[number];
 
 export type PhotoResult<T> =
   | { ok: true; value: T }

@@ -2,13 +2,14 @@
 // phone and waits in the one action list until B170's routes take it, exactly once)
 import type { ApiResult, Attachment, JobClose } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { isKeptPhotoUri, type PhotoDevice, type PutAnswer } from "../photos";
+import { keptPhotoUri, type PhotoDevice, type PutAnswer } from "../photos";
 import type { CloseBody } from "./close-form";
 import {
   type CloseStorage,
   createActionQueue,
   createActionRounds,
   dismissAction,
+  MAX_PHOTO_WAITS,
   QUEUE_KEY_PREFIX,
   queueSummary,
   type SavedAction,
@@ -97,8 +98,11 @@ function memoryStorage(): CloseStorage & { values: Map<string, string> } {
   };
 }
 
-/** A fake phone for one person: files in a map, every call recorded. */
-function fakePhone(userId = ANN) {
+/**
+ * A fake phone for one person: files in a map, every call recorded. `folder` is where the
+ * person's kept photos are now (iOS moves it on an app update or restore).
+ */
+function fakePhone(userId = ANN, folder = `file:///document/photos/${userId}/`) {
   let made = 0;
   const phone = {
     files: new Map<string, Uint8Array>(),
@@ -121,7 +125,7 @@ function fakePhone(userId = ANN) {
       return bytes;
     },
     writeKept: async (name, bytes) => {
-      const uri = `file:///document/photos/${userId}/${name}`;
+      const uri = `${folder}${name}`;
       phone.files.set(uri, bytes);
       phone.kept.push(uri);
       return uri;
@@ -130,7 +134,7 @@ function fakePhone(userId = ANN) {
       phone.removed.push(uri);
       phone.files.delete(uri);
     },
-    isKept: (uri) => isKeptPhotoUri(uri, `file:///document/photos/${userId}/`),
+    keptUri: (name) => keptPhotoUri(name, folder),
     exists: async (uri) => phone.files.has(uri),
     sha256: async (bytes) => createHash("sha256").update(bytes).digest("hex"),
     put: async (url, uri, mimeType) => {
@@ -244,7 +248,7 @@ async function keptPhoto(
     jobId,
     attachmentId: key,
     kind: "photo" as const,
-    fileUri,
+    fileName: `${key}.jpg`,
     mimeType: "image/jpeg" as const,
     sizeBytes: bytes.length,
     sha256: createHash("sha256").update(bytes).digest("hex"),
@@ -408,8 +412,11 @@ describe("waits in the action list", () => {
       attachmentId: PHOTO,
       kind: "photo",
       mimeType: "image/jpeg",
-      fileUri: phone.kept[0],
+      fileName: `${PHOTO}.jpg`,
     });
+    expect(phone.kept).toEqual([`file:///document/photos/${ANN}/${PHOTO}.jpg`]);
+    // Only the name is saved: the folder's path may change on an app update or restore.
+    expect(storage.values.get(`${QUEUE_KEY_PREFIX}.${ANN}`)).not.toContain("file://");
     expect(await createActionQueue(storage, OLIVE).list()).toEqual([]);
   });
 
@@ -478,6 +485,82 @@ describe("waits in the action list", () => {
     expect(saved).not.toContain("storage.test");
     expect(JSON.stringify(photo?.notSent)).not.toContain("signed-secret");
     expect(JSON.stringify(photo?.notSent)).not.toContain("storage.test");
+  });
+});
+
+describe("kept folder moved", () => {
+  it("Given the app's documents folder moved after the photo was saved (app update or restore), when a round runs, then the photo is sent from the new folder and its file there deleted", async () => {
+    const storage = memoryStorage();
+    const { phone: before } = fakePhone(ANN, `file:///var/app-1/Documents/photos/${ANN}/`);
+    await keptPhoto(createActionQueue(storage, ANN), before);
+    const moved = `file:///var/app-2/Documents/photos/${ANN}/${PHOTO}.jpg`;
+    const { phone, device } = fakePhone(ANN, `file:///var/app-2/Documents/photos/${ANN}/`);
+    phone.files.set(moved, plainJpeg());
+    const files = fakeFiles();
+    const queue = createActionQueue(storage, ANN);
+    const rounds = createActionRounds(queue, closeSenders(files.calls), () => true, {
+      ...files.photo,
+      device,
+    });
+
+    await rounds.run();
+
+    expect(phone.puts.map((p) => p.uri)).toEqual([moved]);
+    expect(files.calls).toEqual([`start:${PHOTO}`, `finish:${PHOTO}`]);
+    expect(await queue.list()).toEqual([]);
+    expect(phone.files.has(moved)).toBe(false);
+  });
+
+  it.each([
+    ["its own name", `file:///var/app-1/Documents/photos/${ANN}/${PHOTO}.jpg`, [`${PHOTO}.jpg`]],
+    ["another name", "file:///var/app-1/Documents/photos/olive/report.jpg", []],
+    ["a step up", `file:///var/app-1/Documents/${PHOTO}.jpg/../secret.jpg`, []],
+  ])(
+    "Given an entry saved with a whole file uri (an older build) ending in %s, when the list is read, then only an own `<id>.jpg` name is kept",
+    async (_, fileUri, names) => {
+      const storage = memoryStorage();
+      const { body } = await keptPhoto(createActionQueue(storage, ANN), fakePhone().phone);
+      const { fileName: _name, ...rest } = body;
+      const entry = JSON.parse(storage.values.get(`${QUEUE_KEY_PREFIX}.${ANN}`) ?? "[]")[0];
+      storage.values.set(
+        `${QUEUE_KEY_PREFIX}.${ANN}`,
+        JSON.stringify([{ ...entry, body: { ...rest, fileUri } }]),
+      );
+
+      const list = await createActionQueue(storage, ANN).list();
+
+      expect(list.map((s) => (s.kind === "photo" ? s.body.fileName : s.kind))).toEqual(names);
+    },
+  );
+});
+
+describe("waits too long", () => {
+  it("Given a photo answers wait round after round, when it reached the cap, then it is marked not sent with `photo_stuck`, its kept file stays and its job's close is sent", async () => {
+    const { storage, queue, phone, device, files } = setup({
+      start: () => fail("storage_unavailable", 503),
+    });
+    const { fileUri } = await keptPhoto(queue, phone);
+    await queue.save(closeEntry("close-1", JOB, 2));
+    const roundsFor = () =>
+      createActionRounds(createActionQueue(storage, ANN), closeSenders(files.calls), () => true, {
+        ...files.photo,
+        device,
+      });
+
+    // Every round on a new list, as after an app restart: the count is saved, not in memory.
+    for (let i = 1; i < MAX_PHOTO_WAITS; i++) await roundsFor().run();
+    const between = await createActionQueue(storage, ANN).list();
+    await roundsFor().run();
+
+    expect(between.map((s) => [s.key, s.notSent])).toEqual([
+      [PHOTO, null],
+      ["close-1", null],
+    ]);
+    expect(files.calls.filter((c) => c.startsWith("start:"))).toHaveLength(MAX_PHOTO_WAITS);
+    expect(files.calls.at(-1)).toBe("close:close-1");
+    const after = await createActionQueue(storage, ANN).list();
+    expect(after.map((s) => [s.key, s.notSent?.code])).toEqual([[PHOTO, "photo_stuck"]]);
+    expect(phone.files.has(fileUri)).toBe(true);
   });
 });
 
@@ -657,7 +740,7 @@ describe("upload and retry", () => {
       key: PHOTO,
       businessId: BUSINESS,
       jobId: JOB,
-      body: { ...body, fileUri: outside },
+      body: { ...body, fileName: "../olive/report.jpg" },
       savedAt: 1,
     });
 
