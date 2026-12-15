@@ -7,6 +7,7 @@ import type {
   Customer,
   CustomFields,
   FieldDefinition,
+  FreeTechs,
   Job,
   JobClose,
   JobListItem,
@@ -81,6 +82,11 @@ export interface BoardRepo {
 export interface CalendarRepo {
   /** Jobs and tech columns of `days` business days from `from`. Needs job.view_all. */
   read(userId: string, businessId: string, from: string, days: number): Promise<Calendar>;
+}
+
+export interface FreeTechsRepo {
+  /** Who is free for the job's time, free first; null = no such job. Needs job.assign. */
+  read(userId: string, businessId: string, jobId: string): Promise<FreeTechs | null>;
 }
 
 export interface MyScheduleRepo {

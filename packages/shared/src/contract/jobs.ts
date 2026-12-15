@@ -483,6 +483,68 @@ export const getCalendar = defineRoute({
 
 export type Calendar = z.infer<typeof getCalendar.response.schema>;
 
+// Spec: agent-os/specs/2026-12-15-0107-free-techs
+/** Another job of the tech that meets this job's time (the B23 overlap rule). Times only. */
+export const techClashSchema = z.object({
+  jobId: z.uuid(),
+  /** UTC. */
+  start: z.iso.datetime(),
+  minutes: z.int().min(1),
+});
+
+/** One tech in the assign drawer: free for the job's time, or how much they overlap. */
+export const freeTechSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  /** Holds this job now (the move drawer's "Now"). */
+  current: z.boolean(),
+  /** Minutes of the job's time covered by a clash, counted once. 0 = free. */
+  overlapMinutes: z.int().min(0),
+  freeFrom: z.iso
+    .datetime()
+    .nullable()
+    .describe("UTC. Latest end of the tech's jobs that day, at or before the job's start"),
+  freeUntil: z.iso
+    .datetime()
+    .nullable()
+    .describe("UTC. Earliest start of the tech's jobs that day, after the job's start"),
+  /** Same ids assign answers in 409 tech_busy; ordered by start. */
+  clashes: z.array(techClashSchema),
+});
+
+export type FreeTech = z.infer<typeof freeTechSchema>;
+
+export const getFreeTechs = defineRoute({
+  id: "getFreeTechs",
+  method: "get",
+  path: "/v1/jobs/{jobId}/free-techs",
+  tag: "jobs",
+  summary:
+    "Who is free for a job's time: every tech who can take jobs, free or how much they overlap and with which job, free first",
+  access: "job.assign",
+  params: z.object({ jobId: z.uuid() }),
+  query: z.object({ businessId: z.uuid() }),
+  response: {
+    status: 200,
+    schema: z.object({
+      jobId: z.uuid(),
+      /** IANA zone of the business; "that day" follows it. */
+      timeZone: z.string(),
+      /** UTC. The scheduled time, or when the job was made for a "now" job. */
+      start: z.iso.datetime(),
+      /** Length from the job type. */
+      minutes: z.int().min(1),
+      /** Free first, then fewer overlap minutes, then name, then id. */
+      techs: z.array(freeTechSchema),
+    }),
+  },
+  errors: [
+    { status: 404, code: "not_found", when: "The caller is not in the business, or no such job" },
+  ],
+});
+
+export type FreeTechs = z.infer<typeof getFreeTechs.response.schema>;
+
 // Spec: agent-os/specs/2026-12-15-0025-my-schedule
 /** One of the caller's own taken jobs on their "My schedule" agenda (F11). */
 export const scheduleJobSchema = z.object({
@@ -674,6 +736,7 @@ export const jobRoutes = [
   getJobWork,
   getBoard,
   getCalendar,
+  getFreeTechs,
   getMySchedule,
   searchJobs,
 ] as const;

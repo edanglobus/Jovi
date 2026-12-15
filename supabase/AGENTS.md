@@ -70,6 +70,12 @@
   job is urgent via the door `jobs.is_urgent`). The row is always written; the API skips the
   push. A new sender uses `sent_answer`. `dispatch.send_offers` skips techs with
   `dispatch.availability.available = false` and refuses picked ones (`unavailable`)
+- pg_cron (B68, ADR 0018): `delete-old-idempotency-keys` (`17 * * * *`) runs
+  `platform.delete_old_idempotency_keys()` as the owner, granted to no one. Jobs are made in
+  migrations with `cron.schedule(name, ...)` (replaces by name, safe to repeat). Plain Postgres
+  can't load pg_cron, so `scripts/db/supabase-stub.sql` makes a small `cron` schema and the
+  migration enables the extension only when there is no `cron` schema. Tests can't see the real
+  scheduler: after `db-migrate` reaches dev, check `select * from cron.job` there
 - Job search (B24): `jobs.search_jobs` scopes each business by live actions (`my_business_ids_with`
   once per call, not `can()` per row). Customer text goes through the door `customers.search_ids`,
   granted to no one. A new definer function granted to `jovi_api` must join the list in

@@ -2,7 +2,12 @@
 import { randomUUID } from "node:crypto";
 import type { ApiError } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { startTestDb, type TestDb } from "../../../../platform/testing";
+import {
+  expectNoCrash,
+  inOrderAtJobRow as inOrderAt,
+  startTestDb,
+  type TestDb,
+} from "../../../../platform/testing";
 
 let db: TestDb;
 
@@ -113,81 +118,8 @@ const assign = (s: Shop, jobId: string, techId: string) =>
 const codeOf = async (response: Response) =>
   ((await response.clone().json()) as ApiError).error.code;
 
-// Below the API's lock_timeout (3 s), so a stuck gate fails here and not as an API error.
-const GATE_WAIT_MS = 1_000;
-
-/**
- * How many backends wait on the holder: blocked by it, or queued behind a backend that is.
- * Postgres queues the second row waiter behind the first (tuple lock), not behind the holder.
- */
-async function waitingBehind(holderPid: number) {
-  const rows = await db.admin`
-    with recursive behind as (
-      select a.pid from pg_stat_activity a where ${holderPid}::int = any (pg_blocking_pids(a.pid))
-      union
-      select a.pid from pg_stat_activity a join behind b on b.pid = any (pg_blocking_pids(a.pid))
-    )
-    select count(*)::int as waiting from behind`;
-  return (rows[0]?.waiting ?? 0) as number;
-}
-
-async function untilWaiting(holderPid: number, want: number) {
-  const deadline = Date.now() + GATE_WAIT_MS;
-  let seen = await waitingBehind(holderPid);
-  while (seen !== want && Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    seen = await waitingBehind(holderPid);
-  }
-  if (seen !== want) {
-    throw new Error(
-      `gate: wanted ${want} calls waiting on the job row behind pid ${holderPid}, saw ${seen} after ${GATE_WAIT_MS} ms`,
-    );
-  }
-}
-
-/**
- * Holds the job row, starts the calls one by one and waits until each one waits on the row, then
- * lets go. Postgres hands the row out in queue order, so the first call surely gets it first.
- */
-async function inOrderAtJobRow(jobId: string, calls: (() => Response | Promise<Response>)[]) {
-  let release: () => void = () => undefined;
-  const gate = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  let held: (pid: number) => void = () => undefined;
-  let failed: (error: unknown) => void = () => undefined;
-  const isHeld = new Promise<number>((resolve, reject) => {
-    held = resolve;
-    failed = reject;
-  });
-  const holder = db.admin.begin(async (tx) => {
-    const [me] = await tx`select pg_backend_pid() as pid`;
-    await tx`select 1 from jobs.jobs where id = ${jobId} for update`;
-    held(me?.pid as number);
-    await gate;
-  });
-  holder.catch(failed);
-  const started: Promise<Response>[] = [];
-  try {
-    const holderPid = await isHeld;
-    for (const call of calls) {
-      started.push(Promise.resolve(call()));
-      await untilWaiting(holderPid, started.length);
-    }
-  } finally {
-    release();
-    await holder;
-  }
-  return Promise.all(started);
-}
-
-/** No answer is a crash: no 500 and no deadlock (40P01) leaking out. */
-async function expectNoCrash(answers: Response[]) {
-  for (const answer of answers) {
-    expect(answer.status).not.toBe(500);
-    expect(await answer.clone().text()).not.toContain("40P01");
-  }
-}
+const inOrderAtJobRow = (jobId: string, calls: (() => Response | Promise<Response>)[]) =>
+  inOrderAt(db.admin, jobId, calls);
 
 const statusesOf = (answers: Response[]) => answers.map((a) => a.status).sort();
 
