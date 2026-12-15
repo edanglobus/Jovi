@@ -1,6 +1,7 @@
 // Analytics routes and shapes: one month in numbers (F9).
 // Spec: agent-os/specs/2026-12-14-2035-monthly-insights
 import { z } from "zod";
+import { checkJobFilters, jobFiltersSchema } from "./jobs";
 import { defineRoute } from "./route";
 
 /** business: every job (caller holds analytics.view_all). own: only the caller's jobs. */
@@ -69,5 +70,62 @@ export const getMonthInsights = defineRoute({
 });
 
 export type MonthInsights = z.infer<typeof getMonthInsights.response.schema>;
+
+// Excel export of the filtered job list (F12, B27).
+// Spec: agent-os/specs/2026-12-15-0200-history-export
+
+/** Most jobs one export holds; more must be narrowed with filters (one request, no background job yet). */
+export const EXPORT_MAX_JOBS = 10_000;
+
+/** MIME type of the Excel file the export answers. */
+export const XLSX_MIME_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+// POST, not GET: the filters can hold a phone or a name, which must stay out of URLs and logs.
+export const exportJobs = defineRoute({
+  id: "exportJobs",
+  method: "post",
+  path: "/v1/exports/jobs",
+  tag: "analytics",
+  summary:
+    "An Excel file of exactly the jobs the same filters list in searchJobs, with their totals: every job if you see all jobs in a business, else your own",
+  access: "signed_in",
+  noBusinessCheck:
+    "Reads through searchJobs: a businessId filter is checked, and the database scopes each business by the caller's live actions",
+  body: checkJobFilters(jobFiltersSchema),
+  response: {
+    status: 200,
+    schema: z.object({
+      /** The .xlsx file, base64. Sheets: Jobs, Summary (per business and per tech). */
+      fileBase64: z.base64(),
+      mimeType: z.literal(XLSX_MIME_TYPE),
+      /** Jobs in the file, the same number searchJobs counts for these filters. */
+      jobs: z.int().min(0),
+      /** Same lines as searchJobs totals: one per business, money never added across businesses. */
+      totals: z.array(
+        z.object({ businessId: z.uuid(), jobs: z.int().min(0), amountCents: z.int() }),
+      ),
+    }),
+  },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "A filter is wrong, minAmountCents is above maxAmountCents, or from is not before to",
+    },
+    {
+      status: 403,
+      code: "permission_denied",
+      when: "The caller was turned off in the businessId business after the token was issued",
+    },
+    { status: 404, code: "not_found", when: "The caller is not in the businessId business" },
+    {
+      status: 422,
+      code: "export_too_large",
+      when: "More than EXPORT_MAX_JOBS jobs match; narrow the filters",
+    },
+  ],
+});
+
+export type JobsExport = z.infer<typeof exportJobs.response.schema>;
 
 export const analyticsRoutes = [getMonthInsights] as const;

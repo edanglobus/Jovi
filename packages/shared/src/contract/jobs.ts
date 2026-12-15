@@ -579,45 +579,50 @@ export type JobListItem = z.infer<typeof jobListItemSchema>;
 
 const filterCents = z.int().min(0).max(MAX_CLOSE_CENTS);
 
-const jobSearchSchema = pageQuerySchema
-  .extend({
-    businessId: z.uuid().optional().describe("Leave out for every business you are in (ADR 0010)"),
-    q: z
-      .string()
-      .trim()
-      .min(2)
-      .max(100)
-      .optional()
-      .describe("Part of the customer name, phone digits, address or notes"),
-    statuses: z.array(z.enum(jobStatuses)).min(1).max(jobStatuses.length).optional(),
-    techIds: z.array(z.uuid()).min(1).max(MAX_SEARCH_IDS).optional(),
-    jobTypeIds: z.array(z.uuid()).min(1).max(MAX_SEARCH_IDS).optional(),
-    customerId: z.uuid().optional(),
-    paymentMethods: z
-      .array(z.enum(paymentMethods))
-      .min(1)
-      .max(paymentMethods.length)
-      .optional()
-      .describe("Done jobs paid this way"),
-    minAmountCents: filterCents.optional().describe("Done jobs of at least this amount"),
-    maxAmountCents: filterCents.optional().describe("Done jobs of at most this amount"),
-    from: z.iso.datetime().optional().describe("UTC; jobs that start at or after it"),
-    to: z.iso.datetime().optional().describe("UTC; jobs that start before it"),
-  })
-  .refine(
-    (f) =>
-      f.minAmountCents === undefined ||
-      f.maxAmountCents === undefined ||
-      f.minAmountCents <= f.maxAmountCents,
-    { path: ["maxAmountCents"], message: "Must not be below minAmountCents" },
-  )
-  .refine(
-    (f) => f.from === undefined || f.to === undefined || Date.parse(f.from) < Date.parse(f.to),
-    {
-      path: ["to"],
-      message: "Must be after from",
-    },
-  );
+/** The filters of the job list (F10). Search and the Excel export (B27) take the same ones. */
+export const jobFiltersSchema = z.object({
+  businessId: z.uuid().optional().describe("Leave out for every business you are in (ADR 0010)"),
+  q: z
+    .string()
+    .trim()
+    .min(2)
+    .max(100)
+    .optional()
+    .describe("Part of the customer name, phone digits, address or notes"),
+  statuses: z.array(z.enum(jobStatuses)).min(1).max(jobStatuses.length).optional(),
+  techIds: z.array(z.uuid()).min(1).max(MAX_SEARCH_IDS).optional(),
+  jobTypeIds: z.array(z.uuid()).min(1).max(MAX_SEARCH_IDS).optional(),
+  customerId: z.uuid().optional(),
+  paymentMethods: z
+    .array(z.enum(paymentMethods))
+    .min(1)
+    .max(paymentMethods.length)
+    .optional()
+    .describe("Done jobs paid this way"),
+  minAmountCents: filterCents.optional().describe("Done jobs of at least this amount"),
+  maxAmountCents: filterCents.optional().describe("Done jobs of at most this amount"),
+  from: z.iso.datetime().optional().describe("UTC; jobs that start at or after it"),
+  to: z.iso.datetime().optional().describe("UTC; jobs that start before it"),
+});
+
+export type JobFilters = z.infer<typeof jobFiltersSchema>;
+
+/** Checks across filter fields, for any schema built on `jobFiltersSchema`. */
+export const checkJobFilters = <S extends z.ZodType<JobFilters>>(schema: S): S =>
+  schema
+    .refine(
+      (f) =>
+        f.minAmountCents === undefined ||
+        f.maxAmountCents === undefined ||
+        f.minAmountCents <= f.maxAmountCents,
+      { path: ["maxAmountCents"], message: "Must not be below minAmountCents" },
+    )
+    .refine(
+      (f) => f.from === undefined || f.to === undefined || Date.parse(f.from) < Date.parse(f.to),
+      { path: ["to"], message: "Must be after from" },
+    );
+
+const jobSearchSchema = checkJobFilters(pageQuerySchema.extend(jobFiltersSchema.shape));
 
 export type JobSearch = z.infer<typeof jobSearchSchema>;
 
