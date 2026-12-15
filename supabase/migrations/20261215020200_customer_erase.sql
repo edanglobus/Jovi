@@ -29,46 +29,65 @@ language sql stable set search_path = '' as $$
      where j.business_id = customer_has_open_job.business
        and j.customer_id = customer_has_open_job.customer
        and j.deleted_at is null
-       and j.status in ('new', 'offered', 'accepted', 'on_the_way', 'arrived'))
+       and j.status not in ('done', 'canceled'))
 $$;
 
--- Erases a customer's phone, name and last address for good; the row, job count, jobs and ledger
--- stay. Needs customer.erase. Refused while a job is open: the tech on the way needs the contact.
+-- Door for customers (B61): clears the personal details of every job of the customer (ADR 0011:
+-- address, notes, custom fields), soft-deleted jobs too. address is not null, so it gets a fixed
+-- marker; custom_fields is not null, so it gets {}. customers.erase calls it only when no job is
+-- open, so these are done or canceled jobs: lock_closed_money and check_status_move don't watch
+-- these columns. One update per job, so the audit trigger writes one row with them "changed".
+-- Granted to no one.
+create function jobs.erase_customer_details(business uuid, customer uuid) returns void
+language sql security definer set search_path = '' as $$
+  update jobs.jobs j
+     set address = 'erased', notes = null, custom_fields = '{}'
+   where j.business_id = erase_customer_details.business
+     and j.customer_id = erase_customer_details.customer
+     and (j.address, j.notes, j.custom_fields) is distinct from ('erased', null, '{}'::jsonb)
+$$;
+
+-- Erases a customer's phone, name and last address for good, and their jobs' address, notes and
+-- custom fields; the row, job count, jobs and ledger stay. Needs customer.erase. Refused while a job is open: the tech on the way needs the contact.
 -- Sending it again answers the first erase and writes nothing. Answers {outcome}:
 -- erased {id, business_id, erased_at} | has_open_job | not_found.
 create function customers.erase(business uuid, customer uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
-  current customers.customers;
+  customer_row customers.customers;
 begin
   if not platform.can(erase.business, 'customer.erase') then
     raise exception 'only someone who erases customers can erase one'
       using errcode = 'insufficient_privilege';
   end if;
-  select * into current from customers.customers c
+  select * into customer_row from customers.customers c
    where c.id = erase.customer and c.business_id = erase.business
      for update;
   if not found then
     return jsonb_build_object('outcome', 'not_found');
   end if;
-  if current.phone is null then
-    return jsonb_build_object('outcome', 'erased', 'id', current.id,
-                              'business_id', current.business_id, 'erased_at', current.deleted_at);
+  if customer_row.phone is null then
+    return jsonb_build_object('outcome', 'erased', 'id', customer_row.id,
+                              'business_id', customer_row.business_id, 'erased_at', customer_row.deleted_at);
   end if;
   if jobs.customer_has_open_job(erase.business, erase.customer) then
     return jsonb_build_object('outcome', 'has_open_job');
   end if;
 
-  -- One update, so the audit trigger writes one row with the personal values masked.
+  -- One update, so the audit trigger writes one row with the personal values masked. A customer
+  -- deleted before keeps that time: deleted_at is when they left the live lists, and erasedAt is
+  -- read from it.
   update customers.customers c
      set phone = null, name = null, last_address = null, deleted_at = coalesce(c.deleted_at, now())
-   where c.id = erase.customer
-  returning * into current;
-  return jsonb_build_object('outcome', 'erased', 'id', current.id,
-                            'business_id', current.business_id, 'erased_at', current.deleted_at);
+   where c.id = erase.customer and c.business_id = erase.business
+  returning * into customer_row;
+  perform jobs.erase_customer_details(erase.business, erase.customer);
+  return jsonb_build_object('outcome', 'erased', 'id', customer_row.id,
+                            'business_id', customer_row.business_id, 'erased_at', customer_row.deleted_at);
 end
 $$;
 
-revoke execute on function jobs.customer_has_open_job(uuid, uuid), customers.erase(uuid, uuid)
+revoke execute on function jobs.customer_has_open_job(uuid, uuid),
+  jobs.erase_customer_details(uuid, uuid), customers.erase(uuid, uuid)
   from public, anon, authenticated, service_role;
 grant execute on function customers.erase(uuid, uuid) to jovi_api;
