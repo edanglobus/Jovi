@@ -1,9 +1,11 @@
 // HTTP side of the notification center and settings (spec 2026-12-14-0900-notifications).
 import {
+  getQuietHours,
   listNotificationSettings,
   listNotifications as listRoute,
   readNotification,
   setNotificationSetting,
+  setQuietHours,
 } from "@jovi/shared";
 import type { Hono } from "hono";
 import { conflict, notFound, validationFailed } from "../../../../platform/errors";
@@ -11,7 +13,9 @@ import { type AppEnv, assertMember, mountRoute } from "../../../../platform/http
 import type {
   listNotifications,
   notificationSettings,
+  quietHours,
   readNotification as readUseCase,
+  setQuietHours as setQuietHoursUseCase,
   setNotificationSetting as setUseCase,
 } from "../../application/center";
 
@@ -20,6 +24,8 @@ export interface MessagingRouteDeps {
   readNotification: ReturnType<typeof readUseCase>;
   notificationSettings: ReturnType<typeof notificationSettings>;
   setNotificationSetting: ReturnType<typeof setUseCase>;
+  quietHours: ReturnType<typeof quietHours>;
+  setQuietHours: ReturnType<typeof setQuietHoursUseCase>;
 }
 
 const notFoundError = () => notFound("not_found", "Not found");
@@ -63,5 +69,20 @@ export function mountMessagingRoutes(app: Hono<AppEnv>, deps: MessagingRouteDeps
       case "not_found":
         throw notFoundError();
     }
+  });
+
+  // Quiet hours (B75): the caller's own record, any member.
+  mountRoute(app, getQuietHours, async ({ caller, query }) => {
+    assertMember(caller, query.businessId);
+    const found = await deps.quietHours(caller.userId, query.businessId);
+    if (found === undefined) throw notFoundError();
+    return { quietHours: found };
+  });
+
+  mountRoute(app, setQuietHours, async ({ caller, body }) => {
+    assertMember(caller, body.businessId);
+    const saved = await deps.setQuietHours(caller.userId, body);
+    if (saved === undefined) throw notFoundError();
+    return { quietHours: saved };
   });
 }

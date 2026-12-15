@@ -24,6 +24,8 @@ const reminder = (n: number, userId: string, jobId: string) => ({
   job_id: jobId,
   created_at: `2026-12-14T09:00:0${n}.123456+00:00`,
   read_at: null,
+  // Outside quiet hours (B75).
+  push: true,
 });
 
 const isReminderSweep = (text: string) => text.includes("messaging.remind_scheduled_jobs");

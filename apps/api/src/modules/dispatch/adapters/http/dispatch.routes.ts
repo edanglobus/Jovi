@@ -3,12 +3,15 @@ import {
   acceptOffer as acceptOfferRoute,
   assignJob as assignJobRoute,
   declineOffer as declineOfferRoute,
+  getAvailability as getAvailabilityRoute,
   getOffer as getOfferRoute,
   sendOffers as sendOffersRoute,
+  setAvailability as setAvailabilityRoute,
 } from "@jovi/shared";
 import type { Hono } from "hono";
 import { AppError, conflict, notFound, validationFailed } from "../../../../platform/errors";
 import { type AppEnv, assertCan, mountRoute } from "../../../../platform/http";
+import type { getAvailability, setAvailability } from "../../application/availability";
 import type {
   acceptOffer,
   assignJob,
@@ -24,6 +27,8 @@ export interface DispatchRouteDeps {
   getOffer: ReturnType<typeof getOffer>;
   acceptOffer: ReturnType<typeof acceptOffer>;
   declineOffer: ReturnType<typeof declineOffer>;
+  getAvailability: ReturnType<typeof getAvailability>;
+  setAvailability: ReturnType<typeof setAvailability>;
 }
 
 function toHttpError(error: DispatchError): Error {
@@ -84,5 +89,20 @@ export function mountDispatchRoutes(app: Hono<AppEnv>, deps: DispatchRouteDeps) 
     assertCan(caller, body.businessId, "job.accept");
     const result = await deps.declineOffer(caller.userId, body.businessId, params.jobId);
     if (!result.ok) throw toHttpError(result.error);
+  });
+
+  // Availability (B75): the tech's own switch.
+  mountRoute(app, getAvailabilityRoute, async ({ caller, query }) => {
+    assertCan(caller, query.businessId, "job.accept");
+    const available = await deps.getAvailability(caller.userId, query.businessId);
+    if (available === null) throw notFound("not_found", "Not found");
+    return { availability: { available } };
+  });
+
+  mountRoute(app, setAvailabilityRoute, async ({ caller, body }) => {
+    assertCan(caller, body.businessId, "job.accept");
+    const available = await deps.setAvailability(caller.userId, body);
+    if (available === null) throw notFound("not_found", "Not found");
+    return { availability: { available } };
   });
 }

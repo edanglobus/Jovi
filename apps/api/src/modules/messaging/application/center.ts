@@ -9,6 +9,7 @@ import {
   notificationAudience,
   notificationCategories,
   ok,
+  type QuietHours,
   type Result,
 } from "@jovi/shared";
 import { decodeCursor, pageOfRows } from "../../../platform/cursor";
@@ -79,4 +80,23 @@ export const setNotificationSetting =
     );
     if (saved.outcome !== "ok") return err(saved.outcome);
     return ok(settingOf(input.category, saved.enabled));
+  };
+
+/** The caller's quiet hours in one business (B75), null = none; undefined when not in it. */
+export const quietHours =
+  ({ notifications }: { notifications: NotificationsRepo }) =>
+  async (userId: string, businessId: string): Promise<QuietHours | null | undefined> => {
+    const found = await notifications.quietHours(userId, businessId);
+    return found.outcome === "ok" ? found.quietHours : undefined;
+  };
+
+/** Sets or clears (null) the caller's quiet hours; undefined when they are not in the business. */
+export const setQuietHours =
+  ({ notifications }: { notifications: NotificationsRepo }) =>
+  async (
+    userId: string,
+    input: { businessId: string; quietHours: QuietHours | null },
+  ): Promise<QuietHours | null | undefined> => {
+    const saved = await notifications.setQuietHours(userId, input.businessId, input.quietHours);
+    return saved.outcome === "ok" ? saved.quietHours : undefined;
   };

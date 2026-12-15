@@ -1,9 +1,10 @@
-// Postgres side of OffersRepo: the dispatch functions (migrations 20261214002000, 20261214203000).
+// Postgres side of OffersRepo and AvailabilityRepo: the dispatch functions (migrations
+// 20261214002000, 20261214203000, 20261215010000).
 import { offerStates } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
 import { jobRow } from "../../../jobs";
-import type { OffersRepo } from "../../application/ports";
+import type { AvailabilityRepo, OffersRepo } from "../../application/ports";
 
 const offerRow = z
   .object({ tech_id: z.uuid(), sent_at: utc, state: z.enum(offerStates) })
@@ -13,6 +14,9 @@ const sendAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("sent"), job: jobRow, offers: z.array(offerRow) }),
   z
     .object({ outcome: z.literal("bad_techs"), tech_ids: z.array(z.uuid()) })
+    .transform((a) => ({ outcome: a.outcome, techIds: a.tech_ids })),
+  z
+    .object({ outcome: z.literal("unavailable"), tech_ids: z.array(z.uuid()) })
     .transform((a) => ({ outcome: a.outcome, techIds: a.tech_ids })),
   z.object({ outcome: z.enum(["not_found", "not_open", "no_techs"]) }),
 ]);
@@ -89,5 +93,25 @@ export function createOffersRepo(db: Db): OffersRepo {
       call(userId, "dispatch.accept_offer($1, $2)", [businessId, jobId], acceptAnswer),
     decline: (userId, businessId, jobId) =>
       call(userId, "dispatch.decline_offer($1, $2)", [businessId, jobId], declineAnswer),
+  };
+}
+
+const availabilityAnswer = z
+  .discriminatedUnion("outcome", [
+    z.object({ outcome: z.literal("ok"), available: z.boolean() }),
+    z.object({ outcome: z.literal("not_found") }),
+  ])
+  .transform((a) => (a.outcome === "ok" ? a.available : null));
+
+export function createAvailabilityRepo(db: Db): AvailabilityRepo {
+  const call = (userId: string, sql: string, params: unknown[]) =>
+    db.asCaller(userId, async (query) => {
+      const [row] = await query<{ answer: unknown }>(`select ${sql} as answer`, params);
+      return availabilityAnswer.parse(row?.answer);
+    });
+  return {
+    get: (userId, businessId) => call(userId, "dispatch.availability_of($1)", [businessId]),
+    set: (userId, businessId, available) =>
+      call(userId, "dispatch.set_availability($1, $2)", [businessId, available]),
   };
 }

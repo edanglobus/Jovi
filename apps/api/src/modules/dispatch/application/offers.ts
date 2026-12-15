@@ -14,6 +14,7 @@ export type DispatchError =
 type Result<T> = { ok: true; value: T } | { ok: false; error: DispatchError };
 
 const NOT_A_TECH = "Not an active member who can accept jobs";
+const NOT_AVAILABLE = "Not available for offers";
 const fail = (code: Exclude<DispatchError["code"], "invalid" | "tech_busy">) =>
   ({ ok: false, error: { code } }) as const;
 const invalid = (problems: FieldProblem[]) =>
@@ -39,13 +40,16 @@ export const sendOffers =
         return { ok: true, value: { job: saved.job, offers: saved.offers } };
       }
       case "bad_techs":
+      case "unavailable": {
         // Point at each bad entry of the list, so the screen marks the right person.
+        const message = saved.outcome === "bad_techs" ? NOT_A_TECH : NOT_AVAILABLE;
         return invalid(
           (techIds ?? [])
             .map((id, index) => ({ id, index }))
             .filter(({ id }) => saved.techIds.includes(id))
-            .map(({ index }) => ({ path: `techIds.${index}`, message: NOT_A_TECH })),
+            .map(({ index }) => ({ path: `techIds.${index}`, message })),
         );
+      }
       case "not_found":
         return fail("not_found");
       case "not_open":

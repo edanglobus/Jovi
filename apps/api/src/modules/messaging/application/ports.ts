@@ -1,11 +1,18 @@
 // What the messaging use cases need from the outside. Adapters implement these.
-import type { ListedNotification, Notification, NotificationCategory } from "@jovi/shared";
+import type {
+  ListedNotification,
+  Notification,
+  NotificationCategory,
+  QuietHours,
+} from "@jovi/shared";
 
 /** A center row with its owner and the raw database time (for the cursor). */
 export interface SavedNotification {
   userId: string;
   notification: Notification;
   at: string;
+  /** false: inside the person's quiet hours and not urgent (B75). The row stays; no push. */
+  push: boolean;
 }
 
 /** A center row as the list shows it: with its business name and job title (B141). */
@@ -20,6 +27,11 @@ export interface SavedSetting {
 }
 
 export type PageOutcome = { outcome: "ok"; notifications: ListedRow[] } | { outcome: "not_found" };
+
+/** The caller's quiet hours (null = none); not_found when they are not in the business. */
+export type QuietHoursOutcome =
+  | { outcome: "ok"; quietHours: QuietHours | null }
+  | { outcome: "not_found" };
 
 export type SetOutcome = { outcome: "ok"; enabled: boolean } | { outcome: "locked" | "not_found" };
 
@@ -44,6 +56,13 @@ export interface NotificationsRepo {
     category: NotificationCategory,
     enabled: boolean,
   ): Promise<SetOutcome>;
+  quietHours(userId: string, businessId: string): Promise<QuietHoursOutcome>;
+  /** null clears them. */
+  setQuietHours(
+    userId: string,
+    businessId: string,
+    quietHours: QuietHours | null,
+  ): Promise<QuietHoursOutcome>;
 }
 
 /**

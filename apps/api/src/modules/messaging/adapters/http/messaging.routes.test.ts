@@ -39,6 +39,8 @@ const row = (n: number, userId = ANN, readAt: string | null = null) => ({
   job_id: JOB,
   created_at: `2026-12-14T09:00:0${n}.123456+00:00`,
   read_at: readAt,
+  // Senders add this one (B75): outside quiet hours.
+  push: true,
   // The page function adds these two (B141).
   business_name: "Key Pro",
   job_title: "Car lockout" as string | null,
