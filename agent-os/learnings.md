@@ -520,3 +520,4 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-15 [database] (#309) an audit.log insert row lists every column in changed_columns, nulls too -> a test that counts writes of one column filters on action `<table>.update`
 - 2026-12-15 [contract] (#309) `z.email().trim()` checks before it trims -> trim and lower case first, then `.pipe(z.email().max(254))`
 - 2026-12-15 [database] (#309) a definer save function answered the whole customer to a tech without customer.view -> a writer's answer is gated by the read permission, like the readers
+- 2026-12-15 [web] (#315) `useMutationState` with `select: (m) => m` never renders again: the mutation object is the same reference, so its deep-equal check sees no change -> select a copy (`{ id: m.mutationId, state: m.state }`), and read runs for the current key from `getMutationCache().findAll` in render so a key change is never one render late
