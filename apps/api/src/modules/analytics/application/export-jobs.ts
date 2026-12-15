@@ -1,6 +1,6 @@
-// Excel export of the filtered job list (F12, B27). The jobs module decides the rows, order and
+// Excel export of the filtered job list (F12, B27; Per tech sheet B193). The jobs module decides the rows, order and
 // what the caller may see; this only pages through it and lays it out.
-// Spec: agent-os/specs/2026-12-15-0200-history-export
+// Spec: agent-os/specs/2026-12-15-0200-history-export, agent-os/specs/2026-12-15-1130-export-tech-summary
 import { randomUUID } from "node:crypto";
 import {
   EXPORT_MAX_JOBS,
@@ -19,6 +19,7 @@ import type { AuditLog } from "../../../platform/audit";
 import { AppError } from "../../../platform/errors";
 import type { JobListPort, SheetCell, SheetPort, TimeZoneRepo } from "./ports";
 import { dollars, localTime, MONEY_FORMAT } from "./sheet-cells";
+import { techSheet } from "./tech-summary";
 
 /** Rows per read of the list. */
 export const EXPORT_PAGE_SIZE = 1000;
@@ -67,31 +68,12 @@ function jobsSheet(items: JobListItem[], zones: Map<string, string>, manyBusines
   return { name: "Jobs", columns, rows, formats: { Amount: MONEY_FORMAT } };
 }
 
-/** Per business its total line, then one line per tech (done jobs, done amount). Never across businesses. */
-function summarySheet(items: JobListItem[], totals: JobSearchPage["totals"]) {
-  const rows: SheetCell[][] = [];
-  for (const total of totals) {
-    rows.push([total.businessId, null, total.jobs, dollars(total.amountCents)]);
-    // By tech id: two techs may share a name.
-    const techs = new Map<string, { name: string; jobs: number; cents: number }>();
-    for (const job of items) {
-      if (job.businessId !== total.businessId || job.status !== "done" || job.techId === null) {
-        continue;
-      }
-      const line = techs.get(job.techId) ?? { name: job.techName ?? "", jobs: 0, cents: 0 };
-      line.jobs += 1;
-      line.cents += job.amountCents ?? 0;
-      techs.set(job.techId, line);
-    }
-    const byName = [...techs.values()].sort((a, b) => a.name.localeCompare(b.name));
-    for (const line of byName) {
-      rows.push([total.businessId, line.name, line.jobs, dollars(line.cents)]);
-    }
-  }
+/** One line per business: all listed jobs and the done amount (the list's totals). */
+function summarySheet(totals: JobSearchPage["totals"]) {
   return {
     name: "Summary",
-    columns: ["Business", "Technician", "Jobs", "Amount"],
-    rows,
+    columns: ["Business", "Jobs", "Amount"],
+    rows: totals.map((t): SheetCell[] => [t.businessId, t.jobs, dollars(t.amountCents)]),
     formats: { Amount: MONEY_FORMAT },
   };
 }
@@ -151,8 +133,13 @@ export const exportJobs =
       zones.set(businessId, zone);
     }
 
+    const manyBusinesses = totals.length > 1;
     const file = await deps.sheets.write({
-      sheets: [jobsSheet(items, zones, totals.length > 1), summarySheet(items, totals)],
+      sheets: [
+        jobsSheet(items, zones, manyBusinesses),
+        summarySheet(totals),
+        techSheet(items, totals, manyBusinesses),
+      ],
     });
 
     // One entry per business in the file; only the count, no personal value.
