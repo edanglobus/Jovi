@@ -148,7 +148,7 @@ describe("the routes of the API", () => {
     expect(unmounted).toEqual([]);
   });
 
-  it("given the contract, when noBusinessCheck is read, then only createBusiness, getMySchedule, joinInvite, listNotifications, readNotification, searchJobs, sendSmsCode and verifySmsCode have it, each with a reason", () => {
+  it("given the contract, when noBusinessCheck is read, then only createBusiness, getMySchedule, joinInvite, listNotifications, readNotification, searchCustomers, searchJobs, sendSmsCode and verifySmsCode have it, each with a reason", () => {
     const exempted = apiRoutes.filter((route) => "noBusinessCheck" in route);
     expect(exempted.map((route) => route.id).sort()).toEqual([
       "createBusiness",
@@ -157,6 +157,9 @@ describe("the routes of the API", () => {
       "joinInvite",
       "listNotifications",
       "readNotification",
+      // The customers list across businesses (B25): customers.search keeps only those with
+      // customer.view, live; a named businessId is checked with assertMember.
+      "searchCustomers",
       "searchJobs",
       // Pre-login routes (B42): no caller and no business yet, so nothing to check against.
       "sendSmsCode",

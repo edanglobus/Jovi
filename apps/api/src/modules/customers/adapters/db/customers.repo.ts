@@ -1,9 +1,10 @@
-// Postgres side of CustomersRepo: customers.find_by_phone (migrations 20261213211500, B83) and
-// customers.erase (20261215020200, B59).
+// Postgres side of CustomersRepo: customers.find_by_phone (migrations 20261213211500, B83),
+// customers.erase (20261215020200, B59), customers.search and customers.by_id (20261215040000,
+// B25).
 import type { Customer, CustomerLookup } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime } from "../../../../platform/db";
-import type { CustomersRepo, EraseAnswer } from "../../application/ports";
+import type { CustomerSearchRows, CustomersRepo, EraseAnswer } from "../../application/ports";
 
 const customerFields = {
   id: z.uuid(),
@@ -60,6 +61,41 @@ const eraseAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.enum(["has_open_job", "not_found"]) }),
 ]);
 
+const searchAnswer = z
+  .object({
+    items: z.array(
+      z
+        .object({
+          id: z.uuid(),
+          business_id: z.uuid(),
+          name: z.string().nullable(),
+          phone: z.string(),
+          past_job_count: z.int(),
+          spent_cents: z.int(),
+          created_at: z.string(),
+        })
+        .transform((r) => ({
+          // The cursor keeps the database's own text, so microseconds survive.
+          at: r.created_at,
+          item: {
+            id: r.id,
+            businessId: r.business_id,
+            name: r.name,
+            phone: r.phone,
+            pastJobCount: r.past_job_count,
+            spentCents: r.spent_cents,
+          },
+        })),
+    ),
+    total: z.int(),
+  })
+  .transform((a): CustomerSearchRows => a);
+
+const byIdAnswer = z.discriminatedUnion("outcome", [
+  z.object({ outcome: z.literal("found"), ...customerFields }).transform(toCustomer),
+  z.object({ outcome: z.literal("not_found") }).transform(() => null),
+]);
+
 export function createCustomersRepo(db: Db): CustomersRepo {
   return {
     findByPhone: (userId, businessId, phone) =>
@@ -77,6 +113,22 @@ export function createCustomersRepo(db: Db): CustomersRepo {
           customerId,
         ]);
         return eraseAnswer.parse(row?.answer);
+      }),
+    search: (userId, r) =>
+      db.asCaller(userId, async (query) => {
+        const [row] = await query<{ answer: unknown }>(
+          "select customers.search($1, $2, $3, $4, $5, $6) as answer",
+          [r.businessId, r.term, r.digits, r.after?.at ?? null, r.after?.id ?? null, r.rows],
+        );
+        return searchAnswer.parse(row?.answer);
+      }),
+    byId: (userId, businessId, customerId) =>
+      db.asCaller(userId, async (query) => {
+        const [row] = await query<{ answer: unknown }>("select customers.by_id($1, $2) as answer", [
+          businessId,
+          customerId,
+        ]);
+        return byIdAnswer.parse(row?.answer);
       }),
   };
 }

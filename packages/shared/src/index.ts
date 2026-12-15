@@ -96,6 +96,8 @@ export {
   type Customer,
   type CustomerListItem,
   type CustomerLookup,
+  type CustomerSearch,
+  type CustomerSearchPage,
   customerListItemSchema,
   customerLookupSchema,
   customerSchema,

@@ -141,6 +141,9 @@ export const searchCustomers = defineRoute({
   ],
 });
 
+export type CustomerSearch = z.infer<typeof searchCustomers.body>;
+export type CustomerSearchPage = z.infer<typeof searchCustomers.response.schema>;
+
 export const getCustomer = defineRoute({
   id: "getCustomer",
   method: "get",
