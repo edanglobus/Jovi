@@ -11,6 +11,8 @@ type DrawerProps = {
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
+  /** A short line above the title (design: the job's status). */
+  eyebrow?: ReactNode;
 };
 
 /** Side panel at the inline end (Figma Drawer); replaces the phone's bottom sheets. */
@@ -34,6 +36,7 @@ export function DrawerPanel({
   onClose,
   children,
   footer,
+  eyebrow,
   titleId,
   panel,
 }: Omit<DrawerProps, "open"> & { titleId: string; panel?: RefObject<HTMLDivElement | null> }) {
@@ -71,9 +74,12 @@ export function DrawerPanel({
           borderBlockEnd: "1px solid var(--color-separator)",
         }}
       >
-        <h2 id={titleId} style={{ ...text("title2"), margin: 0, color: "var(--color-ink)" }}>
-          {title}
-        </h2>
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-xs)" }}>
+          {eyebrow}
+          <h2 id={titleId} style={{ ...text("title2"), margin: 0, color: "var(--color-ink)" }}>
+            {title}
+          </h2>
+        </div>
         <button
           type="button"
           aria-label={t("ui.close")}

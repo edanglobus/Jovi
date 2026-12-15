@@ -27,7 +27,11 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   a column per day, "All techs" filter), asked every 15 s while the tab is visible. View, day and
   filter are page state, not the URL. Time
   code (`placeBlock`, `lanes`, `nowLine`, `shiftDay`) comes from `@jovi/shared`, shared with the
-  phone. Logic in `calendar.ts`; `CalendarPanel` is the page without hooks
+  phone. Logic in `calendar.ts`; `CalendarPanel` is the page without hooks. A block of a
+  `new`/`offered` job opens the Assign tech drawer, `accepted`/`on_the_way` the Move drawer (B147,
+  only with `job.assign`): techs from `/v1/jobs/{id}/free-techs`, a dashed preview in the Day
+  grid, `assignJob` or `takeBackJob`, a 409 `tech_busy` opens the Tech busy `Dialog` (anyway sends
+  `allowOverlap`). Logic in `assign.ts`, state in `hooks/use-assign.ts`
 - `src/features/jobs/`: `/jobs`, every job of the business (B101): quick views, search (250 ms
   debounce, `q` only from 2 characters, in the POST body, never the URL), Filter jobs drawer
   (Date, Status, Technician, Payment), 25 a page by cursor, and a job drawer from the row. One
@@ -67,7 +71,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   questions drawer, a tech with an ask reads "(disputed)"; logic in `questions.ts`. The open drawer
   is never empty (B214, `questionsDrawerState`): asks, loading, error with Try again, or none open. Word-free balance logic
   (`balanceTotals`, `compareBalances`, `settleSide`) is in `@jovi/shared`, shared with the phone
-- `src/features/ui/`: web components (`PageHeader`, `Table`, `Drawer`, `StatusPill`, `Pill`, `StatCard`, states, banners,
+- `src/features/ui/`: web components (`PageHeader`, `Table`, `Drawer` (optional `eyebrow`), `Dialog` (centered check, `alertdialog`), `StatusPill`, `Pill`, `StatCard`, states, banners,
   `SearchBox`, `PagingFooter`), `pageState`, `useOnline`, `useVisible`, `useNow`,
   `useDebouncedSearch`, `useBusinessDay` (time zone from one calendar day) and
   `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows; an optional action,

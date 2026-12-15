@@ -1,0 +1,981 @@
+// Spec: agent-os/specs/2026-12-15-2050-web-calendar-assign (every line). Design:
+// design/web/calendar-week-and-assign (Assign tech / Drawer, Tech busy, Move to another tech /
+// Drawer, Assign tech / Error). The whole page with its hooks in happy-dom: what it asks the API
+// as the owner clicks blocks, picks techs and presses buttons. No network: getApi is a fake that
+// answers by route id; the signed in person is a fake. Examples use the design's frames: Thursday
+// 2025-12-11, America/New_York, now 2:40 PM there.
+// Assumed markup: blocks carry `data-job` (id) and open the drawer on click; the drawer is the
+// shared Drawer (`role="dialog"`, its title in the `h2`); each tech row is a `<button data-tech="<id>"
+// aria-pressed>` (the current tech's row is `disabled`); the list's loading line is `role="status"`;
+// the Day grid's preview block carries `data-preview` (never `data-job`) inside the tech's
+// `data-column`; the Tech busy check is `role="alertdialog"` with a button per free tech's name.
+import type { Calendar, CalendarJob, FreeTech, FreeTechs } from "@jovi/shared";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CalendarPage } from "..";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const A = "0193b6a0-7c00-7000-8000-00000000000a";
+const B = "0193b6a0-7c00-7000-8000-00000000000b";
+const CARLOS = "0193b6a0-7c00-7000-8000-0000000000a1";
+const DANI = "0193b6a0-7c00-7000-8000-0000000000a2";
+const MIKE = "0193b6a0-7c00-7000-8000-0000000000a3";
+const SARA = "0193b6a0-7c00-7000-8000-0000000000a4";
+
+const DRAIN = "0193b6a0-7c00-7000-8000-0000000000c1";
+const FRESH = "0193b6a0-7c00-7000-8000-0000000000c2";
+const OUTLET = "0193b6a0-7c00-7000-8000-0000000000c3";
+const LOCK = "0193b6a0-7c00-7000-8000-0000000000c4";
+const ROAD = "0193b6a0-7c00-7000-8000-0000000000c5";
+const ARRIVED = "0193b6a0-7c00-7000-8000-0000000000c6";
+const DONE = "0193b6a0-7c00-7000-8000-0000000000c7";
+
+const NEW_YORK = "America/New_York";
+
+const job = (parts: Partial<CalendarJob> & { id: string }): CalendarJob => ({
+  status: "accepted",
+  urgent: false,
+  techId: DANI,
+  jobType: { name: "Car lockout", icon: "car" },
+  address: "1 Main St",
+  start: "2025-12-11T16:00:00.000Z",
+  minutes: 60,
+  ...parts,
+});
+
+/** The design's Thursday: Drain cleaning offered at 5:00 PM, Mike's Outlet repair at 4:30 PM. */
+const thursday = (): CalendarJob[] => [
+  job({
+    id: DONE,
+    status: "done",
+    jobType: { name: "Safe opening", icon: "lock" },
+    start: "2025-12-11T13:00:00.000Z",
+  }),
+  job({
+    id: FRESH,
+    status: "new",
+    techId: null,
+    jobType: { name: "Car lockout", icon: "car" },
+    start: "2025-12-11T14:00:00.000Z",
+  }),
+  job({
+    id: LOCK,
+    status: "accepted",
+    techId: DANI,
+    jobType: { name: "Lock change", icon: "lock" },
+    address: "Park Slope · 7th Ave",
+    start: "2025-12-11T16:30:00.000Z",
+  }),
+  job({
+    id: ROAD,
+    status: "on_the_way",
+    techId: DANI,
+    jobType: { name: "Rekey", icon: "key" },
+    start: "2025-12-11T18:30:00.000Z",
+  }),
+  job({
+    id: ARRIVED,
+    status: "arrived",
+    techId: MIKE,
+    jobType: { name: "AC service call", icon: "fan" },
+    start: "2025-12-11T19:00:00.000Z",
+  }),
+  job({
+    id: OUTLET,
+    status: "accepted",
+    techId: MIKE,
+    jobType: { name: "Outlet repair", icon: "bolt" },
+    address: "Windsor Terrace",
+    start: "2025-12-11T21:30:00.000Z",
+  }),
+  job({
+    id: DRAIN,
+    status: "offered",
+    techId: null,
+    jobType: { name: "Drain cleaning", icon: "drain" },
+    address: "Bay Ridge · 82nd St",
+    start: "2025-12-11T22:00:00.000Z",
+  }),
+];
+
+const tech = (parts: Partial<FreeTech> & { id: string; name: string }): FreeTech => ({
+  current: false,
+  overlapMinutes: 0,
+  freeFrom: null,
+  freeUntil: null,
+  clashes: [],
+  ...parts,
+});
+
+const mikeBusy = tech({
+  id: MIKE,
+  name: "Mike",
+  overlapMinutes: 30,
+  clashes: [{ jobId: OUTLET, start: "2025-12-11T21:30:00.000Z", minutes: 60 }],
+});
+
+/** Free techs of the Drain cleaning job (design Assign tech / Drawer), free first. */
+const drainTechs = (): FreeTech[] => [
+  tech({ id: DANI, name: "Dani", freeFrom: "2025-12-11T20:10:00.000Z" }),
+  tech({ id: CARLOS, name: "Carlos" }),
+  tech({ id: SARA, name: "Sara" }),
+  mikeBusy,
+];
+
+/** Free techs of Dani's Lock change at 11:30 AM (design Move to another tech / Drawer). */
+const lockTechs = (): FreeTech[] => [
+  tech({ id: DANI, name: "Dani", current: true }),
+  tech({ id: MIKE, name: "Mike", freeFrom: "2025-12-11T16:00:00.000Z" }),
+  tech({ id: CARLOS, name: "Carlos", freeUntil: "2025-12-11T17:15:00.000Z" }),
+  tech({
+    id: SARA,
+    name: "Sara",
+    freeFrom: "2025-12-11T15:30:00.000Z",
+    freeUntil: "2025-12-11T18:00:00.000Z",
+  }),
+];
+
+type Input = {
+  params?: { jobId: string };
+  query?: { businessId: string; from?: string; days?: number };
+  body?: { businessId: string; techId?: string; allowOverlap?: boolean };
+};
+type Result =
+  | { ok: true; value: unknown }
+  | { ok: false; status?: number; error: { code: string; message: string; details?: unknown } };
+
+const api = vi.hoisted(() => ({
+  calls: [] as { route: string; input: unknown }[],
+  answer: (_route: string, _input: unknown): unknown => undefined,
+}));
+vi.mock("../../../api", () => ({
+  getApi: () => ({
+    call: async (route: { id: string }, input: unknown) => {
+      api.calls.push({ route: route.id, input });
+      return api.answer(route.id, input);
+    },
+  }),
+}));
+const auth = vi.hoisted(() => ({ businesses: {} as Record<string, string[]> }));
+vi.mock("../../auth", () => ({ useBusinesses: () => auth.businesses }));
+
+/** What the fake API holds and answers. Tests change these before or between presses. */
+const world = {
+  jobs: thursday(),
+  free: (jobId: string): Result | Promise<Result> => ({
+    ok: true,
+    value: freeAnswer(jobId, jobId === LOCK ? lockTechs() : drainTechs()),
+  }),
+  assign: (_input: Input): Result | Promise<Result> => ({ ok: true, value: { job: {} } }),
+  move: (_input: Input): Result | Promise<Result> => ({
+    ok: true,
+    value: { job: {}, techNotified: true },
+  }),
+};
+
+function freeAnswer(jobId: string, techs: FreeTech[]): FreeTechs {
+  const held = world.jobs.find((one) => one.id === jobId);
+  return {
+    jobId,
+    timeZone: NEW_YORK,
+    start: held?.start ?? "2025-12-11T22:00:00.000Z",
+    minutes: 60,
+    techs,
+  };
+}
+
+const failed = (code: string, status?: number, details?: unknown): Result => ({
+  ok: false,
+  ...(status === undefined ? {} : { status }),
+  error: { code, message: code, ...(details === undefined ? {} : { details }) },
+});
+const busyAnswer = () => failed("tech_busy", 409, [{ path: "busyJobIds", message: OUTLET }]);
+
+function answer(route: string, input: unknown): Result | Promise<Result> {
+  const asked = input as Input;
+  if (route === "getCalendar") {
+    const value: Calendar = {
+      timeZone: NEW_YORK,
+      from: asked.query?.from ?? "2025-12-11",
+      days: asked.query?.days ?? 1,
+      techs: [
+        { id: DANI, name: "Dani" },
+        { id: MIKE, name: "Mike" },
+        { id: CARLOS, name: "Carlos" },
+        { id: SARA, name: "Sara" },
+      ],
+      jobs: world.jobs,
+    };
+    return { ok: true, value };
+  }
+  if (route === "getFreeTechs") return world.free(asked.params?.jobId ?? "");
+  if (route === "assignJob") return world.assign(asked);
+  if (route === "takeBackJob") return world.move(asked);
+  return failed("not_found", 404);
+}
+
+/** A promise the test settles by hand: the answer "has not come" until then. */
+function later() {
+  let settleWith: (result: Result) => void = () => undefined;
+  const promise = new Promise<Result>((resolve) => {
+    settleWith = resolve;
+  });
+  return { promise, settleWith };
+}
+
+let host: HTMLElement;
+let root: Root;
+
+const settle = async () => {
+  for (let i = 0; i < 5; i += 1) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5);
+    });
+  }
+};
+
+// 2:40 PM in New York on Thursday 2025-12-11 (the design's now line).
+const NOW = "2025-12-11T19:40:00Z";
+
+async function open() {
+  vi.setSystemTime(new Date(NOW));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  act(() =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <CalendarPage />
+      </QueryClientProvider>,
+    ),
+  );
+  await settle();
+}
+
+const clean = (node: Element | null | undefined) =>
+  node?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+const drawer = () => host.querySelector<HTMLElement>('[role="dialog"]');
+const busy = () => host.querySelector<HTMLElement>('[role="alertdialog"]');
+const buttonIn = (scope: Element | null, name: string) =>
+  [...(scope?.querySelectorAll("button") ?? [])].find(
+    (one) => clean(one) === name || one.getAttribute("aria-label") === name,
+  );
+const pageButton = (name: string) => buttonIn(host, name);
+const rows = () => [...(drawer()?.querySelectorAll<HTMLElement>("[data-tech]") ?? [])];
+const row = (techId: string) =>
+  drawer()?.querySelector<HTMLElement>(`[data-tech="${techId}"]`) ?? undefined;
+const block = (jobId: string) =>
+  host.querySelector<HTMLElement>(`[data-job="${jobId}"]:not([data-preview])`) ?? undefined;
+const preview = () => host.querySelector<HTMLElement>("[data-preview]");
+const callsOf = (route: string) =>
+  api.calls.filter((call) => call.route === route).map((call) => call.input as Input);
+const changes = () => [...callsOf("assignJob"), ...callsOf("takeBackJob")];
+
+async function press(target: HTMLElement | undefined) {
+  if (!target) throw new Error("nothing to press");
+  act(() => target.click());
+  await settle();
+}
+async function pressEscape(target: HTMLElement | null) {
+  if (!target) throw new Error("no drawer");
+  act(() => {
+    target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  });
+  await settle();
+}
+/** Opens the drawer of a block. */
+const openJob = (jobId: string) => press(block(jobId));
+/** The drawer's main button: "Pick a tech", "Assign to …" or "Move to …". */
+const mainButton = () =>
+  [...(drawer()?.querySelectorAll("button") ?? [])].find((one) =>
+    /^(Pick a tech|Assign to .+|Move to .+)$/.test(clean(one)),
+  );
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  api.calls.length = 0;
+  api.answer = answer;
+  world.jobs = thursday();
+  world.free = (jobId) => ({
+    ok: true,
+    value: freeAnswer(jobId, jobId === LOCK ? lockTechs() : drainTechs()),
+  });
+  world.assign = () => ({ ok: true, value: { job: {} } });
+  world.move = () => ({ ok: true, value: { job: {}, techNotified: true } });
+  // Two businesses giving `job.view_all` and `job.assign`; the page shows the first by id (A).
+  auth.businesses = {
+    [B]: ["job.view_all", "job.assign"],
+    [A]: ["job.view_all", "job.assign"],
+  };
+  host = document.createElement("div");
+  document.body.appendChild(host);
+  root = createRoot(host);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+  vi.useRealTimers();
+});
+
+describe("calendar assign open the drawer", () => {
+  it('Given an owner with `job.assign` and a `new` or `offered` job block, when they click it, then the Assign tech drawer opens with the job type as title, the status above it, When ("Today, 5:00–6:00 PM · about 1 hour") and Where (the address), and the free techs of that job are asked once', async () => {
+    await open();
+
+    await openJob(DRAIN);
+
+    const panel = drawer();
+    const words = clean(panel);
+    expect(panel?.querySelector("h2")?.textContent).toBe("Drain cleaning");
+    expect(words.indexOf("Offered")).toBeGreaterThan(-1);
+    expect(words.indexOf("Offered")).toBeLessThan(words.indexOf("Drain cleaning"));
+    expect(words).toContain("Today, 5:00–6:00 PM · about 1 hour");
+    expect(words).toContain("Bay Ridge · 82nd St");
+    expect(callsOf("getFreeTechs")).toEqual([
+      { params: { jobId: DRAIN }, query: { businessId: A } },
+    ]);
+
+    await press(buttonIn(drawer(), "Cancel"));
+    await openJob(FRESH);
+
+    expect(drawer()?.querySelector("h2")?.textContent).toBe("Car lockout");
+    expect(clean(drawer())).toContain("New");
+    expect(callsOf("getFreeTechs").at(-1)?.params).toEqual({ jobId: FRESH });
+  });
+
+  it('Given an `accepted` or `on_the_way` job block, when the owner clicks it, then the drawer opens titled "Move to another tech" and its tech list is asked the same way', async () => {
+    await open();
+
+    await openJob(LOCK);
+    const accepted = clean(drawer());
+    const lockAsks = callsOf("getFreeTechs");
+    await press(buttonIn(drawer(), "Cancel"));
+    await openJob(ROAD);
+
+    expect(accepted).toContain("Move to another tech");
+    expect(lockAsks).toEqual([{ params: { jobId: LOCK }, query: { businessId: A } }]);
+    expect(clean(drawer())).toContain("Move to another tech");
+    expect(callsOf("getFreeTechs").at(-1)).toEqual({
+      params: { jobId: ROAD },
+      query: { businessId: A },
+    });
+  });
+
+  it("Given an `offered` or `accepted` job block, when the drawer opens, then the status above the title takes the status pill's colour (warning, accent)", async () => {
+    await open();
+
+    await openJob(DRAIN);
+    const offered = drawer()?.querySelector<HTMLElement>("[data-status]")?.style.color;
+    await press(buttonIn(drawer(), "Cancel"));
+    await openJob(LOCK);
+
+    expect(offered).toBe("var(--color-warning)");
+    expect(drawer()?.querySelector<HTMLElement>("[data-status]")?.style.color).toBe(
+      "var(--color-accent)",
+    );
+  });
+
+  it("Given an `arrived` or `done` job block, when the owner clicks it, then no drawer opens and nothing is asked", async () => {
+    await open();
+
+    await openJob(ARRIVED);
+    await openJob(DONE);
+
+    expect(drawer()).toBeNull();
+    expect(callsOf("getFreeTechs")).toEqual([]);
+    expect(changes()).toEqual([]);
+  });
+
+  it("Given a job block in the Week view, when the owner clicks it, then the same drawer opens for that job", async () => {
+    await open();
+    await press(pageButton("Week"));
+
+    await openJob(DRAIN);
+
+    expect(drawer()?.querySelector("h2")?.textContent).toBe("Drain cleaning");
+    expect(callsOf("getFreeTechs")).toEqual([
+      { params: { jobId: DRAIN }, query: { businessId: A } },
+    ]);
+  });
+
+  it("Given the drawer is open, when the owner presses Cancel, the close button or Escape, then it closes, the preview goes and nothing is sent", async () => {
+    await open();
+
+    await openJob(DRAIN);
+    await press(row(DANI));
+    const previewBefore = preview();
+    await press(buttonIn(drawer(), "Cancel"));
+    const afterCancel = drawer();
+    await openJob(DRAIN);
+    await press(row(DANI));
+    await press(buttonIn(drawer(), "Close"));
+    const afterClose = drawer();
+    await openJob(DRAIN);
+    await press(row(DANI));
+    await pressEscape(drawer());
+
+    expect(previewBefore).not.toBeNull();
+    expect(afterCancel).toBeNull();
+    expect(afterClose).toBeNull();
+    expect(drawer()).toBeNull();
+    expect(preview()).toBeNull();
+    expect(changes()).toEqual([]);
+  });
+});
+
+describe("calendar assign tech list", () => {
+  it("Given the free techs answer, when the list shows, then the rows keep the API order (free first, then fewer overlap minutes)", async () => {
+    world.free = (jobId) => ({
+      ok: true,
+      value: freeAnswer(jobId, [
+        tech({ id: SARA, name: "Sara" }),
+        tech({ id: DANI, name: "Dani" }),
+        tech({
+          id: CARLOS,
+          name: "Carlos",
+          overlapMinutes: 15,
+          clashes: [{ jobId: OUTLET, start: "2025-12-11T21:45:00.000Z", minutes: 60 }],
+        }),
+        mikeBusy,
+      ]),
+    });
+    await open();
+
+    await openJob(DRAIN);
+
+    expect(rows().map((one) => one.getAttribute("data-tech"))).toEqual([SARA, DANI, CARLOS, MIKE]);
+  });
+
+  it('Given a free tech with only `freeFrom` 3:10 PM, when the row shows, then it reads the name, "Free from 3:10 PM" and a Free pill; with `freeFrom` and `freeUntil` both null, then "Free all day"', async () => {
+    await open();
+
+    await openJob(DRAIN);
+
+    expect(clean(row(DANI))).toContain("Dani");
+    expect(clean(row(DANI))).toContain("Free from 3:10 PM");
+    expect(clean(row(DANI))).toMatch(/\bFree$/);
+    expect(clean(row(CARLOS))).toContain("Free all day");
+  });
+
+  it('Given a free tech with only `freeUntil` 12:15 PM, when the row shows, then it reads "Free until 12:15 PM"; with both 10:30 AM and 1:00 PM, then "Free 10:30 AM–1:00 PM"', async () => {
+    await open();
+
+    await openJob(LOCK);
+
+    expect(clean(row(CARLOS))).toContain("Free until 12:15 PM");
+    expect(clean(row(SARA))).toContain("Free 10:30 AM–1:00 PM");
+  });
+
+  it('Given a tech with `overlapMinutes` 30 and a clash 4:30–5:30 PM that is a calendar block, when the row shows, then it reads that block\'s job type and "4:30–5:30 PM" with an "Overlaps 30 min" pill; a clash not on the calendar reads the time only', async () => {
+    await open();
+    await openJob(DRAIN);
+    const named = clean(row(MIKE));
+    await press(buttonIn(drawer(), "Cancel"));
+    world.jobs = thursday().filter((one) => one.id !== OUTLET);
+    await press(pageButton("Next day"));
+    await press(pageButton("Previous day"));
+
+    await openJob(DRAIN);
+
+    expect(named).toContain("Outlet repair 4:30–5:30 PM");
+    expect(named).toContain("Overlaps 30 min");
+    expect(clean(row(MIKE))).toContain("4:30–5:30 PM");
+    expect(clean(row(MIKE))).not.toContain("Outlet repair");
+    expect(clean(row(MIKE))).toContain("Overlaps 30 min");
+  });
+
+  it('Given the move drawer, when the list shows, then the tech who holds the job (`current`) reads "Has this job now" with a Now pill and cannot be picked', async () => {
+    await open();
+    await openJob(LOCK);
+
+    await press(row(DANI));
+
+    expect(clean(row(DANI))).toContain("Has this job now");
+    expect(clean(row(DANI))).toMatch(/\bNow$/);
+    expect(row(DANI)?.hasAttribute("disabled")).toBe(true);
+    expect(row(DANI)?.getAttribute("aria-pressed")).not.toBe("true");
+    expect(clean(mainButton())).toBe("Pick a tech");
+  });
+
+  it("Given the list is loading or fails, when the drawer shows, then the rows show a loading state, or a short reason with Try again that asks the list again", async () => {
+    const pending = later();
+    world.free = () => pending.promise;
+    await open();
+
+    await openJob(DRAIN);
+    const loading = drawer()?.querySelector('[role="status"]');
+    const rowsWhileLoading = rows().length;
+    pending.settleWith(failed("internal", 500));
+    await settle();
+    const failedWords = clean(drawer());
+    world.free = (jobId) => ({ ok: true, value: freeAnswer(jobId, drainTechs()) });
+    await press(buttonIn(drawer(), "Try again"));
+
+    expect(loading).not.toBeNull();
+    expect(rowsWhileLoading).toBe(0);
+    expect(failedWords).toContain("Try again");
+    expect(callsOf("getFreeTechs")).toHaveLength(2);
+    expect(rows()).toHaveLength(4);
+  });
+
+  it('Given the assign drawer of an `offered` job, when it shows, then the note under the list reads "Assigning ends the open offer."', async () => {
+    await open();
+
+    await openJob(DRAIN);
+
+    expect(clean(drawer())).toContain("Assigning ends the open offer.");
+  });
+
+  it('Given the move drawer of a job held by Dani, when it shows, then the note reads "Dani gets a push. The customer is not messaged."', async () => {
+    await open();
+
+    await openJob(LOCK);
+
+    expect(clean(drawer())).toContain("Dani gets a push. The customer is not messaged.");
+  });
+});
+
+describe("calendar assign pick and preview", () => {
+  it('Given no tech is picked, when the drawer shows, then the main button reads "Pick a tech" and is off', async () => {
+    await open();
+
+    await openJob(DRAIN);
+
+    expect(clean(mainButton())).toBe("Pick a tech");
+    expect(mainButton()?.hasAttribute("disabled")).toBe(true);
+  });
+
+  it('Given the owner picks Dani, when the row is picked, then it is marked, the button reads "Assign to Dani" (move drawer: "Move to Dani")', async () => {
+    await open();
+    await openJob(DRAIN);
+
+    await press(row(DANI));
+    const assignLabel = clean(mainButton());
+    const marked = row(DANI)?.getAttribute("aria-pressed");
+    await press(buttonIn(drawer(), "Cancel"));
+    await openJob(OUTLET);
+    const moveOff = mainButton()?.hasAttribute("disabled");
+    await press(row(DANI));
+
+    expect(marked).toBe("true");
+    expect(assignLabel).toBe("Assign to Dani");
+    expect(moveOff).toBe(true);
+    expect(clean(mainButton())).toBe("Move to Dani");
+    expect(mainButton()?.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("Given the Day view and Dani picked for a 5:00–6:00 PM job, when the grid shows, then a dashed preview block reads the job type and \"Dani · 5:00 PM · preview\" in Dani's column at 5:00–6:00 PM, and the job's own block stays where it is", async () => {
+    await open();
+    await openJob(DRAIN);
+
+    await press(row(DANI));
+
+    const shown = host.querySelector<HTMLElement>('[data-column="Dani"] [data-preview]');
+    expect(shown).not.toBeNull();
+    expect(clean(shown)).toContain("Drain cleaning");
+    expect(clean(shown)).toContain("Dani · 5:00 PM · preview");
+    expect(shown?.getAttribute("data-start-minute")).toBe(String(17 * 60));
+    expect(shown?.getAttribute("data-minutes")).toBe("60");
+    expect(shown?.style.border).toContain("dashed");
+    expect(
+      host.querySelector(`[data-column="Unassigned"] [data-job="${DRAIN}"]:not([data-preview])`),
+    ).not.toBeNull();
+  });
+
+  it('Given a picked tech who overlaps, when the preview shows, then it reads "overlaps" instead of "preview"', async () => {
+    await open();
+    await openJob(DRAIN);
+
+    await press(row(MIKE));
+
+    const shown = host.querySelector('[data-column="Mike"] [data-preview]');
+    expect(clean(shown)).toContain("Mike · 5:00 PM · overlaps");
+    expect(clean(shown)).not.toContain("preview");
+  });
+
+  it("Given the Week view, when a tech is picked, then no preview shows (the Week has no tech columns)", async () => {
+    await open();
+    await press(pageButton("Week"));
+    await openJob(DRAIN);
+
+    await press(row(DANI));
+
+    expect(row(DANI)?.getAttribute("aria-pressed")).toBe("true");
+    expect(preview()).toBeNull();
+  });
+});
+
+describe("calendar assign assign and move", () => {
+  it("Given Dani picked on a `new` or `offered` job, when the owner presses Assign to Dani, then `POST /v1/jobs/{jobId}/assign` is sent once with the business id, Dani's id and `allowOverlap` false", async () => {
+    await open();
+    await openJob(DRAIN);
+    await press(row(DANI));
+
+    await press(mainButton());
+
+    expect(callsOf("assignJob")).toEqual([
+      { params: { jobId: DRAIN }, body: { businessId: A, techId: DANI, allowOverlap: false } },
+    ]);
+    expect(callsOf("takeBackJob")).toEqual([]);
+  });
+
+  it("Given Mike picked on an `accepted` job held by Dani, when the owner presses Move to Mike, then `POST /v1/jobs/{jobId}/take-back` is sent once with the business id, Mike's id and `allowOverlap` false", async () => {
+    await open();
+    await openJob(LOCK);
+    await press(row(MIKE));
+
+    await press(mainButton());
+
+    expect(callsOf("takeBackJob")).toEqual([
+      { params: { jobId: LOCK }, body: { businessId: A, techId: MIKE, allowOverlap: false } },
+    ]);
+    expect(callsOf("assignJob")).toEqual([]);
+  });
+
+  it("Given the assign or move answers 200, when it lands, then the drawer closes and the calendar is asked again, so the block shows in the new tech's column", async () => {
+    world.assign = () => {
+      world.jobs = world.jobs.map((one) =>
+        one.id === DRAIN ? { ...one, status: "accepted", techId: DANI } : one,
+      );
+      return { ok: true, value: { job: {} } };
+    };
+    await open();
+    await openJob(DRAIN);
+    await press(row(DANI));
+    const calendarAsks = callsOf("getCalendar").length;
+
+    await press(mainButton());
+
+    expect(drawer()).toBeNull();
+    expect(callsOf("getCalendar").length).toBeGreaterThan(calendarAsks);
+    expect(host.querySelector(`[data-column="Dani"] [data-job="${DRAIN}"]`)).not.toBeNull();
+    expect(host.querySelector(`[data-column="Unassigned"] [data-job="${DRAIN}"]`)).toBeNull();
+  });
+
+  it("Given the button was pressed, when the answer has not come, then the button is off and a second press sends nothing", async () => {
+    const pending = later();
+    world.assign = () => pending.promise;
+    await open();
+    await openJob(DRAIN);
+    await press(row(DANI));
+
+    await press(mainButton());
+    const off = mainButton()?.hasAttribute("disabled");
+    act(() => mainButton()?.click());
+    await settle();
+
+    expect(off).toBe(true);
+    expect(callsOf("assignJob")).toHaveLength(1);
+    pending.settleWith({ ok: true, value: { job: {} } });
+    await settle();
+  });
+});
+
+describe("calendar assign tech busy", () => {
+  it('Given the assign answers 409 `tech_busy` for Mike whose Outlet repair is 4:30–5:30 PM and the job is 5:00–6:00 PM, when it lands, then a dialog reads "Mike is busy then" and says Mike has Outlet repair 4:30–5:30 PM and they overlap by 30 min', async () => {
+    world.assign = busyAnswer;
+    await open();
+    await openJob(DRAIN);
+    await press(row(MIKE));
+
+    await press(mainButton());
+
+    const words = clean(busy());
+    expect(words).toContain("Mike is busy then");
+    expect(words).toContain("Mike has Outlet repair 4:30–5:30 PM");
+    expect(words).toContain("5:00–6:00 PM");
+    expect(words).toContain("overlap by 30 min");
+  });
+
+  it('Given that dialog and Dani, Carlos and Sara free in the list, when it shows, then "Free at 5:00 PM" lists Dani, Carlos and Sara; with no free tech the line does not show', async () => {
+    world.assign = busyAnswer;
+    await open();
+    await openJob(DRAIN);
+    await press(row(MIKE));
+    await press(mainButton());
+    const withFree = busy();
+    const freeWords = clean(withFree);
+    const names = ["Dani", "Carlos", "Sara"].map((name) => buttonIn(withFree, name));
+    await press(buttonIn(busy(), "Pick another tech"));
+    await press(buttonIn(drawer(), "Cancel"));
+    world.free = (jobId) => ({ ok: true, value: freeAnswer(jobId, [mikeBusy]) });
+
+    await openJob(DRAIN);
+    await press(row(MIKE));
+    await press(mainButton());
+
+    expect(freeWords).toContain("Free at 5:00 PM");
+    expect(names.every((one) => one !== undefined)).toBe(true);
+    expect(clean(busy())).toContain("Mike is busy then");
+    expect(clean(busy())).not.toContain("Free at");
+  });
+
+  it("Given the dialog, when the owner presses Pick another tech, then it closes, the drawer stays open with no tech picked, and nothing is sent", async () => {
+    world.assign = busyAnswer;
+    await open();
+    await openJob(DRAIN);
+    await press(row(MIKE));
+    await press(mainButton());
+
+    await press(buttonIn(busy(), "Pick another tech"));
+
+    expect(busy()).toBeNull();
+    expect(drawer()).not.toBeNull();
+    expect(rows().some((one) => one.getAttribute("aria-pressed") === "true")).toBe(false);
+    expect(clean(mainButton())).toBe("Pick a tech");
+    expect(callsOf("assignJob")).toHaveLength(1);
+  });
+
+  it("Given the dialog, when the owner presses a free tech's name, then it closes and that tech is picked, and nothing is sent", async () => {
+    world.assign = busyAnswer;
+    await open();
+    await openJob(DRAIN);
+    await press(row(MIKE));
+    await press(mainButton());
+
+    await press(buttonIn(busy(), "Carlos"));
+
+    expect(busy()).toBeNull();
+    expect(row(CARLOS)?.getAttribute("aria-pressed")).toBe("true");
+    expect(clean(mainButton())).toBe("Assign to Carlos");
+    expect(callsOf("assignJob")).toHaveLength(1);
+  });
+
+  it('Given the dialog, when the owner presses "Assign to Mike anyway" (move: "Move to Mike anyway"), then the same call is sent again with `allowOverlap` true, and a 200 closes the dialog and the drawer', async () => {
+    world.assign = (input) =>
+      input.body?.allowOverlap ? { ok: true, value: { job: {} } } : busyAnswer();
+    world.move = (input) =>
+      input.body?.allowOverlap
+        ? { ok: true, value: { job: {}, techNotified: true } }
+        : busyAnswer();
+    await open();
+    await openJob(DRAIN);
+    await press(row(MIKE));
+    await press(mainButton());
+
+    await press(buttonIn(busy(), "Assign to Mike anyway"));
+    const assignClosed = { dialog: busy(), drawer: drawer() };
+    await openJob(LOCK);
+    await press(row(MIKE));
+    await press(mainButton());
+    await press(buttonIn(busy(), "Move to Mike anyway"));
+
+    expect(callsOf("assignJob")).toEqual([
+      { params: { jobId: DRAIN }, body: { businessId: A, techId: MIKE, allowOverlap: false } },
+      { params: { jobId: DRAIN }, body: { businessId: A, techId: MIKE, allowOverlap: true } },
+    ]);
+    expect(assignClosed).toEqual({ dialog: null, drawer: null });
+    expect(callsOf("takeBackJob")).toEqual([
+      { params: { jobId: LOCK }, body: { businessId: A, techId: MIKE, allowOverlap: false } },
+      { params: { jobId: LOCK }, body: { businessId: A, techId: MIKE, allowOverlap: true } },
+    ]);
+    expect(busy()).toBeNull();
+    expect(drawer()).toBeNull();
+  });
+});
+
+describe("calendar assign error", () => {
+  it('Given the assign or move answers another error, when it lands, then the drawer stays open, a "Couldn\'t assign the job" banner shows a short reason by code, no tech is picked, the button reads "Pick a tech", and the tech list and calendar are asked again', async () => {
+    world.assign = () => failed("job_not_open", 409);
+    await open();
+    await openJob(DRAIN);
+    await press(row(DANI));
+    const calendarAsks = callsOf("getCalendar").length;
+
+    await press(mainButton());
+
+    const words = clean(drawer());
+    expect(drawer()).not.toBeNull();
+    expect(words).toContain("Couldn't assign the job");
+    expect(words).toMatch(/changed/i);
+    expect(rows().some((one) => one.getAttribute("aria-pressed") === "true")).toBe(false);
+    expect(clean(mainButton())).toBe("Pick a tech");
+    expect(mainButton()?.hasAttribute("disabled")).toBe(true);
+    expect(callsOf("getFreeTechs")).toHaveLength(2);
+    expect(callsOf("getCalendar").length).toBeGreaterThan(calendarAsks);
+  });
+
+  it("Given the answer is 409 `job_not_open` or `illegal_status_change`, when the banner shows, then the reason says the job changed and to check the calendar; given 400 `validation_failed`, then it says that tech can't take jobs now; given 404, then it says the job is no longer there", async () => {
+    world.move = () => failed("illegal_status_change", 409);
+    await open();
+    await openJob(LOCK);
+    await press(row(MIKE));
+    await press(mainButton());
+    const changed = clean(drawer());
+    world.move = () => failed("validation_failed", 400);
+    await press(row(MIKE));
+    await press(mainButton());
+    const cannot = clean(drawer());
+    world.move = () => failed("not_found", 404);
+    await press(row(SARA));
+
+    await press(mainButton());
+
+    expect(changed).toMatch(/changed/i);
+    expect(changed).toMatch(/calendar/i);
+    expect(cannot).toMatch(/can't take jobs now/i);
+    expect(clean(drawer())).toMatch(/no longer there/i);
+  });
+
+  it("Given the call fails with no answer (network), when it lands, then the same banner shows with Try again, which sends the same call again", async () => {
+    world.assign = () => failed("service_unavailable");
+    await open();
+    await openJob(DRAIN);
+    await press(row(DANI));
+    await press(mainButton());
+    const words = clean(drawer());
+    world.assign = () => ({ ok: true, value: { job: {} } });
+
+    await press(buttonIn(drawer(), "Try again"));
+
+    expect(words).toContain("Couldn't assign the job");
+    expect(callsOf("assignJob")).toEqual([
+      { params: { jobId: DRAIN }, body: { businessId: A, techId: DANI, allowOverlap: false } },
+      { params: { jobId: DRAIN }, body: { businessId: A, techId: DANI, allowOverlap: false } },
+    ]);
+  });
+
+  it("Given Try again was pressed, when the answer has not come, then a second Try again sends nothing", async () => {
+    world.assign = () => failed("service_unavailable");
+    await open();
+    await openJob(DRAIN);
+    await press(row(DANI));
+    await press(mainButton());
+    const again = buttonIn(drawer(), "Try again");
+    const pending = later();
+    world.assign = () => pending.promise;
+
+    act(() => {
+      again?.click();
+      again?.click();
+    });
+    await settle();
+
+    expect(callsOf("assignJob")).toHaveLength(2);
+    pending.settleWith({ ok: true, value: { job: {} } });
+    await settle();
+  });
+
+  it("Given the banner shows, when the owner picks a tech, then the banner goes", async () => {
+    world.assign = () => failed("job_not_open", 409);
+    await open();
+    await openJob(DRAIN);
+    await press(row(DANI));
+    await press(mainButton());
+    const before = clean(drawer());
+
+    await press(row(CARLOS));
+
+    expect(before).toContain("Couldn't assign the job");
+    expect(clean(drawer())).not.toContain("Couldn't assign the job");
+    expect(row(CARLOS)?.getAttribute("aria-pressed")).toBe("true");
+  });
+});
+
+describe("calendar assign permissions", () => {
+  it("Given an owner whose shown business does not grant `job.assign`, when they click any job block, then no drawer opens and no free techs, assign or move is asked", async () => {
+    auth.businesses = { [A]: ["job.view_all"], [B]: ["job.view_all", "job.assign"] };
+    await open();
+
+    for (const id of [DRAIN, FRESH, LOCK, ROAD, ARRIVED, DONE]) await openJob(id);
+
+    expect(callsOf("getCalendar")[0]?.query?.businessId).toBe(A);
+    expect(drawer()).toBeNull();
+    expect(callsOf("getFreeTechs")).toEqual([]);
+    expect(changes()).toEqual([]);
+  });
+
+  it("Given the drawer is open on business A, when the shown business changes to B and back to A, then the drawer closes, none of A's tech names or address show on B, and it does not open again on A", async () => {
+    api.answer = (route, input) => {
+      const asked = input as Input;
+      if (route === "getCalendar" && asked.query?.businessId === B) {
+        const empty: Calendar = {
+          timeZone: NEW_YORK,
+          from: asked.query.from ?? "2025-12-11",
+          days: asked.query.days ?? 1,
+          techs: [],
+          jobs: [],
+        };
+        return { ok: true, value: empty };
+      }
+      return answer(route, input);
+    };
+    await open();
+    await openJob(DRAIN);
+    await press(row(DANI));
+    const rerender = async () => {
+      act(() =>
+        root.render(
+          <QueryClientProvider client={new QueryClient()}>
+            <CalendarPage />
+          </QueryClientProvider>,
+        ),
+      );
+      await settle();
+    };
+
+    auth.businesses = { [B]: ["job.view_all", "job.assign"] };
+    await rerender();
+    const onB = clean(host);
+    const drawerOnB = drawer();
+    auth.businesses = { [B]: ["job.view_all", "job.assign"], [A]: ["job.view_all", "job.assign"] };
+    await rerender();
+
+    expect(callsOf("getCalendar").some((one) => one.query?.businessId === B)).toBe(true);
+    expect(drawerOnB).toBeNull();
+    for (const old of ["Bay Ridge · 82nd St", "Dani", "Carlos", "Mike", "Sara"]) {
+      expect(onB).not.toContain(old);
+    }
+    expect(drawer()).toBeNull();
+    expect(preview()).toBeNull();
+  });
+
+  it("Given the shown business is A, when the drawer asks free techs, assigns or moves, then every call carries business A's id and the job id from A's calendar", async () => {
+    await open();
+    await openJob(DRAIN);
+    await press(row(DANI));
+    await press(mainButton());
+    await openJob(LOCK);
+    await press(row(MIKE));
+
+    await press(mainButton());
+
+    expect(
+      callsOf("getFreeTechs").map((one) => [one.query?.businessId, one.params?.jobId]),
+    ).toEqual([
+      [A, DRAIN],
+      [A, LOCK],
+    ]);
+    expect(changes().map((one) => [one.body?.businessId, one.params?.jobId])).toEqual([
+      [A, DRAIN],
+      [A, LOCK],
+    ]);
+  });
+
+  it("Given a free techs, assign or move call that answers 403 or 404, when it lands, then no tech names or job details of the old answer stay on screen beyond the drawer's own job", async () => {
+    await open();
+    await openJob(DRAIN);
+    await press(row(MIKE));
+    world.assign = () => failed("not_found", 404);
+    world.free = () => failed("permission_denied", 403);
+
+    await press(mainButton());
+
+    const words = clean(drawer());
+    expect(drawer()?.querySelector("h2")?.textContent).toBe("Drain cleaning");
+    expect(rows()).toEqual([]);
+    expect(busy()).toBeNull();
+    for (const old of [
+      "Free from 3:10 PM",
+      "Free all day",
+      "Overlaps 30 min",
+      "Outlet repair",
+      "Carlos",
+      "Sara",
+      "Mike",
+    ]) {
+      expect(words).not.toContain(old);
+    }
+  });
+});
