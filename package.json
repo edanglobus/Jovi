@@ -11,7 +11,7 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:db": "pnpm --filter @jovi/api test:db",
-    "test:scripts": "node --test \"scripts/*.test.mjs\"",
+    "test:scripts": "node --test \"scripts/*.test.mjs\" \"scripts/load/*.test.mjs\"",
     "lint": "biome check .",
     "format": "biome check --write .",
     "boundaries": "depcruise apps packages --config .dependency-cruiser.cjs",
