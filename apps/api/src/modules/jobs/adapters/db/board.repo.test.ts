@@ -8,6 +8,7 @@ const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 
 const savedRow = {
   id: JOB,
+  number: 1042,
   status: "on_the_way",
   urgent: true,
   scheduled_at: null,
@@ -41,6 +42,7 @@ describe("board repo", () => {
       openNow: [
         {
           id: JOB,
+          number: 1042,
           status: "on_the_way",
           urgent: true,
           scheduledAt: null,

@@ -1,4 +1,4 @@
-import type { Customer, FieldDefinition, Job, PhoneE164 } from "@jovi/shared";
+import type { Customer, FieldDefinition, NumberedJob, PhoneE164 } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createJob, type NewJob } from "./create-job";
 import type { JobsRepo, NewJobRow } from "./ports";
@@ -21,9 +21,10 @@ const customer: Customer = {
   pastJobCount: 1,
   lastAddress: "1 Main St",
 };
-const job: Job = {
+const job: NumberedJob = {
   id: JOB,
   businessId: BUSINESS,
+  number: 1001,
   customerId: CARLA,
   jobTypeId: TYPE,
   status: "new",

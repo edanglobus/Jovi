@@ -12,6 +12,7 @@ const CARLA = "0193b6a0-7c00-7000-8000-0000000000f1";
 const savedJob = {
   id: JOB,
   business_id: BUSINESS,
+  number: 1001,
   customer_id: CARLA,
   job_type_id: TYPE,
   status: "new",
@@ -57,6 +58,7 @@ describe("jobs repo", () => {
       job: {
         id: JOB,
         businessId: BUSINESS,
+        number: 1001,
         customerId: CARLA,
         jobTypeId: TYPE,
         status: "new",
