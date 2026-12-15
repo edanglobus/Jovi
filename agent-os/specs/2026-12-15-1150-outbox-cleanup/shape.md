@@ -66,8 +66,8 @@ No route added or changed.
 
 ## Files
 
-- `supabase/migrations/20261215115200_outbox_cleanup.sql`: indexes, function, revoke, job
+- `supabase/migrations/20261215160200_outbox_cleanup.sql`: indexes, function, revoke, job
 - `supabase/tests/outbox_cleanup.sql` (new pgTAP): answer, deletes, kept rows, job, permissions
-- `apps/api/src/platform/outbox-cleanup.db.test.ts` (new, `pnpm test:db`): the warning, read
+- `apps/api/src/platform/outbox.db.test.ts` (new, `pnpm test:db`): the warning, read
   with a `postgres` client whose `onnotice` collects notices (pgTAP can't see warnings)
 - `supabase/AGENTS.md`: pg_cron line gets the new job

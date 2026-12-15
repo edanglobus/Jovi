@@ -85,7 +85,10 @@
   `alert-unanswered-offers` and `remind-scheduled-jobs` (`* * * * *`, B93) run
   `messaging.sweep_offer_alerts()` / `sweep_job_reminders()`: each new row with `push` gets one
   `NotificationSaved` outbox row (`messaging.queue_pushes` inserts into `platform.outbox`
-  directly: `platform.add_event` needs a member caller, a cron job has none); the API pushes. Jobs are made in
+  directly: `platform.add_event` needs a member caller, a cron job has none); the API pushes.
+  `clean-outbox-and-queue` (`41 3 * * *`, B188) runs `platform.clean_outbox_and_queue()`: deletes
+  `delivered` outbox and `done` queue rows older than 7 days, keeps `failed` / `parked` and logs
+  their counts as one warning (counts only). Jobs are made in
   migrations with `cron.schedule(name, ...)` (replaces by name, safe to repeat). Plain Postgres
   can't load pg_cron, so `scripts/db/supabase-stub.sql` makes a small `cron` schema and the
   migration enables the extension only when there is no `cron` schema. Tests can't see the real

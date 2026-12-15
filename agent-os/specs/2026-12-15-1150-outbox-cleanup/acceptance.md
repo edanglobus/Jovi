@@ -4,7 +4,7 @@ Sources: backlog B188; B76 shape (`specs/2026-12-15-0450-event-outbox`); B172 ac
 scope (`specs/2026-12-15-1030-job-queue`); ADR 0018; `standards/database/audit-and-delete.md`.
 "Cleanup", "Report" (answer lines), "Job" and "Permissions" are pgTAP in
 `supabase/tests/outbox_cleanup.sql`, run as the owner (the cron job has no caller). The two
-"warning" lines are a DB test in `apps/api/src/platform/outbox-cleanup.db.test.ts` (`pnpm test:db`).
+"warning" lines are a DB test in `apps/api/src/platform/outbox.db.test.ts` (`pnpm test:db`).
 
 ## Cleanup
 

@@ -1,6 +1,6 @@
 # Standards for B188
 
-- `database/migrations.md`: new migration with the reserved version `20261215115200`, never edit a merged one; jobs made in migrations (ADR 0018)
+- `database/migrations.md`: new migration with the reserved version `20261215160200`, never edit a merged one; jobs made in migrations (ADR 0018)
 - `database/audit-and-delete.md`: hard delete only by a scheduled job; outbox and queue are signal-like (no audit trigger)
 - `database/rls.md`, `security/permissions.md`: function granted to no role, `revoke` from public, anon, authenticated, service_role, jovi_api
 - `global/logging.md`, `global/errors.md`: the warning holds counts only, never ids, names or payload values
