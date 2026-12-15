@@ -15,5 +15,6 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-15
       Money tab picks own card or owner Balances per business; i18n words
 - [ ] 5. Finish
   - [ ] Docs, `pnpm verify` green
-  - [ ] Reviewers: code, spec, security (money, settlement, permissions), db (SQL changed)
+  - [x] Reviewers: code, spec, security (money, settlement, permissions), db (SQL changed): no
+        blockers; small fixes done (sending reset, settle throw, cross-business pgTAP)
   - [ ] Retro, PR ready

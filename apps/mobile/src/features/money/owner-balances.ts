@@ -74,6 +74,7 @@ export function balancesView(query: {
   const { balances } = query;
   if (balances === undefined) {
     const state = balanceState({ ...query, hasData: false });
+    // balanceState never says ready without data; this only narrows the type for the message key.
     const shown = state === "ready" ? "failed" : state;
     return { state: shown, rows: [], message: t(`money.owner.${shown}`) };
   }

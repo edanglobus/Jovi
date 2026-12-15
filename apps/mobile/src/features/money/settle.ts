@@ -52,10 +52,13 @@ export function settleFlow(options: {
   return {
     async confirm(): Promise<SettleOutcome> {
       key ??= newKey();
-      const answer = await call(closeSettlement, {
-        body: { businessId, techId },
-        idempotencyKey: key,
-      });
+      let answer: Awaited<ReturnType<typeof call>>;
+      try {
+        answer = await call(closeSettlement, { body: { businessId, techId }, idempotencyKey: key });
+      } catch {
+        // No answer (e.g. no network): keep the key so Try again can't make a second settlement.
+        return { kind: "failed", text: t("money.settle.failed") };
+      }
       if (answer.ok) {
         await reload();
         return { kind: "settled" };

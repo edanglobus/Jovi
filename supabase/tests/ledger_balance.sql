@@ -4,7 +4,7 @@
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(25);
+select plan(26);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro (default 40%); Ann (30%), Dan and
 -- Eve (disabled) are its techs, Hal only accepts offers. Bob owns Bob Locks and does his own jobs;
@@ -222,6 +222,25 @@ select pg_temp.as_owner();
 select ok(
   (select bool_and(hal_balances and hal_lines) from refusals) and (select count(*) = 3 from refusals),
   'Given a caller without balance.view_own, a disabled tech, or a business they are not in, when they read balances or lines, then the database refuses'
+);
+
+-- The error text, or null when the statement runs.
+create function pg_temp.error_of(statement text) returns text language plpgsql as $$
+begin
+  execute statement;
+  return null;
+exception when others then
+  return sqlstate || ' ' || sqlerrm;
+end
+$$;
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000041b0');
+create temp table bob_reads as
+  select pg_temp.error_of($q$select ledger.balances(pg_temp.key_pro())$q$) as answer;
+select pg_temp.as_owner();
+select ok(
+  (select answer like '42501 %' and answer not like '%Ann%' and answer not like '%Dan%' from bob_reads),
+  'Given the owner of business B, when they read business A''s balances, then the database refuses with 42501 and no tech name'
 );
 
 -- Lines

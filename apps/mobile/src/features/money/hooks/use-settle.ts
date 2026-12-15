@@ -44,11 +44,15 @@ export function useSettle(businessId: string, techId: string) {
   const confirm = async () => {
     if (!flow || sending) return;
     setSending(true);
-    const result = await flow.confirm();
-    setSending(false);
-    setOutcome(result);
-    // Settled closes the dialog; a failure keeps it (and its key) for Try again.
-    if (result.kind !== "failed") setFlow(null);
+    try {
+      const result = await flow.confirm();
+      setOutcome(result);
+      // Settled closes the dialog; a failure keeps it (and its key) for Try again.
+      if (result.kind !== "failed") setFlow(null);
+    } finally {
+      // A throw (e.g. in the reload) must not leave Confirm stuck on sending.
+      setSending(false);
+    }
   };
 
   return { isOpen: flow !== null, sending, outcome, open, cancel, confirm };

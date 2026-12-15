@@ -119,6 +119,32 @@ describe("settleFlow", () => {
     ]);
   });
 
+  it("Given the call throws (no network), when the owner confirms, then it reads the failure and Try again sends the same Idempotency-Key", async () => {
+    const sent: string[] = [];
+    let calls = 0;
+    const flow = settleFlow({
+      businessId: shopA,
+      techId: dani,
+      call: async (_route, input) => {
+        sent.push(input.idempotencyKey);
+        calls += 1;
+        if (calls === 1) throw new Error("Network request failed");
+        return settled;
+      },
+      newKey: () => `key-${calls + 1}`,
+      reload: async () => {
+        // Nothing to read again in this test.
+      },
+    });
+
+    const first = await flow.confirm();
+    const again = await flow.confirm();
+
+    expect(first).toEqual({ kind: "failed", text: "Couldn't complete settlement" });
+    expect(again).toEqual({ kind: "settled" });
+    expect(sent).toEqual(["key-1", "key-1"]);
+  });
+
   it('Given 409 `nothing_to_settle`, when the owner confirms, then it reads "Already settled" and balances are read again', async () => {
     const { flow, reloads } = setup([failure("nothing_to_settle", 409)]);
 
