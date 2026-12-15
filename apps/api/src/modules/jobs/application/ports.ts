@@ -16,6 +16,7 @@ import type {
   LeadSource,
   MoneyParty,
   MovableStatus,
+  MySchedule,
   PartLine,
   PaymentMethod,
   PhoneE164,
@@ -80,6 +81,11 @@ export interface BoardRepo {
 export interface CalendarRepo {
   /** Jobs and tech columns of `days` business days from `from`. Needs job.view_all. */
   read(userId: string, businessId: string, from: string, days: number): Promise<Calendar>;
+}
+
+export interface MyScheduleRepo {
+  /** The caller's own taken jobs of `days` days from `from` (each business's today if left out). */
+  read(userId: string, from: string | undefined, days: number): Promise<MySchedule>;
 }
 
 export interface JobStatusRepo {

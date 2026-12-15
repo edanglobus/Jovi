@@ -1,5 +1,5 @@
-// True while the app is in front. Same as the board's (B20); kept here because a feature imports
-// another feature only through its door, and the board does not export it.
+// True while the app is in front. TanStack Query's own focus check listens for a web page's
+// visibility, which a phone app doesn't have. Board, calendar and My schedule read it.
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 
