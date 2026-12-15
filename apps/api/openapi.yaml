@@ -6550,6 +6550,11 @@ paths:
                           type: string
                           format: uuid
                           pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        techName:
+                          description: The tech's name as the business sees it; null when the person was deleted
+                          type:
+                            - string
+                            - "null"
                         balanceCents:
                           type: integer
                           minimum: -9007199254740991
@@ -6557,6 +6562,7 @@ paths:
                           description: "Positive: the business owes the tech. Never stored"
                       required:
                         - techId
+                        - techName
                         - balanceCents
                       additionalProperties: false
                 required:

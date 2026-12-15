@@ -1,9 +1,10 @@
 -- B17 acceptance: balances, ledger lines, the owner's amount correction and the closed-money lock.
--- Spec: agent-os/specs/2026-12-14-0600-ledger-balance
+-- B89: each balance row names its tech.
+-- Spec: agent-os/specs/2026-12-14-0600-ledger-balance, 2026-12-15-0630-owner-balances
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(26);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro (default 40%); Ann (30%), Dan and
 -- Eve (disabled) are its techs, Hal only accepts offers. Bob owns Bob Locks and does his own jobs;
@@ -171,22 +172,38 @@ update identity.memberships set active = false where user_id = '00000000-0000-00
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000041a0');
 select is(
   ledger.balances(pg_temp.key_pro()),
-  '[{"tech_id": "00000000-0000-0000-0000-0000000041a1", "balance_cents": -8900},
-    {"tech_id": "00000000-0000-0000-0000-0000000041a3", "balance_cents": -3000}]'::jsonb,
+  '[{"tech_id": "00000000-0000-0000-0000-0000000041a1", "tech_name": "Ann", "balance_cents": -8900},
+    {"tech_id": "00000000-0000-0000-0000-0000000041a3", "tech_name": "Dan", "balance_cents": -3000}]'::jsonb,
   'Given the owner, when they read balances, then they get one row per tech with entries in their business, the sum of their entries, and nothing from another business'
 );
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000041a1');
 select is(
   ledger.balances(pg_temp.key_pro()),
-  '[{"tech_id": "00000000-0000-0000-0000-0000000041a1", "balance_cents": -8900}]'::jsonb,
+  '[{"tech_id": "00000000-0000-0000-0000-0000000041a1", "tech_name": "Ann", "balance_cents": -8900}]'::jsonb,
   'Given a tech, when they read balances, then they get only their own row, the same number the owner sees'
 );
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000041a3');
 select is(
   ledger.balances('00000000-0000-0000-0000-00000000410b'),
-  '[{"tech_id": "00000000-0000-0000-0000-0000000041a3", "balance_cents": 0}]'::jsonb,
+  '[{"tech_id": "00000000-0000-0000-0000-0000000041a3", "tech_name": "Dan", "balance_cents": 0}]'::jsonb,
   'Given a tech with no entries in a business, when they read balances there, then their balance is 0'
+);
+
+-- Names on balances (B89)
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000041a0');
+select is(
+  (select jsonb_agg(jsonb_build_array(r ->> 'tech_id', r ->> 'tech_name') order by r ->> 'tech_id')
+     from jsonb_array_elements(ledger.balances(pg_temp.key_pro())) r),
+  '[["00000000-0000-0000-0000-0000000041a1", "Ann"], ["00000000-0000-0000-0000-0000000041a3", "Dan"]]'::jsonb,
+  'Given techs with entries, when the owner reads balances, then each row has the tech''s name as the business sees it'
+);
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000041a1');
+select is(
+  ledger.balances(pg_temp.key_pro()),
+  '[{"tech_id": "00000000-0000-0000-0000-0000000041a1", "tech_name": "Ann", "balance_cents": -8900}]'::jsonb,
+  'Given a tech, when they read balances, then they get only their own row, with their name'
 );
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000041a5');
@@ -205,6 +222,25 @@ select pg_temp.as_owner();
 select ok(
   (select bool_and(hal_balances and hal_lines) from refusals) and (select count(*) = 3 from refusals),
   'Given a caller without balance.view_own, a disabled tech, or a business they are not in, when they read balances or lines, then the database refuses'
+);
+
+-- The error text, or null when the statement runs.
+create function pg_temp.error_of(statement text) returns text language plpgsql as $$
+begin
+  execute statement;
+  return null;
+exception when others then
+  return sqlstate || ' ' || sqlerrm;
+end
+$$;
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000041b0');
+create temp table bob_reads as
+  select pg_temp.error_of($q$select ledger.balances(pg_temp.key_pro())$q$) as answer;
+select pg_temp.as_owner();
+select ok(
+  (select answer like '42501 %' and answer not like '%Ann%' and answer not like '%Dan%' from bob_reads),
+  'Given the owner of business B, when they read business A''s balances, then the database refuses with 42501 and no tech name'
 );
 
 -- Lines
@@ -367,6 +403,23 @@ select is(
   array['owner', 'technician'],
   'Given a new business, when its roles are read, then owner and technician roles hold balance.view_own'
 );
+
+-- A deleted person keeps their balance row, without a name (B89)
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000041a0');
+create temp table dan_before as
+  select r from jsonb_array_elements(ledger.balances(pg_temp.key_pro())) r
+   where r ->> 'tech_id' = '00000000-0000-0000-0000-0000000041a3';
+select pg_temp.as_owner();
+update identity.users set deleted_at = now() where id = '00000000-0000-0000-0000-0000000041a3';
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000041a0');
+select is(
+  (select r from jsonb_array_elements(ledger.balances(pg_temp.key_pro())) r
+    where r ->> 'tech_id' = '00000000-0000-0000-0000-0000000041a3'),
+  (select r || '{"tech_name": null}'::jsonb from dan_before),
+  'Given a tech whose person was deleted, when the owner reads balances, then that row''s name is null and the balance is unchanged'
+);
+select pg_temp.as_owner();
 
 select * from finish();
 rollback;

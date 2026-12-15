@@ -200,7 +200,7 @@ select is(
         ledger.balances(pg_temp.key_pro())::text,
         ledger.entries_page(pg_temp.key_pro(), pg_temp.ann(), null, null, 25) ->> 'entries'],
   array['closed', '-8900', '3', 'true',
-        '[{"tech_id": "00000000-0000-0000-0000-0000000042a1", "balance_cents": 0}, {"tech_id": "00000000-0000-0000-0000-0000000042a3", "balance_cents": -3000}]',
+        '[{"tech_id": "00000000-0000-0000-0000-0000000042a1", "tech_name": "Ann", "balance_cents": 0}, {"tech_id": "00000000-0000-0000-0000-0000000042a3", "tech_name": "Dan", "balance_cents": -3000}]',
         '[]'],
   'Given a tech with unsettled entries, when the owner closes their week, then one settlement holds exactly those entries with their sum, the tech''s balance is 0 and their lines are empty; other techs keep theirs'
 );

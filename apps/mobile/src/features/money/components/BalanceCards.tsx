@@ -1,5 +1,6 @@
-// Money tab: the person's own balance in each business (F5, ADR 0010), from the API. Owner
-// balances by tech wait on B89, business names on B80. The lines behind the number sit under it (B91).
+// Money tab: the owner's Balances by tech where the person sees every balance (B89), else their
+// own balance in each business (F5, ADR 0010). Business names wait on B80. The lines behind the
+// number sit under it (B91).
 import { formatMoney } from "@jovi/shared";
 import { Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
@@ -8,15 +9,27 @@ import { useSignedIn } from "../../auth";
 import { balanceBusinesses, balanceState } from "../balance";
 import { useMyBalance } from "../hooks/use-my-balance";
 import { linesAsk } from "../ledger-lines";
+import { ownerBalanceBusinesses } from "../owner-balances";
 import { LedgerLines } from "./LedgerLines";
+import { OwnerBalances } from "./OwnerBalances";
 
 export function BalanceCards() {
   const signedIn = useSignedIn();
   if (!signedIn) return null;
   const ids = balanceBusinesses(signedIn.businesses);
-  if (ids.length === 0) return <Text style={styles.muted}>{t("money.none")}</Text>;
+  const ownerIds = ownerBalanceBusinesses(signedIn.businesses);
+  if (ids.length === 0 && ownerIds.length === 0) {
+    return <Text style={styles.muted}>{t("money.none")}</Text>;
+  }
   return (
     <ScrollView contentContainerStyle={styles.list}>
+      {ownerIds.map((businessId, index) => (
+        <OwnerBalances
+          key={businessId}
+          businessId={businessId}
+          number={ownerIds.length > 1 ? index + 1 : null}
+        />
+      ))}
       {ids.map((businessId, index) => (
         <BalanceCard
           key={businessId}
