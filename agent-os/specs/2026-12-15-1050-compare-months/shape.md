@@ -12,8 +12,8 @@ change**: the page asks the existing `getMonthInsights` once per month and reads
 
 ## Routes used (existing only)
 
-| Method | Path                 | Access      | Used for                                                     |
-| ------ | -------------------- | ----------- | ------------------------------------------------------------ |
+| Method | Path                 | Access      | Used for                                                      |
+| ------ | -------------------- | ----------- | ------------------------------------------------------------- |
 | GET    | `/v1/insights/month` | `signed_in` | `getMonthInsights` (B26): one call per month shown, `current` |
 
 ## The page (`/insights/compare?month=2026-11&with=2025-11`)
