@@ -8,6 +8,7 @@ import {
 import { randomUUID } from "expo-crypto";
 import { config } from "../../config";
 import { createOfflineSignal } from "./offline-signal";
+import { createSignOut } from "./sign-out";
 import { createSupabaseAuthClient } from "./supabase-auth-client";
 
 const url = config.EXPO_PUBLIC_SUPABASE_URL;
@@ -18,6 +19,10 @@ export const authClient =
   url && publishableKey ? createSupabaseAuthClient(url, publishableKey) : unconfiguredAuthClient;
 
 export const sessionStore = createSessionStore(authClient);
+
+/** Sign out with the wipes features add (onSignOut). */
+export const signOutSteps = createSignOut(sessionStore);
+export const onSignOut = signOutSteps.onSignOut;
 
 /** Offline while the last API call found no network (F15): the tabs show the offline bar. */
 export const offlineSignal = createOfflineSignal();

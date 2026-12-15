@@ -1,40 +1,34 @@
-// The saved reads (../saved-reads.ts) on the device: one per person in secure storage, cleared
-// when that person signs out or someone else signs in. Spec: agent-os/specs/2026-12-15-0715-offline-moves
+// The saved reads (../saved-reads.ts) on the device: one per person in secure storage. Those of
+// anyone not signed in go at start once the session loads, at every session change, and on sign
+// out, which waits for it. Spec: agent-os/specs/2026-12-15-0715-offline-moves
 import { getJobWork, getMySchedule, type JobWork, type MySchedule } from "@jovi/shared";
-import { ApiFailure, api, deviceStorage, sessionStore } from "../../auth";
+import { ApiFailure, api, deviceStorage, onSignOut, sessionStore } from "../../auth";
 import {
+  clearSavedReadsExcept,
   createSavedReads,
   type Read,
   ReadFailure,
   readJobWork,
   readSchedule,
   type SavedReads,
+  watchSavedReads,
 } from "../saved-reads";
 
+// One per signed-in person; the one before goes from memory once someone else signs in.
 const reads = new Map<string, SavedReads>();
 
 function readsFor(userId: string): SavedReads {
   let saved = reads.get(userId);
   if (!saved) {
+    reads.clear();
     saved = createSavedReads(deviceStorage, userId);
     reads.set(userId, saved);
   }
   return saved;
 }
 
-const userNow = (): string | null => {
-  const state = sessionStore.state();
-  return state.status === "signed_in" ? state.session.userId : null;
-};
-
-// The person before: their saved addresses and phones go once they are no longer signed in.
-let lastUser: string | null = null;
-sessionStore.subscribe(() => {
-  if (sessionStore.state().status === "loading") return;
-  const now = userNow();
-  if (lastUser && lastUser !== now) void readsFor(lastUser).clear();
-  lastUser = now;
-});
+watchSavedReads(deviceStorage, sessionStore);
+onSignOut(() => clearSavedReadsExcept(deviceStorage, null));
 
 /** TanStack Query reads failures from ApiFailure throws. */
 async function asQuery<T>(read: () => Promise<Read<T>>): Promise<Read<T>> {

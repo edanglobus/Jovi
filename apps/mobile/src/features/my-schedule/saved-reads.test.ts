@@ -1,14 +1,18 @@
 // Spec: agent-os/specs/2026-12-15-0715-offline-moves (F15: today's schedule and its jobs are
 // cached per person; a read with no network shows the saved copy under the offline card)
 // The app has no component test runner, so these test the feature logic the screens call.
-import type { ApiResult, Job, JobWork, MySchedule, ScheduleJob } from "@jovi/shared";
+import type { ApiResult, Job, JobWork, MySchedule, ScheduleJob, SessionState } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import {
+  clearSavedReadsExcept,
   createSavedReads,
   readJobWork,
   readSchedule,
+  SAVED_READS_INDEX_KEY,
   SAVED_READS_KEY_PREFIX,
+  SAVED_READS_MAX_AGE_MS,
   type SavedReadsStorage,
+  watchSavedReads,
 } from "./saved-reads";
 import { scheduleState, scheduleView } from "./schedule";
 
@@ -194,5 +198,141 @@ describe("permissions", () => {
     const read = readJobWork(async () => offline, olive, KEY_PRO, JOB);
 
     await expect(read).rejects.toMatchObject({ code: "service_unavailable" });
+  });
+});
+
+const HOUR = 60 * 60 * 1000;
+const savedKeys = (storage: { values: Map<string, string> }) =>
+  [...storage.values.keys()].filter((k) => k.startsWith(SAVED_READS_KEY_PREFIX));
+
+describe("age limit", () => {
+  // product-spec.md 8.6: a tech sees customer address and phone from accept until 24 h after
+  // close. A copy is saved only while the job is active, so it closes after the copy was saved:
+  // 24 h from saving is never later than 24 h from close.
+  it("Given the limit, when it is read, then it is 24 hours", () => {
+    expect(SAVED_READS_MAX_AGE_MS).toBe(24 * HOUR);
+  });
+
+  it("Given a schedule and job saved 23 hours ago, when read with no network, then they show", async () => {
+    const storage = memoryStorage();
+    let now = 1_000 * HOUR;
+    const reads = createSavedReads(storage, ANN, () => now);
+    await readSchedule(async () => ok(schedule), reads);
+    await readJobWork(async () => ok(work()), reads, KEY_PRO, JOB);
+    now += 23 * HOUR;
+
+    expect((await readSchedule(async () => offline, reads)).value).toEqual(schedule);
+    expect((await readJobWork(async () => offline, reads, KEY_PRO, JOB)).value).toEqual(work());
+  });
+
+  it("Given a schedule saved more than 24 hours ago, when read with no network, then nothing shows and the saved copy is removed", async () => {
+    const storage = memoryStorage();
+    let now = 1_000 * HOUR;
+    const reads = createSavedReads(storage, ANN, () => now);
+    await readSchedule(async () => ok(schedule), reads);
+    await readJobWork(async () => ok(work()), reads, KEY_PRO, JOB);
+    now += 24 * HOUR + 1;
+
+    await expect(readSchedule(async () => offline, reads)).rejects.toMatchObject({
+      code: "service_unavailable",
+    });
+    expect(await reads.job(KEY_PRO, JOB)).toBeNull();
+    expect(savedKeys(storage)).toEqual([]);
+  });
+
+  it("Given a fresh schedule and a job saved more than 24 hours ago, when the job is read with no network, then it does not show and leaves the phone", async () => {
+    const storage = memoryStorage();
+    let now = 1_000 * HOUR;
+    const reads = createSavedReads(storage, ANN, () => now);
+    await readSchedule(async () => ok(schedule), reads);
+    await readJobWork(async () => ok(work()), reads, KEY_PRO, JOB);
+    now += 20 * HOUR;
+    await readSchedule(async () => ok(schedule), reads);
+    now += 5 * HOUR;
+
+    await expect(readJobWork(async () => offline, reads, KEY_PRO, JOB)).rejects.toMatchObject({
+      code: "service_unavailable",
+    });
+    expect(await reads.schedule()).toEqual(schedule);
+    expect([...storage.values.values()].join()).not.toContain("+15555550100");
+  });
+});
+
+/** A session like the auth feature's: loading until started. */
+function fakeSession(first: SessionState = { status: "loading" }) {
+  let state = first;
+  const listeners = new Set<() => void>();
+  return {
+    state: () => state,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    set(next: SessionState) {
+      state = next;
+      for (const listener of listeners) listener();
+    },
+  };
+}
+const signedIn = (userId: string): SessionState => ({
+  status: "signed_in",
+  session: { userId, accessToken: `token-${userId}` },
+});
+
+describe("cleared on the phone", () => {
+  it("Given Ann's saved reads and the app was killed before they were cleared, when it starts signed out, then they are removed once the session loads", async () => {
+    const storage = memoryStorage();
+    await readSchedule(async () => ok(schedule), createSavedReads(storage, ANN));
+    const session = fakeSession();
+
+    const watch = watchSavedReads(storage, session);
+    expect(savedKeys(storage)).not.toEqual([]);
+    session.set({ status: "signed_out" });
+    await watch.settled();
+
+    expect(savedKeys(storage)).toEqual([]);
+  });
+
+  it("Given Ann's and Olive's saved reads, when the code loads while Olive is signed in, then Ann's are removed and Olive's stay", async () => {
+    const storage = memoryStorage();
+    await readSchedule(async () => ok(schedule), createSavedReads(storage, ANN));
+    await readSchedule(async () => ok(schedule), createSavedReads(storage, OLIVE));
+
+    const watch = watchSavedReads(storage, fakeSession(signedIn(OLIVE)));
+    await watch.settled();
+
+    expect(await createSavedReads(storage, ANN).schedule()).toBeNull();
+    expect(await createSavedReads(storage, OLIVE).schedule()).toEqual(schedule);
+    expect(JSON.parse(storage.values.get(SAVED_READS_INDEX_KEY) ?? "[]")).toEqual([OLIVE]);
+  });
+
+  it("Given Ann signed in with saved reads, when she signs out, then they are removed", async () => {
+    const storage = memoryStorage();
+    const session = fakeSession(signedIn(ANN));
+    const watch = watchSavedReads(storage, session);
+    await readSchedule(async () => ok(schedule), createSavedReads(storage, ANN));
+
+    session.set({ status: "signed_out" });
+    await watch.settled();
+
+    expect(savedKeys(storage)).toEqual([]);
+  });
+
+  it("Given removing Ann's saved reads fails once, when the next clear runs, then they are removed then", async () => {
+    const storage = memoryStorage();
+    await readSchedule(async () => ok(schedule), createSavedReads(storage, ANN));
+    const remove = storage.removeItem;
+    storage.removeItem = async () => {
+      throw new Error("keychain locked");
+    };
+
+    await clearSavedReadsExcept(storage, null);
+    storage.removeItem = remove;
+    expect(savedKeys(storage).length).toBeGreaterThan(0);
+
+    await clearSavedReadsExcept(storage, null);
+    expect(savedKeys(storage)).toEqual([]);
   });
 });
