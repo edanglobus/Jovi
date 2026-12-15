@@ -371,7 +371,7 @@ select is(
         'dispatch.decline_offer(uuid,uuid)', 'dispatch.offer_view(uuid,uuid)',
         'dispatch.send_offers(uuid,uuid,uuid[])', 'dispatch.set_availability(uuid,boolean)',
         'identity.business_details(uuid)', 'identity.create_business(uuid,text,text,smallint)',
-        'identity.create_invite(uuid,text,text,smallint,bytea)', 'identity.disable_member(uuid,uuid)',
+        'identity.create_invite(uuid,text,text,smallint,bytea)', 'identity.disable_member(uuid,uuid)', 'identity.enable_member(uuid,uuid)',
         'identity.join_invite(bytea)', 'identity.login_email_of(uuid)',
         'identity.phone_is_removed(text)',
         'identity.remember_web_session(uuid,uuid)', 'identity.save_login_email(uuid,text)',

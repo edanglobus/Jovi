@@ -1,4 +1,5 @@
-// B29 API acceptance. Spec: agent-os/specs/2026-12-13-2205-disable-tech
+// B29 and B111 API acceptance. Specs: agent-os/specs/2026-12-13-2205-disable-tech,
+// agent-os/specs/2026-12-15-0600-re-enable-tech
 import type { ApiError } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
@@ -9,16 +10,18 @@ import { createFakeErrorReporter } from "../../../../platform/monitoring";
 
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
 const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
+const CAL = "0193b6a0-7c00-7000-8000-0000000000c0";
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
 
 const callers: Record<string, Caller> = {
   olive: { userId: OLIVE, businesses: { [BUSINESS]: ["team.manage", "job.create"] } },
   ann: { userId: ANN, businesses: { [BUSINESS]: ["job.accept"] } },
+  cal: { userId: CAL, businesses: {} },
 };
 
 /** A database that answers like identity.disable_member. */
-function setup(outcome: "disabled" | "not_technician" | "not_found" = "disabled") {
+function setup(outcome: "disabled" | "protected_member" | "not_found" = "disabled") {
   const db = createFakeDb((_text, params) => {
     const [business_id, user_id] = params;
     if (outcome !== "disabled") return [{ answer: { outcome } }];
@@ -44,6 +47,35 @@ function setup(outcome: "disabled" | "not_technician" | "not_found" = "disabled"
   return { disable, db };
 }
 
+type EnableOutcome = "enabled" | "protected_member" | "not_found";
+
+/** A database that answers like identity.enable_member. */
+function setupEnable(outcome: EnableOutcome = "enabled") {
+  const db = createFakeDb((_text, params) => {
+    const [business_id, user_id] = params;
+    if (outcome !== "enabled") return [{ answer: { outcome } }];
+    return [{ answer: { outcome, member: { business_id, user_id, active: true } } }];
+  });
+  const verifyToken = async (token: string): Promise<Caller> => {
+    const caller = callers[token];
+    if (!caller) throw new Error("unknown test token");
+    return caller;
+  };
+  const app = createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken,
+    db,
+  });
+  const enable = (payload: unknown, token: string) =>
+    app.request("/v1/members/enable", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload),
+    });
+  return { enable, db };
+}
+
 const errorOf = async (response: Response) => ((await response.json()) as ApiError).error;
 
 describe("POST /v1/members/disable", () => {
@@ -57,11 +89,11 @@ describe("POST /v1/members/disable", () => {
     expect(db.calls.map((c) => c.params)).toEqual([[BUSINESS, ANN]]);
   });
 
-  it("given an owner, when they disable an owner, then they get 409 not_a_technician", async () => {
-    const { disable } = setup("not_technician");
+  it("given an owner, when they re-enable or disable a member who holds `business.manage`, then they get 409 protected_member", async () => {
+    const { disable } = setup("protected_member");
     const response = await disable({ businessId: BUSINESS, userId: OLIVE }, "olive");
     expect(response.status).toBe(409);
-    expect((await errorOf(response)).code).toBe("not_a_technician");
+    expect((await errorOf(response)).code).toBe("protected_member");
   });
 
   it("given an owner, when they disable someone not in the business, then they get 404 not_found", async () => {
@@ -92,6 +124,73 @@ describe("POST /v1/members/disable", () => {
     const response = await disable({ businessId: BUSINESS }, "olive");
     expect(response.status).toBe(400);
     expect((await errorOf(response)).code).toBe("validation_failed");
+    expect(db.calls).toEqual([]);
+  });
+});
+
+describe("POST /v1/members/enable", () => {
+  it("given an owner, when they re-enable a disabled tech, then they get 200 with the member active", async () => {
+    const { enable, db } = setupEnable();
+    const response = await enable({ businessId: BUSINESS, userId: ANN }, "olive");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      member: { businessId: BUSINESS, userId: ANN, active: true },
+    });
+    expect(db.calls.map((c) => c.params)).toEqual([[BUSINESS, ANN]]);
+  });
+
+  it("given an owner, when they re-enable an active tech, then they get 200 with the member active", async () => {
+    const { enable } = setupEnable("enabled");
+    const response = await enable({ businessId: BUSINESS, userId: ANN }, "olive");
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { member: { active: boolean } }).member.active).toBe(true);
+  });
+
+  it("given an owner, when they re-enable a member who holds `business.manage`, then they get 409 protected_member", async () => {
+    const { enable } = setupEnable("protected_member");
+    const response = await enable({ businessId: BUSINESS, userId: OLIVE }, "olive");
+    expect(response.status).toBe(409);
+    expect((await errorOf(response)).code).toBe("protected_member");
+  });
+
+  it("given an owner, when they re-enable someone not in the business, then they get 404 not_found", async () => {
+    const { enable } = setupEnable("not_found");
+    const response = await enable({ businessId: BUSINESS, userId: CAL }, "olive");
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+  });
+
+  it("given a tech, when they re-enable someone, then they get 403 permission_denied and the database is not called", async () => {
+    const { enable, db } = setupEnable();
+    const response = await enable({ businessId: BUSINESS, userId: OLIVE }, "ann");
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("permission_denied");
+    expect(db.calls).toEqual([]);
+  });
+
+  it("given a business the caller is not in, when they re-enable someone in it, then they get 404 and the database is not called", async () => {
+    const { enable, db } = setupEnable();
+    const response = await enable({ businessId: OTHER_BUSINESS, userId: ANN }, "olive");
+    expect(response.status).toBe(404);
+    expect(db.calls).toEqual([]);
+  });
+
+  it("given a signed-in person with no business, when they re-enable someone, then they get 403 no_business", async () => {
+    const { enable, db } = setupEnable();
+    const response = await enable({ businessId: BUSINESS, userId: ANN }, "cal");
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("no_business");
+    expect(db.calls).toEqual([]);
+  });
+
+  it("given a body without a user id or with a user id that is not a UUID, when it is posted, then the answer is 400 validation_failed", async () => {
+    const { enable, db } = setupEnable();
+    const missing = await enable({ businessId: BUSINESS }, "olive");
+    const bad = await enable({ businessId: BUSINESS, userId: "not-a-uuid" }, "olive");
+    expect(missing.status).toBe(400);
+    expect((await errorOf(missing)).code).toBe("validation_failed");
+    expect(bad.status).toBe(400);
+    expect((await errorOf(bad)).code).toBe("validation_failed");
     expect(db.calls).toEqual([]);
   });
 });
