@@ -3,6 +3,7 @@ import { createFakeDb } from "../../platform/db";
 import type { LogFields, Logger } from "../../platform/logger";
 import { createFakeErrorReporter } from "../../platform/monitoring";
 import { createFakeSessionMinter, createSessionMinter, createSupabaseSessionMinter } from "./index";
+import { sessionMayExist } from "./unavailable";
 
 const URL = "https://abc.supabase.co";
 const SECRET_KEY = "sb_secret_fake_test_key";
@@ -594,5 +595,108 @@ describe("Fake session port: refresh and logOut (B118)", () => {
     await fake.logOut(session.accessToken);
 
     await expect(fake.logOut(session.accessToken)).resolves.toBeUndefined();
+  });
+});
+
+// B150 (SMS login hardening): mint says on its error whether the session may already exist.
+// Spec: agent-os/specs/2026-12-15-1626-sms-login-hardening
+const mayExistOf = (error: unknown) => (error as { sessionMayExist?: unknown }).sessionMayExist;
+
+describe("Session minter marks the issue point (B150)", () => {
+  it("given Supabase fails at get_user, the placeholder check or generate_link, when mint runs, then it throws auth_unavailable without sessionMayExist", async () => {
+    const getUserFails = build({
+      [`GET /auth/v1/admin/users/${USER}`]: { status: 503, body: { msg: "down" } },
+      "POST /auth/v1/admin/generate_link": linkAnswer,
+      "POST /auth/v1/verify": verifyAnswer,
+    });
+    const placeholderFails = build({
+      [`GET /auth/v1/admin/users/${USER}`]: userAnswer("ann@example.com"),
+      "POST /auth/v1/admin/generate_link": linkAnswer,
+      "POST /auth/v1/verify": verifyAnswer,
+    });
+    const linkFails = build({
+      [`GET /auth/v1/admin/users/${USER}`]: userAnswer(PLACEHOLDER),
+      "POST /auth/v1/admin/generate_link": { status: 500, body: { msg: "down" } },
+      "POST /auth/v1/verify": verifyAnswer,
+    });
+
+    const errors = await Promise.all(
+      [getUserFails, placeholderFails, linkFails].map((side) =>
+        failure(() => side.minter.mint(USER)),
+      ),
+    );
+
+    for (const error of errors) {
+      expect(error).toMatchObject({ code: "auth_unavailable", status: 503 });
+      expect(mayExistOf(error)).toBeUndefined();
+    }
+  });
+
+  it("given the verify request throws, answers non-2xx or answers a bad body, when mint runs, then it throws auth_unavailable with sessionMayExist: true, and no token value is in the error", async () => {
+    const before = {
+      [`GET /auth/v1/admin/users/${USER}`]: userAnswer(PLACEHOLDER),
+      "POST /auth/v1/admin/generate_link": linkAnswer,
+    };
+    const verifyThrows = build({
+      ...before,
+      "POST /auth/v1/verify": () => {
+        throw new TypeError(`fetch failed ${HASHED_TOKEN}`);
+      },
+    });
+    const verifyNon2xx = build({
+      ...before,
+      "POST /auth/v1/verify": {
+        status: 502,
+        body: { msg: "bad gateway", access_token: "access-1", refresh_token: "refresh-1" },
+      },
+    });
+    const verifyBadBody = build({
+      ...before,
+      "POST /auth/v1/verify": {
+        status: 200,
+        body: { access_token: "access-1", refresh_token: "refresh-1", expires_at: "soon" },
+      },
+    });
+
+    const errors = await Promise.all(
+      [verifyThrows, verifyNon2xx, verifyBadBody].map((side) =>
+        failure(() => side.minter.mint(USER)),
+      ),
+    );
+
+    const leaks = [HASHED_TOKEN, EMAIL_OTP, ACTION_LINK, "access-1", "refresh-1", SECRET_KEY];
+    for (const error of errors) {
+      expect(error).toMatchObject({ code: "auth_unavailable", status: 503 });
+      expect(mayExistOf(error)).toBe(true);
+      for (const leak of leaks) expect(errorText(error)).not.toContain(leak);
+    }
+  });
+
+  it("given the unavailable minter, when mint runs, then it throws without sessionMayExist", async () => {
+    const unavailable = createSessionMinter(
+      { SUPABASE_URL: undefined, SUPABASE_SECRET_KEY: undefined },
+      {
+        db: fakeDb({ email: PLACEHOLDER }),
+        logger: captureLogger().logger,
+        errorReporter: createFakeErrorReporter(),
+      },
+    );
+
+    const error = await failure(() => unavailable.mint(USER));
+
+    expect(error).toMatchObject({ code: "auth_unavailable", status: 503 });
+    expect(mayExistOf(error)).toBeUndefined();
+  });
+});
+
+describe("sessionMayExist fails closed (B150)", () => {
+  it("given a plain Error after the issue request, when it is marked, then it becomes auth_unavailable with sessionMayExist: true and keeps the cause", () => {
+    const cause = new TypeError("boom");
+
+    const marked = sessionMayExist(cause);
+
+    expect(marked).toMatchObject({ code: "auth_unavailable", status: 503 });
+    expect(mayExistOf(marked)).toBe(true);
+    expect((marked as Error).cause).toBe(cause);
   });
 });

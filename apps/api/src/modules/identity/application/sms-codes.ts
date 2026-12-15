@@ -6,6 +6,7 @@ import type { ErrorReporter } from "../../../platform/monitoring";
 import type {
   LimitsHmac,
   LoginSessions,
+  MintFailure,
   SendCounts,
   SmsCodeRow,
   SmsCodeStore,
@@ -33,9 +34,19 @@ export type SendSmsCodeError = SmsLimit | "sms_unavailable";
 export type VerifySmsCodeError = "code_invalid" | "rate_limited";
 export type LoginSession = Awaited<ReturnType<LoginSessions["mint"]>>;
 
-/** Supabase Auth failed while the code was checked: nothing was spent, the person may retry. */
+/**
+ * Supabase Auth failed while the code was checked. The code is released (the person may retry)
+ * unless the session may already exist, then it stays spent (B150).
+ */
 export class LoginUnavailable extends Error {
   override readonly name = "LoginUnavailable";
+  constructor(
+    message: string,
+    readonly sessionMayExist: boolean,
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
+  }
 }
 
 export interface SmsCodeDeps {
@@ -141,6 +152,8 @@ export const sendSmsCode =
 
 /** Compared on the "no live code" path, so it takes as long as a wrong code. */
 const NO_CODE_HMAC = "0".repeat(64);
+/** Given to addWrongTry on the "no live code" path: same database work, no row has it (B150). */
+const NO_CODE_ID = "00000000-0000-0000-0000-000000000000";
 
 const isLive = (row: SmsCodeRow, now: Date) =>
   !row.usedAt &&
@@ -150,8 +163,8 @@ const isLive = (row: SmsCodeRow, now: Date) =>
 
 /**
  * Checks the phone's newest code. A right code is claimed (marked used) in a short transaction,
- * then the session is minted with no row lock or connection held. If minting fails the claim is
- * released, so the code is unspent again (503, the person retries).
+ * then the session is minted with no row lock or connection held. If minting fails before the
+ * session could exist the claim is released (503, the person retries); after, it stays spent.
  */
 export const verifySmsCode =
   (deps: SmsCodeDeps) =>
@@ -172,6 +185,7 @@ export const verifySmsCode =
       const row = await tx.newest();
       if (!row || !isLive(row, now)) {
         deps.hmac.same(NO_CODE_HMAC, codeHmac);
+        await tx.addWrongTry(NO_CODE_ID);
         return null;
       }
       if (!deps.hmac.same(row.codeHmac, codeHmac)) {
@@ -188,7 +202,12 @@ export const verifySmsCode =
     try {
       session = await mintFor(deps.sessions, phone);
     } catch (error) {
-      await deps.store.release(claimed, now);
+      // Releasing after Supabase may have issued a session would let the code mint a second one.
+      if (error instanceof LoginUnavailable && error.sessionMayExist) {
+        deps.logger.warn("sms_code_kept_spent", { code: "auth_unavailable" });
+      } else {
+        await deps.store.release(claimed, now);
+      }
       throw error;
     }
     // A removed person (issue #130): no session, and the code stays spent.
@@ -199,11 +218,20 @@ async function mintFor(
   sessions: SmsCodeDeps["sessions"],
   phone: string,
 ): Promise<LoginSession | null> {
+  const unavailable = (error: unknown, mayExist: boolean) =>
+    new LoginUnavailable("Supabase Auth could not make the session", mayExist, { cause: error });
+  let userId: string | null;
   try {
     // The user is looked up only after a right code, so a wrong one says nothing about them.
-    const userId = await sessions.ensurePhoneUser(phone);
-    return userId ? await sessions.mint(userId) : null;
+    userId = await sessions.ensurePhoneUser(phone);
   } catch (error) {
-    throw new LoginUnavailable("Supabase Auth could not make the session", { cause: error });
+    // No session is issued before mint, so a mark here is ignored.
+    throw unavailable(error, false);
+  }
+  if (!userId) return null;
+  try {
+    return await sessions.mint(userId);
+  } catch (error) {
+    throw unavailable(error, (error as MintFailure | null)?.sessionMayExist === true);
   }
 }

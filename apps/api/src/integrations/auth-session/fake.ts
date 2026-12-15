@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Logger } from "../../platform/logger";
 import type { MintedSession, RefreshedSession, SessionMinter } from "./port";
-import { logMinted } from "./unavailable";
+import { authUnavailable, logMinted, sessionMayExist } from "./unavailable";
 
 export interface FakeAuthUser {
   id: string;
@@ -26,12 +26,15 @@ export function createFakeSessionMinter(
   minted: string[];
   /** Whose session an access token belongs to; undefined for one the fake never made. */
   sessionOf(accessToken: string): { userId: string; sessionId: string } | undefined;
+  /** Test switch (B150): mint fails before or after the session is issued; null works again. */
+  failMint(when: "before_issue" | "after_issue" | null): void;
 } {
   const users = options.users ?? [];
   const minted: string[] = [];
   const byAccess = new Map<string, FakeSession>();
   const byRefresh = new Map<string, FakeSession>();
   const used = new Map<string, FakeSession>();
+  let failMint: "before_issue" | "after_issue" | null = null;
 
   const issue = (session: FakeSession): MintedSession => {
     const pair = {
@@ -55,6 +58,12 @@ export function createFakeSessionMinter(
       return user.id;
     },
     async mint(userId): Promise<MintedSession> {
+      if (failMint === "before_issue") throw authUnavailable();
+      if (failMint === "after_issue") {
+        // Issued, but the answer was lost: like a verify call that timed out.
+        issue({ userId, sessionId: randomUUID(), ended: false });
+        throw sessionMayExist(authUnavailable());
+      }
       minted.push(userId);
       if (options.logger) logMinted(options.logger, userId);
       return issue({ userId, sessionId: randomUUID(), ended: false });
@@ -73,6 +82,9 @@ export function createFakeSessionMinter(
     async logOut(accessToken) {
       const session = byAccess.get(accessToken);
       if (session) session.ended = true;
+    },
+    failMint(when) {
+      failMint = when;
     },
     sessionOf(accessToken) {
       const session = byAccess.get(accessToken);

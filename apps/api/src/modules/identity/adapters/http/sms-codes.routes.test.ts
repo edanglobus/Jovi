@@ -695,7 +695,7 @@ describe("POST /auth/sms-codes/verify", () => {
     expect(newestRow(store)?.wrongTries).toBe(0);
   });
 
-  it("given the minter fails, when the right code is posted, then 503 auth_unavailable, the code is not spent and its tries are unchanged", async () => {
+  it("given the minter fails before the session was issued, when the right code is posted, then 503 auth_unavailable, the code is not spent and its tries are unchanged", async () => {
     let down = true;
     const working = createFakeSessionMinter({ users: [] });
     const flaky: SessionMinter = {
@@ -819,5 +819,127 @@ describe("POST /auth/sms-codes/verify", () => {
       });
     }
     expect(JSON.stringify(lines)).not.toContain(PHONE);
+  });
+});
+
+// B150 (SMS login hardening): release a claimed code only before the session exists.
+// Spec: agent-os/specs/2026-12-15-1626-sms-login-hardening
+/** The fake minter's test switch: fail mint before or after Supabase issued the session. */
+type FailMint = "before_issue" | "after_issue" | null;
+const failMint = (minter: SessionMinter, when: FailMint) =>
+  (minter as SessionMinter & { failMint(when: FailMint): void }).failMint(when);
+/** The error body without the request id, which differs per request. */
+const bodyOf = async (response: Response) => {
+  const { requestId: _requestId, ...rest } = await errorOf(response);
+  return { status: response.status, ...rest };
+};
+
+describe("POST /auth/sms-codes/verify: release only before the session exists (B150)", () => {
+  it("given ensurePhoneUser fails, when the right code is posted, then 503 auth_unavailable, the code is released and a second try with it logs in", async () => {
+    let down = true;
+    const working = createFakeSessionMinter({ users: [] });
+    const flaky: SessionMinter = {
+      ...working,
+      ensurePhoneUser: async (phone) => {
+        if (down) throw new Error("supabase auth is unreachable");
+        return working.ensurePhoneUser(phone);
+      },
+      mint: (userId) => working.mint(userId),
+    };
+    const { send, verify, lastCode, store } = setup({ minter: flaky });
+    await send();
+
+    const failed = await verify(lastCode());
+    const usedAt = newestRow(store)?.usedAt;
+    down = false;
+    const retry = await verify(lastCode());
+
+    expect(failed.status).toBe(503);
+    expect((await errorOf(failed)).code).toBe("auth_unavailable");
+    expect(usedAt).toBeNull();
+    expect(retry.status).toBe(200);
+  });
+
+  it("given mint fails before the session was issued, when the right code is posted, then 503 auth_unavailable, the code is released and its tries are unchanged", async () => {
+    const { send, verify, lastCode, store, minter } = setup();
+    await send();
+    await verify(wrong(lastCode()));
+    failMint(minter, "before_issue");
+
+    const failed = await verify(lastCode());
+
+    const row = newestRow(store);
+    expect(failed.status).toBe(503);
+    expect((await errorOf(failed)).code).toBe("auth_unavailable");
+    expect(row?.usedAt).toBeNull();
+    expect(row?.wrongTries).toBe(1);
+  });
+
+  it("given mint fails after the session may have been issued, when the right code is posted, then 503 auth_unavailable and the code stays spent: the same code again answers 422 code_invalid", async () => {
+    const { send, verify, lastCode, store, minter } = setup();
+    await send();
+    failMint(minter, "after_issue");
+
+    const failed = await verify(lastCode());
+    const usedAt = newestRow(store)?.usedAt;
+    failMint(minter, null);
+    const again = await verify(lastCode());
+
+    expect(failed.status).toBe(503);
+    expect((await errorOf(failed)).code).toBe("auth_unavailable");
+    expect(usedAt).toBeInstanceOf(Date);
+    expect(again.status).toBe(422);
+    expect((await errorOf(again)).code).toBe("code_invalid");
+  });
+
+  it("given mint fails after the session may have been issued, when the right code is posted, then one warn sms_code_kept_spent is logged with no phone, code or user id", async () => {
+    const { send, verify, lastCode, lines, minter } = setup();
+    await send();
+    const code = lastCode();
+    failMint(minter, "after_issue");
+
+    await verify(code);
+
+    const kept = lines.filter((line) => line.message === "sms_code_kept_spent");
+    const userId = String(minter.users[0]?.id);
+    expect(kept).toHaveLength(1);
+    expect(kept[0]?.level).toBe("warn");
+    const text = JSON.stringify(kept);
+    for (const secret of [PHONE, PHONE.slice(1), code, userId]) {
+      expect(text).not.toContain(secret);
+    }
+  });
+
+  it("given the unavailable minter, when the right code is posted, then 503 auth_unavailable and the code is released", async () => {
+    const { createSessionMinter } = await import("../../../../integrations/auth-session");
+    const unavailable = createSessionMinter(
+      { SUPABASE_URL: undefined, SUPABASE_SECRET_KEY: undefined },
+      {
+        db: createFakeDb(() => []),
+        logger: captureLogger().logger,
+        errorReporter: createFakeErrorReporter(),
+      },
+    );
+    const { send, verify, lastCode, store } = setup({ minter: unavailable });
+    await send();
+
+    const response = await verify(lastCode());
+
+    expect(response.status).toBe(503);
+    expect((await errorOf(response)).code).toBe("auth_unavailable");
+    expect(newestRow(store)?.usedAt).toBeNull();
+  });
+});
+
+describe("POST /auth/sms-codes/verify: permissions (B150)", () => {
+  it("Public pre-login route, no caller: no change. Given no live code and given a wrong code, when the answers are read, then both are the same 422 code_invalid body", async () => {
+    const { send, verify, lastCode } = setup();
+    await send();
+
+    const wrongCode = await bodyOf(await verify(wrong(lastCode())));
+    const noLiveCode = await bodyOf(await verify("123456", OTHER_PHONE));
+
+    expect(wrongCode).toMatchObject({ status: 422, code: "code_invalid" });
+    expect(noLiveCode).toEqual(wrongCode);
   });
 });
