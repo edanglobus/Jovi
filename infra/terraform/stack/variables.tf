@@ -62,6 +62,9 @@ variable "api" {
     # Connections each instance keeps open (DB_MAX_CONNECTIONS). 2 x max_instances x this must
     # fit the pooler client limit of supabase_instance_size (platform/config.test.ts checks).
     db_max_connections = optional(number, 5)
+    # Broad caps per minute (RATE_LIMIT_USER_PER_MINUTE, RATE_LIMIT_IP_PER_MINUTE), 1 to 100000.
+    rate_limit_user_per_minute = optional(number, 300)
+    rate_limit_ip_per_minute   = optional(number, 1200)
     # Secret env vars to mount. Add a name only after its secret has a version.
     secret_env = optional(map(string), {})
   })
@@ -75,6 +78,11 @@ variable "api" {
   validation {
     condition     = var.api.db_max_connections >= 1 && var.api.db_max_connections <= 50 && floor(var.api.db_max_connections) == var.api.db_max_connections
     error_message = "api.db_max_connections must be a whole number from 1 to 50 (DB_MAX_CONNECTIONS in the API config)."
+  }
+
+  validation {
+    condition     = alltrue([for cap in [var.api.rate_limit_user_per_minute, var.api.rate_limit_ip_per_minute] : cap >= 1 && cap <= 100000 && floor(cap) == cap])
+    error_message = "api.rate_limit_user_per_minute and api.rate_limit_ip_per_minute must be whole numbers from 1 to 100000 (RATE_LIMIT_*_PER_MINUTE in the API config)."
   }
 
   validation {

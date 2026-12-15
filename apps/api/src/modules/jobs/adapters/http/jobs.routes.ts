@@ -3,6 +3,7 @@ import { createJob as createJobRoute } from "@jovi/shared";
 import type { Hono } from "hono";
 import { AppError, conflict, validationFailed } from "../../../../platform/errors";
 import { type AppEnv, assertCan, mountRoute } from "../../../../platform/http";
+import type { RateLimits } from "../../../../platform/rate-limit";
 import type { createJob } from "../../application/create-job";
 import {
   type AddressRouteDeps,
@@ -41,11 +42,13 @@ export interface JobRouteDeps
     SavedFiltersRouteDeps,
     AddressRouteDeps {
   createJob: ReturnType<typeof createJob>;
+  /** Shared by every API instance (B178). */
+  rateLimits: RateLimits;
 }
 
 export function mountJobRoutes(app: Hono<AppEnv>, deps: JobRouteDeps) {
   // Shared by every Places call: suggest, resolve and the create and edit lookups (B207).
-  const addressLimit = createAddressLimiter();
+  const addressLimit = createAddressLimiter(deps.rateLimits);
   mountJobTypesRoutes(app, deps);
   mountJobStatusRoutes(app, deps);
   mountJobCloseRoutes(app, deps);
@@ -64,7 +67,8 @@ export function mountJobRoutes(app: Hono<AppEnv>, deps: JobRouteDeps) {
   mountRoute(app, createJobRoute, async ({ caller, body }) => {
     assertCan(caller, body.businessId, "job.create");
     // Over the address limit: no lookup, the job saves with no place.
-    const placeId = body.placeId && addressLimit.hit(caller.userId) ? body.placeId : undefined;
+    const placeId =
+      body.placeId && (await addressLimit.hit(caller.userId)) ? body.placeId : undefined;
     const result = await deps.createJob(caller.userId, { ...body, placeId });
     if (result.ok) return result.value;
     switch (result.error.code) {

@@ -1,12 +1,13 @@
 // Spec: agent-os/specs/2026-12-15-0156-address-autocomplete (Routes, Permissions)
 import type { ApiError } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { createApp } from "../../../../app";
+import { type AppDeps, createApp } from "../../../../app";
 import { createFakeMapsProvider, MapsUnavailable } from "../../../../integrations/maps";
 import { createFakeDb, dbRefused } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
+import { createMemoryRateLimits, type RateLimits } from "../../../../platform/rate-limit";
 
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
 const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
@@ -22,7 +23,7 @@ const callers: Record<string, Caller> = {
 // The live job.create check (jobs.check_job_create) passes unless a test says no.
 const liveAllows = () => createFakeDb(() => [{ check_job_create: null }]);
 
-function setup(maps = createFakeMapsProvider(), db = liveAllows()) {
+function setup(maps = createFakeMapsProvider(), db = liveAllows(), deps: Partial<AppDeps> = {}) {
   const app = createApp({
     logger: createLogger("fatal"),
     errorReporter: createFakeErrorReporter(),
@@ -33,6 +34,7 @@ function setup(maps = createFakeMapsProvider(), db = liveAllows()) {
     },
     maps,
     db,
+    ...deps,
   });
   const call = (path: string, payload: unknown, token: string | null = "olive") =>
     app.request(path, {
@@ -181,6 +183,40 @@ describe("address routes", () => {
     expect(response.status).toBe(429);
     expect((await errorOf(response)).code).toBe("rate_limited");
     expect(maps.calls).toHaveLength(before);
+  });
+});
+
+// B178: spec agent-os/specs/2026-12-15-1948-shared-rate-limits ("Per-route limits move to the shared store").
+describe("address lookup limit on the shared store", () => {
+  it("Given the address lookup limit (60 per user per minute, shared by lookups, job create and job edit), when it runs on the shared store, then its route tests pass unchanged (two API instances share one count)", async () => {
+    const rateLimits = createMemoryRateLimits({ now: () => Date.now() });
+    const first = setup(createFakeMapsProvider(), liveAllows(), { rateLimits });
+    const second = setup(createFakeMapsProvider(), liveAllows(), { rateLimits });
+    for (let i = 0; i < 30; i++) expect((await first.suggest("412 7th")).status).toBe(200);
+    for (let i = 0; i < 30; i++) expect((await second.resolve("place-1")).status).not.toBe(429);
+    const before = first.maps.calls.length;
+
+    const response = await first.suggest("412 7th");
+
+    expect(response.status).toBe(429);
+    expect((await errorOf(response)).code).toBe("rate_limited");
+    expect(first.maps.calls).toHaveLength(before);
+  });
+
+  it("Given a per-route limit whose store throws, when the route is called, then the call fails and the action does not run (fail closed)", async () => {
+    const broken: RateLimits = {
+      take: async () => {
+        throw new Error("connection refused");
+      },
+    };
+    const { suggest, maps } = setup(createFakeMapsProvider(), liveAllows(), {
+      rateLimits: broken,
+    });
+
+    const response = await suggest("412 7th");
+
+    expect(response.status).toBeGreaterThanOrEqual(500);
+    expect(maps.calls).toEqual([]);
   });
 });
 

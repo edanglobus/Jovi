@@ -6,7 +6,7 @@ import {
 import type { Context, Hono } from "hono";
 import { AppError, notFound, rateLimited } from "../../../../platform/errors";
 import { type AppEnv, assertCan, mountRoute } from "../../../../platform/http";
-import { createRateLimiter, type RateLimiter } from "../../../../platform/rate-limit";
+import { type Limiter, limiter, type RateLimits } from "../../../../platform/rate-limit";
 import type { AddressLookupFailure } from "../../application/ports";
 import type { resolveAddress } from "../../application/resolve-address";
 import type { suggestAddresses } from "../../application/suggest-addresses";
@@ -20,8 +20,12 @@ export interface AddressRouteDeps {
 const ADDRESS_CALLS_PER_MINUTE = 60;
 
 /** One per-caller limit for every Places call: suggest, resolve and the job place lookup (B207). */
-export const createAddressLimiter = () =>
-  createRateLimiter({ limit: ADDRESS_CALLS_PER_MINUTE, windowMs: 60_000 });
+export const createAddressLimiter = (rateLimits: RateLimits) =>
+  limiter(rateLimits, {
+    name: "address_per_user",
+    limit: ADDRESS_CALLS_PER_MINUTE,
+    windowMs: 60_000,
+  });
 
 const mapsUnavailable = (c: Context<AppEnv>, reason: AddressLookupFailure) => {
   // not_allowed is our key or its limits: a config problem worth an alert.
@@ -35,18 +39,14 @@ const mapsUnavailable = (c: Context<AppEnv>, reason: AddressLookupFailure) => {
   });
 };
 
-export function mountAddressRoutes(
-  app: Hono<AppEnv>,
-  deps: AddressRouteDeps,
-  perCaller: RateLimiter,
-) {
-  const countHit = (userId: string) => {
-    if (!perCaller.hit(userId)) throw rateLimited("address_per_user");
+export function mountAddressRoutes(app: Hono<AppEnv>, deps: AddressRouteDeps, perCaller: Limiter) {
+  const countHit = async (userId: string) => {
+    if (!(await perCaller.hit(userId))) throw rateLimited("address_per_user");
   };
 
   mountRoute(app, suggestAddressesRoute, async ({ caller, body, c }) => {
     assertCan(caller, body.businessId, "job.create");
-    countHit(caller.userId);
+    await countHit(caller.userId);
     const found = await deps.suggestAddresses(caller.userId, body.businessId, {
       text: body.text,
       sessionToken: body.sessionToken,
@@ -57,7 +57,7 @@ export function mountAddressRoutes(
 
   mountRoute(app, resolveAddressRoute, async ({ caller, body, c }) => {
     assertCan(caller, body.businessId, "job.create");
-    countHit(caller.userId);
+    await countHit(caller.userId);
     const found = await deps.resolveAddress(caller.userId, body.businessId, {
       placeId: body.placeId,
       sessionToken: body.sessionToken,
