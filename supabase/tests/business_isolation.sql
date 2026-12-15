@@ -231,6 +231,10 @@ insert into dispatch.availability (business_id, tech_id, available)
 insert into platform.idempotency_keys (business_id, user_id, key, request_hash, answer) values
   ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a1', gen_random_uuid(), repeat('a', 64), '{}'),
   ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000000b1', gen_random_uuid(), repeat('a', 64), '{}');
+-- platform.outbox (B76): one event per business; no role reads it, the API uses definer functions.
+insert into platform.outbox (business_id, name, payload, occurred_at) values
+  ('00000000-0000-0000-0000-00000000000a', 'OffersSent', '{}', now()),
+  ('00000000-0000-0000-0000-00000000000b', 'OffersSent', '{}', now());
 
 -- Dan owns business A and is a tech in business B (B40). Added last so the fixtures above give
 -- him no jobs, offers or ledger lines of his own.
@@ -394,6 +398,7 @@ select is(
         'jobs.move_status(uuid,uuid,text,double precision,double precision,double precision)',
         'jobs.my_schedule(date,integer)',
         'jobs.search_jobs(uuid,text,text[],uuid[],uuid[],uuid,text[],integer,integer,timestamp with time zone,timestamp with time zone,timestamp with time zone,uuid,integer)',
+        'jobs.set_job_percent(uuid,uuid,smallint)',
         'jobs.work_view(uuid,uuid)',
         'ledger.balances(uuid)', 'ledger.close_preview_view(uuid,uuid)', 'ledger.close_settlement(uuid,uuid)',
         'ledger.entries_page(uuid,uuid,timestamp with time zone,uuid,integer)',
@@ -406,7 +411,10 @@ select is(
         'messaging.set_quiet_hours(uuid,time without time zone,time without time zone)',
         'messaging.set_setting(uuid,text,boolean)',
         'messaging.settings_of(uuid)',
+        'platform.add_event(uuid,text,timestamp with time zone,jsonb)',
+        'platform.claim_events(integer)',
         'platform.claim_idempotency_key(uuid,uuid,text)',
+        'platform.event_delivered(uuid)', 'platform.event_failed(uuid,text)',
         'platform.save_idempotency_answer(uuid,uuid,jsonb)'],
   'Given every security definer function, when its grants are checked, then the API role runs only the listed ones'
 );

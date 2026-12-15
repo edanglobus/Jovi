@@ -1,6 +1,5 @@
 import type { Job } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { createInMemoryEventBus, type DomainEvent } from "../../../platform/events";
 import { acceptOffer, assignJob, declineOffer, getOffer, sendOffers } from "./offers";
 import type { OffersRepo } from "./ports";
 
@@ -19,12 +18,25 @@ const repo = (answer: unknown): OffersRepo => {
   return { send: call, assign: call, view: call, accept: call, decline: call };
 };
 
-const events = createInMemoryEventBus();
+/** An outbox that counts the "deliver now" asks. */
+const outboxCounting = () => {
+  const asked = { count: 0, limits: [] as (number | undefined)[] };
+  return {
+    asked,
+    outbox: {
+      deliverDue: async (limit?: number) => {
+        asked.count++;
+        asked.limits.push(limit);
+      },
+    },
+  };
+};
+const { outbox } = outboxCounting();
 
 describe("dispatch use cases", () => {
   it("given several bad and repeated ids, when offers are sent, then each bad entry is marked at its own index", async () => {
     const send = sendOffers({
-      events,
+      outbox,
       offers: repo({ outcome: "bad_techs", techIds: [EVE, OLIVE] }),
     });
     const result = await send(OLIVE, {
@@ -48,7 +60,7 @@ describe("dispatch use cases", () => {
     const input = { businessId: BUSINESS, jobId: JOB };
     const offers = [{ techId: ANN, sentAt: "2026-12-14T00:00:00.000Z", state: "open" as const }];
     expect(
-      await sendOffers({ events, offers: repo({ outcome: "sent", job, offers }) })(OLIVE, input),
+      await sendOffers({ outbox, offers: repo({ outcome: "sent", job, offers }) })(OLIVE, input),
     ).toEqual({
       ok: true,
       value: { job, offers },
@@ -58,33 +70,35 @@ describe("dispatch use cases", () => {
       ["not_open", "job_not_open"],
       ["no_techs", "no_techs"],
     ]) {
-      expect(await sendOffers({ events, offers: repo({ outcome }) })(OLIVE, input)).toEqual({
+      expect(await sendOffers({ outbox, offers: repo({ outcome }) })(OLIVE, input)).toEqual({
         ok: false,
         error: { code },
       });
     }
   });
 
-  it("given saved offers, when they are sent, then OffersSent is published once with the job and the sender; a refused send publishes nothing", async () => {
-    const bus = createInMemoryEventBus();
-    const seen: DomainEvent[] = [];
-    bus.subscribe("OffersSent", async (event) => {
-      seen.push(event);
-    });
+  it("given saved offers, when they are sent, then sendOffers publishes nothing itself (the event goes to the outbox in the send's transaction, B76) and asks the outbox to deliver now; a refused send asks nothing", async () => {
+    const { asked, outbox: counting } = outboxCounting();
     const input = { businessId: BUSINESS, jobId: JOB };
-    await sendOffers({ events: bus, offers: repo({ outcome: "sent", job, offers: [] }) })(
+
+    await sendOffers({ outbox: counting, offers: repo({ outcome: "sent", job, offers: [] }) })(
       OLIVE,
       input,
     );
-    await sendOffers({ events: bus, offers: repo({ outcome: "not_open" }) })(OLIVE, input);
-    expect(seen).toEqual([
-      {
-        name: "OffersSent",
-        businessId: BUSINESS,
-        occurredAt: expect.any(String),
-        payload: { jobId: JOB, sentBy: OLIVE },
-      },
-    ]);
+    await sendOffers({ outbox: counting, offers: repo({ outcome: "not_open" }) })(OLIVE, input);
+
+    expect(asked.count).toBe(1);
+  });
+
+  it("given saved offers, when they are sent, then the request delivers only a few rows (5); the timer takes the rest", async () => {
+    const { asked, outbox: counting } = outboxCounting();
+
+    await sendOffers({ outbox: counting, offers: repo({ outcome: "sent", job, offers: [] }) })(
+      OLIVE,
+      { businessId: BUSINESS, jobId: JOB },
+    );
+
+    expect(asked.limits).toEqual([5]);
   });
 
   it("given each assign outcome, when a job is assigned, then it maps to a result", async () => {

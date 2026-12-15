@@ -23,6 +23,8 @@ select is(
            or (n.nspname, c.relname) = ('identity', 'businesses'))
       -- B122: a "board changed" signal row per business, bumped by the audited jobs.jobs write.
       and (n.nspname, c.relname) <> ('jobs', 'board_changes')
+      -- B76: the event outbox is a signal-like table (ids only); every claim would write an audit row.
+      and (n.nspname, c.relname) <> ('platform', 'outbox')
       and not exists (select 1 from pg_trigger t
                        where t.tgrelid = c.oid and not t.tgisinternal
                          and t.tgfoid in ('audit.capture_change()'::regprocedure, 'identity.audit_user_change()'::regprocedure))),

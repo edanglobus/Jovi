@@ -12,6 +12,8 @@ const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const ON_THE_WAY_JOB = "0193b6a0-7c00-7000-8000-0000000000c2";
 const DANS_JOB = "0193b6a0-7c00-7000-8000-0000000000c3";
+/** An arrived job of Ann's with a job percent of 50 (her own is 35, the default 40). */
+const JOB_PERCENT_JOB = "0193b6a0-7c00-7000-8000-0000000000c4";
 const KEY = "0193b6a0-7c00-7000-8000-0000000000f9";
 
 const callers: Record<string, Caller> = {
@@ -68,7 +70,14 @@ function viewAnswer(params: readonly unknown[]) {
   const [, job, result] = params;
   if (job === DANS_JOB) return { outcome: "not_found" };
   if (job === ON_THE_WAY_JOB && result === "done") return { outcome: "illegal" };
-  return { outcome: "ready", tech_id: ANN, tech_percent: 35, business_percent: 40 };
+  const jobPercent = job === JOB_PERCENT_JOB ? 50 : null;
+  return {
+    outcome: "ready",
+    tech_id: ANN,
+    tech_percent: 35,
+    business_percent: 40,
+    job_percent: jobPercent,
+  };
 }
 
 /** Keys like platform.idempotency_keys: a claim, then its saved answer. */
@@ -159,6 +168,21 @@ describe("POST /v1/jobs/{jobId}/close", () => {
           balanceChangeCents: -10400,
         },
       },
+    });
+  });
+
+  it("given a job at 50% and a tech at 35%, when the tech closes it for $200 with $40 parts paid by the tech, then the saved split uses the job percent 50 and the tech share is $120", async () => {
+    const { post, db } = setup();
+    const response = await post(JOB_PERCENT_JOB, done({ paymentMethod: "card" }));
+
+    const saved = JSON.parse(
+      String(db.calls.find((call) => call.text.includes("close_job"))?.params[3]),
+    );
+    expect(response.status).toBe(200);
+    expect(saved).toMatchObject({
+      tech_percent: 50,
+      tech_share_cents: 12000,
+      business_share_cents: 8000,
     });
   });
 

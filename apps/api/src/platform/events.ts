@@ -10,13 +10,16 @@ export interface DomainEvent<TName extends string = string, TPayload = unknown> 
 
 export type EventHandler<E extends DomainEvent> = (event: E) => Promise<void>;
 
-/** Port for publishing events. The real one writes to the outbox in the same DB transaction. */
+/**
+ * The listener list. Modules write events with `writeEvent` (outbox.ts) in their own transaction;
+ * the outbox deliverer publishes them here after commit.
+ */
 export interface EventBus {
   publish(event: DomainEvent): Promise<void>;
   subscribe<E extends DomainEvent>(name: E["name"], handler: EventHandler<E>): void;
 }
 
-/** In-memory bus for tests and local dev. Runs handlers right away. */
+/** In-memory bus. Runs handlers right away, in order; the first throw stops the rest. */
 export function createInMemoryEventBus(): EventBus {
   const handlers = new Map<string, EventHandler<DomainEvent>[]>();
   return {

@@ -348,3 +348,113 @@ describe("availability against the real database", () => {
     expect(saved[0]?.n).toBe(0);
   });
 });
+
+// Spec: agent-os/specs/2026-12-15-0450-event-outbox
+describe("offer send writes the event against the real database (B76)", () => {
+  /** A new job, not yet sent to anyone. */
+  async function newJob(s: Shop) {
+    const [type] = await db.admin`
+      select id, fields from jobs.job_types where business_id = ${s.businessId} order by sort limit 1`;
+    const customFields = Object.fromEntries(
+      ((type?.fields ?? []) as { key: string; type: string; required: boolean }[])
+        .filter((field) => field.required)
+        .map((field) => [field.key, field.type === "number" ? 1 : "x"]),
+    );
+    const jobId = randomUUID();
+    const created = await post(s.owner.app, s.owner.bearer, "/v1/jobs", {
+      id: jobId,
+      businessId: s.businessId,
+      phone: nextPhone(),
+      customerName: "Carla",
+      address: "1 Main St, Austin",
+      jobTypeId: type?.id,
+      urgent: true,
+      customFields,
+    });
+    expect(created.status, await created.clone().text()).toBe(201);
+    return jobId;
+  }
+
+  const send = (s: Shop, jobId: string, techIds?: string[]) =>
+    post(s.owner.app, s.owner.bearer, `/v1/jobs/${jobId}/offers`, {
+      businessId: s.businessId,
+      ...(techIds ? { techIds } : {}),
+    });
+
+  const outboxRows = (jobId: string) =>
+    db.admin`select business_id, name, payload from platform.outbox where payload->>'jobId' = ${jobId}`;
+
+  it("given an owner sends offers, when the send commits, then one `OffersSent` row for that job and business is in the outbox", async () => {
+    const s = await shop(1);
+    const jobId = await newJob(s);
+
+    const sent = await send(s, jobId, [(s.techs[0] as Person).userId]);
+
+    expect(sent.status).toBe(201);
+    const rows = await outboxRows(jobId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ business_id: s.businessId, name: "OffersSent" });
+  });
+
+  it("given an owner sends offers and the event write fails, when the send runs, then no offer is saved (one transaction)", async () => {
+    const s = await shop(1);
+    const jobId = await newJob(s);
+    // Makes this business's event write fail, to prove the send and the event commit together.
+    const trigger = `fail_outbox_${s.businessId.replaceAll("-", "")}`;
+    await db.admin.unsafe(`
+      create function platform.${trigger}() returns trigger language plpgsql as $$
+      begin raise exception 'outbox write refused'; end $$;
+      create trigger ${trigger} before insert on platform.outbox for each row
+        when (new.business_id = '${s.businessId}') execute function platform.${trigger}()`);
+
+    try {
+      const sent = await send(s, jobId, [(s.techs[0] as Person).userId]);
+
+      expect(sent.status).toBeGreaterThanOrEqual(500);
+      const offers = await db.admin`select 1 from dispatch.job_offers where job_id = ${jobId}`;
+      const [job] = await db.admin`select status from jobs.jobs where id = ${jobId}`;
+      expect(offers).toHaveLength(0);
+      expect(job?.status).toBe("new");
+    } finally {
+      await db.admin.unsafe(`
+        drop trigger ${trigger} on platform.outbox;
+        drop function platform.${trigger}()`);
+    }
+  });
+
+  it("given a send refused (job not open, bad techs, no techs), when it runs, then no outbox row is written", async () => {
+    const s = await shop(1);
+    const tech = s.techs[0] as Person;
+    const closed = await newJob(s);
+    const assigned = await assign(s, closed, tech.userId);
+    expect(assigned.status).toBe(200);
+    const badTechs = await newJob(s);
+    // Everyone who could take it is out of the business's reach: only the owner is left.
+    const alone = await shop(0);
+    const aloneJob = await newJob(alone);
+
+    const answers = [
+      await send(s, closed),
+      await send(s, badTechs, [randomUUID()]),
+      await send(alone, aloneJob),
+    ];
+
+    expect(answers.map((a) => a.status)).toEqual([409, 400, 409]);
+    for (const jobId of [closed, badTechs, aloneJob]) {
+      expect(await outboxRows(jobId)).toHaveLength(0);
+    }
+  });
+
+  it("given an owner of business A, when they send offers for a job of business B, then they get 404 and no outbox row is written", async () => {
+    const a = await shop(1);
+    const b = await shop(1);
+    const jobOfB = await newJob(b);
+
+    const answer = await post(a.owner.app, a.owner.bearer, `/v1/jobs/${jobOfB}/offers`, {
+      businessId: a.businessId,
+    });
+
+    expect(answer.status).toBe(404);
+    expect(await outboxRows(jobOfB)).toHaveLength(0);
+  });
+});
