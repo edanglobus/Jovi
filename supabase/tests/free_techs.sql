@@ -208,7 +208,7 @@ select is(
      from answers where name = 'friday'),
   '00000000-0000-0000-0000-0000000048c0 America/New_York ' || '2031-01-03 22:00Z'::timestamptz::text
     || ' 60 | Ann:0:[],Ben:0:[],Dani:0:[],Mike:0:[],Sara:0:[]',
-  'Given a job today 17:00 for 60 min and three active techs with no other job, when the owner asks who is free, then each is listed with `overlapMinutes` 0, no clashes, and the job''s `start`, `minutes` and the business `timeZone` are in the answer'
+  'Given a job today 17:00 for 60 min and five active techs with no other job, when the owner asks who is free, then each is listed with `overlapMinutes` 0, no clashes, and the job''s `start`, `minutes` and the business `timeZone` are in the answer'
 );
 select is(
   (select (t->>'overlap_minutes') || ' ' || jsonb_array_length(t->'clashes') || ' '
@@ -222,7 +222,7 @@ select is(
   (select pg_temp.clash_ids(t) || ' ' || (t->>'overlap_minutes')
      from answers, pg_temp.tech(answer, 'Ben') t where name = 'monday'),
   '11,12 60',
-  'Given Mike holds two accepted jobs 17:00 to 17:40 and 17:20 to 18:20, when the owner asks for a job 17:00 for 60 min, then both are clashes and `overlapMinutes` is 60, not 100'
+  'Given Ben holds two accepted jobs 17:00 to 17:40 and 17:20 to 18:20, when the owner asks for a job 17:00 for 60 min, then both are clashes and `overlapMinutes` is 60, not 100'
 );
 select is(
   (select (t->>'overlap_minutes') || ' ' || (t->'clashes')::text || ' ' || (t->>'free_from')::timestamptz::text
@@ -230,12 +230,11 @@ select is(
   '0 [] ' || '2031-01-07 22:00Z'::timestamptz::text,
   'Given Mike''s other job ends 17:00, when the owner asks for a job starting 17:00, then Mike is free (touching is not overlap)'
 );
--- The acceptance line names Mike; Ann plays him here, as Mike's Wednesday is kept clear.
 select is(
   (select (t->>'overlap_minutes') || ' ' || (t->'clashes')::text
      from answers, pg_temp.tech(answer, 'Ann') t where name = 'wednesday'),
   '0 []',
-  'Given Mike''s other job at that time is done, canceled, deleted, new or offered, when the owner asks, then Mike is free'
+  'Given Ann''s other job at that time is done, canceled, deleted, new or offered, when the owner asks, then Ann is free'
 );
 select is(
   (select string_agg(t->>'name' || ':' || pg_temp.clash_ids(t), ',' order by t->>'name')

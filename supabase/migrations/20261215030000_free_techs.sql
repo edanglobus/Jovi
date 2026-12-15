@@ -43,7 +43,8 @@ begin
             union
             select holder where holder is not null) ids(id)
   ),
-  -- The tech's other jobs that count for overlap (the tech_busy_job_ids rule).
+  -- The tech's other jobs that count for overlap (the tech_busy_job_ids rule). No time bound:
+  -- fine at pilot size.
   counted as (
     select o.id, o.tech_id, jobs.job_start(o.scheduled_at, o.created_at) as starts,
            jobs.job_start(o.scheduled_at, o.created_at) + make_interval(mins => ot.duration_minutes) as ends
@@ -53,6 +54,8 @@ begin
        and o.status in ('accepted', 'on_the_way', 'arrived')
        and o.tech_id in (select id from techs)
   ),
+  -- Clash minutes and overlap_minutes both round up to whole minutes. free_from/free_until look
+  -- only at jobs that start this business day, so a job from the day before is missed (known edge).
   answered as (
     select t.id, t.name, t.current, c.clashes,
            (select coalesce(ceil(sum(extract(epoch from upper(r) - lower(r))) / 60), 0)::integer
@@ -68,7 +71,7 @@ begin
       cross join lateral (
         select b.ids,
                coalesce((select jsonb_agg(jsonb_build_object('job_id', k.id, 'start', k.starts,
-                                                             'minutes', extract(epoch from k.ends - k.starts)::integer / 60)
+                                                             'minutes', ceil(extract(epoch from k.ends - k.starts) / 60)::integer)
                                           order by x.o)
                            from unnest(b.ids) with ordinality x(id, o)
                            join counted k on k.id = x.id), '[]') as clashes
