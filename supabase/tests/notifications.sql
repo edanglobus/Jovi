@@ -3,7 +3,7 @@
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(35);
+select plan(36);
 
 -- Fixtures, written as the database owner (same people as settlement.sql). Olive owns Key Pro;
 -- Ann and Dan are its techs. Bob owns Bob Locks; Dan is a tech there too.
@@ -497,6 +497,21 @@ select is(
         (select answer ->> 'outcome' from answers where name = 't_eve_gone_b')],
   array['0', 'not_found'],
   'Given a tech whose membership was removed, when the page is read, then no row of that business comes back (no name, no title)'
+);
+
+-- Bob Locks is deleted (soft): Dan's Bob Locks offer row must go, name and all.
+update identity.businesses set deleted_at = now() where id = pg_temp.bob_locks();
+select pg_temp.as_caller(pg_temp.dan());
+insert into answers values ('t_dan_deleted', messaging.notifications_page(null, null, null, 25));
+insert into answers values ('t_dan_deleted_b', messaging.notifications_page(pg_temp.bob_locks(), null, null, 25));
+select pg_temp.as_owner();
+select is(
+  array[(select count(*) from answers, jsonb_array_elements(answer -> 'notifications') n
+          where name = 't_dan_deleted' and n ->> 'business_id' = pg_temp.bob_locks()::text)::text,
+        (select (answer::text ~ 'Bob Locks')::text from answers where name = 't_dan_deleted'),
+        (select answer ->> 'outcome' from answers where name = 't_dan_deleted_b')],
+  array['0', 'false', 'not_found'],
+  'Given a deleted business, when a member reads the page, then no row of it comes back (no name, no title)'
 );
 
 select is(

@@ -1,10 +1,11 @@
 -- B141: notification rows show the job title (its type name) and the business name.
 -- Spec: agent-os/specs/2026-12-14-2355-notification-titles
 
--- Identity's door for a business name. Never null for a real row (name is not null and every
--- notification's business exists by foreign key), so a deleted business can't break the page;
--- callers keep deleted businesses out themselves (notifications_page does, through
--- platform.my_business_ids). Granted to no one; only definer functions call it.
+-- Identity's door for a business name. It does not check the caller and returns the name of a
+-- deleted business too (never null for a real row, so a deleted business can't break the page).
+-- So every caller must keep only rows whose business is in platform.my_business_ids (live
+-- businesses the caller is an active member of), as notifications_page does. Granted to no one;
+-- only definer functions call it.
 create function identity.business_name(business uuid) returns text
 language sql stable set search_path = '' as $$
   select b.name from identity.businesses b where b.id = business_name.business

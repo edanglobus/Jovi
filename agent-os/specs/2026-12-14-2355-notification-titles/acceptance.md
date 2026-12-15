@@ -36,6 +36,7 @@ vitest in `messaging.routes.test.ts` and `center` tests; app lines vitest in
 - [x] Given a person in business A and B, when the page is read with a filter on A, then no row, business name or job title of B comes back
 - [x] Given a tech removed or disabled in business A, when the page is read, then no row of A comes back (no name, no title)
 - [x] Given a tech whose membership was removed, when the page is read, then no row of that business comes back (no name, no title)
+- [x] Given a deleted business, when a member reads the page, then no row of it comes back (no name, no title)
 - [x] Given a tech in business A, when the page is read, then no job title of a job given to another tech of A comes back
 
 ## Out of scope
