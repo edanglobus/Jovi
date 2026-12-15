@@ -1,6 +1,6 @@
 import { type BusinessActions, businessesFromToken } from "@jovi/shared";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
-import { sessionStore } from "../app-auth";
+import { offlineSignal, sessionStore } from "../app-auth";
 import { screenFor } from "../shell-screen";
 
 let started = false;
@@ -30,3 +30,7 @@ export function useSignedIn(): { userId: string; businesses: BusinessActions } |
     [session],
   );
 }
+
+/** True while the last API call found no network (F15). */
+export const useOffline = (): boolean =>
+  useSyncExternalStore(offlineSignal.subscribe, offlineSignal.offline);

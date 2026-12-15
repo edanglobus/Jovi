@@ -1,18 +1,30 @@
-// Closes kept on the phone while there is no network (F15), sent later with the same body and
-// Idempotency-Key, so the API closes the job once however often they are sent.
-// Spec: agent-os/specs/2026-12-14-2020-tech-offline
-import { type ApiResult, closeJob, type JobClose, type PaymentMethod } from "@jovi/shared";
+// Status moves and closes kept on the phone while there is no network (F15), in one list, sent
+// later in order with the same body and key: a job's moves go before its close.
+// Specs: agent-os/specs/2026-12-14-2020-tech-offline, agent-os/specs/2026-12-15-0715-offline-moves
+import {
+  type ApiResult,
+  closeJob,
+  type Job,
+  type JobClose,
+  type MovableStatus,
+  moveJobStatus,
+  type PaymentMethod,
+} from "@jovi/shared";
 import { z } from "zod";
+import { t } from "../../i18n";
 import type { CloseBody } from "./close-form";
 import { type CloseOutcome, closeOutcome } from "./close-send";
+import { type MoveOutcome, moveOutcome } from "./work";
 
-/** Why the API refused a saved close. */
+/** Why the API refused a saved action. */
 export interface NotSentReason {
   code: string;
   message: string;
 }
 
-/** Storage key start; the person follows. */
+/** Storage key start of the one list; the person follows. */
+export const QUEUE_KEY_PREFIX = "jovi.actionQueue";
+/** B28's close list, read into the one list once. */
 export const OUTBOX_KEY_PREFIX = "jovi.closeOutbox";
 
 /** The storage shape of the auth feature's device storage; tests pass a map. */
@@ -22,87 +34,129 @@ export interface CloseStorage {
   removeItem(key: string): Promise<void>;
 }
 
-export interface SavedClose {
-  /** The Idempotency-Key of the first send. */
+export type MoveBody = z.infer<typeof moveJobStatus.body>;
+
+interface SavedBase {
+  /** Made on the phone at the first send; the Idempotency-Key of every send. */
   key: string;
   businessId: string;
   jobId: string;
-  body: CloseBody;
   savedAt: number;
-  /** The API's reason when it refused the close; null while it waits to be sent. */
+  /** The API's reason when it refused it; null while it waits to be sent. */
   notSent: NotSentReason | null;
 }
+export type SavedMove = SavedBase & { kind: "move"; body: MoveBody };
+export type SavedClose = SavedBase & { kind: "close"; body: CloseBody };
+export type SavedAction = SavedMove | SavedClose;
+
+/** What a screen hands over to save: no time yet, not refused. */
+export type NewAction =
+  | (Omit<SavedMove, "notSent" | "savedAt"> & { savedAt?: number })
+  | (Omit<SavedClose, "notSent" | "savedAt"> & { savedAt?: number });
 
 const errorSchema = z.object({ code: z.string(), message: z.string() });
+const entryShape = {
+  key: z.string().min(1),
+  businessId: z.uuid(),
+  jobId: z.uuid(),
+  savedAt: z.number(),
+  notSent: errorSchema.nullable(),
+};
+const bodyOf = (schema: z.ZodType) => z.unknown().refine((body) => schema.safeParse(body).success);
+// An entry whose body names another business is not sent.
+const sameBusiness = (s: { body: unknown; businessId: string }) =>
+  (s.body as { businessId?: unknown }).businessId === s.businessId;
 const savedSchema = z.array(
   z
-    .object({
-      key: z.string().min(1),
-      businessId: z.uuid(),
-      jobId: z.uuid(),
-      body: z.unknown().refine((body) => closeJob.body.safeParse(body).success),
-      savedAt: z.number(),
-      notSent: errorSchema.nullable(),
-    })
-    // An entry whose body names another business is not sent.
-    .refine((s) => (s.body as { businessId?: unknown }).businessId === s.businessId),
+    .discriminatedUnion("kind", [
+      z.object({ ...entryShape, kind: z.literal("move"), body: bodyOf(moveJobStatus.body) }),
+      z.object({ ...entryShape, kind: z.literal("close"), body: bodyOf(closeJob.body) }),
+    ])
+    .refine(sameBusiness),
+);
+// B28 saved closes with no kind.
+const oldSchema = z.array(
+  z.object({ ...entryShape, body: bodyOf(closeJob.body) }).refine(sameBusiness),
 );
 
 // secure-store keys allow only letters, digits, ".", "-" and "_".
 const keyPart = (id: string) => id.replace(/[^A-Za-z0-9-]/g, "");
 
+/** Parsed saved text, or an empty list when it is missing or broken (a write cut short). */
+function parseList<T>(saved: string | null, schema: z.ZodType<T[]>): T[] {
+  if (saved === null) return [];
+  try {
+    const parsed = schema.safeParse(JSON.parse(saved));
+    return parsed.success ? parsed.data : [];
+  } catch {
+    return [];
+  }
+}
+
+const byAge = (a: SavedAction, b: SavedAction) => a.savedAt - b.savedAt;
+
 /**
  * One list per person: someone else on the same phone never sees or sends it. Writes run one at
  * a time (the chunked secure-store writes many keys per save). No age limit: it is money.
  */
-export function createCloseOutbox(
+export function createActionQueue(
   storage: CloseStorage,
   userId: string,
   now: () => number = Date.now,
 ) {
-  const storageKey = `${OUTBOX_KEY_PREFIX}.${keyPart(userId)}`;
-  let items: SavedClose[] = [];
+  const storageKey = `${QUEUE_KEY_PREFIX}.${keyPart(userId)}`;
+  const oldKey = `${OUTBOX_KEY_PREFIX}.${keyPart(userId)}`;
+  let items: SavedAction[] = [];
   let loaded: Promise<void> | null = null;
   let ready = false;
   let chain: Promise<unknown> = Promise.resolve();
-  const listeners = new Set<(items: SavedClose[]) => void>();
+  const listeners = new Set<(items: SavedAction[]) => void>();
 
   const tell = () => {
     for (const listener of listeners) listener(items);
   };
 
+  const write = async (list: SavedAction[]) => {
+    if (list.length === 0) await storage.removeItem(storageKey);
+    else await storage.setItem(storageKey, JSON.stringify(list));
+  };
+
+  // B28 closes move into the one list once: written there first, then the old list goes.
+  const readOld = async (current: SavedAction[]): Promise<SavedAction[]> => {
+    const old = await storage.getItem(oldKey);
+    if (old === null) return current;
+    const known = new Set(current.map((s) => s.key));
+    const closes = parseList(old, oldSchema)
+      .filter((s) => !known.has(s.key))
+      .map((s) => ({ ...s, kind: "close" as const, body: s.body as CloseBody }));
+    const merged = [...current, ...closes].sort(byAge);
+    if (closes.length > 0) await write(merged);
+    await storage.removeItem(oldKey);
+    return merged;
+  };
+
   // A read that fails (locked keychain) throws and is tried again next time: writing over a list
   // that could not be read would lose closes. A read that works but holds no list is empty.
   const load = () => {
-    loaded ??= storage.getItem(storageKey).then(
-      (saved) => {
-        let raw: unknown = null;
-        try {
-          raw = saved === null ? [] : JSON.parse(saved);
-        } catch {
-          // Not JSON: a write cut short. An empty list is the handling; nothing to show.
-        }
-        const parsed = savedSchema.safeParse(raw);
-        items = parsed.success ? (parsed.data as SavedClose[]) : [];
-        ready = true;
-        tell();
-      },
-      (error: unknown) => {
-        loaded = null;
-        throw error;
-      },
-    );
+    loaded ??= (async () => {
+      const current = parseList(await storage.getItem(storageKey), savedSchema) as SavedAction[];
+      items = await readOld(current);
+      ready = true;
+      tell();
+    })().catch((error: unknown) => {
+      loaded = null;
+      throw error;
+    });
     return loaded;
   };
 
   /** Changes the list and writes it. When the write fails it throws and the list stays as it was. */
-  const change = (next: (items: SavedClose[]) => SavedClose[]): Promise<void> => {
+  const change = (next: (items: SavedAction[]) => SavedAction[]): Promise<void> => {
     const run = chain.then(async () => {
       await load();
-      const after = next(items).sort((a, b) => a.savedAt - b.savedAt);
+      const after = next(items).sort(byAge);
       // A failed write throws here, before `items` changes: the list stays as it was.
-      if (after.length === 0) await storage.removeItem(storageKey);
-      else await storage.setItem(storageKey, JSON.stringify(after));
+      await write(after);
       items = after;
       tell();
     });
@@ -111,20 +165,20 @@ export function createCloseOutbox(
   };
 
   return {
-    async list(): Promise<SavedClose[]> {
+    async list(): Promise<SavedAction[]> {
       await chain;
       await load();
       return items;
     },
     /** The list as last loaded or changed, for screens. */
-    snapshot: (): SavedClose[] => items,
+    snapshot: (): SavedAction[] => items,
     /** False until the saved list was read once: screens wait before offering a close. */
     isReady: (): boolean => ready,
-    /** Saves a close to send later; the same key again replaces it. */
-    save: (entry: Omit<SavedClose, "notSent" | "savedAt"> & { savedAt?: number }) =>
+    /** Saves an action to send later; the same key again replaces it. */
+    save: (entry: NewAction) =>
       change((list) => [
         ...list.filter((s) => s.key !== entry.key),
-        { ...entry, savedAt: entry.savedAt ?? now(), notSent: null },
+        { ...entry, savedAt: entry.savedAt ?? now(), notSent: null } as SavedAction,
       ]),
     remove: (key: string) => change((list) => list.filter((s) => s.key !== key)),
     markNotSent: (key: string, error: NotSentReason) =>
@@ -133,88 +187,126 @@ export function createCloseOutbox(
           s.key === key ? { ...s, notSent: { code: error.code, message: error.message } } : s,
         ),
       ),
-    subscribe(listener: (items: SavedClose[]) => void): () => void {
+    subscribe(listener: (items: SavedAction[]) => void): () => void {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
   };
 }
 
-export type CloseOutbox = ReturnType<typeof createCloseOutbox>;
+export type ActionQueue = ReturnType<typeof createActionQueue>;
 
 export type SendOutcome = CloseOutcome | { kind: "saved" };
+
+/** Saves an action, answering false when the phone could not (locked keychain). */
+async function trySave(queue: Pick<ActionQueue, "save">, entry: NewAction): Promise<boolean> {
+  try {
+    await queue.save(entry);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** The close screen's answer: a close with no network is saved, if the phone can save it. */
 export async function closeOrSave(
   result: ApiResult<{ close: JobClose }>,
-  sent: Omit<SavedClose, "notSent" | "savedAt">,
-  outbox: Pick<CloseOutbox, "save">,
+  sent: Omit<SavedClose, "notSent" | "savedAt" | "kind">,
+  queue: Pick<ActionQueue, "save">,
 ): Promise<SendOutcome> {
   const outcome = closeOutcome(result);
   if (outcome.kind !== "offline") return outcome;
-  try {
-    await outbox.save(sent);
-    return { kind: "saved" };
-  } catch {
-    // Not saved (locked keychain): the screen says offline, and what was typed stays.
-    return outcome;
-  }
+  // Not saved: the screen says offline, and what was typed stays.
+  return (await trySave(queue, { ...sent, kind: "close" })) ? { kind: "saved" } : outcome;
+}
+
+export type MoveOrSave = MoveOutcome | { kind: "saved" };
+
+/** The job screen's answer: a status move with no network is saved, if the phone can save it. */
+export async function moveOrSave(
+  result: ApiResult<{ job: Job }>,
+  sent: Omit<SavedMove, "notSent" | "savedAt" | "kind">,
+  queue: Pick<ActionQueue, "save">,
+): Promise<MoveOrSave> {
+  const outcome = moveOutcome(result);
+  if (outcome.kind !== "offline") return outcome;
+  return (await trySave(queue, { ...sent, kind: "move" })) ? { kind: "saved" } : outcome;
 }
 
 /** No network or no session: nothing else can be sent now, so the round stops. */
 const stopRound = new Set(["service_unavailable", "unauthorized"]);
-/** The server failed on this close: it waits for the next round, and the next close is sent. */
+/** The server failed on this one: it waits for the next round, and the next one is sent. */
 const tryLater = new Set(["rate_limited", "internal_error"]);
 
 export interface Round {
-  /** The closes the API accepted in this round: their jobs and balances read again. */
+  /** The moves the API took in this round: their jobs read again. */
+  moved: SavedMove[];
+  /** The closes the API took in this round: their jobs and balances read again. */
   closed: SavedClose[];
 }
 
+export interface Senders {
+  move: (saved: SavedMove) => Promise<ApiResult<{ job: Job }>>;
+  close: (saved: SavedClose) => Promise<ApiResult<{ close: JobClose }>>;
+}
+
 /**
- * Sends the waiting closes, oldest first, one round at a time: a round asked for while one runs
+ * Sends the waiting actions, oldest first, one round at a time: a round asked for while one runs
  * gets that round's answer. A round stops with no network or session, and before any send once
- * `isOwner` is false (someone else signed in: the API would take their token).
+ * `isOwner` is false (someone else signed in: the API would take their token). Behind a move
+ * that still waits or was not sent, nothing more of that job is sent: the order is kept.
  */
-export function createSendRounds(
-  outbox: Pick<CloseOutbox, "list" | "remove" | "markNotSent">,
-  send: (saved: SavedClose) => Promise<ApiResult<{ close: JobClose }>>,
+export function createActionRounds(
+  queue: Pick<ActionQueue, "list" | "remove" | "markNotSent">,
+  senders: Senders,
   isOwner: () => boolean = () => true,
 ) {
   let running: Promise<Round> | null = null;
 
-  /** Sends one close. Answers false when the round must stop. */
-  const sendOne = async (saved: SavedClose, closed: SavedClose[]): Promise<boolean> => {
-    if (!isOwner()) return false;
-    const result = await send(saved);
+  const sendTo = (saved: SavedAction): Promise<ApiResult<unknown>> =>
+    saved.kind === "move" ? senders.move(saved) : senders.close(saved);
+
+  /** Sends one. Answers "stop" when the round must stop, "kept" when it stays in the list. */
+  const sendOne = async (saved: SavedAction, round: Round): Promise<"sent" | "kept" | "stop"> => {
+    if (!isOwner()) return "stop";
+    const result = await sendTo(saved);
     if (result.ok) {
-      closed.push(saved);
-      await outbox.remove(saved.key);
-      return true;
+      if (saved.kind === "move") round.moved.push(saved);
+      else round.closed.push(saved);
+      await queue.remove(saved.key);
+      return "sent";
     }
     const { code } = result.error;
-    if (stopRound.has(code)) return false;
-    if (!tryLater.has(code)) await outbox.markNotSent(saved.key, result.error);
-    return true;
+    if (stopRound.has(code)) return "stop";
+    if (!tryLater.has(code)) await queue.markNotSent(saved.key, result.error);
+    return "kept";
   };
 
-  const round = async (): Promise<Round> => {
-    const closed: SavedClose[] = [];
+  /** Sends one unless its job is held. A move still in the list holds the rest of its job back. */
+  const next = async (saved: SavedAction, round: Round, held: Set<string>): Promise<boolean> => {
+    if (held.has(saved.jobId)) return true;
+    const left = saved.notSent ? "kept" : await sendOne(saved, round);
+    if (left === "kept" && saved.kind === "move") held.add(saved.jobId);
+    return left !== "stop";
+  };
+
+  const run = async (): Promise<Round> => {
+    const round: Round = { moved: [], closed: [] };
+    const held = new Set<string>();
     try {
-      for (const saved of await outbox.list()) {
-        if (saved.notSent) continue;
-        if (!(await sendOne(saved, closed))) break;
+      for (const saved of await queue.list()) {
+        if (!(await next(saved, round, held))) break;
       }
     } catch {
       // A throw (storage, a bug in send): what is not removed stays for the next round.
       // Reporting it waits on Sentry (ADR 0005), as in use-close-job.
     }
-    return { closed };
+    return round;
   };
 
   return {
     run(): Promise<Round> {
-      running ??= round().finally(() => {
+      running ??= run().finally(() => {
         running = null;
       });
       return running;
@@ -223,22 +315,43 @@ export function createSendRounds(
 }
 
 /**
- * The job screen while closes are saved: `hideClose` until the list was read or while a close
+ * The job screen while actions are saved: `hideClose` until the list was read or while a close
  * for this job waits (no second close starts); `showSaved` says why.
  */
 export function jobCloseState(
-  outbox: { ready: boolean; items: readonly SavedClose[] } | null,
+  queue: { ready: boolean; items: readonly SavedAction[] } | null,
   jobId: string,
 ): { hideClose: boolean; showSaved: boolean } {
-  if (!outbox) return { hideClose: false, showSaved: false };
-  if (!outbox.ready) return { hideClose: true, showSaved: false };
-  const waiting = waitingFor(outbox.items, jobId) !== undefined;
+  if (!queue) return { hideClose: false, showSaved: false };
+  if (!queue.ready) return { hideClose: true, showSaved: false };
+  const waiting = waitingFor(queue.items, jobId) !== undefined;
   return { hideClose: waiting, showSaved: waiting };
 }
 
 /** The close waiting to be sent for a job, if any: its screens show it instead of Close. */
-export const waitingFor = (items: readonly SavedClose[], jobId: string): SavedClose | undefined =>
-  items.find((s) => s.jobId === jobId && s.notSent === null);
+export const waitingFor = (items: readonly SavedAction[], jobId: string): SavedClose | undefined =>
+  items.find((s): s is SavedClose => s.kind === "close" && s.jobId === jobId && !s.notSent);
+
+/**
+ * The job's last waiting move, for the Job status Offline card (design technician-state-coverage):
+ * its status sets the next step, so a tech can go on offline. Null when none waits.
+ */
+export function pendingMove(
+  items: readonly SavedAction[],
+  jobId: string,
+): { status: MovableStatus; title: string; body: string } | null {
+  const moves = items.filter(
+    (s): s is SavedMove => s.kind === "move" && s.jobId === jobId && !s.notSent,
+  );
+  const last = moves.at(-1);
+  if (!last) return null;
+  const { status } = last.body;
+  return {
+    status,
+    title: t("techJob.pending.title"),
+    body: t("techJob.pending.body", { status: t(`techJob.status.${status}`) }),
+  };
+}
 
 /** The money of a saved close, for its card and Today's line; null for customer canceled. */
 export function savedMoney(body: CloseBody): { amountCents: number; method: PaymentMethod } | null {
@@ -247,8 +360,8 @@ export function savedMoney(body: CloseBody): { amountCents: number; method: Paym
     : null;
 }
 
-/** What Today shows: how many wait, and the refused ones with their reason. */
-export function outboxSummary(items: readonly SavedClose[]) {
+/** How many wait (the offline bar), and the refused ones with their reason (Today). */
+export function queueSummary(items: readonly SavedAction[]) {
   return {
     waiting: items.filter((s) => s.notSent === null).length,
     notSent: items.filter((s) => s.notSent !== null),

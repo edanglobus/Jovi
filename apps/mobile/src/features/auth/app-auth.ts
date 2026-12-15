@@ -1,7 +1,13 @@
 // The app's one auth client, session and API client, built from config at startup.
-import { createApiClient, createSessionStore, unconfiguredAuthClient } from "@jovi/shared";
+import {
+  type ApiClient,
+  createApiClient,
+  createSessionStore,
+  unconfiguredAuthClient,
+} from "@jovi/shared";
 import { randomUUID } from "expo-crypto";
 import { config } from "../../config";
+import { createOfflineSignal } from "./offline-signal";
 import { createSupabaseAuthClient } from "./supabase-auth-client";
 
 const url = config.EXPO_PUBLIC_SUPABASE_URL;
@@ -13,8 +19,10 @@ export const authClient =
 
 export const sessionStore = createSessionStore(authClient);
 
-/** Calls a contract route as the signed-in person. A 401 signs them out. */
-export const api = createApiClient({
+/** Offline while the last API call found no network (F15): the tabs show the offline bar. */
+export const offlineSignal = createOfflineSignal();
+
+const client = createApiClient({
   baseUrl: config.EXPO_PUBLIC_API_URL,
   fetch: (input, init) => fetch(input, init),
   getAccessToken: () => sessionStore.accessToken(),
@@ -23,3 +31,12 @@ export const api = createApiClient({
   },
   newId: randomUUID,
 });
+
+/** Calls a contract route as the signed-in person. A 401 signs them out. */
+export const api: ApiClient = {
+  call: (async (route, input) => {
+    const result = await client.call(route, input);
+    offlineSignal.seen(result);
+    return result;
+  }) as ApiClient["call"],
+};

@@ -28,7 +28,8 @@ export default function TodayTab() {
   const content = todayContent(boards, acceptsJobs(businesses), calendar);
   // Someone who works jobs gets the "My schedule" row (B138).
   const schedule = hasScheduleRow(businesses);
-  // Closes saved offline (B28) show on top. No content keeps the "coming soon" state.
+  // Saved moves and closes the API refused (B28, B94) show on top. No content keeps the
+  // "coming soon" state.
   return (
     <>
       <TabScreen tab="today" action={<NewJobButton />}>
