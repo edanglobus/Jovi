@@ -30,7 +30,7 @@ export function createDispatchModule(deps: {
     assignJob: assignJob({ offers }),
     getOffer: getOffer({ offers }),
     measureOfferDistance: measureOfferDistance({ offers }),
-    acceptOffer: acceptOffer({ offers }),
+    acceptOffer: acceptOffer({ offers, outbox: deps.outbox }),
     declineOffer: declineOffer({ offers }),
     getAvailability: getAvailability({ availability }),
     setAvailability: setAvailability({ availability }),

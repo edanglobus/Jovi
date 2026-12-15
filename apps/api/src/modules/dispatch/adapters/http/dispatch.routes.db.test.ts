@@ -2,6 +2,8 @@
 import { randomUUID } from "node:crypto";
 import type { ApiError } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createFakePushSender, type PushSender } from "../../../../integrations/push";
+import { createLogger, type LogFields, type Logger } from "../../../../platform/logger";
 import {
   expectNoCrash,
   inOrderAtJobRow as inOrderAt,
@@ -608,4 +610,73 @@ describe("accept against assign at the tech's lock against the real database (B1
     const loser = answers.find((a) => a.status === 409) as Response;
     expect(await codeOf(loser)).toBe("tech_busy");
   });
+});
+
+// B72 job taken. Spec: agent-os/specs/2026-12-15-1600-more-notifications (acceptance "API").
+describe("job taken push against the real database (B72)", () => {
+  /** An app for the tech with its own pool, push sender and error log. */
+  function techApp(push: PushSender) {
+    const errors: { message: string; fields: LogFields | undefined }[] = [];
+    const quiet = createLogger("fatal");
+    const spy: Logger = {
+      ...quiet,
+      error: (message, fields) => errors.push({ message, fields }),
+      child: () => spy,
+    };
+    return { app: db.app({ db: db.openDb(2), push, logger: spy }), errors };
+  }
+
+  const takenNoticeIds = async (jobId: string) =>
+    (
+      await db.admin<{ id: string }[]>`
+        select id from messaging.notifications where job_id = ${jobId} and category = 'job_taken'`
+    ).map((row) => row.id);
+
+  it("given a tech who accepts an offer, when the route answers 200, then the owner got one push with the job id and category `job_taken`, and the answer is the same as before", async () => {
+    const s = await shop(1);
+    const [ann] = s.techs as [Person];
+    const jobId = await offeredJob(s, [ann]);
+    const push = createFakePushSender();
+    const { app } = techApp(push);
+
+    const answer = await post(app, ann.bearer, `/v1/jobs/${jobId}/accept`, {
+      businessId: s.businessId,
+    });
+
+    expect(answer.status, await answer.clone().text()).toBe(200);
+    const body = (await answer.json()) as {
+      job: { id: string; status: string };
+      customer: unknown;
+    };
+    expect(Object.keys(body).sort()).toEqual(["customer", "job"]);
+    expect(body.job).toMatchObject({ id: jobId, status: "accepted" });
+    const taken = push.sent.filter((m) => m.jobId === jobId && m.category === "job_taken");
+    expect(taken).toEqual([
+      expect.objectContaining({ userId: s.owner.userId, jobId, category: "job_taken" }),
+    ]);
+  }, 60_000);
+
+  it("given the push adapter fails, when a tech accepts, then the accept still answers 200 and the failure is logged", async () => {
+    const s = await shop(1);
+    const [ann] = s.techs as [Person];
+    const jobId = await offeredJob(s, [ann]);
+    const failing: PushSender = {
+      send: async () => {
+        throw new Error("push down");
+      },
+    };
+    const { app, errors } = techApp(failing);
+
+    const answer = await post(app, ann.bearer, `/v1/jobs/${jobId}/accept`, {
+      businessId: s.businessId,
+    });
+
+    expect(answer.status, await answer.clone().text()).toBe(200);
+    const noticeIds = await takenNoticeIds(jobId);
+    expect(noticeIds).toHaveLength(1);
+    const logged = errors.filter(
+      (e) => e.message === "push failed" && noticeIds.includes(String(e.fields?.notificationId)),
+    );
+    expect(logged).toHaveLength(1);
+  }, 60_000);
 });
