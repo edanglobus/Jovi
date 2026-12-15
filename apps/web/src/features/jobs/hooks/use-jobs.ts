@@ -68,8 +68,21 @@ export function useJobs() {
   // The cursor of each page asked so far; page one has none. Any change goes back to page one.
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const toPageOne = useCallback(() => setCursors([undefined]), []);
+  // Page one also closes the open row: it may not be on the new page.
+  const toPageOne = useCallback(() => {
+    setCursors([undefined]);
+    setSelectedId(null);
+  }, []);
   const { asked: q, setAsked } = useDebounced(search, toPageOne);
+  // A new business starts clean, set during render so no search asks B with A's cursor or techs.
+  const [shownBusiness, setShownBusiness] = useState(businessId);
+  if (shownBusiness !== businessId) {
+    setShownBusiness(businessId);
+    setFilters(NO_FILTERS);
+    setSearch("");
+    setAsked(undefined);
+    toPageOne();
+  }
   const cursor = cursors.at(-1);
   const body =
     businessId === null || timeZone === null
@@ -128,10 +141,15 @@ export function useJobs() {
     },
     onSelect: setSelectedId,
     onCloseJob: () => setSelectedId(null),
-    onBack: () => setCursors((all) => (all.length > 1 ? all.slice(0, -1) : all)),
+    onBack: () => {
+      setSelectedId(null);
+      setCursors((all) => (all.length > 1 ? all.slice(0, -1) : all));
+    },
     onAhead: () => {
       const nextCursor = query.data?.nextCursor;
-      if (nextCursor) setCursors((all) => [...all, nextCursor]);
+      if (!nextCursor) return;
+      setSelectedId(null);
+      setCursors((all) => [...all, nextCursor]);
     },
     onRetry: () => {
       if (day.zone === "failed") day.retry();
