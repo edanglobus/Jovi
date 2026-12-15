@@ -11,6 +11,10 @@ export const authUnavailable = (cause?: unknown) =>
     cause,
   });
 
+/** Marks a mint error sent after the session issue request: Supabase may have made it (B150). */
+export const sessionMayExist = (error: unknown) =>
+  error instanceof AppError ? Object.assign(error, { sessionMayExist: true as const }) : error;
+
 /** Deny by default: no Supabase url or secret key, so no session can be made (503). */
 export const unavailableSessionMinter: SessionMinter = {
   ensurePhoneUser: async () => {

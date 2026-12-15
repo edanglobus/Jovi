@@ -30,8 +30,8 @@ Both are `public`, so they live outside `/v1` (auth runs on all of `/v1`), tag `
      which, or whether the phone has an account
    - 429 `rate_limited`: 20 verify calls from this address in 15 minutes (cheap guard against
      trying one code on many phones; autopilot, follows the login spec's per-IP limits)
-   - 503 `auth_unavailable`: Supabase Auth unreachable or not configured; the code is not spent,
-     the person can retry. `RouteError.status` gains `503` for this (`contract/route.ts`)
+   - 503 `auth_unavailable`: Supabase Auth unreachable or not configured; the code is not spent
+     (unless the session may already exist, B150), the person can retry. `RouteError.status` gains `503` for this (`contract/route.ts`)
 
 ## Rules (from the login spec and ADR 0015 unless marked autopilot)
 
@@ -74,14 +74,17 @@ Both are `public`, so they live outside `/v1` (auth runs on all of `/v1`), tag `
 - **Right code, claim then mint**: a short transaction locks the newest code row (`for update`),
   checks it and, when right, marks it used (the claim) and commits. Only then, with no row lock
   and no connection held, the user is found or created and the session minted (Supabase HTTP
-  calls). If minting fails, a second short call (`sms_release_code`) sets `used_at` back to null,
-  only if it still holds that claim: the code is unspent and its tries unchanged (503). The row
+  calls). If minting fails before the session could exist (before Supabase's `verify` request
+  was sent), a second short call (`sms_release_code`) sets `used_at` back to null, only if it
+  still holds that claim: the code is unspent and its tries unchanged (503). Once `verify` was
+  sent the code stays spent (503, warn `sms_code_kept_spent`; B150). The row
   lock makes the claim single-use, so two right tries can't both get a session; a right try
   during another's mint sees a used code (`code_invalid`). A crash between claim and release
   leaves the code spent: fail closed, the person asks for a new one. Why not mint inside the
   transaction: it held a pooled connection and a row lock for several HTTP round trips
 - **Same timing**: with no live code the API still runs one constant-time compare against a
-  dummy HMAC, so "no code" takes as long as a wrong code
+  dummy HMAC and one `sms_add_wrong_try` with an id no row has (B150), so "no code" does the
+  same work as a wrong code
 - **Same work for every phone**: send does no account lookup; verify looks the user up only after
   a right code
 - **Text**: `Your Jovi code is 123456. It expires in 10 minutes.` (built in the identity module;

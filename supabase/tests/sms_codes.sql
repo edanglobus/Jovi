@@ -2,7 +2,7 @@
 -- Spec: agent-os/specs/2026-12-14-2030-sms-code-limits
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(6);
+select plan(7);
 
 -- Ann is a live person, Rex was removed. Each test has its own ids (see learnings: shared
 -- transaction in the red step).
@@ -186,6 +186,27 @@ select is(
   ],
   array['ok', '23514', '23505'],
   'Given identity.login_emails, when an email not ending in @login.invalid or a second row with the same email is inserted, then it is refused'
+);
+
+-- B150: the no-live-code path calls sms_add_wrong_try with an id no row has, so both paths do
+-- the same database work. Spec: agent-os/specs/2026-12-15-1626-sms-login-hardening
+create temp table b150_before on commit drop as
+  select id, wrong_tries, used_at, replaced_at from identity.sms_codes;
+
+select ok(
+  pg_temp.as_role('jovi_api', $$
+    select count(*) = 1
+      from identity.sms_add_wrong_try('00000000-0000-0000-0000-000000000000')
+  $$)
+  and (select count(*) > 0 from b150_before)
+  and not exists (
+    (select id, wrong_tries, used_at, replaced_at from identity.sms_codes
+     except select * from b150_before)
+    union all
+    (select * from b150_before
+     except select id, wrong_tries, used_at, replaced_at from identity.sms_codes)
+  ),
+  'Given Postgres, when identity.sms_add_wrong_try gets the no-code id, then no row changes and no error'
 );
 
 select * from finish();
