@@ -65,6 +65,7 @@ const pointAnswer = z.discriminatedUnion("outcome", [
     point: z.object({ lat: z.number(), lng: z.number() }).nullable(),
   }),
   z.object({ outcome: z.literal("not_found") }),
+  z.object({ outcome: z.literal("rate_limited") }),
 ]);
 
 const acceptAnswer = z.discriminatedUnion("outcome", [
