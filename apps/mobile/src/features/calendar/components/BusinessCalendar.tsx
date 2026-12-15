@@ -1,11 +1,16 @@
 // One business's calendar (design Calendar, states Calendar): Day or Week, with loading, failed,
 // offline and empty states. A failed reload keeps the last read unless access is gone.
 import { Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { router } from "expo-router";
+import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
+import { useSignedIn } from "../../auth";
 import { businessClock, type CalendarView, isEmptyCalendar, nowLine } from "../calendar";
 import { useCalendar } from "../hooks/use-calendar";
+import { newJobParams, type Slot, slotFromTap } from "../slot";
 import { DayGrid } from "./DayGrid";
+import { SlotSheet } from "./SlotSheet";
 import { WeekGrid } from "./WeekGrid";
 
 export function BusinessCalendar({
@@ -20,6 +25,8 @@ export function BusinessCalendar({
   onOpenDay: (day: string) => void;
 }) {
   const { calendar, state } = useCalendar(businessId, view, day);
+  const actions = useSignedIn()?.businesses[businessId] ?? [];
+  const [slot, setSlot] = useState<Slot | null>(null);
 
   if (state !== "ready" || !calendar.data) {
     if (state === "loading") {
@@ -54,7 +61,15 @@ export function BusinessCalendar({
     <View style={styles.box}>
       {isEmptyCalendar(data) ? <Text style={styles.muted}>{t("calendar.empty")}</Text> : null}
       {view === "day" ? (
-        <DayGrid calendar={data} nowMinute={nowLine(now, data.from, data.timeZone)} />
+        <DayGrid
+          calendar={data}
+          nowMinute={nowLine(now, data.from, data.timeZone)}
+          onTapSlot={(techId, minute) =>
+            setSlot(
+              slotFromTap({ calendar: data, businessId, techId, minute, now: new Date(), actions }),
+            )
+          }
+        />
       ) : (
         <WeekGrid
           calendar={data}
@@ -63,6 +78,16 @@ export function BusinessCalendar({
           onOpenDay={onOpenDay}
         />
       )}
+      <SlotSheet
+        slot={slot}
+        now={new Date()}
+        timeZone={data.timeZone}
+        onClose={() => setSlot(null)}
+        onReview={(picked) => {
+          setSlot(null);
+          router.push({ pathname: "/new-job", params: newJobParams(picked) });
+        }}
+      />
     </View>
   );
 }

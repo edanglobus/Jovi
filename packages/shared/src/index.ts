@@ -269,7 +269,7 @@ export {
   parseApiError,
   type Result,
 } from "./errors";
-export { type DateFormat, formatDate } from "./format/date";
+export { type DateFormat, formatDate, formatTime } from "./format/date";
 export { errorText, GENERAL_ERROR_KEY } from "./i18n/error-text";
 export {
   createTranslator,
