@@ -798,3 +798,139 @@ describe("archive page export to excel", () => {
     expect(bannerWith("Downloaded 142 jobs · $18,420.00")).toBeDefined();
   });
 });
+
+/** An export answer the test gives by hand, so a run stays pending while the owner moves on. */
+function heldExport() {
+  const gives: ((answer: Answer) => void)[] = [];
+  return {
+    answer: () => new Promise<Answer>((resolve) => gives.push(resolve)),
+    give: async (answer: Answer) => {
+      await act(async () => {
+        for (const give of gives.splice(0)) give(answer);
+      });
+      await settle();
+    },
+  };
+}
+
+// B213 (agent-os/specs/2026-12-15-1650-history-export-once): a chip press while exporting.
+describe("archive page chip press while exporting", () => {
+  beforeEach(() => {
+    auth.businesses = { [B]: OWNER, [A]: OWNER };
+  });
+
+  it('Given an export of 2026 is running, when the owner presses the 2025 chip, then the year in view is 2025 and the button still reads "Exporting…" and is off', async () => {
+    api.exportJobs = never;
+    await open();
+    await press(exportButton());
+
+    await press(yearChip("2025"));
+
+    const running = button("Exporting…") as HTMLButtonElement | undefined;
+    expect(String(search().year)).toBe("2025");
+    expect(yearChip("2025")?.getAttribute("aria-pressed")).toBe("true");
+    expect(running).toBeDefined();
+    expect(running?.disabled).toBe(true);
+  });
+
+  it("Given an export of 2026 is running and the owner pressed the 2025 chip, when they press Export to Excel, then nothing more is asked (`exportJobs` called once)", async () => {
+    api.exportJobs = never;
+    await open();
+    await press(exportButton());
+    await press(yearChip("2025"));
+
+    await press(exportButton());
+
+    expect(api.exported).toHaveLength(1);
+    expect(api.exported[0]).toMatchObject({ from: "2026-01-01T06:00:00.000Z" });
+  });
+
+  it("Given an export of 2026 is running and the owner pressed the 2025 chip, when the answer comes, then the 2026 file downloads once and no banner shows over 2025", async () => {
+    const held = heldExport();
+    api.exportJobs = held.answer;
+    await open();
+    await press(exportButton());
+    await press(yearChip("2025"));
+    await press(exportButton());
+
+    await held.give(exportAnswer()());
+
+    expect(download.clicks.map((one) => one.name)).toEqual(["Jovi · 2026 · 1,204 jobs.xlsx"]);
+    expect(api.exported).toHaveLength(1);
+    expect(yearChip("2025")?.getAttribute("aria-pressed")).toBe("true");
+    expect(bannerWith("Downloaded")).toBeUndefined();
+  });
+
+  it('Given an export of 2026 is running and the owner pressed the 2025 chip, when the export fails, then no "Export failed" banner or Try again shows over 2025', async () => {
+    const held = heldExport();
+    api.exportJobs = held.answer;
+    await open();
+    await press(exportButton());
+    await press(yearChip("2025"));
+    await press(exportButton());
+
+    await held.give(failed("internal"));
+
+    expect(api.exported).toHaveLength(1);
+    expect(yearChip("2025")?.getAttribute("aria-pressed")).toBe("true");
+    expect(bannerWith("Export failed")).toBeUndefined();
+    expect(button("Try again")).toBeUndefined();
+  });
+
+  it('Given the 2026 run has ended after the 2025 chip press, when the button shows, then it reads "Export to Excel" and is on, and a press asks 2025\'s bounds', async () => {
+    const held = heldExport();
+    api.exportJobs = held.answer;
+    await open();
+    await press(exportButton());
+    await press(yearChip("2025"));
+    await press(exportButton());
+    await held.give(exportAnswer()());
+    api.exportJobs = exportAnswer();
+
+    const ready = button("Export to Excel") as HTMLButtonElement | undefined;
+    await press(ready);
+
+    expect(ready).toBeDefined();
+    expect(ready?.disabled).toBe(false);
+    expect(api.exported).toHaveLength(2);
+    expect(api.exported[1]).toEqual({
+      businessId: A,
+      from: "2025-01-01T06:00:00.000Z",
+      to: "2026-01-01T06:00:00.000Z",
+      statuses: ["done", "canceled"],
+    });
+  });
+
+  it("Given no export is running and a banner shows after exporting 2026, when the owner presses another chip, then the banner goes (B211, unchanged)", async () => {
+    await open();
+    await press(exportButton());
+    const before = bannerWith("Downloaded");
+
+    await press(yearChip("2025"));
+
+    expect(before).toBeDefined();
+    expect(yearChip("2025")?.getAttribute("aria-pressed")).toBe("true");
+    expect(bannerWith("Downloaded")).toBeUndefined();
+  });
+});
+
+describe("archive page chip press while exporting permissions", () => {
+  it("Given an export for business A is running and the owner pressed another chip, when the answer comes, then the banner and Try again never use another business's id (B211 lines stay green)", async () => {
+    auth.businesses = { [B]: OWNER, [A]: OWNER };
+    const held = heldExport();
+    api.exportJobs = held.answer;
+    await open();
+    await press(exportButton());
+    await press(yearChip("2025"));
+    await press(exportButton());
+
+    await held.give(failed("internal"));
+    api.exportJobs = () => failed("internal");
+    await press(exportButton());
+    await press(bannerButton(bannerWith("Export failed"), "Try again"));
+
+    expect(api.exported.map((one) => one.businessId)).toEqual([A, A, A]);
+    expect(api.exported[1]).toMatchObject({ from: "2025-01-01T06:00:00.000Z" });
+    expect(api.exported[2]).toEqual(api.exported[1]);
+  });
+});
