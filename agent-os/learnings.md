@@ -531,3 +531,8 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-15 [mobile] (#326) adding sheet state to BusinessBoard pushed it over Biome cognitive complexity 15 -> put the sheets and their hooks in a small sibling component (BoardJobActions) that takes the picked job
 - 2026-12-15 [mobile] (#326) iOS drops a Modal opened in the same tick another closes -> open the second sheet from the first Modal's `onDismiss` (iOS only; Android opens it right away), and disable close and Keep while a send is in flight
 - 2026-12-15 [mobile] (#336) a pure helper a second feature needs (reread-on-front rule) cannot come through the shell door under vitest: the door pulls in expo (`__DEV__ is not defined`) -> keep the tiny rule self-contained in the feature's pure file, or move it down to a level with no expo imports
+- 2026-12-15 [web] (#341) `scripts/check-structure.mjs` refuses `x.dom.test.tsx` unless `x.ts(x)` sits in the same folder -> name the dom test after the hook or component it drives (e.g. `hooks/use-assign.dom.test.tsx`)
+- 2026-12-15 [web] (#341) the raw hex color test fails on `#333` in a comment (an issue number) -> write "issue 333" in web `src/` comments
+- 2026-12-15 [web] (#341) TanStack keeps old `data` after a failed refetch -> show list rows only when `isSuccess`, so a 403 or 404 shows no old names
+- 2026-12-15 [web] (#341) a `change.isPending` guard reads the last render, so two presses in one tick both send -> guard one-call mutations with a ref set before `mutate` and cleared in `onSettled`
+- 2026-12-15 [web] (#341) hiding business-tied state while the business differs brings it back on A→B→A -> clear it when the business changes
