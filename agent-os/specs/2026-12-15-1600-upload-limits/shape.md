@@ -37,7 +37,7 @@ The 60 starts per 15 minutes is per person across all their businesses (keyed on
   `started` (a fresh link) even at the cap, so the offline outbox (B171) can always finish what it
   began. Finished (`ready`) and deleted rows never count
 - **Cap in the database** (one round trip, no race): new migration
-  `20261215171000_files_upload_limits.sql` drops `files.start_upload` (7 arguments) and creates
+  `20261215174100_files_upload_limits.sql` drops `files.start_upload` (7 arguments) and creates
   `files.start_upload(business, id, job, kind, mime, size, sha256, max_pending_job integer,
 max_pending_user integer, pending_hours integer)`. After the rights check and the same-id
   check, it takes `pg_advisory_xact_lock` on the caller (two parallel starts can't both pass at
@@ -46,7 +46,7 @@ max_pending_user integer, pending_hours integer)`. After the rights check and th
   cap; nothing is inserted. A null or below 1 cap raises (the API always sends them). Grants as
   before (`jovi_api` only, `revoke ... from public`); `business_isolation.sql` gets the new
   signature
-- **Index** (own migration `20261215170900_files_pending_index.sql`, `if not exists`):
+- **Index** (own migration `20261215174000_files_pending_index.sql`, `if not exists`):
   `files_attachments_pending_by_uploader on files.attachments (uploaded_by, business_id,
 created_at) include (job_id) where state = 'pending' and deleted_at is null`
 - **Answers** (contract `startAttachmentUpload` errors, added):

@@ -1,5 +1,5 @@
 // Postgres side of FilesRepo: files.start_upload, finish_upload, read_target and job_attachments
-// (migrations 20261215103200, B170, and 20261215171000, B202). Each runs as the caller; the
+// (migrations 20261215103200, B170, and 20261215174100, B202). Each runs as the caller; the
 // functions check rights live.
 import { type Attachment, attachmentKinds } from "@jovi/shared";
 import { z } from "zod";

@@ -3,7 +3,7 @@
 -- (apps/api/src/modules/files/application/limits.ts); only pending rows of the last
 -- `pending_hours` count, so an abandoned row never locks a person out.
 
--- The count reads files_attachments_pending_by_uploader (20261215170900_files_pending_index.sql).
+-- The count reads files_attachments_pending_by_uploader (20261215174000_files_pending_index.sql).
 
 -- Dropped on purpose: kept as an overload, a caller could skip the caps.
 drop function files.start_upload(uuid, uuid, uuid, text, text, integer, text);

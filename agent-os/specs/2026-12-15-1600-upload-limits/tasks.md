@@ -8,7 +8,7 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-15; numb
 - [x] 2. Write failing tests (red): pgTAP `supabase/tests/files_upload_limits.sql`, new
       signature in `business_isolation.sql`; contract test; route tests in
       `files.routes.test.ts` and `files.routes.db.test.ts`
-- [x] 3. Migration `20261215171000_files_upload_limits.sql`: new `files.start_upload` with caps,
+- [x] 3. Migration `20261215174100_files_upload_limits.sql`: new `files.start_upload` with caps,
       advisory lock, partial index, grants
 - [x] 4. `modules/files/application/limits.ts` constants; repo passes caps; start use case maps
       `too_many_pending`; route counts the start rate after `assertCan`
