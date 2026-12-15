@@ -42,6 +42,7 @@ function decide(input: CloseJobInput, view: CloseView): CloseWrite {
     return { result: "customer_canceled", cancelReason: input.cancelReason };
   }
   const techPercent = pickSplitPercent({
+    ...(view.jobPercent === null ? {} : { job: view.jobPercent }),
     ...(view.techPercent === null ? {} : { tech: view.techPercent }),
     business: view.businessPercent ?? DEFAULT_TECH_PERCENT,
   });

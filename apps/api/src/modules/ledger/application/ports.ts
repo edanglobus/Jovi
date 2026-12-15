@@ -63,6 +63,7 @@ export type PreviewViewOutcome =
       techId: string;
       techPercent: number | null;
       businessPercent: number | null;
+      jobPercent: number | null;
     }
   | { outcome: "not_found" | "illegal" };
 

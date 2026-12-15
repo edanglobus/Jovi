@@ -1,4 +1,4 @@
-// Module: jobs. Create jobs, address search for a new job, the owner's board and calendar, who is free for a job, the tech's own schedule, the job list and search, change status, the tech's work view, close and cancel jobs, correct amounts, job types. Publishes: JobCreated, JobStatusChanged, JobClosed.
+// Module: jobs. Create jobs, address search for a new job, the owner's board and calendar, who is free for a job, the tech's own schedule, the job list and search, change status, the tech's work view, close and cancel jobs, correct amounts, the owner's percent on one job, job types. Publishes: JobCreated, JobStatusChanged, JobClosed.
 // This file is the only public door into the module. Other modules import from here only.
 import type { MapsProvider } from "../../integrations/maps";
 import type { Db } from "../../platform/db";
@@ -9,6 +9,7 @@ import { createJobCancelRepo } from "./adapters/db/job-cancel.repo";
 import { createJobCloseRepo } from "./adapters/db/job-close.repo";
 import { createJobCorrectRepo } from "./adapters/db/job-correct.repo";
 import { createJobCreateCheck } from "./adapters/db/job-create-check.repo";
+import { createJobPercentRepo } from "./adapters/db/job-percent.repo";
 import { createJobSearchRepo } from "./adapters/db/job-search.repo";
 import { createJobStatusRepo } from "./adapters/db/job-status.repo";
 import { createJobTypesRepo, type JobTypesRepo } from "./adapters/db/job-types.repo";
@@ -29,6 +30,7 @@ import { getWork } from "./application/get-work";
 import { moveStatus } from "./application/move-status";
 import { resolveAddress } from "./application/resolve-address";
 import { searchJobs } from "./application/search-jobs";
+import { setJobPercent } from "./application/set-job-percent";
 import { suggestAddresses } from "./application/suggest-addresses";
 
 export type { JobTypesRepo };
@@ -44,6 +46,7 @@ export function createJobsModule(deps: { db: Db; maps: MapsProvider }) {
     closeJob: closeJob({ closes: createJobCloseRepo(deps.db) }),
     correctJobAmount: correctJobAmount({ corrections: createJobCorrectRepo(deps.db) }),
     cancelJob: cancelJob({ cancels: createJobCancelRepo(deps.db) }),
+    setJobPercent: setJobPercent({ percents: createJobPercentRepo(deps.db) }),
     getWork: getWork({ works: createJobWorkRepo(deps.db) }),
     getBoard: getBoard({ boards: createBoardRepo(deps.db) }),
     getCalendar: getCalendar({ calendars: createCalendarRepo(deps.db) }),

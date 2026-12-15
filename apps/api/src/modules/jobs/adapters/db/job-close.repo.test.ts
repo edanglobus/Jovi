@@ -99,7 +99,13 @@ function setup(answers: { claim?: unknown; view?: unknown; closed?: unknown }) {
 describe("job close repo", () => {
   it("given a new key and an arrived job, when it closes, then it claims the key, reads, closes with snake case money, saves the answer and maps it", async () => {
     const db = setup({
-      view: { outcome: "ready", tech_id: ANN, tech_percent: 35, business_percent: 40 },
+      view: {
+        outcome: "ready",
+        tech_id: ANN,
+        tech_percent: 35,
+        business_percent: 40,
+        job_percent: null,
+      },
       closed: { outcome: "closed", job: savedJob, close: savedClose },
     });
     const views: unknown[] = [];
@@ -108,7 +114,9 @@ describe("job close repo", () => {
       return write;
     });
 
-    expect(views).toEqual([{ techId: ANN, techPercent: 35, businessPercent: 40 }]);
+    expect(views).toEqual([
+      { techId: ANN, techPercent: 35, businessPercent: 40, jobPercent: null },
+    ]);
     expect(db.calls.map((call) => call.text.match(/(\w+\.\w+)\(/)?.[1])).toEqual([
       "platform.claim_idempotency_key",
       "jobs.close_view",
@@ -138,7 +146,13 @@ describe("job close repo", () => {
 
   it("given a customer canceled close, when it closes, then money is null and the reason is sent", async () => {
     const db = setup({
-      view: { outcome: "ready", tech_id: ANN, tech_percent: null, business_percent: null },
+      view: {
+        outcome: "ready",
+        tech_id: ANN,
+        tech_percent: null,
+        business_percent: null,
+        job_percent: null,
+      },
       closed: {
         outcome: "closed",
         job: { ...savedJob, status: "canceled" },

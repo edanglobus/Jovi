@@ -22,7 +22,7 @@ function fakeRepo(view: CloseView, outcome: CloseOutcome = { outcome: "closed", 
   return { closes, writes };
 }
 
-const ann: CloseView = { techId: ANN, techPercent: 35, businessPercent: 40 };
+const ann: CloseView = { techId: ANN, techPercent: 35, businessPercent: 40, jobPercent: null };
 const once = { key: KEY, requestHash: "a".repeat(64) };
 const done = (change: Partial<CloseJobInput> = {}): CloseJobInput =>
   ({
@@ -73,9 +73,19 @@ describe("closeJob", () => {
   });
 
   it("given a tech with no percent, when it is closed, then the business default counts; with neither, 35", async () => {
-    const business = fakeRepo({ techId: ANN, techPercent: null, businessPercent: 40 });
+    const business = fakeRepo({
+      techId: ANN,
+      techPercent: null,
+      businessPercent: 40,
+      jobPercent: null,
+    });
     await closeJob({ closes: business.closes })(ANN, done({ parts: [] }), once);
-    const fallback = fakeRepo({ techId: ANN, techPercent: null, businessPercent: null });
+    const fallback = fakeRepo({
+      techId: ANN,
+      techPercent: null,
+      businessPercent: null,
+      jobPercent: null,
+    });
     await closeJob({ closes: fallback.closes })(ANN, done({ parts: [] }), once);
 
     expect(business.writes[0]).toMatchObject({ money: { techPercent: 40, techShareCents: 8000 } });
@@ -158,5 +168,65 @@ describe("closeJob", () => {
       cancelReason: "No one home",
     } as CloseJobInput;
     expect((await closeJob({ closes })(ANN, canceled, once)).ok).toBe(true);
+  });
+
+  it("Given a tech at 35%, a business default of 30% and a job at 50%, when the tech closes it for $200 with $40 parts paid by the tech, then the tech share is $120 ($40 + 50% of $160), the job keeps tech_percent 50 and the ledger line matches", async () => {
+    const { closes, writes } = fakeRepo({ ...ann, businessPercent: 30, jobPercent: 50 });
+    await closeJob({ closes })(ANN, done({ paymentMethod: "card" }), once);
+
+    expect(writes[0]).toMatchObject({
+      money: {
+        techPercent: 50,
+        techShareCents: 12000,
+        businessShareCents: 8000,
+        balanceChangeCents: 12000,
+      },
+    });
+  });
+
+  it("Given a tech with no own percent, a default of 30% and a job at 0%, when the job is closed for $100, then the tech share is $0 and the business share $100", async () => {
+    const view = { techId: ANN, techPercent: null, businessPercent: 30, jobPercent: 0 };
+    const { closes, writes } = fakeRepo(view);
+    await closeJob({ closes })(ANN, done({ amountCents: 10000, parts: [] }), once);
+
+    expect(writes[0]).toMatchObject({
+      money: { techPercent: 0, techShareCents: 0, businessShareCents: 10000 },
+    });
+  });
+
+  it("Given a job at 100% closed for $40 with $50 parts paid by the business, then the tech carries the whole $10 loss (tech share -$10)", async () => {
+    const { closes, writes } = fakeRepo({ ...ann, jobPercent: 100 });
+    const parts = [{ name: "Lock", quantity: 1, costCents: 5000, paidBy: "business" as const }];
+    await closeJob({ closes })(
+      ANN,
+      done({ amountCents: 4000, parts, confirmPartsAboveAmount: true }),
+      once,
+    );
+
+    expect(writes[0]).toMatchObject({
+      money: { techPercent: 100, techShareCents: -1000, businessShareCents: 5000 },
+    });
+  });
+
+  it("Given a job whose percent was set to 50 and then to null, when it is closed, then the tech's percent is used", async () => {
+    const { closes, writes } = fakeRepo({ ...ann, jobPercent: null });
+    await closeJob({ closes })(ANN, done({ parts: [] }), once);
+
+    expect(writes[0]).toMatchObject({ money: { techPercent: 35, techShareCents: 7000 } });
+  });
+
+  it("Given a job with no percent, when it is closed, then the split is the same as before this item (tech percent, else the default)", async () => {
+    const own = fakeRepo({ ...ann, jobPercent: null });
+    await closeJob({ closes: own.closes })(ANN, done({ parts: [] }), once);
+    const byDefault = fakeRepo({
+      techId: ANN,
+      techPercent: null,
+      businessPercent: 40,
+      jobPercent: null,
+    });
+    await closeJob({ closes: byDefault.closes })(ANN, done({ parts: [] }), once);
+
+    expect(own.writes[0]).toMatchObject({ money: { techPercent: 35 } });
+    expect(byDefault.writes[0]).toMatchObject({ money: { techPercent: 40 } });
   });
 });
