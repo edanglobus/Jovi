@@ -1,0 +1,50 @@
+// Spec: agent-os/specs/2026-12-15-0715-web-money (Shared balance logic, moved down from the phone, B102)
+import { describe, expect, it } from "vitest";
+import { type Balance, balanceTotals, compareBalances, settleSide } from "./index";
+
+const row = (techId: string, techName: string | null, balanceCents: number): Balance => ({
+  techId,
+  techName,
+  balanceCents,
+});
+
+describe("balanceTotals", () => {
+  it("Given Dani -41650, Mike -18000 and Carlos 6300, when `balanceTotals` runs, then owed to you is 59650 from Dani and Mike, and you owe is 6300 to Carlos", () => {
+    const balances = [
+      row("a1", "Dani", -41650),
+      row("a2", "Mike", -18000),
+      row("a3", "Carlos", 6300),
+    ];
+
+    const totals = balanceTotals(balances);
+
+    expect(totals.owedToYou.cents).toBe(59650);
+    expect(totals.owedToYou.techs.map((one) => one.techName)).toEqual(["Dani", "Mike"]);
+    expect(totals.youOwe.cents).toBe(6300);
+    expect(totals.youOwe.techs.map((one) => one.techName)).toEqual(["Carlos"]);
+  });
+});
+
+describe("compareBalances", () => {
+  it("Given balances, when `compareBalances` sorts them, then the largest amount comes first, ties go by name, and $0 techs come last", () => {
+    const balances = [
+      row("a0", "Sara", 0),
+      row("a1", "Zed", -5000),
+      row("a2", "Carlos", 6300),
+      row("a3", "Ann", 5000),
+      row("a4", "Dani", -41650),
+    ];
+
+    const sorted = [...balances].sort(compareBalances);
+
+    expect(sorted.map((one) => one.techName)).toEqual(["Dani", "Carlos", "Ann", "Zed", "Sara"]);
+  });
+});
+
+describe("settleSide", () => {
+  it('Given a balance below 0, above 0 and at 0, when `settleSide` runs, then it answers "received", "paid" and null', () => {
+    const sides = [settleSide(-41650), settleSide(6300), settleSide(0)];
+
+    expect(sides).toEqual(["received", "paid", null]);
+  });
+});

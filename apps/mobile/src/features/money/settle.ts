@@ -7,6 +7,7 @@ import {
   closeSettlement,
   formatMoney,
   type Settlement,
+  settleSide,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import { techName } from "./owner-balances";
@@ -20,7 +21,8 @@ export function settleDialog(tech: {
 }): SettleDialog {
   const amount = formatMoney(Math.abs(tech.balanceCents) as Cents);
   const name = techName(tech.techName);
-  const side = tech.balanceCents < 0 ? "received" : "paid";
+  // The dialog only opens for a balance not 0 (canCloseWeek); 0 reads as "paid".
+  const side = settleSide(tech.balanceCents) ?? "paid";
   return {
     title: t(`money.settle.${side}.title`, { amount }),
     body: t(`money.settle.${side}.body`, { name }),

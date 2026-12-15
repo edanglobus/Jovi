@@ -15,7 +15,29 @@ const LOOK: Record<JobStatus, { background: string; color: string }> = {
 
 /** A job status in glossary words, the same on every page. */
 export function StatusPill({ status }: { status: JobStatus }) {
-  const look = LOOK[status];
+  return <Pill label={t(`status.${status}`)} look={LOOK[status]} />;
+}
+
+/** Pill tones for other statuses (B102 money: owes you, you owe, settled). */
+export const PILL_TONES = {
+  warning: LOOK.offered,
+  accent: LOOK.accepted,
+  success: LOOK.done,
+  muted: LOOK.new,
+} as const;
+export type PillTone = keyof typeof PILL_TONES;
+
+/** The pill look with any words: StatusPill for jobs, a tone for the rest. */
+export function Pill({
+  label,
+  look,
+  tone,
+}: {
+  label: string;
+  look?: { background: string; color: string };
+  tone?: PillTone;
+}) {
+  const { background, color } = look ?? PILL_TONES[tone ?? "muted"];
   return (
     <span
       style={{
@@ -23,12 +45,12 @@ export function StatusPill({ status }: { status: JobStatus }) {
         display: "inline-block",
         padding: "var(--space-xs) var(--space-sm)",
         borderRadius: "var(--radius-full)",
-        background: look.background,
-        color: look.color,
+        background,
+        color,
         whiteSpace: "nowrap",
       }}
     >
-      {t(`status.${status}`)}
+      {label}
     </span>
   );
 }

@@ -24,6 +24,8 @@ export {
   type WelcomeWay,
   welcomeWays,
 } from "./auth";
+// Balance logic both apps use (B102, moved down from the phone).
+export { type BalanceSide, balanceTotals, compareBalances, settleSide } from "./balances";
 export {
   addDays,
   businessClock,
