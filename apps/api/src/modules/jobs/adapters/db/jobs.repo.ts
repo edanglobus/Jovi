@@ -139,7 +139,8 @@ export function createJobsRepo(db: Db): JobsRepo {
           ],
         );
         const answer = createAnswer.parse(row?.answer);
-        if ((answer.outcome === "created" || answer.outcome === "existing") && job.place) {
+        // Only a new job: a replay (existing) must not overwrite a place edited since.
+        if (answer.outcome === "created" && job.place) {
           await savePlace(query, job.businessId, job.id, job.place);
         }
         return answer;

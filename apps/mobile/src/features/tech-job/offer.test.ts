@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-14-1520-tech-job-screens (offer card, accept, pass, gone offers)
 import type { Notification, OfferView } from "@jovi/shared";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   acceptOutcome,
   acceptsJobs,
@@ -237,12 +237,12 @@ const openCard = (area: string | null, miles: number | null) =>
   offerCard({ ...offer, urgent: false, area }, zone, miles);
 
 describe("offerMeta", () => {
-  it('Given an open offer with area "Brooklyn", 2.4 mi and no time, when the card is built, then the meta line is "Brooklyn · 2.4 mi · Now"', () => {
-    const card = openCard("Brooklyn", 2.4);
+  it('Given an open offer with area "Brooklyn", 2.5 mi and no time, when the card is built, then the meta line is "Brooklyn · 2.5 mi · Now"', () => {
+    const card = openCard("Brooklyn", 2.5);
 
     const meta = card.kind === "open" ? offerMeta(card) : [];
 
-    expect(meta.join(" · ")).toBe("Brooklyn · 2.4 mi · Now");
+    expect(meta.join(" · ")).toBe("Brooklyn · 2.5 mi · Now");
   });
 
   it("Given an open offer with no area and no distance, when the card is built, then the meta line is only the time", () => {
@@ -262,7 +262,7 @@ describe("offerMiles", () => {
       const sent: unknown[] = [];
       const measure = async (from: unknown) => {
         sent.push(from);
-        return { ok: true as const, value: { miles: 2.1 } };
+        return { ok: true as const, value: { miles: 2.5 } };
       };
 
       const miles = await offerMiles(phone, measure);
@@ -280,12 +280,12 @@ describe("offerMiles", () => {
     const sent: unknown[] = [];
     const measure = async (from: unknown) => {
       sent.push(from);
-      return { ok: true as const, value: { miles: 2.1 } };
+      return { ok: true as const, value: { miles: 2.5 } };
     };
 
     const miles = await offerMiles(phone, measure);
 
-    expect(miles).toBe(2.1);
+    expect(miles).toBe(2.5);
     expect(asked).toEqual(["current"]);
     expect(sent).toEqual([NEAR]);
   });
@@ -345,7 +345,7 @@ describe("offerMiles", () => {
       const sent: unknown[] = [];
       const measure = async (from: unknown) => {
         sent.push(from);
-        return { ok: true as const, value: { miles: 2.1 } };
+        return { ok: true as const, value: { miles: 2.5 } };
       };
 
       const miles = await offerMiles(phone, measure);
@@ -354,4 +354,19 @@ describe("offerMiles", () => {
       expect(sent).toEqual([]);
     },
   );
+
+  it("Given the distance call throws, when the offer screen opens, then only the error's name is logged (never the point)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { phone } = phoneWith("granted", async () => NEAR);
+    const measure = async () => {
+      throw new TypeError(`network at ${NEAR.lat}`);
+    };
+
+    const miles = await offerMiles(phone, measure);
+
+    expect(miles).toBeNull();
+    expect(warn).toHaveBeenCalledWith("offer distance failed", "TypeError");
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(String(NEAR.lat));
+    warn.mockRestore();
+  });
 });

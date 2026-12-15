@@ -13,6 +13,8 @@ const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const OPEN_JOB = "0193b6a0-7c00-7000-8000-0000000000c0";
 const TAKEN = "0193b6a0-7c00-7000-8000-0000000000c9";
+// B62: a replay of a job already made (same id): create_job answers existing.
+const REPLAY = "0193b6a0-7c00-7000-8000-0000000000c8";
 const TYPE = "0193b6a0-7c00-7000-8000-0000000000e1";
 const CARLA = "0193b6a0-7c00-7000-8000-0000000000f1";
 const BUSY_PHONE = "+15550009999";
@@ -30,6 +32,8 @@ const savedCustomer = (phone: unknown) => ({
   last_address: "1 Main St",
   job_count: 1,
 });
+
+const createdOrReplay = (id: unknown) => (id === REPLAY ? "existing" : "created");
 
 /** A database that answers like jobs.job_type_for_job and jobs.create_job. */
 function setup() {
@@ -67,7 +71,9 @@ function setup() {
       created_at: "2026-12-13T22:30:00+00:00",
       stuck: false,
     };
-    return [{ answer: { outcome: "created", job, customer: savedCustomer(params[2]) } }];
+    return [
+      { answer: { outcome: createdOrReplay(params[0]), job, customer: savedCustomer(params[2]) } },
+    ];
   });
   // Which asCaller transaction each call ran in, so a test can see two calls share one.
   const transactionOf: { text: string; transaction: number }[] = [];
@@ -620,6 +626,16 @@ describe("POST /v1/jobs with a place", () => {
     expect(transactionOf.indexOf(save as never)).toBeGreaterThan(
       transactionOf.indexOf(create as never),
     );
+  });
+
+  it("Given a replay of a job already made (create_job answers existing), when it has a `place`, then the place is not saved again", async () => {
+    const { post, db } = setup();
+
+    const response = await post({ ...body, id: REPLAY, place: brooklyn });
+
+    expect(response.status).toBeLessThan(300);
+    expect(db.calls.some((call) => call.text.includes("create_job"))).toBe(true);
+    expect(db.calls.some((call) => call.text.includes("save_place"))).toBe(false);
   });
 
   it("Given an owner, when they create a job with no `place`, then no place is saved", async () => {

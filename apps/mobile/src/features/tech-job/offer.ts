@@ -94,8 +94,10 @@ export async function offerMiles(
     if (!from?.success) return null;
     const result = await measure(from.data);
     return result.ok ? result.value.miles : null;
-  } catch {
-    // No logger in the app yet; the distance is only a hint, so the card goes without it.
+  } catch (error) {
+    // The distance is only a hint, so the card goes without it. Logged with a constant text and
+    // the error's name only (never the point); Sentry waits on ADR 0005, as search.ts.
+    console.warn("offer distance failed", error instanceof Error ? error.name : "unknown");
     return null;
   }
 }
