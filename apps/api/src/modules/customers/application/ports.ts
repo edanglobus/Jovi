@@ -1,9 +1,31 @@
 // What the customers use cases need from the outside. Adapters implement these.
-import type { CustomerLookup, ErasedCustomer, PhoneE164 } from "@jovi/shared";
+import type {
+  Customer,
+  CustomerListItem,
+  CustomerLookup,
+  ErasedCustomer,
+  PhoneE164,
+} from "@jovi/shared";
 
 export type EraseAnswer =
   | { outcome: "erased"; customer: ErasedCustomer }
   | { outcome: "has_open_job" | "not_found" };
+
+/** What the customers list asks the database; null means "no filter". */
+export interface CustomerSearchRequest {
+  businessId: string | null;
+  term: string | null;
+  /** Digits of the term, only when it has PHONE_SEARCH_MIN_DIGITS or more. */
+  digits: string | null;
+  after: { at: string; id: string } | null;
+  rows: number;
+}
+
+export interface CustomerSearchRows {
+  /** `at` is the database's own created_at text, kept for the cursor. */
+  items: { at: string; item: CustomerListItem }[];
+  total: number;
+}
 
 export interface CustomersRepo {
   /** The business's customer with this E.164 phone, or null. Runs as the caller. */
@@ -13,4 +35,8 @@ export interface CustomersRepo {
    * answers too (customers.erase). Runs as the caller.
    */
   erase(userId: string, businessId: string, customerId: string): Promise<EraseAnswer>;
+  /** The customers list (customers.search). Runs as the caller. */
+  search(userId: string, request: CustomerSearchRequest): Promise<CustomerSearchRows>;
+  /** One live customer of the business, or null (customers.by_id). Runs as the caller. */
+  byId(userId: string, businessId: string, customerId: string): Promise<Customer | null>;
 }

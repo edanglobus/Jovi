@@ -32,6 +32,8 @@ export default function RootLayout() {
           <Stack.Screen name="history/[month]" />
           <Stack.Screen name="my-schedule" />
           <Stack.Screen name="notifications" />
+          <Stack.Screen name="customers/index" />
+          <Stack.Screen name="customers/[customerId]" />
         </Stack.Protected>
       </Stack>
     </QueryProvider>

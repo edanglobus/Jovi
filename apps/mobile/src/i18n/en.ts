@@ -522,6 +522,32 @@ export const en = {
   "notifications.explainer.onlyJobsBody": "No ads, no marketing",
   "notifications.explainer.turnOn": "Turn on notifications",
   "notifications.explainer.notNow": "Not now",
+  // Customers list and card (B25). Design: new-owner-phone-dashboard-and-customers
+  "customers.open": "Customers",
+  "customers.title": "Customers",
+  "customers.count": { one: "1 customer", other: "{count} customers" },
+  "customers.search": "Search name, phone or address",
+  "customers.noName": "No name",
+  "customers.jobs": { one: "1 job", other: "{count} jobs" },
+  "customers.rowSubtitle": "{phone} · {jobs}",
+  "customers.empty": "No customers yet",
+  "customers.noMatch": "No customers match",
+  "customers.emptyBody":
+    "Search by name, phone or street. Customers are added when you create a job.",
+  "customers.loading": "Loading customers…",
+  "customers.failed": "Customers couldn't load",
+  "customers.failedBody": "Check your connection and try again.",
+  "customers.offline": "You're offline",
+  "customers.offlineBody": "Customers show when you're back online.",
+  "customers.retry": "Try again",
+  "customers.back": "Back",
+  "customers.totalSpent": "Total spent",
+  "customers.cardSubtitle": "{phone} · {address}",
+  "customers.jobDateTech": "{date} · {tech}",
+  "customers.noJobs": "No jobs yet",
+  "customers.status.done": "Done",
+  "customers.status.canceled": "Canceled",
+  "customers.status.open": "Open",
 } as const satisfies Record<string, TextEntry>;
 
 export type TextKey = keyof typeof en;
