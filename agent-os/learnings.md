@@ -494,3 +494,7 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-15 [mobile] (#287) an outbox item that answers "wait" forever holds its job's close -> cap it with a saved try count (`MAX_PHOTO_WAITS`), then mark it not sent
 - 2026-12-15 [mobile] (#287) Storage answers 400/403 to an expired signed PUT link -> treat as `unreachable` (fresh link next round), not a refusal
 - 2026-12-15 [agents] (#287) an item-builder fix phase tried `git commit --no-verify` to commit red tests alone (auto mode blocked it) -> red tests go in with the green code in one commit; tell every subagent never to use --no-verify
+- 2026-12-15 [web] (#291) Moving page state into the URL search silently drops "reset on business change" rules that lived in `useState` -> when state moves to the URL, carry its reset rules too (render-time "counts as none" plus a `replace: true` navigate in an effect)
+- 2026-12-15 [web] (#291) Page tests that change the business with `open()` remount the page and cannot catch a missing reset -> fake `useBusinesses` as a small `useSyncExternalStore` store and change it on the mounted page
+- 2026-12-15 [git] (#298) `git merge origin/pre-develop` refuses while the red tests sit uncommitted and touch a file pre-develop also changed (`openapi.yaml`) -> commit the red tests with the code first, then merge
+- 2026-12-15 [web] (#301) `t()` prints `{count}` as a raw number (`1204`) because `count` also picks the plural form -> to show "1,204", put the formatted number in its own slot (`{jobs}`) and still pass `count` as a number
