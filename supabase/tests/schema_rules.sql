@@ -237,6 +237,7 @@ select is(
   'Given a temporary table with a unique index on `(a)` and a plain one on `(a, b)`, when the check runs on it, then it names nothing'
 );
 
+-- Repeats part of the B176 check below on purpose: B206's acceptance line needs its own words.
 select is(
   schema_rules_test.business_id_not_first(schema_rules_test.app_schemas())
     || schema_rules_test.unindexed_foreign_keys(schema_rules_test.app_schemas()),

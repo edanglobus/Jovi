@@ -45,8 +45,8 @@ and the `answered_entry_id` foreign key keeps `fix_requests_answered_entry_all`.
 
 1. A guard so it cannot come back: a fourth check in `supabase/tests/schema_rules.sql`. No plain
    (non-partial), non-unique btree index without expressions, backing no constraint, has key
-   columns that are the leading columns (same order, sort and operator class) of another plain
-   btree index on the same table. Proven on a temporary bad table like checks 1 to 3.
+   columns that are the leading columns (same order, sort, operator class and collation) of
+   another plain btree index on the same table. Proven on a temporary bad table like checks 1 to 3.
    Partial twins are not checked automatically (whether a read relies on the condition is a
    judgment); this spec lists them by hand
 2. One migration, indexes only, in its own file (`standards/database/migrations.md`):

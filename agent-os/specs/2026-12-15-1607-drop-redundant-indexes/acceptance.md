@@ -21,7 +21,7 @@ Each line becomes one test with the same words. Tests are written before code.
 
 ## Permissions
 
-- [ ] No change: no table, policy or grant changes; `business_isolation.sql` stays green
+- [ ] No change: no table, policy or grant changes (the migration only drops indexes); no new test, the existing `business_isolation.sql` suite stays green
 
 ## Out of scope
 
