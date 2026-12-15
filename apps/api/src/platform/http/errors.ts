@@ -68,6 +68,9 @@ export function createErrorHandler(reporter: ErrorReporter): ErrorHandler<AppEnv
       reporter.capture(error.cause ?? error, { requestId, route });
     }
 
+    if (error.retryAfterSeconds !== undefined) {
+      c.header("Retry-After", String(error.retryAfterSeconds));
+    }
     return c.json(toBody(error, requestId), error.status);
   };
 }
