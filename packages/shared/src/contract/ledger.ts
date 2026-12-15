@@ -207,6 +207,121 @@ export const previewJobClose = defineRoute({
   ],
 });
 
+// Spec: agent-os/specs/2026-12-15-1025-ask-amount-fix (B69). 8.6: a tech can't edit a closed
+// job's amount, they ask for a fix; the owner corrects it (correctJobAmount).
+/** The chips on "Question a line" (design: earnings-settle-up-dispute-a-line). */
+export const fixReasons = ["wrong_price", "parts_missing", "not_my_job"] as const;
+export type FixReason = (typeof fixReasons)[number];
+
+/** Longest "What's wrong" note. */
+export const MAX_FIX_NOTE_CHARS = 500;
+
+export const fixRequestSchema = z.object({
+  id: z.uuid(),
+  businessId: z.uuid(),
+  jobId: z.uuid(),
+  jobNumber: z.int().describe("Shown as #1042"),
+  jobTypeName: z.string(),
+  techId: z.uuid(),
+  techName: z.string().nullable().describe("null when the person was deleted"),
+  reason: z.enum(fixReasons),
+  note: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  answeredAt: z.iso
+    .datetime()
+    .nullable()
+    .describe("When the owner corrected the job after the ask; null: still open"),
+});
+export type FixRequest = z.infer<typeof fixRequestSchema>;
+
+/** One done job's money line as its tech sees it: what "Question a line" shows. */
+export const jobLineSchema = z.object({
+  jobId: z.uuid(),
+  businessName: z.string().describe("For the header: a tech can't read the business details"),
+  jobNumber: z.int(),
+  jobTypeName: z.string(),
+  amountCents: z.int().describe("What the customer paid, as last closed or corrected"),
+  techPercent: z.int(),
+  lineCents: z.int().describe("Sum of the tech's ledger moves for this job, from the tech's side"),
+  ownerName: z.string().nullable().describe("Who gets the ask; null when no owner has a name"),
+  openFixRequest: fixRequestSchema.nullable().describe("Your ask not answered yet, if any"),
+});
+export type JobLine = z.infer<typeof jobLineSchema>;
+
+const ownJobNotFound = {
+  status: 404,
+  code: "not_found",
+  when: "The caller is not in the business, or no such job of theirs",
+} as const;
+
+export const getJobLine = defineRoute({
+  id: "getJobLine",
+  method: "get",
+  path: "/v1/jobs/{jobId}/line",
+  tag: "ledger",
+  summary: "Your money line for one done job of yours, with the owner's name and your open ask",
+  access: "balance.view_own",
+  params: z.object({ jobId: z.uuid() }),
+  query: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: z.object({ line: jobLineSchema }) },
+  errors: [
+    ownJobNotFound,
+    { status: 409, code: "illegal_status_change", when: "The job is not done, so it has no line" },
+  ],
+});
+
+export const createFixRequest = defineRoute({
+  id: "createFixRequest",
+  method: "post",
+  path: "/v1/jobs/{jobId}/fix-requests",
+  tag: "ledger",
+  summary:
+    "Ask the owner to fix the amount of a done job of yours. Changes no money; the owner corrects it",
+  access: "balance.view_own",
+  idempotent: true,
+  params: z.object({ jobId: z.uuid() }),
+  body: z.object({
+    businessId: z.uuid(),
+    reason: z.enum(fixReasons),
+    note: z
+      .string()
+      .trim()
+      .max(MAX_FIX_NOTE_CHARS)
+      .nullable()
+      .default(null)
+      .describe("What's wrong; empty counts as none"),
+  }),
+  response: { status: 201, schema: z.object({ fixRequest: fixRequestSchema }) },
+  errors: [
+    { status: 400, code: "validation_failed", when: "A field is wrong" },
+    ownJobNotFound,
+    { status: 409, code: "illegal_status_change", when: "The job is not done" },
+    { status: 409, code: "fix_already_asked", when: "You already have an open ask on this job" },
+  ],
+});
+
+/** open: not answered yet. all: answered ones too. */
+export const fixRequestStates = ["open", "all"] as const;
+
+export const listFixRequests = defineRoute({
+  id: "listFixRequests",
+  method: "get",
+  path: "/v1/fix-requests",
+  tag: "ledger",
+  summary:
+    "Asks for a fix in one business, newest first: every tech's if you see every balance, else your own",
+  access: "balance.view_own",
+  query: pageQuerySchema.extend({
+    businessId: z.uuid(),
+    state: z.enum(fixRequestStates).default("open"),
+  }),
+  response: { status: 200, schema: pageOf(fixRequestSchema) },
+  errors: [
+    { status: 400, code: "validation_failed", when: "A field is wrong, or the cursor is broken" },
+    notFound,
+  ],
+});
+
 export const ledgerRoutes = [
   listBalances,
   listLedgerEntries,
@@ -214,4 +329,7 @@ export const ledgerRoutes = [
   listSettlements,
   getSettlement,
   previewJobClose,
+  getJobLine,
+  createFixRequest,
+  listFixRequests,
 ] as const;

@@ -1,8 +1,17 @@
-// Spec: agent-os/specs/2026-12-14-2034-tech-ledger-lines (B91, ask, pages, states, who), 2026-12-15-0142-ledger-line-labels (B142)
+// Spec: agent-os/specs/2026-12-14-2034-tech-ledger-lines (B91, ask, pages, states, who), 2026-12-15-0142-ledger-line-labels (B142),
+// 2026-12-15-1025-ask-amount-fix (B69, a line opens "Question a line")
 import type { ListedLedgerEntry } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { balanceState } from "./balance";
-import { askLinesPage, ledgerLinesKey, linesAsk, linesView, nextLinesCursor } from "./ledger-lines";
+import {
+  askLinesPage,
+  ledgerLinesKey,
+  linesAsk,
+  linesView,
+  lineTap,
+  nextLinesCursor,
+} from "./ledger-lines";
+import { openQuestionLine } from "./question-line";
 
 const me = "0193b6a0-7c00-7000-8000-0000000000a1";
 const shopA = "0193b6a0-7c00-7000-8000-0000000000b1";
@@ -150,5 +159,32 @@ describe("permissions", () => {
     expect(a.asked[0]?.input).toMatchObject({ query: { businessId: shopA } });
     expect(b.asked[0]?.input).toMatchObject({ query: { businessId: shopB } });
     expect(ledgerLinesKey(shopA, me)).not.toEqual(ledgerLinesKey(shopB, me));
+  });
+});
+
+describe("question a line", () => {
+  const job = "0193b6a0-7c00-7000-8000-0000000000c1";
+
+  it('Given the tech\'s own balance, when they tap a line with a job, then "Question a line" opens for that job and business', () => {
+    const opened: unknown[] = [];
+    // What the tech's own balance card passes: open the screen for its business.
+    const onAskFix = openQuestionLine(shopA, (href) => opened.push(href));
+    const withJob = { ...entry(1, "2026-12-14T15:00:00.000Z"), jobId: job };
+    const noJob = entry(2, "2026-12-13T15:00:00.000Z");
+
+    lineTap(withJob, onAskFix)?.();
+
+    expect(opened).toEqual([
+      { pathname: "/question-line/[jobId]", params: { jobId: job, businessId: shopA } },
+    ]);
+    expect(lineTap(noJob, onAskFix)).toBeUndefined();
+  });
+
+  it('Given the owner\'s by-tech balance screen, when its lines show, then the rows do not open "Question a line"', () => {
+    const withJob = { ...entry(1, "2026-12-14T15:00:00.000Z"), jobId: job };
+
+    const tap = lineTap(withJob, undefined);
+
+    expect(tap).toBeUndefined();
   });
 });

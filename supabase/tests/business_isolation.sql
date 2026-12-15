@@ -212,6 +212,10 @@ insert into ledger.settlement_entries (business_id, settlement_id, entry_id)
   select s.business_id, s.id, e.id from ledger.settlements s
     join ledger.entries e on e.business_id = s.business_id and e.tech_id = s.tech_id
    where s.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+-- ledger.fix_requests (B69): one ask per tech job; only the API reads it, through functions.
+insert into ledger.fix_requests (business_id, job_id, tech_id, reason)
+  select e.business_id, e.job_id, e.tech_id, 'wrong_price' from ledger.entries e
+   where e.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
 insert into messaging.notifications (business_id, user_id, category, job_id)
   select m.business_id, m.user_id, 'job_closed', null from identity.memberships m
    where m.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
@@ -428,8 +432,11 @@ select is(
         'jobs.search_jobs(uuid,text,text[],uuid[],uuid[],uuid,text[],integer,integer,timestamp with time zone,timestamp with time zone,timestamp with time zone,uuid,integer)',
         'jobs.set_job_percent(uuid,uuid,smallint)',
         'jobs.work_view(uuid,uuid)',
+        'ledger.ask_fix(uuid,uuid,text,text)',
         'ledger.balances(uuid)', 'ledger.close_preview_view(uuid,uuid)', 'ledger.close_settlement(uuid,uuid)',
         'ledger.entries_page(uuid,uuid,timestamp with time zone,uuid,integer)',
+        'ledger.fix_requests_page(uuid,text,timestamp with time zone,uuid,integer)',
+        'ledger.job_line(uuid,uuid)',
         'ledger.settlement_view(uuid,uuid)',
         'ledger.settlements_page(uuid,uuid,timestamp with time zone,uuid,integer)',
         'messaging.alert_unanswered_offers(integer,integer)', 'messaging.mark_read(uuid)',
