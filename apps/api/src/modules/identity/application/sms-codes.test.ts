@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LogFields, Logger } from "../../../platform/logger";
 import { createFakeErrorReporter } from "../../../platform/monitoring";
+import { VendorCallInTransaction } from "../../../platform/outside-transaction";
 import type { LimitsHmac, NewSmsCode, SmsCodeRow, SmsCodeStore } from "./ports";
 import { sendSmsCode, verifySmsCode } from "./sms-codes";
 
@@ -90,7 +91,7 @@ describe("sendSmsCode when the SMS provider throws (B151)", () => {
   const CODE = "123456";
   const VENDOR = `provider refused ${PHONE}: account suspended`;
 
-  function sendWithFailingSms() {
+  function sendWithFailingSms(thrown: Error = new Error(VENDOR)) {
     const lines: { level: string; message: string; fields: LogFields | undefined }[] = [];
     const at =
       (level: string) =>
@@ -122,7 +123,7 @@ describe("sendSmsCode when the SMS provider throws (B151)", () => {
       store,
       sms: {
         send: async () => {
-          throw new Error(VENDOR);
+          throw thrown;
         },
       },
       sessions: {
@@ -144,6 +145,15 @@ describe("sendSmsCode when the SMS provider throws (B151)", () => {
 
     expect(result).toEqual({ ok: false, error: "sms_unavailable" });
     expect(codes).toHaveLength(1);
+  });
+
+  it("given the SMS port refused with VendorCallInTransaction (a code bug, B175), when a code is asked for, then that error is thrown, not hidden as sms_unavailable", async () => {
+    const refused = new VendorCallInTransaction("sms", "send");
+    const { send, lines, errorReporter } = sendWithFailingSms(refused);
+
+    await expect(send(PHONE, "1.2.3.4")).rejects.toBe(refused);
+    expect(lines).toEqual([]);
+    expect(errorReporter.captured).toEqual([]);
   });
 
   it("given an SMS provider that throws an error holding the phone, when a code is asked for, then one error log sms_send_failed and one error report go out, and no log line or report holds the phone, the code or the vendor message", async () => {

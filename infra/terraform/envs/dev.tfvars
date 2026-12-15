@@ -12,6 +12,8 @@ api = {
   log_level           = "debug"
   sms_provider        = "fake"
   deletion_protection = false
+  # 2 x max_instances x this must fit the pooler client limit (platform/config.test.ts checks).
+  db_max_connections = 5
   # Uncomment each line after its secret has a value (infra/README.md, step 4).
   # LIMITS_HMAC_SECRET is required: the API does not start without it.
   # secret_env = {

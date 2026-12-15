@@ -65,3 +65,15 @@ export const askBlock = (ask: FixRequest, timeZone: string): AskBlock => ({
     reason: t(`money.questions.reason.${ask.reason}`),
   }),
 });
+
+export type QuestionsDrawerState = "loading" | "error" | "empty" | "ready";
+
+/** What the open questions drawer shows; never nothing (B214). Held asks stay while a read runs. */
+export function questionsDrawerState(
+  view: { asks: readonly FixRequest[] | undefined; failed: boolean },
+  timeZone: string | null,
+): QuestionsDrawerState {
+  if (view.failed) return "error";
+  if (!view.asks || timeZone === null) return "loading";
+  return view.asks.length === 0 ? "empty" : "ready";
+}

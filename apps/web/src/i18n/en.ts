@@ -420,6 +420,10 @@ export const en = {
   "money.questions.reason.not_my_job": "Not my job",
   "money.questions.more": "Show more",
   "money.questions.moreError": "Couldn't load more questions",
+  "money.questions.loading": "Loading questions…",
+  "money.questions.error": "Couldn't load questions",
+  "money.questions.empty": "No open questions",
+  "money.questions.emptyBody": "Questions from your technicians show here.",
 
   // Shown when config.json is missing or wrong. The detail goes to the console only.
   "start.error.title": "Jovi can't start",

@@ -685,3 +685,23 @@ describe("insights page business change", () => {
     expect(title()).toBe("October 2026");
   });
 });
+
+// B213 (agent-os/specs/2026-12-15-1650-history-export-once): the shared export hook keeps one
+// run at a time when the month in view changes.
+describe("insights page month pick while exporting", () => {
+  it('Given an export of the month in view is running, when the owner picks another month, then the button still reads "Exporting…" and is off, and a press asks nothing more', async () => {
+    api.exportJobs = never;
+    await open();
+    await press(exportButton());
+    await press(chip());
+
+    await press(menuItem("October 2026"));
+    const running = button("Exporting…") as HTMLButtonElement | undefined;
+    await press(exportButton());
+
+    expect(title()).toBe("October 2026");
+    expect(running).toBeDefined();
+    expect(running?.disabled).toBe(true);
+    expect(api.exported).toHaveLength(1);
+  });
+});

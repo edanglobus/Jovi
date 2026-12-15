@@ -46,6 +46,7 @@ import {
 import type { Logger } from "./platform/logger";
 import type { ErrorReporter } from "./platform/monitoring";
 import { createOutboxDeliverer } from "./platform/outbox";
+import { outsideTransaction } from "./platform/outside-transaction";
 import { createQueueWorker } from "./platform/queue";
 
 export interface AppDeps {
@@ -97,6 +98,17 @@ export function createApp(deps: AppDeps) {
   app.use("/v1/*", auth(deps.verifyToken));
   // Module routes go below auth: Hono runs middleware only for routes added after it.
   const db = deps.db ?? unavailableDb;
+  // Vendor ports refuse a call inside a transaction (B175): it would hold a pooled connection
+  // while waiting on the network. Spreadsheet writing is local, so it is not wrapped.
+  const maps = outsideTransaction("maps", deps.maps ?? createFakeMapsProvider());
+  const sms = outsideTransaction("sms", deps.sms ?? createFakeSmsProvider());
+  const push = outsideTransaction("push", deps.push ?? createFakePushSender());
+  const storage = outsideTransaction("storage", deps.storage ?? createFakeFileStorage());
+  const sessions = outsideTransaction(
+    "session minter",
+    deps.sessionMinter ??
+      createSessionMinter({}, { db, logger: deps.logger, errorReporter: deps.errorReporter }),
+  );
   // The listeners. Events reach them only through the outbox, after the change commits (B76).
   const events = createInMemoryEventBus();
   const outbox = createOutboxDeliverer({
@@ -107,7 +119,7 @@ export function createApp(deps: AppDeps) {
   });
   const jobs = createJobsModule({
     db,
-    maps: deps.maps ?? createFakeMapsProvider(),
+    maps,
     outbox,
     logger: deps.logger,
   });
@@ -116,10 +128,8 @@ export function createApp(deps: AppDeps) {
     jobTypes: jobs.jobTypes,
     logger: deps.logger,
     errorReporter: deps.errorReporter,
-    sms: deps.sms ?? createFakeSmsProvider(),
-    sessions:
-      deps.sessionMinter ??
-      createSessionMinter({}, { db, logger: deps.logger, errorReporter: deps.errorReporter }),
+    sms,
+    sessions,
     smsCodes: deps.smsCodes,
     trustedProxyCount: deps.trustedProxyCount ?? 1,
     limitsHmacSecret: deps.limitsHmacSecret ?? randomBytes(32).toString("hex"),
@@ -144,12 +154,12 @@ export function createApp(deps: AppDeps) {
   mountArchiveRoutes(app, analytics);
   const messaging = createMessagingModule({
     db,
-    push: deps.push ?? createFakePushSender(),
+    push,
     logger: deps.logger,
     errorReporter: deps.errorReporter,
   });
   mountMessagingRoutes(app, messaging);
-  mountFileRoutes(app, createFilesModule({ db, storage: deps.storage ?? createFakeFileStorage() }));
+  mountFileRoutes(app, createFilesModule({ db, storage }));
   subscribeMessaging(events, messaging);
 
   // Background work (B172). No handlers yet: modules add theirs through index.ts (B173 and later).
