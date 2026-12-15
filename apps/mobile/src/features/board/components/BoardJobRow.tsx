@@ -1,7 +1,7 @@
 // One job on the board: a card for jobs that need the owner, a row for the rest (design Today).
 import { type BoardJob, type Cents, DEFAULT_LOCALE, formatDate, formatMoney } from "@jovi/shared";
 import { colors, radius, space, textStyles } from "@jovi/ui";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { elapsedText, inProgressDetail } from "../board";
 
@@ -37,6 +37,7 @@ export function BoardJobRow({
   now,
   timeZone,
   unavailableIds,
+  onPress,
 }: {
   job: BoardJob;
   kind: RowKind;
@@ -44,6 +45,8 @@ export function BoardJobRow({
   timeZone: string;
   /** Techs who turned new offers off (B149); marked on In progress rows. */
   unavailableIds: readonly string[];
+  /** In progress and Later today rows open Job actions (B220). */
+  onPress?: (() => void) | undefined;
 }) {
   if (kind === "needsYou") {
     return (
@@ -58,16 +61,28 @@ export function BoardJobRow({
       </View>
     );
   }
-  return (
-    <View style={styles.row}>
+  const words = detail(job, kind, timeZone, unavailableIds);
+  const inside = (
+    <>
       <View style={styles.rowText}>
         <Text style={styles.rowTitle}>{job.jobType.name}</Text>
-        <Text style={styles.muted}>{detail(job, kind, timeZone, unavailableIds)}</Text>
+        <Text style={styles.muted}>{words}</Text>
       </View>
       {kind === "inProgress" ? (
         <Text style={styles.time}>{elapsedText(job.since, now)}</Text>
       ) : null}
-    </View>
+    </>
+  );
+  if (!onPress) return <View style={styles.row}>{inside}</View>;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t("board.openJob", { title: job.jobType.name, detail: words })}
+      style={styles.row}
+      onPress={onPress}
+    >
+      {inside}
+    </Pressable>
   );
 }
 

@@ -45,10 +45,10 @@ tech no); `reference/v0-acceptance.md` (legal status order, cancel in the audit 
 
 - Web: the jobs drawer shows a Cancel job button (`design/web/jobs-and-customers`, `71:1934`)
   but no web reason step is designed. Needs a web design, or Edan's ok to reuse the phone
-  reason prompt in the drawer
+  reason prompt in the drawer (needs-edan #327)
 - The tech's canceled job view: no design. Today the tech who opens the notification sees "This
   job is no longer yours or it was closed." (`getJobWork` answers 404 for a closed job). A view
-  with the reason needs a design and an API change
+  with the reason needs a design and an API change (needs-edan #327)
 - Telling the customer on cancel (the Job actions design says "Maria gets a text"): not in the
   product spec, so not built and not promised on screen. Edan's call
 - Call tech and Give to another tech (reassign) in Job actions; Needs you card actions

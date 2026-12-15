@@ -9,7 +9,7 @@ Cancel job, and their states, 2026-12-13). No API or database change. Web and th
 canceled view have no design and are out of scope.
 
 - [x] 1. Spec: shape, acceptance, standards (phone only, no contract change)
-- [ ] 2. Red (`test-writer`): `apps/mobile/src/features/board/cancel.test.ts`
-- [ ] 3. Green: `board/cancel.ts`, `hooks/use-cancel-job.ts`, `JobActionsSheet`,
+- [x] 2. Red (`test-writer`): `apps/mobile/src/features/board/cancel.test.ts`
+- [x] 3. Green: `board/cancel.ts`, `hooks/use-cancel-job.ts`, `JobActionsSheet`,
       `CancelJobSheet`, tappable rows in `BoardJobRow`, i18n keys
 - [ ] 4. `pnpm verify` green, reviews (`code-reviewer`, `security-reviewer`), retro, PR ready
