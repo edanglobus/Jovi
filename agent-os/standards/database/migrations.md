@@ -11,4 +11,9 @@
   to functions. Not `concurrently`: `supabase db push` runs each file as one implicit
   transaction (pgx batch), where Postgres refuses it. Fine while tables are pilot size; a big
   table needs an ADR for an out-of-band concurrent build
+- Each table with `business_id` has an index that starts with it, and each foreign key has an
+  index whose first columns are the key's. A partial index counts only on `deleted_at is null`.
+  CI checks both from the catalog (`supabase/tests/schema_rules.sql`, B176); no allow-list
+- Hot queries keep their index: `supabase/tests/hot_query_plans.sql` names the index each one
+  must read through. A new hot query joins it in its own spec
 - Use the `db-migration` skill

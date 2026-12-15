@@ -2,7 +2,10 @@
 
 - `migrations/`: SQL, one Postgres schema per API module. Name files
   `<yyyymmddhhmmss>_<name>.sql` (or `supabase migration new <name>`). Never edit a merged migration
-- `tests/`: pgTAP tests for RLS, constraints and triggers. One assertion per acceptance line
+- `tests/`: pgTAP tests for RLS, constraints and triggers. One assertion per acceptance line.
+  `schema_rules.sql` (B176) reads the catalog: index starting with `business_id`, an index per
+  foreign key, caller functions wrapped in `select` in RLS. `hot_query_plans.sql` checks the
+  named hot queries read through their index on seeded data
 - Run them: `scripts/db-test.sh` (plain Postgres + pgTAP, no Docker; CI job `db` runs it). It
   makes a throwaway database, adds `scripts/db/supabase-stub.sql` (roles, `auth.uid()`,
   `auth.jwt()`), applies every migration and runs `pg_prove`. Needs a local Postgres superuser:
