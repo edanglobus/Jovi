@@ -21,6 +21,8 @@ select is(
       and (exists (select 1 from pg_attribute a
                     where a.attrelid = c.oid and a.attname = 'business_id' and not a.attisdropped)
            or (n.nspname, c.relname) = ('identity', 'businesses'))
+      -- B122: a "board changed" signal row per business, bumped by the audited jobs.jobs write.
+      and (n.nspname, c.relname) <> ('jobs', 'board_changes')
       and not exists (select 1 from pg_trigger t
                        where t.tgrelid = c.oid and not t.tgisinternal
                          and t.tgfoid in ('audit.capture_change()'::regprocedure, 'identity.audit_user_change()'::regprocedure))),

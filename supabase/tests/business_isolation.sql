@@ -188,6 +188,10 @@ insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, creat
     join jobs.job_types t on t.business_id = c.business_id
     join identity.memberships m on m.business_id = c.business_id and m.tech_percent is null
    where c.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+-- jobs.board_changes (B122): the jobs above already gave A and B their row through the trigger.
+insert into jobs.board_changes (business_id) values
+  ('00000000-0000-0000-0000-00000000000a'), ('00000000-0000-0000-0000-00000000000b')
+  on conflict (business_id) do nothing;
 insert into dispatch.job_offers (business_id, job_id, tech_id, sent_by)
   select j.business_id, j.id, m.user_id, j.created_by
     from jobs.jobs j
@@ -367,6 +371,7 @@ select is(
         'jobs.create_job(uuid,uuid,text,text,text,uuid,timestamp with time zone,boolean,integer,text,text,jsonb,boolean)',
         'jobs.job_type_for_job(uuid,uuid)', 'jobs.list_job_types(uuid)', 'jobs.load_trade_pack(uuid,text,jsonb)',
         'jobs.move_status(uuid,uuid,text,double precision,double precision,double precision)',
+        'jobs.search_jobs(uuid,text,text[],uuid[],uuid[],uuid,text[],integer,integer,timestamp with time zone,timestamp with time zone,timestamp with time zone,uuid,integer)',
         'jobs.work_view(uuid,uuid)',
         'ledger.balances(uuid)', 'ledger.close_preview_view(uuid,uuid)', 'ledger.close_settlement(uuid,uuid)',
         'ledger.entries_page(uuid,uuid,timestamp with time zone,uuid,integer)',

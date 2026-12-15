@@ -2,7 +2,7 @@
 -- agent-os/specs/2026-12-13-1135-many-businesses
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(17);
 
 -- Fixtures. Business A (live) with owner Olive, tech Ann, disabled tech Dee, removed tech Rae,
 -- and Max who owns A and is a tech in C. Business Z is soft-deleted, with tech Zed. Vic's role is removed.
@@ -57,6 +57,31 @@ insert into identity.memberships (business_id, user_id, role_id, tech_percent, a
   ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a6', '00000000-0000-0000-0000-0000000000af', 35, true, null),
   ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a8', '00000000-0000-0000-0000-0000000000ae', 35, true, null);
 
+-- B92: three people with many businesses. Nia has 21 live ones, Otto exactly 20, Pia 20 plus one
+-- disabled. Business n of a person is n minutes old, so the 21st is the newest.
+insert into auth.users (id, phone, phone_confirmed_at) values
+  ('00000000-0000-0000-0000-0000000000b1', '+15550000021', now()),
+  ('00000000-0000-0000-0000-0000000000b2', '+15550000022', now()),
+  ('00000000-0000-0000-0000-0000000000b3', '+15550000023', now());
+insert into identity.users (id, phone, name) values
+  ('00000000-0000-0000-0000-0000000000b1', '+15550000021', 'Nia'),
+  ('00000000-0000-0000-0000-0000000000b2', '+15550000022', 'Otto'),
+  ('00000000-0000-0000-0000-0000000000b3', '+15550000023', 'Pia');
+insert into identity.businesses (id, name, time_zone)
+  select format('00000000-0000-0000-000%s-%s', g, lpad(n::text, 12, '0'))::uuid, 'Many ' || g || '-' || n, 'America/New_York'
+  from generate_series(1, 3) g, generate_series(1, 21) n;
+insert into identity.roles (id, business_id, key, name)
+  select format('00000000-0000-0000-000%s-%s', g + 4, lpad(n::text, 12, '0'))::uuid,
+         format('00000000-0000-0000-000%s-%s', g, lpad(n::text, 12, '0'))::uuid, 'technician', 'Tech'
+  from generate_series(1, 3) g, generate_series(1, 21) n;
+insert into identity.memberships (business_id, user_id, role_id, tech_percent, active, created_at)
+  select format('00000000-0000-0000-000%s-%s', g, lpad(n::text, 12, '0'))::uuid,
+         format('00000000-0000-0000-0000-0000000000b%s', g)::uuid,
+         format('00000000-0000-0000-000%s-%s', g + 4, lpad(n::text, 12, '0'))::uuid,
+         35, not (g = 3 and n = 21), '2026-01-01 00:00:00+00'::timestamptz + n * interval '1 minute'
+  from generate_series(1, 3) g, generate_series(1, 21) n
+  where not (g = 2 and n = 21);
+
 -- What Supabase Auth sends: the user id and the claims it is about to sign.
 create function pg_temp.claims(user_id text, extra jsonb default '{}') returns jsonb language sql as $$
   select jsonb_build_object(
@@ -104,6 +129,22 @@ select is(
   pg_temp.hook('00000000-0000-0000-0000-0000000000a1') - 'businesses',
   pg_temp.claims('00000000-0000-0000-0000-0000000000a1'),
   'Given any token, when the hook runs, then every other claim is kept unchanged');
+
+select is(
+  (select jsonb_build_object('truncated', c -> 'businesses_truncated', 'count', (select count(*) from jsonb_object_keys(c -> 'businesses')),
+      'newest_in', c -> 'businesses' ? '00000000-0000-0000-0001-000000000021', 'oldest_in', c -> 'businesses' ? '00000000-0000-0000-0001-000000000001')
+     from pg_temp.hook('00000000-0000-0000-0000-0000000000b1') c),
+  '{"truncated":true,"count":20,"newest_in":false,"oldest_in":true}'::jsonb,
+  'Given a person in 21 live businesses, when the token hook runs, then the token has businesses_truncated true and businesses holds the 20 oldest memberships');
+select is(pg_temp.hook('00000000-0000-0000-0000-0000000000b2') ? 'businesses_truncated', false,
+  'Given a person in exactly 20 live businesses, when the hook runs, then the token has no businesses_truncated claim');
+select is(pg_temp.hook('00000000-0000-0000-0000-0000000000b3') ? 'businesses_truncated', false,
+  'Given a person in 20 live businesses and one more disabled membership, when the hook runs, then the token has no businesses_truncated claim');
+select is(
+  pg_temp.hook('00000000-0000-0000-0000-0000000000a1',
+    '{"businesses_truncated":true,"user_metadata":{"businesses_truncated":true}}') ? 'businesses_truncated',
+  false,
+  'Given incoming claims or user_metadata that hold businesses_truncated true, when a person in one business gets a token, then the token has no businesses_truncated claim');
 
 reset role;
 set local role authenticated;

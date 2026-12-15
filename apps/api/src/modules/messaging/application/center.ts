@@ -2,8 +2,8 @@
 // Spec: agent-os/specs/2026-12-14-0900-notifications
 import {
   err,
+  type ListedNotification,
   lockedNotificationCategories,
-  type Notification,
   type NotificationCategory,
   type NotificationSetting,
   notificationAudience,
@@ -20,7 +20,7 @@ export const listNotifications =
     userId: string,
     input: { businessId?: string | undefined; limit: number; cursor?: string | undefined },
   ): Promise<
-    Result<{ items: Notification[]; nextCursor: string | null }, "bad_cursor" | "not_found">
+    Result<{ items: ListedNotification[]; nextCursor: string | null }, "bad_cursor" | "not_found">
   > => {
     const before = input.cursor === undefined ? null : decodeCursor(input.cursor);
     if (input.cursor !== undefined && before === null) return err("bad_cursor");

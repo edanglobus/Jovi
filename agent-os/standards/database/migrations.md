@@ -7,4 +7,8 @@
   `deleted_at` (soft delete), RLS enabled
 - No `DROP` or destructive change without an explicit note in the PR. Expand, migrate, then contract
 - Real databases get migrations only through CI, never from a laptop
+- Indexes on existing tables go in their own migration, `create index if not exists`, never next
+  to functions. Not `concurrently`: `supabase db push` runs each file as one implicit
+  transaction (pgx batch), where Postgres refuses it. Fine while tables are pilot size; a big
+  table needs an ADR for an out-of-band concurrent build
 - Use the `db-migration` skill

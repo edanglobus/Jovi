@@ -33,6 +33,8 @@ When two pictures of one screen differ, the `0N-…` web section and the `new-*`
 the earlier web drafts. Log in, forgot password and Login & security:
 `mobile/onboarding-and-login`, `mobile/new-account-access-and-roles`,
 `web/new-communication-and-system-web` (spec `agent-os/specs/2026-12-13-0840-login`).
+Web calendar Week view, assigning and moving a job, and the overlap dialog:
+`web/calendar-week-and-assign` (approved 2026-12-14, issue #154).
 
 Sample data is the neutral "Bright Home Services" (home services pack); the product is
 trade-neutral. The round **+** (New job) sits bottom right in the tab bar row and never covers

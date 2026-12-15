@@ -15,8 +15,9 @@ Phases:
 
 - **spec**: run the `spec-first` skill for the item (approval rule: section 4 of the autopilot
   skill). If it adds or changes an API route, write the contract first: `defineRoute` in
-  `packages/shared/src/contract/`, `pnpm contract`, commit `apps/api/openapi.yaml`, routes listed
-  in `shape.md`. Put the real `Touches:` list (folders and tables) in the PR body
+  `packages/shared/src/contract/` and export it, routes listed in `shape.md`. Don't add it to the
+  routes list yet: the drift test refuses a contract route the app doesn't serve. `test-writer`
+  adds it, runs `pnpm contract` and stages `apps/api/openapi.yaml` with the red tests. Put the real `Touches:` list (folders and tables) in the PR body
 - **build**: the red tests are already on the branch (from `test-writer`). Make them pass with
   the smallest code (`tdd` and `implement-spec` skills, steps 4 to 7 and 10), then `pnpm verify`
   green. Use `test-runner` style short output: read only the failures

@@ -1,0 +1,71 @@
+// Resend adapter (ADR 0020). Tests pass a fake fetch; nothing here may log a message or the key.
+import { checkMessage, type EmailFailReason, type EmailSender, EmailSendFailed } from "./port";
+
+const url = "https://api.resend.com/emails";
+const timeoutMs = 10_000;
+
+interface ResendOptions {
+  apiKey: string;
+  /** EMAIL_FROM: a@b.c or Name <a@b.c>. */
+  from: string;
+  fetch: typeof globalThis.fetch;
+}
+
+/** The address part of EMAIL_FROM. */
+const addressOf = (from: string) => from.match(/<([^>]+)>\s*$/)?.[1] ?? from.trim();
+
+/** Drops control characters, line and paragraph separators, quotes, <> and backslash (header safety). */
+const cleanName = (name: string) => name.replace(/[\p{Cc}\p{Zl}\p{Zp}"<>\\]/gu, "");
+
+function reasonFor(status: number): EmailFailReason {
+  if (status === 400 || status === 422) return "rejected";
+  if (status === 401 || status === 403) return "not_allowed";
+  return "unavailable";
+}
+
+export function createResendEmailSender({ apiKey, from, fetch }: ResendOptions): EmailSender {
+  return {
+    async send(message) {
+      checkMessage(message);
+      const body = {
+        from: message.senderName ? `"${cleanName(message.senderName)}" <${addressOf(from)}>` : from,
+        to: [message.to],
+        subject: message.subject,
+        text: message.text,
+        ...(message.html !== undefined && { html: message.html }),
+        ...(message.replyTo !== undefined && { reply_to: message.replyTo }),
+        ...(message.unsubscribeUrl !== undefined && {
+          headers: {
+            "List-Unsubscribe": `<${message.unsubscribeUrl}>`,
+            "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+          },
+        }),
+      };
+      const headers: Record<string, string> = {
+        authorization: `Bearer ${apiKey}`,
+        "content-type": "application/json",
+      };
+      if (message.idempotencyKey) headers["idempotency-key"] = message.idempotencyKey;
+
+      let answer: Response;
+      try {
+        answer = await fetch(url, {
+          method: "POST",
+          headers,
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+      } catch {
+        // Not kept as cause: the error may hold the request.
+        throw new EmailSendFailed("unavailable");
+      }
+      if (!answer.ok) throw new EmailSendFailed(reasonFor(answer.status), answer.status);
+
+      const json = (await answer.json().catch(() => undefined)) as { id?: unknown } | undefined;
+      if (typeof json?.id !== "string" || json.id === "") {
+        throw new EmailSendFailed("unavailable", answer.status);
+      }
+      return { providerMessageId: json.id };
+    },
+  };
+}

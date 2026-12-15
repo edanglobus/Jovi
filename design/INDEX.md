@@ -175,6 +175,13 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 - Forgot password **NEW**: [Code sent](web/new-communication-and-system-web/auth-forgot-password-code-sent.png)
 - Log in **NEW**: [Default](web/new-communication-and-system-web/auth-log-in-default.png)
 
+### Calendar
+
+- Assign tech: [Drawer](web/calendar-week-and-assign/calendar-assign-tech-drawer.png), [Tech busy](web/calendar-week-and-assign/calendar-assign-tech-tech-busy.png), [Error](web/calendar-week-and-assign/calendar-assign-tech-error.png)
+- Day: [Error](web/calendar-week-and-assign/calendar-day-error.png)
+- Move to another tech: [Drawer](web/calendar-week-and-assign/calendar-move-to-another-tech-drawer.png)
+- Week: [Default](web/calendar-week-and-assign/calendar-week-default.png), [Empty](web/calendar-week-and-assign/calendar-week-empty.png)
+
 ### Calls
 
 - Calls list: [Default](web/05-calls-owner-and-dispatcher/calls-calls-list-default.png), [Incoming call](web/05-calls-owner-and-dispatcher/calls-calls-list-incoming-call.png), [Empty](web/05-calls-owner-and-dispatcher/calls-calls-list-empty.png), [Loading](web/05-calls-owner-and-dispatcher/calls-calls-list-loading.png), [Error](web/05-calls-owner-and-dispatcher/calls-calls-list-error.png), [Offline](web/05-calls-owner-and-dispatcher/calls-calls-list-offline.png), [Long content](web/05-calls-owner-and-dispatcher/calls-calls-list-long-content.png)

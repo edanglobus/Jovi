@@ -1,31 +1,51 @@
 // Postgres side of NotificationsRepo: messaging.* functions (migration 20261214090000).
-import { type Notification, notificationCategorySchema } from "@jovi/shared";
+import {
+  type ListedNotification,
+  type Notification,
+  notificationCategorySchema,
+} from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime } from "../../../../platform/db";
-import type { NotificationsRepo, SavedNotification } from "../../application/ports";
+import type { ListedRow, NotificationsRepo, SavedNotification } from "../../application/ports";
 
-const notificationRow = z
-  .object({
-    id: z.uuid(),
-    business_id: z.uuid(),
-    user_id: z.uuid(),
-    category: notificationCategorySchema,
-    job_id: z.uuid().nullable(),
-    created_at: z.string(),
-    read_at: z.string().nullable(),
-  })
+const notificationFields = z.object({
+  id: z.uuid(),
+  business_id: z.uuid(),
+  user_id: z.uuid(),
+  category: notificationCategorySchema,
+  job_id: z.uuid().nullable(),
+  created_at: z.string(),
+  read_at: z.string().nullable(),
+});
+
+const toNotification = (n: z.infer<typeof notificationFields>): Notification => ({
+  id: n.id,
+  businessId: n.business_id,
+  category: n.category,
+  jobId: n.job_id,
+  createdAt: utcTime.parse(n.created_at),
+  readAt: n.read_at === null ? null : utcTime.parse(n.read_at),
+});
+
+const notificationRow = notificationFields.transform(
+  (n): SavedNotification => ({
+    userId: n.user_id,
+    notification: toNotification(n),
+    at: n.created_at,
+  }),
+);
+
+/** A page row: the saved row plus the words the center shows (migration 20261214235500). */
+const listedRow = notificationFields
+  .extend({ business_name: z.string(), job_title: z.string().nullable() })
   .transform(
-    (n): SavedNotification => ({
-      userId: n.user_id,
-      notification: {
-        id: n.id,
-        businessId: n.business_id,
-        category: n.category,
-        jobId: n.job_id,
-        createdAt: utcTime.parse(n.created_at),
-        readAt: n.read_at === null ? null : utcTime.parse(n.read_at),
-      } satisfies Notification,
+    (n): ListedRow => ({
       at: n.created_at,
+      notification: {
+        ...toNotification(n),
+        businessName: n.business_name,
+        jobTitle: n.job_title,
+      } satisfies ListedNotification,
     }),
   );
 
@@ -35,7 +55,7 @@ const notifyAnswer = z.object({
 });
 
 const pageAnswer = z.discriminatedUnion("outcome", [
-  z.object({ outcome: z.literal("ok"), notifications: z.array(notificationRow) }),
+  z.object({ outcome: z.literal("ok"), notifications: z.array(listedRow) }),
   z.object({ outcome: z.literal("not_found") }),
 ]);
 

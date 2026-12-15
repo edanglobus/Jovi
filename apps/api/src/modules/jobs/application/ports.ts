@@ -9,6 +9,8 @@ import type {
   FieldDefinition,
   Job,
   JobClose,
+  JobListItem,
+  JobSearchPage,
   JobType,
   JobWork,
   LeadSource,
@@ -184,4 +186,33 @@ export interface JobCorrectRepo {
 /** Reads a business's job types (B12). Not a member: the database refuses (42501). */
 export interface JobTypesReader {
   list(userId: string, businessId: string): Promise<JobType[]>;
+}
+
+/** Filters of one job search page, as the database takes them (spec 2026-12-14-2130-search-filters). */
+export interface JobSearchRequest {
+  businessId: string | null;
+  term: string | null;
+  statuses: string[] | null;
+  techIds: string[] | null;
+  jobTypeIds: string[] | null;
+  customerId: string | null;
+  paymentMethods: string[] | null;
+  minAmountCents: number | null;
+  maxAmountCents: number | null;
+  from: string | null;
+  to: string | null;
+  /** The last job shown, by (start, id); null for the first page. */
+  after: { at: string; id: string } | null;
+  rows: number;
+}
+
+export interface JobSearchRows {
+  /** Each item with its start as the database wrote it, for the cursor. */
+  items: { at: string; item: JobListItem }[];
+  totals: JobSearchPage["totals"];
+}
+
+export interface JobSearchRepo {
+  /** Jobs the caller sees in their businesses (or one), newest start first, and totals. */
+  search(userId: string, request: JobSearchRequest): Promise<JobSearchRows>;
 }
