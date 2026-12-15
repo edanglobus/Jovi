@@ -21,6 +21,7 @@ const C = "0193b6a0-7c00-7000-8000-00000000000c";
 const job = (id: string, status: BoardJob["status"]): BoardJob => ({
   id: `0193b6a0-7c00-7000-8000-0000000000${id}`,
   number: 1001,
+  customerName: null,
   status,
   urgent: false,
   scheduledAt: null,

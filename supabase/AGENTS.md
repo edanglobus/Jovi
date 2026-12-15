@@ -26,7 +26,7 @@
   transaction and runs `security definer` functions granted only to `jovi_api` (B07:
   `identity.create_business`, `jobs.load_trade_pack`; B08: `identity.create_invite`,
   `identity.join_invite`; B29: `identity.disable_member`; B113: `identity.business_details`, `identity.update_business`; B82: `jobs.check_job_create`, a live
-  right check before a paid vendor call; B27: `analytics.business_time_zone`, `audit.record_export` (never raw `audit.record`); B153: `jobs.list_saved_filters`, `jobs.save_filters`, own rows, cap 20 under an advisory lock). A table only the API reads (`identity.invites`) gets RLS and no grant
+  right check before a paid vendor call; B27: `analytics.business_time_zone`, `audit.record_export` (never raw `audit.record`); B164: `identity.member_time_zone`, any active member; B153: `jobs.list_saved_filters`, `jobs.save_filters`, own rows, cap 20 under an advisory lock). A table only the API reads (`identity.invites`) gets RLS and no grant
   to `authenticated`. Tests act as it with
   `set_config('request.jwt.claims', ...)` + `set local role jovi_api`, and grant it usage on
   `extensions` so pgTAP still resolves
@@ -85,7 +85,10 @@
   `alert-unanswered-offers` and `remind-scheduled-jobs` (`* * * * *`, B93) run
   `messaging.sweep_offer_alerts()` / `sweep_job_reminders()`: each new row with `push` gets one
   `NotificationSaved` outbox row (`messaging.queue_pushes` inserts into `platform.outbox`
-  directly: `platform.add_event` needs a member caller, a cron job has none); the API pushes. Jobs are made in
+  directly: `platform.add_event` needs a member caller, a cron job has none); the API pushes.
+  `clean-outbox-and-queue` (`41 3 * * *`, B188) runs `platform.clean_outbox_and_queue()`: deletes
+  `delivered` outbox and `done` queue rows older than 7 days, keeps `failed` / `parked` and logs
+  their counts as one warning (counts only). Jobs are made in
   migrations with `cron.schedule(name, ...)` (replaces by name, safe to repeat). Plain Postgres
   can't load pg_cron, so `scripts/db/supabase-stub.sql` makes a small `cron` schema and the
   migration enables the extension only when there is no `cron` schema. Tests can't see the real

@@ -313,6 +313,7 @@ describe("getBoard contract", () => {
   const row = {
     id: JOB,
     number: 1001,
+    customerName: null,
     status: "offered",
     urgent: false,
     scheduledAt: null,
@@ -348,6 +349,20 @@ describe("getBoard contract", () => {
     expect(shape.parse(taken).techId).toBe(JOB);
     expect(shape.parse(row).techId).toBeNull();
     expect(shape.safeParse({ ...row, techId: undefined }).success).toBe(false);
+  });
+
+  // Spec: agent-os/specs/2026-12-15-1150-board-row-details
+  it("given the contract, when getBoard is read, then BoardJob has customerName as a string or null", () => {
+    const shape = getBoard.response.schema.shape.openNow.element;
+
+    const named = shape.parse({ ...row, customerName: "Derrick Cho" });
+    const missing = shape.safeParse({ ...row, customerName: undefined });
+    const notText = shape.safeParse({ ...row, customerName: 42 });
+
+    expect(named.customerName).toBe("Derrick Cho");
+    expect(shape.parse(row).customerName).toBeNull();
+    expect(missing.success).toBe(false);
+    expect(notText.success).toBe(false);
   });
 
   it("given a board, when it is parsed, then it keeps the business day, zone and revenue", () => {

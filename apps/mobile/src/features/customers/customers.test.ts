@@ -4,6 +4,7 @@ import type { CustomerListItem, JobListItem, JobSearchPage } from "@jovi/shared"
 import { describe, expect, it } from "vitest";
 import {
   cardJobRow,
+  cardTimeZone,
   cardTotals,
   customerRow,
   customersEmptyText,
@@ -165,5 +166,28 @@ describe("showNewJobButton", () => {
     expect(shown).toBe(false);
     expect(showNewJobButton(businesses, BOB_LOCKS)).toBe(true);
     expect(showNewJobButton({}, KEY_PRO)).toBe(false);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-1150-business-time-zone (B164, "Phone (customer card)").
+// use-customer.ts reads getBusinessTimeZone for every member and passes its answer here.
+describe("cardTimeZone", () => {
+  it("given a tech opens a customer card, when job dates show, then they use the business time zone from the new route, not the phone's", () => {
+    const businessZone = "America/Denver";
+    const phoneZone = "Asia/Tokyo";
+
+    const zone = cardTimeZone(businessZone, phoneZone);
+
+    expect(zone).toBe("America/Denver");
+  });
+
+  it("given the time zone has not loaded or failed, when job dates show, then they use the phone's zone, else UTC", () => {
+    const phoneZone = "Asia/Tokyo";
+
+    const whileLoading = cardTimeZone(undefined, phoneZone);
+    const noPhoneZone = cardTimeZone(undefined, undefined);
+
+    expect(whileLoading).toBe("Asia/Tokyo");
+    expect(noPhoneZone).toBe("UTC");
   });
 });

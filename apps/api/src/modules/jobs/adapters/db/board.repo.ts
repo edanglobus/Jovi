@@ -1,5 +1,5 @@
 // Postgres side of BoardRepo: jobs.board (migration 20261214172000, number 20261215062200,
-// tech id 20261215084000).
+// tech id 20261215084000, customer name 20261215160000).
 import { type Board, type BoardJob, jobNumberSchema, jobStatuses } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
@@ -9,6 +9,7 @@ const boardRow = z
   .object({
     id: z.uuid(),
     number: jobNumberSchema,
+    customer_name: z.string().nullable(),
     status: z.enum(jobStatuses),
     urgent: z.boolean(),
     scheduled_at: utc.nullable(),
@@ -23,6 +24,7 @@ const boardRow = z
     (r): BoardJob => ({
       id: r.id,
       number: r.number,
+      customerName: r.customer_name,
       status: r.status,
       urgent: r.urgent,
       scheduledAt: r.scheduled_at,

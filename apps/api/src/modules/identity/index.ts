@@ -15,7 +15,11 @@ import { createSmsCodesRepo } from "./adapters/db/sms-codes.repo";
 import { createSplitPercentsRepo } from "./adapters/db/split-percents.repo";
 import { createWebSessionsRepo } from "./adapters/db/web-sessions.repo";
 import { mountIdentityRoutes } from "./adapters/http/identity.routes";
-import { getBusinessDetails, updateBusinessDetails } from "./application/business-details";
+import {
+  getBusinessDetails,
+  getBusinessTimeZone,
+  updateBusinessDetails,
+} from "./application/business-details";
 import { createBusiness } from "./application/create-business";
 import {
   cancelInvite,
@@ -67,6 +71,7 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
   const percents = { percents: createSplitPercentsRepo(deps.db) };
   return {
     getBusinessDetails: getBusinessDetails(details),
+    getBusinessTimeZone: getBusinessTimeZone(details),
     updateBusinessDetails: updateBusinessDetails(details),
     createInvite: createInvite(invites),
     joinInvite: joinInvite(invites),

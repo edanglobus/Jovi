@@ -192,6 +192,7 @@ export {
   enableMember,
   endWebSession,
   getBusinessDetails,
+  getBusinessTimeZone,
   type Invite,
   inviteSchema,
   isTimeZone,

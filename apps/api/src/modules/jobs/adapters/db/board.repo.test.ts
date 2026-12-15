@@ -10,6 +10,7 @@ const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
 const savedRow = {
   id: JOB,
   number: 1042,
+  customer_name: "Derrick Cho",
   status: "on_the_way",
   urgent: true,
   scheduled_at: null,
@@ -52,6 +53,7 @@ describe("board repo", () => {
         {
           id: JOB,
           number: 1042,
+          customerName: "Derrick Cho",
           status: "on_the_way",
           urgent: true,
           scheduledAt: null,
@@ -90,5 +92,41 @@ describe("board repo", () => {
     ]);
     const board = await createBoardRepo(db).read(OLIVE, BUSINESS);
     expect(board.openNow[0]).not.toHaveProperty("address");
+  });
+
+  // Spec: agent-os/specs/2026-12-15-1150-board-row-details
+  const answerWith = (row: Record<string, unknown>) => ({
+    answer: {
+      time_zone: "America/New_York",
+      day: "2026-12-14",
+      open_now: [row],
+      today: [],
+      closed: [],
+      revenue_cents: 0,
+    },
+  });
+
+  it("given the database answer, when the repo reads it, then customer_name becomes customerName", async () => {
+    const named = createFakeDb(() => [answerWith(savedRow)]);
+    const unnamed = createFakeDb(() => [answerWith({ ...savedRow, customer_name: null })]);
+
+    const board = await createBoardRepo(named).read(OLIVE, BUSINESS);
+    const blank = await createBoardRepo(unnamed).read(OLIVE, BUSINESS);
+
+    expect(board.openNow[0]?.customerName).toBe("Derrick Cho");
+    expect(board.openNow[0]).not.toHaveProperty("customer_name");
+    expect(blank.openNow[0]?.customerName).toBeNull();
+  });
+
+  it("given the database answer, when the repo reads it, then a missing or non-text customer_name fails the parse", async () => {
+    const { customer_name: _dropped, ...withoutName } = savedRow;
+    const missing = createFakeDb(() => [answerWith(withoutName)]);
+    const notText = createFakeDb(() => [answerWith({ ...savedRow, customer_name: 42 })]);
+
+    const readMissing = createBoardRepo(missing).read(OLIVE, BUSINESS);
+    const readNotText = createBoardRepo(notText).read(OLIVE, BUSINESS);
+
+    await expect(readMissing).rejects.toThrow();
+    await expect(readNotText).rejects.toThrow();
   });
 });
