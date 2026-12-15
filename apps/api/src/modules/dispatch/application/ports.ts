@@ -9,7 +9,7 @@ export interface Offer {
 
 export type SendOutcome =
   | { outcome: "sent"; job: Job; offers: Offer[] }
-  | { outcome: "bad_techs"; techIds: string[] }
+  | { outcome: "bad_techs" | "unavailable"; techIds: string[] }
   | { outcome: "not_found" | "not_open" | "no_techs" };
 
 export type AssignOutcome =
@@ -45,4 +45,10 @@ export interface OffersRepo {
   view(userId: string, businessId: string, jobId: string): Promise<ViewOutcome>;
   accept(userId: string, businessId: string, jobId: string): Promise<AcceptOutcome>;
   decline(userId: string, businessId: string, jobId: string): Promise<DeclineOutcome>;
+}
+
+/** A tech's switch for new offers in one business (B75); null when not in the business. */
+export interface AvailabilityRepo {
+  get(userId: string, businessId: string): Promise<boolean | null>;
+  set(userId: string, businessId: string, available: boolean): Promise<boolean | null>;
 }

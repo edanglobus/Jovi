@@ -100,10 +100,13 @@ export {
   lookupCustomer,
 } from "./contract/customers";
 export {
+  type Availability,
   acceptOffer,
   assignJob,
+  availabilitySchema,
   declineOffer,
   dispatchRoutes,
+  getAvailability,
   getOffer,
   type OfferState,
   type OfferView,
@@ -111,6 +114,7 @@ export {
   offerStates,
   offerViewSchema,
   sendOffers,
+  setAvailability,
 } from "./contract/dispatch";
 export {
   type Business,
@@ -218,6 +222,7 @@ export {
   settlementSchema,
 } from "./contract/ledger";
 export {
+  getQuietHours,
   type ListedNotification,
   listedNotificationSchema,
   listNotificationSettings,
@@ -231,8 +236,11 @@ export {
   notificationCategorySchema,
   notificationSchema,
   notificationSettingSchema,
+  type QuietHours,
+  quietHoursSchema,
   readNotification,
   setNotificationSetting,
+  setQuietHours,
 } from "./contract/messaging";
 export { buildOpenApi } from "./contract/openapi";
 export {

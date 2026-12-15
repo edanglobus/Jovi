@@ -65,6 +65,11 @@
   moves them to pg_cron with B93). Test it by running as `jovi_api` with
   `request.jwt.claims` empty. The sweeps read `jobs.jobs` directly (no person, one query; the
   B22 pattern) and check techs with `identity.accepter_ids` so a disabled tech gets nothing
+- Quiet hours (B75): senders answer each new row with `push` (`messaging.sent_answer` ->
+  `should_push`: outside the person's `messaging.quiet_hours` in the business time zone, or the
+  job is urgent via the door `jobs.is_urgent`). The row is always written; the API skips the
+  push. A new sender uses `sent_answer`. `dispatch.send_offers` skips techs with
+  `dispatch.availability.available = false` and refuses picked ones (`unavailable`)
 - pg_cron (B68, ADR 0018): `delete-old-idempotency-keys` (`17 * * * *`) runs
   `platform.delete_old_idempotency_keys()` as the owner, granted to no one. Jobs are made in
   migrations with `cron.schedule(name, ...)` (replaces by name, safe to repeat). Plain Postgres
