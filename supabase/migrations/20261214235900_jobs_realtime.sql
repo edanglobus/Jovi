@@ -3,6 +3,8 @@
 -- jobs.jobs is NOT published: Realtime would send whole rows (address, notes, customer, price)
 -- past the Data API to anyone its RLS lets read them (ADR 0011). Instead one signal row per
 -- business says "the board changed"; the web then asks /v1/board. No personal data in it.
+-- Job writes in one business serialize on its one signal row: fine for the pilot, but keep job
+-- transactions short.
 
 create table jobs.board_changes (
   business_id uuid primary key references identity.businesses (id) on delete cascade,

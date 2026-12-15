@@ -4,7 +4,7 @@
 -- `authenticated` are the rows Realtime may send each person.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(16);
 
 -- Olive owns Key Pro (A), Ann is its tech. Bob owns Bob Locks (B).
 insert into auth.users (id, phone, phone_confirmed_at) values
@@ -163,6 +163,33 @@ select is(
   (select array_agg(business_id::text) from jobs.board_changes),
   array['00000000-0000-0000-0000-00000012200a'::text],
   'Given a job of A is soft deleted, when jobs.board_changes is read, then A''s row is there'
+);
+
+-- A hard delete (only a scheduled job does it, as service_role) still bumps the row. Setup: d4
+-- gets no job_events row (append-only, it would block the delete); rolled back with the test.
+alter table jobs.jobs disable trigger record_status_change;
+insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by) values
+  ('00000000-0000-0000-0000-0000001220d4', '00000000-0000-0000-0000-00000012200a', '00000000-0000-0000-0000-0000001220f1',
+   '00000000-0000-0000-0000-0000001220e1', '4 Main St', '00000000-0000-0000-0000-0000001220a0');
+alter table jobs.jobs enable trigger record_status_change;
+delete from jobs.board_changes;
+set local role service_role;
+delete from jobs.jobs where id = '00000000-0000-0000-0000-0000001220d4';
+reset role;
+select is(
+  (select array_agg(business_id::text) from jobs.board_changes),
+  array['00000000-0000-0000-0000-00000012200a'::text],
+  'Given a job of A is hard deleted by service_role, when jobs.board_changes is read, then A''s row is there'
+);
+
+-- Only the trigger writes the signal: no one may call its function.
+select ok(
+  not has_function_privilege('authenticated', 'jobs.signal_board_change()', 'execute'),
+  'Given authenticated, when it asks to execute jobs.signal_board_change(), then it may not'
+);
+select ok(
+  not has_function_privilege('anon', 'jobs.signal_board_change()', 'execute'),
+  'Given anon, when it asks to execute jobs.signal_board_change(), then it may not'
 );
 
 select * from finish();

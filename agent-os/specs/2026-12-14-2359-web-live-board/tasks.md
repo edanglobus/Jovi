@@ -10,3 +10,5 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-14
 - [x] 5. Migration `supabase/migrations/<ts>_jobs_realtime.sql`: signal table `jobs.board_changes` + trigger on `jobs.jobs`, only it published (guarded, idempotent); `business_isolation.sql` fixture
 - [x] 6. Docs: `agent-os/standards/web/app.md` (live board line, publication note), B100 spec out-of-scope note points to B122
 - [ ] 7. `pnpm verify` green (done 2026-12-15), reviewers, retro done, PR ready
+  - [x] reviewers: code, spec, security, db reviewers ran (2026-12-15): no blockers
+  - [ ] retro done, PR ready
