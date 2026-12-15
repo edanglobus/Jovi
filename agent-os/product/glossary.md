@@ -22,6 +22,7 @@ first. Source of truth for behavior: `reference/product-spec.md`.
 | Custom field      | A per-trade field defined as data, value stored in `custom_fields`                                                                          | `fieldDefinition`, `customFields`              |
 | Offer             | A job sent to a tech who can accept or decline                                                                                              | `jobOffer`                                     |
 | Dispatch          | Choosing techs and sending offers. Direct assign skips the accept step                                                                      | `dispatch`                                     |
+| Hand back         | The tech who holds a job gives it back before arriving, with a reason; it goes back to Unassigned                                           | `handBackJob`                                  |
 | Status            | `new`, `offered`, `accepted`, `on_the_way`, `arrived`, `done`, `canceled`                                                                   | `JobStatus`                                    |
 | Stuck job         | Not accepted in X minutes, or on the way for more than 60 minutes                                                                           | `isStuck`                                      |
 | Close             | Finish a job with amount, parts, payment method, photo (or canceled with reason)                                                            | `closeJob`                                     |
