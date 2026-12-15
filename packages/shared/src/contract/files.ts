@@ -99,6 +99,16 @@ export const startAttachmentUpload = defineRoute({
       code: "attachment_id_taken",
       when: "The id is already used for another job, kind or person, or the file is finished",
     },
+    {
+      status: 429,
+      code: "rate_limited",
+      when: "Too many starts by this caller in a short time (B202)",
+    },
+    {
+      status: 429,
+      code: "too_many_pending_files",
+      when: "The caller has too many started, unfinished files on this job or business. Finish them first (B202)",
+    },
     storageDown,
   ],
 });
