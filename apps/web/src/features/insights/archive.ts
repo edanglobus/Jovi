@@ -17,6 +17,7 @@ export type ArchiveRow = {
   revenue: string;
   profit: string;
   jobs: string;
+  average: string;
   settlement: HistoryMonth["settlement"];
   vsPrev: string;
   href: string;
@@ -72,6 +73,7 @@ export const archiveRows = (months: HistoryMonth[], year: ArchiveYear): ArchiveR
       revenue: showNumber("money", one.revenueCents),
       profit: showNumber("money", one.businessProfitCents),
       jobs: showNumber("count", one.jobsDone),
+      average: showNumber("money", one.averageCents),
       settlement: one.settlement,
       vsPrev: vsPrev(one, months[at + 1]),
       href: insightsHref(one.month),
