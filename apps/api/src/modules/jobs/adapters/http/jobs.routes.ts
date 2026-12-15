@@ -6,6 +6,7 @@ import { type AppEnv, assertCan, mountRoute } from "../../../../platform/http";
 import type { createJob } from "../../application/create-job";
 import { type BoardRouteDeps, mountBoardRoutes } from "./board.routes";
 import { type CalendarRouteDeps, mountCalendarRoutes } from "./calendar.routes";
+import { type FreeTechsRouteDeps, mountFreeTechsRoutes } from "./free-techs.routes";
 import { type JobCancelRouteDeps, mountJobCancelRoutes } from "./job-cancel.routes";
 import { type JobCloseRouteDeps, mountJobCloseRoutes } from "./job-close.routes";
 import { type JobCorrectRouteDeps, mountJobCorrectRoutes } from "./job-correct.routes";
@@ -24,6 +25,7 @@ export interface JobRouteDeps
     JobWorkRouteDeps,
     BoardRouteDeps,
     CalendarRouteDeps,
+    FreeTechsRouteDeps,
     MyScheduleRouteDeps,
     JobSearchRouteDeps {
   createJob: ReturnType<typeof createJob>;
@@ -38,6 +40,7 @@ export function mountJobRoutes(app: Hono<AppEnv>, deps: JobRouteDeps) {
   mountJobWorkRoutes(app, deps);
   mountBoardRoutes(app, deps);
   mountCalendarRoutes(app, deps);
+  mountFreeTechsRoutes(app, deps);
   mountMyScheduleRoutes(app, deps);
   mountJobSearchRoutes(app, deps);
   mountRoute(app, createJobRoute, async ({ caller, body }) => {
