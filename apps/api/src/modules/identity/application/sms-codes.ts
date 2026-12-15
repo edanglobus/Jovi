@@ -34,8 +34,10 @@ export type SendSmsCodeError = SmsLimit | "sms_unavailable";
 export type VerifySmsCodeError = "code_invalid" | "rate_limited";
 export type LoginSession = Awaited<ReturnType<LoginSessions["mint"]>>;
 
-/** Supabase Auth failed while the code was checked. The code is released (the person may retry)
- * unless the session may already exist, then it stays spent (B150). */
+/**
+ * Supabase Auth failed while the code was checked. The code is released (the person may retry)
+ * unless the session may already exist, then it stays spent (B150).
+ */
 export class LoginUnavailable extends Error {
   override readonly name = "LoginUnavailable";
   constructor(
@@ -216,14 +218,20 @@ async function mintFor(
   sessions: SmsCodeDeps["sessions"],
   phone: string,
 ): Promise<LoginSession | null> {
+  const unavailable = (error: unknown, mayExist: boolean) =>
+    new LoginUnavailable("Supabase Auth could not make the session", mayExist, { cause: error });
+  let userId: string | null;
   try {
     // The user is looked up only after a right code, so a wrong one says nothing about them.
-    const userId = await sessions.ensurePhoneUser(phone);
-    return userId ? await sessions.mint(userId) : null;
+    userId = await sessions.ensurePhoneUser(phone);
   } catch (error) {
-    const mayExist = (error as MintFailure | null)?.sessionMayExist === true;
-    throw new LoginUnavailable("Supabase Auth could not make the session", mayExist, {
-      cause: error,
-    });
+    // No session is issued before mint, so a mark here is ignored.
+    throw unavailable(error, false);
+  }
+  if (!userId) return null;
+  try {
+    return await sessions.mint(userId);
+  } catch (error) {
+    throw unavailable(error, (error as MintFailure | null)?.sessionMayExist === true);
   }
 }

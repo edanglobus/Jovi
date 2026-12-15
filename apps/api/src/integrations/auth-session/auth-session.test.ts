@@ -3,6 +3,7 @@ import { createFakeDb } from "../../platform/db";
 import type { LogFields, Logger } from "../../platform/logger";
 import { createFakeErrorReporter } from "../../platform/monitoring";
 import { createFakeSessionMinter, createSessionMinter, createSupabaseSessionMinter } from "./index";
+import { sessionMayExist } from "./unavailable";
 
 const URL = "https://abc.supabase.co";
 const SECRET_KEY = "sb_secret_fake_test_key";
@@ -685,5 +686,17 @@ describe("Session minter marks the issue point (B150)", () => {
 
     expect(error).toMatchObject({ code: "auth_unavailable", status: 503 });
     expect(mayExistOf(error)).toBeUndefined();
+  });
+});
+
+describe("sessionMayExist fails closed (B150)", () => {
+  it("given a plain Error after the issue request, when it is marked, then it becomes auth_unavailable with sessionMayExist: true and keeps the cause", () => {
+    const cause = new TypeError("boom");
+
+    const marked = sessionMayExist(cause);
+
+    expect(marked).toMatchObject({ code: "auth_unavailable", status: 503 });
+    expect(mayExistOf(marked)).toBe(true);
+    expect((marked as Error).cause).toBe(cause);
   });
 });
