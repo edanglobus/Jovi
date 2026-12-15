@@ -218,6 +218,16 @@ insert into messaging.notifications (business_id, user_id, category, job_id)
 insert into messaging.settings (business_id, user_id, category, enabled)
   select m.business_id, m.user_id, 'job_stuck', false from identity.memberships m
    where m.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+-- analytics.monthly_goals (B159): one goal per member, the owner's too, so each sees their own row.
+insert into analytics.monthly_goals (business_id, user_id, goal_cents)
+  select m.business_id, m.user_id, 450000 from identity.memberships m
+   where m.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+insert into messaging.quiet_hours (business_id, user_id, starts, ends)
+  select m.business_id, m.user_id, '22:00', '07:00' from identity.memberships m
+   where m.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+insert into dispatch.availability (business_id, tech_id, available)
+  select m.business_id, m.user_id, false from identity.memberships m
+   where m.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
 insert into platform.idempotency_keys (business_id, user_id, key, request_hash, answer) values
   ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a1', gen_random_uuid(), repeat('a', 64), '{}'),
   ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000000b1', gen_random_uuid(), repeat('a', 64), '{}');
@@ -350,11 +360,14 @@ select is(
       and has_schema_privilege('jovi_api', n.oid, 'USAGE')
       and has_function_privilege('jovi_api', p.oid, 'EXECUTE')
       and p.prosecdef),
-  array['analytics.month_numbers(uuid,text)', 'customers.find_by_phone(uuid,text)',
+  array['analytics.month_numbers(uuid,text)', 'analytics.set_monthly_goal(uuid,bigint)',
+        'customers.erase(uuid,uuid)',
+        'customers.find_by_phone(uuid,text)',
         'dispatch.accept_offer(uuid,uuid)', 'dispatch.assign_job(uuid,uuid,uuid,boolean)',
+        'dispatch.availability_of(uuid)',
         'dispatch.decline_offer(uuid,uuid)', 'dispatch.offer_view(uuid,uuid)',
-        'dispatch.send_offers(uuid,uuid,uuid[])',
-        'identity.create_business(uuid,text,text,smallint)',
+        'dispatch.send_offers(uuid,uuid,uuid[])', 'dispatch.set_availability(uuid,boolean)',
+        'identity.business_details(uuid)', 'identity.create_business(uuid,text,text,smallint)',
         'identity.create_invite(uuid,text,text,smallint,bytea)', 'identity.disable_member(uuid,uuid)',
         'identity.join_invite(bytea)', 'identity.login_email_of(uuid)',
         'identity.phone_is_removed(text)', 'identity.save_login_email(uuid,text)',
@@ -364,12 +377,13 @@ select is(
         'identity.sms_release_code(uuid,timestamp with time zone)',
         'identity.sms_send_counts(text,text,timestamp with time zone,timestamp with time zone)',
         'identity.sms_try_verify_call(text,timestamp with time zone,timestamp with time zone,integer)',
+        'identity.update_business(uuid,text,text,boolean,text,jsonb,boolean)',
         'identity.user_id_by_phone(text)',
         'jobs.board(uuid)', 'jobs.calendar(uuid,date,integer)', 'jobs.cancel_job(uuid,uuid,text)',
         'jobs.close_job(uuid,uuid,text,jsonb,text)', 'jobs.close_view(uuid,uuid,text)',
         'jobs.correct_amount(uuid,uuid,jsonb)', 'jobs.correct_view(uuid,uuid)',
         'jobs.create_job(uuid,uuid,text,text,text,uuid,timestamp with time zone,boolean,integer,text,text,jsonb,boolean)',
-        'jobs.job_type_for_job(uuid,uuid)', 'jobs.list_job_types(uuid)', 'jobs.load_trade_pack(uuid,text,jsonb)',
+        'jobs.free_techs(uuid,uuid)', 'jobs.job_type_for_job(uuid,uuid)', 'jobs.list_job_types(uuid)', 'jobs.load_trade_pack(uuid,text,jsonb)',
         'jobs.move_status(uuid,uuid,text,double precision,double precision,double precision)',
         'jobs.my_schedule(date,integer)',
         'jobs.search_jobs(uuid,text,text[],uuid[],uuid[],uuid,text[],integer,integer,timestamp with time zone,timestamp with time zone,timestamp with time zone,uuid,integer)',
@@ -380,7 +394,9 @@ select is(
         'ledger.settlements_page(uuid,uuid,timestamp with time zone,uuid,integer)',
         'messaging.alert_unanswered_offers(integer,integer)', 'messaging.mark_read(uuid)',
         'messaging.notifications_page(uuid,timestamp with time zone,uuid,integer)',
-        'messaging.notify_offers(uuid,uuid)', 'messaging.remind_scheduled_jobs(integer,integer)',
+        'messaging.notify_offers(uuid,uuid)', 'messaging.quiet_hours_of(uuid)',
+        'messaging.remind_scheduled_jobs(integer,integer)',
+        'messaging.set_quiet_hours(uuid,time without time zone,time without time zone)',
         'messaging.set_setting(uuid,text,boolean)',
         'messaging.settings_of(uuid)',
         'platform.claim_idempotency_key(uuid,uuid,text)',
@@ -453,10 +469,16 @@ select is(
         'identity.roles', 'jobs.job_types'],
   'Given Dan owns business A and is a tech in B, when he reads every business table, then in B he sees only the rows a tech sees by membership alone'
 );
+-- Narrowed: these five tables hold only the caller's own rows, so Dan sees none of the owner's.
+-- The exact table list for B above still catches any leak of them across businesses.
 select is(
   isolation_test.tables_seen('00000000-0000-0000-0000-00000000000a'),
-  (select array_remove(array_remove(tables, 'messaging.notifications'), 'messaging.settings') from owner_a_tables),
-  'Given the same Dan, when he reads every business table, then in A he sees the same tables as the owner of A, bar the owner''s own notifications'
+  (select array(select t from unnest(tables) t
+                 where t not in ('analytics.monthly_goals', 'dispatch.availability',
+                                 'messaging.notifications',
+                                 'messaging.quiet_hours', 'messaging.settings'))
+     from owner_a_tables),
+  'Given the same Dan, when he reads every business table, then in A he sees the same tables as the owner of A, bar the owner''s own notifications, quiet hours, availability and goal'
 );
 reset role;
 
@@ -468,7 +490,11 @@ set local role authenticated;
 select is(
   isolation_test.tables_seen('00000000-0000-0000-0000-00000000000b')
     || isolation_test.tables_seen('00000000-0000-0000-0000-00000000000a'),
-  (select array_remove(array_remove(tables, 'messaging.notifications'), 'messaging.settings') from owner_a_tables),
+  (select array(select t from unnest(tables) t
+                 where t not in ('analytics.monthly_goals', 'dispatch.availability',
+                                 'messaging.notifications',
+                                 'messaging.quiet_hours', 'messaging.settings'))
+     from owner_a_tables),
   'Given Dan membership in B is disabled, when he reads every business table, then he sees no row of B and A is unchanged'
 );
 reset role;
@@ -488,6 +514,7 @@ select set_eq(
       ('Edit amount after close', 'job.change_amount_after_close'),
       ('Cancel job', 'job.cancel'),
       ('See customer details', 'customer.view'),
+      ('Erase customer data (CCPA)', 'customer.erase'),
       ('Balances and settlements', 'balance.view_all'), ('Balances and settlements', 'balance.view_own'),
       ('Balances and settlements', 'settlement.manage'),
       ('Monthly analytics', 'analytics.view_all'),

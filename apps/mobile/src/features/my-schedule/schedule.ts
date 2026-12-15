@@ -1,10 +1,15 @@
 // The tech's "My schedule" (F11, B138). The API picks the jobs and the days by each business
 // time zone; this groups them, labels them and shows times in that zone, never the phone's.
-// Spec: agent-os/specs/2026-12-15-0025-my-schedule
+// Spec: agent-os/specs/2026-12-15-0025-my-schedule, agent-os/specs/2026-12-15-0118-my-jobs (B88)
 import {
+  activeJobStatuses,
   addDays,
+  businessClock,
+  businessTimeToUtc,
   DEFAULT_LOCALE,
   JOB_REMINDER_MINUTES,
+  type JobListItem,
+  type JobSearch,
   type MySchedule,
   type NotificationSetting,
   type ScheduleJob,
@@ -51,13 +56,18 @@ export interface AgendaGroup {
 /**
  * Jobs grouped by day, each day in the API's order (by start); `businessId` null = all businesses.
  * Keyed by date, not title, so one date never splits across zones. Titles use one today: the
- * earliest of the businesses shown.
+ * earliest of the businesses shown. `earlier` are still-open jobs from before today (B88);
+ * undefined while not read or when the read failed, so the week shows as before.
  */
-export function agendaGroups(schedule: MySchedule, businessId: string | null): AgendaGroup[] {
+export function agendaGroups(
+  schedule: MySchedule,
+  businessId: string | null,
+  earlier?: readonly ScheduleJob[],
+): AgendaGroup[] {
   const shown = schedule.businesses.filter((b) => businessId === null || b.id === businessId);
   const today = shown.map((b) => b.today).sort()[0];
   const groups = new Map<string, AgendaGroup>();
-  for (const job of schedule.jobs) {
+  for (const job of [...(earlier ?? []), ...schedule.jobs]) {
     if (businessId !== null && job.businessId !== businessId) continue;
     const group = groups.get(job.day);
     if (group) group.jobs.push(job);
@@ -65,6 +75,74 @@ export function agendaGroups(schedule: MySchedule, businessId: string | null): A
   }
   // Days in date order: across zones a later date can start first.
   return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, group]) => group);
+}
+
+/** Where a row opens: the job screen for that job and its business (F17). */
+export const rowOpen = (job: ScheduleJob): { businessId: string; jobId: string } => ({
+  businessId: job.businessId,
+  jobId: job.id,
+});
+
+/** Most earlier jobs read: one search page (more is out of scope). */
+const EARLIER_LIMIT = 100;
+
+/**
+ * The search for my still-open jobs that started before today: before the latest business
+ * midnight, so no business's yesterday is cut off (earlierJobs drops each business's today
+ * rows) and later days (already on the agenda) don't fill the page. Only my own
+ * (ADR 0010): an owner who also works jobs sees everyone's. null with no business to ask about.
+ */
+export function earlierJobsSearch(
+  userId: string,
+  businesses: readonly Pick<Business, "timeZone" | "today">[],
+): JobSearch | null {
+  const midnights = businesses.map((b) => businessTimeToUtc(b.today, 0, b.timeZone).getTime());
+  if (midnights.length === 0) return null;
+  return {
+    statuses: [...activeJobStatuses],
+    techIds: [userId],
+    to: new Date(Math.max(...midnights)).toISOString(),
+    limit: EARLIER_LIMIT,
+  };
+}
+
+const isActive = (status: JobListItem["status"]): status is ScheduleJob["status"] =>
+  (activeJobStatuses as readonly string[]).includes(status);
+
+/**
+ * Search rows as agenda rows: my open jobs, of a business on My schedule, that started before
+ * that business's today and are not already on the agenda, earliest start first as on agenda
+ * days (the search sends newest first). No scheduled time, so no reminder.
+ */
+export function earlierJobs(
+  schedule: MySchedule,
+  rows: readonly JobListItem[],
+  userId: string,
+): ScheduleJob[] {
+  const onAgenda = new Set(schedule.jobs.map((job) => job.id));
+  const kept = rows.flatMap((row): ScheduleJob[] => {
+    const business = businessOf(schedule, row.businessId);
+    const status = row.status;
+    if (!business || row.techId !== userId || !isActive(status) || onAgenda.has(row.id)) return [];
+    const day = businessClock(new Date(row.start), business.timeZone).day;
+    if (day >= business.today) return [];
+    return [
+      {
+        id: row.id,
+        businessId: row.businessId,
+        status,
+        urgent: row.urgent,
+        jobType: row.jobType,
+        address: row.address ?? "",
+        start: row.start,
+        scheduledAt: null,
+        // The search has no length; the agenda does not show it.
+        minutes: 0,
+        day,
+      },
+    ];
+  });
+  return kept.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
 }
 
 const clock = (iso: string, timeZone: string): string =>
@@ -124,6 +202,13 @@ export const SCHEDULE_REFRESH_MS = 15_000;
 /** Ask again only while My schedule is on screen and the app is in front. */
 export const refreshEvery = (view: { appActive: boolean; focused: boolean }): number | false =>
   view.appActive && view.focused ? SCHEDULE_REFRESH_MS : false;
+
+/** The earlier jobs query: read with the agenda, and gone from memory with the screen. */
+export const earlierQueryTiming = (view: { appActive: boolean; focused: boolean }) => ({
+  refetchInterval: refreshEvery(view),
+  staleTime: 0,
+  gcTime: 0,
+});
 
 export type ScheduleState = "loading" | "offline" | "failed" | "ready";
 

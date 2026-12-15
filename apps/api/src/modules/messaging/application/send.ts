@@ -39,13 +39,16 @@ export const notifyOffers =
     await pushAll(push, saved, fail);
   };
 
-/** One push per saved row. A failed push is reported and the rest still go out. */
+/**
+ * One push per saved row the database marked push (quiet hours hold the rest in the center).
+ * A failed push is reported and the rest still go out.
+ */
 export async function pushAll(
   push: PushPort,
   saved: SavedNotification[],
   fail: (message: string, error: unknown, fields?: Record<string, unknown>) => void,
 ) {
-  for (const { userId, notification } of saved) {
+  for (const { userId, notification } of saved.filter((row) => row.push)) {
     try {
       await push.send({
         userId,

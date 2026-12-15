@@ -12,8 +12,10 @@ import { alertUnansweredOffers, OFFER_ALERT_SWEEP_MS, startTimer } from "./appli
 import {
   listNotifications,
   notificationSettings,
+  quietHours,
   readNotification,
   setNotificationSetting,
+  setQuietHours,
 } from "./application/center";
 import { remindScheduledJobs } from "./application/reminders";
 import { notifyOffers } from "./application/send";
@@ -42,6 +44,8 @@ export function createMessagingModule(deps: {
     readNotification: readNotification({ notifications }),
     notificationSettings: notificationSettings({ notifications }),
     setNotificationSetting: setNotificationSetting({ notifications }),
+    quietHours: quietHours({ notifications }),
+    setQuietHours: setQuietHours({ notifications }),
     notifyOffers: notifyOffers({ notifications, ...deps }),
   };
 }

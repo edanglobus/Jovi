@@ -157,3 +157,40 @@ describe("POST /v1/businesses", () => {
     expect(db.calls).toEqual([]);
   });
 });
+
+// B113: the database checks name and address itself; its refusals are still the caller's input.
+describe("PATCH /v1/businesses/{businessId} database refusals", () => {
+  function patchWith(outcome: "invalid_name" | "invalid_address") {
+    const db = createFakeDb(() => [{ answer: { outcome } }]);
+    const app = createApp({
+      logger: createLogger("fatal"),
+      errorReporter: createFakeErrorReporter(),
+      verifyToken: async (): Promise<Caller> => ({
+        userId: OLIVE,
+        businesses: { [BUSINESS]: ["business.manage"] },
+      }),
+      db,
+    });
+    return app.request(`/v1/businesses/${BUSINESS}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json", authorization: "Bearer t" },
+      body: JSON.stringify({ name: "Key Pro Locks" }),
+    });
+  }
+
+  it("given the database answers invalid_name or invalid_address, when the owner patches, then 400 validation_failed names the field", async () => {
+    const name = await patchWith("invalid_name");
+    const address = await patchWith("invalid_address");
+
+    expect([name.status, address.status]).toEqual([400, 400]);
+    const [nameError, addressError] = [
+      ((await name.json()) as ApiError).error,
+      ((await address.json()) as ApiError).error,
+    ];
+    expect([nameError.code, addressError.code]).toEqual(["validation_failed", "validation_failed"]);
+    expect([nameError.details?.[0]?.path, addressError.details?.[0]?.path]).toEqual([
+      "name",
+      "address",
+    ]);
+  });
+});

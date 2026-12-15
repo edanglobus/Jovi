@@ -15,6 +15,7 @@ When a module adds a row's tests, write the test file here and drop the backlog 
 | Edit amount after close         | `job.change_amount_after_close`                | B17                                                                              |
 | Cancel job                      | `job.cancel`                                   | B16                                                                              |
 | See customer details            | `customer.view`                                | `customers.sql` (B09), `work_view.sql` (B15, tech on own active job), B25        |
+| Erase customer data (CCPA)      | `customer.erase` (owner only, B59)             | `customer_erase.sql` (B59)                                                       |
 | Balances and settlements        | `balance.view_all`, `settlement.manage`        | B17, B18                                                                         |
 | Monthly analytics               | `analytics.view_all`                           | B26                                                                              |
 | Export to Excel                 | `export.run`                                   | B27                                                                              |

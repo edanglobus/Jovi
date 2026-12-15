@@ -14,7 +14,10 @@ const CARLA = "0193b6a0-7c00-7000-8000-0000000000e1";
 const DAN = "0193b6a0-7c00-7000-8000-0000000000e2";
 
 const callers: Record<string, Caller> = {
-  olive: { userId: OLIVE, businesses: { [BUSINESS]: ["customer.view", "job.create"] } },
+  olive: {
+    userId: OLIVE,
+    businesses: { [BUSINESS]: ["customer.view", "customer.erase", "job.create"] },
+  },
   ann: { userId: ANN, businesses: { [BUSINESS]: ["job.accept"] } },
 };
 
@@ -77,7 +80,13 @@ function setup(refuse = false) {
       },
       body: JSON.stringify(payload),
     });
-  return { lookup, db };
+  const erase = (customerId: string, payload: unknown, token: string) =>
+    app.request(`/v1/customers/${customerId}/erase`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload),
+    });
+  return { lookup, erase, db };
 }
 
 const carla = {
@@ -183,5 +192,30 @@ describe("POST /v1/customers/lookup", () => {
     const response = await lookup({ businessId: BUSINESS, phone: "5551234567" }, null);
     expect(response.status).toBe(401);
     expect((await errorOf(response)).code).toBe("not_signed_in");
+  });
+});
+
+describe("POST /v1/customers/{customerId}/erase", () => {
+  it("Given a body without businessId or a customerId that is not a UUID, when the owner calls erase, then the answer is 400 validation_failed", async () => {
+    const { erase, db } = setup();
+
+    const noBusiness = await erase(CARLA, {}, "olive");
+    const badId = await erase("not-a-uuid", { businessId: BUSINESS }, "olive");
+
+    expect(noBusiness.status).toBe(400);
+    expect((await errorOf(noBusiness)).code).toBe("validation_failed");
+    expect(badId.status).toBe(400);
+    expect((await errorOf(badId)).code).toBe("validation_failed");
+    expect(db.calls).toEqual([]);
+  });
+
+  it("Given a tech of the business, when they call erase, then the answer is 403 permission_denied and the customer is unchanged", async () => {
+    const { erase, db } = setup();
+
+    const response = await erase(CARLA, { businessId: BUSINESS }, "ann");
+
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("permission_denied");
+    expect(db.calls).toEqual([]);
   });
 });

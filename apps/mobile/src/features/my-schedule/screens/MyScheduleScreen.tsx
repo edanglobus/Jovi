@@ -1,5 +1,6 @@
 // My schedule (design Today / My schedule / Agenda and states-today): the tech's own taken jobs
 // for the week across their businesses, by day, with business chips when there are two or more.
+// Still-open jobs from before today show above today (B88); a row opens the job.
 import { type Choice, ChoiceChips, colors, radius, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
@@ -9,16 +10,27 @@ import { t } from "../../../i18n";
 import { AgendaRow } from "../components/AgendaRow";
 import { OfflineNote, StateCard } from "../components/StateCard";
 import { useMySchedule } from "../hooks/use-my-schedule";
-import { agendaGroups, businessChips, rowBusiness, scheduleView, subtitle } from "../schedule";
+import {
+  agendaGroups,
+  businessChips,
+  rowBusiness,
+  rowOpen,
+  scheduleView,
+  subtitle,
+} from "../schedule";
 
 // ChoiceChips takes strings; this stands for "All businesses".
 const ALL = "all";
 
-export function MyScheduleScreen() {
-  const { schedule, settings, state } = useMySchedule();
+export function MyScheduleScreen({
+  onOpenJob,
+}: {
+  onOpenJob: (businessId: string, jobId: string) => void;
+}) {
+  const { schedule, earlier, settings, state } = useMySchedule();
   const [businessId, setBusinessId] = useState<string | null>(null);
   const data = schedule.data;
-  const groups = data ? agendaGroups(data, businessId) : [];
+  const groups = data ? agendaGroups(data, businessId, earlier) : [];
   const chips: Choice<string>[] = data
     ? businessChips(data).map((chip) => ({ value: chip.id ?? ALL, label: chip.label }))
     : [];
@@ -65,6 +77,10 @@ export function MyScheduleScreen() {
                   job={job}
                   business={data ? rowBusiness(data, job) : { name: "", timeZone: "UTC" }}
                   settings={settings}
+                  onOpen={() => {
+                    const target = rowOpen(job);
+                    onOpenJob(target.businessId, target.jobId);
+                  }}
                 />
               ))}
             </View>

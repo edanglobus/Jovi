@@ -21,3 +21,11 @@ export function formatDate(at: string | Date, format: DateFormat): string {
   const when = typeof at === "string" ? new Date(at) : at;
   return new Intl.DateTimeFormat(locale, { ...styles[show], timeZone }).format(when);
 }
+
+/**
+ * "6:00 PM" in the business zone with plain spaces (ICU's narrow no-break space differs by
+ * phone), for times that sit inside sentences and chips.
+ */
+export function formatTime(at: string | Date, format: Omit<DateFormat, "show">): string {
+  return formatDate(at, { ...format, show: "time" }).replace(/\s/g, " ");
+}
