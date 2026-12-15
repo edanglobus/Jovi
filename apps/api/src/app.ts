@@ -27,10 +27,13 @@ import { createJobsModule, mountJobRoutes } from "./modules/jobs";
 import { createLedgerModule, mountLedgerRoutes } from "./modules/ledger";
 import {
   createMessagingModule,
+  type EmailLinks,
+  mountMessagingPages,
   mountMessagingRoutes,
   subscribeMessaging,
 } from "./modules/messaging";
 import { type AuditLog, createPostgresAuditLog } from "./platform/audit";
+import { emailLinks } from "./platform/config";
 import { type Db, unavailableDb } from "./platform/db";
 import { createInMemoryEventBus } from "./platform/events";
 import {
@@ -81,6 +84,8 @@ export interface AppDeps {
   trustedProxyCount?: number;
   /** LIMITS_HMAC_SECRET. Not set (tests only): a random one, so counters last one process. */
   limitsHmacSecret?: string;
+  /** Unsubscribe link key and public base (platform/config emailLinks). Not set (tests): emailLinks({}). */
+  emailLinks?: EmailLinks;
   /** Not set: counts in this process only (server.ts passes the Postgres store with a database). */
   rateLimits?: RateLimits;
   /** RATE_LIMIT_USER_PER_MINUTE. Not set: 300. */
@@ -181,8 +186,11 @@ export function createApp(deps: AppDeps) {
     push,
     logger: deps.logger,
     errorReporter: deps.errorReporter,
+    emailLinks: deps.emailLinks ?? emailLinks({}),
   });
   mountMessagingRoutes(app, messaging);
+  // HTML pages for people with no login (B125), outside /v1 and its auth.
+  mountMessagingPages(app, messaging);
   mountFileRoutes(app, createFilesModule({ db, storage, rateLimits }));
   subscribeMessaging(events, messaging);
 

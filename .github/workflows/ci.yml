@@ -156,6 +156,38 @@ jobs:
           TEST_DATABASE_URL: postgres:///postgres?host=/var/run/postgresql
         run: pnpm test:db
 
+  exit-plan:
+    name: exit-plan
+    # B181: the migrations on a stock Postgres, so we can leave Supabase if price or limits force
+    # it. Runner Postgres only: no secret, no hosted database.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Migrations on plain Postgres (stub, no pgTAP)
+        run: scripts/exit-plan.sh
+      - name: Supabase-only parts match the list and the move checklist
+        run: node scripts/exit-plan.mjs
+
   visual:
     name: visual
     runs-on: ubuntu-latest

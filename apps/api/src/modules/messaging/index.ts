@@ -6,8 +6,11 @@ import type { EventBus } from "../../platform/events";
 import type { Logger } from "../../platform/logger";
 import type { ErrorReporter } from "../../platform/monitoring";
 import type { OffersSent } from "../dispatch";
+import { makeUnsubscribeToken, readUnsubscribeToken } from "./adapters/crypto/unsubscribe-token";
+import { createEmailRepo } from "./adapters/db/email.repo";
 import { createNotificationsRepo } from "./adapters/db/notifications.repo";
 import { mountMessagingRoutes } from "./adapters/http/messaging.routes";
+import { mountMessagingPages } from "./adapters/http/unsubscribe.page";
 import {
   listNotifications,
   notificationSettings,
@@ -16,17 +19,31 @@ import {
   setNotificationSetting,
   setQuietHours,
 } from "./application/center";
+import { prepareCustomerEmail } from "./application/customer-email";
 import { notifyOffers, pushSaved } from "./application/send";
+import { unsubscribe, unsubscribeTarget } from "./application/unsubscribe";
 
-export { mountMessagingRoutes };
+export type { CustomerEmail, PreparedEmail } from "./application/customer-email";
+export { makeUnsubscribeToken, mountMessagingPages, mountMessagingRoutes, readUnsubscribeToken };
+
+/** Key and public https base of the links in customer emails (platform/config emailLinks). */
+export interface EmailLinks {
+  secret: string;
+  publicApiUrl: string;
+}
 
 export function createMessagingModule(deps: {
   db: Db;
   push: PushSender;
   logger: Logger;
   errorReporter: ErrorReporter;
+  /** Built once at startup by platform/config emailLinks (its random-key fallback lives there). */
+  emailLinks: EmailLinks;
 }) {
   const notifications = createNotificationsRepo(deps.db);
+  const emails = createEmailRepo(deps.db);
+  const { secret, publicApiUrl } = deps.emailLinks;
+  const readToken = (token: string) => readUnsubscribeToken(secret, token);
   return {
     listNotifications: listNotifications({ notifications }),
     readNotification: readNotification({ notifications }),
@@ -36,6 +53,13 @@ export function createMessagingModule(deps: {
     setQuietHours: setQuietHours({ notifications }),
     notifyOffers: notifyOffers({ notifications, ...deps }),
     pushSaved: pushSaved(deps),
+    prepareCustomerEmail: prepareCustomerEmail({
+      emails,
+      unsubscribeUrl: (businessId, email) =>
+        `${publicApiUrl}/email/unsubscribe/${makeUnsubscribeToken(secret, businessId, email)}`,
+    }),
+    unsubscribeTarget: unsubscribeTarget({ emails, readToken }),
+    unsubscribe: unsubscribe({ emails, readToken }),
   };
 }
 

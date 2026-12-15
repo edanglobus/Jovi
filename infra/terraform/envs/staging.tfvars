@@ -20,6 +20,7 @@ api = {
   #   LIMITS_HMAC_SECRET  = "limits-hmac-secret"
   #   SUPABASE_SECRET_KEY = "supabase-secret-key"
   #   EMAIL_API_KEY       = "email-api-key"
+  #   EMAIL_LINK_SECRET   = "email-link-secret"
   #   GOOGLE_MAPS_API_KEY = "google-maps-api-key"
   # }
 }
