@@ -1,0 +1,149 @@
+// The Pick techs step (design owner-companion-new-job, Pick technicians / Selection, and
+// states-new-job, Pick technicians). Distance and "Off today" are left out: getFreeTechs has neither.
+import { Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { type TextKey, t } from "../../../i18n";
+import { type PickStepView, pickButton } from "../pick-techs";
+
+const stateBody: Record<"error" | "offline" | "empty", TextKey> = {
+  error: "newJob.pick.errorBody",
+  offline: "newJob.pick.offlineBody",
+  empty: "newJob.pick.emptyBody",
+};
+
+export function PickTechs(props: {
+  view: PickStepView;
+  ticked: string[];
+  message: string | null;
+  sending: boolean;
+  onTick: (techId: string) => void;
+  onSend: () => void;
+  onReload: () => void;
+  onClose: () => void;
+}) {
+  const { view } = props;
+  const button = pickButton(props.ticked);
+  return (
+    <View style={styles.fill}>
+      <View style={styles.header}>
+        <Text accessibilityRole="header" style={styles.title}>
+          {t("newJob.pick.title")}
+        </Text>
+        <Button
+          variant="tinted"
+          size="small"
+          label={t("newJob.pick.close")}
+          onPress={props.onClose}
+        />
+      </View>
+      <ScrollView contentContainerStyle={styles.body}>
+        <Text style={styles.muted}>{t("newJob.pick.intro")}</Text>
+        {view.kind === "loading" ? (
+          <Text style={styles.muted}>{t("newJob.pick.loading")}</Text>
+        ) : null}
+        {view.kind === "error" || view.kind === "offline" || view.kind === "empty" ? (
+          <View style={[styles.state, view.kind === "error" && styles.stateError]}>
+            <Text style={styles.stateTitle}>{view.title}</Text>
+            <Text style={styles.muted}>{t(stateBody[view.kind])}</Text>
+          </View>
+        ) : null}
+        {view.kind === "list" ? (
+          <View style={styles.card}>
+            {view.rows.map((row) => {
+              const on = props.ticked.includes(row.id);
+              return (
+                <Pressable
+                  key={row.id}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: on }}
+                  onPress={() => props.onTick(row.id)}
+                  style={[styles.row, on && styles.ticked]}
+                >
+                  <View style={styles.avatar}>
+                    <Text style={styles.initial}>{row.name.slice(0, 1).toUpperCase()}</Text>
+                  </View>
+                  <View style={styles.fill}>
+                    <Text style={styles.name}>{row.name}</Text>
+                    <Text style={styles.muted}>{row.detail}</Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+      </ScrollView>
+      <View style={styles.footer}>
+        {props.message ? (
+          <Text accessibilityLiveRegion="polite" style={styles.banner}>
+            {props.message}
+          </Text>
+        ) : null}
+        {view.kind === "error" || view.kind === "offline" ? (
+          <Button variant="accent" label={view.action} onPress={props.onReload} />
+        ) : view.kind === "empty" ? (
+          <Button variant="accent" label={t("newJob.assign.done")} onPress={props.onClose} />
+        ) : (
+          <Button
+            variant="accent"
+            label={button.label}
+            disabled={button.disabled || view.kind !== "list"}
+            loading={props.sending}
+            onPress={props.onSend}
+          />
+        )}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: space.xl,
+    paddingVertical: space.md,
+    backgroundColor: colors.surface,
+  },
+  title: { ...textStyles.title1, color: colors.ink },
+  body: { padding: space.xl, gap: space.lg },
+  muted: { ...textStyles.footnote, color: colors.inkMuted },
+  state: {
+    gap: space.sm,
+    padding: space.xl,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.separator,
+    backgroundColor: colors.surface,
+  },
+  stateError: { backgroundColor: colors.dangerSoft },
+  stateTitle: { ...textStyles.headline, color: colors.ink },
+  card: {
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.separator,
+    backgroundColor: colors.surface,
+    overflow: "hidden",
+  },
+  row: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.lg },
+  ticked: { backgroundColor: colors.accentSoft },
+  avatar: {
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.full,
+    backgroundColor: colors.accentSoft,
+  },
+  initial: { ...textStyles.headline, color: colors.accent },
+  name: { ...textStyles.headline, color: colors.ink },
+  footer: {
+    gap: space.sm,
+    padding: space.xl,
+    backgroundColor: colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: colors.separator,
+  },
+  banner: { ...textStyles.footnote, color: colors.danger, textAlign: "center" },
+});

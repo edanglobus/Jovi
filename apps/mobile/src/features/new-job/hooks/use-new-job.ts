@@ -1,19 +1,13 @@
 // The New job form: the draft (saved on the device as it is typed), customer lookup, job types
 // and Create job. Rules live in ../form.ts and ../send.ts; this only wires them to React.
 import { businessClock, type Calendar, getCalendar, type JobType } from "@jovi/shared";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { randomUUID } from "expo-crypto";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { errorMessage, t } from "../../../i18n";
 import { api, deviceStorage } from "../../auth";
-import {
-  type AssignOutcome,
-  type CallApi,
-  clearTech,
-  createAssignFlow,
-  draftOnOpen,
-  type SlotParams,
-} from "../assign";
+import { clearTech, draftOnOpen, type SlotParams } from "../assign";
+import { createDispatchFlow, type DispatchCall, type DispatchOutcome } from "../dispatch-flow";
 import { createDraftSaver } from "../draft-saver";
 import { createDraftStore } from "../draft-store";
 import {
@@ -23,8 +17,12 @@ import {
   formProblems,
   lookupPhone,
   type NewJobDraft,
+  type Who,
 } from "../form";
+import type { PickLoad } from "../pick-techs";
+import { sentToast } from "../sent-toast";
 import { chooseNow, scheduledAtFromPick } from "../when";
+import { withWho } from "../who";
 import { useBusinessTimeZone } from "./use-business-time-zone";
 import { useCustomerLookup } from "./use-customer-lookup";
 import { useJobTypes } from "./use-job-types";
@@ -49,14 +47,16 @@ export interface NewJobOptions {
   canSeeCustomers: boolean;
   /** job.assign in this business: else a tech kept in the draft is dropped. */
   canAssign: boolean;
+  /** job.accept in this business: only then "I'll take it" shows. */
+  canAccept: boolean;
   /** Opened from a calendar slot (B137): its time and tech replace the draft's, once. */
   slot?: SlotParams | undefined;
   /** Called after the job was created (and given to the tech, if any) and the draft cleared. */
   onCreated: () => void;
 }
 
-/** api.call for the two routes the flow sends. */
-const callApi: CallApi = (route, input) => api.call(route, input as never);
+/** api.call for the routes Send job uses. */
+const callApi: DispatchCall = (route, input) => api.call(route, input as never);
 
 /** Who the job goes to after create, and what the assign answered (overlap or failure). */
 export type AssignState =
@@ -64,11 +64,25 @@ export type AssignState =
   | { kind: "offline" }
   | { kind: "failed"; error: { code: string; message: string } };
 
+/** The job exists, but the offers did not go out (Send to all). */
+export type OffersState =
+  | { kind: "no_techs" }
+  | { kind: "offline" }
+  | { kind: "failed"; error: { code: string; message: string } };
+
+/** The Pick techs step, shown once the job exists. */
+export interface PickState {
+  ticked: string[];
+  /** Under the button: the API's words (400) or no connection. */
+  message: string | null;
+}
+
 export function useNewJob({
   businessId,
   userId,
   canSeeCustomers,
   canAssign,
+  canAccept,
   slot,
   onCreated,
 }: NewJobOptions) {
@@ -87,7 +101,7 @@ export function useNewJob({
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const filledFor = useRef<string | null>(null);
   // The slot is read once, when the form opens.
-  const openedFrom = useRef({ slot, canAssign });
+  const openedFrom = useRef({ slot, canAssign, canAccept });
 
   // The saved draft comes back; none: a new one with its own job id.
   useEffect(() => {
@@ -218,13 +232,24 @@ export function useNewJob({
   }, [customer, phone, saveSoon]);
 
   const [assign, setAssign] = useState<AssignState | null>(null);
+  const [offers, setOffers] = useState<OffersState | null>(null);
+  const [pick, setPick] = useState<PickState | null>(null);
+  // Read in land: an offers answer goes under the Pick techs button while that step shows.
+  const pickOpen = useRef(false);
+  pickOpen.current = pick !== null;
+  const pickMessage = useCallback(
+    (message: string) => setPick((current) => current && { ...current, message }),
+    [],
+  );
   // Kept for the form's life: after Create job it holds the job and tech, so "anyway" and Try
   // again send only the assign.
   const flow = useMemo(
     () =>
-      createAssignFlow({
+      createDispatchFlow({
         call: callApi,
         businessId,
+        selfId: userId,
+        canAssign,
         // The job exists: stop saving and remove the draft after any write already queued. A
         // failed clear is only shown; it must not hide that the job was created.
         onJobCreated: async () => {
@@ -233,7 +258,7 @@ export function useNewJob({
           if (!(await saver.finish())) setSaveFailed(true);
         },
       }),
-    [businessId, saver],
+    [businessId, userId, canAssign, saver],
   );
 
   /** The held day's calendar, for the overlap dialog's busy job; none: the short form. */
@@ -246,12 +271,34 @@ export function useNewJob({
   }, [businessId, draft?.scheduledAt, timeZone.data]);
 
   const land = useCallback(
-    async (outcome: AssignOutcome) => {
+    async (outcome: DispatchOutcome) => {
       switch (outcome.kind) {
         case "created":
         case "closed":
           setAssign(null);
           onCreated();
+          return;
+        case "offers_sent":
+          sentToast.show(outcome.count);
+          onCreated();
+          return;
+        case "pick_techs":
+          setPick({ ticked: [], message: null });
+          return;
+        case "no_techs":
+          setOffers({ kind: "no_techs" });
+          return;
+        // On Pick techs the ticks stay and Send again sends only the offers.
+        case "offers_offline":
+          if (pickOpen.current) pickMessage(t("newJob.offline.short"));
+          else setOffers({ kind: "offline" });
+          return;
+        case "offers_invalid":
+          pickMessage(outcome.message);
+          return;
+        case "offers_failed":
+          if (pickOpen.current) pickMessage(errorMessage(outcome.error));
+          else setOffers({ kind: "failed", error: outcome.error });
           return;
         case "tech_busy":
           setAssign({ ...outcome, calendar: await busyCalendar().catch(() => undefined) });
@@ -277,21 +324,66 @@ export function useNewJob({
           return;
       }
     },
-    [busyCalendar, onCreated],
+    [busyCalendar, onCreated, pickMessage],
   );
 
   const send = useMutation({
-    mutationFn: async (step: () => Promise<AssignOutcome>) => land(await step()),
+    mutationFn: async (step: () => Promise<DispatchOutcome>) => land(await step()),
     // A throw outside the API call (storage, token): the draft stays, the owner can try again.
     onError: () => setBanner(t("errors.general")),
   });
 
   /** "Assign to Mike anyway": the same job, allowOverlap true. */
   const assignAnyway = useCallback(() => send.mutate(() => flow.assignAnyway()), [flow, send]);
-  /** Try again after an offline assign: only the assign. */
+  /** Try again after an offline assign or offers: only that call, never a second job. */
   const retryAssign = useCallback(() => send.mutate(() => flow.tryAgain()), [flow, send]);
   /** "Pick another tech": New job closes, the job stays Unassigned (needs-edan #198). */
-  const pickAnotherTech = useCallback(() => void land(flow.pickAnotherTech()), [flow, land]);
+  const pickAnotherTech = useCallback(() => void land(flow.closePick()), [flow, land]);
+
+  // Pick techs: the created job's free techs (B145), loaded once the step shows.
+  const freeTechs = useQuery({
+    queryKey: ["newJob.freeTechs", businessId, draft?.id],
+    queryFn: async (): Promise<PickLoad> => {
+      const load = await flow.loadFreeTechs();
+      return load.kind === "loaded" ? { status: "loaded", data: load.data } : { status: load.kind };
+    },
+    enabled: pick !== null,
+    gcTime: 0,
+  });
+  const pickLoad: PickLoad =
+    freeTechs.isFetching || !freeTechs.data ? { status: "loading" } : freeTechs.data;
+  const reloadTechs = useCallback(() => void freeTechs.refetch(), [freeTechs]);
+  const tick = useCallback((techId: string) => {
+    setPick(
+      (current) =>
+        current && {
+          message: null,
+          ticked: current.ticked.includes(techId)
+            ? current.ticked.filter((id) => id !== techId)
+            : [...current.ticked, techId],
+        },
+    );
+  }, []);
+  const sendPicked = useCallback(() => {
+    const ticked = pick?.ticked ?? [];
+    if (ticked.length > 0) send.mutate(() => flow.sendPicked(ticked));
+  }, [flow, pick?.ticked, send]);
+  /** The X on Pick techs: no offer, the job stays new, the sheet closes to Today. */
+  const closePick = useCallback(() => void land(flow.closePick()), [flow, land]);
+
+  /** A Who gets it row. */
+  const choose = useCallback(
+    (who: Who) => {
+      setDraft((current) => {
+        if (!current) return current;
+        const next = withWho(current, who);
+        latest.current = next;
+        saveSoon(next);
+        return next;
+      });
+    },
+    [saveSoon],
+  );
 
   /** The X on Assign directly. */
   const removeTech = useCallback(() => {
@@ -324,7 +416,7 @@ export function useNewJob({
       // Never true here: formProblems marks a missing job type. Kept for the type.
       if (!jobType) return;
       setBanner(null);
-      send.mutate(() => flow.create(current, { jobType, allowOpenJob }));
+      send.mutate(() => flow.send(current, { jobType, allowOpenJob }));
     },
     [flow, jobType, saver, send.isPending, send.mutate],
   );
@@ -350,6 +442,15 @@ export function useNewJob({
     retryAssign,
     pickAnotherTech,
     removeTech,
+    canAssign,
+    choose,
+    offers,
+    pick,
+    pickLoad,
+    reloadTechs,
+    tick,
+    sendPicked,
+    closePick,
   };
 }
 
