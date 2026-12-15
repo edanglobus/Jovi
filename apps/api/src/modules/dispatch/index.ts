@@ -1,7 +1,7 @@
-// Module: dispatch. Job offers to technicians, accept, fallback. Publishes: OffersSent (later JobAccepted, OfferExpired).
+// Module: dispatch. Job offers to technicians, accept, fallback. Writes to the outbox: OffersSent (later JobAccepted, OfferExpired).
 // This file is the only public door into the module. Other modules import from here only.
 import type { Db } from "../../platform/db";
-import type { EventBus } from "../../platform/events";
+import type { OutboxDeliverer } from "../../platform/outbox";
 import { createAvailabilityRepo, createOffersRepo } from "./adapters/db/offers.repo";
 import { mountDispatchRoutes } from "./adapters/http/dispatch.routes";
 import { getAvailability, setAvailability } from "./application/availability";
@@ -10,11 +10,14 @@ import { acceptOffer, assignJob, declineOffer, getOffer, sendOffers } from "./ap
 export type { OffersSent } from "./application/offers";
 export { mountDispatchRoutes };
 
-export function createDispatchModule(deps: { db: Db; events: EventBus }) {
+export function createDispatchModule(deps: {
+  db: Db;
+  outbox: Pick<OutboxDeliverer, "deliverDue">;
+}) {
   const offers = createOffersRepo(deps.db);
   const availability = createAvailabilityRepo(deps.db);
   return {
-    sendOffers: sendOffers({ offers, events: deps.events }),
+    sendOffers: sendOffers({ offers, outbox: deps.outbox }),
     assignJob: assignJob({ offers }),
     getOffer: getOffer({ offers }),
     acceptOffer: acceptOffer({ offers }),

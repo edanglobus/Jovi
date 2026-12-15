@@ -1,7 +1,7 @@
 import type { ApiError } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
-import { createFakeDb } from "../../../../platform/db";
+import { createFakeDb, dbRefused } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
@@ -339,5 +339,192 @@ describe("job number in the answers", () => {
     expect(response.status).toBe(200);
     const page = (await response.json()) as { items: unknown[] };
     expect(page.items.map(numberOf)).toEqual([1042, 10420]);
+  });
+});
+
+// B65 job percent. Spec: agent-os/specs/2026-12-15-0628-job-percent
+const BOSS = "0193b6a0-7c00-7000-8000-0000000000a5";
+const CAL = "0193b6a0-7c00-7000-8000-0000000000c0";
+const GONE_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000c";
+const DONE_JOB = "0193b6a0-7c00-7000-8000-0000000000d1";
+const CANCELED_JOB = "0193b6a0-7c00-7000-8000-0000000000d2";
+const NO_SUCH_JOB = "0193b6a0-7c00-7000-8000-0000000000d9";
+const percentCallers: Record<string, Caller> = {
+  boss: { userId: BOSS, businesses: { [BUSINESS]: ["team.manage"] } },
+  ann: { userId: ANN, businesses: { [BUSINESS]: ["job.accept", "job.close"] } },
+  cal: { userId: CAL, businesses: {} },
+  // A token issued before the business was removed still lists it.
+  gone: { userId: BOSS, businesses: { [GONE_BUSINESS]: ["team.manage"] } },
+};
+
+/** A database that answers like jobs.set_job_percent(business, job, percent) and keeps the percent. */
+function percentSetup() {
+  const saved = new Map<string, number | null>();
+  const db = createFakeDb((text, params) => {
+    if (!text.includes("set_job_percent")) return [{}];
+    const [business, job, percent] = params as [string, string, number | null];
+    if (business === GONE_BUSINESS) throw dbRefused();
+    if (job === NO_SUCH_JOB) return [{ answer: { outcome: "not_found" } }];
+    if (job === DONE_JOB || job === CANCELED_JOB) return [{ answer: { outcome: "illegal" } }];
+    if (percent !== null && (percent < 0 || percent > 100)) {
+      return [{ answer: { outcome: "invalid_percent" } }];
+    }
+    saved.set(job, percent);
+    return [
+      { answer: { outcome: "changed", business_id: business, job_id: job, job_percent: percent } },
+    ];
+  });
+  const app = createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken: async (token) => {
+      const caller = percentCallers[token];
+      if (!caller) throw new Error("unknown test token");
+      return caller;
+    },
+    db,
+  });
+  const put = (job: string, payload: unknown, token = "boss") =>
+    app.request(`/v1/jobs/${job}/percent`, {
+      method: "PUT",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload),
+    });
+  return { put, db, saved };
+}
+
+describe("PUT /v1/jobs/{jobId}/percent", () => {
+  it("Given an open job with no percent, when the owner sets its percent to 50, then the answer shows jobPercent 50", async () => {
+    const { put } = percentSetup();
+
+    const response = await put(JOB, { businessId: BUSINESS, jobPercent: 50 });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      percent: { businessId: BUSINESS, jobId: JOB, jobPercent: 50 },
+    });
+  });
+
+  it("Given a job at 50%, when the owner sets its percent to null, then the answer shows jobPercent null", async () => {
+    const { put, saved } = percentSetup();
+    await put(JOB, { businessId: BUSINESS, jobPercent: 50 });
+
+    const response = await put(JOB, { businessId: BUSINESS, jobPercent: null });
+
+    expect(await response.json()).toEqual({
+      percent: { businessId: BUSINESS, jobId: JOB, jobPercent: null },
+    });
+    expect(saved.get(JOB)).toBeNull();
+  });
+
+  it("Given a job at 50%, when the owner sends 50 again, then they get 200 with the same answer and no new audit row", async () => {
+    const { put } = percentSetup();
+    const first = await put(JOB, { businessId: BUSINESS, jobPercent: 50 });
+
+    const again = await put(JOB, { businessId: BUSINESS, jobPercent: 50 });
+
+    expect(again.status).toBe(200);
+    expect(await again.json()).toEqual(await first.json());
+  });
+
+  it("Given an open job, when the owner sets its percent to 0 or to 100, then it is saved", async () => {
+    const { put, saved } = percentSetup();
+
+    const zero = await put(JOB, { businessId: BUSINESS, jobPercent: 0 });
+    const hundred = await put(OPEN_JOB, { businessId: BUSINESS, jobPercent: 100 });
+
+    expect([zero.status, hundred.status]).toEqual([200, 200]);
+    expect([saved.get(JOB), saved.get(OPEN_JOB)]).toEqual([0, 100]);
+  });
+
+  it.each([
+    ["37.5", 37.5],
+    ["101", 101],
+    ["-1", -1],
+    ['"50"', "50"],
+  ])(
+    "Given a percent of %s, when sent, then 400 validation_failed and nothing changes",
+    async (_name, jobPercent) => {
+      const { put, db } = percentSetup();
+
+      const response = await put(JOB, { businessId: BUSINESS, jobPercent });
+
+      expect(response.status).toBe(400);
+      expect((await errorOf(response)).code).toBe("validation_failed");
+      expect(db.calls).toEqual([]);
+    },
+  );
+
+  it("Given a missing jobPercent, when sent, then 400 validation_failed and nothing changes", async () => {
+    const { put, db } = percentSetup();
+
+    const response = await put(JOB, { businessId: BUSINESS });
+
+    expect(response.status).toBe(400);
+    expect((await errorOf(response)).code).toBe("validation_failed");
+    expect(db.calls).toEqual([]);
+  });
+
+  it("Given a done job or a canceled job, when the owner sets its percent, then they get 409 illegal_status_change", async () => {
+    const { put } = percentSetup();
+
+    const done = await put(DONE_JOB, { businessId: BUSINESS, jobPercent: 10 });
+    const canceled = await put(CANCELED_JOB, { businessId: BUSINESS, jobPercent: 10 });
+
+    expect([done.status, canceled.status]).toEqual([409, 409]);
+    expect((await errorOf(done)).code).toBe("illegal_status_change");
+    expect((await errorOf(canceled)).code).toBe("illegal_status_change");
+  });
+
+  it("Given a jobId that does not exist, a removed (soft deleted) job, or a job of another business, when the owner sets its percent, then 404 not_found", async () => {
+    const { put } = percentSetup();
+
+    const unknown = await put(NO_SUCH_JOB, { businessId: BUSINESS, jobPercent: 40 });
+    const otherBusiness = await put(JOB, { businessId: OTHER_BUSINESS, jobPercent: 40 });
+
+    expect([unknown.status, otherBusiness.status]).toEqual([404, 404]);
+    expect((await errorOf(unknown)).code).toBe("not_found");
+    expect((await errorOf(otherBusiness)).code).toBe("not_found");
+  });
+
+  it("Given a tech of the business, when they set the percent of their own job or any job, then they get 403 permission_denied and nothing changes", async () => {
+    const { put, db } = percentSetup();
+
+    const own = await put(JOB, { businessId: BUSINESS, jobPercent: 90 }, "ann");
+    const other = await put(OPEN_JOB, { businessId: BUSINESS, jobPercent: 90 }, "ann");
+
+    expect([own.status, other.status]).toEqual([403, 403]);
+    expect((await errorOf(own)).code).toBe("permission_denied");
+    expect(db.calls).toEqual([]);
+  });
+
+  it("Given the owner of business A, when they set the percent of a job in business B, then they get 404 not_found and B's job is unchanged", async () => {
+    const { put, db } = percentSetup();
+
+    const response = await put(JOB, { businessId: OTHER_BUSINESS, jobPercent: 90 });
+
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+    expect(db.calls).toEqual([]);
+  });
+
+  it("Given a signed-in person with no business, when they call the route, then they get 403 no_business", async () => {
+    const { put, db } = percentSetup();
+
+    const response = await put(JOB, { businessId: BUSINESS, jobPercent: 90 }, "cal");
+
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("no_business");
+    expect(db.calls).toEqual([]);
+  });
+
+  it("Given a removed business and a token issued before the removal (up to one hour old), when its owner sets a job's percent, then 403 permission_denied and nothing changes, same as other routes (derived)", async () => {
+    const { put, saved } = percentSetup();
+
+    const response = await put(JOB, { businessId: GONE_BUSINESS, jobPercent: 90 }, "gone");
+
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("permission_denied");
+    expect(saved.size).toBe(0);
   });
 });

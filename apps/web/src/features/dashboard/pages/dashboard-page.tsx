@@ -8,10 +8,10 @@ import {
   LoadingState,
   OfflineBanner,
   PageHeader,
+  StatCard,
   useNow,
 } from "../../ui";
 import { NeedsAttention } from "../components/NeedsAttention";
-import { StatCard } from "../components/StatCard";
 import { TeamJobsTable } from "../components/TeamJobsTable";
 import {
   businessDayText,

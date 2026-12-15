@@ -56,7 +56,8 @@
 - Job statuses (B14): a trigger on `jobs.jobs` allows only the legal order (`jobs.is_legal_move`,
   23514 otherwise) and writes a `jobs.job_events` row per change (append-only). Test fixtures
   that need a done job walk it there (accepted, on_the_way, arrived, done), never jump
-- Close (B16): `jobs.close_view` locks the job and gives the percents, the API splits, then
+- Close (B16): `jobs.close_view` locks the job and gives the percents (job, tech, business
+  default; B65 `jobs.set_job_percent` also locks the job), the API splits, then
   `jobs.close_job` saves money, part lines (`jobs.job_parts`) and the tech's move through the
   ledger door `ledger.record_job_close`. The split preview (B90) runs the same checks through
   `ledger.close_preview_view` -> `jobs.close_peek`, with no row lock and no write, so a preview

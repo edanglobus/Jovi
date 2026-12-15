@@ -54,10 +54,16 @@ const app = createApp({
   trustedProxyCount: config.TRUSTED_PROXY_COUNT,
   limitsHmacSecret: config.LIMITS_HMAC_SECRET,
 });
-// Timers: offer alerts (B22) and job reminders (B23). Without a database there is nothing to sweep.
-const stopTimers = config.DATABASE_URL
+// Timers: offer alerts (B22), job reminders (B23) and the event outbox (B76, every 10 s).
+// Without a database there is nothing to sweep.
+const stopSweeps = config.DATABASE_URL
   ? createMessagingModule({ db, push, logger, errorReporter }).startTimers()
   : () => undefined;
+const stopOutbox = config.DATABASE_URL ? app.outbox.start() : () => undefined;
+const stopTimers = () => {
+  stopSweeps();
+  stopOutbox();
+};
 const server = serve({ fetch: app.fetch, port: config.PORT }, (info) => {
   logger.info("api started", { port: info.port });
 });

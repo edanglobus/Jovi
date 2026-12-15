@@ -1,13 +1,15 @@
 // Postgres side of LedgerRepo: ledger.balances and ledger.entries_page (migrations 20261214060000,
-// 20261215014200 for the job type name).
+// 20261215014200 for the job type name, 20261215070000 for the tech name).
 import { type LedgerEntry, ledgerEntryKinds } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime } from "../../../../platform/db";
 import type { LedgerRepo, PagedEntry } from "../../application/ports";
 
 const balancesAnswer = z
-  .array(z.object({ tech_id: z.uuid(), balance_cents: z.int() }))
-  .transform((rows) => rows.map((r) => ({ techId: r.tech_id, balanceCents: r.balance_cents })));
+  .array(z.object({ tech_id: z.uuid(), tech_name: z.string().nullable(), balance_cents: z.int() }))
+  .transform((rows) =>
+    rows.map((r) => ({ techId: r.tech_id, techName: r.tech_name, balanceCents: r.balance_cents })),
+  );
 
 const entryFields = z.object({
   id: z.uuid(),

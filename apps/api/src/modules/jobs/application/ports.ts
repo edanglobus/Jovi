@@ -12,6 +12,7 @@ import type {
   Job,
   JobClose,
   JobListItem,
+  JobPercent,
   JobSearchPage,
   JobType,
   JobWork,
@@ -108,11 +109,13 @@ export interface JobStatusRepo {
   ): Promise<MoveOutcome>;
 }
 
-/** What the split needs, read with the job locked: the tech and both percents (null = unset). */
+/** What the split needs, read with the job locked: the tech and the percents (null = unset). */
 export interface CloseView {
   techId: string;
   techPercent: number | null;
   businessPercent: number | null;
+  /** The owner's percent for this one job (B65); beats the other two. */
+  jobPercent: number | null;
 }
 
 export interface CloseMoney {
@@ -253,4 +256,19 @@ export interface AddressFinder {
 /** The caller's live job.create right (B29: the token may be an hour old). No right: 42501. */
 export interface JobCreateCheck {
   check(userId: string, businessId: string): Promise<void>;
+}
+
+/** jobs.set_job_percent's answer (B65). */
+export type JobPercentOutcome =
+  | { outcome: "changed"; percent: JobPercent }
+  | { outcome: "not_found" | "illegal" | "invalid_percent" };
+
+export interface JobPercentRepo {
+  /** Sets (or clears with null) the owner's split percent on one open job. Needs team.manage. */
+  set(
+    userId: string,
+    businessId: string,
+    jobId: string,
+    jobPercent: number | null,
+  ): Promise<JobPercentOutcome>;
 }

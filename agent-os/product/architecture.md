@@ -65,7 +65,8 @@ Later modules, added when their feature starts: `import` (F12, `ImportCompleted`
 App -> HTTP /v1/... -> middleware: requestContext -> auth -> requirePermission
     -> adapters/http route (zod) -> application use case -> domain rules
     -> adapters/db repo write + outbox event (same transaction)
-    -> event bus -> listeners in other modules (ledger, messaging, analytics)
+    -> after commit: outbox deliverer (platform/outbox.ts; right away and a 10 s timer,
+       retries with backoff) -> event bus -> listeners in other modules (idempotent)
 ```
 
 Errors and logs: every request gets a `requestId` and a request logger; one error handler maps
