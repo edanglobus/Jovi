@@ -1,6 +1,7 @@
-// Spec: agent-os/specs/2026-12-14-2030-db-api-tests (acceptance "Permissions").
+// Specs: agent-os/specs/2026-12-14-2030-db-api-tests (acceptance "Permissions"),
+// agent-os/specs/2026-12-15-0059-customer-erase (B59, route lines).
 import { randomUUID } from "node:crypto";
-import type { ApiError } from "@jovi/shared";
+import type { ApiError, JobSearchPage } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startTestDb, type TestDb } from "../../../../platform/testing";
 
@@ -82,3 +83,250 @@ describe("POST /v1/customers/lookup against the real database", () => {
     expect(text).not.toContain("Dana");
   });
 });
+
+/** A technician of the business, added as an invite would. */
+async function techOf(businessId: string, phone: string) {
+  const userId = await db.signUp(phone);
+  await db.admin`
+    insert into identity.users (id, phone, name) values (${userId}, ${phone}, 'Tech')
+    on conflict (id) do nothing`;
+  await db.admin`
+    insert into identity.memberships (business_id, user_id, role_id, active)
+    select ${businessId}, ${userId}, id, true from identity.roles
+     where business_id = ${businessId} and key = 'technician'`;
+  return userId;
+}
+
+const post = async (userId: string, path: string, body: unknown) => {
+  const { bearer } = await db.tokenFor(userId);
+  return db.app().request(path, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${bearer}` },
+    body: JSON.stringify(body),
+  });
+};
+
+const erase = (userId: string, businessId: string, customerId: string) =>
+  post(userId, `/v1/customers/${customerId}/erase`, { businessId });
+
+/** A saved customer of the business, with a phone, name and last address. */
+async function customerOf(businessId: string, phone: string, name: string, jobCount = 0) {
+  const [row] = await db.admin<{ id: string }[]>`
+    insert into customers.customers (business_id, phone, name, last_address, job_count)
+    values (${businessId}, ${phone}, ${name}, '9 Oak Ave, Austin', ${jobCount})
+    returning id`;
+  return row?.id as string;
+}
+
+async function jobTypeOf(businessId: string) {
+  const [type] = await db.admin<{ id: string }[]>`
+    select id from jobs.job_types where business_id = ${businessId} order by key limit 1`;
+  return type?.id as string;
+}
+
+/** A job of the customer in the given status; done jobs carry their money. */
+async function jobFor(businessId: string, ownerId: string, customerId: string, status: string) {
+  const id = randomUUID();
+  const done = status === "done";
+  await db.admin`
+    insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, status,
+                           amount_cents, payment_method, paid_to, tech_percent, tech_share_cents,
+                           business_share_cents, closed_at, closed_by)
+    values (${id}, ${businessId}, ${customerId}, ${await jobTypeOf(businessId)}, '5 Job St, Austin',
+            ${ownerId}, ${status}, ${done ? 18000 : null}, ${done ? "cash" : null},
+            ${done ? "business" : null}, ${done ? 40 : null}, ${done ? 7200 : null},
+            ${done ? 10800 : null}, ${done ? new Date() : null}, ${done ? ownerId : null})`;
+  return id;
+}
+
+const customerRow = async (customerId: string) => {
+  const [row] = await db.admin<
+    {
+      phone: string | null;
+      name: string | null;
+      last_address: string | null;
+      deleted_at: Date | null;
+      job_count: number;
+    }[]
+  >`select phone, name, last_address, deleted_at, job_count from customers.customers where id = ${customerId}`;
+  return row;
+};
+
+const searchItems = async (userId: string, body: unknown) => {
+  const response = await post(userId, "/v1/jobs/search", body);
+  expect(response.status).toBe(200);
+  return ((await response.json()) as JobSearchPage).items;
+};
+
+describe("POST /v1/customers/{customerId}/erase against the real database", () => {
+  it("Given a customer with a phone, name and last address, when the owner erases them, then the row's phone, name and last address are null and the answer has the customer id and an erasedAt time", async () => {
+    const a = await ownerWithBusiness("+15125550401");
+    const carla = await customerOf(a.businessId, "+15125550481", "Carla Ruiz");
+
+    const response = await erase(a.userId, a.businessId, carla);
+
+    expect(response.status).toBe(200);
+    const { customer } = (await response.json()) as {
+      customer: { id: string; businessId: string; erasedAt: string };
+    };
+    expect(customer).toMatchObject({ id: carla, businessId: a.businessId });
+    expect(Number.isNaN(Date.parse(customer.erasedAt))).toBe(false);
+    expect(await customerRow(carla)).toMatchObject({ phone: null, name: null, last_address: null });
+  });
+
+  it("Given an erased customer, when the owner looks up the old phone, then the answer is customer null", async () => {
+    const a = await ownerWithBusiness("+15125550402");
+    const carla = await customerOf(a.businessId, "+15125550482", "Carla Ruiz");
+    expect((await erase(a.userId, a.businessId, carla)).status).toBe(200);
+
+    const response = await lookup(
+      (await db.tokenFor(a.userId)).bearer,
+      a.businessId,
+      "+15125550482",
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ customer: null });
+  });
+
+  it("Given an erased customer, when the owner creates a job with the old phone, then a new customer is saved with a job count of 1 and the erased row stays erased", async () => {
+    const a = await ownerWithBusiness("+15125550403");
+    const carla = await customerOf(a.businessId, "+15125550483", "Carla Ruiz", 2);
+    expect((await erase(a.userId, a.businessId, carla)).status).toBe(200);
+
+    const created = await post(a.userId, "/v1/jobs", {
+      id: randomUUID(),
+      businessId: a.businessId,
+      phone: "+15125550483",
+      customerName: "Carla Again",
+      address: "7 New St, Austin",
+      jobTypeId: await jobTypeOf(a.businessId),
+    });
+
+    expect(created.status).toBe(201);
+    const { customer } = (await created.json()) as {
+      customer: { id: string; pastJobCount: number };
+    };
+    expect(customer.id).not.toBe(carla);
+    expect(customer.pastJobCount).toBe(1);
+    expect(await customerRow(carla)).toMatchObject({ phone: null, name: null, last_address: null });
+    expect((await customerRow(carla))?.deleted_at).not.toBeNull();
+  });
+
+  it("Given an erased customer, when the owner erases them again, then the answer is 200 with the first erasedAt and no new audit row is written", async () => {
+    const a = await ownerWithBusiness("+15125550404");
+    const carla = await customerOf(a.businessId, "+15125550484", "Carla Ruiz");
+    const first = await erase(a.userId, a.businessId, carla);
+    expect(first.status).toBe(200);
+    const firstAt = ((await first.json()) as { customer: { erasedAt: string } }).customer.erasedAt;
+
+    const again = await erase(a.userId, a.businessId, carla);
+
+    expect(again.status).toBe(200);
+    expect(((await again.json()) as { customer: { erasedAt: string } }).customer.erasedAt).toBe(
+      firstAt,
+    );
+    const [audit] = await db.admin<{ n: number }[]>`
+      select count(*)::int as n from audit.log
+       where table_name = 'customers.customers' and action = 'customers.customers.update'
+         and row_id = ${carla}`;
+    expect(audit?.n).toBe(1);
+  });
+
+  it("Given a customer with an open job (new, offered, accepted, on_the_way or arrived), when the owner erases them, then the answer is 409 customer_has_open_job and nothing changes", async () => {
+    const a = await ownerWithBusiness("+15125550405");
+    const nell = await customerOf(a.businessId, "+15125550485", "Nell New", 1);
+    await jobFor(a.businessId, a.userId, nell, "new");
+    const before = await customerRow(nell);
+
+    const response = await erase(a.userId, a.businessId, nell);
+
+    expect(response.status).toBe(409);
+    expect((await errorOf(response)).code).toBe("customer_has_open_job");
+    expect(await customerRow(nell)).toEqual(before);
+  });
+
+  it("Given a customer whose jobs are all done or canceled, when the owner erases them, then the erase succeeds", async () => {
+    const a = await ownerWithBusiness("+15125550406");
+    const dana = await customerOf(a.businessId, "+15125550486", "Dana Ray", 2);
+    await jobFor(a.businessId, a.userId, dana, "done");
+    await jobFor(a.businessId, a.userId, dana, "canceled");
+
+    const response = await erase(a.userId, a.businessId, dana);
+
+    expect(response.status).toBe(200);
+    expect((await customerRow(dana))?.phone).toBeNull();
+  });
+
+  it("Given an erased customer with a done job, when the owner lists or searches jobs, then the job still shows with customerName null", async () => {
+    const a = await ownerWithBusiness("+15125550407");
+    const carla = await customerOf(a.businessId, "+15125550487", "Carla Ruiz", 1);
+    const job = await jobFor(a.businessId, a.userId, carla, "done");
+    expect((await erase(a.userId, a.businessId, carla)).status).toBe(200);
+
+    const listed = await searchItems(a.userId, { businessId: a.businessId });
+    const byCustomer = await searchItems(a.userId, { businessId: a.businessId, customerId: carla });
+
+    expect(listed.find((item) => item.id === job)).toMatchObject({
+      customerName: null,
+      amountCents: 18000,
+    });
+    expect(byCustomer.map((item) => item.id)).toEqual([job]);
+    expect(byCustomer[0]?.customerName).toBeNull();
+  });
+
+  it("Given an erased customer, when searching jobs by the old phone digits or name, then none of their jobs is found through the customer", async () => {
+    const a = await ownerWithBusiness("+15125550408");
+    const carla = await customerOf(a.businessId, "+15125550488", "Carla Ruiz", 1);
+    const job = await jobFor(a.businessId, a.userId, carla, "done");
+    const before = await searchItems(a.userId, { businessId: a.businessId, q: "Carla Ruiz" });
+    expect((await erase(a.userId, a.businessId, carla)).status).toBe(200);
+
+    const byName = await searchItems(a.userId, { businessId: a.businessId, q: "Carla Ruiz" });
+    const byDigits = await searchItems(a.userId, { businessId: a.businessId, q: "5125550488" });
+
+    expect(before.map((item) => item.id)).toEqual([job]);
+    expect(byName).toEqual([]);
+    expect(byDigits).toEqual([]);
+  });
+
+  it("Given a customer id that does not exist in the business, when the owner calls erase, then the answer is 404 not_found", async () => {
+    const a = await ownerWithBusiness("+15125550409");
+
+    const response = await erase(a.userId, a.businessId, randomUUID());
+
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+  });
+
+  it("Given the owner of business B, when they erase a customer of business A, then the answer is 404 not_found and A's customer is unchanged", async () => {
+    const a = await ownerWithBusiness("+15125550410");
+    const b = await ownerWithBusiness("+15125550411");
+    const carla = await customerOf(a.businessId, "+15125550490", "Carla Ruiz");
+    const before = await customerRow(carla);
+
+    const inA = await erase(b.userId, a.businessId, carla);
+    const inB = await erase(b.userId, b.businessId, carla);
+
+    expect(inA.status).toBe(404);
+    expect((await errorOf(inA)).code).toBe("not_found");
+    expect(inB.status).toBe(404);
+    expect((await errorOf(inB)).code).toBe("not_found");
+    expect(await customerRow(carla)).toEqual(before);
+  });
+
+  it("Given a tech of the business, when they call erase, then the answer is 403 permission_denied and the customer is unchanged", async () => {
+    const a = await ownerWithBusiness("+15125550412");
+    const tech = await techOf(a.businessId, "+15125550413");
+    const carla = await customerOf(a.businessId, "+15125550492", "Carla Ruiz");
+    const before = await customerRow(carla);
+
+    const response = await erase(tech, a.businessId, carla);
+
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("permission_denied");
+    expect(await customerRow(carla)).toEqual(before);
+  });
+});
+
+const errorOf = async (response: Response) => ((await response.json()) as ApiError).error;

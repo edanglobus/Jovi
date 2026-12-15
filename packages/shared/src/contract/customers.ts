@@ -86,5 +86,4 @@ export const eraseCustomer = defineRoute({
   ],
 });
 
-// eraseCustomer joins this list with its red tests (the drift test refuses an unserved route).
-export const customerRoutes = [lookupCustomer] as const;
+export const customerRoutes = [lookupCustomer, eraseCustomer] as const;

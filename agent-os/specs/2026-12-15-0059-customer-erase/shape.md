@@ -32,7 +32,7 @@ Not `idempotent` (no money moves): erasing an erased customer answers 200 with t
   `check (phone is not null or deleted_at is not null)`. No new column, so `audit.columns` is
   untouched (erased = `deleted_at` set and `phone` null; `erasedAt` = `deleted_at`)
 - New key `customer.erase` in `identity.permissions`; backfill every existing owner role (done
-  in the spec commit, `20261215005900_customer_erase.sql`, because the contract needs the key).
+  in the spec commit, `20261215020200_customer_erase.sql`, because the contract needs the key).
   New businesses get it already (owner gets every catalog key in `create_business`)
 - `customers.erase(business, customer)` definer function, granted to `jovi_api` only: checks
   `platform.can(business, 'customer.erase')`, locks the row (`for update`), refuses with an open

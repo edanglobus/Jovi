@@ -8,7 +8,7 @@ and ADR 0011. Backups need a product decision: issue #189, out of scope.
 
 - [x] 1. Save spec documentation; contract `eraseCustomer` written and exported (not in routes yet).
       The contract needs the key, so `customer.erase` is already in `permissionKeys`, in
-      `20261215005900_customer_erase.sql` (catalog + owner backfill) and in the matrix lists
+      `20261215020200_customer_erase.sql` (catalog + owner backfill) and in the matrix lists
       (`identity_schema.sql`, `business_isolation.sql`, `permission-matrix.md`)
 - [ ] 2. Red (`test-writer`): add `eraseCustomer` to `customerRoutes`, `pnpm contract`, stage
       `openapi.yaml`; `supabase/tests/customer_erase.sql` and route tests from acceptance
