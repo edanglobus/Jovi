@@ -5,6 +5,8 @@ import type { MonthInsights, MonthNumbers, MyMonth } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { t } from "../../i18n";
 import {
+  goalCard,
+  goalProgress,
   insightsBusiness,
   insightsLink,
   insightsQuery,
@@ -279,6 +281,7 @@ const myMonthOf = (parts: Partial<MyMonth> = {}): MyMonth => ({
   averageEarningsCents: 9600,
   bestDays: [0, 0, 0, 0, 0, 0, 0],
   byJobType: [],
+  goalCents: null,
   ...parts,
 });
 
@@ -467,5 +470,120 @@ describe("insightsState for My month", () => {
     expect(insightsState({ ...base, isPending: true, offline: false })).toBe("loading");
     expect(insightsState({ ...base, isPending: false, offline: false })).toBe("failed");
     expect(insightsState({ ...base, isPending: false, offline: true })).toBe("offline");
+  });
+});
+
+// B159 acceptance: the goal ring card on My month (design earnings-my-month-default).
+// Spec: agent-os/specs/2026-12-15-0110-monthly-goal
+describe("goalProgress", () => {
+  it("given a goal of $4,500 and earnings of $3,960, when My month shows, then the ring is at 88%", () => {
+    const progress = goalProgress(396000, 450000, 9659);
+
+    expect(progress.percent).toBe(88);
+    expect(progress.ringFraction).toBeCloseTo(0.88, 5);
+  });
+
+  it("given earnings of $3,960, a goal of $4,500 and an average of 9659 cents, when the card shows, then about 6 more jobs are left (left over / average, rounded up)", () => {
+    const progress = goalProgress(396000, 450000, 9659);
+
+    expect(progress.moreJobs).toBe(6);
+  });
+
+  it("given earnings at or over the goal, when the card shows, then the ring is full, the % is the real one (112%) and no more jobs are left", () => {
+    const over = goalProgress(504000, 450000, 9659);
+    const exact = goalProgress(450000, 450000, 9659);
+
+    expect(over).toEqual({ percent: 112, ringFraction: 1, moreJobs: null });
+    expect(exact).toEqual({ percent: 100, ringFraction: 1, moreJobs: null });
+  });
+
+  it("given no average (no job done yet), when the card shows, then the % is 0, the ring is empty and no more jobs show", () => {
+    const progress = goalProgress(0, 450000, null);
+
+    expect(progress).toEqual({ percent: 0, ringFraction: 0, moreJobs: null });
+  });
+
+  it("given earnings below 0, when the card shows, then the % is 0, the ring never runs backwards and no more jobs show", () => {
+    const progress = goalProgress(-301, 450000, -151);
+
+    expect(progress).toEqual({ percent: 0, ringFraction: 0, moreJobs: null });
+  });
+
+  it("given a share of 11.5% of the goal, when the % shows, then it rounds half up to 12 (11.25% gives 11)", () => {
+    const half = goalProgress(1150, 10000, 1150);
+    const below = goalProgress(1125, 10000, 1125);
+
+    expect([half.percent, below.percent]).toEqual([12, 11]);
+  });
+
+  it("given exactly one average job left, when the card shows, then 1 more job is left", () => {
+    const progress = goalProgress(440341, 450000, 9659);
+
+    expect(progress.moreJobs).toBe(1);
+  });
+});
+
+describe("goalCard", () => {
+  const withGoal = (earningsCents: number, goalCents: number | null, average: number | null) =>
+    ownMonth({ earningsCents }, { earningsCents: 366700 }, {
+      averageEarningsCents: average,
+      goalCents,
+    } as Partial<MyMonth>);
+
+  it("given a goal of $4,500 and earnings of $3,960, when My month shows, then the card shows 88% in the ring, Monthly goal, $4,500", () => {
+    const card = goalCard(withGoal(396000, 450000, 9659));
+
+    expect(card).toMatchObject({ percent: "88%", label: "Monthly goal", goal: "$4,500" });
+    expect(card?.ringFraction).toBeCloseTo(0.88, 5);
+  });
+
+  it("given earnings of $3,960, a goal of $4,500 and an average of 9659 cents, when the card shows, then it reads About 6 more jobs to get there", () => {
+    const card = goalCard(withGoal(396000, 450000, 9659));
+
+    expect(card?.moreJobs).toBe("About 6 more jobs to get there");
+  });
+
+  it("given one job left, when the card shows, then it reads About 1 more job to get there", () => {
+    const card = goalCard(withGoal(440341, 450000, 9659));
+
+    expect(card?.moreJobs).toBe("About 1 more job to get there");
+  });
+
+  it("given earnings at or over the goal, when the card shows, then the ring is full, the % is the real one (112%) and no more jobs line shows", () => {
+    const card = goalCard(withGoal(504000, 450000, 9659));
+
+    expect(card).toMatchObject({ percent: "112%", ringFraction: 1, moreJobs: null });
+  });
+
+  it("given no average (no job done yet) or earnings below 0, when the card shows, then the % is 0 or more, the ring never runs backwards and no more jobs line shows", () => {
+    const none = goalCard(withGoal(0, 450000, null));
+    const below = goalCard(withGoal(-301, 450000, -151));
+
+    expect(none).toMatchObject({ percent: "0%", ringFraction: 0, moreJobs: null });
+    expect(below).toMatchObject({ percent: "0%", ringFraction: 0, moreJobs: null });
+  });
+
+  it("given no goal (goalCents null), when My month shows, then no goal card shows and the rest of My month is unchanged", () => {
+    const month = withGoal(396000, null, 9600);
+
+    const card = goalCard(month);
+
+    expect(card).toBeNull();
+    expect(myMonthLine(month).text).toBe("↑ 8% vs October · 41 jobs · $96 average");
+  });
+
+  it("given scope business, when This month shows, then no goal card shows (owner tiles as before)", () => {
+    const month = insights();
+
+    const card = goalCard(month);
+
+    expect(card).toBeNull();
+    expect(insightTiles(month).map((tile) => tile.key)).toEqual([
+      "revenueCents",
+      "businessProfitCents",
+      "jobsDone",
+      "averageCents",
+      "cancelRateBasisPoints",
+    ]);
   });
 });

@@ -237,3 +237,64 @@ export function myMonthJobTypes(rows: MyMonth["byJobType"]): JobTypeRow[] {
     ratio: top > 0 ? row.earningsCents / top : 0,
   }));
 }
+
+// Goal ring (B159, design earnings-my-month-default). Spec: agent-os/specs/2026-12-15-0110-monthly-goal
+export interface GoalProgress {
+  /** Earnings / goal in whole percent, half up, at least 0; can pass 100. */
+  percent: number;
+  /** How full the ring is, 0 to 1: never runs backwards, never wraps. */
+  ringFraction: number;
+  /** Average jobs still needed, rounded up; null when reached or with no positive average. */
+  moreJobs: number | null;
+}
+
+export function goalProgress(
+  earningsCents: number,
+  goalCents: number,
+  averageEarningsCents: number | null,
+): GoalProgress {
+  const earned = Math.max(0, earningsCents);
+  // Integers only: floor(earned * 100 / goal + 0.5) without a float.
+  const percent = Math.floor((200 * earned + goalCents) / (2 * goalCents));
+  const left = goalCents - earned;
+  return {
+    percent,
+    ringFraction: Math.min(1, earned / goalCents),
+    moreJobs:
+      left > 0 && averageEarningsCents !== null && averageEarningsCents > 0
+        ? Math.ceil(left / averageEarningsCents)
+        : null,
+  };
+}
+
+export interface GoalCard {
+  percent: string;
+  label: string;
+  goal: string;
+  ringFraction: number;
+  moreJobs: string | null;
+}
+
+/** The goal ring card of My month; null with no goal or in scope business. */
+export function goalCard(month: MonthInsights): GoalCard | null {
+  const goalCents = month.myMonth?.goalCents ?? null;
+  if (month.myMonth === null || goalCents === null) return null;
+  const progress = goalProgress(
+    month.current.earningsCents ?? 0,
+    goalCents,
+    month.myMonth.averageEarningsCents,
+  );
+  const jobs = progress.moreJobs;
+  return {
+    percent: `${progress.percent}%`,
+    label: t("insights.monthlyGoal"),
+    goal: wholeDollars(goalCents),
+    ringFraction: progress.ringFraction,
+    moreJobs:
+      jobs === null
+        ? null
+        : jobs === 1
+          ? t("insights.oneMoreJob")
+          : t("insights.moreJobs", { count: String(jobs) }),
+  };
+}

@@ -1,8 +1,9 @@
-// Postgres side of MonthNumbersRepo: analytics.month_numbers (migrations 20261214203500, 20261215003000).
+// Postgres side of MonthNumbersRepo and MonthlyGoalRepo: analytics.month_numbers and
+// analytics.set_monthly_goal (migrations 20261214203500, 20261215003000, 20261215020000).
 import { type MonthInsights, type MonthNumbers, type MyMonth, monthScopes } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
-import type { MonthNumbersRepo } from "../../application/ports";
+import type { MonthlyGoalRepo, MonthNumbersRepo } from "../../application/ports";
 
 const numbersRow = z
   .object({
@@ -33,6 +34,7 @@ const myMonthRow = z
     by_job_type: z.array(
       z.object({ job_type_id: z.uuid(), name: z.string(), earnings_cents: z.int() }),
     ),
+    goal_cents: z.int().nullable(),
   })
   .transform(
     (r): MyMonth => ({
@@ -43,6 +45,7 @@ const myMonthRow = z
         name: t.name,
         earningsCents: t.earnings_cents,
       })),
+      goalCents: r.goal_cents,
     }),
   );
 
@@ -75,6 +78,25 @@ export function createMonthNumbersRepo(db: Db): MonthNumbersRepo {
           [businessId, month],
         );
         return monthAnswer.parse(row?.answer);
+      }),
+  };
+}
+
+const goalAnswer = z.discriminatedUnion("outcome", [
+  z.object({ outcome: z.literal("ok"), goal_cents: z.int() }),
+  z.object({ outcome: z.literal("not_found") }),
+]);
+
+export function createMonthlyGoalRepo(db: Db): MonthlyGoalRepo {
+  return {
+    set: (userId, businessId, goalCents) =>
+      db.asCaller(userId, async (query) => {
+        const [row] = await query<{ answer: unknown }>(
+          "select analytics.set_monthly_goal($1, $2) as answer",
+          [businessId, goalCents],
+        );
+        const answer = goalAnswer.parse(row?.answer);
+        return answer.outcome === "ok" ? answer.goal_cents : null;
       }),
   };
 }

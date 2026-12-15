@@ -218,6 +218,10 @@ insert into messaging.notifications (business_id, user_id, category, job_id)
 insert into messaging.settings (business_id, user_id, category, enabled)
   select m.business_id, m.user_id, 'job_stuck', false from identity.memberships m
    where m.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+-- analytics.monthly_goals (B159): one goal per member, the owner's too, so each sees their own row.
+insert into analytics.monthly_goals (business_id, user_id, goal_cents)
+  select m.business_id, m.user_id, 450000 from identity.memberships m
+   where m.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
 insert into platform.idempotency_keys (business_id, user_id, key, request_hash, answer) values
   ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a1', gen_random_uuid(), repeat('a', 64), '{}'),
   ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000000b1', gen_random_uuid(), repeat('a', 64), '{}');
@@ -350,7 +354,8 @@ select is(
       and has_schema_privilege('jovi_api', n.oid, 'USAGE')
       and has_function_privilege('jovi_api', p.oid, 'EXECUTE')
       and p.prosecdef),
-  array['analytics.month_numbers(uuid,text)', 'customers.find_by_phone(uuid,text)',
+  array['analytics.month_numbers(uuid,text)', 'analytics.set_monthly_goal(uuid,integer)',
+        'customers.find_by_phone(uuid,text)',
         'dispatch.accept_offer(uuid,uuid)', 'dispatch.assign_job(uuid,uuid,uuid,boolean)',
         'dispatch.decline_offer(uuid,uuid)', 'dispatch.offer_view(uuid,uuid)',
         'dispatch.send_offers(uuid,uuid,uuid[])',
@@ -455,8 +460,8 @@ select is(
 );
 select is(
   isolation_test.tables_seen('00000000-0000-0000-0000-00000000000a'),
-  (select array_remove(array_remove(tables, 'messaging.notifications'), 'messaging.settings') from owner_a_tables),
-  'Given the same Dan, when he reads every business table, then in A he sees the same tables as the owner of A, bar the owner''s own notifications'
+  (select array_remove(array_remove(array_remove(tables, 'messaging.notifications'), 'messaging.settings'), 'analytics.monthly_goals') from owner_a_tables),
+  'Given the same Dan, when he reads every business table, then in A he sees the same tables as the owner of A, bar the owner''s own notifications and goal'
 );
 reset role;
 
@@ -468,7 +473,7 @@ set local role authenticated;
 select is(
   isolation_test.tables_seen('00000000-0000-0000-0000-00000000000b')
     || isolation_test.tables_seen('00000000-0000-0000-0000-00000000000a'),
-  (select array_remove(array_remove(tables, 'messaging.notifications'), 'messaging.settings') from owner_a_tables),
+  (select array_remove(array_remove(array_remove(tables, 'messaging.notifications'), 'messaging.settings'), 'analytics.monthly_goals') from owner_a_tables),
   'Given Dan membership in B is disabled, when he reads every business table, then he sees no row of B and A is unchanged'
 );
 reset role;

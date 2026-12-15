@@ -36,6 +36,8 @@ export const myMonthSchema = z.object({
   bestDays: z.array(z.int()).length(7),
   /** Earnings per job type of done jobs, most first, then name; no row for 0 jobs. */
   byJobType: z.array(z.object({ jobTypeId: z.uuid(), name: z.string(), earningsCents: z.int() })),
+  /** The caller's goal in this business (B159), cents; null with none. Same on every month. */
+  goalCents: z.int().nullable(),
 });
 export type MyMonth = z.infer<typeof myMonthSchema>;
 
@@ -73,7 +75,7 @@ export type MonthInsights = z.infer<typeof getMonthInsights.response.schema>;
 
 /**
  * A tech's personal monthly goal (B159): one standing amount per tech per business, shown as the
- * goal ring on My month. Not in `analyticsRoutes` until the API serves it (test-writer adds it).
+ * goal ring on My month.
  * Spec: agent-os/specs/2026-12-15-0110-monthly-goal
  */
 export const setMonthlyGoal = defineRoute({
@@ -95,4 +97,4 @@ export const setMonthlyGoal = defineRoute({
   ],
 });
 
-export const analyticsRoutes = [getMonthInsights] as const;
+export const analyticsRoutes = [getMonthInsights, setMonthlyGoal] as const;
