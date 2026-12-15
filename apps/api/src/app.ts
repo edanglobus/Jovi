@@ -6,6 +6,7 @@ import { createFakeMapsProvider, type MapsProvider } from "./integrations/maps";
 import { createFakePushSender, type PushSender } from "./integrations/push";
 import { createFakeSmsProvider, type SmsProvider } from "./integrations/sms";
 import { createFakeSpreadsheetWriter, type SpreadsheetWriter } from "./integrations/spreadsheet";
+import { createFakeFileStorage, type FileStorage } from "./integrations/storage";
 import {
   createAnalyticsModule,
   mountArchiveRoutes,
@@ -18,6 +19,7 @@ import {
   mountDispatchRoutes,
   mountUnavailableRoutes,
 } from "./modules/dispatch";
+import { createFilesModule, mountFileRoutes } from "./modules/files";
 import { createIdentityModule, mountIdentityRoutes, type SmsCodeStore } from "./modules/identity";
 import { createJobsModule, mountJobRoutes } from "./modules/jobs";
 import { createLedgerModule, mountLedgerRoutes } from "./modules/ledger";
@@ -59,6 +61,8 @@ export interface AppDeps {
   sms?: SmsProvider;
   /** Not set: the fake keeps workbooks in memory (server.ts passes the real writer). */
   spreadsheet?: SpreadsheetWriter;
+  /** Not set: the fake signs links (server.ts picks the adapter from config). */
+  storage?: FileStorage;
   /** Not set: actions that change no row are recorded through `db` (audit.record_export). */
   audit?: AuditLog;
   /** Not set: the fake answers a few fixed addresses (server.ts picks the adapter from config). */
@@ -141,6 +145,7 @@ export function createApp(deps: AppDeps) {
     errorReporter: deps.errorReporter,
   });
   mountMessagingRoutes(app, messaging);
+  mountFileRoutes(app, createFilesModule({ db, storage: deps.storage ?? createFakeFileStorage() }));
   subscribeMessaging(events, messaging);
 
   // server.ts starts the outbox timer; tests start none.

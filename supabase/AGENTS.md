@@ -103,6 +103,16 @@
   grant to anyone: `jovi_api` uses only the `identity.sms_*` and login email definer
   functions (ADR 0014). `identity.user_id_by_phone` reads
   `auth.users` (a person who only logged in has no `identity.users` row)
+- Files (B170): `files.attachments` (RLS on, no policy, no grant; `jovi_api` uses
+  `files.start_upload`, `finish_upload`, `read_target`, `job_attachments`). Who sees a job's files
+  is the door `jobs.file_access` (`all` with `job.view_all`, `own` on the tech's active job).
+  Storage RLS on `storage.objects` (insert, select; no update or delete) runs `files.may_upload`
+  and `files.may_read`, the only definer functions granted to `authenticated` (a boolean about
+  the caller). The four buckets are one `insert ... on conflict (id) do update` ending in `;` at a
+  line end (a db test reruns it). `scripts/db/supabase-stub.sql` holds a small `storage` schema.
+  Hosted check after `db-migrate` reaches dev: the migration role may insert `storage.buckets`
+  and create policies on `storage.objects`, the definer owner reads `storage.objects`, and a
+  too-big upload is refused
 - Real databases get migrations only through CI: `.github/workflows/db-migrate.yml` (develop ->
   dev, or by hand), then `scripts/db-smoke.mjs` checks history, `jovi_api`, RLS and the keys
 - Use the `db-migration` skill. Standards: `@agent-os/standards/database/`
