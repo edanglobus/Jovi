@@ -93,7 +93,7 @@ const job = (parts: Partial<JobListItem> = {}): JobListItem => {
   return {
     id: `0193b6a0-7c00-7000-8000-${String(next).padStart(12, "0")}`,
     businessId: A,
-    number: next,
+    number: 1000 + next,
     status: "new",
     urgent: false,
     jobType: { name: "Rekey", icon: "key" },
