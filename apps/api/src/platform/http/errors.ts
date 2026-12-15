@@ -54,6 +54,8 @@ export function createErrorHandler(reporter: ErrorReporter): ErrorHandler<AppEnv
         route,
         ...(error.limit ? { limit: error.limit } : {}),
       });
+    } else if (error.reported) {
+      c.set("errorReported", true);
     } else {
       const original = error.cause instanceof Error ? error.cause : error;
       logger.error("unexpected error", {

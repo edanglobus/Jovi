@@ -42,6 +42,8 @@ interface AppErrorInput {
   cause?: unknown;
   /** Which limit refused the call, for the log line only (never a phone, IP or code). */
   limit?: string;
+  /** A 5xx already logged and reported where it happened: the handler only answers it. */
+  reported?: boolean;
 }
 
 export class AppError extends Error {
@@ -50,13 +52,15 @@ export class AppError extends Error {
   readonly code: string;
   readonly details: ErrorDetail[] | undefined;
   readonly limit: string | undefined;
+  readonly reported: boolean;
 
-  constructor({ kind, code, message, details, cause, limit }: AppErrorInput) {
+  constructor({ kind, code, message, details, cause, limit, reported }: AppErrorInput) {
     super(message, { cause });
     this.kind = kind;
     this.code = code;
     this.details = details;
     this.limit = limit;
+    this.reported = reported ?? false;
   }
 
   get status() {

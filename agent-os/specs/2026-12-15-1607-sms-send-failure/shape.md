@@ -25,7 +25,8 @@ This slice catches that one failure, logs a constant message and answers a typed
 - **Constant log**: one `error` log `sms_send_failed` with only `{ code: "sms_unavailable" }`;
   never the vendor message, the phone, the address or the code. One `ErrorReporter` event with a
   constant `Error("sms_send_failed")`, no cause (the vendor error may hold the phone). Logged
-  once: the route throws an `AppError` with no cause, so the error handler adds no vendor text
+  once: the route throws an `AppError` with no cause and `reported: true`, so the error handler
+  and the request log add no second error line or report
 - **The lost send is accepted**: the stored code stays stored and counted (phone, address and
   daily caps, and the 30 s resend wait). Fail closed: a provider that timed out may still have
   sent the text, and undoing the count would let a broken provider be used to skip the caps.

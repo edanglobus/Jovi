@@ -28,6 +28,8 @@ export const SMS_CODE_KEEP_MS = 2 * 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
 
 export type SmsLimit = "sms_per_ip" | "sms_per_phone" | "sms_daily" | "sms_resend";
+/** The SMS provider threw: the code stays stored and counted (lost send accepted, B151). */
+export type SendSmsCodeError = SmsLimit | "sms_unavailable";
 export type VerifySmsCodeError = "code_invalid" | "rate_limited";
 export type LoginSession = Awaited<ReturnType<LoginSessions["mint"]>>;
 
@@ -69,7 +71,7 @@ function refusedBy(counts: SendCounts, now: Date): SmsLimit | null {
 /** Sends a code to an E.164 phone. No account lookup, so every phone gets the same answer. */
 export const sendSmsCode =
   (deps: SmsCodeDeps) =>
-  async (phone: string, ip: string): Promise<Result<void, SmsLimit>> => {
+  async (phone: string, ip: string): Promise<Result<void, SendSmsCodeError>> => {
     const now = new Date();
     const phoneHmac = deps.hmac("phone", phone);
     const ipHmac = deps.hmac("ip", ip);
@@ -105,7 +107,14 @@ export const sendSmsCode =
       });
     }
     // Only the SMS port sees the raw phone and the code.
-    await deps.sms.send({ to: phone, body: smsText(code) });
+    try {
+      await deps.sms.send({ to: phone, body: smsText(code) });
+    } catch {
+      // The vendor error may hold the phone: log and report a constant, never the error.
+      deps.logger.error("sms_send_failed", { code: "sms_unavailable" });
+      deps.errorReporter.capture(new Error("sms_send_failed"), { alert: "sms_send_failed" });
+      return err("sms_unavailable");
+    }
     return ok(undefined);
   };
 

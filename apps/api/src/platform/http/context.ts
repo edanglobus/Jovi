@@ -5,7 +5,8 @@ import type { Caller } from "./token";
 
 export interface AppEnv {
   // caller is set by the auth middleware, so only /v1 routes have it.
-  Variables: { requestId: string; logger: Logger; caller?: Caller };
+  // errorReported: the error handler met a 5xx already logged where it happened (log once).
+  Variables: { requestId: string; logger: Logger; caller?: Caller; errorReported?: boolean };
 }
 
 const REQUEST_ID_HEADER = "x-request-id";
@@ -16,6 +17,18 @@ const SAFE_ID = /^[\w-]{1,128}$/;
 function readTraceId(header: string | undefined): string | undefined {
   const id = header?.split("/")[0];
   return id && SAFE_ID.test(id) ? id : undefined;
+}
+
+/** A 5xx already logged where it happened stays at warn here, so it is logged once. */
+function writeAccessLog(
+  logger: Logger,
+  fields: { method: string; route: string; status: number; durationMs: number },
+  errorReported: boolean,
+) {
+  if (fields.status >= 500 && !errorReported) logger.error("request failed", fields);
+  else if (fields.status >= 500) logger.warn("request failed", fields);
+  else if (fields.status >= 400) logger.warn("request rejected", fields);
+  else logger.info("request", fields);
 }
 
 /**
@@ -48,8 +61,6 @@ export function requestContext(logger: Logger, projectId?: string): MiddlewareHa
       status,
       durationMs: Math.round(performance.now() - started),
     };
-    if (status >= 500) requestLogger.error("request failed", fields);
-    else if (status >= 400) requestLogger.warn("request rejected", fields);
-    else requestLogger.info("request", fields);
+    writeAccessLog(requestLogger, fields, c.get("errorReported") === true);
   };
 }

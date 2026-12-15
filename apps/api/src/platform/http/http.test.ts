@@ -2,7 +2,7 @@ import type { ApiError } from "@jovi/shared";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { conflict } from "../errors";
+import { AppError, conflict } from "../errors";
 import { createLogger } from "../logger";
 import { createFakeErrorReporter } from "../monitoring";
 import { type AppEnv, createErrorHandler, requestContext } from "./index";
@@ -24,6 +24,14 @@ function setup() {
   });
   app.get("/boom", () => {
     throw new Error("db password=hunter2 leaked in message");
+  });
+  app.get("/reported", () => {
+    throw new AppError({
+      kind: "unavailable",
+      code: "sms_unavailable",
+      message: "The text could not be sent",
+      reported: true,
+    });
   });
   return { app, lines, reporter };
 }
@@ -112,5 +120,17 @@ describe("error handler", () => {
       error: { message: "db password=[redacted] leaked in message" },
     });
     expect(reporter.captured[0]?.context).toMatchObject({ requestId: "r9", route: "/boom" });
+  });
+
+  it("given a 5xx already logged and reported where it happened, when it reaches the handler, then it answers hidden and is not logged as an error or reported again", async () => {
+    const { app, lines, reporter } = setup();
+
+    const response = await app.request("/reported");
+    const body = (await response.json()) as ApiError;
+
+    expect(response.status).toBe(503);
+    expect(body.error).toMatchObject({ code: "sms_unavailable", message: "Something went wrong" });
+    expect(lines.filter((line) => line.severity === "ERROR")).toHaveLength(0);
+    expect(reporter.captured).toHaveLength(0);
   });
 });

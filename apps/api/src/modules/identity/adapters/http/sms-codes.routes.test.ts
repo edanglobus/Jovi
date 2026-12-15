@@ -4,7 +4,7 @@ import { type ApiError, MAX_BODY_BYTES } from "@jovi/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeSessionMinter, type SessionMinter } from "../../../../integrations/auth-session";
-import { createFakeSmsProvider } from "../../../../integrations/sms";
+import { createFakeSmsProvider, type SmsProvider } from "../../../../integrations/sms";
 import { createFakeDb } from "../../../../platform/db";
 import type { LogFields, Logger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
@@ -48,6 +48,7 @@ function setup(
     users?: { id: string; phone: string; email: string }[];
     db?: ReturnType<typeof createFakeDb>;
     memory?: boolean;
+    sms?: SmsProvider;
   } = {},
 ) {
   const { logger, lines } = captureLogger();
@@ -63,7 +64,7 @@ function setup(
       throw new Error("no sign-in on /auth routes");
     },
     db,
-    sms,
+    sms: options.sms ?? sms,
     sessionMinter: options.minter ?? fakeMinter,
     ...(options.memory === false ? {} : { smsCodes: store }),
     trustedProxyCount: 1,
@@ -427,6 +428,103 @@ describe("POST /auth/sms-codes: client IP", () => {
     expect(sameBlock.status).toBe(429);
     expect((await errorOf(sameBlock)).code).toBe("rate_limited");
     expect(otherBlock.status).toBe(202);
+  });
+});
+
+describe("POST /auth/sms-codes: send fails (B151)", () => {
+  const VENDOR = `provider refused ${PHONE}: account suspended`;
+
+  /** Throws while down, then sends through the fake (which keeps the texts). */
+  function flakySms() {
+    const working = createFakeSmsProvider();
+    const state = { down: true };
+    const provider: SmsProvider = {
+      async send(message) {
+        if (state.down) throw new Error(`provider refused ${message.to}: account suspended`);
+        return working.send(message);
+      },
+    };
+    return { provider, working, state };
+  }
+
+  it("given an SMS provider that throws, when a code is asked for, then 503 sms_unavailable, not 500 internal_error", async () => {
+    const { provider } = flakySms();
+    const { send } = setup({ sms: provider });
+
+    const response = await send();
+
+    expect(response.status).toBe(503);
+    expect((await errorOf(response)).code).toBe("sms_unavailable");
+  });
+
+  it("given an SMS provider that throws an error holding the phone, when a code is asked for, then one error log sms_send_failed and one error report go out, and no log line or report holds the phone, the code or the vendor message", async () => {
+    let code = "";
+    const provider: SmsProvider = {
+      async send(message) {
+        code = message.body.match(TEXT)?.[1] ?? "no code";
+        throw new Error(VENDOR);
+      },
+    };
+    const { send, lines, errorReporter } = setup({ sms: provider });
+
+    await send();
+
+    const errors = lines.filter((line) => line.level === "error" || line.level === "fatal");
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.message).toBe("sms_send_failed");
+    expect(errorReporter.captured).toHaveLength(1);
+    const written = `${JSON.stringify(lines)} ${JSON.stringify(errorReporter.captured)} ${errorReporter.captured.map((c) => `${String(c.error)} ${String((c.error as Error).cause)}`).join(" ")}`;
+    for (const secret of [PHONE, PHONE.slice(1), "5551234567", code, "account suspended"]) {
+      expect(written).not.toContain(secret);
+    }
+  });
+
+  it("given an SMS provider that throws, when a code is asked for, then the code stays stored and counted: a new ask within 30 s answers 429 resend_too_soon (the lost send is accepted)", async () => {
+    const { provider } = flakySms();
+    const { send, store } = setup({ sms: provider });
+    await send();
+
+    at(NOW + 29_000);
+    const again = await send();
+
+    expect(store.codes).toHaveLength(1);
+    expect(again.status).toBe(429);
+    expect((await errorOf(again)).code).toBe("resend_too_soon");
+  });
+
+  it("given an SMS provider that throws once and then works, when a code is asked for again after 30 s, then 202 and the new code logs in", async () => {
+    const { provider, working, state } = flakySms();
+    const { send, verify } = setup({ sms: provider });
+    const failed = await send();
+    state.down = false;
+
+    at(NOW + 30_000);
+    const response = await send();
+    const code = working.sent.at(-1)?.body.match(TEXT)?.[1] ?? "no code sent";
+    const login = await verify(code);
+
+    expect(failed.status).toBe(503);
+    expect(response.status).toBe(202);
+    expect(login.status).toBe(200);
+  });
+
+  it("Public route, no caller: no change. Given the send fails, when the answer is read, then it says nothing about whether the phone has an account (same 503 for both)", async () => {
+    const { provider } = flakySms();
+    const { send } = setup({
+      sms: provider,
+      users: [
+        { id: "0193b6a0-7c00-7000-8000-0000000042a1", phone: PHONE, email: "a@login.invalid" },
+      ],
+    });
+
+    const withAccount = await send(PHONE);
+    const without = await send(OTHER_PHONE);
+
+    expect(withAccount.status).toBe(503);
+    expect(without.status).toBe(withAccount.status);
+    // Each answer has its own requestId; everything else is the same.
+    const first = await errorOf(withAccount);
+    expect(await errorOf(without)).toEqual({ ...first, requestId: expect.any(String) });
   });
 });
 
