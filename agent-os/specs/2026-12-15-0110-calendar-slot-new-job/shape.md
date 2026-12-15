@@ -51,7 +51,8 @@ None new or changed. Mobile only. Uses what B12, B13 and B23 shipped:
   created (B12 rule)
 - **Overlap dialog text**: busy jobs come from `details` (`busyJobIds`), looked up in the held
   calendar read for job type name, start and length; overlap minutes = the shared part of both
-  ranges, this job's length from its job type's `durationMinutes`. A busy job not in the held read
+  ranges, this job's length from its job type's `durationMinutes`. New job reads that day's
+  `getCalendar` once on `tech_busy` (the calendar's own query is the calendar feature's inside). A busy job not in the held read
   shows the short form "Mike has another job then." Text names the tech (no "He"/"She"), times in
   the business zone with `formatDate`
 - **Assign anyway**: sends `assignJob` again with `allowOverlap: true`; success closes New job
@@ -63,8 +64,9 @@ None new or changed. Mobile only. Uses what B12, B13 and B23 shipped:
 - **Sheet states**: the sheet reads nothing new (time and tech come from the held calendar), so it
   has no loading or error of its own. Offline: the sheet still opens; New job's existing offline
   state covers the send. States-calendar "New calendar slot" pages are not used as full screens
-- **Text** through `t()`; sheet and dialog from `@jovi/ui` (Sheet, Dialog, Chip, Button) if they
-  exist, else added there as small components (reuse rule). Logic in `features/calendar/slot.ts`
+- **Text** through `t()`; `@jovi/ui` has no Sheet or Dialog yet, so each is a small component in
+  its feature (`SlotSheet`, `OverlapDialog`, one use each) and moves to `@jovi/ui` on a second use
+  (reuse rule). Logic in `features/calendar/slot.ts`
   and `features/new-job/assign.ts`, tested without a component runner
 
 ## Out of scope
