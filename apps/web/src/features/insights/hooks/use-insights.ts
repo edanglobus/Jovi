@@ -2,6 +2,7 @@
 // Try again (TanStack Query); no polling.
 import { type JobFilters, type MonthInsights, monthChoices } from "@jovi/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { codeOf } from "../../../api-failure";
 import { useBusinesses } from "../../auth";
@@ -13,6 +14,7 @@ import {
   exportBody,
   exportFileName,
   insightsQuery,
+  insightsSearch,
   insightsState,
   isEmptyMonth,
   mayExport,
@@ -66,28 +68,33 @@ export function useInsights() {
   const businesses = useBusinesses();
   const businessId = viewAllBusiness(businesses, "analytics.view_all");
   const online = useOnline();
-  // null: the business's current month, as the API answers it.
-  const [picked, setPicked] = useState<string | null>(null);
-  const [current, setCurrent] = useState<string | null>(null);
+  const navigate = useNavigate();
+  // The month from the URL search (B189); null: the business's current month, as the API answers.
+  const picked =
+    insightsSearch(useSearch({ strict: false }) as Record<string, unknown>).month ?? null;
   const [menuOpen, setMenuOpen] = useState(false);
-  // A new business starts clean, set during render so nothing asks B with A's month.
+  // A new business starts with the menu shut.
   const [shownBusiness, setShownBusiness] = useState(businessId);
   if (shownBusiness !== businessId) {
     setShownBusiness(businessId);
-    setPicked(null);
-    setCurrent(null);
     setMenuOpen(false);
   }
 
-  const query = useQuery({
-    queryKey: ["insights", "month", businessId, picked],
-    queryFn: () => readMonth(insightsQuery(businessId as string, picked)),
+  // The business's current month: the menu starts there, whatever month is shown.
+  const current = useQuery({
+    queryKey: ["insights", "month", businessId, null],
+    queryFn: () => readMonth(insightsQuery(businessId as string, null)),
     enabled: businessId !== null,
     staleTime: 0,
   });
+  const chosen = useQuery({
+    queryKey: ["insights", "month", businessId, picked],
+    queryFn: () => readMonth(insightsQuery(businessId as string, picked)),
+    enabled: businessId !== null && picked !== null,
+    staleTime: 0,
+  });
+  const query = picked === null ? current : chosen;
   const month = query.data;
-  // The menu starts at the business's current month, whatever month is shown.
-  if (picked === null && month && current !== month.month) setCurrent(month.month);
 
   const exporter = useExport(businessId, month, online);
 
@@ -103,15 +110,15 @@ export function useInsights() {
   return {
     month: state === "error" ? undefined : month,
     state,
-    choices: current ? monthChoices(current) : [],
+    choices: current.data ? monthChoices(current.data.month) : [],
     menuOpen,
     showExport: mayExport(businesses, businessId),
     ...exporter,
     ...breakdowns,
     onMenu: (open: boolean) => setMenuOpen(open),
     onPick: (value: string) => {
-      setPicked(value);
       setMenuOpen(false);
+      void navigate({ to: "/insights", search: { month: value } });
       exporter.reset();
     },
     onRetry: () => {

@@ -142,3 +142,19 @@ describe("router compare months", () => {
     expect(route?.parentRoute).toBe(byPath["/insights"]?.parentRoute);
   });
 });
+
+// Spec: agent-os/specs/2026-12-15-1520-monthly-archive-web (Open a month). A child route of
+// Insights, the year in the URL search.
+describe("router monthly archive", () => {
+  it("Given `/insights/history`, when the sidebar shows, then Insights is marked, and the route renders the History page", async () => {
+    const insights = await import("./features/insights");
+    const { activeSection } = await import("./features/shell");
+
+    const route = byPath["/insights/history"];
+
+    expect(activeSection("/insights/history")).toBe("insights");
+    expect(route?.options.component).toBeDefined();
+    expect(route?.options.component).toBe((insights as Record<string, unknown>).ArchivePage);
+    expect(route?.parentRoute).toBe(byPath["/insights"]?.parentRoute);
+  });
+});

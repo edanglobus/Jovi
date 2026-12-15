@@ -4,7 +4,7 @@
 // null or `{ text, news }` and `news` is "good", "bad" or "none" (no colour).
 import type { MonthInsights, MonthNumbers } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { insightTiles } from "./insights";
+import { insightsQuery, insightsSearch, insightTiles } from "./insights";
 
 const numbers = (parts: Partial<MonthNumbers> = {}): MonthNumbers => ({
   revenueCents: 1842000,
@@ -118,5 +118,33 @@ describe("insights tiles", () => {
 
     expect(average.value).toBe("—");
     expect(cancel.value).toBe("—");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-1520-monthly-archive-web (Open a month). Assumed shape:
+// `insightsSearch(search)` is the `/insights` route's search: `{ month }` only when `month` is a
+// `yyyy-mm` month, else `{}` (the business's current month).
+describe("insights search", () => {
+  it("Given `/insights` with no `month` or a `month` that is not `yyyy-mm`, when This month asks, then it asks with no month (the business's current month)", () => {
+    const wrong = [
+      {},
+      { month: "soon" },
+      { month: "2026-13" },
+      { month: "2026-1" },
+      { month: 202611 },
+    ];
+
+    const read = wrong.map((search) => insightsSearch(search));
+
+    for (const search of read) expect(search).toEqual({});
+  });
+
+  it('Given `/insights?month=2026-11`, when This month asks, then `getMonthInsights` gets month 2026-11 and the title reads "November 2026"', () => {
+    const search = { month: "2026-11" };
+
+    const read = insightsSearch(search);
+
+    expect(read).toEqual({ month: "2026-11" });
+    expect(insightsQuery("b", read.month ?? null)).toEqual({ businessId: "b", month: "2026-11" });
   });
 });

@@ -1,0 +1,79 @@
+// Monthly archive (History) on web (F12, B189). The API decides every number (B71's
+// listHistoryMonths); this reads the year from the URL search, builds the chips and the rows.
+// Spec: agent-os/specs/2026-12-15-1520-monthly-archive-web
+import type { HistoryMonth } from "@jovi/shared";
+import { t } from "../../i18n";
+import { difference, insightsHref, monthName, showNumber } from "./insights";
+
+/** A year, or every month answered. */
+export type ArchiveYear = number | "all";
+
+export type YearChip = { label: string; year: ArchiveYear; pressed: boolean };
+
+export type ArchiveRow = {
+  id: string;
+  month: string;
+  name: string;
+  revenue: string;
+  profit: string;
+  jobs: string;
+  settlement: HistoryMonth["settlement"];
+  vsPrev: string;
+  href: string;
+};
+
+const YEAR = /^\d{4}$/;
+
+/** The year in the URL search as a number, or null when it is not one. */
+const yearOf = (value: unknown): number | null => {
+  if (typeof value === "number" && Number.isInteger(value)) return value;
+  if (typeof value === "string" && YEAR.test(value)) return Number(value);
+  return null;
+};
+
+/** The pressed year: the search's `year` when answered, "all", else the newest year. */
+export function archiveYear(search: Record<string, unknown>, years: number[]): ArchiveYear {
+  if (search.year === "all") return "all";
+  const year = yearOf(search.year);
+  if (year !== null && years.includes(year)) return year;
+  return years[0] ?? "all";
+}
+
+/** The route's search: only a number or a string; `archiveYear` checks it. */
+export const archiveSearch = (search: Record<string, unknown>): { year?: number | string } =>
+  typeof search.year === "number" || typeof search.year === "string" ? { year: search.year } : {};
+
+/** One chip per year (newest first), then All time. */
+export const yearChips = (years: number[], pressed: ArchiveYear): YearChip[] =>
+  [...years, "all" as const].map((year) => ({
+    label: year === "all" ? t("insights.allTime") : String(year),
+    year,
+    pressed: year === pressed,
+  }));
+
+/** "↑ 12%", "↓ 1%", "Same", or "—" with nothing to compare (B106's difference rule). */
+function vsPrev(now: HistoryMonth, before: HistoryMonth | undefined) {
+  const change = difference("percent", now.revenueCents, before?.revenueCents ?? null);
+  if (change === null) return t("insights.noValue");
+  if (change.way === "same") return t("insights.noChange");
+  return t(change.way === "up" ? "insights.up" : "insights.down", { amount: change.amount });
+}
+
+/**
+ * The rows of the pressed year, newest first as answered. vs prev. compares with the month after
+ * it in the answer, also when that month is in another year.
+ */
+export const archiveRows = (months: HistoryMonth[], year: ArchiveYear): ArchiveRow[] =>
+  months
+    .map((one, at) => ({
+      id: one.month,
+      month: one.month,
+      name: monthName(one.month),
+      revenue: showNumber("money", one.revenueCents),
+      profit: showNumber("money", one.businessProfitCents),
+      jobs: showNumber("count", one.jobsDone),
+      settlement: one.settlement,
+      vsPrev: vsPrev(one, months[at + 1]),
+      href: insightsHref(one.month),
+    }))
+    .filter((row) => year === "all" || row.month.startsWith(`${year}-`));
