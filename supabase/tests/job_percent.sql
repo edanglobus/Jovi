@@ -404,12 +404,22 @@ select results_eq(
   'Given a canceled job, when the owner sets its percent, then they get 409 `illegal_status_change`'
 );
 
+-- The API's amount correction: correct_view gives the saved percent, the API splits with it, then
+-- correct_amount saves the new shares. $300 with the $40 tech parts at 50%: tech 4000 + 50% of 26000.
 select pg_temp.as_caller(pg_temp.u('a0'));
 create temp table correct_view_one as select jobs.correct_view(pg_temp.b('a'), pg_temp.j('d1')) as answer;
+create temp table correct_one as
+  select jobs.correct_amount(pg_temp.b('a'), pg_temp.j('d1'),
+    jsonb_build_object('amount_cents', 30000, 'tech_share_cents', 17000,
+                       'business_share_cents', 13000, 'balance_change_cents', 17000)) as answer;
 select pg_temp.as_owner();
 select results_eq(
-  $$select answer ->> 'outcome', (answer ->> 'tech_percent')::int from correct_view_one$$,
-  $$values ('ready', 50)$$,
+  $$select v.answer ->> 'outcome', (v.answer ->> 'tech_percent')::int, c.answer ->> 'outcome',
+           (c.answer ->> 'correction_cents')::int, pg_temp.closed('d1'),
+           (select string_agg(e.kind || ' ' || e.cents, ',') from ledger.entries e
+             where e.job_id = pg_temp.j('d1') and e.kind = 'correction')
+      from correct_view_one v, correct_one c$$,
+  $$values ('ready', 50, 'corrected', 5000, '50% tech 17000 business 13000 ledger 17000', 'correction 5000')$$,
   'Given a job closed at 50% (job percent), when the owner corrects its amount, then the correction splits with 50'
 );
 
