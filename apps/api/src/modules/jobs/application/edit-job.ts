@@ -41,7 +41,7 @@ export const editJob =
     outbox,
     places,
   }: {
-    jobs: Pick<JobsRepo, "jobTypeFields">;
+    jobs: Pick<JobsRepo, "jobTypeFieldsForEdit">;
     edits: JobEditRepo;
     outbox: Pick<OutboxDeliverer, "deliverDue">;
     places: PlaceLookup;
@@ -56,12 +56,15 @@ export const editJob =
     },
   ): Promise<EditJobResult> => {
     const { businessId, jobId, placeId, ...sent } = input;
-    /** Reads the job type's fields and checks the values (same as create); answers the non-blank ones. */
+    /**
+     * Reads the job type's fields and checks the values (same as create); answers the non-blank
+     * ones. The job's own type passes even when renamed or archived since (B112).
+     */
     const checkFields = async (
       jobTypeId: string,
       values: CustomFields,
     ): Promise<{ refused: EditJobResult } | { customFields: CustomFields }> => {
-      const fields = await jobs.jobTypeFields(userId, businessId, jobTypeId);
+      const fields = await jobs.jobTypeFieldsForEdit(userId, businessId, jobId, jobTypeId);
       if (!fields) return { refused: unknownJobType() };
       const customFields = withoutBlanks(values);
       const problems = customFieldProblems(fields, customFields);

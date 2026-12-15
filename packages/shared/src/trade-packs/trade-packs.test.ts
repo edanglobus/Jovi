@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tradePackKeys, tradePackSchema, tradePacks } from "../index";
+import { jobTypeIcons, tradePackKeys, tradePackSchema, tradePacks } from "../index";
 
 const pack = tradePacks.locksmith;
 
@@ -44,5 +44,14 @@ describe("trade packs", () => {
     const [first] = pack.jobTypes;
     const broken = { ...pack, jobTypes: [{ ...first, priceMinCents: 500, priceMaxCents: 100 }] };
     expect(tradePackSchema.safeParse(broken).success).toBe(false);
+  });
+
+  // Spec: agent-os/specs/2026-12-15-2100-edit-job-types (B112)
+  it("given every pack, when its job type icons are read, then each is one an owner may pick (jobTypeIcons)", () => {
+    const used = Object.values(tradePacks).flatMap((p) => p.jobTypes.map((type) => type.icon));
+
+    const unknown = used.filter((icon) => !(jobTypeIcons as readonly string[]).includes(icon));
+
+    expect(unknown).toEqual([]);
   });
 });

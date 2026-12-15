@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { MAX_CALENDAR_DAYS, MAX_CLOSE_CENTS } from "../constants/limits";
 import { phoneSchema } from "../phone";
-import { fieldDefinitionSchema } from "../trade-packs";
+import { fieldDefinitionSchema, jobTypeIcons } from "../trade-packs";
 import { customerEmailSchema, customerSchema, jobContactSchema } from "./customers";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
 
@@ -486,6 +486,110 @@ export const editJob = defineRoute({
       when: "The job is closed (done or canceled). A closed job's amount is fixed with correctJobAmount",
     },
   ],
+});
+
+// Spec: agent-os/specs/2026-12-15-2100-edit-job-types (B112)
+const jobTypeName = z.string().trim().min(1).max(60);
+const jobTypePrice = quotedPriceCents.nullable();
+const jobTypeNameTaken = {
+  status: 409,
+  code: "job_type_name_taken",
+  when: "A live job type of the business has this name (case and outer spaces ignored)",
+} as const;
+const jobTypeNotFound = {
+  status: 404,
+  code: "not_found",
+  when: "The caller is not in the business, or the job type is missing, archived or in another business",
+} as const;
+
+export const addJobType = defineRoute({
+  id: "addJobType",
+  method: "post",
+  path: "/v1/job-types",
+  tag: "jobs",
+  summary:
+    "Add a job type to the business, with no custom fields, after the others. Its key is made from the name",
+  access: "business.manage",
+  idempotent: true,
+  body: z
+    .object({
+      businessId: z.uuid(),
+      name: jobTypeName,
+      icon: z.enum(jobTypeIcons),
+      durationMinutes: z.int().min(5).max(1440),
+      priceMinCents: jobTypePrice,
+      priceMaxCents: jobTypePrice,
+    })
+    .refine(
+      (body) =>
+        body.priceMinCents === null ||
+        body.priceMaxCents === null ||
+        body.priceMinCents <= body.priceMaxCents,
+      { message: "Min price is above max price", path: ["priceMinCents"] },
+    ),
+  response: { status: 201, schema: z.object({ jobType: jobTypeSchema }) },
+  errors: [
+    { status: 404, code: "not_found", when: "The caller is not in the business" },
+    jobTypeNameTaken,
+    {
+      status: 409,
+      code: "job_types_full",
+      when: `The business already has MAX_JOB_TYPES (${MAX_JOB_TYPES}) live job types`,
+    },
+  ],
+});
+
+const jobTypeEditFields = z.object({
+  name: jobTypeName.optional(),
+  priceMinCents: jobTypePrice.optional(),
+  priceMaxCents: jobTypePrice.optional(),
+});
+
+export const editJobType = defineRoute({
+  id: "editJobType",
+  method: "patch",
+  path: "/v1/job-types/{jobTypeId}",
+  tag: "jobs",
+  summary:
+    "Rename a job type or change its price range; only the fields sent change. Jobs keep the old name and price: when jobs use the type, the answer is a new job type (new id) and the old one is archived. An edit that changes nothing writes nothing",
+  access: "business.manage",
+  params: z.object({ jobTypeId: z.uuid() }),
+  body: z
+    .object({ businessId: z.uuid(), ...jobTypeEditFields.shape })
+    .refine((body) => Object.keys(jobTypeEditFields.shape).some((key) => key in body), {
+      message: "Send at least one field to change",
+    })
+    .refine(
+      (body) =>
+        body.priceMinCents == null ||
+        body.priceMaxCents == null ||
+        body.priceMinCents <= body.priceMaxCents,
+      { message: "Min price is above max price", path: ["priceMinCents"] },
+    ),
+  response: { status: 200, schema: z.object({ jobType: jobTypeSchema }) },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "No field to change, a field is wrong, or the new min price is above the max price (sent or stored; path priceMinCents)",
+    },
+    jobTypeNotFound,
+    jobTypeNameTaken,
+  ],
+});
+
+export const archiveJobType = defineRoute({
+  id: "archiveJobType",
+  method: "post",
+  path: "/v1/job-types/{jobTypeId}/archive",
+  tag: "jobs",
+  summary:
+    "Archive a job type: new jobs can't use it and listJobTypes leaves it out. Jobs that use it keep it. Sending it again answers the same",
+  access: "business.manage",
+  params: z.object({ jobTypeId: z.uuid() }),
+  body: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: z.object({ archivedAt: z.iso.datetime() }) },
+  errors: [jobTypeNotFound],
 });
 
 /** The owner's split percent for one job (B65); null: the tech's percent or the default counts. */
@@ -1088,6 +1192,9 @@ export const resolveAddress = defineRoute({
 
 export const jobRoutes = [
   listJobTypes,
+  addJobType,
+  editJobType,
+  archiveJobType,
   createJob,
   moveJobStatus,
   closeJob,

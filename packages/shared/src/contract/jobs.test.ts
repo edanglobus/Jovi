@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   activeJobStatuses,
+  addJobType,
   apiRoutes,
+  archiveJobType,
   cancelJob,
   closeJob,
   correctJobAmount,
   createJob,
   defaultPaidTo,
   editJob,
+  editJobType,
   getBoard,
   getFreeTechs,
   getJobWork,
@@ -567,5 +570,59 @@ describe("customer email in createJob and closeJob (B124)", () => {
     expect(parsedGood.data).toMatchObject({ customerEmail: "dana@example.com" });
     expect(parsedBad.success).toBe(false);
     expect(parsedBad.error?.issues.map((issue) => issue.path.join("."))).toEqual(["customerEmail"]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-2100-edit-job-types (B112)
+describe("job type contracts", () => {
+  const added = {
+    businessId: BUSINESS,
+    name: "  Garage door ",
+    icon: "wrench",
+    durationMinutes: 45,
+    priceMinCents: 5000,
+    priceMaxCents: 9000,
+  };
+  const pathsOf = (result: { error?: { issues: { path: PropertyKey[] }[] } }) =>
+    result.error?.issues.map((issue) => issue.path.join(".")) ?? [];
+
+  it("given the route list, when it is read, then add, edit and archive job type are served for business.manage", () => {
+    const served = [addJobType, editJobType, archiveJobType].map((route) => [
+      route.method,
+      route.path,
+      route.access,
+    ]);
+
+    expect(apiRoutes).toEqual(expect.arrayContaining([addJobType, editJobType, archiveJobType]));
+    expect(served).toEqual([
+      ["post", "/v1/job-types", "business.manage"],
+      ["patch", "/v1/job-types/{jobTypeId}", "business.manage"],
+      ["post", "/v1/job-types/{jobTypeId}/archive", "business.manage"],
+    ]);
+    expect(addJobType.idempotent).toBe(true);
+  });
+
+  it("given a blank or over 60 character name, an icon not in jobTypeIcons, a duration outside 5-1440, a negative price, a price above MAX_QUOTED_PRICE_CENTS, or min above max, when it is sent, then it fails at that field's path", () => {
+    const cases: [Record<string, unknown>, string][] = [
+      [{ name: "   " }, "name"],
+      [{ name: "x".repeat(61) }, "name"],
+      [{ icon: "rocket" }, "icon"],
+      [{ durationMinutes: 4 }, "durationMinutes"],
+      [{ durationMinutes: 1441 }, "durationMinutes"],
+      [{ priceMinCents: -1 }, "priceMinCents"],
+      [{ priceMaxCents: MAX_QUOTED_PRICE_CENTS + 1 }, "priceMaxCents"],
+      [{ priceMinCents: 9001 }, "priceMinCents"],
+    ];
+
+    for (const [change, path] of cases) {
+      expect(pathsOf(addJobType.body.safeParse({ ...added, ...change }))).toEqual([path]);
+    }
+    expect(addJobType.body.parse(added).name).toBe("Garage door");
+  });
+
+  it("given a PATCH with only businessId, when it is parsed, then it fails", () => {
+    const parsed = editJobType.body.safeParse({ businessId: BUSINESS });
+
+    expect(parsed.success).toBe(false);
   });
 });
