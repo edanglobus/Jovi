@@ -351,3 +351,6 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-15 [web] a local `LoadError` copied the shared `ErrorState` only to change its body and add a card -> `ErrorState` now takes optional `body` and `minBlockSize` (surface card); extend the `ui` component, never copy it
 - 2026-12-15 [web] Biome caps cognitive complexity at 15; a page panel with many states hits it fast -> keep the panel to state switches and move banner and grid into components
 - 2026-12-15 [agents] the `item-builder` and `db-reviewer` agent types can be missing from the session's agent list -> run general-purpose (opus for item-builder, sonnet for db-reviewer) told to read `.claude/agents/<name>.md` as its role
+- 2026-12-15 [web] a cursor-paged list needs "back" to ask page one again, but the held rows should stay while it loads -> TanStack `placeholderData` (only when the business is the same) with `gcTime: 0`: no stale page served from cache, no blank flash, personal rows leave memory
+- 2026-12-15 [web] clearing the search must not wait for the debounce, or the next ask still carries the old `q` -> the debounce hook returns a setter that sets the asked text at once
+- 2026-12-15 [web] a page that falls back to the browser time zone while the business one loads builds wrong date ranges silently -> don't ask a time-based search until the business time zone is known
