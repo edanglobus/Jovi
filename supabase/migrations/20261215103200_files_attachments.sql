@@ -48,6 +48,10 @@ create table files.attachments (
 );
 create index attachments_job_ready on files.attachments (business_id, job_id, created_at, id)
   where state = 'ready' and deleted_at is null;
+-- The list index is partial: start, finish and the job foreign key need a plain one.
+create index attachments_job on files.attachments (business_id, job_id);
+-- Foreign key to identity.users: deleting or merging a user scans by it.
+create index attachments_uploaded_by on files.attachments (uploaded_by);
 
 create trigger set_updated_at before update on files.attachments
   for each row execute function platform.set_updated_at();

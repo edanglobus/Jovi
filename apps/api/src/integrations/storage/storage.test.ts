@@ -245,6 +245,37 @@ describe("picking the Storage adapter", () => {
     expect(link.url).toContain(`/${BUCKET}/${PATH}`);
   });
 
+  it("given APP_ENV staging or prod and no STORAGE_PROVIDER, when a link is signed, then it throws StorageUnavailable and hands out no fake link", async () => {
+    for (const APP_ENV of ["staging", "prod"]) {
+      const storage = createFileStorage(
+        loadConfig({ ...required, APP_ENV, GOOGLE_MAPS_API_KEY: "maps-key" }),
+      );
+
+      const upload = storage.signUpload({ bucket: BUCKET, path: PATH, accessToken: ACCESS_TOKEN });
+      const read = storage.signRead({
+        bucket: BUCKET,
+        path: PATH,
+        accessToken: ACCESS_TOKEN,
+        seconds: 300,
+      });
+
+      await expect(upload, APP_ENV).rejects.toBeInstanceOf(StorageUnavailable);
+      await expect(read, APP_ENV).rejects.toBeInstanceOf(StorageUnavailable);
+    }
+  });
+
+  it("given APP_ENV dev and no STORAGE_PROVIDER, when a link is signed, then the fake signs it", async () => {
+    const storage = createFileStorage(loadConfig({ ...required, APP_ENV: "dev" }));
+
+    const link = await storage.signUpload({
+      bucket: BUCKET,
+      path: PATH,
+      accessToken: ACCESS_TOKEN,
+    });
+
+    expect(link.url).toContain(`/${BUCKET}/${PATH}`);
+  });
+
   it("refuses supabase without the url and an sb_publishable_ key", () => {
     expect(() => loadConfig({ ...required, STORAGE_PROVIDER: "supabase" })).toThrow(
       /SUPABASE_PUBLISHABLE_KEY/,

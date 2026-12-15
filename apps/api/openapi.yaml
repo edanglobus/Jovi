@@ -9839,12 +9839,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
 
             database_busy: The database took too long. Nothing was saved; retry with the same ids
 
-            storage_unavailable: Storage could not be reached; try again
+
+            storage_unavailable: Storage could not be reached, or is not set up here (staging,
+            prod). Nothing was signed; retry
           content:
             application/json:
               schema:
@@ -10068,12 +10071,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: |-
+          description: >-
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
 
             database_busy: The database took too long. Nothing was saved; retry with the same ids
 
-            storage_unavailable: Storage could not be reached; try again
+
+            storage_unavailable: Storage could not be reached, or is not set up here (staging,
+            prod). Nothing was signed; retry
           content:
             application/json:
               schema:

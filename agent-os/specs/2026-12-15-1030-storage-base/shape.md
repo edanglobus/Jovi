@@ -35,6 +35,8 @@ no `storage` schema: `scripts/db/supabase-stub.sql` gets a small copy (`storage.
   phone sent it), `uploaded_by uuid` (FK `identity.users`), `state text` (`pending`, `ready`),
   `created_at`, `updated_at`, `finished_at timestamptz null`, `deleted_at timestamptz null`
 - Index `(business_id, job_id, created_at, id)` where `state = 'ready' and deleted_at is null`
+  (the list), plus plain `(business_id, job_id)` (start, finish, the job FK) and `(uploaded_by)`
+  (the user FK)
 - RLS on, no policy, no table grant to `authenticated` or `anon`; `jovi_api` uses only the
   definer functions below (like `identity.invites`). The app reads files through the API
 - Audit trigger; every column in `audit.columns`, none personal (ids, hash, type, size)
@@ -88,7 +90,9 @@ Granted to `authenticated` (Storage RLS calls them; they answer only a boolean a
 ## Integration `apps/api/src/integrations/storage`
 
 Port `FileStorage` (`port.ts`), Supabase adapter (`supabase.ts`), fake (`fake.ts`), `index.ts`
-picks by `STORAGE_PROVIDER` (`fake` default, `supabase`):
+picks by `STORAGE_PROVIDER` (`fake` default, `supabase`). With `fake` in `staging` or `prod`
+it picks an unavailable adapter instead: every link answers 503 `storage_unavailable`, never a
+fake link (config can't require `supabase` there yet: the cloud has no publishable key):
 
 - `signUpload({ bucket, path, accessToken })` -> `{ url, expiresAt }`: `POST
   {SUPABASE_URL}/storage/v1/object/upload/sign/{bucket}/{path}`; answer url made absolute;
@@ -98,8 +102,9 @@ picks by `STORAGE_PROVIDER` (`fake` default, `supabase`):
 - The adapter sends the **caller's own access token** (`Authorization: Bearer`) and the
   publishable key (`apikey`), so Storage RLS is the live net. The secret key is never used for
   Storage (`standards/database/rls.md`). Storage says no (400/401/403/404): `StorageRefused`
-  (the use case answers 404). Network error or 5xx: `StorageUnavailable` (503). Signed urls and
-  tokens never go in a log, error or event
+  (the route logs a warning with step and status, then answers 404: a wrong key would refuse
+  every link). Network error or 5xx: `StorageUnavailable` (503, step and status in the cause).
+  Signed urls and tokens never go in a log, error or event
 - Config (`platform/config.ts`): `STORAGE_PROVIDER`, `SUPABASE_PUBLISHABLE_KEY`
   (`sb_publishable_` prefix check; required with `supabase`, with `SUPABASE_URL`); `.env.example`
 - `Caller` gets `accessToken` (set by the token verifier, `platform/http/token.ts`), read only by
@@ -139,8 +144,11 @@ MIME type and size against the kind's bucket (`validationFailed`, 400) before an
 - No new product rule. Sources: product spec 8 (four private buckets, path, limits, the
   `attachments` columns), 8.6 (see jobs: all / own only; files only via short signed links),
   F4 (close with photo), scale-1000.md (shared rules), `architecture.md` (vendors behind ports)
-- Limits, the 300 s read link and the 2 h upload link are technical defaults in constants, not
-  product rules. A tech's files after close follow B25's 24-hour rule when it lands (Out of scope)
+- Limits and the 300 s read link are technical defaults in constants, not product rules. Upload
+  links last 2 h: Supabase fixes that, we can't set it (scale-1000.md says so)
+- On purpose, a tech reads a job's files only while the job is active (`accepted`, `on_the_way`,
+  `arrived`). That is stricter than the 24-hour rule for customers after close; B25 may widen it
+  when it lands (Out of scope)
 - The caller's token, not the secret key, signs: the Storage RLS is a second live check, and the
   secret key stays for Auth admin only
 - `sha256` is stored as sent; Storage can't hash it for us. Size and type are taken from Storage

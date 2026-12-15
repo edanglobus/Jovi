@@ -68,7 +68,7 @@ const notFound = {
 const storageDown = {
   status: 503,
   code: "storage_unavailable",
-  when: "Storage could not be reached; try again",
+  when: "Storage could not be reached, or is not set up here (staging, prod). Nothing was signed; retry",
 } as const;
 
 export const startAttachmentUpload = defineRoute({

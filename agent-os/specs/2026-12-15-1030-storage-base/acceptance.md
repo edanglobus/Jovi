@@ -2,11 +2,13 @@
 
 Each line becomes one test with the same words. Tests are written before code.
 
-## Buckets (pgTAP)
+## Buckets and table
 
-- [ ] Given the migrations ran, when the buckets are read, then `job-media`, `receipts`, `exports` and `imports` exist and none is public
-- [ ] Given the migrations ran, when the bucket limits are read, then each bucket's size limit and MIME list equal `storageBuckets` in the shared contract
-- [ ] Given the bucket migration ran once, when it runs again, then it still succeeds and the buckets are unchanged
+- [ ] (pgTAP) Given the migrations ran, when the buckets are read, then `job-media`, `receipts`, `exports` and `imports` exist and none is public
+- [ ] (Vitest db) Given the migrations ran, when the bucket limits are read, then each bucket's size limit and MIME list equal `storageBuckets` in the shared contract
+- [ ] (pgTAP) Given the migration, when it ran, then files.attachments has a plain (business_id, job_id) index
+- [ ] (pgTAP) Given the migration, when it ran, then files.attachments has an uploaded_by index
+- [ ] (Vitest db) Given the bucket migration ran once, when it runs again, then it still succeeds and the buckets are unchanged
 
 ## Start an upload
 
@@ -33,6 +35,10 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given a finished photo on the tech's own active job, when the tech asks for its link, then a signed read link is answered
 - [ ] Given a pending or deleted attachment, when anyone asks for its link, then the answer is 404
 - [ ] Given Storage refuses to sign, when a link is asked for, then the answer is 404
+- [ ] Given Storage is down, when a link is asked for, then the answer is 503 `storage_unavailable` and the error log names the step and status
+- [ ] Given Storage refuses at start, when a file is started, then the answer is 404 and a warning names the step and status only
+- [ ] Given APP_ENV staging with no Storage set up, when a file is started, then the answer is 503 `storage_unavailable` and no fake link is handed out
+- [ ] Given the caller has no access token, when a file is started, then the answer is a generic 500 and the reason is only in the log
 - [ ] Given a job with finished, pending and deleted files, when its files are listed, then only the finished ones come, oldest first, paged with a cursor
 
 ## Storage RLS (pgTAP, on `storage.objects`)

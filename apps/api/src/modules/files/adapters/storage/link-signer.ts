@@ -1,5 +1,5 @@
-// The storage integration as the files LinkSigner port: Storage errors become results, so the
-// application never sees a vendor error.
+// The storage integration as the files LinkSigner port: Storage errors become results with
+// their step and status, so the application never sees a vendor error and the route can log it.
 import {
   type FileStorage,
   StorageRefused,
@@ -11,8 +11,13 @@ async function signed(run: () => Promise<{ url: string; expiresAt: string }>): P
   try {
     return { ok: true, link: await run() };
   } catch (error) {
-    if (error instanceof StorageRefused) return { ok: false, error: "refused" };
-    if (error instanceof StorageUnavailable) return { ok: false, error: "unavailable" };
+    if (error instanceof StorageRefused)
+      return { ok: false, failure: { reason: "refused", step: error.step, status: error.status } };
+    if (error instanceof StorageUnavailable)
+      return {
+        ok: false,
+        failure: { reason: "unavailable", step: error.step, status: error.status },
+      };
     throw error;
   }
 }

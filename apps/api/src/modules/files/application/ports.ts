@@ -51,9 +51,29 @@ export interface SignedLink {
   expiresAt: string;
 }
 
-/** refused: Storage said no (answered as not found). unavailable: try again. */
-export type SignFailure = "refused" | "unavailable";
-export type Signed = { ok: true; link: SignedLink } | { ok: false; error: SignFailure };
+/**
+ * Why Storage did not sign. refused: Storage said no (answered as not found). unavailable: try
+ * again. Only the step and status, never a url, token or answer body, so it is safe to log.
+ */
+export interface SignFailure {
+  reason: "refused" | "unavailable";
+  step: string;
+  status: number | undefined;
+}
+export type Signed = { ok: true; link: SignedLink } | { ok: false; failure: SignFailure };
+
+/** A use case's answer when Storage did not sign: the route logs `storage` and picks the code. */
+export interface StorageFailed {
+  ok: false;
+  error: "storage_refused" | "storage_unavailable";
+  storage: SignFailure;
+}
+
+export const storageFailed = (failure: SignFailure): StorageFailed => ({
+  ok: false,
+  error: failure.reason === "refused" ? "storage_refused" : "storage_unavailable",
+  storage: failure,
+});
 
 /** Signs Storage links with the caller's own access token. */
 export interface LinkSigner {

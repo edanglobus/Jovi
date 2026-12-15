@@ -1,9 +1,16 @@
 // Start a job file (B170): check the type and size for the kind's bucket, save the pending row,
 // then sign a Storage upload link as the caller. The phone PUTs the bytes straight to Storage.
 import { attachmentBucket, err, ok, type Result, storageBuckets } from "@jovi/shared";
-import type { FilesRepo, LinkSigner, SignedLink, StartRequest } from "./ports";
+import {
+  type FilesRepo,
+  type LinkSigner,
+  type SignedLink,
+  type StartRequest,
+  type StorageFailed,
+  storageFailed,
+} from "./ports";
 
-export type StartError = "bad_type" | "too_big" | "not_found" | "taken" | "storage_unavailable";
+export type StartError = "bad_type" | "too_big" | "not_found" | "taken";
 
 export const startUpload =
   ({ files, signer }: { files: FilesRepo; signer: LinkSigner }) =>
@@ -12,7 +19,8 @@ export const startUpload =
     accessToken: string,
     request: StartRequest,
   ): Promise<
-    Result<{ attachmentId: string; upload: SignedLink & { method: "PUT" } }, StartError>
+    | Result<{ attachmentId: string; upload: SignedLink & { method: "PUT" } }, StartError>
+    | StorageFailed
   > => {
     const limits = storageBuckets[attachmentBucket[request.kind]];
     if (!(limits.mimeTypes as readonly string[]).includes(request.mimeType)) return err("bad_type");
@@ -21,6 +29,6 @@ export const startUpload =
     const started = await files.start(userId, request);
     if (started.outcome !== "started") return err(started.outcome);
     const signed = await signer.upload(started, accessToken);
-    if (!signed.ok) return err(signed.error === "refused" ? "not_found" : "storage_unavailable");
+    if (!signed.ok) return storageFailed(signed.failure);
     return ok({ attachmentId: request.id, upload: { ...signed.link, method: "PUT" as const } });
   };

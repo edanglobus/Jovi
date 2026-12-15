@@ -4,7 +4,7 @@
 -- apps/api/src/modules/files/adapters/http/files.routes.db.test.ts (it reads storageBuckets itself).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(2);
+select plan(4);
 
 create function pg_temp.id(tag text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-000000170' || tag)::uuid
@@ -82,6 +82,13 @@ select results_eq(
   $$values (0, 0, false, false)$$,
   'Given files.attachments, when authenticated or anon reads it directly, then they get nothing'
 );
+
+-- Indexes (db-review): the list index is partial, so start, finish and the foreign keys need
+-- plain ones.
+select has_index('files', 'attachments', 'attachments_job', array['business_id', 'job_id'],
+  'Given the migration, when it ran, then files.attachments has a plain (business_id, job_id) index');
+select has_index('files', 'attachments', 'attachments_uploaded_by', array['uploaded_by'],
+  'Given the migration, when it ran, then files.attachments has an uploaded_by index');
 
 select * from finish();
 rollback;

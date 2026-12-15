@@ -1,6 +1,12 @@
 // A short read link for a finished file (B170, 8.6: files only through short signed links).
 import { ATTACHMENT_LINK_SECONDS, err, ok, type Result } from "@jovi/shared";
-import type { FilesRepo, LinkSigner, SignedLink } from "./ports";
+import {
+  type FilesRepo,
+  type LinkSigner,
+  type SignedLink,
+  type StorageFailed,
+  storageFailed,
+} from "./ports";
 
 export const readLink =
   ({ files, signer }: { files: FilesRepo; signer: LinkSigner }) =>
@@ -9,11 +15,9 @@ export const readLink =
     accessToken: string,
     businessId: string,
     attachmentId: string,
-  ): Promise<Result<SignedLink, "not_found" | "storage_unavailable">> => {
+  ): Promise<Result<SignedLink, "not_found"> | StorageFailed> => {
     const target = await files.readTarget(userId, businessId, attachmentId);
     if (target === null) return err("not_found");
     const signed = await signer.read(target, accessToken, ATTACHMENT_LINK_SECONDS);
-    if (signed.ok) return ok(signed.link);
-    // Storage refusing a file we found is the same as not found for the caller.
-    return err(signed.error === "refused" ? "not_found" : "storage_unavailable");
+    return signed.ok ? ok(signed.link) : storageFailed(signed.failure);
   };

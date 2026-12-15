@@ -6,12 +6,13 @@ import {
   listJobAttachments,
   startAttachmentUpload,
 } from "@jovi/shared";
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 import { AppError, conflict, notFound, validationFailed } from "../../../../platform/errors";
 import type { Caller } from "../../../../platform/http";
 import { type AppEnv, assertCan, assertMember, mountRoute } from "../../../../platform/http";
 import type { finishUpload } from "../../application/finish-upload";
 import type { listJobFiles } from "../../application/list-job-files";
+import type { SignFailure, StorageFailed } from "../../application/ports";
 import type { readLink } from "../../application/read-link";
 import type { startUpload } from "../../application/start-upload";
 
@@ -23,23 +24,47 @@ export interface FileRouteDeps {
 }
 
 const noFile = () => notFound("not_found", "Not found");
-const storageDown = () =>
-  new AppError({
+
+/** Step and status only (no url or token), so the error log says which Storage call failed. */
+class StorageSignFailed extends Error {
+  override readonly name = "StorageSignFailed";
+  constructor({ reason, step, status }: SignFailure) {
+    super(`Storage ${step} ${reason}${status === undefined ? "" : ` (${status})`}`);
+  }
+}
+
+/**
+ * Refused answers 404 like a file we can't find, but a wrong key would refuse every link, so it
+ * is logged. Down answers 503; the cause keeps the step and status for the error log.
+ */
+function storageError(c: Context<AppEnv>, { storage }: StorageFailed): AppError {
+  if (storage.reason === "refused") {
+    c.get("logger").warn("storage refused a link", { step: storage.step, status: storage.status });
+    return noFile();
+  }
+  return new AppError({
     kind: "unavailable",
     code: "storage_unavailable",
-    message: "Storage could not be reached; try again",
+    message: "Files could not be reached. Try again in a moment",
+    cause: new StorageSignFailed(storage),
   });
+}
 
 /** The auth middleware always sets it; without it no link can be signed as the caller. */
 function tokenOf(caller: Caller): string {
   if (!caller.accessToken) {
-    throw new AppError({ kind: "internal", code: "internal_error", message: "No access token" });
+    throw new AppError({
+      kind: "internal",
+      code: "internal_error",
+      message: "Something went wrong",
+      cause: new Error("The caller has no access token to sign Storage links with"),
+    });
   }
   return caller.accessToken;
 }
 
 export function mountFileRoutes(app: Hono<AppEnv>, deps: FileRouteDeps) {
-  mountRoute(app, startAttachmentUpload, async ({ caller, body }) => {
+  mountRoute(app, startAttachmentUpload, async ({ caller, body, c }) => {
     assertCan(caller, body.businessId, "job.update_status");
     const result = await deps.startUpload(caller.userId, tokenOf(caller), body);
     if (result.ok) return result.value;
@@ -54,8 +79,9 @@ export function mountFileRoutes(app: Hono<AppEnv>, deps: FileRouteDeps) {
         throw conflict("attachment_id_taken", "This file id is already used");
       case "not_found":
         throw noFile();
+      case "storage_refused":
       case "storage_unavailable":
-        throw storageDown();
+        throw storageError(c, result);
     }
   });
   mountRoute(app, finishAttachmentUpload, async ({ caller, params, body }) => {
@@ -67,7 +93,7 @@ export function mountFileRoutes(app: Hono<AppEnv>, deps: FileRouteDeps) {
   });
   // signed_in: "see jobs" is all or own only (8.6), which no single key holds; the database
   // checks it live (http-contract.md, third exception).
-  mountRoute(app, getAttachmentLink, async ({ caller, params, query }) => {
+  mountRoute(app, getAttachmentLink, async ({ caller, params, query, c }) => {
     assertMember(caller, query.businessId);
     const result = await deps.readLink(
       caller.userId,
@@ -76,8 +102,8 @@ export function mountFileRoutes(app: Hono<AppEnv>, deps: FileRouteDeps) {
       params.attachmentId,
     );
     if (result.ok) return result.value;
-    if (result.error === "storage_unavailable") throw storageDown();
-    throw noFile();
+    if (result.error === "not_found") throw noFile();
+    throw storageError(c, result);
   });
   mountRoute(app, listJobAttachments, async ({ caller, params, query }) => {
     assertMember(caller, query.businessId);

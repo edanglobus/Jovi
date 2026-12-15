@@ -1,14 +1,26 @@
 // Spec: agent-os/specs/2026-12-15-1030-storage-base. Lines that need the real rules of the
 // database (rows, rights, finish) are in files.routes.db.test.ts.
 import { type ApiError, apiRoutes, type PermissionKey } from "@jovi/shared";
+import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createApp } from "../../../../app";
-import { createFakeFileStorage } from "../../../../integrations/storage";
+import {
+  createFakeFileStorage,
+  createFileStorage,
+  type FileStorage,
+} from "../../../../integrations/storage";
+import { loadConfig } from "../../../../platform/config";
 import { createFakeDb } from "../../../../platform/db";
-import type { Caller } from "../../../../platform/http";
+import {
+  type AppEnv,
+  type Caller,
+  createErrorHandler,
+  requestContext,
+} from "../../../../platform/http";
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
+import { createFilesModule, mountFileRoutes } from "../../index";
 
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
 const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
@@ -29,7 +41,7 @@ const tokens: Record<string, { userId: string; keys: PermissionKey[] }> = {
  * A database that answers like the files functions: every start is started at PATH in
  * job-media, every read target is PATH.
  */
-function setup() {
+function setup(options: { storage?: FileStorage } = {}) {
   const db = createFakeDb((text) => {
     if (text.includes("files.start_upload"))
       return [{ answer: { outcome: "started", bucket: "job-media", path: PATH } }];
@@ -53,7 +65,7 @@ function setup() {
       return caller;
     },
     db,
-    storage,
+    storage: options.storage ?? storage,
   });
   const send = (method: string, path: string, token: string, body?: unknown) =>
     app.request(path, {
@@ -79,6 +91,8 @@ const startBody = (overrides: Record<string, unknown> = {}) => ({
 });
 
 const errorOf = async (response: Response) => ((await response.json()) as ApiError).error;
+const logged = (lines: string[]) =>
+  lines.map((line) => JSON.parse(line) as Record<string, unknown>);
 
 describe("POST /v1/attachments", () => {
   it("Given a photo of type application/pdf, when it is started, then the answer is 400 validation_failed and nothing is saved", async () => {
@@ -158,6 +172,86 @@ describe("GET /v1/attachments/{attachmentId}/link", () => {
     expect(signed.status).toBe(200);
     expect(response.status).toBe(404);
     expect((await errorOf(response)).code).toBe("not_found");
+  });
+});
+
+describe("when Storage does not sign", () => {
+  it("Given Storage is down, when a link is asked for, then the answer is 503 storage_unavailable and the error log names the step and status", async () => {
+    const { send, storage, lines } = setup();
+    storage.fail = "unavailable";
+
+    const response = await send(
+      "GET",
+      `/v1/attachments/${PHOTO}/link?businessId=${BUSINESS}`,
+      "olive-token",
+    );
+
+    expect(response.status).toBe(503);
+    expect((await errorOf(response)).code).toBe("storage_unavailable");
+    const failure = logged(lines).find((entry) => entry.message === "unexpected error");
+    const cause = JSON.stringify(failure?.error);
+    expect(cause).toContain("sign_read");
+    expect(cause).toContain("503");
+  });
+
+  it("Given Storage refuses at start, when a file is started, then the answer is 404 and a warning names the step and status only", async () => {
+    const { send, storage, lines } = setup();
+    storage.fail = "refused";
+
+    const response = await send("POST", "/v1/attachments", "ann-token", startBody());
+
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+    const warning = logged(lines).find((entry) => entry.message === "storage refused a link");
+    expect(warning).toMatchObject({ severity: "WARNING", step: "sign_upload", status: 403 });
+  });
+
+  it("Given APP_ENV staging with no Storage set up, when a file is started, then the answer is 503 storage_unavailable and no fake link is handed out", async () => {
+    const storage = createFileStorage(
+      loadConfig({
+        TRUSTED_PROXY_COUNT: "1",
+        LIMITS_HMAC_SECRET: "l".repeat(32),
+        APP_ENV: "staging",
+        GOOGLE_MAPS_API_KEY: "maps-key",
+      }),
+    );
+    const { send } = setup({ storage });
+
+    const response = await send("POST", "/v1/attachments", "ann-token", startBody());
+    const text = await response.text();
+
+    expect(response.status).toBe(503);
+    expect(text).toContain("storage_unavailable");
+    expect(text).not.toContain("storage.fake.invalid");
+  });
+});
+
+describe("a caller without an access token", () => {
+  it("Given the caller has no access token, when a file is started, then the answer is a generic 500 and the reason is only in the log", async () => {
+    const lines: string[] = [];
+    const app = new Hono<AppEnv>();
+    app.use(requestContext(createLogger("debug", {}, (line) => lines.push(line))));
+    app.onError(createErrorHandler(createFakeErrorReporter()));
+    app.use("/v1/*", async (c, next) => {
+      c.set("caller", { userId: ANN, businesses: { [BUSINESS]: ["job.update_status"] } });
+      await next();
+    });
+    const db = createFakeDb(() => [
+      { answer: { outcome: "started", bucket: "job-media", path: PATH } },
+    ]);
+    mountFileRoutes(app, createFilesModule({ db, storage: createFakeFileStorage() }));
+
+    const response = await app.request("/v1/attachments", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(startBody()),
+    });
+
+    expect(response.status).toBe(500);
+    const error = await errorOf(response);
+    expect(error.code).toBe("internal_error");
+    expect(error.message).toBe("Something went wrong");
+    expect(lines.join("\n")).toContain("access token");
   });
 });
 
