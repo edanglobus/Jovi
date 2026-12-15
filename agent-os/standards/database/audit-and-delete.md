@@ -12,5 +12,8 @@
 - `platform.outbox` (B76) is signal-like too: ids only, no audit trigger or soft delete (every
   claim would write an audit row), written only by definer functions, excluded by name.
   `platform.queue` (B172, work queue) follows the same rule
+- Derived summaries (`analytics.monthly_stats`, B177: counts and cents, no person) have no audit
+  trigger and no soft delete, are written only by definer functions, are excluded by name, and
+  set a key with nothing left to 0 instead of deleting it
 - Audit log and ledger are append-only, enforced in the DB (grants + trigger), not only in code
 - Business data must never be lost. When in doubt, keep it
