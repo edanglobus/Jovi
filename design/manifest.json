@@ -1,7 +1,7 @@
 {
   "version": 2,
   "figmaFile": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk",
-  "exportedAt": "2026-12-13",
+  "exportedAt": "2026-12-14",
   "groups": [
     {
       "platform": "mobile",
@@ -4901,6 +4901,103 @@
           "notes": "Unassigned column first. Hover an empty slot to create a job there. Red line = now.",
           "image": "web/dispatch-board/dispatch-board-day-by-technician.png",
           "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=70-2508"
+        }
+      ]
+    },
+    {
+      "platform": "web",
+      "page": "03 Web – Owner & Dispatcher",
+      "section": "Calendar week and assign",
+      "sectionNodeId": "188:9138",
+      "folder": "web/calendar-week-and-assign",
+      "approved": "2026-12-14",
+      "intro": "Owner · See the whole week, assign or move a job to a tech from the calendar, and get warned before double booking. Same look as the Day by technician calendar.",
+      "stale": false,
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=188-9138",
+      "screens": [
+        {
+          "id": "188:9141",
+          "name": "Web / Calendar / Week / Default",
+          "flow": "Calendar",
+          "screen": "Week",
+          "state": "Default",
+          "new": false,
+          "title": "Week",
+          "notes": "Week view for all techs. One column per day, today circled, red line = now. Click a day header to open that Day view, click a job to open its drawer. \"All techs\" filter shows one tech's week.",
+          "image": "web/calendar-week-and-assign/calendar-week-default.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=188-9141"
+        },
+        {
+          "id": "188:9350",
+          "name": "Web / Calendar / Assign tech / Drawer",
+          "flow": "Calendar",
+          "screen": "Assign tech",
+          "state": "Drawer",
+          "new": false,
+          "title": "Assign a tech",
+          "notes": "Click an unassigned job (or an empty slot in a tech column, which opens New job with that tech and time filled in). The drawer lists techs for that time: free first, then how much each one overlaps. A dashed preview shows where the job lands.",
+          "image": "web/calendar-week-and-assign/calendar-assign-tech-drawer.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=188-9350"
+        },
+        {
+          "id": "188:9559",
+          "name": "Web / Calendar / Assign tech / Tech busy",
+          "flow": "Calendar",
+          "screen": "Assign tech",
+          "state": "Tech busy",
+          "new": false,
+          "title": "Tech is busy",
+          "notes": "Picking a tech who already has a job then (API 409 tech_busy) opens this check. Pick another tech is the main action and suggests who is free. Assign anyway sends allowOverlap.",
+          "image": "web/calendar-week-and-assign/calendar-assign-tech-tech-busy.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=188-9559"
+        },
+        {
+          "id": "188:9768",
+          "name": "Web / Calendar / Move to another tech / Drawer",
+          "flow": "Calendar",
+          "screen": "Move to another tech",
+          "state": "Drawer",
+          "new": false,
+          "title": "Move to another tech",
+          "notes": "Open an assigned job and press Change. Same list as assign; the current tech is marked. Both techs are told when the job moves.",
+          "image": "web/calendar-week-and-assign/calendar-move-to-another-tech-drawer.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=188-9768"
+        },
+        {
+          "id": "188:9977",
+          "name": "Web / Calendar / Week / Empty",
+          "flow": "Calendar",
+          "screen": "Week",
+          "state": "Empty",
+          "new": false,
+          "title": "Week with no jobs",
+          "notes": "Empty week: say so and offer New job and a jump back to this week.",
+          "image": "web/calendar-week-and-assign/calendar-week-empty.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=188-9977"
+        },
+        {
+          "id": "188:10186",
+          "name": "Web / Calendar / Day / Error",
+          "flow": "Calendar",
+          "screen": "Day",
+          "state": "Error",
+          "new": false,
+          "title": "Calendar did not load",
+          "notes": "Load error: grid is replaced by a short reason and Try again. Toolbar stays so the owner can change the date.",
+          "image": "web/calendar-week-and-assign/calendar-day-error.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=188-10186"
+        },
+        {
+          "id": "188:10395",
+          "name": "Web / Calendar / Assign tech / Error",
+          "flow": "Calendar",
+          "screen": "Assign tech",
+          "state": "Error",
+          "new": false,
+          "title": "Assign did not go through",
+          "notes": "Assign error: the drawer stays open, the tech list refreshes, and a short reason says what changed. Pick a tech again. A network failure shows the same banner with Try again.",
+          "image": "web/calendar-week-and-assign/calendar-assign-tech-error.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=188-10395"
         }
       ]
     },

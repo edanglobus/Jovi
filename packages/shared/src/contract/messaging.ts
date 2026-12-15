@@ -38,6 +38,16 @@ export const notificationSchema = z.object({
 });
 export type Notification = z.infer<typeof notificationSchema>;
 
+/** A notification as the center lists it: with the words its row shows (B141). */
+export const listedNotificationSchema = notificationSchema.extend({
+  businessName: z.string().describe("The name of the business it came from"),
+  jobTitle: z
+    .string()
+    .nullable()
+    .describe("The job's type name; null with no job, or when the caller may not see the job now"),
+});
+export type ListedNotification = z.infer<typeof listedNotificationSchema>;
+
 export const notificationSettingSchema = z.object({
   category: notificationCategorySchema,
   audience: z.enum(["tech", "owner"]),
@@ -62,7 +72,7 @@ export const listNotifications = defineRoute({
   noBusinessCheck:
     "Reads the caller's own notifications across all their businesses; a filter is checked",
   query: pageQuerySchema.extend({ businessId: z.uuid().optional() }),
-  response: { status: 200, schema: pageOf(notificationSchema) },
+  response: { status: 200, schema: pageOf(listedNotificationSchema) },
   errors: [
     { status: 400, code: "validation_failed", when: "A field is wrong, or the cursor is broken" },
     notFound,

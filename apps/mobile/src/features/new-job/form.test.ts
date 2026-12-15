@@ -203,3 +203,69 @@ describe("isBlankDraft", () => {
     expect(isBlankDraft({ ...emptyDraft(JOB), urgent: true })).toBe(false);
   });
 });
+
+// Spec: agent-os/specs/2026-12-14-2355-schedule-time (New job form: When)
+const NOW = new Date("2026-12-15T12:00:00.000Z");
+const LATER = "2026-12-15T17:00:00.000Z";
+const EARLIER = "2026-12-15T11:00:00.000Z";
+
+describe("When", () => {
+  it("Given a new form, when it opens, then When is Now and no scheduledAt is sent", () => {
+    const draft = emptyDraft(JOB);
+
+    expect(draft.when).toBe("now");
+    expect(draft.scheduledAt).toBeNull();
+    expect(toCreateBody(filled, { businessId: BUSINESS, jobType: carLockout })).not.toHaveProperty(
+      "scheduledAt",
+    );
+  });
+
+  it("Given a picked time, when the owner taps Create job, then scheduledAt is sent", () => {
+    const draft = { ...filled, when: "scheduled" as const, scheduledAt: LATER };
+
+    expect(toCreateBody(draft, { businessId: BUSINESS, jobType: carLockout }).scheduledAt).toBe(
+      LATER,
+    );
+  });
+
+  it("Given Now with a leftover time, when the owner taps Create job, then scheduledAt is not sent", () => {
+    const draft = { ...filled, when: "now" as const, scheduledAt: LATER };
+
+    expect(toCreateBody(draft, { businessId: BUSINESS, jobType: carLockout })).not.toHaveProperty(
+      "scheduledAt",
+    );
+  });
+
+  it("Given Pick date & time with no time picked, when the owner taps Create job, then When shows Required", () => {
+    const draft = { ...filled, when: "scheduled" as const, scheduledAt: null };
+
+    expect(formProblems(draft, carLockout, NOW)).toEqual({ scheduledAt: "required" });
+  });
+
+  it("Given a picked time that has passed, when the owner taps Create job, then When shows Pick a time later than now", () => {
+    const draft = { ...filled, when: "scheduled" as const, scheduledAt: EARLIER };
+
+    expect(formProblems(draft, carLockout, NOW)).toEqual({ scheduledAt: "scheduledPast" });
+  });
+
+  it("Given a picked time later than now, when checked, then there is no problem", () => {
+    const draft = { ...filled, when: "scheduled" as const, scheduledAt: LATER };
+
+    expect(formProblems(draft, carLockout, NOW)).toEqual({});
+  });
+
+  it("Given urgent is on, when a time is picked, then both urgent and scheduledAt are sent", () => {
+    const draft = { ...filled, urgent: true, when: "scheduled" as const, scheduledAt: LATER };
+
+    expect(toCreateBody(draft, { businessId: BUSINESS, jobType: carLockout })).toMatchObject({
+      urgent: true,
+      scheduledAt: LATER,
+    });
+  });
+
+  it("Given a time is picked, when the draft is checked for content, then it is not blank", () => {
+    const draft = { ...emptyDraft(JOB), when: "scheduled" as const, scheduledAt: LATER };
+
+    expect(isBlankDraft(draft)).toBe(false);
+  });
+});
