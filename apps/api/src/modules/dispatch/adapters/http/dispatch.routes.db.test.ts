@@ -7,6 +7,8 @@ import {
   inOrderAtJobRow as inOrderAt,
   startTestDb,
   type TestDb,
+  untilWaiting,
+  waitingBehind,
 } from "../../../../platform/testing";
 
 let db: TestDb;
@@ -456,5 +458,154 @@ describe("offer send writes the event against the real database (B76)", () => {
 
     expect(answer.status).toBe(404);
     expect(await outboxRows(jobOfB)).toHaveLength(0);
+  });
+});
+
+// B140. Spec: agent-os/specs/2026-12-15-0724-accept-overlap-lock (acceptance "Accept against assign").
+const assignNoOverlap = (s: Shop, jobId: string, techId: string) =>
+  post(s.owner.app, s.owner.bearer, `/v1/jobs/${jobId}/assign`, {
+    businessId: s.businessId,
+    techId,
+    allowOverlap: false,
+  });
+
+// Every job type of the shop takes 60 minutes, so 16:30 and 17:00 overlap.
+const hourLong = (s: Shop) =>
+  db.admin`update jobs.job_types set duration_minutes = 60 where business_id = ${s.businessId}`;
+
+const startsAt = (jobId: string, iso: string) =>
+  db.admin`update jobs.jobs set scheduled_at = ${iso} where id = ${jobId}`;
+
+/**
+ * Holds the tech's advisory lock (same key as assign), starts the calls one by one, waits until
+ * each one waits on it, then lets go. Throws when a call does not wait. Returns what was seen.
+ */
+async function inOrderAtTechLock(
+  s: Shop,
+  techId: string,
+  calls: (() => Response | Promise<Response>)[],
+) {
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let held: (pid: number) => void = () => undefined;
+  let failed: (error: unknown) => void = () => undefined;
+  const isHeld = new Promise<number>((resolve, reject) => {
+    held = resolve;
+    failed = reject;
+  });
+  const holder = db.admin.begin(async (tx) => {
+    const [me] = await tx`select pg_backend_pid() as pid`;
+    await tx`select pg_advisory_xact_lock(hashtextextended(${`jobs.tech_time:${s.businessId}:${techId}`}, 0))`;
+    held(me?.pid as number);
+    await gate;
+  });
+  holder.catch(failed);
+  const started: Promise<Response>[] = [];
+  const waiting: number[] = [];
+  try {
+    const holderPid = await isHeld;
+    for (const call of calls) {
+      started.push(Promise.resolve(call()));
+      await untilWaiting(db.admin, holderPid, started.length);
+      waiting.push(await waitingBehind(db.admin, holderPid));
+    }
+  } finally {
+    release();
+    await holder;
+  }
+  return { answers: await Promise.all(started), waiting };
+}
+
+describe("accept against assign at the tech's lock against the real database (B140)", () => {
+  /** Mike is offered X (16:30) and Y (17:00, new) is waiting for an assign. */
+  async function mikeOfferedX() {
+    const s = await shop(1);
+    await hourLong(s);
+    const [mike] = s.techs as [Person];
+    const x = await offeredJob(s, [mike]);
+    const y = await newJob(s);
+    await startsAt(x, "2031-02-03T21:30:00Z");
+    await startsAt(y, "2031-02-03T22:00:00Z");
+    return { s, mike, x, y };
+  }
+
+  it("given Mike is offered job X at 16:30 for 60 min and the owner assigns him job Y at 17:00 without allowOverlap, when Mike's accept and the assign are held at Mike's lock with the accept first, then accept gets 200, assign gets 409 tech_busy with X in details (path busyJobIds), Y stays unassigned and no 500", async () => {
+    const { s, mike, x, y } = await mikeOfferedX();
+
+    const { answers } = await inOrderAtTechLock(s, mike.userId, [
+      () => accept(s, mike, x),
+      () => assignNoOverlap(s, y, mike.userId),
+    ]);
+    const [mikeAccept, ownerAssign] = answers as [Response, Response];
+
+    await expectNoCrash(answers);
+    expect(mikeAccept.status).toBe(200);
+    expect(ownerAssign.status).toBe(409);
+    const error = ((await ownerAssign.json()) as ApiError).error;
+    expect(error.code).toBe("tech_busy");
+    expect(error.details).toContainEqual({ path: "busyJobIds", message: x });
+    const [job] = await db.admin`select status, tech_id from jobs.jobs where id = ${y}`;
+    expect(job).toEqual({ status: "new", tech_id: null });
+  });
+
+  it("given the same two calls held at Mike's lock, when the gate is let go, then both were seen waiting on the lock (accept takes Mike's lock)", async () => {
+    const { s, mike, x, y } = await mikeOfferedX();
+
+    const { answers, waiting } = await inOrderAtTechLock(s, mike.userId, [
+      () => accept(s, mike, x),
+      () => assignNoOverlap(s, y, mike.userId),
+    ]);
+
+    await expectNoCrash(answers);
+    expect(waiting).toEqual([1, 2]);
+  });
+
+  it("given Mike is offered X and the owner assigns him overlapping Y, when both run at the same time in 20 rounds, then every answer is 200 or 409 tech_busy, and no 500", async () => {
+    const s = await shop(1);
+    await hourLong(s);
+    const [mike] = s.techs as [Person];
+    const rounds: Response[][] = [];
+
+    for (let round = 0; round < 20; round++) {
+      const x = await offeredJob(s, [mike]);
+      const y = await newJob(s);
+      const day = String(round + 1).padStart(2, "0");
+      await startsAt(x, `2031-03-${day}T21:30:00Z`);
+      await startsAt(y, `2031-03-${day}T22:00:00Z`);
+      rounds.push(await Promise.all([accept(s, mike, x), assignNoOverlap(s, y, mike.userId)]));
+    }
+
+    for (const answers of rounds) {
+      await expectNoCrash(answers);
+      for (const answer of answers) {
+        if (answer.status !== 200) {
+          expect(answer.status).toBe(409);
+          expect(await codeOf(answer)).toBe("tech_busy");
+        }
+      }
+    }
+  }, 60_000);
+
+  it("given the owner assigns Mike two overlapping jobs from two connections at once (allowOverlap false), when both are held at Mike's lock, then one gets 200 and the other 409 tech_busy, and no 500", async () => {
+    const s = await shop(1);
+    await hourLong(s);
+    const [mike] = s.techs as [Person];
+    const first = await newJob(s);
+    const second = await newJob(s);
+    await startsAt(first, "2031-02-03T21:30:00Z");
+    await startsAt(second, "2031-02-03T22:00:00Z");
+    const otherOwner: Shop = { ...s, owner: { ...s.owner, app: db.app({ db: db.openDb(2) }) } };
+
+    const { answers } = await inOrderAtTechLock(s, mike.userId, [
+      () => assignNoOverlap(s, first, mike.userId),
+      () => assignNoOverlap(otherOwner, second, mike.userId),
+    ]);
+
+    await expectNoCrash(answers);
+    expect(statusesOf(answers)).toEqual([200, 409]);
+    const loser = answers.find((a) => a.status === 409) as Response;
+    expect(await codeOf(loser)).toBe("tech_busy");
   });
 });
