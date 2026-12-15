@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { personPlan } from "./call-mix.mjs";
 import { makeSeedPlan } from "./seed-plan.mjs";
 import { planToSql, quote } from "./seed-sql.mjs";
-import { checkTarget } from "./target-guard.mjs";
+import { checkBaseUrl, checkTarget } from "./target-guard.mjs";
 import { makeRunKeys, mintToken, runKeysFromPem } from "./tokens.mjs";
 
 // Env is read here only.
@@ -23,6 +23,9 @@ const config = {
   outDir: env.LOAD_OUT_DIR ?? "",
   privateKeyPem: env.LOAD_JWT_PRIVATE_KEY ?? "",
   keyId: env.LOAD_JWT_KID || "load",
+  // Set only for a remote target: its tokens are signed with LOAD_JWT_PRIVATE_KEY.
+  baseUrl: env.LOAD_BASE_URL ?? "",
+  allowedBaseUrls: env.LOAD_ALLOWED_BASE_URLS,
 };
 
 const say = (line) => process.stdout.write(`${line}\n`);
@@ -30,6 +33,11 @@ const say = (line) => process.stdout.write(`${line}\n`);
 function fail(message) {
   console.error(`seed: ${message}`);
   process.exit(1);
+}
+
+/** Why psql stopped: its first line only, the rest can hold statements with seed data. */
+export function stopReason(result) {
+  return String(result.stderr || result.error?.message || "unknown").split("\n")[0];
 }
 
 /** Runs psql on the seed target; the url stays out of every message. */
@@ -43,7 +51,7 @@ function psql(args, input) {
       maxBuffer: 256 * 1024 * 1024,
     },
   );
-  if (result.status !== 0) fail(`psql stopped: ${result.stderr || result.error?.message}`);
+  if (result.status !== 0) fail(`psql stopped: ${stopReason(result)}`);
   return result.stdout;
 }
 
@@ -74,6 +82,10 @@ async function main() {
     fail("LOAD_RUN_ID must be letters, digits, - or _.");
   const target = checkTarget(config.databaseUrl, env);
   if (!target.ok) fail(target.reason);
+  if (config.baseUrl) {
+    const base = checkBaseUrl(config.baseUrl, config.allowedBaseUrls);
+    if (!base.ok) fail(base.reason);
+  }
 
   const plan = makeSeedPlan({
     users: config.users,

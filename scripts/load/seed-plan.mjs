@@ -52,10 +52,15 @@ export const paymentMethods = ["cash", "card", "check", "zelle", "venmo"];
 
 const HOUR = 3_600_000;
 
+// A run's user phones are +1555 <block> <number>: 1,000 blocks of 10,000 phones.
+const MAX_USERS = 10_000;
+
 /** Refuses a bad user count with the reason (a business needs an owner and 2 techs). */
 function checkUsers(users) {
-  if (typeof users !== "number" || !Number.isInteger(users) || users < 3) {
-    throw new Error(`users must be a whole number of at least 3, got ${String(users)}`);
+  if (typeof users !== "number" || !Number.isInteger(users) || users < 3 || users > MAX_USERS) {
+    throw new Error(
+      `users must be a whole number from 3 to ${MAX_USERS.toLocaleString("en-US")}, got ${String(users)}`,
+    );
   }
 }
 
@@ -77,10 +82,16 @@ function businessSizes(users, random) {
 const iso = (ms) => new Date(ms).toISOString();
 const isClosed = (status) => status === "done" || status === "canceled";
 
-/** Ids, phones, names and times from one random source, each id and phone used once. */
-function makeTools(random, now) {
+/**
+ * Ids, phones, names and times from one random source, each id and phone used once. User phones
+ * come in order from the run's own block (from the run id), so a second run on the same database
+ * does not hit users_phone_live, unless two run ids share a block (1 in 1,000).
+ */
+function makeTools(random, now, runId) {
   const used = new Set();
   const phones = new Set();
+  const userBlock = `+1555${String(hashText(`phones:${runId}`) % 1000).padStart(3, "0")}`;
+  let userPhones = 0;
   const monthStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
   return {
     random,
@@ -101,6 +112,7 @@ function makeTools(random, now) {
       phones.add(phone);
       return phone;
     },
+    newUserPhone: () => `${userBlock}${String(userPhones++).padStart(4, "0")}`,
     personName: () => `${pick(random, firstNames)} ${pick(random, lastNames)}`,
     /** A whole minute from `from` up to (not at) `to`. */
     timeIn: (from, to) =>
@@ -111,7 +123,8 @@ function makeTools(random, now) {
 function makeJob(tools, place, tech, status, scheduledMs) {
   const { random, newId, nowMs } = tools;
   const customer = pick(random, place.customers);
-  const createdMs = scheduledMs - between(random, 1, 72) * HOUR;
+  // A job is never made in the future, even one scheduled for later today.
+  const createdMs = Math.min(nowMs, scheduledMs - between(random, 1, 72) * HOUR);
   const taken = status !== "new" && status !== "offered";
   return {
     id: newId(),
@@ -127,7 +140,7 @@ function makeJob(tools, place, tech, status, scheduledMs) {
     paymentMethod: status === "done" ? pick(random, paymentMethods) : null,
     createdAt: iso(createdMs),
     scheduledAt: iso(scheduledMs),
-    acceptedAt: taken ? iso(createdMs + between(random, 1, 30) * 60_000) : null,
+    acceptedAt: taken ? iso(Math.min(nowMs, createdMs + between(random, 1, 30) * 60_000)) : null,
     closedAt: isClosed(status)
       ? iso(Math.min(nowMs, scheduledMs + between(random, 30, 120) * 60_000))
       : null,
@@ -154,7 +167,7 @@ function techJobs(tools, place, tech) {
 }
 
 function addBusiness(plan, tools, name, size) {
-  const { random, newId, newPhone, personName } = tools;
+  const { random, newId, newPhone, newUserPhone, personName } = tools;
   const business = {
     id: newId(),
     name,
@@ -163,7 +176,7 @@ function addBusiness(plan, tools, name, size) {
   };
   const people = Array.from({ length: size }, () => ({
     id: newId(),
-    phone: newPhone("+1555"),
+    phone: newUserPhone(),
     name: personName(),
   }));
   const [owner, ...techs] = people;
@@ -205,7 +218,7 @@ export function makeSeedPlan({ users, runId, randomSeed, now = new Date() }) {
   checkUsers(users);
   // The run id is mixed in, so two runs on one database don't share ids.
   const random = seededRandom((hashText(String(runId)) ^ randomSeed) >>> 0);
-  const tools = makeTools(random, now);
+  const tools = makeTools(random, now, runId);
   const plan = {
     runId,
     businesses: [],

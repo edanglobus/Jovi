@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { makeSeedPlan } from "./seed-plan.mjs";
-import { planToSql } from "./seed-sql.mjs";
+import { closeMoney, planToSql } from "./seed-sql.mjs";
 
 const now = new Date("2026-12-15T12:00:00Z");
 
@@ -34,5 +34,16 @@ describe("seed sql", () => {
 
     assert.ok(sql.includes("'O''Brien''); drop table x; --'"));
     assert.ok(!sql.includes("'O'Brien'"));
+  });
+
+  it("rounds the tech share toward zero like the API's split, so the leftover cent goes to the business", () => {
+    const job = { amountCents: 10_150, paymentMethod: "card" };
+
+    const money = closeMoney(job, 45);
+
+    // 10,150 x 45% = 4,567.5 cents.
+    assert.equal(money.techShare, 4567);
+    assert.equal(money.businessShare, 5583);
+    assert.equal(money.balanceChange, 4567);
   });
 });

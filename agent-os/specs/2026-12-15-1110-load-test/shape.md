@@ -40,11 +40,17 @@ Workflow input `base_url`. When set, the workflow skips the local stack and need
 environment `load` with `LOAD_DATABASE_URL` (seed target) and `LOAD_JWT_PRIVATE_KEY` (a key that
 target API trusts). Missing: fail fast with "base_url needs the load environment" before any
 request. Today no target trusts such a key: hosted dev checks Supabase's own keys (Out of scope).
+`base_url` is free text, so the seed refuses it unless its origin is in the environment variable
+`LOAD_ALLOWED_BASE_URLS` (unset: every `base_url` is refused). The `load` environment should
+require reviewers, so no one runs it alone (Edan sets that with the cloud environment).
 
 ### Data safety
 
 - The seed refuses a non-local database host unless `LOAD_ALLOW_REMOTE_SEED=dev` is set. Local:
-  `localhost`, `127.0.0.1`, `::1`, a socket path
+  `localhost`, `127.0.0.1`, `::1`, a socket path. `hostaddr=` or `service=` in the url, or
+  `PGHOSTADDR` or `PGSERVICE` set, count as remote (they can send psql anywhere)
+- Each run's users get their own phone block (`+1555` and 3 digits from the run id), so a second
+  run on the same database does not clash on `users_phone_live`. Up to 10,000 users a run
 - The seed only adds rows: its own new businesses named `Load test <run id> #<n>`, their users,
   memberships, customers and jobs. No update, no delete, no read of other businesses
 - Tokens are minted only for seeded users, with the `businesses` claim from
@@ -98,7 +104,8 @@ Users are about 78% techs, 22% owners; each virtual user calls as its role.
 |                             |        | POST `/v1/jobs` (new job)   |      5 |
 |                             |        | GET `/v1/members`           |      5 |
 
-Writes stay at or under 10% of calls.
+Writes stay at or under 10% of calls. A search (`POST .../search`) only reads, so it counts as a
+read.
 
 ## Modes
 

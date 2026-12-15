@@ -31,9 +31,14 @@ function insertRows(head, rows, chunk = 500) {
   return parts;
 }
 
-/** Shares of a done job, the same split the close screen makes. */
+/**
+ * Shares of a done job (no parts), the same split as splitJob in apps/api ledger split.ts: the
+ * tech's part rounds toward zero, so a leftover cent goes to the business. TS, so copied here.
+ */
 export function closeMoney(job, techPercent) {
-  const techShare = Math.round((job.amountCents * techPercent) / 100);
+  const size = job.amountCents;
+  const techShare =
+    Math.floor(size / 100) * techPercent + Math.floor(((size % 100) * techPercent) / 100);
   const businessShare = job.amountCents - techShare;
   // Cash in the tech's hand: the tech owes the business its share. Otherwise the business owes.
   const paidTo = job.paymentMethod === "cash" ? "tech" : "business";

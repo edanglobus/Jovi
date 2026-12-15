@@ -168,6 +168,8 @@ jobs:
           SUPABASE_URL: ${{ vars.LOAD_SUPABASE_URL }}
           # Only the environment may allow a remote seed, and only for dev.
           LOAD_ALLOW_REMOTE_SEED: ${{ vars.LOAD_ALLOW_REMOTE_SEED }}
+          # base_url is free text: the seed refuses it unless its origin is listed here.
+          LOAD_ALLOWED_BASE_URLS: ${{ vars.LOAD_ALLOWED_BASE_URLS }}
         run: node scripts/load/seed.mjs
       - uses: grafana/setup-k6-action@v1
       - name: k6

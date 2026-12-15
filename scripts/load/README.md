@@ -12,7 +12,8 @@ Actions, **Load test**, Run workflow:
 - `users`: seed size in `full` mode
 - `base_url`: leave empty. Set, it tests that API instead and needs the GitHub environment `load`
   (secrets `LOAD_DATABASE_URL`, `LOAD_JWT_PRIVATE_KEY`, variables `LOAD_SUPABASE_URL`,
-  `LOAD_JWT_KID`, `LOAD_ALLOW_REMOTE_SEED=dev`). No target trusts such a key yet (spec, Out of scope)
+  `LOAD_JWT_KID`, `LOAD_ALLOW_REMOTE_SEED=dev`, `LOAD_ALLOWED_BASE_URLS`: the origins `base_url`
+  may be; the seed refuses any other). No target trusts such a key yet (spec, Out of scope)
 
 PRs that change `scripts/load/` run `smoke`. It fails on any 5xx, 401, 403 or 404 (the seed,
 tokens or call mix is broken) or when its k6 phase takes 60 s or more.
@@ -48,20 +49,20 @@ out of the repo and never upload it.
 
 ## Files
 
-| File               | What                                                                      |
-| ------------------ | ------------------------------------------------------------------------- |
-| `seed-plan.mjs`    | Users, run id, random seed to businesses, people, customers, jobs (pure)  |
-| `seed-sql.mjs`     | The plan as one SQL transaction that only adds rows (pure)                |
-| `target-guard.mjs` | Local database only, unless `LOAD_ALLOW_REMOTE_SEED=dev` (pure)           |
-| `tokens.mjs`       | The run's ES256 key, its JWKS and one token per seeded user               |
-| `call-mix.mjs`     | Weighted calls per role and their requests (pure, k6 loads it)            |
-| `random.mjs`       | Seeded random numbers and uuids (pure, k6 loads it)                       |
-| `report.mjs`       | k6 summary to the Markdown report (pure)                                  |
-| `seed.mjs`         | Guard, seed through psql, real token hook claims, tokens to `people.json` |
-| `local-stack.sh`   | Database and login role, key server and API, and stop                     |
-| `jwks-server.mjs`  | Serves the run's public key where the API looks for Supabase's            |
-| `load.k6.js`       | k6 scenarios `smoke` and `full`, tags each request by call and step       |
-| `write-report.mjs` | Writes `report.md` from the k6 summary                                    |
+| File               | What                                                                                   |
+| ------------------ | -------------------------------------------------------------------------------------- |
+| `seed-plan.mjs`    | Users, run id, random seed to businesses, people, customers, jobs (pure)               |
+| `seed-sql.mjs`     | The plan as one SQL transaction that only adds rows (pure)                             |
+| `target-guard.mjs` | Local database only, unless `LOAD_ALLOW_REMOTE_SEED=dev`; listed base urls only (pure) |
+| `tokens.mjs`       | The run's ES256 key, its JWKS and one token per seeded user                            |
+| `call-mix.mjs`     | Weighted calls per role and their requests (pure, k6 loads it)                         |
+| `random.mjs`       | Seeded random numbers and uuids (pure, k6 loads it)                                    |
+| `report.mjs`       | k6 summary to the Markdown report (pure)                                               |
+| `seed.mjs`         | Guard, seed through psql, real token hook claims, tokens to `people.json`              |
+| `local-stack.sh`   | Database and login role, key server and API, and stop                                  |
+| `jwks-server.mjs`  | Serves the run's public key where the API looks for Supabase's                         |
+| `load.k6.js`       | k6 scenarios `smoke` and `full`, tags each request by call and step                    |
+| `write-report.mjs` | Writes `report.md` from the k6 summary                                                 |
 
 The seed adds businesses named `Load test <run id> #<n>`; it never changes or deletes rows.
 Businesses go through `identity.create_business` and done jobs through `ledger.record_job_close`;

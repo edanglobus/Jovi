@@ -112,11 +112,33 @@ describe("seed plan", () => {
     }
   });
 
-  it("refuses fewer than 3 users or a user count that is not a whole number, with the reason", () => {
-    const counts = [0, 2, 2.5, Number.NaN, "1000"];
+  it("refuses fewer than 3 users, more than 10,000 or a user count that is not a whole number, with the reason", () => {
+    const counts = [0, 2, 2.5, Number.NaN, "1000", 10_001];
 
     for (const users of counts) {
       assert.throws(() => plan({ users }), /users/i, `users: ${users}`);
     }
+  });
+
+  it("never dates a job's created or accepted time after now", () => {
+    const p = plan();
+
+    for (const job of p.jobs) {
+      assert.ok(Date.parse(job.createdAt) <= now.getTime(), `created ${job.createdAt}`);
+      if (job.acceptedAt) assert.ok(Date.parse(job.acceptedAt) <= now.getTime(), job.acceptedAt);
+    }
+  });
+
+  it("gives each run id its own block of user phones, so two runs on one database don't share a phone", () => {
+    const a = plan({ runId: "r42" });
+    const b = plan({ runId: "r43" });
+
+    const blockOf = (p) => new Set(p.users.map((u) => u.phone.slice(0, 8)));
+    assert.equal(blockOf(a).size, 1);
+    assert.equal(blockOf(b).size, 1);
+    assert.notDeepEqual(blockOf(a), blockOf(b));
+    const phonesA = new Set(a.users.map((u) => u.phone));
+    assert.equal(phonesA.size, a.users.length);
+    assert.ok(b.users.every((u) => !phonesA.has(u.phone)));
   });
 });
