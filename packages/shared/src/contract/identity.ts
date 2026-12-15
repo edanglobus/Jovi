@@ -449,4 +449,7 @@ export const identityRoutes = [
   disableMember,
   sendSmsCode,
   verifySmsCode,
+  startWebSession,
+  refreshWebSession,
+  endWebSession,
 ] as const;

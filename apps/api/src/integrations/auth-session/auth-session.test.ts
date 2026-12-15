@@ -12,7 +12,7 @@ const PLACEHOLDER = "0193b6a0-7c00-7000-8000-0000000042e1@login.invalid";
 const HASHED_TOKEN = "hashed-token-value-1";
 const EMAIL_OTP = "email-otp-value-1";
 const ACTION_LINK = "https://abc.supabase.co/auth/v1/verify?token=action-link-value-1";
-const EXPIRES_AT = 1797364800; // 2026-12-15T00:00:00Z
+const EXPIRES_AT = 1797364800; // 2026-12-15T20:00:00Z
 
 interface FakeCall {
   method: string;
@@ -398,5 +398,201 @@ describe("Picking the session minter (B42)", () => {
     expect(minted).toEqual([
       { level: "info", message: "session.minted", fields: { userId: USER, method: "sms_code" } },
     ]);
+  });
+});
+
+// B118 (web stay logged in): refresh and logOut on the session port.
+// Spec: agent-os/specs/2026-12-15-0135-web-stay-logged-in
+const SESSION = "0193b6a0-7c00-7000-8000-0000000051a1";
+
+const jwtPart = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+/** A token shaped like Supabase's access token: the adapter reads sub and session_id from it. */
+const accessTokenOf = (sub: string, sessionId: string) =>
+  `${jwtPart({ alg: "ES256", typ: "JWT" })}.${jwtPart({ sub, session_id: sessionId, role: "authenticated" })}.sig`;
+
+/** A Supabase Auth stub that keeps the full url (with the query) of every call. */
+function authStub(
+  answer: (url: URL, init: RequestInit | undefined) => Response | Promise<Response>,
+) {
+  const calls: { url: URL; method: string; headers: Headers; body: unknown }[] = [];
+  const fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new globalThis.URL(String(input instanceof Request ? input.url : input));
+    calls.push({
+      url,
+      method: (init?.method ?? "GET").toUpperCase(),
+      headers: new Headers(init?.headers),
+      body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
+    });
+    return answer(url, init);
+  }) as typeof globalThis.fetch;
+  const minter = createSupabaseSessionMinter({
+    url: URL,
+    secretKey: SECRET_KEY,
+    fetch,
+    db: fakeDb({ email: PLACEHOLDER }),
+    logger: captureLogger().logger,
+    errorReporter: createFakeErrorReporter(),
+  });
+  return { minter, calls };
+}
+
+const jsonAnswer = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+const refreshAnswer = () =>
+  jsonAnswer(200, {
+    access_token: accessTokenOf(USER, SESSION),
+    refresh_token: "refresh-new",
+    expires_at: EXPIRES_AT,
+    expires_in: 3600,
+    token_type: "bearer",
+    user: { id: USER },
+  });
+
+const failure = (run: () => Promise<unknown>) =>
+  run().then(
+    () => null,
+    (error: unknown) => error,
+  );
+
+describe("Supabase session adapter: refresh (B118)", () => {
+  it("given a refresh token, when refresh runs, then it calls the token endpoint with grant_type refresh_token and answers the new session with the user and session id read from the new access token", async () => {
+    const { minter, calls } = authStub(() => refreshAnswer());
+
+    const answer = await minter.refresh("refresh-old");
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.method).toBe("POST");
+    expect(calls[0]?.url.pathname).toBe("/auth/v1/token");
+    expect(calls[0]?.url.searchParams.get("grant_type")).toBe("refresh_token");
+    expect(calls[0]?.body).toEqual({ refresh_token: "refresh-old" });
+    expect(answer).toEqual({
+      session: {
+        accessToken: accessTokenOf(USER, SESSION),
+        refreshToken: "refresh-new",
+        expiresAt: new Date(EXPIRES_AT * 1000).toISOString(),
+      },
+      userId: USER,
+      sessionId: SESSION,
+    });
+  });
+
+  it.each([400, 401, 403, 404, 422])(
+    "given the Supabase session adapter, when the token endpoint answers %i for a refresh, then it answers ended",
+    async (status) => {
+      const { minter } = authStub(() => jsonAnswer(status, { error: "invalid_grant" }));
+
+      const answer = await minter.refresh("refresh-used");
+
+      expect(answer).toBe("ended");
+    },
+  );
+
+  it.each([500, 502, 503])(
+    "given the Supabase session adapter, when the token endpoint answers %i for a refresh, then it throws unavailable",
+    async (status) => {
+      const { minter } = authStub(() => jsonAnswer(status, { msg: "down" }));
+
+      const error = await failure(() => minter.refresh("refresh-old"));
+
+      expect(error).toMatchObject({ code: "auth_unavailable", status: 503 });
+    },
+  );
+
+  it("given the Supabase session adapter, when the network fails for a refresh, then it throws unavailable and the error holds no token", async () => {
+    const { minter } = authStub(() => Promise.reject(new TypeError("fetch failed")));
+
+    const error = await failure(() => minter.refresh("refresh-secret-value"));
+
+    expect(error).toMatchObject({ code: "auth_unavailable", status: 503 });
+    expect(errorText(error)).not.toContain("refresh-secret-value");
+  });
+});
+
+describe("Supabase session adapter: logOut (B118)", () => {
+  it("given the Supabase session adapter, when logOut(accessToken) runs, then it calls POST /auth/v1/logout?scope=local with that bearer", async () => {
+    const access = accessTokenOf(USER, SESSION);
+    const { minter, calls } = authStub(() => new Response(null, { status: 204 }));
+
+    await minter.logOut(access);
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.method).toBe("POST");
+    expect(calls[0]?.url.pathname).toBe("/auth/v1/logout");
+    expect(calls[0]?.url.searchParams.get("scope")).toBe("local");
+    expect(calls[0]?.headers.get("authorization")).toBe(`Bearer ${access}`);
+  });
+
+  it.each([200, 204, 401, 403, 404])(
+    "given the Supabase session adapter, when logout answers %i, then logOut answers done",
+    async (status) => {
+      const { minter } = authStub(() =>
+        status === 204 ? new Response(null, { status }) : jsonAnswer(status, {}),
+      );
+
+      await expect(minter.logOut(accessTokenOf(USER, SESSION))).resolves.toBeUndefined();
+    },
+  );
+
+  it.each([
+    ["5xx", () => jsonAnswer(503, { msg: "down" })],
+    ["a network failure", () => Promise.reject(new TypeError("fetch failed"))],
+  ] as const)(
+    "given the Supabase session adapter, when logout gets %s, then logOut throws unavailable",
+    async (_case, answer) => {
+      const { minter } = authStub(answer);
+
+      const error = await failure(() => minter.logOut(accessTokenOf(USER, SESSION)));
+
+      expect(error).toMatchObject({ code: "auth_unavailable", status: 503 });
+    },
+  );
+});
+
+describe("Fake session port: refresh and logOut (B118)", () => {
+  it("given a session minted by the fake, when its refresh token is used, then it answers a new token pair for the same user and session, and the old token is used up", async () => {
+    const fake = createFakeSessionMinter();
+    const first = await fake.mint(USER);
+    const sessionId = fake.sessionOf(first.accessToken)?.sessionId;
+
+    const rotated = await fake.refresh(first.refreshToken);
+    const again = await fake.refresh(first.refreshToken);
+
+    expect(rotated).toMatchObject({ userId: USER, sessionId });
+    expect(rotated).not.toBe("ended");
+    if (rotated === "ended") return;
+    expect(rotated.session.refreshToken).not.toBe(first.refreshToken);
+    expect(fake.sessionOf(rotated.session.accessToken)).toEqual({ userId: USER, sessionId });
+    expect(again).toBe("ended");
+  });
+
+  it("given an unknown refresh token, when the fake refreshes it, then it answers ended", async () => {
+    const fake = createFakeSessionMinter();
+
+    const answer = await fake.refresh("never-issued");
+
+    expect(answer).toBe("ended");
+  });
+
+  it("given the fake session port, when logOut runs for one session, then that session's tokens stop refreshing and the person's other sessions still refresh", async () => {
+    const fake = createFakeSessionMinter();
+    const phone = await fake.mint(USER);
+    const web = await fake.mint(USER);
+    expect(fake.sessionOf(phone.accessToken)?.sessionId).not.toBe(
+      fake.sessionOf(web.accessToken)?.sessionId,
+    );
+
+    await fake.logOut(web.accessToken);
+
+    expect(await fake.refresh(web.refreshToken)).toBe("ended");
+    expect(await fake.refresh(phone.refreshToken)).toMatchObject({ userId: USER });
+  });
+
+  it("given an access token of a session already ended, when the fake logs it out again, then it answers done", async () => {
+    const fake = createFakeSessionMinter();
+    const session = await fake.mint(USER);
+    await fake.logOut(session.accessToken);
+
+    await expect(fake.logOut(session.accessToken)).resolves.toBeUndefined();
   });
 });
