@@ -4,6 +4,7 @@
 
 -- The jobs door for breakdowns: live done jobs of a business closed in [from, to), with their job
 -- type and business profit (business share minus parts the business paid). Granted to no one.
+-- It mirrors jobs.closed_in (B26) plus job type: keep the two in step so the cards add up to the tiles.
 create function jobs.done_in(business uuid, from_at timestamptz, to_at timestamptz)
 returns table (id uuid, closed_at timestamptz, tech_id uuid, job_type_id uuid, job_type_name text,
                amount_cents bigint, profit_cents bigint)
@@ -70,7 +71,9 @@ language sql stable set search_path = '' as $$
              'profit_cents', y.profit, 'jobs_done', y.jobs_done,
              'share_basis_points', round(y.profit * 10000::numeric / s.profit)::bigint) as item
       from types y, totals s
-     where y.rank = 1 and s.profit > 0 and y.profit > 0 and (select count(*) from types) >= 2
+     -- Other types losing money can push the share above 100%: then no highlight, not a bad number.
+     where y.rank = 1 and s.profit > 0 and y.profit > 0 and y.profit <= s.profit
+       and (select count(*) from types) >= 2
     union all
     select 2, jsonb_build_object(
              'kind', 'top_tech', 'tech_id', r.tech_id, 'name', r.name,
@@ -121,6 +124,10 @@ declare
   first_day date;
   tech uuid;
 begin
+  -- No user id must refuse, not fall through to the business scope below.
+  if auth.uid() is null then
+    raise exception 'only a signed in member reads breakdowns' using errcode = 'insufficient_privilege';
+  end if;
   -- coalesce: a null business makes the test null, and null must refuse, not skip the check.
   if not coalesce(month_breakdowns.business = any (platform.my_business_ids()), false) then
     raise exception 'only a member of the business reads its breakdowns'

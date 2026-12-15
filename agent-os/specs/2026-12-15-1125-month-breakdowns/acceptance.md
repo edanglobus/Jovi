@@ -36,6 +36,7 @@ database function; web logic in plain `.ts` in node, cards with `renderToString`
 
 - [ ] Given AC service call has 38% of the month's business profit from 54 jobs and 2 or more types have done jobs, when the owner reads the month, then the first highlight is `top_job_type` with its name, profit, 54 jobs and 3800 basis points
 - [ ] Given the month's business profit is 0 or below, or only one job type has done jobs, when the month is read, then there is no `top_job_type` highlight
+- [ ] Given one job type made $5 and another lost $2, when the month is read, then there is no `top_job_type` highlight (its share would be above 10000 basis points)
 - [ ] Given Dani has 41% of revenue from 58 jobs and 2 or more techs have revenue, when the owner reads the month, then a `top_tech` highlight names Dani with her revenue, 58 jobs and 4100 basis points
 - [ ] Given only one tech has revenue, when the month is read, then there is no `top_tech` highlight
 - [ ] Given the month's revenue is above each of the 5 months before and one of them had revenue, when the month is read, then a `best_month` highlight holds the month and its revenue
@@ -73,6 +74,7 @@ database function; web logic in plain `.ts` in node, cards with `renderToString`
 
 ## Out of scope
 
-- Response times ("accepts in", slow offers highlight), payment method share and other
+- Response times on This month (create to accept/arrive per tech, slow offers highlight),
+  a follow-up; payment method share and other
   breakdowns (B192), click to open filtered jobs (#183), new reviews, phone and compare
   breakdowns, `monthly_stats` (B177). See `shape.md`

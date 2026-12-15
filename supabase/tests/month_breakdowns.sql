@@ -4,7 +4,7 @@
 -- analytics reads done jobs only through the jobs door jobs.done_in (granted to no one).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(46);
+select plan(51);
 
 select has_function('analytics', 'month_breakdowns', array['uuid', 'text'],
   'analytics.month_breakdowns(business, month) exists');
@@ -16,11 +16,13 @@ insert into auth.users (id, phone, phone_confirmed_at) values
   ('00000000-0000-0000-0000-0000000091a0', '+15550009110', now()),
   ('00000000-0000-0000-0000-0000000091a1', '+15550009111', now()),
   ('00000000-0000-0000-0000-0000000091a3', '+15550009113', now()),
+  ('00000000-0000-0000-0000-0000000091a5', '+15550009115', now()),
   ('00000000-0000-0000-0000-0000000091b0', '+15550009120', now());
 insert into identity.users (id, phone, name) values
   ('00000000-0000-0000-0000-0000000091a0', '+15550009110', 'Olive'),
   ('00000000-0000-0000-0000-0000000091a1', '+15550009111', 'Ann'),
   ('00000000-0000-0000-0000-0000000091a3', '+15550009113', 'Dan'),
+  ('00000000-0000-0000-0000-0000000091a5', '+15550009115', 'Ann'),
   ('00000000-0000-0000-0000-0000000091b0', '+15550009120', 'Bob');
 insert into identity.businesses (id, name, time_zone, default_tech_percent) values
   ('00000000-0000-0000-0000-00000000900a', 'Key Pro', 'America/New_York', 40),
@@ -42,6 +44,7 @@ insert into identity.memberships (business_id, user_id, role_id, active) values
   ('00000000-0000-0000-0000-00000000900a', '00000000-0000-0000-0000-0000000091a0', '00000000-0000-0000-0000-0000000091ad', true),
   ('00000000-0000-0000-0000-00000000900a', '00000000-0000-0000-0000-0000000091a1', '00000000-0000-0000-0000-0000000091ae', true),
   ('00000000-0000-0000-0000-00000000900a', '00000000-0000-0000-0000-0000000091a3', '00000000-0000-0000-0000-0000000091ae', true),
+  ('00000000-0000-0000-0000-00000000900a', '00000000-0000-0000-0000-0000000091a5', '00000000-0000-0000-0000-0000000091ae', true),
   ('00000000-0000-0000-0000-00000000900b', '00000000-0000-0000-0000-0000000091b0', '00000000-0000-0000-0000-0000000091bd', true);
 insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes) values
   ('00000000-0000-0000-0000-0000000091e1', '00000000-0000-0000-0000-00000000900a', 'car_lockout', 'Car lockout', 'car', 30),
@@ -50,6 +53,7 @@ insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes) 
   ('00000000-0000-0000-0000-0000000091e4', '00000000-0000-0000-0000-00000000900a', 'alarm', 'Alarm', 'key', 60),
   ('00000000-0000-0000-0000-0000000091e5', '00000000-0000-0000-0000-00000000900a', 'gate', 'Gate', 'key', 60),
   ('00000000-0000-0000-0000-0000000091e6', '00000000-0000-0000-0000-00000000900a', 'unused', 'Unused', 'key', 60),
+  ('00000000-0000-0000-0000-0000000091e7', '00000000-0000-0000-0000-00000000900a', 'rekey_home', 'Rekey', 'key', 60),
   ('00000000-0000-0000-0000-0000000091e8', '00000000-0000-0000-0000-00000000900b', 'lockout', 'Lockout', 'car', 30),
   ('00000000-0000-0000-0000-0000000091e9', '00000000-0000-0000-0000-00000000900b', 'rekey', 'Rekey', 'key', 60);
 insert into customers.customers (id, business_id, phone, name, last_address, job_count) values
@@ -106,12 +110,19 @@ $$;
 --   c8 Dan Alarm $250 / $80                                                     -> profit $170
 --   c9 Rekey $50 / $0, no tech                                                  -> profit  $50
 --   So Rekey $260 (3 jobs), Alarm $170, Car lockout $170, Safe −$10; Ann $550, Dan $400, none $50.
+-- 2025 months, before every trend read above (each tech and type $100 / $40, profit $60 unless said):
+-- June 2025, ties: 7c Ann (a5, a second Ann) Alarm, 7b Dan Rekey (e2), 7a Ann (a1) Rekey (e7, a
+--   second Rekey); so Rekey and Rekey tie on profit and name, Ann and Ann on revenue and name.
+-- September 2025: 8a Ann Car lockout $10 / $5 -> +$5; 8b Dan Safe $5 / $2, business parts $5 -> -$2
+--   (the top type's share of $3 would be 16667 basis points).
+-- November 2025: 8c Ann Car lockout $5 / $3 -> +$2; 8d Dan Safe $5 / $2, business parts $5 -> -$2 (total 0).
 -- Bob Locks: August b3 Rekey $10 / $10 (the business paid $5 of parts), b4 Lockout $10 / $10;
 -- September b1 Rekey $123.45; October b2 Rekey $123.45 (ties September).
 select pg_temp.new_job(tail, job_type) from (values
   ('d1', 'e1'), ('d2', 'e1'), ('d3', 'e1'), ('d4', 'e1'), ('d5', 'e2'), ('d6', 'e1'),
   ('c1', 'e1'), ('c2', 'e2'), ('c3', 'e2'), ('c4', 'e3'), ('c5', 'e5'), ('c6', 'e5'), ('c8', 'e4'),
-  ('c9', 'e2')) j(tail, job_type);
+  ('c9', 'e2'), ('7c', 'e4'), ('7b', 'e2'), ('7a', 'e7'), ('8a', 'e1'), ('8b', 'e3'), ('8c', 'e1'),
+  ('8d', 'e3')) j(tail, job_type);
 select pg_temp.new_job(tail, job_type, '00000000-0000-0000-0000-00000000900b') from (values
   ('b1', 'e9'), ('b2', 'e9'), ('b3', 'e9'), ('b4', 'e8')) j(tail, job_type);
 
@@ -132,6 +143,13 @@ update jobs.jobs set status = 'accepted', tech_id = pg_temp.id('a1') where id = 
 update jobs.jobs set status = 'canceled', closed_at = '2026-11-09 15:00Z', closed_by = pg_temp.id('a0'),
        cancel_reason = 'Customer called off'
  where id = pg_temp.id('c5');
+select pg_temp.done('7c', 'a5', 10000, 4000, '2025-06-10 15:00Z');
+select pg_temp.done('7b', 'a3', 10000, 4000, '2025-06-11 15:00Z');
+select pg_temp.done('7a', 'a1', 10000, 4000, '2025-06-12 15:00Z');
+select pg_temp.done('8a', 'a1', 1000, 500, '2025-09-10 15:00Z');
+select pg_temp.done('8b', 'a3', 500, 200, '2025-09-11 15:00Z');
+select pg_temp.done('8c', 'a1', 500, 300, '2025-11-10 15:00Z');
+select pg_temp.done('8d', 'a3', 500, 200, '2025-11-11 15:00Z');
 select pg_temp.done('b1', 'b0', 12345, 0, '2026-09-15 15:00Z');
 select pg_temp.done('b2', 'b0', 12345, 0, '2026-10-15 15:00Z');
 select pg_temp.done('b3', 'b0', 1000, 1000, '2026-08-15 15:00Z');
@@ -150,6 +168,8 @@ select pg_temp.part('00000000-0000-0000-0000-00000000900a', 'c1', 1, 1000, 'busi
 select pg_temp.part('00000000-0000-0000-0000-00000000900a', 'c1', 2, 500, 'tech');
 select pg_temp.part('00000000-0000-0000-0000-00000000900a', 'c4', 1, 4000, 'business');
 select pg_temp.part('00000000-0000-0000-0000-00000000900b', 'b3', 1, 500, 'business');
+select pg_temp.part('00000000-0000-0000-0000-00000000900a', '8b', 1, 500, 'business');
+select pg_temp.part('00000000-0000-0000-0000-00000000900a', '8d', 1, 500, 'business');
 
 grant usage on schema extensions to jovi_api;
 
@@ -248,6 +268,22 @@ select is(pg_temp.kp(null) ->> 'month', to_char(now() at time zone 'America/New_
 select is(pg_temp.kp(null) #>> '{revenue_by_month,5,month}', to_char(now() at time zone 'America/New_York', 'YYYY-MM'),
   'given no month asked, when the breakdowns are read, then the trend ends at the current month');
 
+-- Owner, 2025: ties and the top job type share rule.
+select is(pg_temp.kp('2025-06') -> 'by_tech',
+  '[{"tech_id": "00000000-0000-0000-0000-0000000091a1", "name": "Ann", "jobs_done": 1, "revenue_cents": 10000},
+    {"tech_id": "00000000-0000-0000-0000-0000000091a5", "name": "Ann", "jobs_done": 1, "revenue_cents": 10000},
+    {"tech_id": "00000000-0000-0000-0000-0000000091a3", "name": "Dan", "jobs_done": 1, "revenue_cents": 10000}]'::jsonb,
+  'given techs tied on revenue, and two of them on name, when the month is read, then the lines are most revenue first, then name, then id');
+select is(pg_temp.kp('2025-06') -> 'profit_by_job_type',
+  '[{"job_type_id": "00000000-0000-0000-0000-0000000091e4", "name": "Alarm", "jobs_done": 1, "profit_cents": 6000},
+    {"job_type_id": "00000000-0000-0000-0000-0000000091e2", "name": "Rekey", "jobs_done": 1, "profit_cents": 6000},
+    {"job_type_id": "00000000-0000-0000-0000-0000000091e7", "name": "Rekey", "jobs_done": 1, "profit_cents": 6000}]'::jsonb,
+  'given job types tied on profit, and two of them on name, when the month is read, then the lines are most profit first, then name, then id');
+select is(pg_temp.kinds(pg_temp.kp('2025-09')), 'top_tech',
+  'given one job type made $5 and another lost $2, when the month is read, then there is no top_job_type highlight (its share would be above 10000 basis points)');
+select is(pg_temp.kinds(pg_temp.kp('2025-11')), 'top_tech',
+  'given the month''s business profit is 0 and one job type made money, when the month is read, then there is no top_job_type highlight');
+
 -- Owner, September: Dan $200 of $300, one job type.
 select is(pg_temp.kp('2026-09') #> '{highlights,0}',
   '{"kind": "top_tech", "tech_id": "00000000-0000-0000-0000-0000000091a3", "name": "Dan", "revenue_cents": 20000, "jobs_done": 1, "share_basis_points": 6667}'::jsonb,
@@ -325,6 +361,12 @@ select ok(pg_temp.kp('2026-11') ->> 'scope' = 'own' and pg_temp.kp('2026-11') ->
   'an owner whose role lost analytics.view_all reads scope own, checked live');
 
 -- Fail closed.
+reset role;
+select set_config('request.jwt.claims', '{"role": "authenticated"}', true);
+set local role jovi_api;
+select ok(pg_temp.fails_with($$select analytics.month_breakdowns('00000000-0000-0000-0000-00000000900a', '2026-11')$$, '42501'),
+  'a caller with no user id is refused (42501), not read as the business');
+select pg_temp.as_caller('a0');
 select ok(pg_temp.fails_with($$select analytics.month_breakdowns(null, '2026-11')$$, '42501'),
   'a null business is refused (42501), not read as no check');
 select ok(pg_temp.fails_with($$select analytics.month_breakdowns('00000000-0000-0000-0000-00000000900a', '2026-13')$$, '22023'),

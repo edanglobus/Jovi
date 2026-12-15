@@ -829,6 +829,36 @@ describe("GET /v1/insights/breakdowns", () => {
     expect(response.status).toBe(500);
   });
 
+  it("given one job type made $500 and another lost $200, when the owner reads the month, then the answer is 200 with profit lines and no top_job_type highlight", async () => {
+    const { get } = breakdownsSetup({
+      ...breakdownsAnswer,
+      profit_by_job_type: [
+        { job_type_id: REKEY, name: "Rekey", jobs_done: 1, profit_cents: 50000 },
+        { job_type_id: CAR_LOCKOUT, name: "Car lockout", jobs_done: 1, profit_cents: -20000 },
+      ],
+      // The database skips top_job_type: its share would be 16667 basis points.
+      highlights: breakdownsAnswer.highlights.slice(1),
+    });
+
+    const response = await get(`businessId=${BUSINESS}&month=2026-11`);
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { highlights: { kind: string }[] };
+    expect(body.highlights.map((one) => one.kind)).toEqual(["top_tech", "best_month"]);
+  });
+
+  it("given a database answer with a highlight share above 10000 basis points, when it is read, then the API does not pass it on", async () => {
+    const [topJobType, ...rest] = breakdownsAnswer.highlights;
+    const { get } = breakdownsSetup({
+      ...breakdownsAnswer,
+      highlights: [{ ...topJobType, share_basis_points: 16667 }, ...rest],
+    });
+
+    const response = await get(`businessId=${BUSINESS}&month=2026-11`);
+
+    expect(response.status).toBe(500);
+  });
+
   it("given a database answer with a highlight kind the contract does not know, when it is read, then the API does not pass it on", async () => {
     const { get } = breakdownsSetup({
       ...breakdownsAnswer,

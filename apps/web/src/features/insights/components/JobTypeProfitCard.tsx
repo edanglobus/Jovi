@@ -13,7 +13,7 @@ export function JobTypeProfitCard({
   return (
     <BreakdownCard title={t("insights.byJobType")} subtitle={t("insights.byJobTypeSubtitle")}>
       {jobTypeRows(lines).map((row) => (
-        <div key={row.name} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        <div key={row.key} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--space-md)" }}>
             <span style={{ ...text("subhead"), ...oneLine, color: "var(--color-ink)" }}>
               {row.name}

@@ -3,8 +3,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { codeOf } from "../../../api-failure";
 import { readBreakdowns } from "../api";
-import { breakdownsQuery, breakdownsView } from "../breakdowns";
-import type { InsightsState } from "../insights";
+import { breakdownsView } from "../breakdowns";
+import { type InsightsState, insightsQuery } from "../insights";
 
 export function useBreakdowns(
   businessId: string | null,
@@ -13,7 +13,7 @@ export function useBreakdowns(
 ) {
   const query = useQuery({
     queryKey: ["insights", "breakdowns", businessId, month],
-    queryFn: () => readBreakdowns(breakdownsQuery(businessId as string, month)),
+    queryFn: () => readBreakdowns(insightsQuery(businessId as string, month)),
     enabled: businessId !== null,
     staleTime: 0,
   });

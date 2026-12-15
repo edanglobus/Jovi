@@ -5,21 +5,15 @@
 // - `highlightCards(breakdowns)`: `{ kind, title, subtitle }[]`, one per API highlight, same order
 // - `trendCard(breakdowns)`: `{ subtitle: string | null, bars: { month, label, amount, size,
 //   current }[] }`; `size` 0..1 against the highest month, `current` the asked month
-// - `jobTypeRows(profitByJobType)`: `{ name, amount, size }[]`, at most 5 (4 and "Other")
+// - `jobTypeRows(profitByJobType)`: `{ key, name, amount, size }[]`, at most 5 (4 and "Other");
+//   `key` is the job type id, "other" for the folded row
 // - `techRows(byTech)`: `{ initial, name, jobs, amount }[]`
 // - `breakdownsView(pageState, { isPending, hasData, errorCode })`:
 //   "none" | "loading" | "error" | "ready"
-// - `breakdownsQuery(businessId, month | null)`: the API query, as `insightsQuery`
+// The breakdowns are asked with `insightsQuery`, the tiles' own ask (see the page's DOM tests).
 import type { MonthBreakdowns } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import {
-  breakdownsQuery,
-  breakdownsView,
-  highlightCards,
-  jobTypeRows,
-  techRows,
-  trendCard,
-} from "./breakdowns";
+import { breakdownsView, highlightCards, jobTypeRows, techRows, trendCard } from "./breakdowns";
 import { insightsQuery } from "./insights";
 
 const DANI = "0193b6a0-7c00-7000-8000-0000000000a3";
@@ -139,6 +133,25 @@ describe("breakdowns profit by job type", () => {
     expect(rows[4]?.size).toBeCloseTo(100000 / 421000);
   });
 
+  it('Given two job types with the same name and more than 5 types, when the rows show, then each row is keyed by its job type id and the folded row by "other"', () => {
+    const lines = [1, 2, 3, 4, 5, 6].map((n) => ({
+      jobTypeId: typeId(n),
+      name: n <= 2 ? "Rekey" : `Type ${n}`,
+      jobsDone: 1,
+      profitCents: 1000 * (7 - n),
+    }));
+
+    const rows = jobTypeRows(lines);
+
+    expect(rows.map((row) => row.key)).toEqual([
+      typeId(1),
+      typeId(2),
+      typeId(3),
+      typeId(4),
+      "other",
+    ]);
+  });
+
   it('Given a job type with profit below 0, when it shows, then its amount reads "−$40" and its bar is empty', () => {
     const lines = [
       { jobTypeId: typeId(1), name: "Rekey", jobsDone: 2, profitCents: 20000 },
@@ -147,7 +160,7 @@ describe("breakdowns profit by job type", () => {
 
     const rows = jobTypeRows(lines);
 
-    expect(rows[1]).toEqual({ name: "Safe", amount: "−$40", size: 0 });
+    expect(rows[1]).toEqual({ key: typeId(2), name: "Safe", amount: "−$40", size: 0 });
   });
 });
 
@@ -208,8 +221,12 @@ describe("breakdowns state", () => {
       ["0193b6a0-7c00-7000-8000-00000000000b", "2026-10"],
     ] as const;
 
-    const queries = asks.map(([business, month]) => breakdownsQuery(business, month));
+    const queries = asks.map(([business, month]) => insightsQuery(business, month));
 
-    expect(queries).toEqual(asks.map(([business, month]) => insightsQuery(business, month)));
+    expect(queries).toEqual([
+      { businessId: "0193b6a0-7c00-7000-8000-00000000000a" },
+      { businessId: "0193b6a0-7c00-7000-8000-00000000000a", month: "2026-10" },
+      { businessId: "0193b6a0-7c00-7000-8000-00000000000b", month: "2026-10" },
+    ]);
   });
 });

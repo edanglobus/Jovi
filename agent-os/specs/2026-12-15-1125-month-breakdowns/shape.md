@@ -59,6 +59,8 @@ Checked in this order; each that applies adds one card; none applies → no High
 1. `top_job_type`: the job type with the most business profit, with its `profitCents`, `jobsDone`
    and `shareBasisPoints` of the month's business profit (half up). Only when the month's
    profit is above 0, that type's profit is above 0, and 2 or more job types have done jobs.
+   Skipped when its share would be above 10000 basis points (other types lost money), so the
+   share never breaks the contract's max (decided in review, 2026-12-15).
    Card: "AC service call was 38% of profit", "$4,210 from 54 jobs" (design)
 2. `top_tech`: the tech with the most revenue (ties: name, then id; never the no-tech line),
    with `revenueCents`, `jobsDone`, `shareBasisPoints` of the month's revenue. Only when revenue is

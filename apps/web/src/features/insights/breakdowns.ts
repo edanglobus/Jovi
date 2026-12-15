@@ -3,7 +3,7 @@
 // the cards' state. Spec: agent-os/specs/2026-12-15-1125-month-breakdowns
 import { BREAKDOWN_TREND_MONTHS, type Highlight, type MonthBreakdowns } from "@jovi/shared";
 import { t } from "../../i18n";
-import { insightsQuery, monthName, showNumber } from "./insights";
+import { monthName, showNumber } from "./insights";
 
 /** Profit by job type shows at most this many rows; past it, the last one is "Other". */
 export const MAX_JOB_TYPE_ROWS = 5;
@@ -88,7 +88,8 @@ export function trendCard(breakdowns: MonthBreakdowns): {
   };
 }
 
-export type BarRow = { name: string; amount: string; size: number };
+/** `key`: the job type id, or "other" for the folded row (names can repeat). */
+export type BarRow = { key: string; name: string; amount: string; size: number };
 
 /** Profit by job type: at most 5 rows; more types fold into "Other" (cents of one business). */
 export function jobTypeRows(lines: NonNullable<MonthBreakdowns["profitByJobType"]>): BarRow[] {
@@ -97,6 +98,7 @@ export function jobTypeRows(lines: NonNullable<MonthBreakdowns["profitByJobType"
       ? [
           ...lines.slice(0, MAX_JOB_TYPE_ROWS - 1),
           {
+            jobTypeId: "other",
             name: t("insights.otherTypes"),
             profitCents: lines
               .slice(MAX_JOB_TYPE_ROWS - 1)
@@ -106,6 +108,7 @@ export function jobTypeRows(lines: NonNullable<MonthBreakdowns["profitByJobType"
       : lines;
   const highest = Math.max(0, ...folded.map((row) => row.profitCents));
   return folded.map((row) => ({
+    key: row.jobTypeId,
     name: row.name,
     amount: money(row.profitCents),
     size: size(row.profitCents, highest),
@@ -143,6 +146,3 @@ export function breakdownsView(
   if (query.errorCode !== null) return "error";
   return "loading";
 }
-
-/** The breakdowns ask: the same business and month as the tiles' ask. */
-export const breakdownsQuery = insightsQuery;
