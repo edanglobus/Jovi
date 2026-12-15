@@ -70,6 +70,7 @@ begin
   select * into saved from identity.businesses b
    where b.id = set_business_split.business and b.deleted_at is null
      for update;
+  -- can() already refuses a removed business; only a removal racing this call gets here.
   if not found then
     return jsonb_build_object('outcome', 'not_found');
   end if;

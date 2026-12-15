@@ -37,6 +37,7 @@ Traces: product-spec F4 and 8.6, V0 acceptance F4 (percent order, whole numbers 
 - [ ] Given a business default of null or a missing field, when sent, then 400 `validation_failed`
 - [ ] Given a userId who is not in the business, a removed membership or a disabled tech, when the owner sets their percent, then 404 `not_found`
 - [ ] Given a removed (soft deleted) business, when its owner sets the default, then 404 `not_found`
+- [ ] Given a removed business and a token issued before the removal (up to one hour old), when its owner sets the default, then 403 `permission_denied`, same as other routes (derived)
 - [ ] Given either database function, when it gets a percent outside 0-100, then it answers `invalid_percent` and nothing changes
 
 ## Permissions

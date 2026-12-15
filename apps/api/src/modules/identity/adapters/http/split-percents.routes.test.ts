@@ -10,13 +10,17 @@ import { createFakeErrorReporter } from "../../../../platform/monitoring";
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
 const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
 const CAL = "0193b6a0-7c00-7000-8000-0000000000c0";
+const ROSA = "0193b6a0-7c00-7000-8000-0000000000d0";
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
+const REMOVED_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000c";
 
 const callers: Record<string, Caller> = {
   olive: { userId: OLIVE, businesses: { [BUSINESS]: ["team.manage", "business.manage"] } },
   ann: { userId: ANN, businesses: { [BUSINESS]: ["job.accept"] } },
   cal: { userId: CAL, businesses: {} },
+  // Owner of a business that was removed: a token issued after the removal no longer lists it.
+  rosa: { userId: ROSA, businesses: { [OTHER_BUSINESS]: ["business.manage"] } },
 };
 
 type Outcome = "changed" | "not_found" | "invalid_percent";
@@ -245,13 +249,13 @@ describe("PUT /v1/businesses/{businessId}/split", () => {
   });
 
   it("given a removed (soft deleted) business, when its owner sets the default, then 404 not_found", async () => {
-    const { setSplit, db } = setup("not_found");
+    const { setSplit, db } = setup();
 
-    const response = await setSplit({ defaultTechPercent: 30 });
+    const response = await setSplit({ defaultTechPercent: 30 }, "rosa", REMOVED_BUSINESS);
 
-    expect(db.calls).toHaveLength(1);
     expect(response.status).toBe(404);
     expect((await errorOf(response)).code).toBe("not_found");
+    expect(db.calls).toEqual([]);
   });
 
   it("given the database answers invalid_percent, when the owner sets the default, then 400 validation_failed", async () => {

@@ -68,6 +68,9 @@ percent, read the job, its ledger line and the balance: unchanged; close a secon
   jobs; `split_percents` reads any member's percent). A disabled member, a removed membership, a
   removed person, or a business the caller is not in: 404 `not_found` (disabled = the business
   is closed to them; join sets the percent from the new invite anyway)
+- **Removed business** (derived): a new token no longer lists it, so 404 at the door. A token
+  issued before the removal (up to one hour old) meets `can()` in the function: 403
+  `permission_denied`, same as other routes
 - **Checks twice**: the contract (`z.int().min(0).max(100)`, so 37.5 and 101 are 400) and the
   database function (`invalid_percent` outcome, mapped to 400), so a direct caller gets an
   outcome, not a raw check error. `can()` is checked again in the function (404 when not allowed)

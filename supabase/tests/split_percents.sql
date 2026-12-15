@@ -152,6 +152,7 @@ create function pg_temp.money(percent int) returns jsonb language sql as $$
 $$;
 -- Closes a job the way the API does: close_view gives both percents, pickSplitPercent takes the
 -- tech's own, else the business default, and close_job saves that split and its ledger line.
+-- Picks the percent like pickSplitPercent (apps/api/src/modules/ledger/domain/split.ts): own, else the default.
 create function pg_temp.close(n text) returns jsonb language plpgsql as $$
 declare
   percents jsonb := jobs.close_view(pg_temp.b('a'), pg_temp.u(n), 'done');
@@ -404,7 +405,7 @@ select results_eq(
 select results_eq(
   $$select answer ->> 'error', pg_temp.default_of(pg_temp.b('c')) from gone_answer$$,
   $$values ('42501', 35)$$,
-  'Given a removed (soft deleted) business, when its owner sets the default, then 404 `not_found`'
+  'Given a removed (soft deleted) business, when its owner calls set_business_split directly, then it refuses with 42501 and the default stays 35'
 );
 
 -- Permissions ----------------------------------------------------------------------------------
