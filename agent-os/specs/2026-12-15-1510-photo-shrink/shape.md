@@ -41,7 +41,8 @@ Also used, already installed: `expo-crypto` (`digest(SHA256, bytes)` for `sha256
   `readBytes(uri)`, `writeKept(name, bytes)` (into `Paths.document/photos/<userId>/`),
   `remove(uri)`, `exists(uri)`, `sha256(bytes)` (hex), `put(url, uri, mimeType)` -> `ok` |
   `already_there` (Storage 409) | `refused` (other 4xx, with status) | `unreachable` (network
-  error or 5xx)
+  error, 5xx, or 400/403: the signed link ran out, the next round asks a fresh one). The status
+  mapping is the pure `putAnswerFor(status)` in `put-answer.ts`
 - `expo-photo-device.ts`: the adapter (manipulator, file system, crypto, `fetch` PUT of the raw
   bytes with `Content-Type: image/jpeg`). Not unit tested (vitest is pure TS only), like
   `phone-location.ts`

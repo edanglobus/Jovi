@@ -337,6 +337,35 @@ describe("shrink and save", () => {
   );
 });
 
+describe("not saved", () => {
+  it("Given the action list can't be saved (locked keychain), when a photo is saved, then the answer is `photo_not_saved` and no kept file is left", async () => {
+    const queue = {
+      save: async () => {
+        throw new Error("keychain locked");
+      },
+    };
+    const { phone, device } = fakePhone();
+    phone.files.set("file:///picker/door.jpg", plainJpeg());
+
+    const answer = await savePhoto(
+      {
+        businessId: BUSINESS,
+        jobId: JOB,
+        sourceUri: "file:///picker/door.jpg",
+        width: 800,
+        height: 600,
+      },
+      { queue, device, newId: () => PHOTO },
+    );
+
+    expect(answer.ok).toBe(false);
+    expect(!answer.ok && answer.error.code).toBe("photo_not_saved");
+    expect([...phone.files.keys()].filter((uri) => uri.startsWith("file:///document/"))).toEqual(
+      [],
+    );
+  });
+});
+
 describe("waits in the action list", () => {
   it("Given a prepared photo, when it is saved, then it waits in the person's action list behind the actions saved before it, with its attachment id as key", async () => {
     const storage = memoryStorage();
@@ -600,6 +629,21 @@ describe("upload and retry", () => {
     const [photo] = await queue.list();
     expect(photo?.key).toBe(PHOTO);
     expect(photo?.notSent?.code).toBe("photo_missing");
+  });
+
+  it("Given Storage refuses the PUT (a 4xx other than 400, 403 or 409), when a round sends a photo, then it is marked not sent with `upload_refused`, finish is not asked and its kept file stays", async () => {
+    const { queue, phone, files, rounds } = setup();
+    const { fileUri } = await keptPhoto(queue, phone);
+    phone.putAnswers.push({ kind: "refused", status: 413 });
+
+    await rounds.run();
+    await rounds.run();
+
+    expect(files.calls).toEqual([`start:${PHOTO}`]);
+    const [photo] = await queue.list();
+    expect(photo?.key).toBe(PHOTO);
+    expect(photo?.notSent?.code).toBe("upload_refused");
+    expect(phone.files.has(fileUri)).toBe(true);
   });
 
   it("Given a photo was sent and its answer was lost, when it is sent again, then exactly one finished file is left (same id) and it leaves the list once", async () => {

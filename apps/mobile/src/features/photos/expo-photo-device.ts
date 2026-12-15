@@ -8,6 +8,7 @@ import type * as ExpoCrypto from "expo-crypto";
 import type * as ExpoFileSystem from "expo-file-system";
 import type * as ExpoImageManipulator from "expo-image-manipulator";
 import type { PhotoDevice, PutAnswer } from "./photo-device";
+import { putAnswerFor } from "./put-answer";
 
 // secure folder names: letters, digits and "-" only.
 const folderPart = (id: string) => id.replace(/[^A-Za-z0-9-]/g, "");
@@ -52,10 +53,7 @@ function adapter(userId: string): PhotoDevice {
           headers: { "Content-Type": mimeType },
           body,
         });
-        if (answer.ok) return { kind: "ok" };
-        if (answer.status === 409) return { kind: "already_there" };
-        if (answer.status >= 500) return { kind: "unreachable" };
-        return { kind: "refused", status: answer.status };
+        return putAnswerFor(answer.status);
       } catch {
         return { kind: "unreachable" };
       }

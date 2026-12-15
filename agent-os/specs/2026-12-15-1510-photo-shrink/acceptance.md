@@ -13,6 +13,7 @@ senders). Tests are written before code.
 - [ ] Given a prepared photo, when it is kept, then its `sha256` is the hex hash of the kept bytes and `sizeBytes` is their length
 - [ ] Given a prepared photo, when it is kept, then it is in the person's photo folder named by its attachment id and the shrinker's cache file is removed
 - [ ] Given a prepared photo over the `job-media` limit, when it is saved, then the answer is `photo_too_big` and nothing is kept or queued
+- [ ] Given the action list can't be saved (locked keychain), when a photo is saved, then the answer is `photo_not_saved` and no kept file is left
 
 ## Metadata removed
 
@@ -40,6 +41,8 @@ senders). Tests are written before code.
 - [ ] Given no network, when a round sends a photo, then the round stops and the photo waits
 - [ ] Given start answers 503 `storage_unavailable`, when a round sends a photo, then it waits for the next round and is not marked not sent
 - [ ] Given the PUT can't reach Storage or Storage answers 5xx, when a round sends a photo, then it waits, and the next round asks a fresh link with the same id
+- [ ] Given Storage answers 400 or 403 to the PUT (an expired signed link), when its answer is read, then it is `unreachable` and the next round asks a fresh link; 409 is `already_there`, 5xx `unreachable`, any other 4xx `refused`
+- [ ] Given Storage refuses the PUT (a 4xx other than 400, 403 or 409), when a round sends a photo, then it is marked not sent with `upload_refused`, finish is not asked and its kept file stays
 - [ ] Given Storage answers 409 to the PUT, when a round sends a photo, then finish is asked and a finished answer removes the photo
 - [ ] Given start answers 409 `attachment_id_taken`, when a round sends a photo, then finish is asked and a finished answer removes the photo
 - [ ] Given finish answers 409 `file_missing`, when a round sends a photo, then it waits and the next round uploads it again
