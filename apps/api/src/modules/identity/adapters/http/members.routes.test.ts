@@ -194,3 +194,156 @@ describe("POST /v1/members/enable", () => {
     expect(db.calls).toEqual([]);
   });
 });
+
+const ZED = "0193b6a0-7c00-7000-8000-0000000000a2";
+
+/** The rows identity.team_members answers: a jsonb array, snake_case keys. */
+const teamRows = [
+  {
+    user_id: OLIVE,
+    name: "Olive",
+    phone: "+15550000001",
+    role_key: "owner",
+    role_name: "Owner",
+    manages: true,
+    takes_jobs: false,
+    active: true,
+    tech_percent: null,
+    percent_in_use: 35,
+    open_jobs: 0,
+  },
+  {
+    user_id: ANN,
+    name: "Ann",
+    phone: "+15550000002",
+    role_key: "technician",
+    role_name: "Technician",
+    manages: false,
+    takes_jobs: true,
+    active: true,
+    tech_percent: 40,
+    percent_in_use: 40,
+    open_jobs: 3,
+  },
+  {
+    user_id: ZED,
+    name: null,
+    phone: "+15550000003",
+    role_key: "technician",
+    role_name: "Technician",
+    manages: false,
+    takes_jobs: true,
+    active: false,
+    tech_percent: null,
+    percent_in_use: 35,
+    open_jobs: 1,
+  },
+];
+
+function setupTeam() {
+  const db = createFakeDb(() => [{ answer: teamRows }]);
+  const verifyToken = async (token: string): Promise<Caller> => {
+    const caller = callers[token];
+    if (!caller) throw new Error("unknown test token");
+    return caller;
+  };
+  const app = createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken,
+    db,
+  });
+  const list = (query: string, token: string) =>
+    app.request(`/v1/members${query}`, { headers: { authorization: `Bearer ${token}` } });
+  return { list, db };
+}
+
+describe("GET /v1/members", () => {
+  it("given an owner, when they list members, then they get 200 with the members as the database answers them", async () => {
+    const { list, db } = setupTeam();
+    const response = await list(`?businessId=${BUSINESS}`, "olive");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      members: [
+        {
+          userId: OLIVE,
+          name: "Olive",
+          phone: "+15550000001",
+          roleKey: "owner",
+          roleName: "Owner",
+          manages: true,
+          takesJobs: false,
+          active: true,
+          techPercent: null,
+          percentInUse: 35,
+          openJobs: 0,
+        },
+        {
+          userId: ANN,
+          name: "Ann",
+          phone: "+15550000002",
+          roleKey: "technician",
+          roleName: "Technician",
+          manages: false,
+          takesJobs: true,
+          active: true,
+          techPercent: 40,
+          percentInUse: 40,
+          openJobs: 3,
+        },
+        {
+          userId: ZED,
+          name: null,
+          phone: "+15550000003",
+          roleKey: "technician",
+          roleName: "Technician",
+          manages: false,
+          takesJobs: true,
+          active: false,
+          techPercent: null,
+          percentInUse: 35,
+          openJobs: 1,
+        },
+      ],
+    });
+    expect(db.calls.map((c) => c.params)).toEqual([[BUSINESS]]);
+  });
+
+  it("given a tech, when they call the team list, then they get 403 permission_denied and the database is not called", async () => {
+    const { list, db } = setupTeam();
+    const response = await list(`?businessId=${BUSINESS}`, "ann");
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("permission_denied");
+    expect(db.calls).toEqual([]);
+  });
+
+  it("given a business the caller is not in, when they call the team list for it, then they get 404 not_found and the database is not called", async () => {
+    const { list, db } = setupTeam();
+    expect((await list(`?businessId=${BUSINESS}`, "olive")).status).toBe(200);
+    db.calls.length = 0;
+
+    const response = await list(`?businessId=${OTHER_BUSINESS}`, "olive");
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+    expect(db.calls).toEqual([]);
+  });
+
+  it("given a signed-in person with no business, when they call the team list, then they get 403 no_business", async () => {
+    const { list, db } = setupTeam();
+    const response = await list(`?businessId=${BUSINESS}`, "cal");
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("no_business");
+    expect(db.calls).toEqual([]);
+  });
+
+  it("given a missing or non-UUID businessId, when the team list is called, then the answer is 400 validation_failed", async () => {
+    const { list, db } = setupTeam();
+    const missing = await list("", "olive");
+    const bad = await list("?businessId=nope", "olive");
+    expect(missing.status).toBe(400);
+    expect((await errorOf(missing)).code).toBe("validation_failed");
+    expect(bad.status).toBe(400);
+    expect((await errorOf(bad)).code).toBe("validation_failed");
+    expect(db.calls).toEqual([]);
+  });
+});
