@@ -4,7 +4,7 @@
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(11);
+select plan(12);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro (default 40%); Ann (30%) is its
 -- tech. Bob owns Bob Locks and does his own jobs.
@@ -302,6 +302,11 @@ select is(
         array_to_string(pg_temp.moves('c0'), ', ')],
   array['not_found', '8000 2800 5200', 'job -5200'],
   'Given another business''s settled job, when the owner corrects it, then the answer is not found and nothing changes'
+);
+
+select hasnt_function(
+  'ledger', 'job_is_settled', array['uuid'],
+  'Given the migrations, when the catalog is read, then ledger.job_is_settled(uuid) does not exist'
 );
 
 select * from finish();

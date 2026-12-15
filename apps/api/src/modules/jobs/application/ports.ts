@@ -223,7 +223,7 @@ export interface CorrectAnswer {
 
 export type CorrectOutcome =
   | { outcome: "corrected" | "repeat"; answer: CorrectAnswer }
-  | { outcome: "not_found" | "illegal" | "settled" | "reused" };
+  | { outcome: "not_found" | "illegal" | "reused" };
 
 export interface JobCorrectRepo {
   /**

@@ -316,10 +316,10 @@ select is(
 select is(
   (select coalesce(array_agg(format('%s %s', f, r) order by 1), '{}')
      from unnest(array['ledger.close_settlement(uuid,uuid)', 'ledger.settlements_page(uuid,uuid,timestamptz,uuid,integer)',
-                       'ledger.settlement_view(uuid,uuid)', 'ledger.lock_tech_week(uuid,uuid)', 'ledger.job_is_settled(uuid)']) f
+                       'ledger.settlement_view(uuid,uuid)', 'ledger.lock_tech_week(uuid,uuid)']) f
     cross join (values ('anon'), ('authenticated'), ('service_role'), ('public'), ('jovi_api')) roles(r)
     where has_function_privilege(r, f::regprocedure, 'EXECUTE')
-          <> (r = 'jovi_api' and f not like '%settled%' and f not like '%lock%')),
+          <> (r = 'jovi_api' and f not like '%lock%')),
   '{}'::text[],
   'Given the new functions, when their grants are checked, then only the API role runs the API''s ones'
 );

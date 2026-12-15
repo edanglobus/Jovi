@@ -11,11 +11,7 @@ export interface CorrectAmountInput {
   amountCents: number;
 }
 
-export type CorrectAmountError =
-  | "not_found"
-  | "illegal_status_change"
-  | "job_settled"
-  | "idempotency_key_reused";
+export type CorrectAmountError = "not_found" | "illegal_status_change" | "idempotency_key_reused";
 
 function decide(amountCents: number, view: CorrectView): CorrectMoney {
   const split = splitPartLines({
@@ -53,8 +49,6 @@ export const correctJobAmount =
         return err("not_found");
       case "illegal":
         return err("illegal_status_change");
-      case "settled":
-        return err("job_settled");
       case "reused":
         return err("idempotency_key_reused");
     }

@@ -4239,9 +4239,6 @@ paths:
 
 
             illegal_status_change: Only a done job has an amount to correct
-
-
-            job_settled: The job is in a closed settlement, so its money is locked
           content:
             application/json:
               schema:
@@ -8601,7 +8598,7 @@ paths:
       operationId: closeSettlement
       summary:
         "Close week for one tech: settles every entry not settled yet, so the balance starts again
-        at 0 and those jobs are locked"
+        at 0"
       tags:
         - ledger
       security:
