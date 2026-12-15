@@ -461,3 +461,9 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-15 [db] two lanes reserved the same migration version at the same minute (103000) -> a test now fails on repeated versions; reserve versions with lane-specific seconds
 - 2026-12-15 [ci] check-pr.mjs counted only .test.ts as tests, so a fix tested by scripts/*.test.mjs failed spec-and-tests -> it now counts .test.mjs too (#274)
 - 2026-12-15 [agents] after an API cutoff the container restarts and local Postgres is down -> run `pg_ctlcluster 16 main start` before DB tests
+- 2026-12-15 [scripts] a `node --test` started from inside another test reports to the parent's runner and its output is lost -> remove `NODE_TEST_CONTEXT` from the child's env
+- 2026-12-15 [ci] `pg_dump -n <schema>` leaves out roles, extensions and triggers on tables outside those schemas (e.g. our trigger on `auth.users`) -> the restore makes roles itself; the check covers data, not those objects
+- 2026-12-15 [ci] Postgres errors quote row values in DETAIL/CONTEXT/LINE, `Key (x)=(value)` and "..."/'...' -> scripts that may print restore errors keep only ERROR lines and blank `=(...)` and quoted text
+- 2026-12-15 [ci] `eval "$(cmd)"` hides a failure of `cmd` from `set -e` -> assign to a variable first, then eval
+- 2026-12-15 [ci] a connection pooler may drop startup options like `PGOPTIONS` -> after connecting, check the setting (`show transaction_read_only`) instead of trusting it
+- 2026-12-15 [scripts] shell scripts that talk to Postgres can be unit-tested with fake `psql`/`pg_dump` on PATH (see `restore-check.test.mjs`) -> no database needed in `pnpm verify`
