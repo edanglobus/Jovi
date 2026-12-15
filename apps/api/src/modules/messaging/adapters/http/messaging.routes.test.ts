@@ -251,7 +251,7 @@ describe("notification settings", () => {
     const response = await call("GET", `/v1/notification-settings?businessId=${BUSINESS}`);
     expect(response.status).toBe(200);
     const { settings } = (await response.json()) as { settings: NotificationSetting[] };
-    expect(settings).toHaveLength(9);
+    expect(settings).toHaveLength(10);
     expect(settings[0]).toEqual({
       category: "job_offer",
       audience: "tech",
@@ -294,6 +294,32 @@ describe("notification settings", () => {
     });
     expect([read.status, change.status]).toEqual([404, 404]);
     expect(db.calls).toHaveLength(0);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-1025-hand-back (B115, "Owner notice")
+describe("notification settings for hand-backs (B115)", () => {
+  it("given the notification settings, when an owner reads them, then `job_handed_back` is listed for the owner, on by default, and can be turned off", async () => {
+    const { call } = setup();
+
+    const read = await call("GET", `/v1/notification-settings?businessId=${BUSINESS}`, "olive");
+    const off = await call("PUT", "/v1/notification-settings/job_handed_back", "olive", {
+      businessId: BUSINESS,
+      enabled: false,
+    });
+
+    expect(read.status).toBe(200);
+    const { settings } = (await read.json()) as { settings: NotificationSetting[] };
+    expect(settings.find((s) => s.category === "job_handed_back")).toEqual({
+      category: "job_handed_back",
+      audience: "owner",
+      enabled: true,
+      locked: false,
+    });
+    expect(off.status).toBe(200);
+    expect(await off.json()).toEqual({
+      setting: { category: "job_handed_back", audience: "owner", enabled: false, locked: false },
+    });
   });
 });
 

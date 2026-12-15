@@ -22,6 +22,7 @@ describe("messaging contract", () => {
       "week_closed",
       "job_taken",
       "job_not_taken",
+      "job_handed_back",
       "job_closed",
       "job_stuck",
       "evening_summary",

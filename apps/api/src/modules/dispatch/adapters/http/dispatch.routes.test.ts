@@ -93,7 +93,23 @@ const answers: Record<string, (params: Params) => unknown> = {
     params[1] === NO_OFFER_JOB ? { outcome: "not_found" } : { outcome: "found", offer: offerView },
   accept_offer: acceptAnswer,
   decline_offer: (params) => ({ outcome: params[1] === ACCEPTED_JOB ? "answered" : "declined" }),
+  // B115: Ann holds JOB; NO_OFFER_JOB is not hers; NOBODY_JOB is arrived.
+  hand_back: (params) => {
+    if (params[1] === NO_OFFER_JOB) return { outcome: "not_found" };
+    if (params[1] === NOBODY_JOB) return { outcome: "illegal" };
+    return { outcome: "handed_back" };
+  },
+  // Once-only routes (B16): a new key, and the saved answer.
+  claim_idempotency_key: () => ({ outcome: "new" }),
+  save_idempotency_answer: () => null,
 };
+
+/** The row a dispatch function answers. onceOnly reads the key claim as `claim`. */
+function answerRow(text: string, params: Params) {
+  const name = Object.keys(answers).find((key) => text.includes(key)) ?? "";
+  const value = answers[name]?.(params);
+  return name === "claim_idempotency_key" ? { claim: value } : { answer: value };
+}
 
 const EVENT_ID = "0193b6a0-7c00-7000-8000-0000000000e9";
 
@@ -118,8 +134,7 @@ function setup({ deliveryFails = false } = {}) {
       return waiting.splice(0);
     }
     if (text.includes("event_delivered") || text.includes("event_failed")) return [];
-    const name = Object.keys(answers).find((key) => text.includes(key)) ?? "";
-    return [{ answer: answers[name]?.(params) }];
+    return [answerRow(text, params)];
   });
   // The fake can't see the session's caller, so the tests pass it as an extra param.
   const app = createApp({
@@ -138,12 +153,19 @@ function setup({ deliveryFails = false } = {}) {
         ),
     },
   });
-  const call = (method: string, path: string, token: string | null, body?: unknown) =>
+  const call = (
+    method: string,
+    path: string,
+    token: string | null,
+    body?: unknown,
+    headers: Record<string, string> = {},
+  ) =>
     app.request(path, {
       method,
       headers: {
         "content-type": "application/json",
         ...(token ? { authorization: `Bearer ${token}` } : {}),
+        ...headers,
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
@@ -464,5 +486,98 @@ describe("availability (B75)", () => {
     expect((await errorOf(read)).code).toBe("permission_denied");
     expect((await errorOf(change)).code).toBe("permission_denied");
     expect(db.calls).toHaveLength(0);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-1025-hand-back (B115). The real database: hand-back.routes.db.test.ts
+describe("POST /v1/jobs/{jobId}/hand-back", () => {
+  const KEY = "0193b6a0-7c00-7000-8000-0000000000f9";
+  /** Sends a hand-back with an Idempotency-Key, as the app does. */
+  const handBack = (
+    call: ReturnType<typeof setup>["call"],
+    token: string,
+    jobId: string,
+    body: unknown,
+  ) => call("POST", `/v1/jobs/${jobId}/hand-back`, token, body, { "idempotency-key": KEY });
+
+  it("given a tech who accepted a job, when they hand it back with a reason, then they get 204 and the trimmed reason is sent to the database", async () => {
+    const { call, db } = setup();
+
+    const response = await handBack(call, "ann", JOB, { ...inBusiness, reason: "  Flat tire  " });
+
+    expect(response.status, await response.clone().text()).toBe(204);
+    const sent = db.calls.find((one) => one.text.includes("hand_back"));
+    expect(sent?.params.slice(0, 3)).toEqual([BUSINESS, JOB, "Flat tire"]);
+  });
+
+  it("given a tech who arrived, when they hand the job back, then they get 409 `illegal_status_change`", async () => {
+    const { call } = setup();
+
+    const response = await handBack(call, "ann", NOBODY_JOB, {
+      ...inBusiness,
+      reason: "Flat tire",
+    });
+
+    expect(response.status).toBe(409);
+    expect((await errorOf(response)).code).toBe("illegal_status_change");
+  });
+
+  it("given a tech, when they hand back another tech's job in the same business, then they get 404", async () => {
+    const { call } = setup();
+
+    const response = await handBack(call, "ann", NO_OFFER_JOB, {
+      ...inBusiness,
+      reason: "Flat tire",
+    });
+
+    expect(response.status).toBe(404);
+    // "Not found" from the database's answer, not "No such route".
+    expect(await errorOf(response)).toMatchObject({ code: "not_found", message: "Not found" });
+  });
+
+  it.each([
+    ["empty", ""],
+    ["only spaces", "   "],
+    ["longer than 300 characters", "x".repeat(301)],
+  ])(
+    "given a reason that is %s, when the tech hands back, then they get 400 `validation_failed` and the job is unchanged",
+    async (_name, reason) => {
+      const { call, db } = setup();
+
+      const response = await handBack(call, "ann", JOB, {
+        ...inBusiness,
+        reason,
+      });
+
+      expect(response.status).toBe(400);
+      expect((await errorOf(response)).code).toBe("validation_failed");
+      expect(db.calls.filter((one) => one.text.includes("hand_back"))).toEqual([]);
+    },
+  );
+
+  it("given a person without `job.accept`, when they hand back, then they get 403 `permission_denied`", async () => {
+    const { call, db } = setup();
+
+    const response = await handBack(call, "hal", JOB, {
+      ...inBusiness,
+      reason: "Flat tire",
+    });
+
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("permission_denied");
+    expect(db.calls).toEqual([]);
+  });
+
+  it("given a person in business A, when they hand back a job of business B, then they get 404", async () => {
+    const { call, db } = setup();
+
+    const response = await handBack(call, "ann", JOB, {
+      businessId: OTHER_BUSINESS,
+      reason: "Flat tire",
+    });
+
+    expect(response.status).toBe(404);
+    expect(await errorOf(response)).toMatchObject({ code: "not_found", message: "Not found" });
+    expect(db.calls).toEqual([]);
   });
 });

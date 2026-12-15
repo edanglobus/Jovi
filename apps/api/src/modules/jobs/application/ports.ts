@@ -25,6 +25,8 @@ import type {
   PaymentMethod,
   PhoneE164,
   ResolvedAddress,
+  SavedFilter,
+  SavedJobFilters,
   StatusPoint,
 } from "@jovi/shared";
 
@@ -69,6 +71,32 @@ export type CancelOutcome =
 export interface JobCancelRepo {
   /** Cancels a new or offered job with a reason and closes its open offers. Needs job.cancel. */
   cancel(userId: string, businessId: string, jobId: string, reason: string): Promise<CancelOutcome>;
+}
+
+/** The fields an edit changes; a key left out stays as it is, null clears it. */
+export interface JobChanges {
+  address?: string | undefined;
+  jobTypeId?: string | undefined;
+  customFields?: CustomFields | undefined;
+  scheduledAt?: string | null | undefined;
+  urgent?: boolean | undefined;
+  quotedPriceCents?: number | null | undefined;
+  leadSource?: LeadSource | null | undefined;
+  notes?: string | null | undefined;
+}
+
+export type EditOutcome =
+  | { outcome: "edited"; job: NumberedJob; techNotified: boolean }
+  | { outcome: "illegal" | "not_found" | "unknown_job_type" | "scheduled_in_past" };
+
+export interface JobEditRepo {
+  /** Saves the changes of a job not yet closed; tells its tech after accept. Needs job.create and job.view_all. */
+  edit(
+    userId: string,
+    businessId: string,
+    jobId: string,
+    changes: JobChanges,
+  ): Promise<EditOutcome>;
 }
 
 export type WorkOutcome = { outcome: "found"; work: JobWork } | { outcome: "not_found" };
@@ -271,4 +299,24 @@ export interface JobPercentRepo {
     jobId: string,
     jobPercent: number | null,
   ): Promise<JobPercentOutcome>;
+}
+
+/** jobs.list_saved_filters and jobs.save_filters answers (B153). */
+export type SavedFiltersList =
+  | { outcome: "ok"; savedFilters: SavedFilter[] }
+  | { outcome: "not_found" };
+export type SaveFiltersOutcome =
+  | { outcome: "ok"; savedFilter: SavedFilter }
+  | { outcome: "not_found" | "too_many" };
+
+export interface SavedFiltersRepo {
+  /** The caller's own live sets in one business, last changed first. */
+  list(userId: string, businessId: string): Promise<SavedFiltersList>;
+  /** Saves under a name; the caller's set with the same name (any case) is replaced. */
+  save(
+    userId: string,
+    businessId: string,
+    name: string,
+    filters: SavedJobFilters,
+  ): Promise<SaveFiltersOutcome>;
 }

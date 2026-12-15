@@ -6,6 +6,7 @@ import { createFakeMapsProvider, type MapsProvider } from "./integrations/maps";
 import { createFakePushSender, type PushSender } from "./integrations/push";
 import { createFakeSmsProvider, type SmsProvider } from "./integrations/sms";
 import { createFakeSpreadsheetWriter, type SpreadsheetWriter } from "./integrations/spreadsheet";
+import { createFakeFileStorage, type FileStorage } from "./integrations/storage";
 import {
   createAnalyticsModule,
   mountArchiveRoutes,
@@ -16,8 +17,10 @@ import { createCustomersModule, mountCustomerRoutes } from "./modules/customers"
 import {
   createDispatchModule,
   mountDispatchRoutes,
+  mountHandBackRoutes,
   mountUnavailableRoutes,
 } from "./modules/dispatch";
+import { createFilesModule, mountFileRoutes } from "./modules/files";
 import { createIdentityModule, mountIdentityRoutes, type SmsCodeStore } from "./modules/identity";
 import { createJobsModule, mountJobRoutes } from "./modules/jobs";
 import { createLedgerModule, mountLedgerRoutes } from "./modules/ledger";
@@ -43,6 +46,7 @@ import {
 import type { Logger } from "./platform/logger";
 import type { ErrorReporter } from "./platform/monitoring";
 import { createOutboxDeliverer } from "./platform/outbox";
+import { createQueueWorker } from "./platform/queue";
 
 export interface AppDeps {
   logger: Logger;
@@ -59,6 +63,8 @@ export interface AppDeps {
   sms?: SmsProvider;
   /** Not set: the fake keeps workbooks in memory (server.ts passes the real writer). */
   spreadsheet?: SpreadsheetWriter;
+  /** Not set: the fake signs links (server.ts picks the adapter from config). */
+  storage?: FileStorage;
   /** Not set: actions that change no row are recorded through `db` (audit.record_export). */
   audit?: AuditLog;
   /** Not set: the fake answers a few fixed addresses (server.ts picks the adapter from config). */
@@ -99,7 +105,11 @@ export function createApp(deps: AppDeps) {
     logger: deps.logger,
     errorReporter: deps.errorReporter,
   });
-  const jobs = createJobsModule({ db, maps: deps.maps ?? createFakeMapsProvider() });
+  const jobs = createJobsModule({
+    db,
+    maps: deps.maps ?? createFakeMapsProvider(),
+    outbox,
+  });
   const identity = createIdentityModule({
     db,
     jobTypes: jobs.jobTypes,
@@ -120,6 +130,7 @@ export function createApp(deps: AppDeps) {
   const dispatch = createDispatchModule({ db, outbox });
   mountDispatchRoutes(app, dispatch);
   mountUnavailableRoutes(app, dispatch);
+  mountHandBackRoutes(app, dispatch);
   mountLedgerRoutes(app, createLedgerModule({ db }));
   const analytics = createAnalyticsModule({
     db,
@@ -137,8 +148,17 @@ export function createApp(deps: AppDeps) {
     errorReporter: deps.errorReporter,
   });
   mountMessagingRoutes(app, messaging);
+  mountFileRoutes(app, createFilesModule({ db, storage: deps.storage ?? createFakeFileStorage() }));
   subscribeMessaging(events, messaging);
 
-  // server.ts starts the outbox timer; tests start none.
-  return Object.assign(app, { outbox });
+  // Background work (B172). No handlers yet: modules add theirs through index.ts (B173 and later).
+  const queue = createQueueWorker({
+    db,
+    handlers: {},
+    logger: deps.logger,
+    errorReporter: deps.errorReporter,
+  });
+
+  // server.ts starts the outbox and queue timers; tests start none.
+  return Object.assign(app, { outbox, queue });
 }

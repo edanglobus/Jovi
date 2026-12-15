@@ -93,6 +93,13 @@ export const numberedJobSchema = jobSchema.extend({ number: jobNumberSchema });
 export type NumberedJob = z.infer<typeof numberedJobSchema>;
 
 /**
+ * Upper limit for a quoted price, same as a close amount: a typo above it. createJob and editJob
+ * share it; without it a price past the database integer fails the save with a 500.
+ */
+export const MAX_QUOTED_PRICE_CENTS = MAX_CLOSE_CENTS;
+const quotedPriceCents = z.int().min(0).max(MAX_QUOTED_PRICE_CENTS);
+
+/**
  * How far in the past createJob still takes scheduledAt, against the database clock (B160).
  * Covers a phone clock a little off and the time from picking to the save landing.
  */
@@ -125,7 +132,7 @@ export const createJob = defineRoute({
         `UTC; leave out for now. More than ${SCHEDULED_AT_GRACE_MINUTES} minutes in the past is refused`,
       ),
     urgent: z.boolean().default(false),
-    quotedPriceCents: z.int().min(0).optional().describe("Cents"),
+    quotedPriceCents: quotedPriceCents.optional().describe("Cents"),
     leadSource: z.enum(leadSources).optional(),
     notes: z.string().trim().min(1).max(1000).optional(),
     customFields: customFieldsSchema.default({}).describe("Keys from the job type's fields"),
@@ -371,6 +378,73 @@ export const cancelJob = defineRoute({
       status: 409,
       code: "illegal_status_change",
       when: "The job is already taken or closed (only a new or offered job is canceled here)",
+    },
+  ],
+});
+
+// Spec: agent-os/specs/2026-12-15-1030-edit-job
+/** The job fields an edit may change. Phone, customer and tech are not edited here. */
+const jobEditFields = z.object({
+  address: z.string().trim().min(1).max(300).optional(),
+  jobTypeId: z.uuid().optional().describe("Send customFields with it"),
+  customFields: customFieldsSchema
+    .optional()
+    .describe("Replaces all custom fields; checked against jobTypeId. Send jobTypeId with it"),
+  scheduledAt: z.iso
+    .datetime()
+    .nullable()
+    .optional()
+    .describe(
+      `UTC; null = now. A changed time more than ${SCHEDULED_AT_GRACE_MINUTES} minutes in the past is refused`,
+    ),
+  urgent: z.boolean().optional(),
+  quotedPriceCents: quotedPriceCents.nullable().optional().describe("Cents; null clears it"),
+  leadSource: z.enum(leadSources).nullable().optional().describe("null clears it"),
+  notes: z.string().trim().max(1000).nullable().optional().describe("null or blank clears it"),
+});
+
+export const editJob = defineRoute({
+  id: "editJob",
+  method: "patch",
+  path: "/v1/jobs/{jobId}",
+  tag: "jobs",
+  summary:
+    "Change a job's details before it closes; only the fields sent change. Free before accept; after accept the tech who holds the job gets a job_changed notification. An edit that changes nothing saves and notifies nothing. Needs job.view_all too (the answer is the whole job)",
+  access: "job.create",
+  params: z.object({ jobId: z.uuid() }),
+  body: z
+    .object({ businessId: z.uuid(), ...jobEditFields.shape })
+    .refine((body) => Object.keys(jobEditFields.shape).some((key) => key in body), {
+      message: "Send at least one field to change",
+    })
+    .refine((body) => (body.jobTypeId === undefined) === (body.customFields === undefined), {
+      message: "Send jobTypeId and customFields together",
+      path: ["customFields"],
+    }),
+  response: {
+    status: 200,
+    schema: z.object({
+      job: numberedJobSchema,
+      techNotified: z
+        .boolean()
+        .describe("True when this edit saved a job_changed notification for the job's tech"),
+    }),
+  },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "No field to change, a field is wrong, jobTypeId and customFields not sent together, a custom field breaks its job type (path customFields.<key>), the job type is not in the business (path jobTypeId), or a changed scheduledAt is more than 5 minutes (SCHEDULED_AT_GRACE_MINUTES) in the past (path scheduledAt)",
+    },
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or no such job",
+    },
+    {
+      status: 409,
+      code: "illegal_status_change",
+      when: "The job is closed (done or canceled). A closed job's amount is fixed with correctJobAmount",
     },
   ],
 });
@@ -805,6 +879,91 @@ export const searchJobs = defineRoute({
 
 export type JobSearchPage = z.infer<typeof searchJobs.response.schema>;
 
+// Spec: agent-os/specs/2026-12-15-1025-search-extras (B153). Saved filters are the caller's own
+// records in one business (product spec F10: "Saved filters ... data per business").
+/** Most saved filter sets one person keeps in one business. */
+export const MAX_SAVED_FILTERS = 20;
+
+/** Date picks of the filter sheet, kept relative so a saved set still means "this week" later. */
+export const savedDateRanges = ["this_week", "this_month", "last_month"] as const;
+
+export type SavedDateRange = (typeof savedDateRanges)[number];
+
+/** The sheet's picks as saved. No search text and no amounts: the sheet does not save them. */
+export const savedJobFiltersSchema = z.object({
+  date: z
+    .enum(savedDateRanges)
+    .optional()
+    .describe("Turned into from and to by the business time zone"),
+  statuses: z.array(z.enum(jobStatuses)).min(1).max(jobStatuses.length).optional(),
+  // Stored as given and never trusted: searchJobs re-filters them (a tech sees only own jobs).
+  techIds: z.array(z.uuid()).min(1).max(MAX_SEARCH_IDS).optional(),
+  paymentMethods: z.array(z.enum(paymentMethods)).min(1).max(paymentMethods.length).optional(),
+});
+
+/** A set to save holds at least one pick (an empty set is the plain list). */
+const newSavedJobFiltersSchema = savedJobFiltersSchema.refine(
+  (f) => Object.values(f).some((value) => value !== undefined),
+  { message: "Pick at least one filter" },
+);
+
+export type SavedJobFilters = z.infer<typeof savedJobFiltersSchema>;
+
+export const savedFilterSchema = z.object({
+  id: z.uuid(),
+  businessId: z.uuid(),
+  name: z.string(),
+  filters: savedJobFiltersSchema,
+  updatedAt: z.iso.datetime(),
+});
+
+export type SavedFilter = z.infer<typeof savedFilterSchema>;
+
+const savedFiltersNotFound = {
+  status: 404,
+  code: "not_found",
+  when: "The caller is not in the business",
+} as const;
+
+export const listSavedFilters = defineRoute({
+  id: "listSavedFilters",
+  method: "get",
+  path: "/v1/saved-filters",
+  tag: "jobs",
+  summary: "Your saved job filter sets in one business, last changed first, unpaged",
+  access: "signed_in",
+  query: z.object({ businessId: z.uuid() }),
+  response: {
+    status: 200,
+    schema: z.object({ savedFilters: z.array(savedFilterSchema).max(MAX_SAVED_FILTERS) }),
+  },
+  errors: [savedFiltersNotFound],
+});
+
+export const saveFilters = defineRoute({
+  id: "saveFilters",
+  method: "post",
+  path: "/v1/saved-filters",
+  tag: "jobs",
+  summary:
+    "Save a job filter set under a name in one business. Your set with the same name (case does not matter) is replaced, so sending it again answers the same",
+  access: "signed_in",
+  body: z.object({
+    businessId: z.uuid(),
+    name: z.string().trim().min(1).max(60),
+    filters: newSavedJobFiltersSchema,
+  }),
+  response: { status: 200, schema: z.object({ savedFilter: savedFilterSchema }) },
+  errors: [
+    savedFiltersNotFound,
+    {
+      status: 422,
+      code: "too_many_saved_filters",
+      when: "You already keep MAX_SAVED_FILTERS (20) sets in this business and the name is new",
+    },
+  ],
+});
+
 // Spec: agent-os/specs/2026-12-15-0156-address-autocomplete (B82, ADR 0019). POST, not GET: the
 // typed address is personal data and must stay out of URLs and access logs.
 const addressSessionToken = z
@@ -895,12 +1054,15 @@ export const jobRoutes = [
   correctJobAmount,
   setJobPercent,
   cancelJob,
+  editJob,
   getJobWork,
   getBoard,
   getCalendar,
   getFreeTechs,
   getMySchedule,
   searchJobs,
+  listSavedFilters,
+  saveFilters,
   suggestAddresses,
   resolveAddress,
 ] as const;

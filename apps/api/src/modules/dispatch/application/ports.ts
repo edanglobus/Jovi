@@ -57,3 +57,20 @@ export interface AvailabilityRepo {
 export interface UnavailableRepo {
   list(userId: string, businessId: string): Promise<string[] | null>;
 }
+
+/** What one hand-back did: done now, a repeat of a done one, or refused. */
+export type HandBackOutcome = "handed_back" | "repeat" | "reused" | "not_found" | "illegal";
+
+/** B115. Runs as the caller, once per Idempotency-Key. */
+export interface HandBackRepo {
+  handBack(
+    userId: string,
+    request: {
+      businessId: string;
+      jobId: string;
+      reason: string;
+      key: string;
+      requestHash: string;
+    },
+  ): Promise<HandBackOutcome>;
+}

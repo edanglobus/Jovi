@@ -5,6 +5,7 @@ import { calendarRoute } from "./routes/calendar";
 import { customersRoute } from "./routes/customers";
 import { indexRoute } from "./routes/index";
 import { insightsRoute } from "./routes/insights";
+import { insightsCompareRoute } from "./routes/insights-compare";
 import { jobsRoute } from "./routes/jobs";
 import { logInRoute } from "./routes/log-in";
 import { moneyRoute } from "./routes/money";
@@ -22,6 +23,7 @@ export const routeTree = rootRoute.addChildren([
     customersRoute,
     moneyRoute,
     insightsRoute,
+    insightsCompareRoute,
     teamRoute,
     settingsRoute,
     notFoundRoute,

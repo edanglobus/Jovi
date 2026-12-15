@@ -11,6 +11,7 @@ export const notificationAudience = {
   week_closed: "tech",
   job_taken: "owner",
   job_not_taken: "owner",
+  job_handed_back: "owner",
   job_closed: "owner",
   job_stuck: "owner",
   evening_summary: "owner",

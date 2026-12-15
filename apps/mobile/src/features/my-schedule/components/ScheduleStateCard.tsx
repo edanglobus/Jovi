@@ -1,34 +1,35 @@
 // Loading, empty, failed and offline (design states-today: My schedule / Empty, Loading, Error, Offline).
-import { Button, colors, radius, space, textStyles } from "@jovi/ui";
+// The card itself is StateCard from @jovi/ui; this file picks the schedule's words.
+import { Button, colors, radius, StateCard, space, textStyles } from "@jovi/ui";
 import { StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 
 export type CardState = "loading" | "empty" | "failed" | "offline";
 
 const looks = {
-  loading: { fill: colors.surface, title: "mySchedule.loading", body: null, action: null },
+  loading: { tone: "neutral", title: "mySchedule.loading", body: null, action: null },
   empty: {
-    fill: colors.surface,
+    tone: "neutral",
     title: "mySchedule.empty",
     body: "mySchedule.emptyBody",
     action: null,
   },
   failed: {
-    fill: colors.dangerSoft,
+    tone: "danger",
     title: "mySchedule.failed",
     body: "mySchedule.failedBody",
     action: "mySchedule.retry",
   },
   offline: {
-    fill: colors.warningSoft,
+    tone: "warning",
     title: "mySchedule.offline",
     body: "mySchedule.offlineBody",
     action: "mySchedule.checkConnection",
   },
 } as const;
 
-/** `inline`: inside the agenda's scroll (under the chips), so no own padding or fill. */
-export function StateCard({
+/** The schedule's words on the shared card. `inline`: inside the agenda's scroll (under the chips). */
+export function ScheduleStateCard({
   state,
   onRetry,
   inline = false,
@@ -38,15 +39,16 @@ export function StateCard({
   inline?: boolean;
 }) {
   const look = looks[state];
-  return (
-    <View style={inline ? styles.inline : styles.wrap}>
-      <View style={[styles.card, { backgroundColor: look.fill }]} accessible>
-        <Text style={state === "loading" ? styles.muted : styles.headline}>{t(look.title)}</Text>
-        {look.body ? <Text style={styles.muted}>{t(look.body)}</Text> : null}
-      </View>
-      {look.action ? <Button variant="primary" label={t(look.action)} onPress={onRetry} /> : null}
-    </View>
+  const card = (
+    <StateCard
+      inline={inline}
+      tone={look.tone}
+      title={t(look.title)}
+      body={look.body ? t(look.body) : null}
+      action={look.action ? { label: t(look.action), onPress: onRetry } : null}
+    />
   );
+  return inline ? card : <View style={styles.wrap}>{card}</View>;
 }
 
 /** Offline over the last read (shape.md): the agenda stays below. */
@@ -61,8 +63,7 @@ export function OfflineNote({ onRetry }: { onRetry: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, justifyContent: "space-between", gap: space.lg, padding: space.lg },
-  inline: { gap: space.lg },
+  wrap: { flex: 1, padding: space.lg },
   card: {
     gap: space.md,
     padding: space.xl,
