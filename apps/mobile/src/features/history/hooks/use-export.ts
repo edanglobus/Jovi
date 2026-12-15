@@ -11,8 +11,8 @@ import {
   exportState,
   type HistoryContext,
   type HistoryFilters,
+  runExport,
   type ShareDevice,
-  shareExport,
 } from "../history";
 
 const device: ShareDevice = {
@@ -27,10 +27,11 @@ const device: ShareDevice = {
 export function useExport() {
   const run = useMutation({
     mutationFn: async ({ ctx, filters }: { ctx: HistoryContext; filters: HistoryFilters }) => {
-      const answer = valueOrThrow(
-        await api.call(exportJobs, { body: exportRequest(ctx, filters) }),
+      await runExport(
+        async () => valueOrThrow(await api.call(exportJobs, { body: exportRequest(ctx, filters) })),
+        ctx.month,
+        device,
       );
-      await shareExport(answer, ctx.month, device);
     },
   });
   const state: ExportState = exportState({

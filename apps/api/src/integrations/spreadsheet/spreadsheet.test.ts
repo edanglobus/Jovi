@@ -34,6 +34,20 @@ describe("spreadsheet writer", () => {
     expect(book.getWorksheet("Summary")?.rowCount).toBe(1);
   });
 
+  it("given a cell that starts with =, when the real writer builds it, then it is plain text, never a formula", async () => {
+    const risky = '=HYPERLINK("https://evil.example","Click")';
+    const bytes = await createSpreadsheetWriter().write({
+      sheets: [{ name: "Jobs", columns: ["Customer"], rows: [[risky]] }],
+    });
+
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(bytes.slice().buffer as ExcelJS.Buffer);
+    const cell = book.getWorksheet("Jobs")?.getCell("A2");
+    expect(cell?.type).toBe(ExcelJS.ValueType.String);
+    expect(cell?.value).toBe(risky);
+    expect(cell?.formula).toBeUndefined();
+  });
+
   it("given a workbook, when the fake builds it, then it keeps a copy and answers bytes", async () => {
     const fake = createFakeSpreadsheetWriter();
 

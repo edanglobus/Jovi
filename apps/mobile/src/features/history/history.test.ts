@@ -19,6 +19,7 @@ import {
   historyTiles,
   nextHistoryCursor,
   resetHistoryFilters,
+  runExport,
   shareExport,
 } from "./history";
 
@@ -204,15 +205,29 @@ describe("export button", () => {
     expect(exportButtonOn(page())).toBe(true);
   });
 
-  it("given the export fails or the phone is offline, when exporting, then the Export Error (Try again) or Offline state shows and no share sheet opens", async () => {
-    const failed = exportState({ isPending: false, errorCode: "x", offline: false });
-    const offline = exportState({ isPending: false, errorCode: null, offline: true });
-    const share = vi.fn();
+  it.each([
+    ["fails", "failed", new Error("export_failed"), { errorCode: "export_failed", offline: false }],
+    [
+      "phone is offline",
+      "offline",
+      new TypeError("Network request failed"),
+      { errorCode: null, offline: true },
+    ],
+  ] as const)(
+    "given the export %s, when exporting, then no file is written, no share sheet opens and the %s state shows",
+    async (_, shown, error, run) => {
+      const writeFile = vi.fn(async () => "file:///cache/Jovi.xlsx");
+      const share = vi.fn(async () => undefined);
 
-    expect(failed).toBe("failed");
-    expect(offline).toBe("offline");
-    expect(share).not.toHaveBeenCalled();
-  });
+      await expect(
+        runExport(() => Promise.reject(error), "2026-11", { writeFile, share }),
+      ).rejects.toBe(error);
+
+      expect(writeFile).not.toHaveBeenCalled();
+      expect(share).not.toHaveBeenCalled();
+      expect(exportState({ isPending: false, ...run })).toBe(shown);
+    },
+  );
 });
 
 describe("history tiles", () => {

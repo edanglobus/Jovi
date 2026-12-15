@@ -48,7 +48,7 @@ export interface AppDeps {
   sms?: SmsProvider;
   /** Not set: the fake keeps workbooks in memory (server.ts passes the real writer). */
   spreadsheet?: SpreadsheetWriter;
-  /** Not set: actions that change no row are recorded through `db` (audit.record). */
+  /** Not set: actions that change no row are recorded through `db` (audit.record_export). */
   audit?: AuditLog;
   /** Not set: the unavailable minter, so SMS code login answers 503 (deny by default). */
   sessionMinter?: SessionMinter;

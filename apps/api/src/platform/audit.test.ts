@@ -83,32 +83,32 @@ describe("in-memory audit log", () => {
 });
 
 describe("postgres audit log", () => {
-  it("Given an entry with an actor, when it is recorded, then audit.record runs as that person with the values as json", async () => {
-    const db = createFakeDb(() => [{}]);
-    const audit = createPostgresAuditLog(db);
+  const exportEntry = (): AuditEntry => ({ ...entry(), after: { jobs: 12 } });
 
-    await audit.record(entry());
+  it("Given an export entry, when it is recorded, then audit.record_export runs as that person with only the business and the count", async () => {
+    const db = createFakeDb(() => [{}]);
+
+    await createPostgresAuditLog(db).record(exportEntry());
 
     expect(db.calls).toHaveLength(1);
     expect(db.calls[0]?.userId).toBe(entry().actorUserId);
-    expect(db.calls[0]?.text).toContain("audit.record(");
-    expect(db.calls[0]?.params).toEqual([
-      entry().businessId,
-      entry().actorUserId,
-      "export.run",
-      "jobs.jobs",
-      entry().rowId,
-      null,
-      '{"rows":12}',
-      "iPhone 15",
-    ]);
+    expect(db.calls[0]?.text).toContain("audit.record_export(");
+    expect(db.calls[0]?.params).toEqual([entry().businessId, 12]);
   });
 
-  it("Given an entry with no actor, when it is recorded, then audit.record runs with no person", async () => {
-    const db = createFakeDb(() => [{}]);
+  it.each([
+    ["no actor", { actorUserId: null }],
+    ["another action", { action: "job.erase" }],
+    ["a value other than the count", { after: { jobs: 12, name: "Olive" } }],
+  ])(
+    "Given an entry with %s, when it is recorded, then it is refused and nothing reaches the database",
+    async (_, change) => {
+      const db = createFakeDb(() => [{}]);
 
-    await createPostgresAuditLog(db).record({ ...entry(), actorUserId: null });
-
-    expect(db.calls[0]?.userId).toBe("system");
-  });
+      await expect(
+        createPostgresAuditLog(db).record({ ...exportEntry(), ...change }),
+      ).rejects.toMatchObject({ code: "audit_entry_not_allowed" });
+      expect(db.calls).toHaveLength(0);
+    },
+  );
 });

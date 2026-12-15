@@ -13,7 +13,25 @@ revoke execute on function analytics.business_time_zone(uuid)
   from public, anon, authenticated, service_role;
 grant execute on function analytics.business_time_zone(uuid) to jovi_api;
 
--- The API records actions that change no row (an export: `export.run`) through the AuditLog port.
+-- The API records an export (it changes no row) through this narrow door, never raw audit.record:
+-- the actor is the caller, the business must be theirs, the action is fixed and only the count
+-- is kept, so an API bug can't write any other entry or one for another business.
+create function audit.record_export(business uuid, jobs integer) returns uuid
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if auth.uid() is null
+     or not coalesce(record_export.business = any (platform.my_business_ids()), false) then
+    raise exception 'not a member of this business' using errcode = '42501';
+  end if;
+  if record_export.jobs is null or record_export.jobs < 0 then
+    raise exception 'jobs must be a count' using errcode = '22023';
+  end if;
+  return audit.record(record_export.business, auth.uid(), 'export.run', 'jobs.jobs',
+    gen_random_uuid(), null, jsonb_build_object('jobs', record_export.jobs), null);
+end
+$$;
+
+revoke execute on function audit.record_export(uuid, integer)
+  from public, anon, authenticated, service_role;
 grant usage on schema audit to jovi_api;
-grant execute on function audit.record(uuid, uuid, text, text, uuid, jsonb, jsonb, text)
-  to jovi_api;
+grant execute on function audit.record_export(uuid, integer) to jovi_api;

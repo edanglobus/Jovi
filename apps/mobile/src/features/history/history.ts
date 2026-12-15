@@ -209,6 +209,19 @@ export async function shareExport(answer: JobsExport, month: string, device: Sha
   await device.share(uri, answer.mimeType);
 }
 
+/**
+ * The Export button's work: ask the API, then share. A failed or offline ask throws before any
+ * file is written, so no share sheet opens and the screen shows the error state.
+ */
+export async function runExport(
+  fetchExport: () => Promise<JobsExport>,
+  month: string,
+  device: ShareDevice,
+) {
+  const answer = await fetchExport();
+  await shareExport(answer, month, device);
+}
+
 export interface HistoryTile {
   key: string;
   label: string;

@@ -1,8 +1,8 @@
--- B27: the export's doors in the database: analytics.business_time_zone and audit.record for
--- jovi_api. Spec: agent-os/specs/2026-12-15-0200-history-export
+-- B27: the export's doors in the database: analytics.business_time_zone and audit.record_export
+-- for jovi_api. Spec: agent-os/specs/2026-12-15-0200-history-export
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(7);
+select plan(11);
 
 -- Olive owns Key Pro, Bob owns Bob Locks, Eve was a tech of Key Pro and is disabled.
 insert into auth.users (id, phone, phone_confirmed_at) values
@@ -53,13 +53,32 @@ select throws_ok(
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000027a0', 'jovi_api');
 select lives_ok(
+  $$ select audit.record_export('00000000-0000-0000-0000-00000000270a', 3) $$,
+  'the API records an export for a member');
+select throws_ok(
+  $$ select audit.record_export('00000000-0000-0000-0000-00000000270b', 3) $$,
+  '42501', null, 'a non-member may not record an export for another business');
+select throws_ok(
+  $$ select audit.record_export('00000000-0000-0000-0000-00000000270a', -1) $$,
+  '22023', null, 'the count is never negative');
+select throws_ok(
   $$ select audit.record('00000000-0000-0000-0000-00000000270a', '00000000-0000-0000-0000-0000000027a0',
        'export.run', 'jobs.jobs', gen_random_uuid(), null, '{"jobs": 3}', null) $$,
-  'the API records an export');
+  '42501', null, 'the API may not call raw audit.record');
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000027a4', 'jovi_api');
+select throws_ok(
+  $$ select audit.record_export('00000000-0000-0000-0000-00000000270a', 1) $$,
+  '42501', null, 'a disabled member may not record an export');
+
 reset role;
-select is((select after from audit.log where action = 'export.run'
-             and business_id = '00000000-0000-0000-0000-00000000270a'),
-  '{"jobs": "changed"}'::jsonb, 'the export entry keeps no value');
+select results_eq(
+  $$ select actor_user_id, action, table_name, after from audit.log
+      where business_id in ('00000000-0000-0000-0000-00000000270a', '00000000-0000-0000-0000-00000000270b')
+        and action = 'export.run' $$,
+  $$ values ('00000000-0000-0000-0000-0000000027a0'::uuid, 'export.run', 'jobs.jobs',
+             '{"jobs": "changed"}'::jsonb) $$,
+  'one entry, the caller as actor, and no value kept');
 
 select * from finish();
 rollback;

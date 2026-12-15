@@ -205,6 +205,22 @@ describe("POST /v1/exports/jobs", () => {
     expect(techTotal).toBe(lines[0]?.[3]);
   });
 
+  it("given two techs with the same name, when exported, then the Summary keeps one line per tech, not one per name", async () => {
+    const rows = [
+      row(1, { amount_cents: 5000 }),
+      row(2, { amount_cents: 2500, tech_id: ANN, tech_name: "Mike" }),
+    ];
+    const { exportJobs, sheet } = setup(rows);
+
+    await exportJobs({});
+
+    expect(sheet("Summary").rows).toEqual([
+      [BUSINESS, null, 2, 75],
+      [BUSINESS, "Mike", 1, 50],
+      [BUSINESS, "Mike", 1, 25],
+    ]);
+  });
+
   it("given filters that match no job, when exported, then the file has the header row only and totals are empty", async () => {
     const { exportJobs, sheet } = setup([]);
 

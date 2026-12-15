@@ -362,7 +362,7 @@ select is(
       and p.prosecdef),
   array['analytics.business_time_zone(uuid)',
         'analytics.month_numbers(uuid,text)', 'analytics.set_monthly_goal(uuid,bigint)',
-        'audit.record(uuid,uuid,text,text,uuid,jsonb,jsonb,text)',
+        'audit.record_export(uuid,integer)',
         'customers.erase(uuid,uuid)',
         'customers.find_by_phone(uuid,text)',
         'dispatch.accept_offer(uuid,uuid)', 'dispatch.assign_job(uuid,uuid,uuid,boolean)',
