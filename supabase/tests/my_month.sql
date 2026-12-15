@@ -130,10 +130,10 @@ select is(pg_temp.mine('00000000-0000-0000-0000-00000000700a', '2026-11') -> 'by
     {"job_type_id": "00000000-0000-0000-0000-0000000070e2", "name": "Rekey", "earnings_cents": 10000}]'::jsonb,
   'job types: one row per type, earnings = tech share minus parts the tech paid, most first; canceled and deleted jobs count nowhere');
 select is(pg_temp.mine('00000000-0000-0000-0000-00000000700a', '2026-10'),
-  '{"average_earnings_cents": 4000, "best_days": [0, 4000, 0, 0, 0, 0, 0], "by_job_type": [{"job_type_id": "00000000-0000-0000-0000-0000000070e1", "name": "Car lockout", "earnings_cents": 4000}]}'::jsonb,
+  '{"average_earnings_cents": 4000, "best_days": [0, 4000, 0, 0, 0, 0, 0], "by_job_type": [{"job_type_id": "00000000-0000-0000-0000-0000000070e1", "name": "Car lockout", "earnings_cents": 4000}], "goal_cents": null}'::jsonb,
   'my_month covers the month asked only: October holds none of November (Oct 20 is a Tuesday)');
 select is(pg_temp.mine('00000000-0000-0000-0000-00000000700a', '2026-06'),
-  '{"average_earnings_cents": null, "best_days": [0, 0, 0, 0, 0, 0, 0], "by_job_type": []}'::jsonb,
+  '{"average_earnings_cents": null, "best_days": [0, 0, 0, 0, 0, 0, 0], "by_job_type": [], "goal_cents": null}'::jsonb,
   'a month with no done job: average null, seven 0s, no job type rows');
 select is(jsonb_array_length(pg_temp.mine('00000000-0000-0000-0000-00000000700a', '2026-11') -> 'best_days'), 7,
   'best days always has 7 items');
@@ -147,7 +147,7 @@ select is(pg_temp.mine('00000000-0000-0000-0000-00000000700b', '2026-11') #> '{b
 -- Dan: none of Ann's jobs.
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000070a3');
 select is(pg_temp.mine('00000000-0000-0000-0000-00000000700a', '2026-11'),
-  '{"average_earnings_cents": 2000, "best_days": [0, 0, 0, 0, 2000, 0, 0], "by_job_type": [{"job_type_id": "00000000-0000-0000-0000-0000000070e1", "name": "Car lockout", "earnings_cents": 2000}]}'::jsonb,
+  '{"average_earnings_cents": 2000, "best_days": [0, 0, 0, 0, 2000, 0, 0], "by_job_type": [{"job_type_id": "00000000-0000-0000-0000-0000000070e1", "name": "Car lockout", "earnings_cents": 2000}], "goal_cents": null}'::jsonb,
   'another tech''s jobs in the same month change none of a tech''s my_month (Nov 6 is a Friday)');
 
 select is(pg_temp.mine('00000000-0000-0000-0000-00000000700a', '2026-09') -> 'average_earnings_cents', '-150'::jsonb,

@@ -1,11 +1,19 @@
 // The New job form: the draft (saved on the device as it is typed), customer lookup, job types
 // and Create job. Rules live in ../form.ts and ../send.ts; this only wires them to React.
-import { createJob, type JobType } from "@jovi/shared";
+import { businessClock, type Calendar, getCalendar, type JobType } from "@jovi/shared";
 import { useMutation } from "@tanstack/react-query";
 import { randomUUID } from "expo-crypto";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { errorMessage, t } from "../../../i18n";
 import { api, deviceStorage } from "../../auth";
+import {
+  type AssignOutcome,
+  type CallApi,
+  clearTech,
+  createAssignFlow,
+  draftOnOpen,
+  type SlotParams,
+} from "../assign";
 import { createDraftSaver } from "../draft-saver";
 import { createDraftStore } from "../draft-store";
 import {
@@ -15,9 +23,7 @@ import {
   formProblems,
   lookupPhone,
   type NewJobDraft,
-  toCreateBody,
 } from "../form";
-import { outcomeOf, type SendOutcome } from "../send";
 import { chooseNow, scheduledAtFromPick } from "../when";
 import { useBusinessTimeZone } from "./use-business-time-zone";
 import { useCustomerLookup } from "./use-customer-lookup";
@@ -41,11 +47,31 @@ export interface NewJobOptions {
   userId: string;
   /** customer.view in this business: only then the phone is looked up. */
   canSeeCustomers: boolean;
-  /** Called after the job was created and the draft cleared. */
+  /** job.assign in this business: else a tech kept in the draft is dropped. */
+  canAssign: boolean;
+  /** Opened from a calendar slot (B137): its time and tech replace the draft's, once. */
+  slot?: SlotParams | undefined;
+  /** Called after the job was created (and given to the tech, if any) and the draft cleared. */
   onCreated: () => void;
 }
 
-export function useNewJob({ businessId, userId, canSeeCustomers, onCreated }: NewJobOptions) {
+/** api.call for the two routes the flow sends. */
+const callApi: CallApi = (route, input) => api.call(route, input as never);
+
+/** Who the job goes to after create, and what the assign answered (overlap or failure). */
+export type AssignState =
+  | { kind: "tech_busy"; busyJobIds: string[]; calendar: Calendar | undefined }
+  | { kind: "offline" }
+  | { kind: "failed"; error: { code: string; message: string } };
+
+export function useNewJob({
+  businessId,
+  userId,
+  canSeeCustomers,
+  canAssign,
+  slot,
+  onCreated,
+}: NewJobOptions) {
   // The screen keys this hook's component by person and business, so these never change in place.
   const store = useMemo(
     () => createDraftStore(deviceStorage, userId, businessId),
@@ -60,6 +86,8 @@ export function useNewJob({ businessId, userId, canSeeCustomers, onCreated }: Ne
   const latest = useRef<NewJobDraft | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const filledFor = useRef<string | null>(null);
+  // The slot is read once, when the form opens.
+  const openedFrom = useRef({ slot, canAssign });
 
   // The saved draft comes back; none: a new one with its own job id.
   useEffect(() => {
@@ -68,7 +96,8 @@ export function useNewJob({ businessId, userId, canSeeCustomers, onCreated }: Ne
     const saved = store.load().catch(() => null);
     void saved.then((found) => {
       if (!live) return;
-      const start = found ?? emptyDraft(randomUUID());
+      const base = found ?? emptyDraft(randomUUID());
+      const start = draftOnOpen(base, openedFrom.current);
       latest.current = start;
       setDraft(start);
     });
@@ -188,25 +217,50 @@ export function useNewJob({ businessId, userId, canSeeCustomers, onCreated }: Ne
     });
   }, [customer, phone, saveSoon]);
 
-  const send = useMutation({
-    mutationFn: async (allowOpenJob: boolean): Promise<SendOutcome> => {
-      const current = latest.current;
-      if (!current || !jobType) return { kind: "invalid", fieldErrors: {} };
-      const body = toCreateBody(current, { businessId, jobType, allowOpenJob });
-      const outcome = outcomeOf(await api.call(createJob, { body }));
-      if (outcome.kind === "created") {
+  const [assign, setAssign] = useState<AssignState | null>(null);
+  // Kept for the form's life: after Create job it holds the job and tech, so "anyway" and Try
+  // again send only the assign.
+  const flow = useMemo(
+    () =>
+      createAssignFlow({
+        call: callApi,
+        businessId,
         // The job exists: stop saving and remove the draft after any write already queued. A
         // failed clear is only shown; it must not hide that the job was created.
-        if (saveTimer.current) clearTimeout(saveTimer.current);
-        latest.current = null;
-        if (!(await saver.finish())) setSaveFailed(true);
-      }
-      return outcome;
-    },
-    onSuccess: (outcome) => {
+        onJobCreated: async () => {
+          if (saveTimer.current) clearTimeout(saveTimer.current);
+          latest.current = null;
+          if (!(await saver.finish())) setSaveFailed(true);
+        },
+      }),
+    [businessId, saver],
+  );
+
+  /** The held day's calendar, for the overlap dialog's busy job; none: the short form. */
+  const busyCalendar = useCallback(async (): Promise<Calendar | undefined> => {
+    const at = draft?.scheduledAt;
+    if (!at || !timeZone.data) return undefined;
+    const from = businessClock(new Date(at), timeZone.data).day;
+    const result = await api.call(getCalendar, { query: { businessId, from, days: 1 } });
+    return result.ok ? result.value : undefined;
+  }, [businessId, draft?.scheduledAt, timeZone.data]);
+
+  const land = useCallback(
+    async (outcome: AssignOutcome) => {
       switch (outcome.kind) {
         case "created":
+        case "closed":
+          setAssign(null);
           onCreated();
+          return;
+        case "tech_busy":
+          setAssign({ ...outcome, calendar: await busyCalendar().catch(() => undefined) });
+          return;
+        case "assign_offline":
+          setAssign({ kind: "offline" });
+          return;
+        case "assign_failed":
+          setAssign({ kind: "failed", error: outcome.error });
           return;
         case "open_job":
           setOpenJob(true);
@@ -223,9 +277,32 @@ export function useNewJob({ businessId, userId, canSeeCustomers, onCreated }: Ne
           return;
       }
     },
+    [busyCalendar, onCreated],
+  );
+
+  const send = useMutation({
+    mutationFn: async (step: () => Promise<AssignOutcome>) => land(await step()),
     // A throw outside the API call (storage, token): the draft stays, the owner can try again.
     onError: () => setBanner(t("errors.general")),
   });
+
+  /** "Assign to Mike anyway": the same job, allowOverlap true. */
+  const assignAnyway = useCallback(() => send.mutate(() => flow.assignAnyway()), [flow, send]);
+  /** Try again after an offline assign: only the assign. */
+  const retryAssign = useCallback(() => send.mutate(() => flow.tryAgain()), [flow, send]);
+  /** "Pick another tech": New job closes, the job stays Unassigned (needs-edan #198). */
+  const pickAnotherTech = useCallback(() => void land(flow.pickAnotherTech()), [flow, land]);
+
+  /** The X on Assign directly. */
+  const removeTech = useCallback(() => {
+    setDraft((current) => {
+      if (!current) return current;
+      const next = clearTech(current);
+      latest.current = next;
+      saveSoon(next);
+      return next;
+    });
+  }, [saveSoon]);
 
   const submit = useCallback(
     (allowOpenJob = false) => {
@@ -244,10 +321,12 @@ export function useNewJob({ businessId, userId, canSeeCustomers, onCreated }: Ne
         setBanner(t("newJob.check"));
         return;
       }
+      // Never true here: formProblems marks a missing job type. Kept for the type.
+      if (!jobType) return;
       setBanner(null);
-      send.mutate(allowOpenJob);
+      send.mutate(() => flow.create(current, { jobType, allowOpenJob }));
     },
-    [jobType, saver, send.isPending, send.mutate],
+    [flow, jobType, saver, send.isPending, send.mutate],
   );
 
   return {
@@ -266,6 +345,11 @@ export function useNewJob({ businessId, userId, canSeeCustomers, onCreated }: Ne
     jobType,
     customer: customer && customer.phone === phone ? customer : null,
     submit,
+    assign,
+    assignAnyway,
+    retryAssign,
+    pickAnotherTech,
+    removeTech,
   };
 }
 

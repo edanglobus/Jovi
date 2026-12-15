@@ -1,5 +1,6 @@
 // Design: design/mobile/owner-companion-new-job (Phone first, Full form, Duplicate warning) and
-// design/mobile/states-new-job. Logic: ../hooks/use-new-job.ts.
+// design/mobile/states-new-job; from a calendar slot: owner-companion-calendar (Overlap warning).
+// Logic: ../hooks/use-new-job.ts and ../assign.ts.
 import { type Cents, formatMoney, leadSources } from "@jovi/shared";
 import { Button, ChoiceChips, colors, radius, space, TextField, textStyles } from "@jovi/ui";
 import { router } from "expo-router";
@@ -15,22 +16,45 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { isOffline, useSignedIn } from "../../auth";
+import { assignFailedNote, overlapDialog, type SlotParams, whoGetsIt } from "../assign";
 import { jobBusinessId } from "../business";
 import { CustomerCard } from "../components/CustomerCard";
 import { CustomFieldInput } from "../components/CustomFieldInput";
 import { JobTypeTiles } from "../components/JobTypeTiles";
 import { OpenJobWarning } from "../components/OpenJobWarning";
+import { OverlapDialog } from "../components/OverlapDialog";
 import { WhenField } from "../components/WhenField";
+import { WhoGetsIt } from "../components/WhoGetsIt";
 import { type NewJobForm, useNewJob } from "../hooks/use-new-job";
 
 const close = () => (router.canGoBack() ? router.back() : router.replace("/today"));
 
-export function NewJobScreen() {
+/** Route params from a calendar slot; all empty from the Today button. */
+type SlotRoute = Partial<Record<keyof SlotParams, string>>;
+
+export function NewJobScreen({ slot }: { slot?: SlotRoute }) {
   const signedIn = useSignedIn();
-  const businessId = signedIn ? jobBusinessId(signedIn.businesses) : null;
+  const businesses = signedIn?.businesses ?? {};
+  // A slot names its calendar's business (ADR 0010); else the first one that allows it.
+  const slotBusiness =
+    slot?.businessId && businesses[slot.businessId]?.includes("job.create")
+      ? slot.businessId
+      : null;
+  const businessId = slotBusiness ?? jobBusinessId(businesses);
   // No business that allows it: nothing to show (the Today button is hidden too).
   if (!signedIn || !businessId) return <View style={styles.screen} />;
-  const canSeeCustomers = signedIn.businesses[businessId]?.includes("customer.view") ?? false;
+  const actions = businesses[businessId] ?? [];
+  const canSeeCustomers = actions.includes("customer.view");
+  const canAssign = actions.includes("job.assign");
+  const fromSlot: SlotParams | undefined =
+    slotBusiness && slot?.scheduledAt
+      ? {
+          businessId: slotBusiness,
+          scheduledAt: slot.scheduledAt,
+          techId: canAssign ? slot.techId : undefined,
+          techName: canAssign ? slot.techName : undefined,
+        }
+      : undefined;
   return (
     // Keyed by person and business: a switch starts a fresh form with that pair's own draft.
     <NewJobSheet
@@ -38,11 +62,19 @@ export function NewJobScreen() {
       businessId={businessId}
       userId={signedIn.userId}
       canSeeCustomers={canSeeCustomers}
+      canAssign={canAssign}
+      slot={fromSlot}
     />
   );
 }
 
-function NewJobSheet(props: { businessId: string; userId: string; canSeeCustomers: boolean }) {
+function NewJobSheet(props: {
+  businessId: string;
+  userId: string;
+  canSeeCustomers: boolean;
+  canAssign: boolean;
+  slot: SlotParams | undefined;
+}) {
   const form = useNewJob({ ...props, onCreated: close });
   const { draft, errors } = form;
   return (
@@ -104,6 +136,7 @@ function NewJobSheet(props: { businessId: string; userId: string; canSeeCustomer
               onPick={form.pickTime}
               onRetry={() => void form.timeZone.refetch()}
             />
+            <Who form={form} />
             <View style={styles.urgent}>
               <View style={styles.fill}>
                 <Text style={styles.urgentTitle}>{t("newJob.urgent")}</Text>
@@ -145,12 +178,72 @@ function NewJobSheet(props: { businessId: string; userId: string; canSeeCustomer
         )}
         <Footer form={form} />
       </KeyboardAvoidingView>
+      <Overlap form={form} />
     </SafeAreaView>
+  );
+}
+
+/** Who gets it: only when the draft has a tech (from a slot). */
+function Who({ form }: { form: NewJobForm }) {
+  const who = form.draft ? whoGetsIt(form.draft) : null;
+  if (!who) return null;
+  return (
+    <>
+      <Section title={t("newJob.whoGetsIt")} />
+      <WhoGetsIt name={who.name} onClear={form.removeTech} />
+    </>
+  );
+}
+
+/** The overlap dialog after assign answered tech_busy. */
+function Overlap({ form }: { form: NewJobForm }) {
+  const { draft, assign } = form;
+  const words =
+    assign?.kind === "tech_busy" && draft?.assignTo && draft.scheduledAt
+      ? overlapDialog({
+          techName: draft.assignTo.name,
+          busyJobIds: assign.busyJobIds,
+          calendar: assign.calendar,
+          scheduledAt: draft.scheduledAt,
+          durationMinutes: form.jobType?.durationMinutes ?? 0,
+        })
+      : null;
+  return (
+    <OverlapDialog
+      words={words}
+      sending={form.sending}
+      onPickAnother={form.pickAnotherTech}
+      onAnyway={form.assignAnyway}
+    />
   );
 }
 
 /** Messages, Create job (or Create anyway after the open job warning) and the draft note. */
 function Footer({ form }: { form: NewJobForm }) {
+  const { assign } = form;
+  const techName = form.draft?.assignTo?.name;
+  if (techName && assign && assign.kind !== "tech_busy") {
+    // The job exists; only the assign failed. Offline: Try again sends the assign only.
+    const offline = assign.kind === "offline";
+    return (
+      <View style={styles.footer}>
+        <Text accessibilityLiveRegion="polite" style={styles.banner}>
+          {offline
+            ? t("newJob.assign.offline", { name: techName })
+            : assignFailedNote(techName, assign.error)}
+        </Text>
+        {offline ? (
+          <Button
+            variant="accent"
+            label={t("newJob.assign.retry")}
+            loading={form.sending}
+            onPress={form.retryAssign}
+          />
+        ) : null}
+        <Button variant="tinted" label={t("newJob.assign.done")} onPress={close} />
+      </View>
+    );
+  }
   return (
     <View style={styles.footer}>
       {form.banner ? (

@@ -32,6 +32,8 @@ export const draftSchema = z.object({
   when: z.enum(["now", "scheduled"]).default("now"),
   /** The picked time in UTC; null until one is picked, and cleared by "Now". */
   scheduledAt: z.iso.datetime().nullable().default(null),
+  /** "Assign directly" to this tech after Create job (B137); null keeps drafts saved before. */
+  assignTo: z.object({ id: z.uuid(), name: z.string() }).nullable().default(null),
 });
 
 export type NewJobDraft = z.infer<typeof draftSchema>;
@@ -62,6 +64,7 @@ export const emptyDraft = (id: string): NewJobDraft => ({
   notes: "",
   when: "now",
   scheduledAt: null,
+  assignTo: null,
 });
 
 const blank = (value: string | boolean | undefined) =>

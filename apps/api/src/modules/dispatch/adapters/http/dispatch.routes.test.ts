@@ -24,6 +24,11 @@ const callers: Record<string, Caller> = {
   olive: { userId: OLIVE, businesses: { [BUSINESS]: ["job.assign", "job.accept"] } },
   ann: { userId: ANN, businesses: { [BUSINESS]: ["job.accept"] } },
   dan: { userId: DAN, businesses: { [BUSINESS]: ["job.accept"] } },
+  // In the business, but may not accept jobs (B75 permissions).
+  hal: {
+    userId: "0193b6a0-7c00-7000-8000-0000000000a5",
+    businesses: { [BUSINESS]: ["job.view_all"] },
+  },
 };
 
 const jobAnswer = (status: string, techId: string | null) => ({
@@ -390,5 +395,39 @@ describe("POST /v1/jobs/{jobId}/assign over another job", () => {
       techId: MIKE,
     });
     expect(db.calls[0]?.params).toEqual([BUSINESS, JOB, MIKE, true]);
+  });
+});
+
+describe("availability (B75)", () => {
+  it("given a business the caller is not in, when they get or put availability, then 404", async () => {
+    const { call, db } = setup();
+
+    const read = await call("GET", `/v1/availability?businessId=${OTHER_BUSINESS}`, "ann");
+    const change = await call("PUT", "/v1/availability", "ann", {
+      businessId: OTHER_BUSINESS,
+      available: false,
+    });
+
+    expect([read.status, change.status]).toEqual([404, 404]);
+    // "Not found" from the member check, not "No such route".
+    for (const answer of [read, change]) {
+      expect(await errorOf(answer)).toMatchObject({ code: "not_found", message: "Not found" });
+    }
+    expect(db.calls).toHaveLength(0);
+  });
+
+  it("given a person without job.accept, when they get or put availability, then 403 permission_denied", async () => {
+    const { call, db } = setup();
+
+    const read = await call("GET", `/v1/availability?businessId=${BUSINESS}`, "hal");
+    const change = await call("PUT", "/v1/availability", "hal", {
+      ...inBusiness,
+      available: false,
+    });
+
+    expect([read.status, change.status]).toEqual([403, 403]);
+    expect((await errorOf(read)).code).toBe("permission_denied");
+    expect((await errorOf(change)).code).toBe("permission_denied");
+    expect(db.calls).toHaveLength(0);
   });
 });

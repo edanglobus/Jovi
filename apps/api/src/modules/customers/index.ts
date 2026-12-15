@@ -3,10 +3,15 @@
 import type { Db } from "../../platform/db";
 import { createCustomersRepo, customerRow } from "./adapters/db/customers.repo";
 import { mountCustomerRoutes } from "./adapters/http/customers.routes";
+import { eraseCustomer } from "./application/erase-customer";
 import { lookupCustomer } from "./application/lookup-customer";
 
 export { customerRow, mountCustomerRoutes };
 
 export function createCustomersModule(deps: { db: Db }) {
-  return { lookupCustomer: lookupCustomer({ customers: createCustomersRepo(deps.db) }) };
+  const customers = createCustomersRepo(deps.db);
+  return {
+    lookupCustomer: lookupCustomer({ customers }),
+    eraseCustomer: eraseCustomer({ customers }),
+  };
 }

@@ -69,10 +69,25 @@
   moves them to pg_cron with B93). Test it by running as `jovi_api` with
   `request.jwt.claims` empty. The sweeps read `jobs.jobs` directly (no person, one query; the
   B22 pattern) and check techs with `identity.accepter_ids` so a disabled tech gets nothing
+- Quiet hours (B75): senders answer each new row with `push` (`messaging.sent_answer` ->
+  `should_push`: outside the person's `messaging.quiet_hours` in the business time zone, or the
+  job is urgent via the door `jobs.is_urgent`). The row is always written; the API skips the
+  push. A new sender uses `sent_answer`. `dispatch.send_offers` skips techs with
+  `dispatch.availability.available = false` and refuses picked ones (`unavailable`)
+- pg_cron (B68, ADR 0018): `delete-old-idempotency-keys` (`17 * * * *`) runs
+  `platform.delete_old_idempotency_keys()` as the owner, granted to no one. Jobs are made in
+  migrations with `cron.schedule(name, ...)` (replaces by name, safe to repeat). Plain Postgres
+  can't load pg_cron, so `scripts/db/supabase-stub.sql` makes a small `cron` schema and the
+  migration enables the extension only when there is no `cron` schema. Tests can't see the real
+  scheduler: after `db-migrate` reaches dev, check `select * from cron.job` there
 - Job search (B24): `jobs.search_jobs` scopes each business by live actions (`my_business_ids_with`
   once per call, not `can()` per row). Customer text goes through the door `customers.search_ids`,
   granted to no one. A new definer function granted to `jovi_api` must join the list in
   `tests/business_isolation.sql`
+- Cross-module doors (definer, granted to no one; only the named caller runs them). Customer
+  erase (B59): `jobs.customer_has_open_job`, `jobs.erase_customer_details`,
+  `jobs.customer_job_ids`, `platform.forget_answers` (sets stored answers that hold the ids to
+  null, so a replay gets `reused`). A new table or answer with a customer's details must join it
 - SMS login (B42): `identity.sms_codes`, `identity.sms_verify_attempts` and
   `identity.login_emails` have no `business_id` (a login has none): RLS on, no policy, no table
   grant to anyone: `jovi_api` uses only the `identity.sms_*` and login email definer

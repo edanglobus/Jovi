@@ -58,6 +58,7 @@ export {
   JOB_REMINDER_MINUTES,
   MAX_CALENDAR_DAYS,
   MAX_CLOSE_CENTS,
+  MAX_MONTHLY_GOAL_CENTS,
   OFFER_ALERT_MINUTES,
   PHONE_SEARCH_MIN_DIGITS,
   SMS_CODE_LENGTH,
@@ -82,6 +83,7 @@ export {
   monthSchema,
   monthScopes,
   myMonthSchema,
+  setMonthlyGoal,
 } from "./contract/analytics";
 export {
   type ApiClient,
@@ -97,15 +99,21 @@ export {
   type CustomerLookup,
   customerLookupSchema,
   customerSchema,
+  type ErasedCustomer,
+  eraseCustomer,
+  erasedCustomerSchema,
   type JobContact,
   jobContactSchema,
   lookupCustomer,
 } from "./contract/customers";
 export {
+  type Availability,
   acceptOffer,
   assignJob,
+  availabilitySchema,
   declineOffer,
   dispatchRoutes,
+  getAvailability,
   getOffer,
   type OfferState,
   type OfferView,
@@ -113,6 +121,7 @@ export {
   offerStates,
   offerViewSchema,
   sendOffers,
+  setAvailability,
 } from "./contract/dispatch";
 export {
   type Business,
@@ -226,6 +235,7 @@ export {
   settlementSchema,
 } from "./contract/ledger";
 export {
+  getQuietHours,
   type ListedNotification,
   listedNotificationSchema,
   listNotificationSettings,
@@ -239,8 +249,11 @@ export {
   notificationCategorySchema,
   notificationSchema,
   notificationSettingSchema,
+  type QuietHours,
+  quietHoursSchema,
   readNotification,
   setNotificationSetting,
+  setQuietHours,
 } from "./contract/messaging";
 export { buildOpenApi } from "./contract/openapi";
 export {
@@ -266,7 +279,7 @@ export {
   parseApiError,
   type Result,
 } from "./errors";
-export { type DateFormat, formatDate } from "./format/date";
+export { type DateFormat, formatDate, formatTime } from "./format/date";
 export { errorText, GENERAL_ERROR_KEY } from "./i18n/error-text";
 export {
   createTranslator,
