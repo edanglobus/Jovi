@@ -2,7 +2,12 @@
 // unsubscribes (the page button, or the mail app's one-click POST, RFC 8058). The token and the
 // address are never logged: the access log keeps the route pattern only.
 // Spec: agent-os/specs/2026-12-15-1950-email-unsubscribe
-import { confirmUnsubscribe, MAX_PAGE_BODY_BYTES, showUnsubscribe } from "@jovi/shared";
+import {
+  confirmUnsubscribe,
+  MAX_PAGE_BODY_BYTES,
+  pageTokenSchema,
+  showUnsubscribe,
+} from "@jovi/shared";
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { type AppEnv, toAppError, toHonoPath } from "../../../../platform/http";
@@ -56,6 +61,12 @@ function page(
 
 const notFoundPage = (c: Context<AppEnv>) => page(c, 404, text.badTitle, text.bad);
 
+/** The link token checked at the edge (input-and-data standard), or null: a bad link page. */
+const tokenOf = (c: Context<AppEnv>) => {
+  const parsed = pageTokenSchema.safeParse(c.req.param("token"));
+  return parsed.success ? parsed.data : null;
+};
+
 /** A database that is down answers a page, not JSON; anything else goes to the error handler. */
 async function orDown(c: Context<AppEnv>, work: () => Promise<Response>) {
   try {
@@ -79,7 +90,9 @@ export function mountMessagingPages(app: Hono<AppEnv>, deps: UnsubscribePageDeps
 
   app.get(path, (c) =>
     orDown(c, async () => {
-      const found = await deps.unsubscribeTarget(c.req.param("token") ?? "");
+      const token = tokenOf(c);
+      if (token === null) return notFoundPage(c);
+      const found = await deps.unsubscribeTarget(token);
       if (found.outcome === "not_found") return notFoundPage(c);
       const action = escapeHtml(c.req.path);
       const form = `<form method="post" action="${action}"><button type="submit">${text.button}</button></form>`;
@@ -89,7 +102,9 @@ export function mountMessagingPages(app: Hono<AppEnv>, deps: UnsubscribePageDeps
 
   app.post(toHonoPath(confirmUnsubscribe.path), (c) =>
     orDown(c, async () => {
-      const done = await deps.unsubscribe(c.req.param("token") ?? "");
+      const token = tokenOf(c);
+      if (token === null) return notFoundPage(c);
+      const done = await deps.unsubscribe(token);
       if (done.outcome === "not_found") return notFoundPage(c);
       return page(c, 200, text.doneTitle, text.done(done.name));
     }),

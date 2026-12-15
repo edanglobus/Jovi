@@ -2,7 +2,9 @@
 -- point 4, CAN-SPAM). Spec: agent-os/specs/2026-12-15-1950-email-unsubscribe
 
 -- The list keeps the sha256 of the trimmed, lower case address, never the address: erasing a
--- customer (B59, CCPA) clears the address and the unsubscribe still holds.
+-- customer (B59, CCPA) clears the address and the unsubscribe still holds. A plain sha256 of an
+-- address can be found again by hashing guessed addresses, so the hash is still personal data
+-- (audit.columns marks it personal; same care as the address in exports and logs).
 create function messaging.email_hash(email text) returns bytea
 language sql immutable set search_path = '' as $$
   select sha256(convert_to(lower(btrim(email)), 'UTF8'))
@@ -12,7 +14,8 @@ $$;
 -- the audit log (it keys rows by a uuid id); one row per business and address.
 create table messaging.email_suppressions (
   id uuid primary key default gen_random_uuid(),
-  business_id uuid not null references identity.businesses (id),
+  -- restrict: businesses are only soft deleted, and the list must outlive any change to them.
+  business_id uuid not null references identity.businesses (id) on delete restrict,
   email_hash bytea not null,
   created_at timestamptz not null default now(),
   constraint email_suppressions_one unique (business_id, email_hash),
@@ -45,19 +48,21 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- What a customer email needs: the business name and address and whether the address is on
--- the list. The caller must be an active member. Answers {outcome: found, name, address,
--- suppressed} or {outcome: not_found} (no live business).
+-- the list. The caller needs customer.view in a live business (like the read policy), checked
+-- first so a caller without it learns nothing about a business id (42501 for all of them).
+-- Answers {outcome: found, name, address, suppressed} or {outcome: not_found} (removed since).
 create function messaging.email_context(business uuid, email text) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
-  target jsonb := identity.business_for_email(email_context.business);
+  target jsonb;
 begin
+  if not platform.can(email_context.business, 'customer.view') then
+    raise exception 'customer.view is needed to prepare the business''s emails'
+      using errcode = 'insufficient_privilege';
+  end if;
+  target := identity.business_for_email(email_context.business);
   if target is null then
     return jsonb_build_object('outcome', 'not_found');
-  end if;
-  if not (email_context.business = any (platform.my_business_ids())) then
-    raise exception 'only a member of the business can prepare its emails'
-      using errcode = 'insufficient_privilege';
   end if;
   return target || jsonb_build_object(
     'outcome', 'found',

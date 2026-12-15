@@ -67,6 +67,8 @@ standards `security/input-and-data.md` (no personal data in URLs or logs), `glob
 
 - [ ] Given business A's token, when it is used, then only A's list gets the address and business B's review_request to the same address is still ready
 - [ ] Given a user of business B, when they call messaging.email_context for business A, then it is refused
+- [ ] Given a tech of business A without customer.view, when they call messaging.email_context for A, then it is refused (derived, review)
+- [ ] Given a removed business, when messaging.email_context runs, then it is refused like a foreign one (no probing ids) (derived, review)
 - [ ] Given an owner of business A (customer.view), when they read messaging.email_suppressions, then they see A's rows only
 - [ ] Given a tech of business A without customer.view, when they read messaging.email_suppressions, then they see no rows
 - [ ] Given the authenticated role, when it calls messaging.unsubscribe_email, messaging.unsubscribe_target, messaging.email_context or identity.business_for_email directly, then it is refused (jovi_api only; business_for_email to no one)

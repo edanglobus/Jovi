@@ -2,7 +2,14 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { appConfigKeys, appEnvs } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { apiConfigKeys, configSummary, docsEnabled, loadConfig, warnPooler } from "./config";
+import {
+  apiConfigKeys,
+  configSummary,
+  docsEnabled,
+  emailLinks,
+  loadConfig,
+  warnPooler,
+} from "./config";
 import type { LogFields, Logger } from "./logger";
 
 // Required since B42: every other test starts from these two.
@@ -349,6 +356,23 @@ describe("email link config (B125)", () => {
 
     expect(run).toThrow(/EMAIL_LINK_SECRET/);
     expect(run).not.toThrow(/hunter2/);
+  });
+
+  it("Given no EMAIL_LINK_SECRET, when emailLinks runs twice, then each key is a fresh random 64 hex key, never a fixed string in code", () => {
+    for (const APP_ENV of ["local", "dev", "staging", "prod"]) {
+      const config = loadConfig({ ...required, APP_ENV, GOOGLE_MAPS_API_KEY: "maps-key" });
+      const first = emailLinks(config).secret;
+      const second = emailLinks(config).secret;
+
+      expect(first).toMatch(/^[0-9a-f]{64}$/);
+      expect(second).not.toBe(first);
+    }
+  });
+
+  it("Given an EMAIL_LINK_SECRET, when emailLinks runs, then it uses that key", () => {
+    const secret = "link-secret-0123456789abcdef-0123456789";
+
+    expect(emailLinks(loadConfig({ ...required, EMAIL_LINK_SECRET: secret })).secret).toBe(secret);
   });
 
   it("Given a PUBLIC_API_URL that is not https, when config loads, then it fails naming PUBLIC_API_URL", () => {

@@ -16,6 +16,6 @@ B123 (port). The one open product question (on the way to unsubscribed, B128) is
       `.env.example`, Terraform env and commented `secret_env`
 - [x] 5. Messaging: `adapters/crypto/unsubscribe-token.ts`, `adapters/db/email.repo.ts`,
       `application/customer-email.ts`, `adapters/http/unsubscribe.page.ts`, door exports,
-      mount in `app.ts` with a 1 KiB body limit on `/email/*`
+      mount in `app.ts`; the 1 KiB body limit on `/email/*` is set in `mountMessagingPages`
 - [x] 6. Standards: "Pages" section in `api/http-contract.md`; `rls.md` note if needed
 - [ ] 7. `pnpm verify` green, reviewers, retro, PR ready

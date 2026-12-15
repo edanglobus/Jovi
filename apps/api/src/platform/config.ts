@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { appEnvSchema, baseUrlSchema, optionalEnv, parseEnv } from "@jovi/shared";
 import { z } from "zod";
 import type { Logger } from "./logger";
@@ -23,7 +24,7 @@ const configFields = z.object({
   // Secret store. The prefix check makes a pasted wrong key fail at startup, not at first send.
   EMAIL_API_KEY: optionalEnv(z.string().startsWith("re_", "Must start with re_")),
   EMAIL_FROM: optionalEnv(z.string().regex(emailFromPattern, "Must be a@b.c or Name <a@b.c>")),
-  // Keys the email unsubscribe links (B125). Secret store. Fake and not set: a fixed local key.
+  // Keys the email unsubscribe links (B125). Secret store. Not set: a random key per process.
   EMAIL_LINK_SECRET: optionalEnv(z.string().min(32, "At least 32 characters")),
   // Public https base of the API, for links in emails (B125). Fake and not set: api.jovi.invalid.
   PUBLIC_API_URL: optionalEnv(
@@ -99,12 +100,15 @@ export const docsEnabled = (config: Config) => config.API_DOCS === "on";
 
 // Only for the fake: it sends nothing, so these links never reach a person. .invalid is a
 // reserved name, and https keeps the email port's checkMessage happy.
-const FAKE_EMAIL_LINK_SECRET = "local-only-fake-email-link-secret-0123456789";
 const FAKE_PUBLIC_API_URL = "https://api.jovi.invalid";
 
-/** Key and base URL of the links in customer emails (unsubscribe). Resend requires both. */
+/**
+ * Key and base URL of the links in customer emails (unsubscribe). Resend requires both. No key
+ * set: a random one per process, never a fixed string in code (it would be a known live key on
+ * any deployed env still on the fake). Call once at startup.
+ */
 export const emailLinks = (config: Config) => ({
-  secret: config.EMAIL_LINK_SECRET ?? FAKE_EMAIL_LINK_SECRET,
+  secret: config.EMAIL_LINK_SECRET ?? randomBytes(32).toString("hex"),
   publicApiUrl: config.PUBLIC_API_URL ?? FAKE_PUBLIC_API_URL,
 });
 

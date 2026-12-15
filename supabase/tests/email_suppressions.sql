@@ -6,7 +6,7 @@
 -- stop the rest of the plan.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(14);
 
 -- Fixtures, as the database owner. Olive owns Key Pro (with an address), Ann is its tech (no
 -- customer.view), Bob owns Bob Locks. Gone Locks is a removed business.
@@ -205,8 +205,8 @@ select is(
   '{"key_pro": {"outcome": "found", "name": "Key Pro", "suppressed": false,
                 "address": {"street": "412 7th St", "unit": "Suite 2", "city": "Austin",
                             "region": "TX", "postal_code": "78701", "country": "US"}},
-    "gone": {"outcome": "not_found"}}'::jsonb,
-  'Given a member of a live business, when messaging.email_context runs for an address not on the list, then it answers found with the name, address and suppressed false; a removed business answers not_found'
+    "gone": {"sqlstate": "42501"}}'::jsonb,
+  'Given a member of a live business, when messaging.email_context runs for an address not on the list, then it answers found with the name, address and suppressed false; a removed business is refused like any business without customer.view (no probing ids)'
 );
 
 -- Permissions
@@ -219,6 +219,16 @@ select is(
   (select answer from cross_business),
   '{"sqlstate": "42501"}'::jsonb,
   'Given a user of business B, when they call messaging.email_context for business A, then it is refused'
+);
+
+select pg_temp.as_api('00000000-0000-0000-0000-0000000125a1');
+create temp table tech_context on commit drop as
+  select pg_temp.answer($$select messaging.email_context('00000000-0000-0000-0000-00000001250a', 'dana@example.com')$$) as answer;
+reset role;
+select is(
+  (select answer from tech_context),
+  '{"sqlstate": "42501"}'::jsonb,
+  'Given a tech of business A without customer.view, when they call messaging.email_context for A, then it is refused'
 );
 
 select pg_temp.as_app('00000000-0000-0000-0000-0000000125a0');

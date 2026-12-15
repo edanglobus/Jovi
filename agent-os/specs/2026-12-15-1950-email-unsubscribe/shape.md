@@ -65,7 +65,8 @@ never throws on bad input).
 | `PUBLIC_API_URL`    | optional https base URL, no trailing `/` | empty                  | Terraform env (B129)  |
 
 With `EMAIL_PROVIDER=resend` both are required (same `superRefine` as the key and sender).
-With the fake and none set: a fixed local key and `https://api.jovi.invalid` (reserved name;
+With the fake and none set: a random key per process (never a fixed string in code: it would
+be a known live key on a deployed env still on the fake) and `https://api.jovi.invalid` (reserved name;
 the fake sends nothing, and the port's `checkMessage` wants https). Never logged, never in
 errors; `configSummary` shows only whether each is set.
 
@@ -92,7 +93,8 @@ errors; `configSummary` shows only whether each is set.
   the business's list. A `receipt` is never skipped for this (ADR 0020 point 4)
 - `{ outcome: "skipped", reason: "no_address" }`: the business has no postal address. CAN-SPAM
   needs it in every customer email, so we never send without it (ADR 0020 point 4)
-- `{ outcome: "skipped", reason: "not_found" }`: the business is gone or the caller is not in it
+- `{ outcome: "skipped", reason: "not_found" }`: the business was removed after the permission
+  check. A caller without `customer.view` in a live business is refused (403), never told which
 
 No `replyTo`: the business has no email field yet (ADR 0020 says "if set").
 The address is matched lower case and trimmed (B124 saves it that way).
@@ -108,11 +110,13 @@ The address is matched lower case and trimmed (B124 saves it that way).
   business tables; `audit.columns` marks `email_hash` personal
 - `messaging.email_hash(email text) returns bytea`: immutable, `sha256` of `lower(btrim(email))`.
   The list keeps the hash, not the address: erasing a customer (B59, CCPA) clears the address
-  and the unsubscribe still holds
+  and the unsubscribe still holds. A plain sha256 of an address can be found by hashing guesses,
+  so the hash is still personal data (`audit.columns` personal; an HMAC is a possible later step)
 - `identity.business_for_email(business)`: door of identity, definer, granted to no one (called by
   messaging functions). `{name, address}` of a live business, or null
-- `messaging.email_context(business, email)`: definer, granted to `jovi_api`. The caller must be
-  an active member (`platform.my_business_ids()`), else `insufficient_privilege`. Answers
+- `messaging.email_context(business, email)`: definer, granted to `jovi_api`. The caller is
+  checked first: `platform.can(business, 'customer.view')` (live business, like the read policy),
+  else `insufficient_privilege`, so a removed or foreign business id looks the same. Answers
   `{outcome: found, name, address, suppressed}` or `{outcome: not_found}`
 - `messaging.unsubscribe_target(business)`: definer, `jovi_api`, no caller needed (page, run with
   `asSystem`). Business name of a live business, or `{outcome: not_found}`
