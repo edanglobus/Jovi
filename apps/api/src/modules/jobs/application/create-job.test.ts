@@ -112,4 +112,17 @@ describe("createJob", () => {
       error: { code: "invalid", problems: [{ path: "jobTypeId", message: "Unknown job type" }] },
     });
   });
+  it("given the repo answers scheduled_in_past, when createJob runs, then it answers invalid with the problem path scheduledAt and message Pick a time later than now", async () => {
+    const { repo } = fakeRepo({ outcome: "scheduled_in_past" });
+
+    const result = await createJob({ jobs: repo })(OLIVE, input);
+
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        code: "invalid",
+        problems: [{ path: "scheduledAt", message: "Pick a time later than now" }],
+      },
+    });
+  });
 });
