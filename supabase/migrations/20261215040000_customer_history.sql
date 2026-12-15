@@ -49,7 +49,7 @@ begin
      where c.business_id = any (targets) and c.deleted_at is null
        and (search.term is null
             or c.name ilike pattern or c.last_address ilike pattern
-            or (search.digits is not null and c.phone like '%' || search.digits || '%'))
+            or (search.digits is not null and c.phone like platform.like_contains(search.digits)))
   ),
   page as (
     select m.* from matched m

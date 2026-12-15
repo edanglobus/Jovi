@@ -429,6 +429,16 @@ describe("customer history (B25)", () => {
       expect(db.calls).toHaveLength(1);
     });
 
+    it("given a tech (no customer.view), when they list with their own `businessId`, then 403 `permission_denied` and the database is not asked", async () => {
+      const { search, db } = setup();
+
+      const response = await search({ businessId: BUSINESS }, "mike");
+
+      expect(response.status).toBe(403);
+      expect((await errorOf(response)).code).toBe("permission_denied");
+      expect(db.calls).toHaveLength(0);
+    });
+
     it("given a tech (no customer.view), when they list customers, then they get no customer and `total` 0 (the database keeps them out; not an error)", async () => {
       const { search, db } = setup([], 0);
 

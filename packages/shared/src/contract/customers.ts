@@ -135,7 +135,7 @@ export const searchCustomers = defineRoute({
     {
       status: 403,
       code: "permission_denied",
-      when: "The caller's access was turned off after the token was issued",
+      when: "The caller has no customer.view in businessId, or access was turned off after the token was issued",
     },
     { status: 404, code: "not_found", when: "The caller is not in the businessId business" },
   ],

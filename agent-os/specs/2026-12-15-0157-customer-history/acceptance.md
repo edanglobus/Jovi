@@ -33,6 +33,7 @@ Sources: `reference/product-spec.md` F8 and 8.6; `reference/v0-acceptance.md` "F
 ## Permissions
 
 - [ ] Given a tech (no customer.view), when they list customers, then they get no customer and `total` 0
+- [ ] Given a tech (no customer.view), when they list with their own `businessId`, then 403 `permission_denied` and the database is not asked
 - [ ] Given a tech, when they get a customer of their own job, then 403 `permission_denied`
 - [ ] Given a user of business A, when they list customers with or without a search, then they never get a customer of business B
 - [ ] Given a user of business A, when they list with `businessId` of business B or get a customer of business B, then 404 `not_found`

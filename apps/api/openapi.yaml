@@ -1480,7 +1480,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "403":
-          description: "permission_denied: The caller's access was turned off after the token was issued"
+          description:
+            "permission_denied: The caller has no customer.view in businessId, or access was turned
+            off after the token was issued"
           content:
             application/json:
               schema:

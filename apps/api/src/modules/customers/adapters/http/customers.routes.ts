@@ -8,7 +8,7 @@ import {
 } from "@jovi/shared";
 import type { Hono } from "hono";
 import { conflict, notFound, validationFailed } from "../../../../platform/errors";
-import { type AppEnv, assertCan, assertMember, mountRoute } from "../../../../platform/http";
+import { type AppEnv, assertCan, mountRoute } from "../../../../platform/http";
 import type { eraseCustomer } from "../../application/erase-customer";
 import type { getCustomer } from "../../application/get-customer";
 import type { lookupCustomer } from "../../application/lookup-customer";
@@ -42,8 +42,8 @@ export function mountCustomerRoutes(app: Hono<AppEnv>, deps: CustomerRouteDeps) 
   });
   mountRoute(app, searchCustomersRoute, async ({ caller, body }) => {
     // Across businesses the database keeps only those with customer.view, live; one named
-    // business is checked here first, so another business's id answers 404 without a query.
-    if (body.businessId !== undefined) assertMember(caller, body.businessId);
+    // business is checked here first (404 not a member, 403 no customer.view), without a query.
+    if (body.businessId !== undefined) assertCan(caller, body.businessId, "customer.view");
     const result = await deps.searchCustomers(caller.userId, body);
     if (result.ok) return result.value;
     throw validationFailed([{ path: "cursor", message: "This cursor is not from this list" }]);

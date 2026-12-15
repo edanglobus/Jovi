@@ -25,8 +25,8 @@ Reuses: B09 customers module (`customers.customers`, `customerSchema`, `customer
   `{ items: CustomerListItem[], nextCursor, total }`, item `{ id, businessId, name, phone,
   pastJobCount, spentCents }`. Businesses read = the caller's live memberships where they have
   `customer.view` (`platform.my_business_ids_with('customer.view')`), or only `businessId`
-  (`assertMember`: 404 when not a member). A member without `customer.view` gets an empty list,
-  not an error (same as a tech in `searchJobs`). POST: the text can be a phone or a name
+  (`assertCan` customer.view: 404 when not a member, 403 without it). With no `businessId`, a
+  member without `customer.view` gets an empty list, not an error (same as a tech in `searchJobs`). POST: the text can be a phone or a name
 - `q` matches: name or last address contains it (case-insensitive, `%` `_` as text), or it holds
   at least 4 digits and the E.164 phone contains them. Order: newest customer first
   (`created_at desc, id`), cursor `(created_at, id)` with `platform/cursor`
@@ -55,7 +55,7 @@ Reuses: B09 customers module (`customers.customers`, `customerSchema`, `customer
 ## API (`apps/api/src/modules/customers`)
 
 Repo functions `search` and `byId`, use cases, `mountRoute` handlers. `searchCustomers` uses
-`assertMember` on `businessId`; `getCustomer` uses `assertCan` (customer.view in that business).
+`assertCan` (customer.view) on `businessId` when given; `getCustomer` uses `assertCan` (customer.view in that business).
 
 ## Phone (`apps/mobile`)
 
