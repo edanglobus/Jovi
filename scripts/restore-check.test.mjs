@@ -1,0 +1,368 @@
+// Spec: agent-os/specs/2026-12-15-1110-restore-test
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { describe, it } from "node:test";
+import { pgEnv } from "./db-smoke.mjs";
+
+// Loaded per test, so a missing module fails each test with its own reason.
+const restoreCheck = () => import("./restore-check.mjs");
+
+const files = ["20260101000000_one.sql", "20260102000000_two.sql"];
+const bizA = "00000000-0000-0000-0000-00000001830a";
+const bizB = "00000000-0000-0000-0000-00000001830b";
+const settlementId = "00000000-0000-0000-0000-000000018351";
+const databaseUrl = "postgresql://postgres.abcdefghijklmnop:hunter2pw@db.example.com:5432/postgres";
+
+/** What the source looked like when it was dumped. */
+function manifest(over = {}) {
+  return {
+    migrations: ["20260101000000", "20260102000000"],
+    tables: { "identity.businesses": 2, "ledger.entries": 4, "ledger.settlements": 1 },
+    ledger: { [bizA]: { count: 3, cents: 6300 }, [bizB]: { count: 1, cents: 7700 } },
+    ...over,
+  };
+}
+
+/** The restored copy, equal to the manifest; pass overrides to break one thing. */
+function restored(over = {}) {
+  return {
+    ...manifest(),
+    settlements: [
+      {
+        id: settlementId,
+        amount_cents: 3300,
+        entry_count: 2,
+        entries_cents: 3300,
+        entries_count: 2,
+      },
+    ],
+    ...over,
+  };
+}
+
+async function check({ man = manifest(), copy = restored(), read } = {}) {
+  const { runCheck } = await restoreCheck();
+  const out = [];
+  const code = await runCheck({
+    manifest: man,
+    files,
+    read: read ?? (async () => copy),
+    log: (line) => out.push(line),
+    env: { DATABASE_URL: databaseUrl },
+  });
+  return { code, out: out.join("\n") };
+}
+
+describe("restore check", () => {
+  it("Given a restored copy equal to the manifest, when the check runs, then it passes and prints one ok line per check (migrations, row counts, ledger sums, settlements)", async () => {
+    const { code, out } = await check();
+
+    assert.equal(code, 0);
+    assert.deepEqual(out.split("\n"), [
+      "ok migrations",
+      "ok row counts",
+      "ok ledger sums",
+      "ok settlements",
+    ]);
+  });
+
+  it("Given a migration file missing from the restored history, when the check runs, then the migrations check fails and names the version", async () => {
+    const history = ["20260101000000"];
+
+    const { code, out } = await check({
+      man: manifest({ migrations: history }),
+      copy: restored({ migrations: history }),
+    });
+
+    assert.equal(code, 1);
+    assert.match(out, /^fail migrations\b.*20260102000000/m);
+  });
+
+  it("Given a restored history that differs from the manifest's, when the check runs, then the migrations check fails and names the extra or missing versions", async () => {
+    const copy = restored({ migrations: ["20260101000000", "20260102000000", "20260103000000"] });
+    const man = manifest({ migrations: ["20260101000000", "20260102000000", "20251231000000"] });
+
+    const { code, out } = await check({ man, copy });
+
+    assert.equal(code, 1);
+    assert.match(out, /^fail migrations\b.*20260103000000/m);
+    assert.match(out, /^fail migrations\b.*20251231000000/m);
+  });
+
+  it("Given a table whose restored row count differs from the manifest, when the check runs, then the row counts check fails and names the table with both counts", async () => {
+    const copy = restored({
+      tables: { "identity.businesses": 2, "ledger.entries": 3, "ledger.settlements": 1 },
+    });
+
+    const { code, out } = await check({ copy });
+
+    assert.equal(code, 1);
+    assert.match(out, /^fail row counts\b.*ledger\.entries.*\b4\b.*\b3\b/m);
+    assert.doesNotMatch(out, /^fail row counts\b.*identity\.businesses/m);
+  });
+
+  it("Given a table in the manifest that is missing in the restored copy, or the other way round, when the check runs, then the row counts check fails and names the table", async () => {
+    const copy = restored({
+      tables: { "identity.businesses": 2, "ledger.entries": 4, "jobs.jobs": 4 },
+    });
+
+    const { code, out } = await check({ copy });
+
+    assert.equal(code, 1);
+    assert.match(out, /^fail row counts\b.*ledger\.settlements/m);
+    assert.match(out, /^fail row counts\b.*jobs\.jobs/m);
+  });
+
+  it("Given a business whose restored ledger entry count or cents sum differs from the manifest, when the check runs, then the ledger check fails and names the business with both numbers", async () => {
+    const copy = restored({
+      ledger: { [bizA]: { count: 3, cents: 5100 }, [bizB]: { count: 0, cents: 0 } },
+    });
+
+    const { code, out } = await check({ copy });
+
+    assert.equal(code, 1);
+    assert.match(out, new RegExp(`^fail ledger sums\\b.*${bizA}.*\\b6300\\b.*\\b5100\\b`, "m"));
+    assert.match(out, new RegExp(`^fail ledger sums\\b.*${bizB}.*\\b1\\b.*\\b0\\b`, "m"));
+  });
+
+  it("Given a settlement whose amount_cents or entry_count differs from its entries, when the check runs, then the settlements check fails and names the settlement", async () => {
+    const copy = restored({
+      settlements: [
+        {
+          id: settlementId,
+          amount_cents: 3300,
+          entry_count: 2,
+          entries_cents: 4500,
+          entries_count: 1,
+        },
+      ],
+    });
+
+    const { code, out } = await check({ copy });
+
+    assert.equal(code, 1);
+    assert.match(out, new RegExp(`^fail settlements\\b.*${settlementId}`, "m"));
+  });
+
+  it("Given an empty database (zero businesses, zero entries) on both sides, when the check runs, then it passes; zero is a real count, not a skip", async () => {
+    const empty = {
+      tables: { "identity.businesses": 0, "ledger.entries": 0, "ledger.settlements": 0 },
+      ledger: {},
+    };
+
+    const { code, out } = await check({
+      man: manifest(empty),
+      copy: restored({ ...empty, settlements: [] }),
+    });
+
+    assert.equal(code, 0);
+    assert.deepEqual(out.split("\n"), [
+      "ok migrations",
+      "ok row counts",
+      "ok ledger sums",
+      "ok settlements",
+    ]);
+    assert.doesNotMatch(out, /skip/i);
+  });
+
+  it('Given a manifest taken before and after the dump that differ, when the dump step compares them, then it fails with "source changed, run again"', async () => {
+    const { assertSameSource } = await restoreCheck();
+    const before = manifest();
+    const after = manifest({ ledger: { ...manifest().ledger, [bizB]: { count: 2, cents: 9900 } } });
+
+    const compare = () => assertSameSource(before, after);
+
+    assert.throws(compare, /source changed, run again/);
+    assert.doesNotThrow(() => assertSameSource(manifest(), manifest()));
+  });
+
+  it("Given any check fails or throws, when the output is read, then no url, password or row value appears in it, only names and numbers", async () => {
+    const rowValue = "+15551118300";
+    const failing = await check({
+      copy: restored({
+        ledger: { [bizA]: { count: 2, cents: 1 }, [bizB]: { count: 1, cents: 7700 } },
+      }),
+    });
+    const throwing = await check({
+      read: async () => {
+        throw new Error(
+          `could not read ${databaseUrl}: duplicate key value, Key (phone)=(${rowValue}) already exists`,
+        );
+      },
+    });
+
+    for (const { code, out } of [failing, throwing]) {
+      assert.equal(code, 1);
+      assert.doesNotMatch(out, /hunter2pw/);
+      assert.doesNotMatch(out, /db\.example\.com/);
+      assert.doesNotMatch(out, /postgresql:\/\//);
+      assert.ok(!out.includes(rowValue), "a row value was printed");
+    }
+  });
+
+  it("Given the check fails, when it exits, then the exit code is not zero and the first failed check is printed as a `::error::` line", async () => {
+    const copy = restored({
+      migrations: ["20260101000000"],
+      ledger: { [bizA]: { count: 3, cents: 1 }, [bizB]: { count: 1, cents: 7700 } },
+    });
+
+    const { code, out } = await check({ copy });
+
+    assert.notEqual(code, 0);
+    const errors = out.split("\n").filter((line) => line.startsWith("::error::"));
+    assert.ok(errors.length >= 1, "no ::error:: line");
+    assert.match(errors[0], /migrations/);
+    assert.doesNotMatch(errors[0], /ledger sums/);
+  });
+
+  it("Given a database url, when it is turned into psql settings, then the settings come from `pgEnv` of `db-smoke.mjs` (reused) and the url is never in argv", async () => {
+    const { psqlSettings } = await restoreCheck();
+    const settings = psqlSettings(databaseUrl);
+
+    for (const [name, value] of Object.entries(pgEnv(databaseUrl))) {
+      assert.equal(settings.env[name], value, name);
+    }
+    const argv = settings.args.join(" ");
+    assert.ok(!argv.includes(databaseUrl));
+    assert.doesNotMatch(argv, /hunter2pw|db\.example\.com|postgresql:/);
+    const code = readFileSync(new URL("./restore-check.mjs", import.meta.url), "utf8");
+    assert.match(code, /import \{[^}]*\bpgEnv\b[^}]*\} from "\.\/db-smoke\.mjs"/);
+    assert.match(code, /import \{[^}]*\bcreatedSchemas\b[^}]*\} from "\.\/db-smoke\.mjs"/);
+  });
+});
+
+/** The text of one job (two-space key under `jobs:`), up to the next job. */
+function jobText(workflow, name) {
+  const jobs = workflow.slice(workflow.indexOf("\njobs:\n"));
+  const start = jobs.search(new RegExp(`\\n  ${name}:\\n`));
+  assert.ok(start >= 0, `no job ${name}`);
+  const rest = jobs.slice(start + 1);
+  const next = rest.slice(1).search(/\n {2}[a-z][a-z0-9_-]*:\n/);
+  return next < 0 ? rest : rest.slice(0, next + 1);
+}
+
+/** Steps of a job, each from its `- ` line to the next. */
+function stepsOf(job) {
+  return job
+    .slice(job.indexOf("steps:"))
+    .split(/\n {6}- /)
+    .slice(1);
+}
+
+function readWorkflow() {
+  const path = new URL("../.github/workflows/restore-test.yml", import.meta.url);
+  assert.ok(existsSync(path), ".github/workflows/restore-test.yml is missing");
+  return readFileSync(path, "utf8");
+}
+
+describe("restore-test workflow", () => {
+  it("Given restore-test.yml, when it is read, then it runs monthly on a schedule and by hand, and the scheduled job only dispatches the workflow on `develop` with `actions: write` and no secret", () => {
+    const workflow = readWorkflow();
+
+    const start = jobText(workflow, "start");
+
+    assert.match(workflow, /schedule:\n\s+- cron: ["']17 6 1 \* \*["']/);
+    assert.match(workflow, /workflow_dispatch:/);
+    assert.match(start, /if: github\.event_name == 'schedule'/);
+    assert.match(start, /permissions:\n\s+actions: write/);
+    assert.match(start, /workflow run restore-test\.yml --ref develop/);
+    assert.doesNotMatch(start, /secrets\.(?!GITHUB_TOKEN\b)/);
+    assert.doesNotMatch(start, /environment:/);
+  });
+
+  it("Given restore-test.yml, when it is read, then the restore job runs only on `develop`, in environment `dev`, one run at a time, with `contents: read`", () => {
+    const workflow = readWorkflow();
+
+    const job = jobText(workflow, "restore");
+
+    assert.match(
+      job,
+      /if: github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/develop'/,
+    );
+    assert.match(job, /environment: dev\n/);
+    assert.match(job, /concurrency:\n\s+group: restore-test\n\s+cancel-in-progress: false/);
+    assert.match(job, /permissions:\n\s+contents: read\n/);
+    assert.doesNotMatch(job, /: write\b/);
+  });
+
+  it("Given restore-test.yml, when it is read, then DATABASE_URL comes from secrets only in the dump step, is never echoed, and no step uploads an artifact or caches the dump", () => {
+    const workflow = readWorkflow();
+
+    const steps = stepsOf(jobText(workflow, "restore"));
+    const withSecret = steps.filter((step) => step.includes("secrets.DATABASE_URL"));
+
+    assert.equal(workflow.match(/secrets\.DATABASE_URL/g)?.length, 1);
+    assert.equal(withSecret.length, 1);
+    assert.match(withSecret[0], /scripts\/restore\/dump\.sh/);
+    assert.match(workflow, /::add-mask::/);
+    assert.doesNotMatch(workflow, /echo[^\n]*\$\{?DATABASE_URL/);
+    assert.doesNotMatch(workflow, /^\s*set -[a-z]*x/m);
+    assert.doesNotMatch(workflow, /actions\/upload-artifact|actions\/cache/);
+    const cleanup = steps.find((step) => /rm -rf/.test(step));
+    assert.ok(cleanup, "no step deletes the dump");
+    assert.match(cleanup, /if: always\(\)/);
+  });
+
+  it("Given restore-test.yml, when it is read, then the temporary Postgres is a service container whose major version matches the source, checked before the dump", () => {
+    const workflow = readWorkflow();
+
+    const job = jobText(workflow, "restore");
+    const steps = stepsOf(job);
+    const major = job.match(/services:\n\s+postgres:\n\s+image: postgres:(\d+)/)?.[1];
+    const dumpAt = steps.findIndex((step) => step.includes("scripts/restore/dump.sh"));
+    const checkAt = steps.findIndex((step) => step.includes("server_version"));
+
+    assert.ok(major, "no postgres:<major> service container");
+    assert.ok(checkAt >= 0, "no step reads the source server_version");
+    assert.ok(checkAt < dumpAt, "the version check runs after the dump");
+    assert.match(steps[checkAt], new RegExp(`\\b${major}\\b|PG_MAJOR`));
+    assert.match(steps[checkAt], /pg_dump --version/);
+  });
+
+  it("Given restore-test.yml, when it is read, then the self-test job runs `pnpm test:restore` on pull requests that change the restore scripts, with no secret", () => {
+    const workflow = readWorkflow();
+
+    const job = jobText(workflow, "self-test");
+
+    assert.match(workflow, /pull_request:\n\s+paths:/);
+    for (const path of [
+      "scripts/restore/\\*\\*",
+      "scripts/restore-check\\*",
+      "\\.github/workflows/restore-test\\.yml",
+    ]) {
+      assert.match(workflow, new RegExp(`pull_request:[\\s\\S]*- ["']?${path}`));
+    }
+    assert.match(job, /pnpm test:restore/);
+    assert.doesNotMatch(job, /secrets\./);
+    assert.doesNotMatch(job, /environment:/);
+  });
+});
+
+describe("restore permissions", () => {
+  it("Given the restore job, when it touches dev, then it only reads (dump and manifest); it never writes to dev", () => {
+    const dumpPath = new URL("./restore/dump.sh", import.meta.url);
+    assert.ok(existsSync(dumpPath), "scripts/restore/dump.sh is missing");
+    const dump = readFileSync(dumpPath, "utf8");
+    const steps = stepsOf(jobText(readWorkflow(), "restore"));
+
+    const devSteps = steps.filter((step) => /DATABASE_URL/.test(step));
+
+    // Every session on the source is read-only, so a stray write fails instead of landing.
+    assert.match(dump, /default_transaction_read_only=on/);
+    for (const step of devSteps) {
+      assert.doesNotMatch(step, /db push|restore\.sh|psql[^\n]*-c|supabase /);
+    }
+  });
+
+  it("Given a branch other than `develop`, when the restore job is started by hand, then it does not run and gets no `dev` secret", () => {
+    const workflow = readWorkflow();
+
+    const restoreJob = jobText(workflow, "restore");
+    const others = workflow.replace(restoreJob, "");
+
+    assert.match(restoreJob, /if: [^\n]*github\.ref == 'refs\/heads\/develop'/);
+    assert.match(restoreJob, /environment: dev\n/);
+    assert.doesNotMatch(others, /secrets\.(?!GITHUB_TOKEN\b)/);
+    assert.doesNotMatch(others, /environment: dev/);
+  });
+});

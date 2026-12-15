@@ -1,0 +1,133 @@
+# Monthly restore test: dump dev, restore it into a throwaway Postgres, check it against the
+# manifest. A backup nobody restored is a guess (infrastructure.md#backups, layer 6).
+# Scheduled runs use `main`, but `dev` secrets only go to `develop` (infra/README.md), so the
+# `start` job only dispatches this workflow on `develop`. The schedule fires once this file is on
+# `main`; until then start it by hand on `develop`.
+# The dump holds personal data: never an artifact, never cached, never printed, always deleted.
+# Spec: agent-os/specs/2026-12-15-1110-restore-test
+name: Restore test
+
+on:
+  schedule:
+    - cron: "17 6 1 * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "scripts/restore/**"
+      - "scripts/restore-check*"
+      - ".github/workflows/restore-test.yml"
+  push:
+    branches: [develop]
+    paths:
+      - "scripts/restore/**"
+      - "scripts/restore-check*"
+      - ".github/workflows/restore-test.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  start:
+    name: start
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      # GitHub does create a run for a dispatch made with GITHUB_TOKEN.
+      - name: Start the restore on develop
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run restore-test.yml --ref develop --repo "$GITHUB_REPOSITORY"
+
+  restore:
+    name: restore
+    # Only develop, even when started by hand elsewhere; the `dev` environment's branch rule is
+    # the second lock.
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-24.04
+    environment: dev
+    concurrency:
+      group: restore-test
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    env:
+      # The source's major version; keep the service image below the same.
+      PG_MAJOR: "17"
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Postgres tools match PG_MAJOR
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -qq "postgresql-client-$PG_MAJOR" >/dev/null
+          echo "/usr/lib/postgresql/$PG_MAJOR/bin" >> "$GITHUB_PATH"
+          export PATH="/usr/lib/postgresql/$PG_MAJOR/bin:$PATH"
+          pg_dump --version
+          server_version="$(psql -qAtX -d postgres -c 'show server_version')"
+          echo "restore Postgres server_version $server_version"
+          case "$(pg_dump --version)" in *" $PG_MAJOR."*) ;; *) echo "::error::pg_dump is not $PG_MAJOR"; exit 1 ;; esac
+          case "$server_version" in "$PG_MAJOR".*) ;; *) echo "::error::restore Postgres is not $PG_MAJOR"; exit 1 ;; esac
+      # The only step with the dev url. Read-only: dump.sh opens every session read-only and
+      # fails when the source's major version is not PG_MAJOR.
+      - name: Dump dev
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then echo "::error::Set DATABASE_URL in GitHub environment 'dev'"; exit 1; fi
+          node -e 'const p = decodeURIComponent(new URL(process.env.DATABASE_URL).password); if (p) process.stdout.write(`::add-mask::${p}\n`)'
+          scripts/restore/dump.sh "$RUNNER_TEMP/restore-dump"
+      - name: Restore into the throwaway Postgres
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: scripts/restore/restore.sh "$RUNNER_TEMP/restore-dump" restored
+      - name: Check the restored copy
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          PGDATABASE: restored
+        run: node scripts/restore-check.mjs check "$RUNNER_TEMP/restore-dump/manifest.json"
+      - name: Delete the dump
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/restore-dump"
+
+  self-test:
+    name: self-test
+    # Proves the scripts on seeded data, with no secret and without touching dev.
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    # Pinned: the runner image ships a stopped Postgres; pgTAP must match its major version.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start Postgres with pgTAP
+        run: |
+          pg="$(ls /usr/lib/postgresql | sort -n | tail -1)"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq "postgresql-$pg-pgtap"
+          sudo systemctl start postgresql.service
+          sudo -u postgres createuser --superuser "$USER"
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Dump, restore and check seeded data
+        run: pnpm test:restore

@@ -1,0 +1,241 @@
+// Monthly restore test (restore-test.yml): compares a restored database to the manifest taken
+// from its source. Prints "ok" or "fail" and the check's name, with names and numbers only:
+// a row value, url or password never reaches the log.
+// Spec: agent-os/specs/2026-12-15-1110-restore-test
+import { execFile } from "node:child_process";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
+import { createdSchemas, missingMigrations, pgEnv } from "./db-smoke.mjs";
+
+const PSQL_ARGS = ["-X", "-A", "-t", "-q", "-v", "ON_ERROR_STOP=1"];
+
+/** psql settings from a url: the url and password go in env, never in argv. */
+export function psqlSettings(databaseUrl) {
+  return { args: [...PSQL_ARGS], env: pgEnv(databaseUrl) };
+}
+
+/** JSON with keys in a fixed order, so two equal manifests give the same text. */
+function stable(value) {
+  if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
+  if (value && typeof value === "object") {
+    const keys = Object.keys(value).sort();
+    return `{${keys.map((key) => `${JSON.stringify(key)}:${stable(value[key])}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+/** Throws when the source changed while it was dumped (manifest before vs after). */
+export function assertSameSource(before, after) {
+  const parts = ["migrations", "tables", "ledger"].filter(
+    (part) => stable(before?.[part]) !== stable(after?.[part]),
+  );
+  if (parts.length) throw new Error(`source changed, run again (${parts.join(", ")})`);
+}
+
+function checkMigrations(manifest, copy, files) {
+  const restored = new Set(copy.migrations);
+  const expected = new Set(manifest.migrations);
+  const problems = [];
+  const notRestored = missingMigrations(files, copy.migrations);
+  if (notRestored.length)
+    problems.push(`migration files not in history: ${notRestored.join(", ")}`);
+  const missing = manifest.migrations.filter((version) => !restored.has(version));
+  if (missing.length) problems.push(`missing from the copy: ${missing.join(", ")}`);
+  const extra = copy.migrations.filter((version) => !expected.has(version));
+  if (extra.length) problems.push(`not in the manifest: ${extra.join(", ")}`);
+  return problems;
+}
+
+function checkRowCounts(manifest, copy) {
+  const names = [...new Set([...Object.keys(manifest.tables), ...Object.keys(copy.tables)])].sort();
+  return names.flatMap((name) => {
+    const want = manifest.tables[name];
+    const got = copy.tables[name];
+    if (got === undefined) return [`${name} missing in the restored copy`];
+    if (want === undefined) return [`${name} not in the manifest`];
+    return want === got ? [] : [`${name} manifest ${want}, restored ${got}`];
+  });
+}
+
+function checkLedger(manifest, copy) {
+  const zero = { count: 0, cents: 0 };
+  const ids = [...new Set([...Object.keys(manifest.ledger), ...Object.keys(copy.ledger)])].sort();
+  return ids.flatMap((id) => {
+    const want = manifest.ledger[id] ?? zero;
+    const got = copy.ledger[id] ?? zero;
+    return want.count === got.count && want.cents === got.cents
+      ? []
+      : [
+          `business ${id} manifest ${want.count} entries ${want.cents} cents, restored ${got.count} entries ${got.cents} cents`,
+        ];
+  });
+}
+
+function checkSettlements(copy) {
+  return (copy.settlements ?? []).flatMap((s) =>
+    s.amount_cents === s.entries_cents && s.entry_count === s.entries_count
+      ? []
+      : [
+          `settlement ${s.id} says ${s.entry_count} entries ${s.amount_cents} cents, its entries are ${s.entries_count} entries ${s.entries_cents} cents`,
+        ],
+  );
+}
+
+/** Keeps the first line of an error and blanks out urls, quoted text and key values. */
+function safeMessage(error, secrets) {
+  const first = String(error instanceof Error ? error.message : "error").split("\n")[0];
+  const hidden = secrets.reduce((out, value) => out.split(value).join("***"), first);
+  return hidden
+    .replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, "***")
+    .replace(/=\([^)]*\)/g, "=(***)")
+    .replace(/"[^"]*"|'[^']*'/g, "***");
+}
+
+/**
+ * Checks a restored copy (from `read`) against the manifest. Returns the exit code.
+ * `files` are the migration file names; `env` only feeds the secrets to hide.
+ */
+export async function runCheck({ manifest, files, read, log, env = {} }) {
+  const secrets = [env.DATABASE_URL, env.PGPASSWORD].filter((value) => value?.length >= 8);
+  try {
+    secrets.push(pgEnv(env.DATABASE_URL).PGPASSWORD);
+  } catch {
+    // No url: nothing more to hide.
+  }
+  const fails = [];
+  const say = (name, problems) => {
+    const line = problems.length ? `fail ${name}: ${problems.join("; ")}` : `ok ${name}`;
+    if (problems.length) fails.push(line);
+    log(line);
+  };
+
+  let copy;
+  try {
+    copy = await read();
+  } catch (error) {
+    say("read", [safeMessage(error, secrets.filter(Boolean))]);
+  }
+  if (copy) {
+    say("migrations", checkMigrations(manifest, copy, files));
+    say("row counts", checkRowCounts(manifest, copy));
+    say("ledger sums", checkLedger(manifest, copy));
+    say("settlements", checkSettlements(copy));
+  }
+  if (!fails.length) return 0;
+  log(`::error::${fails[0]}`);
+  return 1;
+}
+
+/** Runs one query on the database the env points at; one row per line. */
+function psqlRunner(settings) {
+  const run = promisify(execFile);
+  return async (query) => {
+    const { stdout } = await run("psql", [...settings.args, "-c", query], {
+      env: { ...process.env, ...settings.env },
+      maxBuffer: 64 * 1024 * 1024,
+    }).catch((error) => {
+      throw new Error(
+        String(error.stderr || "psql failed")
+          .trim()
+          .split("\n")[0],
+      );
+    });
+    return stdout.split("\n").filter(Boolean);
+  };
+}
+
+const quoteName = (name) => `"${name.replaceAll('"', '""')}"`;
+
+/** Reads what the checks compare. With `settlements`, also each settlement vs its entries. */
+export async function readDatabase(sql, migrationTexts, { settlements = false } = {}) {
+  const json = async (query) => JSON.parse((await sql(query)).join("\n"));
+  const migrations = await sql(
+    "select version from supabase_migrations.schema_migrations order by 1",
+  );
+  // Safe in SQL: createdSchemas only matches plain names ([a-z_][a-z0-9_]*).
+  const schemas = createdSchemas(migrationTexts)
+    .map((s) => `'${s}'`)
+    .join(", ");
+  const names = schemas
+    ? await sql(
+        `select n.nspname || '.' || c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind in ('r', 'p') and not c.relispartition and n.nspname in (${schemas}) order by 1`,
+      )
+    : [];
+  const tables = {};
+  if (names.length) {
+    const counts = names.map((name) => {
+      const [schema, table] = name.split(".");
+      return `select '${name.replaceAll("'", "''")}' as name, count(*) as n from ${quoteName(schema)}.${quoteName(table)}`;
+    });
+    const rows = await json(
+      `select coalesce(json_object_agg(name, n), '{}') from (${counts.join(" union all ")}) t`,
+    );
+    Object.assign(tables, rows);
+  }
+  const ledger = await json(
+    "select coalesce(json_object_agg(business_id, json_build_object('count', n, 'cents', s)), '{}') from (select business_id, count(*) as n, coalesce(sum(cents), 0) as s from ledger.entries group by business_id) t",
+  );
+  const result = { migrations, tables, ledger };
+  if (settlements) {
+    result.settlements = await json(
+      "select coalesce(json_agg(t order by t.id), '[]') from (select s.id, s.amount_cents, s.entry_count, coalesce(sum(e.cents), 0) as entries_cents, count(e.id) as entries_count from ledger.settlements s left join ledger.settlement_entries se on se.settlement_id = s.id left join ledger.entries e on e.id = se.entry_id group by s.id, s.amount_cents, s.entry_count) t",
+    );
+  }
+  return result;
+}
+
+/** POSIX shell quote, for `pg-env` output that dump.sh evals. */
+const shellQuote = (value) => `'${String(value).replaceAll("'", "'\\''")}'`;
+
+const isMain = import.meta.url === pathToFileURL(process.argv[1] ?? "").href;
+if (isMain) {
+  const [mode, ...args] = process.argv.slice(2);
+  const dir = new URL("../supabase/migrations/", import.meta.url);
+  const files = readdirSync(dir)
+    .filter((name) => /^\d+_.+\.sql$/.test(name))
+    .sort();
+  const texts = () => files.map((name) => readFileSync(new URL(name, dir), "utf8"));
+  // Reads the database the PG* env vars point at (dump.sh and restore.sh set them).
+  const sql = psqlRunner({ args: PSQL_ARGS, env: {} });
+  const out = (line) => process.stdout.write(`${line}\n`);
+
+  if (mode === "check" && args[0]) {
+    const manifest = JSON.parse(readFileSync(args[0], "utf8"));
+    const code = await runCheck({
+      manifest,
+      files,
+      read: () => readDatabase(sql, texts(), { settlements: true }),
+      log: out,
+      env: process.env,
+    });
+    process.exit(code);
+  } else if (mode === "manifest" && args[0]) {
+    writeFileSync(args[0], `${JSON.stringify(await readDatabase(sql, texts()), null, 2)}\n`);
+  } else if (mode === "same" && args[1]) {
+    try {
+      assertSameSource(
+        JSON.parse(readFileSync(args[0], "utf8")),
+        JSON.parse(readFileSync(args[1], "utf8")),
+      );
+    } catch (error) {
+      out(`::error::${error.message}`);
+      process.exit(1);
+    }
+  } else if (mode === "schemas") {
+    out(createdSchemas(texts()).join("\n"));
+  } else if (mode === "pg-env" && process.env.DATABASE_URL) {
+    // For `eval` in dump.sh only: the output holds the password and must never be printed.
+    const { env } = psqlSettings(process.env.DATABASE_URL);
+    out(
+      Object.entries(env)
+        .map(([name, value]) => `export ${name}=${shellQuote(value)}`)
+        .join("\n"),
+    );
+  } else {
+    out(
+      "usage: restore-check.mjs check <manifest.json> | manifest <out.json> | same <a.json> <b.json> | schemas | pg-env",
+    );
+    process.exit(2);
+  }
+}
