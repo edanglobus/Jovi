@@ -33,6 +33,7 @@ const callers: Record<string, Caller> = {
 
 const jobAnswer = (status: string, techId: string | null) => ({
   id: JOB,
+  number: 1042,
   business_id: BUSINESS,
   customer_id: CARLA,
   job_type_id: TYPE,
@@ -388,6 +389,7 @@ const overlapCallers: Record<string, Caller> = {
 
 const assignedJob = {
   id: JOB,
+  number: 1042,
   business_id: BUSINESS,
   customer_id: CARLA,
   job_type_id: TYPE,

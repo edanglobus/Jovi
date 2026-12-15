@@ -13,6 +13,7 @@ const SENT = "2026-12-14T00:20:00.123456+00:00";
 
 const savedJob = {
   id: JOB,
+  number: 1042,
   business_id: BUSINESS,
   customer_id: CARLA,
   job_type_id: TYPE,
