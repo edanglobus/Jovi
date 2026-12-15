@@ -1,7 +1,7 @@
 // Business details (F18, B113): the name, phone, address and time zone customer messages and
 // receipts show.
 import { type BusinessDetails, err, ok, type Result } from "@jovi/shared";
-import type { BusinessDetailsChange, BusinessDetailsRepo } from "./ports";
+import type { BusinessDetailsChange, BusinessDetailsRepo, BusinessTimeZoneRepo } from "./ports";
 
 export type UpdateBusinessDetailsError =
   | "not_found"
@@ -28,4 +28,15 @@ export const updateBusinessDetails =
   ): Promise<Result<{ business: BusinessDetails }, UpdateBusinessDetailsError>> => {
     const answer = await businesses.update(userId, businessId, change);
     return answer.outcome === "updated" ? ok({ business: answer.business }) : err(answer.outcome);
+  };
+
+// B164: every active member reads the zone; the database checks the membership live.
+export const getBusinessTimeZone =
+  ({ businesses }: { businesses: BusinessTimeZoneRepo }) =>
+  async (
+    userId: string,
+    businessId: string,
+  ): Promise<Result<{ timeZone: string }, "not_found">> => {
+    const timeZone = await businesses.timeZone(userId, businessId);
+    return timeZone === null ? err("not_found") : ok({ timeZone });
   };

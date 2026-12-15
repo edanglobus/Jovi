@@ -68,6 +68,11 @@ export interface BusinessDetailsRepo {
   ): Promise<UpdateBusinessOutcome>;
 }
 
+export interface BusinessTimeZoneRepo {
+  /** The business time zone for an active member of a live business, else null (B164). */
+  timeZone(userId: string, businessId: string): Promise<string | null>;
+}
+
 /** The jobs module loads job types; identity only asks for it (wired in app.ts). */
 export interface JobTypesLoader {
   loadTradePack(userId: string, businessId: string, pack: TradePack): Promise<JobType[]>;
