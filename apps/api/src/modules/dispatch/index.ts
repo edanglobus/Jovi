@@ -1,19 +1,22 @@
-// Module: dispatch. Job offers to technicians, accept, fallback. Writes to the outbox: OffersSent (later JobAccepted, OfferExpired).
+// Module: dispatch. Job offers to technicians, accept, hand back, fallback. Writes to the outbox: OffersSent (later JobAccepted, OfferExpired).
 // This file is the only public door into the module. Other modules import from here only.
 import type { Db } from "../../platform/db";
 import type { OutboxDeliverer } from "../../platform/outbox";
+import { createHandBackRepo } from "./adapters/db/hand-back.repo";
 import {
   createAvailabilityRepo,
   createOffersRepo,
   createUnavailableRepo,
 } from "./adapters/db/offers.repo";
 import { mountDispatchRoutes } from "./adapters/http/dispatch.routes";
+import { mountHandBackRoutes } from "./adapters/http/hand-back.routes";
 import { mountUnavailableRoutes } from "./adapters/http/unavailable.routes";
 import { getAvailability, listUnavailableTechs, setAvailability } from "./application/availability";
+import { handBackJob } from "./application/hand-back";
 import { acceptOffer, assignJob, declineOffer, getOffer, sendOffers } from "./application/offers";
 
 export type { OffersSent } from "./application/offers";
-export { mountDispatchRoutes, mountUnavailableRoutes };
+export { mountDispatchRoutes, mountHandBackRoutes, mountUnavailableRoutes };
 
 export function createDispatchModule(deps: {
   db: Db;
@@ -30,5 +33,6 @@ export function createDispatchModule(deps: {
     getAvailability: getAvailability({ availability }),
     setAvailability: setAvailability({ availability }),
     listUnavailableTechs: listUnavailableTechs({ unavailable: createUnavailableRepo(deps.db) }),
+    handBackJob: handBackJob({ handBacks: createHandBackRepo(deps.db), outbox: deps.outbox }),
   };
 }

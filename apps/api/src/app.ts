@@ -16,6 +16,7 @@ import { createCustomersModule, mountCustomerRoutes } from "./modules/customers"
 import {
   createDispatchModule,
   mountDispatchRoutes,
+  mountHandBackRoutes,
   mountUnavailableRoutes,
 } from "./modules/dispatch";
 import { createIdentityModule, mountIdentityRoutes, type SmsCodeStore } from "./modules/identity";
@@ -120,6 +121,7 @@ export function createApp(deps: AppDeps) {
   const dispatch = createDispatchModule({ db, outbox });
   mountDispatchRoutes(app, dispatch);
   mountUnavailableRoutes(app, dispatch);
+  mountHandBackRoutes(app, dispatch);
   mountLedgerRoutes(app, createLedgerModule({ db }));
   const analytics = createAnalyticsModule({
     db,

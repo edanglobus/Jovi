@@ -13,8 +13,16 @@ const noOffer = {
   when: "The caller is not in the business or has no offer",
 } as const;
 
-// canceled: the owner canceled the job before anyone took it (B66).
-export const offerStates = ["open", "declined", "accepted", "taken", "canceled"] as const;
+// canceled: the owner canceled the job before anyone took it (B66). handed_back: the tech gave
+// the accepted job back (B115); it is not offered to them again.
+export const offerStates = [
+  "open",
+  "declined",
+  "accepted",
+  "taken",
+  "canceled",
+  "handed_back",
+] as const;
 export type OfferState = (typeof offerStates)[number];
 
 export const offerSchema = z.object({
@@ -287,4 +295,5 @@ export const dispatchRoutes = [
   getAvailability,
   setAvailability,
   listUnavailableTechs,
+  handBackJob,
 ] as const;

@@ -36,14 +36,27 @@ export const canCloseAsCanceled = (status: JobStatus): boolean =>
 export const mayClose = (businesses: BusinessActions, businessId: string): boolean =>
   businesses[businessId]?.includes("job.close") ?? false;
 
-/** The job screen's buttons: the next step, and Customer canceled. Close needs job.close. */
-export function jobButtons(status: JobStatus, closer: boolean, closeWaiting = false) {
-  // A close saved offline waits for this job (F15): nothing more until it is sent.
-  if (closeWaiting) return { step: null, customerCanceled: false };
+/** B115: a tech gives a job back only before arriving. At arrived they close it instead (F4). */
+export const canHandBack = (status: JobStatus): boolean =>
+  status === "accepted" || status === "on_the_way";
+
+/**
+ * The job screen's buttons: the next step, Customer canceled (needs job.close) and Give job
+ * back. `closeWaiting`: a close of this job waits on the phone (F15), so nothing more until it
+ * is sent. `moveWaiting`: a move waits; the tech goes on, but a hand-back needs the server.
+ */
+export function jobButtons(
+  status: JobStatus,
+  closer: boolean,
+  closeWaiting = false,
+  moveWaiting = false,
+) {
+  if (closeWaiting) return { step: null, customerCanceled: false, handBack: false };
   const next = nextStep(status);
   return {
     step: next?.to === "close" && !closer ? null : next,
     customerCanceled: closer && canCloseAsCanceled(status),
+    handBack: !moveWaiting && canHandBack(status),
   };
 }
 

@@ -1,6 +1,6 @@
 // Job Flow / Job status (design/mobile/job-flow): the address, who to call and one next step
-// (F3), then Close job or Customer canceled (B19). The map and route wait on the Maps key
-// (B82); Message waits on customer SMS (B30). A move saved offline shows the Job status Offline
+// (F3), then Close job or Customer canceled (B19), or Give job back before arriving (B115). The
+// map and route wait on the Maps key (B82); Message waits on customer SMS (B30). A move saved offline shows the Job status Offline
 // card (design technician-state-coverage) and the next step from its status (B94).
 import { activeJobStatuses } from "@jovi/shared";
 import { Button, colors, radius, space, textStyles } from "@jovi/ui";
@@ -16,7 +16,7 @@ import { Message } from "../components/Message";
 import { StateView } from "../components/StateView";
 import { useCloseOutbox } from "../hooks/use-close-outbox";
 import { useJobWork } from "../hooks/use-job-work";
-import { closeRoute } from "../routes";
+import { closeRoute, handBackRoute } from "../routes";
 import { screenState } from "../screen-state";
 import { callUrl, directionsUrl, jobButtons, mayClose } from "../work";
 
@@ -63,7 +63,13 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
   // A saved move is where the tech is: its status sets what shows and the next step.
   const status = pending?.status ?? job.status;
   // Close job needs job.close; without it the arrived job shows no button (the API decides).
-  const { step, customerCanceled } = jobButtons(status, closer, saved.hideClose);
+  // Give job back needs the server, so it hides while a move of this job waits (B115).
+  const { step, customerCanceled, handBack } = jobButtons(
+    status,
+    closer,
+    saved.hideClose,
+    pending !== null,
+  );
   const os = Platform.OS === "ios" ? "ios" : "android";
   return (
     <SafeAreaView style={styles.screen}>
@@ -98,26 +104,57 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
         {linkFailed ? <Text style={styles.problem}>{t("techJob.linkFailed")}</Text> : null}
         <MoveNote moved={moved} />
         {saved.showSaved ? <Text style={styles.note}>{t("techJob.closeSaved")}</Text> : null}
-        {step ? (
-          <Button
-            variant="accent"
-            label={t(step.label)}
-            loading={moving}
-            onPress={() => {
-              if (step.to === "close") router.push(closeRoute(businessId, jobId, "done"));
-              else moveTo(step.to);
-            }}
-          />
-        ) : null}
-        {customerCanceled ? (
-          <Button
-            variant="ghost"
-            label={t("techJob.customerCanceled")}
-            onPress={() => router.push(closeRoute(businessId, jobId, "canceled"))}
-          />
-        ) : null}
+        <JobActions
+          step={step}
+          moving={moving}
+          customerCanceled={customerCanceled}
+          handBack={handBack}
+          onStep={(to) => {
+            if (to === "close") router.push(closeRoute(businessId, jobId, "done"));
+            else moveTo(to);
+          }}
+          onCanceled={() => router.push(closeRoute(businessId, jobId, "canceled"))}
+          onHandBack={() => router.push(handBackRoute(businessId, jobId))}
+        />
       </View>
     </SafeAreaView>
+  );
+}
+
+type Buttons = ReturnType<typeof jobButtons>;
+
+/** The next step, then Customer canceled and Give job back as links. */
+function JobActions({
+  step,
+  moving,
+  customerCanceled,
+  handBack,
+  onStep,
+  onCanceled,
+  onHandBack,
+}: Buttons & {
+  moving: boolean;
+  onStep: (to: NonNullable<Buttons["step"]>["to"]) => void;
+  onCanceled: () => void;
+  onHandBack: () => void;
+}) {
+  return (
+    <>
+      {step ? (
+        <Button
+          variant="accent"
+          label={t(step.label)}
+          loading={moving}
+          onPress={() => onStep(step.to)}
+        />
+      ) : null}
+      {customerCanceled ? (
+        <Button variant="ghost" label={t("techJob.customerCanceled")} onPress={onCanceled} />
+      ) : null}
+      {handBack ? (
+        <Button variant="ghost" label={t("techJob.handBack.open")} onPress={onHandBack} />
+      ) : null}
+    </>
   );
 }
 
