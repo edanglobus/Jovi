@@ -124,16 +124,29 @@ async function jobTypeOf(businessId: string) {
   return type?.id as string;
 }
 
-/** A job of the customer in the given status; done jobs carry their money. */
-async function jobFor(businessId: string, ownerId: string, customerId: string, status: string) {
+/**
+ * A job of the customer in the given status; done jobs carry their money. By default the job's
+ * address is the customer's last address, as create job saves it, with notes.
+ */
+async function jobFor(
+  businessId: string,
+  ownerId: string,
+  customerId: string,
+  status: string,
+  details: { address: string; notes: string } = {
+    address: "9 Oak Ave, Austin",
+    notes: "Gate code 4411",
+  },
+) {
   const id = randomUUID();
   const done = status === "done";
   await db.admin`
-    insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, status,
+    insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, notes, custom_fields,
+                           created_by, status,
                            amount_cents, payment_method, paid_to, tech_percent, tech_share_cents,
                            business_share_cents, closed_at, closed_by)
-    values (${id}, ${businessId}, ${customerId}, ${await jobTypeOf(businessId)}, '5 Job St, Austin',
-            ${ownerId}, ${status}, ${done ? 18000 : null}, ${done ? "cash" : null},
+    values (${id}, ${businessId}, ${customerId}, ${await jobTypeOf(businessId)}, ${details.address},
+            ${details.notes}, ${db.admin.json({ plate: "7CARLA1" })}, ${ownerId}, ${status}, ${done ? 18000 : null}, ${done ? "cash" : null},
             ${done ? "business" : null}, ${done ? 40 : null}, ${done ? 7200 : null},
             ${done ? 10800 : null}, ${done ? new Date() : null}, ${done ? ownerId : null})`;
   return id;
@@ -288,6 +301,45 @@ describe("POST /v1/customers/{customerId}/erase against the real database", () =
     expect(before.map((item) => item.id)).toEqual([job]);
     expect(byName).toEqual([]);
     expect(byDigits).toEqual([]);
+  });
+
+  it("Given an erased customer whose job address was the same as their last address, when the owner searches jobs by that address or by words of the job notes, then none of their jobs is found", async () => {
+    const a = await ownerWithBusiness("+15125550421");
+    const carla = await customerOf(a.businessId, "+15125550471", "Carla Ruiz", 1);
+    const job = await jobFor(a.businessId, a.userId, carla, "done");
+    const byAddressBefore = await searchItems(a.userId, {
+      businessId: a.businessId,
+      q: "9 Oak Ave",
+    });
+    const byNotesBefore = await searchItems(a.userId, { businessId: a.businessId, q: "Gate code" });
+    expect((await erase(a.userId, a.businessId, carla)).status).toBe(200);
+
+    const byAddress = await searchItems(a.userId, { businessId: a.businessId, q: "9 Oak Ave" });
+    const byNotes = await searchItems(a.userId, { businessId: a.businessId, q: "Gate code" });
+
+    expect(byAddressBefore.map((item) => item.id)).toEqual([job]);
+    expect(byNotesBefore.map((item) => item.id)).toEqual([job]);
+    expect(byAddress).toEqual([]);
+    expect(byNotes).toEqual([]);
+  });
+
+  it("Given an erased customer with a done job, when the owner lists jobs, then the job shows with address erased", async () => {
+    const a = await ownerWithBusiness("+15125550422");
+    const carla = await customerOf(a.businessId, "+15125550472", "Carla Ruiz", 1);
+    const job = await jobFor(a.businessId, a.userId, carla, "done");
+    expect((await erase(a.userId, a.businessId, carla)).status).toBe(200);
+
+    const listed = await searchItems(a.userId, { businessId: a.businessId });
+    const [row] = await db.admin<
+      { address: string; notes: string | null; custom_fields: object }[]
+    >`
+      select address, notes, custom_fields from jobs.jobs where id = ${job}`;
+
+    expect(listed.find((item) => item.id === job)).toMatchObject({
+      address: "erased",
+      amountCents: 18000,
+    });
+    expect(row).toEqual({ address: "erased", notes: null, custom_fields: {} });
   });
 
   it("Given a customer id that does not exist in the business, when the owner calls erase, then the answer is 404 not_found", async () => {

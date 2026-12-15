@@ -4,7 +4,7 @@
 -- the audit log are read as the database owner or the service role.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(18);
+select plan(25);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro, Ann is its tech, Bob owns Bob Locks.
 insert into auth.users (id, phone, phone_confirmed_at) values
@@ -38,7 +38,9 @@ insert into identity.memberships (business_id, user_id, role_id, tech_percent) v
 insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes) values
   ('00000000-0000-0000-0000-0000000059e1', '00000000-0000-0000-0000-00000000590a', 'car_lockout', 'Car lockout', 'car', 30);
 
--- Carla has 3 done jobs with ledger lines; Dana's jobs are done and canceled; Eve is for the tech;
+-- Carla has 3 done jobs with ledger lines; Dana's jobs are done and canceled; each job's address
+-- is the customer's last address, with notes and custom fields. Eve is for the tech, Sam was
+-- soft deleted but still has a phone;
 -- Nell, Otto, Abe, Wes and Ari each have one open job (new, offered, accepted, on_the_way, arrived).
 insert into customers.customers (id, business_id, phone, name, last_address, job_count) values
   ('00000000-0000-0000-0000-0000000059f1', '00000000-0000-0000-0000-00000000590a', '+15550591001', 'Carla Ruiz', '1 Main St, Austin', 3),
@@ -49,11 +51,15 @@ insert into customers.customers (id, business_id, phone, name, last_address, job
   ('00000000-0000-0000-0000-000000005903', '00000000-0000-0000-0000-00000000590a', '+15550592003', 'Abe Accepted', '13 Open St, Austin', 1),
   ('00000000-0000-0000-0000-000000005904', '00000000-0000-0000-0000-00000000590a', '+15550592004', 'Wes Way', '14 Open St, Austin', 1),
   ('00000000-0000-0000-0000-000000005905', '00000000-0000-0000-0000-00000000590a', '+15550592005', 'Ari Arrived', '15 Open St, Austin', 1);
-insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, status, tech_id,
+insert into customers.customers (id, business_id, phone, name, last_address, job_count, deleted_at) values
+  ('00000000-0000-0000-0000-0000000059f4', '00000000-0000-0000-0000-00000000590a', '+15550591004', 'Sam Gone', '4 Elm St, Austin', 0, '2026-01-02 03:04:05+00');
+insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, notes, custom_fields,
+                       created_by, status, tech_id,
                        amount_cents, payment_method, paid_to, tech_percent, tech_share_cents,
                        business_share_cents, closed_at, closed_by)
   select ('00000000-0000-0000-0000-00000000590' || n)::uuid, '00000000-0000-0000-0000-00000000590a',
          '00000000-0000-0000-0000-0000000059f1', '00000000-0000-0000-0000-0000000059e1', '1 Main St, Austin',
+         'Gate code 4411 for Carla', '{"plate": "7CARLA1"}',
          '00000000-0000-0000-0000-0000000059a0', 'done', '00000000-0000-0000-0000-0000000059a1',
          10000 * n, 'cash', 'tech', 40, 4000 * n, 6000 * n, now(), '00000000-0000-0000-0000-0000000059a1'
     from generate_series(1, 3) n;
@@ -61,24 +67,26 @@ insert into ledger.entries (business_id, tech_id, job_id, kind, cents)
   select '00000000-0000-0000-0000-00000000590a', '00000000-0000-0000-0000-0000000059a1',
          ('00000000-0000-0000-0000-00000000590' || n)::uuid, 'job', -6000 * n
     from generate_series(1, 3) n;
-insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, status, tech_id) values
+insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, notes, custom_fields, created_by, status, tech_id) values
   ('00000000-0000-0000-0000-0000000059d1', '00000000-0000-0000-0000-00000000590a', '00000000-0000-0000-0000-0000000059f2',
-   '00000000-0000-0000-0000-0000000059e1', '2 Pine St, Austin', '00000000-0000-0000-0000-0000000059a0', 'canceled', null),
+   '00000000-0000-0000-0000-0000000059e1', '2 Pine St, Austin', 'Ring twice for Dana', '{"plate": "7DANA11"}', '00000000-0000-0000-0000-0000000059a0', 'canceled', null),
   ('00000000-0000-0000-0000-0000000059c1', '00000000-0000-0000-0000-00000000590a', '00000000-0000-0000-0000-000000005901',
-   '00000000-0000-0000-0000-0000000059e1', '11 Open St, Austin', '00000000-0000-0000-0000-0000000059a0', 'new', null),
+   '00000000-0000-0000-0000-0000000059e1', '11 Open St, Austin', null, '{}', '00000000-0000-0000-0000-0000000059a0', 'new', null),
   ('00000000-0000-0000-0000-0000000059c2', '00000000-0000-0000-0000-00000000590a', '00000000-0000-0000-0000-000000005902',
-   '00000000-0000-0000-0000-0000000059e1', '12 Open St, Austin', '00000000-0000-0000-0000-0000000059a0', 'offered', null),
+   '00000000-0000-0000-0000-0000000059e1', '12 Open St, Austin', null, '{}', '00000000-0000-0000-0000-0000000059a0', 'offered', null),
   ('00000000-0000-0000-0000-0000000059c3', '00000000-0000-0000-0000-00000000590a', '00000000-0000-0000-0000-000000005903',
-   '00000000-0000-0000-0000-0000000059e1', '13 Open St, Austin', '00000000-0000-0000-0000-0000000059a0', 'accepted', '00000000-0000-0000-0000-0000000059a1'),
+   '00000000-0000-0000-0000-0000000059e1', '13 Open St, Austin', null, '{}', '00000000-0000-0000-0000-0000000059a0', 'accepted', '00000000-0000-0000-0000-0000000059a1'),
   ('00000000-0000-0000-0000-0000000059c4', '00000000-0000-0000-0000-00000000590a', '00000000-0000-0000-0000-000000005904',
-   '00000000-0000-0000-0000-0000000059e1', '14 Open St, Austin', '00000000-0000-0000-0000-0000000059a0', 'on_the_way', '00000000-0000-0000-0000-0000000059a1'),
+   '00000000-0000-0000-0000-0000000059e1', '14 Open St, Austin', null, '{}', '00000000-0000-0000-0000-0000000059a0', 'on_the_way', '00000000-0000-0000-0000-0000000059a1'),
   ('00000000-0000-0000-0000-0000000059c5', '00000000-0000-0000-0000-00000000590a', '00000000-0000-0000-0000-000000005905',
-   '00000000-0000-0000-0000-0000000059e1', '15 Open St, Austin', '00000000-0000-0000-0000-0000000059a0', 'arrived', '00000000-0000-0000-0000-0000000059a1');
-insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, status, tech_id,
+   '00000000-0000-0000-0000-0000000059e1', '15 Open St, Austin', null, '{}', '00000000-0000-0000-0000-0000000059a0', 'arrived', '00000000-0000-0000-0000-0000000059a1');
+insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, notes, custom_fields, created_by,
+                       status, tech_id,
                        amount_cents, payment_method, paid_to, tech_percent, tech_share_cents,
                        business_share_cents, closed_at, closed_by) values
   ('00000000-0000-0000-0000-0000000059d2', '00000000-0000-0000-0000-00000000590a', '00000000-0000-0000-0000-0000000059f2',
-   '00000000-0000-0000-0000-0000000059e1', '2 Pine St, Austin', '00000000-0000-0000-0000-0000000059a0', 'done',
+   '00000000-0000-0000-0000-0000000059e1', '2 Pine St, Austin', 'Ring twice for Dana', '{"plate": "7DANA11"}',
+   '00000000-0000-0000-0000-0000000059a0', 'done',
    '00000000-0000-0000-0000-0000000059a1', 5000, 'card', 'business', 40, 2000, 3000, now(), '00000000-0000-0000-0000-0000000059a1');
 
 grant usage on schema extensions to jovi_api;
@@ -123,6 +131,30 @@ create function pg_temp.runners(signature text) returns text[] language sql as $
   end
 $$;
 
+-- A customer's jobs as text, without the columns the erase clears, to compare before and after.
+create function pg_temp.kept_jobs(customer uuid) returns text language sql as $$
+  select string_agg((to_jsonb(j) - 'address' - 'notes' - 'custom_fields' - 'updated_at')::text, '|' order by j.id)
+    from jobs.jobs j where j.customer_id = customer
+$$;
+
+-- The owner's job list items for a search text (null: every job), as the API calls it.
+create function pg_temp.owner_list(term text) returns setof jsonb language plpgsql as $$
+declare
+  answer jsonb;
+begin
+  perform pg_temp.as_caller('00000000-0000-0000-0000-0000000059a0');
+  answer := jobs.search_jobs('00000000-0000-0000-0000-00000000590a', term, null, null, null, null,
+                             null, null, null, null, null, null, null, 100);
+  execute 'reset role';
+  return query select i from jsonb_array_elements(answer -> 'items') i;
+end
+$$;
+
+-- The ids the owner's job list finds for a search text, sorted, or '' for none.
+create function pg_temp.found_ids(term text) returns text language sql as $$
+  select coalesce(string_agg(i ->> 'id', ',' order by i ->> 'id'), '') from pg_temp.owner_list(term) i
+$$;
+
 -- A customer row as text, to compare before and after.
 create function pg_temp.customer_row(customer uuid) returns text language sql as $$
   select row(c.*)::text from customers.customers c where c.id = customer
@@ -161,12 +193,14 @@ select results_eq(
 
 -- Snapshots of what must be kept, then the owner erases Carla and Dana.
 create temp table kept_before as
-  select (select string_agg(row(j.*)::text, '|' order by j.id) from jobs.jobs j
-           where j.customer_id = '00000000-0000-0000-0000-0000000059f1') as jobs,
+  select pg_temp.kept_jobs('00000000-0000-0000-0000-0000000059f1') as jobs,
          (select string_agg(row(e.*)::text, '|' order by e.id) from ledger.entries e
            where e.job_id in (select id from jobs.jobs where customer_id = '00000000-0000-0000-0000-0000000059f1')) as lines,
          (select sum(cents) from ledger.entries
            where tech_id = '00000000-0000-0000-0000-0000000059a1') as balance;
+
+create temp table found_before as
+  select pg_temp.found_ids('1 Main St') as by_address, pg_temp.found_ids('Gate code 4411') as by_notes;
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000059a0');
 create temp table first_erase as
@@ -215,11 +249,81 @@ select is(
 );
 reset role;
 
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000059a0');
+create temp table sam_erase as
+  select pg_temp.erase('00000000-0000-0000-0000-00000000590a', '00000000-0000-0000-0000-0000000059f4') as answer;
+reset role;
+select results_eq(
+  $$select (select answer ->> 'outcome' from sam_erase),
+           (select (answer ->> 'erased_at')::timestamptz from sam_erase),
+           phone, name, last_address, deleted_at
+      from customers.customers where id = '00000000-0000-0000-0000-0000000059f4'$$,
+  $$values ('erased', '2026-01-02 03:04:05+00'::timestamptz, null::text, null::text, null::text,
+            '2026-01-02 03:04:05+00'::timestamptz)$$,
+  'Given a customer already soft deleted who still has a phone, when the owner erases them, then phone, name and last address are null and erasedAt is the first deleted_at'
+);
+
+-- Job details (B61)
+
+set local role service_role;
+select results_eq(
+  $$select count(*)::int,
+           count(*) filter (where address = 'erased' and notes is null and custom_fields = '{}')::int
+      from jobs.jobs
+     where customer_id in ('00000000-0000-0000-0000-0000000059f1', '00000000-0000-0000-0000-0000000059f2')$$,
+  $$values (5, 5)$$,
+  'Given an erased customer with done and canceled jobs, when those jobs are read with the service role, then each job''s address is `erased`, its notes are null and its custom fields are empty (`{}`)'
+);
+reset role;
+
+select results_eq(
+  $$select f.by_address <> '' and f.by_notes <> '', pg_temp.found_ids('1 Main St'),
+           pg_temp.found_ids('Gate code 4411'), pg_temp.found_ids('Ring twice')
+      from found_before f$$,
+  $$values (true, '', '', '')$$,
+  'Given an erased customer whose job address was the same as their last address, when the owner searches jobs by that address or by words of the job notes, then none of their jobs is found'
+);
+
+select results_eq(
+  $$select count(*)::int, count(*) filter (where i ->> 'address' = 'erased')::int
+      from pg_temp.owner_list(null) i
+     where i ->> 'customer_id' = '00000000-0000-0000-0000-0000000059f1'$$,
+  $$values (3, 3)$$,
+  'Given an erased customer with a done job, when the owner lists jobs, then the job shows with address `erased`'
+);
+
+select results_eq(
+  $$select count(distinct l.row_id)::int, count(*)::int,
+           bool_and(l.changed_columns @> array['address', 'notes', 'custom_fields']),
+           bool_and(l.before ->> 'address' = 'changed' and l.after ->> 'address' = 'changed'
+                    and l.before ->> 'notes' = 'changed' and l.after ->> 'notes' = 'changed'
+                    and l.before ->> 'custom_fields' = 'changed' and l.after ->> 'custom_fields' = 'changed')
+      from audit.log l
+     where l.table_name = 'jobs.jobs' and l.action = 'jobs.jobs.update'
+       and l.row_id in (select id from jobs.jobs
+                         where customer_id in ('00000000-0000-0000-0000-0000000059f1', '00000000-0000-0000-0000-0000000059f2'))$$,
+  $$values (5, 5, true, true)$$,
+  'Given an erase, when the audit log of the customer''s jobs is read, then one update row per job names `address`, `notes` and `custom_fields`, all "changed" before and after'
+);
+
+select is(
+  (select count(*)::int
+     from audit.log l
+     cross join lateral (
+       select value from jsonb_each_text(coalesce(l.before, '{}'))
+       union all select value from jsonb_each_text(coalesce(l.after, '{}'))) kv
+    where l.table_name = 'jobs.jobs'
+      and l.row_id in (select id from jobs.jobs
+                        where customer_id in ('00000000-0000-0000-0000-0000000059f1', '00000000-0000-0000-0000-0000000059f2'))
+      and kv.value ~ '(1 Main St|2 Pine St|Gate code|Ring twice|7CARLA1|7DANA11)'),
+  0,
+  'Given an erased customer, when every audit row of their jobs is read, then none holds the old address, notes or custom fields'
+);
+
 -- What is kept
 
 select results_eq(
-  $$select k.jobs = (select string_agg(row(j.*)::text, '|' order by j.id) from jobs.jobs j
-                      where j.customer_id = '00000000-0000-0000-0000-0000000059f1'),
+  $$select k.jobs = pg_temp.kept_jobs('00000000-0000-0000-0000-0000000059f1'),
            k.lines = (select string_agg(row(e.*)::text, '|' order by e.id) from ledger.entries e
                        where e.job_id in (select id from jobs.jobs where customer_id = '00000000-0000-0000-0000-0000000059f1')),
            k.balance = (select sum(cents) from ledger.entries
@@ -227,7 +331,7 @@ select results_eq(
            (select deleted_at is not null from customers.customers where id = '00000000-0000-0000-0000-0000000059f1')
       from kept_before k$$,
   $$values (true, true, true, true)$$,
-  'Given a customer with done jobs and ledger lines, when the owner erases them, then every job row, job amount and ledger line of those jobs is unchanged and the tech''s balance is the same'
+  'Given a customer with done jobs and ledger lines, when the owner erases them, then every job row (all but address, notes, custom fields and updated time), job amount and ledger line of those jobs is unchanged and the tech''s balance is the same'
 );
 
 select results_eq(
@@ -329,6 +433,12 @@ select is(
   pg_temp.runners('customers.erase(uuid,uuid)'),
   array['jovi_api'],
   'Given a tech, when they call `customers.erase` in the database directly, then it is refused and the customer is unchanged (only the API role runs it)'
+);
+
+select is(
+  pg_temp.runners('jobs.erase_customer_details(uuid,uuid)'),
+  '{}'::text[],
+  'Given the API role, when it calls `jobs.erase_customer_details` directly, then it is refused (granted to no one)'
 );
 
 select ok(
