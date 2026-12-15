@@ -35,7 +35,8 @@ the push as a `NotificationSaved` outbox row that `messaging.pushSaved` already 
   `notify_job_taken` only on the first accept (`mine.answer is null` and the job was given). A
   repeat accept, a `taken` or `not_found` answer notify no one
 - Direct assign (`dispatch.assign_job`) does not notify: the office did it itself
-- `business_isolation.sql`: `messaging.notify_job_taken` in the definer/grant lists
+- Not security definer, so it is not in `business_isolation.sql`'s definer/grant lists; its
+  grants (no role can run it) are checked in `supabase/tests/job_taken.sql`
 
 ## API (`apps/api/src/modules/dispatch`)
 

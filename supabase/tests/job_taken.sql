@@ -279,7 +279,7 @@ select results_eq(
   $$values (pg_temp.seen_by(pg_temp.bob(), 'select count(*)::text from messaging.notifications where category = ''job_taken''')),
            (pg_temp.seen_by(pg_temp.olive(), 'select count(*)::text from messaging.notifications where category = ''job_taken'' and job_id = ''00000000-0000-0000-0000-0000000720c1'''))$$,
   $$values ('0'), ('1')$$,
-  'Given owners of business A and B, when a tech of A accepts, then B''s owner reads none in their center (and A''s owner reads theirs)'
+  'Given owners of business A and B, when a tech of A accepts, then B''s owner reads none in their center'
 );
 
 select results_eq(

@@ -110,6 +110,7 @@ export const acceptOffer =
     switch (answer.outcome) {
       case "accepted":
         // The office's job_taken push waits in the outbox (B72): send it now, like sendOffers.
+        // Runs on every accepted answer (first or repeat); deliverDue never throws; the timer retries.
         await outbox.deliverDue(REQUEST_DELIVER_MAX);
         return { ok: true, value: { job: answer.job, customer: answer.customer } };
       case "taken":
