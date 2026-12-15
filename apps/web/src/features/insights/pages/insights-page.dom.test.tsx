@@ -84,8 +84,31 @@ const noBreakdowns = (query: Record<string, unknown>) => {
     },
   };
 };
-const auth = vi.hoisted(() => ({ businesses: {} as Record<string, string[]> }));
-vi.mock("../../auth", () => ({ useBusinesses: () => auth.businesses }));
+// The signed in person's businesses as a small store, like the real useBusinesses: `change`
+// tells the shown page without mounting it again (B212).
+const auth = vi.hoisted(() => ({
+  businesses: {} as Record<string, string[]>,
+  listeners: new Set<() => void>(),
+}));
+vi.mock("../../auth", async () => {
+  const { useSyncExternalStore } = await import("react");
+  const subscribe = (listener: () => void) => {
+    auth.listeners.add(listener);
+    return () => auth.listeners.delete(listener);
+  };
+  return {
+    useBusinesses: () => useSyncExternalStore(subscribe, () => auth.businesses),
+  };
+});
+
+/** The business in view changes on the shown page, with no new mount. */
+async function changeBusinesses(next: Record<string, string[]>) {
+  await act(async () => {
+    auth.businesses = next;
+    for (const listener of auth.listeners) listener();
+  });
+  await settle();
+}
 
 const numbers = (parts: Partial<MonthNumbers> = {}): MonthNumbers => ({
   revenueCents: 1842000,
@@ -583,5 +606,82 @@ describe("insights page permissions", () => {
       expect(shown(), code).not.toContain("$18,420");
       expect(shown(), code).toContain("Reports couldn't load");
     }
+  });
+});
+
+describe("insights page business change", () => {
+  const url = () => router?.state.location;
+
+  it("Given `/insights?month=2026-10` shows business A, when the business in view changes to B, then the URL becomes `/insights` with no `month`", async () => {
+    await open("/insights?month=2026-10");
+    expect(title()).toBe("October 2026");
+
+    await changeBusinesses({ [B]: OWNER });
+
+    expect(url()?.pathname).toBe("/insights");
+    expect(url()?.search).toEqual({});
+  });
+
+  it("Given `/insights?month=2026-10` shows business A, when the business in view changes to B, then `getMonthInsights` is never asked for B with month 2026-10, B is asked with no month, and the title reads B's current month", async () => {
+    api.month = monthAnswer("2026-11");
+    await open("/insights?month=2026-10");
+
+    await changeBusinesses({ [B]: OWNER });
+
+    const askedForB = api.monthAsked.filter((one) => one.businessId === B);
+    expect(askedForB).not.toContainEqual({ businessId: B, month: "2026-10" });
+    expect(askedForB).toContainEqual({ businessId: B });
+    expect(title()).toBe("November 2026");
+  });
+
+  it("Given `/insights?month=2026-10` shows business A and its menu is open, when the business in view changes to B, then the menu is shut", async () => {
+    await open("/insights?month=2026-10");
+    await press(chip());
+    expect(menu()).not.toBeNull();
+
+    await changeBusinesses({ [B]: OWNER });
+
+    expect(menu()).toBeNull();
+    expect(url()?.search).toEqual({});
+  });
+
+  it("Given `/insights` with no `month` shows business A, when the business in view changes to B, then the URL stays `/insights` and B is asked with no month", async () => {
+    await open("/insights");
+
+    await changeBusinesses({ [B]: OWNER });
+
+    expect(url()?.pathname).toBe("/insights");
+    expect(url()?.search).toEqual({});
+    expect(api.monthAsked.filter((one) => one.businessId === B)).toEqual([{ businessId: B }]);
+  });
+
+  it("Given B shows after the reset, when the owner picks October 2026 in the month menu, then the URL becomes `/insights?month=2026-10` and B is asked for 2026-10", async () => {
+    await open("/insights?month=2026-10");
+    await changeBusinesses({ [B]: OWNER });
+    const askedBefore = api.monthAsked.length;
+    await press(chip());
+
+    await press(menuItem("October 2026"));
+
+    expect(url()?.pathname).toBe("/insights");
+    expect(url()?.search).toEqual({ month: "2026-10" });
+    expect(api.monthAsked.slice(askedBefore)).toContainEqual({ businessId: B, month: "2026-10" });
+    expect(title()).toBe("October 2026");
+  });
+
+  it("Given the page opens at `/insights?month=2026-11`, when it shows, then `getMonthInsights` gets month 2026-11 and the URL keeps `month=2026-11`", async () => {
+    await open("/insights?month=2026-11");
+
+    expect(api.monthAsked).toContainEqual({ businessId: A, month: "2026-11" });
+    expect(url()?.search).toEqual({ month: "2026-11" });
+  });
+
+  it('Given `/insights?month=2026-10` shows business A, when the page renders again with A still in view, then the URL keeps `month=2026-10` and the title still reads "October 2026"', async () => {
+    await open("/insights?month=2026-10");
+
+    await changeBusinesses({ [B]: OWNER, [A]: OWNER });
+
+    expect(url()?.search).toEqual({ month: "2026-10" });
+    expect(title()).toBe("October 2026");
   });
 });
