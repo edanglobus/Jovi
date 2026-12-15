@@ -52,10 +52,10 @@ SMS code limits (B42) already live in Postgres with their own tables and stay as
 
 ## Numbers (config, 12-factor; autopilot defaults, recorded here)
 
-| Env var                      | Default | Range      | Why                                                                                    |
-| ---------------------------- | ------- | ---------- | -------------------------------------------------------------------------------------- |
+| Env var                      | Default | Range      | Why                                                                                                                        |
+| ---------------------------- | ------- | ---------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `RATE_LIMIT_USER_PER_MINUTE` | 300     | 1 - 100000 | A normal user calls about every 20 s (scale-1000.md); 300/min (5/s) leaves room for an offline outbox flushing after a day |
-| `RATE_LIMIT_IP_PER_MINUTE`   | 1200    | 1 - 100000 | One shop's NAT holds an owner, techs and the web app; 4x the user cap                  |
+| `RATE_LIMIT_IP_PER_MINUTE`   | 1200    | 1 - 100000 | One shop's NAT holds an owner, techs and the web app; 4x the user cap                                                      |
 
 - Optional, checked at startup by the API schema (`platform/config.ts`), named in
   `.env.example` with the defaults, and in Terraform `infra/terraform/stack` (`var.api`,
