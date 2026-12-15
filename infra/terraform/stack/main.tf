@@ -11,7 +11,7 @@ locals {
     "supabase-secret-key", # sb_secret_..., the API mints sessions after an SMS code (B42)
     "limits-hmac-secret",  # HMAC key of the SMS code limits (B42)
     "twilio-auth-token",
-    "email-api-key",       # re_..., Resend key for customer email (B129 adds the value)
+    "email-api-key", # re_..., Resend key for customer email (B129 adds the value)
   ]
 }
 
