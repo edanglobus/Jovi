@@ -237,6 +237,7 @@ export type FixRequest = z.infer<typeof fixRequestSchema>;
 /** One done job's money line as its tech sees it: what "Question a line" shows. */
 export const jobLineSchema = z.object({
   jobId: z.uuid(),
+  businessName: z.string().describe("For the header: a tech can't read the business details"),
   jobNumber: z.int(),
   jobTypeName: z.string(),
   amountCents: z.int().describe("What the customer paid, as last closed or corrected"),
@@ -328,4 +329,7 @@ export const ledgerRoutes = [
   listSettlements,
   getSettlement,
   previewJobClose,
+  getJobLine,
+  createFixRequest,
+  listFixRequests,
 ] as const;

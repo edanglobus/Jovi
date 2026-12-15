@@ -24,7 +24,7 @@ wrong" field, "Send to <owner>" button. Owner side: `design/web/new-money-and-pa
 
 - `getJobLine` query `businessId`. Only the job's own tech; the job must be done. Errors: 404
   `not_found` (not in the business, no such job, or not your job), 409 `illegal_status_change`
-  (not done). `lineCents` is the sum of the tech's ledger moves for the job (close plus
+  (not done). `businessName` feeds the header (a tech can't read `getBusinessDetails`). `lineCents` is the sum of the tech's ledger moves for the job (close plus
   corrections). `ownerName`: name of a member holding `job.change_amount_after_close` (first by
   join date), null if none. `openFixRequest`: your open ask on the job, or null
 - `createFixRequest` body `{ businessId, reason: wrong_price | parts_missing | not_my_job, note?:
