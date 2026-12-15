@@ -13020,7 +13020,9 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "429":
           description: >-
-            rate_limited: Too many starts by this caller in a short time (B202)
+            rate_limited: Too many new files started by this caller in a short time (B202), or too
+            many retries of one file id (B223). Retries of an id started in the window spend no
+            start. Retry-After gives the seconds to wait
 
 
             too_many_pending_files: The caller has too many started, unfinished files on this job or

@@ -16,9 +16,13 @@ import {
 } from "../../../../platform/errors";
 import type { Caller } from "../../../../platform/http";
 import { type AppEnv, assertCan, assertMember, mountRoute } from "../../../../platform/http";
-import { limiter, type RateLimits } from "../../../../platform/rate-limit";
+import { type RateLimits, retryAfterSeconds } from "../../../../platform/rate-limit";
 import type { finishUpload } from "../../application/finish-upload";
-import { ATTACHMENT_START_WINDOW_MS, ATTACHMENT_STARTS_PER_USER } from "../../application/limits";
+import {
+  ATTACHMENT_RETRIES_PER_ID,
+  ATTACHMENT_START_WINDOW_MS,
+  ATTACHMENT_STARTS_PER_USER,
+} from "../../application/limits";
 import type { listJobFiles } from "../../application/list-job-files";
 import type { SignFailure, StorageFailed } from "../../application/ports";
 import type { readLink } from "../../application/read-link";
@@ -82,18 +86,34 @@ const tooManyPending = (limit: "attachment_pending_per_job" | "attachment_pendin
     limit,
   });
 
-export function mountFileRoutes(app: Hono<AppEnv>, deps: FileRouteDeps) {
-  // B202, shared by every instance (B178); the pending cap in files.start_upload is the hard net.
-  const starts = limiter(deps.rateLimits, {
-    name: "attachment_start_per_user",
-    limit: ATTACHMENT_STARTS_PER_USER,
-    windowMs: ATTACHMENT_START_WINDOW_MS,
-  });
+/**
+ * B223: a new id spends one of the person's starts and is marked seen for the window. An id this
+ * person already started in the window is a retry: no start spent, its own small cap. One `take`
+ * decides new or retry, so two instances can't both count one id as new.
+ */
+async function takeStart(rateLimits: RateLimits, userId: string, attachmentId: string) {
+  const windowMs = ATTACHMENT_START_WINDOW_MS;
+  const idKey = `${userId}:${attachmentId}`;
+  const full = await rateLimits.take([
+    { name: "attachment_start_id", key: idKey, limit: 1, windowMs },
+    { name: "attachment_start_per_user", key: userId, limit: ATTACHMENT_STARTS_PER_USER, windowMs },
+  ]);
+  if (!full) return;
+  if (full.name !== "attachment_start_id") {
+    throw rateLimited(full.name, retryAfterSeconds(full.waitMs));
+  }
+  const retryFull = await rateLimits.take([
+    { name: "attachment_start_retry", key: idKey, limit: ATTACHMENT_RETRIES_PER_ID, windowMs },
+  ]);
+  if (retryFull) throw rateLimited(retryFull.name, retryAfterSeconds(retryFull.waitMs));
+}
 
+export function mountFileRoutes(app: Hono<AppEnv>, deps: FileRouteDeps) {
   mountRoute(app, startAttachmentUpload, async ({ caller, body, c }) => {
     assertCan(caller, body.businessId, "job.update_status");
-    // Every call counts, the same id again too. A refused call never reaches the database.
-    if (!(await starts.hit(caller.userId))) throw rateLimited("attachment_start_per_user");
+    // A refused call never reaches the database (B202). Shared by every instance (B178); the
+    // pending cap in files.start_upload is the hard net.
+    await takeStart(deps.rateLimits, caller.userId, body.id);
     const result = await deps.startUpload(caller.userId, tokenOf(caller), body);
     if (result.ok) return result.value;
     switch (result.error) {

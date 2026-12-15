@@ -13,14 +13,23 @@ export interface RateLimitCheck {
   windowMs: number;
 }
 
+/** The first full check: its name and the ms until its window ends (for `Retry-After`). */
+export interface RateLimitFull {
+  name: string;
+  waitMs: number;
+}
+
 export interface RateLimits {
   /**
    * 1 to 4 checks, all or nothing. Every check has room: counts one hit on each, answers null.
-   * Else answers the first full check's name and counts nothing (a refused address spends no
-   * person's tries).
+   * Else answers the first full check and counts nothing (a refused address spends no person's
+   * tries).
    */
-  take(checks: readonly RateLimitCheck[]): Promise<string | null>;
+  take(checks: readonly RateLimitCheck[]): Promise<RateLimitFull | null>;
 }
+
+/** Whole seconds to wait, rounded up, at least 1: the `Retry-After` value. */
+export const retryAfterSeconds = (waitMs: number) => Math.max(1, Math.ceil(waitMs / 1000));
 
 export interface Limiter {
   /** Counts one hit. False when the key already used its hits in this window. */
@@ -61,7 +70,7 @@ export function createMemoryRateLimits(options: { now?: () => number } = {}): Ra
       const at = now();
       sweep(at);
       const full = checks.find((check) => (live(check, at)?.hits ?? 0) >= check.limit);
-      if (full) return full.name;
+      if (full) return { name: full.name, waitMs: (live(full, at)?.endsAt ?? at) - at };
       for (const check of checks) {
         const entry = live(check, at);
         if (entry) entry.hits += 1;
@@ -86,9 +95,9 @@ export function createPostgresRateLimits(deps: { db: Db; hmacSecret: string }): 
   return {
     take: async (checks) => {
       const [row] = await deps.db.asSystem((query) =>
-        query<{ full_at: number }>(
-          `select platform.take_rate_limits($1::text[], $2::text[], $3::integer[], $4::integer[])
-                  as full_at`,
+        query<{ full_at: number; wait_ms: number }>(
+          `select * from platform.take_rate_limits_wait(
+             $1::text[], $2::text[], $3::integer[], $4::integer[])`,
           [
             checks.map((check) => check.name),
             checks.map(hmac),
@@ -97,8 +106,8 @@ export function createPostgresRateLimits(deps: { db: Db; hmacSecret: string }): 
           ],
         ),
       );
-      const fullAt = row?.full_at ?? 0;
-      return fullAt > 0 ? (checks[fullAt - 1]?.name ?? null) : null;
+      const full = checks[(row?.full_at ?? 0) - 1];
+      return full ? { name: full.name, waitMs: row?.wait_ms ?? 0 } : null;
     },
   };
 }

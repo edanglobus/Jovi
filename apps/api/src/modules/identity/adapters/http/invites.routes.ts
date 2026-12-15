@@ -91,7 +91,7 @@ export function mountInviteRoutes(app: Hono<AppEnv>, deps: InviteRouteDeps) {
       checks.unshift({ name: "join_per_ip", key: ip, limit: JOIN_TRIES_PER_IP, windowMs });
     const limit = await deps.rateLimits.take(checks);
     if (limit) {
-      c.get("logger").warn("join refused: too many tries", { limit });
+      c.get("logger").warn("join refused: too many tries", { limit: limit.name });
       throw rateLimited();
     }
     const result = await deps.joinInvite(caller.userId, body.token);
