@@ -75,7 +75,7 @@ function memoryStorage(): CloseStorage & { values: Map<string, string> } {
 
 /** Rounds over closes only: a move here would be a bug. */
 const createSendRounds = (
-  outbox: Pick<ActionQueue, "list" | "remove" | "markNotSent">,
+  outbox: Pick<ActionQueue, "list" | "remove" | "markNotSent" | "countWait">,
   send: (saved: SavedClose) => Promise<Sent>,
   isOwner?: () => boolean,
 ) =>
