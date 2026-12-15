@@ -467,3 +467,11 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-15 [ci] `eval "$(cmd)"` hides a failure of `cmd` from `set -e` -> assign to a variable first, then eval
 - 2026-12-15 [ci] a connection pooler may drop startup options like `PGOPTIONS` -> after connecting, check the setting (`show transaction_read_only`) instead of trusting it
 - 2026-12-15 [scripts] shell scripts that talk to Postgres can be unit-tested with fake `psql`/`pg_dump` on PATH (see `restore-check.test.mjs`) -> no database needed in `pnpm verify`
+- 2026-12-15 [specs] (#261) Biome formats markdown tables in spec files during the commit hook -> run `pnpm exec biome format --write` on the spec folder before committing
+- 2026-12-15 [web] (#261) a page mounted by a TanStack `RouterProvider` does not render again when the test calls `root.render` again (matches are memoized), so a plain-function auth fake never shows a business change -> in router dom tests remount (`key`) on each open, or give the fake a store (`useSyncExternalStore`) like the real `useBusinesses`
+- 2026-12-15 [web] (#261) `queryClient.clear()` does not wake mounted `useQuery` observers -> remount the page after `clear()` in dom tests, or use `resetQueries`
+- 2026-12-15 [agents] (#263) B106 thought B27's export had no per tech data -> read the export code before writing a follow-up row
+- 2026-12-15 [api] (#263) a group-sort-lay-out sheet builder in one function hit Biome's cognitive complexity limit (15) -> split grouping, order and row into small helpers from the start
+- 2026-12-15 [testing] (#268) `pnpm structure` refuses a test with no source file of the same name -> test-writer names page tests after a real or planned source file
+- 2026-12-15 [web] (#268) a second query on a page made older page dom tests fail: their fake API answers unknown routes `internal`, and a never-resolving fake hung `invalidateQueries` under fake timers -> give old fakes a valid answer for the new route
+- 2026-12-15 [db] (#268) the red tests did not add the new `jovi_api` definer function to `tests/business_isolation.sql` -> test-writer adds it with the pgTAP file
