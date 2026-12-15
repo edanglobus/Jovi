@@ -313,6 +313,8 @@ export const verifySmsCode = defineRoute({
 // a contract route with no handler fails the drift test.
 export const identityRoutes = [
   createBusiness,
+  getBusinessDetails,
+  updateBusinessDetails,
   createInvite,
   joinInvite,
   disableMember,

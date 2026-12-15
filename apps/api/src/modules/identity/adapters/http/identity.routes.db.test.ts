@@ -1,5 +1,7 @@
 // Spec: agent-os/specs/2026-12-14-2030-db-api-tests (acceptance "Routes against the real database").
+// Spec: agent-os/specs/2026-12-14-2350-business-details (acceptance, all API lines).
 import { randomUUID } from "node:crypto";
+import type { ApiError } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startTestDb, type TestDb } from "../../../../platform/testing";
 
@@ -7,7 +9,7 @@ let db: TestDb;
 
 beforeAll(async () => {
   db = await startTestDb();
-});
+}, 60_000);
 
 afterAll(async () => {
   await db?.stop();
@@ -75,5 +77,329 @@ describe("POST /v1/businesses against the real database", () => {
     expect(response.status).toBe(201);
     expect(Object.keys(token.caller.businesses)).toEqual([businessId]);
     expect([...(token.caller.businesses[businessId] ?? [])].sort()).toEqual(ownerActions);
+  });
+});
+
+// B113: business details.
+
+let phoneCount = 0;
+const nextPhone = () => `+1512555${String(1130 + phoneCount++).padStart(4, "0")}`;
+
+type App = ReturnType<TestDb["app"]>;
+
+const send = async (app: App, bearer: string, method: string, path: string, body?: unknown) =>
+  app.request(path, {
+    method,
+    headers: { "content-type": "application/json", authorization: `Bearer ${bearer}` },
+    ...(body === undefined ? {} : { body: typeof body === "string" ? body : JSON.stringify(body) }),
+  });
+
+const codeOf = async (response: Response) =>
+  ((await response.clone().json()) as ApiError).error.code;
+
+interface Shop {
+  app: App;
+  businessId: string;
+  ownerId: string;
+  owner: string;
+  get: () => Promise<Response>;
+  patch: (body: unknown) => Promise<Response>;
+}
+
+/** An owner who made a business through the API, with a token that holds it. */
+async function shop(timeZone = "America/New_York"): Promise<Shop> {
+  const app = db.app();
+  const ownerId = await db.signUp(nextPhone());
+  const first = await db.tokenFor(ownerId);
+  const businessId = randomUUID();
+  const created = await send(app, first.bearer, "POST", "/v1/businesses", {
+    id: businessId,
+    name: "Key Pro",
+    timeZone,
+    tradePack: "locksmith",
+  });
+  expect(created.status).toBe(201);
+  const { bearer: owner } = await db.tokenFor(ownerId);
+  const path = `/v1/businesses/${businessId}`;
+  return {
+    app,
+    businessId,
+    ownerId,
+    owner,
+    get: () => send(app, owner, "GET", path),
+    patch: (body) => send(app, owner, "PATCH", path, body),
+  };
+}
+
+async function setPhone(businessId: string, phone: string) {
+  await db.admin`update identity.businesses set phone = ${phone} where id = ${businessId}`;
+}
+
+async function saved(businessId: string) {
+  const [row] = await db.admin`
+    select name, phone, time_zone from identity.businesses where id = ${businessId}`;
+  return row;
+}
+
+/** A person who joined the shop as a tech by invite. */
+async function techOf(s: Shop) {
+  const phone = nextPhone();
+  const techId = await db.signUp(phone);
+  const invite = await send(s.app, s.owner, "POST", "/v1/invites", {
+    businessId: s.businessId,
+    phone,
+    name: "Ann",
+  });
+  expect(invite.status).toBe(201);
+  const { token } = (await invite.json()) as { token: string };
+  const joined = await send(s.app, (await db.tokenFor(techId)).bearer, "POST", "/v1/invites/join", {
+    token,
+  });
+  expect(joined.status).toBe(200);
+  return (await db.tokenFor(techId)).bearer;
+}
+
+const chicagoToday = () =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date());
+
+describe("GET /v1/businesses/{businessId}", () => {
+  it("given an owner, when they get their business details, then they see id, name, phone and time zone", async () => {
+    const s = await shop();
+    await setPhone(s.businessId, "+12145550100");
+
+    const response = await s.get();
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      business: {
+        id: s.businessId,
+        name: "Key Pro",
+        phone: "+12145550100",
+        timeZone: "America/New_York",
+      },
+    });
+  });
+
+  it("given a business with no phone, when the owner gets its details, then phone is null", async () => {
+    const s = await shop();
+
+    const response = await s.get();
+
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { business: { phone: unknown } }).business.phone).toBeNull();
+  });
+});
+
+describe("PATCH /v1/businesses/{businessId}", () => {
+  it("given an owner, when they change the name, then the answer and a new read show the new name and the phone and time zone stay", async () => {
+    const s = await shop();
+    await setPhone(s.businessId, "+12145550100");
+
+    const response = await s.patch({ name: "Key Pro Locks" });
+    const read = await s.get();
+
+    const expected = {
+      business: {
+        id: s.businessId,
+        name: "Key Pro Locks",
+        phone: "+12145550100",
+        timeZone: "America/New_York",
+      },
+    };
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(expected);
+    expect(await read.json()).toEqual(expected);
+  });
+
+  it('given an owner, when they send a phone typed as "(214) 555-0106", then it is saved and answered as "+12145550106"', async () => {
+    const s = await shop();
+
+    const response = await s.patch({ phone: "(214) 555-0106" });
+
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { business: { phone: unknown } }).business.phone).toBe(
+      "+12145550106",
+    );
+    expect((await saved(s.businessId))?.phone).toBe("+12145550106");
+  });
+
+  it("given a business with a phone, when the owner sends phone null, then the phone is cleared", async () => {
+    const s = await shop();
+    await setPhone(s.businessId, "+12145550100");
+
+    const response = await s.patch({ phone: null });
+
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { business: { phone: unknown } }).business.phone).toBeNull();
+    expect((await saved(s.businessId))?.phone).toBeNull();
+  });
+
+  it('given an owner, when they change the time zone to "America/Chicago", then the board\'s Today and Closed use Chicago days from the next read', async () => {
+    // Kiritimati (UTC+14) is a different day from Chicago (UTC-6) for 20 hours of every 24.
+    const s = await shop("Pacific/Kiritimati");
+
+    const response = await s.patch({ timeZone: "America/Chicago" });
+    const board = await send(s.app, s.owner, "GET", `/v1/board?businessId=${s.businessId}`);
+
+    expect(response.status).toBe(200);
+    expect(board.status).toBe(200);
+    expect(await board.json()).toMatchObject({ timeZone: "America/Chicago", day: chicagoToday() });
+  });
+
+  it("given an owner, when they send the same values again, then they get 200 with the same business", async () => {
+    const s = await shop();
+    const body = { name: "Key Pro Locks", phone: "+12145550106", timeZone: "America/Chicago" };
+    const first = await s.patch(body);
+
+    const second = await s.patch(body);
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(await second.json()).toEqual(await first.json());
+  });
+
+  it("given an owner changed the name, when the audit log is read, then it has one update row by the owner naming the changed column, with the old and new name masked", async () => {
+    const s = await shop();
+
+    const response = await s.patch({ name: "Key Pro Locks" });
+    const rows = await db.admin`
+      select actor_user_id, changed_columns, before ->> 'name' as before_name,
+             after ->> 'name' as after_name, after::text as after_text
+        from audit.log
+       where business_id = ${s.businessId} and action = 'identity.businesses.update'`;
+
+    expect(response.status).toBe(200);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.actor_user_id).toBe(s.ownerId);
+    expect(rows[0]?.changed_columns).toContain("name");
+    expect(rows[0]?.changed_columns).not.toContain("phone");
+    expect(rows[0]?.changed_columns).not.toContain("time_zone");
+    expect(rows[0]?.before_name).toBe("changed");
+    expect(rows[0]?.after_name).toBe("changed");
+    expect(rows[0]?.after_text).not.toContain("Key Pro Locks");
+  });
+});
+
+describe("PATCH /v1/businesses/{businessId} errors", () => {
+  it("given an empty body, when the owner sends it, then they get 400 validation_failed and nothing changes", async () => {
+    const s = await shop();
+    const before = await saved(s.businessId);
+
+    const response = await s.patch({});
+
+    expect(response.status).toBe(400);
+    expect(await codeOf(response)).toBe("validation_failed");
+    expect(await saved(s.businessId)).toEqual(before);
+  });
+
+  it("given a name of only spaces or over 80 characters, when sent, then 400 validation_failed", async () => {
+    const s = await shop();
+
+    const spaces = await s.patch({ name: "   " });
+    const long = await s.patch({ name: "x".repeat(81) });
+
+    expect([spaces.status, long.status]).toEqual([400, 400]);
+    expect([await codeOf(spaces), await codeOf(long)]).toEqual([
+      "validation_failed",
+      "validation_failed",
+    ]);
+    expect((await saved(s.businessId))?.name).toBe("Key Pro");
+  });
+
+  it("given a phone that is not a valid number, when sent, then 400 validation_failed", async () => {
+    const s = await shop();
+
+    const response = await s.patch({ phone: "555-01" });
+
+    expect(response.status).toBe(400);
+    expect(await codeOf(response)).toBe("validation_failed");
+    expect((await saved(s.businessId))?.phone).toBeNull();
+  });
+
+  it('given a time zone "Mars/Base" or "+05:00", when sent, then 400 validation_failed', async () => {
+    const s = await shop();
+
+    const mars = await s.patch({ timeZone: "Mars/Base" });
+    const offset = await s.patch({ timeZone: "+05:00" });
+
+    expect([mars.status, offset.status]).toEqual([400, 400]);
+    expect([await codeOf(mars), await codeOf(offset)]).toEqual([
+      "validation_failed",
+      "validation_failed",
+    ]);
+    expect((await saved(s.businessId))?.time_zone).toBe("America/New_York");
+  });
+
+  it("given a time zone the runtime knows but the database does not, when sent, then 400 validation_failed and nothing changes", async () => {
+    const s = await shop();
+    const before = await saved(s.businessId);
+
+    const response = await s.patch({ name: "Key Pro Locks", timeZone: "america/chicago" });
+
+    expect(response.status).toBe(400);
+    expect(await codeOf(response)).toBe("validation_failed");
+    expect(await saved(s.businessId)).toEqual(before);
+  });
+
+  it("given a removed (soft deleted) business, when its owner reads or changes it, then 404 not_found", async () => {
+    const s = await shop();
+    const live = await s.get();
+    await db.admin`update identity.businesses set deleted_at = now() where id = ${s.businessId}`;
+
+    const read = await s.get();
+    const change = await s.patch({ name: "Back Again" });
+
+    expect(live.status).toBe(200);
+    expect([read.status, change.status]).toEqual([404, 404]);
+    expect([await codeOf(read), await codeOf(change)]).toEqual(["not_found", "not_found"]);
+    expect((await saved(s.businessId))?.name).toBe("Key Pro");
+  });
+});
+
+describe("business details permissions", () => {
+  it("given a tech of the business, when they read or change its details, then they get 403 permission_denied and nothing changes", async () => {
+    const s = await shop();
+    const tech = await techOf(s);
+    const before = await saved(s.businessId);
+    const path = `/v1/businesses/${s.businessId}`;
+
+    const read = await send(s.app, tech, "GET", path);
+    const change = await send(s.app, tech, "PATCH", path, { name: "Ann Locks" });
+
+    expect([read.status, change.status]).toEqual([403, 403]);
+    expect([await codeOf(read), await codeOf(change)]).toEqual([
+      "permission_denied",
+      "permission_denied",
+    ]);
+    expect(await saved(s.businessId)).toEqual(before);
+  });
+
+  it("given the owner of business A, when they read or change business B, then they get 404 not_found and B is unchanged", async () => {
+    const a = await shop();
+    const b = await shop();
+    const before = await saved(b.businessId);
+    const path = `/v1/businesses/${b.businessId}`;
+
+    const read = await send(a.app, a.owner, "GET", path);
+    const change = await send(a.app, a.owner, "PATCH", path, { name: "Mine Now" });
+    const own = await a.get();
+
+    expect(own.status).toBe(200);
+    expect([read.status, change.status]).toEqual([404, 404]);
+    expect([await codeOf(read), await codeOf(change)]).toEqual(["not_found", "not_found"]);
+    expect(await saved(b.businessId)).toEqual(before);
+  });
+
+  it("given a signed-in person with no business, when they read or change a business, then they get 403 no_business", async () => {
+    const s = await shop();
+    const { bearer } = await db.tokenFor(await db.signUp(nextPhone()));
+    const path = `/v1/businesses/${s.businessId}`;
+
+    const read = await send(s.app, bearer, "GET", path);
+    const change = await send(s.app, bearer, "PATCH", path, { name: "Mine Now" });
+
+    expect([read.status, change.status]).toEqual([403, 403]);
+    expect([await codeOf(read), await codeOf(change)]).toEqual(["no_business", "no_business"]);
+    expect((await saved(s.businessId))?.name).toBe("Key Pro");
   });
 });
