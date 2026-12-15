@@ -17,6 +17,7 @@ import { type JobStatusRouteDeps, mountJobStatusRoutes } from "./job-status.rout
 import { type JobTypesRouteDeps, mountJobTypesRoutes } from "./job-types.routes";
 import { type JobWorkRouteDeps, mountJobWorkRoutes } from "./job-work.routes";
 import { type MyScheduleRouteDeps, mountMyScheduleRoutes } from "./my-schedule.routes";
+import { mountSavedFiltersRoutes, type SavedFiltersRouteDeps } from "./saved-filters.routes";
 
 export interface JobRouteDeps
   extends JobStatusRouteDeps,
@@ -31,6 +32,7 @@ export interface JobRouteDeps
     FreeTechsRouteDeps,
     MyScheduleRouteDeps,
     JobSearchRouteDeps,
+    SavedFiltersRouteDeps,
     AddressRouteDeps {
   createJob: ReturnType<typeof createJob>;
 }
@@ -48,6 +50,7 @@ export function mountJobRoutes(app: Hono<AppEnv>, deps: JobRouteDeps) {
   mountFreeTechsRoutes(app, deps);
   mountMyScheduleRoutes(app, deps);
   mountJobSearchRoutes(app, deps);
+  mountSavedFiltersRoutes(app, deps);
   mountAddressRoutes(app, deps);
   mountRoute(app, createJobRoute, async ({ caller, body }) => {
     assertCan(caller, body.businessId, "job.create");

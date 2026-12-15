@@ -1,0 +1,162 @@
+// Filter jobs / Sheet (design search-and-filters-shared): Date, Status, Technician (owner only),
+// Payment, the Save as toggle, Reset and "Show N jobs". The logic is in search.ts.
+import type { PaymentMethod, SavedDateRange } from "@jovi/shared";
+import { Button, type Choice, ChoiceChips, colors, radius, space, textStyles } from "@jovi/ui";
+import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { t } from "../../../i18n";
+import {
+  dateChoices,
+  dateLabel,
+  paymentChoices,
+  paymentLabel,
+  resetPicks,
+  type SearchPicks,
+  type StatusPick,
+  statusChoices,
+  statusLabel,
+  type TechPick,
+} from "../search";
+
+export function FilterSheet({
+  open,
+  today,
+  picks,
+  techs,
+  showLabel,
+  toggle,
+  saveOn,
+  message,
+  onChange,
+  onSaveOn,
+  onShow,
+  onClose,
+}: {
+  open: boolean;
+  /** yyyy-mm-dd in the business time zone: names this month's chip. */
+  today: string;
+  picks: SearchPicks;
+  /** null: no Technician group (a tech sees only own jobs). */
+  techs: TechPick[] | null;
+  showLabel: string;
+  toggle: { label: string; on: boolean; saved: boolean } | null;
+  saveOn: boolean;
+  message: string | null;
+  onChange: (picks: SearchPicks) => void;
+  onSaveOn: (on: boolean) => void;
+  onShow: () => void;
+  onClose: () => void;
+}) {
+  const dates: Choice<SavedDateRange>[] = dateChoices.map((value) => ({
+    value,
+    label: dateLabel(value, today),
+  }));
+  const statuses: Choice<StatusPick>[] = statusChoices.map((value) => ({
+    value,
+    label: statusLabel(value),
+  }));
+  const payments: Choice<PaymentMethod>[] = paymentChoices.map((value) => ({
+    value,
+    label: paymentLabel(value),
+  }));
+  const techList: Choice<string>[] = (techs ?? []).map((tech) => ({
+    value: tech.id,
+    label: tech.name,
+  }));
+  return (
+    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t("search.sheetClose")}
+        style={styles.shade}
+        onPress={onClose}
+      />
+      <View style={styles.sheet}>
+        <View style={styles.grabber} />
+        <Text accessibilityRole="header" style={styles.title}>
+          {t("search.sheetTitle")}
+        </Text>
+        <ScrollView contentContainerStyle={styles.groups}>
+          <ChoiceChips
+            label={t("search.date")}
+            choices={dates}
+            picked={picks.date}
+            onPick={(date) => onChange({ ...picks, date })}
+          />
+          <ChoiceChips
+            label={t("search.status")}
+            choices={statuses}
+            picked={picks.status}
+            onPick={(status) => onChange({ ...picks, status })}
+          />
+          {techs ? (
+            <ChoiceChips
+              label={t("search.technician")}
+              choices={techList}
+              picked={picks.tech?.id ?? null}
+              onPick={(id) => onChange({ ...picks, tech: techs.find((x) => x.id === id) ?? null })}
+            />
+          ) : null}
+          <ChoiceChips
+            label={t("search.payment")}
+            choices={payments}
+            picked={picks.payment}
+            onPick={(payment) => onChange({ ...picks, payment })}
+          />
+          {toggle ? (
+            <View style={styles.save}>
+              <Text style={styles.saveText}>{toggle.label}</Text>
+              <Switch
+                accessibilityLabel={toggle.label}
+                value={toggle.saved || saveOn}
+                disabled={toggle.saved}
+                onValueChange={onSaveOn}
+                trackColor={{ true: colors.success, false: colors.separator }}
+              />
+            </View>
+          ) : null}
+          {message ? <Text style={styles.message}>{message}</Text> : null}
+        </ScrollView>
+        <View style={styles.buttons}>
+          <View style={styles.reset}>
+            <Button
+              variant="ghost"
+              label={t("search.reset")}
+              onPress={() => onChange(resetPicks(picks))}
+            />
+          </View>
+          <View style={styles.show}>
+            <Button variant="accent" label={showLabel} onPress={onShow} />
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  shade: { flex: 1 },
+  sheet: {
+    maxHeight: "90%",
+    gap: space.lg,
+    padding: space.xl,
+    paddingBottom: space.xxl,
+    borderTopStartRadius: radius.xl,
+    borderTopEndRadius: radius.xl,
+    backgroundColor: colors.surface,
+  },
+  grabber: {
+    alignSelf: "center",
+    width: 36,
+    height: 5,
+    borderRadius: radius.full,
+    backgroundColor: colors.separator,
+  },
+  title: { ...textStyles.title2, color: colors.ink },
+  groups: { gap: space.lg },
+  save: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  saveText: { ...textStyles.body, color: colors.ink, flex: 1 },
+  message: { ...textStyles.callout, color: colors.danger },
+  buttons: { flexDirection: "row", gap: space.md },
+  reset: { flex: 1 },
+  show: { flex: 2 },
+});

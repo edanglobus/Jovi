@@ -1,0 +1,370 @@
+// B153 acceptance, phone side: the Jobs tab list, the filter sheet, Save as and the states. The
+// API decides the list, the totals and the saved sets; this builds the asks, the words and the
+// states (plain TS, so the screen stays thin).
+// Spec: agent-os/specs/2026-12-15-1025-search-extras
+import type { ApiResult, Calendar, JobListItem, JobSearchPage, SavedFilter } from "@jovi/shared";
+import { describe, expect, it, vi } from "vitest";
+import {
+  clearAll,
+  dateBounds,
+  filtersChip,
+  jobRow,
+  jobsBusiness,
+  jobsLine,
+  jobsListState,
+  jobsQuery,
+  nextJobsCursor,
+  noPicks,
+  pickChips,
+  pressShow,
+  resetPicks,
+  runStateAction,
+  type SearchContext,
+  type SearchPicks,
+  saveToggle,
+  showButtonLabel,
+  showCountQuery,
+  stateCard,
+  techCalendarQuery,
+  techChoices,
+} from "./search";
+
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+const SECOND_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000c";
+const DANI = "0193b6a0-7c00-7000-8000-0000000000a1";
+const MIKE = "0193b6a0-7c00-7000-8000-0000000000a2";
+
+// Wednesday 2026-11-18 in Chicago (standard time since Nov 1).
+const ctx: SearchContext = {
+  businessId: BUSINESS,
+  timeZone: "America/Chicago",
+  today: "2026-11-18",
+};
+const NOVEMBER = { from: "2026-11-01T05:00:00.000Z", to: "2026-12-01T06:00:00.000Z" };
+
+const dani = { id: DANI, name: "Dani" };
+const picks = (parts: Partial<SearchPicks> = {}): SearchPicks => ({ ...noPicks(), ...parts });
+const daniCashNovember = picks({ tech: dani, payment: "cash", date: "this_month" });
+
+const item = (parts: Partial<JobListItem> = {}): JobListItem => ({
+  id: "0193b6a0-7c00-7000-8000-000000000101",
+  businessId: BUSINESS,
+  number: 1042,
+  status: "done",
+  urgent: false,
+  jobType: { name: "Car lockout", icon: "car" },
+  customerId: "0193b6a0-7c00-7000-8000-0000000000d1",
+  customerName: "Maria Lopez",
+  address: "2100 Ross Ave",
+  techId: MIKE,
+  techName: "Mike",
+  start: "2026-12-10T18:00:00.000Z",
+  closedAt: "2026-12-10T19:00:00.000Z",
+  amountCents: 18000,
+  paymentMethod: "cash",
+  ...parts,
+});
+
+const page = (parts: Partial<JobSearchPage> = {}): JobSearchPage => ({
+  items: [item()],
+  nextCursor: null,
+  totals: [
+    { businessId: SECOND_BUSINESS, jobs: 5, amountCents: 50000 },
+    { businessId: BUSINESS, jobs: 23, amountCents: 298000 },
+  ],
+  ...parts,
+});
+
+const savedSet = (filters: SavedFilter["filters"]): SavedFilter => ({
+  id: "0193b6a0-7c00-7000-8000-000000000301",
+  businessId: BUSINESS,
+  name: "Dani · cash",
+  filters,
+  updatedAt: "2026-12-15T10:00:00.000Z",
+});
+
+const calendar: Calendar = {
+  timeZone: "America/Chicago",
+  from: "2026-11-18",
+  days: 1,
+  techs: [dani, { id: MIKE, name: "Mike" }],
+  jobs: [],
+};
+
+describe("Jobs tab list", () => {
+  it("given the Jobs tab, when it opens, then it asks `searchJobs` for the business with no filters, and shows “N jobs” and “$X total” from that business's totals", () => {
+    const business = jobsBusiness({
+      [SECOND_BUSINESS]: ["job.accept"],
+      [BUSINESS]: ["job.accept"],
+    });
+
+    const body = jobsQuery({ ...ctx, businessId: business as string }, noPicks(), "");
+    const line = jobsLine(page().totals, BUSINESS);
+
+    expect(business).toBe(BUSINESS);
+    expect(body).toEqual({ businessId: BUSINESS });
+    expect(line).toEqual({ jobs: "23 jobs", total: "$2,980 total" });
+  });
+
+  it("given a done job, when its row shows, then it shows “Job type · #number”, “Customer · Mon d” and the amount; a job not done shows no amount", () => {
+    const done = item();
+    const open = item({
+      status: "accepted",
+      closedAt: null,
+      amountCents: null,
+      paymentMethod: null,
+    });
+
+    const doneRow = jobRow(done, ctx.timeZone);
+    const openRow = jobRow(open, ctx.timeZone);
+
+    expect(doneRow).toMatchObject({
+      title: "Car lockout · #1042",
+      subtitle: "Maria Lopez · Dec 10",
+      amount: "$180",
+    });
+    expect(openRow.amount).toBe("");
+  });
+
+  it("given a job whose customer name is hidden, when its row shows, then the second line shows the tech name and the date", () => {
+    const hidden = item({ customerName: null });
+
+    const row = jobRow(hidden, ctx.timeZone);
+
+    expect(row.subtitle).toBe("Mike · Dec 10");
+  });
+
+  it("given a page with `nextCursor`, when the list is scrolled to the end, then the next page is asked with that cursor", () => {
+    const first = page({ nextCursor: "abc" });
+
+    const cursor = nextJobsCursor(first);
+    const body = jobsQuery(ctx, noPicks(), "", cursor);
+
+    expect(cursor).toBe("abc");
+    expect(body).toEqual({ businessId: BUSINESS, cursor: "abc" });
+    expect(nextJobsCursor(page({ nextCursor: null }))).toBeUndefined();
+  });
+});
+
+describe("filter sheet", () => {
+  it("given an owner, when the sheet opens, then the Technician group lists the tech names from the calendar of today", () => {
+    const owner = ["job.view_all", "job.assign"] as const;
+
+    const ask = techCalendarQuery(ctx, [...owner]);
+    const choices = techChoices([...owner], calendar);
+
+    expect(ask).toEqual({ businessId: BUSINESS, from: "2026-11-18", days: 1 });
+    expect(choices).toEqual([dani, { id: MIKE, name: "Mike" }]);
+  });
+
+  it("given a tech, when the sheet opens, then there is no Technician group", () => {
+    const tech = ["job.accept", "job.update_status", "job.close"] as const;
+
+    const ask = techCalendarQuery(ctx, [...tech]);
+    const choices = techChoices([...tech], undefined);
+
+    expect(ask).toBeNull();
+    expect(choices).toBeNull();
+  });
+
+  it("given picks Dani, Cash and this month, when Show is pressed, then the list asks with `techIds` [Dani], `paymentMethods` [cash], and `from`/`to` of this month in the business time zone", () => {
+    const picked = daniCashNovember;
+
+    const body = jobsQuery(ctx, picked, "");
+
+    expect(body).toEqual({
+      businessId: BUSINESS,
+      techIds: [DANI],
+      paymentMethods: ["cash"],
+      ...NOVEMBER,
+    });
+  });
+
+  it("given “This week” or “Last month”, when picked, then `from`/`to` are that week (Monday start) or that month in the business time zone", () => {
+    const today = ctx.today;
+
+    const week = dateBounds("this_week", today, ctx.timeZone);
+    const lastMonth = dateBounds("last_month", today, ctx.timeZone);
+
+    // Monday 2026-11-16 to Monday 2026-11-23, midnight in Chicago (UTC-6).
+    expect(week).toEqual({ from: "2026-11-16T06:00:00.000Z", to: "2026-11-23T06:00:00.000Z" });
+    // October 2026 starts in daylight time (UTC-5) and ends in daylight time too.
+    expect(lastMonth).toEqual({ from: "2026-10-01T05:00:00.000Z", to: "2026-11-01T05:00:00.000Z" });
+    expect(jobsQuery(ctx, picks({ date: "this_week" }), "")).toMatchObject(week);
+  });
+
+  it("given picks, when the sheet shows, then the button reads “Show N jobs” from a `limit: 1` search with those picks", () => {
+    const picked = daniCashNovember;
+
+    const body = showCountQuery(ctx, picked, "");
+    const label = showButtonLabel(page().totals, BUSINESS);
+
+    expect(body).toEqual({
+      businessId: BUSINESS,
+      techIds: [DANI],
+      paymentMethods: ["cash"],
+      ...NOVEMBER,
+      limit: 1,
+    });
+    expect(label).toBe("Show 23 jobs");
+  });
+
+  it("given three groups picked, when the list shows, then the chip reads “Filters · 3” and one chip per pick follows (“November”, “Dani”, “Cash”)", () => {
+    const picked = daniCashNovember;
+
+    const chip = filtersChip(picked);
+    const chips = pickChips(picked, ctx);
+
+    expect(chip).toBe("Filters · 3");
+    expect(chips).toEqual(["November", "Dani", "Cash"]);
+  });
+
+  it("given picks, when Reset is pressed, then every group is cleared", () => {
+    const picked = picks({ tech: dani, payment: "cash", date: "this_month", status: "done" });
+
+    const reset = resetPicks(picked);
+
+    expect(reset).toEqual({ date: null, status: null, tech: null, payment: null });
+    expect(filtersChip(reset)).toBe("Filters");
+  });
+});
+
+describe("Save as", () => {
+  it('given picks Dani and Cash, when the sheet shows, then the toggle reads `Save as "Dani · cash"`', () => {
+    const picked = picks({ tech: dani, payment: "cash" });
+
+    const toggle = saveToggle(picked, []);
+
+    expect(toggle).toEqual({ label: 'Save as "Dani · cash"', on: false, saved: false });
+  });
+
+  it("given no pick, when the sheet shows, then there is no save toggle", () => {
+    const picked = noPicks();
+
+    const toggle = saveToggle(picked, []);
+
+    expect(toggle).toBeNull();
+  });
+
+  it("given the toggle on, when Show is pressed, then `saveFilters` is sent with that name and the picks (date as `this_month`, not fixed dates), and the filters apply", async () => {
+    const save = vi.fn(
+      async (): Promise<ApiResult<{ savedFilter: SavedFilter }>> => ({
+        ok: true,
+        value: { savedFilter: savedSet({}) },
+      }),
+    );
+    const apply = vi.fn();
+
+    const shown = await pressShow({
+      ctx,
+      picks: daniCashNovember,
+      saveOn: true,
+      savedSets: [],
+      save,
+      apply,
+    });
+
+    const sent = save.mock.calls[0] as unknown as [{ name: string }] | undefined;
+    expect(save).toHaveBeenCalledWith({
+      businessId: BUSINESS,
+      name: expect.any(String),
+      filters: { techIds: [DANI], paymentMethods: ["cash"], date: "this_month" },
+    });
+    expect(saveToggle(daniCashNovember, [])?.label).toBe(`Save as "${sent?.[0].name}"`);
+    expect(apply).toHaveBeenCalledWith(daniCashNovember);
+    expect(shown.message).toBeNull();
+  });
+
+  it("given picks equal to a saved set, when the sheet shows, then the toggle is on and Show sends no save", async () => {
+    const picked = picks({ tech: dani, payment: "cash" });
+    const sets = [savedSet({ paymentMethods: ["cash"], techIds: [DANI] })];
+    const save = vi.fn();
+    const apply = vi.fn();
+
+    const toggle = saveToggle(picked, sets);
+    await pressShow({ ctx, picks: picked, saveOn: true, savedSets: sets, save, apply });
+
+    expect(toggle).toEqual({ label: 'Save as "Dani · cash"', on: true, saved: true });
+    expect(save).not.toHaveBeenCalled();
+    expect(apply).toHaveBeenCalledWith(picked);
+  });
+
+  it("given a save answered 422, when Show is pressed, then the sheet says “You keep 20 saved filters already” and the filters still apply", async () => {
+    const save = vi.fn(
+      async (): Promise<ApiResult<{ savedFilter: SavedFilter }>> => ({
+        ok: false,
+        status: 422,
+        error: { code: "too_many_saved_filters", message: "Too many" },
+      }),
+    );
+    const apply = vi.fn();
+    const picked = picks({ tech: dani, payment: "cash" });
+
+    const shown = await pressShow({ ctx, picks: picked, saveOn: true, savedSets: [], save, apply });
+
+    expect(shown.message).toBe("You keep 20 saved filters already");
+    expect(apply).toHaveBeenCalledWith(picked);
+  });
+});
+
+describe("states", () => {
+  const none = { isPending: false, data: undefined, errorCode: null, offline: false };
+
+  it("given the list loading, when it shows, then “Loading filtered jobs…” shows", () => {
+    const state = jobsListState({ ...none, isPending: true });
+
+    const card = stateCard(state);
+
+    expect(state).toBe("loading");
+    expect(card).toEqual({ title: "Loading filtered jobs…", action: null });
+  });
+
+  it("given no job matches, when the list shows, then “No jobs match” and Clear filters show; Clear filters clears picks and search", () => {
+    const state = jobsListState({ ...none, data: page({ items: [], totals: [] }) });
+
+    const card = stateCard(state);
+    const cleared = clearAll();
+
+    expect(state).toBe("empty");
+    expect(card).toEqual({
+      title: "No jobs match",
+      action: { kind: "clear", label: "Clear filters" },
+    });
+    expect(cleared).toEqual({ picks: noPicks(), q: "" });
+    const clear = vi.fn();
+    runStateAction(card.action, { refetch: vi.fn(), clear });
+    expect(clear).toHaveBeenCalledTimes(1);
+  });
+
+  it("given the search fails, when it shows, then “Filtered jobs couldn't load” and Try again show; Try again asks again", () => {
+    const state = jobsListState({ ...none, errorCode: "internal_error" });
+
+    const card = stateCard(state);
+
+    expect(state).toBe("failed");
+    expect(card).toEqual({
+      title: "Filtered jobs couldn't load",
+      action: { kind: "retry", label: "Try again" },
+    });
+    const refetch = vi.fn();
+    const clear = vi.fn();
+    runStateAction(card.action, { refetch, clear });
+    expect(refetch).toHaveBeenCalledTimes(1);
+    expect(clear).not.toHaveBeenCalled();
+  });
+
+  it("given no connection, when it shows, then “You're offline” and Check connection show", () => {
+    const state = jobsListState({ ...none, errorCode: "service_unavailable", offline: true });
+
+    const card = stateCard(state);
+
+    expect(state).toBe("offline");
+    expect(card).toEqual({
+      title: "You're offline",
+      action: { kind: "retry", label: "Check connection" },
+    });
+    const refetch = vi.fn();
+    runStateAction(card.action, { refetch, clear: vi.fn() });
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+});

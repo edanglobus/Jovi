@@ -222,6 +222,10 @@ insert into messaging.settings (business_id, user_id, category, enabled)
 insert into analytics.monthly_goals (business_id, user_id, goal_cents)
   select m.business_id, m.user_id, 450000 from identity.memberships m
    where m.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+-- jobs.saved_filters (B153): one set per member, the owner's too, so each sees their own row.
+insert into jobs.saved_filters (business_id, user_id, name, filters)
+  select m.business_id, m.user_id, 'Done', '{"statuses": ["done"]}' from identity.memberships m
+   where m.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
 insert into messaging.quiet_hours (business_id, user_id, starts, ends)
   select m.business_id, m.user_id, '22:00', '07:00' from identity.memberships m
    where m.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
@@ -400,9 +404,11 @@ select is(
         'jobs.close_job(uuid,uuid,text,jsonb,text)', 'jobs.close_view(uuid,uuid,text)',
         'jobs.correct_amount(uuid,uuid,jsonb)', 'jobs.correct_view(uuid,uuid)',
         'jobs.create_job(uuid,uuid,text,text,text,uuid,timestamp with time zone,boolean,integer,text,text,jsonb,boolean)',
-        'jobs.free_techs(uuid,uuid)', 'jobs.job_type_for_job(uuid,uuid)', 'jobs.list_job_types(uuid)', 'jobs.load_trade_pack(uuid,text,jsonb)',
+        'jobs.free_techs(uuid,uuid)', 'jobs.job_type_for_job(uuid,uuid)', 'jobs.list_job_types(uuid)',
+        'jobs.list_saved_filters(uuid)', 'jobs.load_trade_pack(uuid,text,jsonb)',
         'jobs.move_status(uuid,uuid,text,double precision,double precision,double precision)',
         'jobs.my_schedule(date,integer)',
+        'jobs.save_filters(uuid,text,jsonb)',
         'jobs.search_jobs(uuid,text,text[],uuid[],uuid[],uuid,text[],integer,integer,timestamp with time zone,timestamp with time zone,timestamp with time zone,uuid,integer)',
         'jobs.set_job_percent(uuid,uuid,smallint)',
         'jobs.work_view(uuid,uuid)',
@@ -490,16 +496,16 @@ select is(
         'identity.roles', 'jobs.job_types'],
   'Given Dan owns business A and is a tech in B, when he reads every business table, then in B he sees only the rows a tech sees by membership alone'
 );
--- Narrowed: these five tables hold only the caller's own rows, so Dan sees none of the owner's.
+-- Narrowed: these six tables hold only the caller's own rows, so Dan sees none of the owner's.
 -- The exact table list for B above still catches any leak of them across businesses.
 select is(
   isolation_test.tables_seen('00000000-0000-0000-0000-00000000000a'),
   (select array(select t from unnest(tables) t
                  where t not in ('analytics.monthly_goals', 'dispatch.availability',
-                                 'messaging.notifications',
+                                 'jobs.saved_filters', 'messaging.notifications',
                                  'messaging.quiet_hours', 'messaging.settings'))
      from owner_a_tables),
-  'Given the same Dan, when he reads every business table, then in A he sees the same tables as the owner of A, bar the owner''s own notifications, quiet hours, availability and goal'
+  'Given the same Dan, when he reads every business table, then in A he sees the same tables as the owner of A, bar the owner''s own notifications, quiet hours, availability, goal and saved filters'
 );
 reset role;
 
@@ -513,7 +519,7 @@ select is(
     || isolation_test.tables_seen('00000000-0000-0000-0000-00000000000a'),
   (select array(select t from unnest(tables) t
                  where t not in ('analytics.monthly_goals', 'dispatch.availability',
-                                 'messaging.notifications',
+                                 'jobs.saved_filters', 'messaging.notifications',
                                  'messaging.quiet_hours', 'messaging.settings'))
      from owner_a_tables),
   'Given Dan membership in B is disabled, when he reads every business table, then he sees no row of B and A is unchanged'

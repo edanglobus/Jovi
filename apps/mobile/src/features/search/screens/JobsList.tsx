@@ -1,0 +1,224 @@
+// Jobs tab (design search-and-filters-shared Jobs / Filtered and states-search-and-filters): the
+// search box, the Filters chip and one chip per pick, "N jobs · $X total", and the job rows.
+// Rendered as TabScreen children, so the tab title and Customers link stay the shell's.
+import { colors, radius, space, textStyles } from "@jovi/ui";
+import { useEffect, useMemo, useState } from "react";
+import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { t } from "../../../i18n";
+import { useSignedIn } from "../../auth";
+import { FilterSheet } from "../components/FilterSheet";
+import { SearchBox } from "../components/SearchBox";
+import { StateCard } from "../components/StateCard";
+import { useFilterSheet } from "../hooks/use-filter-sheet";
+import { useJobsList } from "../hooks/use-jobs-list";
+import {
+  clearAll,
+  filtersChip,
+  jobRow,
+  jobsBusiness,
+  jobsLine,
+  noPicks,
+  pickChips,
+  pressShow,
+  runStateAction,
+  type SearchPicks,
+  saveToggle,
+  showButtonLabel,
+  stateCard,
+} from "../search";
+import { createSearchBox } from "../search-box";
+
+export function JobsList() {
+  const signedIn = useSignedIn();
+  const businessId = signedIn ? jobsBusiness(signedIn.businesses) : null;
+  if (!signedIn || !businessId) return null;
+  return <Jobs businessId={businessId} actions={signedIn.businesses[businessId] ?? []} />;
+}
+
+function Jobs({ businessId, actions }: { businessId: string; actions: readonly string[] }) {
+  const [typed, setTyped] = useState("");
+  const [q, setQ] = useState("");
+  const [picks, setPicks] = useState<SearchPicks>(noPicks);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [draft, setDraft] = useState<SearchPicks>(picks);
+  const [saveOn, setSaveOn] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const box = useMemo(() => createSearchBox({ onQuery: (next) => setQ(next ?? "") }), []);
+  useEffect(() => () => box.stop(), [box]);
+
+  const jobs = useJobsList(businessId, picks, q);
+  const sheet = useFilterSheet(jobs.ctx, draft, q, actions, sheetOpen);
+  const { ctx, state } = jobs;
+
+  const openSheet = () => {
+    setDraft(picks);
+    setSaveOn(false);
+    setMessage(null);
+    setSheetOpen(true);
+  };
+  const clear = () => {
+    const cleared = clearAll();
+    box.stop();
+    setPicks(cleared.picks);
+    setTyped(cleared.q);
+    setQ(cleared.q);
+  };
+  const show = async () => {
+    if (!ctx) return;
+    const shown = await pressShow({
+      ctx,
+      picks: draft,
+      saveOn,
+      savedSets: sheet.savedSets,
+      save: sheet.save,
+      apply: setPicks,
+    });
+    setMessage(shown.message);
+    // A failed save keeps the sheet open to say so; the list behind already shows the picks.
+    if (shown.message === null) setSheetOpen(false);
+  };
+
+  const top = (
+    <View style={styles.top}>
+      <SearchBox
+        value={typed}
+        onChange={(text) => {
+          setTyped(text);
+          box.type(text);
+        }}
+      />
+      <View style={styles.chips}>
+        <Chip label={filtersChip(picks)} on={false} onPress={openSheet} />
+        {ctx
+          ? pickChips(picks, ctx).map((label) => (
+              <Chip key={label} label={label} on onPress={openSheet} />
+            ))
+          : null}
+      </View>
+    </View>
+  );
+
+  const sheetView = ctx ? (
+    <FilterSheet
+      open={sheetOpen}
+      today={ctx.today}
+      picks={draft}
+      techs={sheet.techs}
+      showLabel={sheet.totals ? showButtonLabel(sheet.totals, businessId) : t("search.filters")}
+      toggle={saveToggle(draft, sheet.savedSets)}
+      saveOn={saveOn}
+      message={message}
+      onChange={(next) => {
+        setDraft(next);
+        setMessage(null);
+      }}
+      onSaveOn={setSaveOn}
+      onShow={() => void show()}
+      onClose={() => setSheetOpen(false)}
+    />
+  ) : null;
+
+  if (state !== "ready") {
+    const card = stateCard(state);
+    return (
+      <View style={styles.screen}>
+        {top}
+        <StateCard
+          state={state}
+          title={card.title}
+          action={card.action}
+          onAction={() => runStateAction(card.action, { refetch: jobs.refetch, clear })}
+        />
+        {sheetView}
+      </View>
+    );
+  }
+
+  const line = jobsLine(jobs.first?.totals ?? [], businessId);
+  const rows = ctx ? jobs.items.map((item) => jobRow(item, ctx.timeZone)) : [];
+  return (
+    <View style={styles.screen}>
+      <FlatList
+        data={rows}
+        keyExtractor={(row) => row.id}
+        ListHeaderComponent={
+          <View style={styles.top}>
+            {top}
+            <View style={styles.line}>
+              <Text style={styles.headline}>{line.jobs}</Text>
+              <Text style={styles.muted}>{line.total}</Text>
+            </View>
+          </View>
+        }
+        contentContainerStyle={styles.content}
+        onEndReached={() => {
+          if (jobs.list.hasNextPage && !jobs.list.isFetchingNextPage) {
+            void jobs.list.fetchNextPage();
+          }
+        }}
+        ListFooterComponent={
+          jobs.list.isFetchingNextPage ? (
+            <Text style={styles.muted}>{t("search.loadMore")}</Text>
+          ) : undefined
+        }
+        renderItem={({ item }) => (
+          <View style={styles.row} accessible>
+            <View style={styles.rowText}>
+              <Text style={styles.headline} numberOfLines={1}>
+                {item.title}
+              </Text>
+              <Text style={styles.muted} numberOfLines={1}>
+                {item.subtitle}
+              </Text>
+            </View>
+            <Text style={styles.headline}>{item.amount}</Text>
+          </View>
+        )}
+      />
+      {sheetView}
+    </View>
+  );
+}
+
+function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+      onPress={onPress}
+      style={[styles.chip, on && styles.chipOn]}
+    >
+      <Text style={[styles.chipText, on && styles.chipTextOn]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, gap: space.md },
+  content: { gap: space.sm },
+  top: { gap: space.md },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+  chip: {
+    paddingHorizontal: space.lg,
+    paddingVertical: space.sm,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.separator,
+    backgroundColor: colors.surface,
+  },
+  chipOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
+  chipText: { ...textStyles.callout, color: colors.ink },
+  chipTextOn: { color: colors.accent },
+  line: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    padding: space.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+  },
+  rowText: { flex: 1, gap: space.xs },
+  headline: { ...textStyles.headline, color: colors.ink },
+  muted: { ...textStyles.callout, color: colors.inkMuted },
+});

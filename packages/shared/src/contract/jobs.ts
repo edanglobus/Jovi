@@ -985,6 +985,8 @@ export const jobRoutes = [
   getFreeTechs,
   getMySchedule,
   searchJobs,
+  listSavedFilters,
+  saveFilters,
   suggestAddresses,
   resolveAddress,
 ] as const;
