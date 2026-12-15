@@ -1,6 +1,7 @@
 // Job Flow / Job status (design/mobile/job-flow): the address, who to call and one next step
 // (F3), then Close job or Customer canceled (B19). The map and route wait on the Maps key
-// (B82); Message waits on customer SMS (B30).
+// (B82); Message waits on customer SMS (B30). A move saved offline shows the Job status Offline
+// card (design technician-state-coverage) and the next step from its status (B94).
 import { activeJobStatuses } from "@jovi/shared";
 import { Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
@@ -20,7 +21,10 @@ import { screenState } from "../screen-state";
 import { callUrl, directionsUrl, jobButtons, mayClose } from "../work";
 
 export function JobScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
-  const { work, errorCode, moveTo, moving, moved, location } = useJobWork(businessId, jobId);
+  const { work, pending, errorCode, moveTo, moving, moved, location } = useJobWork(
+    businessId,
+    jobId,
+  );
   const [linkFailed, setLinkFailed] = useState(false);
   const router = useRouter();
   const closer = mayClose(useSignedIn()?.businesses ?? {}, businessId);
@@ -56,17 +60,18 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
     Linking.openURL(url).catch(() => setLinkFailed(true));
   };
   const { job, jobType, customer } = work.data;
+  // A saved move is where the tech is: its status sets what shows and the next step.
+  const status = pending?.status ?? job.status;
   // Close job needs job.close; without it the arrived job shows no button (the API decides).
-  const { step, customerCanceled } = jobButtons(job.status, closer, saved.hideClose);
+  const { step, customerCanceled } = jobButtons(status, closer, saved.hideClose);
   const os = Platform.OS === "ios" ? "ios" : "android";
   return (
     <SafeAreaView style={styles.screen}>
+      <PendingCard pending={pending} />
       <View style={styles.card}>
         <Text style={styles.label}>{t("techJob.headingTo")}</Text>
         <Text style={styles.address}>{job.address}</Text>
-        {activeStatus(job.status) ? (
-          <Text style={styles.status}>{t(`techJob.status.${job.status}`)}</Text>
-        ) : null}
+        <StatusLine status={status} />
       </View>
       <View style={[styles.card, styles.bottom]}>
         <Text style={styles.accentLabel}>{t("techJob.yourCustomer")}</Text>
@@ -113,6 +118,23 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
         ) : null}
       </View>
     </SafeAreaView>
+  );
+}
+
+function StatusLine({ status }: { status: string }) {
+  if (!activeStatus(status)) return null;
+  return <Text style={styles.status}>{t(`techJob.status.${status}`)}</Text>;
+}
+
+/** Job status Offline: a move of this job waits on the phone. */
+function PendingCard({ pending }: { pending: ReturnType<typeof useJobWork>["pending"] }) {
+  if (!pending) return null;
+  return (
+    <View style={styles.card} accessibilityRole="alert">
+      <Text style={styles.label}>{t("techJob.pending.label")}</Text>
+      <Text style={styles.address}>{pending.title}</Text>
+      <Text style={styles.muted}>{pending.body}</Text>
+    </View>
   );
 }
 

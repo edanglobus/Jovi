@@ -1,60 +1,82 @@
-// The close outbox (F15) wired to the device: one per signed-in person, sent in rounds when the
+// The action queue (F15) wired to the device: one per signed-in person, sent in rounds when the
 // tabs open, when the app comes back, and every 30 s while something waits. Rules live in
-// ../close-outbox.ts. Spec: agent-os/specs/2026-12-14-2020-tech-offline
-import { closeJob } from "@jovi/shared";
-import { useQueryClient } from "@tanstack/react-query";
+// ../close-outbox.ts. Specs: agent-os/specs/2026-12-14-2020-tech-offline, 2026-12-15-0715-offline-moves
+import { closeJob, getJobWork, moveJobStatus } from "@jovi/shared";
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { api, deviceStorage, sessionStore, useSignedIn } from "../../auth";
+import { setWaitingCount } from "../../shell";
 import {
-  type CloseOutbox,
-  createCloseOutbox,
-  createSendRounds,
-  type SavedClose,
+  type ActionQueue,
+  createActionQueue,
+  createActionRounds,
+  queueSummary,
+  type SavedAction,
 } from "../close-outbox";
 
-/** How often a round runs while the app is open and a close waits. */
+/** How often a round runs while the app is open and something waits. */
 export const OUTBOX_RETRY_MS = 30_000;
 
-type Outbox = CloseOutbox & { rounds: ReturnType<typeof createSendRounds> };
+type Queue = ActionQueue & { rounds: ReturnType<typeof createActionRounds> };
 
-// One outbox per person, so every screen sees the same list and rounds never overlap.
-const outboxes = new Map<string, Outbox>();
+// One queue per person, so every screen sees the same list and rounds never overlap.
+const queues = new Map<string, Queue>();
 
-function outboxFor(userId: string): Outbox {
-  let outbox = outboxes.get(userId);
-  if (!outbox) {
-    const store = createCloseOutbox(deviceStorage, userId);
+function queueFor(userId: string): Queue {
+  let queue = queues.get(userId);
+  if (!queue) {
+    // Someone else signed in: the one before goes from memory (its rounds stop on their own).
+    queues.clear();
+    const store = createActionQueue(deviceStorage, userId);
     // api.call sends the token signed in now: a round stops once that is someone else.
     const isOwner = () => {
       const state = sessionStore.state();
       return state.status === "signed_in" && state.session.userId === userId;
     };
-    const rounds = createSendRounds(
+    // The move route takes no Idempotency-Key yet. The same status again answers moved, but a
+    // move the job is already past answers 409: the round reads the job again to tell.
+    const rounds = createActionRounds(
       store,
-      (saved) =>
-        api.call(closeJob, {
-          params: { jobId: saved.jobId },
-          body: saved.body,
-          idempotencyKey: saved.key,
-        }),
+      {
+        move: (saved) =>
+          api.call(moveJobStatus, { params: { jobId: saved.jobId }, body: saved.body }),
+        readJob: (saved) =>
+          api.call(getJobWork, {
+            params: { jobId: saved.jobId },
+            query: { businessId: saved.businessId },
+          }),
+        close: (saved) =>
+          api.call(closeJob, {
+            params: { jobId: saved.jobId },
+            body: saved.body,
+            idempotencyKey: saved.key,
+          }),
+      },
       isOwner,
     );
-    outbox = { ...store, rounds };
-    outboxes.set(userId, outbox);
+    queue = { ...store, rounds };
+    queues.set(userId, queue);
     // Load the saved list, so screens show it at once.
     void store.list().catch(() => undefined);
   }
-  return outbox;
+  return queue;
 }
 
-const noItems: SavedClose[] = [];
+/** Runs a round; a move or close that landed makes the job, offers and balance read again. */
+export function sendRound(queue: Queue, queryClient: QueryClient) {
+  void queue.rounds.run().then(({ moved, closed }) => {
+    if (moved.length > 0 || closed.length > 0) void queryClient.invalidateQueries();
+  });
+}
+
+const noItems: SavedAction[] = [];
 const noSubscribe = () => () => undefined;
 
-/** The signed-in person's outbox, its current list and whether it was read; null signed out. */
-export function useCloseOutbox(): { outbox: Outbox; items: SavedClose[]; ready: boolean } | null {
+/** The signed-in person's queue, its current list and whether it was read; null signed out. */
+export function useCloseOutbox(): { outbox: Queue; items: SavedAction[]; ready: boolean } | null {
   const userId = useSignedIn()?.userId ?? null;
-  const outbox = userId ? outboxFor(userId) : null;
+  const outbox = userId ? queueFor(userId) : null;
   const items = useSyncExternalStore(
     outbox ? outbox.subscribe : noSubscribe,
     outbox ? outbox.snapshot : () => noItems,
@@ -69,22 +91,23 @@ export function useOutboxRounds() {
 
   useEffect(() => {
     if (!userId) return;
-    const outbox = outboxFor(userId);
-    const run = () => {
-      void outbox.rounds.run().then(({ closed }) => {
-        // A close landed: the job, the offers and the balance read again.
-        if (closed.length > 0) void queryClient.invalidateQueries();
-      });
-    };
+    const queue = queueFor(userId);
+    // The offline bar on every tab counts what waits.
+    const count = (items: SavedAction[]) => setWaitingCount(queueSummary(items).waiting);
+    count(queue.snapshot());
+    const stopCount = queue.subscribe(count);
+    const run = () => sendRound(queue, queryClient);
     run();
     const onState = AppState.addEventListener("change", (state) => {
       if (state === "active") run();
     });
     const timer = setInterval(() => {
-      const waiting = outbox.snapshot().some((s) => s.notSent === null);
+      const waiting = queue.snapshot().some((s) => s.notSent === null);
       if (waiting && AppState.currentState === "active") run();
     }, OUTBOX_RETRY_MS);
     return () => {
+      stopCount();
+      setWaitingCount(0);
       onState.remove();
       clearInterval(timer);
     };

@@ -1,12 +1,8 @@
 // The tech's schedule for this week, asked again every 15 s while it shows and the app is in
 // front, plus each business's notification switches for the reminder line, and my still-open
-// jobs from before today (B88), read with it from the job search.
-import {
-  getMySchedule,
-  listNotificationSettings,
-  type NotificationSetting,
-  searchJobs,
-} from "@jovi/shared";
+// jobs from before today (B88), read with it from the job search. With no network the saved
+// copy shows under the offline card (B94).
+import { listNotificationSettings, type NotificationSetting, searchJobs } from "@jovi/shared";
 import { skipToken, useQueries, useQuery } from "@tanstack/react-query";
 import { useIsFocused } from "expo-router";
 import { api, isOffline, useSignedIn, valueOrThrow } from "../../auth";
@@ -18,21 +14,23 @@ import {
   refreshEvery,
   scheduleState,
 } from "../schedule";
+import { readMySchedule } from "./phone-reads";
 
 export function useMySchedule() {
   const focused = useIsFocused();
   const appActive = useAppActive();
   const userId = useSignedIn()?.userId;
-  const schedule = useQuery({
-    queryKey: ["mySchedule"],
+  const read = useQuery({
+    queryKey: ["mySchedule", userId],
     // No `from`: the API starts at each business's today; days default to 7.
-    queryFn: async () => valueOrThrow(await api.call(getMySchedule, { query: {} })),
+    queryFn: userId ? () => readMySchedule(userId) : skipToken,
     refetchInterval: () => refreshEvery({ appActive, focused }),
     // Back in front or back on screen: read at once, don't wait for the next tick.
     staleTime: 0,
     // Addresses leave memory once the screen is gone.
     gcTime: 0,
   });
+  const schedule = { data: read.data?.value, refetch: read.refetch };
   const businessIds = schedule.data?.businesses.map((business) => business.id) ?? [];
   // Same key as the notification settings screen, so a switch changed there shows here.
   const settings = useQueries({
@@ -66,9 +64,9 @@ export function useMySchedule() {
       ? earlierJobs(schedule.data, earlierRows.data, userId)
       : undefined;
   const state = scheduleState({
-    isPending: schedule.isPending,
+    isPending: read.isPending,
     hasData: schedule.data !== undefined,
-    offline: isOffline(schedule.error),
+    offline: read.data?.saved === true || isOffline(read.error),
   });
   return { schedule, earlier, settings, state };
 }

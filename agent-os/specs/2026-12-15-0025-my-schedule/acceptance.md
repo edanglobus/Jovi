@@ -38,4 +38,4 @@ so app lines test the feature logic the screen calls (`features/my-schedule/*.te
 ## Out of scope
 
 - "Choose another day" picker, tapping a row to open the job, B88's active jobs list (see shape.md)
-- The 30-minute reminder push itself: it already exists (`apps/api/src/modules/messaging/application/reminders.ts`); this screen only shows its time
+- The 30-minute reminder push itself: it already exists (since B93 the pg_cron sweep `messaging.sweep_job_reminders()`); this screen only shows its time
