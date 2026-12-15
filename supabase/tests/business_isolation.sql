@@ -360,7 +360,9 @@ select is(
       and has_schema_privilege('jovi_api', n.oid, 'USAGE')
       and has_function_privilege('jovi_api', p.oid, 'EXECUTE')
       and p.prosecdef),
-  array['analytics.month_numbers(uuid,text)', 'analytics.set_monthly_goal(uuid,bigint)',
+  array['analytics.business_time_zone(uuid)',
+        'analytics.month_numbers(uuid,text)', 'analytics.set_monthly_goal(uuid,bigint)',
+        'audit.record_export(uuid,integer)',
         'customers.by_id(uuid,uuid)', 'customers.erase(uuid,uuid)',
         'customers.find_by_phone(uuid,text)',
         'customers.search(uuid,text,text,timestamp with time zone,uuid,integer)',

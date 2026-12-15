@@ -75,7 +75,10 @@ export {
 } from "./constants/locales";
 export {
   analyticsRoutes,
+  EXPORT_MAX_JOBS,
+  exportJobs,
   getMonthInsights,
+  type JobsExport,
   type MonthInsights,
   type MonthNumbers,
   type MyMonth,
@@ -84,6 +87,7 @@ export {
   monthScopes,
   myMonthSchema,
   setMonthlyGoal,
+  XLSX_MIME_TYPE,
 } from "./contract/analytics";
 export {
   type ApiClient,
@@ -173,6 +177,7 @@ export {
   type CustomFields,
   calendarJobSchema,
   cancelJob,
+  checkJobFilters,
   closeJob,
   closeResults,
   closeSchema,
@@ -191,12 +196,14 @@ export {
   getMySchedule,
   type Job,
   type JobClose,
+  type JobFilters,
   type JobListItem,
   type JobSearch,
   type JobSearchPage,
   type JobStatus,
   type JobType,
   type JobWork,
+  jobFiltersSchema,
   jobListItemSchema,
   jobSchema,
   jobStatuses,

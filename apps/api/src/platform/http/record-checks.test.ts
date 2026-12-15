@@ -148,12 +148,14 @@ describe("the routes of the API", () => {
     expect(unmounted).toEqual([]);
   });
 
-  it("given the contract, when noBusinessCheck is read, then only createBusiness, endWebSession, getMySchedule, joinInvite, listNotifications, readNotification, refreshWebSession, searchCustomers, searchJobs, sendSmsCode, startWebSession and verifySmsCode have it, each with a reason", () => {
+  it("given the contract, when noBusinessCheck is read, then only createBusiness, endWebSession, exportJobs, getMySchedule, joinInvite, listNotifications, readNotification, refreshWebSession, searchCustomers, searchJobs, sendSmsCode, startWebSession and verifySmsCode have it, each with a reason", () => {
     const exempted = apiRoutes.filter((route) => "noBusinessCheck" in route);
     expect(exempted.map((route) => route.id).sort()).toEqual([
       "createBusiness",
       // Web stay logged in (B118): the HttpOnly cookie proves the person, no business involved.
       "endWebSession",
+      // Reads through searchJobs (B27), with the same checks.
+      "exportJobs",
       // The tech's own jobs across businesses (B138): jobs.my_schedule keeps only theirs.
       "getMySchedule",
       "joinInvite",

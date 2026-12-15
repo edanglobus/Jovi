@@ -4,6 +4,7 @@ import { createSessionMinter } from "./integrations/auth-session";
 import { createMapsProvider } from "./integrations/maps";
 import { createPushSender } from "./integrations/push";
 import { createSmsProvider } from "./integrations/sms";
+import { createSpreadsheetWriter } from "./integrations/spreadsheet";
 import { createMessagingModule } from "./modules/messaging";
 import { configSummary, docsEnabled, loadConfig } from "./platform/config";
 import { createPostgresDb, unavailableDb } from "./platform/db";
@@ -47,6 +48,7 @@ const app = createApp({
   db,
   push,
   sms: createSmsProvider(config),
+  spreadsheet: createSpreadsheetWriter(),
   maps: createMapsProvider(config),
   sessionMinter,
   trustedProxyCount: config.TRUSTED_PROXY_COUNT,
