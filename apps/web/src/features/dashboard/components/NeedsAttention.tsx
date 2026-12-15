@@ -1,7 +1,7 @@
 import type { BoardJob } from "@jovi/shared";
 import { t } from "../../../i18n";
 import { cardStyle as card, text } from "../../ui";
-import { elapsedText } from "../dashboard";
+import { elapsedText, jobTitle } from "../dashboard";
 
 function waitLine(job: BoardJob, now: Date): string {
   const time = elapsedText(job.since, now);
@@ -41,7 +41,7 @@ export function NeedsAttention({ jobs, now }: { jobs: BoardJob[]; now: Date }) {
             >
               <div style={{ flex: 1 }}>
                 <p style={{ ...text("body"), margin: 0, color: "var(--color-ink)" }}>
-                  {job.jobType.name}
+                  {jobTitle(job)}
                 </p>
                 <p style={{ ...text("footnote"), margin: 0, color: "var(--color-ink-muted)" }}>
                   {waitLine(job, now)}

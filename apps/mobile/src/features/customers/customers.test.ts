@@ -101,10 +101,10 @@ describe("cardJobRow", () => {
 
     expect(done).toEqual({
       title: "Car lockout",
-      subtitle: "Dec 14, 2026 · Mike",
+      subtitle: "#1001 · Dec 14, 2026 · Mike",
       status: "Done",
     });
-    expect(open.subtitle).toBe("Dec 14, 2026");
+    expect(open.subtitle).toBe("#1001 · Dec 14, 2026");
     expect(open.status).toBe("Open");
     expect(canceled.status).toBe("Canceled");
   });
@@ -189,5 +189,33 @@ describe("cardTimeZone", () => {
 
     expect(whileLoading).toBe("Asia/Tokyo");
     expect(noPhoneZone).toBe("UTC");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-1710-job-number-screens (Phone: customer card).
+/** "#1851", built the same way in every job number test. */
+const jobNumber = (n: number) => `#${n}`;
+
+describe("cardJobRow job number", () => {
+  it('Given a customer job 1851 on Dec 17 done by Dani, when the customer card lists it, then the row subtitle is "#1851 · Dec 17, 2026 · Dani" (the card keeps its date format)', () => {
+    const done = job({ number: 1851, techName: "Dani", start: "2026-12-17T16:00:00.000Z" });
+
+    const row = cardJobRow(done, "America/Chicago");
+
+    expect(row.subtitle).toBe(`${jobNumber(1851)} · Dec 17, 2026 · Dani`);
+  });
+
+  it('Given a customer job 1851 with no tech, when the customer card lists it, then the row subtitle is "#1851 · Dec 17, 2026"', () => {
+    const open = job({
+      number: 1851,
+      status: "new",
+      techId: null,
+      techName: null,
+      start: "2026-12-17T16:00:00.000Z",
+    });
+
+    const row = cardJobRow(open, "America/Chicago");
+
+    expect(row.subtitle).toBe(`${jobNumber(1851)} · Dec 17, 2026`);
   });
 });

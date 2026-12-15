@@ -1,7 +1,7 @@
 import type { CustomerListItem, JobListItem } from "@jovi/shared";
 import { t } from "../../../i18n";
 import { Button, Drawer, ErrorState, LoadingState, muted, StatusPill, text } from "../../ui";
-import { drawerLine, jobLine, jobTotals, moneyText, nameText } from "../customers";
+import { drawerLine, jobLine, jobTitle, jobTotals, moneyText, nameText } from "../customers";
 import type { CustomerJobsView } from "../hooks/use-customers";
 
 function JobRow({ job, timeZone }: { job: JobListItem; timeZone: string }) {
@@ -17,7 +17,7 @@ function JobRow({ job, timeZone }: { job: JobListItem; timeZone: string }) {
       }}
     >
       <div style={{ display: "flex", flexDirection: "column", minInlineSize: 0 }}>
-        <span style={{ ...text("body"), color: "var(--color-ink)" }}>{job.jobType.name}</span>
+        <span style={{ ...text("body"), color: "var(--color-ink)" }}>{jobTitle(job)}</span>
         <span style={muted}>{jobLine(job, timeZone)}</span>
       </div>
       <StatusPill status={job.status} />

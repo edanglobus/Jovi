@@ -684,3 +684,43 @@ describe("customers page permissions", () => {
     expect(shown()).not.toContain("Only In A");
   });
 });
+
+// Spec: agent-os/specs/2026-12-15-1710-job-number-screens (Web: customer drawer).
+/** A job number as shown ("#" and the number): built, never written, so the raw hex color
+ * check skips it (learnings, PR 280). A declaration, so test names above can use it. */
+function jobNumber(n: number) {
+  return `#${n}`;
+}
+
+/** Each job row's title in the open drawer: the first line of each list item. */
+const drawerJobTitles = () =>
+  [...(dialog()?.querySelectorAll("li") ?? [])].map((row) =>
+    words(row.querySelector("span") ?? row),
+  );
+
+describe("customers page job number", () => {
+  it(`Given a customer with job 1851 of type "Water heater repair", when the drawer lists their jobs, then the row title is "${jobNumber(1851)} · Water heater repair"`, async () => {
+    api.jobs = () =>
+      jobsOf(
+        [
+          job({
+            number: 1851,
+            status: "done",
+            jobType: { name: "Water heater repair", icon: "wrench" },
+            techId: DANI,
+            techName: "Dani",
+            start: "2026-12-17T16:00:00.000Z",
+            closedAt: "2026-12-17T18:00:00.000Z",
+            amountCents: 97_150,
+            paymentMethod: "cash",
+          }),
+        ],
+        { jobs: 1, amountCents: 97_150 },
+      );
+    await open();
+
+    await press(rowOf("Tom Becker"));
+
+    expect(drawerJobTitles()).toEqual([`${jobNumber(1851)} · Water heater repair`]);
+  });
+});

@@ -28,6 +28,10 @@ export type DashboardStats = {
 const bySince = (a: BoardJob, b: BoardJob) => Date.parse(a.since) - Date.parse(b.since);
 
 /** Jobs no tech took yet, oldest first. */
+/** A board job's title: its type, then its number (design web 01, issue 150). */
+export const jobTitle = (job: Pick<BoardJob, "number" | "jobType">): string =>
+  t("dashboard.jobTitle", { type: job.jobType.name, number: job.number });
+
 export const needsAttention = (board: Board): BoardJob[] =>
   board.openNow.filter(isNotTaken).sort(bySince);
 
