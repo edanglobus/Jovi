@@ -69,8 +69,11 @@ $$;
 
 -- Cleanup ------------------------------------------------------------------------------------------
 
+-- The cleanup runs in its own statement: a query can't see deletes made by a function it calls.
+create temp table first_run as select pg_temp.cleanup() as deleted;
+
 select is(
-  array[pg_temp.cleanup()::text,
+  array[(select deleted::text from first_run),
         (select string_agg(id::text, ',' order by id) from platform.idempotency_keys
           where business_id in ('00000000-0000-0000-0000-00000000680a', '00000000-0000-0000-0000-00000000680b'))],
   array['2', '00000000-0000-0000-0000-0000000068f2,00000000-0000-0000-0000-0000000068f4'],
