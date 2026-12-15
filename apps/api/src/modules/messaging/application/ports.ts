@@ -39,10 +39,6 @@ export type SetOutcome = { outcome: "ok"; enabled: boolean } | { outcome: "locke
 export interface NotificationsRepo {
   /** New job_offer rows for the job's open offers; empty when all were notified already. */
   notifyOffers(userId: string, businessId: string, jobId: string): Promise<SavedNotification[]>;
-  /** Timer, no caller: new job_not_taken rows for offered jobs waiting too long. */
-  alertUnansweredOffers(waitedMinutes: number, maxRows: number): Promise<SavedNotification[]>;
-  /** Timer, no caller: new job_reminder rows for taken jobs starting within leadMinutes. */
-  remindScheduledJobs(leadMinutes: number, maxRows: number): Promise<SavedNotification[]>;
   page(
     userId: string,
     request: { businessId: string | null; before: { at: string; id: string } | null; rows: number },

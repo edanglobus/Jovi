@@ -1,5 +1,7 @@
 // Senders: turn other modules' events into center rows and pushes (F17).
 // Spec: agent-os/specs/2026-12-14-0900-notifications
+import { notificationCategorySchema } from "@jovi/shared";
+import { z } from "zod";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import type { NotificationsRepo, PushPort, SavedNotification } from "./ports";
@@ -32,6 +34,30 @@ export const notifyOffers =
     };
     const saved = await notifications.notifyOffers(sentBy, event.businessId, jobId);
     await pushAll(push, saved, fail);
+  };
+
+/** NotificationSaved payload, written by the pg_cron sweeps (B93): ids and facts only. */
+const notificationSaved = z.object({
+  notificationId: z.uuid(),
+  userId: z.uuid(),
+  jobId: z.uuid().nullable(),
+  category: notificationCategorySchema,
+});
+
+/**
+ * NotificationSaved: one push for a row the database already saved and marked push. A bad payload
+ * throws, so the outbox retries and finally reports it. A failed push is reported and not retried.
+ */
+export const pushSaved =
+  ({ push, logger, errorReporter }: Omit<SendDeps, "notifications">) =>
+  async (event: { name: string; businessId: string; payload: unknown }) => {
+    const { notificationId, userId, jobId, category } = notificationSaved.parse(event.payload);
+    try {
+      await push.send({ userId, notificationId, category, jobId });
+    } catch (error) {
+      logger.error("push failed", { error, eventName: event.name, notificationId });
+      errorReporter.capture(error, { eventName: event.name, notificationId });
+    }
   };
 
 /**

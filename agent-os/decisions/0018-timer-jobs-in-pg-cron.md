@@ -29,4 +29,6 @@ API route, which needs the cloud environment, a service account and Terraform fi
   blocked on the cloud environment (Supabase dev exists)
 - B23, B68 and B72 use a pg_cron job for their timed part
 - Local Supabase and CI need the `pg_cron` extension enabled in a migration
+- Done in B93 (2026-12-15): `alert-unanswered-offers` and `remind-scheduled-jobs` pg_cron jobs;
+  pushes go out through `NotificationSaved` outbox events; the API timer is gone
 - Supersedes the "Cloud Scheduler route" plan in the B22 shape (`specs/2026-12-14-1830-offer-alert`)

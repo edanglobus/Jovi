@@ -65,12 +65,11 @@
   `job` move per job. Money routes claim their key with `platform.claim_idempotency_key` in the
   same transaction. Ids in fixtures like `...0040a1` fail the API's zod `z.uuid()`: smoke the
   repo against a local DB with real v4 ids
-- Timers (B22): a function with no caller check, granted only to `jovi_api`, run by the API through
-  `db.asSystem` (empty claims). `messaging.alert_unanswered_offers` is the first; it alerts owners
-  of an offered job nobody took in `OFFER_ALERT_MINUTES`. `messaging.remind_scheduled_jobs` (B23)
-  reminds a tech `JOB_REMINDER_MINUTES` before a scheduled job; one API timer runs both (ADR 0018
-  moves them to pg_cron with B93). Test it by running as `jovi_api` with
-  `request.jwt.claims` empty. The sweeps read `jobs.jobs` directly (no person, one query; the
+- Sweeps (B22, B23): a function with no caller check. `messaging.alert_unanswered_offers` alerts
+  owners of an offered job nobody took in `OFFER_ALERT_MINUTES`; `messaging.remind_scheduled_jobs`
+  reminds a tech `JOB_REMINDER_MINUTES` before a scheduled job. pg_cron runs them every minute
+  through owner wrappers (B93, below); they keep their `jovi_api` grant for the pgTAP tests (run
+  as `jovi_api` with `request.jwt.claims` empty). The sweeps read `jobs.jobs` directly (no person, one query; the
   B22 pattern) and check techs with `identity.accepter_ids` so a disabled tech gets nothing
 - Quiet hours (B75): senders answer each new row with `push` (`messaging.sent_answer` ->
   `should_push`: outside the person's `messaging.quiet_hours` in the business time zone, or the
@@ -78,7 +77,11 @@
   push. A new sender uses `sent_answer`. `dispatch.send_offers` skips techs with
   `dispatch.availability.available = false` and refuses picked ones (`unavailable`)
 - pg_cron (B68, ADR 0018): `delete-old-idempotency-keys` (`17 * * * *`) runs
-  `platform.delete_old_idempotency_keys()` as the owner, granted to no one. Jobs are made in
+  `platform.delete_old_idempotency_keys()` as the owner, granted to no one.
+  `alert-unanswered-offers` and `remind-scheduled-jobs` (`* * * * *`, B93) run
+  `messaging.sweep_offer_alerts()` / `sweep_job_reminders()`: each new row with `push` gets one
+  `NotificationSaved` outbox row (`messaging.queue_pushes` inserts into `platform.outbox`
+  directly: `platform.add_event` needs a member caller, a cron job has none); the API pushes. Jobs are made in
   migrations with `cron.schedule(name, ...)` (replaces by name, safe to repeat). Plain Postgres
   can't load pg_cron, so `scripts/db/supabase-stub.sql` makes a small `cron` schema and the
   migration enables the extension only when there is no `cron` schema. Tests can't see the real

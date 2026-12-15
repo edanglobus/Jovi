@@ -133,3 +133,115 @@ describe("offers through the outbox", () => {
     expect(pushed.map((p) => p.userId)).toEqual([ANN, DAN]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-15-0724-offer-alert-cron
+const NOTE = "0193b6a0-7c00-7000-8000-0000000000f1";
+const saved = (payload: Record<string, unknown>) => ({
+  name: "NotificationSaved",
+  businessId: BUSINESS,
+  occurredAt: AT,
+  payload,
+});
+const goodPayload = {
+  notificationId: NOTE,
+  userId: OLIVE,
+  jobId: JOB,
+  category: "job_not_taken",
+};
+
+/** Messaging wired to a bus, with a push that can fail. No database call is expected. */
+function savedSetup({ pushFails = false } = {}) {
+  const db = createFakeDb(() => []);
+  const pushed: Parameters<PushPort["send"]>[0][] = [];
+  const errors: string[] = [];
+  const quiet = createLogger("fatal");
+  const logger: Logger = {
+    ...quiet,
+    error: (message) => errors.push(message),
+    child: () => logger,
+  };
+  const reporter = createFakeErrorReporter();
+  const messaging = createMessagingModule({
+    db,
+    push: {
+      send: async (message) => {
+        if (pushFails) throw new Error("push down");
+        pushed.push(message);
+      },
+    },
+    logger,
+    errorReporter: reporter,
+  });
+  const bus = createInMemoryEventBus();
+  subscribeMessaging(bus, messaging);
+  return { messaging, bus, pushed, errors, reporter, db };
+}
+
+describe("NotificationSaved", () => {
+  it("given a delivered `NotificationSaved` event, when messaging handles it, then the user gets one push with the notification id, category and job id", async () => {
+    const { bus, pushed } = savedSetup();
+
+    await bus.publish(saved(goodPayload));
+
+    expect(pushed).toEqual([
+      { userId: OLIVE, notificationId: NOTE, category: "job_not_taken", jobId: JOB },
+    ]);
+  });
+
+  it("given the push fails, when messaging handles the event, then it reports the error and does not throw", async () => {
+    const { bus, errors, reporter } = savedSetup({ pushFails: true });
+
+    const run = bus.publish(saved(goodPayload));
+
+    await expect(run).resolves.toBeUndefined();
+    expect(errors).toContain("push failed");
+    expect(reporter.captured.length).toBeGreaterThan(0);
+  });
+
+  it("given a `NotificationSaved` payload without a notification id, when messaging handles it, then it throws so the outbox retries", async () => {
+    const { bus, pushed } = savedSetup();
+    const { notificationId: _left, ...payload } = goodPayload;
+
+    const run = bus.publish(saved(payload));
+
+    await expect(run).rejects.toThrow();
+    expect(pushed).toHaveLength(0);
+  });
+
+  it("given a `NotificationSaved` outbox row, when the deliverer runs, then the messaging listener pushes and the row is marked delivered", async () => {
+    const { messaging, pushed } = savedSetup();
+    let claimed = false;
+    const db = createFakeDb((text) => {
+      if (text.includes("claim_events") && !claimed) {
+        claimed = true;
+        return [{ ...outboxRow, name: "NotificationSaved", payload: goodPayload }];
+      }
+      return [];
+    });
+    const bus = createInMemoryEventBus();
+    subscribeMessaging(bus, messaging);
+    const deliverer = createOutboxDeliverer({
+      db,
+      bus,
+      logger: createLogger("fatal"),
+      errorReporter: createFakeErrorReporter(),
+    });
+
+    await deliverer.deliverDue();
+
+    expect(pushed.map((p) => p.notificationId)).toEqual([NOTE]);
+    expect(db.calls.some((call) => call.text.includes("event_delivered"))).toBe(true);
+  });
+});
+
+describe("messaging module without the API timer", () => {
+  it("given the messaging module, when it is built, then it has no `startTimers`, `alertUnansweredOffers` or `remindScheduledJobs`", () => {
+    const { messaging } = savedSetup();
+
+    const names = Object.keys(messaging);
+
+    expect(names).not.toContain("startTimers");
+    expect(names).not.toContain("alertUnansweredOffers");
+    expect(names).not.toContain("remindScheduledJobs");
+  });
+});
