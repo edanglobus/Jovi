@@ -8,7 +8,7 @@ import {
 } from "@jovi/shared";
 import { t } from "../../../i18n";
 import { type Column, cardStyle as card, StatusPill, Table, text } from "../../ui";
-import { elapsedText } from "../dashboard";
+import { elapsedText, jobTitle } from "../dashboard";
 
 /** Scheduled time in the business time zone, else minutes since. */
 function timeLine(job: BoardJob, board: Board, now: Date): string {
@@ -28,7 +28,7 @@ const columns = (board: Board, now: Date): Column<BoardJob>[] => [
     header: t("dashboard.column.job"),
     cell: (job) => (
       <>
-        <p style={{ ...text("body"), margin: 0 }}>{job.jobType.name}</p>
+        <p style={{ ...text("body"), margin: 0 }}>{jobTitle(job)}</p>
         <p style={{ ...text("footnote"), margin: 0, color: "var(--color-ink-muted)" }}>
           {timeLine(job, board, now)}
         </p>

@@ -65,7 +65,9 @@ export function cardJobRow(job: JobListItem, timeZone: string) {
   const date = formatDate(job.start, { locale: DEFAULT_LOCALE, timeZone, show: "date" });
   return {
     title: job.jobType.name,
-    subtitle: job.techName ? t("customers.jobDateTech", { date, tech: job.techName }) : date,
+    subtitle: job.techName
+      ? t("customers.jobLineTech", { number: job.number, date, tech: job.techName })
+      : t("customers.jobLine", { number: job.number, date }),
     status: t(`customers.status.${cardStatus(job.status)}`),
   };
 }

@@ -108,7 +108,7 @@ export function historyRow(item: JobListItem, timeZone: string): HistoryRow {
   );
   return {
     id: item.id,
-    title: item.jobType.name,
+    title: t("history.rowTitle", { type: item.jobType.name, number: item.number }),
     subtitle: [item.customerName, item.techName, day].filter((part) => part !== null).join(" · "),
     amount: item.amountCents === null ? "" : wholeDollars(item.amountCents),
   };

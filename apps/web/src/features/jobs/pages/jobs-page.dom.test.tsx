@@ -158,6 +158,9 @@ const rowOf = (text: string) =>
   [...host.querySelectorAll<HTMLTableRowElement>("tbody tr")].find((row) =>
     words(row).includes(text),
   );
+/** A job number as shown ("#" and the number): built, never written, so the raw hex color
+ * check skips it (learnings, PR 280). */
+const jobNumber = (n: number) => `#${n}`;
 const shown = () => document.body.textContent?.replace(/\s+/g, " ") ?? "";
 const lastSearch = () => api.searched.at(-1) ?? {};
 const at = (iso: unknown) => Date.parse(String(iso));
@@ -501,7 +504,7 @@ describe("jobs page job drawer", () => {
     key(rekey, "Enter");
     await settle();
 
-    expect(title).toBe("Drain cleaning");
+    expect(title).toBe(`Drain cleaning · ${jobNumber(1001)}`);
     for (const part of [
       "Accepted",
       "Dec 15, 9:30 PM",
@@ -512,7 +515,7 @@ describe("jobs page job drawer", () => {
       expect(text).toContain(part);
     }
     expect(selected).toBe("true");
-    expect(dialog()?.querySelector("h2")?.textContent).toBe("Rekey");
+    expect(dialog()?.querySelector("h2")?.textContent).toBe(`Rekey · ${jobNumber(1001)}`);
     expect(words(dialog() as HTMLElement)).toContain("No technician assigned");
   });
 

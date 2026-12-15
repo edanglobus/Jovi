@@ -97,8 +97,8 @@ describe("dashboard page lists", () => {
   it('Given not taken jobs in Open now, when the dashboard shows, then "Needs attention" lists them oldest first with the job type and "Offered to N techs · M min"', () => {
     const section = wordsOn(attention(page({ board: busyBoard() })));
 
-    const carLockout = section.indexOf("Car lockout");
-    const rekey = section.indexOf("Rekey");
+    const carLockout = section.indexOf(`Car lockout · ${jobNumber(1001)}`);
+    const rekey = section.indexOf(`Rekey · ${jobNumber(1001)}`);
 
     expect(carLockout).toBeGreaterThan(-1);
     expect(rekey).toBeGreaterThan(carLockout);
@@ -138,12 +138,12 @@ describe("dashboard page lists", () => {
     const rows = tableRows(page({ board: busyBoard() }));
 
     expect(rows.map((row) => row[0])).toEqual([
-      "Lock change",
-      "Safe opening",
-      "Smart lock install",
-      "House lockout",
-      "Key copy",
-      "Mailbox lock",
+      `Lock change · ${jobNumber(1001)}`,
+      `Safe opening · ${jobNumber(1001)}`,
+      `Smart lock install · ${jobNumber(1001)}`,
+      `House lockout · ${jobNumber(1001)}`,
+      `Key copy · ${jobNumber(1001)}`,
+      `Mailbox lock · ${jobNumber(1001)}`,
     ]);
     expect(rows[0]).toEqual(expect.arrayContaining(["Marco", "Accepted"]));
     expect(rows[1]).toEqual(expect.arrayContaining(["Dana", "On the way"]));
@@ -261,5 +261,94 @@ describe("dashboard page balances, stale and no access", () => {
     expect(words).toContain("No access to the dashboard");
     expect(words).not.toContain("Dashboard couldn't load");
     expect(words).not.toContain("Try again");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-1710-job-number-screens (Web: dashboard, Permissions).
+/** A job number as shown ("#" and the number): built, never written, so the raw hex color
+ * check skips it (learnings, PR 280). A declaration, so test names above can use it. */
+function jobNumber(n: number) {
+  return `#${n}`;
+}
+
+/** The text of each "Needs attention" row's first line (its title). */
+const attentionTitles = (html: string) =>
+  [...attention(html).matchAll(/<li\b[^>]*>\s*<div\b[^>]*>\s*<p\b[^>]*>(.*?)<\/p>/gs)].map(
+    (match) => wordsOn(match[0] ?? "").join(" "),
+  );
+
+/** The text of each team jobs row's job cell title (the first line of the first cell). */
+const teamTitles = (html: string) =>
+  [
+    ...(html.match(/<tbody\b[^>]*>(.*?)<\/tbody>/s)?.[1] ?? "").matchAll(
+      /<tr\b[^>]*>\s*<td\b[^>]*>\s*<p\b[^>]*>(.*?)<\/p>/gs,
+    ),
+  ].map((match) => wordsOn(match[0] ?? "").join(" "));
+
+describe("dashboard page job number", () => {
+  it(`Given a board job 1043 with no tech yet, when "Needs attention" shows it, then its title is "Water heater repair · ${jobNumber(1043)}"`, () => {
+    const day = board({
+      openNow: [
+        boardJob({
+          number: 1043,
+          status: "new",
+          jobType: { name: "Water heater repair", icon: "wrench" },
+          since: minutesAgo(4),
+        }),
+      ],
+    });
+
+    const titles = attentionTitles(page({ board: day }));
+
+    expect(titles).toEqual([`Water heater repair · ${jobNumber(1043)}`]);
+  });
+
+  it(`Given a board job 1042 in the team jobs table, when it shows, then its job cell title is "AC service call · ${jobNumber(1042)}"`, () => {
+    const day = board({
+      openNow: [
+        boardJob({
+          number: 1042,
+          status: "accepted",
+          jobType: { name: "AC service call", icon: "wrench" },
+          techName: "Dani",
+          since: minutesAgo(20),
+        }),
+      ],
+    });
+
+    const titles = teamTitles(page({ board: day }));
+
+    expect(titles).toEqual([`AC service call · ${jobNumber(1042)}`]);
+  });
+});
+
+describe("dashboard page job number permissions", () => {
+  it("Given an owner without `customer.view` on the web dashboard, when a board job shows, then it shows its type and number and no customer name", () => {
+    // Without customer.view the API answers customerName null (B121); the screen adds no name.
+    const day = board({
+      openNow: [
+        boardJob({
+          number: 1043,
+          status: "new",
+          customerName: null,
+          jobType: { name: "Water heater repair", icon: "wrench" },
+        }),
+        boardJob({
+          number: 1042,
+          status: "accepted",
+          customerName: null,
+          techName: "Dani",
+          jobType: { name: "AC service call", icon: "wrench" },
+        }),
+      ],
+    });
+
+    const html = page({ board: day });
+    const text = wordsOn(html).join(" ");
+
+    expect(attentionTitles(html)).toEqual([`Water heater repair · ${jobNumber(1043)}`]);
+    expect(teamTitles(html)).toEqual([`AC service call · ${jobNumber(1042)}`]);
+    expect(text).not.toContain("null");
+    expect(text).not.toContain("No name");
   });
 });

@@ -96,7 +96,7 @@ describe("history list", () => {
     expect(header).toBe("142 jobs · newest first");
     expect(row).toEqual({
       id: answer.items[0]?.id,
-      title: "Car lockout",
+      title: "Car lockout · #1001",
       subtitle: "Maria Lopez · Mike · Nov 14",
       amount: "$180",
     });
@@ -261,5 +261,39 @@ describe("history tiles", () => {
     const tiles = historyTiles(month);
 
     expect(tiles.map((tile) => tile.label)).toEqual(["Revenue", "My earnings"]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-1710-job-number-screens (Phone: history month detail, Permissions).
+/** "#1042", built the same way in every job number test. */
+const jobNumber = (n: number) => `#${n}`;
+
+describe("history job number", () => {
+  it('Given a closed job 1042 of type "AC service call", when the month detail lists it, then the row title is "AC service call · #1042"', () => {
+    const closed = item({ number: 1042, jobType: { name: "AC service call", icon: "wrench" } });
+
+    const row = historyRow(closed, ctx.timeZone);
+
+    expect(row.title).toBe(`AC service call · ${jobNumber(1042)}`);
+  });
+
+  it("Given a tech, when their phone history lists jobs, then only their own jobs and numbers show (the API filters; the screen adds no other source)", () => {
+    // The API answers a tech's own jobs only; the list is exactly the answer, one row per job.
+    const own = page({
+      items: [
+        item({ id: "0193b6a0-7c00-7000-8000-000000000201", number: 1042 }),
+        item({ id: "0193b6a0-7c00-7000-8000-000000000202", number: 1031 }),
+      ],
+    });
+
+    const body = historyQuery(ctx, defaultHistoryFilters());
+    const rows = own.items.map((one) => historyRow(one, ctx.timeZone));
+
+    expect(body).not.toHaveProperty("techIds");
+    expect(rows.map((row) => row.id)).toEqual(own.items.map((one) => one.id));
+    expect(rows.map((row) => row.title)).toEqual([
+      `Car lockout · ${jobNumber(1042)}`,
+      `Car lockout · ${jobNumber(1031)}`,
+    ]);
   });
 });
