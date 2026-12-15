@@ -410,3 +410,6 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-15 [git] (#226) merging a red pre-develop blocks the pre-commit typecheck hook, not just verify -> merge pre-develop only when it is green, or land the fixture fix first
 - 2026-12-15 [agents] (#226) two lanes picked the same migration version (`20261215070000`) again -> before pushing a migration, list migration files in every open PR, not only pre-develop; and a branch's older version than pre-develop's newest must be renamed later (#208)
 - 2026-12-15 [api] (#230) an http route test can't import `adapters/crypto` (hex adapters don't cross) -> hash in the test with `node:crypto`, or export the helper through `application`
+- 2026-12-15 [db] (#242) a pg_cron job runs as the job owner with no API caller, so it can't use `platform.add_event` paths that check `can()` -> queue pushes from cron through `messaging.queue_pushes`, not the event outbox helpers
+- 2026-12-15 [test] (#242) a red count test written before fixtures existed assumed 2 rows, the fixture only makes 1 -> read the fixture setup before fixing an expected count, and say why in the commit
+- 2026-12-15 [agents] (#240, #241) a doc commit pushed after the AI review leaves the review older than the head -> push docs before marking ready, or re-add `ai-review` before merging
