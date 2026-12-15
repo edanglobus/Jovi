@@ -935,6 +935,171 @@ describe("archive page chip press while exporting permissions", () => {
   });
 });
 
+// B217 (agent-os/specs/2026-12-15-1726-export-business-change): a business change while an
+// export runs. A business change mounts the page again here (see `open`), like a remount.
+const BOTH = { [B]: OWNER, [A]: OWNER };
+const ONLY_B = { [B]: OWNER };
+
+describe("archive page business change while exporting", () => {
+  beforeEach(() => {
+    auth.businesses = BOTH;
+  });
+
+  it('Given an export for business A is running, when the business in view changes to B, then B\'s button reads "Export to Excel" and is on', async () => {
+    api.exportJobs = never;
+    await open();
+    await press(exportButton());
+
+    auth.businesses = ONLY_B;
+    await open();
+
+    const shownButton = exportButton() as HTMLButtonElement | undefined;
+    expect(api.historyAsked.at(-1)?.query).toEqual({ businessId: B });
+    expect(words(shownButton as HTMLElement)).toBe("Export to Excel");
+    expect(shownButton?.disabled).toBe(false);
+  });
+
+  it("Given an export for business A is running and the business changed to B, when A's answer comes, then A's file downloads once and no banner shows on B", async () => {
+    const held = heldExport();
+    api.exportJobs = held.answer;
+    await open();
+    await press(exportButton());
+    auth.businesses = ONLY_B;
+    await open();
+
+    await held.give(exportAnswer()());
+
+    expect(download.clicks.map((one) => one.name)).toEqual(["Jovi · 2026 · 1,204 jobs.xlsx"]);
+    expect(api.exported.map((one) => one.businessId)).toEqual([A]);
+    expect(bannerWith("Downloaded")).toBeUndefined();
+  });
+
+  it('Given an export for business A is running and the business changed to B, when A\'s export fails, then no "Export failed" banner or Try again shows on B', async () => {
+    const held = heldExport();
+    api.exportJobs = held.answer;
+    await open();
+    await press(exportButton());
+    auth.businesses = ONLY_B;
+    await open();
+
+    await held.give(failed("internal"));
+
+    expect(api.historyAsked.at(-1)?.query).toEqual({ businessId: B });
+    expect(bannerWith("Export failed")).toBeUndefined();
+    expect(button("Try again")).toBeUndefined();
+  });
+
+  it("Given an export for business A is running and the business changed to B, when the owner presses Export to Excel, then `exportJobs` is asked with B's id and B's year bounds", async () => {
+    api.exportJobs = never;
+    await open();
+    await press(exportButton());
+    auth.businesses = ONLY_B;
+    await open();
+
+    await press(exportButton());
+
+    expect(api.exported).toHaveLength(2);
+    expect(api.exported[1]).toEqual({
+      businessId: B,
+      from: "2026-01-01T06:00:00.000Z",
+      to: "2027-01-01T06:00:00.000Z",
+      statuses: ["done", "canceled"],
+    });
+  });
+
+  it('Given exports for A and then B are running, when B\'s button shows, then it reads "Exporting…" and is off, and a press asks nothing more', async () => {
+    api.exportJobs = never;
+    await open();
+    await press(exportButton());
+    auth.businesses = ONLY_B;
+    await open();
+    await press(exportButton());
+
+    const running = button("Exporting…") as HTMLButtonElement | undefined;
+    await press(running);
+
+    expect(running).toBeDefined();
+    expect(running?.disabled).toBe(true);
+    expect(api.exported.map((one) => one.businessId)).toEqual([A, B]);
+  });
+
+  it('Given an export for business A is running and the business changed to B, when the business changes back to A before A\'s answer, then the button reads "Exporting…" and is off, and a press asks nothing more', async () => {
+    api.exportJobs = never;
+    await open();
+    await press(exportButton());
+    auth.businesses = ONLY_B;
+    await open();
+
+    auth.businesses = BOTH;
+    await open();
+    const running = button("Exporting…") as HTMLButtonElement | undefined;
+    await press(exportButton());
+
+    expect(api.historyAsked.at(-1)?.query).toEqual({ businessId: A });
+    expect(running).toBeDefined();
+    expect(running?.disabled).toBe(true);
+    expect(api.exported.map((one) => one.businessId)).toEqual([A]);
+  });
+
+  it("Given an export for business A is running and the owner went to B and back to A, when A's answer comes, then A's file downloads once and A's banner shows", async () => {
+    const held = heldExport();
+    api.exportJobs = held.answer;
+    await open();
+    await press(exportButton());
+    auth.businesses = ONLY_B;
+    await open();
+    auth.businesses = BOTH;
+    await open();
+    await press(exportButton());
+
+    await held.give(exportAnswer()());
+
+    expect(download.clicks.map((one) => one.name)).toEqual(["Jovi · 2026 · 1,204 jobs.xlsx"]);
+    expect(api.exported.map((one) => one.businessId)).toEqual([A]);
+    expect(bannerWith("Downloaded 1,204 jobs · $152,400")).toBeDefined();
+  });
+
+  it('Given an export for business A ended while B was in view, when the business changes back to A, then no banner from that run shows and the button reads "Export to Excel" and is on', async () => {
+    const held = heldExport();
+    api.exportJobs = held.answer;
+    await open();
+    await press(exportButton());
+    auth.businesses = ONLY_B;
+    await open();
+    await held.give(exportAnswer()());
+
+    auth.businesses = BOTH;
+    await open();
+
+    const shownButton = exportButton() as HTMLButtonElement | undefined;
+    expect(api.historyAsked.at(-1)?.query).toEqual({ businessId: A });
+    expect(download.clicks).toHaveLength(1);
+    expect(bannerWith("Downloaded")).toBeUndefined();
+    expect(words(shownButton as HTMLElement)).toBe("Export to Excel");
+    expect(shownButton?.disabled).toBe(false);
+  });
+});
+
+describe("archive page business change while exporting permissions", () => {
+  it("Given an export for business A is running and the business changed to B, when any banner or Try again shows on B, then it never uses A's id (Try again asks B's own last ask only)", async () => {
+    auth.businesses = BOTH;
+    const held = heldExport();
+    api.exportJobs = held.answer;
+    await open();
+    await press(exportButton());
+    auth.businesses = ONLY_B;
+    await open();
+    await press(exportButton());
+
+    await held.give(failed("internal"));
+    api.exportJobs = () => failed("internal");
+    await press(bannerButton(bannerWith("Export failed"), "Try again"));
+
+    expect(api.exported.map((one) => one.businessId)).toEqual([A, B, B]);
+    expect(api.exported[2]).toEqual(api.exported[1]);
+  });
+});
+
 // B215 (agent-os/specs/2026-12-15-1710-history-empty-state): an answer with no month holding a
 // job shows design 07 Empty (the shared EmptyState, its title an <h2>), no year chips, no table.
 const ZERO = { revenueCents: 0, businessProfitCents: 0, jobsDone: 0, averageCents: null };
