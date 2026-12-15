@@ -23,6 +23,8 @@ select is(
            or (n.nspname, c.relname) = ('identity', 'businesses'))
       -- B122: a "board changed" signal row per business, bumped by the audited jobs.jobs write.
       and (n.nspname, c.relname) <> ('jobs', 'board_changes')
+      -- B177: the month summary is derived from audited job rows (counts and cents, no person).
+      and (n.nspname, c.relname) <> ('analytics', 'monthly_stats')
       -- B76: the event outbox is a signal-like table (ids only); every claim would write an audit row.
       and (n.nspname, c.relname) <> ('platform', 'outbox')
       -- B172: the work queue is signal-like too (ids only); every claim would write an audit row.
