@@ -10,7 +10,7 @@ route tests in `apps/api/src/modules/ledger`, phone tests in `apps/mobile/src/fe
 
 ## Database
 
-- [ ] Given a tech's done job, when the tech asks for a fix with a reason and a note, then one open `ledger.fix_requests` row holds the business, job, tech, reason and note, and no ledger entry, job amount or audit row changes
+- [ ] Given a tech's done job, when the tech asks for a fix with a reason and a note, then one open `ledger.fix_requests` row holds the business, job, tech, reason and note, and no ledger entry, job amount or money audit row changes
 - [ ] Given a tech with an open ask on a job, when they ask again for the same job, then the database refuses (`fix_already_asked`) and still one open ask exists
 - [ ] Given an open ask, when the owner corrects the job to a new amount, then the ask is answered: `answered_at` and `answered_entry_id` point to the new correction entry
 - [ ] Given an open ask, when the owner corrects the job to the same amount (no entry written), then the ask stays open
@@ -19,6 +19,10 @@ route tests in `apps/api/src/modules/ledger`, phone tests in `apps/mobile/src/fe
 - [ ] Given a settled job of the tech (B70), when the tech asks for a fix, then the ask is written like for an open-week job
 - [ ] Given a reason outside the three, or a note over 500 characters, when it is written, then the database refuses
 - [ ] Given a done job with a close and a correction, when `ledger.job_line` is read by its tech, then it answers the job number, type name, last amount, percent, the sum of the tech's moves, the owner's name and the open ask
+- [ ] Given another tech's done job, when a tech reads its line or asks for a fix, then the database answers `not_found` and writes no ask
+- [ ] Given a job of business A, when a user of business B reads its line or asks for a fix in their own business, then the database answers `not_found` and writes no ask
+- [ ] Given a caller without `balance.view_own`, when they call `ledger.job_line`, `ledger.ask_fix` or `ledger.fix_requests_page`, then the database refuses (SQLSTATE 42501)
+- [ ] Given half a cursor (only `before_at` or only `before_id`), when `ledger.fix_requests_page` is read, then the database refuses (SQLSTATE 22023)
 
 ## API
 

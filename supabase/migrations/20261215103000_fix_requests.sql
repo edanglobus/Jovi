@@ -21,7 +21,14 @@ create table ledger.fix_requests (
 -- One open ask per tech per job.
 create unique index fix_requests_one_open on ledger.fix_requests (business_id, job_id, tech_id)
   where answered_at is null and deleted_at is null;
-create index fix_requests_business_created on ledger.fix_requests (business_id, created_at);
+-- The page read: newest first within a business.
+create index fix_requests_page on ledger.fix_requests (business_id, created_at desc, id desc)
+  where deleted_at is null;
+-- Foreign keys, so a delete or check on the parent row does not scan this table.
+create index fix_requests_business on ledger.fix_requests (business_id);
+create index fix_requests_tech on ledger.fix_requests (tech_id);
+create index fix_requests_answered_entry on ledger.fix_requests (answered_entry_id)
+  where answered_entry_id is not null;
 
 create trigger set_updated_at before update on ledger.fix_requests
   for each row execute function platform.set_updated_at();
@@ -166,6 +173,10 @@ begin
   if not platform.can(fix_requests_page.business, 'balance.view_own') then
     raise exception 'only someone who sees balances can read asks'
       using errcode = 'insufficient_privilege';
+  end if;
+  -- A cursor is both halves or none; half of one would compare against null and drop rows.
+  if (fix_requests_page.before_at is null) <> (fix_requests_page.before_id is null) then
+    raise exception 'before_at and before_id go together' using errcode = 'invalid_parameter_value';
   end if;
   return jsonb_build_object('outcome', 'ok', 'fix_requests', coalesce((
     select jsonb_agg(ledger.fix_request_answer(p) order by p.created_at desc, p.id desc)

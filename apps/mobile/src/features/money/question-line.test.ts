@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import {
   askFixFlow,
   initialForm,
-  openQuestionLine,
   type QuestionForm,
   questionLoadState,
   questionScreen,
@@ -52,7 +51,6 @@ const form = (change: Partial<QuestionForm> = {}): QuestionForm => ({
 const screen = (change: { line?: JobLine; form?: QuestionForm; sending?: boolean } = {}) =>
   questionScreen({
     line: change.line ?? line(),
-    businessName: "Key Pro Locksmith",
     form: change.form ?? form(),
     sending: change.sending ?? false,
   });
@@ -210,17 +208,5 @@ describe("questionLoadState", () => {
     expect(offline.text).toMatch(/connection/i);
     expect(failed.text).toMatch(/couldn't load/i);
     expect(ready).toEqual({ state: "ready", text: null, retry: null });
-  });
-});
-
-describe("openQuestionLine", () => {
-  it('Given the tech\'s own balance card, when a line with a job is tapped, then "Question a line" is pushed for that job and business', () => {
-    const pushed: unknown[] = [];
-
-    openQuestionLine(shopA, (href) => pushed.push(href))(job);
-
-    expect(pushed).toEqual([
-      { pathname: "/question-line/[jobId]", params: { jobId: job, businessId: shopA } },
-    ]);
   });
 });

@@ -11,7 +11,7 @@ import {
   lineTap,
   nextLinesCursor,
 } from "./ledger-lines";
-import { questionLineHref } from "./question-line";
+import { openQuestionLine } from "./question-line";
 
 const me = "0193b6a0-7c00-7000-8000-0000000000a1";
 const shopA = "0193b6a0-7c00-7000-8000-0000000000b1";
@@ -168,7 +168,7 @@ describe("question a line", () => {
   it('Given the tech\'s own balance, when they tap a line with a job, then "Question a line" opens for that job and business', () => {
     const opened: unknown[] = [];
     // What the tech's own balance card passes: open the screen for its business.
-    const onAskFix = (jobId: string) => opened.push(questionLineHref(shopA, jobId));
+    const onAskFix = openQuestionLine(shopA, (href) => opened.push(href));
     const withJob = { ...entry(1, "2026-12-14T15:00:00.000Z"), jobId: job };
     const noJob = entry(2, "2026-12-13T15:00:00.000Z");
 

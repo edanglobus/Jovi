@@ -31,8 +31,7 @@ function QuestionLine({ businessId, jobId }: { businessId: string; jobId: string
     businessId,
     jobId,
   );
-  const shown =
-    line && form ? questionScreen({ line, businessName: line.businessName, form, sending }) : null;
+  const shown = line && form ? questionScreen({ line, form, sending }) : null;
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.bar}>
@@ -61,6 +60,7 @@ function QuestionLine({ businessId, jobId }: { businessId: string; jobId: string
               choices={shown.chips.map((chip) => ({ value: chip.reason, label: chip.label }))}
               picked={form.reason}
               onPick={(reason) => change({ reason })}
+              disabled={shown.readOnly}
             />
             <TextField
               label={shown.noteLabel}

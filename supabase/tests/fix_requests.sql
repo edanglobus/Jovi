@@ -4,26 +4,29 @@
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(14);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro (default 40%); Ann (30%) is its
--- tech. Bob owns Bob Locks.
+-- tech, so is Dan. Eve dispatches at Key Pro and can't see balances. Bob owns Bob Locks.
 insert into auth.users (id, phone, phone_confirmed_at) values
   ('00000000-0000-0000-0000-0000000b69a0', '+15550006910', now()),
   ('00000000-0000-0000-0000-0000000b69a1', '+15550006911', now()),
   ('00000000-0000-0000-0000-0000000b69b0', '+15550006920', now()),
-  ('00000000-0000-0000-0000-0000000b69a3', '+15550006913', now());
+  ('00000000-0000-0000-0000-0000000b69a3', '+15550006913', now()),
+  ('00000000-0000-0000-0000-0000000b69a4', '+15550006914', now());
 insert into identity.users (id, phone, name) values
   ('00000000-0000-0000-0000-0000000b69a0', '+15550006910', 'Olive'),
   ('00000000-0000-0000-0000-0000000b69a1', '+15550006911', 'Ann'),
   ('00000000-0000-0000-0000-0000000b69b0', '+15550006920', 'Bob'),
-  ('00000000-0000-0000-0000-0000000b69a3', '+15550006913', 'Dan');
+  ('00000000-0000-0000-0000-0000000b69a3', '+15550006913', 'Dan'),
+  ('00000000-0000-0000-0000-0000000b69a4', '+15550006914', 'Eve');
 insert into identity.businesses (id, name, time_zone, default_tech_percent) values
   ('00000000-0000-0000-0000-0000000b690a', 'Key Pro', 'America/New_York', 40),
   ('00000000-0000-0000-0000-0000000b690b', 'Bob Locks', 'America/Chicago', 35);
 insert into identity.roles (id, business_id, key, name) values
   ('00000000-0000-0000-0000-0000000b69ad', '00000000-0000-0000-0000-0000000b690a', 'owner', 'Owner'),
   ('00000000-0000-0000-0000-0000000b69ae', '00000000-0000-0000-0000-0000000b690a', 'technician', 'Technician'),
+  ('00000000-0000-0000-0000-0000000b69af', '00000000-0000-0000-0000-0000000b690a', 'dispatcher', 'Dispatcher'),
   ('00000000-0000-0000-0000-0000000b69bd', '00000000-0000-0000-0000-0000000b690b', 'owner', 'Owner');
 insert into identity.role_permissions (business_id, role_id, permission_key)
   select '00000000-0000-0000-0000-0000000b690a'::uuid, '00000000-0000-0000-0000-0000000b69ad'::uuid, key
@@ -33,11 +36,14 @@ insert into identity.role_permissions (business_id, role_id, permission_key)
     from identity.permissions
   union all
   select '00000000-0000-0000-0000-0000000b690a', '00000000-0000-0000-0000-0000000b69ae', k
-    from unnest(array['job.accept', 'job.update_status', 'job.close', 'balance.view_own']) k;
+    from unnest(array['job.accept', 'job.update_status', 'job.close', 'balance.view_own']) k
+  union all
+  select '00000000-0000-0000-0000-0000000b690a', '00000000-0000-0000-0000-0000000b69af', 'job.accept';
 insert into identity.memberships (business_id, user_id, role_id, tech_percent) values
   ('00000000-0000-0000-0000-0000000b690a', '00000000-0000-0000-0000-0000000b69a0', '00000000-0000-0000-0000-0000000b69ad', null),
   ('00000000-0000-0000-0000-0000000b690a', '00000000-0000-0000-0000-0000000b69a1', '00000000-0000-0000-0000-0000000b69ae', 30),
   ('00000000-0000-0000-0000-0000000b690a', '00000000-0000-0000-0000-0000000b69a3', '00000000-0000-0000-0000-0000000b69ae', 30),
+  ('00000000-0000-0000-0000-0000000b690a', '00000000-0000-0000-0000-0000000b69a4', '00000000-0000-0000-0000-0000000b69af', null),
   ('00000000-0000-0000-0000-0000000b690b', '00000000-0000-0000-0000-0000000b69b0', '00000000-0000-0000-0000-0000000b69bd', null);
 insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes) values
   ('00000000-0000-0000-0000-0000000b69e1', '00000000-0000-0000-0000-0000000b690a', 'car_lockout', 'Car lockout', 'car', 30);
@@ -47,7 +53,7 @@ insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, creat
   select ('00000000-0000-0000-0000-0000000b69' || n)::uuid, '00000000-0000-0000-0000-0000000b690a',
          '00000000-0000-0000-0000-0000000b69f1', '00000000-0000-0000-0000-0000000b69e1', '1 Main St',
          '00000000-0000-0000-0000-0000000b69a0'
-    from unnest(array['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7']) n;
+    from unnest(array['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8']) n;
 
 grant usage on schema extensions to jovi_api;
 
@@ -84,6 +90,9 @@ create function pg_temp.key_pro() returns uuid language sql as $$ select '000000
 create function pg_temp.olive() returns uuid language sql as $$ select '00000000-0000-0000-0000-0000000b69a0'::uuid $$;
 create function pg_temp.ann() returns uuid language sql as $$ select '00000000-0000-0000-0000-0000000b69a1'::uuid $$;
 create function pg_temp.dan() returns uuid language sql as $$ select '00000000-0000-0000-0000-0000000b69a3'::uuid $$;
+create function pg_temp.eve() returns uuid language sql as $$ select '00000000-0000-0000-0000-0000000b69a4'::uuid $$;
+create function pg_temp.bob() returns uuid language sql as $$ select '00000000-0000-0000-0000-0000000b69b0'::uuid $$;
+create function pg_temp.bob_locks() returns uuid language sql as $$ select '00000000-0000-0000-0000-0000000b690b'::uuid $$;
 
 -- The database owner walks a job along legal moves.
 create function pg_temp.walk(n text, tech uuid, statuses text[]) returns void language plpgsql as $$
@@ -145,7 +154,7 @@ $$;
 
 -- Ann's jobs, all at 30%, card to the business:
 -- c1 $100 done (move +3000). c2 $100 done. c3 accepted. c4 arrived. c5 customer canceled.
--- c6 $50 done and settled in a closed week (B70).
+-- c6 $50 done and settled in a closed week (B70). Dan's c8 $80 done.
 select pg_temp.walk(n, pg_temp.ann(), array['accepted', 'on_the_way', 'arrived'])
   from unnest(array['c1', 'c2', 'c4', 'c5', 'c6']) n;
 select pg_temp.walk('c3', pg_temp.ann(), array['accepted']);
@@ -154,6 +163,10 @@ select jobs.close_job(pg_temp.key_pro(), pg_temp.job('c1'), 'done', pg_temp.card
 select jobs.close_job(pg_temp.key_pro(), pg_temp.job('c2'), 'done', pg_temp.card(10000, 3000), null);
 select jobs.close_job(pg_temp.key_pro(), pg_temp.job('c6'), 'done', pg_temp.card(5000, 1500), null);
 select jobs.close_job(pg_temp.key_pro(), pg_temp.job('c5'), 'customer_canceled', null, 'No one home');
+select pg_temp.as_owner();
+select pg_temp.walk('c8', pg_temp.dan(), array['accepted', 'on_the_way', 'arrived']);
+select pg_temp.as_caller(pg_temp.dan());
+select jobs.close_job(pg_temp.key_pro(), pg_temp.job('c8'), 'done', pg_temp.card(8000, 2400), null);
 select pg_temp.as_caller(pg_temp.olive());
 select ledger.close_settlement(pg_temp.key_pro(), pg_temp.ann());
 
@@ -169,7 +182,7 @@ select is(
         array_to_string(pg_temp.asks('c1'), ', '),
         ((select state from c1_before) = pg_temp.money_state('c1'))::text],
   array['asked', 'true true wrong_price Customer paid $120 open', 'true'],
-  'Given a tech''s done job, when the tech asks for a fix with a reason and a note, then one open `ledger.fix_requests` row holds the business, job, tech, reason and note, and no ledger entry, job amount or audit row changes'
+  'Given a tech''s done job, when the tech asks for a fix with a reason and a note, then one open `ledger.fix_requests` row holds the business, job, tech, reason and note, and no ledger entry, job amount or money audit row changes'
 );
 
 select pg_temp.as_caller(pg_temp.ann());
@@ -274,6 +287,47 @@ select is(
   'Given a done job with a close and a correction, when `ledger.job_line` is read by its tech, then it answers the job number, type name, last amount, percent, the sum of the tech''s moves, the owner''s name and the open ask'
 );
 
+-- Who may ask: only the job's own tech, only in the job's business, only with balance.view_own.
+
+select pg_temp.as_caller(pg_temp.ann());
+create temp table ann_on_c8 as select
+  ledger.job_line(pg_temp.key_pro(), pg_temp.job('c8')) ->> 'outcome' as line,
+  pg_temp.ask('c8', 'wrong_price', 'Not Dan''s price') ->> 'outcome' as ask;
+select pg_temp.as_owner();
+select is(
+  array[(select line from ann_on_c8), (select ask from ann_on_c8),
+        (select count(*) from ledger.fix_requests where job_id = pg_temp.job('c8'))::text],
+  array['not_found', 'not_found', '0'],
+  'Given another tech''s done job, when a tech reads its line or asks for a fix, then the database answers `not_found` and writes no ask'
+);
+
+create temp table c1_asks_before as select count(*) as n from ledger.fix_requests where job_id = pg_temp.job('c1');
+select pg_temp.as_caller(pg_temp.bob());
+create temp table bob_on_c1 as select
+  ledger.job_line(pg_temp.bob_locks(), pg_temp.job('c1')) ->> 'outcome' as line,
+  ledger.ask_fix(pg_temp.bob_locks(), pg_temp.job('c1'), 'wrong_price', null) ->> 'outcome' as ask;
+select pg_temp.as_owner();
+select is(
+  array[(select line from bob_on_c1), (select ask from bob_on_c1),
+        ((select count(*) from ledger.fix_requests where job_id = pg_temp.job('c1'))
+          - (select n from c1_asks_before))::text,
+        (select count(*) from ledger.fix_requests where tech_id = pg_temp.bob())::text],
+  array['not_found', 'not_found', '0', '0'],
+  'Given a job of business A, when a user of business B reads its line or asks for a fix in their own business, then the database answers `not_found` and writes no ask'
+);
+
+select pg_temp.as_caller(pg_temp.eve());
+create temp table eve_states as select
+  pg_temp.state_of($q$select ledger.job_line(pg_temp.key_pro(), pg_temp.job('c1'))$q$) as line,
+  pg_temp.state_of($q$select ledger.ask_fix(pg_temp.key_pro(), pg_temp.job('c1'), 'wrong_price', null)$q$) as ask,
+  pg_temp.state_of($q$select ledger.fix_requests_page(pg_temp.key_pro(), 'all', null, null, 25)$q$) as page;
+select pg_temp.as_owner();
+select is(
+  array[(select line from eve_states), (select ask from eve_states), (select page from eve_states)],
+  array['42501', '42501', '42501'],
+  'Given a caller without `balance.view_own`, when they call `ledger.job_line`, `ledger.ask_fix` or `ledger.fix_requests_page`, then the database refuses (SQLSTATE 42501)'
+);
+
 -- Listing: Dan's ask on c7 is the newest (written by the database owner a minute later).
 
 select pg_temp.as_owner();
@@ -300,6 +354,18 @@ select is(
           where f ->> 'tech_id' <> pg_temp.ann()::text)::text],
   array['ok', '4', 'Dan', '5', '3', '4', '0'],
   'Given open and answered asks, when `ledger.fix_requests_page` is read, then the owner gets every tech''s open asks newest first (with `all` the answered ones too) and a tech only their own'
+);
+
+select pg_temp.as_caller(pg_temp.olive());
+create temp table half_cursors as select
+  pg_temp.state_of($q$select ledger.fix_requests_page(pg_temp.key_pro(), 'all', now(), null, 25)$q$) as at_only,
+  pg_temp.state_of(format($q$select ledger.fix_requests_page(pg_temp.key_pro(), 'all', null, %L, 25)$q$,
+                          pg_temp.job('c1'))) as id_only;
+select pg_temp.as_owner();
+select is(
+  array[(select at_only from half_cursors), (select id_only from half_cursors)],
+  array['22023', '22023'],
+  'Given half a cursor (only `before_at` or only `before_id`), when `ledger.fix_requests_page` is read, then the database refuses (SQLSTATE 22023)'
 );
 
 select * from finish();

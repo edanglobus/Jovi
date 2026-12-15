@@ -53,7 +53,6 @@ export type QuestionScreen = {
 
 export function questionScreen(input: {
   line: JobLine;
-  businessName: string;
   form: QuestionForm;
   sending: boolean;
 }): QuestionScreen {
@@ -68,7 +67,7 @@ export function questionScreen(input: {
       ? t("money.question.sendToOwner")
       : t("money.question.sendTo", { name: owner });
   return {
-    header: t("money.question.header", { business: input.businessName }),
+    header: t("money.question.header", { business: line.businessName }),
     title: t("money.question.line", { number: line.jobNumber, type: line.jobTypeName }),
     detail: t("money.question.detail", {
       percent: line.techPercent,
