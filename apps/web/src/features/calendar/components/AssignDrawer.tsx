@@ -1,7 +1,7 @@
 import type { CalendarJob, FreeTech } from "@jovi/shared";
 import type { ReactNode } from "react";
 import { t } from "../../../i18n";
-import { Banner, Button, Drawer, muted, Pill, text } from "../../ui";
+import { Banner, Button, Drawer, muted, Pill, statusColor, text } from "../../ui";
 import { type DrawerKind, drawerNote, mainButton, rangeText, techRow, whenLine } from "../assign";
 
 /** The tech list: loading, failed (with Try again), or the API's rows in its order. */
@@ -155,7 +155,10 @@ export function AssignDrawer(props: AssignDrawerProps) {
       open
       title={job.jobType.name}
       eyebrow={
-        <span style={{ ...text("caption"), color: "var(--color-warning)" }}>
+        <span
+          data-status={job.status}
+          style={{ ...text("caption"), color: statusColor(job.status) }}
+        >
           {t(`status.${job.status}`)}
         </span>
       }

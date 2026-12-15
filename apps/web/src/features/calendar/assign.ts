@@ -9,6 +9,7 @@ import {
   DEFAULT_LOCALE,
   type FreeTech,
   type JobStatus,
+  shiftDay,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import type { PillTone } from "../ui";
@@ -53,7 +54,8 @@ export function lengthText(minutes: number): string {
 function dayWord(start: string, now: Date, timeZone: string): string {
   const day = businessClock(new Date(start), timeZone).day;
   const today = businessClock(now, timeZone).day;
-  const tomorrow = businessClock(new Date(now.getTime() + 24 * 60 * MINUTE_MS), timeZone).day;
+  // Calendar days, not now + 24h: a DST day is 23 or 25 hours long.
+  const tomorrow = shiftDay(today, "day", 1);
   if (day === today) return t("calendar.assign.today");
   if (day === tomorrow) return t("calendar.assign.tomorrow");
   return new Intl.DateTimeFormat(DEFAULT_LOCALE, {

@@ -362,6 +362,20 @@ describe("calendar assign open the drawer", () => {
     });
   });
 
+  it("Given an `offered` or `accepted` job block, when the drawer opens, then the status above the title takes the status pill's colour (warning, accent)", async () => {
+    await open();
+
+    await openJob(DRAIN);
+    const offered = drawer()?.querySelector<HTMLElement>("[data-status]")?.style.color;
+    await press(buttonIn(drawer(), "Cancel"));
+    await openJob(LOCK);
+
+    expect(offered).toBe("var(--color-warning)");
+    expect(drawer()?.querySelector<HTMLElement>("[data-status]")?.style.color).toBe(
+      "var(--color-accent)",
+    );
+  });
+
   it("Given an `arrived` or `done` job block, when the owner clicks it, then no drawer opens and nothing is asked", async () => {
     await open();
 
@@ -822,6 +836,27 @@ describe("calendar assign error", () => {
     ]);
   });
 
+  it("Given Try again was pressed, when the answer has not come, then a second Try again sends nothing", async () => {
+    world.assign = () => failed("service_unavailable");
+    await open();
+    await openJob(DRAIN);
+    await press(row(DANI));
+    await press(mainButton());
+    const again = buttonIn(drawer(), "Try again");
+    const pending = later();
+    world.assign = () => pending.promise;
+
+    act(() => {
+      again?.click();
+      again?.click();
+    });
+    await settle();
+
+    expect(callsOf("assignJob")).toHaveLength(2);
+    pending.settleWith({ ok: true, value: { job: {} } });
+    await settle();
+  });
+
   it("Given the banner shows, when the owner picks a tech, then the banner goes", async () => {
     world.assign = () => failed("job_not_open", 409);
     await open();
@@ -849,6 +884,51 @@ describe("calendar assign permissions", () => {
     expect(drawer()).toBeNull();
     expect(callsOf("getFreeTechs")).toEqual([]);
     expect(changes()).toEqual([]);
+  });
+
+  it("Given the drawer is open on business A, when the shown business changes to B and back to A, then the drawer closes, none of A's tech names or address show on B, and it does not open again on A", async () => {
+    api.answer = (route, input) => {
+      const asked = input as Input;
+      if (route === "getCalendar" && asked.query?.businessId === B) {
+        const empty: Calendar = {
+          timeZone: NEW_YORK,
+          from: asked.query.from ?? "2025-12-11",
+          days: asked.query.days ?? 1,
+          techs: [],
+          jobs: [],
+        };
+        return { ok: true, value: empty };
+      }
+      return answer(route, input);
+    };
+    await open();
+    await openJob(DRAIN);
+    await press(row(DANI));
+    const rerender = async () => {
+      act(() =>
+        root.render(
+          <QueryClientProvider client={new QueryClient()}>
+            <CalendarPage />
+          </QueryClientProvider>,
+        ),
+      );
+      await settle();
+    };
+
+    auth.businesses = { [B]: ["job.view_all", "job.assign"] };
+    await rerender();
+    const onB = clean(host);
+    const drawerOnB = drawer();
+    auth.businesses = { [B]: ["job.view_all", "job.assign"], [A]: ["job.view_all", "job.assign"] };
+    await rerender();
+
+    expect(callsOf("getCalendar").some((one) => one.query?.businessId === B)).toBe(true);
+    expect(drawerOnB).toBeNull();
+    for (const old of ["Bay Ridge · 82nd St", "Dani", "Carlos", "Mike", "Sara"]) {
+      expect(onB).not.toContain(old);
+    }
+    expect(drawer()).toBeNull();
+    expect(preview()).toBeNull();
   });
 
   it("Given the shown business is A, when the drawer asks free techs, assigns or moves, then every call carries business A's id and the job id from A's calendar", async () => {

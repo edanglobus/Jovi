@@ -2,7 +2,7 @@
 // techs query and the assign or move call. Words and choices come from assign.ts.
 import type { Calendar, CalendarJob, FreeTechs } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { codeOf } from "../../../api-failure";
 import { useBusinesses } from "../../auth";
 import { viewAllBusiness } from "../../ui";
@@ -51,8 +51,15 @@ export function useAssign(calendar: Calendar | undefined, now: Date): AssignView
   const [picked, setPicked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<{ code: string | null; send: Send } | null>(null);
-  // A business change closes the drawer: none of A's job shows on B.
+  // A business change (or a lost `job.assign`) closes the drawer for good: none of A's job
+  // shows on B, and going back to A does not open it again.
   const opened = held && held.businessId === businessId && canAssign ? held : null;
+  if (held && !opened) {
+    setOpened(null);
+    setPicked(null);
+    setBusy(false);
+    setFailure(null);
+  }
   const jobId = opened?.job.id ?? null;
 
   const free = useQuery({
@@ -75,7 +82,12 @@ export function useAssign(calendar: Calendar | undefined, now: Date): AssignView
     reset();
   };
 
+  // Set at once, before React shows the call as pending: two quick presses send one call.
+  const inFlight = useRef(false);
   const change = useMutation({
+    onSettled: () => {
+      inFlight.current = false;
+    },
     mutationFn: (send: Send) =>
       (send.kind === "assign" ? assignTech : moveTech)(
         send.businessId,
@@ -108,9 +120,16 @@ export function useAssign(calendar: Calendar | undefined, now: Date): AssignView
     },
   });
 
+  /** The one way a call goes out; Assign, Anyway and Try again all use it. */
+  const fire = (call: Send) => {
+    if (inFlight.current || change.isPending) return;
+    inFlight.current = true;
+    change.mutate(call);
+  };
+
   const send = (allowOverlap: boolean) => {
-    if (!opened || picked === null || change.isPending) return;
-    change.mutate({
+    if (!opened || picked === null) return;
+    fire({
       kind: opened.kind,
       businessId: opened.businessId,
       jobId: opened.job.id,
@@ -153,8 +172,9 @@ export function useAssign(calendar: Calendar | undefined, now: Date): AssignView
         },
         send,
         retry: (again) => {
+          if (inFlight.current || change.isPending) return;
           setFailure(null);
-          change.mutate(again);
+          fire(again);
         },
         close,
       },

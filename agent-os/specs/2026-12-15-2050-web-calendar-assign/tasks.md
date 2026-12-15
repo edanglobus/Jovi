@@ -10,9 +10,9 @@ take-back after Arrived). No API, contract or database change.
 
 - [x] 1. Spec: shape, acceptance, standards, references
 - [x] 2. Red (`test-writer`): `assign.test.ts` (row text, preview, busy dialog, error reasons,
-      which status opens what), `api.test.ts` (calls and bodies), `calendar-page.test.tsx` and
-      `calendar-page.dom.test.tsx` (drawer, dialog, error banner, permissions)
+      which status opens what), `api.test.ts` (calls and bodies), `hooks/use-assign.dom.test.tsx`
+      (drawer, dialog, error banner, permissions)
 - [x] 3. Green, logic: `assign.ts`, `api.ts` calls
 - [x] 4. Green, UI: `Dialog` in `src/features/ui`, `AssignDrawer`, `TechBusyDialog`, preview in
       `DayGrid`, clickable blocks in `DayGrid` and `WeekGrid`, `use-assign.ts`, i18n keys
-- [ ] 5. Update `apps/web/AGENTS.md` calendar line; `pnpm verify` green, reviews, retro, PR ready
+- [x] 5. Update `apps/web/AGENTS.md` calendar line; `pnpm verify` green, reviews, retro, PR ready

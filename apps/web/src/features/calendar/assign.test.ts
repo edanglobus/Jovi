@@ -111,6 +111,14 @@ describe("assign which block opens what", () => {
 
     expect(when).toBe("Today, 5:00–6:00 PM · about 1 hour");
   });
+
+  it('Given the 25-hour day when New York clocks go back (2026-11-01, now 12:30 AM), when a job is on 2026-11-02 at 10:00 AM, then When reads "Tomorrow", not the date', () => {
+    const now = new Date("2026-11-01T04:30:00Z"); // 12:30 AM EDT; now + 24h is still Nov 1 there
+
+    const when = whenLine(job({ start: "2026-11-02T15:00:00.000Z" }), now, NEW_YORK);
+
+    expect(when).toMatch(/^Tomorrow, /);
+  });
 });
 
 describe("assign tech list rows", () => {
