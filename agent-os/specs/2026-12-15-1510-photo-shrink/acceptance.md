@@ -19,6 +19,10 @@ senders). Tests are written before code.
 - [ ] Given a JPEG with an EXIF segment holding GPS, when it is cleaned, then no APP1 (EXIF or XMP), APP13 or comment segment is left and the image data is byte for byte the same
 - [ ] Given a JPEG with APP0, APP2 and APP14 segments, when it is cleaned, then those segments are kept
 - [ ] Given a JPEG with no metadata, when it is cleaned, then the bytes are unchanged
+- [ ] Given a JPEG with APP3 to APP12 and APP15 segments, when it is cleaned, then only APP0, ICC APP2 and APP14 are left
+- [ ] Given a JPEG with an MPF APP2 segment, when it is cleaned, then the MPF segment is removed and the ICC one kept
+- [ ] Given a progressive JPEG with metadata between its scans, when it is cleaned, then every scan and table is kept byte for byte and the metadata is removed
+- [ ] Given a JPEG with bytes after its end marker, when it is cleaned, then it ends at the end marker
 - [ ] Given the shrinker hands back a JPEG that still has EXIF, when the photo is prepared, then the kept file has no EXIF
 - [ ] Given bytes that are not a JPEG, or a broken segment length, when they are cleaned, then the answer is `photo_unreadable` and nothing is queued
 

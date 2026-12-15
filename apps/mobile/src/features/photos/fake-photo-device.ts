@@ -23,7 +23,9 @@ export const APP13 = 0xed;
 export const APP14 = 0xee;
 export const COM = 0xfe;
 export const DQT = 0xdb;
+export const DHT = 0xc4;
 export const SOF0 = 0xc0;
+export const SOF2 = 0xc2;
 
 const ascii = (text: string) => Array.from(text, (c) => c.charCodeAt(0));
 

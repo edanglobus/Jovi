@@ -31,10 +31,12 @@ Also used, already installed: `expo-crypto` (`digest(SHA256, bytes)` for `sha256
 - `photo-size.ts` (pure): `fitLongEdge(width, height, PHOTO_LONG_EDGE)` -> whole pixel size, long
   edge exactly 1600, never larger than the source (a small photo keeps its size). Constants
   `PHOTO_LONG_EDGE = 1600`, `PHOTO_QUALITY = 0.7`
-- `jpeg-clean.ts` (pure): `cleanJpeg(bytes)` walks the JPEG segments up to start of scan and drops
-  APP1 (EXIF, XMP), APP13 (IPTC) and COM; keeps APP0 (JFIF), APP2 (ICC colour), APP14 (Adobe),
-  every other segment and the image data byte for byte. Not a JPEG (no SOI) or a broken segment
-  length: `photo_unreadable`
+- `jpeg-clean.ts` (pure): `cleanJpeg(bytes)` walks every JPEG segment with a **keep-list**: APP0
+  only as JFIF, APP2 only as `ICC_PROFILE\0` (MPF dropped), APP14 only as Adobe, the tables (DQT,
+  DHT, DAC, DRI, DNL), SOFn and each SOS with its scan data byte for byte. Everything else
+  (APP1 EXIF/XMP, APP3-13, APP15, COM) is dropped, also between the scans of a progressive JPEG.
+  It stops at EOI and drops bytes after it. Not a JPEG (no SOI), a broken segment length, no scan
+  or no EOI: `photo_unreadable`
 - `photo-device.ts`: port `PhotoDevice`, so tests pass a fake: `shrink(uri, size, quality)`,
   `readBytes(uri)`, `writeKept(name, bytes)` (into `Paths.document/photos/<userId>/`),
   `remove(uri)`, `exists(uri)`, `sha256(bytes)` (hex), `put(url, uri, mimeType)` -> `ok` |
