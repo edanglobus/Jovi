@@ -13,6 +13,8 @@ const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const OPEN_JOB = "0193b6a0-7c00-7000-8000-0000000000c0";
 const TAKEN = "0193b6a0-7c00-7000-8000-0000000000c9";
+// B62: a replay of a job already made (same id): create_job answers existing.
+const REPLAY = "0193b6a0-7c00-7000-8000-0000000000c8";
 const TYPE = "0193b6a0-7c00-7000-8000-0000000000e1";
 const CARLA = "0193b6a0-7c00-7000-8000-0000000000f1";
 const BUSY_PHONE = "+15550009999";
@@ -31,9 +33,13 @@ const savedCustomer = (phone: unknown) => ({
   job_count: 1,
 });
 
+const createdOrReplay = (id: unknown) => (id === REPLAY ? "existing" : "created");
+
 /** A database that answers like jobs.job_type_for_job and jobs.create_job. */
 function setup() {
   const db = createFakeDb((text, params) => {
+    // B62: jobs.save_place answers {outcome: saved | not_found}.
+    if (text.includes("save_place")) return [{ answer: { outcome: "saved" } }];
     if (text.includes("job_type_for_job")) {
       if (params[1] !== TYPE) return [{ answer: { outcome: "not_found" } }];
       const fields = [{ key: "car_make", label: "Car make", type: "text", required: true }];
@@ -65,8 +71,13 @@ function setup() {
       created_at: "2026-12-13T22:30:00+00:00",
       stuck: false,
     };
-    return [{ answer: { outcome: "created", job, customer: savedCustomer(params[2]) } }];
+    return [
+      { answer: { outcome: createdOrReplay(params[0]), job, customer: savedCustomer(params[2]) } },
+    ];
   });
+  // Which asCaller transaction each call ran in, so a test can see two calls share one.
+  const transactionOf: { text: string; transaction: number }[] = [];
+  let transactions = 0;
   const app = createApp({
     logger: createLogger("fatal"),
     errorReporter: createFakeErrorReporter(),
@@ -75,7 +86,18 @@ function setup() {
       if (!caller) throw new Error("unknown test token");
       return caller;
     },
-    db,
+    db: {
+      ...db,
+      asCaller: (userId, work) => {
+        const transaction = ++transactions;
+        return db.asCaller(userId, (query) =>
+          work((text, params) => {
+            transactionOf.push({ text, transaction });
+            return query(text, params);
+          }),
+        );
+      },
+    },
   });
   const post = (payload: unknown, token: string | null = "olive") =>
     app.request("/v1/jobs", {
@@ -86,7 +108,7 @@ function setup() {
       },
       body: JSON.stringify(payload),
     });
-  return { post, db };
+  return { post, db, transactionOf };
 }
 
 const body = {
@@ -570,5 +592,88 @@ describe("PUT /v1/jobs/{jobId}/percent", () => {
     expect(response.status).toBe(403);
     expect((await errorOf(response)).code).toBe("permission_denied");
     expect(saved.size).toBe(0);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-1140-offer-area (Saving the place, Permissions)
+const brooklyn = { lat: 40.6635, lng: -73.9826, city: "Brooklyn", postalCode: "11215" };
+const placeOf = (call: { params: readonly unknown[] } | undefined) => {
+  const sent = call?.params[2];
+  return typeof sent === "string" ? JSON.parse(sent) : sent;
+};
+
+describe("POST /v1/jobs with a place", () => {
+  it("Given an owner, when they create a job with a `place`, then the job's place is saved with its city, ZIP, lat and lng", async () => {
+    const { post, db, transactionOf } = setup();
+
+    const response = await post({ ...body, place: brooklyn });
+
+    expect(response.status).toBe(201);
+    const saves = db.calls.filter((call) => call.text.includes("save_place"));
+    expect(saves).toHaveLength(1);
+    expect(saves[0]?.userId).toBe(OLIVE);
+    expect(saves[0]?.params.slice(0, 2)).toEqual([BUSINESS, JOB]);
+    expect(placeOf(saves[0])).toEqual({
+      city: "Brooklyn",
+      postal_code: "11215",
+      lat: 40.6635,
+      lng: -73.9826,
+    });
+    // Saved right after the job, in the same transaction.
+    const create = transactionOf.find((call) => call.text.includes("create_job"));
+    const save = transactionOf.find((call) => call.text.includes("save_place"));
+    expect(save?.transaction).toBe(create?.transaction);
+    expect(transactionOf.indexOf(save as never)).toBeGreaterThan(
+      transactionOf.indexOf(create as never),
+    );
+  });
+
+  it("Given a replay of a job already made (create_job answers existing), when it has a `place`, then the place is not saved again", async () => {
+    const { post, db } = setup();
+
+    const response = await post({ ...body, id: REPLAY, place: brooklyn });
+
+    expect(response.status).toBeLessThan(300);
+    expect(db.calls.some((call) => call.text.includes("create_job"))).toBe(true);
+    expect(db.calls.some((call) => call.text.includes("save_place"))).toBe(false);
+  });
+
+  it("Given an owner, when they create a job with no `place`, then no place is saved", async () => {
+    const { post, db } = setup();
+
+    const response = await post(body);
+
+    expect(response.status).toBe(201);
+    const saves = db.calls.filter((call) => call.text.includes("save_place"));
+    expect(saves.every((call) => placeOf(call) === null)).toBe(true);
+  });
+
+  it.each([
+    ["lat out of range", { ...brooklyn, lat: 90.5 }, "place.lat"],
+    ["lng out of range", { ...brooklyn, lng: -180.5 }, "place.lng"],
+    ["a city over 100 characters", { ...brooklyn, city: "x".repeat(101) }, "place.city"],
+  ])(
+    "Given a `place` with %s, when the owner creates a job, then the answer is 400 at `place.<field>` and no job is made",
+    async (_name, place, path) => {
+      const { post, db } = setup();
+
+      const response = await post({ ...body, place });
+
+      expect(response.status).toBe(400);
+      const error = await errorOf(response);
+      expect(error.code).toBe("validation_failed");
+      expect(error.details?.map((detail) => detail.path)).toEqual([path]);
+      expect(db.calls.some((call) => call.text.includes("create_job"))).toBe(false);
+      expect(db.calls.some((call) => call.text.includes("save_place"))).toBe(false);
+    },
+  );
+
+  it("Given a tech, when they create a job with a `place`, then the answer is 403 and no place is saved", async () => {
+    const { post, db } = setup();
+
+    const response = await post({ ...body, place: brooklyn }, "ann");
+
+    expect(response.status).toBe(403);
+    expect(db.calls).toEqual([]);
   });
 });

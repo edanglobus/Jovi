@@ -79,16 +79,24 @@ export {
 } from "./constants/locales";
 export {
   analyticsRoutes,
+  BREAKDOWN_TREND_MONTHS,
+  DAY_HOURS,
   EXPORT_MAX_JOBS,
   exportJobs,
   exportSettlement,
+  getMonthBreakdowns,
   getMonthInsights,
   HISTORY_MAX_MONTHS,
+  type Highlight,
   type HistoryMonth,
   type HistoryMonths,
+  highlightKinds,
+  highlightSchema,
   historyMonthSchema,
   type JobsExport,
   listHistoryMonths,
+  MAX_HIGHLIGHTS,
+  type MonthBreakdowns,
   type MonthInsights,
   type MonthNumbers,
   type MyMonth,
@@ -99,6 +107,7 @@ export {
   myMonthSchema,
   type SettlementExport,
   setMonthlyGoal,
+  WEEKDAYS,
   XLSX_MIME_TYPE,
 } from "./contract/analytics";
 export {
@@ -140,11 +149,13 @@ export {
   handBackJob,
   listUnavailableTechs,
   MAX_HAND_BACK_REASON,
+  measureOfferDistance,
   type OfferState,
   type OfferView,
   offerSchema,
   offerStates,
   offerViewSchema,
+  phonePointSchema,
   sendOffers,
   setAvailability,
 } from "./contract/dispatch";
@@ -211,8 +222,10 @@ export {
   webAccessSchema,
 } from "./contract/identity";
 export {
+  type AddressPlace,
   type AddressSuggestion,
   activeJobStatuses,
+  addressPlaceSchema,
   addressSuggestionSchema,
   type Board,
   type BoardJob,

@@ -1,5 +1,5 @@
 // Postgres side of OffersRepo and AvailabilityRepo: the dispatch functions (migrations
-// 20261214002000, 20261214203000, 20261215010000) and the event outbox (20261215065000).
+// 20261214002000, 20261214203000, 20261215010000, 20261215114000) and the event outbox (20261215065000).
 import { offerStates } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
@@ -43,6 +43,7 @@ const viewAnswer = z.discriminatedUnion("outcome", [
         scheduled_at: utc.nullable(),
         sent_at: utc,
         state: z.enum(offerStates),
+        area: z.string().nullable(),
       })
       .transform((o) => ({
         jobId: o.job_id,
@@ -52,7 +53,16 @@ const viewAnswer = z.discriminatedUnion("outcome", [
         scheduledAt: o.scheduled_at,
         sentAt: o.sent_at,
         state: o.state,
+        area: o.area,
       })),
+  }),
+  z.object({ outcome: z.literal("not_found") }),
+]);
+
+const pointAnswer = z.discriminatedUnion("outcome", [
+  z.object({
+    outcome: z.literal("found"),
+    point: z.object({ lat: z.number(), lng: z.number() }).nullable(),
   }),
   z.object({ outcome: z.literal("not_found") }),
 ]);
@@ -103,6 +113,8 @@ export function createOffersRepo(db: Db): OffersRepo {
       ),
     view: (userId, businessId, jobId) =>
       call(userId, "dispatch.offer_view($1, $2)", [businessId, jobId], viewAnswer),
+    point: (userId, businessId, jobId) =>
+      call(userId, "dispatch.offer_point($1, $2)", [businessId, jobId], pointAnswer),
     accept: (userId, businessId, jobId) =>
       call(userId, "dispatch.accept_offer($1, $2)", [businessId, jobId], acceptAnswer),
     decline: (userId, businessId, jobId) =>

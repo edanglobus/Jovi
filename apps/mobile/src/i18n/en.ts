@@ -178,6 +178,7 @@ export const en = {
   "techJob.offersOffline": "No connection. Offers show when you're back online.",
   "techJob.offer": "Job offer",
   "techJob.now": "Now",
+  "techJob.offerMiles": "{miles} mi",
   "techJob.urgent": "Urgent",
   "techJob.locked": "Accept to see the address and phone number.",
   "techJob.accept": "Accept job",

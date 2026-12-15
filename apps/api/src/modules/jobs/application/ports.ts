@@ -1,5 +1,6 @@
 // What the jobs use cases need from the outside. Adapters implement these.
 import type {
+  AddressPlace,
   AddressSuggestion,
   Board,
   Calendar,
@@ -44,6 +45,8 @@ export interface NewJobRow {
   notes?: string | undefined;
   customFields: CustomFields;
   allowOpenJob: boolean;
+  /** Saved with the job in the same transaction; left out: no place. */
+  place?: AddressPlace | undefined;
 }
 
 export type CreateJobOutcome =
@@ -83,6 +86,8 @@ export interface JobChanges {
   quotedPriceCents?: number | null | undefined;
   leadSource?: LeadSource | null | undefined;
   notes?: string | null | undefined;
+  /** Only with a new address: that address's place. A new address without it clears the place. */
+  place?: AddressPlace | null | undefined;
 }
 
 export type EditOutcome =

@@ -110,6 +110,17 @@ export const scheduledInPast = {
   message: "Pick a time later than now",
 } as const;
 
+// Spec: agent-os/specs/2026-12-15-1140-offer-area
+/** The picked address's city, ZIP and point (from resolveAddress). Never sent to a tech. */
+export const addressPlaceSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  city: z.string().trim().min(1).max(100).nullable(),
+  postalCode: z.string().trim().min(1).max(20).nullable(),
+});
+
+export type AddressPlace = z.infer<typeof addressPlaceSchema>;
+
 export const createJob = defineRoute({
   id: "createJob",
   method: "post",
@@ -136,6 +147,9 @@ export const createJob = defineRoute({
     leadSource: z.enum(leadSources).optional(),
     notes: z.string().trim().min(1).max(1000).optional(),
     customFields: customFieldsSchema.default({}).describe("Keys from the job type's fields"),
+    place: addressPlaceSchema
+      .optional()
+      .describe("Send with an address picked from resolveAddress; gives the offer its area"),
     allowOpenJob: z
       .boolean()
       .default(false)
@@ -413,13 +427,24 @@ export const editJob = defineRoute({
   access: "job.create",
   params: z.object({ jobId: z.uuid() }),
   body: z
-    .object({ businessId: z.uuid(), ...jobEditFields.shape })
+    .object({
+      businessId: z.uuid(),
+      ...jobEditFields.shape,
+      place: addressPlaceSchema
+        .nullable()
+        .optional()
+        .describe("Send with a new address. A new address without it clears the place"),
+    })
     .refine((body) => Object.keys(jobEditFields.shape).some((key) => key in body), {
       message: "Send at least one field to change",
     })
     .refine((body) => (body.jobTypeId === undefined) === (body.customFields === undefined), {
       message: "Send jobTypeId and customFields together",
       path: ["customFields"],
+    })
+    .refine((body) => body.place === undefined || body.address !== undefined, {
+      message: "Send place only with a new address",
+      path: ["place"],
     }),
   response: {
     status: 200,
@@ -1011,6 +1036,8 @@ export const resolvedAddressSchema = z.object({
   text: z.string().describe("The full address, e.g. 412 7th Ave, Brooklyn, NY 11215, USA"),
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),
+  city: z.string().nullable().describe("locality, else sublocality, else postal town"),
+  postalCode: z.string().nullable(),
 });
 
 export type ResolvedAddress = z.infer<typeof resolvedAddressSchema>;

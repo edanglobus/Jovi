@@ -56,11 +56,12 @@ export const numberRows = (): { key: keyof MonthNumbers; label: string; kind: Nu
 
 const MONTH_FORMS = {
   long: { month: "long", year: "numeric" },
+  monthOnly: { month: "long" },
   short: { month: "short" },
   shortYear: { month: "short", year: "numeric" },
 } as const;
 
-/** "October 2026", "Oct" or "Oct 2026" for "2026-10". Months are labels, so no time zone shift. */
+/** "October 2026", "October", "Oct" or "Oct 2026" for "2026-10". Months are labels, so no time zone shift. */
 export const monthName = (month: string, form: keyof typeof MONTH_FORMS = "long") =>
   new Intl.DateTimeFormat(LOCALE, { ...MONTH_FORMS[form], timeZone: "UTC" }).format(
     new Date(`${month}-01T00:00:00Z`),

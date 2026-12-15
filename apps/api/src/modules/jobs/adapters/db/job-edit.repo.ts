@@ -1,8 +1,8 @@
-// Postgres side of JobEditRepo: jobs.edit_job (migration 20261215103000).
+// Postgres side of JobEditRepo: jobs.edit_job (migration 20261215103050), then jobs.save_place.
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import type { JobChanges, JobEditRepo } from "../../application/ports";
-import { numberedJobRow } from "./jobs.repo";
+import { numberedJobRow, savePlace } from "./jobs.repo";
 
 const editAnswer = z.discriminatedUnion("outcome", [
   z
@@ -11,7 +11,7 @@ const editAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.enum(["illegal", "not_found", "unknown_job_type", "scheduled_in_past"]) }),
 ]);
 
-const columns: Record<keyof JobChanges, string> = {
+const columns: Record<Exclude<keyof JobChanges, "place">, string> = {
   address: "address",
   jobTypeId: "job_type_id",
   customFields: "custom_fields",
@@ -26,8 +26,8 @@ const columns: Record<keyof JobChanges, string> = {
 const changesRow = (changes: JobChanges) =>
   Object.fromEntries(
     Object.entries(changes)
-      .filter(([, value]) => value !== undefined)
-      .map(([key, value]) => [columns[key as keyof JobChanges], value]),
+      .filter(([key, value]) => value !== undefined && key !== "place")
+      .map(([key, value]) => [columns[key as keyof typeof columns], value]),
   );
 
 export function createJobEditRepo(db: Db): JobEditRepo {
@@ -39,7 +39,12 @@ export function createJobEditRepo(db: Db): JobEditRepo {
           "select jobs.edit_job($1, $2, $3::text::jsonb) as answer",
           [businessId, jobId, JSON.stringify(changesRow(changes))],
         );
-        return editAnswer.parse(row?.answer);
+        const answer = editAnswer.parse(row?.answer);
+        // A new address replaces the place, or clears it when none came with it (B62).
+        if (answer.outcome === "edited" && changes.address !== undefined) {
+          await savePlace(query, businessId, jobId, changes.place ?? null);
+        }
+        return answer;
       }),
   };
 }

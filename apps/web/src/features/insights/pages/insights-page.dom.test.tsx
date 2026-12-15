@@ -7,7 +7,13 @@
 // per month; Export to Excel is a button reading "Export to Excel" ("Exporting…" while it runs)
 // with `disabled` when off; each tile is a <section> whose first child is its label and second its
 // value; while loading each skeleton tile has data-skeleton="tile"; banners are the shared Banner.
-import { exportJobs, getMonthInsights, type MonthNumbers, XLSX_MIME_TYPE } from "@jovi/shared";
+import {
+  exportJobs,
+  getMonthInsights,
+  type MonthNumbers,
+  monthChoices,
+  XLSX_MIME_TYPE,
+} from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -40,6 +46,9 @@ vi.mock("../../../api", () => ({
         api.monthAsked.push(input.query ?? {});
         return api.month(input.query ?? {});
       }
+      // The breakdowns (B191) have their own tests (insights-breakdowns.dom.test.tsx): here they
+      // answer an empty month, so their failed line's Try again never mixes with the page's.
+      if (route.id === "getMonthBreakdowns") return noBreakdowns(input.query ?? {});
       if (route.id === "exportJobs") {
         api.exported.push(input.body ?? {});
         return api.exportJobs(input.body ?? {});
@@ -48,6 +57,25 @@ vi.mock("../../../api", () => ({
     },
   }),
 }));
+const noBreakdowns = (query: Record<string, unknown>) => {
+  const month = typeof query.month === "string" ? query.month : "2026-11";
+  return {
+    ok: true,
+    value: {
+      timeZone: "America/Chicago",
+      month,
+      scope: "business",
+      revenueByMonth: monthChoices(month)
+        .slice(0, 6)
+        .reverse()
+        .map((one) => ({ month: one, revenueCents: 0 })),
+      bestMonth: null,
+      profitByJobType: [],
+      byTech: [],
+      highlights: [],
+    },
+  };
+};
 const auth = vi.hoisted(() => ({ businesses: {} as Record<string, string[]> }));
 vi.mock("../../auth", () => ({ useBusinesses: () => auth.businesses }));
 
