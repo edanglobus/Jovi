@@ -297,3 +297,20 @@ describe("email config (B123)", () => {
     }
   });
 });
+
+// B118: rotation and reuse back the remembered web session.
+// Spec: agent-os/specs/2026-12-15-0135-web-stay-logged-in
+describe("Supabase refresh token rotation (B118)", () => {
+  it("Given infra/terraform/modules/supabase-project/main.tf, when its auth settings are read, then refresh_token_rotation_enabled = true and security_refresh_token_reuse_interval = 10", () => {
+    const module = readFileSync(
+      join(root, "infra/terraform/modules/supabase-project/main.tf"),
+      "utf8",
+    );
+
+    const rotation = module.match(/^\s*refresh_token_rotation_enabled\s*=\s*(\S+)/m)?.[1];
+    const reuse = module.match(/^\s*security_refresh_token_reuse_interval\s*=\s*(\S+)/m)?.[1];
+
+    expect(rotation).toBe("true");
+    expect(reuse).toBe("10");
+  });
+});

@@ -54,6 +54,8 @@ const appConfigSchema = z
     ),
     // `passwordLogin`: shows "Use email or username" on Welcome. Off until B44; the API decides.
     EXPO_PUBLIC_EMAIL_LOGIN: optionalEnv(z.enum(["on", "off"])),
+    // `webStayLoggedIn`: "on" means this web origin forwards /auth/web-session to the API (B118).
+    EXPO_PUBLIC_WEB_STAY_LOGGED_IN: optionalEnv(z.enum(["on", "off"])),
   })
   // Sign-in codes and tokens go to these urls: only a local build may use plain http.
   .superRefine((config, ctx) => {
@@ -75,3 +77,7 @@ export const parseAppConfig = (env: Record<string, string | undefined>): AppConf
 /** Welcome shows the email or username way in. Only hides a button: the API decides (B44). */
 export const passwordLogin = (config: AppConfig): boolean =>
   config.EXPO_PUBLIC_EMAIL_LOGIN === "on";
+
+/** The web log in page offers "Stay logged in for 30 days". Off unless the origin forwards it. */
+export const webStayLoggedIn = (config: AppConfig): boolean =>
+  config.EXPO_PUBLIC_WEB_STAY_LOGGED_IN === "on";

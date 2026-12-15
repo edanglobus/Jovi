@@ -53,8 +53,9 @@ export async function enterCode(
   auth: AuthClient,
   current: CodeStep,
   typed: string,
+  options: { remember?: boolean } = {},
 ): Promise<CodeStep | { step: "signed_in" }> {
-  const { digits, result } = await typeCode(auth, current.phone, typed);
+  const { digits, result } = await typeCode(auth, current.phone, typed, options);
   if (!result) return { ...current, digits, error: null };
   if (result.kind === "signed_in") return { step: "signed_in" };
   return {

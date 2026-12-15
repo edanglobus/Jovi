@@ -39,7 +39,8 @@ export class LoginUnavailable extends Error {
 export interface SmsCodeDeps {
   store: SmsCodeStore;
   sms: SmsSender;
-  sessions: LoginSessions;
+  /** Code login only mints; refresh and log out are the web session's (B118). */
+  sessions: Pick<LoginSessions, "ensurePhoneUser" | "mint">;
   hmac: LimitsHmac;
   newCode: () => string;
   logger: Logger;
@@ -164,7 +165,10 @@ export const verifySmsCode =
     return session ? ok({ session }) : err("code_invalid");
   };
 
-async function mintFor(sessions: LoginSessions, phone: string): Promise<LoginSession | null> {
+async function mintFor(
+  sessions: SmsCodeDeps["sessions"],
+  phone: string,
+): Promise<LoginSession | null> {
   try {
     // The user is looked up only after a right code, so a wrong one says nothing about them.
     const userId = await sessions.ensurePhoneUser(phone);

@@ -235,16 +235,16 @@ select ok(
 );
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000042a0');
+-- B70: c1 ($200 cash to Ann, settled at move -12200) becomes $300: move -19200, correction -7000.
 create temp table settled_fix as select
-  pg_temp.correct('c1', 30000, 10800, 19200, -19200) ->> 'outcome' as corrected,
-  jobs.correct_view(pg_temp.key_pro(), pg_temp.job('c1')) ->> 'outcome' as viewed;
+  pg_temp.correct('c1', 30000, 10800, 19200, -19200) as answer;
 select pg_temp.as_owner();
 select is(
-  array[(select corrected from settled_fix), (select viewed from settled_fix),
-        (select amount_cents::text from jobs.jobs where id = pg_temp.job('c1')),
+  array[(select answer ->> 'outcome' from settled_fix), (select answer ->> 'correction_cents' from settled_fix),
+        (select format('%s %s %s', amount_cents, tech_share_cents, business_share_cents) from jobs.jobs where id = pg_temp.job('c1')),
         array_to_string(pg_temp.moves('c1'), ', ')],
-  array['settled', 'settled', '20000', 'job -12200'],
-  'Given a job with a settled entry, when the owner corrects its amount, then the answer is settled and nothing changes'
+  array['corrected', '-7000', '30000 10800 19200', 'job -12200, correction -7000'],
+  'Given a job with a settled entry, when the owner corrects its amount, then the job has the new amount and shares and the answer is corrected with the correction cents'
 );
 
 -- Read-only
