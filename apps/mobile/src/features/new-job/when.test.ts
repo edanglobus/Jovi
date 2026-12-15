@@ -32,6 +32,15 @@ describe("business time picks", () => {
     expect(text).toContain("12:00");
     expect(text).not.toContain("EST");
   });
+  it("Given the business zone failed and a time is in the draft, when the row shows it, then it is the phone's time with its zone name, so nothing hidden is sent", () => {
+    const text = whenRowText("2026-12-15T17:00:00.000Z", {
+      businessTimeZone: undefined,
+      deviceTimeZone: "America/New_York",
+    });
+
+    expect(text).toContain("12:00");
+    expect(text).toContain("EST");
+  });
 });
 
 describe("pickerStart", () => {

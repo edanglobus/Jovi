@@ -71,7 +71,7 @@ export function WhenField(props: WhenFieldProps) {
         <Choice label={t("newJob.now")} on={when === "now"} onPress={props.onNow} />
         <Choice label={t("newJob.pickTime")} on={when === "scheduled"} onPress={open} />
       </View>
-      {when === "scheduled" && scheduledAt && businessTimeZone ? (
+      {when === "scheduled" && scheduledAt ? (
         <Pressable accessibilityRole="button" onPress={open} style={styles.row}>
           <Text style={styles.rowText}>
             {whenRowText(scheduledAt, { businessTimeZone, deviceTimeZone: deviceTimeZone() })}
@@ -79,7 +79,7 @@ export function WhenField(props: WhenFieldProps) {
           <Text style={styles.change}>{t("newJob.changeTime")}</Text>
         </Pressable>
       ) : null}
-      {blocked && !businessTimeZone ? (
+      {!businessTimeZone && (blocked || (when === "scheduled" && scheduledAt)) ? (
         <View style={styles.note}>
           <Text style={styles.muted}>
             {props.zoneFailed ? t("newJob.zoneFailed") : t("newJob.zoneLoading")}

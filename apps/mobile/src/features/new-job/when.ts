@@ -23,7 +23,8 @@ const pad = (value: number) => String(value).padStart(2, "0");
 
 /**
  * The picker's Date only carries wall-clock fields: its local day and time are read as the
- * business's wall time, so the phone's own zone never moves the pick.
+ * business's wall time, so the phone's own zone never moves the pick. A wall time in the phone's
+ * spring-forward gap may shift an hour in `new Date`; business zones are US, like most phones.
  */
 export function scheduledAtFromPick(picked: Date, businessTimeZone: string): string {
   const day = `${picked.getFullYear()}-${pad(picked.getMonth() + 1)}-${pad(picked.getDate())}`;
@@ -31,7 +32,7 @@ export function scheduledAtFromPick(picked: Date, businessTimeZone: string): str
   return businessTimeToUtc(day, minute, businessTimeZone).toISOString();
 }
 
-/** A wall time as the picker's Date (local fields hold the business's wall time). */
+/** A wall time as the picker's Date (local fields hold the business's wall time; see the gap note above). */
 export function pickerDate({ day, minute }: WallTime): Date {
   const [year, month, date] = day.split("-").map(Number) as [number, number, number];
   return new Date(year, month - 1, date, Math.floor(minute / 60), minute % 60);
@@ -55,16 +56,20 @@ export function pickerStart(
 export const pickerMinimum = (now: Date, businessTimeZone: string): Date =>
   pickerDate(businessClock(now, businessTimeZone));
 
-/** The picked time as the business sees it; the zone's short name when the phone is elsewhere. */
+/**
+ * The picked time as the business sees it; the zone's short name when the phone is elsewhere.
+ * With no business zone (failed), the phone's time and zone name, so what goes out is never hidden.
+ */
 export function whenRowText(
   scheduledAt: string,
-  zones: { businessTimeZone: string; deviceTimeZone: string },
+  zones: { businessTimeZone: string | undefined; deviceTimeZone: string },
 ): string {
   const { businessTimeZone, deviceTimeZone } = zones;
-  const text = formatDate(scheduledAt, { locale: DEFAULT_LOCALE, timeZone: businessTimeZone });
+  const shownZone = businessTimeZone ?? deviceTimeZone;
+  const text = formatDate(scheduledAt, { locale: DEFAULT_LOCALE, timeZone: shownZone });
   if (businessTimeZone === deviceTimeZone) return text;
   const zoneName = new Intl.DateTimeFormat(DEFAULT_LOCALE, {
-    timeZone: businessTimeZone,
+    timeZone: shownZone,
     timeZoneName: "short",
   })
     .formatToParts(new Date(scheduledAt))

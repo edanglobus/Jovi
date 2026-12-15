@@ -145,7 +145,6 @@ export function useNewJob({ businessId, userId, canSeeCustomers, onCreated }: Ne
 
   /** "Now": the picked time is dropped and never sent. */
   const pickNow = useCallback(() => {
-    update("when", "now");
     setDraft((current) => {
       if (!current) return current;
       const next = chooseNow(current);
@@ -153,7 +152,12 @@ export function useNewJob({ businessId, userId, canSeeCustomers, onCreated }: Ne
       saveSoon(next);
       return next;
     });
-  }, [update, saveSoon]);
+    setErrors((current) => {
+      const next = { ...current };
+      for (const path of pathsOf("when")) delete next[path];
+      return next;
+    });
+  }, [saveSoon]);
 
   /** A time from the picker: its wall clock is the business's, stored as UTC. */
   const pickTime = useCallback(

@@ -24,8 +24,11 @@ None new or changed. `createJob` already takes `scheduledAt` ("UTC; leave out fo
   long `staleTime`; the board feature's polling hook is not reused). Small and reversible: when a
   role can create jobs without `job.view_all`, the API should answer the zone on a route New job
   already calls (asked in the PR: `needs-edan`)
+- **Cost**: `getBoard` loads the whole board (today's jobs) just to read `timeZone`. Accepted for
+  V0 (once per session, cached); a small zone route is follow-up issue #168
 - Zone not loaded yet, or failed: "Now" still works; "Pick date & time" shows a short retry note
-  instead of opening the picker. A time already in the draft is still sent (it is UTC already)
+  instead of opening the picker. A time already in the draft is still sent (it is UTC already),
+  so its row stays shown in the phone's zone with the zone name, next to the retry note
 
 ## Decisions (autopilot, small and reversible)
 
