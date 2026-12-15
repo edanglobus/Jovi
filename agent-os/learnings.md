@@ -343,3 +343,11 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-14 [agents] `gh pr view` fails in Claude Code sessions (GraphQL blocked) -> use `gh api repos/<owner>/<repo>/pulls/<n>` for PR body reads and edits
 - 2026-12-14 [api] message fields that end up in mail headers (replyTo, unsubscribe URL) went to the vendor unchecked -> validate header-bound fields once at the port (`checkMessage`) and call it from every adapter, fake included
 - 2026-12-14 [testing] red tests that add a field to Caller broke older toEqual tests -> test-writer updates existing exact-shape assertions in the same red commit
+- 2026-12-15 [db] Realtime postgres_changes sends whole rows past the Data API -> never publish a table with personal columns; publish a signal table (business id + time) and let the client ask the API
+- 2026-12-14 [web] a throttle that counts every board ask (also the one for coming back live) delays the first real event by 1 s -> count only event asks in `lastAskAt`
+- 2026-12-14 [db] `su postgres -c scripts/db-test.sh` on a clone under /tmp fails to read files when the clone is not world-readable -> `chmod -R o+rX <clone>/supabase <clone>/scripts` first
+- 2026-12-15 [db] every job gets a job_events row and job_events is append-only, so a job can't be hard-deleted today -> the future scheduled hard-delete job needs a plan for job_events
+- 2026-12-15 [specs] acceptance dates copied from design frames keep the frame's year (2025); in 2026 Dec 8 is a Tuesday -> check the weekday of every spec date against the year the test pins
+- 2026-12-15 [web] a local `LoadError` copied the shared `ErrorState` only to change its body and add a card -> `ErrorState` now takes optional `body` and `minBlockSize` (surface card); extend the `ui` component, never copy it
+- 2026-12-15 [web] Biome caps cognitive complexity at 15; a page panel with many states hits it fast -> keep the panel to state switches and move banner and grid into components
+- 2026-12-15 [agents] the `item-builder` and `db-reviewer` agent types can be missing from the session's agent list -> run general-purpose (opus for item-builder, sonnet for db-reviewer) told to read `.claude/agents/<name>.md` as its role
