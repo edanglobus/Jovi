@@ -373,3 +373,4 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-15 [db] (#163) a new own-rows-only table changes `business_isolation.sql`'s "Dan sees what the owner sees" checks -> add it to the owner-only exclusion list with fixtures for every membership
 - 2026-12-15 [db] (#187) erase tests that seed different values per table hide copies (job address = customer last address; stored idempotency answers) -> seed the same personal value everywhere it can live, including `platform.idempotency_keys.answer`; clear answers (409 on replay), never delete keys
 - 2026-12-15 [db] (#188) a statement that calls a deleting function and reads the table still sees the old rows (one snapshot) -> run the action in its own statement, then assert
+- 2026-12-15 [db] (#207) pgTAP helper `array_agg(... order by 1)` sorts by the constant 1, not the text, so the list keeps row order (same pattern in 9 other test files) -> order by the expression itself
