@@ -30,12 +30,12 @@ example `auth.mfa_factors`, `vault.secrets` or `pg_net`). Then the day we move, 
      `dashboard_user`, or any `supabase_*` name that is not a schema or publication above
    - `create extension <name>` (any name; a Postgres contrib one is listed under part `postgres`)
    - the publication `supabase_realtime`
-   It fails, naming the reference and the first migration file that uses it, when a reference is
-   not on the list. It also fails when a list entry is used by no migration (the list stays
-   short and true), when a list entry is not made by `scripts/db/supabase-stub.sql` (plain
-   Postgres must have it before the migrations run; extensions and the publication are made by
-   the migrations themselves and are exempt), and when a part has no line in the move checklist.
-   Output: names and file names only, `ok` or `::error::` lines; exit code not zero on a failure
+     It fails, naming the reference and the first migration file that uses it, when a reference is
+     not on the list. It also fails when a list entry is used by no migration (the list stays
+     short and true), when a list entry is not made by `scripts/db/supabase-stub.sql` (plain
+     Postgres must have it before the migrations run; extensions and the publication are made by
+     the migrations themselves and are exempt), and when a part has no line in the move checklist.
+     Output: names and file names only, `ok` or `::error::` lines; exit code not zero on a failure
 3. **Plain Postgres apply**, `scripts/exit-plan.sh`: a throwaway database on a stock Postgres
    (no pgTAP, no Supabase image), the stub with `jovi.skip_pgtap=on` (as `restore.sh` does), every
    migration in order with `ON_ERROR_STOP`, printing the file that failed. Then drops the database
