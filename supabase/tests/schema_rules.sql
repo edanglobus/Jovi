@@ -68,6 +68,9 @@ $$;
 
 -- Check 3: policies that call a caller function outside `(select ...)`, so it runs per row.
 -- Wrapped calls deparse as `( SELECT auth.uid() AS uid)`; strip those, then look for any left.
+-- Accepted: `( SELECT fn(...) AS x)` (alias optional), alone or inside a cast such as
+-- `= ANY (( SELECT platform.my_business_ids_with('k') AS x)::uuid[])`. Arguments must have no
+-- nested parentheses; anything else counts as unwrapped.
 create function schema_rules_test.unwrapped_policy_calls(schemas name[]) returns text[]
 language sql stable as $$
   with calls as (

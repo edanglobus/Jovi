@@ -14,6 +14,9 @@ create schema hot_test;
 -- plan never reads the table. Each query below must read only through the one index named for
 -- it: other indexes that start with business_id would also avoid a Seq Scan, so "any index"
 -- would pass even with the query's own index dropped.
+-- The checks name exact indexes, so a planner change can move a plan: if these fail after a
+-- Postgres major upgrade on the CI runner (or locally), recheck each plan with EXPLAIN before
+-- changing an expected index name or adding one.
 create function hot_test.reads(query text, schema_name text, table_name text) returns text[]
 language plpgsql as $$
 declare

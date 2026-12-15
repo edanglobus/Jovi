@@ -27,7 +27,9 @@ description: Use when adding or changing database tables, RLS policies, triggers
    `supabase/tests/business_isolation.sql`; it then checks the table's RLS, grants and isolation.
    Run `scripts/db-test.sh` (no Docker needed; see `supabase/AGENTS.md`). It includes
    `schema_rules.sql`: a new `business_id` column or foreign key needs an index that starts with
-   it, and policies wrap caller functions in `(select ...)`. Add the index in the same PR
+   it, and policies wrap caller functions in `(select ...)`. Add the index in the same PR.
+   It checks the whole merged schema, so another PR's new table can turn it red: merge
+   `origin/pre-develop` into your branch and rerun it before merging a PR that adds tables
 8. Ask the `db-reviewer` subagent (schema, indexes, locks) and the `security-reviewer` subagent
    (RLS, grants) to review
 
