@@ -1,5 +1,5 @@
 // Postgres side of OffersRepo and AvailabilityRepo: the dispatch functions (migrations
-// 20261214002000, 20261214203000, 20261215010000) and the event outbox (20261215061000).
+// 20261214002000, 20261214203000, 20261215010000) and the event outbox (20261215065000).
 import { offerStates } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
