@@ -18,8 +18,10 @@ schedule offline card).
 No new or changed route. Used: `moveJobStatus`, `getMySchedule`, `getJobWork`, `closeJob`.
 
 Checked 2026-12-15: `moveJobStatus` is **not** `idempotent` in the contract and the API claims no
-key for it. It is safe to send again by its own rule ("Sending its current status again answers
-the job"), and the queue sends a job's moves in order. So the phone makes and keeps a key per
+key for it. Sending its current status again answers the job, but a move the job is already
+past answers 409 `illegal_status_change` (a move that landed but lost its answer, then the next
+one landed too). So on a 409 the round reads the job again (`getJobWork`) and counts the move as
+sent when the job is at or past its status. The queue sends a job's moves in order. So the phone makes and keeps a key per
 saved move now, and the client sends it once the route takes one. Making the route idempotent is
 API work in `apps/api/src/modules/jobs`, which open PR #226 touches: see "Out of scope".
 
@@ -48,7 +50,10 @@ API work in `apps/api/src/modules/jobs`, which open PR #226 touches: see "Out of
   it once opened, are kept per person in the same device storage (they hold addresses and phones:
   secure store, never plain files). A read that answers `service_unavailable` shows the saved
   copy under the My schedule offline card; with no saved copy the screen keeps today's offline
-  state. Cleared on sign out, never shown to another person. Only jobs on the saved schedule are
+  state. Kept 24 h at most from saving (product-spec 8.6: address and phone from accept until
+  24 h after close; a copy is saved only while its job is active, so close comes later). Wiped on
+  sign out (awaited), and at start once the session loads for anyone not signed in, from an index
+  of who has saved reads, so a kill or crash never leaves them. Never shown to another person. Only jobs on the saved schedule are
   kept. TanStack Query persist (F15) is not added: two reads fit a small helper with no new
   dependency
 - **Offline signal**: the app is offline when the last API call answered `service_unavailable`,
