@@ -20,7 +20,8 @@ import { type CustomerJobsView, useCustomers } from "../hooks/use-customers";
 type PanelProps = {
   page: CustomerSearchPage | undefined;
   state: CustomersPageState;
-  timeZone: string;
+  /** The business's; null until read, so no date shows in the wrong zone. */
+  timeZone: string | null;
   search: string;
   /** 1 based. */
   pageNumber: number;
@@ -51,7 +52,7 @@ function StateBanner({ state, onRetry }: { state: CustomersPageState; onRetry: (
 
 /** What shows under the search box for each state. */
 function Body(props: PanelProps) {
-  const { state, page } = props;
+  const { state, page, timeZone } = props;
   if (state === "loading") return <LoadingState label={t("customers.loading")} />;
   if (state === "error" || (state !== "offline" && !page)) {
     return (
@@ -74,14 +75,15 @@ function Body(props: PanelProps) {
       <EmptyState icon="users" title={t("customers.empty")} body={t("customers.emptyBody")} />
     );
   }
-  if (!page) return <StateBanner state={state} onRetry={props.onRetry} />;
+  // No zone yet: no rows, so no date shows in the wrong zone.
+  if (!page || timeZone === null) return <StateBanner state={state} onRetry={props.onRetry} />;
   return (
     <>
       <StateBanner state={state} onRetry={props.onRetry} />
       <section style={tableCard}>
         <CustomersTable
           customers={page.items}
-          timeZone={props.timeZone}
+          timeZone={timeZone}
           selectedId={props.selectedId}
           onSelect={props.onSelect}
         />

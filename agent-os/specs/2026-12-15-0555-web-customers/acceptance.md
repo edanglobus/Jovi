@@ -47,6 +47,7 @@ in a `*.dom.test.tsx`.
 - [ ] Given a done job (Water heater repair, Dec 17, tech Dani, 97150 cents) and an open job with no tech, when the drawer shows, then the rows read "Water heater repair", "Dec 17 · Dani · $971.50" with the Done pill, and the open job's job type, "Dec 18 · No technician" with its status pill
 - [ ] Given the jobs answer has a `nextCursor`, when the owner presses "Show more jobs", then the next page is added under the first; with no `nextCursor` the button is not shown
 - [ ] Given the jobs fail to load, when the drawer shows, then an error with Try again shows in the drawer, and loading shows while they load
+- [ ] Given the first jobs page showed and "Show more jobs" fails, when the answer comes, then the first page stays, "More jobs couldn't load" shows with Try again, and Try again asks the same cursor again
 - [ ] Given the drawer is open, when Esc or × is pressed, then it closes and focus goes back to the row
 
 ## States (design Customers list Empty)

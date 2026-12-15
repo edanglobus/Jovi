@@ -19,7 +19,8 @@ import {
 /** What the drawer shows for the open customer's jobs. */
 export type CustomerJobsView = {
   pages: JobSearchPage[];
-  state: "loading" | "error" | "ready";
+  /** "more_failed": the shown pages stay, the next page failed. */
+  state: "loading" | "error" | "ready" | "more_failed";
   hasMore: boolean;
   onMore: () => void;
   onRetry: () => void;
@@ -45,7 +46,14 @@ function useCustomerJobs(businessId: string | null, customerId: string | null): 
   const pages = query.data?.pages ?? [];
   return {
     pages,
-    state: query.isError && pages.length === 0 ? "error" : pages.length > 0 ? "ready" : "loading",
+    state:
+      pages.length === 0
+        ? query.isError
+          ? "error"
+          : "loading"
+        : query.isFetchNextPageError && !query.isFetchingNextPage
+          ? "more_failed"
+          : "ready",
     hasMore: query.hasNextPage,
     onMore: () => {
       if (!query.isFetchingNextPage) void query.fetchNextPage();
@@ -114,8 +122,8 @@ export function useCustomers() {
   return {
     page: query.data,
     state,
-    // Rows show only once the zone is known; the fallback is never used to show a date.
-    timeZone: timeZone ?? "UTC",
+    // Null until the business day is read; nothing with a date shows before then.
+    timeZone,
     search,
     pageNumber: cursors.length,
     selectedId,

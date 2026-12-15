@@ -401,6 +401,28 @@ describe("customers page customer drawer", () => {
     expect(text).toContain("3 jobs");
   });
 
+  it("Given `searchJobs` totals for another business listed first, when the drawer shows, then the card reads the page business's totals (ADR 0010)", async () => {
+    api.jobs = () => ({
+      ok: true,
+      value: {
+        items: [job()],
+        nextCursor: null,
+        totals: [
+          { businessId: B, jobs: 9, amountCents: 999_00 },
+          { businessId: A, jobs: 1, amountCents: 5_000 },
+        ],
+      },
+    });
+    await open();
+
+    await press(rowOf("Tom Becker"));
+
+    const text = words(dialog() as HTMLElement);
+    expect(text).toContain("$50.00");
+    expect(text).toContain("1 job");
+    expect(text).not.toContain("$999.00");
+  });
+
   it('Given a done job (Water heater repair, Dec 17, tech Dani, 97150 cents) and an open job with no tech, when the drawer shows, then the rows read "Water heater repair", "Dec 17 · Dani · $971.50" with the Done pill, and the open job\'s job type, "Dec 18 · No technician" with its status pill', async () => {
     api.jobs = () =>
       jobsOf(
@@ -485,6 +507,43 @@ describe("customers page customer drawer", () => {
     expect(loadingInDrawer).toBe(true);
     expect(tryAgain).toBeDefined();
     expect(api.jobsAsked.length).toBeGreaterThan(before);
+  });
+
+  it('Given the first jobs page showed and "Show more jobs" fails, when the answer comes, then the first page stays, "More jobs couldn\'t load" shows with Try again, and Try again asks the same cursor again', async () => {
+    let failMore = true;
+    api.jobs = (body) =>
+      body.cursor === "j2"
+        ? failMore
+          ? { ok: false, error: { code: "internal" } }
+          : jobsOf([job({ jobType: { name: "Second page job", icon: "key" } })], {
+              jobs: 2,
+              amountCents: 0,
+            })
+        : jobsOf(
+            [job({ jobType: { name: "First page job", icon: "key" } })],
+            { jobs: 2, amountCents: 0 },
+            "j2",
+          );
+    await open();
+    await press(rowOf("Tom Becker"));
+
+    await press(inDialog("Show more jobs"));
+
+    const failed = words(dialog() as HTMLElement);
+    expect(failed).toContain("First page job");
+    expect(failed).toContain("More jobs couldn't load");
+    const tryAgain = inDialog("Try again");
+    expect(tryAgain).toBeDefined();
+    failMore = false;
+    const before = api.jobsAsked.length;
+
+    await press(tryAgain);
+
+    expect(api.jobsAsked.length).toBeGreaterThan(before);
+    expect(api.jobsAsked.at(-1)).toMatchObject({ cursor: "j2" });
+    const text = words(dialog() as HTMLElement);
+    expect(text).toContain("Second page job");
+    expect(text).not.toContain("More jobs couldn't load");
   });
 
   it("Given the drawer is open, when Esc or × is pressed, then it closes and focus goes back to the row", async () => {

@@ -23,3 +23,8 @@ already matches. Owes and Possible duplicates / Merge stay out of scope (needs-e
 - [x] 7. Docs: `apps/web/AGENTS.md` (customers feature, moved pieces)
 - [ ] 8. `pnpm verify` green, reviewers (`code-reviewer`, `spec-verifier`, `security-reviewer`,
       `db-reviewer`), retro, PR ready
+  - [x] `pnpm verify` green
+  - [x] Reviewers: `code-reviewer` no blockers (gap and nits fixed: "more failed" drawer state,
+        totals by `businessId`, `timeZone` null typed), `spec-verifier` matches spec,
+        `security-reviewer` OK, `db-reviewer` OK
+  - [ ] Retro, PR ready

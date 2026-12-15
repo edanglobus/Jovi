@@ -104,9 +104,12 @@ export const drawerLine = (customer: CustomerListItem): string =>
       })
     : phoneText(customer.phone);
 
-/** The customer's job count and done total (the route answers one per business). */
-export function jobTotals(page: JobSearchPage | undefined): { jobs: number; amountCents: number } {
-  const totals = page?.totals[0];
+/** The customer's job count and done total in their business (totals are per business). */
+export function jobTotals(
+  page: JobSearchPage | undefined,
+  businessId: string,
+): { jobs: number; amountCents: number } {
+  const totals = page?.totals.find((one) => one.businessId === businessId);
   return { jobs: totals?.jobs ?? 0, amountCents: totals?.amountCents ?? 0 };
 }
 

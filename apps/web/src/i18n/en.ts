@@ -226,6 +226,7 @@ export const en = {
   "customers.drawer.jobLineDone": "{date} · {tech} · {amount}",
   "customers.drawer.noTech": "No technician",
   "customers.drawer.more": "Show more jobs",
+  "customers.drawer.moreError": "More jobs couldn't load",
   "customers.drawer.loading": "Loading jobs…",
   "customers.drawer.error": "Jobs couldn't load",
   "customers.drawer.errorBody": "Try loading this customer's jobs again.",

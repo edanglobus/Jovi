@@ -26,7 +26,15 @@ function JobRow({ job, timeZone }: { job: JobListItem; timeZone: string }) {
 }
 
 /** Total spent card and the jobs list, or loading or error inside the drawer. */
-function History({ jobs, timeZone }: { jobs: CustomerJobsView; timeZone: string }) {
+function History({
+  jobs,
+  businessId,
+  timeZone,
+}: {
+  jobs: CustomerJobsView;
+  businessId: string;
+  timeZone: string;
+}) {
   if (jobs.state === "loading") return <LoadingState label={t("customers.drawer.loading")} />;
   if (jobs.state === "error") {
     return (
@@ -37,7 +45,7 @@ function History({ jobs, timeZone }: { jobs: CustomerJobsView; timeZone: string 
       />
     );
   }
-  const totals = jobTotals(jobs.pages[0]);
+  const totals = jobTotals(jobs.pages[0], businessId);
   return (
     <>
       <section
@@ -64,7 +72,16 @@ function History({ jobs, timeZone }: { jobs: CustomerJobsView; timeZone: string 
           )}
         </ul>
       </section>
-      {jobs.hasMore ? (
+      {jobs.state === "more_failed" ? (
+        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-md)" }}>
+          <span role="alert" style={muted}>
+            {t("customers.drawer.moreError")}
+          </span>
+          <Button variant="ghost" onPress={jobs.onMore}>
+            {t("ui.error.retry")}
+          </Button>
+        </div>
+      ) : jobs.hasMore ? (
         <Button variant="ghost" onPress={jobs.onMore}>
           {t("customers.drawer.more")}
         </Button>
@@ -82,15 +99,15 @@ export function CustomerDrawer({
 }: {
   customer: CustomerListItem | undefined;
   jobs: CustomerJobsView | undefined;
-  timeZone: string;
+  timeZone: string | null;
   onClose: () => void;
 }) {
-  if (!customer || !jobs) return null;
+  if (!customer || !jobs || timeZone === null) return null;
   return (
     <Drawer open title={nameText(customer)} onClose={onClose}>
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
         <p style={{ ...muted, ...text("subhead") }}>{drawerLine(customer)}</p>
-        <History jobs={jobs} timeZone={timeZone} />
+        <History jobs={jobs} businessId={customer.businessId} timeZone={timeZone} />
       </div>
     </Drawer>
   );
