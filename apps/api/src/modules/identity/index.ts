@@ -12,6 +12,7 @@ import { createInvitesRepo } from "./adapters/db/invites.repo";
 import { createMembersRepo } from "./adapters/db/members.repo";
 import { createMemorySmsCodeStore } from "./adapters/db/sms-codes.memory";
 import { createSmsCodesRepo } from "./adapters/db/sms-codes.repo";
+import { createSplitPercentsRepo } from "./adapters/db/split-percents.repo";
 import { createWebSessionsRepo } from "./adapters/db/web-sessions.repo";
 import { mountIdentityRoutes } from "./adapters/http/identity.routes";
 import { getBusinessDetails, updateBusinessDetails } from "./application/business-details";
@@ -20,6 +21,7 @@ import { createInvite, joinInvite } from "./application/invites";
 import { disableMember } from "./application/members";
 import type { JobTypesLoader, LoginSessions, SmsCodeStore, SmsSender } from "./application/ports";
 import { sendSmsCode, verifySmsCode } from "./application/sms-codes";
+import { setBusinessSplit, setMemberPercent } from "./application/split-percents";
 import { createWebSessions } from "./application/web-sessions";
 
 export type { JobTypesLoader, SmsCodeStore };
@@ -56,12 +58,15 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     hashToken: hashInviteToken,
   };
   const details = { businesses: createBusinessDetailsRepo(deps.db) };
+  const percents = { percents: createSplitPercentsRepo(deps.db) };
   return {
     getBusinessDetails: getBusinessDetails(details),
     updateBusinessDetails: updateBusinessDetails(details),
     createInvite: createInvite(invites),
     joinInvite: joinInvite(invites),
     disableMember: disableMember({ members: createMembersRepo(deps.db) }),
+    setMemberPercent: setMemberPercent(percents),
+    setBusinessSplit: setBusinessSplit(percents),
     createBusiness: createBusiness({
       businesses: createBusinessesRepo(deps.db),
       jobTypes: deps.jobTypes,
