@@ -8,7 +8,9 @@ import {
   customerRow,
   customersEmptyText,
   customersScreenState,
+  newJobButtonLabel,
   showCustomersButton,
+  showNewJobButton,
 } from "./customers";
 
 const KEY_PRO = "0193b6a0-7c00-7000-8000-00000000000a";
@@ -128,5 +130,40 @@ describe("customersScreenState", () => {
     expect(loading).toBe("loading");
     expect(failed).toBe("failed");
     expect(ready).toBe("ready");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-0715-new-job-prefill (B84, "Customer card button", "Permissions").
+describe("newJobButtonLabel", () => {
+  it('Given the customer "Tom Becker", when the card shows, then the button reads "New job for Tom"', () => {
+    const name = "Tom Becker";
+
+    const label = newJobButtonLabel(name);
+
+    expect(label).toBe("New job for Tom");
+  });
+
+  it('Given a customer with no name, when the card shows, then the button reads "New job"', () => {
+    const noName = null;
+
+    const label = newJobButtonLabel(noName);
+
+    expect(label).toBe("New job");
+    expect(newJobButtonLabel("   ")).toBe("New job");
+  });
+});
+
+describe("showNewJobButton", () => {
+  it("Given a person with `customer.view` but without `job.create` in the card's business, when the card shows, then there is no New job button", () => {
+    const businesses = {
+      [KEY_PRO]: ["customer.view"],
+      [BOB_LOCKS]: ["customer.view", "job.create"],
+    };
+
+    const shown = showNewJobButton(businesses, KEY_PRO);
+
+    expect(shown).toBe(false);
+    expect(showNewJobButton(businesses, BOB_LOCKS)).toBe(true);
+    expect(showNewJobButton({}, KEY_PRO)).toBe(false);
   });
 });

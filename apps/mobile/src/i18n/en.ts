@@ -620,6 +620,8 @@ export const en = {
   "customers.status.done": "Done",
   "customers.status.canceled": "Canceled",
   "customers.status.open": "Open",
+  "customers.newJobFor": "New job for {name}",
+  "customers.newJob": "New job",
 } as const satisfies Record<string, TextEntry>;
 
 export type TextKey = keyof typeof en;

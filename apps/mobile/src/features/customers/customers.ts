@@ -86,3 +86,15 @@ export const searchTerm = (typed: string): string | undefined => {
   const term = typed.trim();
   return term.length >= 2 ? term : undefined;
 };
+
+/** "New job for Tom": the first word of the name (design shows "Tom" for "Tom Becker"). */
+export function newJobButtonLabel(name: string | null): string {
+  const first = name?.trim().split(/\s+/)[0];
+  return first ? t("customers.newJobFor", { name: first }) : t("customers.newJob");
+}
+
+/** The card's New job button needs job.create in the card's business (display only; the API checks). */
+export const showNewJobButton = (
+  businesses: Record<string, readonly string[]>,
+  businessId: string,
+): boolean => businesses[businessId]?.includes("job.create") ?? false;
