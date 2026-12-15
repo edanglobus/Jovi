@@ -7,7 +7,7 @@ without refresh"), backlog B20 ("realtime under 5 s"). Logic in `features/dashbo
 
 ## Subscribe
 
-- [x] Given the dashboard shows business A, when it mounts, then it watches job changes of business A only
+- [x] Given the dashboard shows business A, when it mounts, then it watches job changes of business A only (`jobs.board_changes`, filter `business_id=eq.A`)
 - [x] Given the dashboard is watching, when the person leaves the dashboard, then the watch stops
 - [x] Given the dashboard is watching, when the person logs out, then the watch stops and no new one starts
 - [x] Given no business giving `job.view_all`, when the dashboard shows, then nothing is watched
@@ -20,6 +20,7 @@ without refresh"), backlog B20 ("realtime under 5 s"). Logic in `features/dashbo
 - [x] Given an event with a row payload, when it arrives, then nothing from the payload is used (only the ask again)
 - [x] Given the board was just asked for an event, when 4 more events come within 1 second, then the board is asked once more at the end of that second, not 4 times
 - [x] Given the tab is hidden, when a job changes, then the board is not asked until the tab is visible, then it is asked once
+- [x] Given an event, then hide, then 1 s passes, then the board is asked nothing until shown
 - [x] Given the board answered 403 or 404, when a job changes, then the board is not asked
 
 ## Poll fallback
@@ -32,14 +33,17 @@ without refresh"), backlog B20 ("realtime under 5 s"). Logic in `features/dashbo
 
 ## Database (pgTAP)
 
-- [x] Given the migrations ran, when the `supabase_realtime` publication is read, then it holds `jobs.jobs` exactly once
-- [x] Given the migrations ran, when `jobs.jobs` is read, then its replica identity is still default
+- [x] Given the migrations ran, when the `supabase_realtime` publication is read, then it holds `jobs.board_changes` exactly once
+- [x] Given the migrations ran, when the `supabase_realtime` publication is read, then `jobs.jobs` is not in it (whole rows hold personal data, ADR 0011)
+- [x] Given `jobs.board_changes`, when its columns are read, then it has `business_id` and `changed_at` only
+- [x] Given a job of A is created, changed or soft deleted, when `jobs.board_changes` is read, then A's row is there (and B's is not)
 
 ## Permissions
 
-- [x] Given owner A, when they read `jobs.jobs` as `authenticated`, then they see business A's jobs and none of business B's (the rows Realtime may send them)
-- [x] Given a tech of A without `job.view_all`, when they read `jobs.jobs`, then they see only jobs given to them
-- [x] Given `anon`, when it reads `jobs.jobs`, then it is refused
+- [x] Given owner A, when they read `jobs.board_changes` as `authenticated`, then they see only A's row; owner B sees only B's
+- [x] Given a tech of A without `job.view_all`, when they read `jobs.board_changes`, then they see no rows
+- [x] Given `anon`, when it reads `jobs.board_changes`, then it is refused
+- [x] Given an owner, when they insert, update or delete `jobs.board_changes`, then it is refused
 
 ## Out of scope
 
@@ -47,4 +51,4 @@ without refresh"), backlog B20 ("realtime under 5 s"). Logic in `features/dashbo
 - Realtime for offers, ledger and balances tables (60 s check covers them on the web)
 - Showing a "live" or "connecting" mark on the page (no design for it)
 - Calendar page live updates (B104 owns it)
-- Any change to `/v1/board`, `jobs.jobs` columns, policies or grants, the access token hook
+- Any change to `/v1/board`, `jobs.jobs` columns, policies, grants or indexes (only the new trigger), the access token hook

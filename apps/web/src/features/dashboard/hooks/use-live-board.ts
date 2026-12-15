@@ -41,7 +41,10 @@ export function useLiveBoard(businessId: string | null, visible: boolean): LiveS
       else if (next.ask === "at") {
         const timer = setTimeout(() => {
           pending = null;
-          ask();
+          // The tab may have hidden or lost access since the event came.
+          if (lostAccess(errorCode())) return;
+          if (visibleRef.current) ask();
+          else askWhenVisible.current = ask;
         }, next.at - Date.now());
         pending = { at: next.at, timer };
       }

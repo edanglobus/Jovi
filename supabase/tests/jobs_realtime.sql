@@ -1,10 +1,10 @@
--- B122 acceptance: the web dashboard follows jobs.jobs through Supabase Realtime.
+-- B122 acceptance: the web dashboard follows jobs.board_changes through Supabase Realtime.
 -- Spec: agent-os/specs/2026-12-14-2359-web-live-board (Database, Permissions)
 -- Realtime sends a row only when the subscriber may select it, so the reads below as
 -- `authenticated` are the rows Realtime may send each person.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(5);
+select plan(13);
 
 -- Olive owns Key Pro (A), Ann is its tech. Bob owns Bob Locks (B).
 insert into auth.users (id, phone, phone_confirmed_at) values
@@ -57,46 +57,113 @@ update jobs.jobs set status = 'accepted', tech_id = '00000000-0000-0000-0000-000
 
 select is(
   (select count(*)::int from pg_publication_tables
-    where pubname = 'supabase_realtime' and schemaname = 'jobs' and tablename = 'jobs'),
+    where pubname = 'supabase_realtime' and schemaname = 'jobs' and tablename = 'board_changes'),
   1,
-  'Given the migrations ran, when the supabase_realtime publication is read, then it holds jobs.jobs exactly once'
+  'Given the migrations ran, when the supabase_realtime publication is read, then it holds jobs.board_changes exactly once'
 );
 
 select is(
-  (select relreplident from pg_class where oid = 'jobs.jobs'::regclass),
-  'd'::"char",
-  'Given the migrations ran, when jobs.jobs is read, then its replica identity is still default'
+  (select count(*)::int from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'jobs' and tablename = 'jobs'),
+  0,
+  'Given the migrations ran, when the supabase_realtime publication is read, then jobs.jobs is not in it'
 );
 
--- Permissions
+select is(
+  (select array_agg(attname::text order by attnum) from pg_attribute
+    where attrelid = 'jobs.board_changes'::regclass and attnum > 0 and not attisdropped),
+  array['business_id', 'changed_at'],
+  'Given jobs.board_changes, when its columns are read, then it has business_id and changed_at only'
+);
+
+-- Permissions (the fixture jobs above already gave A and B a row)
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000001220a0"}', true);
 set local role authenticated;
 select is(
-  (select array_agg(id::text order by id) from jobs.jobs),
-  array['00000000-0000-0000-0000-0000001220d1', '00000000-0000-0000-0000-0000001220d2'],
-  'Given owner A, when they read jobs.jobs as authenticated, then they see business A''s jobs and none of business B''s (the rows Realtime may send them)'
+  (select array_agg(business_id::text) from jobs.board_changes),
+  array['00000000-0000-0000-0000-00000012200a'::text],
+  'Given owner A, when they read jobs.board_changes, then they see only business A''s row'
+);
+reset role;
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000001220b0"}', true);
+set local role authenticated;
+select is(
+  (select array_agg(business_id::text) from jobs.board_changes),
+  array['00000000-0000-0000-0000-00000012200b'::text],
+  'Given owner B, when they read jobs.board_changes, then they see only business B''s row'
 );
 reset role;
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000001220a1"}', true);
 set local role authenticated;
 select is(
-  (select array_agg(id::text order by id) from jobs.jobs),
-  array['00000000-0000-0000-0000-0000001220d2'],
-  'Given a tech of A without job.view_all, when they read jobs.jobs, then they see only jobs given to them'
+  (select count(*)::int from jobs.board_changes),
+  0,
+  'Given a tech of A without job.view_all, when they read jobs.board_changes, then they see no rows'
 );
 reset role;
 
 select set_config('request.jwt.claims', '', true);
 set local role anon;
 select throws_ok(
-  'select count(*) from jobs.jobs',
+  'select count(*) from jobs.board_changes',
   '42501',
   null,
-  'Given anon, when it reads jobs.jobs, then it is refused'
+  'Given anon, when it reads jobs.board_changes, then it is refused'
 );
 reset role;
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000001220a0"}', true);
+set local role authenticated;
+select throws_ok(
+  $$insert into jobs.board_changes (business_id) values ('00000000-0000-0000-0000-00000012200a')$$,
+  '42501',
+  null,
+  'Given owner A, when they insert into jobs.board_changes, then it is refused'
+);
+select throws_ok(
+  'update jobs.board_changes set changed_at = now()',
+  '42501',
+  null,
+  'Given owner A, when they update jobs.board_changes, then it is refused'
+);
+select throws_ok(
+  'delete from jobs.board_changes',
+  '42501',
+  null,
+  'Given owner A, when they delete from jobs.board_changes, then it is refused'
+);
+reset role;
+
+-- Trigger: clear the signals, write one job of A, and only A's row comes back.
+
+delete from jobs.board_changes;
+insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by) values
+  ('00000000-0000-0000-0000-0000001220d3', '00000000-0000-0000-0000-00000012200a', '00000000-0000-0000-0000-0000001220f1',
+   '00000000-0000-0000-0000-0000001220e1', '3 Main St', '00000000-0000-0000-0000-0000001220a0');
+select is(
+  (select array_agg(business_id::text) from jobs.board_changes),
+  array['00000000-0000-0000-0000-00000012200a'::text],
+  'Given a job of A is created, when jobs.board_changes is read, then A''s row is there and B''s is not'
+);
+
+delete from jobs.board_changes;
+update jobs.jobs set notes = 'Gate code at door' where id = '00000000-0000-0000-0000-0000001220d1';
+select is(
+  (select array_agg(business_id::text) from jobs.board_changes),
+  array['00000000-0000-0000-0000-00000012200a'::text],
+  'Given a job of A changes, when jobs.board_changes is read, then A''s row is there'
+);
+
+delete from jobs.board_changes;
+update jobs.jobs set deleted_at = now() where id = '00000000-0000-0000-0000-0000001220d1';
+select is(
+  (select array_agg(business_id::text) from jobs.board_changes),
+  array['00000000-0000-0000-0000-00000012200a'::text],
+  'Given a job of A is soft deleted, when jobs.board_changes is read, then A''s row is there'
+);
 
 select * from finish();
 rollback;

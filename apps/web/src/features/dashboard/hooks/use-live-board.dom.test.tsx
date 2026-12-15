@@ -254,6 +254,25 @@ describe("live dashboard changes (F3: within 5 seconds)", () => {
     expect(boardAsked()).toBe(1);
   });
 
+  it("Given an event, then hide, then 1 s passes, then the board is asked nothing until shown", async () => {
+    const live = await mountLive();
+    act(() => live.change());
+    await wait(0);
+    act(() => live.change());
+    await setVisible(false);
+
+    await wait(1000);
+    const whileHidden = boardAsked();
+    await wait(10_000);
+    const stillHidden = boardAsked();
+    await setVisible(true);
+    await wait(500);
+
+    expect(whileHidden).toBe(1);
+    expect(stillHidden).toBe(1);
+    expect(boardAsked()).toBe(2);
+  });
+
   it("Given the board answered 403 or 404, when a job changes, then the board is not asked", async () => {
     for (const code of ["permission_denied", "not_found"]) {
       vi.mocked(readBoard).mockRejectedValue(new ApiFailure(code));

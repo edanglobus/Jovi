@@ -89,7 +89,7 @@ describe("live jobs port", () => {
     expect(supabase.channels).toHaveLength(0);
   });
 
-  it("Given the dashboard shows business A, when it mounts, then it watches job changes of business A only (postgres_changes on jobs.jobs, filter business_id=eq.A)", async () => {
+  it("Given the dashboard shows business A, when it mounts, then it watches job changes of business A only (postgres_changes on jobs.board_changes, filter business_id=eq.A)", async () => {
     const { channel } = await watchA();
 
     expect(supabase.channels).toHaveLength(1);
@@ -98,7 +98,7 @@ describe("live jobs port", () => {
     expect(channel?.on.mock.calls[0]?.[1]).toEqual({
       event: "*",
       schema: "jobs",
-      table: "jobs",
+      table: "board_changes",
       filter: `business_id=eq.${A}`,
     });
     expect(channel?.subscribe).toHaveBeenCalledTimes(1);
@@ -137,9 +137,9 @@ describe("live jobs port", () => {
     channel?.handler?.({
       eventType: "UPDATE",
       schema: "jobs",
-      table: "jobs",
-      new: { id: "row-1", business_id: A, address: "9 Secret St", amount_cents: 99_999 },
-      old: { id: "row-1" },
+      table: "board_changes",
+      new: { business_id: A, changed_at: "2026-12-14T23:59:00Z", address: "9 Secret St" },
+      old: { business_id: A },
     });
 
     expect(on.onChange).toHaveBeenCalledTimes(1);

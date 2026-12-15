@@ -14,7 +14,8 @@
 - RLS helpers live in schema `platform`: `current_user_id()`, `my_business_ids()` (the caller's
   active memberships, read live) and `can(business_id, key)` (the caller's role in that business
   holds the action), plus the `set_updated_at()` trigger. Token claims never decide RLS (ADR 0010)
-- Every business table gets the `audit` trigger (`audit.capture_change()`). `audit.log` is
+- Every business table gets the `audit` trigger (`audit.capture_change()`), bar the named signal
+  table `jobs.board_changes` (B122: no id, no personal data, bumped by the audited job write). `audit.log` is
   append-only for every role, the owner too; no one reads it through the app yet. Each new
   column goes into `audit.columns` (personal or not), or the audit test fails
 - The app only reads (`authenticated` gets `select`); `anon` gets nothing
@@ -43,6 +44,9 @@
   (`my_business_ids`, `can`) already blocks it. `identity.users` has no `business_id`, so its
   trigger `identity.audit_user_change` writes one audit row per business the person is on (the
   API must not record them again). A remove flow sets `deleted_at` before removing memberships
+- Realtime (B122): only `jobs.board_changes` is in `supabase_realtime`, one row per business
+  bumped by trigger `signal_board_change` on `jobs.jobs` (soft delete too). Never publish a table
+  with personal columns: Realtime sends whole rows past the Data API (ADR 0011)
 - Job statuses (B14): a trigger on `jobs.jobs` allows only the legal order (`jobs.is_legal_move`,
   23514 otherwise) and writes a `jobs.job_events` row per change (append-only). Test fixtures
   that need a done job walk it there (accepted, on_the_way, arrived, done), never jump

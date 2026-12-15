@@ -24,9 +24,10 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   only `features/auth/supabase-auth-client.ts` imports supabase-js
 - **Live data** (B122): `getWebAuth().liveJobs` (`LiveJobs` port, Supabase Realtime on the same
   client, so it carries the session) tells a page a job changed; the page only asks the API
-  again (TanStack `invalidateQueries`), never reads the row. A watched table must be in the
-  `supabase_realtime` publication (migration) and RLS decides who gets each change. No Supabase
-  in config: the watch stays `down` and the page keeps polling
+  again (TanStack `invalidateQueries`), never reads the row. Never publish a table with personal
+  columns (Realtime sends whole rows, ADR 0011): publish a signal table like
+  `jobs.board_changes` (business id + time, bumped by a trigger), with RLS deciding who gets it.
+  No Supabase in config: the watch stays `down` and the page keeps polling
 - **Owners only**: `AuthGate` shows "use the phone app" when no business gives `job.view_all`
   (`canUseOwnerWeb`, token claim, display only; the API checks every call)
 - **Boundaries** (`pnpm boundaries`): no React Native, Expo or `@jovi/ui`; never import another

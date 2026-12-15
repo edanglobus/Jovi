@@ -29,9 +29,6 @@ export function createSupabaseWeb(
   return { authClient: authClientOn(supabase), liveJobs: liveJobsOn(supabase) };
 }
 
-export const createSupabaseAuthClient = (url: string, publishableKey: string): AuthClient =>
-  createSupabaseWeb(url, publishableKey).authClient;
-
 function liveJobsOn(supabase: SupabaseClient): LiveJobs {
   return {
     watch(businessId, { onChange, onStatus }) {
@@ -41,7 +38,13 @@ function liveJobsOn(supabase: SupabaseClient): LiveJobs {
         .channel(`jobs:${businessId}`)
         .on(
           "postgres_changes",
-          { event: "*", schema: "jobs", table: "jobs", filter: `business_id=eq.${businessId}` },
+          // jobs.board_changes: one signal row per business, no personal data (ADR 0011).
+          {
+            event: "*",
+            schema: "jobs",
+            table: "board_changes",
+            filter: `business_id=eq.${businessId}`,
+          },
           // Never pass the row on: the dashboard asks the API again.
           () => {
             if (!stopped) onChange();

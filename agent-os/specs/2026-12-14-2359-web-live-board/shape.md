@@ -3,9 +3,9 @@
 ## Scope
 
 Product spec F7: "Live via Supabase Realtime. Same screen on the owner web". B100 asks `/v1/board`
-every 4 s. This item makes the web dashboard follow `jobs.jobs` changes through Supabase Realtime
-and keeps the poll only as a fallback. No API, contract or table change; one migration adds
-`jobs.jobs` to the `supabase_realtime` publication.
+every 4 s. This item makes the web dashboard follow job changes through Supabase Realtime and
+keeps the poll only as a fallback. No API or contract change; one migration adds a signal table
+`jobs.board_changes` (fed by a trigger on `jobs.jobs`) and publishes only it.
 
 ## How it works
 
@@ -13,8 +13,8 @@ and keeps the poll only as a fallback. No API, contract or table change; one mig
    `watch(businessId, { onChange, onStatus }) => stop`. Status is `connecting | live | down`.
    The Supabase adapter sits in `supabase-auth-client.ts` (still the only web file importing
    supabase-js) and uses the same client, so the channel carries the tab's session token and
-   follows its refresh. It subscribes to `postgres_changes` (`*`) on schema `jobs`, table `jobs`,
-   filter `business_id=eq.<id>`. No Supabase in config: a port that stays `down` (poll goes on).
+   follows its refresh. It subscribes to `postgres_changes` (`*`) on schema `jobs`, table
+   `board_changes`, filter `business_id=eq.<id>`. No Supabase in config: a port that stays `down` (poll goes on).
    `getWebAuth().liveJobs` gives it; tests pass a fake
 2. **Payload ignored**: any event only marks the dashboard's board and balances queries stale
    (TanStack Query `invalidateQueries`). The app shows, the API decides; nothing is read from
@@ -30,9 +30,9 @@ and keeps the poll only as a fallback. No API, contract or table change; one mig
 
 - **Poll while not live** (`connecting`, `down`): every 4 s, as B100 (B20 "under 5 s")
 - **Poll while live: slowed to 60 s, not stopped** (`DASHBOARD_LIVE_CHECK_MS`). Some board
-  changes send no `jobs.jobs` event the owner may see: a soft-deleted job leaves `jobs_read` (no
-  event passes RLS), offer rows and ledger moves live in other tables, and a reconnect gap loses
-  events. A check each minute bounds those at 60 s for 1/15 of the requests
+  changes send no signal: offer rows and ledger moves live in other tables, and a reconnect gap
+  loses events. A check each minute bounds those at 60 s for 1/15 of the requests. Soft deletes
+  do send one (the trigger fires on any `jobs.jobs` write)
 - **Back to live** (`connecting`/`down` -> `live`): ask once at once, to catch what the gap missed
 - **Bursts**: the first event asks at once; more events within 1 s give one more ask at the end
   of that second (a close writes several rows). Still under 5 s
@@ -42,21 +42,28 @@ and keeps the poll only as a fallback. No API, contract or table change; one mig
 
 ## Database
 
-- New migration `<ts>_jobs_realtime.sql`: in a `do` block, create the publication
-  `supabase_realtime` only when it is missing (plain Postgres in `scripts/db-test.sh`; Supabase
-  always has it, empty by default), then `alter publication supabase_realtime add table
-jobs.jobs` only when the table is not in it yet. Running it twice changes nothing
-- No table DDL, no replica identity change (default: a delete event carries the key only), no
-  grant or policy change. Realtime checks each event against the existing `jobs_read` /
-  `jobs_read_given` policies as the subscriber, so a business only gets its own rows even with
-  another business id in the filter
-- pgTAP `supabase/tests/jobs_realtime.sql`: table in the publication once, replica identity
-  default, RLS still filters by business
+- **Not `jobs.jobs`** (security review): Realtime sends whole rows (address, notes, custom
+  fields, customer, price, tech) to any subscriber RLS lets read them, techs too through
+  `jobs_read_given`, and the `jobs` schema is not in the Data API. That opens a new client path
+  to personal columns (ADR 0011)
+- New migration `<ts>_jobs_realtime.sql`: table `jobs.board_changes (business_id pk -> identity.
+businesses, changed_at)`, one row per business. Trigger `signal_board_change` (after insert,
+  update or delete, each row) on `jobs.jobs` upserts it; its function is `security definer` with
+  `search_path = ''` and no execute grant. RLS on, `board_changes_read` for `authenticated` with
+  `platform.my_business_ids_with('job.view_all')` (same people as `jobs_read`); `select` only.
+  No audit trigger (no id, no personal data; the job write itself is audited)
+- Publication: create `supabase_realtime` only when missing (hosted Supabase owns it; only plain
+  Postgres CI needs this), then add `jobs.board_changes` only when not in it. Idempotent
+- Every job write in a business now updates the same row, so job writes of one business wait on
+  each other until commit. Fine for the pilot (2-3 techs); a busy business would want a
+  statement trigger or an append-only signal
+- pgTAP `supabase/tests/jobs_realtime.sql`; fixture line in `business_isolation.sql`; named
+  exception in `audit_log.sql`
 
 ## Feasibility checked
 
 - Business id: the dashboard already picks it from the token (`useBusinesses`,
   `dashboardBusiness`)
-- RLS: `authenticated` has `usage` on schema `jobs` and `select` on `jobs.jobs`; `jobs_read`
+- RLS: `authenticated` has `usage` on schema `jobs`; `board_changes_read` (like `jobs_read`)
   uses `platform.my_business_ids_with('job.view_all')` (granted to `authenticated`, reads
   `auth.uid()`), which Realtime's RLS check sets from the subscriber's token

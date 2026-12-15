@@ -12,7 +12,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/api.ts`: `getApi()`, the typed API client (`createApiClient` from `@jovi/shared`). It sends
   the tab's token; a 401 for that token signs out
 - `src/features/auth/`: log in by phone code, the session (tab `sessionStorage` only) and
-  `AuthGate`, the root guard (signed out: `/log-in`; no `job.view_all`: "use the phone app")
+  `AuthGate`, the root guard (signed out: `/log-in`; no `job.view_all`: "use the phone app").
+  Its `supabase-auth-client.ts` is the only supabase-js importer, so the `LiveJobs` port lives here for now
 - `src/features/shell/`: `AppShell` (sidebar + content), `NAV_SECTIONS` (one line per section),
   `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
 - `src/features/dashboard/`: `/`, the owner's today board (B100): stat cards, Needs attention,
