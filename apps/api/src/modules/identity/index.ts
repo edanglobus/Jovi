@@ -18,7 +18,7 @@ import { mountIdentityRoutes } from "./adapters/http/identity.routes";
 import { getBusinessDetails, updateBusinessDetails } from "./application/business-details";
 import { createBusiness } from "./application/create-business";
 import { createInvite, joinInvite } from "./application/invites";
-import { disableMember } from "./application/members";
+import { disableMember, enableMember } from "./application/members";
 import type { JobTypesLoader, LoginSessions, SmsCodeStore, SmsSender } from "./application/ports";
 import { sendSmsCode, verifySmsCode } from "./application/sms-codes";
 import { setBusinessSplit, setMemberPercent } from "./application/split-percents";
@@ -65,6 +65,7 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     createInvite: createInvite(invites),
     joinInvite: joinInvite(invites),
     disableMember: disableMember({ members: createMembersRepo(deps.db) }),
+    enableMember: enableMember({ members: createMembersRepo(deps.db) }),
     setMemberPercent: setMemberPercent(percents),
     setBusinessSplit: setBusinessSplit(percents),
     createBusiness: createBusiness({
