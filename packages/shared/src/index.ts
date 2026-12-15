@@ -149,8 +149,12 @@ export {
   customFieldsSchema,
   customFieldValueSchema,
   defaultPaidTo,
+  type FreeTech,
+  type FreeTechs,
+  freeTechSchema,
   getBoard,
   getCalendar,
+  getFreeTechs,
   getJobWork,
   getMySchedule,
   type Job,
@@ -185,6 +189,7 @@ export {
   scheduleJobSchema,
   searchJobs,
   statusPointSchema,
+  techClashSchema,
 } from "./contract/jobs";
 export {
   type Balance,
