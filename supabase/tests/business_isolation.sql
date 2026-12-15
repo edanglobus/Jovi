@@ -5,7 +5,7 @@
 -- business_id (a person can be in many businesses); identity_rls.sql covers it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(20);
 
 -- Helpers, gone at rollback. Security invoker: they run as the role that calls them.
 create schema isolation_test;
@@ -249,6 +249,10 @@ insert into platform.idempotency_keys (business_id, user_id, key, request_hash, 
 insert into platform.outbox (business_id, name, payload, occurred_at) values
   ('00000000-0000-0000-0000-00000000000a', 'OffersSent', '{}', now()),
   ('00000000-0000-0000-0000-00000000000b', 'OffersSent', '{}', now());
+-- platform.queue (B172): one queue item per business; no role reads it, the API uses definer functions.
+insert into platform.queue (business_id, kind, payload) values
+  ('00000000-0000-0000-0000-00000000000a', 'exports.build', '{}'),
+  ('00000000-0000-0000-0000-00000000000b', 'exports.build', '{}');
 -- files.attachments (B170): one finished photo per job, uploaded by the business's tech. No role
 -- reads it; the API uses definer functions.
 insert into files.attachments (id, business_id, job_id, kind, bucket, storage_path, mime_type,
@@ -461,8 +465,10 @@ select is(
         'messaging.settings_of(uuid)',
         'platform.add_event(uuid,text,timestamp with time zone,jsonb)',
         'platform.claim_events(integer)',
-        'platform.claim_idempotency_key(uuid,uuid,text)',
+        'platform.claim_idempotency_key(uuid,uuid,text)', 'platform.claim_queue(integer)',
+        'platform.enqueue(uuid,text,jsonb,timestamp with time zone)',
         'platform.event_delivered(uuid)', 'platform.event_failed(uuid,text)',
+        'platform.queue_done(uuid)', 'platform.queue_failed(uuid,text)',
         'platform.save_idempotency_answer(uuid,uuid,jsonb)'],
   'Given every security definer function, when its grants are checked, then the API role runs only the listed ones'
 );
@@ -486,6 +492,12 @@ select is(
                        where s.tbl = t::text and s.business = '00000000-0000-0000-0000-00000000000a')),
   '{}'::text[],
   'Given an owner of business A with their token, when they read every business table they may read, then they see rows of business A'
+);
+-- B172: the queue is checked by name, so a missing table fails here too (one null row: refused).
+select is(
+  (select array_agg(s.n is null) from isolation_test.rows_seen() s where s.tbl = 'platform.queue'),
+  array[true],
+  'Given queue rows of business A and B, when an owner of A reads `platform.queue`, then they see none'
 );
 reset role;
 

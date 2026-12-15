@@ -5,6 +5,7 @@ import type { Db, Query } from "./db";
 import type { DomainEvent, EventBus } from "./events";
 import type { Logger } from "./logger";
 import type { ErrorReporter } from "./monitoring";
+import { startTimer } from "./timer";
 
 /** How often the timer looks for due rows. Technical default, not a product rule. */
 export const OUTBOX_POLL_MS = 10_000;
@@ -110,19 +111,7 @@ export function createOutboxDeliverer(deps: {
     }
   };
 
-  const start = (intervalMs = OUTBOX_POLL_MS) => {
-    let running = false;
-    const timer = setInterval(() => {
-      if (running) return;
-      running = true;
-      void deliverDue().finally(() => {
-        running = false;
-      });
-    }, intervalMs);
-    // Do not keep the process alive for a timer alone.
-    timer.unref();
-    return () => clearInterval(timer);
-  };
+  const start = (intervalMs = OUTBOX_POLL_MS) => startTimer(() => deliverDue(), intervalMs);
 
   return { deliverDue, start };
 }
