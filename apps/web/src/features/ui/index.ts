@@ -20,6 +20,8 @@ export { PageHeader } from "./PageHeader";
 export { PagingFooter } from "./PagingFooter";
 export { type PageState, pageState, type QueryView, showsData } from "./page-state";
 export { SearchBox } from "./SearchBox";
+// Insights on web (B106): StatCard moved down from the dashboard.
+export { cardStyle, StatCard, type StatChange } from "./StatCard";
 export { StatusPill } from "./StatusPill";
 export { SEARCH_DEBOUNCE_MS, SEARCH_MIN_LENGTH, searchText } from "./search";
 export { CELL_MAX_WIDTH, muted, oneLine, tableCard, text } from "./styles";

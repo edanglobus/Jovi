@@ -38,11 +38,16 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   a customer drawer with Total spent and every job from `POST /v1/jobs/search` (`customerId`,
   "Show more jobs"). Needs `customer.view` and `job.view_all`. Logic in `customers.ts`;
   `CustomersPanel` is the page without hooks
-- `src/features/ui/`: web components (`PageHeader`, `Table`, `Drawer`, `StatusPill`, states, banners,
+- `src/features/insights/`: `/insights`, This month (B106): five tiles against last month from
+  `/v1/insights/month` (first business with `analytics.view_all`), a month menu (`monthChoices`
+  from `@jovi/shared`, as the phone) and Export to Excel (`/v1/exports/jobs`, the month's done and
+  canceled jobs by `monthBounds`, downloaded by `download.ts`). Logic in `insights.ts`;
+  `InsightsPanel` is the page without hooks
+- `src/features/ui/`: web components (`PageHeader`, `Table`, `Drawer`, `StatusPill`, `StatCard`, states, banners,
   `SearchBox`, `PagingFooter`), `pageState`, `useOnline`, `useVisible`, `useNow`,
   `useDebouncedSearch`, `useBusinessDay` (time zone from one calendar day) and
-  `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows). Look here before
-  writing a component or a page hook
+  `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows; an optional action,
+  default `job.view_all`). Look here before writing a component or a page hook
 - `src/api-failure.ts`: `valueOrThrow` / `codeOf`, so a failed call throws its code for TanStack
   Query. Apart from `api.ts` so tests can fake `getApi` and keep these
 - `src/styles/tokens.css`: CSS variables from the shared tokens. Written, never edited

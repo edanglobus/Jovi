@@ -1,5 +1,6 @@
 // Monthly Insights / This month (design owner-companion-monthly-insights and its states): the month
 // picker, "vs last month" and the number tiles. A tech (scope own) sees My month instead (B144).
+import { monthChoices } from "@jovi/shared";
 import { Button, type Choice, ChoiceChips, colors, radius, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
@@ -14,7 +15,6 @@ import {
   insightsBusiness,
   insightTiles,
   monthBefore,
-  monthChoices,
   monthName,
 } from "../insights";
 
