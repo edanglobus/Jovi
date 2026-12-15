@@ -53,9 +53,11 @@ insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes) 
   ('00000000-0000-0000-0000-0000000091e4', '00000000-0000-0000-0000-00000000900a', 'alarm', 'Alarm', 'key', 60),
   ('00000000-0000-0000-0000-0000000091e5', '00000000-0000-0000-0000-00000000900a', 'gate', 'Gate', 'key', 60),
   ('00000000-0000-0000-0000-0000000091e6', '00000000-0000-0000-0000-00000000900a', 'unused', 'Unused', 'key', 60),
-  ('00000000-0000-0000-0000-0000000091e7', '00000000-0000-0000-0000-00000000900a', 'rekey_home', 'Rekey', 'key', 60),
   ('00000000-0000-0000-0000-0000000091e8', '00000000-0000-0000-0000-00000000900b', 'lockout', 'Lockout', 'car', 30),
   ('00000000-0000-0000-0000-0000000091e9', '00000000-0000-0000-0000-00000000900b', 'rekey', 'Rekey', 'key', 60);
+-- e7 is an archived Rekey (B112: one live type per name), so two types named Rekey still tie.
+insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes, deleted_at) values
+  ('00000000-0000-0000-0000-0000000091e7', '00000000-0000-0000-0000-00000000900a', 'rekey_home', 'Rekey', 'key', 60, '2025-01-01');
 insert into customers.customers (id, business_id, phone, name, last_address, job_count) values
   ('00000000-0000-0000-0000-0000000091f1', '00000000-0000-0000-0000-00000000900a', '+15551119999', 'Carla', '1 Main St', 9),
   ('00000000-0000-0000-0000-0000000091f3', '00000000-0000-0000-0000-00000000900b', '+15553339999', null, null, 1);

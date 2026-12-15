@@ -57,6 +57,7 @@ function fakeRepo(answer: Awaited<ReturnType<JobsRepo["create"]>>, typeFields = 
   const created: NewJobRow[] = [];
   const repo: JobsRepo = {
     jobTypeFields: async (_user, _business, id) => (id === TYPE ? typeFields : null),
+    jobTypeFieldsForEdit: async () => null,
     create: async (_user, row) => {
       created.push(row);
       return answer;

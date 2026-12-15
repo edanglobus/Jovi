@@ -3025,6 +3025,540 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+    post:
+      operationId: addJobType
+      summary:
+        Add a job type to the business, with no custom fields, after the others. Its key is made
+        from the name
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission: business.manage
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 60
+                icon:
+                  type: string
+                  enum:
+                    - home
+                    - car
+                    - building
+                    - key
+                    - lock
+                    - car-key
+                    - safe
+                    - wrench
+                durationMinutes:
+                  type: integer
+                  minimum: 5
+                  maximum: 1440
+                priceMinCents:
+                  anyOf:
+                    - type: integer
+                      minimum: 0
+                      maximum: 10000000
+                    - type: "null"
+                priceMaxCents:
+                  anyOf:
+                    - type: integer
+                      minimum: 0
+                      maximum: 10000000
+                    - type: "null"
+              required:
+                - businessId
+                - name
+                - icon
+                - durationMinutes
+                - priceMinCents
+                - priceMaxCents
+      responses:
+        "201":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  jobType:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      key:
+                        type: string
+                      name:
+                        type: string
+                      icon:
+                        type: string
+                      durationMinutes:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      priceMinCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                      priceMaxCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                      fields:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            key:
+                              type: string
+                              pattern: ^[a-z][a-z0-9_]*$
+                            label:
+                              type: string
+                              minLength: 1
+                              maxLength: 60
+                            type:
+                              type: string
+                              enum:
+                                - text
+                                - number
+                                - boolean
+                                - select
+                            required:
+                              type: boolean
+                            options:
+                              minItems: 1
+                              type: array
+                              items:
+                                type: string
+                                minLength: 1
+                          required:
+                            - key
+                            - label
+                            - type
+                            - required
+                          additionalProperties: false
+                    required:
+                      - id
+                      - key
+                      - name
+                      - icon
+                      - durationMinutes
+                      - priceMinCents
+                      - priceMaxCents
+                      - fields
+                    additionalProperties: false
+                required:
+                  - jobType
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            idempotency_key_required: The Idempotency-Key header is missing or not a UUID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks business.manage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: >-
+            idempotency_key_reused: This Idempotency-Key was sent before with another request. Make
+            a new key per action
+
+
+            job_type_name_taken: A live job type of the business has this name (case and outer
+            spaces ignored)
+
+
+            job_types_full: The business already has MAX_JOB_TYPES (200) live job types
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/job-types/{jobTypeId}:
+    patch:
+      operationId: editJobType
+      summary:
+        "Rename a job type or change its price range; only the fields sent change. Jobs keep the
+        old name and price: when jobs use the type, the answer is a new job type (new id) and the
+        old one is archived. An edit that changes nothing writes nothing"
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission: business.manage
+      parameters:
+        - name: jobTypeId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 60
+                priceMinCents:
+                  anyOf:
+                    - type: integer
+                      minimum: 0
+                      maximum: 10000000
+                    - type: "null"
+                priceMaxCents:
+                  anyOf:
+                    - type: integer
+                      minimum: 0
+                      maximum: 10000000
+                    - type: "null"
+              required:
+                - businessId
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  jobType:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      key:
+                        type: string
+                      name:
+                        type: string
+                      icon:
+                        type: string
+                      durationMinutes:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      priceMinCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                      priceMaxCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                      fields:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            key:
+                              type: string
+                              pattern: ^[a-z][a-z0-9_]*$
+                            label:
+                              type: string
+                              minLength: 1
+                              maxLength: 60
+                            type:
+                              type: string
+                              enum:
+                                - text
+                                - number
+                                - boolean
+                                - select
+                            required:
+                              type: boolean
+                            options:
+                              minItems: 1
+                              type: array
+                              items:
+                                type: string
+                                minLength: 1
+                          required:
+                            - key
+                            - label
+                            - type
+                            - required
+                          additionalProperties: false
+                    required:
+                      - id
+                      - key
+                      - name
+                      - icon
+                      - durationMinutes
+                      - priceMinCents
+                      - priceMaxCents
+                      - fields
+                    additionalProperties: false
+                required:
+                  - jobType
+                additionalProperties: false
+        "400":
+          description: >-
+            validation_failed: A field is missing or wrong; details names each one
+
+
+            validation_failed: No field to change, a field is wrong, or the new min price is above
+            the max price (sent or stored; path priceMinCents)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks business.manage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description:
+            "not_found: The caller is not in the business, or the job type is missing, archived or
+            in another business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description:
+            "job_type_name_taken: A live job type of the business has this name (case and outer
+            spaces ignored)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/job-types/{jobTypeId}/archive:
+    post:
+      operationId: archiveJobType
+      summary:
+        "Archive a job type: new jobs can't use it and listJobTypes leaves it out. Jobs that use it
+        keep it. Sending it again answers the same"
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission: business.manage
+      parameters:
+        - name: jobTypeId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              required:
+                - businessId
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  archivedAt:
+                    type: string
+                    format: date-time
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                required:
+                  - archivedAt
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks business.manage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description:
+            "not_found: The caller is not in the business, or the job type is missing, archived or
+            in another business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/jobs:
     post:
       operationId: createJob
@@ -12486,7 +13020,9 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "429":
           description: >-
-            rate_limited: Too many starts by this caller in a short time (B202)
+            rate_limited: Too many new files started by this caller in a short time (B202), or too
+            many retries of one file id (B223). Retries of an id started in the window spend no
+            start. Retry-After gives the seconds to wait
 
 
             too_many_pending_files: The caller has too many started, unfinished files on this job or

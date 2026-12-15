@@ -28,7 +28,7 @@
   transaction and runs `security definer` functions granted only to `jovi_api` (B07:
   `identity.create_business`, `jobs.load_trade_pack`; B08: `identity.create_invite`,
   `identity.join_invite`; B29: `identity.disable_member`; B113: `identity.business_details`, `identity.update_business`; B82: `jobs.check_job_create`, a live
-  right check before a paid vendor call; B27: `analytics.business_time_zone`, `audit.record_export` (never raw `audit.record`); B164: `identity.member_time_zone`, any active member; B153: `jobs.list_saved_filters`, `jobs.save_filters`, own rows, cap 20 under an advisory lock; B185: `jobs.stored_job_number`, only through the caller's own key; B124: `jobs.save_customer_email`, job.create or the person who closed the job done, through the door `customers.set_email` granted to no one; B125: `messaging.email_context` (any active member), `messaging.unsubscribe_target` and `messaging.unsubscribe_email` (no caller, after the API checked the link token), through the door `identity.business_for_email` granted to no one). A table only the API reads (`identity.invites`) gets RLS and no grant
+  right check before a paid vendor call; B27: `analytics.business_time_zone`, `audit.record_export` (never raw `audit.record`); B164: `identity.member_time_zone`, any active member; B153: `jobs.list_saved_filters`, `jobs.save_filters`, own rows, cap 20 under an advisory lock; B185: `jobs.stored_job_number`, only through the caller's own key; B124: `jobs.save_customer_email`, job.create or the person who closed the job done, through the door `customers.set_email` granted to no one; B125: `messaging.email_context` (any active member), `messaging.unsubscribe_target` and `messaging.unsubscribe_email` (no caller, after the API checked the link token), through the door `identity.business_for_email` granted to no one; B112: `jobs.add_job_type`, `jobs.edit_job_type`, `jobs.archive_job_type` (business.manage; a type jobs use is never changed, an edit archives it and adds a version, `replaced_by`), `jobs.job_type_for_edit`). A table only the API reads (`identity.invites`) gets RLS and no grant
   to `authenticated`. Tests act as it with
   `set_config('request.jwt.claims', ...)` + `set local role jovi_api`, and grant it usage on
   `extensions` so pgTAP still resolves
@@ -114,8 +114,9 @@
   functions (ADR 0014). `identity.user_id_by_phone` reads
   `auth.users` (a person who only logged in has no `identity.users` row)
 - Shared rate limits (B178): `platform.rate_limit_counters` (unlogged, global, keys as HMAC;
-  RLS on, no policy, no grant). `jovi_api` runs only `platform.take_rate_limits` (1 to 4 checks,
-  all or nothing, the database clock decides windows). pg_cron `delete-old-rate-limits`
+  RLS on, no policy, no grant). `jovi_api` runs only `platform.take_rate_limits_wait` (1 to 4
+  checks, all or nothing, the database clock decides windows; answers the full check and the ms
+  left, B223) and the old `platform.take_rate_limits`, now a security invoker wrapper for rolling deploys. pg_cron `delete-old-rate-limits`
   (`*/10 * * * *`) runs `platform.delete_old_rate_limits()` as the owner, granted to no one
 - Files (B170): `files.attachments` (RLS on, no policy, no grant; `jovi_api` uses
   `files.start_upload`, `finish_upload`, `read_target`, `job_attachments`). Who sees a job's files

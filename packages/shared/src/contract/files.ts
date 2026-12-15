@@ -102,7 +102,7 @@ export const startAttachmentUpload = defineRoute({
     {
       status: 429,
       code: "rate_limited",
-      when: "Too many starts by this caller in a short time (B202)",
+      when: "Too many new files started by this caller in a short time (B202), or too many retries of one file id (B223). Retries of an id started in the window spend no start. Retry-After gives the seconds to wait",
     },
     {
       status: 429,

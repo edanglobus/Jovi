@@ -1,6 +1,6 @@
 import type { MiddlewareHandler } from "hono";
 import { rateLimited } from "../errors";
-import type { RateLimitCheck, RateLimits } from "../rate-limit";
+import type { RateLimitCheck, RateLimitFull, RateLimits } from "../rate-limit";
 import { addressForLimits, clientIp, UNKNOWN_IP } from "./client-ip";
 import type { AppEnv } from "./context";
 
@@ -39,7 +39,7 @@ export function rateCap(options: RateCapOptions): MiddlewareHandler<AppEnv> {
         windowMs: MINUTE_MS,
       });
 
-    let full: string | null = null;
+    let full: RateLimitFull | null = null;
     if (checks.length > 0) {
       try {
         full = await options.rateLimits.take(checks);
@@ -47,7 +47,7 @@ export function rateCap(options: RateCapOptions): MiddlewareHandler<AppEnv> {
         c.get("logger").warn("rate_cap_unavailable", { error });
       }
     }
-    if (full) throw rateLimited(full);
+    if (full) throw rateLimited(full.name);
     await next();
   };
 }

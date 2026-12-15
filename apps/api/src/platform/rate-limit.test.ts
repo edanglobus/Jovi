@@ -1,4 +1,5 @@
-// Spec: agent-os/specs/2026-12-15-1948-shared-rate-limits (acceptance "Store").
+// Spec: agent-os/specs/2026-12-15-1948-shared-rate-limits (acceptance "Store") and
+// 2026-12-15-2030-upload-retry-after (B223, take answers the full check's name and wait).
 // The store suite runs here on the memory store; rate-limit.db.test.ts has the same suite for
 // Postgres (a test file may not export it, and platform/testing may not import vitest).
 import { randomUUID } from "node:crypto";
@@ -17,6 +18,9 @@ interface StoreUnderTest {
 /** A fresh key per test, so runs on one database never share a counter. */
 const freshKey = () => `user-${randomUUID()}`;
 
+/** The full check's name, or null (B223: take answers `{ name, waitMs }`). */
+const nameOf = (answer: Awaited<ReturnType<RateLimits["take"]>>) => answer?.name ?? null;
+
 function describeRateLimitStore(label: string, make: () => Promise<StoreUnderTest>) {
   describe(`rate limit store: ${label}`, () => {
     it("given a limit of 3 in a window, when a key takes 3 times, then the 4th is refused and a different key still has room", async () => {
@@ -27,7 +31,7 @@ function describeRateLimitStore(label: string, make: () => Promise<StoreUnderTes
       ];
 
       const answers = [];
-      for (let n = 0; n < 4; n++) answers.push(await store.take(check(key)));
+      for (let n = 0; n < 4; n++) answers.push(nameOf(await store.take(check(key))));
       const other = await store.take(check(freshKey()));
 
       expect(answers).toEqual([null, null, null, "suite_check"]);
@@ -38,7 +42,7 @@ function describeRateLimitStore(label: string, make: () => Promise<StoreUnderTes
       const { store, advance } = await make();
       const check = [{ name: "suite_check", key: freshKey(), limit: 1, windowMs: SUITE_WINDOW_MS }];
       await store.take(check);
-      expect(await store.take(check)).toBe("suite_check");
+      expect(nameOf(await store.take(check))).toBe("suite_check");
 
       await advance(SUITE_WINDOW_MS + 200);
 
@@ -55,13 +59,13 @@ function describeRateLimitStore(label: string, make: () => Promise<StoreUnderTes
       await store.take([perAddress]);
 
       const refused = [];
-      for (let n = 0; n < 5; n++) refused.push(await store.take([perPerson, perAddress]));
+      for (let n = 0; n < 5; n++) refused.push(nameOf(await store.take([perPerson, perAddress])));
 
       expect(refused).toEqual(Array(5).fill("suite_per_ip"));
       // The person spent nothing: both of their 2 hits are still there.
       expect(await store.take([perPerson])).toBeNull();
       expect(await store.take([perPerson])).toBeNull();
-      expect(await store.take([perPerson])).toBe("suite_per_user");
+      expect(nameOf(await store.take([perPerson]))).toBe("suite_per_user");
     });
 
     it("given two checks with room, when they are taken together, then both count one hit", async () => {
@@ -74,9 +78,9 @@ function describeRateLimitStore(label: string, make: () => Promise<StoreUnderTes
 
       expect(together).toBeNull();
       expect(await store.take([first])).toBeNull();
-      expect(await store.take([first])).toBe("suite_first");
+      expect(nameOf(await store.take([first]))).toBe("suite_first");
       expect(await store.take([second])).toBeNull();
-      expect(await store.take([second])).toBe("suite_second");
+      expect(nameOf(await store.take([second]))).toBe("suite_second");
     });
 
     it("given 20 takes at once on a key with 10 left, when they run, then exactly 10 are allowed", async () => {
@@ -88,7 +92,39 @@ function describeRateLimitStore(label: string, make: () => Promise<StoreUnderTes
       const answers = await Promise.all(Array.from({ length: 20 }, () => store.take(check)));
 
       expect(answers.filter((answer) => answer === null)).toHaveLength(10);
-      expect(answers.filter((answer) => answer === "suite_check")).toHaveLength(10);
+      expect(answers.filter((answer) => nameOf(answer) === "suite_check")).toHaveLength(10);
+    });
+    // B223: spec agent-os/specs/2026-12-15-2030-upload-retry-after ("Store").
+    it("Given a full check, when it is taken, then the answer names it with the ms left in its window", async () => {
+      const { store, advance } = await make();
+      const windowMs = SUITE_WINDOW_MS * 60;
+      const check = [{ name: "suite_check", key: freshKey(), limit: 1, windowMs }];
+      await store.take(check);
+      await advance(SUITE_WINDOW_MS);
+
+      const answer = await store.take(check);
+
+      expect(answer?.name).toBe("suite_check");
+      // Memory: exactly 59 000. Postgres: the real wait took at least 1 s, rounded up to the ms.
+      expect(answer?.waitMs).toBeGreaterThan(windowMs - SUITE_WINDOW_MS - 5_000);
+      expect(answer?.waitMs).toBeLessThanOrEqual(windowMs - SUITE_WINDOW_MS + 1);
+    });
+
+    it("Given two checks where the first is full, when they are taken, then the answer names the first and the second check's hits are not spent", async () => {
+      const { store } = await make();
+      const minute = SUITE_WINDOW_MS * 60;
+      const seen = { name: "suite_seen", key: freshKey(), limit: 1, windowMs: minute };
+      const budget = { name: "suite_budget", key: freshKey(), limit: 2, windowMs: minute };
+      await store.take([seen]);
+
+      const answer = await store.take([seen, budget]);
+
+      expect(answer?.name).toBe("suite_seen");
+      expect(answer?.waitMs).toBeGreaterThan(0);
+      // The budget spent nothing: both of its 2 hits are still there.
+      expect(await store.take([budget])).toBeNull();
+      expect(await store.take([budget])).toBeNull();
+      expect(nameOf(await store.take([budget]))).toBe("suite_budget");
     });
   });
 }
