@@ -1,10 +1,9 @@
 import type { JobListItem } from "@jovi/shared";
 import type { ReactNode } from "react";
 import { t } from "../../../i18n";
-import { Drawer, StatusPill, text } from "../../ui";
+import { Drawer, muted, StatusPill, text } from "../../ui";
 import { shortDateTime, totalText } from "../jobs";
 import { UrgentMark } from "./JobsTable";
-import { muted } from "./looks";
 
 function Part({ name, children }: { name: string; children: ReactNode }) {
   return (

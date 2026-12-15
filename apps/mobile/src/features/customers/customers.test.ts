@@ -22,12 +22,15 @@ const item = (parts: Partial<CustomerListItem> = {}): CustomerListItem => ({
   phone: "+15551234567",
   pastJobCount: 4,
   spentCents: 22550,
+  lastAddress: "2100 Ross Ave",
+  lastJob: { start: "2026-12-11T16:00:00.000Z", jobType: "Lockout" },
   ...parts,
 });
 
 const job = (parts: Partial<JobListItem> = {}): JobListItem => ({
   id: "0193b6a0-7c00-7000-8000-0000000000c1",
   businessId: KEY_PRO,
+  number: 1001,
   status: "done",
   urgent: false,
   jobType: { name: "Car lockout", icon: "car" },

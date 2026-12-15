@@ -4,7 +4,9 @@ import "./ui.css";
 
 export { Banner, type BannerType, OfflineBanner } from "./Banner";
 export { type Action, Button, type ButtonVariant, buttonStyle } from "./Button";
-export { viewAllBusiness } from "./business";
+export { firstBusinessWith, viewAllBusiness } from "./business";
+// Moved down from jobs for every owner table (B105 customers).
+export { readBusinessDay, useBusinessDay, type ZoneState } from "./business-day";
 export { Drawer } from "./Drawer";
 export { drawerKeyDown } from "./drawer";
 export { EmptyState } from "./EmptyState";
@@ -15,11 +17,15 @@ export * from "./layout";
 export { AppLink, type LinkComponent, type LinkProps, LinkProvider } from "./link";
 export { listenOnline, useOnline } from "./online";
 export { PageHeader } from "./PageHeader";
+export { PagingFooter } from "./PagingFooter";
 export { type PageState, pageState, type QueryView, showsData } from "./page-state";
+export { SearchBox } from "./SearchBox";
 // Insights on web (B106): StatCard moved down from the dashboard.
 export { cardStyle, StatCard, type StatChange } from "./StatCard";
 export { StatusPill } from "./StatusPill";
-export { text } from "./styles";
+export { SEARCH_DEBOUNCE_MS, SEARCH_MIN_LENGTH, searchText } from "./search";
+export { CELL_MAX_WIDTH, muted, oneLine, tableCard, text } from "./styles";
 export { type Column, Table, TableRow, type TableRowState } from "./Table";
+export { useDebouncedSearch } from "./use-debounced-search";
 export { msToNextMinute, useNow } from "./use-now";
 export { useVisible } from "./use-visible";

@@ -158,7 +158,7 @@ describe("POST /v1/jobs/search against the real database", () => {
         insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by,
                                created_at, scheduled_at, status, tech_id, amount_cents,
                                payment_method, paid_to, tech_percent, tech_share_cents,
-                               business_share_cents, closed_at, closed_by, notes)
+                               business_share_cents, closed_at, closed_by, notes, number)
         select gen_random_uuid(), ${owner.businessId}, c.id, ${type?.id ?? null},
                c.last_address || ' Apt ' || n, ${owner.userId}::uuid,
                now() - make_interval(days => n % 400), now() - make_interval(days => n % 400),
@@ -172,7 +172,9 @@ describe("POST /v1/jobs/search against the real database", () => {
                case when n % 3 = 0 then 6000 end,
                case when n % 3 = 0 then now() - make_interval(days => n % 400) end,
                case when n % 3 = 0 then ${tech}::uuid end,
-               case when n % 5 = 0 then 'gate code ' || n end
+               case when n % 5 = 0 then 'gate code ' || n end,
+               -- The numbering trigger is off here too, so the job number comes with the row.
+               100000 + n
           from generate_series(1, 10000) n
           join (select row_number() over () as k, id, last_address from customers.customers
                  where business_id = ${owner.businessId}) c on c.k = 1 + n % 5000`;

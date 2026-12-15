@@ -49,6 +49,7 @@ type Row = Record<string, unknown> & { id: string; business_id: string; status: 
 const row = (n: number, more: Record<string, unknown> = {}): Row => ({
   id: jobId(n),
   business_id: BUSINESS,
+  number: 1000 + n,
   status: "done",
   urgent: false,
   job_type: { name: "Car lockout", icon: "car" },
