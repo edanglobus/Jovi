@@ -90,6 +90,9 @@
   erase (B59): `jobs.customer_has_open_job`, `jobs.erase_customer_details`,
   `jobs.customer_job_ids`, `platform.forget_answers` (sets stored answers that hold the ids to
   null, so a replay gets `reused`). A new table or answer with a customer's details must join it
+- Team list (B114): `identity.team_members` reads open jobs through the door
+  `jobs.open_job_counts` (granted to no one). Resend and cancel mark the old invite `deleted_at`,
+  the same mark as replaced, so `join_invite` answers `expired` for both
 - SMS login (B42): `identity.sms_codes`, `identity.sms_verify_attempts` and
   `identity.login_emails` have no `business_id` (a login has none): RLS on, no policy, no table
   grant to anyone: `jovi_api` uses only the `identity.sms_*` and login email definer
