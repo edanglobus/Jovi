@@ -269,7 +269,7 @@ describe("history tiles", () => {
 const jobNumber = (n: number) => `#${n}`;
 
 describe("history job number", () => {
-  it('given a closed job 1042 of type "AC service call", when the month detail lists it, then the row title is "AC service call · #1042"', () => {
+  it('Given a closed job 1042 of type "AC service call", when the month detail lists it, then the row title is "AC service call · #1042"', () => {
     const closed = item({ number: 1042, jobType: { name: "AC service call", icon: "wrench" } });
 
     const row = historyRow(closed, ctx.timeZone);
@@ -277,7 +277,7 @@ describe("history job number", () => {
     expect(row.title).toBe(`AC service call · ${jobNumber(1042)}`);
   });
 
-  it("given a tech, when their phone history lists jobs, then only their own jobs and numbers show (the API filters; the screen adds no other source)", () => {
+  it("Given a tech, when their phone history lists jobs, then only their own jobs and numbers show (the API filters; the screen adds no other source)", () => {
     // The API answers a tech's own jobs only; the list is exactly the answer, one row per job.
     const own = page({
       items: [

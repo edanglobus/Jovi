@@ -113,11 +113,11 @@ export function jobTotals(
   return { jobs: totals?.jobs ?? 0, amountCents: totals?.amountCents ?? 0 };
 }
 
-/** "Dec 17 · Dani · $971.50"; open jobs have no amount, a job with no tech says so. */
 /** A drawer job row's title: its number, then its type (design order, issue 150). */
 export const jobTitle = (job: Pick<JobListItem, "number" | "jobType">): string =>
   t("customers.jobTitle", { number: job.number, type: job.jobType.name });
 
+/** "Dec 17 · Dani · $971.50"; open jobs have no amount, a job with no tech says so. */
 export function jobLine(job: JobListItem, timeZone: string): string {
   const date = shortDate(job.start, timeZone);
   const tech = job.techName ?? t("customers.drawer.noTech");
