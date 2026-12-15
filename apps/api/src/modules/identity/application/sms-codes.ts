@@ -3,6 +3,7 @@
 import { err, ok, type Result } from "@jovi/shared";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
+import { VendorCallInTransaction } from "../../../platform/outside-transaction";
 import type {
   LimitsHmac,
   LoginSessions,
@@ -135,7 +136,9 @@ export const sendSmsCode =
     // Only the SMS port sees the raw phone and the code.
     try {
       await deps.sms.send({ to: phone, body: smsText(code) });
-    } catch {
+    } catch (error) {
+      // A call inside a transaction is our bug, not an outage: let the error handler report it.
+      if (error instanceof VendorCallInTransaction) throw error;
       // The vendor error may hold the phone: log and report a constant, never the error.
       logger.error("sms_send_failed", {
         code: "sms_unavailable",
