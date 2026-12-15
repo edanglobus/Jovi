@@ -359,6 +359,48 @@ export const cancelJob = defineRoute({
   ],
 });
 
+/** The owner's split percent for one job (B65); null: the tech's percent or the default counts. */
+export const jobPercentSchema = z.object({
+  businessId: z.uuid(),
+  jobId: z.uuid(),
+  jobPercent: z
+    .int()
+    .min(0)
+    .max(100)
+    .nullable()
+    .describe("Whole percent 0-100 for the tech; beats the tech's and the business default"),
+});
+export type JobPercent = z.infer<typeof jobPercentSchema>;
+
+// Spec: agent-os/specs/2026-12-15-0628-job-percent
+export const setJobPercent = defineRoute({
+  id: "setJobPercent",
+  method: "put",
+  path: "/v1/jobs/{jobId}/percent",
+  tag: "jobs",
+  summary:
+    "Set the split percent of one open job (owner), or null to follow the tech's percent or the business default. The close uses it. Sending it again answers the same",
+  access: "team.manage",
+  params: z.object({ jobId: z.uuid() }),
+  body: z.object({
+    businessId: z.uuid(),
+    jobPercent: jobPercentSchema.shape.jobPercent,
+  }),
+  response: { status: 200, schema: z.object({ percent: jobPercentSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or no such job",
+    },
+    {
+      status: 409,
+      code: "illegal_status_change",
+      when: "The job is closed (done or canceled); a closed job keeps the percent it closed with",
+    },
+  ],
+});
+
 /** Job statuses a tech works in: the job is theirs and not closed. */
 export const activeJobStatuses = ["accepted", "on_the_way", "arrived"] as const;
 
