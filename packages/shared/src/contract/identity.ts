@@ -271,12 +271,6 @@ export const memberPercentSchema = z.object({
 
 export type MemberPercent = z.infer<typeof memberPercentSchema>;
 
-const percentNotSaved = {
-  status: 503,
-  code: "database_busy",
-  when: "The database took too long. Nothing was saved; retry",
-} as const;
-
 export const setMemberPercent = defineRoute({
   id: "setMemberPercent",
   method: "post",
@@ -297,7 +291,6 @@ export const setMemberPercent = defineRoute({
       code: "not_found",
       when: "The caller or the person is not in the business, or the person is disabled or removed",
     },
-    percentNotSaved,
   ],
 });
 
@@ -320,7 +313,7 @@ export const setBusinessSplit = defineRoute({
   params: businessParams,
   body: z.object({ defaultTechPercent: splitPercent }),
   response: { status: 200, schema: z.object({ split: businessSplitSchema }) },
-  errors: [businessNotFound, percentNotSaved],
+  errors: [businessNotFound],
 });
 
 /** A one-time SMS login code: exactly 6 digits. */

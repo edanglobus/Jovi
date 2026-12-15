@@ -1068,8 +1068,6 @@ paths:
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
             database_busy: The database took too long. Nothing was saved; retry with the same ids
-
-            database_busy: The database took too long. Nothing was saved; retry
           content:
             application/json:
               schema:
@@ -1180,8 +1178,6 @@ paths:
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
             database_busy: The database took too long. Nothing was saved; retry with the same ids
-
-            database_busy: The database took too long. Nothing was saved; retry
           content:
             application/json:
               schema:

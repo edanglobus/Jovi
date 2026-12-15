@@ -62,12 +62,15 @@ insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, creat
   select ('00000000-0000-0000-0000-0000000110' || n)::uuid, '00000000-0000-0000-0000-00000001100a',
          '00000000-0000-0000-0000-0000000110f1', '00000000-0000-0000-0000-0000000110e1', '1 Main St',
          '00000000-0000-0000-0000-0000000110a0'
-    from unnest(array['c1', 'c2']) n;
+    from unnest(array['c1', 'c2', 'c3', 'd1', 'd2']) n;
 -- Gone Co is removed after its fixtures.
 update identity.businesses set deleted_at = now() where id = '00000000-0000-0000-0000-00000001100c';
--- c1 and c2 are Ann's jobs, arrived.
+-- c1, c2 and c3 are Ann's jobs, d1 and d2 are Dan's; all arrived.
 update jobs.jobs set tech_id = '00000000-0000-0000-0000-0000000110a1'
- where id in ('00000000-0000-0000-0000-0000000110c1', '00000000-0000-0000-0000-0000000110c2');
+ where id in ('00000000-0000-0000-0000-0000000110c1', '00000000-0000-0000-0000-0000000110c2',
+              '00000000-0000-0000-0000-0000000110c3');
+update jobs.jobs set tech_id = '00000000-0000-0000-0000-0000000110a2'
+ where id in ('00000000-0000-0000-0000-0000000110d1', '00000000-0000-0000-0000-0000000110d2');
 update jobs.jobs set status = 'accepted' where business_id = '00000000-0000-0000-0000-00000001100a';
 update jobs.jobs set status = 'on_the_way' where business_id = '00000000-0000-0000-0000-00000001100a';
 update jobs.jobs set status = 'arrived' where business_id = '00000000-0000-0000-0000-00000001100a';
@@ -147,9 +150,21 @@ create function pg_temp.money(percent int) returns jsonb language sql as $$
     'tech_share_cents', 20000 * percent / 100, 'business_share_cents', 20000 - 20000 * percent / 100,
     'balance_change_cents', 20000 * percent / 100)
 $$;
-create function pg_temp.close(n text, percent int) returns jsonb language sql as $$
-  select jobs.close_job(pg_temp.b('a'), ('00000000-0000-0000-0000-0000000110' || n)::uuid, 'done',
-                        pg_temp.money(percent), null)
+-- Closes a job the way the API does: close_view gives both percents, pickSplitPercent takes the
+-- tech's own, else the business default, and close_job saves that split and its ledger line.
+create function pg_temp.close(n text) returns jsonb language plpgsql as $$
+declare
+  percents jsonb := jobs.close_view(pg_temp.b('a'), pg_temp.u(n), 'done');
+begin
+  return jobs.close_job(pg_temp.b('a'), pg_temp.u(n), 'done',
+    pg_temp.money(coalesce((percents ->> 'tech_percent')::int, (percents ->> 'business_percent')::int)), null);
+end
+$$;
+-- A closed job's saved percent, shares and ledger line, read as the database owner.
+create function pg_temp.closed(n text) returns text language sql security definer as $$
+  select format('%s%% tech %s business %s ledger %s', j.tech_percent, j.tech_share_cents,
+                j.business_share_cents, ledger.job_move_cents(j.id))
+    from jobs.jobs j where j.id = pg_temp.u(n)
 $$;
 
 
@@ -275,11 +290,16 @@ select results_eq(
 
 -- Counts for jobs closed after the change only -------------------------------------------------
 
--- Ann is back at 35 for the job below. Dan has no own percent and follows the default (30 now).
+-- Ann is back at 35, Dan follows the default and the default is back at 35. Ann closes c1 and
+-- Dan closes d1, both at 35.
 select pg_temp.as_caller(pg_temp.u('a0'));
 select pg_temp.set_percent(pg_temp.b('a'), pg_temp.u('a1'), 35);
+select pg_temp.set_percent(pg_temp.b('a'), pg_temp.u('a2'), null, true);
+select pg_temp.set_split(pg_temp.b('a'), 35);
 select pg_temp.as_caller(pg_temp.u('a1'));
-create temp table close_one as select pg_temp.close('c1', 35) as answer;
+select pg_temp.close('c1');
+select pg_temp.as_caller(pg_temp.u('a2'));
+select pg_temp.close('d1');
 select pg_temp.as_caller(pg_temp.u('a0'));
 create temp table before_change as select pg_temp.money_state() as state, ledger.balances(pg_temp.b('a')) as balances;
 select pg_temp.as_owner();
@@ -289,10 +309,9 @@ create temp table change_answer as select pg_temp.set_percent(pg_temp.b('a'), pg
 create temp table after_change as select pg_temp.money_state() as state, ledger.balances(pg_temp.b('a')) as balances;
 select pg_temp.as_owner();
 select results_eq(
-  $$select c.answer ->> 'outcome', b.state = a.state, b.balances = a.balances,
-           (select tech_percent::int from jobs.jobs where id = '00000000-0000-0000-0000-0000000110c1')
+  $$select c.answer ->> 'outcome', b.state = a.state, b.balances = a.balances, pg_temp.closed('c1')
       from change_answer c, before_change b, after_change a$$,
-  $$values ('changed', true, true, 35)$$,
+  $$values ('changed', true, true, '35% tech 7000 business 13000 ledger 7000')$$,
   'Given a job closed at 35%, when the owner changes the tech''s percent to 40, then the job keeps tech_percent 35, its shares and its ledger line, and the tech''s balance is unchanged'
 );
 
@@ -304,36 +323,34 @@ select results_eq(
 );
 
 select pg_temp.as_caller(pg_temp.u('a1'));
-create temp table view_two as select jobs.close_view(pg_temp.b('a'), pg_temp.u('c2'), 'done') as answer;
+create temp table close_two as select pg_temp.close('c2') as answer;
 select pg_temp.as_owner();
 select results_eq(
-  $$select answer ->> 'outcome', (answer ->> 'tech_percent')::int from view_two$$,
-  $$values ('ready', 40)$$,
+  $$select answer ->> 'outcome', pg_temp.closed('c2'), pg_temp.closed('c1') from close_two$$,
+  $$values ('closed', '40% tech 8000 business 12000 ledger 8000', '35% tech 7000 business 13000 ledger 7000')$$,
   'Given the tech''s percent changed to 40, when the tech closes their next job, then the split uses 40'
 );
 
--- Dan follows the default: 30 now, a job of his closed before (at 35) would keep 35.
-select pg_temp.as_caller(pg_temp.u('a0'));
-select pg_temp.set_split(pg_temp.b('a'), 35);
-select pg_temp.set_percent(pg_temp.b('a'), pg_temp.u('a2'), null, true);
-select pg_temp.as_owner();
-create temp table dan_before as select identity.split_percents(pg_temp.b('a'), pg_temp.u('a2')) as answer;
+-- Dan has no own percent; he closed d1 at the default 35 above.
 select pg_temp.as_caller(pg_temp.u('a0'));
 select pg_temp.set_split(pg_temp.b('a'), 30);
+select pg_temp.as_caller(pg_temp.u('a2'));
+create temp table dan_close as select pg_temp.close('d2') as answer;
 select pg_temp.as_owner();
-create temp table dan_after as select identity.split_percents(pg_temp.b('a'), pg_temp.u('a2')) as answer;
 select results_eq(
-  $$select b.answer ->> 'business_percent', a.answer ->> 'business_percent', a.answer -> 'tech_percent',
-           (select tech_percent::int from jobs.jobs where id = '00000000-0000-0000-0000-0000000110c1')
-      from dan_before b, dan_after a$$,
-  $$values ('35', '30', 'null'::jsonb, 35)$$,
+  $$select answer ->> 'outcome', pg_temp.percent_of(pg_temp.b('a'), pg_temp.u('a2')), pg_temp.closed('d2'),
+           pg_temp.closed('d1')
+      from dan_close$$,
+  $$values ('closed', 'null', '30% tech 6000 business 14000 ledger 6000', '35% tech 7000 business 13000 ledger 7000')$$,
   'Given a tech whose percent is null, when the default changes from 35 to 30 and the tech closes a job, then the split uses 30, and a job they closed before keeps 35'
 );
 
+select pg_temp.as_caller(pg_temp.u('a1'));
+create temp table close_three as select pg_temp.close('c3') as answer;
+select pg_temp.as_owner();
 select results_eq(
-  $$select (identity.split_percents(pg_temp.b('a'), pg_temp.u('a1')) ->> 'tech_percent')::int,
-           identity.split_percents(pg_temp.b('a'), pg_temp.u('a1')) ->> 'business_percent'$$,
-  $$values (40, '30')$$,
+  $$select answer ->> 'outcome', pg_temp.default_of(pg_temp.b('a')), pg_temp.closed('c3') from close_three$$,
+  $$values ('closed', 30, '40% tech 8000 business 12000 ledger 8000')$$,
   'Given a business default changed to 30 and a tech with an own percent of 40, when that tech''s job is closed, then 40 is used'
 );
 
@@ -382,9 +399,11 @@ select results_eq(
   'Given a userId who is not in the business, a removed membership or a disabled tech, when the owner sets their percent, then 404 `not_found`'
 );
 
+-- The API answers 404 at its door: a token never lists a removed business. A direct call (or an
+-- hour-old token) meets can() first, which refuses a removed business.
 select results_eq(
-  $$select answer ->> 'outcome', pg_temp.default_of(pg_temp.b('c')) from gone_answer$$,
-  $$values ('not_found', 35)$$,
+  $$select answer ->> 'error', pg_temp.default_of(pg_temp.b('c')) from gone_answer$$,
+  $$values ('42501', 35)$$,
   'Given a removed (soft deleted) business, when its owner sets the default, then 404 `not_found`'
 );
 

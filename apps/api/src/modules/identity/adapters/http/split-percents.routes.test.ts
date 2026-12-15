@@ -101,7 +101,7 @@ describe("POST /v1/members/percent", () => {
     expect(db.calls.map((c) => c.params)).toEqual([[BUSINESS, ANN, null, true]]);
   });
 
-  it("given a tech at 40%, when the owner sends 40 again, then they get 200 with the same member", async () => {
+  it("given a tech at 40%, when the owner sends 40 again, then it answers 200 with the same percent", async () => {
     const { setPercent } = setup();
     const first = await setPercent({ businessId: BUSINESS, userId: ANN, techPercent: 40 });
 
@@ -208,7 +208,7 @@ describe("PUT /v1/businesses/{businessId}/split", () => {
     expect(db.calls.map((c) => c.params)).toEqual([[BUSINESS, 30]]);
   });
 
-  it("given a business at 30%, when the owner sends 30 again, then they get 200 with the same split", async () => {
+  it("given a business at 30%, when the owner sends 30 again, then it answers 200 with the same default", async () => {
     const { setSplit } = setup();
     const first = await setSplit({ defaultTechPercent: 30 });
 

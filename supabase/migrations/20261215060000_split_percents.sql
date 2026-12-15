@@ -61,15 +61,17 @@ language plpgsql security definer set search_path = '' as $$
 declare
   saved identity.businesses;
 begin
+  if not platform.can(set_business_split.business, 'business.manage') then
+    -- Same answer for another business and for a member without the action.
+    raise exception 'only someone who manages the business can change its default percent'
+      using errcode = 'insufficient_privilege';
+  end if;
+
   select * into saved from identity.businesses b
    where b.id = set_business_split.business and b.deleted_at is null
      for update;
   if not found then
     return jsonb_build_object('outcome', 'not_found');
-  end if;
-  if not platform.can(saved.id, 'business.manage') then
-    raise exception 'only someone who manages the business can change its default percent'
-      using errcode = 'insufficient_privilege';
   end if;
 
   if percent is null or percent not between 0 and 100 then

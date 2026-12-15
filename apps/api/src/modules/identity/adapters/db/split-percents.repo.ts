@@ -11,8 +11,8 @@ import type {
 
 const memberRow = z
   .object({
-    business_id: z.string(),
-    user_id: z.string(),
+    business_id: z.uuid(),
+    user_id: z.uuid(),
     tech_percent: z.number().int().nullable(),
     percent_in_use: z.number().int(),
   })
@@ -26,7 +26,7 @@ const memberRow = z
   );
 
 const splitRow = z
-  .object({ business_id: z.string(), default_tech_percent: z.number().int() })
+  .object({ business_id: z.uuid(), default_tech_percent: z.number().int() })
   .transform(
     (s): BusinessSplit => ({
       businessId: s.business_id,
