@@ -52,7 +52,7 @@ ring with % of goal, "Monthly goal", the goal in whole dollars, "About N more jo
 
 - `insights.ts` (same place B144 computes "vs last month", from the integers the API gives):
   `goalProgress(earningsCents, goalCents, averageEarningsCents)` -> `{ percent, ringFraction,
-  moreJobs }`. percent = earnings / goal, whole percent, half up, at least 0; ringFraction
+moreJobs }`. percent = earnings / goal, whole percent, half up, at least 0; ringFraction
   capped 0..1; moreJobs = ceil((goal - earnings) / average), null when reached or no average
 - `GoalRing` card component (Views only, no new library; tokens from `@jovi/ui`), placed under
   the hero line as in the design. Text through `t()`: "Monthly goal", "About {n} more jobs to get
