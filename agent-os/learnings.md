@@ -520,3 +520,6 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-15 [database] (#309) an audit.log insert row lists every column in changed_columns, nulls too -> a test that counts writes of one column filters on action `<table>.update`
 - 2026-12-15 [contract] (#309) `z.email().trim()` checks before it trims -> trim and lower case first, then `.pipe(z.email().max(254))`
 - 2026-12-15 [database] (#309) a definer save function answered the whole customer to a tech without customer.view -> a writer's answer is gated by the read permission, like the readers
+- 2026-12-15 [api] (#320) the spec said `defineQueueKind({ name, action, payload })` but the red tests use `defineQueueKind(name, { action, schema })` -> build to the tests and fix shape.md in the same PR
+- 2026-12-15 [api] (#320) an optional dep forwarded from a test helper (`handlerLimitMs: options.handlerLimitMs`) fails typecheck under exactOptionalPropertyTypes -> type such deps `x?: T | undefined`
+- 2026-12-15 [git] (#319) commitlint header max is 72 chars, the `[bNNN]` tag counts -> keep the subject short before the tag
