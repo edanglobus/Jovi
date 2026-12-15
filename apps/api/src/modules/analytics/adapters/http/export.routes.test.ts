@@ -401,6 +401,8 @@ describe("POST /v1/exports/jobs Per tech sheet", () => {
 });
 
 describe("POST /v1/exports/jobs Per tech permissions", () => {
+  // Tech-own and business scoping is enforced and tested in the DB (jobs.search_jobs:
+  // job-search.repo.test.ts, supabase/tests/job_search.sql); here the sheet keeps that answer.
   it("given a tech, when they export, then the Per tech sheet holds only their own line, never another tech's or an Unassigned line", async () => {
     // The database lists only the tech's own jobs for a caller without job.view_all.
     const { exportJobs, sheet, searchCalls } = setup([row(1), row(2, { amount_cents: 2500 })]);

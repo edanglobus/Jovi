@@ -10,7 +10,7 @@ filtered list, and its totals match the screen") and "Security and permissions";
 - [ ] Given an owner with jobs, when they export with filters, then the Jobs sheet holds exactly the jobs `searchJobs` lists for the same filters, every page, in the same order
 - [ ] Given done jobs of $50.00 and $300.25 and a canceled job, when exported, then `jobs`, `totals` and the Summary sheet equal `searchJobs` totals for the same filters (3 jobs, 35025 cents)
 - [ ] Given a done job, when exported, then its row shows date in the business time zone, job type, customer, address, technician, status, payment method and the amount in dollars with 2 decimals
-- [ ] Given done jobs of two techs, when exported, then the Summary sheet has one line per tech with their jobs and done amount, and they add up to the business total
+- [ ] Given done jobs of two techs, when exported, then each tech has one line with their jobs and done amount, and they add up to the business total. Per tech lines moved from the Summary sheet to the Per tech sheet (B193, `2026-12-15-1130-export-tech-summary`)
 - [ ] Given filters that match no job, when exported, then the file has the header row only and totals are empty
 - [ ] Given more than `EXPORT_MAX_JOBS` matching jobs, when exported, then 422 `export_too_large` and no file is built
 - [ ] Given an export, when it is done, then one `export.run` audit entry per business in the file is recorded with the caller, and no personal value
@@ -27,7 +27,7 @@ filtered list, and its totals match the screen") and "Security and permissions";
 - [ ] Given a tech's own job closed 24 hours ago or more, when exported, then its customer and address cells are empty
 - [ ] Given a user of business A, when they export with or without filters, then the file never holds a job or total of business B
 - [ ] Given a user of business A, when they export with `businessId` of business B, then 404 `not_found`
-- [ ] Given a person active in two businesses, when they export with no `businessId`, then the file has a Business column and the Summary has one total per business, never added together
+- [ ] Given a person active in two businesses, when they export with no `businessId`, then the file has a Business column and the Summary has one total per business, never added together (per tech lines are on the Per tech sheet since B193)
 
 ## Month detail (phone)
 

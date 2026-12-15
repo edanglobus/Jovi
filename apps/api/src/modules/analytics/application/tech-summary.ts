@@ -1,7 +1,7 @@
 // The Per tech sheet of the job list export (F12, B193): built from the same rows as the Jobs
 // sheet, so its lines add up to the business totals. Money stays in cents until the cell.
 // Spec: agent-os/specs/2026-12-15-1130-export-tech-summary
-import type { JobListItem, JobSearchPage } from "@jovi/shared";
+import type { Cents, JobListItem, JobSearchPage } from "@jovi/shared";
 import type { SheetCell } from "./ports";
 import { dollars, MONEY_FORMAT } from "./sheet-cells";
 
@@ -11,12 +11,12 @@ interface TechLine {
   jobs: number;
   done: number;
   canceled: number;
-  cents: number;
+  cents: Cents;
 }
 
 /** Whole cents, half up (cents and done are never negative). */
-export const averageCents = (cents: number, done: number) =>
-  Math.floor((2 * cents + done) / (2 * done));
+const averageCents = (cents: Cents, done: number) =>
+  Math.floor((2 * cents + done) / (2 * done)) as Cents;
 
 /** One line per tech id (two techs may share a name); jobs with no tech share one line. */
 function linesOf(jobs: JobListItem[]): TechLine[] {
@@ -28,12 +28,12 @@ function linesOf(jobs: JobListItem[]): TechLine[] {
       jobs: 0,
       done: 0,
       canceled: 0,
-      cents: 0,
+      cents: 0 as Cents,
     };
     line.jobs += 1;
     if (job.status === "done") {
       line.done += 1;
-      line.cents += job.amountCents ?? 0;
+      line.cents = (line.cents + (job.amountCents ?? 0)) as Cents;
     }
     if (job.status === "canceled") line.canceled += 1;
     lines.set(job.techId, line);

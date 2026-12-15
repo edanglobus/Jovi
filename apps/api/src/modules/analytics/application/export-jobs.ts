@@ -1,6 +1,7 @@
-// Excel export of the filtered job list (F12, B27; Per tech sheet B193). The jobs module decides the rows, order and
-// what the caller may see; this only pages through it and lays it out.
-// Spec: agent-os/specs/2026-12-15-0200-history-export, agent-os/specs/2026-12-15-1130-export-tech-summary
+// Excel export of the filtered job list (F12, B27; Per tech sheet B193). The jobs module decides
+// the rows, order and what the caller may see; this only pages through it and lays it out.
+// Spec: agent-os/specs/2026-12-15-0200-history-export,
+// agent-os/specs/2026-12-15-1130-export-tech-summary
 import { randomUUID } from "node:crypto";
 import {
   EXPORT_MAX_JOBS,
