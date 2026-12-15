@@ -40,14 +40,14 @@ B83).
 
 New migration `supabase/migrations/<ts>_notification_titles.sql`, no table change:
 
-- `identity.business_name(business uuid) returns text`: the door for the name. Granted to no one
+- `identity.business_name(business uuid) returns text`: the door for the name, never null (the page already keeps deleted businesses out). Granted to no one
 - `jobs.title_seen_by_caller(business uuid, job uuid) returns text`: the job type name, or null
   when the caller may not see the job now. Same rule as `jobs.jobs` RLS plus open offers:
   - `platform.can(business, 'job.view_all')` (owner): any live job of the business
   - the job's own tech (`tech_id = auth.uid()`) while it is active (`accepted`, `on_the_way`,
     `arrived`), as `jobs_read_given` / `jobs.work_view`
   - a tech with an open offer on it (`dispatch.job_offers.answer is null`, job `offered`)
-  - otherwise null: a declined, missed or taken offer, a closed or canceled job, a deleted job
+  - otherwise null: a declined, taken or canceled offer, a closed or canceled job, a deleted job
     or job type. Granted to no one; only the definer function below calls it
 - `messaging.notifications_page` replaced (`create or replace`, same signature and grants): each
   row adds `business_name` and `job_title` from the two doors. Rows of businesses the caller
@@ -69,12 +69,12 @@ unchanged otherwise. No change in `apps/api/src/modules/jobs` (open PR #143 owns
 `apps/mobile/src/features/notifications`: `inbox.ts` builds rows from `ListedNotification`:
 `title` = category words, plus " · " and the job title when there is one; new `subtitle` = the
 business name. `NotificationRow` shows the subtitle under the title (muted, one line,
-ellipsis). Long titles wrap to two lines. No new i18n key (the separator " · " is formatting).
+ellipsis). Long titles wrap to two lines. One new i18n key, `notifications.rowTitle` ("{category} · {job}"), so the separator is text, not code.
 
 ## Decisions (autopilot, small and reversible)
 
 - **Strict job title**: shown only while the caller may see the job now (the instruction for
-  this item and 8.6 "Tech: see jobs own only"). A tech's missed or declined offer row then reads
+  this item and 8.6 "Tech: see jobs own only"). A tech's declined or taken offer row then reads
   "Job offer" with the business name only. See question 1
 - **Business name always shows**, also for people in one business (the design shows it)
 - Read answers (`readNotification`) stay small; the app keeps the row it already has
@@ -90,6 +90,6 @@ ellipsis). Long titles wrap to two lines. No new i18n key (the separator " · " 
 
 ## Product questions (needs-edan)
 
-1. Should a tech still see the job type ("Lockout") on an offer they declined or missed, or
+1. Should a tech still see the job type ("Lockout") on an offer they declined, or$
    that someone else took? We hide it (they no longer hold the job); showing it would leak only
    the type name, never the customer or address

@@ -1,18 +1,22 @@
 -- B141: notification rows show the job title (its type name) and the business name.
 -- Spec: agent-os/specs/2026-12-14-2355-notification-titles
 
--- Identity's door for a business name. Granted to no one; only definer functions call it.
+-- Identity's door for a business name. Never null for a real row (name is not null and every
+-- notification's business exists by foreign key), so a deleted business can't break the page;
+-- callers keep deleted businesses out themselves (notifications_page does, through
+-- platform.my_business_ids). Granted to no one; only definer functions call it.
 create function identity.business_name(business uuid) returns text
 language sql stable set search_path = '' as $$
-  select b.name from identity.businesses b
-   where b.id = business_name.business and b.deleted_at is null
+  select b.name from identity.businesses b where b.id = business_name.business
 $$;
 
 -- The job's type name, or null when the caller may not see the job now (8.6, same rule as the
 -- jobs.jobs policies): the owner sees any live job; a tech sees the job they hold while it is
--- active, or one they have an open offer on. A declined, missed or taken offer, a closed or
--- canceled job, a deleted job or job type: null. The 24-hour rule (B25) will widen this.
--- Granted to no one; only definer functions call it.
+-- active, or one they have an open offer on. A declined, taken or canceled offer, a closed or
+-- canceled job, a deleted job or job type, a business the caller left: null. The 24-hour rule
+-- (B25) will widen this. Both helpers are security invoker and run only inside the definer
+-- notifications_page, so they check the caller themselves (business filter again: defense in
+-- depth). Granted to no one.
 create function jobs.title_seen_by_caller(business uuid, job uuid) returns text
 language sql stable set search_path = '' as $$
   select t.name
@@ -21,6 +25,7 @@ language sql stable set search_path = '' as $$
                          and t.deleted_at is null
    where j.business_id = title_seen_by_caller.business and j.id = title_seen_by_caller.job
      and j.deleted_at is null
+     and j.business_id = any (platform.my_business_ids())
      and (platform.can(j.business_id, 'job.view_all')
           or (j.tech_id = auth.uid() and j.status in ('accepted', 'on_the_way', 'arrived'))
           or (j.status = 'offered'

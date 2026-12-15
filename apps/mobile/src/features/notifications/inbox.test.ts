@@ -51,7 +51,7 @@ describe("inboxRows", () => {
     expect(unreadCount).toBe(2);
   });
 
-  it('Given a notification with a job title, when its row is made, then the title is the category words, " · " and the job title', () => {
+  it('Given a notification with a job title, when its row is made, then the title is the category words, " · " and the job title (`notifications.rowTitle`)', () => {
     const { rows } = inboxRows([note({ jobTitle: "Lockout" })], NOW, ZONE);
 
     expect(rows[0]?.title).toBe(`${t("notifications.category.job_offer")} · Lockout`);

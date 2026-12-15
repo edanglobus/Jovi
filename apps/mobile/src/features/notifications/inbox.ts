@@ -12,7 +12,7 @@ import { t } from "../../i18n";
 export interface InboxRow {
   id: string;
   businessId: string;
-  /** Category words, plus " · " and the job title when the caller may see the job. */
+  /** Category words, plus the job title when the caller may see the job (`notifications.rowTitle`). */
   title: string;
   /** The business it came from (B141). */
   subtitle: string;
@@ -46,6 +46,11 @@ function timeWords(createdAt: string, now: Date, timeZone: string): string {
   return formatDate(createdAt, { locale: DEFAULT_LOCALE, timeZone, show: "date" });
 }
 
+function rowTitle(n: ListedNotification): string {
+  const category = t(`notifications.category.${n.category}`);
+  return n.jobTitle ? t("notifications.rowTitle", { category, job: n.jobTitle }) : category;
+}
+
 /** Rows in the API's order (newest first, all businesses) and how many are unread. */
 export function inboxRows(
   list: readonly ListedNotification[],
@@ -55,7 +60,7 @@ export function inboxRows(
   const rows = list.map((n) => ({
     id: n.id,
     businessId: n.businessId,
-    title: [t(`notifications.category.${n.category}`), n.jobTitle].filter(Boolean).join(" · "),
+    title: rowTitle(n),
     subtitle: n.businessName,
     time: timeWords(n.createdAt, now, timeZone),
     unread: n.readAt === null,

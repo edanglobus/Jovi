@@ -90,13 +90,15 @@ const answers: Record<string, (params: Params) => unknown> = {
   notify_offers: () => ({ outcome: "ok", notifications: [row(1, ANN), row(2, DAN)] }),
 };
 
-function setup({ pushFails = false } = {}) {
+/** `answer` swaps some database answers for one test only. */
+function setup({ pushFails = false, answer = {} as typeof answers } = {}) {
+  const table = { ...answers, ...answer };
   const db = createFakeDb((text, params) => {
     const name =
-      Object.keys(answers).find((key) => text.includes(`messaging.${key}`)) ??
-      Object.keys(answers).find((key) => text.includes(key)) ??
+      Object.keys(table).find((key) => text.includes(`messaging.${key}`)) ??
+      Object.keys(table).find((key) => text.includes(key)) ??
       "";
-    return [{ answer: answers[name]?.(params) }];
+    return [{ answer: table[name]?.(params) }];
   });
   const push = createFakePushSender();
   const errors: string[] = [];
@@ -173,13 +175,11 @@ describe("GET /v1/notifications", () => {
 
   it("given a notification the caller may no longer see the job of, when the list is asked, then jobTitle is null and the rest is unchanged", async () => {
     const hidden = annRows.map((r) => ({ ...r, job_title: null }));
-    const original = answers.notifications_page;
-    answers.notifications_page = () => ({ outcome: "ok", notifications: hidden });
-    const { call } = setup();
-
-    const response = await Promise.resolve(call("GET", "/v1/notifications?limit=2")).finally(() => {
-      if (original) answers.notifications_page = original;
+    const { call } = setup({
+      answer: { notifications_page: () => ({ outcome: "ok", notifications: hidden }) },
     });
+
+    const response = await call("GET", "/v1/notifications?limit=2");
 
     const page = (await response.json()) as { items: ListedNotification[] };
     expect(page.items[0]).toEqual({
