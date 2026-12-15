@@ -92,15 +92,19 @@ export {
 } from "./contract/client";
 export {
   type Customer,
+  type CustomerListItem,
   type CustomerLookup,
+  customerListItemSchema,
   customerLookupSchema,
   customerSchema,
   type ErasedCustomer,
   eraseCustomer,
   erasedCustomerSchema,
+  getCustomer,
   type JobContact,
   jobContactSchema,
   lookupCustomer,
+  searchCustomers,
 } from "./contract/customers";
 export {
   type Availability,
