@@ -40,6 +40,13 @@ const configFields = z.object({
   // Server only: never in a phone or web build. The key allows Places API (New) only (B82).
   // Required in staging and prod (below); not set elsewhere: the fake answers fixed addresses.
   GOOGLE_MAPS_API_KEY: optionalEnv(z.string().min(1)),
+  // Signed file links (B170). "fake" until the cloud has the publishable key (follow-up row).
+  STORAGE_PROVIDER: z.enum(["fake", "supabase"]).default("fake"),
+  // Sent as `apikey` with the caller's own token, so Storage RLS decides. Public, but never
+  // the sb_secret_ key: that would skip RLS.
+  SUPABASE_PUBLISHABLE_KEY: optionalEnv(
+    z.string().startsWith("sb_publishable_", "Must start with sb_publishable_"),
+  ),
 });
 
 // Checks across fields. Kept apart so apiConfigKeys can still read the object's shape.
@@ -51,6 +58,12 @@ const configSchema = configFields.superRefine((config, ctx) => {
       path: ["GOOGLE_MAPS_API_KEY"],
       message: "Required in staging and prod",
     });
+  if (config.STORAGE_PROVIDER === "supabase") {
+    for (const key of ["SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY"] as const) {
+      if (!config[key])
+        ctx.addIssue({ code: "custom", path: [key], message: "Required with supabase" });
+    }
+  }
   if (config.EMAIL_PROVIDER !== "resend") return;
   for (const key of ["EMAIL_API_KEY", "EMAIL_FROM"] as const) {
     if (!config[key])

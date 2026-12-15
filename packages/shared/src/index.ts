@@ -147,6 +147,22 @@ export {
   setAvailability,
 } from "./contract/dispatch";
 export {
+  ATTACHMENT_LINK_SECONDS,
+  type Attachment,
+  type AttachmentKind,
+  attachmentBucket,
+  attachmentKinds,
+  attachmentSchema,
+  fileRoutes,
+  finishAttachmentUpload,
+  getAttachmentLink,
+  listJobAttachments,
+  type StorageBucket,
+  startAttachmentUpload,
+  storageBuckets,
+  uploadLinkSchema,
+} from "./contract/files";
+export {
   type Business,
   type BusinessAddress,
   type BusinessDetails,
@@ -214,6 +230,7 @@ export {
   customFieldsSchema,
   customFieldValueSchema,
   defaultPaidTo,
+  editJob,
   type FreeTech,
   type FreeTechs,
   freeTechSchema,
@@ -244,6 +261,7 @@ export {
   leadSources,
   listJobTypes,
   MAX_JOB_TYPES,
+  MAX_QUOTED_PRICE_CENTS,
   MAX_SEARCH_IDS,
   type MoneyParty,
   type MovableStatus,

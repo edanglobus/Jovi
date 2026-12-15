@@ -37,9 +37,10 @@
   Test fixtures insert `auth.users` with `phone_confirmed_at` and the same phone
   Its triggers sit on Supabase's own `auth.users` and write `auth.users`/`auth.identities`; the
   stub can't prove the hosted role may do that, so check it on the first hosted project (B31)
-- `identity.disable_member` (B29) deletes the person's `auth.sessions` and `auth.refresh_tokens`
-  (stubbed like Supabase's). Same check on the first hosted project: the function owner may
-  delete there
+- `identity.disable_member` (B29, B117) deletes the person's `auth.sessions` and
+  `auth.refresh_tokens` (stubbed like Supabase's) only when no other active business is left.
+  It locks all the person's memberships first, so two owners at once can't both keep them.
+  Same check on the first hosted project: the function owner may delete there
 - Web "Stay logged in" (B118): `identity.remember_web_session` sets `auth.sessions.not_after` to
   log in + `interval '720 hours'` (only earlier, never later; hours, as days follow DST) and
   `identity.web_session_ends_at(session_id, user_id)` reads that user's; both
@@ -102,6 +103,16 @@
   grant to anyone: `jovi_api` uses only the `identity.sms_*` and login email definer
   functions (ADR 0014). `identity.user_id_by_phone` reads
   `auth.users` (a person who only logged in has no `identity.users` row)
+- Files (B170): `files.attachments` (RLS on, no policy, no grant; `jovi_api` uses
+  `files.start_upload`, `finish_upload`, `read_target`, `job_attachments`). Who sees a job's files
+  is the door `jobs.file_access` (`all` with `job.view_all`, `own` on the tech's active job).
+  Storage RLS on `storage.objects` (insert, select; no update or delete) runs `files.may_upload`
+  and `files.may_read`, the only definer functions granted to `authenticated` (a boolean about
+  the caller). The four buckets are one `insert ... on conflict (id) do update` ending in `;` at a
+  line end (a db test reruns it). `scripts/db/supabase-stub.sql` holds a small `storage` schema.
+  Hosted check after `db-migrate` reaches dev: the migration role may insert `storage.buckets`
+  and create policies on `storage.objects`, the definer owner reads `storage.objects`, and a
+  too-big upload is refused
 - Real databases get migrations only through CI: `.github/workflows/db-migrate.yml` (develop ->
   dev, or by hand), then `scripts/db-smoke.mjs` checks history, `jovi_api`, RLS and the keys
 - Use the `db-migration` skill. Standards: `@agent-os/standards/database/`

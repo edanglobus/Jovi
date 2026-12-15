@@ -282,6 +282,21 @@ export const en = {
   "insights.tooLargeBody": "One file holds up to {max} jobs.",
   "insights.exportFailed": "Export failed",
   "insights.exportFailedBody": "The file wasn't made. Try again.",
+  // Compare periods (B190, design reports-and-payroll Compare periods; chips on This month).
+  "insights.vsMonth": "vs {month}",
+  "insights.compareLink": "Compare…",
+  "insights.compareTitle": "Compare periods",
+  "insights.compareSubtitle":
+    "Pick two months, or the same month last year. Differences are highlighted.",
+  "insights.vs": "vs",
+  "insights.sameMonthLastYear": "Same month last year",
+  "insights.thisYear": "This year",
+  "insights.lastYear": "Last year",
+  "insights.difference": "Difference",
+  "insights.versus": "{a} vs {b}",
+  "insights.plus": "+{amount}",
+  "insights.minus": "−{amount}",
+  "insights.noChange": "Same",
 
   // Money (B102, design reports-and-payroll Balances and settlements; confirm words from the
   // phone's Confirm settlement dialog, B89).

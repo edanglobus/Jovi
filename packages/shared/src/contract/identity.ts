@@ -242,7 +242,7 @@ export const disableMember = defineRoute({
   path: "/v1/members/disable",
   tag: "identity",
   summary:
-    "Disable a tech in a business: all their sessions end at once and the business's data is closed to them. Their jobs and history stay. Sending it again answers the same",
+    "Disable a tech in a business: the business's data is closed to them at once. Their sessions end only when no other active business is left. Their jobs and history stay. Sending it again answers the same",
   access: "team.manage",
   body: z.object({ businessId: z.uuid(), userId: z.uuid() }),
   response: { status: 200, schema: z.object({ member: memberSchema }) },
