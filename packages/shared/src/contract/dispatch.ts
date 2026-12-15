@@ -179,6 +179,12 @@ export const availabilitySchema = z.object({
 });
 export type Availability = z.infer<typeof availabilitySchema>;
 
+const badAvailabilityInput = {
+  status: 400,
+  code: "validation_failed",
+  when: "businessId is not a UUID, or available is not true or false",
+} as const;
+
 const notInBusiness = {
   status: 404,
   code: "not_found",
@@ -194,7 +200,7 @@ export const getAvailability = defineRoute({
   access: "job.accept",
   query: z.object({ businessId: z.uuid() }),
   response: { status: 200, schema: z.object({ availability: availabilitySchema }) },
-  errors: [notInBusiness],
+  errors: [badAvailabilityInput, notInBusiness],
 });
 
 export const setAvailability = defineRoute({
@@ -206,7 +212,7 @@ export const setAvailability = defineRoute({
   access: "job.accept",
   body: z.object({ businessId: z.uuid(), available: z.boolean() }),
   response: { status: 200, schema: z.object({ availability: availabilitySchema }) },
-  errors: [notInBusiness],
+  errors: [badAvailabilityInput, notInBusiness],
 });
 
 export const dispatchRoutes = [

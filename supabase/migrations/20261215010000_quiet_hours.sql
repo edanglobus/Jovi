@@ -31,12 +31,13 @@ create trigger audit after insert or update or delete on messaging.quiet_hours
   for each row execute function audit.capture_change();
 create trigger audit after insert or update or delete on dispatch.availability
   for each row execute function audit.capture_change();
+-- ADR 0011: a person's daily quiet window is close to a sleep schedule, so it is personal.
 insert into audit.columns (table_name, column_name, personal) values
   ('messaging.quiet_hours', 'id', false),
   ('messaging.quiet_hours', 'business_id', false),
   ('messaging.quiet_hours', 'user_id', false),
-  ('messaging.quiet_hours', 'starts', false),
-  ('messaging.quiet_hours', 'ends', false),
+  ('messaging.quiet_hours', 'starts', true),
+  ('messaging.quiet_hours', 'ends', true),
   ('messaging.quiet_hours', 'created_at', false),
   ('messaging.quiet_hours', 'updated_at', false),
   ('dispatch.availability', 'id', false),
@@ -294,6 +295,7 @@ begin
   end if;
 
   accepters := identity.accepter_ids(send_offers.business);
+  -- A row of a tech who lost job.accept may stay; it is harmless, accepters filters them out.
   unavailable := array(select a.tech_id from dispatch.availability a
                         where a.business_id = send_offers.business and not a.available);
   if techs is null then

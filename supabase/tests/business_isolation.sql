@@ -461,6 +461,8 @@ select is(
         'identity.roles', 'jobs.job_types'],
   'Given Dan owns business A and is a tech in B, when he reads every business table, then in B he sees only the rows a tech sees by membership alone'
 );
+-- Narrowed: these four tables hold only the caller's own rows, so Dan sees none of the owner's.
+-- The exact table list for B above still catches any leak of them across businesses.
 select is(
   isolation_test.tables_seen('00000000-0000-0000-0000-00000000000a'),
   (select array(select t from unnest(tables) t

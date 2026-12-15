@@ -82,21 +82,21 @@ export const setNotificationSetting =
     return ok(settingOf(input.category, saved.enabled));
   };
 
-/** The caller's quiet hours in one business (B75), null = none; undefined when not in it. */
+/** The caller's quiet hours in one business (B75), null = none. */
 export const quietHours =
   ({ notifications }: { notifications: NotificationsRepo }) =>
-  async (userId: string, businessId: string): Promise<QuietHours | null | undefined> => {
+  async (userId: string, businessId: string): Promise<Result<QuietHours | null, "not_found">> => {
     const found = await notifications.quietHours(userId, businessId);
-    return found.outcome === "ok" ? found.quietHours : undefined;
+    return found.outcome === "ok" ? ok(found.quietHours) : err(found.outcome);
   };
 
-/** Sets or clears (null) the caller's quiet hours; undefined when they are not in the business. */
+/** Sets or clears (null) the caller's quiet hours. */
 export const setQuietHours =
   ({ notifications }: { notifications: NotificationsRepo }) =>
   async (
     userId: string,
     input: { businessId: string; quietHours: QuietHours | null },
-  ): Promise<QuietHours | null | undefined> => {
+  ): Promise<Result<QuietHours | null, "not_found">> => {
     const saved = await notifications.setQuietHours(userId, input.businessId, input.quietHours);
-    return saved.outcome === "ok" ? saved.quietHours : undefined;
+    return saved.outcome === "ok" ? ok(saved.quietHours) : err(saved.outcome);
   };

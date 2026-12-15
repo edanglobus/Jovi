@@ -326,9 +326,27 @@ describe("quiet hours and availability contract (B75)", () => {
         (route.errors ?? []).map((error) => `${error.status} ${error.code}`),
       ]),
     ).toEqual([
-      ["getAvailability", "get", "/v1/availability", "job.accept", ["404 not_found"]],
-      ["setAvailability", "put", "/v1/availability", "job.accept", ["404 not_found"]],
-      ["getQuietHours", "get", "/v1/quiet-hours", "signed_in", ["404 not_found"]],
+      [
+        "getAvailability",
+        "get",
+        "/v1/availability",
+        "job.accept",
+        ["400 validation_failed", "404 not_found"],
+      ],
+      [
+        "setAvailability",
+        "put",
+        "/v1/availability",
+        "job.accept",
+        ["400 validation_failed", "404 not_found"],
+      ],
+      [
+        "getQuietHours",
+        "get",
+        "/v1/quiet-hours",
+        "signed_in",
+        ["400 validation_failed", "404 not_found"],
+      ],
       [
         "setQuietHours",
         "put",
@@ -379,7 +397,7 @@ describe("sending job offers in quiet hours (B75)", () => {
   it("given offers to two techs where one is in quiet hours and the job is not urgent, when the offer route answers, then only the other tech got a push and both centers hold the notification", async () => {
     const quiet = { ...row(1, ANN), push: false };
     const awake = { ...row(2, DAN), push: true };
-    const { call, push } = setup({
+    const { call, db, push } = setup({
       answer: { notify_offers: () => ({ outcome: "ok", notifications: [quiet, awake] }) },
     });
 
@@ -391,5 +409,8 @@ describe("sending job offers in quiet hours (B75)", () => {
     expect(push.sent).toEqual([
       { userId: DAN, notificationId: awake.id, category: "job_offer", jobId: JOB },
     ]);
+    // notify_offers saves a center row for every picked tech; push false only skips the push.
+    const saves = db.calls.filter((c) => c.text.includes("messaging.notify_offers"));
+    expect(saves).toEqual([expect.objectContaining({ userId: OLIVE, params: [BUSINESS, JOB] })]);
   });
 });

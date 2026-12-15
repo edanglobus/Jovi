@@ -4466,7 +4466,10 @@ paths:
                   - availability
                 additionalProperties: false
         "400":
-          description: "validation_failed: A field is missing or wrong; details names each one"
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            validation_failed: businessId is not a UUID, or available is not true or false
           content:
             application/json:
               schema:
@@ -4555,7 +4558,10 @@ paths:
                   - availability
                 additionalProperties: false
         "400":
-          description: "validation_failed: A field is missing or wrong; details names each one"
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            validation_failed: businessId is not a UUID, or available is not true or false
           content:
             application/json:
               schema:
@@ -6079,7 +6085,10 @@ paths:
                   - quietHours
                 additionalProperties: false
         "400":
-          description: "validation_failed: A field is missing or wrong; details names each one"
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            validation_failed: businessId is not a UUID
           content:
             application/json:
               schema:

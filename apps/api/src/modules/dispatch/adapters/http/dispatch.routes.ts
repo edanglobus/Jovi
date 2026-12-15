@@ -94,15 +94,15 @@ export function mountDispatchRoutes(app: Hono<AppEnv>, deps: DispatchRouteDeps) 
   // Availability (B75): the tech's own switch.
   mountRoute(app, getAvailabilityRoute, async ({ caller, query }) => {
     assertCan(caller, query.businessId, "job.accept");
-    const available = await deps.getAvailability(caller.userId, query.businessId);
-    if (available === null) throw notFound("not_found", "Not found");
-    return { availability: { available } };
+    const result = await deps.getAvailability(caller.userId, query.businessId);
+    if (!result.ok) throw notFound("not_found", "Not found");
+    return { availability: { available: result.value } };
   });
 
   mountRoute(app, setAvailabilityRoute, async ({ caller, body }) => {
     assertCan(caller, body.businessId, "job.accept");
-    const available = await deps.setAvailability(caller.userId, body);
-    if (available === null) throw notFound("not_found", "Not found");
-    return { availability: { available } };
+    const result = await deps.setAvailability(caller.userId, body);
+    if (!result.ok) throw notFound("not_found", "Not found");
+    return { availability: { available: result.value } };
   });
 }

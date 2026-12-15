@@ -27,6 +27,8 @@ settings screens come later from approved designs). Two parts:
 - `getAvailability`: query `businessId`. Answer `{ availability: { available } }`; no record =
   available
 - `setAvailability`: body `businessId`, `available`. Same answer
+- 400 `validation_failed` on every route comes from the platform when `businessId` is not a
+  UUID or the body does not match (the contract lists it on all four)
 - `sendOffers` (existing): a picked tech who is unavailable is 400 `validation_failed`
   (`techIds.<n>`, "Not available for offers"); everyone unavailable is the existing 409
   `no_techs`. Only the `when` texts change in `openapi.yaml`

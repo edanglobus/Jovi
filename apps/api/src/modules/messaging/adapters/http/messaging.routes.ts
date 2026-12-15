@@ -75,14 +75,14 @@ export function mountMessagingRoutes(app: Hono<AppEnv>, deps: MessagingRouteDeps
   mountRoute(app, getQuietHours, async ({ caller, query }) => {
     assertMember(caller, query.businessId);
     const found = await deps.quietHours(caller.userId, query.businessId);
-    if (found === undefined) throw notFoundError();
-    return { quietHours: found };
+    if (!found.ok) throw notFoundError();
+    return { quietHours: found.value };
   });
 
   mountRoute(app, setQuietHours, async ({ caller, body }) => {
     assertMember(caller, body.businessId);
     const saved = await deps.setQuietHours(caller.userId, body);
-    if (saved === undefined) throw notFoundError();
-    return { quietHours: saved };
+    if (!saved.ok) throw notFoundError();
+    return { quietHours: saved.value };
   });
 }

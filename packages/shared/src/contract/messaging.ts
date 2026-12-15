@@ -142,7 +142,7 @@ export const getQuietHours = defineRoute({
   access: "signed_in",
   query: z.object({ businessId: z.uuid() }),
   response: { status: 200, schema: quietHoursAnswer },
-  errors: [notFound],
+  errors: [{ status: 400, code: "validation_failed", when: "businessId is not a UUID" }, notFound],
 });
 
 export const setQuietHours = defineRoute({

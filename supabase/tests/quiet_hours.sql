@@ -212,7 +212,8 @@ select is(
 
 -- Dan is quiet in Key Pro only; Bob Locks (Chicago) offers him a job inside that window.
 select pg_temp.as_caller(pg_temp.dan());
-select messaging.set_quiet_hours(pg_temp.key_pro(), '00:00', '23:59');
+-- The window is built around now, so it holds now at any hour of the day.
+select messaging.set_quiet_hours(pg_temp.key_pro(), pg_temp.inside_start(), pg_temp.inside_end());
 select pg_temp.as_caller(pg_temp.bob());
 select dispatch.send_offers(pg_temp.bob_locks(), pg_temp.job('b1'), array[pg_temp.dan()]);
 insert into answers values ('b1', messaging.notify_offers(pg_temp.bob_locks(), pg_temp.job('b1')));
