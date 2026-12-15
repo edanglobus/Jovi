@@ -402,6 +402,8 @@ export const en = {
   "insights.monthlyGoal": "Monthly goal",
   "insights.moreJobs": "About {count} more jobs to get there",
   "insights.oneMoreJob": "About 1 more job to get there",
+  "insights.goalRingLabel": "{percent} of your {goal} monthly goal",
+  "insights.goalRingWithJobs": "{ring}. {moreJobs}",
   "notifications.title": "Notifications",
   "notifications.settingsTitle": "Notification settings",
   "notifications.back": "Back",

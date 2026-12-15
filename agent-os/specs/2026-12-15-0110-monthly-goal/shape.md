@@ -34,12 +34,15 @@ ring with % of goal, "Monthly goal", the goal in whole dollars, "About N more jo
 ## Database (new migration, new table)
 
 - `analytics.monthly_goals`: `id`, `business_id` (identity.businesses), `user_id`
-  (identity.users), `goal_cents integer check (goal_cents between 1 and 100000000)`, `created_at`,
-  `updated_at`, unique (`business_id`, `user_id`). Audit trigger + `audit.columns` rows. RLS on:
+  (identity.users), both `on delete restrict`, `goal_cents bigint check (goal_cents between 1 and
+  100000000)`, `created_at`, `updated_at` (`platform.set_updated_at()` trigger), unique
+  (`business_id`, `user_id`), index on `user_id`. Audit trigger + `audit.columns` rows. RLS on:
   select own rows in `platform.my_business_ids()`; no write grant to `authenticated`
-- `analytics.set_monthly_goal(business uuid, goal_cents integer) returns jsonb` (security
-  definer): not a member -> `{outcome: not_found}`; else upsert on the unique key, `updated_at`
-  now -> `{outcome: ok, goal_cents}`. Execute granted like `messaging.set_setting`
+- No `deleted_at`: a goal is only set or overwritten, never deleted (no clear route in V0), and
+  every change is in the audit log. Add soft delete with the "clear goal" design
+- `analytics.set_monthly_goal(business uuid, goal_cents bigint) returns jsonb` (security
+  definer): not a member -> `{outcome: not_found}`; else upsert on the unique key ->
+  `{outcome: ok, goal_cents}`. Execute granted like `messaging.set_setting`
 - `create or replace analytics.month_numbers`: `my_month` gets `goal_cents` (the caller's row,
   or null). Owner scope unchanged. Add both functions to `supabase/tests/business_isolation.sql`
 

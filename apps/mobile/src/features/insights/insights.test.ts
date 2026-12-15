@@ -543,6 +543,16 @@ describe("goalCard", () => {
     expect(card?.moreJobs).toBe("About 6 more jobs to get there");
   });
 
+  it("given a goal, when a screen reader reads the ring, then it hears the %, the goal and the jobs left in one label", () => {
+    const card = goalCard(withGoal(396000, 450000, 9659));
+    const reached = goalCard(withGoal(504000, 450000, 9659));
+
+    expect(card?.accessibilityLabel).toBe(
+      "88% of your $4,500 monthly goal. About 6 more jobs to get there",
+    );
+    expect(reached?.accessibilityLabel).toBe("112% of your $4,500 monthly goal");
+  });
+
   it("given one job left, when the card shows, then it reads About 1 more job to get there", () => {
     const card = goalCard(withGoal(440341, 450000, 9659));
 

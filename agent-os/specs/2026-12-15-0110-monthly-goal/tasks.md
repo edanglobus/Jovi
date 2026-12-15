@@ -10,3 +10,4 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-15
 - [x] 5. API: `modules/analytics` port, repo and route (green)
 - [x] 6. App: `features/insights` `GoalRing` card in `MyMonth`, i18n (green)
 - [ ] 7. Docs, `pnpm verify`, reviewers, retro, PR ready
+- [x] 8. Review fixes: `goal_cents bigint`, `set_updated_at` trigger, `on delete restrict`, `user_id` index, analytics default privileges, no soft delete (shape.md), goal ring `accessibilityLabel`

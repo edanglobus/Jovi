@@ -3,7 +3,7 @@
 -- The API calls the functions as jovi_api with the caller's claims.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(23);
 
 -- Olive owns Key Pro. Ann and Dan are its techs; Ann is also a tech of Bob Locks. Eve was a
 -- tech of Key Pro and is disabled. Bob owns Bob Locks only.
@@ -86,7 +86,7 @@ exception when others then
 end
 $$;
 -- Goals stored for a person in a business, read as the database owner.
-create function pg_temp.goals_of(person uuid, business uuid) returns int[] language sql security definer as $$
+create function pg_temp.goals_of(person uuid, business uuid) returns bigint[] language sql security definer as $$
   select coalesce(array_agg(g.goal_cents order by g.goal_cents), '{}')
     from analytics.monthly_goals g where g.user_id = person and g.business_id = business
 $$;
@@ -146,7 +146,7 @@ select ok(
   'Given a goal of 0, a negative or more than MAX_MONTHLY_GOAL_CENTS, when the tech sets it, then the database refuses it'
 );
 select pg_temp.as_owner();
-select is(pg_temp.goals_of(pg_temp.dan(), pg_temp.key_pro()), '{}'::int[],
+select is(pg_temp.goals_of(pg_temp.dan(), pg_temp.key_pro()), '{}'::bigint[],
   'Given a refused goal, when the goals are read, then nothing is stored');
 
 select pg_temp.as_caller(pg_temp.bob());
@@ -232,8 +232,21 @@ select ok(
   'Given a signed-in user, when they insert, update or delete analytics.monthly_goals directly, then the database refuses'
 );
 select pg_temp.as_owner();
-select is(pg_temp.goals_of(pg_temp.ann(), pg_temp.key_pro()), array[500000],
+select is(pg_temp.goals_of(pg_temp.ann(), pg_temp.key_pro()), array[500000]::bigint[],
   'Given refused direct writes, when the goals are read, then Ann''s goal is unchanged');
+
+select ok(
+  (select format_type(atttypid, atttypmod) = 'bigint' from pg_attribute
+    where attrelid = 'analytics.monthly_goals'::regclass and attname = 'goal_cents')
+  and exists (select 1 from pg_trigger where tgrelid = 'analytics.monthly_goals'::regclass
+                and tgfoid = 'platform.set_updated_at()'::regprocedure)
+  and not exists (select 1 from pg_constraint where conrelid = 'analytics.monthly_goals'::regclass
+                    and contype = 'f' and confdeltype <> 'r')
+  and exists (select 1 from pg_index where indrelid = 'analytics.monthly_goals'::regclass
+                and indkey[0] = (select attnum from pg_attribute
+                                  where attrelid = 'analytics.monthly_goals'::regclass and attname = 'user_id')),
+  'Given analytics.monthly_goals, when its shape is read, then goal_cents is bigint, updated_at has the platform trigger, both keys restrict delete, and user_id has an index'
+);
 
 -- Audit and grants
 
@@ -246,7 +259,7 @@ select ok(
 select is(
   (select coalesce(array_agg(r order by r), '{}')
      from (values ('anon'), ('authenticated'), ('service_role'), ('public'), ('jovi_api')) roles(r)
-    where has_function_privilege(r, 'analytics.set_monthly_goal(uuid,integer)'::regprocedure, 'EXECUTE')),
+    where has_function_privilege(r, 'analytics.set_monthly_goal(uuid,bigint)'::regprocedure, 'EXECUTE')),
   array['jovi_api'],
   'Given analytics.set_monthly_goal, when its grants are checked, then only the API role runs it'
 );

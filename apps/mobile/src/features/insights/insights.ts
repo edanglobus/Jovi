@@ -273,6 +273,8 @@ export interface GoalCard {
   goal: string;
   ringFraction: number;
   moreJobs: string | null;
+  /** What a screen reader says for the whole card. */
+  accessibilityLabel: string;
 }
 
 /** The goal ring card of My month; null with no goal or in scope business. */
@@ -285,16 +287,21 @@ export function goalCard(month: MonthInsights): GoalCard | null {
     month.myMonth.averageEarningsCents,
   );
   const jobs = progress.moreJobs;
+  const percent = `${progress.percent}%`;
+  const goal = wholeDollars(goalCents);
+  const moreJobs =
+    jobs === null
+      ? null
+      : jobs === 1
+        ? t("insights.oneMoreJob")
+        : t("insights.moreJobs", { count: String(jobs) });
+  const ring = t("insights.goalRingLabel", { percent, goal });
   return {
-    percent: `${progress.percent}%`,
+    percent,
     label: t("insights.monthlyGoal"),
-    goal: wholeDollars(goalCents),
+    goal,
     ringFraction: progress.ringFraction,
-    moreJobs:
-      jobs === null
-        ? null
-        : jobs === 1
-          ? t("insights.oneMoreJob")
-          : t("insights.moreJobs", { count: String(jobs) }),
+    moreJobs,
+    accessibilityLabel: moreJobs ? t("insights.goalRingWithJobs", { ring, moreJobs }) : ring,
   };
 }

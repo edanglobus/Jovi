@@ -52,7 +52,11 @@ function GoalRing({ card }: { card: GoalCardText }) {
   const filled = Math.round(card.ringFraction * RING_DOTS);
   const middle = (RING_SIZE - DOT_SIZE) / 2;
   return (
-    <View style={[styles.card, styles.goal]} accessible>
+    <View
+      style={[styles.card, styles.goal]}
+      accessible
+      accessibilityLabel={card.accessibilityLabel}
+    >
       <View style={styles.ring}>
         {Array.from({ length: RING_DOTS }, (_, index) => {
           const angle = (index / RING_DOTS) * 2 * Math.PI;

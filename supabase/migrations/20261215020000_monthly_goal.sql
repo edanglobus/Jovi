@@ -3,14 +3,19 @@
 
 create table analytics.monthly_goals (
   id uuid primary key default gen_random_uuid(),
-  business_id uuid not null references identity.businesses (id),
-  user_id uuid not null references identity.users (id),
-  -- 1 cent to $1,000,000 (MAX_MONTHLY_GOAL_CENTS in @jovi/shared).
-  goal_cents integer not null check (goal_cents between 1 and 100000000),
+  -- restrict: business data is never lost by a delete upstream (audit-and-delete.md).
+  business_id uuid not null references identity.businesses (id) on delete restrict,
+  user_id uuid not null references identity.users (id) on delete restrict,
+  -- 1 cent to $1,000,000 (MAX_MONTHLY_GOAL_CENTS in @jovi/shared). Money is bigint cents.
+  goal_cents bigint not null check (goal_cents between 1 and 100000000),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint monthly_goals_one unique (business_id, user_id)
 );
+-- The unique key starts with business_id; this one serves user_id (the FK and per-person reads).
+create index monthly_goals_user on analytics.monthly_goals (user_id);
+create trigger set_updated_at before update on analytics.monthly_goals
+  for each row execute function platform.set_updated_at();
 
 create trigger audit after insert or update or delete on analytics.monthly_goals
   for each row execute function audit.capture_change();
@@ -24,6 +29,7 @@ insert into audit.columns (table_name, column_name, personal) values
 
 alter table analytics.monthly_goals enable row level security;
 grant usage on schema analytics to authenticated, service_role;
+alter default privileges in schema analytics revoke execute on functions from public;
 grant select on analytics.monthly_goals to authenticated;
 grant select, insert, update, delete on analytics.monthly_goals to service_role;
 -- A person reads only their own goal, in businesses they are still active in.
@@ -33,7 +39,7 @@ create policy monthly_goals_read on analytics.monthly_goals for select to authen
 
 -- Sets the caller's goal in one business (upsert). Answers {outcome}: ok {goal_cents} | not_found.
 -- A goal out of range fails the table check (23514).
-create function analytics.set_monthly_goal(business uuid, goal_cents integer) returns jsonb
+create function analytics.set_monthly_goal(business uuid, goal_cents bigint) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
   if not coalesce(set_monthly_goal.business = any (platform.my_business_ids()), false) then
@@ -42,14 +48,14 @@ begin
   insert into analytics.monthly_goals (business_id, user_id, goal_cents)
   values (set_monthly_goal.business, auth.uid(), set_monthly_goal.goal_cents)
   on conflict on constraint monthly_goals_one
-    do update set goal_cents = excluded.goal_cents, updated_at = now();
+    do update set goal_cents = excluded.goal_cents;
   return jsonb_build_object('outcome', 'ok', 'goal_cents', set_monthly_goal.goal_cents);
 end
 $$;
 
-revoke execute on function analytics.set_monthly_goal(uuid, integer)
+revoke execute on function analytics.set_monthly_goal(uuid, bigint)
   from public, anon, authenticated, service_role;
-grant execute on function analytics.set_monthly_goal(uuid, integer) to jovi_api;
+grant execute on function analytics.set_monthly_goal(uuid, bigint) to jovi_api;
 
 -- Same checks and answer as B144 (20261215003000_my_month.sql), plus my_month.goal_cents.
 create or replace function analytics.month_numbers(business uuid, month text) returns jsonb
