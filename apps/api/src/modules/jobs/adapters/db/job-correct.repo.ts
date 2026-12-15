@@ -4,9 +4,11 @@ import { type Cents, closeSchema, jobSchema, moneyParties } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import { onceOnly } from "../../../../platform/idempotency";
+import type { Logger } from "../../../../platform/logger";
 import type { CorrectMoney, CorrectOutcome, JobCorrectRepo } from "../../application/ports";
-import { closeRow, withJobNumber } from "./job-close.repo";
+import { closeRow } from "./job-close.repo";
 import { jobRow } from "./jobs.repo";
+import { withJobNumber } from "./stored-job-number";
 
 const viewAnswer = z.discriminatedUnion("outcome", [
   z
@@ -57,7 +59,7 @@ class Refused extends Error {
   }
 }
 
-export function createJobCorrectRepo(db: Db): JobCorrectRepo {
+export function createJobCorrectRepo(db: Db, logger: Pick<Logger, "warn">): JobCorrectRepo {
   return {
     correct: async (userId, request, decide): Promise<CorrectOutcome> => {
       try {
@@ -86,7 +88,13 @@ export function createJobCorrectRepo(db: Db): JobCorrectRepo {
             },
           );
           if (done.outcome !== "repeat") return done;
-          const answer = await withJobNumber(query, request.businessId, request.key, done.answer);
+          const answer = await withJobNumber(
+            query,
+            logger,
+            request.businessId,
+            request.key,
+            done.answer,
+          );
           return { ...done, answer };
         });
         switch (once.outcome) {

@@ -109,6 +109,7 @@ export function createApp(deps: AppDeps) {
     db,
     maps: deps.maps ?? createFakeMapsProvider(),
     outbox,
+    logger: deps.logger,
   });
   const identity = createIdentityModule({
     db,

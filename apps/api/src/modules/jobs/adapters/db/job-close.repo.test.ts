@@ -4,6 +4,8 @@ import { createFakeDb } from "../../../../platform/db";
 import type { CloseRequest, CloseWrite } from "../../application/ports";
 import { createJobCloseRepo } from "./job-close.repo";
 
+const quiet = { warn: () => undefined };
+
 const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
@@ -110,7 +112,7 @@ describe("job close repo", () => {
       closed: { outcome: "closed", job: savedJob, close: savedClose },
     });
     const views: unknown[] = [];
-    const answer = await createJobCloseRepo(db).close(ANN, request, (view) => {
+    const answer = await createJobCloseRepo(db, quiet).close(ANN, request, (view) => {
       views.push(view);
       return write;
     });
@@ -165,7 +167,7 @@ describe("job close repo", () => {
         },
       },
     });
-    const answer = await createJobCloseRepo(db).close(
+    const answer = await createJobCloseRepo(db, quiet).close(
       ANN,
       { ...request, result: "customer_canceled" },
       () => ({ result: "customer_canceled", cancelReason: "No one home" }),
@@ -181,7 +183,7 @@ describe("job close repo", () => {
   it("given a key answered before, when it comes again, then the first answer comes back without reading the job", async () => {
     const first = { job: { ...savedJob }, close: mappedClose };
     const db = setup({ claim: { outcome: "repeat", answer: { ...first, job: jobCamel() } } });
-    const answer = await createJobCloseRepo(db).close(ANN, request, () => write);
+    const answer = await createJobCloseRepo(db, quiet).close(ANN, request, () => write);
 
     expect(db.calls).toHaveLength(1);
     expect(answer).toEqual({ outcome: "repeat", answer: { job: jobCamel(), close: mappedClose } });
@@ -196,7 +198,7 @@ describe("job close repo", () => {
     async (_case, answers, outcome) => {
       const db = setup(answers);
       let decided = false;
-      const answer = await createJobCloseRepo(db).close(ANN, request, () => {
+      const answer = await createJobCloseRepo(db, quiet).close(ANN, request, () => {
         decided = true;
         return write;
       });

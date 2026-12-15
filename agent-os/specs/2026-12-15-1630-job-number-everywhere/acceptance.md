@@ -18,7 +18,8 @@ names these answers and the stored close and correct answers); `reference/produc
 - [ ] Given an owner, when they cancel a new job, then the answer's job carries its number
 - [ ] Given a tech with an arrived job, when they close it done, then the answer's job carries its number
 - [ ] Given an owner and a done job, when they correct its amount, then the answer's job carries its number
-- [ ] Given an owner, when they create or edit a job, then the answer's job still carries its number (B155 kept)
+- [ ] Given an owner, when they create a job, then the answer's job carries its number (B155 kept; jobs.routes.test.ts)
+- [ ] Given an owner, when they edit a job, then the answer's job still carries its number (B155 kept)
 - [ ] Given each SQL function that answers a job (move status, cancel, close, correct, work view, send offers, assign, accept, create, edit), when it answers, then its job has the `number` key with the saved number
 
 ## Stored answers

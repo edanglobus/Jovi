@@ -9,10 +9,12 @@ import {
   paymentMethods,
 } from "@jovi/shared";
 import { z } from "zod";
-import { type Db, type Query, utcTime } from "../../../../platform/db";
+import { type Db, utcTime } from "../../../../platform/db";
 import { onceOnly } from "../../../../platform/idempotency";
+import type { Logger } from "../../../../platform/logger";
 import type { CloseOutcome, CloseWrite, JobCloseRepo } from "../../application/ports";
 import { jobRow } from "./jobs.repo";
+import { withJobNumber } from "./stored-job-number";
 
 const viewAnswer = z.discriminatedUnion("outcome", [
   z
@@ -96,28 +98,6 @@ const closedAnswer = z.discriminatedUnion("outcome", [
  * adds a required field can break only retries from that window (see withJobNumber). */
 const storedAnswer = z.object({ job: jobSchema, close: closeSchema });
 
-const storedJob = z.object({ job: z.looseObject({ number: z.unknown().optional() }) }).loose();
-
-/**
- * B185: a close or correct answer stored before jobs carried `number` gets it from the job (the
- * number never changes, so it is the answer a fresh call gives). Runs in the replay's transaction.
- */
-export async function withJobNumber(
-  query: Query,
-  businessId: string,
-  key: string,
-  answer: unknown,
-): Promise<unknown> {
-  const stored = storedJob.safeParse(answer);
-  if (!stored.success || stored.data.job.number !== undefined) return answer;
-  const [row] = await query<{ number: number | null }>(
-    "select jobs.stored_job_number($1, $2) as number",
-    [businessId, key],
-  );
-  if (row?.number == null) return answer;
-  return { ...stored.data, job: { ...stored.data.job, number: row.number } };
-}
-
 /** The money in the database's snake case, for jobs.close_job. */
 const moneyJson = (write: CloseWrite) =>
   write.result === "done"
@@ -145,7 +125,7 @@ class Refused extends Error {
   }
 }
 
-export function createJobCloseRepo(db: Db): JobCloseRepo {
+export function createJobCloseRepo(db: Db, logger: Pick<Logger, "warn">): JobCloseRepo {
   return {
     close: async (userId, request, decide): Promise<CloseOutcome> => {
       try {
@@ -177,7 +157,13 @@ export function createJobCloseRepo(db: Db): JobCloseRepo {
             },
           );
           if (done.outcome !== "repeat") return done;
-          const answer = await withJobNumber(query, request.businessId, request.key, done.answer);
+          const answer = await withJobNumber(
+            query,
+            logger,
+            request.businessId,
+            request.key,
+            done.answer,
+          );
           return { ...done, answer };
         });
         switch (once.outcome) {

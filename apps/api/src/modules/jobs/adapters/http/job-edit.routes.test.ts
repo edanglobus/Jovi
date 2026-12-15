@@ -352,7 +352,7 @@ describe("PATCH /v1/jobs/{jobId}", () => {
   });
 
   // Spec: agent-os/specs/2026-12-15-1630-job-number-everywhere (B185). Create: jobs.routes.test.ts
-  it("given an owner, when they create or edit a job, then the answer's job still carries its number (B155 kept)", async () => {
+  it("given an owner, when they edit a job, then the answer's job still carries its number (B155 kept)", async () => {
     const { patch } = setup();
 
     const response = await patch(NEW_JOB, { businessId: BUSINESS, address: "2 Oak St" });
