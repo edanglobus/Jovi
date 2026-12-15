@@ -375,6 +375,76 @@ export const cancelJob = defineRoute({
   ],
 });
 
+// Spec: agent-os/specs/2026-12-15-1030-edit-job
+/** Statuses where an edit tells the tech who holds the job (F1: "edit after accept"). */
+export const notifyOnEditStatuses = ["accepted", "on_the_way", "arrived"] as const;
+
+/** The job fields an edit may change. Phone, customer and tech are not edited here. */
+const jobEditFields = z.object({
+  address: z.string().trim().min(1).max(300).optional(),
+  jobTypeId: z.uuid().optional().describe("Send customFields with it"),
+  customFields: customFieldsSchema
+    .optional()
+    .describe("Replaces all custom fields; checked against jobTypeId. Send jobTypeId with it"),
+  scheduledAt: z.iso
+    .datetime()
+    .nullable()
+    .optional()
+    .describe(
+      `UTC; null = now. A changed time more than ${SCHEDULED_AT_GRACE_MINUTES} minutes in the past is refused`,
+    ),
+  urgent: z.boolean().optional(),
+  quotedPriceCents: z.int().min(0).nullable().optional().describe("Cents; null clears it"),
+  leadSource: z.enum(leadSources).nullable().optional().describe("null clears it"),
+  notes: z.string().trim().max(1000).nullable().optional().describe("null or blank clears it"),
+});
+
+export const editJob = defineRoute({
+  id: "editJob",
+  method: "patch",
+  path: "/v1/jobs/{jobId}",
+  tag: "jobs",
+  summary:
+    "Change a job's details before it closes; only the fields sent change. Free before accept; after accept the tech who holds the job gets a job_changed notification. An edit that changes nothing saves and notifies nothing. Needs job.view_all too (the answer is the whole job)",
+  access: "job.create",
+  params: z.object({ jobId: z.uuid() }),
+  body: z
+    .object({ businessId: z.uuid(), ...jobEditFields.shape })
+    .refine((body) => Object.keys(jobEditFields.shape).some((key) => key in body), {
+      message: "Send at least one field to change",
+    })
+    .refine((body) => (body.jobTypeId === undefined) === (body.customFields === undefined), {
+      message: "Send jobTypeId and customFields together",
+      path: ["customFields"],
+    }),
+  response: {
+    status: 200,
+    schema: z.object({
+      job: numberedJobSchema,
+      techNotified: z
+        .boolean()
+        .describe("True when this edit saved a job_changed notification for the job's tech"),
+    }),
+  },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "No field to change, a field is wrong, jobTypeId and customFields not sent together, a custom field breaks its job type (path customFields.<key>), the job type is not in the business (path jobTypeId), or a changed scheduledAt is more than 5 minutes (SCHEDULED_AT_GRACE_MINUTES) in the past (path scheduledAt)",
+    },
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or no such job",
+    },
+    {
+      status: 409,
+      code: "illegal_status_change",
+      when: "The job is closed (done or canceled). A closed job's amount is fixed with correctJobAmount",
+    },
+  ],
+});
+
 /** The owner's split percent for one job (B65); null: the tech's percent or the default counts. */
 export const jobPercentSchema = z.object({
   businessId: z.uuid(),
