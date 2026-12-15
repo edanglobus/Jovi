@@ -6,7 +6,7 @@ import { createPushSender } from "./integrations/push";
 import { createSmsProvider } from "./integrations/sms";
 import { createSpreadsheetWriter } from "./integrations/spreadsheet";
 import { createFileStorage } from "./integrations/storage";
-import { configSummary, docsEnabled, loadConfig } from "./platform/config";
+import { configSummary, docsEnabled, loadConfig, warnPooler } from "./platform/config";
 import { createPostgresDb, unavailableDb } from "./platform/db";
 import { createSupabaseTokenVerifier, rejectAllTokens } from "./platform/http";
 import { createLogger } from "./platform/logger";
@@ -15,6 +15,7 @@ import { createNoopErrorReporter } from "./platform/monitoring";
 const config = loadConfig();
 const logger = createLogger(config.LOG_LEVEL, { service: "api", env: config.APP_ENV });
 logger.info("config loaded", configSummary(config));
+warnPooler(config, logger);
 const errorReporter = createNoopErrorReporter(); // Sentry adapter replaces this (see ADR 0005)
 
 // Last line of defense: log, report, and exit so Cloud Run starts a clean instance.
@@ -32,7 +33,9 @@ const verifyToken = config.SUPABASE_URL
   : rejectAllTokens;
 
 if (!config.DATABASE_URL) logger.warn("DATABASE_URL is not set: database calls answer 503");
-const db = config.DATABASE_URL ? createPostgresDb(config.DATABASE_URL) : unavailableDb;
+const db = config.DATABASE_URL
+  ? createPostgresDb(config.DATABASE_URL, config.DB_MAX_CONNECTIONS)
+  : unavailableDb;
 
 const push = createPushSender(config);
 const sessionMinter = createSessionMinter(config, { db, logger, errorReporter });

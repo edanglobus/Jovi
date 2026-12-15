@@ -41,7 +41,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/insights/`: `/insights`, This month (B106): five tiles against last month from
   `/v1/insights/month` (first business with `analytics.view_all`), a month menu (`monthChoices`
   from `@jovi/shared`, as the phone) and Export to Excel (`/v1/exports/jobs`, the month's done and
-  canceled jobs by `monthBounds`, downloaded by `download.ts`). Logic in `insights.ts`;
+  canceled jobs by `monthBounds`, downloaded by `download.ts`; `hooks/use-export.ts`, shared
+  with History, runs one at a time: a month pick or year chip keeps a running export, and its
+  banner shows only on the month or year it asked for, B213). Logic in `insights.ts`;
   `InsightsPanel` is the page without hooks. `/insights/compare` (B190): Compare periods, two
   months in the URL search (`month`, `with`, read by `compareMonths`, changed by navigating), one
   `/v1/insights/month` call per month plus the no-month call (menus' anchor, 24 months); tiles
@@ -58,7 +60,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `/v1/settlements` per tech (10 newest) opening a read-only settlement. Every query sits under
   `moneyKey(businessId)`, so a settle-up reads all again. Open fix requests (B196,
   `/v1/fix-requests` `state` open, 20 a page): a questions line under the header opens a read-only
-  questions drawer, a tech with an ask reads "(disputed)"; logic in `questions.ts`. Word-free balance logic
+  questions drawer, a tech with an ask reads "(disputed)"; logic in `questions.ts`. The open drawer
+  is never empty (B214, `questionsDrawerState`): asks, loading, error with Try again, or none open. Word-free balance logic
   (`balanceTotals`, `compareBalances`, `settleSide`) is in `@jovi/shared`, shared with the phone
 - `src/features/ui/`: web components (`PageHeader`, `Table`, `Drawer`, `StatusPill`, `Pill`, `StatCard`, states, banners,
   `SearchBox`, `PagingFooter`), `pageState`, `useOnline`, `useVisible`, `useNow`,

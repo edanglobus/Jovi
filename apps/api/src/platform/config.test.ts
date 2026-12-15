@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { appConfigKeys, appEnvs } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { apiConfigKeys, configSummary, docsEnabled, loadConfig } from "./config";
+import { apiConfigKeys, configSummary, docsEnabled, loadConfig, warnPooler } from "./config";
+import type { LogFields, Logger } from "./logger";
 
 // Required since B42: every other test starts from these two.
 const required = { TRUSTED_PROXY_COUNT: "1", LIMITS_HMAC_SECRET: "l".repeat(32) };
@@ -113,7 +114,8 @@ describe("APP_ENV and clear errors", () => {
       ...required,
       APP_ENV: "dev",
       SUPABASE_URL: "https://abc.supabase.co",
-      DATABASE_URL: "postgresql://jovi_api:hunter2@db:6543/postgres",
+      DATABASE_URL:
+        "postgresql://jovi_api:hunter2@aws-0-us-east-1.pooler.supabase.com:6543/postgres",
       SENTRY_DSN: "https://key@sentry.io/1",
       API_DOCS: "on",
       GOOGLE_MAPS_API_KEY: "maps-key-value",
@@ -128,8 +130,12 @@ describe("APP_ENV and clear errors", () => {
       push: "fake",
       email: "fake",
       maps: true,
+      pooler: "transaction",
+      poolSize: 5,
     });
-    expect(JSON.stringify(summary)).not.toMatch(/hunter2|supabase\.co|sentry\.io|maps-key-value/);
+    expect(JSON.stringify(summary)).not.toMatch(
+      /hunter2|supabase\.co|aws-0|sentry\.io|maps-key-value/,
+    );
   });
 });
 
@@ -324,5 +330,228 @@ describe("Supabase refresh token rotation (B118)", () => {
 
     expect(rotation).toBe("true");
     expect(reuse).toBe("10");
+  });
+});
+
+// B175: pool size, pooler mode, pool budget. Spec: agent-os/specs/2026-12-15-1630-db-connections
+describe("DB connections (B175)", () => {
+  const stackEnvNames = () => {
+    const stack = readFileSync(join(root, "infra/terraform/stack/main.tf"), "utf8");
+    const envBlock = stack.match(/\n {2}env = \{\n([\s\S]*?)\n {2}\}/)?.[1] ?? "";
+    return [...envBlock.matchAll(/^\s+([A-Z][A-Z0-9_]*)\s+=/gm)].map((m) => m[1]);
+  };
+  const withUrl = (url: string | undefined, env: Record<string, string> = {}) =>
+    loadConfig({ ...required, ...env, ...(url === undefined ? {} : { DATABASE_URL: url }) });
+  const captureLogger = () => {
+    const lines: { level: string; message: string; fields: LogFields | undefined }[] = [];
+    const at =
+      (level: string) =>
+      (message: string, fields?: LogFields): void => {
+        lines.push({ level, message, fields });
+      };
+    const logger: Logger = {
+      debug: at("debug"),
+      info: at("info"),
+      warn: at("warn"),
+      error: at("error"),
+      fatal: at("fatal"),
+      child: () => logger,
+    };
+    return { logger, lines };
+  };
+
+  it("Given no DB_MAX_CONNECTIONS, when the API config loads, then the pool size is 5", () => {
+    const config = loadConfig(required);
+
+    expect(config).toMatchObject({ DB_MAX_CONNECTIONS: 5 });
+  });
+
+  it("Given DB_MAX_CONNECTIONS=8, when the API config loads, then the pool size is 8", () => {
+    const config = loadConfig({ ...required, DB_MAX_CONNECTIONS: "8" });
+
+    expect(config).toMatchObject({ DB_MAX_CONNECTIONS: 8 });
+  });
+
+  it('Given DB_MAX_CONNECTIONS of 0, 51, 2.5 or "many", when the API config loads, then it fails and the message names DB_MAX_CONNECTIONS', () => {
+    for (const bad of ["0", "51", "2.5", "many"]) {
+      const run = () => loadConfig({ ...required, DB_MAX_CONNECTIONS: bad });
+
+      expect(run).toThrow(/DB_MAX_CONNECTIONS/);
+    }
+  });
+
+  it("Given .env.example, when its names are compared with the API schema, then DB_MAX_CONNECTIONS is in both (existing drift test)", () => {
+    expect(apiConfigKeys).toContain("DB_MAX_CONNECTIONS");
+    expect(exampleNames()).toContain("DB_MAX_CONNECTIONS");
+  });
+
+  it("Given the Terraform stack, when its API env names are read, then DB_MAX_CONNECTIONS is one of them and the schema knows it", () => {
+    const names = stackEnvNames();
+
+    expect(names).toContain("DB_MAX_CONNECTIONS");
+    expect(apiConfigKeys).toContain("DB_MAX_CONNECTIONS");
+  });
+
+  it('Given a DATABASE_URL on a pooler.supabase.com host and port 6543, when the config summary is made, then the pooler is "transaction"', () => {
+    const config = withUrl(
+      "postgresql://jovi_api.ref:pw@aws-0-us-east-1.pooler.supabase.com:6543/postgres",
+    );
+
+    expect(configSummary(config)).toMatchObject({ pooler: "transaction" });
+  });
+
+  it('Given a DATABASE_URL on port 6543 but not a pooler.supabase.com host, when the config summary is made, then the pooler is "direct"', () => {
+    const config = withUrl("postgresql://jovi_api:pw@db.example.internal:6543/postgres");
+
+    expect(configSummary(config)).toMatchObject({ pooler: "direct" });
+  });
+
+  it('Given a DATABASE_URL on a pooler.supabase.com host and port 5432, when the config summary is made, then the pooler is "session"', () => {
+    const config = withUrl(
+      "postgresql://jovi_api.ref:pw@aws-0-us-east-1.pooler.supabase.com:5432/postgres",
+    );
+
+    expect(configSummary(config)).toMatchObject({ pooler: "session" });
+  });
+
+  it('Given a DATABASE_URL on another host with no port, when the config summary is made, then the pooler is "direct"', () => {
+    const config = withUrl("postgresql://jovi_api:pw@db.abcdef.supabase.co/postgres");
+
+    expect(configSummary(config)).toMatchObject({ pooler: "direct" });
+  });
+
+  it('Given no DATABASE_URL, when the config summary is made, then the pooler is "none"', () => {
+    const config = withUrl(undefined);
+
+    expect(configSummary(config)).toMatchObject({ pooler: "none" });
+  });
+
+  it("Given any DATABASE_URL, when the config summary is made, then it has the pooler mode and pool size and never the url, user, password or host", () => {
+    const urls = [
+      "postgresql://secretuser:hunter2@aws-0-us-east-1.pooler.supabase.com:6543/postgres",
+      "postgresql://secretuser:hunter2@aws-0-us-east-1.pooler.supabase.com:5432/postgres",
+      "postgres://secretuser:hunter2@db.secrethost.example:5433/postgres",
+    ];
+
+    for (const url of urls) {
+      const summary = configSummary(withUrl(url, { DB_MAX_CONNECTIONS: "7" }));
+
+      expect(summary).toMatchObject({ pooler: expect.any(String), poolSize: 7 });
+      expect(JSON.stringify(summary)).not.toMatch(
+        /secretuser|hunter2|pooler\.supabase\.com|secrethost|postgres:\/\//,
+      );
+    }
+  });
+
+  it('Given APP_ENV dev, staging or prod and a pooler other than "transaction", when the API starts, then it logs a warning that names DATABASE_URL and the transaction pooler, and still starts', () => {
+    const urls = [
+      "postgresql://u:hunter2@aws-0-us-east-1.pooler.supabase.com:5432/postgres",
+      "postgresql://u:hunter2@db.abcdef.supabase.co/postgres",
+    ];
+
+    for (const env of ["dev", "staging", "prod"]) {
+      for (const url of urls) {
+        const { logger, lines } = captureLogger();
+        const config = withUrl(url, { APP_ENV: env, GOOGLE_MAPS_API_KEY: "k" });
+
+        expect(() => warnPooler(config, logger)).not.toThrow();
+
+        const warnings = lines.filter((line) => line.level === "warn");
+        expect(warnings).toHaveLength(1);
+        expect(warnings[0]?.message).toMatch(/DATABASE_URL/);
+        expect(warnings[0]?.message).toMatch(/transaction pooler/);
+        expect(JSON.stringify(warnings)).not.toMatch(/hunter2|supabase\.co|supabase\.com/);
+      }
+    }
+  });
+
+  it('Given APP_ENV local and a "direct" url, when the API starts, then no pooler warning is logged', () => {
+    const { logger, lines } = captureLogger();
+    const config = withUrl("postgres://postgres:postgres@127.0.0.1/postgres", {
+      APP_ENV: "local",
+    });
+
+    warnPooler(config, logger);
+
+    expect(configSummary(config)).toMatchObject({ pooler: "direct" });
+    expect(lines.filter((line) => line.level === "warn")).toEqual([]);
+  });
+});
+
+// Supavisor client limit per Supabase compute size (max client connections), from
+// https://supabase.com/docs/guides/platform/compute-and-disk#compute-size
+const poolerClientLimit: Record<string, number> = {
+  nano: 200,
+  micro: 200,
+  small: 400,
+  medium: 600,
+  large: 800,
+  xlarge: 1000,
+  "2xlarge": 1500,
+  "4xlarge": 3000,
+  "8xlarge": 6000,
+  "12xlarge": 9000,
+  "16xlarge": 12000,
+};
+
+/** The stack default of a variable: `name = optional(number, N)` or a top-level `default`. */
+const stackDefaults = () => {
+  const text = readFileSync(join(root, "infra/terraform/stack/variables.tf"), "utf8");
+  const optionalNumber = (name: string) => {
+    const found = text.match(
+      new RegExp(`^\\s*${name}\\s*=\\s*optional\\(number,\\s*(\\d+)\\)`, "m"),
+    );
+    if (!found) throw new Error(`No default for ${name} in stack/variables.tf`);
+    return Number(found[1]);
+  };
+  const size = text.match(
+    /variable "supabase_instance_size" \{[\s\S]*?default\s*=\s*"([^"]+)"/,
+  )?.[1];
+  if (!size) throw new Error("No default for supabase_instance_size in stack/variables.tf");
+  return {
+    max_instances: optionalNumber("max_instances"),
+    db_max_connections: optionalNumber("db_max_connections"),
+    supabase_instance_size: size,
+  };
+};
+
+/** 2 x max_instances x db_max_connections (old and new revision overlap in a rollout) and the limit. */
+const poolBudget = (tfvars: string, defaults: ReturnType<typeof stackDefaults>) => {
+  const apiBlock = tfvars.match(/^api\s*=\s*\{([\s\S]*?)^\}/m)?.[1] ?? "";
+  const number = (name: "max_instances" | "db_max_connections") => {
+    const found = apiBlock.match(new RegExp(`^\\s*${name}\\s*=\\s*(\\d+)`, "m"))?.[1];
+    return found === undefined ? defaults[name] : Number(found);
+  };
+  const size =
+    tfvars.match(/^supabase_instance_size\s*=\s*"([^"]+)"/m)?.[1] ??
+    defaults.supabase_instance_size;
+  const limit = poolerClientLimit[size];
+  if (limit === undefined) throw new Error(`No pooler client limit for size "${size}"`);
+  return { clients: 2 * number("max_instances") * number("db_max_connections"), limit };
+};
+
+describe("instances x pool under the pooler limit (B175)", () => {
+  it("Given each Terraform environment file, when its max_instances, db_max_connections and supabase_instance_size are read (stack defaults when unset), then 2 x max_instances x db_max_connections is at most the pooler client limit of that size", () => {
+    const envs = join(root, "infra/terraform/envs");
+    const files = readdirSync(envs).filter((file) => file.endsWith(".tfvars"));
+    const defaults = stackDefaults();
+
+    const budgets = files.map((file) => ({
+      file,
+      ...poolBudget(readFileSync(join(envs, file), "utf8"), defaults),
+    }));
+
+    expect(budgets.length).toBeGreaterThan(0);
+    for (const budget of budgets) {
+      expect(budget.clients, budget.file).toBeLessThanOrEqual(budget.limit);
+    }
+  });
+
+  it("Given a Terraform environment file with a supabase_instance_size the test has no limit for, when the test runs, then it fails and names the size", () => {
+    const tfvars = 'supabase_instance_size = "huge-unknown"\n\napi = {\n  max_instances = 1\n}\n';
+
+    const run = () => poolBudget(tfvars, stackDefaults());
+
+    expect(run).toThrow(/huge-unknown/);
   });
 });

@@ -7,11 +7,17 @@ import { moneyKey, readFixRequests } from "../api";
 export type QuestionsView = {
   /** Undefined while loading or after a failed read (a 403 or 404 too): nothing shows. */
   asks: FixRequest[] | undefined;
+  /** A read runs: the first, a fresh one or Try again. */
+  loading: boolean;
+  /** The first or fresh read failed and no read runs now (B214). */
+  failed: boolean;
   hasMore: boolean;
   /** The next page failed; the shown asks stay. */
   moreFailed: boolean;
   onMore: () => void;
   onRefresh: () => void;
+  /** Try again after a failed read. */
+  onRetry: () => void;
 };
 
 export function useQuestions(businessId: string | null): QuestionsView {
@@ -22,17 +28,22 @@ export function useQuestions(businessId: string | null): QuestionsView {
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     enabled: businessId !== null,
   });
-  // A failed first or fresh read hides held asks; a failed next page keeps them.
-  const failed = query.isLoadingError || query.isRefetchError;
+  // A failed first or fresh read hides held asks, also while Try again runs; a failed next
+  // page keeps them.
+  const failedRead = query.isLoadingError || query.isRefetchError;
+  const refetch = () => {
+    void query.refetch();
+  };
   return {
-    asks: failed ? undefined : query.data?.pages.flatMap((page) => page.items),
+    asks: failedRead ? undefined : query.data?.pages.flatMap((page) => page.items),
+    loading: query.isFetching && !query.isFetchingNextPage,
+    failed: failedRead && !query.isFetching,
     hasMore: query.hasNextPage,
     moreFailed: query.isFetchNextPageError && !query.isFetchingNextPage,
     onMore: () => {
       if (!query.isFetchingNextPage) void query.fetchNextPage();
     },
-    onRefresh: () => {
-      void query.refetch();
-    },
+    onRefresh: refetch,
+    onRetry: refetch,
   };
 }

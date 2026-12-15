@@ -1,5 +1,6 @@
 // Database access for adapters. Every call runs in one transaction as the caller, so auth.uid(),
 // RLS, platform.can() and the audit log see the person, not the API (ADR 0014).
+import { AsyncLocalStorage } from "node:async_hooks";
 import postgres from "postgres";
 import { z } from "zod";
 import { AppError, permissionDenied } from "./errors";
@@ -65,16 +66,31 @@ const rethrowMapped = (error: unknown): never => {
 const ignoreNotice = () => undefined;
 const nothingToClose = async () => undefined;
 
+// Marks the work of asCaller and asSystem, so a vendor port can refuse a call that would hold
+// the connection open while it waits on the network (B175, platform/outside-transaction).
+const transactionMark = new AsyncLocalStorage<true>();
+const inTransaction = <T>(work: () => Promise<T>) => transactionMark.run(true, work);
+
+/** True while the current work runs inside db.asCaller or db.asSystem. */
+export const insideTransaction = () => transactionMark.getStore() === true;
+
 /**
- * Connects as the limited role jovi_api (DATABASE_URL). prepare: false because the Supabase
- * transaction pooler can't keep prepared statements between transactions.
+ * Pool options (B175). prepare: false because the Supabase transaction pooler (port 6543) can't
+ * keep prepared statements between transactions; it also works on the session pooler and direct.
  */
+export const postgresOptions = (maxConnections: number) => ({
+  prepare: false,
+  max: maxConnections,
+  onnotice: ignoreNotice,
+});
+
+/** Connects as the limited role jovi_api (DATABASE_URL), at most `maxConnections` at a time (DB_MAX_CONNECTIONS). */
 export function createPostgresDb(
   url: string,
-  maxConnections = 5,
+  maxConnections: number,
   limits: DbLimits = defaultLimits,
 ): Db {
-  const sql = postgres(url, { prepare: false, max: maxConnections, onnotice: ignoreNotice });
+  const sql = postgres(url, postgresOptions(maxConnections));
   const run = async <T>(
     setup: { text: string; params: string[] },
     work: (query: Query) => Promise<T>,
@@ -87,7 +103,7 @@ export function createPostgresDb(
         await tx.unsafe(setup.text, setup.params);
         const query: Query = async (text, params = []) =>
           (await tx.unsafe(text, params as postgres.ParameterOrJSON<never>[])) as never;
-        return work(query);
+        return inTransaction(() => work(query));
       })
       .catch(rethrowMapped)) as T;
   return {
@@ -142,20 +158,24 @@ export function createFakeDb(answer: (text: string, params: readonly unknown[]) 
     calls,
     asCaller: async (userId, work) => {
       try {
-        return await work(async (text, params = []) => {
-          calls.push({ userId, text, params });
-          return answer(text, params) as never;
-        });
+        return await inTransaction(() =>
+          work(async (text, params = []) => {
+            calls.push({ userId, text, params });
+            return answer(text, params) as never;
+          }),
+        );
       } catch (error) {
         throw mapDbError(error);
       }
     },
     asSystem: async (work) => {
       try {
-        return await work(async (text, params = []) => {
-          calls.push({ userId: "system", text, params });
-          return answer(text, params) as never;
-        });
+        return await inTransaction(() =>
+          work(async (text, params = []) => {
+            calls.push({ userId: "system", text, params });
+            return answer(text, params) as never;
+          }),
+        );
       } catch (error) {
         throw mapDbError(error);
       }

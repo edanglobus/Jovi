@@ -6,7 +6,9 @@ import {
   createFakeDb,
   dbRefused,
   defaultLimits,
+  insideTransaction,
   mapDbError,
+  postgresOptions,
   systemSetup,
   unavailableDb,
 } from "./db";
@@ -107,5 +109,33 @@ describe("db", () => {
       const run = db.asCaller("u1", (query) => query("select customers.find_by_phone($1)", ["x"]));
       await expect(run).rejects.toMatchObject({ status: 403, code: "permission_denied" });
     });
+  });
+});
+
+// B175. Spec: agent-os/specs/2026-12-15-1630-db-connections
+describe("db connections (B175)", () => {
+  it("Given a pool size of 8, when the database options are built, then max is 8 and prepared statements are off", () => {
+    const options = postgresOptions(8);
+
+    expect(options).toMatchObject({ max: 8, prepare: false });
+  });
+
+  it("Given work running inside db.asCaller, when it asks insideTransaction(), then the answer is true; outside, false (fake db)", async () => {
+    const db = createFakeDb(() => []);
+
+    const inside = await db.asCaller("u1", async () => insideTransaction());
+    const outside = insideTransaction();
+
+    expect(inside).toBe(true);
+    expect(outside).toBe(false);
+  });
+
+  it("Given work running inside db.asSystem, when it asks insideTransaction(), then the answer is true (fake db)", async () => {
+    const db = createFakeDb(() => []);
+
+    const inside = await db.asSystem(async () => insideTransaction());
+
+    expect(inside).toBe(true);
+    expect(insideTransaction()).toBe(false);
   });
 });
