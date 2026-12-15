@@ -36,7 +36,7 @@ and a run with `base_url`; decide compute with that one, not the runner's.
 | B178       | Limits hold when Cloud Run runs more than one instance; one runaway client can't hurt others           |
 | B179       | Fewer calls and smaller answers for data that rarely changes                                           |
 | B180       | A measured capacity number instead of a guess                                                          |
-| B181       | We can leave Supabase for plain Postgres if price or limits force it                                   |
+| B181       | We can leave Supabase for plain Postgres if price or limits force it (CI `exit-plan`, infra/README.md) |
 | B182, B183 | Data is never lost, and we know restore works (reference/infrastructure.md#backups)                    |
 | B184       | Time-ordered ids keep indexes small and allow offline create on the phone                              |
 
