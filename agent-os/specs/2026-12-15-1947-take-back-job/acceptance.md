@@ -29,6 +29,7 @@ with time and user), F11 (a job not taken shows under Unassigned; overlap warnin
 - [ ] Given a new tech who is disabled or cannot accept, when the owner reassigns to them, then the answer is a bad tech and nothing changed
 - [ ] Given a job already held by the asked tech, or already `new` when no tech is asked, when the take-back is sent, then the job comes back unchanged with no event and no notification
 - [ ] Given an offered, arrived, done or canceled job, or a `new` job with a tech asked, when the owner takes it back, then the answer is illegal and nothing changed
+- [ ] Given an arrived or done job, when the owner asks for the tech who already holds it, then the answer is illegal, not unchanged, and nothing changed
 - [ ] Given a take-back, when it is saved, then no ledger line is written and the job has no amount
 - [ ] Given a reassign, when the audit log is read, then it has the job's tech and status before and after
 - [ ] Given `dispatch.take_back_job`, when its grants are checked, then only `jovi_api` can run it

@@ -17,4 +17,4 @@ Edan as a `needs-edan` question.
 - [x] 3. Green, database: new migration with `dispatch.take_back_job`, grants to `jovi_api` only
 - [x] 4. Green, API: repo, use case with `outbox`, route beside `assignJob`, wiring in
       `apps/api/src/modules/dispatch/index.ts`
-- [ ] 5. `pnpm verify` green, reviews (`db-reviewer`, `security-reviewer`), retro, PR ready
+- [x] 5. `pnpm verify` green, reviews (`db-reviewer`, `security-reviewer`), retro, PR ready

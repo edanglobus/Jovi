@@ -416,6 +416,7 @@ select is(
         'dispatch.decline_offer(uuid,uuid)', 'dispatch.hand_back(uuid,uuid,text)',
         'dispatch.offer_point(uuid,uuid)', 'dispatch.offer_view(uuid,uuid)',
         'dispatch.send_offers(uuid,uuid,uuid[])', 'dispatch.set_availability(uuid,boolean)',
+        'dispatch.take_back_job(uuid,uuid,uuid,boolean)',
         'dispatch.unavailable_techs(uuid)',
         'files.finish_upload(uuid,uuid)',
         'files.job_attachments(uuid,uuid,timestamp with time zone,uuid,integer)',

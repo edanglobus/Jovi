@@ -28,14 +28,18 @@ begin
   end if;
   old_tech := (current ->> 'tech_id')::uuid;
 
-  -- Retry safe: a job already where it was asked comes back as it is.
-  if (take_back_job.tech is null and current ->> 'status' = 'new' and old_tech is null)
-     or (take_back_job.tech is not null and old_tech = take_back_job.tech) then
+  -- Retry safe: a job already where it was asked comes back as it is. The status check comes
+  -- first, so an arrived, done or canceled job asked for its own tech is still illegal.
+  if take_back_job.tech is null and current ->> 'status' = 'new' and old_tech is null then
     select jobs.job_answer(j) into answer from jobs.jobs j where j.id = take_back_job.job;
     return jsonb_build_object('outcome', 'unchanged', 'job', answer, 'tech_notified', false);
   end if;
   if current ->> 'status' not in ('accepted', 'on_the_way') then
     return jsonb_build_object('outcome', 'illegal');
+  end if;
+  if take_back_job.tech is not null and old_tech = take_back_job.tech then
+    select jobs.job_answer(j) into answer from jobs.jobs j where j.id = take_back_job.job;
+    return jsonb_build_object('outcome', 'unchanged', 'job', answer, 'tech_notified', false);
   end if;
 
   if take_back_job.tech is not null then
@@ -51,11 +55,15 @@ begin
     end if;
   end if;
 
-  perform jobs.take_back(take_back_job.job, old_tech, array['accepted', 'on_the_way']);
+  -- Null: the job moved since dispatch_view read it (the row lock is taken here).
+  if jobs.take_back(take_back_job.job, old_tech, array['accepted', 'on_the_way']) is null then
+    return jsonb_build_object('outcome', 'illegal');
+  end if;
   -- taken, not handed_back: the old tech's accept answers taken, and a later send to everyone
   -- offers the job to them again.
   update dispatch.job_offers o set answer = 'taken', answered_at = now()
-   where o.job_id = take_back_job.job and o.tech_id = old_tech and o.answer = 'accepted';
+   where o.business_id = take_back_job.business and o.job_id = take_back_job.job
+     and o.tech_id = old_tech and o.answer = 'accepted';
   if take_back_job.tech is not null then
     answer := jobs.give_to(take_back_job.job, take_back_job.tech, array['new']);
   else

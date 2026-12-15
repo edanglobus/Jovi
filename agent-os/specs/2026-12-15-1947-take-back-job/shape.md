@@ -24,7 +24,8 @@ and every change recorded, F11 Unassigned and overlap warning). It reuses B115's
 - **409 `illegal_status_change`**: the job is offered, arrived, done or canceled, or `new` while
   a `techId` is sent (use `assignJob`). **409 `tech_busy`**: as `assignJob` (`busyJobIds`)
 - **Retry safe without a key**: a job already where it was asked (held by `techId`, or `new` with
-  no tech when `techId` is left out) answers 200 unchanged, `techNotified: false`
+  no tech when `techId` is left out) answers 200 unchanged, `techNotified: false`. Held by
+  `techId` counts only while `accepted` or `on_the_way`; later it is 409
 - Not in `dispatchRoutes` yet: `test-writer` adds it and runs `pnpm contract`
 
 ## Database (one new migration)
@@ -35,13 +36,15 @@ false)`, security definer, only `jovi_api` runs it. Order of checks, lock order 
 
 1. `platform.can(business, 'job.assign')` else 42501
 2. `jobs.dispatch_view` null -> `not_found`
-3. already where asked -> `unchanged {job, tech_notified: false}`, no write
-4. status not `accepted` / `on_the_way` -> `illegal`
+3. no `tech` and the job is already `new` with no tech -> `unchanged {job, tech_notified: false}`
+4. status not `accepted` / `on_the_way` -> `illegal` (before the same-tech check, so an arrived,
+   done or canceled job asked for its own tech is illegal, not unchanged)
+   - a `tech` that already holds the job -> `unchanged`, no write
 5. a `tech`: not in `identity.accepter_ids` -> `bad_tech`; `dispatch.lock_tech_time`; overlap
    (`jobs.tech_busy_job_ids`) unless `allow_overlap` -> `tech_busy {busy_job_ids}`. All before
    any write, so a refusal changes nothing
-6. `jobs.take_back(job, old tech, ['accepted','on_the_way'])` (event: old status -> `new`, by the
-   caller); the old tech's `accepted` offer answers `taken` (accepting again answers `taken`;
+6. `jobs.take_back(job, old tech, ['accepted','on_the_way'])`, null -> `illegal` (event: old
+   status -> `new`, by the caller); the old tech's `accepted` offer answers `taken` (accepting again answers `taken`;
    a later send to everyone offers it to them again, unlike a hand-back)
 7. a `tech`: `jobs.give_to(job, tech, ['new'])` (event `new` -> `accepted`)
 8. old tech is not the caller: `messaging.notify_job_changed(business, job, old tech)` (setting,

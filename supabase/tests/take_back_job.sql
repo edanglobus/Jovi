@@ -4,7 +4,7 @@
 -- Calls go through pg_temp helpers that catch errors, so each test fails on its own.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(23);
 
 -- Ids: people and jobs end in 0001090000xx.
 create function pg_temp.id(s text) returns uuid language sql immutable as $$
@@ -86,7 +86,7 @@ insert into customers.customers (id, business_id, phone, name, last_address, job
 
 -- Key Pro jobs, written straight in their state.
 -- c1 accepted (Ann, by offer, Dora) | c2 on the way (Ann) | c3 accepted (Ann), to Dan |
--- c4 accepted (Ann), to Olive | c5 accepted (Tia) | c6 urgent, accepted (Tia) | c7 accepted (Sam)
+-- c4 accepted (Ann) 2027-01-06 10:00, to Olive | c5 accepted (Tia) | c6 urgent, accepted (Tia) | c7 accepted (Sam)
 -- | c8 accepted by Olive ("I'll take it") | c9 accepted (Ann) 15:00, to Dan | ca accepted (Dan)
 -- 15:15 | cb accepted (Ann), to a bad tech | cc accepted (Ann), asked again for Ann | cd new |
 -- ce offered (Dan open) | cf arrived (Ann) | d0 done (Ann) | d1 canceled | d2 new, a tech asked |
@@ -104,7 +104,7 @@ insert into jobs.jobs (id, business_id, customer_id, job_type_id, status, tech_i
       ('c1', 'accepted', pg_temp.ann(), false, null::timestamptz, '0000f2'),
       ('c2', 'on_the_way', pg_temp.ann(), false, null, '0000f1'),
       ('c3', 'accepted', pg_temp.ann(), false, null, '0000f1'),
-      ('c4', 'accepted', pg_temp.ann(), false, null, '0000f1'),
+      ('c4', 'accepted', pg_temp.ann(), false, '2027-01-06T10:00:00Z', '0000f1'),
       ('c5', 'accepted', pg_temp.tia(), false, null, '0000f1'),
       ('c6', 'accepted', pg_temp.tia(), true, null, '0000f1'),
       ('c7', 'accepted', pg_temp.sam(), false, null, '0000f1'),
@@ -230,8 +230,7 @@ insert into answers values
   ('c1', pg_temp.take_back(pg_temp.olive(), pg_temp.key_pro(), 'c1')),
   ('c2', pg_temp.take_back(pg_temp.olive(), pg_temp.key_pro(), 'c2')),
   ('c3', pg_temp.take_back(pg_temp.olive(), pg_temp.key_pro(), 'c3', pg_temp.dan())),
-  -- Olive still holds c8 at the same time: she saw the overlap warning.
-  ('c4', pg_temp.take_back(pg_temp.olive(), pg_temp.key_pro(), 'c4', pg_temp.olive(), true)),
+  ('c4', pg_temp.take_back(pg_temp.olive(), pg_temp.key_pro(), 'c4', pg_temp.olive())),
   ('c5', pg_temp.take_back(pg_temp.olive(), pg_temp.key_pro(), 'c5')),
   ('c6', pg_temp.take_back(pg_temp.olive(), pg_temp.key_pro(), 'c6')),
   ('c7', pg_temp.take_back(pg_temp.olive(), pg_temp.key_pro(), 'c7')),
@@ -244,6 +243,8 @@ insert into answers values
   ('cd', pg_temp.take_back(pg_temp.olive(), pg_temp.key_pro(), 'cd')),
   ('ce', pg_temp.take_back(pg_temp.olive(), pg_temp.key_pro(), 'ce')),
   ('cf', pg_temp.take_back(pg_temp.olive(), pg_temp.key_pro(), 'cf')),
+  ('cf ann', pg_temp.take_back(pg_temp.olive(), pg_temp.key_pro(), 'cf', pg_temp.ann())),
+  ('d0 ann', pg_temp.take_back(pg_temp.olive(), pg_temp.key_pro(), 'd0', pg_temp.ann())),
   ('d0', pg_temp.take_back(pg_temp.olive(), pg_temp.key_pro(), 'd0')),
   ('d1', pg_temp.take_back(pg_temp.olive(), pg_temp.key_pro(), 'd1')),
   ('d2', pg_temp.take_back(pg_temp.olive(), pg_temp.key_pro(), 'd2', pg_temp.dan()));
@@ -394,6 +395,15 @@ select results_eq(
            ('d1', 'illegal', 'canceled no tech', 0, 0),
            ('d2', 'illegal', 'new no tech', 0, 0)$$,
   'Given an offered, arrived, done or canceled job, or a `new` job with a tech asked, when the owner takes it back, then the answer is illegal and nothing changed'
+);
+
+select results_eq(
+  $$select n, pg_temp.answer(n) ->> 'outcome', pg_temp.state(split_part(n, ' ', 1)),
+           pg_temp.owner_events(split_part(n, ' ', 1)), pg_temp.notes(split_part(n, ' ', 1))
+      from unnest(array['cf ann', 'd0 ann']) n order by n$$,
+  $$values ('cf ann', 'illegal', 'arrived ' || pg_temp.ann(), 0, 0),
+           ('d0 ann', 'illegal', 'done ' || pg_temp.ann(), 0, 0)$$,
+  'Given an arrived or done job, when the owner asks for the tech who already holds it, then the answer is illegal, not unchanged, and nothing changed'
 );
 
 select results_eq(
