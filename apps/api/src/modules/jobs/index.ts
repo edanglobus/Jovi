@@ -1,4 +1,4 @@
-// Module: jobs. Create jobs, the owner's board and calendar, the job list and search, change status, the tech's work view, close and cancel jobs, correct amounts, job types. Publishes: JobCreated, JobStatusChanged, JobClosed.
+// Module: jobs. Create jobs, the owner's board and calendar, the tech's own schedule, the job list and search, change status, the tech's work view, close and cancel jobs, correct amounts, job types. Publishes: JobCreated, JobStatusChanged, JobClosed.
 // This file is the only public door into the module. Other modules import from here only.
 import type { Db } from "../../platform/db";
 import { createBoardRepo } from "./adapters/db/board.repo";
@@ -11,6 +11,7 @@ import { createJobStatusRepo } from "./adapters/db/job-status.repo";
 import { createJobTypesRepo, type JobTypesRepo } from "./adapters/db/job-types.repo";
 import { createJobWorkRepo } from "./adapters/db/job-work.repo";
 import { createJobsRepo, jobRow } from "./adapters/db/jobs.repo";
+import { createMyScheduleRepo } from "./adapters/db/my-schedule.repo";
 import { mountJobRoutes } from "./adapters/http/jobs.routes";
 import { cancelJob } from "./application/cancel-job";
 import { closeJob } from "./application/close-job";
@@ -18,6 +19,7 @@ import { correctJobAmount } from "./application/correct-amount";
 import { createJob } from "./application/create-job";
 import { getBoard } from "./application/get-board";
 import { getCalendar } from "./application/get-calendar";
+import { getMySchedule } from "./application/get-my-schedule";
 import { getWork } from "./application/get-work";
 import { moveStatus } from "./application/move-status";
 import { searchJobs } from "./application/search-jobs";
@@ -36,6 +38,7 @@ export function createJobsModule(deps: { db: Db }) {
     getWork: getWork({ works: createJobWorkRepo(deps.db) }),
     getBoard: getBoard({ boards: createBoardRepo(deps.db) }),
     getCalendar: getCalendar({ calendars: createCalendarRepo(deps.db) }),
+    getMySchedule: getMySchedule({ schedules: createMyScheduleRepo(deps.db) }),
     searchJobs: searchJobs({ searches: createJobSearchRepo(deps.db) }),
   };
 }

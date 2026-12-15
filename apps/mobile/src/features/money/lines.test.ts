@@ -1,12 +1,12 @@
-// Spec: agent-os/specs/2026-12-14-2034-tech-ledger-lines (B91, the words of one line)
-import type { LedgerEntry } from "@jovi/shared";
+// Spec: agent-os/specs/2026-12-14-2034-tech-ledger-lines (B91), 2026-12-15-0142-ledger-line-labels (B142)
+import type { ListedLedgerEntry } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { ledgerLine } from "./lines";
 
 const me = "0193b6a0-7c00-7000-8000-0000000000a1";
 const utc = { locale: "en-US", timeZone: "UTC" };
 
-const entry = (parts: Partial<LedgerEntry> = {}): LedgerEntry => ({
+const entry = (parts: Partial<ListedLedgerEntry> = {}): ListedLedgerEntry => ({
   id: "0193b6a0-7c00-7000-8000-0000000000e1",
   techId: me,
   jobId: "0193b6a0-7c00-7000-8000-0000000000c1",
@@ -14,6 +14,7 @@ const entry = (parts: Partial<LedgerEntry> = {}): LedgerEntry => ({
   cents: 1250,
   createdBy: null,
   createdAt: "2026-12-14T15:00:00.000Z",
+  jobTypeName: null,
   ...parts,
 });
 
@@ -25,8 +26,8 @@ describe("ledgerLine", () => {
     const plus = ledgerLine(owedToTech, utc);
     const minus = ledgerLine(owedToBusiness, utc);
 
-    expect(plus).toEqual({ title: "Job", date: "Dec 14, 2026", amount: "+$12.50" });
-    expect(minus).toEqual({ title: "Job", date: "Dec 14, 2026", amount: "−$430.00" });
+    expect(plus).toEqual({ title: "Job", detail: "Dec 14, 2026", amount: "+$12.50" });
+    expect(minus).toEqual({ title: "Job", detail: "Dec 14, 2026", amount: "−$430.00" });
   });
 
   it('Given a correction entry, when it shows, then it reads "Amount corrected", its date and its signed amount the same way', () => {
@@ -36,10 +37,10 @@ describe("ledgerLine", () => {
     const upLine = ledgerLine(up, utc);
     const downLine = ledgerLine(down, utc);
 
-    expect(upLine).toEqual({ title: "Amount corrected", date: "Dec 10, 2026", amount: "+$5.00" });
+    expect(upLine).toEqual({ title: "Amount corrected", detail: "Dec 10, 2026", amount: "+$5.00" });
     expect(downLine).toEqual({
       title: "Amount corrected",
-      date: "Dec 10, 2026",
+      detail: "Dec 10, 2026",
       amount: "−$25.99",
     });
   });
@@ -52,5 +53,36 @@ describe("ledgerLine", () => {
     const amounts = [zero, whole, odd].map((one) => ledgerLine(one, utc).amount);
 
     expect(amounts).toEqual(["$0.00", "+$40.00", "−$0.01"]);
+  });
+
+  it('Given a job entry with type "Repair", when it shows, then it reads "Repair", its date and its signed amount', () => {
+    const line = ledgerLine(entry({ kind: "job", cents: -4300, jobTypeName: "Repair" }), utc);
+
+    expect(line).toEqual({ title: "Repair", detail: "Dec 14, 2026", amount: "−$43.00" });
+  });
+
+  it('Given a correction entry with type "Repair", when it shows, then it reads "Amount corrected" with "Repair · <date>" and its signed amount', () => {
+    const one = entry({
+      kind: "correction",
+      cents: 500,
+      jobTypeName: "Repair",
+      createdAt: "2026-12-10T09:30:00.000Z",
+    });
+
+    const line = ledgerLine(one, utc);
+
+    expect(line).toEqual({
+      title: "Amount corrected",
+      detail: "Repair · Dec 10, 2026",
+      amount: "+$5.00",
+    });
+  });
+
+  it('Given an entry with no type name, when it shows, then it reads "Job" or "Amount corrected" with its date, as before', () => {
+    const job = ledgerLine(entry({ kind: "job", jobTypeName: null }), utc);
+    const correction = ledgerLine(entry({ kind: "correction", jobTypeName: null }), utc);
+
+    expect(job).toMatchObject({ title: "Job", detail: "Dec 14, 2026" });
+    expect(correction).toMatchObject({ title: "Amount corrected", detail: "Dec 14, 2026" });
   });
 });

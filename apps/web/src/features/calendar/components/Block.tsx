@@ -11,19 +11,22 @@ const line = {
   whiteSpace: "nowrap",
 } as const;
 
-/** One job on the grid: placed by business time, colored by status, side by side when overlapping. */
+/** One job on the Day or Week grid: placed by business time, colored by status, side by side when overlapping. */
 export function Block({
   job,
   startMinute,
   minutes,
   firstHour,
   lane,
+  detail = job.address,
 }: {
   job: CalendarJob;
   startMinute: number;
   minutes: number;
   firstHour: number;
   lane: { lane: number; of: number };
+  /** The second line: the address (Day) or "Mike · 9:30" (Week). */
+  detail?: string;
 }) {
   const look = statusLook(job.status);
   const colors = looks[look];
@@ -77,7 +80,7 @@ export function Block({
           </span>
         ) : null}
       </div>
-      <p style={{ ...text("caption"), ...line, opacity: 0.8 }}>{job.address}</p>
+      <p style={{ ...text("caption"), ...line, opacity: 0.8 }}>{detail}</p>
     </div>
   );
 }

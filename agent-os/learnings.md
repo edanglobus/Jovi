@@ -343,3 +343,24 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-14 [agents] `gh pr view` fails in Claude Code sessions (GraphQL blocked) -> use `gh api repos/<owner>/<repo>/pulls/<n>` for PR body reads and edits
 - 2026-12-14 [api] message fields that end up in mail headers (replyTo, unsubscribe URL) went to the vendor unchecked -> validate header-bound fields once at the port (`checkMessage`) and call it from every adapter, fake included
 - 2026-12-14 [testing] red tests that add a field to Caller broke older toEqual tests -> test-writer updates existing exact-shape assertions in the same red commit
+- 2026-12-15 [db] Realtime postgres_changes sends whole rows past the Data API -> never publish a table with personal columns; publish a signal table (business id + time) and let the client ask the API
+- 2026-12-14 [web] a throttle that counts every board ask (also the one for coming back live) delays the first real event by 1 s -> count only event asks in `lastAskAt`
+- 2026-12-14 [db] `su postgres -c scripts/db-test.sh` on a clone under /tmp fails to read files when the clone is not world-readable -> `chmod -R o+rX <clone>/supabase <clone>/scripts` first
+- 2026-12-15 [db] every job gets a job_events row and job_events is append-only, so a job can't be hard-deleted today -> the future scheduled hard-delete job needs a plan for job_events
+- 2026-12-15 [specs] acceptance dates copied from design frames keep the frame's year (2025); in 2026 Dec 8 is a Tuesday -> check the weekday of every spec date against the year the test pins
+- 2026-12-15 [web] a local `LoadError` copied the shared `ErrorState` only to change its body and add a card -> `ErrorState` now takes optional `body` and `minBlockSize` (surface card); extend the `ui` component, never copy it
+- 2026-12-15 [web] Biome caps cognitive complexity at 15; a page panel with many states hits it fast -> keep the panel to state switches and move banner and grid into components
+- 2026-12-15 [agents] the `item-builder` and `db-reviewer` agent types can be missing from the session's agent list -> run general-purpose (opus for item-builder, sonnet for db-reviewer) told to read `.claude/agents/<name>.md` as its role
+- 2026-12-15 [web] a cursor-paged list needs "back" to ask page one again, but the held rows should stay while it loads -> TanStack `placeholderData` (only when the business is the same) with `gcTime: 0`: no stale page served from cache, no blank flash, personal rows leave memory
+- 2026-12-15 [web] clearing the search must not wait for the debounce, or the next ask still carries the old `q` -> the debounce hook returns a setter that sets the asked text at once
+- 2026-12-15 [web] a page that falls back to the browser time zone while the business one loads builds wrong date ranges silently -> don't ask a time-based search until the business time zone is known
+- 2026-12-14 [git] commitlint caps the commit header at 72 characters, and the `[bNNN]` tag counts toward it -> keep the `type(scope): words [bNNN]` header under 72.
+- 2026-12-14 [api-test] restoring a mock entry from a `Record<string, fn>` in a test fails typecheck because the value can be undefined -> guard it (`if (original) …`) inside a `finally`.
+- 2026-12-14 [mobile] `npx expo install` of a package with a config plugin (datetimepicker, expo-location) also writes the plugin into app.json -> review the app.json diff after an expo install.
+- 2026-12-14 [mobile] the expo-location config plugin turns the always, motion and background permissions on by default -> set each to `false` in app.json when only "while using" is needed.
+- 2026-12-14 [mobile] Biome's noEmptyBlockStatements fails a never-answering `new Promise(() => {})` in tests -> put a short comment inside the block.
+- 2026-12-15 [mobile] a new native module imported at the top of a file crashes older dev clients on load -> check with `requireOptionalNativeModule` from `expo`, load it lazily with a fallback; the app has no logger yet, so say why a catch logs nothing.
+- 2026-12-15 [design] design sample numbers can disagree with their own math ($3,960 / 41 shown as $96) -> test the API field, not the design sample.
+- 2026-12-15 [mobile] Biome's complexity limit of 15 trips on one function that builds a text line with optional parts -> move each optional part into its own small helper.
+- 2026-12-15 [db] a pgTAP test that reads `page -> 'entries' -> 0` breaks when the newest entry is a different kind -> pick the entry with `jsonb_array_elements` and a filter on `job_id`/`kind`.
+- 2026-12-15 [api] `record-checks.test.ts` finds a handler's end by the text `\n  });`, so a one-line arrow handler fails it -> write `mountRoute` handlers with braces; a new `noBusinessCheck` route must also be added to its allow list (do it with the red tests).

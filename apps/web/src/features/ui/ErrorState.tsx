@@ -3,8 +3,31 @@ import { Button } from "./Button";
 import { Icon } from "./Icon";
 import { iconTile, text } from "./styles";
 
-/** The page could not load (01 Error frame): icon tile, title, body, "Try again". */
-export function ErrorState({ onRetry, title }: { onRetry: () => void; title?: string }) {
+/**
+ * The page could not load (01 Error frame): icon tile, title, body, "Try again". With
+ * `minBlockSize` it sits on a surface card of that least height, in the place of a grid.
+ */
+export function ErrorState({
+  onRetry,
+  title,
+  body,
+  minBlockSize,
+}: {
+  onRetry: () => void;
+  title?: string;
+  body?: string;
+  /** Least height in px; also puts the state on a surface card. */
+  minBlockSize?: number;
+}) {
+  const card =
+    minBlockSize === undefined
+      ? {}
+      : {
+          justifyContent: "center",
+          minBlockSize,
+          borderRadius: "var(--radius-lg)",
+          background: "var(--color-surface)",
+        };
   return (
     <section
       role="alert"
@@ -15,6 +38,7 @@ export function ErrorState({ onRetry, title }: { onRetry: () => void; title?: st
         gap: "var(--space-md)",
         padding: "var(--space-xxxl)",
         textAlign: "center",
+        ...card,
       }}
     >
       <div
@@ -29,7 +53,7 @@ export function ErrorState({ onRetry, title }: { onRetry: () => void; title?: st
         {title ?? t("ui.error.title")}
       </h2>
       <p style={{ ...text("callout"), margin: 0, color: "var(--color-ink-muted)" }}>
-        {t("ui.error.body")}
+        {body ?? t("ui.error.body")}
       </p>
       <Button onPress={onRetry}>{t("ui.error.retry")}</Button>
     </section>

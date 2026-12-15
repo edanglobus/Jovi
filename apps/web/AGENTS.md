@@ -21,10 +21,17 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   each job change through Supabase Realtime (B122, `live.ts`, `use-live-board.ts`), else every
   4 s (60 s while live) while the tab is visible. Logic in `dashboard.ts`; `DashboardPanel` is the page without hooks
 - `src/features/calendar/`: `/calendar`, one business day by technician (B104): Unassigned plus a
-  column per tech from `/v1/calendar` (`days` 1), asked every 15 s while the tab is visible. Time
+  column per tech from `/v1/calendar` (`days` 1), or the week Monday to Sunday (B146, `days` 7,
+  a column per day, "All techs" filter), asked every 15 s while the tab is visible. View, day and
+  filter are page state, not the URL. Time
   code (`placeBlock`, `lanes`, `nowLine`, `shiftDay`) comes from `@jovi/shared`, shared with the
   phone. Logic in `calendar.ts`; `CalendarPanel` is the page without hooks
-- `src/features/ui/`: web components (`PageHeader`, `Table`, `Drawer`, states, banners),
+- `src/features/jobs/`: `/jobs`, every job of the business (B101): quick views, search (250 ms
+  debounce, `q` only from 2 characters, in the POST body, never the URL), Filter jobs drawer
+  (Date, Status, Technician, Payment), 25 a page by cursor, and a job drawer from the row. One
+  `POST /v1/jobs/search` per change; `/v1/calendar` (`days` 1) once for time zone and tech names.
+  Filters are page state. Logic in `jobs.ts`; `JobsPanel` is the page without hooks
+- `src/features/ui/`: web components (`PageHeader`, `Table`, `Drawer`, `StatusPill`, states, banners),
   `pageState`, `useOnline`, `useVisible`, `useNow` and `viewAllBusiness` (the business an owner
   page shows). Look here before writing a component or a page hook
 - `src/api-failure.ts`: `valueOrThrow` / `codeOf`, so a failed call throws its code for TanStack

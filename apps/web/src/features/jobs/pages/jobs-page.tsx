@@ -1,0 +1,165 @@
+import type { JobSearchPage } from "@jovi/shared";
+import { useState } from "react";
+import { t } from "../../../i18n";
+import { EmptyState, ErrorState, LoadingState, PageHeader, text } from "../../ui";
+import { FilterBar } from "../components/FilterBar";
+import { FilterDrawer } from "../components/FilterDrawer";
+import { JobDrawer } from "../components/JobDrawer";
+import { JobsTable } from "../components/JobsTable";
+import { card } from "../components/looks";
+import { PagingFooter } from "../components/PagingFooter";
+import { QuickViews } from "../components/QuickViews";
+import { StateBanner } from "../components/StateBanner";
+import { useJobs } from "../hooks/use-jobs";
+import { countText, filtersOn, type JobFilters, type JobsPageState, totalsOf } from "../jobs";
+
+type PanelProps = {
+  page: JobSearchPage | undefined;
+  state: JobsPageState;
+  timeZone: string;
+  techs: { id: string; name: string }[];
+  filters: JobFilters;
+  search: string;
+  /** 1 based. */
+  pageNumber: number;
+  selectedId: string | null;
+  filtersOpen: boolean;
+  onSearch: (text: string) => void;
+  onFilters: (next: JobFilters) => void;
+  onReset: () => void;
+  onOpenFilters: () => void;
+  onCloseFilters: () => void;
+  onSelect: (id: string) => void;
+  onCloseJob: () => void;
+  onBack: () => void;
+  onAhead: () => void;
+  onRetry: () => void;
+  onClearFilters: () => void;
+};
+
+/** The held page: banner, count, table and paging footer. */
+function HeldList(props: PanelProps & { page: JobSearchPage }) {
+  const { page } = props;
+  return (
+    <>
+      <StateBanner state={props.state} onRetry={props.onRetry} />
+      <section style={card}>
+        <p
+          style={{
+            ...text("subhead"),
+            margin: 0,
+            padding: "var(--space-md) var(--space-lg)",
+            color: "var(--color-ink-muted)",
+            textAlign: "end",
+          }}
+        >
+          {countText(page)}
+        </p>
+        <JobsTable
+          jobs={page.items}
+          timeZone={props.timeZone}
+          selectedId={props.selectedId}
+          onSelect={props.onSelect}
+        />
+        <PagingFooter
+          page={page}
+          pageNumber={props.pageNumber}
+          onBack={props.onBack}
+          onAhead={props.onAhead}
+        />
+      </section>
+    </>
+  );
+}
+
+/** What shows under the filters for each state. */
+function Body(props: PanelProps) {
+  const { state, page } = props;
+  if (state === "loading") return <LoadingState label={t("jobs.loading")} />;
+  if (state === "error" || (state !== "offline" && !page)) {
+    return (
+      <ErrorState title={t("jobs.error")} body={t("jobs.errorBody")} onRetry={props.onRetry} />
+    );
+  }
+  if (state === "empty") {
+    const clear = filtersOn(props.filters, props.search);
+    return (
+      <EmptyState
+        icon="list"
+        title={t("jobs.empty")}
+        body={t("jobs.emptyBody")}
+        action={
+          clear ? { label: t("jobs.clearFilters"), onPress: props.onClearFilters } : undefined
+        }
+      />
+    );
+  }
+  if (!page) return <StateBanner state={state} onRetry={props.onRetry} />;
+  return <HeldList {...props} page={page} />;
+}
+
+/** The jobs page without hooks (data and state come in), so it renders in node tests. */
+export function JobsPanel(props: PanelProps) {
+  const header = <PageHeader title={t("jobs.title")} subtitle={t("jobs.subtitle")} />;
+  if (props.state === "no_access") {
+    return (
+      <>
+        {header}
+        <EmptyState icon="user" title={t("jobs.noAccess")} body={t("jobs.noAccessBody")} />
+      </>
+    );
+  }
+  // After a 403 or 404 the held jobs must not show, the drawer's either.
+  const shown = props.state === "error" ? undefined : props.page;
+  return (
+    <>
+      {header}
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: "var(--space-lg)",
+          marginBlockEnd: "var(--space-lg)",
+        }}
+      >
+        <QuickViews filters={props.filters} onFilters={props.onFilters} />
+        <FilterBar
+          filters={props.filters}
+          search={props.search}
+          onSearch={props.onSearch}
+          onFilters={props.onFilters}
+          onOpenFilters={props.onOpenFilters}
+        />
+      </div>
+      <Body {...props} />
+      <FilterDrawer
+        open={props.filtersOpen}
+        filters={props.filters}
+        techs={props.techs}
+        count={totalsOf(shown).jobs}
+        onFilters={props.onFilters}
+        onReset={props.onReset}
+        onClose={props.onCloseFilters}
+      />
+      <JobDrawer
+        job={shown?.items.find((job) => job.id === props.selectedId)}
+        timeZone={props.timeZone}
+        onClose={props.onCloseJob}
+      />
+    </>
+  );
+}
+
+/** `/jobs`: every job of the business, searched and filtered on the server (F10). */
+export function JobsPage() {
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const jobs = useJobs();
+  return (
+    <JobsPanel
+      {...jobs}
+      filtersOpen={filtersOpen}
+      onOpenFilters={() => setFiltersOpen(true)}
+      onCloseFilters={() => setFiltersOpen(false)}
+    />
+  );
+}

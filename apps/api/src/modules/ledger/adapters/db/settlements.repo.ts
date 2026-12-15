@@ -107,7 +107,7 @@ export function createSettlementsRepo(db: Db): SettlementsRepo {
         if (viewed.outcome !== "ok") return null;
         return {
           settlement: viewed.settlement.settlement,
-          entries: viewed.entries.map((line) => line.entry),
+          entries: viewed.entries,
         };
       }),
   };
