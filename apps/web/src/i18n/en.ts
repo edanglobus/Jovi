@@ -297,6 +297,16 @@ export const en = {
   "insights.plus": "+{amount}",
   "insights.minus": "−{amount}",
   "insights.noChange": "Same",
+  // Monthly archive (B189, design reports-and-payroll Monthly archive).
+  "insights.historyTitle": "History",
+  "insights.historySubtitle":
+    "Every month since you started. Open a month to see its numbers and closed jobs.",
+  "insights.allTime": "All time",
+  "insights.profit": "Profit",
+  "insights.settlement": "Settlement",
+  "insights.vsPrev": "vs prev.",
+  "insights.settlementOpen": "Open",
+  "insights.settlementClosed": "Closed",
   // Breakdowns (B191, design reports-and-payroll This month).
   "insights.highlights": "Highlights",
   "insights.topJobType": "{name} was {percent}% of profit",

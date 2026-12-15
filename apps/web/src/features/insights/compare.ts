@@ -10,6 +10,7 @@ import {
   difference,
   type InsightsState,
   insightsState,
+  isMonth,
   monthName,
   numberRows,
   showNumber,
@@ -25,10 +26,6 @@ export type CompareCards = {
   b: CompareCard;
   difference: CompareCard<DifferenceRow>;
 };
-
-// Months in the URL are yyyy-mm.
-const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
-const isMonth = (value: unknown): value is string => typeof value === "string" && MONTH.test(value);
 
 /** The same month a year before (yyyy-mm). */
 export const sameMonthLastYear = (month: string) =>

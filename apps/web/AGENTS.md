@@ -45,7 +45,11 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `InsightsPanel` is the page without hooks. `/insights/compare` (B190): Compare periods, two
   months in the URL search (`month`, `with`, read by `compareMonths`, changed by navigating), one
   `/v1/insights/month` call per month plus the no-month call (menus' anchor, 24 months); tiles
-  and Difference share `difference`. Logic in `compare.ts`; `ComparePanel` is the page without hooks
+  and Difference share `difference`. Logic in `compare.ts`; `ComparePanel` is the page without hooks.
+  This month's month is the URL search `month` (`insightsSearch`; the menu navigates).
+  `/insights/history` (B189): Monthly archive from `/v1/history/months`, year chips from the URL
+  search `year` (`archiveYear`), a row per month linking to `/insights?month=…`, vs prev. by
+  `difference`. No entry link yet (#262). Logic in `archive.ts`; `ArchivePanel` is the page without hooks
 - `src/features/money/`: `/money`, balances and settle-ups (B102): Owed to you / You owe cards,
   a row per tech from `/v1/balances` (first business with `balance.view_all`), a tech drawer
   with open lines (`/v1/ledger-entries`, 20 a page) and Close week (`settlement.manage`, one

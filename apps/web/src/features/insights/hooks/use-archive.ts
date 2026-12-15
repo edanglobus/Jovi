@@ -1,0 +1,47 @@
+// The months of the business since it started. Asked again on window focus and on Try again
+// (TanStack Query); no polling. The year lives in the URL search; pressing a chip navigates.
+import { useQuery } from "@tanstack/react-query";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { codeOf } from "../../../api-failure";
+import { useBusinesses } from "../../auth";
+import { useOnline, viewAllBusiness } from "../../ui";
+import { readHistoryMonths } from "../api";
+import { type ArchiveYear, archiveRows, archiveYear, yearChips } from "../archive";
+import { insightsState } from "../insights";
+
+export function useArchive() {
+  const businesses = useBusinesses();
+  const businessId = viewAllBusiness(businesses, "analytics.view_all");
+  const online = useOnline();
+  const search = useSearch({ strict: false }) as Record<string, unknown>;
+  const navigate = useNavigate();
+
+  const query = useQuery({
+    queryKey: ["insights", "history", businessId],
+    queryFn: () => readHistoryMonths({ businessId: businessId as string }),
+    enabled: businessId !== null,
+    staleTime: 0,
+  });
+  const state = insightsState(businessId, {
+    isPending: query.isPending,
+    hasData: query.data !== undefined,
+    isEmpty: false,
+    errorCode: query.error ? (codeOf(query.error) ?? "internal") : null,
+    online,
+  });
+  // Access gone: the held months must not show.
+  const answer = state === "error" ? undefined : query.data;
+  const years = answer?.years.map((one) => one.year) ?? [];
+  const year = archiveYear(search, years);
+  return {
+    state,
+    chips: answer ? yearChips(years, year) : [],
+    rows: answer ? archiveRows(answer.months, year) : [],
+    onYear: (next: ArchiveYear) => {
+      void navigate({ to: "/insights/history", search: { year: next } });
+    },
+    onRetry: () => {
+      void query.refetch();
+    },
+  };
+}

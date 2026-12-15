@@ -1,0 +1,109 @@
+// Spec: agent-os/specs/2026-12-15-1520-monthly-archive-web (Rows, Open a month, Permissions).
+// ArchivePanel is the History page without hooks, rendered with renderToString. Assumed props:
+// `state` (InsightsState), `chips` (from `yearChips`), `rows` (from `archiveRows`), `onYear(year)`
+// and `onRetry()`. Assumed markup: the title is the page's <h1>; each month row's Month cell is a
+// link (`<a href>`, AppLink) to This month at that month; the settlement is the shared Pill.
+import type { HistoryMonth } from "@jovi/shared";
+import type { ComponentProps } from "react";
+import { renderToString } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { ArchivePanel } from "..";
+import { archiveRows, yearChips } from "../archive";
+
+type PanelProps = ComponentProps<typeof ArchivePanel>;
+
+const month = (id: string, parts: Partial<HistoryMonth> = {}): HistoryMonth => ({
+  month: id,
+  revenueCents: 1500000,
+  jobsDone: 120,
+  businessProfitCents: 800000,
+  earningsCents: null,
+  settlement: "closed",
+  ...parts,
+});
+
+const MONTHS = [
+  month("2026-12", { revenueCents: 600000, settlement: "open" }),
+  month("2026-11", { revenueCents: 1842000, businessProfitCents: 987000, jobsDone: 142 }),
+  month("2026-10", { revenueCents: 1640000 }),
+];
+
+const props = (overrides: Partial<PanelProps> = {}): PanelProps =>
+  ({
+    state: "ready",
+    chips: yearChips([2026], 2026),
+    rows: archiveRows(MONTHS, 2026),
+    onYear: () => undefined,
+    onRetry: () => undefined,
+    ...overrides,
+  }) as PanelProps;
+
+const plain = (html: string) =>
+  html
+    .replace(/<[^>]+>/g, " ")
+    .replaceAll("&amp;", "&")
+    .replaceAll("&#x27;", "'")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** Each link's words and href, from the markup. */
+const links = (html: string) =>
+  [...html.matchAll(/<a\b([^>]*)>(.*?)<\/a>/gs)].map(([, attributes = "", inner = ""]) => ({
+    words: plain(inner),
+    href: (/\bhref="([^"]*)"/.exec(attributes)?.[1] ?? "").replaceAll("&amp;", "&"),
+  }));
+
+/** Each table row's markup, header row left out. */
+const tableRows = (html: string) =>
+  [...html.matchAll(/<tr\b[^>]*>(.*?)<\/tr>/gs)]
+    .map(([, inner = ""]) => inner)
+    .filter((inner) => inner.includes("<td"));
+
+/** The pills of a row: the inline-block spans with a full radius, their words and style. */
+const pills = (rowHtml: string) =>
+  [
+    ...rowHtml.matchAll(
+      /<span\b[^>]*style="([^"]*border-radius:var\(--radius-full\)[^"]*)"[^>]*>(.*?)<\/span>/gs,
+    ),
+  ].map(([, style = "", inner = ""]) => ({ words: plain(inner), style }));
+
+describe("archive page", () => {
+  it('Given the header, when it shows, then it reads "History" and "Every month since you started. Open a month to see its numbers and closed jobs."', () => {
+    const page = renderToString(<ArchivePanel {...props()} />);
+
+    const title = /<h1\b[^>]*>(.*?)<\/h1>/s.exec(page)?.[1] ?? "";
+
+    expect(plain(title)).toBe("History");
+    expect(plain(page)).toContain(
+      "Every month since you started. Open a month to see its numbers and closed jobs.",
+    );
+  });
+
+  it("Given a month with `settlement` open, when its row shows, then it shows the Open pill; given closed, the Closed pill", () => {
+    const page = renderToString(<ArchivePanel {...props()} />);
+
+    const [december, november] = tableRows(page);
+
+    expect(pills(december ?? "").map((one) => one.words)).toEqual(["Open"]);
+    expect(pills(december ?? "")[0]?.style).toContain("var(--color-accent-soft)");
+    expect(pills(november ?? "").map((one) => one.words)).toEqual(["Closed"]);
+    expect(pills(november ?? "")[0]?.style).toContain("var(--color-success-soft)");
+  });
+
+  it("Given the row of November 2026, when it is clicked, then `/insights?month=2026-11` opens", () => {
+    const page = renderToString(<ArchivePanel {...props()} />);
+
+    const found = links(page);
+
+    expect(found).toContainEqual({ words: "November 2026", href: "/insights?month=2026-11" });
+  });
+
+  it("Given the History page, when it shows, then there is no Export to Excel button", () => {
+    const page = renderToString(<ArchivePanel {...props()} />);
+
+    const words = plain(page);
+
+    expect(words).toContain("November 2026");
+    expect(words).not.toContain("Export to Excel");
+  });
+});

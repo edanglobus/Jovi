@@ -12,6 +12,14 @@ import {
   WEEKDAYS,
 } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -130,17 +138,36 @@ const settle = async () => {
   }
 };
 
-const render = () =>
-  act(() =>
+// This month reads its month from the URL search (B189), so the page sits on a small test router
+// at `/insights`. Each open mounts the page again: the router keeps its page from rendering again
+// on a parent render, and the auth fake has no store to tell it the businesses changed.
+let router: ReturnType<typeof makeRouter> | undefined;
+let opened = 0;
+
+function makeRouter(url: string) {
+  const top = createRootRoute({ component: Outlet });
+  const thisMonth = createRoute({
+    getParentRoute: () => top,
+    path: "/insights",
+    component: InsightsPage,
+  });
+  return createRouter({
+    routeTree: top.addChildren([thisMonth]),
+    history: createMemoryHistory({ initialEntries: [url] }),
+  });
+}
+
+async function open(url = "/insights") {
+  router ??= makeRouter(url);
+  opened += 1;
+  const shownRouter = router;
+  await act(async () => {
     root.render(
       <QueryClientProvider client={client}>
-        <InsightsPage />
+        <RouterProvider key={opened} router={shownRouter} />
       </QueryClientProvider>,
-    ),
-  );
-
-async function open() {
-  render();
+    );
+  });
   await settle();
 }
 
@@ -171,6 +198,7 @@ beforeEach(() => {
   auth.businesses = { [B]: OWNER, [A]: OWNER };
   vi.spyOn(window.navigator, "onLine", "get").mockImplementation(() => true);
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  router = undefined;
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -258,8 +286,7 @@ describe("insights page breakdowns", () => {
     api.breakdowns = never;
 
     auth.businesses = { [B]: OWNER };
-    render();
-    await settle();
+    await open();
 
     expect(api.breakdownsAsked.at(-1)).toEqual({ businessId: B });
     expect(shown()).not.toContain("Dani");
