@@ -7,13 +7,16 @@
 -- created_at }], total } with up to page_size items, newest customer first. `digits` is the digits
 -- of the term when it has 4 or more, else null (the API makes it). A business the caller has no
 -- live customer.view in raises 42501 when named; with business null it is left out.
+-- B105 (agent-os/specs/2026-12-15-0555-web-customers): each item also has last_address and
+-- last_job ({ start, job_type } of the newest live job in its business by start, or null), read
+-- through jobs.customer_last_job(business, ids).
 -- by_id answers { outcome: 'found', id, business_id, phone, name, last_address, job_count } or
 -- { outcome: 'not_found' }. Dates are in 2031 (no clock needed) except the 24 hour window.
 begin;
 -- The helpers below call functions the migration makes; check them when called.
 set local check_function_bodies = off;
 create extension if not exists pgtap with schema extensions;
-select plan(30);
+select plan(37);
 
 -- Short ids: u('a','10') is a user, 'b' business, 'c' customer, 'd' job type, 'e' job, 'f' role.
 create function pg_temp.u(kind text, n text) returns uuid language sql as $$
@@ -21,14 +24,14 @@ create function pg_temp.u(kind text, n text) returns uuid language sql as $$
 $$;
 
 -- People: Lou owns L, Mike (10) is its tech, Bob owns B, Dis owns X and was turned off in B,
--- Pia owns X and Y, Tess owns T and Tim (4) is her tech.
+-- Pia owns X and Y, Tess owns T and Tim (4) is her tech. Rae (11) owns R and is an owner in L (B105).
 insert into auth.users (id, phone, phone_confirmed_at)
   select pg_temp.u('a', n), '+1555000' || lpad(n, 4, '0'), now()
-    from unnest(array['1','3','4','6','8','9','10']) n;
+    from unnest(array['1','3','4','6','8','9','10','11']) n;
 insert into identity.users (id, phone, name)
   select pg_temp.u('a', n), '+1555000' || lpad(n, 4, '0'), nm
-    from unnest(array['1','3','4','6','8','9','10'],
-                array['Lou','Tess','Tim','Bob','Pia','Dis','Mike']) as t(n, nm);
+    from unnest(array['1','3','4','6','8','9','10','11'],
+                array['Lou','Tess','Tim','Bob','Pia','Dis','Mike','Rae']) as t(n, nm);
 
 create function pg_temp.biz(n text, nm text) returns void language plpgsql as $$
 begin
@@ -76,10 +79,11 @@ returns void language sql as $$
 $$;
 
 select pg_temp.biz(n, nm) from (values ('1', 'L Locks'), ('3', 'T Locks'), ('4', 'B Locks'),
-  ('5', 'X Locks'), ('6', 'Y Locks')) v(n, nm);
+  ('5', 'X Locks'), ('6', 'Y Locks'), ('7', 'R Locks')) v(n, nm);
 select pg_temp.mem('1', '1', '1'), pg_temp.mem('1', '10', '2'), pg_temp.mem('3', '3', '1'),
        pg_temp.mem('3', '4', '2'), pg_temp.mem('4', '6', '1'), pg_temp.mem('4', '9', '1', false),
-       pg_temp.mem('5', '8', '1'), pg_temp.mem('5', '9', '1'), pg_temp.mem('6', '8', '1');
+       pg_temp.mem('5', '8', '1'), pg_temp.mem('5', '9', '1'), pg_temp.mem('6', '8', '1'),
+       pg_temp.mem('7', '11', '1'), pg_temp.mem('1', '11', '1');
 
 -- L, newest customer first: 11 Maria, 12 Tom, 13 "50% Club", 14 "500 Club"; 15 Erin is erased.
 select pg_temp.cust('1', '1', '+15551234567', 'Maria Lopez', '2100 Ross Ave', '2031-01-05 10:00Z', 4),
@@ -126,6 +130,30 @@ select pg_temp.finish('301', 6000, now() - interval '2 hours');
 select pg_temp.job('302', '3', 'accepted', '4', '2', '1 Stale St', now() - interval '26 hours');
 select pg_temp.finish('302', 6000, now() - interval '25 hours');
 
+-- B105. B's Maria gets a job newer than any of L's: L's rows must never show it.
+select pg_temp.job('401', '4', 'new', null, '1', '2100 Ross Ave', '2031-12-31 10:00Z');
+-- R: job types Lockout and Rekey besides Car lockout.
+insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes) values
+  (pg_temp.u('d', '72'), pg_temp.u('b', '7'), 'lockout', 'Lockout', 'key', 30),
+  (pg_temp.u('d', '73'), pg_temp.u('b', '7'), 'rekey', 'Rekey', 'key', 30);
+-- 71 Ann (no address): done Lockout Dec 11, canceled Rekey Dec 15. 72 Gus: only a deleted job.
+-- 73 Liv: a live Lockout Dec 1 and a newer deleted job. 74 Ned: no job.
+select pg_temp.cust('7', '1', '+15556000001', 'Ann Null', null, '2031-02-10 10:00Z', 2),
+       pg_temp.cust('7', '2', '+15556000002', 'Gus Gone', '8 Gone St', '2031-02-09 10:00Z', 1),
+       pg_temp.cust('7', '3', '+15556000003', 'Liv Live', '6 Live St', '2031-02-08 10:00Z', 2),
+       pg_temp.cust('7', '4', '+15556000004', 'Ned None', '4 None St', '2031-02-07 10:00Z');
+select pg_temp.job('701', '7', 'accepted', '11', '1', '1 R St', '2031-12-11 10:00Z');
+select pg_temp.finish('701', 12000);
+select pg_temp.job('702', '7', 'new', null, '1', '1 R St', '2031-12-15 10:00Z');
+update jobs.jobs set status = 'canceled', closed_at = '2031-12-15 11:00Z', closed_by = pg_temp.u('a', '11'),
+       cancel_reason = 'Customer called off' where id = pg_temp.u('e', '702');
+select pg_temp.job('703', '7', 'new', null, '2', '8 Gone St', '2031-12-20 10:00Z');
+select pg_temp.job('704', '7', 'new', null, '3', '6 Live St', '2031-12-01 10:00Z');
+select pg_temp.job('705', '7', 'new', null, '3', '6 Live St', '2031-12-20 10:00Z');
+update jobs.jobs set deleted_at = now() where id in (pg_temp.u('e', '703'), pg_temp.u('e', '705'));
+update jobs.jobs set job_type_id = pg_temp.u('d', '72') where id in (pg_temp.u('e', '701'), pg_temp.u('e', '704'));
+update jobs.jobs set job_type_id = pg_temp.u('d', '73') where id = pg_temp.u('e', '702');
+
 grant usage on schema extensions to jovi_api;
 
 create function pg_temp.as_caller(person uuid) returns void language plpgsql as $$
@@ -165,6 +193,16 @@ create function pg_temp.ids(answer jsonb) returns text language sql as $$
 $$;
 create function pg_temp.field(answer jsonb, code text, key text) returns text language sql as $$
   select i.value ->> key from jsonb_array_elements(answer -> 'items') i
+   where right(i.value ->> 'id', 2) = code
+$$;
+-- A customer's last_job as "YYYY-MM-DD HH:MI job type" (UTC), 'null' when null, 'missing' when
+-- the item has no last_job key.
+create function pg_temp.last_job(answer jsonb, code text) returns text language sql as $$
+  select case when not (i.value ? 'last_job') then 'missing'
+    when jsonb_typeof(i.value -> 'last_job') = 'null' then 'null'
+    else to_char((i.value #>> '{last_job,start}')::timestamptz at time zone 'UTC', 'YYYY-MM-DD HH24:MI')
+         || ' ' || (i.value #>> '{last_job,job_type}') end
+    from jsonb_array_elements(answer -> 'items') i
    where right(i.value ->> 'id', 2) = code
 $$;
 create function pg_temp.card(biz text, cust text) returns jsonb language plpgsql as $$
@@ -208,6 +246,45 @@ select is(
      from jobs.customer_spent(pg_temp.u('b', '1'), array[pg_temp.u('c', '11'), pg_temp.u('c', '12')])),
   pg_temp.u('c', '11')::text || ':22550,' || pg_temp.u('c', '12')::text || ':7000',
   'Given customers with done jobs, when jobs.customer_spent sums them, then only live done jobs count, per customer'
+);
+select is(
+  (select case when to_regprocedure('jobs.customer_last_job(uuid, uuid[])') is null then 'missing'
+     else coalesce(string_agg(r, ',' order by r), 'none') end
+     from unnest(array['anon', 'authenticated', 'service_role', 'jovi_api']) r
+    where to_regprocedure('jobs.customer_last_job(uuid, uuid[])') is null
+       or has_function_privilege(r, to_regprocedure('jobs.customer_last_job(uuid, uuid[])')::oid, 'EXECUTE')),
+  'none',
+  'Given the B105 migration, when it ran, then no API role may call jobs.customer_last_job directly (only definer functions do)'
+);
+
+-- B105: last address and last job (as Rae, owner in L and R).
+select pg_temp.as_caller(pg_temp.u('a', '11'));
+select is(
+  coalesce(pg_temp.field(pg_temp.s(biz => '1'), '11', 'last_address'), 'none') || '|'
+    || (select case when not (i.value ? 'last_address') then 'missing'
+             else coalesce(i.value ->> 'last_address', 'null') end
+          from jsonb_array_elements(pg_temp.s(biz => '7') -> 'items') i
+         where right(i.value ->> 'id', 2) = '71'),
+  '2100 Ross Ave|null',
+  'Given a customer whose last address is "2100 Ross Ave", when the owner lists customers, then the row''s lastAddress is "2100 Ross Ave"; a customer with no saved address has lastAddress null'
+);
+select is(
+  pg_temp.last_job(pg_temp.s(biz => '7'), '71'),
+  '2031-12-15 10:00 Rekey',
+  'Given a customer with a done job starting Dec 11 (Lockout) and a canceled job starting Dec 15 (Rekey), when listed, then lastJob is the Dec 15 start with jobType "Rekey"'
+);
+select is(
+  pg_temp.last_job(pg_temp.s(biz => '7'), '73') || ',' || pg_temp.last_job(pg_temp.s(biz => '1'), '11')
+    || ',' || pg_temp.last_job(pg_temp.s(biz => '1'), '12') || ',' || pg_temp.last_job(pg_temp.s(biz => '7'), '72')
+    || ',' || pg_temp.last_job(pg_temp.s(biz => '7'), '74'),
+  '2031-12-01 10:00 Lockout,2031-03-04 10:00 Car lockout,2031-03-06 10:00 Car lockout,null,null',
+  'Given a customer whose newest job is deleted, when listed, then lastJob is their newest live job; with no live job, then lastJob is null'
+);
+select is(
+  (select (pg_temp.s(biz => '7') ->> 'total') || ',' || pg_temp.ids(pg_temp.s(biz => '7', size => 2))
+       || ',' || pg_temp.ids(pg_temp.s(biz => '7', term => 'live'))),
+  '4,71,72,73',
+  'Given the B105 change, when R is listed and searched, then the order, total and search are unchanged'
 );
 
 select pg_temp.as_caller(pg_temp.u('a', '1'));
@@ -302,6 +379,12 @@ select is(
   '11,12,13,14|11|4',
   'Given a user of business A, when they list customers with or without a search, then they never get a customer of business B'
 );
+select is(
+  (select string_agg(distinct right(i ->> 'business_id', 1), ',') from jsonb_array_elements(pg_temp.s(biz => '1') -> 'items') i)
+    || '|' || pg_temp.last_job(pg_temp.s(biz => '1'), '11'),
+  '1|2031-03-04 10:00 Car lockout',
+  'Given a user of business A, when they list customers with businessId A, then no row and no lastJob of business B comes back'
+);
 select ok(pg_temp.fails_with(format('select pg_temp.s(biz => %L)', '4'), '42501'),
   'Given a user of business A, when they list with business B named, then the database refuses with 42501');
 select ok(pg_temp.fails_with(format('select customers.by_id(%L, %L)', pg_temp.u('b', '4'), pg_temp.u('c', '41')), '42501'),
@@ -313,6 +396,11 @@ select is(
      from jsonb_array_elements(pg_temp.s() -> 'items') i),
   '5:1000,6:2000',
   'Given a person with customer.view in X and Y, when they list with no businessId, then customers of both come in one list, each with its own businessId and spentCents of that business only'
+);
+select is(
+  pg_temp.last_job(pg_temp.s(), '51') || ',' || pg_temp.last_job(pg_temp.s(), '61'),
+  '2031-11-01 10:00 Car lockout,2031-11-02 10:00 Car lockout',
+  'Given a person with customer.view in A and B and one customer in each with jobs, when they list with no businessId, then each row''s lastJob comes from its own business only'
 );
 
 select pg_temp.as_caller(pg_temp.u('a', '9'));

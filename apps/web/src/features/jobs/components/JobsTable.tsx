@@ -1,8 +1,7 @@
 import type { JobListItem } from "@jovi/shared";
 import { t } from "../../../i18n";
-import { type Column, StatusPill, Table, text } from "../../ui";
+import { type Column, muted, oneLine, StatusPill, Table, text } from "../../ui";
 import { shortDateTime, totalText } from "../jobs";
-import { muted, oneLine } from "./looks";
 
 /** The urgent mark beside the status pill. */
 export function UrgentMark() {

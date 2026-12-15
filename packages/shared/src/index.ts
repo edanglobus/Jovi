@@ -146,6 +146,7 @@ export {
   createBusiness,
   createInvite,
   disableMember,
+  enableMember,
   endWebSession,
   getBusinessDetails,
   type Invite,

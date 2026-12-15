@@ -22,6 +22,8 @@ const item = (parts: Partial<CustomerListItem> = {}): CustomerListItem => ({
   phone: "+15551234567",
   pastJobCount: 4,
   spentCents: 22550,
+  lastAddress: "2100 Ross Ave",
+  lastJob: { start: "2026-12-11T16:00:00.000Z", jobType: "Lockout" },
   ...parts,
 });
 

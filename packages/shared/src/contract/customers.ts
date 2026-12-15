@@ -95,6 +95,14 @@ export const customerListItemSchema = z.object({
   phone: z.string().describe("E.164"),
   pastJobCount: z.int().min(0),
   spentCents: z.int().min(0).describe("Sum of the customer's done jobs in this business"),
+  // Spec: agent-os/specs/2026-12-15-0555-web-customers (B105). Additive, both nullable.
+  lastAddress: z.string().nullable().describe("The customer's saved last address"),
+  lastJob: z
+    .object({ start: z.iso.datetime(), jobType: z.string() })
+    .nullable()
+    .describe(
+      "The customer's newest live job in this business by start, any status; null when none",
+    ),
 });
 
 export type CustomerListItem = z.infer<typeof customerListItemSchema>;
