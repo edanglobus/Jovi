@@ -6,6 +6,8 @@ CCPA erase of one customer's personal data in `customers.customers` (product spe
 customer data on request (CCPA)"; ADR 0011 "the personal values live only in their own tables,
 where a deletion request can erase them"). The owner erases a customer by id; phone, name and
 last address are gone for good, the row stays so jobs, ledger lines and counts keep working.
+B61 is folded in: the customer's jobs lose their address, notes and custom fields too (ADR 0011
+marks them personal, and the job list matches its search text on address and notes).
 
 ## Route (contract first)
 
@@ -39,9 +41,16 @@ Not `idempotent` (no money moves): erasing an erased customer answers 200 with t
   job through a jobs door `jobs.customer_has_open_job(business, customer)` (granted to no one),
   then sets `phone`, `name`, `last_address` null and `deleted_at = now()` in one update.
   Answers `{outcome: erased|not_found|has_open_job, ...}`
+- B61: a jobs door `jobs.erase_customer_details(business, customer)` (definer, granted to no
+  one), called by `customers.erase` after the customer update: every job of that customer gets
+  `address = 'erased'` (the column is `not null`, 1 to 300 chars), `notes = null`,
+  `custom_fields = '{}'` (`not null`). Only done or canceled jobs exist then (open jobs block the
+  erase); `lock_closed_money` and `check_status_move` don't fire on these columns. Readers of the
+  address (job list, work view, close view, calendar, my schedule) show `erased`; the board shows
+  no address
 - The existing audit trigger writes the row: action `customers.customers.update`, changed
   columns named, personal values `"changed"`, `deleted_at` value kept (ADR 0011). No extra row
-- Kept as is: `job_count`, `jobs.jobs` rows and amounts, `ledger.entries` (append-only, v0
+- Kept as is: `job_count`, `jobs.jobs` rows (but address, notes, custom fields) and amounts, `ledger.entries` (append-only, v0
   acceptance "a ledger row cannot be edited or deleted"), the audit log (append-only)
 
 Effects that follow from `deleted_at` with no other change: lookup by the old phone answers
@@ -65,3 +74,5 @@ index is `where deleted_at is null`).
 - `reference/v0-acceptance.md`: Security (business A never sees B, matrix tests, audit marker
   "changed"), F5 ("a ledger row cannot be edited or deleted"), F1 (phone is the customer key)
 - ADR 0011; `supabase/migrations/20261213211500_customers.sql`; B09 review (PR #44)
+- Backlog B61 (B10 review): job address, notes, custom fields. GPS points of `job_events` stay
+  out (B64)

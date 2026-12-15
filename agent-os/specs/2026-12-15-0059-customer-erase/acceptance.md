@@ -2,7 +2,8 @@
 
 Sources: `reference/product-spec.md` 8.6 ("delete customer data on request (CCPA)", permission
 matrix, append-only audit log); `reference/v0-acceptance.md` Security, F1, F5; ADR 0011; the
-ledger append-only rule. DB lines are pgTAP in `supabase/tests/customer_erase.sql`, route lines
+ledger append-only rule; backlog row B61 (folded in: job address, notes and custom fields are
+personal data too, ADR 0011 lists them as personal in `audit.columns`). DB lines are pgTAP in `supabase/tests/customer_erase.sql`, route lines
 in `apps/api/src/modules/customers/adapters/http/customers.routes*.test.ts`.
 
 ## Erase
@@ -14,13 +15,22 @@ in `apps/api/src/modules/customers/adapters/http/customers.routes*.test.ts`.
 - [ ] Given an erased customer, when any row of `customers.customers` is read with the service role, then no row of that customer holds the old phone, name or address
 - [ ] Given a customer with an open job (new, offered, accepted, on_the_way or arrived), when the owner erases them, then the answer is 409 `customer_has_open_job` and nothing changes
 - [ ] Given a customer whose jobs are all done or canceled, when the owner erases them, then the erase succeeds
+- [ ] Given a customer already soft deleted who still has a phone, when the owner erases them, then phone, name and last address are null and erasedAt is the first deleted_at
 
 ## What is kept
 
-- [ ] Given a customer with done jobs and ledger lines, when the owner erases them, then every job row, job amount and ledger line of those jobs is unchanged and the tech's balance is the same
+- [ ] Given a customer with done jobs and ledger lines, when the owner erases them, then every job row (all but address, notes, custom fields and updated time), job amount and ledger line of those jobs is unchanged and the tech's balance is the same
 - [ ] Given a customer with a job count of 3, when the owner erases them, then the job count stays 3
 - [ ] Given an erased customer with a done job, when the owner lists or searches jobs, then the job still shows with customerName null
 - [ ] Given an erased customer, when searching jobs by the old phone digits or name, then none of their jobs is found through the customer
+
+## Job details (B61)
+
+- [ ] Given an erased customer with done and canceled jobs, when those jobs are read with the service role, then each job's address is `erased`, its notes are null and its custom fields are empty (`{}`)
+- [ ] Given an erased customer whose job address was the same as their last address, when the owner searches jobs by that address or by words of the job notes, then none of their jobs is found
+- [ ] Given an erased customer with a done job, when the owner lists jobs, then the job shows with address `erased`
+- [ ] Given an erase, when the audit log of the customer's jobs is read, then one update row per job names `address`, `notes` and `custom_fields`, all "changed" before and after, and no audit row of those jobs holds the old address or notes
+- [ ] Given the API role, when it calls `jobs.erase_customer_details` directly, then it is refused (granted to no one)
 
 ## Audit log (ADR 0011)
 
@@ -47,7 +57,7 @@ in `apps/api/src/modules/customers/adapters/http/customers.routes*.test.ts`.
 ## Out of scope
 
 - Erased values in backups (hourly 7 d, daily 90 d, monthly 7 y) and re-erase after a restore: needs Edan, issue #189
-- Job `address`, `notes`, `custom_fields` of the customer's jobs: B61
+- A canceled job's `cancel_reason` (personal in ADR 0011, locked by `jobs.lock_closed_money`): not in the B61 row, follow-up named in the PR
 - GPS points of `job_events`: B64
 - Customer email, photos (`job-media`) and messages: no such data is stored yet; each feature that adds them must join the erase
 - Who besides the owner may erase (partner, dispatcher): V1 roles
