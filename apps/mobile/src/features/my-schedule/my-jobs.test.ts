@@ -8,6 +8,7 @@ import {
   earlierJobsSearch,
   earlierQueryTiming,
   reminderLine,
+  rowBusiness,
   rowOpen,
   SCHEDULE_REFRESH_MS,
   scheduleView,
@@ -93,17 +94,27 @@ describe("open a job from My schedule", () => {
 });
 
 describe("earlier jobs search", () => {
-  it("given I see every job in my business, when earlier jobs are read, then the request asks only for still-open jobs whose tech is me that started before now, one page of 100", () => {
-    const now = new Date("2026-12-15T14:00:00.000Z");
-
-    const search = earlierJobsSearch(ME, now);
+  it("given I see every job in my business, when earlier jobs are read, then the request asks only for still-open jobs whose tech is me that started before today, one page of 100", () => {
+    const search = earlierJobsSearch(ME, [keyPro]);
 
     expect(search).toEqual({
       statuses: ["accepted", "on_the_way", "arrived"],
       techIds: [ME],
-      to: "2026-12-15T14:00:00.000Z",
+      // Midnight Dec 15 in New York, so today's started jobs don't fill the page.
+      to: "2026-12-15T05:00:00.000Z",
       limit: 100,
     });
+  });
+
+  it("given businesses in two zones, when earlier jobs are read, then the search stops at the earliest start of today among them", () => {
+    // New York midnight (05:00 UTC) comes before Chicago midnight (06:00 UTC).
+    const search = earlierJobsSearch(ME, [bobLocks, keyPro]);
+
+    expect(search?.to).toBe("2026-12-15T05:00:00.000Z");
+  });
+
+  it("given no business on My schedule, when earlier jobs would be read, then there is no search", () => {
+    expect(earlierJobsSearch(ME, [])).toBeNull();
   });
 });
 
@@ -135,10 +146,41 @@ describe("earlierJobs", () => {
     expect(earlier).toBeDefined();
     if (!earlier) return;
     expect(timeLabel(earlier, "America/New_York")).toBe("2:00 PM");
+    expect(rowBusiness(schedule(), earlier)).toEqual({
+      name: "Key Pro",
+      timeZone: "America/New_York",
+    });
     expect(earlier.jobType.name).toBe("House lockout");
     expect(earlier.address).toBe("9 Elm St");
-    expect(statusPill(earlier.status).tone).toBe("scheduled");
+    expect(statusPill(earlier.status)).toEqual({ tone: "scheduled", label: "Scheduled" });
     expect(reminderLine(earlier, "America/New_York", new Map())).toBeNull();
+  });
+
+  it("given earlier jobs on the way or arrived, when they show, then their status pill says Working", () => {
+    const rows = [
+      row("b4", { status: "on_the_way", start: "2026-12-14T15:00:00.000Z" }),
+      row("b5", { status: "arrived", start: "2026-12-14T16:00:00.000Z" }),
+    ];
+
+    const pills = earlierJobs(schedule(), rows, ME).map((j) => statusPill(j.status));
+
+    expect(pills).toEqual([
+      { tone: "working", label: "Working" },
+      { tone: "working", label: "Working" },
+    ]);
+  });
+
+  it("given two earlier jobs on one day, sent newest first by the search, when they show, then the earlier start comes first, as on agenda days", () => {
+    const rows = [
+      row("b6", { start: "2026-12-14T21:00:00.000Z" }),
+      row("b7", { start: "2026-12-14T15:00:00.000Z" }),
+    ];
+
+    const earlier = earlierJobs(schedule(), rows, ME);
+    const groups = agendaGroups(schedule(), null, earlier);
+
+    expect(short(earlier)).toEqual(["b7", "b6"]);
+    expect(groups.map((g) => short(g.jobs))).toEqual([["b7", "b6"]]);
   });
 
   it("given an earlier job with no address, when it shows, then the address is empty", () => {

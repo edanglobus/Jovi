@@ -5,6 +5,7 @@ import {
   activeJobStatuses,
   addDays,
   businessClock,
+  businessTimeToUtc,
   DEFAULT_LOCALE,
   JOB_REMINDER_MINUTES,
   type JobListItem,
@@ -86,22 +87,31 @@ export const rowOpen = (job: ScheduleJob): { businessId: string; jobId: string }
 const EARLIER_LIMIT = 100;
 
 /**
- * The search for my still-open jobs that started before now. Only my own (ADR 0010): an owner
- * who also works jobs sees everyone's.
+ * The search for my still-open jobs that started before today: before the earliest business
+ * midnight, so today's started jobs (already on the agenda) don't fill the page. Only my own
+ * (ADR 0010): an owner who also works jobs sees everyone's. null with no business to ask about.
  */
-export const earlierJobsSearch = (userId: string, now: Date): JobSearch => ({
-  statuses: [...activeJobStatuses],
-  techIds: [userId],
-  to: now.toISOString(),
-  limit: EARLIER_LIMIT,
-});
+export function earlierJobsSearch(
+  userId: string,
+  businesses: readonly Pick<Business, "timeZone" | "today">[],
+): JobSearch | null {
+  const midnights = businesses.map((b) => businessTimeToUtc(b.today, 0, b.timeZone).getTime());
+  if (midnights.length === 0) return null;
+  return {
+    statuses: [...activeJobStatuses],
+    techIds: [userId],
+    to: new Date(Math.min(...midnights)).toISOString(),
+    limit: EARLIER_LIMIT,
+  };
+}
 
 const isActive = (status: JobListItem["status"]): status is ScheduleJob["status"] =>
   (activeJobStatuses as readonly string[]).includes(status);
 
 /**
  * Search rows as agenda rows: my open jobs, of a business on My schedule, that started before
- * that business's today and are not already on the agenda. No scheduled time, so no reminder.
+ * that business's today and are not already on the agenda, earliest start first as on agenda
+ * days (the search sends newest first). No scheduled time, so no reminder.
  */
 export function earlierJobs(
   schedule: MySchedule,
@@ -109,7 +119,7 @@ export function earlierJobs(
   userId: string,
 ): ScheduleJob[] {
   const onAgenda = new Set(schedule.jobs.map((job) => job.id));
-  return rows.flatMap((row) => {
+  const kept = rows.flatMap((row): ScheduleJob[] => {
     const business = businessOf(schedule, row.businessId);
     const status = row.status;
     if (!business || row.techId !== userId || !isActive(status) || onAgenda.has(row.id)) return [];
@@ -131,6 +141,7 @@ export function earlierJobs(
       },
     ];
   });
+  return kept.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
 }
 
 const clock = (iso: string, timeZone: string): string =>

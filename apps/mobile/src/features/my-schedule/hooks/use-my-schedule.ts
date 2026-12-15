@@ -7,7 +7,7 @@ import {
   type NotificationSetting,
   searchJobs,
 } from "@jovi/shared";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { skipToken, useQueries, useQuery } from "@tanstack/react-query";
 import { useIsFocused } from "expo-router";
 import { api, isOffline, useSignedIn, valueOrThrow } from "../../auth";
 import { useAppActive } from "../../shell";
@@ -50,13 +50,15 @@ export function useMySchedule() {
       ),
   });
   // Its failure or offline never replaces the agenda states: the agenda shows without it.
+  // Needs the schedule's businesses for "before today"; `to` in the key moves it at midnight.
+  const search =
+    schedule.data && userId ? earlierJobsSearch(userId, schedule.data.businesses) : null;
   const earlierRows = useQuery({
-    queryKey: ["mySchedule", "earlier", userId],
-    queryFn: async () =>
-      valueOrThrow(
-        await api.call(searchJobs, { body: earlierJobsSearch(userId ?? "", new Date()) }),
-      ).items,
-    enabled: userId !== undefined,
+    queryKey: ["mySchedule", "earlier", userId, search?.to],
+    // skipToken: no search (no user or schedule yet) means no read, so no stand-in body.
+    queryFn: search
+      ? async () => valueOrThrow(await api.call(searchJobs, { body: search })).items
+      : skipToken,
     ...earlierQueryTiming({ appActive, focused }),
   });
   const earlier =
