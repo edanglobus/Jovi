@@ -35,7 +35,7 @@ const dayName = (day: string): string =>
     day: "numeric",
   }).format(new Date(`${day}T00:00:00Z`));
 
-/** "Today · Thu, Dec 11", "Tomorrow · Fri, Dec 12", else "Sat, Dec 13", against the business's today. */
+/** "Today · Thu, Dec 11", "Tomorrow · Fri, Dec 12", else "Sat, Dec 13". */
 function dayTitle(day: string, today: string | undefined): string {
   const date = dayName(day);
   if (day === today) return t("mySchedule.today", { date });
@@ -48,17 +48,23 @@ export interface AgendaGroup {
   jobs: ScheduleJob[];
 }
 
-/** Jobs grouped by day title, in the API's order (by start); `businessId` null = all businesses. */
+/**
+ * Jobs grouped by day, each day in the API's order (by start); `businessId` null = all businesses.
+ * Keyed by date, not title, so one date never splits across zones. Titles use one today: the
+ * earliest of the businesses shown.
+ */
 export function agendaGroups(schedule: MySchedule, businessId: string | null): AgendaGroup[] {
-  const groups: AgendaGroup[] = [];
+  const shown = schedule.businesses.filter((b) => businessId === null || b.id === businessId);
+  const today = shown.map((b) => b.today).sort()[0];
+  const groups = new Map<string, AgendaGroup>();
   for (const job of schedule.jobs) {
     if (businessId !== null && job.businessId !== businessId) continue;
-    const title = dayTitle(job.day, businessOf(schedule, job.businessId)?.today);
-    const group = groups.find((g) => g.title === title);
+    const group = groups.get(job.day);
     if (group) group.jobs.push(job);
-    else groups.push({ title, jobs: [job] });
+    else groups.set(job.day, { title: dayTitle(job.day, today), jobs: [job] });
   }
-  return groups;
+  // Days in date order: across zones a later date can start first.
+  return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, group]) => group);
 }
 
 const clock = (iso: string, timeZone: string): string =>
@@ -124,13 +130,14 @@ export type ScheduleState = "loading" | "offline" | "failed" | "ready";
 /**
  * A failed reload keeps the last read. Offline keeps it too, with the offline note on top
  * (shape.md), so a read once shows "offline" over the last read, not "ready".
+ * offline comes from the auth feature's isOffline.
  */
 export function scheduleState(query: {
   isPending: boolean;
   hasData: boolean;
-  errorCode: string | null;
+  offline: boolean;
 }): ScheduleState {
-  if (query.errorCode === "service_unavailable" && !query.isPending) return "offline";
+  if (query.offline && !query.isPending) return "offline";
   if (query.hasData) return "ready";
   if (query.isPending) return "loading";
   return "failed";

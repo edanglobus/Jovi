@@ -3,11 +3,9 @@
 import { getMySchedule, listNotificationSettings, type NotificationSetting } from "@jovi/shared";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useIsFocused } from "expo-router";
-import { ApiFailure, api, valueOrThrow } from "../../auth";
+import { api, isOffline, valueOrThrow } from "../../auth";
 import { useAppActive } from "../../shell";
 import { refreshEvery, scheduleState } from "../schedule";
-
-const codeOf = (error: unknown) => (error instanceof ApiFailure ? error.code : null);
 
 export function useMySchedule() {
   const focused = useIsFocused();
@@ -41,7 +39,7 @@ export function useMySchedule() {
   const state = scheduleState({
     isPending: schedule.isPending,
     hasData: schedule.data !== undefined,
-    errorCode: codeOf(schedule.error),
+    offline: isOffline(schedule.error),
   });
   return { schedule, settings, state };
 }

@@ -85,7 +85,7 @@ describe("agendaGroups", () => {
     expect(groups.map((g) => short(g.jobs))).toEqual([["c1"], ["c2"], ["c3"]]);
   });
 
-  it("given jobs of a business whose today differs from another's, when they group, then each is compared with its own business today", () => {
+  it("given businesses whose today differs, when their jobs fall on one date, then that date is one group, titled against the earliest business today", () => {
     const early = { ...bobLocks, today: "2026-12-16" };
     const jobs = [
       job("c1", { day: "2026-12-16", start: "2026-12-16T15:00:00.000Z" }),
@@ -94,8 +94,17 @@ describe("agendaGroups", () => {
 
     const groups = agendaGroups(schedule({ businesses: [keyPro, early], jobs }), null);
 
-    expect(groups).toHaveLength(2);
-    expect(groups.map((g) => g.title)).toEqual(["Tomorrow · Wed, Dec 16", "Today · Wed, Dec 16"]);
+    expect(groups.map((g) => g.title)).toEqual(["Tomorrow · Wed, Dec 16"]);
+    expect(groups.map((g) => short(g.jobs))).toEqual([["c1", "c2"]]);
+  });
+
+  it("given a business chosen, when its jobs group, then titles use that business's today", () => {
+    const early = { ...bobLocks, today: "2026-12-16" };
+    const jobs = [job("c2", { businessId: BOB_LOCKS, day: "2026-12-16" })];
+
+    const groups = agendaGroups(schedule({ businesses: [keyPro, early], jobs }), BOB_LOCKS);
+
+    expect(groups.map((g) => g.title)).toEqual(["Today · Wed, Dec 16"]);
   });
 
   it("given a business chosen, when they group, then only that business's jobs show", () => {
@@ -176,24 +185,20 @@ describe("subtitle", () => {
 
 describe("scheduleState", () => {
   it("given loading, a failed read, or the phone offline, when My schedule shows, then the loading, retry or offline state shows", () => {
-    expect(scheduleState({ isPending: true, hasData: false, errorCode: null })).toBe("loading");
-    expect(scheduleState({ isPending: false, hasData: false, errorCode: "internal" })).toBe(
-      "failed",
-    );
-    expect(
-      scheduleState({ isPending: false, hasData: false, errorCode: "service_unavailable" }),
-    ).toBe("offline");
+    expect(scheduleState({ isPending: true, hasData: false, offline: false })).toBe("loading");
+    expect(scheduleState({ isPending: false, hasData: false, offline: false })).toBe("failed");
+    expect(scheduleState({ isPending: false, hasData: false, offline: true })).toBe("offline");
   });
 
   it("given a schedule read once, when a reload fails, then the last read stays", () => {
-    expect(scheduleState({ isPending: false, hasData: true, errorCode: "internal" })).toBe("ready");
+    expect(scheduleState({ isPending: false, hasData: true, offline: false })).toBe("ready");
   });
 
   it("given a schedule read once, when the phone goes offline, then the offline state shows with the last read", () => {
     const state = scheduleState({
       isPending: false,
       hasData: true,
-      errorCode: "service_unavailable",
+      offline: true,
     });
 
     expect(state).toBe("offline");
@@ -206,7 +211,7 @@ describe("scheduleState", () => {
   });
 
   it("given a schedule read with no job, when it shows, then it is ready and empty", () => {
-    expect(scheduleState({ isPending: false, hasData: true, errorCode: null })).toBe("ready");
+    expect(scheduleState({ isPending: false, hasData: true, offline: false })).toBe("ready");
   });
 });
 
