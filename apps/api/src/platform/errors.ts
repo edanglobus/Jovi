@@ -45,6 +45,8 @@ interface AppErrorInput {
   /** A 5xx already logged and reported where it happened: the handler writes one warn line and
    * answers it. Never with a cause: a cause is what the handler must log (errors.md). */
   reported?: boolean;
+  /** Whole seconds the caller should wait: the handler sends it as `Retry-After` (B223). */
+  retryAfterSeconds?: number;
 }
 
 export class AppError extends Error {
@@ -54,8 +56,18 @@ export class AppError extends Error {
   readonly details: ErrorDetail[] | undefined;
   readonly limit: string | undefined;
   readonly reported: boolean;
+  readonly retryAfterSeconds: number | undefined;
 
-  constructor({ kind, code, message, details, cause, limit, reported }: AppErrorInput) {
+  constructor({
+    kind,
+    code,
+    message,
+    details,
+    cause,
+    limit,
+    reported,
+    retryAfterSeconds,
+  }: AppErrorInput) {
     if (reported && cause !== undefined) {
       throw new Error("AppError: reported cannot have a cause, so the cause is not lost unlogged");
     }
@@ -65,6 +77,7 @@ export class AppError extends Error {
     this.details = details;
     this.limit = limit;
     this.reported = reported ?? false;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 
   get status() {
@@ -92,13 +105,15 @@ export const permissionDenied = (cause?: unknown) =>
   });
 export const conflict = (code: string, message: string) =>
   new AppError({ kind: "conflict", code, message });
-/** Too many tries in a window (platform/rate-limit.ts). `limit` names it in the log only. */
-export const rateLimited = (limit?: string) =>
+/** Too many tries in a window (platform/rate-limit.ts). `limit` names it in the log only;
+ * `retryAfterSeconds` becomes the `Retry-After` header. */
+export const rateLimited = (limit?: string, retryAfterSeconds?: number) =>
   new AppError({
     kind: "rate_limited",
     code: "rate_limited",
     message: "Too many tries. Try again in a few minutes",
     ...(limit ? { limit } : {}),
+    ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
   });
 /** The request body is over the limit (platform/http/body-limit.ts). */
 export const bodyTooLarge = () =>

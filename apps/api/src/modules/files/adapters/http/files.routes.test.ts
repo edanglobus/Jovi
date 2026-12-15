@@ -1,6 +1,8 @@
-// Spec: agent-os/specs/2026-12-15-1030-storage-base and 2026-12-15-1600-upload-limits (B202).
+// Spec: agent-os/specs/2026-12-15-1030-storage-base, 2026-12-15-1600-upload-limits (B202) and
+// 2026-12-15-2030-upload-retry-after (B223: retries of one id, Retry-After).
 // Lines that need the real rules of the database (rows, rights, finish, pending cap) are in
 // files.routes.db.test.ts.
+import { randomUUID } from "node:crypto";
 import { type ApiError, apiRoutes, type PermissionKey } from "@jovi/shared";
 import { Hono } from "hono";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -33,10 +35,17 @@ const MB = 1024 * 1024;
 const PATH = `${BUSINESS}/${JOB}/${PHOTO}`;
 
 const AL = "0193b6a0-7c00-7000-8000-0000000000a2";
+const BUSINESS_B = "0193b6a0-7c00-7000-8000-00000000000b";
 
-const tokens: Record<string, { userId: string; keys: PermissionKey[] }> = {
+const tokens: Record<string, { userId: string; keys: PermissionKey[]; more?: string[] }> = {
   "olive-token": { userId: OLIVE, keys: ["job.view_all", "job.update_status"] },
   "ann-token": { userId: ANN, keys: ["job.accept", "job.update_status"] },
+  // Ann, also a member of a second business (B223: the start limit is per person).
+  "ann-two-token": {
+    userId: ANN,
+    keys: ["job.accept", "job.update_status"],
+    more: [BUSINESS_B],
+  },
   "al-token": { userId: AL, keys: ["job.accept", "job.update_status"] },
   // Sees every job but may not move one: no job.update_status.
   "viewer-token": { userId: OLIVE, keys: ["job.view_all"] },
@@ -70,7 +79,9 @@ function setup(
       if (!found) throw new Error("unknown test token");
       const caller: Caller & { accessToken: string } = {
         userId: found.userId,
-        businesses: { [BUSINESS]: found.keys },
+        businesses: Object.fromEntries(
+          [BUSINESS, ...(found.more ?? [])].map((business) => [business, found.keys]),
+        ),
         accessToken: token,
       };
       return caller;
@@ -101,6 +112,9 @@ const startBody = (overrides: Record<string, unknown> = {}) => ({
   sha256: "a".repeat(64),
   ...overrides,
 });
+
+/** A file id never sent before (B223: only new ids spend a start). */
+const newId = () => randomUUID();
 
 const errorOf = async (response: Response) => ((await response.json()) as ApiError).error;
 const logged = (lines: string[]) =>
@@ -334,7 +348,7 @@ describe("start rate (B202)", () => {
 
   const startMany = async (send: ReturnType<typeof setup>["send"], token: string, n: number) => {
     for (let i = 0; i < n; i++) {
-      const response = await send("POST", "/v1/attachments", token, startBody());
+      const response = await send("POST", "/v1/attachments", token, startBody({ id: newId() }));
       expect(response.status, `start ${i + 1}`).toBe(201);
     }
   };
@@ -347,7 +361,7 @@ describe("start rate (B202)", () => {
     const dbCalls = db.calls.length;
     const storageCalls = storage.calls.length;
 
-    const response = await send("POST", "/v1/attachments", "ann-token", startBody());
+    const response = await send("POST", "/v1/attachments", "ann-token", startBody({ id: newId() }));
 
     expect(response.status).toBe(429);
     expect((await errorOf(response)).code).toBe("rate_limited");
@@ -364,7 +378,12 @@ describe("start rate (B202)", () => {
     await startMany(second.send, "ann-token", 30);
     const dbCalls = first.db.calls.length;
 
-    const response = await first.send("POST", "/v1/attachments", "ann-token", startBody());
+    const response = await first.send(
+      "POST",
+      "/v1/attachments",
+      "ann-token",
+      startBody({ id: newId() }),
+    );
 
     expect(response.status).toBe(429);
     expect((await errorOf(response)).code).toBe("rate_limited");
@@ -374,7 +393,7 @@ describe("start rate (B202)", () => {
   it("Given one person refused by the start rate, when another person of the business starts a file, then it works", async () => {
     const { send } = setup();
     await startMany(send, "ann-token", 60);
-    const refused = await send("POST", "/v1/attachments", "ann-token", startBody());
+    const refused = await send("POST", "/v1/attachments", "ann-token", startBody({ id: newId() }));
 
     const other = await send("POST", "/v1/attachments", "al-token", startBody());
 
@@ -388,7 +407,7 @@ describe("start rate (B202)", () => {
     vi.setSystemTime(t0);
     const { send } = setup();
     await startMany(send, "ann-token", 60);
-    const refused = await send("POST", "/v1/attachments", "ann-token", startBody());
+    const refused = await send("POST", "/v1/attachments", "ann-token", startBody({ id: newId() }));
     vi.setSystemTime(t0 + 15 * 60 * 1000 + 1);
 
     const again = await send("POST", "/v1/attachments", "ann-token", startBody());
@@ -417,7 +436,7 @@ describe("start rate (B202)", () => {
     // The 403s spent none of Olive's 60 tries: 59 more still start.
     await startMany(send, "olive-token", 59);
     expect(startsSaved(db)).toBe(60);
-    const over = await send("POST", "/v1/attachments", "olive-token", startBody());
+    const over = await send("POST", "/v1/attachments", "olive-token", startBody({ id: newId() }));
     expect(over.status).toBe(429);
   });
 });
@@ -449,7 +468,7 @@ describe("pending cap (B202)", () => {
     const perUser = setup({ startAnswer: { outcome: "too_many_pending", limit: "user" } });
     const rate = setup();
     for (let i = 0; i < 60; i++)
-      await rate.send("POST", "/v1/attachments", "ann-token", startBody());
+      await rate.send("POST", "/v1/attachments", "ann-token", startBody({ id: newId() }));
 
     const jobRefused = await perJob.send("POST", "/v1/attachments", "ann-token", startBody());
     const userRefused = await perUser.send("POST", "/v1/attachments", "ann-token", startBody());
@@ -471,5 +490,236 @@ describe("pending cap (B202)", () => {
         expect(line).not.toContain(secret);
       }
     }
+  });
+});
+
+// B223: spec agent-os/specs/2026-12-15-2030-upload-retry-after ("Start route", "Permissions").
+describe("start retries and Retry-After (B223)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  type Send = ReturnType<typeof setup>["send"];
+  const start = (send: Send, token: string, id: string, businessId = BUSINESS) =>
+    send("POST", "/v1/attachments", token, startBody({ id, businessId }));
+  /** Starts `n` new ids, each must answer 201; answers the ids. */
+  const startNew = async (send: Send, token: string, n: number) => {
+    const ids: string[] = [];
+    for (let i = 0; i < n; i++) {
+      const id = newId();
+      const response = await start(send, token, id);
+      expect(response.status, `new id ${i + 1}`).toBe(201);
+      ids.push(id);
+    }
+    return ids;
+  };
+  /** Sends one id `n` times, each must answer 201. */
+  const retry = async (send: Send, token: string, id: string, n: number) => {
+    for (let i = 0; i < n; i++) {
+      const response = await start(send, token, id);
+      expect(response.status, `retry ${i + 1}`).toBe(201);
+    }
+  };
+  const startsSaved = (db: ReturnType<typeof setup>["db"]) =>
+    db.calls.filter((call) => call.text.includes("files.start_upload")).length;
+  /** Whole seconds, at least 1; null when the header is missing. */
+  const retryAfterOf = (response: Response) => {
+    const header = response.headers.get("retry-after");
+    return header === null ? null : Number(header);
+  };
+  const expectRateLimited = async (response: Response) => {
+    expect(response.status).toBe(429);
+    expect((await errorOf(response)).code).toBe("rate_limited");
+    const seconds = retryAfterOf(response);
+    expect(seconds, "Retry-After").not.toBeNull();
+    expect(Number.isInteger(seconds)).toBe(true);
+    expect(seconds).toBeGreaterThanOrEqual(1);
+  };
+
+  it("Given a person who started 60 new files in the window, when they start one of those ids again, then it is started and the database is called", async () => {
+    const { send, db } = setup();
+    const ids = await startNew(send, "ann-token", 60);
+    const saved = startsSaved(db);
+
+    const response = await start(send, "ann-token", ids[0] ?? "");
+
+    expect(response.status).toBe(201);
+    expect(startsSaved(db)).toBe(saved + 1);
+  });
+
+  it("Given a person who started 60 new files in the window, when they start a new id, then the answer is 429 `rate_limited` with a `Retry-After` header and the database is not called", async () => {
+    const { send, db, storage } = setup();
+    await startNew(send, "ann-token", 60);
+    const dbCalls = db.calls.length;
+    const storageCalls = storage.calls.length;
+
+    const response = await start(send, "ann-token", newId());
+
+    await expectRateLimited(response);
+    expect(db.calls.length).toBe(dbCalls);
+    expect(storage.calls.length).toBe(storageCalls);
+  });
+
+  it("Given a refused new id, when the person sends that id again in the window, then it is still refused (it was not counted as started)", async () => {
+    const { send, db } = setup();
+    await startNew(send, "ann-token", 60);
+    const refusedId = newId();
+    const first = await start(send, "ann-token", refusedId);
+    const dbCalls = db.calls.length;
+
+    const again = await start(send, "ann-token", refusedId);
+    const andAgain = await start(send, "ann-token", refusedId);
+
+    await expectRateLimited(first);
+    await expectRateLimited(again);
+    await expectRateLimited(andAgain);
+    expect(db.calls.length).toBe(dbCalls);
+  });
+
+  it("Given one id started and then sent again 10 times in the window, when it is sent once more, then the answer is 429 `rate_limited` with `Retry-After` and the database is not called", async () => {
+    const { send, db } = setup();
+    await retry(send, "ann-token", PHOTO, 11);
+    const dbCalls = db.calls.length;
+
+    const response = await start(send, "ann-token", PHOTO);
+
+    await expectRateLimited(response);
+    expect(db.calls.length).toBe(dbCalls);
+  });
+
+  it("Given a person who retried one id 10 times, when they start a new id, then it works (retries spent no start budget)", async () => {
+    const { send } = setup();
+    await retry(send, "ann-token", PHOTO, 11);
+    // 1 start for PHOTO + 58 more: the budget has exactly one start left.
+    await startNew(send, "ann-token", 58);
+
+    const response = await start(send, "ann-token", newId());
+
+    expect(response.status).toBe(201);
+  });
+
+  it("Given a person refused at minute 5 of a 15-minute window, when the 429 is read, then `Retry-After` is 600 (the seconds left, rounded up)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const t0 = Date.parse("2026-12-15T20:30:00Z");
+    vi.setSystemTime(t0);
+    const { send } = setup();
+    await startNew(send, "ann-token", 60);
+    vi.setSystemTime(t0 + 5 * 60 * 1000);
+
+    const response = await start(send, "ann-token", newId());
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toBe("600");
+  });
+
+  it("Given an id sent again after the window has passed, when it is started, then it counts as a new id and spends one start", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const t0 = Date.parse("2026-12-15T20:30:00Z");
+    vi.setSystemTime(t0);
+    const { send } = setup();
+    await start(send, "ann-token", PHOTO);
+    vi.setSystemTime(t0 + 15 * 60 * 1000 + 1);
+
+    const again = await start(send, "ann-token", PHOTO);
+
+    expect(again.status).toBe(201);
+    // PHOTO spent one start of the new window: 59 new ids fill it.
+    await startNew(send, "ann-token", 59);
+    await expectRateLimited(await start(send, "ann-token", newId()));
+  });
+
+  it("Given two API instances on one store, when a person starts an id on one and sends it again on the other, then the second is a retry and spends no start", async () => {
+    const rateLimits = createMemoryRateLimits({ now: () => Date.now() });
+    const first = setup({ rateLimits });
+    const second = setup({ rateLimits });
+    await start(first.send, "ann-token", PHOTO);
+
+    const again = await start(second.send, "ann-token", PHOTO);
+
+    expect(again.status).toBe(201);
+    // Only PHOTO spent a start: 59 new ids still start, the next is refused.
+    await startNew(second.send, "ann-token", 59);
+    await expectRateLimited(await start(first.send, "ann-token", newId()));
+  });
+
+  it("Given a 429 `too_many_pending_files`, when it is read, then it has no `Retry-After` header", async () => {
+    const { send } = setup({ startAnswer: { outcome: "too_many_pending", limit: "user" } });
+
+    const response = await start(send, "ann-token", PHOTO);
+
+    expect(response.status).toBe(429);
+    expect((await errorOf(response)).code).toBe("too_many_pending_files");
+    expect(response.headers.get("retry-after")).toBeNull();
+  });
+
+  it("Given a refused call, when it is logged, then the log has the limit name and no file id, user id or key", async () => {
+    const budget = setup();
+    const retries = setup();
+    await startNew(budget.send, "ann-token", 60);
+    await retry(retries.send, "ann-token", PHOTO, 11);
+
+    const budgetRefused = await start(budget.send, "ann-token", PHOTO);
+    const retryRefused = await start(retries.send, "ann-token", PHOTO);
+
+    expect(budgetRefused.status).toBe(429);
+    expect(retryRefused.status).toBe(429);
+    const warningsOf = (lines: string[]) =>
+      JSON.stringify(logged(lines).filter((entry) => entry.severity === "WARNING"));
+    expect(warningsOf(budget.lines)).toContain("attachment_start_per_user");
+    expect(warningsOf(retries.lines)).toContain("attachment_start_retry");
+    const warningLines = [...budget.lines, ...retries.lines].filter((line) =>
+      logged([line]).some((entry) => entry.severity === "WARNING"),
+    );
+    expect(warningLines.length).toBeGreaterThanOrEqual(2);
+    for (const line of warningLines) {
+      for (const secret of [PHOTO, ANN, `${ANN}:${PHOTO}`, "ann-token"]) {
+        expect(line).not.toContain(secret);
+      }
+    }
+  });
+
+  it("Given a person without `job.update_status`, when they start or retry a file, then they get 403 `permission_denied` and no start or retry is counted", async () => {
+    const { send } = setup();
+    // viewer-token is Olive without job.update_status; olive-token is Olive with it.
+    const denied: Response[] = [];
+    for (let i = 0; i < 12; i++) denied.push(await start(send, "viewer-token", PHOTO));
+    denied.push(await start(send, "viewer-token", newId()));
+
+    const statuses = denied.map((response) => response.status);
+
+    expect(new Set(statuses)).toEqual(new Set([403]));
+    expect((await errorOf(denied[0] as Response)).code).toBe("permission_denied");
+    // None of it counted: PHOTO is new for Olive with its 10 retries, and 59 new ids still start.
+    await retry(send, "olive-token", PHOTO, 11);
+    await startNew(send, "olive-token", 59);
+  });
+
+  it("Given tech A who started an id, when tech B sends the same id, then B's call is a new id for B (spends B's start) and the database answers as before (409 or 404)", async () => {
+    const options: { startAnswer?: unknown } = {};
+    const { send, db } = setup(options);
+    await start(send, "ann-token", PHOTO);
+    options.startAnswer = { outcome: "taken" };
+    const saved = startsSaved(db);
+
+    const taken = await start(send, "al-token", PHOTO);
+
+    expect(taken.status).toBe(409);
+    expect((await errorOf(taken)).code).toBe("attachment_id_taken");
+    expect(startsSaved(db)).toBe(saved + 1);
+    // PHOTO spent one of Al's starts: 59 new ids fill his window.
+    options.startAnswer = undefined;
+    await startNew(send, "al-token", 59);
+    await expectRateLimited(await start(send, "al-token", newId()));
+  });
+
+  it("Given a person in business A at the start limit, when they start a file in business B, then they are still refused (the limit is per person across businesses, as B202)", async () => {
+    const { send, db } = setup();
+    await startNew(send, "ann-two-token", 60);
+    const dbCalls = db.calls.length;
+
+    const response = await start(send, "ann-two-token", newId(), BUSINESS_B);
+
+    await expectRateLimited(response);
+    expect(db.calls.length).toBe(dbCalls);
   });
 });
