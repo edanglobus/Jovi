@@ -1,4 +1,5 @@
-// Disable a member (8.6, B29): the business closes to them and all their sessions end.
+// Disable a member (8.6, B29, B117): the business closes to them; their sessions end only when
+// no other active business is left.
 // Re-enable (B111): the same membership turns back on. Neither touches a business manager.
 // Team list (B114): everyone not removed, with role, percent and open jobs.
 import { err, type Member, ok, type Result, type TeamMember } from "@jovi/shared";
