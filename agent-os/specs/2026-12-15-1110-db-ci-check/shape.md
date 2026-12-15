@@ -51,7 +51,9 @@ runs `explain (format json)` as the table owner (the shape a `security definer` 
 checks the plan reads the table through an index and has no `Seq Scan` on it. Tried on today's
 schema during the spec: all four already use an index (`jobs_business_open`,
 `jobs_business_tech_start`, `entries_business_tech`, `notifications_user_newest`), so they guard
-against losing one:
+against losing one. Each test names its index and wants only that one read: `jobs.jobs` and
+`ledger.entries` have other indexes that start with `business_id`, so "any index" still passed
+with the query's own index dropped (found in build; each drop now fails its test):
 
 | Name         | Query (one business, one person)                                                                                                             |
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
