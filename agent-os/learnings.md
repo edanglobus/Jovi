@@ -475,3 +475,9 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-15 [testing] (#268) `pnpm structure` refuses a test with no source file of the same name -> test-writer names page tests after a real or planned source file
 - 2026-12-15 [web] (#268) a second query on a page made older page dom tests fail: their fake API answers unknown routes `internal`, and a never-resolving fake hung `invalidateQueries` under fake timers -> give old fakes a valid answer for the new route
 - 2026-12-15 [db] (#268) the red tests did not add the new `jovi_api` definer function to `tests/business_isolation.sql` -> test-writer adds it with the pgTAP file
+- 2026-12-15 [web] (#280) the raw hex color check in `css-variables.test.ts` scans test files too, so job numbers like "#1842" fail it -> build them in tests with a helper (`jobNumber(1842)`) instead of writing the literal
+- 2026-12-15 [testing] (#278) a red SQL "counts nowhere" check scanned the whole breakdowns answer, where `revenue_by_month` rightly holds the previous month's job -> test only the lists under test
+- 2026-12-15 [db] (#278) changing the columns a SQL function returns needs `drop function` then `create` in a new migration; SQL-language callers are not tracked as dependents, so recreate them in the same file
+- 2026-12-15 [web] (#289) moving page state (This month's month) into the URL search loses the "current month" anchor -> keep the no-month query as the menu's anchor and ask the picked month beside it
+- 2026-12-15 [web] (#289) a test cast `as ComponentType` for a route component fails typecheck -> cast to the function type of the fallback component
+- 2026-12-15 [agents] `item-builder` was not a registered agent type in the run's session (agents load at session start) -> run it as a general-purpose agent on Opus that first reads `.claude/agents/item-builder.md`
