@@ -309,7 +309,10 @@ describe("queued moves", () => {
   );
 
   it.each([
-    ["409 illegal_status_change", fail("illegal_status_change")],
+    [
+      "409 illegal_status_change and the job read again is not at or past the saved status",
+      fail("illegal_status_change"),
+    ],
     ["404", fail("not_found", 404)],
   ])(
     'Given a saved move, when the API answers %s, then it stays as "not sent" with that reason, is not sent again, and leaves only when the tech dismisses it',
@@ -333,11 +336,11 @@ describe("queued moves", () => {
   );
 
   it.each([
-    ["on the way", onTheWay, "on_the_way" as JobStatus],
-    ["on the way (the job went on to arrived)", onTheWay, "arrived" as JobStatus],
-    ["arrived", arrived, "arrived" as JobStatus],
+    ["On the way, job now on the way", onTheWay, "on_the_way" as JobStatus],
+    ["On the way, job now arrived", onTheWay, "arrived" as JobStatus],
+    ["Arrived, job now arrived", arrived, "arrived" as JobStatus],
   ])(
-    "Given a saved %s that landed but lost its answer, when it is sent again and the API answers 409 illegal_status_change, then the job is read again, the move counts as sent and the job's saved close is sent",
+    "Given a saved move that landed but lost its answer (%s), when it is sent again and the API answers 409 illegal_status_change, then the job is read again, the move counts as sent and the job's saved close is sent",
     async (_, body, status) => {
       const queue = createActionQueue(memoryStorage(), ANN);
       await queue.save(move("move-1", body, JOB, 1));

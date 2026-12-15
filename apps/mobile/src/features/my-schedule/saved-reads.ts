@@ -4,6 +4,7 @@
 // Spec: agent-os/specs/2026-12-15-0715-offline-moves
 import {
   type ApiResult,
+  activeJobStatuses,
   getJobWork,
   getMySchedule,
   type JobWork,
@@ -125,15 +126,21 @@ export function watchSavedReads(
 
 /**
  * One saved copy per person. Reads that fail, hold broken data or are older than the limit give
- * nothing, never a crash; an old copy is removed from the phone when read.
+ * nothing, never a crash; an old copy is removed from the phone when read. `stillSignedIn` is
+ * false once the person left, so a read that ends after sign out saves nothing.
  */
 export function createSavedReads(
   storage: SavedReadsStorage,
   userId: string,
   now: () => number = Date.now,
+  stillSignedIn: () => boolean = () => true,
 ) {
   const storageKey = keyOf(userId);
-  const tooOld = (savedAt: number) => now() - savedAt > SAVED_READS_MAX_AGE_MS;
+  // A time ahead of now means the clock was turned back: its age is unknown, so it is too old.
+  const tooOld = (savedAt: number) => {
+    const age = now() - savedAt;
+    return age < 0 || age > SAVED_READS_MAX_AGE_MS;
+  };
 
   /** Removes this person's copy and their index entry. */
   // A copy that fails to go keeps its index entry: the next clear tries again.
@@ -144,10 +151,15 @@ export function createSavedReads(
     }).catch(() => undefined);
   // A failed write keeps the last copy: the screen already shows the fresh answer.
   const write = async (saved: Saved) => {
+    if (!stillSignedIn()) return;
     try {
       // In the index first: a copy the index doesn't name could stay after sign out.
       await changeIndex(storage, async (ids) => (ids.includes(userId) ? ids : [...ids, userId]));
-      await storage.setItem(storageKey, JSON.stringify(saved));
+      // In line with the clears, so a sign out that started after the check above wins.
+      await changeIndex(storage, async (ids) => {
+        if (stillSignedIn()) await storage.setItem(storageKey, JSON.stringify(saved));
+        return ids;
+      });
     } catch {
       // Nothing to show: the next good read tries again.
     }
@@ -186,14 +198,21 @@ export function createSavedReads(
       );
       await write({ savedAt: now(), schedule, jobs });
     },
-    /** Keeps a job only when it is on the saved schedule. */
+    /** Keeps a job only while it is active and on the saved schedule; a closed one leaves. */
     async saveJob(work: JobWork) {
       const saved = await read();
-      const { businessId, id } = work.job;
-      const onIt = saved?.schedule.jobs.some((j) => j.businessId === businessId && j.id === id);
-      if (!saved || !onIt) return;
-      const jobs = { ...saved.jobs, [jobKey(businessId, id)]: { savedAt: now(), work } };
-      await write({ ...saved, jobs });
+      if (!saved) return;
+      const { businessId, id, status } = work.job;
+      const key = jobKey(businessId, id);
+      if (!(activeJobStatuses as readonly string[]).includes(status)) {
+        if (!(key in saved.jobs)) return;
+        const { [key]: _closed, ...jobs } = saved.jobs;
+        await write({ ...saved, jobs });
+        return;
+      }
+      const onIt = saved.schedule.jobs.some((j) => j.businessId === businessId && j.id === id);
+      if (!onIt) return;
+      await write({ ...saved, jobs: { ...saved.jobs, [key]: { savedAt: now(), work } } });
     },
     clear,
   };

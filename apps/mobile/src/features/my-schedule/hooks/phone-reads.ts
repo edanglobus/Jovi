@@ -21,7 +21,12 @@ function readsFor(userId: string): SavedReads {
   let saved = reads.get(userId);
   if (!saved) {
     reads.clear();
-    saved = createSavedReads(deviceStorage, userId);
+    // A read still in flight at sign out (or a switch to someone else) saves nothing.
+    const stillSignedIn = () => {
+      const state = sessionStore.state();
+      return state.status === "signed_in" && state.session.userId === userId;
+    };
+    saved = createSavedReads(deviceStorage, userId, Date.now, stillSignedIn);
     reads.set(userId, saved);
   }
   return saved;

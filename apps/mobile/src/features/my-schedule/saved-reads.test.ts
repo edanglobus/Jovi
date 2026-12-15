@@ -256,6 +256,50 @@ describe("age limit", () => {
     expect(await reads.schedule()).toEqual(schedule);
     expect([...storage.values.values()].join()).not.toContain("+15555550100");
   });
+
+  it("Given a saved copy whose saved time is later than now (clock turned back), when read with no network, then nothing shows and the saved copy is removed", async () => {
+    const storage = memoryStorage();
+    let now = 1_000 * HOUR;
+    const reads = createSavedReads(storage, ANN, () => now);
+    await readSchedule(async () => ok(schedule), reads);
+    await readJobWork(async () => ok(work()), reads, KEY_PRO, JOB);
+    now -= 1;
+
+    await expect(readSchedule(async () => offline, reads)).rejects.toMatchObject({
+      code: "service_unavailable",
+    });
+    expect(savedKeys(storage)).toEqual([]);
+  });
+});
+
+describe("what is saved", () => {
+  it("Given a job that is not active (done or canceled), when it is read with the network, then it is not saved and its old copy leaves the phone", async () => {
+    for (const status of ["done", "canceled"] as const) {
+      const storage = memoryStorage();
+      const reads = createSavedReads(storage, ANN);
+      await readSchedule(async () => ok(schedule), reads);
+      await readJobWork(async () => ok(work()), reads, KEY_PRO, JOB);
+      const closed = { ...work(), job: { ...job(JOB), status } };
+
+      await readJobWork(async () => ok(closed), reads, KEY_PRO, JOB);
+
+      expect(await reads.job(KEY_PRO, JOB)).toBeNull();
+      expect([...storage.values.values()].join()).not.toContain("+15555550100");
+    }
+  });
+
+  it("Given a read in flight when the person signs out, when its answer comes back, then nothing is saved", async () => {
+    const storage = memoryStorage();
+    let signedInAsAnn = true;
+    const reads = createSavedReads(storage, ANN, Date.now, () => signedInAsAnn);
+
+    await readSchedule(async () => {
+      signedInAsAnn = false;
+      return ok(schedule);
+    }, reads);
+
+    expect(savedKeys(storage)).toEqual([]);
+  });
 });
 
 /** A session like the auth feature's: loading until started. */
