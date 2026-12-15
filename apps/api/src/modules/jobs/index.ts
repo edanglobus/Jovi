@@ -1,4 +1,4 @@
-// Module: jobs. Create jobs, address search for a new job, the owner's board and calendar, who is free for a job, the tech's own schedule, the job list and search, saved filter sets, change status, the tech's work view, edit, close and cancel jobs, correct amounts, the owner's percent on one job, job types. Publishes: JobCreated, JobStatusChanged, JobClosed.
+// Module: jobs. Create jobs, address search for a new job, the owner's board and calendar, who is free for a job, the tech's own schedule, the job list and search, saved filter sets, change status, the tech's work view, edit, close and cancel jobs, correct amounts, the owner's percent on one job, job types (list, add, edit, archive). Publishes: JobCreated, JobStatusChanged, JobClosed.
 // This file is the only public door into the module. Other modules import from here only.
 import type { MapsProvider } from "../../integrations/maps";
 import type { Db } from "../../platform/db";
@@ -23,11 +23,14 @@ import { createMyScheduleRepo } from "./adapters/db/my-schedule.repo";
 import { createSavedFiltersRepo } from "./adapters/db/saved-filters.repo";
 import { mountJobRoutes } from "./adapters/http/jobs.routes";
 import { createAddressFinder } from "./adapters/maps/address-finder";
+import { addJobType } from "./application/add-job-type";
+import { archiveJobType } from "./application/archive-job-type";
 import { cancelJob } from "./application/cancel-job";
 import { closeJob } from "./application/close-job";
 import { correctJobAmount } from "./application/correct-amount";
 import { createJob } from "./application/create-job";
 import { editJob } from "./application/edit-job";
+import { editJobType } from "./application/edit-job-type";
 import { getBoard } from "./application/get-board";
 import { getCalendar } from "./application/get-calendar";
 import { getFreeTechs } from "./application/get-free-techs";
@@ -57,8 +60,12 @@ export function createJobsModule(deps: {
   const savedFilters = createSavedFiltersRepo(deps.db);
   const jobs = createJobsRepo(deps.db, deps.logger);
   const places = placeLookup({ addresses, rights, logger: deps.logger });
+  const jobTypes = createJobTypesRepo(deps.db);
   return {
-    jobTypes: createJobTypesRepo(deps.db),
+    jobTypes,
+    addJobType: addJobType({ jobTypes }),
+    editJobType: editJobType({ jobTypes }),
+    archiveJobType: archiveJobType({ jobTypes }),
     createJob: createJob({ jobs, places }),
     editJob: editJob({ jobs, edits: createJobEditRepo(deps.db), outbox: deps.outbox, places }),
     moveStatus: moveStatus({ statuses: createJobStatusRepo(deps.db) }),

@@ -1,9 +1,10 @@
-// Postgres side of job types: jobs.load_trade_pack (migration 20261213190000) and
-// jobs.list_job_types (20261214120000).
-import { fieldDefinitionSchema, type JobType, type TradePack } from "@jovi/shared";
+// Postgres side of job types: jobs.load_trade_pack (migration 20261213190000),
+// jobs.list_job_types (20261214120000), and add, edit and archive (20261215214000, B112).
+import { fieldDefinitionSchema, type JobType, jobTypeSchema, type TradePack } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
-import type { JobTypesReader } from "../../application/ports";
+import { onceOnly } from "../../../../platform/idempotency";
+import type { AddJobTypeOutcome, JobTypesReader, JobTypesWriter } from "../../application/ports";
 
 const jobTypeRow = z
   .object({
@@ -29,7 +30,36 @@ const jobTypeRow = z
     }),
   );
 
-export interface JobTypesRepo extends JobTypesReader {
+const addAnswer = z.discriminatedUnion("outcome", [
+  z.object({ outcome: z.literal("added"), job_type: jobTypeRow }),
+  z.object({ outcome: z.enum(["name_taken", "full"]) }),
+]);
+
+const editAnswer = z.discriminatedUnion("outcome", [
+  z.object({ outcome: z.literal("edited"), job_type: jobTypeRow }),
+  z.object({ outcome: z.enum(["not_found", "name_taken", "price_range_invalid"]) }),
+]);
+
+const archiveAnswer = z.discriminatedUnion("outcome", [
+  // Postgres writes +00:00; the contract sends ISO with Z.
+  z.object({
+    outcome: z.literal("archived"),
+    archived_at: z.string().transform((at) => new Date(at).toISOString()),
+  }),
+  z.object({ outcome: z.literal("not_found") }),
+]);
+
+/** The first answer, saved with the Idempotency-Key. */
+const storedAdd = z.object({ jobType: jobTypeSchema });
+
+/** Thrown inside the transaction to roll it back (the key claim too) with an outcome. */
+class Refused extends Error {
+  constructor(readonly outcome: "name_taken" | "full") {
+    super(outcome);
+  }
+}
+
+export interface JobTypesRepo extends JobTypesReader, JobTypesWriter {
   /** Adds the pack's job types the business lacks; answers all its live job types. */
   loadTradePack(userId: string, businessId: string, pack: TradePack): Promise<JobType[]>;
 }
@@ -53,6 +83,64 @@ export function createJobTypesRepo(db: Db): JobTypesRepo {
           [businessId, pack.key, JSON.stringify(types)],
         );
         return z.array(jobTypeRow).parse(row?.answer);
+      }),
+    add: async (userId, jobType, once): Promise<AddJobTypeOutcome> => {
+      try {
+        const done = await db.asCaller(userId, (query) =>
+          onceOnly(query, { businessId: jobType.businessId, ...once }, async () => {
+            const [row] = await query<{ answer: unknown }>(
+              "select jobs.add_job_type($1, $2, $3, $4, $5, $6) as answer",
+              [
+                jobType.businessId,
+                jobType.name.trim(),
+                jobType.icon,
+                jobType.durationMinutes,
+                jobType.priceMinCents,
+                jobType.priceMaxCents,
+              ],
+            );
+            const answer = addAnswer.parse(row?.answer);
+            if (answer.outcome !== "added") throw new Refused(answer.outcome);
+            return { jobType: answer.job_type };
+          }),
+        );
+        if (done.outcome === "first") return { outcome: "added", jobType: done.value.jobType };
+        if (done.outcome === "repeat") {
+          return { outcome: "added", jobType: storedAdd.parse(done.answer).jobType };
+        }
+        return { outcome: "reused" };
+      } catch (error) {
+        if (error instanceof Refused) return { outcome: error.outcome };
+        throw error;
+      }
+    },
+    edit: (userId, businessId, jobTypeId, changes) =>
+      db.asCaller(userId, async (query) => {
+        // Only the keys sent, so a price left out stays and a null one clears.
+        const sent = {
+          ...(changes.name !== undefined && { name: changes.name.trim() }),
+          ...(changes.priceMinCents !== undefined && { price_min_cents: changes.priceMinCents }),
+          ...(changes.priceMaxCents !== undefined && { price_max_cents: changes.priceMaxCents }),
+        };
+        const [row] = await query<{ answer: unknown }>(
+          "select jobs.edit_job_type($1, $2, $3::text::jsonb) as answer",
+          [businessId, jobTypeId, JSON.stringify(sent)],
+        );
+        const answer = editAnswer.parse(row?.answer);
+        return answer.outcome === "edited"
+          ? { outcome: "edited", jobType: answer.job_type }
+          : { outcome: answer.outcome };
+      }),
+    archive: (userId, businessId, jobTypeId) =>
+      db.asCaller(userId, async (query) => {
+        const [row] = await query<{ answer: unknown }>(
+          "select jobs.archive_job_type($1, $2) as answer",
+          [businessId, jobTypeId],
+        );
+        const answer = archiveAnswer.parse(row?.answer);
+        return answer.outcome === "archived"
+          ? { outcome: "archived", archivedAt: answer.archived_at }
+          : { outcome: "not_found" };
       }),
     list: (userId, businessId) =>
       db.asCaller(userId, async (query) => {

@@ -140,6 +140,20 @@ describe("jobs repo", () => {
     expect(await createJobsRepo(missing, quiet).jobTypeFields(OLIVE, BUSINESS, TYPE)).toBeNull();
     expect(found.calls[0]?.params).toEqual([BUSINESS, TYPE]);
   });
+
+  // Spec: agent-os/specs/2026-12-15-2100-edit-job-types (B112)
+  it("given a job and its type, when the fields are read for an edit, then jobs.job_type_for_edit answers them and a missing one is null", async () => {
+    const fields = [{ key: "car_make", label: "Car make", type: "text", required: true }];
+    const found = createFakeDb(() => [{ answer: { outcome: "found", fields } }]);
+    const missing = createFakeDb(() => [{ answer: { outcome: "not_found" } }]);
+    const repo = createJobsRepo(found, quiet);
+    expect(await repo.jobTypeFieldsForEdit(OLIVE, BUSINESS, JOB, TYPE)).toEqual(fields);
+    expect(
+      await createJobsRepo(missing, quiet).jobTypeFieldsForEdit(OLIVE, BUSINESS, JOB, TYPE),
+    ).toBeNull();
+    expect(found.calls[0]?.text).toBe("select jobs.job_type_for_edit($1, $2, $3) as answer");
+    expect(found.calls[0]?.params).toEqual([BUSINESS, JOB, TYPE]);
+  });
 });
 
 // Spec: agent-os/specs/2026-12-15-1630-job-number-everywhere (B185). Dispatch answers read jobs

@@ -488,7 +488,7 @@ export const editJob = defineRoute({
   ],
 });
 
-// Spec: agent-os/specs/2026-12-15-2100-edit-job-types (B112). Not served yet.
+// Spec: agent-os/specs/2026-12-15-2100-edit-job-types (B112)
 const jobTypeName = z.string().trim().min(1).max(60);
 const jobTypePrice = quotedPriceCents.nullable();
 const jobTypeNameTaken = {
@@ -1192,6 +1192,9 @@ export const resolveAddress = defineRoute({
 
 export const jobRoutes = [
   listJobTypes,
+  addJobType,
+  editJobType,
+  archiveJobType,
   createJob,
   moveJobStatus,
   closeJob,

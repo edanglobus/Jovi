@@ -28,7 +28,7 @@ B112: add, rename, change price, archive; jobs keep the old name and price. API 
 - **Archived** = `deleted_at` set (the existing "not live" mark): `list_job_types`, `create_job`,
   `edit_job` (to another type) and `job_type_for_job` already leave it out. A job type row is
   never hard deleted: jobs point at it (foreign key), so business history stays
-- **DB** (migration `20261215210000_edit_job_types.sql`; recheck the newest version on
+- **DB** (migration `20261215214000_edit_job_types.sql`; recheck the newest version on
   `origin/pre-develop` and open PRs before the build pushes):
   - `alter table jobs.job_types add column replaced_by uuid`, foreign key
     `(business_id, replaced_by)` to `jobs.job_types (business_id, id)`; listed in
