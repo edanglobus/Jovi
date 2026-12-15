@@ -18,6 +18,7 @@ first. Source of truth for behavior: `reference/product-spec.md`.
 | Job               | One service call at an address                                                                                                              | `job` (never "task", "order", "ticket")        |
 | Job number        | Running number per business from 1001, shown as #1042. For people; the id stays a UUID                                                      | `number`, `JOB_NUMBER_START`                   |
 | Job type          | Kind of job (lockout, rekey...). Defines custom fields, duration, price range                                                               | `jobType`                                      |
+| Queue item        | Slow work the API runs later in the background (an export, a cleanup). Ids only. Never call it a "job"                                      | `QueueItem`, `platform.queue`, `kind`          |
 | Trade pack        | Data bundle for one trade: job types, fields, parts catalog, terms, templates                                                               | `tradePack`                                    |
 | Custom field      | A per-trade field defined as data, value stored in `custom_fields`                                                                          | `fieldDefinition`, `customFields`              |
 | Offer             | A job sent to a tech who can accept or decline                                                                                              | `jobOffer`                                     |
