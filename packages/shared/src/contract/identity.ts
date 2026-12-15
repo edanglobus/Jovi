@@ -345,6 +345,127 @@ export const setBusinessSplit = defineRoute({
   errors: [businessNotFound],
 });
 
+// Team list (B114, spec 2026-12-15-0635-team-list). Not served yet: the routes join
+// identityRoutes with their handlers (drift test).
+
+/** One person on the team list: active or disabled, never a removed one. */
+export const teamMemberSchema = z.object({
+  userId: z.uuid(),
+  name: z.string().nullable().describe("null when the person never gave a name"),
+  phone: z.string().describe("E.164"),
+  roleKey: z.string().describe("owner, technician, ..."),
+  roleName: z.string(),
+  manages: z.boolean().describe("The role holds business.manage (owner): listed first"),
+  takesJobs: z.boolean().describe("The role holds job.accept"),
+  active: z.boolean().describe("false: disabled, the business is closed to them"),
+  techPercent: splitPercent.nullable().describe("null: follows the business default"),
+  percentInUse: splitPercent.describe(
+    "What the next close uses when the job has no own percent: techPercent, else the business default",
+  ),
+  openJobs: z
+    .int()
+    .min(0)
+    .describe("Jobs of this business they hold now: accepted, on the way or arrived"),
+});
+
+export type TeamMember = z.infer<typeof teamMemberSchema>;
+
+const teamNotFound = {
+  status: 404,
+  code: "not_found",
+  when: "The caller is not in the business",
+} as const;
+
+export const listMembers = defineRoute({
+  id: "listMembers",
+  method: "get",
+  path: "/v1/members",
+  tag: "identity",
+  summary:
+    "The business's team, unpaged: those who manage it first, then active members, then disabled ones, each by name. Removed people are left out",
+  access: "team.manage",
+  query: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: z.object({ members: z.array(teamMemberSchema) }) },
+  errors: [teamNotFound],
+});
+
+/** An invite not used, canceled or replaced yet. An expired one stays until resent or canceled. */
+export const pendingInviteSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  phone: z.string().describe("E.164"),
+  techPercent: splitPercent,
+  sentAt: z.iso.datetime().describe("When this link was made"),
+  expiresAt: z.iso.datetime(),
+  expired: z.boolean().describe("The link no longer works; resend makes a new one"),
+});
+
+export type PendingInvite = z.infer<typeof pendingInviteSchema>;
+
+export const listInvites = defineRoute({
+  id: "listInvites",
+  method: "get",
+  path: "/v1/invites",
+  tag: "identity",
+  summary:
+    "The business's pending invites, unpaged, newest first: not used, canceled or replaced. Expired ones are listed with expired true. Never the link token",
+  access: "team.manage",
+  query: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: z.object({ invites: z.array(pendingInviteSchema) }) },
+  errors: [teamNotFound],
+});
+
+const inviteParams = z.object({ inviteId: z.uuid() });
+
+const inviteUsed = {
+  status: 409,
+  code: "invite_used",
+  when: "The tech already joined with this invite",
+} as const;
+
+export const resendInvite = defineRoute({
+  id: "resendInvite",
+  method: "post",
+  path: "/v1/invites/{inviteId}/resend",
+  tag: "identity",
+  summary:
+    "Make a new link for a pending invite, expired or not: same phone, name and percent, 7 days from now. It replaces the old invite, whose link stops working. The app shares the new link from the owner's phone; the API sends nothing. The token comes back once, here",
+  access: "team.manage",
+  params: inviteParams,
+  body: z.object({ businessId: z.uuid() }),
+  response: { status: 201, schema: z.object({ invite: inviteSchema, token: z.string() }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or it has no pending invite with this id (canceled, replaced or unknown)",
+    },
+    inviteUsed,
+    { status: 409, code: "already_member", when: "The phone is already an active member" },
+  ],
+});
+
+export const cancelInvite = defineRoute({
+  id: "cancelInvite",
+  method: "post",
+  path: "/v1/invites/{inviteId}/cancel",
+  tag: "identity",
+  summary:
+    "Cancel a pending invite: its link stops working and it leaves the list. Sending it again, or for a replaced invite, answers the same",
+  access: "team.manage",
+  params: inviteParams,
+  body: z.object({ businessId: z.uuid() }),
+  response: { status: 204 },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or it has no invite with this id",
+    },
+    inviteUsed,
+  ],
+});
+
 /** A one-time SMS login code: exactly 6 digits. */
 export const smsCodeSchema = z.string().regex(/^[0-9]{6}$/, "Enter the 6-digit code");
 
