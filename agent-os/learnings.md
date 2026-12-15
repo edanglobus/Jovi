@@ -354,3 +354,13 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-15 [web] a cursor-paged list needs "back" to ask page one again, but the held rows should stay while it loads -> TanStack `placeholderData` (only when the business is the same) with `gcTime: 0`: no stale page served from cache, no blank flash, personal rows leave memory
 - 2026-12-15 [web] clearing the search must not wait for the debounce, or the next ask still carries the old `q` -> the debounce hook returns a setter that sets the asked text at once
 - 2026-12-15 [web] a page that falls back to the browser time zone while the business one loads builds wrong date ranges silently -> don't ask a time-based search until the business time zone is known
+- 2026-12-14 [git] commitlint caps the commit header at 72 characters, and the `[bNNN]` tag counts toward it -> keep the `type(scope): words [bNNN]` header under 72.
+- 2026-12-14 [api-test] restoring a mock entry from a `Record<string, fn>` in a test fails typecheck because the value can be undefined -> guard it (`if (original) …`) inside a `finally`.
+- 2026-12-14 [mobile] `npx expo install` of a package with a config plugin (datetimepicker, expo-location) also writes the plugin into app.json -> review the app.json diff after an expo install.
+- 2026-12-14 [mobile] the expo-location config plugin turns the always, motion and background permissions on by default -> set each to `false` in app.json when only "while using" is needed.
+- 2026-12-14 [mobile] Biome's noEmptyBlockStatements fails a never-answering `new Promise(() => {})` in tests -> put a short comment inside the block.
+- 2026-12-15 [mobile] a new native module imported at the top of a file crashes older dev clients on load -> check with `requireOptionalNativeModule` from `expo`, load it lazily with a fallback; the app has no logger yet, so say why a catch logs nothing.
+- 2026-12-15 [design] design sample numbers can disagree with their own math ($3,960 / 41 shown as $96) -> test the API field, not the design sample.
+- 2026-12-15 [mobile] Biome's complexity limit of 15 trips on one function that builds a text line with optional parts -> move each optional part into its own small helper.
+- 2026-12-15 [db] a pgTAP test that reads `page -> 'entries' -> 0` breaks when the newest entry is a different kind -> pick the entry with `jsonb_array_elements` and a filter on `job_id`/`kind`.
+- 2026-12-15 [api] `record-checks.test.ts` finds a handler's end by the text `\n  });`, so a one-line arrow handler fails it -> write `mountRoute` handlers with braces; a new `noBusinessCheck` route must also be added to its allow list (do it with the red tests).
