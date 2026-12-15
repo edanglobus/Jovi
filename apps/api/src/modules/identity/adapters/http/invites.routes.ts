@@ -1,5 +1,11 @@
-// HTTP side of tech invites (spec 2026-12-13-2005-tech-invites).
-import { createInvite as createInviteRoute, joinInvite as joinInviteRoute } from "@jovi/shared";
+// HTTP side of tech invites (specs 2026-12-13-2005-tech-invites, 2026-12-15-0635-team-list).
+import {
+  cancelInvite as cancelInviteRoute,
+  createInvite as createInviteRoute,
+  joinInvite as joinInviteRoute,
+  listInvites as listInvitesRoute,
+  resendInvite as resendInviteRoute,
+} from "@jovi/shared";
 import type { Hono } from "hono";
 import { conflict, notFound, rateLimited } from "../../../../platform/errors";
 import {
@@ -10,11 +16,20 @@ import {
   UNKNOWN_IP,
 } from "../../../../platform/http";
 import { createRateLimiter } from "../../../../platform/rate-limit";
-import type { createInvite, joinInvite } from "../../application/invites";
+import type {
+  cancelInvite,
+  createInvite,
+  joinInvite,
+  listInvites,
+  resendInvite,
+} from "../../application/invites";
 
 export interface InviteRouteDeps {
   createInvite: ReturnType<typeof createInvite>;
   joinInvite: ReturnType<typeof joinInvite>;
+  listInvites: ReturnType<typeof listInvites>;
+  resendInvite: ReturnType<typeof resendInvite>;
+  cancelInvite: ReturnType<typeof cancelInvite>;
   /** Proxies in front (TRUSTED_PROXY_COUNT), for the real client address. */
   trustedProxyCount: number;
 }
@@ -23,6 +38,9 @@ export interface InviteRouteDeps {
 const JOIN_WINDOW_MS = 15 * 60 * 1000;
 const JOIN_TRIES_PER_USER = 10;
 const JOIN_TRIES_PER_IP = 30;
+
+const usedMessage = "This invite was already used. The tech is on your team";
+const noInviteMessage = "This invite is not pending any more";
 
 export function mountInviteRoutes(app: Hono<AppEnv>, deps: InviteRouteDeps) {
   const perUser = createRateLimiter({ limit: JOIN_TRIES_PER_USER, windowMs: JOIN_WINDOW_MS });
@@ -33,6 +51,30 @@ export function mountInviteRoutes(app: Hono<AppEnv>, deps: InviteRouteDeps) {
     const result = await deps.createInvite(caller.userId, body);
     if (result.ok) return result.value;
     throw conflict("already_member", "This phone is already in your team");
+  });
+
+  mountRoute(app, listInvitesRoute, async ({ caller, query }) => {
+    assertCan(caller, query.businessId, "team.manage");
+    return deps.listInvites(caller.userId, query.businessId);
+  });
+
+  mountRoute(app, resendInviteRoute, async ({ caller, params, body }) => {
+    assertCan(caller, body.businessId, "team.manage");
+    const result = await deps.resendInvite(caller.userId, body.businessId, params.inviteId);
+    if (result.ok) return result.value;
+    if (result.error === "invite_used") throw conflict("invite_used", usedMessage);
+    if (result.error === "already_member") {
+      throw conflict("already_member", "This phone is already in your team");
+    }
+    throw notFound("not_found", noInviteMessage);
+  });
+
+  mountRoute(app, cancelInviteRoute, async ({ caller, params, body }) => {
+    assertCan(caller, body.businessId, "team.manage");
+    const result = await deps.cancelInvite(caller.userId, body.businessId, params.inviteId);
+    if (result.ok) return;
+    if (result.error === "invite_used") throw conflict("invite_used", usedMessage);
+    throw notFound("not_found", noInviteMessage);
   });
 
   // signed_in: the tech has no business yet. Neither error names the business.

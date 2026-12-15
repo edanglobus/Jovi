@@ -1,5 +1,5 @@
 // Tech invites (F18, 8.6): an owner invites a phone, and only that phone joins, within 7 days.
-import { type Business, err, type Invite, ok, type Result } from "@jovi/shared";
+import { type Business, err, type Invite, ok, type PendingInvite, type Result } from "@jovi/shared";
 import type { InvitesRepo, NewInviteRow } from "./ports";
 
 export interface InviteDeps {
@@ -12,6 +12,8 @@ export interface InviteDeps {
 
 export type CreateInviteError = "already_member";
 export type JoinInviteError = "invite_expired" | "invite_not_found";
+export type ResendInviteError = "invite_used" | "already_member" | "not_found";
+export type CancelInviteError = "invite_used" | "not_found";
 
 export const createInvite =
   ({ invites, newToken, hashToken }: InviteDeps) =>
@@ -34,4 +36,37 @@ export const joinInvite =
     const joined = await invites.join(userId, hashToken(token));
     if (joined.outcome === "joined") return ok({ business: joined.business });
     return err(joined.outcome === "expired" ? "invite_expired" : "invite_not_found");
+  };
+
+// Team list (B114): the old link can't be sent again (only its hash is kept), so resend makes a
+// new invite with a new token and replaces the old one.
+export const listInvites =
+  ({ invites }: Pick<InviteDeps, "invites">) =>
+  async (userId: string, businessId: string): Promise<{ invites: PendingInvite[] }> => ({
+    invites: await invites.listPending(userId, businessId),
+  });
+
+export const resendInvite =
+  ({ invites, newToken, hashToken }: InviteDeps) =>
+  async (
+    userId: string,
+    businessId: string,
+    inviteId: string,
+  ): Promise<Result<{ invite: Invite; token: string }, ResendInviteError>> => {
+    const token = newToken();
+    const saved = await invites.resend(userId, businessId, inviteId, hashToken(token));
+    if (saved.outcome === "resent") return ok({ invite: saved.invite, token });
+    return err(saved.outcome === "used" ? "invite_used" : saved.outcome);
+  };
+
+export const cancelInvite =
+  ({ invites }: Pick<InviteDeps, "invites">) =>
+  async (
+    userId: string,
+    businessId: string,
+    inviteId: string,
+  ): Promise<Result<undefined, CancelInviteError>> => {
+    const answer = await invites.cancel(userId, businessId, inviteId);
+    if (answer.outcome === "canceled") return ok(undefined);
+    return err(answer.outcome === "used" ? "invite_used" : "not_found");
   };
