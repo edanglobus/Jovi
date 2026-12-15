@@ -95,3 +95,32 @@ describe("draft store", () => {
     expect(createDraftStore(memoryStorage(), OLIVE, BUSINESS).key).toMatch(/^[A-Za-z0-9._-]+$/);
   });
 });
+
+// Spec: agent-os/specs/2026-12-14-2355-schedule-time (draft keeps the picked time)
+describe("draft store: When", () => {
+  it("Given a picked time, when the app is closed and opened again, then the draft shows Pick date & time with the same time", async () => {
+    const storage = memoryStorage();
+    const draft = {
+      ...emptyDraft(JOB),
+      street: "1 Main St",
+      when: "scheduled" as const,
+      scheduledAt: "2026-12-15T17:00:00.000Z",
+    };
+    await createDraftStore(storage, OLIVE, BUSINESS).save(draft);
+
+    const loaded = await createDraftStore(storage, OLIVE, BUSINESS).load();
+
+    expect(loaded).toMatchObject({ when: "scheduled", scheduledAt: "2026-12-15T17:00:00.000Z" });
+  });
+
+  it("Given a draft saved before this change (no when field), when New job opens, then the draft loads with When Now", async () => {
+    const storage = memoryStorage();
+    const store = createDraftStore(storage, OLIVE, BUSINESS);
+    const { when: _when, scheduledAt: _at, ...old } = { ...emptyDraft(JOB), street: "1 Main St" };
+    storage.values.set(store.key, JSON.stringify({ savedAt: Date.now(), draft: old }));
+
+    const loaded = await store.load();
+
+    expect(loaded).toMatchObject({ street: "1 Main St", when: "now", scheduledAt: null });
+  });
+});
