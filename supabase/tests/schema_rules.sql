@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(8);
+select plan(12);
 
 create schema schema_rules_test;
 
@@ -85,6 +85,38 @@ language sql stable as $$
          ~* calls.fn
 $$;
 
+-- Check 4 (B206): plain non-unique indexes whose key columns are the leading columns (same order,
+-- sort, operator class and collation) of another plain btree index on the same table. Partial
+-- twins are a judgment (does a read rely on the condition?), so they are listed by hand in specs.
+create function schema_rules_test.prefix_copy_indexes(schemas name[]) returns text[]
+language sql stable as $$
+  with plain as (
+    select i.indexrelid, i.indrelid, i.indisunique, i.indnkeyatts as n,
+           (string_to_array(i.indkey::text, ' ')::int2[])[1:i.indnkeyatts] as cols,
+           (string_to_array(i.indclass::text, ' ')::oid[])[1:i.indnkeyatts] as opclasses,
+           (string_to_array(i.indoption::text, ' ')::int2[])[1:i.indnkeyatts] as sorts,
+           (string_to_array(i.indcollation::text, ' ')::oid[])[1:i.indnkeyatts] as collations
+      from pg_index i
+      join pg_class ic on ic.oid = i.indexrelid
+      join pg_am am on am.oid = ic.relam and am.amname = 'btree'
+      join pg_class c on c.oid = i.indrelid
+      join pg_namespace ns on ns.oid = c.relnamespace
+     where ns.nspname = any (schemas)
+       and i.indisvalid
+       and i.indpred is null
+       and i.indexprs is null
+  )
+  select coalesce(array_agg(distinct s.indexrelid::regclass::text), '{}')
+    from plain s
+    join plain l on l.indrelid = s.indrelid and l.indexrelid <> s.indexrelid and l.n >= s.n
+   where not s.indisunique
+     and not exists (select 1 from pg_constraint k where k.conindid = s.indexrelid)
+     and l.cols[1:s.n] = s.cols
+     and l.opclasses[1:s.n] = s.opclasses
+     and l.sorts[1:s.n] = s.sorts
+     and l.collations[1:s.n] = s.collations
+$$;
+
 -- Every schema with policies, bar cron (Supabase's own tables are checked too).
 create function schema_rules_test.policy_schemas() returns name[]
 language sql stable as $$
@@ -108,6 +140,12 @@ select is(
   schema_rules_test.unwrapped_policy_calls(schema_rules_test.policy_schemas()),
   '{}'::text[],
   'Given every migration applied, when the check reads the catalog, then no RLS policy calls `auth.uid()`, `auth.jwt()`, `platform.current_user_id()`, `platform.my_business_ids()` or `platform.my_business_ids_with()` outside a `select`'
+);
+
+select is(
+  schema_rules_test.prefix_copy_indexes(schema_rules_test.app_schemas()),
+  '{}'::text[],
+  'Given the merged schema, when the schema rules run, then no plain non-unique index is a leading prefix of another plain index on the same table'
 );
 
 -- Bad tables and policies, only in their own schema, so the checks above never see them.
@@ -175,6 +213,35 @@ select is(
   schema_rules_test.unwrapped_policy_calls('{schema_rules_bad}'),
   '{"schema_rules_bad.owned: owned_per_row"}'::text[],
   'Given a policy using `auth.uid()` without `select`, when the RLS check runs on it, then it names that table and policy'
+);
+
+-- Check 4 on temporary tables: a plain (a) copy of (a, b) is named; a unique (a) is not.
+create table schema_rules_bad.prefix_plain (a uuid, b uuid);
+create index prefix_plain_a on schema_rules_bad.prefix_plain (a);
+create index prefix_plain_a_b on schema_rules_bad.prefix_plain (a, b);
+create table schema_rules_bad.prefix_unique (a uuid, b uuid);
+create unique index prefix_unique_a on schema_rules_bad.prefix_unique (a);
+create index prefix_unique_a_b on schema_rules_bad.prefix_unique (a, b);
+
+select is(
+  array(select k from unnest(schema_rules_test.prefix_copy_indexes('{schema_rules_bad}')) k
+         where k like 'schema_rules_bad.prefix_plain%'),
+  '{schema_rules_bad.prefix_plain_a}'::text[],
+  'Given a temporary table with a plain index on `(a)` and another on `(a, b)`, when the check runs on it, then it names the `(a)` index'
+);
+
+select is(
+  array(select k from unnest(schema_rules_test.prefix_copy_indexes('{schema_rules_bad}')) k
+         where k like 'schema_rules_bad.prefix_unique%'),
+  '{}'::text[],
+  'Given a temporary table with a unique index on `(a)` and a plain one on `(a, b)`, when the check runs on it, then it names nothing'
+);
+
+select is(
+  schema_rules_test.business_id_not_first(schema_rules_test.app_schemas())
+    || schema_rules_test.unindexed_foreign_keys(schema_rules_test.app_schemas()),
+  '{}'::text[],
+  'Given the drops, when the B176 schema rules run, then every `business_id` and foreign key check still passes'
 );
 
 select is(

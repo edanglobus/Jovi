@@ -6,7 +6,7 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-15
 indexes the new ones make redundant"; no new product decision)
 
 - [x] 1. Save spec documentation
-- [ ] 2. pgTAP: fourth check in `supabase/tests/schema_rules.sql` (plain prefix twins, proven on a temporary bad table) and a test for the two dropped and two kept indexes (red: both old indexes still exist)
-- [ ] 3. Migration `<timestamp>_drop_redundant_indexes.sql` (timestamp after the newest on `pre-develop` and in open PRs at build time), drops only (green)
-- [ ] 4. Docs: `standards/database/migrations.md` names the fourth check
-- [ ] 5. `pnpm verify` and `scripts/db-test.sh` green, retro done, PR ready with the destructive change note
+- [x] 2. pgTAP: fourth check in `supabase/tests/schema_rules.sql` (plain prefix twins, proven on a temporary bad table) and a test for the two dropped and two kept indexes (red: both old indexes still exist)
+- [x] 3. Migration `20261215172000_drop_redundant_indexes.sql` (timestamp after the newest on `pre-develop` and in open PRs at build time), drops only (green)
+- [x] 4. Docs: `standards/database/migrations.md` names the fourth check
+- [x] 5. `pnpm verify` and `scripts/db-test.sh` green, retro done, PR ready with the destructive change note
