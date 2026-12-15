@@ -8,16 +8,16 @@ approved design shows a job number. No API, contract or database change.
 
 ## Design check (done in spec phase)
 
-| Screen                      | Design                                                        | Shows               | Code                                             |
-| --------------------------- | ------------------------------------------------------------- | ------------------- | ------------------------------------------------ |
-| Web jobs table              | `web/jobs-and-customers/...-jobs-table-details-open.png`      | "Job" column #1043  | `web/features/jobs/components/JobsTable.tsx`     |
-| Web job drawer              | same                                                          | "Type · #1043"      | `web/features/jobs/components/JobDrawer.tsx`     |
-| Web dashboard               | `web/dashboard/dashboard-dashboard-default.png`               | "Type · #1043" rows | `web/features/dashboard/components/*`            |
-| Web customer drawer         | `web/new-customers-.../customers-customer-detail-drawer.png`  | "J-1851 · Type"     | `web/features/customers/components/CustomerDrawer.tsx` |
-| Phone month detail          | `mobile/owner-companion-history-and-export/...-month-detail`  | "Type · #1042"      | `mobile/features/history/history.ts` (`historyRow`) |
-| Phone customer card         | `mobile/new-owner-phone-.../customers-customer-detail-default`| "J-1851 · Dec 17 · Dani" | `mobile/features/customers/customers.ts` (`cardJobRow`) |
-| Phone Today board, tech job | `today-and-dispatch-today-default`, `job-flow-...-on-the-way` | no number           | out of scope                                     |
-| Phone jobs list / search    | `search-and-filters-jobs-filtered`                            | "Type · #1042"      | already done (`search.rowTitle`)                 |
+| Screen                      | Design                                                         | Shows                    | Code                                                    |
+| --------------------------- | -------------------------------------------------------------- | ------------------------ | ------------------------------------------------------- |
+| Web jobs table              | `web/jobs-and-customers/...-jobs-table-details-open.png`       | "Job" column #1043       | `web/features/jobs/components/JobsTable.tsx`            |
+| Web job drawer              | same                                                           | "Type · #1043"           | `web/features/jobs/components/JobDrawer.tsx`            |
+| Web dashboard               | `web/dashboard/dashboard-dashboard-default.png`                | "Type · #1043" rows      | `web/features/dashboard/components/*`                   |
+| Web customer drawer         | `web/new-customers-.../customers-customer-detail-drawer.png`   | "J-1851 · Type"          | `web/features/customers/components/CustomerDrawer.tsx`  |
+| Phone month detail          | `mobile/owner-companion-history-and-export/...-month-detail`   | "Type · #1042"           | `mobile/features/history/history.ts` (`historyRow`)     |
+| Phone customer card         | `mobile/new-owner-phone-.../customers-customer-detail-default` | "J-1851 · Dec 17 · Dani" | `mobile/features/customers/customers.ts` (`cardJobRow`) |
+| Phone Today board, tech job | `today-and-dispatch-today-default`, `job-flow-...-on-the-way`  | no number                | out of scope                                            |
+| Phone jobs list / search    | `search-and-filters-jobs-filtered`                             | "Type · #1042"           | already done (`search.rowTitle`)                        |
 
 `J-1849` in designs becomes `#1849` (issue #150).
 
