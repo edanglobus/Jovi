@@ -57,6 +57,8 @@ variable "api" {
     # Verified sender, a@b.c or Name <a@b.c>. Required with resend (B129).
     email_from          = optional(string, "")
     deletion_protection = optional(bool, true)
+    # Public https base of the API, no trailing slash. Required with resend (B129).
+    public_api_url = optional(string, "")
     # Proxies in front of the API that append to X-Forwarded-For (TRUSTED_PROXY_COUNT).
     trusted_proxy_count = optional(number, 1)
     # Connections each instance keeps open (DB_MAX_CONNECTIONS). 2 x max_instances x this must

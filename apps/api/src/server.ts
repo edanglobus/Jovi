@@ -6,7 +6,7 @@ import { createPushSender } from "./integrations/push";
 import { createSmsProvider } from "./integrations/sms";
 import { createSpreadsheetWriter } from "./integrations/spreadsheet";
 import { createFileStorage } from "./integrations/storage";
-import { configSummary, docsEnabled, loadConfig, warnPooler } from "./platform/config";
+import { configSummary, docsEnabled, emailLinks, loadConfig, warnPooler } from "./platform/config";
 import { createPostgresDb, unavailableDb } from "./platform/db";
 import { createSupabaseTokenVerifier, rejectAllTokens } from "./platform/http";
 import { createLogger } from "./platform/logger";
@@ -57,6 +57,7 @@ const app = createApp({
   sessionMinter,
   trustedProxyCount: config.TRUSTED_PROXY_COUNT,
   limitsHmacSecret: config.LIMITS_HMAC_SECRET,
+  emailLinks: emailLinks(config),
 });
 // The event outbox timer (B76, every 10 s). Offer alerts and job reminders run in pg_cron and
 // reach the API as outbox events (B93). The work queue timer (B172, every 10 s) runs slow work

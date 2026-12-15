@@ -99,9 +99,10 @@ The address is matched lower case and trimmed (B124 saves it that way).
 
 ## Database (`supabase/migrations/20261215201500_email_suppressions.sql`)
 
-- `messaging.email_suppressions`: `business_id uuid not null references identity.businesses`,
-  `email_hash bytea not null` (32 bytes, check), `created_at timestamptz not null default
-  now()`, primary key `(business_id, email_hash)`. RLS on; select policy for members with
+- `messaging.email_suppressions`: `id uuid` primary key (the audit trigger keys rows by a uuid
+  id), `business_id uuid not null references identity.businesses`, `email_hash bytea not null`
+  (32 bytes, check), `created_at timestamptz not null default now()`, unique
+  `(business_id, email_hash)`. RLS on; select policy for members with
   `customer.view` (`my_business_ids_with`); no insert, update or delete grant or policy: writes go
   through the function below, rows are never changed or deleted. `audit` trigger like the other
   business tables; `audit.columns` marks `email_hash` personal

@@ -242,6 +242,10 @@ insert into jobs.saved_filters (business_id, user_id, name, filters)
 insert into messaging.quiet_hours (business_id, user_id, starts, ends)
   select m.business_id, m.user_id, '22:00', '07:00' from identity.memberships m
    where m.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+-- messaging.email_suppressions (B125): one unsubscribed address per business, read with customer.view.
+insert into messaging.email_suppressions (business_id, email_hash) values
+  ('00000000-0000-0000-0000-00000000000a', messaging.email_hash('dana@example.com')),
+  ('00000000-0000-0000-0000-00000000000b', messaging.email_hash('dana@example.com'));
 insert into dispatch.availability (business_id, tech_id, available)
   select m.business_id, m.user_id, false from identity.memberships m
    where m.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
@@ -462,13 +466,15 @@ select is(
         'ledger.job_line(uuid,uuid)',
         'ledger.settlement_view(uuid,uuid)',
         'ledger.settlements_page(uuid,uuid,timestamp with time zone,uuid,integer)',
-        'messaging.alert_unanswered_offers(integer,integer)', 'messaging.mark_read(uuid)',
+        'messaging.alert_unanswered_offers(integer,integer)',
+        'messaging.email_context(uuid,text)', 'messaging.mark_read(uuid)',
         'messaging.notifications_page(uuid,timestamp with time zone,uuid,integer)',
         'messaging.notify_offers(uuid,uuid)', 'messaging.quiet_hours_of(uuid)',
         'messaging.remind_scheduled_jobs(integer,integer)',
         'messaging.set_quiet_hours(uuid,time without time zone,time without time zone)',
         'messaging.set_setting(uuid,text,boolean)',
         'messaging.settings_of(uuid)',
+        'messaging.unsubscribe_email(uuid,text)', 'messaging.unsubscribe_target(uuid)',
         'platform.add_event(uuid,text,timestamp with time zone,jsonb)',
         'platform.claim_events(integer)',
         'platform.claim_idempotency_key(uuid,uuid,text)', 'platform.claim_queue(integer)',

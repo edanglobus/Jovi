@@ -385,7 +385,7 @@ export {
   type RouteContract,
   type RouteError,
 } from "./contract/route";
-export { apiRoutes, getHealth } from "./contract/routes";
+export { apiRoutes, getHealth, pageRoutes } from "./contract/routes";
 export {
   type ApiError,
   apiErrorSchema,

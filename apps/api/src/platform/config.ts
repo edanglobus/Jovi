@@ -23,6 +23,12 @@ const configFields = z.object({
   // Secret store. The prefix check makes a pasted wrong key fail at startup, not at first send.
   EMAIL_API_KEY: optionalEnv(z.string().startsWith("re_", "Must start with re_")),
   EMAIL_FROM: optionalEnv(z.string().regex(emailFromPattern, "Must be a@b.c or Name <a@b.c>")),
+  // Keys the email unsubscribe links (B125). Secret store. Fake and not set: a fixed local key.
+  EMAIL_LINK_SECRET: optionalEnv(z.string().min(32, "At least 32 characters")),
+  // Public https base of the API, for links in emails (B125). Fake and not set: api.jovi.invalid.
+  PUBLIC_API_URL: optionalEnv(
+    baseUrlSchema.refine((url) => url.startsWith("https://"), "Must be an https url"),
+  ),
   // /docs and /openapi.json. Off unless "on" (local dev sets it in .env).
   API_DOCS: optionalEnv(z.enum(["on", "off"])),
   // Not set: every /v1 request is refused (deny by default). The trailing slash is dropped so
@@ -69,7 +75,12 @@ const configSchema = configFields.superRefine((config, ctx) => {
     }
   }
   if (config.EMAIL_PROVIDER !== "resend") return;
-  for (const key of ["EMAIL_API_KEY", "EMAIL_FROM"] as const) {
+  for (const key of [
+    "EMAIL_API_KEY",
+    "EMAIL_FROM",
+    "EMAIL_LINK_SECRET",
+    "PUBLIC_API_URL",
+  ] as const) {
     if (!config[key])
       ctx.addIssue({ code: "custom", path: [key], message: "Required with resend" });
   }
@@ -86,6 +97,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 /** Serve the API docs? Only when asked for (deny by default): .env.example turns them on locally. */
 export const docsEnabled = (config: Config) => config.API_DOCS === "on";
 
+// Only for the fake: it sends nothing, so these links never reach a person. .invalid is a
+// reserved name, and https keeps the email port's checkMessage happy.
+const FAKE_EMAIL_LINK_SECRET = "local-only-fake-email-link-secret-0123456789";
+const FAKE_PUBLIC_API_URL = "https://api.jovi.invalid";
+
+/** Key and base URL of the links in customer emails (unsubscribe). Resend requires both. */
+export const emailLinks = (config: Config) => ({
+  secret: config.EMAIL_LINK_SECRET ?? FAKE_EMAIL_LINK_SECRET,
+  publicApiUrl: config.PUBLIC_API_URL ?? FAKE_PUBLIC_API_URL,
+});
+
 /** What to log at startup: the environment and which features are on, never a value. */
 export const configSummary = (config: Config) => ({
   appEnv: config.APP_ENV,
@@ -95,6 +117,8 @@ export const configSummary = (config: Config) => ({
   sms: config.SMS_PROVIDER,
   push: config.PUSH_PROVIDER,
   email: config.EMAIL_PROVIDER,
+  emailLinkSecret: Boolean(config.EMAIL_LINK_SECRET),
+  publicApiUrl: Boolean(config.PUBLIC_API_URL),
   maps: Boolean(config.GOOGLE_MAPS_API_KEY),
   pooler: poolerMode(config.DATABASE_URL),
   poolSize: config.DB_MAX_CONNECTIONS,

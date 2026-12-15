@@ -129,6 +129,8 @@ describe("APP_ENV and clear errors", () => {
       sms: "fake",
       push: "fake",
       email: "fake",
+      emailLinkSecret: false,
+      publicApiUrl: false,
       maps: true,
       pooler: "transaction",
       poolSize: 5,
@@ -236,6 +238,9 @@ describe("email config (B123)", () => {
     EMAIL_PROVIDER: "resend",
     EMAIL_API_KEY: "re_secretkey123",
     EMAIL_FROM: "Jovi <jobs@mail.example.com>",
+    // Required with resend since B125 (unsubscribe links).
+    EMAIL_LINK_SECRET: "link-secret-0123456789abcdef-0123456789",
+    PUBLIC_API_URL: "https://api.example.com",
   };
 
   it("Given EMAIL_PROVIDER=postmark, when config loads, then it fails naming EMAIL_PROVIDER", () => {
@@ -312,6 +317,64 @@ describe("email config (B123)", () => {
       const block =
         readFileSync(join(envs, file), "utf8").match(/secret_env\s*=\s*\{([\s\S]*?)\}/)?.[1] ?? "";
       expect(block).toMatch(/^[\s#]*EMAIL_API_KEY\s*=/m);
+    }
+  });
+});
+
+// B125: the unsubscribe link key and the public base URL of the API.
+// Spec: agent-os/specs/2026-12-15-1950-email-unsubscribe
+describe("email link config (B125)", () => {
+  const resend = {
+    EMAIL_PROVIDER: "resend",
+    EMAIL_API_KEY: "re_secretkey123",
+    EMAIL_FROM: "Jovi <jobs@mail.example.com>",
+    EMAIL_LINK_SECRET: "link-secret-0123456789abcdef-0123456789",
+    PUBLIC_API_URL: "https://api.example.com",
+  };
+
+  it("Given EMAIL_PROVIDER=resend and no EMAIL_LINK_SECRET, when config loads, then it fails naming EMAIL_LINK_SECRET", () => {
+    const run = () => loadConfig({ ...required, ...resend, EMAIL_LINK_SECRET: undefined });
+
+    expect(run).toThrow(/EMAIL_LINK_SECRET/);
+  });
+
+  it("Given EMAIL_PROVIDER=resend and no PUBLIC_API_URL, when config loads, then it fails naming PUBLIC_API_URL", () => {
+    const run = () => loadConfig({ ...required, ...resend, PUBLIC_API_URL: undefined });
+
+    expect(run).toThrow(/PUBLIC_API_URL/);
+  });
+
+  it("Given an EMAIL_LINK_SECRET under 32 characters, when config loads, then it fails naming EMAIL_LINK_SECRET and the message does not contain the value", () => {
+    const run = () => loadConfig({ ...required, EMAIL_LINK_SECRET: "short-link-hunter2" });
+
+    expect(run).toThrow(/EMAIL_LINK_SECRET/);
+    expect(run).not.toThrow(/hunter2/);
+  });
+
+  it("Given a PUBLIC_API_URL that is not https, when config loads, then it fails naming PUBLIC_API_URL", () => {
+    for (const bad of ["http://api.example.com", "api.example.com", "ftp://api.example.com"]) {
+      const run = () => loadConfig({ ...required, PUBLIC_API_URL: bad });
+
+      expect(run).toThrow(/PUBLIC_API_URL/);
+    }
+  });
+
+  it("Given .env.example and the Terraform stack, when names are compared with the API schema, then EMAIL_LINK_SECRET and PUBLIC_API_URL match (existing drift tests stay green)", () => {
+    const stack = readFileSync(join(root, "infra/terraform/stack/main.tf"), "utf8");
+    const envBlock = stack.match(/\n {2}env = \{\n([\s\S]*?)\n {2}\}/)?.[1] ?? "";
+    const envs = join(root, "infra/terraform/envs");
+    const files = readdirSync(envs).filter((file) => file.endsWith(".tfvars"));
+
+    for (const name of ["EMAIL_LINK_SECRET", "PUBLIC_API_URL"]) {
+      expect(apiConfigKeys).toContain(name);
+      expect(exampleNames()).toContain(name);
+    }
+    expect(envBlock).toMatch(/^\s+PUBLIC_API_URL\s+=/m);
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
+      const block =
+        readFileSync(join(envs, file), "utf8").match(/secret_env\s*=\s*\{([\s\S]*?)\}/)?.[1] ?? "";
+      expect(block).toMatch(/^[\s#]*EMAIL_LINK_SECRET\s*=/m);
     }
   });
 });

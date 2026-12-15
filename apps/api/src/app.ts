@@ -26,6 +26,8 @@ import { createJobsModule, mountJobRoutes } from "./modules/jobs";
 import { createLedgerModule, mountLedgerRoutes } from "./modules/ledger";
 import {
   createMessagingModule,
+  type EmailLinks,
+  mountMessagingPages,
   mountMessagingRoutes,
   subscribeMessaging,
 } from "./modules/messaging";
@@ -78,6 +80,8 @@ export interface AppDeps {
   trustedProxyCount?: number;
   /** LIMITS_HMAC_SECRET. Not set (tests only): a random one, so counters last one process. */
   limitsHmacSecret?: string;
+  /** Unsubscribe link key and public base (platform/config emailLinks). Not set: a random key. */
+  emailLinks?: EmailLinks;
 }
 
 /** Builds the HTTP app. Kept apart from server.ts so tests can call it without a port. */
@@ -157,8 +161,11 @@ export function createApp(deps: AppDeps) {
     push,
     logger: deps.logger,
     errorReporter: deps.errorReporter,
+    emailLinks: deps.emailLinks,
   });
   mountMessagingRoutes(app, messaging);
+  // HTML pages for people with no login (B125), outside /v1 and its auth.
+  mountMessagingPages(app, messaging);
   mountFileRoutes(app, createFilesModule({ db, storage }));
   subscribeMessaging(events, messaging);
 

@@ -1,4 +1,4 @@
-import { type ApiError, apiRoutes, MAX_BODY_BYTES } from "@jovi/shared";
+import { type ApiError, apiRoutes, MAX_BODY_BYTES, pageRoutes } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app";
 import type { SessionMinter } from "./integrations/auth-session";
@@ -66,7 +66,8 @@ describe("/v1 routes", () => {
 });
 
 describe("drift (CI)", () => {
-  it("Given the API app, when its routes are listed, then they are exactly the contract routes", () => {
+  // B125: pages (HTML, outside /v1) are served too. Spec: agent-os/specs/2026-12-15-1950-email-unsubscribe
+  it("Given the API app, when its routes are listed, then they are exactly the contract routes plus the page routes", () => {
     const withDocs = createApp({
       logger: createLogger("fatal"),
       errorReporter: createFakeErrorReporter(),
@@ -80,7 +81,7 @@ describe("drift (CI)", () => {
         .map((route) => `${route.method} ${route.path}`)
         .filter((route) => !["GET /docs", "GET /openapi.json"].includes(route)),
     );
-    const contract = apiRoutes.map(
+    const contract = [...apiRoutes, ...pageRoutes].map(
       (route) => `${route.method.toUpperCase()} ${toHonoPath(route.path)}`,
     );
 
