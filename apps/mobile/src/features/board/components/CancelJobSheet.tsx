@@ -115,6 +115,9 @@ export function CancelJobSheet({
                   value={form.note}
                   onChangeText={(note) => setForm((now) => ({ ...now, note }))}
                   maxLength={CANCEL_NOTE_MAX}
+                  // Free text may be personal: keep it out of keyboard prediction.
+                  autoCorrect={false}
+                  autoComplete="off"
                   editable={!sending}
                   multiline
                 />

@@ -12,6 +12,7 @@ import {
   cancelSheetStart,
   jobActions,
   opensJobActions,
+  sheetHandoff,
   toCancelInput,
 } from "./cancel";
 
@@ -313,5 +314,38 @@ describe("Permissions", () => {
     expect(afterClose.kind).toBe("closed");
     expect(sent).toHaveLength(1);
     expect(reopened.note).toBe("");
+  });
+});
+
+describe("Job actions to the reason sheet", () => {
+  it("Given iOS, when Cancel job is tapped, then the reason sheet opens only after Job actions has gone (onDismiss)", () => {
+    const opened: string[] = [];
+    const handoff = sheetHandoff<string>("ios");
+
+    handoff.hand("job-1", (job) => opened.push(job));
+    expect(opened).toEqual([]);
+    handoff.dismissed((job) => opened.push(job));
+    handoff.dismissed((job) => opened.push(job));
+
+    expect(opened).toEqual(["job-1"]);
+  });
+
+  it("Given Android (no onDismiss), when Cancel job is tapped, then the reason sheet opens right away", () => {
+    const opened: string[] = [];
+    const handoff = sheetHandoff<string>("android");
+
+    handoff.hand("job-1", (job) => opened.push(job));
+    handoff.dismissed((job) => opened.push(job));
+
+    expect(opened).toEqual(["job-1"]);
+  });
+
+  it("Given iOS, when Job actions closes without Cancel job, then no reason sheet opens", () => {
+    const opened: string[] = [];
+    const handoff = sheetHandoff<string>("ios");
+
+    handoff.dismissed((job) => opened.push(job));
+
+    expect(opened).toEqual([]);
   });
 });

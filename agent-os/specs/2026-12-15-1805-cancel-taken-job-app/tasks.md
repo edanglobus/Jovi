@@ -12,4 +12,5 @@ canceled view have no design and are out of scope.
 - [x] 2. Red (`test-writer`): `apps/mobile/src/features/board/cancel.test.ts`
 - [x] 3. Green: `board/cancel.ts`, `hooks/use-cancel-job.ts`, `JobActionsSheet`,
       `CancelJobSheet`, tappable rows in `BoardJobRow`, i18n keys
-- [ ] 4. `pnpm verify` green, reviews (`code-reviewer`, `security-reviewer`), retro, PR ready
+- [x] 4. `pnpm verify` green, reviews (`code-reviewer`, `security-reviewer`), PR ready
+- [ ] 5. Retro (run)

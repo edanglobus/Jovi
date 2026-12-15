@@ -8,14 +8,23 @@ import type { jobActions } from "../cancel";
 export function JobActionsSheet({
   sheet,
   onCancelJob,
+  onDismiss,
   onClose,
 }: {
   sheet: ReturnType<typeof jobActions> | null;
   onCancelJob: () => void;
+  /** iOS only: Job actions has gone, so the next sheet may open. */
+  onDismiss: () => void;
   onClose: () => void;
 }) {
   return (
-    <Modal visible={sheet !== null} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal
+      visible={sheet !== null}
+      transparent
+      animationType="slide"
+      onRequestClose={onClose}
+      onDismiss={onDismiss}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t("board.actions.close")}

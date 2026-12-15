@@ -2,9 +2,10 @@
 // "Job canceled." line under the board after a cancel.
 import type { BoardJob } from "@jovi/shared";
 import { colors, textStyles } from "@jovi/ui";
-import { StyleSheet, Text } from "react-native";
+import { useRef } from "react";
+import { Platform, StyleSheet, Text } from "react-native";
 import { useSignedIn } from "../../auth";
-import { cancelHint, jobActions } from "../cancel";
+import { cancelHint, jobActions, sheetHandoff } from "../cancel";
 import { useCancelJob } from "../hooks/use-cancel-job";
 import { CancelJobSheet } from "./CancelJobSheet";
 import { JobActionsSheet } from "./JobActionsSheet";
@@ -21,6 +22,7 @@ export function BoardJobActions({
 }) {
   const signedIn = useSignedIn();
   const cancel = useCancelJob(businessId);
+  const handoff = useRef(sheetHandoff<BoardJob>(Platform.OS)).current;
   return (
     <>
       {cancel.line ? (
@@ -31,9 +33,11 @@ export function BoardJobActions({
       <JobActionsSheet
         sheet={picked ? jobActions(picked, businessId, signedIn?.businesses ?? {}) : null}
         onCancelJob={() => {
-          if (picked) cancel.open(picked);
+          // Close Job actions first; the reason sheet opens once it has gone.
           onClose();
+          if (picked) handoff.hand(picked, cancel.open);
         }}
+        onDismiss={() => handoff.dismissed(cancel.open)}
         onClose={onClose}
       />
       <CancelJobSheet

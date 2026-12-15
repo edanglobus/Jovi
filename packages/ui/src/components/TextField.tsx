@@ -13,6 +13,7 @@ export interface TextFieldProps
     | "keyboardType"
     | "textContentType"
     | "autoComplete"
+    | "autoCorrect"
     | "autoFocus"
     | "onSubmitEditing"
     | "returnKeyType"
