@@ -198,6 +198,8 @@ export {
   settlementSchema,
 } from "./contract/ledger";
 export {
+  type ListedNotification,
+  listedNotificationSchema,
   listNotificationSettings,
   listNotifications,
   lockedNotificationCategories,

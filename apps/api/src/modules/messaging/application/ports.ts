@@ -1,5 +1,5 @@
 // What the messaging use cases need from the outside. Adapters implement these.
-import type { Notification, NotificationCategory } from "@jovi/shared";
+import type { ListedNotification, Notification, NotificationCategory } from "@jovi/shared";
 
 /** A center row with its owner and the raw database time (for the cursor). */
 export interface SavedNotification {
@@ -8,14 +8,18 @@ export interface SavedNotification {
   at: string;
 }
 
+/** A center row as the list shows it: with its business name and job title (B141). */
+export interface ListedRow {
+  notification: ListedNotification;
+  at: string;
+}
+
 export interface SavedSetting {
   category: NotificationCategory;
   enabled: boolean;
 }
 
-export type PageOutcome =
-  | { outcome: "ok"; notifications: SavedNotification[] }
-  | { outcome: "not_found" };
+export type PageOutcome = { outcome: "ok"; notifications: ListedRow[] } | { outcome: "not_found" };
 
 export type SetOutcome = { outcome: "ok"; enabled: boolean } | { outcome: "locked" | "not_found" };
 
