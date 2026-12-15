@@ -92,6 +92,17 @@ export const jobNumberSchema = z
 export const numberedJobSchema = jobSchema.extend({ number: jobNumberSchema });
 export type NumberedJob = z.infer<typeof numberedJobSchema>;
 
+/**
+ * How far in the past createJob still takes scheduledAt, against the database clock (B160).
+ * Covers a phone clock a little off and the time from picking to the save landing.
+ */
+export const SCHEDULED_AT_GRACE_MINUTES = 5;
+/** The details path and message of the 400 for a scheduledAt too far in the past. */
+export const scheduledInPast = {
+  path: "scheduledAt",
+  message: "Pick a time later than now",
+} as const;
+
 export const createJob = defineRoute({
   id: "createJob",
   method: "post",
@@ -107,7 +118,12 @@ export const createJob = defineRoute({
     customerName: z.string().trim().min(1).max(80).optional(),
     address: z.string().trim().min(1).max(300),
     jobTypeId: z.uuid(),
-    scheduledAt: z.iso.datetime().optional().describe("UTC; leave out for now"),
+    scheduledAt: z.iso
+      .datetime()
+      .optional()
+      .describe(
+        `UTC; leave out for now. More than ${SCHEDULED_AT_GRACE_MINUTES} minutes in the past is refused`,
+      ),
     urgent: z.boolean().default(false),
     quotedPriceCents: z.int().min(0).optional().describe("Cents"),
     leadSource: z.enum(leadSources).optional(),
@@ -129,7 +145,7 @@ export const createJob = defineRoute({
     {
       status: 400,
       code: "validation_failed",
-      when: "A field is missing or wrong, a custom field breaks its job type (path customFields.<key>), or the job type is not in the business (path jobTypeId)",
+      when: "A field is missing or wrong, a custom field breaks its job type (path customFields.<key>), or the job type is not in the business (path jobTypeId), or scheduledAt is more than 5 minutes (SCHEDULED_AT_GRACE_MINUTES) in the past (path scheduledAt). Sending the same id again answers the saved job, never this",
     },
     { status: 404, code: "not_found", when: "The caller is not in the business" },
     {
