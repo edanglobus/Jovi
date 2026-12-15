@@ -166,7 +166,7 @@ describe("job place and offer area on a real database (B209)", () => {
       createBody(people, jobId, AUSTIN),
     );
 
-    expect(replay.status, await replay.clone().text()).toBeLessThan(300);
+    expect(replay.status, await replay.clone().text()).toBe(201);
     expect(await areaOf(people, jobId)).toBe("Brooklyn");
   }, 60_000);
 

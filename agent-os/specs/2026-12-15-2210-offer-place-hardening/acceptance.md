@@ -41,7 +41,7 @@ lines become pgTAP in `supabase/tests/offer_place_hardening.sql`; API lines vite
 ## Permissions
 
 - [ ] Given the grants, when checked, then `authenticated` and `jovi_api` cannot read or write `dispatch.offer_measures` (only `dispatch.offer_point` writes it)
-- [ ] Given business B's tech, when they ask for business A's offer point, then the answer is `not_found` and A's count does not move
+- [ ] Given business B's tech, when they ask for business A's offer point, then the call is refused (42501) and A's count does not move
 - [ ] Given a role without `job.accept`, when it asks for the point, then the answer is 403 and nothing is counted
 
 ## Out of scope

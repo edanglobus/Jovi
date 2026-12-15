@@ -325,10 +325,10 @@ select is(
 select pg_temp.as_caller('00000000-0000-0000-0000-0000002090b0');
 select set_config('test.other_business', pg_temp.point(pg_temp.job(2)), true);
 select is(
-  (current_setting('test.other_business') in ('not_found', 'error 42501'))::text || ' | '
+  current_setting('test.other_business') || ' | '
     || pg_temp.hits(pg_temp.job(2), '00000000-0000-0000-0000-0000002090a1'),
-  'true | 1',
-  'Given business B''s tech, when they ask for business A''s offer point, then the answer is `not_found` and A''s count does not move'
+  'error 42501 | 1',
+  'Given business B''s tech, when they ask for business A''s offer point, then the call is refused (42501) and A''s count does not move'
 );
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000002090a7');

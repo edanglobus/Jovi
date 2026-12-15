@@ -5,8 +5,8 @@
 -- One distance count per measured offer. Signal-like (ids and a count, no personal data): no
 -- audit trigger, or each measure would write an audit row (audit-and-delete.md).
 create table dispatch.offer_measures (
-  business_id uuid not null references identity.businesses (id),
-  offer_id uuid not null references dispatch.job_offers (id),
+  business_id uuid not null references identity.businesses (id) on delete restrict,
+  offer_id uuid not null references dispatch.job_offers (id) on delete restrict,
   -- The offer's sent_at this count belongs to: an offer sent again counts from 1.
   sent_at timestamptz not null,
   hits integer not null check (hits between 1 and 10),
@@ -15,8 +15,8 @@ create table dispatch.offer_measures (
 -- The foreign key to the offer needs its own index (schema_rules.sql).
 create index on dispatch.offer_measures (offer_id);
 
--- Only dispatch.offer_point (definer) touches rows: RLS on, no policy, no grant to the app or to
--- jovi_api (rls.md, like platform.queue).
+-- Only dispatch.offer_point (definer) touches rows: RLS on, no policy, no grant to
+-- `authenticated` or jovi_api. Only service_role gets table rights, as on platform.queue (rls.md).
 alter table dispatch.offer_measures enable row level security;
 grant select, insert, update, delete on dispatch.offer_measures to service_role;
 
