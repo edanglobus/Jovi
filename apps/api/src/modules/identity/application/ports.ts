@@ -3,9 +3,11 @@ import type {
   Business,
   BusinessAddress,
   BusinessDetails,
+  BusinessSplit,
   Invite,
   JobType,
   Member,
+  MemberPercent,
   TradePack,
 } from "@jovi/shared";
 
@@ -99,6 +101,29 @@ export type DisableMemberOutcome =
 export interface MembersRepo {
   /** Turns off a tech's membership and ends every session of that person. */
   disable(userId: string, businessId: string, memberId: string): Promise<DisableMemberOutcome>;
+}
+
+export type SetMemberPercentOutcome =
+  | { outcome: "changed"; member: MemberPercent }
+  | { outcome: "not_found" | "invalid_percent" };
+
+export type SetBusinessSplitOutcome =
+  | { outcome: "changed"; split: BusinessSplit }
+  | { outcome: "not_found" | "invalid_percent" };
+
+export interface SplitPercentsRepo {
+  /** Saves a member's own percent; null puts them on the business default. */
+  setMemberPercent(
+    userId: string,
+    businessId: string,
+    memberId: string,
+    techPercent: number | null,
+  ): Promise<SetMemberPercentOutcome>;
+  setBusinessSplit(
+    userId: string,
+    businessId: string,
+    defaultTechPercent: number,
+  ): Promise<SetBusinessSplitOutcome>;
 }
 
 /** One SMS login code as stored: phone, address and code only as HMACs (B42). */

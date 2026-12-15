@@ -3,7 +3,7 @@ import { useSignedIn } from "../../features/auth";
 import { boardBusinesses, OwnerBoards } from "../../features/board";
 import { OwnerCalendars, TodaySwitch, type TodayView, todayViews } from "../../features/calendar";
 import { hasScheduleRow, MyScheduleLink } from "../../features/my-schedule";
-import { NewJobButton } from "../../features/new-job";
+import { JobSentToast, NewJobButton } from "../../features/new-job";
 import { TabScreen } from "../../features/shell";
 import { acceptsJobs, OutboxBar, TechOffers } from "../../features/tech-job";
 
@@ -30,15 +30,18 @@ export default function TodayTab() {
   const schedule = hasScheduleRow(businesses);
   // Closes saved offline (B28) show on top. No content keeps the "coming soon" state.
   return (
-    <TabScreen tab="today" action={<NewJobButton />}>
-      {content || schedule ? (
-        <>
-          {views.length > 0 ? <TodaySwitch view={view} onChange={setView} /> : null}
-          <OutboxBar />
-          <MyScheduleLink />
-          {content}
-        </>
-      ) : undefined}
-    </TabScreen>
+    <>
+      <TabScreen tab="today" action={<NewJobButton />}>
+        {content || schedule ? (
+          <>
+            {views.length > 0 ? <TodaySwitch view={view} onChange={setView} /> : null}
+            <OutboxBar />
+            <MyScheduleLink />
+            {content}
+          </>
+        ) : undefined}
+      </TabScreen>
+      <JobSentToast />
+    </>
   );
 }
