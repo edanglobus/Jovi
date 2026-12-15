@@ -27,6 +27,17 @@ export const monthNumbersSchema = z.object({
 });
 export type MonthNumbers = z.infer<typeof monthNumbersSchema>;
 
+/** A tech's own month (B144): only their done jobs of the asked month. */
+export const myMonthSchema = z.object({
+  /** earningsCents / jobsDone of this month, cents, half up; null with no job done. */
+  averageEarningsCents: z.int().nullable(),
+  /** Earnings per weekday of closed_at in the business time zone, Monday first, 7 items. */
+  bestDays: z.array(z.int()).length(7),
+  /** Earnings per job type of done jobs, most first, then name; no row for 0 jobs. */
+  byJobType: z.array(z.object({ jobTypeId: z.uuid(), name: z.string(), earningsCents: z.int() })),
+});
+export type MyMonth = z.infer<typeof myMonthSchema>;
+
 export const getMonthInsights = defineRoute({
   id: "getMonthInsights",
   method: "get",
@@ -47,6 +58,8 @@ export const getMonthInsights = defineRoute({
       current: monthNumbersSchema,
       /** The month before, for "vs last month". */
       previous: monthNumbersSchema,
+      /** Only in scope own, for `month` (not the month before); null in scope business. */
+      myMonth: myMonthSchema.nullable(),
     }),
   },
   errors: [

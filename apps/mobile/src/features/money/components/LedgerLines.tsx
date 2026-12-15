@@ -32,7 +32,7 @@ export function LedgerLines({ businessId, techId }: { businessId: string; techId
           <View key={entry.id} style={styles.row}>
             <View style={styles.words}>
               <Text style={styles.title}>{line.title}</Text>
-              <Text style={styles.muted}>{line.date}</Text>
+              <Text style={styles.muted}>{line.detail}</Text>
             </View>
             <Text style={styles.amount}>{line.amount}</Text>
           </View>

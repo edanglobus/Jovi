@@ -75,9 +75,11 @@ export {
   getMonthInsights,
   type MonthInsights,
   type MonthNumbers,
+  type MyMonth,
   monthNumbersSchema,
   monthSchema,
   monthScopes,
+  myMonthSchema,
 } from "./contract/analytics";
 export {
   type ApiClient,
@@ -192,9 +194,11 @@ export {
   closeSettlement,
   getSettlement,
   type LedgerEntry,
+  type ListedLedgerEntry,
   ledgerEntryKinds,
   ledgerEntrySchema,
   listBalances,
+  listedLedgerEntrySchema,
   listLedgerEntries,
   listSettlements,
   previewJobClose,

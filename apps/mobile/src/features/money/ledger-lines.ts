@@ -1,12 +1,12 @@
 // The tech's ledger lines since the last settle-up, a page at a time (F5, B91): what to ask and
 // what the list shows. Spec: agent-os/specs/2026-12-14-2034-tech-ledger-lines
-import { type LedgerEntry, listLedgerEntries } from "@jovi/shared";
+import { type ListedLedgerEntry, listLedgerEntries } from "@jovi/shared";
 import { balanceState, seesOwnOnly } from "./balance";
 
 /** Lines per page. */
 export const LEDGER_LINES_PAGE = 20;
 
-export type LinesPage = { items: LedgerEntry[]; nextCursor: string | null };
+export type LinesPage = { items: ListedLedgerEntry[]; nextCursor: string | null };
 export type LinesAsk = { businessId: string; techId: string };
 
 export const ledgerLinesKey = (businessId: string, techId: string) =>
@@ -38,7 +38,7 @@ export const nextLinesCursor = (page: LinesPage): string | undefined =>
 
 export type LinesView = {
   state: "loading" | "offline" | "failed" | "settled" | "ready";
-  lines: LedgerEntry[];
+  lines: ListedLedgerEntry[];
   showMore: boolean;
   /** "Show more" failed: the shown lines stay and a retry shows. */
   moreFailed: boolean;
