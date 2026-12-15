@@ -12,7 +12,7 @@
 -- job_type is shaped like a jobs.list_job_types item.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(25);
+select plan(26);
 
 create function pg_temp.id(t text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-000000112' || t)::uuid
@@ -386,6 +386,21 @@ select results_eq(
       from archived_edits$$,
   $$values ('not_found', 'not_found', 'not_found', 'not_found', 'not_found', 'Rekey')$$,
   'Given an archived job type, when it is edited, then the answer is not_found'
+);
+
+select pg_temp.as_caller(pg_temp.id('a00'));
+create temp table replaced_before as
+  select o.deleted_at, pg_temp.audits_of(pg_temp.id('e03'), 'update') as audits
+    from pg_temp.type_of(pg_temp.id('e03')) o;
+create temp table replaced_archive as
+  select pg_temp.archive('e03') as answer;
+reset role;
+select results_eq(
+  $$select a.answer ->> 'outcome', o.deleted_at = b.deleted_at, o.replaced_by is not null,
+           pg_temp.audits_of(pg_temp.id('e03'), 'update') = b.audits
+      from replaced_archive a, replaced_before b, pg_temp.type_of(pg_temp.id('e03')) o$$,
+  $$values ('not_found', true, true, true)$$,
+  'Given a job type replaced by a newer version, when the old version is archived, then the answer is not_found and nothing is written'
 );
 
 -- Open jobs keep their own version

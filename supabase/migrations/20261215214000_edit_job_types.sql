@@ -6,7 +6,9 @@
 -- The newer version that replaced this row (an edit of a type jobs use). Null: not replaced.
 alter table jobs.job_types add column replaced_by uuid;
 alter table jobs.job_types add constraint job_types_replaced_by
-  foreign key (business_id, replaced_by) references jobs.job_types (business_id, id);
+  foreign key (business_id, replaced_by) references jobs.job_types (business_id, id)
+  on delete restrict;
+-- Not partial: the B176 schema rule wants a whole index behind every foreign key.
 create index job_types_business_replaced_by on jobs.job_types (business_id, replaced_by);
 insert into audit.columns (table_name, column_name, personal) values
   ('jobs.job_types', 'replaced_by', false);
@@ -111,6 +113,9 @@ begin
     raise exception 'only someone who manages the business can edit a job type'
       using errcode = 'insufficient_privilege';
   end if;
+  -- The same business lock as jobs.add_job_type, taken first, so a racing add and rename to one
+  -- name see each other (name_taken, not a unique index error).
+  perform 1 from identity.businesses b where b.id = edit_job_type.business for no key update;
   -- FOR UPDATE also waits for a job being saved with this type (its key share lock), so the
   -- "used by a job" check below sees it.
   select * into current from jobs.job_types t

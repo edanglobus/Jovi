@@ -49,3 +49,5 @@ pgTAP in `supabase/tests/edit_job_types.sql`; API lines become vitest in
 - Showing a renamed type as one row in month breakdowns (each version is its own row, with the
   name its jobs had): product question for Edan
 - Loading a second trade pack into a business
+- The F10 job type filter (`search_jobs` by `job_type_id`, saved filters) following a renamed
+  type's old versions: it matches only the version picked. A follow-up backlog row covers it
