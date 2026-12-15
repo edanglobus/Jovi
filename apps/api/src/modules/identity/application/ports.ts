@@ -8,6 +8,8 @@ import type {
   JobType,
   Member,
   MemberPercent,
+  PendingInvite,
+  TeamMember,
   TradePack,
 } from "@jovi/shared";
 
@@ -92,7 +94,23 @@ export interface InvitesRepo {
   create(userId: string, invite: NewInviteRow, tokenHash: string): Promise<CreateInviteOutcome>;
   /** Adds the caller to the business of the invite with this token hash (hex). */
   join(userId: string, tokenHash: string): Promise<JoinInviteOutcome>;
+  /** Open invites of the business, newest first; expired ones too. */
+  listPending(userId: string, businessId: string): Promise<PendingInvite[]>;
+  /** Replaces an open invite with a new one for the same phone, with this token hash (hex). */
+  resend(
+    userId: string,
+    businessId: string,
+    inviteId: string,
+    tokenHash: string,
+  ): Promise<ResendInviteOutcome>;
+  cancel(userId: string, businessId: string, inviteId: string): Promise<CancelInviteOutcome>;
 }
+
+export type ResendInviteOutcome =
+  | { outcome: "resent"; invite: Invite }
+  | { outcome: "used" | "already_member" | "not_found" };
+
+export type CancelInviteOutcome = { outcome: "canceled" | "used" | "not_found" };
 
 export type DisableMemberOutcome =
   | { outcome: "disabled"; member: Member }
@@ -107,6 +125,8 @@ export interface MembersRepo {
   disable(userId: string, businessId: string, memberId: string): Promise<DisableMemberOutcome>;
   /** Turns a disabled member back on with the role and percent they had. */
   enable(userId: string, businessId: string, memberId: string): Promise<EnableMemberOutcome>;
+  /** Active and disabled members of the business, in team list order. */
+  list(userId: string, businessId: string): Promise<TeamMember[]>;
 }
 
 export type SetMemberPercentOutcome =
