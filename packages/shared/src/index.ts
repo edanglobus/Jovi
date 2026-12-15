@@ -147,6 +147,22 @@ export {
   setAvailability,
 } from "./contract/dispatch";
 export {
+  ATTACHMENT_LINK_SECONDS,
+  type Attachment,
+  type AttachmentKind,
+  attachmentBucket,
+  attachmentKinds,
+  attachmentSchema,
+  fileRoutes,
+  finishAttachmentUpload,
+  getAttachmentLink,
+  listJobAttachments,
+  type StorageBucket,
+  startAttachmentUpload,
+  storageBuckets,
+  uploadLinkSchema,
+} from "./contract/files";
+export {
   type Business,
   type BusinessAddress,
   type BusinessDetails,
