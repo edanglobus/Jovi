@@ -7,9 +7,8 @@ import {
   formatMoney,
 } from "@jovi/shared";
 import { t } from "../../../i18n";
-import { type Column, StatusPill, Table, text } from "../../ui";
+import { type Column, cardStyle as card, StatusPill, Table, text } from "../../ui";
 import { elapsedText } from "../dashboard";
-import { card } from "./styles";
 
 /** Scheduled time in the business time zone, else minutes since. */
 function timeLine(job: BoardJob, board: Board, now: Date): string {

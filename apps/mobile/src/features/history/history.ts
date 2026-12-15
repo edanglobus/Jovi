@@ -11,6 +11,7 @@ import type {
   MonthInsights,
   PaymentMethod,
 } from "@jovi/shared";
+import { monthBounds } from "@jovi/shared";
 import { t } from "../../i18n";
 
 // One locale for money and dates until the app picks one per user (as insights).
@@ -45,49 +46,6 @@ export const defaultHistoryFilters = (): HistoryFilters => ({
 /** Reset in the filter sheet goes back to the screen's defaults. */
 export const resetHistoryFilters = (_picked: HistoryFilters): HistoryFilters =>
   defaultHistoryFilters();
-
-/** Minutes the zone is ahead of UTC at this instant. */
-function offsetMinutes(at: number, timeZone: string): number {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat(LOCALE, {
-      timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hourCycle: "h23",
-    })
-      .formatToParts(new Date(at))
-      .map((p) => [p.type, Number(p.value)]),
-  ) as Record<string, number>;
-  const local = Date.UTC(
-    parts.year ?? 0,
-    (parts.month ?? 1) - 1,
-    parts.day ?? 1,
-    parts.hour ?? 0,
-    parts.minute ?? 0,
-    parts.second ?? 0,
-  );
-  return Math.round((local - at) / 60_000);
-}
-
-/** UTC instant of midnight on the 1st of a month (index: year * 12 + month - 1) in the zone. */
-function monthStart(index: number, timeZone: string): string {
-  const wall = Date.UTC(Math.floor(index / 12), index % 12, 1);
-  // Twice: the offset at the guess can differ from the offset at the answer around a DST change.
-  let at = wall - offsetMinutes(wall, timeZone) * 60_000;
-  at = wall - offsetMinutes(at, timeZone) * 60_000;
-  return new Date(at).toISOString();
-}
-
-/** The month as [from, to) in UTC, read in the business time zone. */
-export function monthBounds(month: string, timeZone: string): { from: string; to: string } {
-  const [year, m] = month.split("-").map(Number) as [number, number];
-  const index = year * 12 + m - 1;
-  return { from: monthStart(index, timeZone), to: monthStart(index + 1, timeZone) };
-}
 
 /** The filters both the list and the export send. */
 function filtersOf(ctx: HistoryContext, filters: HistoryFilters): JobFilters {

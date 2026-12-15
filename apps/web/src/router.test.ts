@@ -96,3 +96,14 @@ describe("router jobs", () => {
     expect(component).toBe(jobs.JobsPage);
   });
 });
+
+// Spec: agent-os/specs/2026-12-15-0555-web-insights (States).
+describe("router insights", () => {
+  it('Given the `/insights` route, when it renders, then it shows the insights page, not "Coming soon"', async () => {
+    const insights = await import("./features/insights");
+
+    const component = byPath["/insights"]?.options.component;
+
+    expect(component).toBe(insights.InsightsPage);
+  });
+});

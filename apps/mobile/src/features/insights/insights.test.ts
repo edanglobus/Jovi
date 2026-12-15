@@ -1,7 +1,7 @@
 // B26 acceptance, app side: the logic the This month screen calls. The API decides the numbers;
 // this only turns them into tiles, offers months and picks the state.
 // Spec: agent-os/specs/2026-12-14-2035-monthly-insights
-import type { MonthInsights, MonthNumbers, MyMonth } from "@jovi/shared";
+import { type MonthInsights, type MonthNumbers, type MyMonth, monthChoices } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { t } from "../../i18n";
 import {
@@ -12,7 +12,6 @@ import {
   insightsQuery,
   insightsState,
   insightTiles,
-  monthChoices,
   myMonthBestDays,
   myMonthJobTypes,
   myMonthLine,

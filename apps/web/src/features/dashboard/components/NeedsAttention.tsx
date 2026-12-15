@@ -1,8 +1,7 @@
 import type { BoardJob } from "@jovi/shared";
 import { t } from "../../../i18n";
-import { text } from "../../ui";
+import { cardStyle as card, text } from "../../ui";
 import { elapsedText } from "../dashboard";
-import { card } from "./styles";
 
 function waitLine(job: BoardJob, now: Date): string {
   const time = elapsedText(job.since, now);

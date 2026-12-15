@@ -22,6 +22,7 @@ const PATHS = {
   x: "M18 6 6 18M6 6l12 12",
   search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16M21 21l-4.35-4.35",
   sliders: "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4",
+  download: "M12 3v12M7 10l5 5 5-5M4 21h16",
 } as const;
 
 export type IconName = keyof typeof PATHS;

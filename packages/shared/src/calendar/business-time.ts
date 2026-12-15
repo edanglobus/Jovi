@@ -31,3 +31,23 @@ export function businessTimeToUtc(day: string, minute: number, timeZone: string)
   // None fits: the time falls in a spring-forward gap; the offset before it moves it forward.
   return new Date(fits[0] ?? wall - before);
 }
+
+/** The month picker: the given month (yyyy-mm) and the 11 before it, newest first. */
+export function monthChoices(current: string): string[] {
+  const [year, month] = current.split("-").map(Number) as [number, number];
+  return Array.from({ length: 12 }, (_, back) => monthAt(year * 12 + (month - 1) - back));
+}
+
+/** yyyy-mm for a month index (year * 12 + month - 1). */
+const monthAt = (index: number) =>
+  `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
+
+/** The month (yyyy-mm) as [from, to) in UTC, read in the business time zone. */
+export function monthBounds(month: string, timeZone: string): { from: string; to: string } {
+  const [year, m] = month.split("-").map(Number) as [number, number];
+  const next = monthAt(year * 12 + m);
+  return {
+    from: businessTimeToUtc(`${month}-01`, 0, timeZone).toISOString(),
+    to: businessTimeToUtc(`${next}-01`, 0, timeZone).toISOString(),
+  };
+}

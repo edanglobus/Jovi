@@ -1,6 +1,7 @@
 // This month in numbers (F9, B26). The API decides the numbers and the scope; this only turns
 // them into tiles, offers months and picks the state. Spec: agent-os/specs/2026-12-14-2035-monthly-insights
 import type { BusinessActions, MonthInsights, MonthNumbers, MyMonth } from "@jovi/shared";
+import { monthChoices } from "@jovi/shared";
 import { t } from "../../i18n";
 
 export type ChangeDirection = "up" | "down" | "same";
@@ -65,15 +66,6 @@ export function insightTiles(month: MonthInsights): InsightTile[] {
       change: changeOf(kind, now, month.previous[key]),
       lowerIsBetter: kind === "rate",
     };
-  });
-}
-
-/** The month picker: the given month (yyyy-mm) and the 11 before it, newest first. */
-export function monthChoices(current: string): string[] {
-  const [year, month] = current.split("-").map(Number) as [number, number];
-  return Array.from({ length: 12 }, (_, back) => {
-    const index = year * 12 + (month - 1) - back;
-    return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
   });
 }
 

@@ -16,6 +16,8 @@ export { AppLink, type LinkComponent, type LinkProps, LinkProvider } from "./lin
 export { listenOnline, useOnline } from "./online";
 export { PageHeader } from "./PageHeader";
 export { type PageState, pageState, type QueryView, showsData } from "./page-state";
+// Insights on web (B106): StatCard moved down from the dashboard.
+export { cardStyle, StatCard, type StatChange } from "./StatCard";
 export { StatusPill } from "./StatusPill";
 export { text } from "./styles";
 export { type Column, Table, TableRow, type TableRowState } from "./Table";

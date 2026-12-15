@@ -41,12 +41,14 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   `routes/<section>.tsx` from `ComingSoonPage` to its page
 - **Components**: `features/ui` (door `index.ts`) holds `PageHeader`, `Table`, `Drawer`,
   `StatusPill` (glossary status words, keys `status.*`), `EmptyState`, `LoadingState` (optional `label`), `ErrorState` (optional `title`, `body`, `minBlockSize` card), `Banner`/`OfflineBanner`,
-  `Button`, `Icon`. Reuse them, named like the Figma library. `Table` without `onSelect` has
+  `Button`, `Icon`, `StatCard` (optional change line, good/bad news colour) and `cardStyle`. Reuse them, named like the Figma library. `Table` without `onSelect` has
   read-only rows. Links use `AppLink` (plain `<a>` in tests, the router's
   `Link` inside the shell)
 - **Page states**: `pageState()` (`loading | empty | error | offline | ready`) and `showsData()`
   from `features/ui`; `useOnline()` for the browser's connection. Loaded data stays under the
   offline banner
+- **File downloads**: bytes the API answers (base64) become a `Blob`, a hidden `<a download>` is
+  clicked and removed, and the object URL is freed a moment later (`features/insights/download.ts`)
 - **Tests**: Vitest in node next to the code; pages checked with `renderToString`. Keep page
   logic in plain `.ts` files so it is tested without a browser. A test that needs a real DOM
   (focus, keyboard, `querySelectorAll`) is named `*.dom.test.tsx`: it runs in happy-dom, mounted

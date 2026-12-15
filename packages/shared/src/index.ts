@@ -31,6 +31,8 @@ export {
   type CalendarView,
   calendarRequest,
   lanes,
+  monthBounds,
+  monthChoices,
   nowLine,
   placeBlock,
   type StatusLook,
