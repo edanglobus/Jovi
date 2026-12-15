@@ -535,6 +535,11 @@ export const sendSmsCode = defineRoute({
       code: "rate_limited",
       when: "5 codes to this phone or 20 from this address in the last hour, or the daily cap for everyone",
     },
+    {
+      status: 503,
+      code: "sms_unavailable",
+      when: "The text could not be sent. The code still counts against the limits; ask again after 30 seconds",
+    },
     databaseBusy,
   ],
 });

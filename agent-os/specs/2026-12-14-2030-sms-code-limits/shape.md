@@ -20,6 +20,8 @@ Both are `public`, so they live outside `/v1` (auth runs on all of `/v1`), tag `
    - 429 `resend_too_soon`: a code went to this phone less than 30 s ago
    - 429 `rate_limited`: 5 codes to this phone or 20 from this address in the last hour, or 500
      codes today (UTC day) for everyone
+   - 503 `sms_unavailable` (B151): the SMS provider threw. The code stays stored and counted
+     (lost send accepted, fail closed); ask again after 30 s
 2. `POST /auth/sms-codes/verify`, id `verifySmsCode`. Body `{ phone, code }` (code: exactly 6
    digits). Answer **200** `{ session: { accessToken, refreshToken, expiresAt } }` (`expiresAt`
    ISO UTC; the client hands the session to `supabase.auth.setSession`). Errors:
@@ -63,6 +65,10 @@ Both are `public`, so they live outside `/v1` (auth runs on all of `/v1`), tag `
   `LIMITS_HMAC_SECRET` (required, at least 32 characters, secret store; B37's lockout counters
   will use the same secret). Logs carry the limit name, never the phone, IP or code. Only the SMS
   port gets the raw phone and the text
+- **Send failure** (B151, spec `2026-12-15-1607-sms-send-failure`): a throw from the SMS port logs
+  one constant `error` line `sms_send_failed` and one constant report, never the vendor error
+  (it may hold the phone). The route answers 503 `sms_unavailable` as an `AppError` marked
+  `reported`, so the error handler and the request log add no second error line or report
 - **Old rows**: each send deletes code and verify rows older than 2 days (the longest window is
   one day), so no scheduled job is needed and random phones cannot pile up
 - **Right code, claim then mint**: a short transaction locks the newest code row (`for update`),

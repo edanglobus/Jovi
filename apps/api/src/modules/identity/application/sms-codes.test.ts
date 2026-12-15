@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { Logger } from "../../../platform/logger";
+import type { LogFields, Logger } from "../../../platform/logger";
 import { createFakeErrorReporter } from "../../../platform/monitoring";
-import type { LimitsHmac, SmsCodeRow, SmsCodeStore } from "./ports";
-import { verifySmsCode } from "./sms-codes";
+import type { LimitsHmac, NewSmsCode, SmsCodeRow, SmsCodeStore } from "./ports";
+import { sendSmsCode, verifySmsCode } from "./sms-codes";
 
 const silent: Logger = {
   debug: () => undefined,
@@ -82,5 +82,119 @@ describe("verifySmsCode timing (B42)", () => {
     expect(answers.map((answer) => answer.ok)).toEqual([false, false]);
     expect(noCode.compares).toHaveLength(1);
     expect(wrongCode.compares).toHaveLength(1);
+  });
+});
+
+describe("sendSmsCode when the SMS provider throws (B151)", () => {
+  const PHONE = "+15551234567";
+  const CODE = "123456";
+  const VENDOR = `provider refused ${PHONE}: account suspended`;
+
+  function sendWithFailingSms() {
+    const lines: { level: string; message: string; fields: LogFields | undefined }[] = [];
+    const at =
+      (level: string) =>
+      (message: string, fields?: LogFields): void => {
+        lines.push({ level, message, fields });
+      };
+    const logger: Logger = {
+      debug: at("debug"),
+      info: at("info"),
+      warn: at("warn"),
+      error: at("error"),
+      fatal: at("fatal"),
+      child: () => logger,
+    };
+    const errorReporter = createFakeErrorReporter();
+    const codes: NewSmsCode[] = [];
+    const store: SmsCodeStore = {
+      ...storeWith(null),
+      send: (work) =>
+        work({
+          deleteOld: async () => undefined,
+          counts: async () => ({ byIp: 0, byPhone: 0, today: 0, lastToPhoneAt: null }),
+          add: async (code) => {
+            codes.push(code);
+          },
+        }),
+    };
+    const send = sendSmsCode({
+      store,
+      sms: {
+        send: async () => {
+          throw new Error(VENDOR);
+        },
+      },
+      sessions: {
+        ensurePhoneUser: async () => "user-1",
+        mint: async () => ({ accessToken: "a", refreshToken: "r", expiresAt: "x" }),
+      },
+      hmac: countingHmac().hmac,
+      newCode: () => CODE,
+      logger,
+      errorReporter,
+    });
+    return { send, lines, errorReporter, codes };
+  }
+
+  it("given an SMS provider that throws, when a code is asked for, then sms_unavailable is answered and the code stays stored", async () => {
+    const { send, codes } = sendWithFailingSms();
+
+    const result = await send(PHONE, "1.2.3.4");
+
+    expect(result).toEqual({ ok: false, error: "sms_unavailable" });
+    expect(codes).toHaveLength(1);
+  });
+
+  it("given an SMS provider that throws an error holding the phone, when a code is asked for, then one error log sms_send_failed and one error report go out, and no log line or report holds the phone, the code or the vendor message", async () => {
+    const { send, lines, errorReporter } = sendWithFailingSms();
+
+    const result = await send(PHONE, "1.2.3.4");
+
+    expect(result).toEqual({ ok: false, error: "sms_unavailable" });
+    const errors = lines.filter((line) => line.level === "error");
+    expect(errors).toEqual([
+      { level: "error", message: "sms_send_failed", fields: { code: "sms_unavailable" } },
+    ]);
+    expect(errorReporter.captured).toHaveLength(1);
+    const reported = errorReporter.captured[0]?.error as Error | undefined;
+    expect(reported).toBeInstanceOf(Error);
+    expect(reported?.message).toBe("sms_send_failed");
+    expect(reported?.cause).toBeUndefined();
+    const written = `${JSON.stringify(lines)} ${JSON.stringify(errorReporter.captured)} ${String(reported)}`;
+    for (const secret of [PHONE, PHONE.slice(1), CODE, "account suspended"]) {
+      expect(written).not.toContain(secret);
+    }
+  });
+
+  it("given a request scope, when the SMS provider throws, then the error line goes to the request logger with the route and the report carries the request id and route", async () => {
+    const { send, lines, errorReporter } = sendWithFailingSms();
+    const scoped: typeof lines = [];
+    const requestLogger: Logger = {
+      ...silent,
+      error: (message, fields) => {
+        scoped.push({ level: "error", message, fields });
+      },
+    };
+
+    await send(PHONE, "1.2.3.4", {
+      logger: requestLogger,
+      requestId: "req-1",
+      route: "/auth/sms-codes",
+    });
+
+    expect(lines.filter((line) => line.level === "error")).toHaveLength(0);
+    expect(scoped).toEqual([
+      {
+        level: "error",
+        message: "sms_send_failed",
+        fields: { code: "sms_unavailable", route: "/auth/sms-codes" },
+      },
+    ]);
+    expect(errorReporter.captured[0]?.context).toEqual({
+      alert: "sms_send_failed",
+      requestId: "req-1",
+      route: "/auth/sms-codes",
+    });
   });
 });
