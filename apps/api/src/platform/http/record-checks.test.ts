@@ -148,10 +148,12 @@ describe("the routes of the API", () => {
     expect(unmounted).toEqual([]);
   });
 
-  it("given the contract, when noBusinessCheck is read, then only createBusiness, getMySchedule, joinInvite, listNotifications, readNotification, searchJobs, sendSmsCode and verifySmsCode have it, each with a reason", () => {
+  it("given the contract, when noBusinessCheck is read, then only createBusiness, exportJobs, getMySchedule, joinInvite, listNotifications, readNotification, searchJobs, sendSmsCode and verifySmsCode have it, each with a reason", () => {
     const exempted = apiRoutes.filter((route) => "noBusinessCheck" in route);
     expect(exempted.map((route) => route.id).sort()).toEqual([
       "createBusiness",
+      // Reads through searchJobs (B27), with the same checks.
+      "exportJobs",
       // The tech's own jobs across businesses (B138): jobs.my_schedule keeps only theirs.
       "getMySchedule",
       "joinInvite",

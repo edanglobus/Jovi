@@ -1,6 +1,7 @@
 // B06 acceptance: API port. Spec: agent-os/specs/2026-12-12-2315-audit-log
 import { describe, expect, it } from "vitest";
-import { type AuditEntry, createInMemoryAuditLog } from "./audit";
+import { type AuditEntry, createInMemoryAuditLog, createPostgresAuditLog } from "./audit";
+import { createFakeDb } from "./db";
 
 const at = new Date("2026-12-12T23:15:00Z");
 const entry = (): AuditEntry => ({
@@ -79,4 +80,35 @@ describe("in-memory audit log", () => {
       expect(audit.entries()).toEqual([]);
     },
   );
+});
+
+describe("postgres audit log", () => {
+  it("Given an entry with an actor, when it is recorded, then audit.record runs as that person with the values as json", async () => {
+    const db = createFakeDb(() => [{}]);
+    const audit = createPostgresAuditLog(db);
+
+    await audit.record(entry());
+
+    expect(db.calls).toHaveLength(1);
+    expect(db.calls[0]?.userId).toBe(entry().actorUserId);
+    expect(db.calls[0]?.text).toContain("audit.record(");
+    expect(db.calls[0]?.params).toEqual([
+      entry().businessId,
+      entry().actorUserId,
+      "export.run",
+      "jobs.jobs",
+      entry().rowId,
+      null,
+      '{"rows":12}',
+      "iPhone 15",
+    ]);
+  });
+
+  it("Given an entry with no actor, when it is recorded, then audit.record runs with no person", async () => {
+    const db = createFakeDb(() => [{}]);
+
+    await createPostgresAuditLog(db).record({ ...entry(), actorUserId: null });
+
+    expect(db.calls[0]?.userId).toBe("system");
+  });
 });

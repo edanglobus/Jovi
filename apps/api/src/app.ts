@@ -4,7 +4,8 @@ import { Hono } from "hono";
 import { createSessionMinter, type SessionMinter } from "./integrations/auth-session";
 import { createFakePushSender, type PushSender } from "./integrations/push";
 import { createFakeSmsProvider, type SmsProvider } from "./integrations/sms";
-import { createAnalyticsModule, mountInsightsRoutes } from "./modules/analytics";
+import { createFakeSpreadsheetWriter, type SpreadsheetWriter } from "./integrations/spreadsheet";
+import { createAnalyticsModule, mountExportRoutes, mountInsightsRoutes } from "./modules/analytics";
 import { createCustomersModule, mountCustomerRoutes } from "./modules/customers";
 import { createDispatchModule, mountDispatchRoutes } from "./modules/dispatch";
 import { createIdentityModule, mountIdentityRoutes, type SmsCodeStore } from "./modules/identity";
@@ -15,6 +16,7 @@ import {
   mountMessagingRoutes,
   subscribeMessaging,
 } from "./modules/messaging";
+import { type AuditLog, createPostgresAuditLog } from "./platform/audit";
 import { type Db, unavailableDb } from "./platform/db";
 import { createInMemoryEventBus } from "./platform/events";
 import {
@@ -44,6 +46,10 @@ export interface AppDeps {
   push?: PushSender;
   /** Not set: the fake keeps texts in memory (server.ts picks the adapter from config). */
   sms?: SmsProvider;
+  /** Not set: the fake keeps workbooks in memory (server.ts passes the real writer). */
+  spreadsheet?: SpreadsheetWriter;
+  /** Not set: actions that change no row are recorded through `db` (audit.record). */
+  audit?: AuditLog;
   /** Not set: the unavailable minter, so SMS code login answers 503 (deny by default). */
   sessionMinter?: SessionMinter;
   /** Not set: SMS codes and their limits live in Postgres (`db`). */
@@ -93,7 +99,14 @@ export function createApp(deps: AppDeps) {
   mountJobRoutes(app, jobs);
   mountDispatchRoutes(app, createDispatchModule({ db, events }));
   mountLedgerRoutes(app, createLedgerModule({ db }));
-  mountInsightsRoutes(app, createAnalyticsModule({ db }));
+  const analytics = createAnalyticsModule({
+    db,
+    searchJobs: jobs.searchJobs,
+    spreadsheet: deps.spreadsheet ?? createFakeSpreadsheetWriter(),
+    audit: deps.audit ?? createPostgresAuditLog(db),
+  });
+  mountInsightsRoutes(app, analytics);
+  mountExportRoutes(app, analytics);
   const messaging = createMessagingModule({
     db,
     push: deps.push ?? createFakePushSender(),

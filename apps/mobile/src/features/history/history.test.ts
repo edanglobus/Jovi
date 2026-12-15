@@ -1,0 +1,249 @@
+// B27 acceptance, phone side: the logic the Month detail screen and the Export button call.
+// The API decides the list and the file; this builds the asks, the words and the states.
+// Spec: agent-os/specs/2026-12-15-0200-history-export
+import type { JobListItem, JobSearchPage, JobsExport, MonthInsights } from "@jovi/shared";
+import { XLSX_MIME_TYPE } from "@jovi/shared";
+import { describe, expect, it, vi } from "vitest";
+import {
+  defaultHistoryFilters,
+  exportButtonOn,
+  exportFileName,
+  exportRequest,
+  exportState,
+  filterCountLabel,
+  filterCountQuery,
+  historyHeader,
+  historyQuery,
+  historyRow,
+  historyState,
+  historyTiles,
+  nextHistoryCursor,
+  resetHistoryFilters,
+  shareExport,
+} from "./history";
+
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+
+const item = (parts: Partial<JobListItem> = {}): JobListItem => ({
+  id: "0193b6a0-7c00-7000-8000-000000000101",
+  businessId: BUSINESS,
+  status: "done",
+  urgent: false,
+  jobType: { name: "Car lockout", icon: "car" },
+  customerId: "0193b6a0-7c00-7000-8000-0000000000d1",
+  customerName: "Maria Lopez",
+  address: "2100 Ross Ave",
+  techId: "0193b6a0-7c00-7000-8000-0000000000a1",
+  techName: "Mike",
+  start: "2026-11-14T18:00:00.000Z",
+  closedAt: "2026-11-14T19:00:00.000Z",
+  amountCents: 18000,
+  paymentMethod: "cash",
+  ...parts,
+});
+
+const page = (parts: Partial<JobSearchPage> = {}): JobSearchPage => ({
+  items: [item()],
+  nextCursor: null,
+  totals: [{ businessId: BUSINESS, jobs: 142, amountCents: 1842000 }],
+  ...parts,
+});
+
+const ctx = { businessId: BUSINESS, month: "2026-11", timeZone: "America/Chicago" };
+
+describe("historyQuery", () => {
+  it("given month 2026-11 and business time zone America/Chicago, when the screen loads, then it asks searchJobs with from 2026-11-01T05:00Z (daylight time) and to 2026-12-01T06:00Z (standard time) and statuses done and canceled", () => {
+    const filters = defaultHistoryFilters();
+
+    const body = historyQuery(ctx, filters);
+
+    expect(body).toMatchObject({
+      businessId: BUSINESS,
+      from: "2026-11-01T05:00:00.000Z",
+      to: "2026-12-01T06:00:00.000Z",
+      statuses: ["done", "canceled"],
+    });
+  });
+
+  it("given the Closed chip, when it is turned off, then the list asks every status", () => {
+    const filters = { ...defaultHistoryFilters(), closed: false };
+
+    const body = historyQuery(ctx, filters);
+
+    expect(body.statuses).toBeUndefined();
+  });
+
+  it("given more pages, when the person scrolls to the end, then the next page loads with nextCursor", () => {
+    const first = page({ nextCursor: "abc" });
+    const last = page({ nextCursor: null });
+
+    const body = historyQuery(ctx, defaultHistoryFilters(), nextHistoryCursor(first));
+
+    expect(body.cursor).toBe("abc");
+    expect(nextHistoryCursor(last)).toBeUndefined();
+  });
+});
+
+describe("history list", () => {
+  it('given the list answer, when shown, then the header reads "<N> jobs · newest first" from totals, and each row shows job type, customer, tech, day and amount', () => {
+    const answer = page();
+
+    const header = historyHeader(answer.totals);
+    const row = historyRow(answer.items[0] as JobListItem, ctx.timeZone);
+
+    expect(header).toBe("142 jobs · newest first");
+    expect(row).toEqual({
+      id: answer.items[0]?.id,
+      title: "Car lockout",
+      subtitle: "Maria Lopez · Mike · Nov 14",
+      amount: "$180",
+    });
+  });
+});
+
+describe("history filter sheet", () => {
+  it('given the filter sheet with Done and Cash picked, when it opens and changes, then "Show N jobs" shows the count for those filters, and Show applies them to the list', () => {
+    const picked = {
+      ...defaultHistoryFilters(),
+      statuses: ["done" as const],
+      methods: ["cash" as const],
+    };
+
+    const count = filterCountQuery(ctx, picked);
+    const label = filterCountLabel(23);
+
+    expect(count).toMatchObject({ statuses: ["done"], paymentMethods: ["cash"], limit: 1 });
+    expect(label).toBe("Show 23 jobs");
+    expect(historyQuery(ctx, picked)).toMatchObject({
+      statuses: ["done"],
+      paymentMethods: ["cash"],
+    });
+  });
+
+  it("given picked filters, when Reset is pressed, then the sheet goes back to the screen's default filters", () => {
+    const picked = {
+      ...defaultHistoryFilters(),
+      statuses: ["done" as const],
+      methods: ["cash" as const],
+    };
+
+    const reset = resetHistoryFilters(picked);
+
+    expect(reset).toEqual(defaultHistoryFilters());
+  });
+});
+
+describe("historyState", () => {
+  it('given no job in the month with the filters, when the screen loads, then it shows the Empty state "No records for this month" with Back to history', () => {
+    const empty = page({ items: [], totals: [] });
+
+    const state = historyState({ isPending: false, data: empty, errorCode: null, offline: false });
+
+    expect(state).toBe("empty");
+  });
+
+  it("given the list fails or the phone is offline, when the screen loads, then it shows the Error or Offline state from the design", () => {
+    const failed = historyState({
+      isPending: false,
+      data: undefined,
+      errorCode: "x",
+      offline: false,
+    });
+    const offline = historyState({
+      isPending: false,
+      data: undefined,
+      errorCode: null,
+      offline: true,
+    });
+
+    expect(failed).toBe("failed");
+    expect(offline).toBe("offline");
+  });
+});
+
+describe("export button", () => {
+  it("given the list with filters, when the export button is pressed, then exportJobs gets exactly the screen's filters (month, statuses, payment)", () => {
+    const picked = {
+      ...defaultHistoryFilters(),
+      statuses: ["done" as const],
+      methods: ["cash" as const],
+    };
+
+    const body = exportRequest(ctx, picked);
+
+    expect(body).toEqual({
+      businessId: BUSINESS,
+      from: "2026-11-01T05:00:00.000Z",
+      to: "2026-12-01T06:00:00.000Z",
+      statuses: ["done"],
+      paymentMethods: ["cash"],
+    });
+  });
+
+  it('given the export answer, when it arrives, then the file "Jovi · Nov 2026 · 142 jobs.xlsx" is written to the cache and the system share sheet opens with the xlsx MIME type', async () => {
+    const answer: JobsExport = {
+      fileBase64: "UEsDBA==",
+      mimeType: XLSX_MIME_TYPE,
+      jobs: 142,
+      totals: [{ businessId: BUSINESS, jobs: 142, amountCents: 1842000 }],
+    };
+    const writeFile = vi.fn(async () => "file:///cache/Jovi.xlsx");
+    const share = vi.fn(async () => undefined);
+
+    await shareExport(answer, "2026-11", { writeFile, share });
+
+    expect(exportFileName("2026-11", 142)).toBe("Jovi · Nov 2026 · 142 jobs.xlsx");
+    expect(writeFile).toHaveBeenCalledWith("Jovi · Nov 2026 · 142 jobs.xlsx", "UEsDBA==");
+    expect(share).toHaveBeenCalledWith("file:///cache/Jovi.xlsx", XLSX_MIME_TYPE);
+  });
+
+  it("given an empty list, when the screen shows, then the export button is off", () => {
+    const empty = page({ items: [], totals: [] });
+
+    expect(exportButtonOn(empty)).toBe(false);
+    expect(exportButtonOn(page())).toBe(true);
+  });
+
+  it("given the export fails or the phone is offline, when exporting, then the Export Error (Try again) or Offline state shows and no share sheet opens", async () => {
+    const failed = exportState({ isPending: false, errorCode: "x", offline: false });
+    const offline = exportState({ isPending: false, errorCode: null, offline: true });
+    const share = vi.fn();
+
+    expect(failed).toBe("failed");
+    expect(offline).toBe("offline");
+    expect(share).not.toHaveBeenCalled();
+  });
+});
+
+describe("history tiles", () => {
+  it("given a tech, when the month screen loads, then the tiles show Revenue and My earnings (no Profit), as B26", () => {
+    const month = {
+      timeZone: "America/Chicago",
+      month: "2026-11",
+      scope: "own",
+      current: {
+        revenueCents: 35000,
+        jobsDone: 2,
+        jobsCanceled: 1,
+        averageCents: 17500,
+        cancelRateBasisPoints: 3333,
+        businessProfitCents: null,
+        earningsCents: 13700,
+      },
+      previous: {
+        revenueCents: 0,
+        jobsDone: 0,
+        jobsCanceled: 0,
+        averageCents: null,
+        cancelRateBasisPoints: null,
+        businessProfitCents: null,
+        earningsCents: 0,
+      },
+      myMonth: null,
+    } satisfies MonthInsights;
+
+    const tiles = historyTiles(month);
+
+    expect(tiles.map((tile) => tile.label)).toEqual(["Revenue", "My earnings"]);
+  });
+});

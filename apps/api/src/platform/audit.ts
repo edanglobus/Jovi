@@ -3,6 +3,7 @@
 // The database writes most rows itself through triggers; record() is for actions that change no
 // row, such as an export. Spec: agent-os/specs/2026-12-12-2315-audit-log
 import { z } from "zod";
+import type { Db } from "./db";
 
 // Column name to value, like a table row: the database masks it key by key (ADR 0011).
 const row = z.record(z.string(), z.json());
@@ -60,4 +61,29 @@ export function createInMemoryAuditLog(now: () => Date = () => new Date()) {
       return structuredClone(kept);
     },
   } satisfies AuditLog & { entries(): RecordedAuditEntry[] };
+}
+
+/**
+ * Postgres side: `audit.record()` (granted to jovi_api, migration 20261215041700). Runs as the
+ * actor when there is one, so the entry and any trigger see the same person.
+ */
+export function createPostgresAuditLog(db: Db): AuditLog {
+  return {
+    async record(entry) {
+      const e = auditEntrySchema.parse(entry);
+      const params = [
+        e.businessId,
+        e.actorUserId,
+        e.action,
+        e.tableName,
+        e.rowId,
+        e.before === null ? null : JSON.stringify(e.before),
+        e.after === null ? null : JSON.stringify(e.after),
+        e.device,
+      ];
+      const text = "select audit.record($1, $2, $3, $4, $5, $6::text::jsonb, $7::text::jsonb, $8)";
+      if (e.actorUserId === null) await db.asSystem((query) => query(text, params));
+      else await db.asCaller(e.actorUserId, (query) => query(text, params));
+    },
+  };
 }
