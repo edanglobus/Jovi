@@ -23,7 +23,7 @@ Locks (America/Chicago; owner Bob). "Live sums" means `analytics.numbers_of` and
 - [ ] Given Key Pro jobs closed done at 2026-08-01 03:30Z and 04:30Z (July and August in New York), when the owner changes the time zone to America/Chicago, then both count in month 2026-07-01 and the August row is 0
 - [ ] Given closed jobs written with the summary triggers off, when `analytics.rebuild_monthly_stats(business)` runs (as the migration's backfill does), then every row equals the live sums of its month, tech and type
 - [ ] Given closed jobs of Key Pro and Bob Locks, then each business's rows hold only its own jobs
-- [ ] Given two Key Pro jobs closing done in the same month in two transactions at once, when both commit, then the month row counts both (`monthly-stats.db.test.ts`, `pnpm test:db`)
+- [ ] Given two Key Pro jobs closing done in the same month in two transactions at once, when both commit, then the month row counts both (`month.repo.db.test.ts`, `pnpm test:db`)
 
 ## Insights read it
 
@@ -40,8 +40,8 @@ Locks (America/Chicago; owner Bob). "Live sums" means `analytics.numbers_of` and
 - [ ] Given every row equals the live sums, when `analytics.check_monthly_stats()` runs, then it answers `drifted_months` 0 and the number of businesses in `businesses_checked`, and changes no row
 - [ ] Given a Key Pro July row changed by hand and a Bob Locks June row set to 0 while a job is done there, when the check runs, then it answers `drifted_months` 2 and both months equal the live sums after it
 - [ ] Given the check just fixed drift, when it runs again, then it answers `drifted_months` 0
-- [ ] Given 2 drifted months in 2 businesses, when the check runs, then it raises one warning with the two counts and no business id, tech id, job type id or cents (`monthly-stats.db.test.ts`)
-- [ ] Given no drift, when the check runs, then it raises no warning (`monthly-stats.db.test.ts`)
+- [ ] Given 2 drifted months in 2 businesses, when the check runs, then it raises one warning with the two counts and no business id, tech id, job type id or cents (`month.repo.db.test.ts`)
+- [ ] Given no drift, when the check runs, then it raises no warning (`month.repo.db.test.ts`)
 - [ ] Given the migrations ran, when `cron.job` is read, then exactly one job `check-monthly-stats` runs `select analytics.check_monthly_stats()` on schedule `53 4 * * *`
 
 ## Permissions

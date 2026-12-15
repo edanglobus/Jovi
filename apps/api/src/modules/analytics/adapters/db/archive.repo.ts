@@ -1,5 +1,6 @@
 // Postgres side of HistoryMonthsRepo and SettlementExportRepo: analytics.history_months and
-// analytics.settlement_export (migrations 20261215090000, 20261215163000).
+// analytics.settlement_export (migrations 20261215090000, 20261215163000). Since B177
+// (20261215230000) each month's numbers come from the analytics.monthly_stats summary.
 import {
   type HistoryMonth,
   ledgerEntryKinds,

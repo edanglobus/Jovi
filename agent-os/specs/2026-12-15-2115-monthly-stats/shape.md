@@ -109,7 +109,7 @@ triggers, backfill, cron job in one file: the table is new, so its index may sit
 ## Code
 
 - No production TypeScript: the repos call the same functions with the same answers
-- `apps/api/src/modules/analytics/adapters/db/monthly-stats.db.test.ts` (`pnpm test:db`): the
+- `apps/api/src/modules/analytics/adapters/db/month.repo.db.test.ts` (`pnpm test:db`): the
   warning lines and the two-transactions line (pgTAP can see neither)
 - Comments in `month.repo.ts` and `archive.repo.ts` name the summary
 

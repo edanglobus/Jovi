@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(5);
+select plan(6);
 
 create schema hot_test;
 
@@ -86,7 +86,29 @@ insert into ledger.fix_requests (business_id, job_id, tech_id, reason, created_a
          case when n % 5 = 0 then md5('entry ' || p.b || ' ' || p.t || ' ' || n)::uuid end
     from seed_people p, generate_series(1, 100) n;
 
+-- B177: one summary row per business, month, tech and job type, 18 months. Dynamic, so a
+-- missing table fails its own check below, not the whole file.
+do $$
+begin
+  if to_regclass('analytics.monthly_stats') is not null then
+    execute $q$insert into analytics.monthly_stats (business_id, month, tech_id, job_type_id, jobs_done,
+                 jobs_canceled, revenue_cents, tech_share_cents, business_share_cents,
+                 parts_business_cents, parts_tech_cents)
+               select p.business_id, (date '2025-07-01' + make_interval(months => m))::date, p.tech_id,
+                      md5('job type ' || p.b)::uuid, 9, 1, 90000, 36000, 54000, 500, 200
+                 from seed_people p, generate_series(0, 17) m$q$;
+  end if;
+end
+$$;
+
 set local session_replication_role = origin;
+do $$
+begin
+  if to_regclass('analytics.monthly_stats') is not null then
+    execute 'analyze analytics.monthly_stats';
+  end if;
+end
+$$;
 analyze jobs.jobs;
 analyze ledger.entries;
 analyze messaging.notifications;
@@ -140,6 +162,19 @@ select is(
     md5('entry 7 3 10')::uuid), 'ledger', 'fix_requests'),
   '{fix_requests_business_job,fix_requests_answered_entry_all}'::text[],
   'Given the drops, when the hot query plans run, then each still reads through its named index'
+);
+
+-- B177: the month read of analytics.stats_numbers, for the business (tech null) and one tech.
+select is(
+  case when to_regclass('analytics.monthly_stats') is null then '{analytics.monthly_stats missing}'::text[]
+  else hot_test.reads(format(
+    $q$select * from analytics.monthly_stats where business_id = %L and month = %L$q$,
+    md5('business 7')::uuid, '2026-08-01'), 'analytics', 'monthly_stats')
+  || hot_test.reads(format(
+    $q$select * from analytics.monthly_stats where business_id = %L and month = %L and tech_id = %L$q$,
+    md5('business 7')::uuid, '2026-08-01', md5('tech 7 3')::uuid), 'analytics', 'monthly_stats') end,
+  '{monthly_stats_key,monthly_stats_key}'::text[],
+  'Given seeded data, when the month read of `analytics.stats_numbers` is planned, then it reads `analytics.monthly_stats` only through `monthly_stats_key`'
 );
 
 select * from finish();
