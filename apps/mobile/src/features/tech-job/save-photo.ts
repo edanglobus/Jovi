@@ -1,0 +1,49 @@
+// Saves a picked job photo (B171): a new id made on the phone, shrunk and cleaned, kept, then
+// put in the one action list behind what was saved before. A round sends it.
+// Spec: agent-os/specs/2026-12-15-1510-photo-shrink
+import { type PhotoDevice, type PhotoResult, preparePhoto } from "../photos";
+import type { ActionQueue, SavedPhoto } from "./close-outbox";
+
+export interface PhotoToSave {
+  businessId: string;
+  jobId: string;
+  sourceUri: string;
+  width: number;
+  height: number;
+}
+
+export async function savePhoto(
+  input: PhotoToSave,
+  deps: { queue: Pick<ActionQueue, "save">; device: PhotoDevice; newId: () => string },
+): Promise<PhotoResult<SavedPhoto["body"]>> {
+  const attachmentId = deps.newId();
+  const prepared = await preparePhoto(
+    { attachmentId, sourceUri: input.sourceUri, width: input.width, height: input.height },
+    deps.device,
+  );
+  if (!prepared.ok) return prepared;
+  const body: SavedPhoto["body"] = {
+    businessId: input.businessId,
+    jobId: input.jobId,
+    attachmentId,
+    kind: "photo",
+    fileUri: prepared.value.uri,
+    mimeType: prepared.value.mimeType,
+    sizeBytes: prepared.value.sizeBytes,
+    sha256: prepared.value.sha256,
+  };
+  try {
+    await deps.queue.save({
+      kind: "photo",
+      key: attachmentId,
+      businessId: input.businessId,
+      jobId: input.jobId,
+      body,
+    });
+  } catch {
+    // Not in the list: the kept file would never be sent or deleted.
+    await deps.device.remove(prepared.value.uri).catch(() => undefined);
+    return { ok: false, error: { code: "photo_not_saved", message: "The photo was not saved" } };
+  }
+  return { ok: true, value: body };
+}

@@ -1,11 +1,11 @@
-// Today: moves and closes saved on this phone (F15) that the API refused, with the reason, until
+// Today: moves, photos and closes saved on this phone (F15) that the API refused, with the reason, until
 // the tech dismisses them. The waiting count is on the offline bar of every tab (B94).
 // Specs: agent-os/specs/2026-12-14-2020-tech-offline, agent-os/specs/2026-12-15-0715-offline-moves
 import { type Cents, formatMoney } from "@jovi/shared";
 import { Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { StyleSheet, Text, View } from "react-native";
 import { errorMessage, t } from "../../../i18n";
-import { queueSummary, type SavedAction, savedMoney } from "../close-outbox";
+import { dismissAction, queueSummary, type SavedAction, savedMoney } from "../close-outbox";
 import { useCloseOutbox } from "../hooks/use-close-outbox";
 
 export function OutboxBar() {
@@ -22,7 +22,9 @@ export function OutboxBar() {
             variant="ghost"
             size="small"
             label={t("outbox.dismiss")}
-            onPress={() => void saved.outbox.remove(action.key).catch(() => undefined)}
+            onPress={() =>
+              void dismissAction(saved.outbox, saved.outbox.device, action).catch(() => undefined)
+            }
           />
         </View>
       ))}
@@ -30,9 +32,10 @@ export function OutboxBar() {
   );
 }
 
-/** Which move or close it was, and why the API refused it. */
+/** Which move, photo or close it was, and why the API refused it. */
 function notSentText(action: SavedAction): string {
   const reason = action.notSent ? errorMessage(action.notSent) : "";
+  if (action.kind === "photo") return t("outbox.photoNotSent", { reason });
   if (action.kind === "move") {
     return t("outbox.moveNotSent", {
       status: t(`techJob.status.${action.body.status}`),

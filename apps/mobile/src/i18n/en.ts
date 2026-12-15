@@ -53,6 +53,11 @@ export const en = {
   "errors.rate_limited": "Too many tries. Wait a moment and try again.",
   "errors.service_unavailable": "We can't reach Jovi right now. Try again soon.",
   "errors.internal_error": "Something went wrong on our side. Try again.",
+  "errors.photo_missing": "The photo is no longer on this phone.",
+  "errors.photo_too_big": "This photo is too big to send.",
+  "errors.photo_unreadable": "This photo can't be read. Try another one.",
+  "errors.photo_not_saved": "The photo couldn't be saved on this phone. Try again.",
+  "errors.upload_refused": "The photo upload was refused.",
 
   // New job (B12). Design: design/mobile/owner-companion-new-job
   "newJob.open": "New job",
@@ -199,6 +204,7 @@ export const en = {
   "techJob.pending.body": "You marked this job {status}. It will sync when a connection returns.",
   "outbox.notSent": "A saved close ({what}) was not sent: {reason}",
   "outbox.moveNotSent": "A saved status update ({status}) was not sent: {reason}",
+  "outbox.photoNotSent": "A saved photo was not sent: {reason}",
   "offline.title": "You're offline",
   "offline.body": "Your updates will send when you're back.",
   "offline.waiting": { one: "1 waiting", other: "{count} waiting" },

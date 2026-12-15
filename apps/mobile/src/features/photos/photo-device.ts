@@ -1,0 +1,26 @@
+// The phone parts a photo needs (B171), behind a port so tests pass a fake: the shrinker, files,
+// the hash and the PUT to Storage. The expo adapter is in expo-photo-device.ts.
+// Spec: agent-os/specs/2026-12-15-1510-photo-shrink
+import type { PhotoSize } from "./photo-size";
+
+/**
+ * What Storage answered a PUT: `already_there` is its 409 (an earlier PUT landed), `refused` any
+ * other 4xx, `unreachable` a network error or a 5xx (try again later).
+ */
+export type PutAnswer =
+  | { kind: "ok" | "already_there" | "unreachable" }
+  | { kind: "refused"; status: number };
+
+export interface PhotoDevice {
+  /** Draws the photo upright at `size` and saves it as JPEG in the cache folder. */
+  shrink(uri: string, size: PhotoSize, quality: number): Promise<{ uri: string } & PhotoSize>;
+  readBytes(uri: string): Promise<Uint8Array>;
+  /** Writes into the signed-in person's photo folder (kept until sent); answers its uri. */
+  writeKept(name: string, bytes: Uint8Array): Promise<string>;
+  remove(uri: string): Promise<void>;
+  exists(uri: string): Promise<boolean>;
+  /** Hex SHA-256 of the bytes. */
+  sha256(bytes: Uint8Array): Promise<string>;
+  /** PUTs the file's raw bytes to a signed link. */
+  put(url: string, uri: string, mimeType: string): Promise<PutAnswer>;
+}

@@ -1,0 +1,70 @@
+// The expo adapter of the PhotoDevice port (B171): expo-image-manipulator shrinks, expo-file-system
+// keeps the file in the documents folder (the OS may empty the cache while it waits), expo-crypto
+// hashes, expo/fetch PUTs the raw bytes. Not unit tested (vitest is pure TS), like phone-location.
+// Native modules load lazily: an app built before expo-image-manipulator has none and must not crash.
+import { requireOptionalNativeModule } from "expo";
+import type * as ExpoFetch from "expo/fetch";
+import type * as ExpoCrypto from "expo-crypto";
+import type * as ExpoFileSystem from "expo-file-system";
+import type * as ExpoImageManipulator from "expo-image-manipulator";
+import type { PhotoDevice, PutAnswer } from "./photo-device";
+
+// secure folder names: letters, digits and "-" only.
+const folderPart = (id: string) => id.replace(/[^A-Za-z0-9-]/g, "");
+
+const hex = (buffer: ArrayBuffer) =>
+  Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, "0")).join("");
+
+function adapter(userId: string): PhotoDevice {
+  const { ImageManipulator, SaveFormat } =
+    require("expo-image-manipulator") as typeof ExpoImageManipulator;
+  const { Directory, File, Paths } = require("expo-file-system") as typeof ExpoFileSystem;
+  const Crypto = require("expo-crypto") as typeof ExpoCrypto;
+  const { fetch } = require("expo/fetch") as typeof ExpoFetch;
+  const folder = () => new Directory(Paths.document, "photos", folderPart(userId));
+
+  return {
+    async shrink(uri, size, quality) {
+      const image = await ImageManipulator.manipulate(uri).resize(size).renderAsync();
+      const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: quality });
+      return { uri: saved.uri, width: saved.width, height: saved.height };
+    },
+    readBytes: (uri) => new File(uri).bytes(),
+    async writeKept(name, bytes) {
+      const dir = folder();
+      dir.create({ intermediates: true, idempotent: true });
+      const file = new File(dir, name);
+      file.write(bytes);
+      return file.uri;
+    },
+    async remove(uri) {
+      const file = new File(uri);
+      if (file.exists) file.delete();
+    },
+    exists: async (uri) => new File(uri).exists,
+    sha256: async (bytes) =>
+      hex(await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, bytes as BufferSource)),
+    async put(url, uri, mimeType): Promise<PutAnswer> {
+      try {
+        const body = await new File(uri).bytes();
+        const answer = await fetch(url, {
+          method: "PUT",
+          headers: { "Content-Type": mimeType },
+          body,
+        });
+        if (answer.ok) return { kind: "ok" };
+        if (answer.status === 409) return { kind: "already_there" };
+        if (answer.status >= 500) return { kind: "unreachable" };
+        return { kind: "refused", status: answer.status };
+      } catch {
+        return { kind: "unreachable" };
+      }
+    },
+  };
+}
+
+/** The phone's PhotoDevice for one person, or null on a build without the shrinker. */
+export function expoPhotoDevice(userId: string): PhotoDevice | null {
+  if (requireOptionalNativeModule("ExpoImageManipulator") === null) return null;
+  return adapter(userId);
+}
