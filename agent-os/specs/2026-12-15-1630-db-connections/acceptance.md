@@ -16,7 +16,8 @@ lines in `apps/api/src/platform/outside-transaction.test.ts` and `apps/api/src/a
 
 ## Pooler mode
 
-- [x] Given a DATABASE_URL on port 6543, when the config summary is made, then the pooler is "transaction"
+- [x] Given a DATABASE_URL on a pooler.supabase.com host and port 6543, when the config summary is made, then the pooler is "transaction"
+- [x] Given a DATABASE_URL on port 6543 but not a pooler.supabase.com host, when the config summary is made, then the pooler is "direct"
 - [x] Given a DATABASE_URL on a pooler.supabase.com host and port 5432, when the config summary is made, then the pooler is "session"
 - [x] Given a DATABASE_URL on another host with no port, when the config summary is made, then the pooler is "direct"
 - [x] Given no DATABASE_URL, when the config summary is made, then the pooler is "none"
@@ -36,7 +37,7 @@ lines in `apps/api/src/platform/outside-transaction.test.ts` and `apps/api/src/a
 - [x] Given a port wrapped with outsideTransaction, when a method is called inside a transaction, then it throws VendorCallInTransaction naming the port and method and the vendor is not called
 - [x] Given a port wrapped with outsideTransaction, when a method is called outside a transaction, then the vendor gets the same arguments and its answer comes back unchanged
 - [x] Given a wrapped call that throws VendorCallInTransaction, when the error message is read, then it has no argument value (no phone, token or address)
-- [x] Given createApp, when it is built with fakes or real ports, then push, SMS, maps, storage and the session minter it uses are all wrapped
+- [x] Given createApp built with fake vendors, when each of push, SMS, maps, storage and the session minter is reached outside and then inside a transaction, then outside it calls the vendor and inside it fails with VendorCallInTransaction naming that port
 - [x] Given the whole API test suite, when it runs with the wrapped fakes, then no test hits VendorCallInTransaction (any found is fixed by moving the call after the transaction)
 
 ## Permissions
