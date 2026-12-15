@@ -30,16 +30,50 @@ export function draftFromSlot(draft: NewJobDraft, slot: SlotParams): NewJobDraft
     : clearTech(timed);
 }
 
+/** New job's route params from a customer card (B84). */
+export interface CustomerParams {
+  businessId: string;
+  phone: string;
+  name?: string | undefined;
+  address?: string | undefined;
+}
+
+/** The card's customer, only when the person may create jobs in its business; else nothing is filled. */
+export function customerFromParams(
+  params: Partial<CustomerParams>,
+  businesses: Record<string, readonly string[]>,
+): CustomerParams | undefined {
+  const { businessId, phone, name, address } = params;
+  if (!businessId || !phone || !businesses[businessId]?.includes("job.create")) return undefined;
+  return { businessId, phone, name, address };
+}
+
+/** The customer's phone, name and street replace the draft's; the apt note belonged to the old address. */
+export const draftFromCustomer = (draft: NewJobDraft, customer: CustomerParams): NewJobDraft => ({
+  ...draft,
+  phone: customer.phone,
+  customerName: customer.name ?? "",
+  street: customer.address ?? "",
+  aptNote: "",
+});
+
 /**
- * The draft New job starts from: the saved one (or a new one), then the slot's time and tech.
+ * The draft New job starts from: the saved one (or a new one), then the customer's phone, name
+ * and address, then the slot's time and tech.
  * A tech kept from an earlier slot stays (shown with its X, spec "Hand-off"), but only while the
  * person may still assign here: without `job.assign` it is dropped, so no assign is sent.
  */
 export function draftOnOpen(
   draft: NewJobDraft,
-  open: { slot?: SlotParams | undefined; canAssign: boolean; canAccept?: boolean },
+  open: {
+    slot?: SlotParams | undefined;
+    customer?: CustomerParams | undefined;
+    canAssign: boolean;
+    canAccept?: boolean;
+  },
 ): NewJobDraft {
-  const start = open.slot ? draftFromSlot(draft, open.slot) : draft;
+  const filled = open.customer ? draftFromCustomer(draft, open.customer) : draft;
+  const start = open.slot ? draftFromSlot(filled, open.slot) : filled;
   const kept = open.canAssign || !start.assignTo ? start : clearTech(start);
   // I'll take it kept from when the person could still take jobs here.
   return open.canAccept === false && kept.who === "self" ? { ...kept, who: "all" } : kept;

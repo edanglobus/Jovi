@@ -6,7 +6,7 @@ import { randomUUID } from "expo-crypto";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { errorMessage, t } from "../../../i18n";
 import { api, deviceStorage } from "../../auth";
-import { clearTech, draftOnOpen, type SlotParams } from "../assign";
+import { type CustomerParams, clearTech, draftOnOpen, type SlotParams } from "../assign";
 import { createDispatchFlow, type DispatchCall, type DispatchOutcome } from "../dispatch-flow";
 import { createDraftSaver } from "../draft-saver";
 import { createDraftStore } from "../draft-store";
@@ -51,6 +51,8 @@ export interface NewJobOptions {
   canAccept: boolean;
   /** Opened from a calendar slot (B137): its time and tech replace the draft's, once. */
   slot?: SlotParams | undefined;
+  /** Opened from a customer card (B84): its phone, name and address replace the draft's, once. */
+  fromCustomer?: CustomerParams | undefined;
   /** Called after the job was created (and given to the tech, if any) and the draft cleared. */
   onCreated: () => void;
 }
@@ -84,6 +86,7 @@ export function useNewJob({
   canAssign,
   canAccept,
   slot,
+  fromCustomer,
   onCreated,
 }: NewJobOptions) {
   // The screen keys this hook's component by person and business, so these never change in place.
@@ -100,8 +103,8 @@ export function useNewJob({
   const latest = useRef<NewJobDraft | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const filledFor = useRef<string | null>(null);
-  // The slot is read once, when the form opens.
-  const openedFrom = useRef({ slot, canAssign, canAccept });
+  // The slot and customer are read once, when the form opens.
+  const openedFrom = useRef({ slot, customer: fromCustomer, canAssign, canAccept });
 
   // The saved draft comes back; none: a new one with its own job id.
   useEffect(() => {

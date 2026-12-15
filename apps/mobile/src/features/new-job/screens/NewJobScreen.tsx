@@ -17,7 +17,13 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { errorMessage, t } from "../../../i18n";
 import { isOffline, useSignedIn } from "../../auth";
-import { assignFailedNote, overlapDialog, type SlotParams } from "../assign";
+import {
+  assignFailedNote,
+  type CustomerParams,
+  customerFromParams,
+  overlapDialog,
+  type SlotParams,
+} from "../assign";
 import { jobBusinessId } from "../business";
 import { AddressSuggestions } from "../components/AddressSuggestions";
 import { CustomerCard } from "../components/CustomerCard";
@@ -37,11 +43,13 @@ const close = () => (router.canGoBack() ? router.back() : router.replace("/today
 
 /** Route params from a calendar slot; all empty from the Today button. */
 type SlotRoute = Partial<Record<keyof SlotParams, string>>;
+/** Route params from a customer card (B84). */
+type CustomerRoute = Partial<Record<keyof CustomerParams, string>>;
 
-export function NewJobScreen({ slot }: { slot?: SlotRoute }) {
+export function NewJobScreen({ slot, customer }: { slot?: SlotRoute; customer?: CustomerRoute }) {
   const signedIn = useSignedIn();
   const businesses = signedIn?.businesses ?? {};
-  // A slot names its calendar's business (ADR 0010); else the first one that allows it.
+  // A slot or customer card names its business (ADR 0010); else the first one that allows it.
   const slotBusiness =
     slot?.businessId && businesses[slot.businessId]?.includes("job.create")
       ? slot.businessId
@@ -62,6 +70,7 @@ export function NewJobScreen({ slot }: { slot?: SlotRoute }) {
           techName: canAssign ? slot.techName : undefined,
         }
       : undefined;
+  const fromCustomer = customer && customerFromParams(customer, businesses);
   return (
     // Keyed by person and business: a switch starts a fresh form with that pair's own draft.
     <NewJobSheet
@@ -72,6 +81,7 @@ export function NewJobScreen({ slot }: { slot?: SlotRoute }) {
       canAssign={canAssign}
       canAccept={canAccept}
       slot={fromSlot}
+      fromCustomer={fromCustomer}
     />
   );
 }
@@ -83,6 +93,7 @@ function NewJobSheet(props: {
   canAssign: boolean;
   canAccept: boolean;
   slot: SlotParams | undefined;
+  fromCustomer: CustomerParams | undefined;
 }) {
   const form = useNewJob({ ...props, onCreated: close });
   const { draft, errors } = form;
