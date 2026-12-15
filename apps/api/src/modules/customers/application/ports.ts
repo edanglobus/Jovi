@@ -8,6 +8,9 @@ export type EraseAnswer =
 export interface CustomersRepo {
   /** The business's customer with this E.164 phone, or null. Runs as the caller. */
   findByPhone(userId: string, businessId: string, phone: PhoneE164): Promise<CustomerLookup | null>;
-  /** Erases phone, name and last address (customers.erase). Runs as the caller. */
+  /**
+   * Erases phone, name and last address, and the jobs' address, notes and custom fields, saved
+   * answers too (customers.erase). Runs as the caller.
+   */
   erase(userId: string, businessId: string, customerId: string): Promise<EraseAnswer>;
 }

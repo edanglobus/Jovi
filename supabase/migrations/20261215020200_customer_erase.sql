@@ -47,8 +47,36 @@ language sql security definer set search_path = '' as $$
      and (j.address, j.notes, j.custom_fields) is distinct from ('erased', null, '{}'::jsonb)
 $$;
 
+-- Door for customers: the ids of every job of the customer, soft-deleted ones too, so the erase
+-- can find stored answers that hold them. Granted to no one.
+create function jobs.customer_job_ids(business uuid, customer uuid) returns uuid[]
+language sql stable security definer set search_path = '' as $$
+  select coalesce(array_agg(j.id), '{}') from jobs.jobs j
+   where j.business_id = customer_job_ids.business and j.customer_id = customer_job_ids.customer
+$$;
+
+-- Door for customers: a money route's stored answer (kept 24 h) holds the job as answered, with
+-- its address, notes and custom fields. Sets to null every answer of the business that holds any
+-- of the ids anywhere, so every answer shape is covered. Scrub, not delete: a null answer makes
+-- claim_idempotency_key answer reused, so a replay runs nothing (409). A deleted key would make
+-- the replay a new send, and a correct amount would run again. B68's cleanup deletes the row
+-- later. Each update writes its audit row with the answer "changed". Granted to no one.
+create function platform.forget_answers(business uuid, ids uuid[]) returns void
+language sql security definer set search_path = '' as $$
+  update platform.idempotency_keys k
+     set answer = null
+   where k.business_id = forget_answers.business
+     and k.answer is not null
+     and exists (select 1 from unnest(forget_answers.ids) i
+                  where k.answer::text like '%"' || i::text || '"%')
+$$;
+
+comment on column platform.idempotency_keys.answer is
+  'Null inside the transaction that claimed the key, or after platform.forget_answers erased it';
+
 -- Erases a customer's phone, name and last address for good, and their jobs' address, notes and
--- custom fields; the row, job count, jobs and ledger stay. Needs customer.erase. Refused while a job is open: the tech on the way needs the contact.
+-- custom fields and the stored answers that hold them; the row, job count, jobs and ledger stay.
+-- Needs customer.erase. Refused while a job is open: the tech on the way needs the contact.
 -- Sending it again answers the first erase and writes nothing. Answers {outcome}:
 -- erased {id, business_id, erased_at} | has_open_job | not_found.
 create function customers.erase(business uuid, customer uuid) returns jsonb
@@ -82,12 +110,15 @@ begin
    where c.id = erase.customer and c.business_id = erase.business
   returning * into customer_row;
   perform jobs.erase_customer_details(erase.business, erase.customer);
+  perform platform.forget_answers(erase.business,
+                                  jobs.customer_job_ids(erase.business, erase.customer) || erase.customer);
   return jsonb_build_object('outcome', 'erased', 'id', customer_row.id,
                             'business_id', customer_row.business_id, 'erased_at', customer_row.deleted_at);
 end
 $$;
 
 revoke execute on function jobs.customer_has_open_job(uuid, uuid),
-  jobs.erase_customer_details(uuid, uuid), customers.erase(uuid, uuid)
+  jobs.erase_customer_details(uuid, uuid), jobs.customer_job_ids(uuid, uuid),
+  platform.forget_answers(uuid, uuid[]), customers.erase(uuid, uuid)
   from public, anon, authenticated, service_role;
 grant execute on function customers.erase(uuid, uuid) to jovi_api;

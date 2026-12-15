@@ -18,6 +18,6 @@ details) are derived the same way: backlog row B61, product spec 8.6 and ADR 001
 - [x] 4. API: repo `erase`, use case, `mountRoute` handler with `assertCan`
 - [x] 4b. B61 folded in after security review: red tests, then `jobs.erase_customer_details`
       in the same migration, called by `customers.erase`
-- [ ] 4c. Stored answers (security review of PR #187): red pgTAP and API db test, then
+- [x] 4c. Stored answers (security review of PR #187): red pgTAP and API db test, then
       `jobs.customer_job_ids` and `platform.forget_answers` in the same migration
 - [ ] 5. `pnpm verify` green, reviewers (`security-reviewer`, `db-reviewer`), retro, PR ready

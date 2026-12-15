@@ -67,7 +67,7 @@ export const eraseCustomer = defineRoute({
   path: "/v1/customers/{customerId}/erase",
   tag: "customers",
   summary:
-    "Erase a customer's phone, name and last address on request (CCPA). Jobs, amounts and ledger lines stay. Sending it again answers the first erase",
+    "Erase a customer's phone, name and last address on request (CCPA), and their jobs' address, notes and custom fields, saved answers included. Jobs, amounts and ledger lines stay. Sending it again answers the first erase",
   access: "customer.erase",
   params: z.object({ customerId: z.uuid() }),
   body: z.object({ businessId: z.uuid() }),
