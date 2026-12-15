@@ -28,6 +28,7 @@ const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const item = (parts: Partial<JobListItem> = {}): JobListItem => ({
   id: "0193b6a0-7c00-7000-8000-000000000101",
   businessId: BUSINESS,
+  number: 1001,
   status: "done",
   urgent: false,
   jobType: { name: "Car lockout", icon: "car" },

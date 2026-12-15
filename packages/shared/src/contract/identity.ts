@@ -252,8 +252,97 @@ export const disableMember = defineRoute({
       code: "not_found",
       when: "The caller or the person is not in the business",
     },
-    { status: 409, code: "not_a_technician", when: "The person is not a technician there" },
+    {
+      status: 409,
+      code: "protected_member",
+      when: "The person can manage the business (business.manage) or is the caller",
+    },
   ],
+});
+
+/** Turn a disabled member back on (B111): same role and percent, no new invite. Not served yet. */
+export const enableMember = defineRoute({
+  id: "enableMember",
+  method: "post",
+  path: "/v1/members/enable",
+  tag: "identity",
+  summary:
+    "Turn a disabled member of a business back on, with the role and percent they had. No invite is sent. Sending it again answers the same",
+  access: "team.manage",
+  body: z.object({ businessId: z.uuid(), userId: z.uuid() }),
+  response: { status: 200, schema: z.object({ member: memberSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller or the person is not in the business",
+    },
+    {
+      status: 409,
+      code: "protected_member",
+      when: "The person can manage the business (business.manage)",
+    },
+  ],
+});
+
+/** A whole split percent, 0-100 (F4: 37.5 is refused). */
+const splitPercent = z.int().min(0).max(100);
+
+/** A member's split percent (B110). */
+export const memberPercentSchema = z.object({
+  businessId: z.uuid(),
+  userId: z.uuid(),
+  techPercent: splitPercent.nullable().describe("null: follows the business default"),
+  percentInUse: splitPercent.describe(
+    "What the next close uses when the job has no own percent: techPercent, else the business default",
+  ),
+});
+
+export type MemberPercent = z.infer<typeof memberPercentSchema>;
+
+export const setMemberPercent = defineRoute({
+  id: "setMemberPercent",
+  method: "post",
+  path: "/v1/members/percent",
+  tag: "identity",
+  summary:
+    "Set a member's split percent, or null to follow the business default. It counts for jobs closed after the change only; closed jobs and their ledger lines keep their percent. Sending it again answers the same",
+  access: "team.manage",
+  body: z.object({
+    businessId: z.uuid(),
+    userId: z.uuid(),
+    techPercent: splitPercent.nullable().describe("null: follow the business default"),
+  }),
+  response: { status: 200, schema: z.object({ member: memberPercentSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller or the person is not in the business, or the person is disabled or removed",
+    },
+  ],
+});
+
+/** The business's split settings (B110). */
+export const businessSplitSchema = z.object({
+  businessId: z.uuid(),
+  defaultTechPercent: splitPercent,
+});
+
+export type BusinessSplit = z.infer<typeof businessSplitSchema>;
+
+export const setBusinessSplit = defineRoute({
+  id: "setBusinessSplit",
+  method: "put",
+  path: "/v1/businesses/{businessId}/split",
+  tag: "identity",
+  summary:
+    "Set the business default percent: for new invites without a percent and techs who follow the default. It counts for jobs closed after the change only. Sending it again answers the same",
+  access: "business.manage",
+  params: businessParams,
+  body: z.object({ defaultTechPercent: splitPercent }),
+  response: { status: 200, schema: z.object({ split: businessSplitSchema }) },
+  errors: [businessNotFound],
 });
 
 /** A one-time SMS login code: exactly 6 digits. */
@@ -447,6 +536,9 @@ export const identityRoutes = [
   createInvite,
   joinInvite,
   disableMember,
+  enableMember,
+  setMemberPercent,
+  setBusinessSplit,
   sendSmsCode,
   verifySmsCode,
   startWebSession,

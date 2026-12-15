@@ -43,6 +43,7 @@ const startOf = (n: number) => `2026-12-14T${String(20 - n).padStart(2, "0")}:00
 const row = (n: number, more: Record<string, unknown> = {}) => ({
   id: jobId(n),
   business_id: BUSINESS,
+  number: 1000 + n,
   status: "accepted",
   urgent: false,
   job_type: { name: "Car lockout", icon: "car" },

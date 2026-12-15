@@ -230,7 +230,8 @@ describe("POST /v1/customers/{customerId}/erase", () => {
 //   the caller may see), $2 term text|null (the trimmed q), $3 digits text|null (digits of q, only
 //   when q has 4 or more), $4 after_created ts|null, $5 after_id uuid|null, $6 page_size
 //   (limit + 1). Answers jsonb { items: [{ id, business_id, name, phone, past_job_count,
-//   spent_cents, created_at }], total } with up to page_size items.
+//   spent_cents, last_address, last_job: { start, job_type } | null, created_at }], total } with
+//   up to page_size items (last_address and last_job: B105).
 //   `select customers.by_id($1, $2) as answer`: $1 business, $2 customer. Answers
 //   { outcome: "found", id, business_id, phone, name, last_address, job_count } or
 //   { outcome: "not_found" }.
@@ -253,6 +254,8 @@ describe("customer history (B25)", () => {
       phone: string;
       pastJobCount: number;
       spentCents: number;
+      lastAddress: string | null;
+      lastJob: { start: string; jobType: string } | null;
     }[];
     nextCursor: string | null;
     total: number;
@@ -280,6 +283,8 @@ describe("customer history (B25)", () => {
     phone: "+15551234567",
     past_job_count: 4,
     spent_cents: 22550,
+    last_address: "2100 Ross Ave",
+    last_job: { start: "2026-12-11T16:00:00.123456+00:00", job_type: "Lockout" },
     created_at: createdOf(n),
     ...more,
   });
@@ -343,6 +348,8 @@ describe("customer history (B25)", () => {
         phone: "+15551234567",
         pastJobCount: 4,
         spentCents: 22550,
+        lastAddress: "2100 Ross Ave",
+        lastJob: { start: "2026-12-11T16:00:00.123Z", jobType: "Lockout" },
       });
       expect(page.nextCursor).toEqual(expect.any(String));
       expect(db.calls[0]?.text).toContain("customers.search(");
@@ -359,6 +366,66 @@ describe("customer history (B25)", () => {
       );
       expect(nextDb.calls[0]?.params[4]).toBe(customerId(2));
       expect(((await second.json()) as ListPage).nextCursor).toBeNull();
+    });
+
+    // Spec: agent-os/specs/2026-12-15-0555-web-customers (B105). Which job is newest, deleted
+    // jobs and businesses are the database's (supabase/tests/customer_history.sql); here the
+    // route passes on what it answers.
+    it('Given a customer whose last address is "2100 Ross Ave", when the owner lists customers, then the row\'s `lastAddress` is "2100 Ross Ave"; a customer with no saved address has `lastAddress` null', async () => {
+      const { search } = setup([row(1), row(2, { last_address: null })]);
+
+      const response = await search({});
+
+      const page = (await response.json()) as ListPage;
+      expect(response.status).toBe(200);
+      expect(page.items.map((i) => i.lastAddress)).toEqual(["2100 Ross Ave", null]);
+    });
+
+    it('Given a customer with a done job starting Dec 11 (Lockout) and a canceled job starting Dec 15 (Rekey), when listed, then `lastJob` is the Dec 15 start with `jobType` "Rekey"', async () => {
+      const { search } = setup([
+        row(1, { last_job: { start: "2026-12-15T16:00:00+00:00", job_type: "Rekey" } }),
+      ]);
+
+      const response = await search({});
+
+      const page = (await response.json()) as ListPage;
+      expect(response.status).toBe(200);
+      expect(page.items[0]?.lastJob).toEqual({
+        start: "2026-12-15T16:00:00.000Z",
+        jobType: "Rekey",
+      });
+    });
+
+    it("Given a customer whose newest job is deleted, when listed, then `lastJob` is their newest live job; with no live job, then `lastJob` is null", async () => {
+      const { search } = setup([row(1), row(2, { last_job: null })]);
+
+      const response = await search({});
+
+      const page = (await response.json()) as ListPage;
+      expect(response.status).toBe(200);
+      expect(page.items.map((i) => i.lastJob)).toEqual([
+        { start: "2026-12-11T16:00:00.123Z", jobType: "Lockout" },
+        null,
+      ]);
+    });
+
+    it("Given a person with customer.view in A and B and one customer in each with jobs, when they list with no `businessId`, then each row's `lastJob` comes from its own business only", async () => {
+      const { search, db } = setup([
+        row(1, { last_job: { start: "2026-12-11T16:00:00+00:00", job_type: "Lockout" } }),
+        row(2, {
+          business_id: SECOND_BUSINESS,
+          last_job: { start: "2026-12-15T16:00:00+00:00", job_type: "Rekey" },
+        }),
+      ]);
+
+      const response = await search({});
+
+      const page = (await response.json()) as ListPage;
+      expect(db.calls[0]?.params[0]).toBeNull();
+      expect(page.items.map((i) => [i.businessId, i.lastJob?.jobType])).toEqual([
+        [BUSINESS, "Lockout"],
+        [SECOND_BUSINESS, "Rekey"],
+      ]);
     });
 
     it("given matching customers on two pages, when the first page is read, then `total` counts every matching customer", async () => {

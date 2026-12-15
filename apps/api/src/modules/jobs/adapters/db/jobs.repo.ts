@@ -1,5 +1,12 @@
 // Postgres side of JobsRepo: jobs.create_job and jobs.job_type_for_job (migration 20261213223000).
-import { fieldDefinitionSchema, type Job, jobStatuses, leadSources } from "@jovi/shared";
+import {
+  fieldDefinitionSchema,
+  type Job,
+  jobNumberSchema,
+  jobStatuses,
+  leadSources,
+  type NumberedJob,
+} from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
 import { customerRow } from "../../../customers";
@@ -44,10 +51,16 @@ export const jobRow = z
     }),
   );
 
+/** A jobs.job_answer row with its number (B155): the answers that show the job number. */
+export const numberedJobRow = z
+  .object({ number: jobNumberSchema })
+  .and(jobRow)
+  .transform((j): NumberedJob => ({ ...j, number: j.number }));
+
 const createAnswer = z.discriminatedUnion("outcome", [
   z.object({
     outcome: z.enum(["created", "existing"]),
-    job: jobRow,
+    job: numberedJobRow,
     customer: customerRow.nullable(),
   }),
   z

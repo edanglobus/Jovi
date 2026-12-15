@@ -1,5 +1,5 @@
 // Create a job (F1): check custom fields against the job type, then save job and customer.
-import type { Customer, CustomFields, Job } from "@jovi/shared";
+import type { Customer, CustomFields, NumberedJob } from "@jovi/shared";
 import { customFieldProblems, type FieldProblem } from "../domain/custom-fields";
 import type { JobsRepo, NewJobRow } from "./ports";
 
@@ -11,7 +11,7 @@ export type CreateJobError =
   | { code: "job_id_taken" };
 
 export type CreateJobResult =
-  | { ok: true; value: { job: Job; customer: Customer | null } }
+  | { ok: true; value: { job: NumberedJob; customer: Customer | null } }
   | { ok: false; error: CreateJobError };
 
 const unknownJobType: CreateJobResult = {

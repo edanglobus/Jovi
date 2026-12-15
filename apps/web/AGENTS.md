@@ -33,9 +33,16 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (Date, Status, Technician, Payment), 25 a page by cursor, and a job drawer from the row. One
   `POST /v1/jobs/search` per change; `/v1/calendar` (`days` 1) once for time zone and tech names.
   Filters are page state. Logic in `jobs.ts`; `JobsPanel` is the page without hooks
-- `src/features/ui/`: web components (`PageHeader`, `Table`, `Drawer`, `StatusPill`, states, banners),
-  `pageState`, `useOnline`, `useVisible`, `useNow` and `viewAllBusiness` (the business an owner
-  page shows). Look here before writing a component or a page hook
+- `src/features/customers/`: `/customers`, the business's customers (B105): search (same rules
+  as jobs), 25 a page by cursor from `POST /v1/customers/search` (`lastAddress`, `lastJob`), and
+  a customer drawer with Total spent and every job from `POST /v1/jobs/search` (`customerId`,
+  "Show more jobs"). Needs `customer.view` and `job.view_all`. Logic in `customers.ts`;
+  `CustomersPanel` is the page without hooks
+- `src/features/ui/`: web components (`PageHeader`, `Table`, `Drawer`, `StatusPill`, states, banners,
+  `SearchBox`, `PagingFooter`), `pageState`, `useOnline`, `useVisible`, `useNow`,
+  `useDebouncedSearch`, `useBusinessDay` (time zone from one calendar day) and
+  `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows). Look here before
+  writing a component or a page hook
 - `src/api-failure.ts`: `valueOrThrow` / `codeOf`, so a failed call throws its code for TanStack
   Query. Apart from `api.ts` so tests can fake `getApi` and keep these
 - `src/styles/tokens.css`: CSS variables from the shared tokens. Written, never edited

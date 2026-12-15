@@ -1,0 +1,209 @@
+// Spec: agent-os/specs/2026-12-15-0549-who-gets-it (Send to all, I'll take it, Assign directly,
+// Permissions). Create job first, then the option's call; retries never make a second job.
+import type { ApiResult, JobType } from "@jovi/shared";
+import { describe, expect, it } from "vitest";
+import { overlapDialog } from "./assign";
+import { createDispatchFlow, sentToastText } from "./dispatch-flow";
+import { emptyDraft, type NewJobDraft } from "./form";
+import { withWho } from "./who";
+
+const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+const BUSINESS_B = "0193b6a0-7c00-7000-8000-00000000000b";
+const OWNER = "0193b6a0-7c00-7000-8000-0000000000a0";
+const MIKE = "0193b6a0-7c00-7000-8000-0000000000a2";
+const OUTLET = "0193b6a0-7c00-7000-8000-0000000000e1";
+const outletRepair: JobType = {
+  id: OUTLET,
+  key: "outlet_repair",
+  name: "Outlet repair",
+  icon: "outlet",
+  durationMinutes: 60,
+  priceMinCents: null,
+  priceMaxCents: null,
+  fields: [],
+};
+const JOB_TYPE = { jobType: outletRepair };
+
+const filled = (who: "all" | "pick" | "assign" | "self"): NewJobDraft => ({
+  ...withWho(emptyDraft(JOB), who),
+  phone: "(555) 123-4567",
+  street: "1 Main St",
+  jobTypeId: OUTLET,
+  ...(who === "assign" ? { assignTo: { id: MIKE, name: "Mike" } } : {}),
+});
+
+const created: ApiResult<unknown> = { ok: true, value: { job: { id: JOB }, customer: null } };
+const offers = (n: number): ApiResult<unknown> => ({
+  ok: true,
+  value: { job: { id: JOB }, offers: Array.from({ length: n }, (_, i) => ({ id: `o${i}` })) },
+});
+const assigned: ApiResult<unknown> = { ok: true, value: { job: { id: JOB } } };
+const fail = (status: number, code: string, message = code): ApiResult<unknown> => ({
+  ok: false,
+  status,
+  error: { code, message },
+});
+const offline: ApiResult<unknown> = {
+  ok: false,
+  error: { code: "service_unavailable", message: "No connection" },
+};
+
+interface Sent {
+  route: string;
+  input: {
+    params?: { jobId?: string };
+    query?: Record<string, unknown>;
+    body?: Record<string, unknown>;
+  };
+}
+
+function fakeCall(answers: Record<string, ApiResult<unknown>[]>) {
+  const sent: Sent[] = [];
+  const call = async (route: { id: string }, input: Sent["input"]) => {
+    sent.push({ route: route.id, input });
+    const next = answers[route.id]?.shift();
+    if (!next) throw new Error(`no answer queued for ${route.id}`);
+    return next;
+  };
+  return { call, sent, routes: () => sent.map((s) => s.route) };
+}
+
+const flowOf = (
+  fake: ReturnType<typeof fakeCall>,
+  extra: { businessId?: string; canAssign?: boolean } = {},
+) =>
+  createDispatchFlow({
+    call: fake.call as never,
+    businessId: extra.businessId ?? BUSINESS,
+    selfId: OWNER,
+    canAssign: extra.canAssign ?? true,
+  });
+
+describe("Send to all", () => {
+  it("Given Send to all, when the owner taps Send job, then Create job is sent, then `sendOffers` for the new job with the same `businessId` and no `techIds`", async () => {
+    const fake = fakeCall({ createJob: [created], sendOffers: [offers(3)] });
+
+    await flowOf(fake).send(filled("all"), JOB_TYPE);
+
+    expect(fake.routes()).toEqual(["createJob", "sendOffers"]);
+    expect(fake.sent[1]?.input.params).toEqual({ jobId: JOB });
+    expect(fake.sent[1]?.input.body).toEqual({ businessId: BUSINESS });
+  });
+
+  it('Given `sendOffers` answers 201 with three offers, when it lands, then New job closes to Today and Today shows "Job sent · Offered to 3 · waiting"', async () => {
+    const fake = fakeCall({ createJob: [created], sendOffers: [offers(3)] });
+
+    const outcome = await flowOf(fake).send(filled("all"), JOB_TYPE);
+
+    expect(outcome).toEqual({ kind: "offers_sent", count: 3 });
+    expect(sentToastText(3)).toBe("Job sent · Offered to 3 · waiting");
+  });
+
+  it("Given `sendOffers` answers 409 `no_techs`, when it lands, then New job says the job was created but no tech is available to take it, with Done", async () => {
+    const fake = fakeCall({ createJob: [created], sendOffers: [fail(409, "no_techs")] });
+
+    const outcome = await flowOf(fake).send(filled("all"), JOB_TYPE);
+
+    expect(outcome).toEqual({ kind: "no_techs" });
+  });
+
+  it("Given Create job succeeded and `sendOffers` failed offline, when the owner taps Try again, then only `sendOffers` is sent again (no second job)", async () => {
+    const fake = fakeCall({ createJob: [created], sendOffers: [offline, offers(2)] });
+    const flow = flowOf(fake);
+    await flow.send(filled("all"), JOB_TYPE);
+
+    const outcome = await flow.tryAgain();
+
+    expect(outcome).toEqual({ kind: "offers_sent", count: 2 });
+    expect(fake.routes()).toEqual(["createJob", "sendOffers", "sendOffers"]);
+  });
+});
+
+describe("I'll take it", () => {
+  it("Given I'll take it, when the owner taps Send job, then Create job is sent, then `assignJob` with the owner's own id as `techId` and `allowOverlap` false; 200 closes New job", async () => {
+    const fake = fakeCall({ createJob: [created], assignJob: [assigned] });
+
+    const outcome = await flowOf(fake).send(filled("self"), JOB_TYPE);
+
+    expect(fake.routes()).toEqual(["createJob", "assignJob"]);
+    expect(fake.sent[1]?.input.body).toEqual({
+      businessId: BUSINESS,
+      techId: OWNER,
+      allowOverlap: false,
+    });
+    expect(outcome).toEqual({ kind: "created" });
+  });
+
+  it('Given `assignJob` answers 409 `tech_busy`, when it lands, then the overlap dialog reads "You\'re busy then" and "Take it anyway"; "anyway" sends `assignJob` again with `allowOverlap` true and no second Create job', async () => {
+    const fake = fakeCall({
+      createJob: [created],
+      assignJob: [fail(409, "tech_busy"), assigned],
+    });
+    const flow = flowOf(fake);
+
+    const outcome = await flow.send(filled("self"), JOB_TYPE);
+    const dialog = overlapDialog({
+      techName: "You",
+      self: true,
+      busyJobIds: [],
+      calendar: undefined,
+      scheduledAt: "2026-12-11T22:00:00.000Z",
+      durationMinutes: 60,
+    });
+    await flow.assignAnyway();
+
+    expect(outcome.kind).toBe("tech_busy");
+    expect(dialog.title).toBe("You're busy then");
+    expect(dialog.body).toBe("You have another job then.");
+    expect(dialog.anyway).toBe("Take it anyway");
+    expect(fake.routes()).toEqual(["createJob", "assignJob", "assignJob"]);
+    expect(fake.sent[2]?.input.body?.allowOverlap).toBe(true);
+  });
+});
+
+describe("Assign directly (calendar slot, B137 unchanged)", () => {
+  it("Given Assign directly with Mike, when the owner taps Send job, then Create job then `assignJob` with Mike's id is sent, and the B137 overlap dialog and retry still apply", async () => {
+    const fake = fakeCall({
+      createJob: [created],
+      assignJob: [fail(409, "tech_busy"), offline, assigned],
+    });
+    const flow = flowOf(fake);
+
+    const first = await flow.send(filled("assign"), JOB_TYPE);
+    const second = await flow.assignAnyway();
+    const third = await flow.tryAgain();
+
+    expect(fake.sent[1]?.input.body).toEqual({
+      businessId: BUSINESS,
+      techId: MIKE,
+      allowOverlap: false,
+    });
+    expect(first.kind).toBe("tech_busy");
+    expect(second.kind).toBe("assign_offline");
+    expect(third.kind).toBe("created");
+    expect(fake.routes()).toEqual(["createJob", "assignJob", "assignJob", "assignJob"]);
+  });
+});
+
+describe("Permissions", () => {
+  it("Given a person with `job.create` but without `job.assign`, when they tap Create job, then only Create job is sent", async () => {
+    const fake = fakeCall({ createJob: [created] });
+
+    const outcome = await flowOf(fake, { canAssign: false }).send(filled("all"), JOB_TYPE);
+
+    expect(outcome).toEqual({ kind: "created" });
+    expect(fake.routes()).toEqual(["createJob"]);
+  });
+
+  it("Given a person in businesses A and B creating in B, when offers or the assign are sent, then they name business B", async () => {
+    const offersFake = fakeCall({ createJob: [created], sendOffers: [offers(1)] });
+    const assignFake = fakeCall({ createJob: [created], assignJob: [assigned] });
+
+    await flowOf(offersFake, { businessId: BUSINESS_B }).send(filled("all"), JOB_TYPE);
+    await flowOf(assignFake, { businessId: BUSINESS_B }).send(filled("self"), JOB_TYPE);
+
+    expect(offersFake.sent[1]?.input.body?.businessId).toBe(BUSINESS_B);
+    expect(assignFake.sent[1]?.input.body?.businessId).toBe(BUSINESS_B);
+  });
+});

@@ -1,6 +1,6 @@
 // Postgres side of CustomersRepo: customers.find_by_phone (migrations 20261213211500, B83),
 // customers.erase (20261215020200, B59), customers.search and customers.by_id (20261215053000,
-// B25).
+// B25; search last address and last job 20261215062000, B105).
 import type { Customer, CustomerLookup } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime } from "../../../../platform/db";
@@ -72,6 +72,8 @@ const searchAnswer = z
           phone: z.string(),
           past_job_count: z.int(),
           spent_cents: z.int(),
+          last_address: z.string().nullable(),
+          last_job: z.object({ start: utcTime, job_type: z.string() }).nullable(),
           created_at: z.string(),
         })
         .transform((r) => ({
@@ -84,6 +86,8 @@ const searchAnswer = z
             phone: r.phone,
             pastJobCount: r.past_job_count,
             spentCents: r.spent_cents,
+            lastAddress: r.last_address,
+            lastJob: r.last_job && { start: r.last_job.start, jobType: r.last_job.job_type },
           },
         })),
     ),

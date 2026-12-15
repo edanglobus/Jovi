@@ -3,9 +3,11 @@ import type {
   Business,
   BusinessAddress,
   BusinessDetails,
+  BusinessSplit,
   Invite,
   JobType,
   Member,
+  MemberPercent,
   TradePack,
 } from "@jovi/shared";
 
@@ -94,11 +96,40 @@ export interface InvitesRepo {
 
 export type DisableMemberOutcome =
   | { outcome: "disabled"; member: Member }
-  | { outcome: "not_technician" | "not_found" };
+  | { outcome: "protected_member" | "not_found" };
+
+export type EnableMemberOutcome =
+  | { outcome: "enabled"; member: Member }
+  | { outcome: "protected_member" | "not_found" };
 
 export interface MembersRepo {
-  /** Turns off a tech's membership and ends every session of that person. */
+  /** Turns off a member and ends every session of that person. */
   disable(userId: string, businessId: string, memberId: string): Promise<DisableMemberOutcome>;
+  /** Turns a disabled member back on with the role and percent they had. */
+  enable(userId: string, businessId: string, memberId: string): Promise<EnableMemberOutcome>;
+}
+
+export type SetMemberPercentOutcome =
+  | { outcome: "changed"; member: MemberPercent }
+  | { outcome: "not_found" | "invalid_percent" };
+
+export type SetBusinessSplitOutcome =
+  | { outcome: "changed"; split: BusinessSplit }
+  | { outcome: "not_found" | "invalid_percent" };
+
+export interface SplitPercentsRepo {
+  /** Saves a member's own percent; null puts them on the business default. */
+  setMemberPercent(
+    userId: string,
+    businessId: string,
+    memberId: string,
+    techPercent: number | null,
+  ): Promise<SetMemberPercentOutcome>;
+  setBusinessSplit(
+    userId: string,
+    businessId: string,
+    defaultTechPercent: number,
+  ): Promise<SetBusinessSplitOutcome>;
 }
 
 /** One SMS login code as stored: phone, address and code only as HMACs (B42). */

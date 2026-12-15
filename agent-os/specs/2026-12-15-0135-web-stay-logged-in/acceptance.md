@@ -26,7 +26,7 @@ web log in spec `2026-12-14-2205-web-login` (B97 session rules stay), security d
 - [ ] Given no tab session, when the web opens and `refreshWebSession` answers 422, then the log in page shows (`web-session` test)
 - [ ] Given a remembered session, when a timed refresh fails (503 or network), then it is tried again in 30 s (`web-session` test, fake clock)
 - [ ] Given a remembered session, when a timed refresh answers 422, then no more timed refreshes run (`web-session` test, fake clock)
-- [ ] Given no tab session, when the web opens and `refreshWebSession` fails (503), then the log in page shows and the next session read asks again; after a 422 it does not ask again (`web-session` test)
+- [ ] Given no tab session, when the web opens and `refreshWebSession` fails (503), then the log in page shows and the first session read 30 s later asks again (changed by B163, `2026-12-15-0555-web-session-hardening`); after a 422 it does not ask again (`web-session` test)
 - [ ] Given a remembered session, when the access token changes, then Realtime gets the new token (`supabase-auth-client` test, fake client)
 - [ ] Given a remembered session, when the person taps Log out, then `endWebSession` is called, memory is cleared and the log in page shows (`web-session` test)
 - [ ] Given a remembered session, when Log out answers 503, then the person stays signed in and the retry error shows (`web-session` test, and `auth-pages` dom test: `role=alert` with `t("logOut.failed")`)

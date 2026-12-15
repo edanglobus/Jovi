@@ -89,15 +89,23 @@ export function memoryStorage() {
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
+/** An HTTP status, or "network": fetch throws, as in a browser that is offline (B163). */
+export type WebSessionAnswer = number | "network";
+
 /** Answers of the API's /auth/web-session routes (B118), by HTTP status. */
 export interface WebSessionAnswers {
   /** POST /auth/web-session. Default 200. */
-  start?: number;
-  /** POST /auth/web-session/refresh, one status per call (the last repeats). Default 422 (no cookie). */
-  refresh?: number | number[];
+  start?: WebSessionAnswer;
+  /** POST /auth/web-session/refresh, one answer per call (the last repeats). Default 422 (no cookie). */
+  refresh?: WebSessionAnswer | WebSessionAnswer[];
   /** POST /auth/web-session/log-out. Default 204. */
-  logOut?: number;
+  logOut?: WebSessionAnswer;
 }
+
+/** Throws like fetch does when the network is down. */
+const networkDown = (): never => {
+  throw new TypeError("fetch failed");
+};
 
 /** The access token the stub's web session routes hand out: start is 100, the nth refresh that answers 200 is 200 + n. */
 export const webTokenWith = (businesses: BusinessActions, n: number) => tokenWith(businesses, n);
@@ -154,7 +162,14 @@ async function apiAnswer(options: BrowserOptions, init: RequestInit | undefined)
 const failedWith = (status: number) =>
   json(status, {
     error: {
-      code: status === 422 ? "session_invalid" : status === 503 ? "auth_unavailable" : "failed",
+      code:
+        status === 422
+          ? "session_invalid"
+          : status === 503
+            ? "auth_unavailable"
+            : status === 429
+              ? "rate_limited"
+              : "failed",
       message: "Try again",
     },
   });
@@ -175,16 +190,19 @@ function webSessionRoutes(answers: WebSessionAnswers, businesses: BusinessAction
     const list = [answers.refresh ?? 422].flat();
     const status = list[Math.min(refreshes, list.length - 1)] ?? 422;
     refreshes += 1;
+    if (status === "network") return networkDown();
     if (status !== 200) return failedWith(status);
     refreshed += 1;
     return access(200 + refreshed);
   };
   const logOut = () => {
     const status = answers.logOut ?? 204;
+    if (status === "network") return networkDown();
     return status === 204 ? new Response(null, { status }) : failedWith(status);
   };
   const start = () => {
     const status = answers.start ?? 200;
+    if (status === "network") return networkDown();
     return status === 200 ? access(100) : failedWith(status);
   };
   return (path: string) => {

@@ -46,6 +46,7 @@ function setup() {
     const job = {
       id: params[0],
       business_id: params[1],
+      number: 1001,
       customer_id: CARLA,
       job_type_id: params[5],
       status: "new",
@@ -189,5 +190,154 @@ describe("POST /v1/jobs", () => {
 
   it("given no token, when a job is posted, then the answer is 401", async () => {
     expect((await setup().post(body, null)).status).toBe(401);
+  });
+});
+
+// B155, spec agent-os/specs/2026-12-15-0552-job-number, section "Answers": the job number on the
+// create, board and search answers. Database door: jobs.job_answer, jobs.board_row and the items
+// of jobs.search_jobs each carry a `number` key. Own callers: the board needs job.view_all.
+const numberCallers: Record<string, Caller> = {
+  olive: {
+    userId: OLIVE,
+    businesses: { [BUSINESS]: ["job.view_all", "job.create", "customer.view"] },
+  },
+};
+
+function appOn(answer: (text: string) => Record<string, unknown>) {
+  const db = createFakeDb((text) => [{ answer: answer(text) }]);
+  const app = createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken: async (token) => {
+      const found = numberCallers[token];
+      if (!found) throw new Error("unknown test token");
+      return found;
+    },
+    db,
+  });
+  const send = (path: string, init: RequestInit = {}) =>
+    app.request(path, {
+      ...init,
+      headers: { "content-type": "application/json", authorization: "Bearer olive" },
+    });
+  return { send };
+}
+
+const numberOf = (value: unknown) => (value as { number?: unknown }).number;
+
+describe("job number in the answers", () => {
+  it("given an owner, when they create a job, then the answer's job carries its number", async () => {
+    const { send } = appOn((text) => {
+      if (text.includes("job_type_for_job")) {
+        return { outcome: "found", fields: [] };
+      }
+      return {
+        outcome: "created",
+        job: {
+          id: JOB,
+          business_id: BUSINESS,
+          customer_id: CARLA,
+          job_type_id: TYPE,
+          number: 1001,
+          status: "new",
+          tech_id: null,
+          address: "1 Main St",
+          scheduled_at: null,
+          urgent: false,
+          quoted_price_cents: null,
+          lead_source: null,
+          notes: null,
+          custom_fields: {},
+          created_at: "2026-12-13T22:30:00+00:00",
+          stuck: false,
+        },
+        customer: {
+          id: CARLA,
+          business_id: BUSINESS,
+          phone: "+15551234567",
+          name: "Carla",
+          last_address: "1 Main St",
+          job_count: 1,
+        },
+      };
+    });
+
+    const response = await send("/v1/jobs", {
+      method: "POST",
+      body: JSON.stringify({
+        id: JOB,
+        businessId: BUSINESS,
+        phone: "(555) 123-4567",
+        address: "1 Main St",
+        jobTypeId: TYPE,
+        customFields: {},
+      }),
+    });
+
+    expect(response.status).toBe(201);
+    const answer = (await response.json()) as { job: unknown };
+    expect(numberOf(answer.job)).toBe(1001);
+  });
+
+  it("given an owner, when they read the board, then every job row carries its number", async () => {
+    const boardRow = (id: string, number: number) => ({
+      id,
+      number,
+      status: "offered",
+      urgent: false,
+      scheduled_at: null,
+      job_type: { name: "Car lockout", icon: "car" },
+      tech_name: null,
+      since: "2026-12-14T15:00:00+00:00",
+      offered_to: 0,
+      amount_cents: null,
+    });
+    const { send } = appOn(() => ({
+      time_zone: "America/New_York",
+      day: "2026-12-14",
+      open_now: [boardRow(JOB, 1042)],
+      today: [boardRow("0193b6a0-7c00-7000-8000-0000000000c2", 1043)],
+      closed: [],
+      revenue_cents: 0,
+    }));
+
+    const response = await send(`/v1/board?businessId=${BUSINESS}`);
+
+    expect(response.status).toBe(200);
+    const board = (await response.json()) as { openNow: unknown[]; today: unknown[] };
+    expect([...board.openNow, ...board.today].map(numberOf)).toEqual([1042, 1043]);
+  });
+
+  it("given an owner, when they search the job list, then every item carries its number", async () => {
+    const item = (id: string, number: number) => ({
+      id,
+      business_id: BUSINESS,
+      number,
+      status: "new",
+      urgent: false,
+      job_type: { name: "Car lockout", icon: "car" },
+      customer_id: CARLA,
+      customer_name: "Maria Lopez",
+      address: "2100 Ross Ave",
+      tech_id: null,
+      tech_name: null,
+      start: "2026-12-14T19:00:00.123456+00:00",
+      closed_at: null,
+      amount_cents: null,
+      payment_method: null,
+    });
+    const { send } = appOn(() => ({
+      items: [item(JOB, 1042), item("0193b6a0-7c00-7000-8000-0000000000c2", 10420)],
+      totals: [],
+    }));
+
+    const response = await send("/v1/jobs/search", {
+      method: "POST",
+      body: JSON.stringify({ q: "#1042" }),
+    });
+
+    expect(response.status).toBe(200);
+    const page = (await response.json()) as { items: unknown[] };
+    expect(page.items.map(numberOf)).toEqual([1042, 10420]);
   });
 });

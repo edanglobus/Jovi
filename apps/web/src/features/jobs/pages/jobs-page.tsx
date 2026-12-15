@@ -1,17 +1,30 @@
 import type { JobSearchPage } from "@jovi/shared";
 import { useState } from "react";
 import { t } from "../../../i18n";
-import { EmptyState, ErrorState, LoadingState, PageHeader, text } from "../../ui";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageHeader,
+  PagingFooter,
+  tableCard,
+  text,
+} from "../../ui";
 import { FilterBar } from "../components/FilterBar";
 import { FilterDrawer } from "../components/FilterDrawer";
 import { JobDrawer } from "../components/JobDrawer";
 import { JobsTable } from "../components/JobsTable";
-import { card } from "../components/looks";
-import { PagingFooter } from "../components/PagingFooter";
 import { QuickViews } from "../components/QuickViews";
 import { StateBanner } from "../components/StateBanner";
 import { useJobs } from "../hooks/use-jobs";
-import { countText, filtersOn, type JobFilters, type JobsPageState, totalsOf } from "../jobs";
+import {
+  countText,
+  filtersOn,
+  type JobFilters,
+  type JobsPageState,
+  showingText,
+  totalsOf,
+} from "../jobs";
 
 type PanelProps = {
   page: JobSearchPage | undefined;
@@ -43,7 +56,7 @@ function HeldList(props: PanelProps & { page: JobSearchPage }) {
   return (
     <>
       <StateBanner state={props.state} onRetry={props.onRetry} />
-      <section style={card}>
+      <section style={tableCard}>
         <p
           style={{
             ...text("subhead"),
@@ -62,8 +75,9 @@ function HeldList(props: PanelProps & { page: JobSearchPage }) {
           onSelect={props.onSelect}
         />
         <PagingFooter
-          page={page}
-          pageNumber={props.pageNumber}
+          showing={showingText(page, props.pageNumber)}
+          back={props.pageNumber > 1}
+          ahead={page.nextCursor !== null}
           onBack={props.onBack}
           onAhead={props.onAhead}
         />
