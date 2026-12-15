@@ -2,7 +2,7 @@
 // worker runs one handler per kind with retries. Spec: agent-os/specs/2026-12-15-1030-job-queue
 import { z } from "zod";
 import type { Db, Query } from "./db";
-import type { Logger } from "./logger";
+import { type Logger, scrub } from "./logger";
 import type { ErrorReporter } from "./monitoring";
 import { startTimer } from "./timer";
 
@@ -10,7 +10,7 @@ import { startTimer } from "./timer";
 export const QUEUE_POLL_MS = 10_000;
 /** Items one run claims; the next run takes the rest. */
 const MAX_PER_RUN = 10;
-/** last_error keeps the error class and message only, never a payload value. */
+/** last_error keeps the error class and message only (scrubbed), never a payload value. */
 const MAX_ERROR_CHARS = 500;
 
 /** One queue item as a handler gets it. The payload holds ids only; the handler checks it. */
@@ -22,7 +22,11 @@ export interface QueueItem {
   tries: number;
 }
 
-/** Runs one item. Must be idempotent: a lease that ran out runs an item twice. */
+/**
+ * Runs one item. Must be idempotent: a lease that ran out runs an item twice. A thrown error's
+ * message is saved in `last_error` and logged, so it must not carry payload values or personal
+ * data (name the id, not the customer); phone numbers and emails are scrubbed as a backstop.
+ */
 export type QueueHandler = (item: QueueItem) => Promise<void>;
 
 /**
@@ -34,7 +38,8 @@ export async function enqueue(
   item: { businessId: string; kind: string; payload: unknown; runAt?: string },
 ): Promise<void> {
   // $3::text::jsonb: the driver would send a bound string as one JSON string (learnings).
-  await query("select platform.enqueue($1, $2, $3::text::jsonb, coalesce($4, now())) as id", [
+  // A null run_at means now (platform.enqueue).
+  await query("select platform.enqueue($1, $2, $3::text::jsonb, $4)", [
     item.businessId,
     item.kind,
     JSON.stringify(item.payload),
@@ -48,10 +53,20 @@ const claimedRow = z.object({
   kind: z.string(),
   payload: z.unknown(),
   tries: z.number(),
+  state: z.enum(["waiting", "parked"]),
 });
 
+/** The id and kind of a claimed row, read before the full parse so any report can name them. */
+const rowRef = (claimed: unknown) => {
+  const ref = z
+    .object({ id: z.string().optional(), kind: z.string().optional() })
+    .safeParse(claimed);
+  return ref.success ? { queueItemId: ref.data.id, kind: ref.data.kind } : {};
+};
+
+// Scrubbed with the logger's patterns before the cut, so a cut never splits a phone number.
 const errorText = (error: unknown) =>
-  (error instanceof Error ? `${error.name}: ${error.message}` : String(error)).slice(
+  scrub(error instanceof Error ? `${error.name}: ${error.message}` : String(error)).slice(
     0,
     MAX_ERROR_CHARS,
   );
@@ -81,6 +96,14 @@ export function createQueueWorker(deps: {
       payload: row.payload,
       tries: row.tries,
     };
+    const ids = { queueItemId: item.id, kind: item.kind, businessId: item.businessId };
+    // claim_queue parked it: its lease ran out on the 5th try (the worker crashed or hung).
+    if (row.state === "parked") {
+      const error = new Error("queue item lease ran out after 5 tries");
+      logger.error("queue item parked", { ...ids, tries: item.tries, error });
+      errorReporter.capture(error, ids);
+      return;
+    }
     try {
       const handler = Object.hasOwn(handlers, item.kind) ? handlers[item.kind] : undefined;
       if (!handler) throw new Error(`no handler for kind ${item.kind}`);
@@ -98,11 +121,7 @@ export function createQueueWorker(deps: {
       // Retries are normal; only a parked item needs a person.
       if (marked[0]?.state === "parked") {
         log.error("queue item parked", { error });
-        errorReporter.capture(error, {
-          queueItemId: item.id,
-          kind: item.kind,
-          businessId: item.businessId,
-        });
+        errorReporter.capture(error, ids);
       }
       return;
     }
@@ -117,8 +136,9 @@ export function createQueueWorker(deps: {
       for (const row of rows) {
         // One item's failure never stops the next; a lost mark comes back after the lease.
         await runOne(row).catch((error: unknown) => {
-          logger.error("queue mark failed", { error });
-          errorReporter.capture(error, { step: "queue mark" });
+          const ref = rowRef(row);
+          logger.error("queue mark failed", { ...ref, error });
+          errorReporter.capture(error, { step: "queue mark", ...ref });
         });
       }
     } catch (error) {

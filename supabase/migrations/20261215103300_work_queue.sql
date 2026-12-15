@@ -53,21 +53,26 @@ $$;
 
 -- Hands out up to `max` due rows, oldest run_at first. Each gets one more try and a 10 minute
 -- lease (a big export takes longer than an event): a worker that dies gives the row back, and
--- skip locked keeps two API instances from taking the same row at once.
+-- skip locked keeps two API instances from taking the same row at once. A due waiting row that
+-- already has 5 tries crashed or hung the worker on its last lease (queue_failed parks the
+-- others): it is parked here and answered once as 'parked', so the API reports it, not runs it.
 create function platform.claim_queue(max integer)
 returns setof platform.queue
 language plpgsql security definer set search_path = '' as $$
 begin
   return query
   with picked as (
-    select q.id, q.run_at from platform.queue q
+    select q.id, q.run_at, q.tries >= 5 as worn_out from platform.queue q
      where q.state = 'waiting' and q.run_at <= now()
      order by q.run_at, q.id
      limit claim_queue.max
        for update skip locked
   ), claimed as (
     update platform.queue q
-       set tries = q.tries + 1, run_at = now() + interval '10 minutes'
+       set tries = case when picked.worn_out then q.tries else q.tries + 1 end,
+           run_at = case when picked.worn_out then q.run_at else now() + interval '10 minutes' end,
+           state = case when picked.worn_out then 'parked' else 'waiting' end,
+           last_error = case when picked.worn_out then 'lease ran out after 5 tries' else q.last_error end
       from picked
      where q.id = picked.id
     returning q.*

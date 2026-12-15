@@ -1,15 +1,18 @@
 -- B172 acceptance: background work queue. Spec: agent-os/specs/2026-12-15-1030-job-queue
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(15);
 
--- Fixtures, written as the database owner. Ann owns business A, Bob owns business B.
+-- Fixtures, written as the database owner. Ann owns business A, Bob owns business B. Cal was in
+-- business A, but his membership is disabled.
 insert into auth.users (id, phone, phone_confirmed_at) values
   ('00000000-0000-0000-0000-0000000172a1', '+15550017201', now()),
-  ('00000000-0000-0000-0000-0000000172b1', '+15550017202', now());
+  ('00000000-0000-0000-0000-0000000172b1', '+15550017202', now()),
+  ('00000000-0000-0000-0000-0000000172c1', '+15550017203', now());
 insert into identity.users (id, phone, name) values
   ('00000000-0000-0000-0000-0000000172a1', '+15550017201', 'Ann'),
-  ('00000000-0000-0000-0000-0000000172b1', '+15550017202', 'Bob');
+  ('00000000-0000-0000-0000-0000000172b1', '+15550017202', 'Bob'),
+  ('00000000-0000-0000-0000-0000000172c1', '+15550017203', 'Cal');
 insert into identity.businesses (id, name, time_zone) values
   ('00000000-0000-0000-0000-00000001720a', 'Key Pro', 'America/New_York'),
   ('00000000-0000-0000-0000-00000001720b', 'Bob Locks', 'America/Chicago');
@@ -25,6 +28,8 @@ insert into identity.role_permissions (business_id, role_id, permission_key)
 insert into identity.memberships (business_id, user_id, role_id) values
   ('00000000-0000-0000-0000-00000001720a', '00000000-0000-0000-0000-0000000172a1', '00000000-0000-0000-0000-0000000172ad'),
   ('00000000-0000-0000-0000-00000001720b', '00000000-0000-0000-0000-0000000172b1', '00000000-0000-0000-0000-0000000172bd');
+insert into identity.memberships (business_id, user_id, role_id, active) values
+  ('00000000-0000-0000-0000-00000001720a', '00000000-0000-0000-0000-0000000172c1', '00000000-0000-0000-0000-0000000172ad', false);
 
 grant usage on schema extensions to jovi_api;
 
@@ -188,6 +193,22 @@ select is(
 );
 
 select pg_temp.clear();
+-- Row 1 crashed the worker on its 5th claim, so its lease ran out; row 2 has 4 tries.
+create temp table leased as
+  select pg_temp.seed('00000000-0000-0000-0000-00000001720a', 1, 5, interval '0') as fifth,
+         pg_temp.seed('00000000-0000-0000-0000-00000001720a', 2, 4, interval '0') as fourth;
+create temp table lease_claim as
+  select pg_temp.api($$select string_agg(state || '/' || tries, ',') from platform.claim_queue(10)$$) as answer;
+select is(
+  array[(select answer from lease_claim),
+        pg_temp.owner($$select string_agg(concat_ws('/', state, tries, (last_error is not null)::text),
+                        ',' order by created_at) from platform.queue$$),
+        pg_temp.api($$select count(*)::text from platform.claim_queue(10)$$)],
+  array['parked/5,waiting/5', 'parked/5/true,waiting/5/false', '0'],
+  'Given a waiting row with 5 tries whose lease ran out, when `platform.claim_queue` runs, then the row is `parked` with an error, answered once as `parked` and never claimed again'
+);
+
+select pg_temp.clear();
 delete from one;
 insert into one select pg_temp.seed('00000000-0000-0000-0000-00000001720a', 1, 2, interval '1 hour');
 select pg_temp.owner($$update platform.queue set state = 'done', done_at = now() returning 'updated'$$);
@@ -246,6 +267,13 @@ select is(
     $$select platform.enqueue('00000000-0000-0000-0000-00000001720b', 'exports.build', '{}')::text$$),
   '42501',
   'Given a caller who is not a member of business B, when `platform.enqueue` runs for B, then it is refused with 42501'
+);
+
+select is(
+  pg_temp.as_role('jovi_api', '00000000-0000-0000-0000-0000000172c1',
+    $$select platform.enqueue('00000000-0000-0000-0000-00000001720a', 'exports.build', '{}')::text$$),
+  '42501',
+  'Given a member whose membership is disabled, when `platform.enqueue` runs for that business, then it is refused with 42501'
 );
 
 select is(

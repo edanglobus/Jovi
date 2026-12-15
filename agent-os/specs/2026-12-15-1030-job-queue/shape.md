@@ -39,7 +39,9 @@ Name: "queue item", never "job" (a job is a service call, `glossary.md`). The ta
   `run_at <= now()`, oldest `run_at` first, `for update skip locked`. Each claimed row gets
   `tries + 1` and `run_at = now() + 10 minutes` (a lease: a worker that dies gives the row back;
   two API instances never take the same row). 10 minutes, not the outbox's 60 s: a big export
-  takes longer than an event
+  takes longer than an event. A due waiting row that already has 5 tries crashed or hung the
+  worker on its last lease: claim parks it (`last_error` "lease ran out after 5 tries") and
+  answers it once as `parked`; the worker reports it and does not run it
 - `platform.queue_done(id uuid)`: `state = 'done'`, `done_at = now()`, only a waiting row
 - `platform.queue_failed(id uuid, error text)` answers the new state: saves `last_error`; under
   5 tries sets `run_at = now() + 30 s * 2^(tries - 1)` (30 s, 1, 2, 4 min); at 5 tries
@@ -56,7 +58,10 @@ Name: "queue item", never "job" (a job is a service call, `glossary.md`). The ta
   `queue_failed`. A kind with no handler fails like a throw (and parks after 5). One item's
   failure never stops the next; `runDue` never throws (claim and mark errors are reported)
 - A parked item is logged as error and sent to the error reporter once, with id, kind and
-  business id only. Retries before that are warnings
+  business id only. Retries before that are warnings. A failed mark or a row that does not parse is reported with
+  the item's id and kind
+- `last_error` is the error class and message, scrubbed with the logger's patterns (phone,
+  email, secrets), then cut to 500 chars. Handlers must not put payload values in messages
 - `start(intervalMs = 10_000)` returns a stop function; never two runs at once; `unref`. The
   timer loop is the same as the outbox's: move it to one small helper in `platform/` and use it
   from both (outbox tests stay green unchanged)

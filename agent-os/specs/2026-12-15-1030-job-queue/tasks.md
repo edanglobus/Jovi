@@ -10,4 +10,5 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-15
 - [x] 5. Move the timer loop to one `platform/` helper; outbox and queue use it; outbox tests unchanged
 - [x] 6. Wiring in `app.ts` (worker, no handlers) and `server.ts` (timer every 10 s, stop on SIGTERM)
 - [x] 7. Docs: `standards/database/audit-and-delete.md` names the queue; `architecture.md` request flow; `glossary.md` "queue item" (never "job")
-- [ ] 8. `pnpm verify`, `scripts/db-test.sh` and `pnpm test:db` green, retro done, PR ready
+- [x] 8. `pnpm verify`, `scripts/db-test.sh` and `pnpm test:db` green, retro done, PR ready
+- [x] 9. Review fixes: claim parks rows whose lease ran out at 5 tries, reports name the item, `last_error` scrubbed, disabled member refused, DB tests stand alone

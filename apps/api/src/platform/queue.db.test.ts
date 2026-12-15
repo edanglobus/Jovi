@@ -40,9 +40,11 @@ async function saved() {
   return { kinds: queue.map((r) => r.kind), goals: goals.map((r) => Number(r.goal_cents)) };
 }
 
+// Each test reads the rows before and compares, so it passes alone or after the other.
 describe("enqueue in the caller's transaction", () => {
   it("given an owner's change and an enqueue in one `asCaller` call, when the call commits, then the queue row is saved", async () => {
     const db = testDb.openDb(1);
+    const before = await saved();
 
     await db.asCaller(ownerId, async (query) => {
       await query("select analytics.set_monthly_goal($1, $2)", [businessId, 450_000]);
@@ -53,23 +55,24 @@ describe("enqueue in the caller's transaction", () => {
       });
     });
 
-    expect(await saved()).toEqual({ kinds: ["exports.build"], goals: [450_000] });
+    expect(await saved()).toEqual({ kinds: [...before.kinds, "exports.build"], goals: [450_000] });
   });
 
   it("given an owner's change and an enqueue in one `asCaller` call, when the call throws after the enqueue, then no queue row is saved", async () => {
     const db = testDb.openDb(1);
+    const before = await saved();
 
     const call = db.asCaller(ownerId, async (query) => {
       await query("select analytics.set_monthly_goal($1, $2)", [businessId, 999_900]);
       await enqueue(query, {
         businessId,
-        kind: "storage.cleanup",
+        kind: "exports.build",
         payload: { exportId: randomUUID() },
       });
       throw new Error("later step failed");
     });
 
     await expect(call).rejects.toThrow("later step failed");
-    expect(await saved()).toEqual({ kinds: ["exports.build"], goals: [450_000] });
+    expect(await saved()).toEqual(before);
   });
 });
