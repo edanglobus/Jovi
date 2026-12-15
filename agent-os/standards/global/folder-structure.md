@@ -9,7 +9,8 @@ supabase/                   migrations/, tests/, pgadmin/ (local viewer config)
 infra/terraform/            bootstrap/, stack/, modules/<name>/, envs/<env>.*
 design/                     Figma exports: mobile/<section>/, web/<section>/, components/, workflow/, brand/, INDEX.md, manifest.json
 agent-os/                   product/, standards/, specs/, decisions/, learnings.md
-scripts/                    repo tooling (CI and hook scripts), db/ for the DB test harness, load/ for the k6 load test
+scripts/                    repo tooling (CI and hook scripts), db/ for the DB test harness,
+                            load/ for the k6 load test, restore/ for the monthly restore test
 .claude/  .github/          agent and CI config
 ```
 

@@ -442,3 +442,28 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-15 [db] `platform.set_updated_at` overwrites any `updated_at` the test or function sets -> tables whose list order matters inside one transaction set `updated_at = clock_timestamp()` in their function instead
 - 2026-12-15 [tests] test-writer fakes that build Postgres timestamps by string edits got the ms wrong -> build them with `new Date(ms).toISOString()` and only swap `Z` for `+00:00`
 - 2026-12-15 [db] a migration renamed during review to dodge one open PR's version still hit a third PR's version merged minutes earlier (#269) -> right before the merge call, list `origin/pre-develop` migrations and compare versions
+- 2026-12-15 [docs] Prettier and Biome indent wrapped list lines in .md differently; only Biome passes verify-changed -> run biome format on spec markdown
+- 2026-12-15 [database] the red pgTAP fixture gave arrived job c5 to Dan, who has job_changed off, while expecting him to be notified -> when a test needs a notification to land, give the job to a tech with default settings; fixture fixed (c5 -> Ann), assertions unchanged
+- 2026-12-15 [db] "Is anything else still active?" checks after a row lock race across rows: two calls each lock their own row and see the other's row as unchanged -> lock every row the check reads (in id order) before changing anything
+- 2026-12-15 [db] gen_random_uuid() in an uncorrelated lateral runs once -> put it in the select list of a subquery
+- 2026-12-15 [api] contract bodies can be unions (closeJob) -> don't assume ZodObject
+- 2026-12-15 [db] a pgTAP helper statement that prints a bare "ok" row is read by pg_prove as a test line -> helper statements must never answer the word ok
+- 2026-12-15 [db] A plan test that only asks for "an index, no Seq Scan" on `jobs.jobs` or `ledger.entries` cannot fail. Both tables have several indexes that start with `business_id`, so the planner falls back to one of them -> name the index the hot query must read through, and drop it once to see the test fail
+- 2026-12-15 [db] A foreign key index that is partial on `<key> is not null` serves foreign key lookups, but the B176 rule only counts `deleted_at is null` -> make foreign key indexes plain (not partial), or change the rule in a spec first
+- 2026-12-15 [db] `create index if not exists` skips quietly when an index of that name already exists, even if its columns differ -> before writing an index migration, look up its names in `pg_class`
+- 2026-12-15 [db] `schema_rules.sql` checks the whole schema, so a table another PR merged (B153 `jobs.saved_filters`, user_id key with no index) turned this branch red only after merging pre-develop -> merge `origin/pre-develop` and rerun `scripts/db-test.sh` before merging any PR that adds tables (now in the `db-migration` skill)
+- 2026-12-15 [db] `create_job` refuses a past `scheduledAt`, so seeding last month's history through it is impossible -> seed past jobs with plain inserts and make ledger rows with `ledger.record_job_close` (the function `close_job` calls), so triggers and sums stay real
+- 2026-12-15 [api] The tech work view answers 404 for any job not in accepted, on the way or arrived -> load and smoke tests pick a tech's job ids from their active jobs only
+- 2026-12-15 [ci] k6 keeps a tagged submetric (`http_req_duration{step:75}`) in the summary only when a threshold names it, and a submetric's rate is over the whole run -> add an always-true threshold per tag and compute per-step rate from the count
+- 2026-12-15 [agents] The autopilot container may not run a downloaded k6 binary -> check the stack with a Node dry run of the same call mix and let the PR's workflow run be the first k6 run
+- 2026-12-15 [ci] A script that reads its own env name (`LOAD_MODE`) while the workflow exports another (`MODE`) passed every unit test and gave 3x wrong numbers -> test CLI scripts by running them with only the env the workflow step has
+- 2026-12-15 [infra] A "local only" Postgres guard that checks host names misses `hostaddr=`, `service=`, `PGHOSTADDR` and `PGSERVICE` -> treat any of them as remote
+- 2026-12-15 [db] two lanes reserved the same migration version at the same minute (103000) -> a test now fails on repeated versions; reserve versions with lane-specific seconds
+- 2026-12-15 [ci] check-pr.mjs counted only .test.ts as tests, so a fix tested by scripts/*.test.mjs failed spec-and-tests -> it now counts .test.mjs too (#274)
+- 2026-12-15 [agents] after an API cutoff the container restarts and local Postgres is down -> run `pg_ctlcluster 16 main start` before DB tests
+- 2026-12-15 [scripts] a `node --test` started from inside another test reports to the parent's runner and its output is lost -> remove `NODE_TEST_CONTEXT` from the child's env
+- 2026-12-15 [ci] `pg_dump -n <schema>` leaves out roles, extensions and triggers on tables outside those schemas (e.g. our trigger on `auth.users`) -> the restore makes roles itself; the check covers data, not those objects
+- 2026-12-15 [ci] Postgres errors quote row values in DETAIL/CONTEXT/LINE, `Key (x)=(value)` and "..."/'...' -> scripts that may print restore errors keep only ERROR lines and blank `=(...)` and quoted text
+- 2026-12-15 [ci] `eval "$(cmd)"` hides a failure of `cmd` from `set -e` -> assign to a variable first, then eval
+- 2026-12-15 [ci] a connection pooler may drop startup options like `PGOPTIONS` -> after connecting, check the setting (`show transaction_read_only`) instead of trusting it
+- 2026-12-15 [scripts] shell scripts that talk to Postgres can be unit-tested with fake `psql`/`pg_dump` on PATH (see `restore-check.test.mjs`) -> no database needed in `pnpm verify`

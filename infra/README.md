@@ -129,6 +129,17 @@ The API's own `DATABASE_URL` is a different url with the same name: role `jovi_a
 transaction pooler (ADR 0014), in Secret Manager. The dev project was made by hand (eu-west-1,
 not Terraform's us-east-1); move it under Terraform before the pilot.
 
+## Restore test (`restore-test.yml`)
+
+Monthly (1st, 06:17 UTC) the `start` job dispatches the workflow on `develop`; the `restore` job
+dumps dev read-only with the `dev` environment's `DATABASE_URL` (`scripts/restore/dump.sh`),
+restores it into a throwaway `postgres:17` service (`restore.sh`) and checks migrations, row
+counts, ledger sums and settlements against the manifest (`scripts/restore-check.mjs`). The dump
+is deleted at the end and never uploaded. Run it by hand: Actions > Restore test > Run workflow,
+branch `develop`. If dev moves to a new Postgres major, change `PG_MAJOR` and the service image
+together. Locally: `pnpm test:restore` (seeded data, needs Postgres 16 + pgTAP like `test:db`).
+After B182 the dump step reads the newest bucket backup instead.
+
 ## App builds (`eas-build.yml`)
 
 The app is linked to the Expo project `jovi` (account `jovi-app`, project id in `apps/mobile/app.json`,
