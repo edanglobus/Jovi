@@ -170,6 +170,7 @@ conflict). New rows go at the bottom of this table.
 | B152 | Phone and web log in use the API SMS code routes (`/auth/sms-codes`) through an AuthClient adapter in `@jovi/shared`, replacing Supabase phone OTP (from B42)                                                   | F18        | B42, B31           | blocked | V1 (ADR 0020): SMS login                                                           |
 | B153 | Search extras: saved filters, area filter, "owed to you" filter, tech names for the filter chips (F10; from B24)                                                                                                | F10        | B24                | ready   |                                                                                    |
 | B154 | Phone message when the token leaves businesses out (`businesses_truncated` claim, B92)                                                                                                                          | F18        | B92                | blocked | Design missing (Edan)                                                              |
+| B155 | Job number: a running number per business from 1001, shown as "#1042", unique per business (not a global id); search by job number in B24's search (issue #150)                                                 | F10, F1    | B10, B24           | ready   |                                                                                    |
 
 Rules for editing this file:
 
