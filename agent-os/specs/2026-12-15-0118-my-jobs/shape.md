@@ -27,7 +27,7 @@ accepted with `tech_id` = me, so it already shows there. Missing for B88:
   (`Intl`, the same zone helper the agenda uses for times), `scheduledAt` treated as past, so no
   reminder line. `address` null (should not happen for an own active job) shows as empty
 - `agendaGroups` takes both lists; earlier days sort first by date and use the plain date title
-  ("Wed, Dec 10"), the same header style the design uses for later days. **No new visual**: same
+  ("Thu, Dec 10"), the same header style the design uses for later days. **No new visual**: same
   rows, pills and headers as the approved Agenda design
 - Earlier query: same 15 s refresh, `gcTime: 0` (addresses leave memory), and its failure or
   offline never replaces the agenda states (B138 owns them); last read is kept
