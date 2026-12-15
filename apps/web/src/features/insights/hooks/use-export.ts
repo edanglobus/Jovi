@@ -56,10 +56,11 @@ export function useExport(businessId: string | null, online: boolean, ask: Expor
       return answer;
     },
   });
-  const runs = useMutationState({
-    filters: { mutationKey, exact: true },
-    select: asRun,
-  });
+  // Only the subscription: it re-renders when a run of this business changes. The runs themselves
+  // are read from the cache in this render, by this render's key, so the first render on a new
+  // business never holds the old business's runs (some TanStack v5 versions read filters late).
+  useMutationState({ filters: { mutationKey, exact: true }, select: asRun });
+  const runs = cached();
   // Runs that ended before this business came into view never show (set during render, so the
   // first frame on a new business has no old banner).
   const [view, setView] = useState(() => ({ businessId, hidden: lastEnded(cached()) }));

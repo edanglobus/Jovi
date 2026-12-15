@@ -38,12 +38,15 @@ are a one-line change in the same hook if Edan prefers them.
   in view, A's banner shows as today (B213: only for the ask in view)
 - Back to A after A's run ended while on B: no banner from that run (it ended away from view,
   like a chip press in B211); Export is on
+- Back to A after A's run ended while A was in view (A -> B -> A): that banner is gone too. A
+  business change drops a finished banner (B212, B213); only a running export is kept
 - Offline, permissions and the "nothing to ask" rules are unchanged
 
 ## Web (`apps/web/src/features/insights`), no API, contract, SQL or `openapi.yaml` change
 
 `hooks/use-export.ts`: runs live in the mutation cache keyed per business (`mutationKey`
-`["insights", "export", businessId]`) and are read with `useMutationState`, so "running" survives
+`["insights", "export", businessId]`) and read from the cache in the same render by the current key (`useMutationState` is only the
+subscription, so the first render on B never holds A's runs), so "running" survives
 a business change and a remount. `exporting` and `canExport` come from those runs; `onExport` and
 `onRetryExport` check the same. Runs that ended before the business came into view are hidden
 (`view.hidden`, the id of the newest ended run, set during render), so B never shows A's banner and
@@ -53,5 +56,6 @@ A shows no banner from a run that ended while B was in view. `sameAsk` (B213) st
 
 - Cancelling a running export, a progress bar, background export to Storage
 - Showing a banner later for a run that ended while another business was in view
+- Keeping a finished banner across a business change and back (A -> B -> A drops it)
 - A notice on B that A's export still runs
 - The phone's export (its own screen)
