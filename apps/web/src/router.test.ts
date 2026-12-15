@@ -129,3 +129,16 @@ describe("router insights", () => {
     expect(component).toBe(insights.InsightsPage);
   });
 });
+
+// Spec: agent-os/specs/2026-12-15-1050-compare-months (States). A child route of Insights, the
+// months in the URL search.
+describe("router compare months", () => {
+  it("Given the `/insights/compare` route, when it renders, then it shows the compare page", async () => {
+    const insights = await import("./features/insights");
+
+    const route = byPath["/insights/compare"];
+
+    expect(route?.options.component).toBe(insights.ComparePage);
+    expect(route?.parentRoute).toBe(byPath["/insights"]?.parentRoute);
+  });
+});

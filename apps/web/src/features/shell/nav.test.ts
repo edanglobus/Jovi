@@ -118,3 +118,14 @@ describe("visibleSections", () => {
     expect(keys).toEqual(["dashboard", "calendar", "jobs", "team"]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-15-1050-compare-months (This month chips).
+describe("activeSection compare months", () => {
+  it("Given `/insights/compare`, when the sidebar shows, then Insights is marked", () => {
+    const pathname = "/insights/compare";
+
+    const active = activeSection(pathname);
+
+    expect(active).toBe("insights");
+  });
+});
