@@ -11,6 +11,7 @@ import { createFakeDb } from "./platform/db";
 import { type Caller, rejectAllTokens, toHonoPath } from "./platform/http";
 import { createLogger } from "./platform/logger";
 import { createFakeErrorReporter } from "./platform/monitoring";
+import { VendorCallInTransaction } from "./platform/outside-transaction";
 
 const app = createApp({
   logger: createLogger("fatal"),
@@ -156,9 +157,10 @@ describe("vendor ports outside transactions (B175)", () => {
       businesses: { [BUSINESS]: ["job.create", "job.view_all", "job.update_status"] },
       accessToken: "olive-token",
     };
+    const reporter = createFakeErrorReporter();
     const app = createApp({
       logger: createLogger("fatal"),
-      errorReporter: createFakeErrorReporter(),
+      errorReporter: reporter,
       verifyToken: async () => caller,
       db,
       sms,
@@ -170,12 +172,14 @@ describe("vendor ports outside transactions (B175)", () => {
       trustedProxyCount: 1,
       limitsHmacSecret: "test-limits-hmac-secret-0123456789abcdef",
     });
+    // A new address each try, so no limit by address answers before the vendor.
+    let tries = 0;
     const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
       app.request(path, {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          "x-forwarded-for": "1.2.3.4",
+          "x-forwarded-for": `10.0.0.${++tries}`,
           authorization: "Bearer olive-token",
           ...headers,
         },
@@ -185,7 +189,8 @@ describe("vendor ports outside transactions (B175)", () => {
     const ports = [
       {
         name: "sms",
-        use: () => post("/auth/sms-codes", { phone: "+15125550175" }),
+        // A new phone each try, so sms_resend can't refuse before the vendor.
+        use: () => post("/auth/sms-codes", { phone: `+1512555017${++tries}` }),
         made: () => sms.sent.length,
       },
       {
@@ -223,7 +228,7 @@ describe("vendor ports outside transactions (B175)", () => {
           app.request("/auth/web-session/refresh", {
             method: "POST",
             headers: {
-              "x-forwarded-for": "1.2.3.4",
+              "x-forwarded-for": `10.0.0.${++tries}`,
               "x-jovi-web": "1",
               cookie: "__Host-jovi_web_session=old-refresh-token",
             },
@@ -231,30 +236,42 @@ describe("vendor ports outside transactions (B175)", () => {
         made: () => sessions.calls.length,
       },
     ];
-    return { ports };
+    return { ports, reporter };
   }
 
-  it("Given createApp, when it is built with fakes or real ports, then push, SMS, maps, storage and the session minter it uses are all wrapped", async () => {
+  it("Given createApp built with fake vendors, when each of push, SMS, maps, storage and the session minter is reached outside and then inside a transaction, then outside it calls the vendor and inside it fails with VendorCallInTransaction naming that port", async () => {
     const outer = createFakeDb(() => []);
     const insideATransaction = <T>(work: () => Promise<T>) => outer.asSystem(work);
+    const { ports, reporter } = setup();
 
     const results = [];
-    for (const port of setup().ports) {
+    for (const port of ports) {
       const before = port.made();
       await port.use();
       const outside = port.made() - before;
-      await insideATransaction(async () => port.use()).catch(() => undefined);
+      const reported = reporter.captured.length;
+      // Routes answer errors with a response and the outbox retries, so the error is read from
+      // what was reported, not from a throw.
+      const thrown = await insideATransaction(async () => port.use()).then(
+        () => undefined,
+        (error: unknown) => error,
+      );
       const inside = port.made() - before - outside;
-      results.push({ port: port.name, outside, inside });
+      const errors = [thrown, ...reporter.captured.slice(reported).map((entry) => entry.error)];
+      const refused = errors.filter(
+        (error) =>
+          error instanceof VendorCallInTransaction && error.message.startsWith(`${port.name}.`),
+      );
+      results.push({ port: port.name, outside, inside, refused: refused.length > 0 });
     }
 
-    // Outside a transaction each vendor is reached (so the call is right); inside, never.
+    // Outside, each vendor is reached (so the call is right); inside, the wrapper refuses it.
     expect(results).toEqual([
-      { port: "sms", outside: 1, inside: 0 },
-      { port: "push", outside: 1, inside: 0 },
-      { port: "maps", outside: 1, inside: 0 },
-      { port: "storage", outside: 1, inside: 0 },
-      { port: "session minter", outside: 1, inside: 0 },
+      { port: "sms", outside: 1, inside: 0, refused: true },
+      { port: "push", outside: 1, inside: 0, refused: true },
+      { port: "maps", outside: 1, inside: 0, refused: true },
+      { port: "storage", outside: 1, inside: 0, refused: true },
+      { port: "session minter", outside: 1, inside: 0, refused: true },
     ]);
   });
 });

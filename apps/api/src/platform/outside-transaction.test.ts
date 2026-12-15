@@ -62,4 +62,20 @@ describe("outsideTransaction (B175)", () => {
     expect(text).not.toContain(TOKEN);
     expect(text).not.toContain(ADDRESS);
   });
+  it("Given an async port method, when it is called inside a transaction, then it answers a rejected promise instead of throwing at the call", async () => {
+    const sms = outsideTransaction("sms", recordingPort());
+    const db = createFakeDb(() => []);
+
+    const answer = await db.asSystem(async () => {
+      const pending = sms.send({ to: PHONE });
+      const settled = pending.then(
+        () => "sent",
+        (error: unknown) => error,
+      );
+      return { isPromise: pending instanceof Promise, settled: await settled };
+    });
+
+    expect(answer.isPromise).toBe(true);
+    expect(answer.settled).toBeInstanceOf(VendorCallInTransaction);
+  });
 });

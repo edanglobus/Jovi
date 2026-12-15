@@ -8,4 +8,6 @@
 - Never call a port inside `db.asCaller`/`db.asSystem`: commit first, then call the vendor.
   `createApp` wraps every port with `outsideTransaction` (`platform/outside-transaction.ts`), so a
   call inside a transaction throws `VendorCallInTransaction`. Wrap a new port there too
+- Every port handed to background work (queue and outbox handlers) must be the
+  `outsideTransaction` one, never the raw adapter
 - Use the `new-integration` skill

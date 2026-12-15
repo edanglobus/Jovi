@@ -84,10 +84,10 @@ export const postgresOptions = (maxConnections: number) => ({
   onnotice: ignoreNotice,
 });
 
-/** Connects as the limited role jovi_api (DATABASE_URL), at most `maxConnections` at a time. */
+/** Connects as the limited role jovi_api (DATABASE_URL), at most `maxConnections` at a time (DB_MAX_CONNECTIONS). */
 export function createPostgresDb(
   url: string,
-  maxConnections = 5,
+  maxConnections: number,
   limits: DbLimits = defaultLimits,
 ): Db {
   const sql = postgres(url, postgresOptions(maxConnections));

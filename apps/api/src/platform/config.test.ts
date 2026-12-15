@@ -114,7 +114,8 @@ describe("APP_ENV and clear errors", () => {
       ...required,
       APP_ENV: "dev",
       SUPABASE_URL: "https://abc.supabase.co",
-      DATABASE_URL: "postgresql://jovi_api:hunter2@db:6543/postgres",
+      DATABASE_URL:
+        "postgresql://jovi_api:hunter2@aws-0-us-east-1.pooler.supabase.com:6543/postgres",
       SENTRY_DSN: "https://key@sentry.io/1",
       API_DOCS: "on",
       GOOGLE_MAPS_API_KEY: "maps-key-value",
@@ -132,7 +133,9 @@ describe("APP_ENV and clear errors", () => {
       pooler: "transaction",
       poolSize: 5,
     });
-    expect(JSON.stringify(summary)).not.toMatch(/hunter2|supabase\.co|sentry\.io|maps-key-value/);
+    expect(JSON.stringify(summary)).not.toMatch(
+      /hunter2|supabase\.co|aws-0|sentry\.io|maps-key-value/,
+    );
   });
 });
 
@@ -389,12 +392,18 @@ describe("DB connections (B175)", () => {
     expect(apiConfigKeys).toContain("DB_MAX_CONNECTIONS");
   });
 
-  it('Given a DATABASE_URL on port 6543, when the config summary is made, then the pooler is "transaction"', () => {
+  it('Given a DATABASE_URL on a pooler.supabase.com host and port 6543, when the config summary is made, then the pooler is "transaction"', () => {
     const config = withUrl(
       "postgresql://jovi_api.ref:pw@aws-0-us-east-1.pooler.supabase.com:6543/postgres",
     );
 
     expect(configSummary(config)).toMatchObject({ pooler: "transaction" });
+  });
+
+  it('Given a DATABASE_URL on port 6543 but not a pooler.supabase.com host, when the config summary is made, then the pooler is "direct"', () => {
+    const config = withUrl("postgresql://jovi_api:pw@db.example.internal:6543/postgres");
+
+    expect(configSummary(config)).toMatchObject({ pooler: "direct" });
   });
 
   it('Given a DATABASE_URL on a pooler.supabase.com host and port 5432, when the config summary is made, then the pooler is "session"', () => {

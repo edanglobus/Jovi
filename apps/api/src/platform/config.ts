@@ -101,8 +101,8 @@ export const configSummary = (config: Config) => ({
 });
 
 /**
- * How DATABASE_URL reaches Postgres (B175): Supavisor transaction mode on 6543, session mode on
- * a pooler.supabase.com host on 5432, anything else direct. Only the mode is ever logged.
+ * How DATABASE_URL reaches Postgres (B175): Supavisor on a pooler.supabase.com host, transaction
+ * mode on 6543 and session mode on 5432; anything else direct. Only the mode is ever logged.
  */
 export function poolerMode(url: string | undefined): "transaction" | "session" | "direct" | "none" {
   if (!url) return "none";
@@ -112,9 +112,9 @@ export function poolerMode(url: string | undefined): "transaction" | "session" |
   } catch {
     return "direct";
   }
+  if (!parsed.hostname.endsWith(".pooler.supabase.com")) return "direct";
   if (parsed.port === "6543") return "transaction";
-  if (parsed.hostname.endsWith(".pooler.supabase.com") && (parsed.port || "5432") === "5432")
-    return "session";
+  if ((parsed.port || "5432") === "5432") return "session";
   return "direct";
 }
 
