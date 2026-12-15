@@ -18,6 +18,7 @@ export function boardJob(overrides: Partial<BoardJob> = {}): BoardJob {
   return {
     id: id(),
     number: 1001,
+    customerName: null,
     status: "new",
     urgent: false,
     scheduledAt: null,

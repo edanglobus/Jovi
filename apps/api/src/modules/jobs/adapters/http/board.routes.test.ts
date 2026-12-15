@@ -28,6 +28,7 @@ function setup(refuse = false) {
             {
               id: JOB,
               number: 1001,
+              customer_name: "Derrick Cho",
               status: "offered",
               urgent: false,
               scheduled_at: null,
@@ -111,5 +112,19 @@ describe("GET /v1/board", () => {
     const text = await response.text();
     expect(JSON.parse(text).error.code).toBe("permission_denied");
     expect(text).not.toMatch(/sees every job/);
+  });
+
+  // Spec: agent-os/specs/2026-12-15-1150-board-row-details
+  it("given a job for a customer named Derrick Cho, when the owner asks the board, then its row carries customerName and no customer phone or address", async () => {
+    const { get } = setup();
+
+    const response = await get();
+
+    expect(response.status).toBe(200);
+    const row = ((await response.json()) as { openNow: Record<string, unknown>[] }).openNow[0];
+    expect(row).toMatchObject({ number: 1001, customerName: "Derrick Cho" });
+    expect(row).not.toHaveProperty("customer_name");
+    expect(row).not.toHaveProperty("phone");
+    expect(row).not.toHaveProperty("address");
   });
 });
