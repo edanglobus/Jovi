@@ -1,6 +1,7 @@
 // Dispatch routes: send a job to techs, the tech's redacted offer, accept, decline, direct assign.
 // Spec: agent-os/specs/2026-12-14-0020-offer-accept, availability: 2026-12-14-2350-quiet-hours,
-// who is unavailable: 2026-12-15-0800-unavailable-mark, hand back: 2026-12-15-1025-hand-back
+// who is unavailable: 2026-12-15-0800-unavailable-mark, hand back: 2026-12-15-1025-hand-back,
+// take back: 2026-12-15-1947-take-back-job
 import { z } from "zod";
 import { jobContactSchema } from "./customers";
 import { jobSchema } from "./jobs";
@@ -318,6 +319,54 @@ export const handBackJob = defineRoute({
       status: 409,
       code: "illegal_status_change",
       when: "The job is arrived, done or canceled (only an accepted or on the way job is given back)",
+    },
+  ],
+});
+
+/** B109: the office takes a taken job from its tech, to Unassigned or straight to someone else. */
+export const takeBackJob = defineRoute({
+  id: "takeBackJob",
+  method: "post",
+  path: "/v1/jobs/{jobId}/take-back",
+  tag: "dispatch",
+  summary:
+    "Take an accepted or on the way job from its tech, to Unassigned or straight to another person. The old tech is notified",
+  access: "job.assign",
+  params: jobParams,
+  body: z.object({
+    businessId: z.uuid(),
+    techId: z
+      .uuid()
+      .optional()
+      .describe('Leave out to put the job under Unassigned. Your own id is "I\'ll take it"'),
+    allowOverlap: z
+      .boolean()
+      .default(false)
+      .describe("Send true after the owner saw the overlap warning"),
+  }),
+  response: {
+    status: 200,
+    schema: z.object({
+      job: jobSchema,
+      techNotified: z.boolean().describe("true when the old tech got a job_changed notification"),
+    }),
+  },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "A field is wrong, or the tech is not an active member who can accept (path techId)",
+    },
+    { status: 404, code: "not_found", when: "The caller is not in the business, or no such job" },
+    {
+      status: 409,
+      code: "illegal_status_change",
+      when: "The job is offered, arrived, done or canceled, or new while a techId is sent (use assign)",
+    },
+    {
+      status: 409,
+      code: "tech_busy",
+      when: "The new tech has another taken job whose time overlaps this one and allowOverlap is not true. details lists each (path busyJobIds, message = job id)",
     },
   ],
 });
