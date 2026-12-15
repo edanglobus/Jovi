@@ -60,6 +60,10 @@ module "api" {
 
     # Pool size per instance; the API connects through the transaction pooler (port 6543).
     DB_MAX_CONNECTIONS = tostring(var.api.db_max_connections)
+
+    # Broad caps per minute on every /v1 and /auth call (B178).
+    RATE_LIMIT_USER_PER_MINUTE = tostring(var.api.rate_limit_user_per_minute)
+    RATE_LIMIT_IP_PER_MINUTE   = tostring(var.api.rate_limit_ip_per_minute)
   }
 
   secret_env = { for env_name, secret in var.api.secret_env : env_name => module.secrets.ids[secret] }

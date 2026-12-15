@@ -16,7 +16,7 @@ import {
 } from "../../../../platform/errors";
 import type { Caller } from "../../../../platform/http";
 import { type AppEnv, assertCan, assertMember, mountRoute } from "../../../../platform/http";
-import { createRateLimiter } from "../../../../platform/rate-limit";
+import { limiter, type RateLimits } from "../../../../platform/rate-limit";
 import type { finishUpload } from "../../application/finish-upload";
 import { ATTACHMENT_START_WINDOW_MS, ATTACHMENT_STARTS_PER_USER } from "../../application/limits";
 import type { listJobFiles } from "../../application/list-job-files";
@@ -29,6 +29,8 @@ export interface FileRouteDeps {
   finishUpload: ReturnType<typeof finishUpload>;
   readLink: ReturnType<typeof readLink>;
   listJobFiles: ReturnType<typeof listJobFiles>;
+  /** Shared by every API instance (B178). */
+  rateLimits: RateLimits;
 }
 
 const noFile = () => notFound("not_found", "Not found");
@@ -81,17 +83,17 @@ const tooManyPending = (limit: "attachment_pending_per_job" | "attachment_pendin
   });
 
 export function mountFileRoutes(app: Hono<AppEnv>, deps: FileRouteDeps) {
-  // B202: per API instance; the pending cap in files.start_upload is the hard net.
-  const starts = createRateLimiter({
+  // B202, shared by every instance (B178); the pending cap in files.start_upload is the hard net.
+  const starts = limiter(deps.rateLimits, {
+    name: "attachment_start_per_user",
     limit: ATTACHMENT_STARTS_PER_USER,
     windowMs: ATTACHMENT_START_WINDOW_MS,
-    now: () => Date.now(),
   });
 
   mountRoute(app, startAttachmentUpload, async ({ caller, body, c }) => {
     assertCan(caller, body.businessId, "job.update_status");
     // Every call counts, the same id again too. A refused call never reaches the database.
-    if (!starts.hit(caller.userId)) throw rateLimited("attachment_start_per_user");
+    if (!(await starts.hit(caller.userId))) throw rateLimited("attachment_start_per_user");
     const result = await deps.startUpload(caller.userId, tokenOf(caller), body);
     if (result.ok) return result.value;
     switch (result.error) {

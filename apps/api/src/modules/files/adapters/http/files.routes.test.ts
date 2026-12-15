@@ -21,6 +21,7 @@ import {
 } from "../../../../platform/http";
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
+import { createMemoryRateLimits, type RateLimits } from "../../../../platform/rate-limit";
 import { createFilesModule, mountFileRoutes } from "../../index";
 
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
@@ -45,7 +46,9 @@ const tokens: Record<string, { userId: string; keys: PermissionKey[] }> = {
  * A database that answers like the files functions: every start is started at PATH in
  * job-media (or `startAnswer` when given), every read target is PATH.
  */
-function setup(options: { storage?: FileStorage; startAnswer?: unknown } = {}) {
+function setup(
+  options: { storage?: FileStorage; startAnswer?: unknown; rateLimits?: RateLimits } = {},
+) {
   const db = createFakeDb((text) => {
     if (text.includes("files.start_upload"))
       return [
@@ -74,6 +77,7 @@ function setup(options: { storage?: FileStorage; startAnswer?: unknown } = {}) {
     },
     db,
     storage: options.storage ?? storage,
+    ...(options.rateLimits ? { rateLimits: options.rateLimits } : {}),
   });
   const send = (method: string, path: string, token: string, body?: unknown) =>
     app.request(path, {
@@ -247,7 +251,14 @@ describe("a caller without an access token", () => {
     const db = createFakeDb(() => [
       { answer: { outcome: "started", bucket: "job-media", path: PATH } },
     ]);
-    mountFileRoutes(app, createFilesModule({ db, storage: createFakeFileStorage() }));
+    mountFileRoutes(
+      app,
+      createFilesModule({
+        db,
+        storage: createFakeFileStorage(),
+        rateLimits: createMemoryRateLimits(),
+      }),
+    );
 
     const response = await app.request("/v1/attachments", {
       method: "POST",
@@ -342,6 +353,22 @@ describe("start rate (B202)", () => {
     expect((await errorOf(response)).code).toBe("rate_limited");
     expect(db.calls.length).toBe(dbCalls);
     expect(storage.calls.length).toBe(storageCalls);
+  });
+
+  // B178: spec agent-os/specs/2026-12-15-1948-shared-rate-limits ("Per-route limits move to the shared store").
+  it("Given the attachment start limit (60 per user in 15 minutes), when it runs on the shared store, then its route tests pass unchanged (two API instances share one count)", async () => {
+    const rateLimits = createMemoryRateLimits({ now: () => Date.now() });
+    const first = setup({ rateLimits });
+    const second = setup({ rateLimits });
+    await startMany(first.send, "ann-token", 30);
+    await startMany(second.send, "ann-token", 30);
+    const dbCalls = first.db.calls.length;
+
+    const response = await first.send("POST", "/v1/attachments", "ann-token", startBody());
+
+    expect(response.status).toBe(429);
+    expect((await errorOf(response)).code).toBe("rate_limited");
+    expect(first.db.calls.length).toBe(dbCalls);
   });
 
   it("Given one person refused by the start rate, when another person of the business starts a file, then it works", async () => {

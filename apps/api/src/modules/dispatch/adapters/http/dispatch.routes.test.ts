@@ -1,10 +1,11 @@
 import type { ApiError } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { createApp } from "../../../../app";
+import { type AppDeps, createApp } from "../../../../app";
 import { createFakeDb, dbRefused } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
+import { createMemoryRateLimits } from "../../../../platform/rate-limit";
 
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
 const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
@@ -607,7 +608,7 @@ function offerPointAnswer(params: Params) {
 }
 
 /** Like setup, with offer_point and an offer_view per job, and the log lines kept. */
-function measureSetup(extraCallers: Record<string, Caller> = {}) {
+function measureSetup(extraCallers: Record<string, Caller> = {}, deps: Partial<AppDeps> = {}) {
   const lines: string[] = [];
   const db = createFakeDb((text, params) => {
     if (text.includes("offer_point")) return [{ answer: offerPointAnswer(params) }];
@@ -636,6 +637,7 @@ function measureSetup(extraCallers: Record<string, Caller> = {}) {
           work((text, params = []) => query(text, [...params, userId])),
         ),
     },
+    ...deps,
   });
   const measure = (jobId: string, from: unknown, token = "ann", businessId = BUSINESS) =>
     app.request(`/v1/jobs/${jobId}/offer/distance`, {
@@ -839,6 +841,22 @@ describe("POST /v1/jobs/{jobId}/offer/distance rate limit", () => {
     expect(response.status).toBe(429);
     expect((await errorOf(response)).code).toBe("rate_limited");
     expect(db.calls.length).toBe(asked);
+  });
+
+  // B178: spec agent-os/specs/2026-12-15-1948-shared-rate-limits ("Per-route limits move to the shared store").
+  it("Given the measure limit (10 per user and job per hour), when it runs on the shared store, then its route tests pass unchanged (two API instances share one count)", async () => {
+    const rateLimits = createMemoryRateLimits({ now: () => Date.now() });
+    const first = measureSetup({}, { rateLimits });
+    const second = measureSetup({}, { rateLimits });
+    for (let i = 0; i < 5; i += 1) expect((await first.measure(JOB, NEAR)).status).toBe(200);
+    for (let i = 0; i < 5; i += 1) expect((await second.measure(JOB, NEAR)).status).toBe(200);
+    const asked = first.db.calls.length;
+
+    const response = await first.measure(JOB, NEAR);
+
+    expect(response.status).toBe(429);
+    expect((await errorOf(response)).code).toBe("rate_limited");
+    expect(first.db.calls.length).toBe(asked);
   });
 
   it("Given a tech at the limit for one job, when they or another tech measure a different job or the same job, then each has their own count", async () => {

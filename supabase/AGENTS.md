@@ -109,6 +109,10 @@
   grant to anyone: `jovi_api` uses only the `identity.sms_*` and login email definer
   functions (ADR 0014). `identity.user_id_by_phone` reads
   `auth.users` (a person who only logged in has no `identity.users` row)
+- Shared rate limits (B178): `platform.rate_limit_counters` (unlogged, global, keys as HMAC;
+  RLS on, no policy, no grant). `jovi_api` runs only `platform.take_rate_limits` (1 to 4 checks,
+  all or nothing, the database clock decides windows). pg_cron `delete-old-rate-limits`
+  (`*/10 * * * *`) runs `platform.delete_old_rate_limits()` as the owner, granted to no one
 - Files (B170): `files.attachments` (RLS on, no policy, no grant; `jovi_api` uses
   `files.start_upload`, `finish_upload`, `read_target`, `job_attachments`). Who sees a job's files
   is the door `jobs.file_access` (`all` with `job.view_all`, `own` on the tech's active job).

@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
 import { type ApiError, INVITE_DAYS } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { createApp } from "../../../../app";
+import { type AppDeps, createApp } from "../../../../app";
 import { createFakeDb } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import { createLogger, type Logger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
+import { createMemoryRateLimits } from "../../../../platform/rate-limit";
 
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
 const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
@@ -29,7 +30,11 @@ const keyPro = {
 };
 
 /** A database that answers like identity.create_invite and identity.join_invite. */
-function setup(join: "joined" | "expired" | "not_found" = "joined", member = false) {
+function setup(
+  join: "joined" | "expired" | "not_found" = "joined",
+  member = false,
+  deps: Partial<AppDeps> = {},
+) {
   const db = createFakeDb((text, params) => {
     if (text.includes("create_invite")) {
       if (member) return [{ answer: { outcome: "already_member" } }];
@@ -66,6 +71,7 @@ function setup(join: "joined" | "expired" | "not_found" = "joined", member = fal
     errorReporter: createFakeErrorReporter(),
     verifyToken,
     db,
+    ...deps,
   });
   const post = (
     path: string,
@@ -239,6 +245,20 @@ describe("POST /v1/invites/join rate limit", () => {
     }
 
     expect((await join(post, "u500", "7.7.7.7, 9.9.9.9")).status).toBe(429);
+  });
+
+  // B178: spec agent-os/specs/2026-12-15-1948-shared-rate-limits ("Per-route limits move to the shared store").
+  it("given the join limits (10 per user, 30 per address, 15 minutes), when they run on the shared store, then the B52 route tests pass unchanged (two API instances share one count)", async () => {
+    const rateLimits = createMemoryRateLimits({ now: () => Date.now() });
+    const first = setup("joined", false, { rateLimits });
+    const second = setup("joined", false, { rateLimits });
+    for (let n = 0; n < 5; n++) expect((await join(first.post, "u1")).status).toBe(200);
+    for (let n = 0; n < 5; n++) expect((await join(second.post, "u1")).status).toBe(200);
+
+    const eleventh = await join(first.post, "u1");
+
+    expect(eleventh.status).toBe(429);
+    expect((await errorOf(eleventh)).code).toBe("rate_limited");
   });
 
   it("given a refused call, when it is logged, then the log has the limit name and no IP, token or phone", async () => {
