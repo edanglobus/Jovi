@@ -1,9 +1,9 @@
 // What the ledger's use cases need from the outside. Adapters implement these.
-import type { Balance, LedgerEntry, Settlement } from "@jovi/shared";
+import type { Balance, LedgerEntry, ListedLedgerEntry, Settlement } from "@jovi/shared";
 
 /** A line with the database's own time text, for the next page's cursor. */
 export interface PagedEntry {
-  entry: LedgerEntry;
+  entry: ListedLedgerEntry;
   at: string;
 }
 

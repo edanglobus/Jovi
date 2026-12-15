@@ -253,6 +253,7 @@ export const en = {
   // The lines behind the balance (B91)
   "money.lines.job": "Job",
   "money.lines.correction": "Amount corrected",
+  "money.lines.detail": "{type} · {date}",
   "money.lines.loading": "Loading…",
   "money.lines.failed": "We couldn't load your lines.",
   "money.lines.offline": "No connection. Your lines show when you're back online.",

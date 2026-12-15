@@ -1,5 +1,5 @@
-// Spec: agent-os/specs/2026-12-14-2034-tech-ledger-lines (B91, ask, pages, states, who)
-import type { LedgerEntry } from "@jovi/shared";
+// Spec: agent-os/specs/2026-12-14-2034-tech-ledger-lines (B91, ask, pages, states, who), 2026-12-15-0142-ledger-line-labels (B142)
+import type { ListedLedgerEntry } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { balanceState } from "./balance";
 import { askLinesPage, ledgerLinesKey, linesAsk, linesView, nextLinesCursor } from "./ledger-lines";
@@ -8,7 +8,7 @@ const me = "0193b6a0-7c00-7000-8000-0000000000a1";
 const shopA = "0193b6a0-7c00-7000-8000-0000000000b1";
 const shopB = "0193b6a0-7c00-7000-8000-0000000000b2";
 
-const entry = (n: number, createdAt: string): LedgerEntry => ({
+const entry = (n: number, createdAt: string): ListedLedgerEntry => ({
   id: `0193b6a0-7c00-7000-8000-0000000000e${n}`,
   techId: me,
   jobId: null,
@@ -16,11 +16,12 @@ const entry = (n: number, createdAt: string): LedgerEntry => ({
   cents: 1000 * n,
   createdBy: null,
   createdAt,
+  jobTypeName: null,
 });
 
-type Page = { items: LedgerEntry[]; nextCursor: string | null };
+type Page = { items: ListedLedgerEntry[]; nextCursor: string | null };
 
-const page = (items: LedgerEntry[], nextCursor: string | null = null): Page => ({
+const page = (items: ListedLedgerEntry[], nextCursor: string | null = null): Page => ({
   items,
   nextCursor,
 });

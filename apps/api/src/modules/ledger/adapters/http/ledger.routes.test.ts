@@ -1,5 +1,5 @@
-// Spec: agent-os/specs/2026-12-14-0600-ledger-balance
-import type { ApiError } from "@jovi/shared";
+// Spec: agent-os/specs/2026-12-14-0600-ledger-balance, 2026-12-15-0142-ledger-line-labels (B142)
+import { type ApiError, listedLedgerEntrySchema } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeDb } from "../../../../platform/db";
@@ -27,11 +27,13 @@ const callers: Record<string, Caller> = {
 const annLines = [3, 2, 1].map((n) => ({
   id: `0193b6a0-7c00-7000-8000-0000000000e${n}`,
   tech_id: ANN,
-  job_id: JOB,
+  job_id: n === 1 ? null : JOB,
   kind: n === 3 ? "correction" : "job",
   cents: n * 1000,
   created_by: OLIVE,
   created_at: `2026-12-14T05:00:0${n}.123456+00:00`,
+  // The page's own words (B142): the type name of the line's job, null with no job.
+  job_type_name: n === 1 ? null : "Repair",
 }));
 
 /** Answers like ledger.balances and ledger.entries_page for the caller in the claims. */
@@ -130,6 +132,7 @@ describe("GET /v1/ledger-entries", () => {
         cents: 3000,
         createdBy: OLIVE,
         createdAt: "2026-12-14T05:00:03.123Z",
+        jobTypeName: "Repair",
       },
       expect.objectContaining({ id: annLines[1]?.id, kind: "job", cents: 2000 }),
     ]);
@@ -138,6 +141,61 @@ describe("GET /v1/ledger-entries", () => {
       items: [expect.objectContaining({ id: annLines[2]?.id })],
       nextCursor: null,
     });
+  });
+
+  it("given a tech's job entry and a correction entry, when they list their entries, then each answers jobTypeName with the job's type name", async () => {
+    const { get } = setup();
+    const response = await get(`/v1/ledger-entries?businessId=${BUSINESS}&techId=${ANN}`);
+    const page = (await response.json()) as { items: { kind: string; jobTypeName: unknown }[] };
+
+    expect(page.items.map((item) => [item.kind, item.jobTypeName])).toEqual([
+      ["correction", "Repair"],
+      ["job", "Repair"],
+      ["job", null],
+    ]);
+  });
+
+  it("given an entry with no job, when it is listed, then jobTypeName is null", async () => {
+    const { get } = setup();
+    const response = await get(`/v1/ledger-entries?businessId=${BUSINESS}&techId=${ANN}`);
+    const page = (await response.json()) as { items: { jobId: string | null }[] };
+    const noJob = page.items.find((item) => item.jobId === null);
+
+    expect(noJob).toMatchObject({ jobId: null, jobTypeName: null });
+  });
+
+  it("given a listed entry, when it answers, then it holds no customer name, phone or address", async () => {
+    const { get } = setup();
+    const response = await get(`/v1/ledger-entries?businessId=${BUSINESS}&techId=${ANN}`);
+    const page = (await response.json()) as { items: object[] };
+
+    for (const item of page.items) {
+      expect(Object.keys(item).sort()).toEqual(
+        ["cents", "createdAt", "createdBy", "id", "jobId", "jobTypeName", "kind", "techId"].sort(),
+      );
+    }
+  });
+
+  it("given the answer, when it is checked against the contract, then every entry matches listedLedgerEntrySchema and the page order is newest first", async () => {
+    const { get } = setup();
+    const response = await get(`/v1/ledger-entries?businessId=${BUSINESS}&techId=${ANN}`);
+    const page = (await response.json()) as { items: unknown[] };
+
+    const parsed = page.items.map((item) => listedLedgerEntrySchema.safeParse(item).success);
+
+    expect(parsed).toEqual([true, true, true]);
+    expect(page.items.map((item) => (item as { id: string }).id)).toEqual(
+      annLines.map((line) => line.id),
+    );
+  });
+
+  it("given someone who sees every balance, when they list a tech's entries, then each entry answers its type name", async () => {
+    const { get } = setup();
+    const response = await get(`/v1/ledger-entries?businessId=${BUSINESS}&techId=${ANN}`, "olive");
+    const page = (await response.json()) as { items: { jobTypeName: unknown }[] };
+
+    expect(response.status).toBe(200);
+    expect(page.items.map((item) => item.jobTypeName)).toEqual(["Repair", "Repair", null]);
   });
 
   it("given a page, when it is read, then the database is asked for one row more than the limit and the cursor keeps microseconds", async () => {
