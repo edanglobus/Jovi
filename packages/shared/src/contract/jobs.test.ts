@@ -7,10 +7,12 @@ import {
   correctJobAmount,
   createJob,
   defaultPaidTo,
+  editJob,
   getBoard,
   getFreeTechs,
   getJobWork,
   listJobTypes,
+  MAX_QUOTED_PRICE_CENTS,
   moveJobStatus,
   paymentMethods,
   resolveAddress,
@@ -235,6 +237,51 @@ describe("cancelJob contract", () => {
       "404 not_found",
       "409 illegal_status_change",
     ]);
+  });
+});
+
+describe("editJob contract", () => {
+  it("given the route list, when it is read, then edit is a PATCH of the job for job.create with 400, 404 and 409", () => {
+    expect(apiRoutes).toContain(editJob);
+    expect([editJob.method, editJob.path, editJob.access]).toEqual([
+      "patch",
+      "/v1/jobs/{jobId}",
+      "job.create",
+    ]);
+    expect(editJob.errors.map((e) => `${e.status} ${e.code}`)).toEqual([
+      "400 validation_failed",
+      "404 not_found",
+      "409 illegal_status_change",
+    ]);
+  });
+
+  it("given a body with only businessId, or jobTypeId without customFields (or the other way), when parsed, then it fails", () => {
+    for (const body of [
+      { businessId: BUSINESS },
+      { businessId: BUSINESS, jobTypeId: TYPE },
+      { businessId: BUSINESS, customFields: { car_make: "Ford" } },
+    ]) {
+      expect(editJob.body.safeParse(body).success).toBe(false);
+    }
+  });
+
+  it("given quoted price, lead source and notes as null, when parsed, then the nulls stay so they clear", () => {
+    const body = { businessId: BUSINESS, quotedPriceCents: null, leadSource: null, notes: null };
+
+    expect(editJob.body.parse(body)).toEqual(body);
+  });
+
+  it("given a quoted price at MAX_QUOTED_PRICE_CENTS and one above it, when create and edit parse it, then both take the cap and refuse above it", () => {
+    for (const parse of [
+      (quotedPriceCents: number) => createJob.body.safeParse({ ...body, quotedPriceCents }),
+      (quotedPriceCents: number) =>
+        editJob.body.safeParse({ businessId: BUSINESS, quotedPriceCents }),
+    ]) {
+      expect(parse(MAX_QUOTED_PRICE_CENTS).success).toBe(true);
+      expect(parse(MAX_QUOTED_PRICE_CENTS + 1).error?.issues.map((i) => i.path.join("."))).toEqual([
+        "quotedPriceCents",
+      ]);
+    }
   });
 });
 

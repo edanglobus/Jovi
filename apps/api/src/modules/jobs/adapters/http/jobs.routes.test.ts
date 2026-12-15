@@ -1,4 +1,4 @@
-import type { ApiError } from "@jovi/shared";
+import { type ApiError, MAX_QUOTED_PRICE_CENTS } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeDb, dbRefused } from "../../../../platform/db";
@@ -170,6 +170,16 @@ describe("POST /v1/jobs", () => {
     expect((await errorOf(response)).details?.map((detail) => detail.path)).toEqual([
       "quotedPriceCents",
     ]);
+  });
+
+  it("given a quoted price above MAX_QUOTED_PRICE_CENTS (or past the database integer), when the job is posted, then the answer is 400 with quotedPriceCents in details", async () => {
+    for (const quotedPriceCents of [MAX_QUOTED_PRICE_CENTS + 1, 2_147_483_648]) {
+      const response = await setup().post({ ...body, quotedPriceCents });
+      expect(response.status).toBe(400);
+      expect((await errorOf(response)).details?.map((detail) => detail.path)).toEqual([
+        "quotedPriceCents",
+      ]);
+    }
   });
 
   it("given an id another business used, when the job is posted, then the answer is 409 job_id_taken", async () => {

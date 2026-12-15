@@ -99,7 +99,11 @@ export function createApp(deps: AppDeps) {
     logger: deps.logger,
     errorReporter: deps.errorReporter,
   });
-  const jobs = createJobsModule({ db, maps: deps.maps ?? createFakeMapsProvider() });
+  const jobs = createJobsModule({
+    db,
+    maps: deps.maps ?? createFakeMapsProvider(),
+    outbox,
+  });
   const identity = createIdentityModule({
     db,
     jobTypes: jobs.jobTypes,
