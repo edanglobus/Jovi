@@ -514,6 +514,8 @@ export const identityRoutes = [
   createInvite,
   joinInvite,
   disableMember,
+  setMemberPercent,
+  setBusinessSplit,
   sendSmsCode,
   verifySmsCode,
   startWebSession,
