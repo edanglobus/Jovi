@@ -7,12 +7,12 @@ const block = (blockSize: number) => ({
   background: "var(--color-soft)",
 });
 
-/** Page still loading (01 Loading frame): a status line and skeleton blocks. */
-export function LoadingState() {
+/** Page still loading (01 Loading frame): a status line (`label`, else "Loading…") and skeleton blocks. */
+export function LoadingState({ label }: { label?: string } = {}) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
       <p role="status" style={{ ...text("subhead"), margin: 0, color: "var(--color-ink-muted)" }}>
-        {t("ui.loading")}
+        {label ?? t("ui.loading")}
       </p>
       <div data-skeleton="" style={block(96)} />
       <div data-skeleton="" style={block(240)} />

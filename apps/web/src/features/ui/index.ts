@@ -16,6 +16,7 @@ export { AppLink, type LinkComponent, type LinkProps, LinkProvider } from "./lin
 export { listenOnline, useOnline } from "./online";
 export { PageHeader } from "./PageHeader";
 export { type PageState, pageState, type QueryView, showsData } from "./page-state";
+export { StatusPill } from "./StatusPill";
 export { text } from "./styles";
 export { type Column, Table, TableRow, type TableRowState } from "./Table";
 export { msToNextMinute, useNow } from "./use-now";
