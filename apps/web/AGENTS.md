@@ -49,7 +49,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `/v1/insights/month` call per month plus the no-month call (menus' anchor, 24 months); tiles
   and Difference share `difference`. Logic in `compare.ts`; `ComparePanel` is the page without hooks.
   This month's month is the URL search `month` (`insightsSearch`; the menu navigates; a business
-  change replaces it with `/insights`, B212).
+  change replaces it with `/insights`, B212; the first id and none then the same id are not a
+  change, B216).
   `/insights/history` (B189): Monthly archive from `/v1/history/months`, year chips from the URL
   search `year` (`archiveYear`), a row per month linking to `/insights?month=…`, vs prev. by
   `difference`. No month with a job (`archiveEmpty`, B215): design 07 Empty, no chips or table.
