@@ -4,6 +4,8 @@ import { t } from "../../../i18n";
 import { Banner, EmptyState, ErrorState, LoadingState, OfflineBanner, PageHeader } from "../../ui";
 import { BalancesTable } from "../components/BalancesTable";
 import { MoneyCards } from "../components/MoneyCards";
+import { QuestionsDrawer } from "../components/QuestionsDrawer";
+import { QuestionsLine } from "../components/QuestionsLine";
 import { SettlementDrawer } from "../components/SettlementDrawer";
 import { SettlementHistory } from "../components/SettlementHistory";
 import { SettleUpMenu } from "../components/SettleUpMenu";
@@ -45,6 +47,7 @@ function Body({ view }: { view: MoneyView }) {
         balances={balances}
         settlements={view.history.settlements}
         timeZone={timeZone}
+        disputed={view.disputed}
         selectedId={view.selected?.kind === "tech" ? view.selected.techId : null}
         onSelect={view.onSelectTech}
       />
@@ -58,10 +61,19 @@ function Body({ view }: { view: MoneyView }) {
   );
 }
 
-/** The open drawer: a tech's or an old settlement's. Never both. */
+/** The open drawer: a tech's, an old settlement's or the questions. Only one. */
 function Drawers({ view }: { view: MoneyView }) {
   const { selected, balances } = view;
   if (!selected || !balances) return null;
+  if (selected.kind === "questions") {
+    return (
+      <QuestionsDrawer
+        questions={view.questions}
+        timeZone={view.timeZone}
+        onClose={view.onCloseDrawer}
+      />
+    );
+  }
   if (selected.kind === "tech") {
     return (
       <TechDrawer
@@ -110,6 +122,13 @@ export function MoneyPanel({ view }: { view: MoneyView }) {
         <EmptyState icon="user" title={t("money.noAccess")} body={t("money.noAccessBody")} />
       ) : (
         <>
+          {view.balances ? (
+            <QuestionsLine
+              count={view.questions.asks?.length ?? 0}
+              more={view.questions.hasMore}
+              onPress={view.onOpenQuestions}
+            />
+          ) : null}
           <Body view={view} />
           <Drawers view={view} />
         </>
