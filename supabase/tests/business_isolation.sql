@@ -5,7 +5,7 @@
 -- business_id (a person can be in many businesses); identity_rls.sql covers it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(21);
 
 -- Helpers, gone at rollback. Security invoker: they run as the role that calls them.
 create schema isolation_test;
@@ -260,6 +260,23 @@ insert into platform.outbox (business_id, name, payload, occurred_at) values
 insert into platform.queue (business_id, kind, payload) values
   ('00000000-0000-0000-0000-00000000000a', 'exports.build', '{}'),
   ('00000000-0000-0000-0000-00000000000b', 'exports.build', '{}');
+-- analytics.monthly_stats (B177): one summary row per business; no role reads it, only definer
+-- functions. Dynamic so a missing table fails its named check below, not the whole file. Closed
+-- jobs above may have written a row already, hence on conflict.
+do $$
+begin
+  if to_regclass('analytics.monthly_stats') is not null then
+    execute $q$insert into analytics.monthly_stats (business_id, month, tech_id, job_type_id, jobs_done,
+                 jobs_canceled, revenue_cents, tech_share_cents, business_share_cents,
+                 parts_business_cents, parts_tech_cents)
+               select t.business_id, '2026-07-01', null, t.id, 1, 0, 100, 40, 60, 0, 0
+                 from jobs.job_types t
+                where t.business_id in ('00000000-0000-0000-0000-00000000000a',
+                                        '00000000-0000-0000-0000-00000000000b')
+               on conflict do nothing$q$;
+  end if;
+end
+$$;
 -- files.attachments (B170): one finished photo per job, uploaded by the business's tech. No role
 -- reads it; the API uses definer functions.
 insert into files.attachments (id, business_id, job_id, kind, bucket, storage_path, mime_type,
@@ -517,6 +534,12 @@ select is(
   (select array_agg(s.n is null) from isolation_test.rows_seen() s where s.tbl = 'platform.queue'),
   array[true],
   'Given queue rows of business A and B, when an owner of A reads `platform.queue`, then they see none'
+);
+-- B177: the summary is checked by name too (one null row: refused).
+select is(
+  (select array_agg(s.n is null) from isolation_test.rows_seen() s where s.tbl = 'analytics.monthly_stats'),
+  array[true],
+  'Given `monthly_stats` rows of business A and B, when an owner of A reads `analytics.monthly_stats`, then they see none'
 );
 reset role;
 

@@ -18,7 +18,9 @@
   active memberships, read live) and `can(business_id, key)` (the caller's role in that business
   holds the action), plus the `set_updated_at()` trigger. Token claims never decide RLS (ADR 0010)
 - Every business table gets the `audit` trigger (`audit.capture_change()`), bar the named signal
-  table `jobs.board_changes` (B122: no id, no personal data, bumped by the audited job write). `audit.log` is
+  table `jobs.board_changes` (B122: no id, no personal data, bumped by the audited job write) and
+  the derived summary `analytics.monthly_stats` (B177: kept by triggers on `jobs.jobs`,
+  `jobs.job_parts` and `identity.businesses`, RLS on, no grant). `audit.log` is
   append-only for every role, the owner too; no one reads it through the app yet. Each new
   column goes into `audit.columns` (personal or not), or the audit test fails
 - The app only reads (`authenticated` gets `select`); `anon` gets nothing
@@ -88,7 +90,9 @@
   directly: `platform.add_event` needs a member caller, a cron job has none); the API pushes.
   `clean-outbox-and-queue` (`41 3 * * *`, B188) runs `platform.clean_outbox_and_queue()`: deletes
   `delivered` outbox and `done` queue rows older than 7 days, keeps `failed` / `parked` and logs
-  their counts as one warning (counts only). Jobs are made in
+  their counts as one warning (counts only). `check-monthly-stats` (`53 4 * * *`, B177) runs
+  `analytics.check_monthly_stats()`: compares `analytics.monthly_stats` with live sums, rewrites
+  drifted months and logs one counts-only warning. Jobs are made in
   migrations with `cron.schedule(name, ...)` (replaces by name, safe to repeat). Plain Postgres
   can't load pg_cron, so `scripts/db/supabase-stub.sql` makes a small `cron` schema and the
   migration enables the extension only when there is no `cron` schema. Tests can't see the real

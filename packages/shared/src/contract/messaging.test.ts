@@ -21,15 +21,30 @@ describe("messaging contract", () => {
       "job_reminder",
       "job_changed",
       "week_closed",
+      "fix_answered",
       "job_taken",
       "job_not_taken",
       "job_handed_back",
+      "fix_requested",
       "job_closed",
       "job_stuck",
       "evening_summary",
     ]);
     expect(notificationAudience.job_offer).toBe("tech");
     expect(notificationAudience.job_closed).toBe("owner");
+    expect(lockedNotificationCategories).toEqual(["job_offer"]);
+  });
+
+  // B197. Spec: agent-os/specs/2026-12-15-2200-fix-request-notices
+  it("Given product spec F17, when the categories are read, then `fix_requested` is an owner category and `fix_answered` a tech category, and only `job_offer` is locked", () => {
+    const audience: Record<string, string> = notificationAudience;
+
+    const categories: readonly string[] = notificationCategories;
+
+    expect(categories).toContain("fix_requested");
+    expect(categories).toContain("fix_answered");
+    expect(audience.fix_requested).toBe("owner");
+    expect(audience.fix_answered).toBe("tech");
     expect(lockedNotificationCategories).toEqual(["job_offer"]);
   });
 
