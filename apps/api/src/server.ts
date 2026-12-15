@@ -1,6 +1,7 @@
 import { serve } from "@hono/node-server";
 import { createApp } from "./app";
 import { createSessionMinter } from "./integrations/auth-session";
+import { createMapsProvider } from "./integrations/maps";
 import { createPushSender } from "./integrations/push";
 import { createSmsProvider } from "./integrations/sms";
 import { createMessagingModule } from "./modules/messaging";
@@ -46,6 +47,7 @@ const app = createApp({
   db,
   push,
   sms: createSmsProvider(config),
+  maps: createMapsProvider(config),
   sessionMinter,
   trustedProxyCount: config.TRUSTED_PROXY_COUNT,
   limitsHmacSecret: config.LIMITS_HMAC_SECRET,

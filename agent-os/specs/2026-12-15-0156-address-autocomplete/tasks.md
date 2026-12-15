@@ -8,10 +8,10 @@ ADR 0019 (accepted by Edan)
 
 - [x] 1. Save spec documentation; contract `suggestAddresses`, `resolveAddress` in
       `packages/shared/src/contract/jobs.ts`, exported (not in `jobRoutes` yet)
-- [ ] 2. Write failing tests from `acceptance.md` (red); add both routes to `jobRoutes`, `pnpm contract`
-- [ ] 3. `integrations/maps`: `port.ts`, `fake.ts`, `google.ts`, `index.ts`, `maps.test.ts`
-- [ ] 4. `modules/jobs`: `suggest-addresses.ts`, `resolve-address.ts`, `addresses.routes.ts`;
+- [x] 2. Write failing tests from `acceptance.md` (red); add both routes to `jobRoutes`, `pnpm contract`
+- [x] 3. `integrations/maps`: `port.ts`, `fake.ts`, `google.ts`, `index.ts`, `maps.test.ts`
+- [x] 4. `modules/jobs`: `suggest-addresses.ts`, `resolve-address.ts`, `addresses.routes.ts`;
       `createApp` `maps` dep, `server.ts` passes `createMapsProvider(config)`
-- [ ] 5. App: `address-suggest.ts`, `use-address-suggestions.ts`, `AddressSuggestions.tsx`,
+- [x] 5. App: `address-suggest.ts`, `use-address-suggestions.ts`, `AddressSuggestions.tsx`,
       `en.ts` strings, wire into `NewJobScreen.tsx`
 - [ ] 6. `pnpm verify` green, retro done, PR ready

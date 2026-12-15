@@ -726,21 +726,6 @@ export const searchJobs = defineRoute({
 
 export type JobSearchPage = z.infer<typeof searchJobs.response.schema>;
 
-export const jobRoutes = [
-  listJobTypes,
-  createJob,
-  moveJobStatus,
-  closeJob,
-  correctJobAmount,
-  cancelJob,
-  getJobWork,
-  getBoard,
-  getCalendar,
-  getFreeTechs,
-  getMySchedule,
-  searchJobs,
-] as const;
-
 // Spec: agent-os/specs/2026-12-15-0156-address-autocomplete (B82, ADR 0019). POST, not GET: the
 // typed address is personal data and must stay out of URLs and access logs.
 const addressSessionToken = z
@@ -822,3 +807,20 @@ export const resolveAddress = defineRoute({
     },
   ],
 });
+
+export const jobRoutes = [
+  listJobTypes,
+  createJob,
+  moveJobStatus,
+  closeJob,
+  correctJobAmount,
+  cancelJob,
+  getJobWork,
+  getBoard,
+  getCalendar,
+  getFreeTechs,
+  getMySchedule,
+  searchJobs,
+  suggestAddresses,
+  resolveAddress,
+] as const;

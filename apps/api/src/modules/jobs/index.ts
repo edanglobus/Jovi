@@ -1,5 +1,6 @@
-// Module: jobs. Create jobs, the owner's board and calendar, who is free for a job, the tech's own schedule, the job list and search, change status, the tech's work view, close and cancel jobs, correct amounts, job types. Publishes: JobCreated, JobStatusChanged, JobClosed.
+// Module: jobs. Create jobs, address search for a new job, the owner's board and calendar, who is free for a job, the tech's own schedule, the job list and search, change status, the tech's work view, close and cancel jobs, correct amounts, job types. Publishes: JobCreated, JobStatusChanged, JobClosed.
 // This file is the only public door into the module. Other modules import from here only.
+import type { MapsProvider } from "../../integrations/maps";
 import type { Db } from "../../platform/db";
 import { createBoardRepo } from "./adapters/db/board.repo";
 import { createCalendarRepo } from "./adapters/db/calendar.repo";
@@ -14,6 +15,7 @@ import { createJobWorkRepo } from "./adapters/db/job-work.repo";
 import { createJobsRepo, jobRow } from "./adapters/db/jobs.repo";
 import { createMyScheduleRepo } from "./adapters/db/my-schedule.repo";
 import { mountJobRoutes } from "./adapters/http/jobs.routes";
+import { createAddressFinder } from "./adapters/maps/address-finder";
 import { cancelJob } from "./application/cancel-job";
 import { closeJob } from "./application/close-job";
 import { correctJobAmount } from "./application/correct-amount";
@@ -24,12 +26,15 @@ import { getFreeTechs } from "./application/get-free-techs";
 import { getMySchedule } from "./application/get-my-schedule";
 import { getWork } from "./application/get-work";
 import { moveStatus } from "./application/move-status";
+import { resolveAddress } from "./application/resolve-address";
 import { searchJobs } from "./application/search-jobs";
+import { suggestAddresses } from "./application/suggest-addresses";
 
 export type { JobTypesRepo };
 export { jobRow, mountJobRoutes };
 
-export function createJobsModule(deps: { db: Db }) {
+export function createJobsModule(deps: { db: Db; maps: MapsProvider }) {
+  const addresses = createAddressFinder(deps.maps);
   return {
     jobTypes: createJobTypesRepo(deps.db),
     createJob: createJob({ jobs: createJobsRepo(deps.db) }),
@@ -43,5 +48,7 @@ export function createJobsModule(deps: { db: Db }) {
     getFreeTechs: getFreeTechs({ freeTechs: createFreeTechsRepo(deps.db) }),
     getMySchedule: getMySchedule({ schedules: createMyScheduleRepo(deps.db) }),
     searchJobs: searchJobs({ searches: createJobSearchRepo(deps.db) }),
+    suggestAddresses: suggestAddresses({ addresses }),
+    resolveAddress: resolveAddress({ addresses }),
   };
 }
