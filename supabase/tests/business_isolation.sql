@@ -419,7 +419,7 @@ select is(
         'files.finish_upload(uuid,uuid)',
         'files.job_attachments(uuid,uuid,timestamp with time zone,uuid,integer)',
         'files.read_target(uuid,uuid)',
-        'files.start_upload(uuid,uuid,uuid,text,text,integer,text)',
+        'files.start_upload(uuid,uuid,uuid,text,text,integer,text,integer,integer,integer)',
         'identity.business_details(uuid)', 'identity.cancel_invite(uuid,uuid)',
         'identity.create_business(uuid,text,text,smallint)',
         'identity.create_invite(uuid,text,text,smallint,bytea)', 'identity.disable_member(uuid,uuid)', 'identity.enable_member(uuid,uuid)',

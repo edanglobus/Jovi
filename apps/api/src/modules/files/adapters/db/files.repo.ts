@@ -1,8 +1,14 @@
 // Postgres side of FilesRepo: files.start_upload, finish_upload, read_target and job_attachments
-// (migration 20261215103200, B170). Each runs as the caller; the functions check rights live.
+// (migrations 20261215103200, B170, and 20261215174100, B202). Each runs as the caller; the
+// functions check rights live.
 import { type Attachment, attachmentKinds } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime } from "../../../../platform/db";
+import {
+  MAX_PENDING_PER_JOB,
+  MAX_PENDING_PER_USER,
+  PENDING_COUNT_HOURS,
+} from "../../application/limits";
 import type { FilesRepo, FinishAnswer, JobFilesAnswer, StartAnswer } from "../../application/ports";
 
 const attachmentFields = {
@@ -33,6 +39,7 @@ const toAttachment = (a: AttachmentRow): Attachment => ({
 const startAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("started"), bucket: z.string(), path: z.string() }),
   z.object({ outcome: z.enum(["taken", "not_found"]) }),
+  z.object({ outcome: z.literal("too_many_pending"), limit: z.enum(["job", "user"]) }),
 ]);
 
 const finishAnswer = z.discriminatedUnion("outcome", [
@@ -68,8 +75,19 @@ export function createFilesRepo(db: Db): FilesRepo {
     start: (userId, r): Promise<StartAnswer> =>
       answer(
         userId,
-        "select files.start_upload($1, $2, $3, $4, $5, $6, $7) as answer",
-        [r.businessId, r.id, r.jobId, r.kind, r.mimeType, r.sizeBytes, r.sha256],
+        "select files.start_upload($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) as answer",
+        [
+          r.businessId,
+          r.id,
+          r.jobId,
+          r.kind,
+          r.mimeType,
+          r.sizeBytes,
+          r.sha256,
+          MAX_PENDING_PER_JOB,
+          MAX_PENDING_PER_USER,
+          PENDING_COUNT_HOURS,
+        ],
         startAnswer,
       ),
     finish: (userId, businessId, attachmentId) =>

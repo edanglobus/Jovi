@@ -11842,6 +11842,17 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "429":
+          description: >-
+            rate_limited: Too many starts by this caller in a short time (B202)
+
+
+            too_many_pending_files: The caller has too many started, unfinished files on this job or
+            business. Finish them first (B202)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "500":
           description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
           content:
