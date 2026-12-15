@@ -1,11 +1,12 @@
 -- B71 acceptance: the months archive, newest first, with numbers and settlement open or closed.
 -- Spec: agent-os/specs/2026-12-15-0800-monthly-archive
+-- B210: average_cents per month. Spec: agent-os/specs/2026-12-15-1630-archive-avg-ticket
 -- The API calls analytics.history_months as the role jovi_api, with the caller's token claims set.
 -- The settlement state reads the ledger only through ledger.unsettled_in (granted to no one).
 -- "Today" is the real clock, so the current month and the oldest months are checked relative to now().
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(26);
 
 select has_function('analytics', 'history_months', array['uuid'],
   'analytics.history_months(business) exists');
@@ -190,7 +191,7 @@ select is(
   array[pg_temp.this_month(), pg_temp.this_month(1), pg_temp.this_month(2)],
   'given a business created in 2026-09 and today in 2026-11, when the owner lists months, then the answer has 2026-11, 2026-10, 2026-09 in that order');
 select is(pg_temp.month_of(analytics.history_months(pg_temp.id('0c')), pg_temp.this_month(1)),
-  jsonb_build_object('month', pg_temp.this_month(1), 'revenue_cents', 0, 'jobs_done', 0,
+  jsonb_build_object('month', pg_temp.this_month(1), 'revenue_cents', 0, 'jobs_done', 0, 'average_cents', null,
                      'business_profit_cents', 0, 'earnings_cents', null, 'settlement', 'closed'),
   'a month with no job is included with zeros');
 select is(pg_temp.month_of(analytics.history_months(pg_temp.id('0a')), '2026-10') -> 'revenue_cents', '35025'::jsonb,
@@ -202,6 +203,15 @@ select is(pg_temp.month_of(analytics.history_months(pg_temp.id('0a')), '2026-10'
   '2026-10 has business_profit_cents equal to getMonthInsights for 2026-10');
 select is(analytics.history_months(pg_temp.id('0a')) ->> 'time_zone', 'America/New_York',
   'the answer carries the business time zone');
+
+-- Average ticket (B210), as the owner.
+select is(pg_temp.month_of(analytics.history_months(pg_temp.id('0a')), '2026-10') -> 'average_cents', '17513'::jsonb,
+  'given done jobs of $50.00 and $300.25 closed in 2026-10 and a canceled job, when the owner reads the months, then 2026-10 has average_cents 17513 (35025 / 2, half up)');
+select is(jsonb_typeof(pg_temp.month_of(analytics.history_months(pg_temp.id('0a')), '2026-08') -> 'average_cents'), 'null',
+  'given a month with no job done, when the months are read, then its average_cents is null');
+select is(pg_temp.month_of(analytics.history_months(pg_temp.id('0a')), '2026-09') -> 'average_cents',
+  analytics.month_numbers(pg_temp.id('0a'), '2026-09') #> '{current,average_cents}',
+  'given a month, when the months are read, then its average_cents equals analytics.month_numbers average_cents for that month and the same caller');
 
 select pg_temp.as_caller('b0');
 select ok(pg_temp.month_of(analytics.history_months(pg_temp.id('0b')), '2026-10') -> 'jobs_done' = '1'::jsonb
@@ -231,10 +241,15 @@ select pg_temp.as_caller('a1');
 select is(analytics.history_months(pg_temp.id('0a')) ->> 'scope', 'own',
   'given a tech, when they list months, then scope is own');
 select is(pg_temp.month_of(analytics.history_months(pg_temp.id('0a')), '2026-10'),
-  jsonb_build_object('month', '2026-10', 'revenue_cents', 5000, 'jobs_done', 1, 'business_profit_cents', null,
+  jsonb_build_object('month', '2026-10', 'revenue_cents', 5000, 'jobs_done', 1, 'average_cents', 5000,
+    'business_profit_cents', null,
     'earnings_cents', analytics.month_numbers(pg_temp.id('0a'), '2026-10') #> '{current,earnings_cents}',
     'settlement', 'closed'),
   'given a tech, numbers count only their jobs with earnings_cents, and business_profit_cents is null');
+select ok(coalesce(pg_temp.month_of(analytics.history_months(pg_temp.id('0a')), '2026-09') -> 'average_cents' = '4000'::jsonb
+          and pg_temp.month_of(analytics.history_months(pg_temp.id('0a')), '2026-09') -> 'average_cents'
+              = analytics.month_numbers(pg_temp.id('0a'), '2026-09') #> '{current,average_cents}', false),
+  'given a tech without analytics.view_all, when they read the months, then average_cents is their own revenue / their own jobs done');
 select is(pg_temp.month_of(analytics.history_months(pg_temp.id('0a')), '2026-09') ->> 'settlement', 'closed',
   'given a tech whose own moves of a past month are all settled while another tech''s are not, when they list months, then that month is closed for them');
 

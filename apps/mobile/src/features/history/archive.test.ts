@@ -18,6 +18,7 @@ const month = (parts: Partial<HistoryMonth> = {}): HistoryMonth => ({
   month: "2026-11",
   revenueCents: 1842000,
   jobsDone: 142,
+  averageCents: 12972,
   businessProfitCents: 987000,
   earningsCents: null,
   settlement: "open",

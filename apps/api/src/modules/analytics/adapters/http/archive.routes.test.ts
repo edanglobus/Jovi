@@ -3,10 +3,11 @@
 // a settlement are decided by the database (supabase/tests/history_months.sql and
 // settlement_export.sql); here a small fake database plays them.
 // Spec: agent-os/specs/2026-12-15-0800-monthly-archive
+// B210 adds average_cents per month: agent-os/specs/2026-12-15-1630-archive-avg-ticket
 //
 // Doors the builder must match:
 // - months: one statement holding `analytics.history_months($1)`, $1 = businessId, answering
-//   [{ answer: { time_zone, scope, months: [{ month, revenue_cents, jobs_done,
+//   [{ answer: { time_zone, scope, months: [{ month, revenue_cents, jobs_done, average_cents,
 //   business_profit_cents, earnings_cents, settlement }] } }], newest first. The API adds `years`.
 // - export: one statement holding `analytics.settlement_export($1, $2)`, $1 = businessId,
 //   $2 = settlementId, answering [{ answer }] with answer { outcome: "not_found" } or { outcome:
@@ -60,6 +61,7 @@ const month = (m: string, parts: Record<string, unknown> = {}) => ({
   month: m,
   revenue_cents: 0,
   jobs_done: 0,
+  average_cents: null,
   business_profit_cents: 0,
   earnings_cents: null,
   settlement: "closed",
@@ -73,10 +75,16 @@ const monthsAnswer = {
     month("2026-11", {
       revenue_cents: 1842000,
       jobs_done: 142,
+      average_cents: 12972,
       business_profit_cents: 987000,
       settlement: "open",
     }),
-    month("2026-10", { revenue_cents: 35025, jobs_done: 2, business_profit_cents: 21015 }),
+    month("2026-10", {
+      revenue_cents: 35025,
+      jobs_done: 2,
+      average_cents: 17513,
+      business_profit_cents: 21015,
+    }),
     month("2026-09"),
   ],
 };
@@ -219,6 +227,7 @@ describe("GET /v1/history/months", () => {
       month: "2026-09",
       revenueCents: 0,
       jobsDone: 0,
+      averageCents: null,
       businessProfitCents: 0,
       earningsCents: null,
       settlement: "closed",
@@ -239,10 +248,54 @@ describe("GET /v1/history/months", () => {
       month: "2026-10",
       revenueCents: 35025,
       jobsDone: 2,
+      averageCents: 17513,
       businessProfitCents: 21015,
       earningsCents: null,
       settlement: "closed",
     });
+  });
+
+  it("given the database answers average_cents 17513 for 2026-10, when the owner lists months, then 2026-10 has averageCents 17513", async () => {
+    const { listMonths } = setup();
+
+    const response = await listMonths();
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as HistoryMonths;
+    expect(body.months.find((m) => m.month === "2026-10")?.averageCents).toBe(17513);
+  });
+
+  it("given the database answers average_cents null for a month, when the months are listed, then its averageCents is null", async () => {
+    const { listMonths } = setup();
+
+    const response = await listMonths();
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as HistoryMonths;
+    const september = body.months.find((m) => m.month === "2026-09");
+    expect(september).toHaveProperty("averageCents", null);
+  });
+
+  it("given months in 2025 and 2026, when listed, then the years lines have no average (unchanged)", async () => {
+    const { listMonths } = setup({
+      months: {
+        ...monthsAnswer,
+        months: [
+          month("2026-02", { revenue_cents: 10000, jobs_done: 3, average_cents: 3333 }),
+          month("2025-12", { revenue_cents: 8000, jobs_done: 2, average_cents: 4000 }),
+        ],
+      },
+    });
+
+    const response = await listMonths();
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as HistoryMonths;
+    expect(body.years).toEqual([
+      { year: 2026, revenueCents: 10000, jobsDone: 3 },
+      { year: 2025, revenueCents: 8000, jobsDone: 2 },
+    ]);
+    expect(body.years.every((y) => !("averageCents" in y))).toBe(true);
   });
 
   it("given months in 2025 and 2026, when listed, then years has 2026 then 2025, each the sum of its months' revenue and jobs", async () => {
@@ -312,6 +365,7 @@ describe("GET /v1/history/months permissions", () => {
           month("2026-10", {
             revenue_cents: 5000,
             jobs_done: 1,
+            average_cents: 5000,
             business_profit_cents: null,
             earnings_cents: 2000,
           }),
@@ -330,6 +384,32 @@ describe("GET /v1/history/months permissions", () => {
       businessProfitCents: null,
       earningsCents: 2000,
     });
+    expect(db.calls[0]?.userId).toBe(ANN);
+  });
+
+  it("given a tech, when they list months, then scope is own and averageCents counts only their jobs", async () => {
+    const { listMonths, db } = setup({
+      months: {
+        time_zone: "America/New_York",
+        scope: "own",
+        months: [
+          month("2026-10", {
+            revenue_cents: 5000,
+            jobs_done: 1,
+            average_cents: 5000,
+            business_profit_cents: null,
+            earnings_cents: 2000,
+          }),
+        ],
+      },
+    });
+
+    const response = await listMonths(BUSINESS, "ann");
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as HistoryMonths;
+    expect(body.scope).toBe("own");
+    expect(body.months[0]?.averageCents).toBe(5000);
     expect(db.calls[0]?.userId).toBe(ANN);
   });
 

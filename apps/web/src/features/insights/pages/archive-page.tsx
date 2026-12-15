@@ -55,6 +55,7 @@ const columns = (): Column<ArchiveRow>[] => [
         <Pill label={t("insights.settlementClosed")} tone="success" />
       ),
   },
+  { key: "average", header: t("insights.avgTicket"), cell: (row) => value(row.average) },
   { key: "vsPrev", header: t("insights.vsPrev"), cell: (row) => value(row.vsPrev) },
 ];
 
