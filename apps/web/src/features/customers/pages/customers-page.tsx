@@ -1,0 +1,136 @@
+import type { CustomerSearchPage } from "@jovi/shared";
+import { t } from "../../../i18n";
+import {
+  Banner,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  OfflineBanner,
+  PageHeader,
+  PagingFooter,
+  SearchBox,
+  searchText,
+  tableCard,
+} from "../../ui";
+import { CustomerDrawer } from "../components/CustomerDrawer";
+import { CustomersTable } from "../components/CustomersTable";
+import { type CustomersPageState, countText, showingText } from "../customers";
+import { type CustomerJobsView, useCustomers } from "../hooks/use-customers";
+
+type PanelProps = {
+  page: CustomerSearchPage | undefined;
+  state: CustomersPageState;
+  timeZone: string;
+  search: string;
+  /** 1 based. */
+  pageNumber: number;
+  selectedId: string | null;
+  /** The open customer's jobs; only read while `selectedId` is set. */
+  jobs?: CustomerJobsView;
+  onSearch: (text: string) => void;
+  onSelect: (id: string) => void;
+  onCloseCustomer: () => void;
+  onBack: () => void;
+  onAhead: () => void;
+  onRetry: () => void;
+};
+
+/** The offline or "Couldn't refresh" banner above a held list; nothing otherwise. */
+function StateBanner({ state, onRetry }: { state: CustomersPageState; onRetry: () => void }) {
+  if (state === "offline") return <OfflineBanner onRetry={onRetry} />;
+  if (state !== "stale") return null;
+  return (
+    <Banner
+      type="warning"
+      title={t("customers.stale")}
+      body={t("customers.staleBody")}
+      action={{ label: t("ui.error.retry"), onPress: onRetry }}
+    />
+  );
+}
+
+/** What shows under the search box for each state. */
+function Body(props: PanelProps) {
+  const { state, page } = props;
+  if (state === "loading") return <LoadingState label={t("customers.loading")} />;
+  if (state === "error" || (state !== "offline" && !page)) {
+    return (
+      <ErrorState
+        title={t("customers.error")}
+        body={t("customers.errorBody")}
+        onRetry={props.onRetry}
+      />
+    );
+  }
+  if (state === "empty") {
+    const q = searchText(props.search);
+    return q ? (
+      <EmptyState
+        icon="search"
+        title={t("customers.noMatch", { q })}
+        body={t("customers.noMatchBody")}
+      />
+    ) : (
+      <EmptyState icon="users" title={t("customers.empty")} body={t("customers.emptyBody")} />
+    );
+  }
+  if (!page) return <StateBanner state={state} onRetry={props.onRetry} />;
+  return (
+    <>
+      <StateBanner state={state} onRetry={props.onRetry} />
+      <section style={tableCard}>
+        <CustomersTable
+          customers={page.items}
+          timeZone={props.timeZone}
+          selectedId={props.selectedId}
+          onSelect={props.onSelect}
+        />
+        <PagingFooter
+          showing={showingText(page, props.pageNumber)}
+          back={props.pageNumber > 1}
+          ahead={page.nextCursor !== null}
+          onBack={props.onBack}
+          onAhead={props.onAhead}
+        />
+      </section>
+    </>
+  );
+}
+
+/** The customers page without hooks (data and state come in), so it renders in node tests. */
+export function CustomersPanel(props: PanelProps) {
+  if (props.state === "no_access") {
+    return (
+      <>
+        <PageHeader title={t("customers.title")} />
+        <EmptyState
+          icon="user"
+          title={t("customers.noAccess")}
+          body={t("customers.noAccessBody")}
+        />
+      </>
+    );
+  }
+  // After a 403 or 404 the held customers must not show, the drawer's either.
+  const shown = props.state === "error" ? undefined : props.page;
+  return (
+    <>
+      <PageHeader title={t("customers.title")} subtitle={shown ? countText(shown) : undefined} />
+      <div style={{ marginBlockEnd: "var(--space-lg)" }}>
+        <SearchBox value={props.search} label={t("customers.search")} onChange={props.onSearch} />
+      </div>
+      <Body {...props} />
+      <CustomerDrawer
+        customer={shown?.items.find((customer) => customer.id === props.selectedId)}
+        jobs={props.jobs}
+        timeZone={props.timeZone}
+        onClose={props.onCloseCustomer}
+      />
+    </>
+  );
+}
+
+/** `/customers`: the business's customers, searched and paged on the server (F8, F10). */
+export function CustomersPage() {
+  return <CustomersPanel {...useCustomers()} />;
+}

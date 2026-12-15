@@ -16,14 +16,10 @@ import {
   weekStart,
 } from "@jovi/shared";
 import { t } from "../../i18n";
-import { type PageState, pageState, type QueryView } from "../ui";
+import { type PageState, pageState, type QueryView, searchText, type ZoneState } from "../ui";
 
 /** Jobs per page (spec: 25, server paging). */
 export const JOBS_PAGE_SIZE = 25;
-/** Quiet time after the last key before the search is asked (product spec F10). */
-export const SEARCH_DEBOUNCE_MS = 250;
-/** The search route's shortest `q` (contract `min(2)`); shorter text asks without `q`. */
-export const SEARCH_MIN_LENGTH = 2;
 
 export type QuickView = "all" | "dispatch" | "moving" | "paid";
 export type StatusChoice = "open" | "done" | "canceled";
@@ -96,12 +92,6 @@ export const withPayment = (filters: JobFilters, payment: PaymentMethod): JobFil
   ...filters,
   payments: toggled(filters.payments, payment),
 });
-
-/** The search text as sent: trimmed, or nothing when shorter than the route takes. */
-export function searchText(text: string): string | undefined {
-  const trimmed = text.trim();
-  return trimmed.length >= SEARCH_MIN_LENGTH ? trimmed : undefined;
-}
 
 /** A filter or search text that is sent is on (the empty state offers Clear filters). */
 export const filtersOn = (filters: JobFilters, search: string): boolean =>
@@ -209,9 +199,6 @@ export type JobsPageState = PageState | "stale" | "no_access";
 
 const lostAccess = (errorCode: string | null) =>
   errorCode === "not_found" || errorCode === "permission_denied";
-
-/** The business time zone: date presets wait for it, never using the browser's. */
-export type ZoneState = "known" | "loading" | "failed";
 
 /**
  * Which state the page shows. Loading until the business time zone is known, the error state

@@ -1,7 +1,6 @@
-import type { JobSearchPage } from "@jovi/shared";
-import { t } from "../../../i18n";
-import { Icon, type IconName, text } from "../../ui";
-import { showingText } from "../jobs";
+import { t } from "../../i18n";
+import { Icon, type IconName } from "./Icon";
+import { text } from "./styles";
 
 function Arrow({
   label,
@@ -35,15 +34,20 @@ function Arrow({
   );
 }
 
-/** "Showing 1–25 of 40 jobs" with back and ahead (design 03 footer). */
+/**
+ * "Showing 1–25 of 40 jobs" with back and ahead (design web 03 footer). The page passes its own
+ * words and which arrows are on.
+ */
 export function PagingFooter({
-  page,
-  pageNumber,
+  showing,
+  back,
+  ahead,
   onBack,
   onAhead,
 }: {
-  page: JobSearchPage;
-  pageNumber: number;
+  showing: string;
+  back: boolean;
+  ahead: boolean;
   onBack: () => void;
   onAhead: () => void;
 }) {
@@ -56,22 +60,10 @@ export function PagingFooter({
         padding: "var(--space-md) var(--space-lg)",
       }}
     >
-      <p style={{ ...text("subhead"), margin: 0, color: "var(--color-ink-muted)" }}>
-        {showingText(page, pageNumber)}
-      </p>
+      <p style={{ ...text("subhead"), margin: 0, color: "var(--color-ink-muted)" }}>{showing}</p>
       <div style={{ display: "flex", gap: "var(--space-sm)" }}>
-        <Arrow
-          label={t("jobs.previousPage")}
-          icon="chevron-left"
-          on={pageNumber > 1}
-          onPress={onBack}
-        />
-        <Arrow
-          label={t("jobs.nextPage")}
-          icon="chevron-right"
-          on={page.nextCursor !== null}
-          onPress={onAhead}
-        />
+        <Arrow label={t("ui.previousPage")} icon="chevron-left" on={back} onPress={onBack} />
+        <Arrow label={t("ui.nextPage")} icon="chevron-right" on={ahead} onPress={onAhead} />
       </div>
     </footer>
   );

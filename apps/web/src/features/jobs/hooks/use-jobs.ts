@@ -1,62 +1,13 @@
 // The jobs table's page state (filters, search text, page, open job) and its two queries: the
 // search, asked again on each change, and the calendar day, read once for time zone and techs.
-import { businessClock, type JobSearch } from "@jovi/shared";
+import type { JobSearch } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { codeOf } from "../../../api-failure";
 import { useBusinesses } from "../../auth";
-import { useOnline, viewAllBusiness } from "../../ui";
-import { readBusinessDay, readJobs } from "../api";
-import {
-  type JobFilters,
-  type JobsPageState,
-  jobsState,
-  NO_FILTERS,
-  SEARCH_DEBOUNCE_MS,
-  searchBody,
-  searchText,
-  type ZoneState,
-} from "../jobs";
-
-// Only to pick which calendar day to ask; never used for the jobs' dates.
-const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
-/** Tech names and the time zone change rarely. */
-const BUSINESS_DAY_STALE_MS = 10 * 60_000;
-
-/** The search text as asked, 250 ms after the last key; `setAsked` skips the wait. */
-function useDebounced(text: string, onSettle: () => void) {
-  const [asked, setAsked] = useState<string | undefined>(undefined);
-  useEffect(() => {
-    const wanted = searchText(text);
-    const timer = setTimeout(() => {
-      if (wanted === asked) return;
-      setAsked(wanted);
-      onSettle();
-    }, SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [text, asked, onSettle]);
-  return { asked, setAsked };
-}
-
-function useBusinessDay(businessId: string | null) {
-  const query = useQuery({
-    queryKey: ["jobs", "businessDay", businessId],
-    queryFn: () =>
-      readBusinessDay(businessId as string, businessClock(new Date(), browserTimeZone()).day),
-    enabled: businessId !== null,
-    staleTime: BUSINESS_DAY_STALE_MS,
-  });
-  // Until the calendar answers the business time zone is unknown: the search waits for it.
-  const zone: ZoneState = query.data ? "known" : query.isError ? "failed" : "loading";
-  return {
-    timeZone: query.data?.timeZone ?? null,
-    techs: query.data?.techs ?? [],
-    zone,
-    retry: () => {
-      void query.refetch();
-    },
-  };
-}
+import { useBusinessDay, useDebouncedSearch, useOnline, viewAllBusiness } from "../../ui";
+import { readJobs } from "../api";
+import { type JobFilters, type JobsPageState, jobsState, NO_FILTERS, searchBody } from "../jobs";
 
 export function useJobs() {
   const businessId = viewAllBusiness(useBusinesses());
@@ -73,7 +24,7 @@ export function useJobs() {
     setCursors([undefined]);
     setSelectedId(null);
   }, []);
-  const { asked: q, setAsked } = useDebounced(search, toPageOne);
+  const { asked: q, setAsked } = useDebouncedSearch(search, toPageOne);
   // A new business starts clean, set during render so no search asks B with A's cursor or techs.
   const [shownBusiness, setShownBusiness] = useState(businessId);
   if (shownBusiness !== businessId) {
