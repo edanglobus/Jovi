@@ -32,3 +32,6 @@ password can only run the granted functions as some user id it names: keep it in
 and rotate it. Reads for the app still go through RLS as `authenticated`. TS adapters are tested
 with a fake `Query`; SQL behavior is tested with pgTAP. Routes against the real database run with
 `pnpm test:db` (B49): a throwaway login role that is a member of `jovi_api` only, so tests get prod's grants. Gotcha: a JS string bound to a `jsonb` param is read as one JSON string; send `$n::text::jsonb`.
+Since B175 the API connects through the transaction pooler (6543, `prepare: false`), pool size
+`DB_MAX_CONNECTIONS`, and vendor ports refuse a call inside `asCaller`/`asSystem`
+(`VendorCallInTransaction`): a network wait would hold a pooled connection.
