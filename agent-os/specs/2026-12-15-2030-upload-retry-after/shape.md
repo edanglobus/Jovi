@@ -43,7 +43,7 @@ B178 (`specs/2026-12-15-1948-shared-rate-limits`) moved this limit onto the shar
 - `AppError` gets optional `retryAfterSeconds`; `rateLimited(limit, retryAfterSeconds?)`; the error
   handler (`platform/http/errors.ts`) sets the `Retry-After` header when it is set
 
-## Data (migration `20261215212000_rate_limit_wait.sql`, additive)
+## Data (migration `20261215216000_rate_limit_wait.sql`, additive)
 
 - New `platform.take_rate_limits_wait(names text[], key_hmacs text[], caps integer[],
 window_ms integer[]) returns table (full_at integer, wait_ms integer)`: the body of
