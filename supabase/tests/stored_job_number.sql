@@ -3,18 +3,18 @@
 begin;
 set local check_function_bodies = off;
 create extension if not exists pgtap with schema extensions;
-select plan(3);
+select plan(5);
 
 create function pg_temp.u(kind text, n text) returns uuid language sql as $$
   select ('00000000-0000-0000-000' || kind || '-' || lpad(n, 12, '0'))::uuid
 $$;
 
--- Lou (1) owns A (business 1), Mike (10) is a tech in A. Bea (2) owns B (business 2).
+-- Lou (1) owns A (business 1), Mike (10) and Tom (11) are techs in A. Bea (2) owns B (business 2).
 insert into auth.users (id, phone, phone_confirmed_at)
-  select pg_temp.u('a', n), '+1555100' || lpad(n, 4, '0'), now() from unnest(array['1','2','10']) n;
+  select pg_temp.u('a', n), '+1555100' || lpad(n, 4, '0'), now() from unnest(array['1','2','10','11']) n;
 insert into identity.users (id, phone, name)
   select pg_temp.u('a', n), '+1555100' || lpad(n, 4, '0'), nm
-    from unnest(array['1','2','10'], array['Lou','Bea','Mike']) as t(n, nm);
+    from unnest(array['1','2','10','11'], array['Lou','Bea','Mike','Tom']) as t(n, nm);
 create function pg_temp.biz(n text) returns void language plpgsql as $$
 begin
   insert into identity.businesses (id, name, time_zone, default_tech_percent)
@@ -30,7 +30,8 @@ select pg_temp.biz('1'), pg_temp.biz('2');
 insert into identity.memberships (business_id, user_id, role_id, tech_percent) values
   (pg_temp.u('b', '1'), pg_temp.u('a', '1'), pg_temp.u('f', '11'), null),
   (pg_temp.u('b', '2'), pg_temp.u('a', '2'), pg_temp.u('f', '21'), null),
-  (pg_temp.u('b', '1'), pg_temp.u('a', '10'), pg_temp.u('f', '11'), 30);
+  (pg_temp.u('b', '1'), pg_temp.u('a', '10'), pg_temp.u('f', '11'), 30),
+  (pg_temp.u('b', '1'), pg_temp.u('a', '11'), pg_temp.u('f', '11'), 30);
 
 create function pg_temp.as_caller(person text) returns void language plpgsql as $$
 begin
@@ -51,6 +52,8 @@ reset role;
 insert into platform.idempotency_keys (business_id, user_id, key, request_hash, answer) values
   (pg_temp.u('b', '1'), pg_temp.u('a', '10'), pg_temp.u('c', '1'), repeat('a', 64),
    jsonb_build_object('job', jsonb_build_object('id', pg_temp.u('e', '1')))),
+  (pg_temp.u('b', '1'), pg_temp.u('a', '10'), pg_temp.u('c', '2'), repeat('a', 64),
+   jsonb_build_object('job', jsonb_build_object('id', 'not-a-uuid'))),
   (pg_temp.u('b', '2'), pg_temp.u('a', '2'), pg_temp.u('c', '1'), repeat('a', 64),
    jsonb_build_object('job', jsonb_build_object('id', pg_temp.u('e', '1'))));
 
@@ -59,7 +62,11 @@ grant insert on seen to jovi_api;
 select pg_temp.as_caller('10');
 insert into seen values
   ('own', jobs.stored_job_number(pg_temp.u('b', '1'), pg_temp.u('c', '1'))),
-  ('no_key', jobs.stored_job_number(pg_temp.u('b', '1'), pg_temp.u('c', '9')));
+  ('no_key', jobs.stored_job_number(pg_temp.u('b', '1'), pg_temp.u('c', '9'))),
+  ('bad_id', jobs.stored_job_number(pg_temp.u('b', '1'), pg_temp.u('c', '2')));
+select pg_temp.as_caller('11');
+insert into seen values
+  ('tom_mikes', jobs.stored_job_number(pg_temp.u('b', '1'), pg_temp.u('c', '1')));
 select pg_temp.as_caller('2');
 insert into seen values
   ('b_in_a', jobs.stored_job_number(pg_temp.u('b', '1'), pg_temp.u('c', '1'))),
@@ -74,6 +81,11 @@ select is((select n from seen where name = 'no_key'), null,
 select is((select array_agg(n order by name) from seen where name like 'b_in_%'),
   array[null, null]::integer[],
   'Given business A''s job and a user of business B, when B asks with a key naming it, then they get no number');
+
+select is((select n from seen where name = 'tom_mikes'), null,
+  'Given Mike''s stored key, when Tom, another tech in the same business, asks with it, then he gets no number');
+select is((select n from seen where name = 'bad_id'), null,
+  'Given a stored answer whose job id is not a uuid, when its caller asks, then they get no number and no error');
 
 select * from finish();
 rollback;
