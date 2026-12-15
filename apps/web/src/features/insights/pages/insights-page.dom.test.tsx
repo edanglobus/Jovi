@@ -684,6 +684,49 @@ describe("insights page business change", () => {
     expect(url()?.search).toEqual({ month: "2026-10" });
     expect(title()).toBe("October 2026");
   });
+
+  // B216 (agent-os/specs/2026-12-15-1711-month-first-business): the first id is not a change.
+  it('Given the page opens at `/insights?month=2026-11` before the business id is known, when business A\'s id arrives, then the URL keeps `month=2026-11`, `getMonthInsights` gets A with month 2026-11 and the title reads "November 2026"', async () => {
+    api.month = monthAnswer("2026-12");
+    auth.businesses = {};
+    await open("/insights?month=2026-11");
+
+    await changeBusinesses({ [A]: OWNER });
+
+    expect(url()?.search).toEqual({ month: "2026-11" });
+    expect(api.monthAsked).toContainEqual({ businessId: A, month: "2026-11" });
+    expect(title()).toBe("November 2026");
+  });
+
+  it('Given `/insights?month=2026-10` shows business A, when the business id goes to none and then back to A, then the URL keeps `month=2026-10` and the title still reads "October 2026"', async () => {
+    await open("/insights?month=2026-10");
+    expect(title()).toBe("October 2026");
+
+    await changeBusinesses({});
+    await changeBusinesses({ [A]: OWNER });
+
+    expect(url()?.search).toEqual({ month: "2026-10" });
+    expect(title()).toBe("October 2026");
+  });
+
+  it("Given `/insights?month=2026-10` shows business A, when the business id goes to none and then to B, then the URL becomes `/insights` with no `month` and `getMonthInsights` is never asked for B with month 2026-10", async () => {
+    await open("/insights?month=2026-10");
+
+    await changeBusinesses({});
+    await changeBusinesses({ [B]: OWNER });
+
+    expect(url()?.pathname).toBe("/insights");
+    expect(url()?.search).toEqual({});
+    expect(api.monthAsked).not.toContainEqual({ businessId: B, month: "2026-10" });
+  });
+
+  it("Given the page opens at `/insights?month=2026-11` before the business id is known, when it shows, then `getMonthInsights` is not asked at all (display only; the API decides, 8.6)", async () => {
+    auth.businesses = {};
+
+    await open("/insights?month=2026-11");
+
+    expect(api.monthAsked).toEqual([]);
+  });
 });
 
 // B213 (agent-os/specs/2026-12-15-1650-history-export-once): the shared export hook keeps one

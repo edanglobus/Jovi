@@ -301,6 +301,7 @@ export const en = {
   "insights.historyTitle": "History",
   "insights.historySubtitle":
     "Every month since you started. Open a month to see its numbers and closed jobs.",
+  "insights.historyEmptyBody": "Revenue and pay are calculated from collected jobs.",
   "insights.allTime": "All time",
   "insights.profit": "Profit",
   "insights.settlement": "Settlement",
