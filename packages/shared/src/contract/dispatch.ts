@@ -40,6 +40,10 @@ export const offerViewSchema = z.object({
   scheduledAt: z.iso.datetime().nullable().describe("UTC; null = now"),
   sentAt: z.iso.datetime(),
   state: z.enum(offerStates),
+  area: z
+    .string()
+    .nullable()
+    .describe("The job's city, else ZIP; null when the address was typed, not picked"),
 });
 
 export type OfferView = z.infer<typeof offerViewSchema>;
@@ -133,6 +137,38 @@ export const getOffer = defineRoute({
   query: z.object({ businessId: z.uuid() }),
   response: { status: 200, schema: z.object({ offer: offerViewSchema }) },
   errors: [noOffer],
+});
+
+// Spec: agent-os/specs/2026-12-15-1140-offer-area
+/** Where the phone is, sent in the body so it stays out of URLs and logs. Never saved. */
+export const phonePointSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+});
+
+export const measureOfferDistance = defineRoute({
+  id: "measureOfferDistance",
+  method: "post",
+  path: "/v1/jobs/{jobId}/offer/distance",
+  tag: "dispatch",
+  summary: "About how far the offered job is from the phone, in a straight line. Not saved",
+  access: "job.accept",
+  params: jobParams,
+  body: z.object({ businessId: z.uuid(), from: phonePointSchema }),
+  response: {
+    status: 200,
+    schema: z.object({
+      miles: z
+        .number()
+        .min(0)
+        .nullable()
+        .describe("Straight line, rounded to 0.5 mi; null when the job has no picked address"),
+    }),
+  },
+  errors: [
+    { ...noOffer, when: "The caller is not in the business or has no open offer" },
+    { status: 429, code: "rate_limited", when: "Too many measures of this job by this caller" },
+  ],
 });
 
 export const acceptOffer = defineRoute({
@@ -290,6 +326,7 @@ export const dispatchRoutes = [
   sendOffers,
   assignJob,
   getOffer,
+  measureOfferDistance,
   acceptOffer,
   declineOffer,
   getAvailability,

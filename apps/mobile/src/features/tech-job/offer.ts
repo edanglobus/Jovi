@@ -9,17 +9,33 @@ import {
   type JobWork,
   type Notification,
   type OfferView,
+  phonePointSchema,
 } from "@jovi/shared";
+import { type PhoneLocation, READING_TIMEOUT_MS, readWithin } from "./status-point";
 
 export type OfferCard =
-  /** `when` null means now. Never an address or phone: they come only after accepting (F2). */
-  | { kind: "open"; jobType: string; urgent: boolean; when: string | null }
+  /**
+   * `when` null means now. `area` is the city or ZIP; `miles` null: not measured. Never an address
+   * or phone: they come only after accepting (F2).
+   */
+  | {
+      kind: "open";
+      jobType: string;
+      urgent: boolean;
+      when: string | null;
+      area: string | null;
+      miles: number | null;
+    }
   /** The tech already won it: show the job screen. */
   | { kind: "accepted" }
   /** Taken, declined or canceled: no Accept button. */
   | { kind: "gone" };
 
-export function offerCard(offer: OfferView, zone: DateFormat): OfferCard {
+export function offerCard(
+  offer: OfferView,
+  zone: DateFormat,
+  miles: number | null = null,
+): OfferCard {
   switch (offer.state) {
     case "open":
       return {
@@ -27,11 +43,62 @@ export function offerCard(offer: OfferView, zone: DateFormat): OfferCard {
         jobType: offer.jobType.name,
         urgent: offer.urgent,
         when: offer.scheduledAt === null ? null : formatDate(offer.scheduledAt, zone),
+        area: offer.area,
+        miles,
       };
     case "accepted":
       return { kind: "accepted" };
     default:
       return { kind: "gone" };
+  }
+}
+
+/** Words for the meta line; the screen passes t() texts. */
+export interface MetaTexts {
+  miles: (miles: number) => string;
+  now: string;
+}
+
+const englishMeta: MetaTexts = { miles: (miles) => `${miles} mi`, now: "Now" };
+
+/** The parts of "Brooklyn · 2.4 mi · Now" (design Offer / New), skipping the missing ones. */
+export function offerMeta(
+  card: Extract<OfferCard, { kind: "open" }>,
+  texts: MetaTexts = englishMeta,
+): string[] {
+  const parts: string[] = [];
+  if (card.area) parts.push(card.area);
+  if (card.miles !== null) parts.push(texts.miles(card.miles));
+  parts.push(card.when ?? texts.now);
+  return parts;
+}
+
+/** The measureOfferDistance call, as the hook makes it. */
+export type MeasureMiles = (from: {
+  lat: number;
+  lng: number;
+}) => Promise<ApiResult<{ miles: number | null }>>;
+
+/**
+ * About how far the job is (B62). Only when location is already allowed: it never asks. One
+ * reading, then the API works out the miles. Any failure: null, and the card shows without it.
+ */
+export async function offerMiles(
+  phone: PhoneLocation,
+  measure: MeasureMiles,
+): Promise<number | null> {
+  try {
+    if ((await phone.status()) !== "granted") return null;
+    const raw = await readWithin(phone, READING_TIMEOUT_MS);
+    const from = raw ? phonePointSchema.safeParse({ lat: raw.lat, lng: raw.lng }) : null;
+    if (!from?.success) return null;
+    const result = await measure(from.data);
+    return result.ok ? result.value.miles : null;
+  } catch (error) {
+    // The distance is only a hint, so the card goes without it. Logged with a constant text and
+    // the error's name only (never the point); Sentry waits on ADR 0005, as search.ts.
+    console.warn("offer distance failed", error instanceof Error ? error.name : "unknown");
+    return null;
   }
 }
 
