@@ -2,6 +2,7 @@
 // This file is the only public door into the module. Other modules import from here only.
 import type { Db } from "../../platform/db";
 import type { OutboxDeliverer } from "../../platform/outbox";
+import type { RateLimits } from "../../platform/rate-limit";
 import { createHandBackRepo } from "./adapters/db/hand-back.repo";
 import {
   createAvailabilityRepo,
@@ -22,6 +23,8 @@ export { mountDispatchRoutes, mountHandBackRoutes, mountUnavailableRoutes };
 export function createDispatchModule(deps: {
   db: Db;
   outbox: Pick<OutboxDeliverer, "deliverDue">;
+  /** The measure limit, shared by every API instance (B178). */
+  rateLimits: RateLimits;
 }) {
   const offers = createOffersRepo(deps.db);
   const availability = createAvailabilityRepo(deps.db);
@@ -36,5 +39,6 @@ export function createDispatchModule(deps: {
     setAvailability: setAvailability({ availability }),
     listUnavailableTechs: listUnavailableTechs({ unavailable: createUnavailableRepo(deps.db) }),
     handBackJob: handBackJob({ handBacks: createHandBackRepo(deps.db), outbox: deps.outbox }),
+    rateLimits: deps.rateLimits,
   };
 }

@@ -18,7 +18,7 @@ import {
   validationFailed,
 } from "../../../../platform/errors";
 import { type AppEnv, assertCan, mountRoute } from "../../../../platform/http";
-import { createRateLimiter } from "../../../../platform/rate-limit";
+import { limiter, type RateLimits } from "../../../../platform/rate-limit";
 import type { getAvailability, setAvailability } from "../../application/availability";
 import type { measureOfferDistance } from "../../application/measure-distance";
 import type {
@@ -39,6 +39,8 @@ export interface DispatchRouteDeps {
   declineOffer: ReturnType<typeof declineOffer>;
   getAvailability: ReturnType<typeof getAvailability>;
   setAvailability: ReturnType<typeof setAvailability>;
+  /** Shared by every API instance (B178). */
+  rateLimits: RateLimits;
 }
 
 function toHttpError(error: DispatchError): Error {
@@ -83,7 +85,11 @@ async function notMemberIsNotFound<T>(run: () => Promise<T>): Promise<T> {
 const MEASURES_PER_JOB_PER_HOUR = 10;
 
 export function mountDispatchRoutes(app: Hono<AppEnv>, deps: DispatchRouteDeps) {
-  const measures = createRateLimiter({ limit: MEASURES_PER_JOB_PER_HOUR, windowMs: 3_600_000 });
+  const measures = limiter(deps.rateLimits, {
+    name: "offer_distance_per_user_job",
+    limit: MEASURES_PER_JOB_PER_HOUR,
+    windowMs: 3_600_000,
+  });
 
   mountRoute(app, sendOffersRoute, async ({ caller, params, body }) => {
     assertCan(caller, body.businessId, "job.assign");
@@ -109,7 +115,7 @@ export function mountDispatchRoutes(app: Hono<AppEnv>, deps: DispatchRouteDeps) 
   // B62: the phone's point comes in the body and is never logged; only miles go back.
   mountRoute(app, measureOfferDistanceRoute, async ({ caller, params, body }) => {
     assertCan(caller, body.businessId, "job.accept");
-    if (!measures.hit(`${caller.userId}:${params.jobId}`)) {
+    if (!(await measures.hit(`${caller.userId}:${params.jobId}`))) {
       throw rateLimited("offer_distance_per_user_job");
     }
     const result = await notMemberIsNotFound(() =>

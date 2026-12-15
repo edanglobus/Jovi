@@ -18,18 +18,20 @@ import {
   mountRoute,
   type TokenVerifier,
 } from "../../../../platform/http";
-import { createRateLimiter } from "../../../../platform/rate-limit";
+import { limiter, type RateLimits } from "../../../../platform/rate-limit";
 import type { CookieChange, WebSessionResult, WebSessions } from "../../application/web-sessions";
 
 export interface WebSessionRouteDeps {
   webSessions: WebSessions;
   verifyToken: TokenVerifier;
   trustedProxyCount: number;
+  /** Shared by every API instance (B178). */
+  rateLimits: RateLimits;
 }
 
 /** With the "host" prefix the name is `__Host-jovi_web_session`: Secure, Path=/, no Domain. */
 const COOKIE = "jovi_web_session";
-const LIMIT = { limit: 30, windowMs: 10 * 60 * 1000 };
+const LIMIT = { name: "web_session_per_ip", limit: 30, windowMs: 10 * 60 * 1000 };
 
 const sessionInvalid = () =>
   new AppError({ kind: "unprocessable", code: "session_invalid", message: "Log in again" });
@@ -73,7 +75,7 @@ async function readBearer(c: Context<AppEnv>, verifyToken: TokenVerifier) {
 }
 
 export function mountWebSessionRoutes(app: Hono<AppEnv>, deps: WebSessionRouteDeps) {
-  const limiter = createRateLimiter({ ...LIMIT, now: () => Date.now() });
+  const perAddress = limiter(deps.rateLimits, LIMIT);
 
   // Header, then limit, then (start only) the body, before any route reads input.
   const guard: MiddlewareHandler<AppEnv> = async (c, next) => {
@@ -84,7 +86,7 @@ export function mountWebSessionRoutes(app: Hono<AppEnv>, deps: WebSessionRouteDe
         message: "This call must come from the Jovi web app",
       });
     }
-    if (!limiter.hit(addressForLimits(clientIp(c, deps.trustedProxyCount)))) {
+    if (!(await perAddress.hit(addressForLimits(clientIp(c, deps.trustedProxyCount))))) {
       throw rateLimited("web_session_per_ip");
     }
     if (c.req.path === startWebSessionRoute.path) {
