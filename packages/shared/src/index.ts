@@ -123,6 +123,7 @@ export {
   createBusiness,
   createInvite,
   disableMember,
+  endWebSession,
   getBusinessDetails,
   type Invite,
   inviteSchema,
@@ -132,10 +133,15 @@ export {
   loginSessionSchema,
   type Member,
   memberSchema,
+  refreshWebSession,
   sendSmsCode,
   smsCodeSchema,
+  startWebSession,
   updateBusinessDetails,
   verifySmsCode,
+  WEB_SESSION_HEADER,
+  type WebAccess,
+  webAccessSchema,
 } from "./contract/identity";
 export {
   activeJobStatuses,

@@ -337,6 +337,101 @@ export const verifySmsCode = defineRoute({
   ],
 });
 
+// Remembered web session (B118, spec 2026-12-15-0135-web-stay-logged-in). The refresh token
+// lives only in an HttpOnly cookie the API sets; the web reaches these routes on its own origin.
+
+/** Header every web session call sends; a cross-site form or script without CORS can't. */
+export const WEB_SESSION_HEADER = "x-jovi-web";
+
+/** What the web keeps in memory. Never the refresh token: that stays in the HttpOnly cookie. */
+export const webAccessSchema = z.object({
+  accessToken: z.string().min(1),
+  expiresAt: z.iso.datetime().describe("When the access token expires, ISO UTC"),
+});
+
+export type WebAccess = z.infer<typeof webAccessSchema>;
+
+const webHeaderMissing = {
+  status: 403,
+  code: "web_header_missing",
+  when: "The x-jovi-web header is missing (cross-site call)",
+} as const;
+const webSessionLimited = {
+  status: 429,
+  code: "rate_limited",
+  when: "Too many web session calls from this address",
+} as const;
+const authUnavailable = {
+  status: 503,
+  code: "auth_unavailable",
+  when: "Supabase Auth could not be reached. Nothing changed; retry",
+} as const;
+
+export const startWebSession = defineRoute({
+  id: "startWebSession",
+  method: "post",
+  path: "/auth/web-session",
+  tag: "identity",
+  summary:
+    "Stay logged in for 30 days: takes the refresh token of a log in made in this tab, rotates it, caps its session at 30 days from log in and sets the new refresh token in an HttpOnly, Secure, SameSite=Strict cookie. Answers only the access token",
+  access: "public",
+  noBusinessCheck: "Log in step: the refresh token proves the person, no business involved",
+  body: z.object({ refreshToken: z.string().min(1).max(512) }),
+  response: { status: 200, schema: webAccessSchema },
+  errors: [
+    { status: 422, code: "session_invalid", when: "The refresh token is unknown, used or ended" },
+    webHeaderMissing,
+    webSessionLimited,
+    authUnavailable,
+    databaseBusy,
+  ],
+});
+
+export const refreshWebSession = defineRoute({
+  id: "refreshWebSession",
+  method: "post",
+  path: "/auth/web-session/refresh",
+  tag: "identity",
+  summary:
+    "A new access token from the remembered session cookie. Rotates the refresh token on every call and sets the new one in the cookie; never moves the 30-day end",
+  access: "public",
+  noBusinessCheck: "The HttpOnly cookie proves the person, no business involved",
+  response: { status: 200, schema: webAccessSchema },
+  errors: [
+    {
+      status: 422,
+      code: "session_invalid",
+      when: "No remembered session: no cookie, or the token was used twice, logged out, ended by a disable, or is past 30 days from log in. The cookie is cleared",
+    },
+    webHeaderMissing,
+    webSessionLimited,
+    authUnavailable,
+    databaseBusy,
+  ],
+});
+
+export const endWebSession = defineRoute({
+  id: "endWebSession",
+  method: "post",
+  path: "/auth/web-session/log-out",
+  tag: "identity",
+  summary:
+    "Log out a remembered web session: ends it on the server (its refresh tokens stop working) and clears the cookie. No cookie, or a session already ended: 204 too",
+  access: "public",
+  noBusinessCheck: "The HttpOnly cookie proves the person, no business involved",
+  response: { status: 204 },
+  errors: [
+    webHeaderMissing,
+    webSessionLimited,
+    {
+      status: 503,
+      code: "auth_unavailable",
+      when: "Supabase Auth could not be reached, so the session could not be ended. The cookie is kept; retry",
+    },
+    databaseBusy,
+  ],
+});
+
 export const identityRoutes = [
   createBusiness,
   getBusinessDetails,
