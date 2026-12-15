@@ -1,5 +1,5 @@
 // Postgres side of CustomersRepo: customers.find_by_phone (migrations 20261213211500, B83),
-// customers.erase (20261215020200, B59), customers.search and customers.by_id (20261215040000,
+// customers.erase (20261215020200, B59), customers.search and customers.by_id (20261215053000,
 // B25).
 import type { Customer, CustomerLookup } from "@jovi/shared";
 import { z } from "zod";
