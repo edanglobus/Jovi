@@ -5,6 +5,7 @@ import { createBoardRepo } from "./board.repo";
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
+const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
 
 const savedRow = {
   id: JOB,
@@ -13,6 +14,7 @@ const savedRow = {
   urgent: true,
   scheduled_at: null,
   job_type: { name: "Car lockout", icon: "car" },
+  tech_id: ANN,
   tech_name: "Ann",
   since: "2026-12-14T16:48:00.123456+00:00",
   offered_to: 0,
@@ -27,7 +29,14 @@ describe("board repo", () => {
           time_zone: "America/New_York",
           day: "2026-12-14",
           open_now: [savedRow],
-          today: [{ ...savedRow, scheduled_at: "2026-12-14T20:00:00+00:00", tech_name: null }],
+          today: [
+            {
+              ...savedRow,
+              scheduled_at: "2026-12-14T20:00:00+00:00",
+              tech_id: null,
+              tech_name: null,
+            },
+          ],
           closed: [{ ...savedRow, status: "done", amount_cents: 18000 }],
           revenue_cents: 18000,
         },
@@ -47,13 +56,20 @@ describe("board repo", () => {
           urgent: true,
           scheduledAt: null,
           jobType: { name: "Car lockout", icon: "car" },
+          techId: ANN,
           techName: "Ann",
           since: "2026-12-14T16:48:00.123Z",
           offeredTo: 0,
           amountCents: null,
         },
       ],
-      today: [expect.objectContaining({ scheduledAt: "2026-12-14T20:00:00.000Z", techName: null })],
+      today: [
+        expect.objectContaining({
+          scheduledAt: "2026-12-14T20:00:00.000Z",
+          techId: null,
+          techName: null,
+        }),
+      ],
       closed: [expect.objectContaining({ status: "done", amountCents: 18000 })],
       revenueCents: 18000,
     });

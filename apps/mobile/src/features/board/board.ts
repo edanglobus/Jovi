@@ -89,11 +89,7 @@ export const unavailableRefreshEvery = (view: {
   });
 
 /** "Dani · on the way", plus " · Unavailable" when the tech turned new offers off. */
-export function inProgressDetail(
-  // techId comes with the board after #240; until then no row is marked.
-  job: BoardJob & { techId?: string | null },
-  unavailableIds: readonly string[],
-): string {
+export function inProgressDetail(job: BoardJob, unavailableIds: readonly string[]): string {
   const words = {
     tech: job.techName ?? t("board.someone"),
     status: t(`board.status.${job.status}`),

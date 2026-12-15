@@ -1,4 +1,5 @@
-// Postgres side of BoardRepo: jobs.board (migration 20261214172000, number 20261215062200).
+// Postgres side of BoardRepo: jobs.board (migration 20261214172000, number 20261215062200,
+// tech id 20261215084000).
 import { type Board, type BoardJob, jobNumberSchema, jobStatuses } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
@@ -12,6 +13,7 @@ const boardRow = z
     urgent: z.boolean(),
     scheduled_at: utc.nullable(),
     job_type: z.object({ name: z.string(), icon: z.string() }),
+    tech_id: z.uuid().nullable(),
     tech_name: z.string().nullable(),
     since: utc,
     offered_to: z.int(),
@@ -25,6 +27,7 @@ const boardRow = z
       urgent: r.urgent,
       scheduledAt: r.scheduled_at,
       jobType: r.job_type,
+      techId: r.tech_id,
       techName: r.tech_name,
       since: r.since,
       offeredTo: r.offered_to,

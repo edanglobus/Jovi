@@ -25,6 +25,7 @@ const job = (id: string, status: BoardJob["status"]): BoardJob => ({
   urgent: false,
   scheduledAt: null,
   jobType: { name: "Car lockout", icon: "car" },
+  techId: status === "new" || status === "offered" ? null : "0193b6a0-7c00-7000-8000-0000000000a1",
   techName: status === "new" || status === "offered" ? null : "Ann",
   since: "2026-12-14T15:00:00.000Z",
   offeredTo: status === "offered" ? 3 : 0,
@@ -162,8 +163,7 @@ describe("boardState", () => {
 describe("unavailable mark on the board (B149)", () => {
   const DANI = "0193b6a0-7c00-7000-8000-0000000000a3";
   const MIKE = "0193b6a0-7c00-7000-8000-0000000000a2";
-  // `techId` comes with the board after #240 (build step 5).
-  const danisJob = Object.assign(job("c2", "on_the_way"), { techName: "Dani", techId: DANI });
+  const danisJob: BoardJob = { ...job("c2", "on_the_way"), techName: "Dani", techId: DANI };
 
   it('Given an In progress job of an unavailable tech, when the board shows, then the row reads "Dani · on the way · Unavailable"', () => {
     const unavailable = unavailableIdsOf({ techIds: [DANI] });

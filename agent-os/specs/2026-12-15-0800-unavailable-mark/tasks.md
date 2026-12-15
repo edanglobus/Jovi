@@ -12,7 +12,7 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot; issue #172 point 6)
 - [x] 3. Green, database: migration (timestamp after `20261215081000`) with
       `dispatch.unavailable_techs(uuid)`, definer, `platform.can(..., 'job.view_all')`, grants
 - [x] 4. Green, API: application function + repo + route in `apps/api/src/modules/dispatch`
-- [ ] 5. Board `techId` (after PR #240 merges; merge `origin/pre-develop` first): new migration
+- [x] 5. Board `techId` (after PR #240 merges; merge `origin/pre-develop` first): new migration
       replacing the board row with `tech_id`, `boardJobSchema.techId`, `board.repo.ts` mapping
 - [x] 6. Mobile picker: `pickRows` takes the unavailable ids (mark, order, not tickable), the
       flow loads both reads, i18n `newJob.pick.unavailable`
