@@ -492,10 +492,12 @@ describe("POST /v1/customers/search last address and last job against the real d
           from generate_series(1, 10000) n`;
       await tx`
         insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by,
-                               created_at, scheduled_at, status)
+                               created_at, scheduled_at, status, number)
         select gen_random_uuid(), ${owner.businessId}, c.id, ${typeId}, c.last_address,
                ${owner.userId}::uuid, now() - make_interval(days => k % 400),
-               now() - make_interval(days => k % 400), 'new'
+               now() - make_interval(days => k % 400), 'new',
+               -- Triggers are off (replica), so the B155 job number is set here.
+               1000 + row_number() over ()
           from customers.customers c, generate_series(1, 2) k
          where c.business_id = ${owner.businessId}`;
     });
