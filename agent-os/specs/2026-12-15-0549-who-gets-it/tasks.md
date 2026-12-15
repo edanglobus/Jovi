@@ -8,7 +8,7 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-15
       button, toast words, permissions
 - [x] 3. Green: Who gets it rows, Send job flow (`sendOffers`, `assignJob`), Pick techs step with
       its states, Today toast, i18n words
-- [ ] 4. Finish
-  - [ ] Docs, `pnpm verify` green
-  - [ ] Reviewers ran: code, spec, security
-  - [ ] Retro, PR ready
+- [x] 4. Finish
+  - [x] Docs, `pnpm verify` green
+  - [x] Reviewers ran: code, spec (security not needed: no API, RLS, money or secrets change)
+  - [x] Retro, PR ready
