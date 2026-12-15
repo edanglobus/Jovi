@@ -3,6 +3,7 @@
 import type { Hono } from "hono";
 import type { Db } from "../../platform/db";
 import type { AppEnv } from "../../platform/http";
+import type { OutboxDeliverer } from "../../platform/outbox";
 import { createClosePreviewRepo } from "./adapters/db/close-preview.repo";
 import { createFixRequestsRepo } from "./adapters/db/fix-requests.repo";
 import { createLedgerRepo } from "./adapters/db/ledger.repo";
@@ -51,7 +52,7 @@ export function mountLedgerRoutes(
   mountFixRequestRoutes(app, deps);
 }
 
-export function createLedgerModule(deps: { db: Db }) {
+export function createLedgerModule(deps: { db: Db; outbox: Pick<OutboxDeliverer, "deliverDue"> }) {
   const ledger = createLedgerRepo(deps.db);
   const settlements = createSettlementsRepo(deps.db);
   const fixRequests = createFixRequestsRepo(deps.db);
@@ -63,7 +64,7 @@ export function createLedgerModule(deps: { db: Db }) {
     listSettlements: listSettlements({ settlements }),
     previewClose: previewClose({ previews: createClosePreviewRepo(deps.db) }),
     getJobLine: getJobLine({ fixRequests }),
-    askFix: askFix({ fixRequests }),
+    askFix: askFix({ fixRequests, outbox: deps.outbox }),
     listFixRequests: listFixRequests({ fixRequests }),
   };
 }

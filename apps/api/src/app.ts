@@ -171,7 +171,7 @@ export function createApp(deps: AppDeps) {
   mountUnavailableRoutes(app, dispatch);
   mountHandBackRoutes(app, dispatch);
   mountTakeBackRoutes(app, dispatch);
-  mountLedgerRoutes(app, createLedgerModule({ db }));
+  mountLedgerRoutes(app, createLedgerModule({ db, outbox }));
   const analytics = createAnalyticsModule({
     db,
     searchJobs: jobs.searchJobs,

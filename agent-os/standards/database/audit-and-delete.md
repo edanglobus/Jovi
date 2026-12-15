@@ -14,5 +14,8 @@
   `platform.queue` (B172, work queue) and `dispatch.offer_measures` (B209, distance count per
   offer) follow the same rule. `dispatch.offer_measures` also skips the usual columns (no `id`,
   `created_at`, `updated_at` or `deleted_at`): its key is `(business_id, offer_id)`
+- Derived summaries (`analytics.monthly_stats`, B177: counts and cents, no person) have no audit
+  trigger and no soft delete, are written only by definer functions, are excluded by name, and
+  set a key with nothing left to 0 instead of deleting it
 - Audit log and ledger are append-only, enforced in the DB (grants + trigger), not only in code
 - Business data must never be lost. When in doubt, keep it

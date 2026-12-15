@@ -1,5 +1,6 @@
 // Postgres side of MonthNumbersRepo and MonthlyGoalRepo: analytics.month_numbers and
 // analytics.set_monthly_goal (migrations 20261214203500, 20261215003000, 20261215030100).
+// Since B177 (20261215230000) current and previous come from the analytics.monthly_stats summary.
 import { type MonthInsights, type MonthNumbers, type MyMonth, monthScopes } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";

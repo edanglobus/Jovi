@@ -10944,9 +10944,11 @@ paths:
                             - job_reminder
                             - job_changed
                             - week_closed
+                            - fix_answered
                             - job_taken
                             - job_not_taken
                             - job_handed_back
+                            - fix_requested
                             - job_closed
                             - job_stuck
                             - evening_summary
@@ -11081,9 +11083,11 @@ paths:
                           - job_reminder
                           - job_changed
                           - week_closed
+                          - fix_answered
                           - job_taken
                           - job_not_taken
                           - job_handed_back
+                          - fix_requested
                           - job_closed
                           - job_stuck
                           - evening_summary
@@ -11194,9 +11198,11 @@ paths:
                             - job_reminder
                             - job_changed
                             - week_closed
+                            - fix_answered
                             - job_taken
                             - job_not_taken
                             - job_handed_back
+                            - fix_requested
                             - job_closed
                             - job_stuck
                             - evening_summary
@@ -11281,9 +11287,11 @@ paths:
               - job_reminder
               - job_changed
               - week_closed
+              - fix_answered
               - job_taken
               - job_not_taken
               - job_handed_back
+              - fix_requested
               - job_closed
               - job_stuck
               - evening_summary
@@ -11321,9 +11329,11 @@ paths:
                           - job_reminder
                           - job_changed
                           - week_closed
+                          - fix_answered
                           - job_taken
                           - job_not_taken
                           - job_handed_back
+                          - fix_requested
                           - job_closed
                           - job_stuck
                           - evening_summary

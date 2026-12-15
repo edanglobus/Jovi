@@ -8,7 +8,7 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-15
 - [x] 2. Red (`test-writer`): pgTAP `supabase/tests/offer_place_hardening.sql` (cap, reset on
       resend, closed offers, `area` once closed, grants); `business_isolation.sql` and
       `audit_log.sql` lists; dispatch route and `measure-distance` tests for `rate_limited`; `create-job.db.test.ts`
-- [x] 3. Green, database: migration `20261215221000_offer_place_hardening.sql` (or later free
+- [x] 3. Green, database: migration `20261215231000_offer_place_hardening.sql` (or later free
       version): `dispatch.offer_measures`, replaced `dispatch.offer_point` and `dispatch.offer_view`
 - [x] 4. Green, API: offers repo answers `rate_limited`, `measure-distance.ts` passes it, route
       answers 429 (keeps the hourly shared limiter in front)

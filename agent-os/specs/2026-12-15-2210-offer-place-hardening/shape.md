@@ -15,7 +15,7 @@ B62 (#273) shows the offer's area and a straight-line distance. Its reviews left
    handed back offers. A tech who is out of the job has no reason to see it; show it only while
    the offer is open (accepted: the full job shows the address)
 
-## Data (new migration, version `20261215221000` or the next free one)
+## Data (new migration, version `20261215231000` or the next free one)
 
 New table `dispatch.offer_measures`, one row per offer that was measured:
 
