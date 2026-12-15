@@ -10,9 +10,9 @@ and move stay with `assignJob` and B147. No web code.
 
 ## Route
 
-| Method | Path                           | Access       | Errors                                                            |
-| ------ | ------------------------------ | ------------ | ----------------------------------------------------------------- |
-| GET    | `/v1/jobs/{jobId}/free-techs`  | `job.assign` | 400 `validation_failed`, 403 `permission_denied`, 404 `not_found` |
+| Method | Path                          | Access       | Errors                                                            |
+| ------ | ----------------------------- | ------------ | ----------------------------------------------------------------- |
+| GET    | `/v1/jobs/{jobId}/free-techs` | `job.assign` | 400 `validation_failed`, 403 `permission_denied`, 404 `not_found` |
 
 - `getFreeTechs`, tag `jobs`. Params `jobId`; query `businessId`. Answer 200:
   `{ jobId, timeZone, start, minutes, techs: FreeTech[] }`.
