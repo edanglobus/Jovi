@@ -39,6 +39,19 @@ describe("compareBalances", () => {
 
     expect(sorted.map((one) => one.techName)).toEqual(["Dani", "Carlos", "Ann", "Zed", "Sara"]);
   });
+  it("Given a tech with no name tied on amount with named techs, when `compareBalances` sorts them, then the unnamed tech comes after them (the phone's old order)", () => {
+    const balances = [
+      row("a1", null, -5000),
+      row("a2", "Ann", -5000),
+      row("a3", "Zed", 5000),
+      row("a4", null, 0),
+      row("a5", "Sara", 0),
+    ];
+
+    const sorted = [...balances].sort(compareBalances);
+
+    expect(sorted.map((one) => one.techId)).toEqual(["a2", "a3", "a1", "a5", "a4"]);
+  });
 });
 
 describe("settleSide", () => {

@@ -48,6 +48,7 @@ the page asks and shows. Logic in plain `.ts` tested in node; components with `r
 - [ ] Given 409 `nothing_to_settle`, when the owner confirms, then it reads "Already settled" and balances are read again
 - [ ] Given another failure, when it arrives, then it reads "Couldn't complete settlement" with Try again
 - [ ] Given the browser is offline, when the confirm step shows, then Confirm is off
+- [ ] Given a reload failed and "Couldn't refresh" shows, when the confirm step shows, then Confirm and Settle up are off (Close week settles the live balance, not the held one)
 - [ ] Given Settle up, when it is pressed, then a menu lists every tech with a balance not 0 with name and amount, and picking Carlos opens his drawer at the confirm step
 
 ## Settlement history and old settlements (v0-acceptance F12, product spec F12)

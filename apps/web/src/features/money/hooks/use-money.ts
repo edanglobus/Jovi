@@ -168,8 +168,9 @@ export function useMoney() {
     settle,
     // Display only: the API decides who may close a week.
     canSettle: maySettle(businesses, businessId),
-    // Offline (or the API unreachable) nothing can be sent.
-    canSend: online && state !== "offline",
+    // Offline (or the API unreachable) nothing can be sent. Stale too: closeSettlement settles
+    // the live balance, which may differ from the held one shown.
+    canSend: online && state !== "offline" && state !== "stale",
     menuOpen,
     onMenu: (open: boolean) => setMenuOpen(open),
     onSelectTech: (id: string) => {

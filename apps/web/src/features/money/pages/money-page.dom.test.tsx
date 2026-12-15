@@ -428,6 +428,20 @@ describe("money page close week", () => {
     expect(callsTo(closeSettlement)).toEqual([]);
   });
 
+  it('Given a reload failed and "Couldn\'t refresh" shows, when the confirm step shows, then Confirm and Settle up are off (Close week settles the live balance, not the held one)', async () => {
+    await open();
+    await openConfirm("Dani");
+    api.balances = () => failed("internal");
+
+    await reload();
+
+    expect(banner("Couldn't refresh")).toBeDefined();
+    expect((confirmButton() as HTMLButtonElement | undefined)?.disabled).toBe(true);
+    await press(confirmButton());
+    expect(callsTo(closeSettlement)).toEqual([]);
+    expect((button("Settle up") as HTMLButtonElement | undefined)?.disabled).toBe(true);
+  });
+
   it("Given Settle up, when it is pressed, then a menu lists every tech with a balance not 0 with name and amount, and picking Carlos opens his drawer at the confirm step", async () => {
     await open();
 

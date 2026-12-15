@@ -3,9 +3,10 @@
 // Spec: agent-os/specs/2026-12-15-0715-web-money
 import type { Balance } from "./contract/ledger";
 
-/** Largest amount first, then name; $0 techs land last. */
+/** Largest amount first, then name; a tech with no name (deleted) after named ties; $0 last. */
 export const compareBalances = (a: Balance, b: Balance): number =>
   Math.abs(b.balanceCents) - Math.abs(a.balanceCents) ||
+  Number(a.techName == null) - Number(b.techName == null) ||
   (a.techName ?? "").localeCompare(b.techName ?? "");
 
 export type BalanceSide = { cents: number; techs: Balance[] };
