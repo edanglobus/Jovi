@@ -118,28 +118,6 @@ export function createNotificationsRepo(db: Db): NotificationsRepo {
           notifyAnswer,
         )
       ).notifications,
-    alertUnansweredOffers: async (waitedMinutes, maxRows) =>
-      notifyAnswer.parse(
-        (
-          await db.asSystem((query) =>
-            query<{ answer: unknown }>(
-              "select messaging.alert_unanswered_offers($1, $2) as answer",
-              [waitedMinutes, maxRows],
-            ),
-          )
-        )[0]?.answer,
-      ).notifications,
-    remindScheduledJobs: async (leadMinutes, maxRows) =>
-      notifyAnswer.parse(
-        (
-          await db.asSystem((query) =>
-            query<{ answer: unknown }>("select messaging.remind_scheduled_jobs($1, $2) as answer", [
-              leadMinutes,
-              maxRows,
-            ]),
-          )
-        )[0]?.answer,
-      ).notifications,
     page: (userId, request) =>
       call(
         userId,

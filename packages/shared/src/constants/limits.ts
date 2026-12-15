@@ -15,8 +15,11 @@ export const SMS_CODE_LENGTH = 6;
 /** Seconds before another sign-in code may be asked for (login spec; the API enforces it, B42). */
 export const SMS_RESEND_SECONDS = 30;
 
-/** Minutes an offered job may wait before the owner is alerted (product-spec F2 "X minutes"). */
-export const OFFER_ALERT_MINUTES = 10;
+/**
+ * Minutes an offered job may wait before the owner is alerted (product-spec F2, ADR 0018). The
+ * pg_cron wrapper messaging.sweep_offer_alerts holds the same number (B93).
+ */
+export const OFFER_ALERT_MINUTES = 5;
 
 /** Minutes before a scheduled job its tech gets a reminder (product-spec F11, v0-acceptance). */
 export const JOB_REMINDER_MINUTES = 30;

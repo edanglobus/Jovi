@@ -8,7 +8,6 @@ import type { ErrorReporter } from "../../platform/monitoring";
 import type { OffersSent } from "../dispatch";
 import { createNotificationsRepo } from "./adapters/db/notifications.repo";
 import { mountMessagingRoutes } from "./adapters/http/messaging.routes";
-import { alertUnansweredOffers, OFFER_ALERT_SWEEP_MS, startTimer } from "./application/alerts";
 import {
   listNotifications,
   notificationSettings,
@@ -17,8 +16,7 @@ import {
   setNotificationSetting,
   setQuietHours,
 } from "./application/center";
-import { remindScheduledJobs } from "./application/reminders";
-import { notifyOffers } from "./application/send";
+import { notifyOffers, pushSaved } from "./application/send";
 
 export { mountMessagingRoutes };
 
@@ -29,17 +27,7 @@ export function createMessagingModule(deps: {
   errorReporter: ErrorReporter;
 }) {
   const notifications = createNotificationsRepo(deps.db);
-  const sweep = alertUnansweredOffers({ notifications, ...deps });
-  const remind = remindScheduledJobs({ notifications, ...deps });
   return {
-    alertUnansweredOffers: sweep,
-    remindScheduledJobs: remind,
-    /** Starts the timer for both sweeps (offer alerts, job reminders). Answers the function that stops it. */
-    startTimers: (intervalMs = OFFER_ALERT_SWEEP_MS) =>
-      startTimer(async () => {
-        await sweep();
-        await remind();
-      }, intervalMs),
     listNotifications: listNotifications({ notifications }),
     readNotification: readNotification({ notifications }),
     notificationSettings: notificationSettings({ notifications }),
@@ -47,6 +35,7 @@ export function createMessagingModule(deps: {
     quietHours: quietHours({ notifications }),
     setQuietHours: setQuietHours({ notifications }),
     notifyOffers: notifyOffers({ notifications, ...deps }),
+    pushSaved: pushSaved(deps),
   };
 }
 
@@ -56,4 +45,6 @@ export function subscribeMessaging(
   messaging: ReturnType<typeof createMessagingModule>,
 ) {
   events.subscribe<OffersSent>("OffersSent", messaging.notifyOffers);
+  // Written by the pg_cron sweeps (offer alerts, job reminders; B93).
+  events.subscribe("NotificationSaved", messaging.pushSaved);
 }
