@@ -374,3 +374,8 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-15 [db] (#187) erase tests that seed different values per table hide copies (job address = customer last address; stored idempotency answers) -> seed the same personal value everywhere it can live, including `platform.idempotency_keys.answer`; clear answers (409 on replay), never delete keys
 - 2026-12-15 [db] (#188) a statement that calls a deleting function and reads the table still sees the old rows (one snapshot) -> run the action in its own statement, then assert
 - 2026-12-15 [db] (#207) pgTAP helper `array_agg(... order by 1)` sorts by the constant 1, not the text, so the list keeps row order (same pattern in 9 other test files) -> order by the expression itself
+- 2026-12-15 [shared] (#202) `RouteError` has no 401 and the shared client signs out on any 401 -> a public route's "log in again" answer uses 422 (like `code_invalid`)
+- 2026-12-15 [git] (#202) the lefthook typecheck runs on the working tree, not the staged files -> confirm red with the build stashed (`git stash --keep-index -u`), then commit the tests with the build back in place
+- 2026-12-15 [db] (#202) `sh scripts/db-test.sh` fails on `set -o pipefail` (dash) -> run it with `bash`
+- 2026-12-15 [web] (#202) supabase-js reads the session from its storage on every `getSession` -> to keep a log in out of the tab, hold the storage in memory during `verifyOtp` and drop it; never `signOut` (that ends the session on the server)
+- 2026-12-15 [api] (#202) GoTrue answers 429 for its per-IP limit, a 4xx that is not a dead session -> treat 429 as unavailable (503), never as `ended`, so no cookie is cleared

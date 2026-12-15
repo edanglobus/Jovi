@@ -159,7 +159,9 @@ export {
   webAccessSchema,
 } from "./contract/identity";
 export {
+  type AddressSuggestion,
   activeJobStatuses,
+  addressSuggestionSchema,
   type Board,
   type BoardJob,
   boardJobSchema,
@@ -215,11 +217,15 @@ export {
   type PaymentMethod,
   partLineSchema,
   paymentMethods,
+  type ResolvedAddress,
+  resolveAddress,
+  resolvedAddressSchema,
   type ScheduleJob,
   type StatusPoint,
   scheduleJobSchema,
   searchJobs,
   statusPointSchema,
+  suggestAddresses,
   techClashSchema,
 } from "./contract/jobs";
 export {

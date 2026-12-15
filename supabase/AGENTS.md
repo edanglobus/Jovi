@@ -22,7 +22,8 @@
 - The API writes as role `jovi_api` (ADR 0014): it sets `request.jwt.claims` to the caller in each
   transaction and runs `security definer` functions granted only to `jovi_api` (B07:
   `identity.create_business`, `jobs.load_trade_pack`; B08: `identity.create_invite`,
-  `identity.join_invite`; B29: `identity.disable_member`; B113: `identity.business_details`, `identity.update_business`; B27: `analytics.business_time_zone`, `audit.record_export` (never raw `audit.record`)). A table only the API reads (`identity.invites`) gets RLS and no grant
+  `identity.join_invite`; B29: `identity.disable_member`; B113: `identity.business_details`, `identity.update_business`; B82: `jobs.check_job_create`, a live
+  right check before a paid vendor call; B27: `analytics.business_time_zone`, `audit.record_export` (never raw `audit.record`)). A table only the API reads (`identity.invites`) gets RLS and no grant
   to `authenticated`. Tests act as it with
   `set_config('request.jwt.claims', ...)` + `set local role jovi_api`, and grant it usage on
   `extensions` so pgTAP still resolves

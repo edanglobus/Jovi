@@ -38,11 +38,19 @@ const configFields = z.object({
   // Not set, or not an sb_secret_ key: code login answers 503 (integrations/auth-session).
   SUPABASE_SECRET_KEY: optionalEnv(z.string()),
   // Server only: never in a phone or web build. The key allows Places API (New) only (B82).
+  // Required in staging and prod (below); not set elsewhere: the fake answers fixed addresses.
   GOOGLE_MAPS_API_KEY: optionalEnv(z.string().min(1)),
 });
 
 // Checks across fields. Kept apart so apiConfigKeys can still read the object's shape.
 const configSchema = configFields.superRefine((config, ctx) => {
+  // Real customers type addresses there: the fake's few fixed addresses would be wrong (B82).
+  if ((config.APP_ENV === "staging" || config.APP_ENV === "prod") && !config.GOOGLE_MAPS_API_KEY)
+    ctx.addIssue({
+      code: "custom",
+      path: ["GOOGLE_MAPS_API_KEY"],
+      message: "Required in staging and prod",
+    });
   if (config.EMAIL_PROVIDER !== "resend") return;
   for (const key of ["EMAIL_API_KEY", "EMAIL_FROM"] as const) {
     if (!config[key])

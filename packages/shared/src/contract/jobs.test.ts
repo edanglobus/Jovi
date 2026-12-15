@@ -13,7 +13,9 @@ import {
   listJobTypes,
   moveJobStatus,
   paymentMethods,
+  resolveAddress,
   searchJobs,
+  suggestAddresses,
 } from "../index";
 import { buildOpenApi } from "./openapi";
 
@@ -354,4 +356,19 @@ describe("getFreeTechs contract", () => {
       clashes: [{ jobId: JOB, start: "2026-12-15T21:30:00.000Z", minutes: 60 }],
     });
   });
+});
+
+// Spec: agent-os/specs/2026-12-15-0156-address-autocomplete (Routes: the contract)
+describe("address contract", () => {
+  it.each([suggestAddresses, resolveAddress])(
+    "Given the contract, when suggestAddresses and resolveAddress are read, then they are POST, access job.create, and list 404 not_found, 429 rate_limited and 503 maps_unavailable ($id)",
+    (route) => {
+      expect(apiRoutes).toContain(route);
+      expect(route.method).toBe("post");
+      expect(route.access).toBe("job.create");
+      expect(route.errors?.map((e) => `${e.status} ${e.code}`)).toEqual(
+        expect.arrayContaining(["404 not_found", "429 rate_limited", "503 maps_unavailable"]),
+      );
+    },
+  );
 });
