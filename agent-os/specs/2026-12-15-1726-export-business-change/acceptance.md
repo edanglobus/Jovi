@@ -15,6 +15,7 @@ Sources: B213 spec (`2026-12-15-1650-history-export-once`), B211 spec
 - [ ] Given exports for A and then B are running, when B's button shows, then it reads "Exporting…" and is off, and a press asks nothing more
 - [ ] Given an export for business A is running and the business changed to B, when the business changes back to A before A's answer, then the button reads "Exporting…" and is off, and a press asks nothing more
 - [ ] Given an export for business A is running and the owner went to B and back to A, when A's answer comes, then A's file downloads once and A's banner shows
+- [ ] Given an export for business A ended while B was in view, when the business changes back to A, then no banner from that run shows and the button reads "Export to Excel" and is on
 
 ## This month: business A -> B while A's export runs (shared hook)
 

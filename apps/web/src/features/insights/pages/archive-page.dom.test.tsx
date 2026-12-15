@@ -1058,6 +1058,26 @@ describe("archive page business change while exporting", () => {
     expect(api.exported.map((one) => one.businessId)).toEqual([A]);
     expect(bannerWith("Downloaded 1,204 jobs · $152,400")).toBeDefined();
   });
+
+  it('Given an export for business A ended while B was in view, when the business changes back to A, then no banner from that run shows and the button reads "Export to Excel" and is on', async () => {
+    const held = heldExport();
+    api.exportJobs = held.answer;
+    await open();
+    await press(exportButton());
+    auth.businesses = ONLY_B;
+    await open();
+    await held.give(exportAnswer()());
+
+    auth.businesses = BOTH;
+    await open();
+
+    const shownButton = exportButton() as HTMLButtonElement | undefined;
+    expect(api.historyAsked.at(-1)?.query).toEqual({ businessId: A });
+    expect(download.clicks).toHaveLength(1);
+    expect(bannerWith("Downloaded")).toBeUndefined();
+    expect(words(shownButton as HTMLElement)).toBe("Export to Excel");
+    expect(shownButton?.disabled).toBe(false);
+  });
 });
 
 describe("archive page business change while exporting permissions", () => {

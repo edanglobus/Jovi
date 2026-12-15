@@ -42,11 +42,12 @@ are a one-line change in the same hook if Edan prefers them.
 
 ## Web (`apps/web/src/features/insights`), no API, contract, SQL or `openapi.yaml` change
 
-`hooks/use-export.ts`: "running" must come from the mutation cache keyed by business, not from
-the observer, so it survives a business change and a remount. For example a `mutationKey`
-`["insights", "export", businessId]` and `useIsMutating({ mutationKey })` for `exporting` and
-`canExport`; `onExport` and `onRetryExport` check the same. The business effect keeps dropping
-the shown run (raw `reset()`), so B never shows A's banner. `sameAsk` (B213) stays.
+`hooks/use-export.ts`: runs live in the mutation cache keyed per business (`mutationKey`
+`["insights", "export", businessId]`) and are read with `useMutationState`, so "running" survives
+a business change and a remount. `exporting` and `canExport` come from those runs; `onExport` and
+`onRetryExport` check the same. Runs that ended before the business came into view are hidden
+(`view.hidden`, the id of the newest ended run, set during render), so B never shows A's banner and
+A shows no banner from a run that ended while B was in view. `sameAsk` (B213) stays.
 
 ## Out of scope
 

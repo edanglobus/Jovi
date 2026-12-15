@@ -25,21 +25,19 @@ type Run = {
 // A copy of the state, not the mutation: the mutation object stays the same, so it never renders.
 const asRun = (one: Mutation): Run => ({ id: one.mutationId, state: one.state as Run["state"] });
 
-/** Same business and same bounds: a run for another year or month is not this view's (B213). */
-function sameAsk(asked: ExportAsk | undefined, ask: ExportAsk | null, businessId: string | null) {
-  return (
-    asked?.body.businessId === businessId &&
-    asked.body.from === ask?.body.from &&
-    asked.body.to === ask?.body.to
-  );
-}
+/**
+ * Same bounds: a run for another year or month is not this view's (B213). No business check: runs
+ * are read by a key that holds the business, so they are always this business's.
+ */
+const sameAsk = (asked: ExportAsk | undefined, ask: ExportAsk | null) =>
+  asked?.body.from === ask?.body.from && asked?.body.to === ask?.body.to;
 
 /** The newest ended run: it and older ones ended away from view (or were dropped), so none shows. */
 const lastEnded = (runs: Run[]) =>
   Math.max(0, ...runs.filter((one) => one.state.status !== "pending").map((one) => one.id));
 
 /**
- * One run at a time per business (B217). Runs live in the mutation cache keyed by business, so a
+ * One run at a time per business, any year or month (B217). Runs live in the mutation cache keyed by business, so a
  * business change or a remount still sees a running export; off while offline or with nothing to ask.
  */
 export function useExport(businessId: string | null, online: boolean, ask: ExportAsk | null) {
@@ -69,7 +67,7 @@ export function useExport(businessId: string | null, online: boolean, ask: Expor
   const exporting = runs.some((one) => one.state.status === "pending");
   // The newest run of this business since it came into view, if it asked for this year or month.
   const newest = runs.filter((one) => one.id > view.hidden).at(-1);
-  const last = newest && sameAsk(newest.state.variables, ask, businessId) ? newest.state : null;
+  const last = newest && sameAsk(newest.state.variables, ask) ? newest.state : null;
   const errorCode = last?.error ? (codeOf(last.error) ?? "internal") : null;
   return {
     exporting,
