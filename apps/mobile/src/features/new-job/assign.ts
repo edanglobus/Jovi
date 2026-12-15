@@ -24,12 +24,10 @@ export interface SlotParams {
 
 /** The slot's time and tech replace the draft's; everything else typed stays. */
 export function draftFromSlot(draft: NewJobDraft, slot: SlotParams): NewJobDraft {
-  return {
-    ...draft,
-    when: "scheduled",
-    scheduledAt: slot.scheduledAt,
-    assignTo: slot.techId && slot.techName ? { id: slot.techId, name: slot.techName } : null,
-  };
+  const timed: NewJobDraft = { ...draft, when: "scheduled", scheduledAt: slot.scheduledAt };
+  return slot.techId && slot.techName
+    ? { ...timed, assignTo: { id: slot.techId, name: slot.techName }, who: "assign" }
+    : clearTech(timed);
 }
 
 /**
@@ -39,20 +37,26 @@ export function draftFromSlot(draft: NewJobDraft, slot: SlotParams): NewJobDraft
  */
 export function draftOnOpen(
   draft: NewJobDraft,
-  open: { slot?: SlotParams | undefined; canAssign: boolean },
+  open: { slot?: SlotParams | undefined; canAssign: boolean; canAccept?: boolean },
 ): NewJobDraft {
   const start = open.slot ? draftFromSlot(draft, open.slot) : draft;
-  return open.canAssign || !start.assignTo ? start : clearTech(start);
+  const kept = open.canAssign || !start.assignTo ? start : clearTech(start);
+  // I'll take it kept from when the person could still take jobs here.
+  return open.canAccept === false && kept.who === "self" ? { ...kept, who: "all" } : kept;
 }
 
-/** The Who gets it row: only "Assign directly" for now (others are B79); null shows none. */
+/** The kept tech of the Assign directly row; null: the row is not shown. */
 export const whoGetsIt = (
   draft: NewJobDraft,
 ): { option: "assign_directly"; name: string } | null =>
   draft.assignTo ? { option: "assign_directly", name: draft.assignTo.name } : null;
 
-/** The X on Assign directly: the job is sent as New job sends without a tech. */
-export const clearTech = (draft: NewJobDraft): NewJobDraft => ({ ...draft, assignTo: null });
+/** The X on Assign directly: the tech goes and, if it was chosen, Send to all is. */
+export const clearTech = (draft: NewJobDraft): NewJobDraft => ({
+  ...draft,
+  assignTo: null,
+  who: draft.who === "assign" ? "all" : draft.who,
+});
 
 export type AssignOutcome =
   | SendOutcome
@@ -152,12 +156,22 @@ export function lengthText(minutes: number): string {
 /** The overlap dialog's words: the first busy job found in the held calendar, else the short form. */
 export function overlapDialog(input: {
   techName: string;
+  /** I'll take it: "You" words, and always the short body. */
+  self?: boolean;
   busyJobIds: readonly string[];
   calendar: Calendar | undefined;
   scheduledAt: string;
   durationMinutes: number;
 }): { title: string; body: string; pickAnother: string; anyway: string } {
   const name = input.techName;
+  if (input.self) {
+    return {
+      title: t("newJob.overlap.self.title"),
+      body: t("newJob.overlap.self.short"),
+      pickAnother: t("newJob.overlap.pickAnother"),
+      anyway: t("newJob.overlap.self.anyway"),
+    };
+  }
   const busy = input.calendar?.jobs.find((job) => input.busyJobIds.includes(job.id));
   const words = {
     title: t("newJob.overlap.title", { name }),
