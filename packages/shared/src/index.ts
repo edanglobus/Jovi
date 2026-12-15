@@ -75,9 +75,11 @@ export {
   getMonthInsights,
   type MonthInsights,
   type MonthNumbers,
+  type MyMonth,
   monthNumbersSchema,
   monthSchema,
   monthScopes,
+  myMonthSchema,
 } from "./contract/analytics";
 export {
   type ApiClient,
