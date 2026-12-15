@@ -96,3 +96,15 @@ describe("router jobs", () => {
     expect(component).toBe(jobs.JobsPage);
   });
 });
+
+// Spec: agent-os/specs/2026-12-15-0555-web-customers (Table). Imported here so a missing feature
+// fails only this test.
+describe("router customers", () => {
+  it('Given the `/customers` route, when it renders, then it shows the customers page, not "Coming soon"', async () => {
+    const customers = await import("./features/customers");
+
+    const component = byPath["/customers"]?.options.component;
+
+    expect(component).toBe(customers.CustomersPage);
+  });
+});

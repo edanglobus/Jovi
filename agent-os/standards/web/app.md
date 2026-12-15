@@ -42,7 +42,9 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
 - **Components**: `features/ui` (door `index.ts`) holds `PageHeader`, `Table`, `Drawer`,
   `StatusPill` (glossary status words, keys `status.*`), `EmptyState`, `LoadingState` (optional `label`), `ErrorState` (optional `title`, `body`, `minBlockSize` card), `Banner`/`OfflineBanner`,
   `Button`, `Icon`. Reuse them, named like the Figma library. `Table` without `onSelect` has
-  read-only rows. Links use `AppLink` (plain `<a>` in tests, the router's
+  read-only rows. Owner tables also take from there `SearchBox`, `useDebouncedSearch`
+  (`SEARCH_DEBOUNCE_MS`, `searchText`), `PagingFooter` (words passed in), `oneLine`/`tableCard`,
+  `useBusinessDay` (time zone) and `firstBusinessWith(businesses, actions)`. Links use `AppLink` (plain `<a>` in tests, the router's
   `Link` inside the shell)
 - **Page states**: `pageState()` (`loading | empty | error | offline | ready`) and `showsData()`
   from `features/ui`; `useOnline()` for the browser's connection. Loaded data stays under the
