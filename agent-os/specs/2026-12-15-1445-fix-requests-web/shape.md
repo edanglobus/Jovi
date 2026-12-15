@@ -26,9 +26,9 @@ cannot change the amount after close. An owner change creates a new correction m
 
 ## Route used (existing, `packages/shared/src/contract/ledger.ts`)
 
-| Method | Path               | Access             | Used for                                            |
-| ------ | ------------------ | ------------------ | --------------------------------------------------- |
-| GET    | `/v1/fix-requests` | `balance.view_own` | `listFixRequests`, `state=open`, every tech's asks  |
+| Method | Path               | Access             | Used for                                           |
+| ------ | ------------------ | ------------------ | -------------------------------------------------- |
+| GET    | `/v1/fix-requests` | `balance.view_own` | `listFixRequests`, `state=open`, every tech's asks |
 
 With `balance.view_all` the API answers every tech's asks, newest first (B69). The page only
 counts, groups and words them.
