@@ -126,8 +126,7 @@ export const getBusinessDetails = defineRoute({
   errors: [businessNotFound],
 });
 
-// Spec: agent-os/specs/2026-12-15-1150-business-time-zone (B164). Not served yet: it joins
-// identityRoutes with its handler (drift test).
+// Spec: agent-os/specs/2026-12-15-1150-business-time-zone (B164).
 export const getBusinessTimeZone = defineRoute({
   id: "getBusinessTimeZone",
   method: "get",
@@ -677,6 +676,7 @@ export const endWebSession = defineRoute({
 export const identityRoutes = [
   createBusiness,
   getBusinessDetails,
+  getBusinessTimeZone,
   updateBusinessDetails,
   createInvite,
   joinInvite,

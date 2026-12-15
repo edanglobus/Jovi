@@ -424,6 +424,7 @@ select is(
         'identity.create_business(uuid,text,text,smallint)',
         'identity.create_invite(uuid,text,text,smallint,bytea)', 'identity.disable_member(uuid,uuid)', 'identity.enable_member(uuid,uuid)',
         'identity.join_invite(bytea)', 'identity.login_email_of(uuid)',
+        'identity.member_time_zone(uuid)',
         'identity.pending_invites(uuid)', 'identity.phone_is_removed(text)',
         'identity.remember_web_session(uuid,uuid)', 'identity.resend_invite(uuid,uuid,bytea)',
         'identity.save_login_email(uuid,text)',

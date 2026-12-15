@@ -22,7 +22,7 @@ points the customer card hook at it for every member.
 
 ## Database
 
-Migration `20261215115100_business_time_zone_for_members.sql`: `identity.member_time_zone(business
+Migration `20261215160100_business_time_zone_for_members.sql`: `identity.member_time_zone(business
 uuid) returns text`, security definer, `search_path = ''`: the business's `time_zone` when it is
 one of `platform.my_business_ids()` (active membership, live business), else null. Execute only
 for `jovi_api`. Same rule as `analytics.business_time_zone` (B27), in identity's own schema so
