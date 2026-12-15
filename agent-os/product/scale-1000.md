@@ -34,7 +34,8 @@ Assumed, until the load test gives the real number:
 
 ## Rules the rows share
 
-- Buckets are private, path `business_id/job_id/uuid`; Storage RLS checks membership like tables do.
+- Four private buckets (product spec 8): `job-media`, `receipts` (7 years), `exports` (7 days),
+  `imports` (30 days); file rows live in `attachments`. Path `business_id/job_id/uuid`; Storage RLS checks membership like tables do.
   Signed links are short-lived (minutes), uploads have size and MIME limits per bucket
 - Storage files are deleted through the Storage API, never by deleting `storage.objects` rows
   (that leaves the file behind)
