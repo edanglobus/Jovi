@@ -1,9 +1,11 @@
 // Postgres side of OffersRepo and AvailabilityRepo: the dispatch functions (migrations
-// 20261214002000, 20261214203000, 20261215010000).
+// 20261214002000, 20261214203000, 20261215010000) and the event outbox (20261215061000).
 import { offerStates } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
+import { writeEvent } from "../../../../platform/outbox";
 import { jobRow } from "../../../jobs";
+import type { OffersSent } from "../../application/offers";
 import type { AvailabilityRepo, OffersRepo } from "../../application/ports";
 
 const offerRow = z
@@ -73,13 +75,25 @@ export function createOffersRepo(db: Db): OffersRepo {
       return answer.parse(row?.answer);
     });
   return {
+    // OffersSent goes to the outbox in the send's own transaction (B76): both commit or neither.
     send: (userId, businessId, jobId, techIds) =>
-      call(
-        userId,
-        "dispatch.send_offers($1, $2, $3::uuid[])",
-        [businessId, jobId, techIds],
-        sendAnswer,
-      ),
+      db.asCaller(userId, async (query) => {
+        const [row] = await query<{ answer: unknown }>(
+          "select dispatch.send_offers($1, $2, $3::uuid[]) as answer",
+          [businessId, jobId, techIds],
+        );
+        const saved = sendAnswer.parse(row?.answer);
+        if (saved.outcome === "sent") {
+          const sent: OffersSent = {
+            name: "OffersSent",
+            businessId,
+            occurredAt: new Date().toISOString(),
+            payload: { jobId, sentBy: userId },
+          };
+          await writeEvent(query, sent);
+        }
+        return saved;
+      }),
     assign: (userId, businessId, jobId, techId, allowOverlap) =>
       call(
         userId,

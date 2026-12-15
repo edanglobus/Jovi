@@ -1,9 +1,10 @@
 // Dispatch use cases (F2): send offers, direct assign, the tech's view, accept, decline.
 import type { FieldProblem, Job, JobContact, OfferView } from "@jovi/shared";
-import type { DomainEvent, EventBus } from "../../../platform/events";
+import type { DomainEvent } from "../../../platform/events";
+import type { OutboxDeliverer } from "../../../platform/outbox";
 import type { Offer, OffersRepo } from "./ports";
 
-/** Published after offers are saved. Listeners: messaging (job_offer push). */
+/** Written to the outbox with the saved offers (B76). Listeners: messaging (job_offer push). */
 export type OffersSent = DomainEvent<"OffersSent", { jobId: string; sentBy: string }>;
 
 export type DispatchError =
@@ -21,7 +22,7 @@ const invalid = (problems: FieldProblem[]) =>
   ({ ok: false, error: { code: "invalid", problems } }) as const;
 
 export const sendOffers =
-  ({ offers, events }: { offers: OffersRepo; events: EventBus }) =>
+  ({ offers, outbox }: { offers: OffersRepo; outbox: Pick<OutboxDeliverer, "deliverDue"> }) =>
   async (
     userId: string,
     input: { businessId: string; jobId: string; techIds?: string[] | undefined },
@@ -30,13 +31,9 @@ export const sendOffers =
     const saved = await offers.send(userId, input.businessId, input.jobId, techIds);
     switch (saved.outcome) {
       case "sent": {
-        const sent: OffersSent = {
-          name: "OffersSent",
-          businessId: input.businessId,
-          occurredAt: new Date().toISOString(),
-          payload: { jobId: input.jobId, sentBy: userId },
-        };
-        await events.publish(sent);
+        // The repo wrote OffersSent with the offers. Deliver it now, so the push goes out inside
+        // the request while Cloud Run gives the CPU. deliverDue never throws; the timer retries.
+        await outbox.deliverDue();
         return { ok: true, value: { job: saved.job, offers: saved.offers } };
       }
       case "bad_techs":

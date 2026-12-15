@@ -13,8 +13,9 @@ interface SendDeps {
 
 /**
  * OffersSent: each offered tech gets a job_offer and a push. The database decides who and skips
- * techs notified already, so the same event twice pushes once. Never throws: a failed push must
- * not fail the offer (the center row stays the source of truth).
+ * techs notified already, so the same event twice pushes once. Throws when the center rows were
+ * not saved (nothing saved, safe to run again), so the outbox retries (B76). A failed push is
+ * reported and not retried: the center row stays the source of truth.
  */
 export const notifyOffers =
   ({ notifications, push, logger, errorReporter }: SendDeps) =>
@@ -29,13 +30,7 @@ export const notifyOffers =
       log.error(message, { error, ...fields });
       errorReporter.capture(error, { eventName: event.name, jobId, ...fields });
     };
-    let saved: Awaited<ReturnType<NotificationsRepo["notifyOffers"]>>;
-    try {
-      saved = await notifications.notifyOffers(sentBy, event.businessId, jobId);
-    } catch (error) {
-      fail("notify offers failed", error);
-      return;
-    }
+    const saved = await notifications.notifyOffers(sentBy, event.businessId, jobId);
     await pushAll(push, saved, fail);
   };
 

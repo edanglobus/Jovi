@@ -35,6 +35,24 @@ const repoAnswering = (answer: unknown) => {
 };
 
 describe("offers repo", () => {
+  it("given a send that answers sent, when it runs, then OffersSent is written with add_event as the caller, after send_offers; a refused send writes nothing (B76)", async () => {
+    const sent = repoAnswering({
+      outcome: "sent",
+      job: { ...savedJob, status: "offered", tech_id: null },
+      offers: [],
+    });
+    const refused = repoAnswering({ outcome: "not_open" });
+
+    await sent.repo.send(OLIVE, BUSINESS, JOB, null);
+    await refused.repo.send(OLIVE, BUSINESS, JOB, null);
+
+    expect(sent.db.calls.map((call) => call.userId)).toEqual([OLIVE, OLIVE]);
+    expect(sent.db.calls[1]?.text).toContain("add_event");
+    expect(sent.db.calls[1]?.params.slice(0, 2)).toEqual([BUSINESS, "OffersSent"]);
+    expect(String(JSON.stringify(sent.db.calls[1]?.params[3]))).toContain(JOB);
+    expect(refused.db.calls.some((call) => call.text.includes("add_event"))).toBe(false);
+  });
+
   it("given a send to all, when it runs, then send_offers gets a null list as the caller and offers map to ISO times", async () => {
     const { repo, db } = repoAnswering({
       outcome: "sent",
