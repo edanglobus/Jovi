@@ -5,7 +5,13 @@ import type { BusinessDetailsRepo, UpdateBusinessOutcome } from "./ports";
 
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
-const business = { id: BUSINESS, name: "Key Pro", phone: null, timeZone: "America/New_York" };
+const business = {
+  id: BUSINESS,
+  name: "Key Pro",
+  phone: null,
+  address: null,
+  timeZone: "America/New_York",
+};
 
 function repo(update: UpdateBusinessOutcome = { outcome: "updated", business }) {
   const calls: unknown[] = [];
@@ -44,5 +50,20 @@ describe("business details use cases", () => {
       timeZone: "america/chicago",
     });
     expect(result).toEqual({ ok: false, error: "unknown_time_zone" });
+  });
+
+  it("given a name or an address the database refuses, when it is saved, then the error is invalid_name or invalid_address", async () => {
+    const name = await updateBusinessDetails(repo({ outcome: "invalid_name" }))(OLIVE, BUSINESS, {
+      name: "x",
+    });
+    const address = await updateBusinessDetails(repo({ outcome: "invalid_address" }))(
+      OLIVE,
+      BUSINESS,
+      { address: null },
+    );
+    expect([name, address]).toEqual([
+      { ok: false, error: "invalid_name" },
+      { ok: false, error: "invalid_address" },
+    ]);
   });
 });

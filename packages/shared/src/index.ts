@@ -112,7 +112,10 @@ export {
 } from "./contract/dispatch";
 export {
   type Business,
+  type BusinessAddress,
   type BusinessDetails,
+  businessAddressInput,
+  businessAddressSchema,
   businessDetailsSchema,
   businessSchema,
   createBusiness,

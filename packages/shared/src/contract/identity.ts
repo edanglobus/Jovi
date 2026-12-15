@@ -69,11 +69,37 @@ export const createBusiness = defineRoute({
   ],
 });
 
+/** The business's postal address in parts, for receipts and the email footer (issue #171). */
+export const businessAddressSchema = z.object({
+  street: z.string(),
+  unit: z.string().nullable().describe("Suite or unit, or null"),
+  city: z.string(),
+  region: z.string().describe("State or region"),
+  postalCode: z.string().describe("ZIP or postal code"),
+  country: z.string().describe("ISO 3166-1 alpha-2, such as US"),
+});
+
+export type BusinessAddress = z.infer<typeof businessAddressSchema>;
+
+/** What the owner sends: the whole address, never one part, so no half address is saved. */
+export const businessAddressInput = z.object({
+  street: z.string().trim().min(1).max(200),
+  unit: z.string().trim().max(50).nullable().optional().describe("Blank or null: no unit"),
+  city: z.string().trim().min(1).max(100),
+  region: z.string().trim().min(1).max(100).describe("State or region"),
+  postalCode: z.string().trim().min(1).max(20).describe("ZIP or postal code"),
+  country: z
+    .string()
+    .regex(/^[A-Z]{2}$/, "Use the 2-letter country code, such as US")
+    .describe("ISO 3166-1 alpha-2, such as US"),
+});
+
 /** What customer messages and receipts show about the business (B113). */
 export const businessDetailsSchema = z.object({
   id: z.uuid(),
   name: z.string(),
   phone: z.string().nullable().describe("E.164, or null when not set"),
+  address: businessAddressSchema.nullable().describe("null when not set"),
   timeZone: z.string().describe("IANA name"),
 });
 
@@ -92,7 +118,8 @@ export const getBusinessDetails = defineRoute({
   method: "get",
   path: "/v1/businesses/{businessId}",
   tag: "identity",
-  summary: "The business's name, phone and time zone, as customer messages and receipts show them",
+  summary:
+    "The business's name, phone, address and time zone, as customer messages and receipts show them",
   access: "business.manage",
   params: businessParams,
   response: { status: 200, schema: z.object({ business: businessDetailsSchema }) },
@@ -105,13 +132,14 @@ export const updateBusinessDetails = defineRoute({
   path: "/v1/businesses/{businessId}",
   tag: "identity",
   summary:
-    "Change the business's name, phone or time zone. Only the fields sent change; phone null clears it. Answers the whole business",
+    "Change the business's name, phone, address or time zone. Only the fields sent change; phone or address null clears it, an address is sent whole. Answers the whole business",
   access: "business.manage",
   params: businessParams,
   body: z
     .object({
       name: z.string().trim().min(1).max(80).optional(),
       phone: phoneSchema.nullable().optional().describe("Typed any way; saved as E.164"),
+      address: businessAddressInput.nullable().optional(),
       timeZone: z.string().refine(isTimeZone, "Unknown time zone").optional().describe("IANA name"),
     })
     .refine((body) => Object.values(body).some((value) => value !== undefined), {
@@ -122,7 +150,7 @@ export const updateBusinessDetails = defineRoute({
     {
       status: 400,
       code: "validation_failed",
-      when: "The database does not know the time zone name",
+      when: "A field is wrong, or the database does not know the time zone name",
     },
     businessNotFound,
     {
@@ -309,8 +337,6 @@ export const verifySmsCode = defineRoute({
   ],
 });
 
-// getBusinessDetails and updateBusinessDetails join this list with their handlers (B113 build):
-// a contract route with no handler fails the drift test.
 export const identityRoutes = [
   createBusiness,
   getBusinessDetails,

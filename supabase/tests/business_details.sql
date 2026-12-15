@@ -1,11 +1,12 @@
 -- B113 acceptance: edit business details. Spec: agent-os/specs/2026-12-14-2350-business-details
--- The API calls identity.update_business(business, name, phone, clear_phone, time_zone) as the
--- role jovi_api, with the caller's token claims set. null name or time zone = keep it.
+-- The API calls identity.update_business(business, name, phone, clear_phone, time_zone, address,
+-- clear_address) as the role jovi_api, with the caller's token claims set. null = keep it.
 -- It answers jsonb: { outcome: 'updated', business: {...} }, or { outcome: 'not_found' },
--- or { outcome: 'unknown_time_zone' }.
+-- 'unknown_time_zone', 'invalid_name' or 'invalid_address'. identity.business_details(business)
+-- answers { outcome: 'found', business } or 'not_found'. Address lines: issue #171.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(27);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro and the removed Old Keys, Ann is
 -- a Key Pro tech. Bob owns Bob Locks. Cal is in no business.
@@ -55,7 +56,7 @@ grant all on answers to jovi_api;
 -- raised. A missing function is kept as 'missing function', never counted as a refusal.
 create function pg_temp.try_update(
   label text, person uuid, business uuid, new_name text, new_phone text, clear_phone boolean,
-  new_time_zone text
+  new_time_zone text, new_address jsonb default null, clear_address boolean default false
 ) returns void language plpgsql as $$
 declare
   result jsonb;
@@ -63,8 +64,9 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', person, 'role', 'authenticated')::text, true);
   execute 'set local role jovi_api';
   begin
-    execute 'select identity.update_business($1, $2, $3, $4, $5)'
-      into result using business, new_name, new_phone, clear_phone, new_time_zone;
+    execute 'select identity.update_business($1, $2, $3, $4, $5, $6, $7)'
+      into result using business, new_name, new_phone, clear_phone, new_time_zone, new_address,
+        clear_address;
     insert into answers values (label, coalesce(result ->> 'outcome', 'no outcome'));
   exception
     when undefined_function then insert into answers values (label, 'missing function');
@@ -72,6 +74,33 @@ begin
   end;
   execute 'reset role';
 end
+$$;
+
+-- Same for the read function: keeps the answer (outcome and business) or the error code.
+create function pg_temp.try_details(label text, person uuid, business uuid) returns void
+  language plpgsql as $$
+declare
+  result jsonb;
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', person, 'role', 'authenticated')::text, true);
+  execute 'set local role jovi_api';
+  begin
+    execute 'select identity.business_details($1)' into result using business;
+    insert into answers values (label, result::text);
+  exception
+    when undefined_function then insert into answers values (label, 'missing function');
+    when others then insert into answers values (label, 'error ' || sqlstate);
+  end;
+  execute 'reset role';
+end
+$$;
+
+create function pg_temp.address(business uuid) returns table (
+  street text, unit text, city text, region text, postal_code text, country text
+) language sql as $$
+  select b.address_street, b.address_unit, b.address_city, b.address_region,
+         b.address_postal_code, b.address_country
+    from identity.businesses b where b.id = business
 $$;
 
 create function pg_temp.details(business uuid) returns table (name text, phone text, time_zone text)
@@ -82,22 +111,48 @@ $$;
 -- The function and who may run it
 
 select has_function(
-  'identity', 'update_business', array['uuid', 'text', 'text', 'boolean', 'text'],
-  'Given the database, when the business details function is looked up, then identity.update_business(business, name, phone, clear_phone, time_zone) exists'
+  'identity', 'update_business', array['uuid', 'text', 'text', 'boolean', 'text', 'jsonb', 'boolean'],
+  'Given the database, when the business details function is looked up, then identity.update_business(business, name, phone, clear_phone, time_zone, address, clear_address) exists'
 );
 
-select is(
-  (select prosecdef from pg_proc
-    where oid = to_regprocedure('identity.update_business(uuid, text, text, boolean, text)')),
-  true,
-  'Given the database function, when it is looked up, then it is security definer'
+select hasnt_function(
+  'identity', 'update_business', array['uuid', 'text', 'text', 'boolean', 'text'],
+  'Given the database, when functions are listed, then the old update_business without the address is gone'
 );
 
 select results_eq(
-  $$select r, has_function_privilege(r, to_regprocedure('identity.update_business(uuid, text, text, boolean, text)'), 'execute')
+  $$select prosecdef from pg_proc
+     where oid in (to_regprocedure('identity.update_business(uuid, text, text, boolean, text, jsonb, boolean)'),
+                   to_regprocedure('identity.business_details(uuid)'))$$,
+  $$values (true), (true)$$,
+  'Given the database functions, when they are looked up, then both are security definer'
+);
+
+select results_eq(
+  $$select r, has_function_privilege(r, to_regprocedure('identity.update_business(uuid, text, text, boolean, text, jsonb, boolean)'), 'execute')
       from unnest(array['jovi_api', 'authenticated', 'anon']) r$$,
   $$values ('jovi_api', true), ('authenticated', false), ('anon', false)$$,
   'Given the database function, when grants are read, then only jovi_api may execute it'
+);
+
+select results_eq(
+  $$select r, has_function_privilege(r, to_regprocedure('identity.business_details(uuid)'), 'execute')
+      from unnest(array['jovi_api', 'authenticated', 'anon', 'public']) r$$,
+  $$values ('jovi_api', true), ('authenticated', false), ('anon', false), ('public', false)$$,
+  'Given the read function, when grants are read, then only jovi_api may run it'
+);
+
+-- Owner reads
+
+select pg_temp.try_details('owner reads', '00000000-0000-0000-0000-0000000113a0',
+  '00000000-0000-0000-0000-00000001130a');
+
+select is(
+  (select answer::jsonb from answers where label = 'owner reads'),
+  jsonb_build_object('outcome', 'found', 'business', jsonb_build_object(
+    'id', '00000000-0000-0000-0000-00000001130a', 'name', 'Key Pro', 'phone', '+12145550100',
+    'address', null, 'time_zone', 'America/New_York')),
+  'Given a business with no address, when the owner gets its details, then address is null'
 );
 
 -- Owner changes
@@ -140,7 +195,95 @@ select results_eq(
   'Given an owner, when they change the phone and the time zone to "America/Chicago", then both are saved'
 );
 
+-- Address in parts (issue #171)
+
+select pg_temp.try_update('owner address', '00000000-0000-0000-0000-0000000113a0',
+  '00000000-0000-0000-0000-00000001130a', null, null, false, null,
+  '{"street": " 100 Main St ", "unit": "Suite 4", "city": "Dallas", "region": "TX", "postal_code": "75201", "country": "US"}');
+
+select results_eq(
+  $$select (select answer from answers where label = 'owner address'), a.* from pg_temp.address('00000000-0000-0000-0000-00000001130a') a$$,
+  $$values ('updated', '100 Main St', 'Suite 4', 'Dallas', 'TX', '75201', 'US')$$,
+  'Given an owner, when they send an address in parts (street, unit, city, state, ZIP, country), then it is saved in those parts'
+);
+
+select pg_temp.try_details('owner reads address', '00000000-0000-0000-0000-0000000113a0',
+  '00000000-0000-0000-0000-00000001130a');
+
+select is(
+  (select answer::jsonb -> 'business' -> 'address' from answers where label = 'owner reads address'),
+  '{"street": "100 Main St", "unit": "Suite 4", "city": "Dallas", "region": "TX", "postal_code": "75201", "country": "US"}'::jsonb,
+  'Given a business with an address, when the owner reads its details, then the address comes back in the same parts'
+);
+
+select results_eq(
+  $$select count(*)::int, bool_and(changed_columns @> array['address_street', 'address_unit', 'address_city', 'address_region', 'address_postal_code', 'address_country']),
+           min(after ->> 'address_street'), min(after ->> 'address_city'), bool_and(after::text not like '%Main St%')
+      from audit.log
+     where business_id = '00000000-0000-0000-0000-00000001130a'
+       and action = 'identity.businesses.update'
+       and 'address_street' = any(changed_columns)$$,
+  $$values (1, true, 'changed', 'changed', true)$$,
+  'Given an owner changed the address, when the audit log is read, then the address columns are named and their values masked'
+);
+
+select pg_temp.try_update('address blank unit', '00000000-0000-0000-0000-0000000113a0',
+  '00000000-0000-0000-0000-00000001130a', null, null, false, null,
+  '{"street": "200 Elm St", "unit": "  ", "city": "Dallas", "region": "TX", "postal_code": "75202", "country": "US"}');
+
+select results_eq(
+  $$select (select answer from answers where label = 'address blank unit'), a.street, a.unit from pg_temp.address('00000000-0000-0000-0000-00000001130a') a$$,
+  $$values ('updated', '200 Elm St', null::text)$$,
+  'Given an address without a unit, when the owner sends it, then unit is null'
+);
+
+select pg_temp.try_update('address missing city', '00000000-0000-0000-0000-0000000113a0',
+  '00000000-0000-0000-0000-00000001130a', 'Half Address', null, false, null,
+  '{"street": "300 Oak St", "city": " ", "region": "TX", "postal_code": "75203", "country": "US"}');
+select pg_temp.try_update('address long zip', '00000000-0000-0000-0000-0000000113a0',
+  '00000000-0000-0000-0000-00000001130a', null, null, false, null,
+  jsonb_build_object('street', '300 Oak St', 'city', 'Dallas', 'region', 'TX',
+    'postal_code', repeat('9', 21), 'country', 'US'));
+select pg_temp.try_update('address bad country', '00000000-0000-0000-0000-0000000113a0',
+  '00000000-0000-0000-0000-00000001130a', null, null, false, null,
+  '{"street": "300 Oak St", "city": "Dallas", "region": "TX", "postal_code": "75203", "country": "USA"}');
+
+select results_eq(
+  $$select (select array_agg(answer order by label) from answers where label like 'address % %' and label <> 'address blank unit'),
+           a.street, d.name
+      from pg_temp.address('00000000-0000-0000-0000-00000001130a') a, pg_temp.details('00000000-0000-0000-0000-00000001130a') d$$,
+  $$values (array['invalid_address', 'invalid_address', 'invalid_address'], '200 Elm St', 'Key Pro Locks')$$,
+  'Given the database function, when it gets an address missing a part or with a part too long, then it answers invalid_address and nothing changes'
+);
+
+select pg_temp.try_update('owner clears address', '00000000-0000-0000-0000-0000000113a0',
+  '00000000-0000-0000-0000-00000001130a', null, null, false, null, null, true);
+
+select results_eq(
+  $$select (select answer from answers where label = 'owner clears address'), a.* from pg_temp.address('00000000-0000-0000-0000-00000001130a') a$$,
+  $$values ('updated', null::text, null::text, null::text, null::text, null::text, null::text)$$,
+  'Given a business with an address, when the owner sends address null, then the address is cleared'
+);
+
+select throws_ok(
+  $$update identity.businesses set address_street = '1 Lone St' where id = '00000000-0000-0000-0000-00000001130b'$$,
+  '23514', null,
+  'Given the table, when only some address parts are set, then the check refuses it'
+);
+
 -- Errors
+
+select pg_temp.try_update('name blank', '00000000-0000-0000-0000-0000000113a0',
+  '00000000-0000-0000-0000-00000001130a', '   ', null, false, null);
+select pg_temp.try_update('name long', '00000000-0000-0000-0000-0000000113a0',
+  '00000000-0000-0000-0000-00000001130a', repeat('x', 81), null, false, null);
+
+select results_eq(
+  $$select (select array_agg(answer order by label) from answers where label in ('name blank', 'name long')), d.name
+      from pg_temp.details('00000000-0000-0000-0000-00000001130a') d$$,
+  $$values (array['invalid_name', 'invalid_name'], 'Key Pro Locks')$$,
+  'Given the database function, when it gets a name that is blank after trimming or over 80 characters, then it answers invalid_name and nothing changes'
+);
 
 select pg_temp.try_update('unknown zone', '00000000-0000-0000-0000-0000000113a0',
   '00000000-0000-0000-0000-00000001130a', 'Zone Test', null, false, 'america/chicago');
@@ -187,6 +330,28 @@ select results_eq(
   $$select (select answer from answers where label = 'no business') not in ('updated', 'missing function'), d.name from pg_temp.details('00000000-0000-0000-0000-00000001130b') d$$,
   $$values (true, 'Bob Locks')$$,
   'Given the database function, when a person in no business calls it directly, then it refuses and nothing changes'
+);
+
+select pg_temp.try_details('tech reads', '00000000-0000-0000-0000-0000000113a1',
+  '00000000-0000-0000-0000-00000001130a');
+select pg_temp.try_details('other owner reads', '00000000-0000-0000-0000-0000000113b0',
+  '00000000-0000-0000-0000-00000001130a');
+select pg_temp.try_details('no business reads', '00000000-0000-0000-0000-0000000113c0',
+  '00000000-0000-0000-0000-00000001130b');
+
+select results_eq(
+  $$select label, answer from answers where label like '% reads' and label not like 'owner%' order by label$$,
+  $$values ('no business reads', 'error 42501'), ('other owner reads', 'error 42501'), ('tech reads', 'error 42501')$$,
+  'Given the read function, when a tech, the owner of another business or a person with no business calls it directly, then it refuses with 42501'
+);
+
+select pg_temp.try_details('owner reads removed', '00000000-0000-0000-0000-0000000113a0',
+  '00000000-0000-0000-0000-00000001130d');
+
+select is(
+  (select answer::jsonb from answers where label = 'owner reads removed'),
+  '{"outcome": "not_found"}'::jsonb,
+  'Given a removed (soft deleted) business, when its owner reads it, then the answer is not_found'
 );
 
 select is(

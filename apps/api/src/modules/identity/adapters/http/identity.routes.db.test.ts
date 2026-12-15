@@ -163,7 +163,7 @@ const chicagoToday = () =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date());
 
 describe("GET /v1/businesses/{businessId}", () => {
-  it("given an owner, when they get their business details, then they see id, name, phone and time zone", async () => {
+  it("given an owner, when they get their business details, then they see id, name, phone, address and time zone", async () => {
     const s = await shop();
     await setPhone(s.businessId, "+12145550100");
 
@@ -175,9 +175,21 @@ describe("GET /v1/businesses/{businessId}", () => {
         id: s.businessId,
         name: "Key Pro",
         phone: "+12145550100",
+        address: null,
         timeZone: "America/New_York",
       },
     });
+  });
+
+  it("given a business with no address, when the owner gets its details, then address is null", async () => {
+    const s = await shop();
+
+    const response = await s.get();
+
+    expect(response.status).toBe(200);
+    expect(
+      ((await response.json()) as { business: { address: unknown } }).business.address,
+    ).toBeNull();
   });
 
   it("given a business with no phone, when the owner gets its details, then phone is null", async () => {
@@ -203,6 +215,7 @@ describe("PATCH /v1/businesses/{businessId}", () => {
         id: s.businessId,
         name: "Key Pro Locks",
         phone: "+12145550100",
+        address: null,
         timeZone: "America/New_York",
       },
     };
@@ -277,6 +290,127 @@ describe("PATCH /v1/businesses/{businessId}", () => {
     expect(rows[0]?.before_name).toBe("changed");
     expect(rows[0]?.after_name).toBe("changed");
     expect(rows[0]?.after_text).not.toContain("Key Pro Locks");
+  });
+});
+
+// Issue #171: the address in parts.
+const dallas = {
+  street: "100 Main St",
+  unit: "Suite 4",
+  city: "Dallas",
+  region: "TX",
+  postalCode: "75201",
+  country: "US",
+};
+
+async function savedAddress(businessId: string) {
+  const [row] = await db.admin`
+    select address_street, address_unit, address_city, address_region, address_postal_code,
+           address_country
+      from identity.businesses where id = ${businessId}`;
+  return row;
+}
+
+describe("PATCH /v1/businesses/{businessId} address", () => {
+  it("given an owner, when they send an address in parts (street, unit, city, state, ZIP, country), then it is saved in those parts and answered the same way", async () => {
+    const s = await shop();
+
+    const response = await s.patch({ address: { ...dallas, street: " 100 Main St " } });
+    const read = await s.get();
+
+    expect(response.status).toBe(200);
+    expect(
+      ((await response.json()) as { business: { address: unknown } }).business.address,
+    ).toEqual(dallas);
+    expect(((await read.json()) as { business: { address: unknown } }).business.address).toEqual(
+      dallas,
+    );
+    expect(await savedAddress(s.businessId)).toEqual({
+      address_street: "100 Main St",
+      address_unit: "Suite 4",
+      address_city: "Dallas",
+      address_region: "TX",
+      address_postal_code: "75201",
+      address_country: "US",
+    });
+  });
+
+  it("given an address without a unit, when the owner sends it, then unit is null", async () => {
+    const s = await shop();
+    const { unit: _unit, ...noUnit } = dallas;
+
+    const missing = await s.patch({ address: noUnit });
+    const blank = await s.patch({ address: { ...dallas, unit: " " } });
+
+    expect([missing.status, blank.status]).toEqual([200, 200]);
+    expect(((await missing.json()) as { business: { address: unknown } }).business.address).toEqual(
+      { ...dallas, unit: null },
+    );
+    expect(((await blank.json()) as { business: { address: unknown } }).business.address).toEqual({
+      ...dallas,
+      unit: null,
+    });
+  });
+
+  it("given a business with an address, when the owner sends address null, then the address is cleared", async () => {
+    const s = await shop();
+    await s.patch({ address: dallas });
+
+    const response = await s.patch({ address: null });
+
+    expect(response.status).toBe(200);
+    expect(
+      ((await response.json()) as { business: { address: unknown } }).business.address,
+    ).toBeNull();
+    expect(Object.values((await savedAddress(s.businessId)) ?? {})).toEqual([
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  it("given an owner changed the address, when the audit log is read, then the address columns are named and their values masked", async () => {
+    const s = await shop();
+
+    const response = await s.patch({ address: dallas });
+    const rows = await db.admin`
+      select changed_columns, after ->> 'address_street' as street, after::text as after_text
+        from audit.log
+       where business_id = ${s.businessId} and action = 'identity.businesses.update'`;
+
+    expect(response.status).toBe(200);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.changed_columns).toEqual(
+      expect.arrayContaining(["address_street", "address_city", "address_postal_code"]),
+    );
+    expect(rows[0]?.street).toBe("changed");
+    expect(rows[0]?.after_text).not.toContain("Main St");
+    expect(rows[0]?.after_text).not.toContain("75201");
+  });
+
+  it("given an address missing its street, city, state or ZIP, or a country that is not a 2-letter code, when sent, then 400 validation_failed and nothing changes", async () => {
+    const s = await shop();
+    const before = await savedAddress(s.businessId);
+    const { city: _city, ...noCity } = dallas;
+    const bodies = [
+      { address: { ...dallas, street: " " } },
+      { address: noCity },
+      { address: { ...dallas, region: "" } },
+      { address: { ...dallas, postalCode: "" } },
+      { address: { ...dallas, country: "USA" } },
+      { address: { ...dallas, country: "us" } },
+      { name: "Key Pro Locks", address: { ...dallas, postalCode: "9".repeat(21) } },
+    ];
+
+    const responses = await Promise.all(bodies.map((body) => s.patch(body)));
+
+    expect(responses.map((r) => r.status)).toEqual(bodies.map(() => 400));
+    expect(await Promise.all(responses.map(codeOf))).toEqual(bodies.map(() => "validation_failed"));
+    expect(await savedAddress(s.businessId)).toEqual(before);
+    expect((await saved(s.businessId))?.name).toBe("Key Pro");
   });
 });
 
