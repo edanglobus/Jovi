@@ -524,6 +524,16 @@ describe("customer email in createJob and closeJob (B124)", () => {
     expect(result.error?.issues.map((issue) => issue.path.join("."))).toEqual(["customerEmail"]);
   });
 
+  it.each(["dána@example.com", "dana@exämple.com", "дана@example.com"])(
+    "Given a createJob body with the non-ASCII customerEmail %s, when it is parsed, then it is refused (the database check takes ASCII only)",
+    (email) => {
+      const result = createJob.body.safeParse({ ...body, customerEmail: email });
+
+      expect(result.success).toBe(false);
+      expect(result.error?.issues.map((issue) => issue.path.join("."))).toContain("customerEmail");
+    },
+  );
+
   it("Given a createJob body without customerEmail, when it is parsed, then it is accepted", () => {
     const typed = body;
 

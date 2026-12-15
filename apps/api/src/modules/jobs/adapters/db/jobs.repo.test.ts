@@ -8,6 +8,7 @@ const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const TYPE = "0193b6a0-7c00-7000-8000-0000000000e1";
 const CARLA = "0193b6a0-7c00-7000-8000-0000000000f1";
+const quiet = { warn: () => undefined };
 
 const savedJob = {
   id: JOB,
@@ -53,7 +54,7 @@ describe("jobs repo", () => {
     const db = createFakeDb(() => [
       { answer: { outcome: "created", job: savedJob, customer: savedCustomer } },
     ]);
-    const answer = await createJobsRepo(db).create(OLIVE, row);
+    const answer = await createJobsRepo(db, quiet).create(OLIVE, row);
     expect(answer).toEqual({
       outcome: "created",
       job: {
@@ -107,18 +108,36 @@ describe("jobs repo", () => {
     const db = createFakeDb(() => [
       { answer: { outcome: "open_job_exists", open_job_ids: [JOB] } },
     ]);
-    expect(await createJobsRepo(db).create(OLIVE, row)).toEqual({
+    expect(await createJobsRepo(db, quiet).create(OLIVE, row)).toEqual({
       outcome: "open_job_exists",
       openJobIds: [JOB],
     });
+  });
+
+  it("given a new job with customerEmail, when save_customer_email answers not_found, then the job is still created and a warn without the email is logged", async () => {
+    const db = createFakeDb((text) =>
+      text.includes("save_customer_email")
+        ? [{ answer: { outcome: "not_found" } }]
+        : [{ answer: { outcome: "created", job: savedJob, customer: savedCustomer } }],
+    );
+    const warns: unknown[][] = [];
+    const logger = { warn: (...args: unknown[]) => void warns.push(args) };
+    const answer = await createJobsRepo(db, logger).create(OLIVE, {
+      ...row,
+      customerEmail: "carla@example.com",
+    });
+    expect(answer).toMatchObject({ outcome: "created", customer: { id: CARLA, email: null } });
+    expect(db.calls[1]?.params).toEqual([BUSINESS, JOB, "carla@example.com"]);
+    expect(warns).toHaveLength(1);
+    expect(JSON.stringify(warns)).not.toContain("carla@example.com");
   });
 
   it("given a job type, when its fields are read, then a missing one is null", async () => {
     const fields = [{ key: "car_make", label: "Car make", type: "text", required: true }];
     const found = createFakeDb(() => [{ answer: { outcome: "found", fields } }]);
     const missing = createFakeDb(() => [{ answer: { outcome: "not_found" } }]);
-    expect(await createJobsRepo(found).jobTypeFields(OLIVE, BUSINESS, TYPE)).toEqual(fields);
-    expect(await createJobsRepo(missing).jobTypeFields(OLIVE, BUSINESS, TYPE)).toBeNull();
+    expect(await createJobsRepo(found, quiet).jobTypeFields(OLIVE, BUSINESS, TYPE)).toEqual(fields);
+    expect(await createJobsRepo(missing, quiet).jobTypeFields(OLIVE, BUSINESS, TYPE)).toBeNull();
     expect(found.calls[0]?.params).toEqual([BUSINESS, TYPE]);
   });
 });

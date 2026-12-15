@@ -28,9 +28,10 @@ No new route; two bodies and one answer change. `pnpm contract` regenerates `ope
 
 ## Database (`supabase/migrations/20261215181000_customer_email.sql`)
 
-- `customers.customers` gains `email text`, check: `email = lower(btrim(email))`, length 3 to
-  254, one `@` with text on both sides (the API checks the full shape; the database keeps it
-  sane). `audit.columns` row `('customers.customers', 'email', true)`: personal, written as
+- `customers.customers` gains `email text`, then the named check `customers_email_check`
+  (`not valid`): `email = lower(btrim(email))`, length 3 to 254, one `@` with text on both sides
+  (the API checks the full shape, ASCII only, so the database never refuses what it takes).
+  `20261215181100_validate_customer_email.sql` validates it (lock-safety rule). `audit.columns` row `('customers.customers', 'email', true)`: personal, written as
   `"changed"` (ADR 0011)
 - `customers.answer` (create or replace) adds `'email', saved.email`. Every reader (find by
   phone, by id, save for job) answers it with no other change
@@ -38,9 +39,12 @@ No new route; two bodies and one answer change. `pnpm contract` regenerates `ope
   Sets the email of a live customer; a null email changes nothing
 - `jobs.save_customer_email(business, job, email)`: definer, granted to `jovi_api` only. Finds the
   live job and its `customer_id`, then calls `customers.set_email`. Allowed when the caller holds
-  `job.create` (the create path) or closed this job done (`closed_by = auth.uid()`, status
-  `done`: the close path, owner or tech). Else raises `insufficient_privilege`. Answers
-  `{outcome: saved, customer: customers.answer}` or `{outcome: not_found}`
+  `job.create` (the create path) or closed this job done within 24 h (`closed_by = auth.uid()`,
+  status `done`, `closed_at` within `TECH_CONTACT_HOURS`: the close path, owner or tech). Else
+  raises `insufficient_privilege`. Answers `{outcome: saved, customer: customers.answer}` with
+  `customer.view`, `{outcome: saved}` without it, or `{outcome: not_found}`. The repos never
+  expect `not_found` (the job was saved or closed in the same transaction): they log a warn
+  with no personal data and go on, the email being optional
 - `customers.erase` (create or replace, same body) also sets `email = null`, in the one update,
   so its audit row shows email "changed" too. A stored close answer holds no email (the key keeps
   a hash of the body, not the body), so `platform.forget_answers` needs no change

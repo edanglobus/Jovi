@@ -11,6 +11,7 @@ import {
 } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, type Query, utcTime as utc } from "../../../../platform/db";
+import type { Logger } from "../../../../platform/logger";
 import { customerRow } from "../../../customers";
 import type { CreateJobOutcome, JobsRepo } from "../../application/ports";
 
@@ -74,24 +75,36 @@ const typeAnswer = z.discriminatedUnion("outcome", [
 
 const saveAnswer = z.object({ outcome: z.literal("saved") });
 
-const emailAnswer = z.object({ outcome: z.literal("saved"), customer: customerRow });
+// The customer only for someone with customer.view; not_found should never come (see below).
+const emailAnswer = z.discriminatedUnion("outcome", [
+  z.object({ outcome: z.literal("saved"), customer: customerRow.optional() }),
+  z.object({ outcome: z.literal("not_found") }),
+]);
 
 /**
  * Saves the customer's email on the job's customer (jobs.save_customer_email, B124) in the
- * caller's open transaction, after the job is saved or closed. Answers the saved customer.
- * Anything but saved ends the transaction.
+ * caller's open transaction, after the job is saved or closed. Answers the saved customer, or
+ * null when the caller may not see customers or nothing was saved.
  */
 export async function saveCustomerEmail(
   query: Query,
+  logger: Pick<Logger, "warn">,
   businessId: string,
   jobId: string,
   email: string,
-): Promise<Customer> {
+): Promise<Customer | null> {
   const [row] = await query<{ answer: unknown }>(
     "select jobs.save_customer_email($1, $2, $3) as answer",
     [businessId, jobId, email],
   );
-  return emailAnswer.parse(row?.answer).customer;
+  const answer = emailAnswer.parse(row?.answer);
+  if (answer.outcome === "not_found") {
+    // Unreachable: the job was created or closed in this same transaction, so the job and its
+    // customer are live. If it ever comes, the email is optional: keep the job, never fail it.
+    logger.warn("customer email not saved: job or customer not found", { businessId, jobId });
+    return null;
+  }
+  return answer.customer ?? null;
 }
 
 /**
@@ -121,7 +134,7 @@ export async function savePlace(
   saveAnswer.parse(row?.answer);
 }
 
-export function createJobsRepo(db: Db): JobsRepo {
+export function createJobsRepo(db: Db, logger: Pick<Logger, "warn">): JobsRepo {
   return {
     jobTypeFields: (userId, businessId, jobTypeId) =>
       db.asCaller(userId, async (query) => {
@@ -163,12 +176,13 @@ export function createJobsRepo(db: Db): JobsRepo {
         if (answer.outcome === "created" && job.customerEmail) {
           const customer = await saveCustomerEmail(
             query,
+            logger,
             job.businessId,
             job.id,
             job.customerEmail,
           );
           // null stays null: the caller may not see customers.
-          return { ...answer, customer: answer.customer && customer };
+          return { ...answer, customer: answer.customer && (customer ?? answer.customer) };
         }
         return answer;
       }),

@@ -4,7 +4,7 @@
 -- Rows and the audit log are read as the database owner.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(23);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro, Ann and Tom are its techs, Mia only
 -- sees customers, Bob owns Bob Locks.
@@ -68,7 +68,11 @@ insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, creat
    '00000000-0000-0000-0000-0000000124a2', 10000, 'cash', 'tech', 40, 4000, 6000, now(), '00000000-0000-0000-0000-0000000124a2'),
   ('00000000-0000-0000-0000-0000000124d3', '00000000-0000-0000-0000-00000001240a', '00000000-0000-0000-0000-0000000124f3',
    '00000000-0000-0000-0000-0000000124e1', '3 Lake Rd, Austin', '00000000-0000-0000-0000-0000000124a0', 'done',
-   '00000000-0000-0000-0000-0000000124a1', 10000, 'cash', 'tech', 40, 4000, 6000, now(), '00000000-0000-0000-0000-0000000124a1');
+   '00000000-0000-0000-0000-0000000124a1', 10000, 'cash', 'tech', 40, 4000, 6000, now(), '00000000-0000-0000-0000-0000000124a1'),
+  ('00000000-0000-0000-0000-0000000124d4', '00000000-0000-0000-0000-00000001240a', '00000000-0000-0000-0000-0000000124f2',
+   '00000000-0000-0000-0000-0000000124e1', '2 Pine St, Austin', '00000000-0000-0000-0000-0000000124a0', 'done',
+   '00000000-0000-0000-0000-0000000124a1', 10000, 'cash', 'tech', 40, 4000, 6000, now() - interval '25 hours',
+   '00000000-0000-0000-0000-0000000124a1');
 
 grant usage on schema extensions to jovi_api;
 
@@ -147,6 +151,13 @@ select is(
   'Given customers.customers, when an email in upper case, without @ or with nothing before it is written, then the check refuses it'
 );
 
+select is(
+  (select array_agg(convalidated) from pg_constraint
+    where conrelid = 'customers.customers'::regclass and conname = 'customers_email_check'),
+  array[true],
+  'Given the email check, when the migrations ran, then it is the named constraint customers_email_check, added not valid and validated later'
+);
+
 -- Saving the email (the create path: job.create)
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000124a0');
@@ -215,6 +226,30 @@ select is(
   array[(select answer ->> 'outcome' from ann_saved), pg_temp.email_of('00000000-0000-0000-0000-0000000124f2')],
   array['saved', 'dana@example.com'],
   'Given a tech with their own arrived job, when they close it done with customerEmail, then the job''s customer is saved with that email'
+);
+
+select is(
+  (select (answer ? 'customer')::text from ann_saved),
+  'false',
+  'Given a tech without customer.view, when they save the email of the job they closed, then the answer is saved without the customer'
+);
+
+select is(
+  (select array[answer ->> 'outcome', (answer ? 'customer')::text] from olive_saved),
+  array['saved', 'true'],
+  'Given an owner with customer.view, when they save an email, then the answer has the customer'
+);
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000124a1');
+create temp table ann_late as
+  select pg_temp.answer($$select jobs.save_customer_email('00000000-0000-0000-0000-00000001240a',
+                            '00000000-0000-0000-0000-0000000124d4', 'late.dana@example.com')$$) as answer;
+reset role;
+
+select is(
+  array[(select answer ->> 'sqlstate' from ann_late), pg_temp.email_of('00000000-0000-0000-0000-0000000124f2')],
+  array['42501', 'dana@example.com'],
+  'Given a tech who closed a job done more than 24 h ago, when they save its customer''s email, then it is refused and the email stays'
 );
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000124a1');

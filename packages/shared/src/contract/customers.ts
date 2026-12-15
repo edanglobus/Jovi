@@ -3,12 +3,21 @@ import { z } from "zod";
 import { phoneSchema } from "../phone";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
 
-/** A customer's email as typed (B124): trimmed and saved lower case, so one address is one key. */
+/**
+ * A customer's email as typed (B124): trimmed and saved lower case, so one address is one key.
+ * ASCII only, like the database check (lower() there and toLowerCase() here agree only on ASCII),
+ * so an address the contract takes is never refused by the database.
+ */
 export const customerEmailSchema = z
   .string()
   .trim()
   .toLowerCase()
-  .pipe(z.email().max(254))
+  .pipe(
+    z
+      .email()
+      .max(254)
+      .regex(/^[\x21-\x7e]+$/, "Use only ASCII letters, digits and symbols"),
+  )
   .describe("The customer's email; saved lower case");
 
 export const customerSchema = z.object({

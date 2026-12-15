@@ -14,6 +14,7 @@ at create and close)") and 8.6 (privacy, CCPA); ADR 0011 (email is personal); ea
 - [ ] Given a createJob body with customerEmail "dana@", when it is parsed, then it is refused at path customerEmail
 - [ ] Given a createJob body with a customerEmail over 254 characters, when it is parsed, then it is refused
 - [ ] Given a createJob body without customerEmail, when it is parsed, then it is accepted
+- [ ] Given a createJob body with a non-ASCII customerEmail, when it is parsed, then it is refused (the database check takes ASCII only)
 - [ ] Given a done closeJob body with customerEmail, when it is parsed, then it is accepted; a bad one is refused at path customerEmail
 - [ ] Given a customer answer without email, when it is checked against customerSchema, then it is refused (email is required, may be null)
 
@@ -44,12 +45,16 @@ at create and close)") and 8.6 (privacy, CCPA); ADR 0011 (email is personal); ea
 - [ ] Given a customer's email is saved or changed, when the audit log row is written, then the email column shows "changed", never the address
 - [ ] Given a customer with an email, when the owner erases the customer, then the email is gone (null) with the phone, name and last address
 - [ ] Given customers.customers, when the audit column check runs, then email is listed as personal
+- [ ] Given the email check, when the migrations ran, then it is the named constraint customers_email_check, added not valid and validated later
+- [ ] Given a new job with customerEmail, when save_customer_email answers not_found, then the job is still created and a warn without the email is logged
 
 ## Permissions
 
 - [ ] Given a tech without customer.view, when they close their job done with customerEmail, then the email is saved and nothing in the answer shows the customer's email
 - [ ] Given a tech, when they open the work view of their job, then the contact shows name and phone only, no email
 - [ ] Given a tech, when they call jobs.save_customer_email for a job they did not close, then it is refused
+- [ ] Given a tech without customer.view, when they save the email of the job they closed, then the answer is saved without the customer
+- [ ] Given a tech who closed a job done more than 24 h ago, when they save its customer's email, then it is refused and the email stays
 - [ ] Given a member without job.create who closed no job, when they call jobs.save_customer_email, then it is refused
 - [ ] Given business A's job and a user of business B, when B calls jobs.save_customer_email for it, then it is refused and A's customer keeps its email
 - [ ] Given business A's customer with an email, when a user of business B looks up or opens that customer, then they get 404 and no email

@@ -11,6 +11,9 @@
   to functions. Not `concurrently`: `supabase db push` runs each file as one implicit
   transaction (pgx batch), where Postgres refuses it. Fine while tables are pilot size; a big
   table needs an ADR for an out-of-band concurrent build
+- A check or foreign key on an existing table is added named and `not valid`, then `validate
+  constraint` in its own later migration (each file is one transaction, so a scan in the same
+  file holds the add's lock). Never an inline column check on an existing table
 - Each table with `business_id` has an index that starts with it, and each foreign key has an
   index whose first columns are the key's. A partial index counts only on `deleted_at is null`.
   CI checks both from the catalog (`supabase/tests/schema_rules.sql`, B176); no allow-list

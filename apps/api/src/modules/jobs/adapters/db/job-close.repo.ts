@@ -119,9 +119,14 @@ const moneyJson = (write: CloseWrite) =>
     : null;
 
 /** A done close's customer email (B124), saved in the close's transaction. */
-async function saveCloseEmail(query: Query, request: CloseRequest, write: CloseWrite) {
+async function saveCloseEmail(
+  query: Query,
+  logger: Pick<Logger, "warn">,
+  request: CloseRequest,
+  write: CloseWrite,
+) {
   if (write.result !== "done" || !request.customerEmail) return;
-  await saveCustomerEmail(query, request.businessId, request.jobId, request.customerEmail);
+  await saveCustomerEmail(query, logger, request.businessId, request.jobId, request.customerEmail);
 }
 
 /** Thrown inside the transaction to roll it back (the key claim too) with an outcome. */
@@ -160,7 +165,7 @@ export function createJobCloseRepo(db: Db, logger: Pick<Logger, "warn">): JobClo
               const closed = closedAnswer.parse(saved?.answer);
               if (closed.outcome !== "closed") throw new Refused(closed.outcome);
               // Inside onceOnly, so a retry with the same key writes nothing again (B124).
-              await saveCloseEmail(query, request, write);
+              await saveCloseEmail(query, logger, request, write);
               return { job: closed.job, close: closed.close };
             },
           );

@@ -2,11 +2,13 @@
 -- Spec: agent-os/specs/2026-12-15-1700-customer-email
 
 -- The API checks the full shape (contract); the database keeps it sane: trimmed, lower case,
--- one @ with text on both sides.
+-- one @ with text on both sides. Added `not valid` so it takes no long lock on a full table;
+-- 20261215181100 validates it in its own migration (lock-safety rule).
+alter table customers.customers add column email text;
 alter table customers.customers
-  add column email text
+  add constraint customers_email_check
     check (email = lower(btrim(email)) and length(email) between 3 and 254
-           and email ~ '^[^@]+@[^@]+$');
+           and email ~ '^[^@]+@[^@]+$') not valid;
 -- Personal (ADR 0011): the audit log writes "changed", never the address.
 insert into audit.columns (table_name, column_name, personal) values
   ('customers.customers', 'email', true);
@@ -44,8 +46,10 @@ end
 $$;
 
 -- Saves the email on the customer of a live job. Allowed to someone who creates jobs (the create
--- path) or who closed this job done and still closes jobs (the close path, owner or tech).
--- Answers {outcome: saved, customer} or {outcome: not_found}.
+-- path) or who closed this job done, still closes jobs and is within 24 h of the close (the close
+-- path, owner or tech; same window as a tech's customer details, TECH_CONTACT_HOURS).
+-- Answers {outcome: saved, customer} to someone with customer.view, {outcome: saved} to anyone
+-- else (a tech may not read the customer), or {outcome: not_found}.
 create function jobs.save_customer_email(business uuid, job uuid, email text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -57,6 +61,7 @@ begin
      and j.deleted_at is null;
   if not (platform.can(save_customer_email.business, 'job.create')
           or (found and saved.status = 'done' and saved.closed_by = auth.uid()
+              and saved.closed_at > now() - interval '24 hours'
               and platform.can(save_customer_email.business, 'job.close'))) then
     raise exception 'only someone who creates jobs or closed this job can save the email'
       using errcode = 'insufficient_privilege';
@@ -67,6 +72,9 @@ begin
   customer := customers.set_email(saved.business_id, saved.customer_id, save_customer_email.email);
   if customer is null then
     return jsonb_build_object('outcome', 'not_found');
+  end if;
+  if not platform.can(save_customer_email.business, 'customer.view') then
+    return jsonb_build_object('outcome', 'saved');
   end if;
   return jsonb_build_object('outcome', 'saved', 'customer', customer);
 end
