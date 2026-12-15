@@ -19,6 +19,16 @@ export const ledgerEntrySchema = z.object({
 });
 export type LedgerEntry = z.infer<typeof ledgerEntrySchema>;
 
+// Spec: agent-os/specs/2026-12-15-0142-ledger-line-labels
+/** A ledger entry as the tech's lines list it: with the words its row shows (B142). */
+export const listedLedgerEntrySchema = ledgerEntrySchema.extend({
+  jobTypeName: z
+    .string()
+    .nullable()
+    .describe("The job's type name, e.g. Repair; null when the entry has no job"),
+});
+export type ListedLedgerEntry = z.infer<typeof listedLedgerEntrySchema>;
+
 export const balanceSchema = z.object({
   techId: z.uuid(),
   balanceCents: z.int().describe("Positive: the business owes the tech. Never stored"),
@@ -53,7 +63,7 @@ export const listLedgerEntries = defineRoute({
     "A tech's ledger entries in one business, newest first: your own, or any tech's if you see every balance",
   access: "balance.view_own",
   query: pageQuerySchema.extend({ businessId: z.uuid(), techId: z.uuid() }),
-  response: { status: 200, schema: pageOf(ledgerEntrySchema) },
+  response: { status: 200, schema: pageOf(listedLedgerEntrySchema) },
   errors: [
     { status: 400, code: "validation_failed", when: "A field is wrong, or the cursor is broken" },
     {
