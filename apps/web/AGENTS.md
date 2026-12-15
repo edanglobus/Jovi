@@ -52,7 +52,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   change replaces it with `/insights`, B212).
   `/insights/history` (B189): Monthly archive from `/v1/history/months`, year chips from the URL
   search `year` (`archiveYear`), a row per month linking to `/insights?month=…`, vs prev. by
-  `difference`. No entry link yet (#262). Logic in `archive.ts`; `ArchivePanel` is the page without hooks
+  `difference`. No month with a job (`archiveEmpty`, B215): design 07 Empty, no chips or table.
+  No entry link yet (#262). Logic in `archive.ts`; `ArchivePanel` is the page without hooks
 - `src/features/money/`: `/money`, balances and settle-ups (B102): Owed to you / You owe cards,
   a row per tech from `/v1/balances` (first business with `balance.view_all`), a tech drawer
   with open lines (`/v1/ledger-entries`, 20 a page) and Close week (`settlement.manage`, one

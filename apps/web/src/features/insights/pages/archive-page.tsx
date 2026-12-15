@@ -89,6 +89,7 @@ function YearChips({ chips, onYear }: { chips: YearChip[]; onYear: (year: Archiv
 /** The page without hooks (data and state come in). Export to Excel: the pressed year (B211). */
 export function ArchivePanel({
   state,
+  empty,
   chips,
   rows,
   showExport,
@@ -101,6 +102,8 @@ export function ArchivePanel({
   onRetry,
 }: {
   state: InsightsState;
+  /** The answer held has no month with a job (`archiveEmpty`): design 07 Empty, no chips or table. */
+  empty: boolean;
   chips: YearChip[];
   rows: ArchiveRow[];
   /** `export.run` and `job.view_all` in the business; else no button. */
@@ -161,8 +164,15 @@ export function ArchivePanel({
           action={{ label: t("ui.error.retry"), onPress: onRetry }}
         />
       ) : null}
-      {chips.length > 0 ? <YearChips chips={chips} onYear={onYear} /> : null}
-      {chips.length > 0 ? (
+      {empty ? (
+        <EmptyState
+          icon="chart"
+          title={t("insights.empty")}
+          body={t("insights.historyEmptyBody")}
+        />
+      ) : null}
+      {!empty && chips.length > 0 ? <YearChips chips={chips} onYear={onYear} /> : null}
+      {!empty && chips.length > 0 ? (
         <div style={{ ...tableCard, overflowX: "auto" }}>
           <Table columns={columns()} rows={rows} />
         </div>

@@ -60,6 +60,10 @@ function vsPrev(now: HistoryMonth, before: HistoryMonth | undefined) {
   return t(change.way === "up" ? "insights.up" : "insights.down", { amount: change.amount });
 }
 
+/** No month with a job yet (B215, same rule as the phone's History): show the Empty state. */
+export const archiveEmpty = (months: HistoryMonth[]): boolean =>
+  months.every((one) => one.jobsDone === 0);
+
 /**
  * The rows of the pressed year, newest first as answered. vs prev. compares with the month after
  * it in the answer, also when that month is in another year.

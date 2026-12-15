@@ -934,3 +934,106 @@ describe("archive page chip press while exporting permissions", () => {
     expect(api.exported[2]).toEqual(api.exported[1]);
   });
 });
+
+// B215 (agent-os/specs/2026-12-15-1710-history-empty-state): an answer with no month holding a
+// job shows design 07 Empty (the shared EmptyState, its title an <h2>), no year chips, no table.
+const ZERO = { revenueCents: 0, businessProfitCents: 0, jobsDone: 0, averageCents: null };
+
+/** A new business: one or more `$0` months (or none), its years with 0 jobs. */
+const emptyAnswer =
+  (months: HistoryMonth[] = [month("2026-12", ZERO), month("2026-11", ZERO)]) =>
+  (): Answer => ({
+    ok: true,
+    value: {
+      timeZone: "America/Chicago",
+      scope: "business",
+      years: months.length > 0 ? [{ year: 2026, revenueCents: 0, jobsDone: 0 }] : [],
+      months,
+    },
+  });
+
+const emptyTitle = () =>
+  [...document.querySelectorAll("h2")].find(
+    (one) => words(one) === "No collected revenue in this period",
+  );
+
+describe("archive page empty state", () => {
+  it("Given an empty answer held, when the browser is offline, then the offline banner shows above the empty state", async () => {
+    api.history = emptyAnswer();
+    await open();
+    online = false;
+
+    act(() => {
+      window.dispatchEvent(new Event("offline"));
+    });
+    await settle();
+
+    const offline = bannerWith("You're offline");
+    const empty = emptyTitle();
+    const chips = yearChips();
+    const held = table();
+    // Back online, so the next test does not start offline.
+    online = true;
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+    expect(offline).toBeDefined();
+    expect(empty).toBeDefined();
+    expect(isAbove(offline, empty)).toBe(true);
+    expect(chips).toEqual([]);
+    expect(held).toBeUndefined();
+  });
+
+  it('Given an empty answer held, when a reload fails with another code while online, then the "Couldn\'t refresh" banner shows above the empty state', async () => {
+    api.history = emptyAnswer();
+    await open();
+    api.history = () => failed("internal");
+
+    await reload();
+
+    const stale = bannerWith("Couldn't refresh");
+    expect(stale).toBeDefined();
+    expect(emptyTitle()).toBeDefined();
+    expect(isAbove(stale, emptyTitle())).toBe(true);
+    expect(yearChips()).toEqual([]);
+    expect(table()).toBeUndefined();
+  });
+
+  it('Given months where only an older month has jobs, when the page shows, then the chips and table show, and the months with no jobs read "$0" and "0"', async () => {
+    api.history = emptyAnswer([
+      month("2026-12", ZERO),
+      month("2026-11", { revenueCents: 12500, businessProfitCents: 7000, jobsDone: 1 }),
+    ]);
+
+    await open();
+
+    expect(emptyTitle()).toBeUndefined();
+    expect(yearChips().map(words)).toEqual(["2026", "All time"]);
+    expect(table()).toBeDefined();
+    expect(cells(monthRow("December 2026")).slice(0, 4)).toEqual([
+      "December 2026",
+      "$0",
+      "$0",
+      "0",
+    ]);
+    expect(cells(monthRow("November 2026"))[3]).toBe("1");
+  });
+});
+
+describe("archive page empty state permissions", () => {
+  it("Given business A has months with jobs, when the business in view changes to B with an empty answer, then A's rows are gone and B's empty state shows", async () => {
+    await open();
+    expect(monthRow("November 2026")).toBeDefined();
+
+    api.history = (query) => (query.businessId === B ? emptyAnswer()() : historyAnswer()());
+    auth.businesses = { [B]: ["analytics.view_all"] };
+    await open();
+
+    const last = api.historyAsked.at(-1)?.query as Record<string, unknown> | undefined;
+    expect(last?.businessId).toBe(B);
+    expect(shown()).not.toContain("$18,420");
+    expect(monthRow("November 2026")).toBeUndefined();
+    expect(emptyTitle()).toBeDefined();
+    expect(table()).toBeUndefined();
+  });
+});
