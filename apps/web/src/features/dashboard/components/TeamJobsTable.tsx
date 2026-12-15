@@ -7,9 +7,8 @@ import {
   formatMoney,
 } from "@jovi/shared";
 import { t } from "../../../i18n";
-import { type Column, Table, text } from "../../ui";
+import { type Column, StatusPill, Table, text } from "../../ui";
 import { elapsedText } from "../dashboard";
-import { StatusPill } from "./StatusPill";
 import { card } from "./styles";
 
 /** Scheduled time in the business time zone, else minutes since. */
