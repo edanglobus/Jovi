@@ -390,6 +390,26 @@ export const en = {
   "money.staleBody": "You're seeing the balances from before.",
   "money.noAccess": "No access to money",
   "money.noAccessBody": "Ask the business owner for access to see balances and settle-ups.",
+  "money.questions.line": {
+    one: "{count} question from a technician",
+    other: "{count} questions from technicians",
+  },
+  "money.questions.lineMore": "{count}+ questions from technicians",
+  "money.questions.disputed": "{name} (disputed)",
+  "money.questions.titleOne": "Question from {name}",
+  "money.questions.titleTech": "Questions from {name}",
+  "money.questions.titleMany": "Questions from technicians",
+  "money.questions.detail": "#{number} · {type} · {date}",
+  "money.questions.note": "Their note",
+  "money.questions.quote": "“{note}”",
+  "money.questions.noNote": "No note",
+  "money.questions.reason": "Reason: {reason}",
+  // Same words as the phone's chips (apps/mobile money.question.reason.*).
+  "money.questions.reason.wrong_price": "Wrong price",
+  "money.questions.reason.parts_missing": "Parts missing",
+  "money.questions.reason.not_my_job": "Not my job",
+  "money.questions.more": "Show more",
+  "money.questions.moreError": "Couldn't load more questions",
 
   // Shown when config.json is missing or wrong. The detail goes to the console only.
   "start.error.title": "Jovi can't start",
