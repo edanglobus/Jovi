@@ -1,5 +1,6 @@
 // What the jobs use cases need from the outside. Adapters implement these.
 import type {
+  AddressSuggestion,
   Board,
   Calendar,
   Cents,
@@ -21,6 +22,7 @@ import type {
   PartLine,
   PaymentMethod,
   PhoneE164,
+  ResolvedAddress,
   StatusPoint,
 } from "@jovi/shared";
 
@@ -227,4 +229,27 @@ export interface JobSearchRows {
 export interface JobSearchRepo {
   /** Jobs the caller sees in their businesses (or one), newest start first, and totals. */
   search(userId: string, request: JobSearchRequest): Promise<JobSearchRows>;
+}
+
+/** Why an address lookup failed; the vendor's words never leave the adapter (ADR 0019). */
+export type AddressLookupFailure = "not_allowed" | "unavailable";
+
+export type AddressLookup<T> = { ok: true; value: T } | { ok: false; error: AddressLookupFailure };
+
+/** Address search for a new job (spec 2026-12-15-0156-address-autocomplete), the maps port as jobs uses it. */
+export interface AddressFinder {
+  suggest(input: {
+    text: string;
+    sessionToken: string;
+  }): Promise<AddressLookup<AddressSuggestion[]>>;
+  /** value null: the place is unknown. */
+  resolve(input: {
+    placeId: string;
+    sessionToken: string;
+  }): Promise<AddressLookup<ResolvedAddress | null>>;
+}
+
+/** The caller's live job.create right (B29: the token may be an hour old). No right: 42501. */
+export interface JobCreateCheck {
+  check(userId: string, businessId: string): Promise<void>;
 }

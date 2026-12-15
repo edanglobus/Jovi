@@ -381,6 +381,7 @@ select is(
         'identity.update_business(uuid,text,text,boolean,text,jsonb,boolean)',
         'identity.user_id_by_phone(text)', 'identity.web_session_ends_at(uuid,uuid)',
         'jobs.board(uuid)', 'jobs.calendar(uuid,date,integer)', 'jobs.cancel_job(uuid,uuid,text)',
+        'jobs.check_job_create(uuid)',
         'jobs.close_job(uuid,uuid,text,jsonb,text)', 'jobs.close_view(uuid,uuid,text)',
         'jobs.correct_amount(uuid,uuid,jsonb)', 'jobs.correct_view(uuid,uuid)',
         'jobs.create_job(uuid,uuid,text,text,text,uuid,timestamp with time zone,boolean,integer,text,text,jsonb,boolean)',

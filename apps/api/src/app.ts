@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { getHealth } from "@jovi/shared";
 import { Hono } from "hono";
 import { createSessionMinter, type SessionMinter } from "./integrations/auth-session";
+import { createFakeMapsProvider, type MapsProvider } from "./integrations/maps";
 import { createFakePushSender, type PushSender } from "./integrations/push";
 import { createFakeSmsProvider, type SmsProvider } from "./integrations/sms";
 import { createAnalyticsModule, mountInsightsRoutes } from "./modules/analytics";
@@ -44,6 +45,8 @@ export interface AppDeps {
   push?: PushSender;
   /** Not set: the fake keeps texts in memory (server.ts picks the adapter from config). */
   sms?: SmsProvider;
+  /** Not set: the fake answers a few fixed addresses (server.ts picks the adapter from config). */
+  maps?: MapsProvider;
   /** Not set: the unavailable minter, so SMS code login answers 503 (deny by default). */
   sessionMinter?: SessionMinter;
   /** Not set: SMS codes and their limits live in Postgres (`db`). */
@@ -74,7 +77,7 @@ export function createApp(deps: AppDeps) {
   const db = deps.db ?? unavailableDb;
   // In memory until the outbox lands: listeners run after the change is committed.
   const events = createInMemoryEventBus();
-  const jobs = createJobsModule({ db });
+  const jobs = createJobsModule({ db, maps: deps.maps ?? createFakeMapsProvider() });
   const identity = createIdentityModule({
     db,
     jobTypes: jobs.jobTypes,

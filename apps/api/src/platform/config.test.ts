@@ -82,7 +82,19 @@ describe("APP_ENV and clear errors", () => {
 
   it("Given APP_ENV set to dev, staging or prod, when the config loads, then it is kept", () => {
     for (const env of ["dev", "staging", "prod"]) {
-      expect(loadConfig({ ...required, APP_ENV: env }).APP_ENV).toBe(env);
+      expect(loadConfig({ ...required, APP_ENV: env, GOOGLE_MAPS_API_KEY: "k" }).APP_ENV).toBe(env);
+    }
+  });
+
+  it("Given APP_ENV staging or prod and no GOOGLE_MAPS_API_KEY, when the config loads, then it fails naming GOOGLE_MAPS_API_KEY", () => {
+    for (const env of ["staging", "prod"]) {
+      expect(() => loadConfig({ ...required, APP_ENV: env })).toThrow(/GOOGLE_MAPS_API_KEY/);
+    }
+  });
+
+  it("Given APP_ENV local, dev or not set and no GOOGLE_MAPS_API_KEY, when the config loads, then it starts (the fake answers)", () => {
+    for (const env of ["local", "dev", undefined]) {
+      expect(loadConfig({ ...required, APP_ENV: env }).GOOGLE_MAPS_API_KEY).toBeUndefined();
     }
   });
 
