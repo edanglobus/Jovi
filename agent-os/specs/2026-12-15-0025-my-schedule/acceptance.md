@@ -31,9 +31,11 @@ so app lines test the feature logic the screen calls (`features/my-schedule/*.te
 - [ ] Given an accepted job with a scheduled time, when it shows, then "Reminder at <30 min before>" shows; a "now" job, a Working job, or a business where I turned `job_reminder` off shows none
 - [ ] Given two or more businesses, when My schedule shows, then chips "All businesses · N" and one per business show and filter the list; with one business there are no chips
 - [ ] Given no jobs in the days, when My schedule shows, then "No jobs scheduled" shows
-- [ ] Given loading, a failed read, or the phone offline, when My schedule shows, then the loading, "Agenda couldn't load" with Try again, or "You're offline" state shows; a failed reload keeps the last read
+- [ ] Given loading, a failed read, or the phone offline, when My schedule shows, then the loading, "Agenda couldn't load" with Try again, or "You're offline" state shows; a failed reload keeps the last read, and offline after a read shows "You're offline" above the last read
+- [ ] Given two or more businesses and a picked business with no jobs, when My schedule shows, then the chips stay above "No jobs scheduled"
 - [ ] Given My schedule is on screen and the app in front, when 15 s pass, then it reads again; in the background or off screen it stops
 
 ## Out of scope
 
 - "Choose another day" picker, tapping a row to open the job, B88's active jobs list (see shape.md)
+- The 30-minute reminder push itself: it already exists (`apps/api/src/modules/messaging/application/reminders.ts`); this screen only shows its time

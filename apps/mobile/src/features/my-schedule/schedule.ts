@@ -121,13 +121,48 @@ export const refreshEvery = (view: { appActive: boolean; focused: boolean }): nu
 
 export type ScheduleState = "loading" | "offline" | "failed" | "ready";
 
-/** A failed reload keeps the last read. */
+/**
+ * A failed reload keeps the last read. Offline keeps it too, with the offline note on top
+ * (shape.md), so a read once shows "offline" over the last read, not "ready".
+ */
 export function scheduleState(query: {
   isPending: boolean;
   hasData: boolean;
   errorCode: string | null;
 }): ScheduleState {
+  if (query.errorCode === "service_unavailable" && !query.isPending) return "offline";
   if (query.hasData) return "ready";
   if (query.isPending) return "loading";
-  return query.errorCode === "service_unavailable" ? "offline" : "failed";
+  return "failed";
+}
+
+export interface ScheduleView {
+  /** The full-screen card, in place of the agenda. */
+  card: "loading" | "offline" | "failed" | "empty" | null;
+  /** The offline note above the last read. */
+  offlineNote: boolean;
+  chips: boolean;
+  agenda: boolean;
+}
+
+/**
+ * What My schedule shows. Chips stay whenever there are any, also over "No jobs scheduled",
+ * so a tech who picks a business with no jobs can pick another.
+ */
+export function scheduleView(view: {
+  state: ScheduleState;
+  hasData: boolean;
+  groups: number;
+  chips: number;
+}): ScheduleView {
+  if (!view.hasData) {
+    const card = view.state === "ready" ? "failed" : view.state;
+    return { card, offlineNote: false, chips: false, agenda: false };
+  }
+  return {
+    card: view.groups === 0 ? "empty" : null,
+    offlineNote: view.state === "offline",
+    chips: view.chips > 0,
+    agenda: view.groups > 0,
+  };
 }

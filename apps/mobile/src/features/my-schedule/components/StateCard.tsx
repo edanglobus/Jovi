@@ -27,10 +27,19 @@ const looks = {
   },
 } as const;
 
-export function StateCard({ state, onRetry }: { state: CardState; onRetry: () => void }) {
+/** `inline`: inside the agenda's scroll (under the chips), so no own padding or fill. */
+export function StateCard({
+  state,
+  onRetry,
+  inline = false,
+}: {
+  state: CardState;
+  onRetry: () => void;
+  inline?: boolean;
+}) {
   const look = looks[state];
   return (
-    <View style={styles.wrap}>
+    <View style={inline ? styles.inline : styles.wrap}>
       <View style={[styles.card, { backgroundColor: look.fill }]} accessible>
         <Text style={state === "loading" ? styles.muted : styles.headline}>{t(look.title)}</Text>
         {look.body ? <Text style={styles.muted}>{t(look.body)}</Text> : null}
@@ -40,8 +49,20 @@ export function StateCard({ state, onRetry }: { state: CardState; onRetry: () =>
   );
 }
 
+/** Offline over the last read (shape.md): the agenda stays below. */
+export function OfflineNote({ onRetry }: { onRetry: () => void }) {
+  return (
+    <View style={[styles.card, { backgroundColor: colors.warningSoft }]}>
+      <Text style={styles.headline}>{t("mySchedule.offline")}</Text>
+      <Text style={styles.muted}>{t("mySchedule.offlineBody")}</Text>
+      <Button variant="tinted" label={t("mySchedule.checkConnection")} onPress={onRetry} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   wrap: { flex: 1, justifyContent: "space-between", gap: space.lg, padding: space.lg },
+  inline: { gap: space.lg },
   card: {
     gap: space.md,
     padding: space.xl,

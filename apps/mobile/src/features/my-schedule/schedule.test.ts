@@ -10,6 +10,7 @@ import {
   reminderLine,
   SCHEDULE_REFRESH_MS,
   scheduleState,
+  scheduleView,
   statusPill,
   subtitle,
   timeLabel,
@@ -186,13 +187,57 @@ describe("scheduleState", () => {
 
   it("given a schedule read once, when a reload fails, then the last read stays", () => {
     expect(scheduleState({ isPending: false, hasData: true, errorCode: "internal" })).toBe("ready");
-    expect(
-      scheduleState({ isPending: false, hasData: true, errorCode: "service_unavailable" }),
-    ).toBe("ready");
+  });
+
+  it("given a schedule read once, when the phone goes offline, then the offline state shows with the last read", () => {
+    const state = scheduleState({
+      isPending: false,
+      hasData: true,
+      errorCode: "service_unavailable",
+    });
+
+    expect(state).toBe("offline");
+    expect(scheduleView({ state, hasData: true, groups: 2, chips: 0 })).toEqual({
+      card: null,
+      offlineNote: true,
+      chips: false,
+      agenda: true,
+    });
   });
 
   it("given a schedule read with no job, when it shows, then it is ready and empty", () => {
     expect(scheduleState({ isPending: false, hasData: true, errorCode: null })).toBe("ready");
+  });
+});
+
+describe("scheduleView", () => {
+  it("given no read yet, when My schedule shows, then only the state card shows", () => {
+    for (const state of ["loading", "offline", "failed"] as const) {
+      expect(scheduleView({ state, hasData: false, groups: 0, chips: 0 })).toEqual({
+        card: state,
+        offlineNote: false,
+        chips: false,
+        agenda: false,
+      });
+    }
+  });
+
+  it("given chips and a picked business with no jobs, when My schedule shows, then the chips stay above the empty card", () => {
+    expect(scheduleView({ state: "ready", hasData: true, groups: 0, chips: 3 })).toEqual({
+      card: "empty",
+      offlineNote: false,
+      chips: true,
+      agenda: false,
+    });
+  });
+
+  it("given jobs and chips, when My schedule shows, then chips and the agenda show", () => {
+    expect(scheduleView({ state: "ready", hasData: true, groups: 1, chips: 3 })).toEqual({
+      card: null,
+      offlineNote: false,
+      chips: true,
+      agenda: true,
+    });
   });
 });
 

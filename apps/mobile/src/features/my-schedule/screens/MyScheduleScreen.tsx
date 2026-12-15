@@ -7,9 +7,9 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { AgendaRow } from "../components/AgendaRow";
-import { StateCard } from "../components/StateCard";
+import { OfflineNote, StateCard } from "../components/StateCard";
 import { useMySchedule } from "../hooks/use-my-schedule";
-import { agendaGroups, businessChips, rowBusiness, subtitle } from "../schedule";
+import { agendaGroups, businessChips, rowBusiness, scheduleView, subtitle } from "../schedule";
 
 // ChoiceChips takes strings; this stands for "All businesses".
 const ALL = "all";
@@ -22,43 +22,55 @@ export function MyScheduleScreen() {
   const chips: Choice<string>[] = data
     ? businessChips(data).map((chip) => ({ value: chip.id ?? ALL, label: chip.label }))
     : [];
+  const view = scheduleView({
+    state,
+    hasData: data !== undefined,
+    groups: groups.length,
+    chips: chips.length,
+  });
+  const retry = () => void schedule.refetch();
+
+  if (view.card && !view.chips && !view.offlineNote) {
+    return (
+      <SafeAreaView style={styles.screen}>
+        <Header subtitle={data ? subtitle(data.businesses.length) : null} />
+        <StateCard state={view.card} onRetry={retry} />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.screen}>
       <Header subtitle={data ? subtitle(data.businesses.length) : null} />
-      {state !== "ready" ? (
-        <StateCard state={state} onRetry={() => void schedule.refetch()} />
-      ) : groups.length === 0 ? (
-        <StateCard state="empty" onRetry={() => void schedule.refetch()} />
-      ) : (
-        <ScrollView contentContainerStyle={styles.content}>
-          {chips.length > 0 ? (
-            <ChoiceChips
-              label={t("mySchedule.pickBusiness")}
-              choices={chips}
-              picked={businessId ?? ALL}
-              onPick={(value) => setBusinessId(value === ALL ? null : value)}
-            />
-          ) : null}
-          {groups.map((group) => (
-            <View key={group.title} style={styles.group}>
-              <Text accessibilityRole="header" style={styles.day}>
-                {group.title}
-              </Text>
-              <View style={styles.card}>
-                {group.jobs.map((job) => (
-                  <AgendaRow
-                    key={job.id}
-                    job={job}
-                    business={data ? rowBusiness(data, job) : { name: "", timeZone: "UTC" }}
-                    settings={settings}
-                  />
-                ))}
-              </View>
+      <ScrollView contentContainerStyle={styles.content}>
+        {view.offlineNote ? <OfflineNote onRetry={retry} /> : null}
+        {view.chips ? (
+          <ChoiceChips
+            label={t("mySchedule.pickBusiness")}
+            choices={chips}
+            picked={businessId ?? ALL}
+            onPick={(value) => setBusinessId(value === ALL ? null : value)}
+          />
+        ) : null}
+        {view.card ? <StateCard inline state={view.card} onRetry={retry} /> : null}
+        {groups.map((group) => (
+          <View key={group.title} style={styles.group}>
+            <Text accessibilityRole="header" style={styles.day}>
+              {group.title}
+            </Text>
+            <View style={styles.card}>
+              {group.jobs.map((job) => (
+                <AgendaRow
+                  key={job.id}
+                  job={job}
+                  business={data ? rowBusiness(data, job) : { name: "", timeZone: "UTC" }}
+                  settings={settings}
+                />
+              ))}
             </View>
-          ))}
-        </ScrollView>
-      )}
+          </View>
+        ))}
+      </ScrollView>
     </SafeAreaView>
   );
 }

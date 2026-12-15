@@ -34,6 +34,7 @@ begin
        and jobs.job_start(j.scheduled_at, j.created_at) >= biz.first_day::timestamp at time zone biz.zone
        and jobs.job_start(j.scheduled_at, j.created_at)
            < (biz.first_day + my_schedule.days)::timestamp at time zone biz.zone
+      -- Inner join is safe: job_type_id is NOT NULL with a foreign key, so every job has a type.
       join jobs.job_types t on t.business_id = j.business_id and t.id = j.job_type_id
   )
   select jsonb_build_object(
