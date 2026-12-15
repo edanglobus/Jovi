@@ -252,7 +252,7 @@ describe("notification settings", () => {
     const response = await call("GET", `/v1/notification-settings?businessId=${BUSINESS}`);
     expect(response.status).toBe(200);
     const { settings } = (await response.json()) as { settings: NotificationSetting[] };
-    expect(settings).toHaveLength(10);
+    expect(settings).toHaveLength(12);
     expect(settings[0]).toEqual({
       category: "job_offer",
       audience: "tech",
@@ -320,6 +320,41 @@ describe("notification settings for hand-backs (B115)", () => {
     expect(off.status).toBe(200);
     expect(await off.json()).toEqual({
       setting: { category: "job_handed_back", audience: "owner", enabled: false, locked: false },
+    });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-2200-fix-request-notices (B197, "API")
+describe("notification settings for fix requests (B197)", () => {
+  it("Given the notification settings, when an owner reads them, then `fix_requested` is listed for the owner, on by default, and can be turned off; a tech's list has `fix_answered`, on by default, and can be turned off", async () => {
+    const { call } = setup();
+    const body = { businessId: BUSINESS, enabled: false };
+
+    const read = await call("GET", `/v1/notification-settings?businessId=${BUSINESS}`, "olive");
+    const ownerOff = await call("PUT", "/v1/notification-settings/fix_requested", "olive", body);
+    const techOff = await call("PUT", "/v1/notification-settings/fix_answered", "ann", body);
+
+    expect(read.status).toBe(200);
+    const { settings } = (await read.json()) as { settings: NotificationSetting[] };
+    expect(settings.find((s) => s.category === "fix_requested")).toEqual({
+      category: "fix_requested",
+      audience: "owner",
+      enabled: true,
+      locked: false,
+    });
+    expect(settings.find((s) => s.category === "fix_answered")).toEqual({
+      category: "fix_answered",
+      audience: "tech",
+      enabled: true,
+      locked: false,
+    });
+    expect(ownerOff.status).toBe(200);
+    expect(await ownerOff.json()).toEqual({
+      setting: { category: "fix_requested", audience: "owner", enabled: false, locked: false },
+    });
+    expect(techOff.status).toBe(200);
+    expect(await techOff.json()).toEqual({
+      setting: { category: "fix_answered", audience: "tech", enabled: false, locked: false },
     });
   });
 });

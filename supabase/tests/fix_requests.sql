@@ -138,14 +138,15 @@ create function pg_temp.open_asks(n text) returns bigint language sql security d
   select count(*) from ledger.fix_requests f where f.job_id = pg_temp.job(n) and f.answered_at is null
 $$;
 -- The job's money, its ledger moves and the audit log size, for "nothing changed" checks. The
--- ask's own audit row (every business table is audited) is not a money change, so it is left out.
+-- ask's own audit row (every business table is audited) is not a money change, so it is left out,
+-- and so are the fix_requested notices the ask writes (B197).
 create function pg_temp.money_state(n text) returns jsonb language sql security definer as $$
   select jsonb_build_object(
     'job', (select format('%s %s %s %s', j.status, j.amount_cents, j.tech_share_cents, j.business_share_cents)
               from jobs.jobs j where j.id = pg_temp.job(n)),
     'moves', (select coalesce(array_agg(format('%s %s', e.kind, e.cents) order by e.id), '{}')
                 from ledger.entries e where e.job_id = pg_temp.job(n)),
-    'audit_rows', (select count(*) from audit.log where table_name <> 'ledger.fix_requests'))
+    'audit_rows', (select count(*) from audit.log where table_name not in ('ledger.fix_requests', 'messaging.notifications')))
 $$;
 create function pg_temp.newest_correction(n text) returns uuid language sql security definer as $$
   select e.id from ledger.entries e where e.job_id = pg_temp.job(n) and e.kind = 'correction'

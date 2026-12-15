@@ -459,7 +459,8 @@ describe("fix request permissions", () => {
     const corrected = await correct(FRESH_JOB, "ann");
 
     expect(asked.status).toBe(201);
-    // The ask touches only the key and ledger.ask_fix: no correction, close or entry write.
+    // The ask touches only the key, ledger.ask_fix and the outbox delivery of its notices
+    // (B197): no correction, close or entry write.
     expect(
       db.calls
         .map((call) => call.text)
@@ -467,7 +468,8 @@ describe("fix request permissions", () => {
           (text) =>
             !text.includes("claim_idempotency_key") &&
             !text.includes("save_idempotency_answer") &&
-            !text.includes("ledger.ask_fix"),
+            !text.includes("ledger.ask_fix") &&
+            !text.includes("platform.claim_events"),
         ),
     ).toEqual([]);
     expect(corrected.status).toBe(403);
