@@ -16,6 +16,7 @@ combined filters return only jobs matching all), the approved designs
 - [x] Given a job starting 2026-12-16 03:30 UTC in a business in America/Chicago, when its row shows, then the start reads "Dec 15, 9:30 PM", whatever the browser's time zone
 - [x] Given an urgent job, when its row shows, then it carries the urgent mark
 - [x] Given totals of 12 jobs and $2,980.00 done, when the page shows, then the count reads "12 jobs · $2,980.00 total"
+- [x] Given a long customer name or address, when its row shows, then it stays on one line cut with "…" (03 Long content)
 - [x] Given the `/jobs` route, when it renders, then it shows the jobs page, not "Coming soon"
 
 ## Search (v0-acceptance F10, product spec F10)
@@ -32,7 +33,10 @@ combined filters return only jobs matching all), the approved designs
 - [x] Given the owner picks Status Open, when the search is asked, then `statuses` is `new, offered, accepted, on_the_way, arrived` and no quick view is active
 - [x] Given the owner picks tech Dani, Payment Cash and Date This month together, when the search is asked, then the body holds `techIds` [Dani], `paymentMethods` [cash] and `from`/`to` of the month, all in one request
 - [x] Given today is 2026-12-15 in America/Chicago, when Date This week is picked, then `from` is 2026-12-14T06:00:00Z and `to` is 2026-12-21T06:00:00Z
-- [x] Given today is 2026-12-15 in America/Chicago, when Today, This month or Last month is picked, then `from`/`to` are 2026-12-15T06:00Z to 2026-12-16T06:00Z, 2026-12-01T06:00Z to 2027-01-01T06:00Z, 2026-11-01T05:00Z to 2026-12-01T06:00Z
+- [x] Given today is 2026-12-15 in America/Chicago, when This month or Last month is picked, then `from`/`to` are 2026-12-01T06:00Z to 2027-01-01T06:00Z, 2026-11-01T05:00Z to 2026-12-01T06:00Z, and no Today choice shows (not in the shared filter sheet)
+- [x] Given 11 PM Monday in Chicago (Tuesday in UTC), when This week is asked, then it is Chicago's week (node test of `dateRange`, also New York and a month edge)
+- [x] Given the Status choice or a tech is picked, when the chip row shows, then the Status or Technician chip shows as on
+- [x] Given no filter is on and the search box holds one character (never sent), when nothing matches, then Clear filters does not show (`filtersOn` uses the sent search text)
 - [x] Given a date filter is on, when the chip row shows, then a chip with its name and × shows, and × removes the date filter
 - [x] Given the calendar answers techs Carlos and Dani, when the filter drawer opens, then the Technician group lists Carlos and Dani
 - [x] Given the Status, Technician or More filters chip, when the owner presses it, then the Filter jobs drawer opens with Date, Status, Technician and Payment groups
@@ -56,6 +60,8 @@ combined filters return only jobs matching all), the approved designs
 - [x] Given the search failed, when the page shows, then "Jobs couldn't load" shows with its body and Try again, and Try again asks again
 - [x] Given a search or filter is on and no job matches, when the page shows, then "No jobs match these filters" shows with its body and Clear filters, and Clear filters asks with no filters
 - [x] Given no filter or search is on and the business has no job, when the page shows, then "No jobs match these filters" shows without Clear filters
+- [x] Given the calendar (business time zone) has not answered, when the page shows, then it shows loading and asks no search, so no date uses the browser's midnights
+- [x] Given the calendar failed, when the page shows, then the error state shows with Try again, which asks the calendar again and then the search
 - [x] Given a list was held, when the browser is offline or the API answers `service_unavailable`, then the offline banner shows above the held list
 - [x] Given a list was held, when a reload fails with another code while online, then a "Couldn't refresh" banner shows above the held list
 
@@ -63,10 +69,12 @@ combined filters return only jobs matching all), the approved designs
 
 - [x] Given a person with `job.view_all` in two businesses, when the page opens, then it asks the search and the calendar with the first business by id
 - [x] Given a person with no business giving `job.view_all`, when the page shows, then "No access to jobs" shows and nothing is asked
+- [x] Given business A's rows are shown, when the business in view changes to B, then A's rows are not kept while B's search loads
 - [x] Given the search answers 403 or 404, when the page shows, then the held list no longer shows and the error state shows
 
 ## Out of scope
 
 - New job drawer (split; proposed row W3b), 03 Job detail page (needs an owner job detail route; proposed rows), drawer actions (B108, B109, B147, B85, B25, B105, B124)
 - Job ID column and job number, row selection and bulk assign, Export CSV (B27), Save view, custom date, amount and job type filters, area (B62), column sort, unassigned count, shortcuts row
+- Filters in the URL (deferred with saved views, issue #183), "owed to you" header (Money, B102), Today date choice (not in the approved filter sheet)
 - Details and reasons: `shape.md` "Out of scope"

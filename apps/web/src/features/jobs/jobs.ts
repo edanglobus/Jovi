@@ -27,16 +27,12 @@ export const SEARCH_MIN_LENGTH = 2;
 
 export type QuickView = "all" | "dispatch" | "moving" | "paid";
 export type StatusChoice = "open" | "done" | "canceled";
-export type DatePreset = "today" | "this_week" | "this_month" | "last_month";
+export type DatePreset = "this_week" | "this_month" | "last_month";
 
 export const QUICK_VIEWS: readonly QuickView[] = ["all", "dispatch", "moving", "paid"];
 export const STATUS_CHOICES: readonly StatusChoice[] = ["open", "done", "canceled"];
-export const DATE_PRESETS: readonly DatePreset[] = [
-  "today",
-  "this_week",
-  "this_month",
-  "last_month",
-];
+// The shared filter sheet's presets (no "Today": not in the approved design).
+export const DATE_PRESETS: readonly DatePreset[] = ["this_week", "this_month", "last_month"];
 
 const QUICK_STATUSES: Record<QuickView, JobStatus[] | undefined> = {
   all: undefined,
@@ -107,9 +103,9 @@ export function searchText(text: string): string | undefined {
   return trimmed.length >= SEARCH_MIN_LENGTH ? trimmed : undefined;
 }
 
-/** A filter or search text is on (the empty state offers Clear filters). */
+/** A filter or search text that is sent is on (the empty state offers Clear filters). */
 export const filtersOn = (filters: JobFilters, search: string): boolean =>
-  search.trim() !== "" ||
+  searchText(search) !== undefined ||
   filters.view !== "all" ||
   filters.date !== null ||
   filters.techIds.length > 0 ||
@@ -127,7 +123,6 @@ const previousMonth = (first: string) => monthStart(addDays(first, -1));
 
 /** The business days a preset covers, `to` not included (week Monday to Sunday). */
 function presetDays(preset: DatePreset, today: string): { from: string; to: string } {
-  if (preset === "today") return { from: today, to: addDays(today, 1) };
   if (preset === "this_week") return { from: weekStart(today), to: addDays(weekStart(today), 7) };
   const month = monthStart(today);
   if (preset === "this_month") return { from: month, to: nextMonth(month) };
@@ -215,11 +210,17 @@ export type JobsPageState = PageState | "stale" | "no_access";
 const lostAccess = (errorCode: string | null) =>
   errorCode === "not_found" || errorCode === "permission_denied";
 
+/** The business time zone: date presets wait for it, never using the browser's. */
+export type ZoneState = "known" | "loading" | "failed";
+
 /**
- * Which state the page shows. A failed reload keeps the held list (offline banner for no
- * connection, stale banner for any other failure), unless access is gone (403, 404).
+ * Which state the page shows. Loading until the business time zone is known, the error state
+ * when it can't be read. A failed reload keeps the held list (offline banner for no connection,
+ * stale banner for any other failure), unless access is gone (403, 404).
  */
-export function jobsState(query: QueryView): JobsPageState {
+export function jobsState(query: QueryView, zone: ZoneState = "known"): JobsPageState {
+  if (zone === "failed") return "error";
+  if (zone === "loading") return "loading";
   if (lostAccess(query.errorCode)) return "error";
   const state = pageState(query);
   return state === "error" && query.hasData ? "stale" : state;

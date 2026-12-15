@@ -154,7 +154,6 @@ export const en = {
   "jobs.group.status": "Status",
   "jobs.group.tech": "Technician",
   "jobs.group.payment": "Payment",
-  "jobs.date.today": "Today",
   "jobs.date.this_week": "This week",
   "jobs.date.this_month": "This month",
   "jobs.date.last_month": "Last month",

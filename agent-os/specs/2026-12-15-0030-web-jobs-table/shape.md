@@ -46,7 +46,9 @@ lookup, custom fields, open job warning, draft). Proposed new row, see Out of sc
 
 The calendar is asked once per page visit with `days` 1 and the browser's date, only for the
 business time zone and the tech names (no members list route yet, B114; the phone reads the
-time zone from `getBoard` the same way). Long stale time, not polled.
+time zone from `getBoard` the same way). Long stale time, not polled. The search waits for it:
+until the business time zone is known the page shows loading (never the browser's midnights);
+if the calendar fails the error state shows and Try again asks the calendar again.
 
 ## The page
 
@@ -57,7 +59,7 @@ time zone from `getBoard` the same way). Long stale time, not polled.
 3. **Search box** "Search jobs, customers, or addresses": text trimmed, sent as `q` 250 ms after
    the last key, only when 2 characters or more (the contract minimum). Never in the URL
 4. **Filter chips**: active date chip with ×, then Status, Technician, More filters; each opens
-   the Filter jobs drawer. Groups: Date (Today, This week, This month, Last month), Status
+   the Filter jobs drawer. Groups: Date (This week, This month, Last month, as the shared filter sheet; no Today), Status
    (Open, Done, Canceled; Open = `new, offered, accepted, on_the_way, arrived`, as B24), Technician
    (one chip per tech from the calendar), Payment (Cash, Card, Check, Zelle, Venmo). Reset clears
    them; the button "Show N jobs" closes the drawer. Choices apply at once (the count is the
@@ -84,9 +86,11 @@ time zone from `getBoard` the same way). Long stale time, not polled.
 
 ## Decisions (autopilot, small and reversible)
 
-- **Business**: `viewAllBusiness` (first business by id with `job.view_all`), sent as `businessId`
+- **Business**: `viewAllBusiness` (first business by id with `job.view_all`), sent as `businessId`.
+  The held page shows while the next loads only for the same business (never another's rows)
 - **Filters live in page state**, not the URL (as the calendar). The search text must never be
   in a URL (B24 made search a POST for that). Filters in the URL can come with saved views
+  (see Out of scope)
 - **Logic in plain `.ts`** (`jobs.ts`: quick views, filter to search body, date presets, paging
   cursors, row text, states) tested in node; the page without hooks (`JobsPanel`) tested with
   `renderToString`; hooks in `hooks/use-jobs.ts`
@@ -102,12 +106,12 @@ time zone from `getBoard` the same way). Long stale time, not polled.
   split from B101. Proposed row: "W3b New job on web: phone first, customer fill, job type with
   custom fields, open job warning, Send job (B10 create, lookup, job types)". Designs disagree:
   04 (newer) is a full page with a Dispatch panel and Booking summary, `new-job` is a drawer
-  (needs-edan which wins). Its who gets it, date and time, address autocomplete wait for B79,
+  (needs-edan which wins, issue #183). Its who gets it, date and time, address autocomplete wait for B79,
   B81, B82; the New job button arrives with it
 - **03 Job detail page** (status history, people with phones, photos, invoice, notes, Open map,
   Call): needs an owner job detail route (none in the contract). Proposed rows: "Owner job
   detail route: job, contact, timeline from job events" and "W3c Job detail page on web
-  (design 03)". needs-edan: drawer or page
+  (design 03)". needs-edan: drawer or page (issue #183)
 - Drawer actions: Cancel job (B108), Choose a tech, reassign (B109, B147), Resend offer,
   Edit job (B85); customer "Open" and past jobs (B25, B105); customer email (B124)
 - **Job ID column** and job number search (`J-1849` / `#1043`): jobs have no number
@@ -118,4 +122,11 @@ time zone from `getBoard` the same way). Long stale time, not polled.
   job type filter (not in any filter frame), area (B62)
 - Sort by column (03 "Window ↓"; the route orders newest start first only), "6 unassigned" count,
   arrival window end (the row has start only), quoted price for open jobs (not in the row)
+- **Filters in the URL**: product spec F10 says filters live in the URL. Deferred with saved
+  views (they need the same filter encoding, and the search text must stay out of URLs); Edan's
+  questions on saved views, the job detail drawer vs page and New job are in issue #183
+- **"Owed to you" header** (older `jobs-and-customers` frame): balances owed between owner and
+  techs belong to Money (B102), not the jobs list; 03 (newer) has no such header
+- **Today date choice**: not in the approved shared filter sheet (This week, month, Last month,
+  Custom), so not offered; Custom waits for a date picker frame
 - J / K / Enter / "/" shortcuts row, top bar "Search anything Ctrl K", breadcrumb (shell)

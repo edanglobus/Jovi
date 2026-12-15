@@ -6,7 +6,7 @@
 // addresses"; quick views "All jobs", "Needs dispatch", "In progress", "Paid" and every filter
 // choice are buttons with `aria-pressed`; the filter chips are buttons "Status", "Technician",
 // "More filters"; the Filter jobs drawer is the shared Drawer (role="dialog", title "Filter jobs")
-// with group names Date, Status, Technician, Payment and buttons Today, This week, This month,
+// with group names Date, Status, Technician, Payment and buttons This week, This month,
 // Last month, Open, Done, Canceled, one per tech, Cash, Card, Check, Zelle, Venmo, "Reset",
 // "Show N jobs"; the active date chip has a button with aria-label "Remove This week" (×);
 // paging arrows have aria-label "Previous page" / "Next page" and `disabled` when off; body rows
@@ -40,6 +40,8 @@ const api = vi.hoisted(() => ({
   routes: [] as unknown[],
   inputs: [] as unknown[],
   search: (_body: Record<string, unknown>): unknown => undefined,
+  /** Replaces the calendar's answer (a slow or failed calendar); null answers Chicago. */
+  calendar: null as null | (() => unknown),
 }));
 vi.mock("../../../api", () => ({
   getApi: () => ({
@@ -48,6 +50,7 @@ vi.mock("../../../api", () => ({
       api.inputs.push(input);
       if (route.id === "getCalendar") {
         api.calendarAsked.push(input.query ?? {});
+        if (api.calendar) return api.calendar();
         return {
           ok: true,
           value: {
@@ -199,6 +202,7 @@ beforeEach(() => {
   api.routes.length = 0;
   api.inputs.length = 0;
   api.search = () => pageOf([job()]);
+  api.calendar = null;
   // Two businesses giving `job.view_all`; the page shows the first by id (A).
   auth.businesses = { [B]: ["job.view_all"], [A]: ["job.view_all"] };
   host = document.createElement("div");
@@ -336,21 +340,15 @@ describe("jobs page quick views and filters", () => {
     expect(at(lastSearch().to)).toBe(Date.parse("2026-12-21T06:00:00Z"));
   });
 
-  it("Given today is 2026-12-15 in America/Chicago, when Today, This month or Last month is picked, then `from`/`to` are 2026-12-15T06:00Z to 2026-12-16T06:00Z, 2026-12-01T06:00Z to 2027-01-01T06:00Z, 2026-11-01T05:00Z to 2026-12-01T06:00Z", async () => {
+  it("Given today is 2026-12-15 in America/Chicago, when This month or Last month is picked, then `from`/`to` are 2026-12-01T06:00Z to 2027-01-01T06:00Z, 2026-11-01T05:00Z to 2026-12-01T06:00Z, and no Today choice shows", async () => {
     await open();
     await openFilters();
 
-    await press(inDialog("Today"));
-    const today = lastSearch();
     await press(inDialog("This month"));
     const month = lastSearch();
     await press(inDialog("Last month"));
     const last = lastSearch();
 
-    expect([at(today.from), at(today.to)]).toEqual([
-      Date.parse("2026-12-15T06:00:00Z"),
-      Date.parse("2026-12-16T06:00:00Z"),
-    ]);
     expect([at(month.from), at(month.to)]).toEqual([
       Date.parse("2026-12-01T06:00:00Z"),
       Date.parse("2027-01-01T06:00:00Z"),
@@ -359,6 +357,7 @@ describe("jobs page quick views and filters", () => {
       Date.parse("2026-11-01T05:00:00Z"),
       Date.parse("2026-12-01T06:00:00Z"),
     ]);
+    expect(inDialog("Today")).toBeUndefined();
   });
 
   it("Given a date filter is on, when the chip row shows, then a chip with its name and × shows, and × removes the date filter", async () => {
@@ -602,6 +601,33 @@ describe("jobs page states", () => {
   });
 });
 
+describe("jobs page business time zone", () => {
+  it("Given the calendar has not answered yet, when the page shows, then it shows loading and asks no search (no browser midnights)", async () => {
+    api.calendar = () => new Promise(() => undefined);
+
+    await open();
+    await wait(1_000);
+
+    expect(shown()).toContain("Loading jobs list…");
+    expect(api.searched).toEqual([]);
+  });
+
+  it("Given the calendar failed, when the page shows, then the error state shows with Try again, no search is asked, and Try again asks the calendar again and then the search", async () => {
+    api.calendar = () => ({ ok: false, error: { code: "internal" } });
+    await open();
+
+    expect(shown()).toContain("Jobs couldn't load");
+    expect(api.searched).toEqual([]);
+    const before = api.calendarAsked.length;
+
+    api.calendar = null;
+    await press(button("Try again"));
+
+    expect(api.calendarAsked.length).toBeGreaterThan(before);
+    expect(api.searched[0]?.businessId).toBe(A);
+  });
+});
+
 describe("jobs page permissions", () => {
   it("Given a person with `job.view_all` in two businesses, when the page opens, then it asks the search and the calendar with the first business by id", async () => {
     await open();
@@ -619,5 +645,31 @@ describe("jobs page permissions", () => {
 
     expect(shown()).toContain("No access to jobs");
     expect(api.routes).toEqual([]);
+  });
+
+  it("Given business A's rows are shown, when the business in view changes to B, then A's rows are not kept while B's search loads", async () => {
+    api.search = () => pageOf([job({ customerName: "Only In A" })]);
+    vi.setSystemTime(new Date(TUESDAY));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const render = () =>
+      act(() =>
+        root.render(
+          <QueryClientProvider client={client}>
+            <JobsPage />
+          </QueryClientProvider>,
+        ),
+      );
+    render();
+    await settle();
+    expect(shown()).toContain("Only In A");
+
+    api.search = () => new Promise(() => undefined);
+    auth.businesses = { [B]: ["job.view_all"] };
+    render();
+    await settle();
+
+    expect(api.searched.at(-1)?.businessId).toBe(B);
+    expect(shown()).not.toContain("Only In A");
+    expect(shown()).toContain("Loading jobs list…");
   });
 });

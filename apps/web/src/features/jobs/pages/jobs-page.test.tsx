@@ -11,7 +11,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { wordsOn } from "../../../../test/react-tree";
 import { JobsPanel } from "..";
-import { type JobsPageState, jobsState, NO_FILTERS } from "../jobs";
+import { type JobsPageState, jobsState, NO_FILTERS, withStatus, withTech } from "../jobs";
 
 type PanelProps = ComponentProps<typeof JobsPanel>;
 
@@ -174,6 +174,35 @@ describe("jobs page table", () => {
     const html = page({ page: answer([DRAIN()], { jobs: 12, amountCents: 298_000 }) });
 
     expect(plain(html)).toContain("12 jobs · $2,980.00 total");
+  });
+});
+
+describe("jobs page long content and chips", () => {
+  it('Given a long customer name and address, when its row shows, then each sits on one line cut with "…"', () => {
+    const long = "Alexandra Montgomery-Williams of the Lakeshore Property Group";
+    const html = page({ page: answer([job({ customerName: long, address: `${long} Ave` })]) });
+
+    const cells = [...html.matchAll(/<span style="([^"]*)">([^<]*)<\/span>/g)];
+    const cut = (words: string) => cells.find((cell) => cell[2] === words)?.[1] ?? "";
+
+    for (const words of [long, `${long} Ave`]) {
+      expect(cut(words)).toContain("text-overflow:ellipsis");
+      expect(cut(words)).toContain("white-space:nowrap");
+      expect(cut(words)).toContain("overflow:hidden");
+    }
+  });
+
+  it("Given a Status choice or a tech is picked, when the chip row shows, then the Status or Technician chip shows as on", () => {
+    const chipStyle = (html: string, name: string) =>
+      html.match(new RegExp(`<button type="button" style="([^"]*)">${name}</button>`))?.[1] ?? "";
+    const plainRow = page();
+    const statusOn = page({ filters: withStatus(NO_FILTERS, "open") });
+    const techOn = page({ filters: withTech(NO_FILTERS, NAOMI) });
+
+    expect(chipStyle(plainRow, "Status")).not.toContain("var(--color-accent-soft)");
+    expect(chipStyle(plainRow, "Technician")).not.toContain("var(--color-accent-soft)");
+    expect(chipStyle(statusOn, "Status")).toContain("var(--color-accent-soft)");
+    expect(chipStyle(techOn, "Technician")).toContain("var(--color-accent-soft)");
   });
 });
 

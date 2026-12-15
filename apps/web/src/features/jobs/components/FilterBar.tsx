@@ -72,10 +72,10 @@ export function FilterBar({ filters, search, onSearch, onFilters, onOpenFilters 
         />
       </label>
       <DateChip filters={filters} onFilters={onFilters} />
-      <button type="button" onClick={onOpenFilters} style={chip(false)}>
+      <button type="button" onClick={onOpenFilters} style={chip(filters.status !== null)}>
         {t("jobs.chip.status")}
       </button>
-      <button type="button" onClick={onOpenFilters} style={chip(false)}>
+      <button type="button" onClick={onOpenFilters} style={chip(filters.techIds.length > 0)}>
         {t("jobs.chip.tech")}
       </button>
       <button type="button" onClick={onOpenFilters} style={chip(false)}>

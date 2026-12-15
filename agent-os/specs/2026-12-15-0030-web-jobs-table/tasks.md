@@ -8,4 +8,7 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-15
 - [x] 3. Move `StatusPill` from `features/dashboard/components` to `features/ui` (door `index.ts`; keys `status.*`); dashboard imports it from there
 - [x] 4. `apps/web/src/features/jobs/`: `jobs.ts`, `api.ts`, `hooks/use-jobs.ts`, `components/` (JobsTable, FilterChips, FilterDrawer, JobDrawer, PagingFooter), `pages/jobs-page.tsx`, `index.ts`; `routes/jobs.tsx`; words in `src/i18n/en.ts`
 - [x] 5. Docs: `apps/web/AGENTS.md` (jobs feature), `standards/web/app.md` if a pattern changes
-- [ ] 6. `pnpm verify` green, reviewers, retro, PR ready
+- [ ] 6. PR ready
+  - [x] `pnpm verify` green
+  - [x] Reviewers ran: code-reviewer, spec-verifier, security-reviewer (findings fixed)
+  - [ ] Retro
