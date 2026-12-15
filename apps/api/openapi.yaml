@@ -4379,9 +4379,10 @@ paths:
     post:
       operationId: cancelJob
       summary:
-        Cancel a job no one has taken yet (new or offered) with a reason; its open offers close.
-        Sending it again answers the canceled job. A taken job closes as customer canceled instead.
-        Needs job.view_all too (the answer is the whole job)
+        Cancel a job that is not closed (new, offered, accepted, on the way or arrived) with a
+        reason; its open offers and its tech's accepted offer close, and a taken job's tech gets a
+        job_changed notification. No money moves. Sending it again, or canceling a job already
+        canceled, answers the canceled job. Needs job.view_all too (the answer is the whole job)
       tags:
         - jobs
       security:
@@ -4563,8 +4564,8 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "409":
           description:
-            "illegal_status_change: The job is already taken or closed (only a new or offered job
-            is canceled here)"
+            "illegal_status_change: The job is done (a done job is not canceled; its amount is
+            fixed with correctJobAmount)"
           content:
             application/json:
               schema:

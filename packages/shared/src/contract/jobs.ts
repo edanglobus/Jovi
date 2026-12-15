@@ -365,14 +365,14 @@ export const correctJobAmount = defineRoute({
   ],
 });
 
-// Spec: agent-os/specs/2026-12-14-1420-owner-cancel-job
+// Spec: agent-os/specs/2026-12-14-1420-owner-cancel-job, taken jobs: 2026-12-15-1700-cancel-taken-job
 export const cancelJob = defineRoute({
   id: "cancelJob",
   method: "post",
   path: "/v1/jobs/{jobId}/cancel",
   tag: "jobs",
   summary:
-    "Cancel a job no one has taken yet (new or offered) with a reason; its open offers close. Sending it again answers the canceled job. A taken job closes as customer canceled instead. Needs job.view_all too (the answer is the whole job)",
+    "Cancel a job that is not closed (new, offered, accepted, on the way or arrived) with a reason; its open offers and its tech's accepted offer close, and a taken job's tech gets a job_changed notification. No money moves. Sending it again, or canceling a job already canceled, answers the canceled job. Needs job.view_all too (the answer is the whole job)",
   access: "job.cancel",
   params: z.object({ jobId: z.uuid() }),
   body: z.object({
@@ -389,7 +389,7 @@ export const cancelJob = defineRoute({
     {
       status: 409,
       code: "illegal_status_change",
-      when: "The job is already taken or closed (only a new or offered job is canceled here)",
+      when: "The job is done (a done job is not canceled; its amount is fixed with correctJobAmount)",
     },
   ],
 });
