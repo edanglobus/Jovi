@@ -7,6 +7,7 @@ the real Google API: adapter tests pass a fake `fetch`.
 
 - [ ] Given no GOOGLE_MAPS_API_KEY, when createMapsProvider is used, then it gives the fake provider
 - [ ] Given GOOGLE_MAPS_API_KEY set and an injected fetch, when createMapsProvider is used, then calls go through that fetch with the key in X-Goog-Api-Key
+- [ ] Given APP_ENV staging or prod and no GOOGLE_MAPS_API_KEY, when the config loads, then it fails naming GOOGLE_MAPS_API_KEY; local, dev or unset still start with the fake
 - [ ] Given the fake provider, when "7th ave" is suggested, then it answers the fixed addresses that contain those words and records the call
 - [ ] Given the fake provider, when a fake suggestion's placeId is resolved, then it answers its text, lat and lng; an unknown placeId answers null
 
@@ -50,6 +51,7 @@ the real Google API: adapter tests pass a fake `fetch`.
 - [ ] Given a tech without job.create, when they call suggest or resolve, then it is 403 permission_denied and the provider is not called
 - [ ] Given an owner of business A, when they call suggest or resolve with business B's id, then it is 404 not_found and the provider is not called
 - [ ] Given no sign-in, when suggest is called, then it is 401
+- [ ] Given a token that still says job.create but the live check (`jobs.check_job_create`, `platform.can`) says no, when suggest or resolve is called, then it is 403 permission_denied and the provider is not called (B29)
 
 ## Out of scope
 

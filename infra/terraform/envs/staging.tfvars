@@ -11,12 +11,13 @@ api = {
   max_instances = 2
   sms_provider  = "fake"
   # Uncomment each line after its secret has a value (infra/README.md, step 4).
-  # LIMITS_HMAC_SECRET is required: the API does not start without it.
+  # LIMITS_HMAC_SECRET and GOOGLE_MAPS_API_KEY are required: the API does not start without them.
   # secret_env = {
   #   DATABASE_URL        = "database-url"
   #   SENTRY_DSN          = "sentry-dsn"
   #   LIMITS_HMAC_SECRET  = "limits-hmac-secret"
   #   SUPABASE_SECRET_KEY = "supabase-secret-key"
   #   EMAIL_API_KEY       = "email-api-key"
+  #   GOOGLE_MAPS_API_KEY = "google-maps-api-key"
   # }
 }

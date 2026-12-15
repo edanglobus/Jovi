@@ -3,6 +3,7 @@ import type { ApiError } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeMapsProvider, MapsUnavailable } from "../../../../integrations/maps";
+import { createFakeDb, dbRefused } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
@@ -18,7 +19,10 @@ const callers: Record<string, Caller> = {
   ann: { userId: ANN, businesses: { [BUSINESS]: ["job.accept"] } },
 };
 
-function setup(maps = createFakeMapsProvider()) {
+// The live job.create check (jobs.check_job_create) passes unless a test says no.
+const liveAllows = () => createFakeDb(() => [{ check_job_create: null }]);
+
+function setup(maps = createFakeMapsProvider(), db = liveAllows()) {
   const app = createApp({
     logger: createLogger("fatal"),
     errorReporter: createFakeErrorReporter(),
@@ -28,6 +32,7 @@ function setup(maps = createFakeMapsProvider()) {
       return found;
     },
     maps,
+    db,
   });
   const call = (path: string, payload: unknown, token: string | null = "olive") =>
     app.request(path, {
@@ -42,7 +47,7 @@ function setup(maps = createFakeMapsProvider()) {
     call("/v1/addresses/suggest", { businessId, text, sessionToken: TOKEN }, token);
   const resolve = (placeId: string, token: string | null = "olive", businessId = BUSINESS) =>
     call("/v1/addresses/resolve", { businessId, placeId, sessionToken: TOKEN }, token);
-  return { maps, suggest, resolve };
+  return { maps, db, suggest, resolve };
 }
 
 const errorOf = async (response: Response) => ((await response.json()) as ApiError).error;
@@ -169,6 +174,25 @@ describe("address routes permissions", () => {
       expect(response.status).toBe(404);
       expect((await errorOf(response)).code).toBe("not_found");
       expect(maps.calls).toHaveLength(0);
+    },
+  );
+
+  it.each(["suggest", "resolve"] as const)(
+    "Given a token that still says job.create but the live check says no (a disabled tech), when they call %s, then it is 403 permission_denied and the provider is not called",
+    async (which) => {
+      const refused = createFakeDb(() => {
+        throw dbRefused();
+      });
+      const { suggest, resolve, maps } = setup(createFakeMapsProvider(), refused);
+
+      const response = await (which === "suggest" ? suggest("412 7th") : resolve("p1"));
+
+      expect(response.status).toBe(403);
+      expect((await errorOf(response)).code).toBe("permission_denied");
+      expect(maps.calls).toHaveLength(0);
+      expect(refused.calls).toEqual([
+        { userId: OLIVE, text: "select jobs.check_job_create($1)", params: [BUSINESS] },
+      ]);
     },
   );
 

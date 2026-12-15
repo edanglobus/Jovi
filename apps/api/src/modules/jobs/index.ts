@@ -8,6 +8,7 @@ import { createFreeTechsRepo } from "./adapters/db/free-techs.repo";
 import { createJobCancelRepo } from "./adapters/db/job-cancel.repo";
 import { createJobCloseRepo } from "./adapters/db/job-close.repo";
 import { createJobCorrectRepo } from "./adapters/db/job-correct.repo";
+import { createJobCreateCheck } from "./adapters/db/job-create-check.repo";
 import { createJobSearchRepo } from "./adapters/db/job-search.repo";
 import { createJobStatusRepo } from "./adapters/db/job-status.repo";
 import { createJobTypesRepo, type JobTypesRepo } from "./adapters/db/job-types.repo";
@@ -35,6 +36,7 @@ export { jobRow, mountJobRoutes };
 
 export function createJobsModule(deps: { db: Db; maps: MapsProvider }) {
   const addresses = createAddressFinder(deps.maps);
+  const rights = createJobCreateCheck(deps.db);
   return {
     jobTypes: createJobTypesRepo(deps.db),
     createJob: createJob({ jobs: createJobsRepo(deps.db) }),
@@ -48,7 +50,7 @@ export function createJobsModule(deps: { db: Db; maps: MapsProvider }) {
     getFreeTechs: getFreeTechs({ freeTechs: createFreeTechsRepo(deps.db) }),
     getMySchedule: getMySchedule({ schedules: createMyScheduleRepo(deps.db) }),
     searchJobs: searchJobs({ searches: createJobSearchRepo(deps.db) }),
-    suggestAddresses: suggestAddresses({ addresses }),
-    resolveAddress: resolveAddress({ addresses }),
+    suggestAddresses: suggestAddresses({ addresses, rights }),
+    resolveAddress: resolveAddress({ addresses, rights }),
   };
 }

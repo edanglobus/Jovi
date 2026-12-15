@@ -21,7 +21,9 @@ const ADDRESS_CALLS_PER_MINUTE = 60;
 
 const mapsUnavailable = (c: Context<AppEnv>, reason: AddressLookupFailure) => {
   // not_allowed is our key or its limits: a config problem worth an alert.
-  c.get("logger").warn("maps call failed", { reason });
+  const logger = c.get("logger");
+  if (reason === "not_allowed") logger.error("maps call failed", { reason });
+  else logger.warn("maps call failed", { reason });
   return new AppError({
     kind: "unavailable",
     code: "maps_unavailable",
@@ -38,7 +40,10 @@ export function mountAddressRoutes(app: Hono<AppEnv>, deps: AddressRouteDeps) {
   mountRoute(app, suggestAddressesRoute, async ({ caller, body, c }) => {
     assertCan(caller, body.businessId, "job.create");
     countHit(caller.userId);
-    const found = await deps.suggestAddresses({ text: body.text, sessionToken: body.sessionToken });
+    const found = await deps.suggestAddresses(caller.userId, body.businessId, {
+      text: body.text,
+      sessionToken: body.sessionToken,
+    });
     if (!found.ok) throw mapsUnavailable(c, found.error);
     return { suggestions: found.value };
   });
@@ -46,7 +51,7 @@ export function mountAddressRoutes(app: Hono<AppEnv>, deps: AddressRouteDeps) {
   mountRoute(app, resolveAddressRoute, async ({ caller, body, c }) => {
     assertCan(caller, body.businessId, "job.create");
     countHit(caller.userId);
-    const found = await deps.resolveAddress({
+    const found = await deps.resolveAddress(caller.userId, body.businessId, {
       placeId: body.placeId,
       sessionToken: body.sessionToken,
     });

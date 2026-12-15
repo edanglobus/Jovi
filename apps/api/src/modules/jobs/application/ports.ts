@@ -248,3 +248,8 @@ export interface AddressFinder {
     sessionToken: string;
   }): Promise<AddressLookup<ResolvedAddress | null>>;
 }
+
+/** The caller's live job.create right (B29: the token may be an hour old). No right: 42501. */
+export interface JobCreateCheck {
+  check(userId: string, businessId: string): Promise<void>;
+}

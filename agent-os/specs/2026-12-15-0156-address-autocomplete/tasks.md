@@ -14,4 +14,4 @@ ADR 0019 (accepted by Edan)
       `createApp` `maps` dep, `server.ts` passes `createMapsProvider(config)`
 - [x] 5. App: `address-suggest.ts`, `use-address-suggestions.ts`, `AddressSuggestions.tsx`,
       `en.ts` strings, wire into `NewJobScreen.tsx`
-- [ ] 6. `pnpm verify` green, retro done, PR ready
+- [x] 6. `pnpm verify` green, retro done, PR ready
