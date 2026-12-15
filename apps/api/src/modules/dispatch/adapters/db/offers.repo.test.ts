@@ -88,6 +88,7 @@ describe("offers repo", () => {
         scheduled_at: SENT,
         sent_at: SENT,
         state: "open",
+        area: "Brooklyn",
       },
     });
     expect(await repo.view(ANN, BUSINESS, JOB)).toEqual({
@@ -100,6 +101,7 @@ describe("offers repo", () => {
         scheduledAt: "2026-12-14T00:20:00.123Z",
         sentAt: "2026-12-14T00:20:00.123Z",
         state: "open",
+        area: "Brooklyn",
       },
     });
     expect(db.calls[0]?.text).toContain("dispatch.offer_view($1, $2)");
@@ -116,6 +118,7 @@ describe("offers repo", () => {
         scheduled_at: null,
         sent_at: SENT,
         state: "canceled",
+        area: null,
       },
     });
     expect(await repo.view(ANN, BUSINESS, JOB)).toMatchObject({

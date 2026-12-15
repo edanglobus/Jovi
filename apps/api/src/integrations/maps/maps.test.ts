@@ -90,8 +90,17 @@ describe("fake maps provider", () => {
       text: expect.stringContaining("7th"),
       lat: expect.any(Number),
       lng: expect.any(Number),
+      city: expect.any(String),
+      postalCode: expect.any(String),
     });
     expect(unknown).toBeNull();
+  });
+  it("Given the fake adapter, when an address is resolved, then it answers a city and a ZIP", async () => {
+    const maps = createFakeMapsProvider();
+
+    const place = await maps.resolve({ placeId: "fake-412-7th-ave", sessionToken: TOKEN });
+
+    expect(place).toMatchObject({ city: "Brooklyn", postalCode: "11215" });
   });
 });
 
@@ -142,7 +151,7 @@ describe("google maps adapter (fake fetch)", () => {
     expect(found[0]?.secondaryText).toBeNull();
   });
 
-  it("Given a placeId, when resolve runs, then it GETs places/<placeId> with the session token and field mask formattedAddress,location, and answers text, lat and lng", async () => {
+  it("Given a placeId, when resolve runs, then it GETs places/<placeId> with the session token and field mask formattedAddress,location,addressComponents, and answers text, lat and lng", async () => {
     const net = fetchAnswering(
       answer(200, {
         formattedAddress: "412 7th Ave, Brooklyn, NY 11215, USA",
@@ -158,8 +167,10 @@ describe("google maps adapter (fake fetch)", () => {
       `https://places.googleapis.com/v1/places/abc_1-x?sessionToken=${TOKEN}`,
     );
     expect(init?.method ?? "GET").toBe("GET");
-    expect(new Headers(init?.headers).get("X-Goog-FieldMask")).toBe("formattedAddress,location");
-    expect(place).toEqual({
+    expect(new Headers(init?.headers).get("X-Goog-FieldMask")).toBe(
+      "formattedAddress,location,addressComponents",
+    );
+    expect(place).toMatchObject({
       text: "412 7th Ave, Brooklyn, NY 11215, USA",
       lat: 40.66,
       lng: -73.98,
@@ -219,5 +230,92 @@ describe("google maps adapter (fake fetch)", () => {
     expect(error.message).not.toContain(KEY);
     expect(error.message).not.toContain("9 Elm St");
     expect(error.message).not.toContain("secret vendor body");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-1140-offer-area (Places)
+const component = (text: string, ...types: string[]) => ({
+  longText: text,
+  shortText: text,
+  types,
+});
+
+describe("google maps adapter city and ZIP (fake fetch)", () => {
+  it("Given a picked suggestion, when the Google adapter resolves it, then it asks for `formattedAddress,location,addressComponents` and answers the city (`locality`, else `sublocality_level_1`, else `postal_town`) and the ZIP (`postal_code`)", async () => {
+    const details = (components: unknown[]) =>
+      answer(200, {
+        formattedAddress: "412 7th Ave, Brooklyn, NY 11215, USA",
+        location: { latitude: 40.6635, longitude: -73.9826 },
+        addressComponents: components,
+      });
+    const street = component("7th Avenue", "route");
+    const zip = component("11215", "postal_code");
+    const cases = [
+      {
+        components: [
+          street,
+          component("Park Slope", "neighborhood", "political"),
+          component("Brooklyn", "sublocality_level_1", "sublocality", "political"),
+          component("New York", "locality", "political"),
+          zip,
+        ],
+        city: "New York",
+      },
+      {
+        components: [
+          street,
+          component("Brooklyn", "sublocality_level_1", "sublocality", "political"),
+          zip,
+        ],
+        city: "Brooklyn",
+      },
+      { components: [street, component("Kings Town", "postal_town"), zip], city: "Kings Town" },
+    ];
+
+    for (const { components, city } of cases) {
+      const net = fetchAnswering(details(components));
+      const maps = createMapsProvider(withKey, { fetch: net.fetch });
+
+      const place = await maps.resolve({ placeId: "abc_1-x", sessionToken: TOKEN });
+
+      const init = net.fn.mock.calls[0]?.[1];
+      expect(new Headers(init?.headers).get("X-Goog-FieldMask")).toBe(
+        "formattedAddress,location,addressComponents",
+      );
+      expect(place).toEqual({
+        text: "412 7th Ave, Brooklyn, NY 11215, USA",
+        lat: 40.6635,
+        lng: -73.9826,
+        city,
+        postalCode: "11215",
+      });
+    }
+  });
+
+  it("Given place details with no city or ZIP component, when resolved, then city or postalCode is null", async () => {
+    const withComponents = (components: unknown) =>
+      fetchAnswering(
+        answer(200, {
+          formattedAddress: "Somewhere, USA",
+          location: { latitude: 40.1, longitude: -74.2 },
+          ...(components === undefined ? {} : { addressComponents: components }),
+        }),
+      );
+    const noCity = withComponents([component("08701", "postal_code")]);
+    const noZip = withComponents([component("Lakewood", "locality", "political")]);
+    const none = withComponents(undefined);
+
+    const [a, b, c] = await Promise.all(
+      [noCity, noZip, none].map((net) =>
+        createMapsProvider(withKey, { fetch: net.fetch }).resolve({
+          placeId: "abc",
+          sessionToken: TOKEN,
+        }),
+      ),
+    );
+
+    expect(a).toMatchObject({ city: null, postalCode: "08701" });
+    expect(b).toMatchObject({ city: "Lakewood", postalCode: null });
+    expect(c).toMatchObject({ city: null, postalCode: null });
   });
 });

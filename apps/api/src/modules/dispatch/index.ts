@@ -13,6 +13,7 @@ import { mountHandBackRoutes } from "./adapters/http/hand-back.routes";
 import { mountUnavailableRoutes } from "./adapters/http/unavailable.routes";
 import { getAvailability, listUnavailableTechs, setAvailability } from "./application/availability";
 import { handBackJob } from "./application/hand-back";
+import { measureOfferDistance } from "./application/measure-distance";
 import { acceptOffer, assignJob, declineOffer, getOffer, sendOffers } from "./application/offers";
 
 export type { OffersSent } from "./application/offers";
@@ -28,6 +29,7 @@ export function createDispatchModule(deps: {
     sendOffers: sendOffers({ offers, outbox: deps.outbox }),
     assignJob: assignJob({ offers }),
     getOffer: getOffer({ offers }),
+    measureOfferDistance: measureOfferDistance({ offers }),
     acceptOffer: acceptOffer({ offers }),
     declineOffer: declineOffer({ offers }),
     getAvailability: getAvailability({ availability }),

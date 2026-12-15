@@ -147,11 +147,13 @@ export {
   handBackJob,
   listUnavailableTechs,
   MAX_HAND_BACK_REASON,
+  measureOfferDistance,
   type OfferState,
   type OfferView,
   offerSchema,
   offerStates,
   offerViewSchema,
+  phonePointSchema,
   sendOffers,
   setAvailability,
 } from "./contract/dispatch";
@@ -218,8 +220,10 @@ export {
   webAccessSchema,
 } from "./contract/identity";
 export {
+  type AddressPlace,
   type AddressSuggestion,
   activeJobStatuses,
+  addressPlaceSchema,
   addressSuggestionSchema,
   type Board,
   type BoardJob,

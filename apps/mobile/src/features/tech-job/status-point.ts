@@ -106,7 +106,7 @@ async function sendWithPoint(phone: PhoneLocation): Promise<MovePlan> {
 }
 
 /** No point in time, or a failed reading: no point and no error (the move still goes). */
-async function readWithin(phone: PhoneLocation, ms: number): Promise<RawPoint | null> {
+export async function readWithin(phone: PhoneLocation, ms: number): Promise<RawPoint | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), ms);

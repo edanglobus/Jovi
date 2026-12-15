@@ -89,6 +89,8 @@ const savedFor = (job: unknown) => ({
 function setup() {
   const waiting: unknown[] = [];
   const db = createFakeDb((text, params) => {
+    // B62: jobs.save_place answers {outcome: saved | not_found}.
+    if (text.includes("save_place")) return [{ answer: { outcome: "saved" } }];
     if (text.includes("job_type_for_job")) return [{ answer: typeAnswer(params[1]) }];
     if (text.includes("claim_events")) return waiting.splice(0);
     if (!text.includes("edit_job")) return [];
@@ -97,6 +99,9 @@ function setup() {
     return [{ answer }];
   });
   const push = createFakePushSender();
+  // Which asCaller transaction each call ran in, so a test can see two calls share one.
+  const transactionOf: { text: string; transaction: number }[] = [];
+  let transactions = 0;
   const app = createApp({
     logger: createLogger("fatal"),
     errorReporter: createFakeErrorReporter(),
@@ -105,7 +110,18 @@ function setup() {
       if (!found) throw new Error("unknown test token");
       return found;
     },
-    db,
+    db: {
+      ...db,
+      asCaller: (userId, work) => {
+        const transaction = ++transactions;
+        return db.asCaller(userId, (query) =>
+          work((text, params) => {
+            transactionOf.push({ text, transaction });
+            return query(text, params);
+          }),
+        );
+      },
+    },
     push,
   });
   const patch = (job: string, body: unknown, token = "olive") =>
@@ -115,7 +131,8 @@ function setup() {
       body: JSON.stringify(body),
     });
   const editCalls = () => db.calls.filter((call) => call.text.includes("edit_job"));
-  return { patch, db, push, editCalls };
+  const saveCalls = () => db.calls.filter((call) => call.text.includes("save_place"));
+  return { patch, db, push, editCalls, saveCalls, transactionOf };
 }
 
 const errorOf = async (response: Response) => ((await response.json()) as ApiError).error;
@@ -332,5 +349,103 @@ describe("PATCH /v1/jobs/{jobId}", () => {
     expect(inOwnBusiness.status).toBe(200);
     expect(response.status).toBe(404);
     expect(editCalls()).toHaveLength(1);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-1140-offer-area (Saving the place, Permissions)
+describe("PATCH /v1/jobs/{jobId} with a place", () => {
+  const bronx = { lat: 40.82, lng: -73.925, city: "Bronx", postalCode: "10451" };
+
+  it("Given a job with a place, when the owner edits the address with a new `place`, then the new place replaces the old", async () => {
+    const { patch, saveCalls, transactionOf } = setup();
+
+    const response = await patch(NEW_JOB, {
+      businessId: BUSINESS,
+      address: "1 E 161st St, Bronx, NY 10451, USA",
+      place: bronx,
+    });
+
+    expect(response.status).toBe(200);
+    expect(saveCalls()).toHaveLength(1);
+    expect(saveCalls()[0]?.userId).toBe(OLIVE);
+    expect(saveCalls()[0]?.params.slice(0, 2)).toEqual([BUSINESS, NEW_JOB]);
+    expect(changesOf(saveCalls()[0])).toEqual({
+      city: "Bronx",
+      postal_code: "10451",
+      lat: 40.82,
+      lng: -73.925,
+    });
+    const edit = transactionOf.find((call) => call.text.includes("edit_job"));
+    const save = transactionOf.find((call) => call.text.includes("save_place"));
+    expect(save?.transaction).toBe(edit?.transaction);
+  });
+
+  it.each([
+    ["no `place`", {}],
+    ["`place` null", { place: null }],
+  ])(
+    "Given a job with a place, when the owner edits the address with %s, then the place is cleared",
+    async (_name, extra) => {
+      const { patch, saveCalls } = setup();
+
+      const response = await patch(NEW_JOB, {
+        businessId: BUSINESS,
+        address: "2 Oak St",
+        ...extra,
+      });
+
+      expect(response.status).toBe(200);
+      expect(saveCalls()).toHaveLength(1);
+      expect(saveCalls()[0]?.params.slice(0, 2)).toEqual([BUSINESS, NEW_JOB]);
+      expect(changesOf(saveCalls()[0]) ?? null).toBeNull();
+    },
+  );
+
+  it("Given a job with a place, when the owner edits other fields only, then the place stays", async () => {
+    const { patch, saveCalls } = setup();
+
+    const response = await patch(NEW_JOB, { businessId: BUSINESS, notes: "Back door" });
+
+    expect(response.status).toBe(200);
+    expect(saveCalls()).toEqual([]);
+  });
+
+  it("Given an edit with `place` and no `address`, when sent, then the answer is 400 at `place`", async () => {
+    const { patch, db } = setup();
+
+    const response = await patch(NEW_JOB, { businessId: BUSINESS, notes: "x", place: bronx });
+
+    expect(response.status).toBe(400);
+    const error = await errorOf(response);
+    expect(error.code).toBe("validation_failed");
+    expect(error.details?.map((detail) => detail.path)).toEqual(["place"]);
+    expect(db.calls).toEqual([]);
+  });
+
+  it("Given a `place` with lat out of range, when the owner edits a job, then the answer is 400 at `place.lat` and nothing is saved", async () => {
+    const { patch, db } = setup();
+
+    const response = await patch(NEW_JOB, {
+      businessId: BUSINESS,
+      address: "2 Oak St",
+      place: { ...bronx, lat: -91 },
+    });
+
+    expect(response.status).toBe(400);
+    expect((await errorOf(response)).details?.map((detail) => detail.path)).toEqual(["place.lat"]);
+    expect(db.calls).toEqual([]);
+  });
+
+  it("Given a tech, when they edit a job with a `place`, then the answer is 403 and no place is saved", async () => {
+    const { patch, db } = setup();
+
+    const response = await patch(
+      ACCEPTED_JOB,
+      { businessId: BUSINESS, address: "2 Oak St", place: bronx },
+      "ann",
+    );
+
+    expect(response.status).toBe(403);
+    expect(db.calls).toEqual([]);
   });
 });

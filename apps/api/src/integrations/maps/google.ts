@@ -28,7 +28,26 @@ interface AutocompleteAnswer {
 interface PlaceAnswer {
   formattedAddress?: unknown;
   location?: { latitude?: unknown; longitude?: unknown };
+  addressComponents?: { longText?: unknown; types?: unknown }[];
 }
+
+/** The first component of the first type that has one, e.g. the city. */
+function componentOf(body: PlaceAnswer, types: string[]): string | null {
+  const components = Array.isArray(body.addressComponents) ? body.addressComponents : [];
+  for (const type of types) {
+    const found = components.find(
+      (c) => Array.isArray(c?.types) && c.types.includes(type) && typeof c.longText === "string",
+    );
+    if (found && typeof found.longText === "string" && found.longText.trim() !== "") {
+      return found.longText.trim();
+    }
+  }
+  return null;
+}
+
+// Still Places Details, Essentials tier (ADR 0019).
+const FIELD_MASK = "formattedAddress,location,addressComponents";
+const CITY_TYPES = ["locality", "sublocality_level_1", "postal_town"];
 
 const reasonFor = (status: number): MapsFailReason =>
   status === 401 || status === 403 ? "not_allowed" : "unavailable";
@@ -87,7 +106,7 @@ export function createGoogleMapsProvider({ apiKey, fetch }: GoogleOptions): Maps
       const query = new URLSearchParams({ sessionToken });
       const answer = await call(`${base}/places/${encodeURIComponent(placeId)}?${query}`, {
         method: "GET",
-        headers: { "X-Goog-Api-Key": apiKey, "X-Goog-FieldMask": "formattedAddress,location" },
+        headers: { "X-Goog-Api-Key": apiKey, "X-Goog-FieldMask": FIELD_MASK },
       });
       if (answer.status === 404) return null;
       if (answer.status === 400) {
@@ -104,7 +123,13 @@ export function createGoogleMapsProvider({ apiKey, fetch }: GoogleOptions): Maps
       if (typeof text !== "string" || typeof lat !== "number" || typeof lng !== "number") {
         throw new MapsUnavailable("unavailable", answer.status);
       }
-      return { text, lat, lng };
+      return {
+        text,
+        lat,
+        lng,
+        city: componentOf(body, CITY_TYPES),
+        postalCode: componentOf(body, ["postal_code"]),
+      };
     },
   };
 }

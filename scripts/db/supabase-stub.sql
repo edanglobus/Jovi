@@ -20,7 +20,14 @@ end
 $$;
 
 create schema if not exists extensions;
-create extension if not exists pgtap with schema extensions;
+-- pgTAP is for the database tests; restore.sh sets jovi.skip_pgtap (a plain postgres has none).
+do $$
+begin
+  if coalesce(current_setting('jovi.skip_pgtap', true), '') <> 'on' then
+    create extension if not exists pgtap with schema extensions;
+  end if;
+end
+$$;
 grant usage on schema extensions to anon, authenticated, service_role, supabase_auth_admin;
 
 create schema if not exists auth;
