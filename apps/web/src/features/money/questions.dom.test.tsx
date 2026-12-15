@@ -506,3 +506,187 @@ describe("money page questions permissions", () => {
     }
   });
 });
+
+// Spec: agent-os/specs/2026-12-15-1651-questions-drawer-states (B214). The open questions drawer
+// always shows something: the asks, "Loading questions…", "Couldn't load questions" with Try
+// again, or "No open questions".
+const LOADING = "Loading questions…";
+const ERROR = "Couldn't load questions";
+const EMPTY = "No open questions";
+const EMPTY_BODY = "Questions from your technicians show here.";
+
+/** Shows one ask, then opens the drawer while the fresh read gives `fresh`. */
+async function openWithFresh(fresh: (query: Record<string, unknown>) => unknown) {
+  asks = () => page([ask(1)]);
+  await open();
+  asks = fresh;
+  await openQuestions();
+}
+
+describe("money page questions drawer states", () => {
+  it('Given open asks were shown and the questions drawer is opened, when the fresh read fails, then the drawer stays open with the title "Questions from technicians", "Couldn\'t load questions" and a Try again button', async () => {
+    await openWithFresh(() => failed("internal"));
+
+    expect(dialog()).not.toBeNull();
+    expect(dialogTitle()).toBe("Questions from technicians");
+    expect(dialogWords()).toContain(ERROR);
+    expect(inDialog("Try again")).toBeDefined();
+    expect(askBlocks()).toEqual([]);
+  });
+
+  it('Given the drawer shows "Couldn\'t load questions", when Try again is pressed, then the open asks are asked again and, when they come, the drawer shows them', async () => {
+    await openWithFresh(() => failed("internal"));
+    asks = () => page([ask(1)]);
+    const before = callsTo(listFixRequests).length;
+
+    await press(inDialog("Try again"));
+
+    expect(callsTo(listFixRequests).length).toBeGreaterThan(before);
+    expect(dialogWords()).not.toContain(ERROR);
+    expect(askBlocks()).toHaveLength(1);
+    expect(dialogWords()).toContain("Reason: Parts missing");
+  });
+
+  it('Given the drawer shows "Couldn\'t load questions", when Try again is pressed and the read runs, then the drawer shows "Loading questions…"', async () => {
+    await openWithFresh(() => failed("internal"));
+    asks = never;
+
+    await press(inDialog("Try again"));
+
+    expect(dialogWords()).toContain(LOADING);
+    expect(dialogWords()).not.toContain(ERROR);
+  });
+
+  it('Given open asks were shown and the questions drawer is opened, when the fresh read answers no open ask, then the drawer stays open with "No open questions" and "Questions from your technicians show here."', async () => {
+    await openWithFresh(() => page([]));
+
+    expect(dialog()).not.toBeNull();
+    expect(dialogTitle()).toBe("Questions from technicians");
+    expect(dialogWords()).toContain(EMPTY);
+    expect(dialogWords()).toContain(EMPTY_BODY);
+    expect(askBlocks()).toEqual([]);
+  });
+
+  it("Given open asks were shown and the questions drawer is opened, when the fresh read is still running, then the held asks show", async () => {
+    await openWithFresh(never);
+
+    expect(dialogTitle()).toBe("Question from Naomi");
+    expect(askBlocks()).toHaveLength(1);
+    expect(dialogWords()).not.toContain(LOADING);
+  });
+
+  it('Given the drawer is open with no asks held, when the asks are being read or the business time zone is loading, then the drawer shows "Loading questions…"', async () => {
+    await openWithFresh(() => failed("internal"));
+    asks = never;
+    await press(inDialog("Try again"));
+    const reading = dialogWords();
+    act(() => root.render(null));
+    client.clear();
+    asks = () => page([ask(1)]);
+    api.answers.getCalendar = never;
+
+    await openWithFresh(() => page([ask(1)]));
+
+    expect(reading).toContain(LOADING);
+    expect(dialog()).not.toBeNull();
+    expect(dialogWords()).toContain(LOADING);
+  });
+
+  it("Given the drawer shows the error or empty state, when it is closed, then no drawer shows and the page works as before", async () => {
+    for (const fresh of [() => failed("internal"), () => page([])]) {
+      client.clear();
+      act(() => root.render(null));
+      await openWithFresh(fresh);
+      const before = dialogWords();
+
+      await press(inDialog("Close"));
+
+      expect(before).toMatch(new RegExp(`${ERROR}|${EMPTY}`));
+      expect(dialog()).toBeNull();
+      expect(shown()).toContain("$541.50");
+      await press(tableRow("Naomi")?.querySelector("button") ?? tableRow("Naomi"));
+      expect(dialogWords()).toContain("Naomi owes you");
+      expect(inDialog("Close week")).toBeDefined();
+    }
+  });
+
+  it("Given the drawer is open, when it shows, then it is never empty: it shows the asks, loading, the error or the empty state", async () => {
+    const fresh = [() => page([ask(1)]), never, () => failed("internal"), () => page([])];
+    const seen: string[] = [];
+
+    for (const answer of fresh) {
+      client.clear();
+      act(() => root.render(null));
+      await openWithFresh(answer);
+      seen.push(dialog() ? dialogWords() : "");
+    }
+
+    for (const text of seen) {
+      expect(text).toMatch(new RegExp(`Reason: Parts missing|${LOADING}|${ERROR}|${EMPTY}`));
+    }
+  });
+});
+
+describe("money page around the questions drawer (B196 unchanged)", () => {
+  it('Given the fresh read failed or answered no open ask, when the page shows, then there is no questions line and no "(disputed)", and balances, Close week and the history work as before', async () => {
+    for (const fresh of [() => failed("internal"), () => page([])]) {
+      client.clear();
+      act(() => root.render(null));
+      await openWithFresh(fresh);
+      await press(inDialog("Close"));
+
+      expect(questionsLine()).toBeUndefined();
+      expect(shown()).not.toContain("(disputed)");
+      expect(firstCell("Naomi")).toBe("Naomi");
+      expect(shown()).toContain("$541.50");
+      expect(shown()).toContain("No settle-ups yet");
+      await press(tableRow("Naomi")?.querySelector("button") ?? tableRow("Naomi"));
+      expect(inDialog("Close week")).toBeDefined();
+    }
+  });
+
+  it("Given the next page failed, when the drawer shows, then the shown asks stay and Show more asks again", async () => {
+    asks = (query) => (query.cursor === "c2" ? failed("internal") : page([ask(1)], "c2"));
+    await open();
+    await openQuestions();
+    await press(inDialog("Show more"));
+    const before = callsTo(listFixRequests).length;
+
+    await press(inDialog("Show more"));
+
+    expect(askBlocks()).toHaveLength(1);
+    expect(dialogWords()).not.toContain(ERROR);
+    expect(callsTo(listFixRequests).length).toBeGreaterThan(before);
+    expect(callsTo(listFixRequests).at(-1)?.input.query).toMatchObject({ cursor: "c2" });
+  });
+});
+
+describe("money page questions drawer permissions (B214)", () => {
+  it('Given the drawer is open, when the fresh read answers 403 or 404, then the drawer shows "Couldn\'t load questions" and no ask', async () => {
+    for (const code of ["permission_denied", "not_found"]) {
+      client.clear();
+      act(() => root.render(null));
+
+      await openWithFresh(() => failed(code, code === "not_found" ? 404 : 403));
+
+      expect(dialog(), code).not.toBeNull();
+      expect(dialogWords(), code).toContain(ERROR);
+      expect(askBlocks(), code).toEqual([]);
+    }
+  });
+
+  it("Given business A's drawer is open, when the business in view changes to B, then the drawer closes and A's asks are not shown", async () => {
+    await open();
+    await openQuestions();
+    const before = askBlocks().length;
+    asks = never;
+    auth.businesses = { [B]: OWNER };
+
+    await open();
+
+    expect(before).toBe(1);
+    expect(dialog()).toBeNull();
+    expect(shown()).not.toContain("Reason: Parts missing");
+    expect(shown()).not.toContain("(disputed)");
+  });
+});
