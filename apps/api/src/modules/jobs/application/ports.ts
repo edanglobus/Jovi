@@ -47,7 +47,7 @@ export interface NewJobRow {
 export type CreateJobOutcome =
   | { outcome: "created" | "existing"; job: NumberedJob; customer: Customer | null }
   | { outcome: "open_job_exists"; openJobIds: string[] }
-  | { outcome: "id_taken" | "unknown_job_type" };
+  | { outcome: "id_taken" | "unknown_job_type" | "scheduled_in_past" };
 
 export interface JobsRepo {
   /** The live job type's fields in the business, or null. Runs as the caller. */

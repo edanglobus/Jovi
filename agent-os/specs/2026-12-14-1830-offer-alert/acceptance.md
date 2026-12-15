@@ -22,7 +22,7 @@ rest vitest.
 - [x] Given the push adapter fails for one recipient, when the sweep runs, then the others are pushed and the failure is logged and reported
 - [x] Given the database fails, when the sweep runs, then it logs and reports and does not throw
 - [x] Given the timer is started, when time passes, then the sweep runs every interval, and after stop it does not run again
-- [x] Given the shared constants, when `OFFER_ALERT_MINUTES` is read, then it is 10 minutes
+- [x] Given the shared constants, when `OFFER_ALERT_MINUTES` is read, then it is 10 minutes (superseded by B93: 5 minutes, ADR 0018)
 
 ## Out of scope
 
