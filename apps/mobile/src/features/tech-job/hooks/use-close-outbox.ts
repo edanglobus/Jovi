@@ -1,7 +1,7 @@
 // The action queue (F15) wired to the device: one per signed-in person, sent in rounds when the
 // tabs open, when the app comes back, and every 30 s while something waits. Rules live in
 // ../close-outbox.ts. Specs: agent-os/specs/2026-12-14-2020-tech-offline, 2026-12-15-0715-offline-moves
-import { closeJob, moveJobStatus } from "@jovi/shared";
+import { closeJob, getJobWork, moveJobStatus } from "@jovi/shared";
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
@@ -32,12 +32,18 @@ function queueFor(userId: string): Queue {
       const state = sessionStore.state();
       return state.status === "signed_in" && state.session.userId === userId;
     };
-    // The move route takes no Idempotency-Key yet; sending the same status again is safe.
+    // The move route takes no Idempotency-Key yet. The same status again answers moved, but a
+    // move the job is already past answers 409: the round reads the job again to tell.
     const rounds = createActionRounds(
       store,
       {
         move: (saved) =>
           api.call(moveJobStatus, { params: { jobId: saved.jobId }, body: saved.body }),
+        readJob: (saved) =>
+          api.call(getJobWork, {
+            params: { jobId: saved.jobId },
+            query: { businessId: saved.businessId },
+          }),
         close: (saved) =>
           api.call(closeJob, {
             params: { jobId: saved.jobId },

@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-15-0715-offline-moves (F15: a status move with no network is kept
 // with its key and sent later, in order, in one list with the B28 closes)
-import type { ApiResult, Job, JobClose, MovableStatus } from "@jovi/shared";
+import type { ApiResult, Job, JobClose, JobStatus, MovableStatus } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import type { CloseBody } from "./close-form";
 import {
@@ -80,6 +80,7 @@ const fail = (code: string, status = 409) => ({
   error: { code, message: code },
 });
 const offline = fail("service_unavailable", 503);
+const jobAt = (status: JobStatus): Moved => ({ ok: true, value: { job: { ...job, status } } });
 
 function memoryStorage(): CloseStorage & { values: Map<string, string> } {
   const values = new Map<string, string>();
@@ -116,9 +117,16 @@ const closeEntry = (key: string, jobId = JOB, savedAt = 1) => ({
 function recorder(answers: {
   move?: (s: SavedAction) => Moved;
   close?: (s: SavedAction) => Closed;
+  /** The job as read again after a 409; by default it is still accepted. */
+  readJob?: () => Moved;
 }) {
   const sent: SavedAction[] = [];
+  const reads: string[] = [];
   const senders = {
+    readJob: async (saved: SavedAction) => {
+      reads.push(saved.key);
+      return answers.readJob?.() ?? jobAt("accepted");
+    },
     move: async (saved: SavedAction) => {
       sent.push(saved);
       return answers.move?.(saved) ?? moved;
@@ -128,7 +136,7 @@ function recorder(answers: {
       return answers.close?.(saved) ?? closed;
     },
   };
-  return { sent, senders, order: () => sent.map((s) => `${s.kind}:${s.key}`) };
+  return { sent, reads, senders, order: () => sent.map((s) => `${s.kind}:${s.key}`) };
 }
 
 describe("queued moves", () => {
@@ -221,6 +229,7 @@ describe("queued moves", () => {
         return answers.shift() ?? moved;
       },
       close: async () => closed,
+      readJob: async () => moved,
     });
 
     await rounds.run();
@@ -320,6 +329,70 @@ describe("queued moves", () => {
       expect(queueSummary(await queue.list()).notSent.map((s) => s.key)).toEqual(["move-1"]);
       await queue.remove("move-1");
       expect(await queue.list()).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["on the way", onTheWay, "on_the_way" as JobStatus],
+    ["on the way (the job went on to arrived)", onTheWay, "arrived" as JobStatus],
+    ["arrived", arrived, "arrived" as JobStatus],
+  ])(
+    "Given a saved %s that landed but lost its answer, when it is sent again and the API answers 409 illegal_status_change, then the job is read again, the move counts as sent and the job's saved close is sent",
+    async (_, body, status) => {
+      const queue = createActionQueue(memoryStorage(), ANN);
+      await queue.save(move("move-1", body, JOB, 1));
+      await queue.save(closeEntry("close-1", JOB, 2));
+      const { senders, order, reads } = recorder({
+        move: () => fail("illegal_status_change"),
+        readJob: () => jobAt(status),
+      });
+
+      const round = await createActionRounds(queue, senders).run();
+
+      expect(reads).toEqual(["move-1"]);
+      expect(round.moved.map((s) => s.key)).toEqual(["move-1"]);
+      expect(order()).toEqual(["move:move-1", "close:close-1"]);
+      expect(await queue.list()).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["not yet at the saved status", jobAt("on_the_way")],
+    ["canceled", jobAt("canceled")],
+    ["gone (404)", fail("not_found", 404)],
+  ])(
+    'Given a saved Arrived refused with 409, when the job read again is %s, then the move stays "not sent" with the 409 reason and the close is held',
+    async (_, read) => {
+      const queue = createActionQueue(memoryStorage(), ANN);
+      await queue.save(move("move-1", arrived, JOB, 1));
+      await queue.save(closeEntry("close-1", JOB, 2));
+      const refused = fail("illegal_status_change");
+      const { senders, order } = recorder({ move: () => refused, readJob: () => read });
+
+      await createActionRounds(queue, senders).run();
+
+      expect(order()).toEqual(["move:move-1"]);
+      const [saved] = await queue.list();
+      expect(saved?.notSent).toEqual(refused.error);
+    },
+  );
+
+  it.each([
+    ["finds no network", offline],
+    ["fails on the server", fail("internal_error", 500)],
+  ])(
+    "Given a saved move refused with 409, when reading the job again %s, then the move stays waiting for the next round",
+    async (_, read) => {
+      const queue = createActionQueue(memoryStorage(), ANN);
+      await queue.save(move("move-1", arrived));
+      const { senders } = recorder({
+        move: () => fail("illegal_status_change"),
+        readJob: () => read,
+      });
+
+      await createActionRounds(queue, senders).run();
+
+      expect(await queue.list()).toEqual([{ ...move("move-1", arrived), notSent: null }]);
     },
   );
 

@@ -85,6 +85,9 @@ const createSendRounds = (
       move: async () => {
         throw new Error("no moves saved here");
       },
+      readJob: async () => {
+        throw new Error("no moves saved here");
+      },
       close: send,
     },
     isOwner,

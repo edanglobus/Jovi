@@ -6,6 +6,7 @@ import {
   closeJob,
   type Job,
   type JobClose,
+  type JobStatus,
   type MovableStatus,
   moveJobStatus,
   type PaymentMethod,
@@ -248,7 +249,14 @@ export interface Round {
 export interface Senders {
   move: (saved: SavedMove) => Promise<ApiResult<{ job: Job }>>;
   close: (saved: SavedClose) => Promise<ApiResult<{ close: JobClose }>>;
+  /** Reads a moved job again, after a 409: the move may have landed before. */
+  readJob: (saved: SavedMove) => Promise<ApiResult<{ job: Pick<Job, "status"> }>>;
 }
+
+// The legal order (supabase/migrations/20261214030000_job_status.sql); canceled is not on it.
+const statusOrder: readonly JobStatus[] = ["accepted", "on_the_way", "arrived", "done"];
+const atOrPast = (status: JobStatus, saved: MovableStatus) =>
+  statusOrder.includes(status) && statusOrder.indexOf(status) >= statusOrder.indexOf(saved);
 
 /**
  * Sends the waiting actions, oldest first, one round at a time: a round asked for while one runs
@@ -266,20 +274,42 @@ export function createActionRounds(
   const sendTo = (saved: SavedAction): Promise<ApiResult<unknown>> =>
     saved.kind === "move" ? senders.move(saved) : senders.close(saved);
 
+  const sent = async (saved: SavedAction, round: Round): Promise<"sent"> => {
+    if (saved.kind === "move") round.moved.push(saved);
+    else round.closed.push(saved);
+    await queue.remove(saved.key);
+    return "sent";
+  };
+
+  /** What a refusal leaves: the round stops, it waits for the next round, or it is not sent. */
+  const refused = async (saved: SavedAction, error: NotSentReason): Promise<"kept" | "stop"> => {
+    if (stopRound.has(error.code)) return "stop";
+    if (!tryLater.has(error.code)) await queue.markNotSent(saved.key, error);
+    return "kept";
+  };
+
+  /**
+   * A move whose answer was lost may have landed: sent again, the API refuses it (409), since the
+   * job is now at that status or past it. The job read again says which.
+   */
+  const afterIllegal = async (saved: SavedMove, error: NotSentReason, round: Round) => {
+    const read = await senders.readJob(saved);
+    if (read.ok && atOrPast(read.value.job.status, saved.body.status)) return sent(saved, round);
+    if (read.ok || !(stopRound.has(read.error.code) || tryLater.has(read.error.code))) {
+      return refused(saved, error);
+    }
+    return stopRound.has(read.error.code) ? "stop" : "kept";
+  };
+
   /** Sends one. Answers "stop" when the round must stop, "kept" when it stays in the list. */
   const sendOne = async (saved: SavedAction, round: Round): Promise<"sent" | "kept" | "stop"> => {
     if (!isOwner()) return "stop";
     const result = await sendTo(saved);
-    if (result.ok) {
-      if (saved.kind === "move") round.moved.push(saved);
-      else round.closed.push(saved);
-      await queue.remove(saved.key);
-      return "sent";
+    if (result.ok) return sent(saved, round);
+    if (saved.kind === "move" && result.error.code === "illegal_status_change") {
+      return afterIllegal(saved, result.error, round);
     }
-    const { code } = result.error;
-    if (stopRound.has(code)) return "stop";
-    if (!tryLater.has(code)) await queue.markNotSent(saved.key, result.error);
-    return "kept";
+    return refused(saved, result.error);
   };
 
   /** Sends one unless its job is held. A move still in the list holds the rest of its job back. */
