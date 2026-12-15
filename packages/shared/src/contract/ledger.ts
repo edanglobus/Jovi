@@ -100,7 +100,7 @@ export const closeSettlement = defineRoute({
   path: "/v1/settlements",
   tag: "ledger",
   summary:
-    "Close week for one tech: settles every entry not settled yet, so the balance starts again at 0 and those jobs are locked",
+    "Close week for one tech: settles every entry not settled yet, so the balance starts again at 0",
   access: "settlement.manage",
   idempotent: true,
   body: z.object({ businessId: z.uuid(), techId: z.uuid() }),
