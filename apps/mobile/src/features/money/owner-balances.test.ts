@@ -1,5 +1,11 @@
 // Spec: agent-os/specs/2026-12-15-0630-owner-balances (B89: total, rows, states, tech screen, who sees it)
-import { type Balance, listBalances, listLedgerEntries, type PermissionKey } from "@jovi/shared";
+import {
+  type Balance,
+  compareBalances,
+  listBalances,
+  listLedgerEntries,
+  type PermissionKey,
+} from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { balanceBusinesses } from "./balance";
 import { askLinesPage } from "./ledger-lines";
@@ -193,5 +199,20 @@ describe("who sees the owner's Balances", () => {
       { query: { businessId: shopA } },
       { query: { businessId: shopB } },
     ]);
+  });
+});
+
+describe("owner balances use the shared logic (B102)", () => {
+  it("Given balances, when the phone sorts its rows, then they keep the order of `compareBalances` from @jovi/shared", () => {
+    const balances = [...week, row(ann, "Ann", 6300), row(zed, null, 0)];
+
+    const rows = balanceRows(balances);
+
+    const shared = balances
+      .filter((one) => one.balanceCents !== 0)
+      .sort(compareBalances)
+      .map((one) => one.techId);
+    expect(rows.map((one) => one.techId)).toEqual(shared);
+    expect(typeof compareBalances).toBe("function");
   });
 });

@@ -39,6 +39,16 @@ describe("router", () => {
     expect(component).toBe(dashboard.DashboardPage);
   });
 
+  // Spec: agent-os/specs/2026-12-15-0715-web-money (States). Imported here so a missing feature
+  // fails only this test.
+  it('Given the `/money` route, when it renders, then it shows the money page, not "Coming soon"', async () => {
+    const money = await import("./features/money");
+
+    const component = byPath["/money"]?.options.component;
+
+    expect(component).toBe(money.MoneyPage);
+  });
+
   it("Given the log in page, when it shows, then there is no sidebar (it is not under the shell)", () => {
     const logIn = byPath["/log-in"];
 

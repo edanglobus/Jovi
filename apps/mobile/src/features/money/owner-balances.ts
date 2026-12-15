@@ -4,7 +4,9 @@
 import {
   type Balance,
   type BusinessActions,
+  balanceTotals,
   type Cents,
+  compareBalances,
   formatMoney,
   listBalances,
 } from "@jovi/shared";
@@ -23,9 +25,9 @@ export function balancesTotal(balances: readonly Balance[]): {
   owedToYou: string;
   youOwe: string | null;
 } {
-  const owedToYou = balances.reduce((sum, row) => sum + Math.max(-row.balanceCents, 0), 0);
-  const owed = balances.filter((row) => row.balanceCents > 0);
-  const youOweCents = owed.reduce((sum, row) => sum + row.balanceCents, 0);
+  const totals = balanceTotals(balances);
+  const owed = totals.youOwe.techs;
+  const youOweCents = totals.youOwe.cents;
   const [only] = owed;
   const youOwe =
     only === undefined
@@ -33,7 +35,7 @@ export function balancesTotal(balances: readonly Balance[]): {
       : owed.length === 1
         ? t("money.owner.youOweOne", { name: techName(only.techName), amount: money(youOweCents) })
         : t("money.owner.youOweMany", { count: owed.length, amount: money(youOweCents) });
-  return { owedToYou: money(owedToYou), youOwe };
+  return { owedToYou: money(totals.owedToYou.cents), youOwe };
 }
 
 export type BalanceRow = {
@@ -48,14 +50,14 @@ export type BalanceRow = {
 export function balanceRows(balances: readonly Balance[]): BalanceRow[] {
   return balances
     .filter((row) => row.balanceCents !== 0)
+    .sort(compareBalances)
     .map((row) => ({
       techId: row.techId,
       name: techName(row.techName),
       amount: money(Math.abs(row.balanceCents)),
       label: t(row.balanceCents < 0 ? "money.owner.owesYou" : "money.owner.youOweThem"),
       cents: row.balanceCents,
-    }))
-    .sort((a, b) => Math.abs(b.cents) - Math.abs(a.cents) || a.name.localeCompare(b.name));
+    }));
 }
 
 export type BalancesView = {

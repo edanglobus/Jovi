@@ -20,17 +20,27 @@ export const buttonStyle = (variant: ButtonVariant): CSSProperties => ({
   whiteSpace: "nowrap",
 });
 
+/** Off (`disabled`) looks faded and ignores presses, e.g. a send while offline. */
+export const offStyle: CSSProperties = { opacity: 0.5, cursor: "default" };
+
 export function Button({
   children,
   onPress,
   variant = "accent",
+  disabled = false,
 }: {
   children: ReactNode;
   onPress: () => void;
   variant?: ButtonVariant;
+  disabled?: boolean;
 }) {
   return (
-    <button type="button" onClick={onPress} style={buttonStyle(variant)}>
+    <button
+      type="button"
+      onClick={onPress}
+      disabled={disabled}
+      style={{ ...buttonStyle(variant), ...(disabled && offStyle) }}
+    >
       {children}
     </button>
   );

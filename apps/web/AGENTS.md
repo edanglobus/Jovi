@@ -43,7 +43,14 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   from `@jovi/shared`, as the phone) and Export to Excel (`/v1/exports/jobs`, the month's done and
   canceled jobs by `monthBounds`, downloaded by `download.ts`). Logic in `insights.ts`;
   `InsightsPanel` is the page without hooks
-- `src/features/ui/`: web components (`PageHeader`, `Table`, `Drawer`, `StatusPill`, `StatCard`, states, banners,
+- `src/features/money/`: `/money`, balances and settle-ups (B102): Owed to you / You owe cards,
+  a row per tech from `/v1/balances` (first business with `balance.view_all`), a tech drawer
+  with open lines (`/v1/ledger-entries`, 20 a page) and Close week (`settlement.manage`, one
+  Idempotency-Key per confirm step, `settle.ts`), Settle up menu, and the history from one
+  `/v1/settlements` per tech (10 newest) opening a read-only settlement. Every query sits under
+  `moneyKey(businessId)`, so a settle-up reads all again. Word-free balance logic
+  (`balanceTotals`, `compareBalances`, `settleSide`) is in `@jovi/shared`, shared with the phone
+- `src/features/ui/`: web components (`PageHeader`, `Table`, `Drawer`, `StatusPill`, `Pill`, `StatCard`, states, banners,
   `SearchBox`, `PagingFooter`), `pageState`, `useOnline`, `useVisible`, `useNow`,
   `useDebouncedSearch`, `useBusinessDay` (time zone from one calendar day) and
   `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows; an optional action,

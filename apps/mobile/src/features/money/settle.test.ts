@@ -1,5 +1,5 @@
 // Spec: agent-os/specs/2026-12-15-0630-owner-balances (B89: Confirm settlement dialog and Close week)
-import { type ApiResult, closeSettlement, type Settlement } from "@jovi/shared";
+import { type ApiResult, closeSettlement, type Settlement, settleSide } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { settleDialog, settleFlow } from "./settle";
 
@@ -152,5 +152,16 @@ describe("settleFlow", () => {
 
     expect(outcome).toEqual({ kind: "already_settled", text: "Already settled" });
     expect(reloads()).toBe(1);
+  });
+});
+
+describe("settle dialog uses the shared side (B102)", () => {
+  it("Given a balance below 0 and above 0, when the dialog opens, then its words follow `settleSide` from @jovi/shared", () => {
+    const owes = settleDialog({ techName: "Dani", balanceCents: -41650 });
+    const owed = settleDialog({ techName: "Carlos", balanceCents: 6300 });
+
+    expect([settleSide(-41650), settleSide(6300)]).toEqual(["received", "paid"]);
+    expect(owes.title).toBe("Mark $416.50 as received?");
+    expect(owed.title).toBe("Mark $63.00 as paid?");
   });
 });
