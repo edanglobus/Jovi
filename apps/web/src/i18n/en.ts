@@ -301,6 +301,8 @@ export const en = {
   "insights.highlights": "Highlights",
   "insights.topJobType": "{name} was {percent}% of profit",
   "insights.topTech": "{name} brought in {percent}% of revenue",
+  "insights.topPaymentMethod": "{method} was {percent}% of payments",
+  "insights.collectedByTechs": "{amount} collected by techs",
   "insights.bestMonthIn": "{month} is your best month in {count}",
   "insights.monthRevenue": "{amount} revenue",
   "insights.fromJobs": {

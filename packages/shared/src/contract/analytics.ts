@@ -2,7 +2,7 @@
 // Spec: agent-os/specs/2026-12-14-2035-monthly-insights
 import { z } from "zod";
 import { MAX_MONTHLY_GOAL_CENTS } from "../constants/limits";
-import { checkJobFilters, jobFiltersSchema } from "./jobs";
+import { checkJobFilters, jobFiltersSchema, leadSources, paymentMethods } from "./jobs";
 import { settlementSchema } from "./ledger";
 import { defineRoute } from "./route";
 
@@ -84,8 +84,19 @@ export const BREAKDOWN_TREND_MONTHS = 6;
 /** Most highlight cards one month answers. */
 export const MAX_HIGHLIGHTS = 3;
 
+/** Days in byWeekday: 0 (Sunday) to 6 (B192). */
+export const WEEKDAYS = 7;
+
+/** Hours in byHour: 0 to 23 (B192). */
+export const DAY_HOURS = 24;
+
 /** Rule-based highlights (no AI in V0), in this order when more than one applies. */
-export const highlightKinds = ["top_job_type", "top_tech", "best_month"] as const;
+export const highlightKinds = [
+  "top_job_type",
+  "top_payment_method",
+  "top_tech",
+  "best_month",
+] as const;
 
 export const highlightSchema = z.discriminatedUnion("kind", [
   /** The job type with the most business profit, when profit > 0 and 2 or more types have done jobs. */
@@ -96,6 +107,20 @@ export const highlightSchema = z.discriminatedUnion("kind", [
     profitCents: z.int(),
     jobsDone: z.int().min(1),
     /** Its share of the month's business profit, basis points (3800 = 38%), half up. */
+    shareBasisPoints: z.int().min(0).max(10_000),
+  }),
+  /**
+   * The payment method with the most revenue (ties: paymentMethods order), when revenue > 0 and
+   * 2 or more methods have revenue (B192).
+   */
+  z.object({
+    kind: z.literal("top_payment_method"),
+    method: z.enum(paymentMethods),
+    revenueCents: z.int(),
+    /** The part of its revenue paid to techs (paid_to tech). */
+    collectedByTechsCents: z.int(),
+    jobsDone: z.int().min(1),
+    /** Its share of the month's revenue, basis points, half up. */
     shareBasisPoints: z.int().min(0).max(10_000),
   }),
   /** The tech with the most revenue, when revenue > 0 and 2 or more techs have revenue. */
@@ -123,7 +148,7 @@ export const getMonthBreakdowns = defineRoute({
   path: "/v1/insights/breakdowns",
   tag: "analytics",
   summary:
-    "One month broken down for one business: 6-month revenue, profit by job type, revenue by tech and highlights. Every job if you see all analytics, else only your own",
+    "One month broken down for one business: 6-month revenue, profit by job type, revenue by tech, payment method, lead source, weekday and hour, and highlights. Every job if you see all analytics, else only your own",
   access: "signed_in",
   query: z.object({ businessId: z.uuid(), month: monthSchema.optional() }),
   response: {
@@ -166,6 +191,58 @@ export const getMonthBreakdowns = defineRoute({
           revenueCents: z.int(),
         }),
       ),
+      /**
+       * Revenue of done jobs per payment method (B192), most first, then paymentMethods order, the
+       * null line last; no row for 0 jobs. collectedByTechsCents: the part paid to the tech.
+       */
+      byPaymentMethod: z.array(
+        z.object({
+          method: z.enum(paymentMethods).nullable(),
+          jobsDone: z.int().min(1),
+          revenueCents: z.int(),
+          collectedByTechsCents: z.int(),
+        }),
+      ),
+      /**
+       * Revenue of done jobs per lead source (B192), most first, then leadSources order; one
+       * leadSource null line ("not set") last; no row for 0 jobs.
+       */
+      byLeadSource: z.array(
+        z.object({
+          leadSource: z.enum(leadSources).nullable(),
+          jobsDone: z.int().min(1),
+          revenueCents: z.int(),
+        }),
+      ),
+      /**
+       * Done jobs per weekday of the job time (scheduled, else created) in the business time
+       * zone, 0 (Sunday) to 6, 0 when none (B192).
+       */
+      byWeekday: z
+        .array(
+          z.object({
+            weekday: z
+              .int()
+              .min(0)
+              .max(WEEKDAYS - 1),
+            jobsDone: z.int().min(0),
+            revenueCents: z.int(),
+          }),
+        )
+        .length(WEEKDAYS),
+      /** Done jobs per hour of the job time in the business time zone, 0 to 23 (B192). */
+      byHour: z
+        .array(
+          z.object({
+            hour: z
+              .int()
+              .min(0)
+              .max(DAY_HOURS - 1),
+            jobsDone: z.int().min(0),
+            revenueCents: z.int(),
+          }),
+        )
+        .length(DAY_HOURS),
       /** At most MAX_HIGHLIGHTS, in highlightKinds order; empty in scope own. */
       highlights: z.array(highlightSchema).max(MAX_HIGHLIGHTS),
     }),

@@ -6,7 +6,13 @@
 // Assumed markup: the Highlights row has aria-label="Highlights"; a loading card has
 // data-skeleton="card"; a bar's title attribute is its amount; one-line texts are cut with CSS
 // (`white-space: nowrap`, `text-overflow: ellipsis`).
-import type { MonthBreakdowns, MonthInsights, MonthNumbers } from "@jovi/shared";
+import {
+  DAY_HOURS,
+  type MonthBreakdowns,
+  type MonthInsights,
+  type MonthNumbers,
+  WEEKDAYS,
+} from "@jovi/shared";
 import type { ComponentProps } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -57,6 +63,14 @@ const breakdowns = (parts: Partial<MonthBreakdowns> = {}): MonthBreakdowns => ({
     { techId: DANI, name: "Dani", jobsDone: 58, revenueCents: 754000 },
     { techId: null, name: null, jobsDone: 1, revenueCents: 1088000 },
   ],
+  byPaymentMethod: [],
+  byLeadSource: [],
+  byWeekday: Array.from({ length: WEEKDAYS }, (_, weekday) => ({
+    weekday,
+    jobsDone: 0,
+    revenueCents: 0,
+  })),
+  byHour: Array.from({ length: DAY_HOURS }, (_, hour) => ({ hour, jobsDone: 0, revenueCents: 0 })),
   highlights: [
     {
       kind: "top_job_type",

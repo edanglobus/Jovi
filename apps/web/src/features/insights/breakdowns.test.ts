@@ -11,7 +11,7 @@
 // - `breakdownsView(pageState, { isPending, hasData, errorCode })`:
 //   "none" | "loading" | "error" | "ready"
 // The breakdowns are asked with `insightsQuery`, the tiles' own ask (see the page's DOM tests).
-import type { MonthBreakdowns } from "@jovi/shared";
+import { DAY_HOURS, type MonthBreakdowns, WEEKDAYS } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { breakdownsView, highlightCards, jobTypeRows, techRows, trendCard } from "./breakdowns";
 import { insightsQuery } from "./insights";
@@ -37,6 +37,14 @@ const breakdowns = (parts: Partial<MonthBreakdowns> = {}): MonthBreakdowns => ({
     { jobTypeId: typeId(1), name: "AC service call", jobsDone: 54, profitCents: 421000 },
   ],
   byTech: [{ techId: DANI, name: "Dani", jobsDone: 58, revenueCents: 754000 }],
+  byPaymentMethod: [],
+  byLeadSource: [],
+  byWeekday: Array.from({ length: WEEKDAYS }, (_, weekday) => ({
+    weekday,
+    jobsDone: 0,
+    revenueCents: 0,
+  })),
+  byHour: Array.from({ length: DAY_HOURS }, (_, hour) => ({ hour, jobsDone: 0, revenueCents: 0 })),
   highlights: [
     {
       kind: "top_job_type",
@@ -80,6 +88,91 @@ describe("breakdowns highlights", () => {
     const cards = highlightCards(month);
 
     expect(cards).toEqual([]);
+  });
+});
+
+// B192 (Web: design This month highlight). Spec: agent-os/specs/2026-12-15-1200-more-breakdowns
+// Assumed: `highlightCards` words `top_payment_method` with the `jobs.payment.*` method word.
+describe("breakdowns payment method highlight", () => {
+  const topPayment = (parts: {
+    method: "cash" | "card";
+    shareBasisPoints: number;
+    collectedByTechsCents: number;
+    revenueCents: number;
+    jobsDone: number;
+  }) => ({ kind: "top_payment_method" as const, ...parts });
+
+  it('Given a top_payment_method highlight of cash, 6100 basis points, $11,240 collected by techs, when This month shows, then its card reads "Cash was 61% of payments" / "$11,240 collected by techs"', () => {
+    const month = breakdowns({
+      highlights: [
+        topPayment({
+          method: "cash",
+          shareBasisPoints: 6100,
+          collectedByTechsCents: 1124000,
+          revenueCents: 1124000,
+          jobsDone: 80,
+        }),
+      ],
+    });
+
+    const cards = highlightCards(month);
+
+    expect(cards).toEqual([
+      {
+        kind: "top_payment_method",
+        title: "Cash was 61% of payments",
+        subtitle: "$11,240 collected by techs",
+      },
+    ]);
+  });
+
+  it('Given a top_payment_method highlight of card, 2900 basis points, 0 collected by techs, $5,400 from 30 jobs, when it shows, then it reads "Card was 29% of payments" / "$5,400 from 30 jobs"', () => {
+    const month = breakdowns({
+      highlights: [
+        topPayment({
+          method: "card",
+          shareBasisPoints: 2900,
+          collectedByTechsCents: 0,
+          revenueCents: 540000,
+          jobsDone: 30,
+        }),
+      ],
+    });
+
+    const cards = highlightCards(month);
+
+    expect(cards).toEqual([
+      {
+        kind: "top_payment_method",
+        title: "Card was 29% of payments",
+        subtitle: "$5,400 from 30 jobs",
+      },
+    ]);
+  });
+
+  it("Given the highlights top_job_type, top_payment_method, top_tech, when This month shows, then the cards are in that order", () => {
+    const [topJobType, topTech] = breakdowns().highlights;
+    const month = breakdowns({
+      highlights: [
+        topJobType as MonthBreakdowns["highlights"][number],
+        topPayment({
+          method: "cash",
+          shareBasisPoints: 6100,
+          collectedByTechsCents: 1124000,
+          revenueCents: 1124000,
+          jobsDone: 80,
+        }),
+        topTech as MonthBreakdowns["highlights"][number],
+      ],
+    });
+
+    const cards = highlightCards(month);
+
+    expect(cards.map(({ kind, title }) => [kind, title])).toEqual([
+      ["top_job_type", "AC service call was 38% of profit"],
+      ["top_payment_method", "Cash was 61% of payments"],
+      ["top_tech", "Dani brought in 41% of revenue"],
+    ]);
   });
 });
 

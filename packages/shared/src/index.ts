@@ -80,6 +80,7 @@ export {
 export {
   analyticsRoutes,
   BREAKDOWN_TREND_MONTHS,
+  DAY_HOURS,
   EXPORT_MAX_JOBS,
   exportJobs,
   exportSettlement,
@@ -106,6 +107,7 @@ export {
   myMonthSchema,
   type SettlementExport,
   setMonthlyGoal,
+  WEEKDAYS,
   XLSX_MIME_TYPE,
 } from "./contract/analytics";
 export {

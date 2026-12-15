@@ -1,7 +1,7 @@
 // B26 acceptance, API side: GET /v1/insights/month through the app, with a fake database.
 // The numbers themselves are decided by analytics.month_numbers (supabase/tests/month_numbers.sql).
 // Spec: agent-os/specs/2026-12-14-2035-monthly-insights
-import { type ApiError, MAX_MONTHLY_GOAL_CENTS } from "@jovi/shared";
+import { type ApiError, DAY_HOURS, MAX_MONTHLY_GOAL_CENTS, WEEKDAYS } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeDb, dbRefused } from "../../../../platform/db";
@@ -581,6 +581,11 @@ describe("GET /v1/insights/month, myMonth.goalCents", () => {
 const DANI = "0193b6a0-7c00-7000-8000-0000000000a3";
 const AC_SERVICE = "0193b6a0-7c00-7000-8000-0000000000e3";
 
+const zeroWeekdays = () =>
+  Array.from({ length: WEEKDAYS }, (_, weekday) => ({ weekday, jobs_done: 0, revenue_cents: 0 }));
+const zeroHours = () =>
+  Array.from({ length: DAY_HOURS }, (_, hour) => ({ hour, jobs_done: 0, revenue_cents: 0 }));
+
 const trend = [
   { month: "2026-06", revenue_cents: 0 },
   { month: "2026-07", revenue_cents: 1210000 },
@@ -606,6 +611,13 @@ const breakdownsAnswer = {
     { tech_id: ANN, name: "Ann", jobs_done: 50, revenue_cents: 700000 },
     { tech_id: null, name: null, jobs_done: 1, revenue_cents: 388000 },
   ],
+  // B192 lists, B191 tests only carry them (no payment highlight: one method).
+  by_payment_method: [
+    { method: "cash", jobs_done: 109, revenue_cents: 1842000, collected_by_techs_cents: 1454000 },
+  ],
+  by_lead_source: [{ lead_source: null, jobs_done: 109, revenue_cents: 1842000 }],
+  by_weekday: zeroWeekdays(),
+  by_hour: zeroHours(),
   highlights: [
     {
       kind: "top_job_type",
@@ -687,6 +699,16 @@ describe("GET /v1/insights/breakdowns", () => {
         { techId: ANN, name: "Ann", jobsDone: 50, revenueCents: 700000 },
         { techId: null, name: null, jobsDone: 1, revenueCents: 388000 },
       ],
+      byPaymentMethod: [
+        { method: "cash", jobsDone: 109, revenueCents: 1842000, collectedByTechsCents: 1454000 },
+      ],
+      byLeadSource: [{ leadSource: null, jobsDone: 109, revenueCents: 1842000 }],
+      byWeekday: Array.from({ length: 7 }, (_, weekday) => ({
+        weekday,
+        jobsDone: 0,
+        revenueCents: 0,
+      })),
+      byHour: Array.from({ length: 24 }, (_, hour) => ({ hour, jobsDone: 0, revenueCents: 0 })),
       highlights: [
         {
           kind: "top_job_type",
@@ -868,5 +890,221 @@ describe("GET /v1/insights/breakdowns", () => {
     const response = await get(`businessId=${BUSINESS}&month=2026-11`);
 
     expect(response.status).toBe(500);
+  });
+});
+
+// B192 acceptance, API side: the same route answers payment method, lead source, weekday and hour
+// lists and the top_payment_method highlight. The numbers, order and rules are decided by
+// analytics.month_breakdowns (supabase/tests/more_breakdowns.sql); the API checks the shape.
+// Spec: agent-os/specs/2026-12-15-1200-more-breakdowns
+const slots = (key: "weekday" | "hour", length: number, filled: Record<number, [number, number]>) =>
+  Array.from({ length }, (_, at) => ({
+    [key]: at,
+    jobs_done: filled[at]?.[0] ?? 0,
+    revenue_cents: filled[at]?.[1] ?? 0,
+  }));
+
+const topPaymentMethod = {
+  kind: "top_payment_method",
+  method: "cash",
+  revenue_cents: 50000,
+  collected_by_techs_cents: 30000,
+  jobs_done: 2,
+  share_basis_points: 4762,
+};
+
+const moreAnswer = {
+  ...breakdownsAnswer,
+  by_payment_method: [
+    { method: "cash", jobs_done: 2, revenue_cents: 50000, collected_by_techs_cents: 30000 },
+    { method: "card", jobs_done: 2, revenue_cents: 35000, collected_by_techs_cents: 10000 },
+    { method: "check", jobs_done: 1, revenue_cents: 10000, collected_by_techs_cents: 0 },
+    { method: "zelle", jobs_done: 1, revenue_cents: 10000, collected_by_techs_cents: 0 },
+  ],
+  by_lead_source: [
+    { lead_source: "google", jobs_done: 1, revenue_cents: 30000 },
+    { lead_source: "referral", jobs_done: 1, revenue_cents: 25000 },
+    { lead_source: "yelp", jobs_done: 1, revenue_cents: 20000 },
+    { lead_source: "repeat", jobs_done: 1, revenue_cents: 10000 },
+    { lead_source: "other", jobs_done: 1, revenue_cents: 10000 },
+    { lead_source: null, jobs_done: 1, revenue_cents: 10000 },
+  ],
+  by_weekday: slots("weekday", WEEKDAYS, {
+    2: [1, 25000],
+    3: [2, 20000],
+    4: [1, 10000],
+    5: [1, 20000],
+    6: [1, 30000],
+  }),
+  by_hour: slots("hour", DAY_HOURS, {
+    9: [2, 20000],
+    10: [1, 25000],
+    14: [1, 10000],
+    19: [1, 30000],
+    23: [1, 20000],
+  }),
+  highlights: [breakdownsAnswer.highlights[0], topPaymentMethod, breakdownsAnswer.highlights[1]],
+};
+
+describe("GET /v1/insights/breakdowns, more breakdowns (B192)", () => {
+  it("given done jobs paid by cash, card and Zelle in November 2026, when the owner asks 2026-11, then byPaymentMethod has one line per method with its jobs done and revenue, most revenue first", async () => {
+    const { get } = breakdownsSetup(moreAnswer);
+
+    const response = await get(`businessId=${BUSINESS}&month=2026-11`);
+
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { byPaymentMethod: unknown }).byPaymentMethod).toEqual([
+      { method: "cash", jobsDone: 2, revenueCents: 50000, collectedByTechsCents: 30000 },
+      { method: "card", jobsDone: 2, revenueCents: 35000, collectedByTechsCents: 10000 },
+      { method: "check", jobsDone: 1, revenueCents: 10000, collectedByTechsCents: 0 },
+      { method: "zelle", jobsDone: 1, revenueCents: 10000, collectedByTechsCents: 0 },
+    ]);
+  });
+
+  it("given done jobs from Google, Yelp and referral and some with no lead source, when the owner reads the month, then byLeadSource carries one line per source and the leadSource null line last", async () => {
+    const { get } = breakdownsSetup(moreAnswer);
+
+    const response = await get(`businessId=${BUSINESS}&month=2026-11`);
+
+    const body = (await response.json()) as { byLeadSource: { leadSource: string | null }[] };
+    expect(body.byLeadSource.map((line) => line.leadSource)).toEqual([
+      "google",
+      "referral",
+      "yelp",
+      "repeat",
+      "other",
+      null,
+    ]);
+    expect(body.byLeadSource[5]).toEqual({ leadSource: null, jobsDone: 1, revenueCents: 10000 });
+  });
+
+  it("given any month, when the breakdowns are read, then byWeekday has 7 items, weekday 0 (Sunday) to 6, and byHour 24 items, hour 0 to 23, with 0 jobs and 0 revenue where none", async () => {
+    const { get } = breakdownsSetup(moreAnswer);
+
+    const response = await get(`businessId=${BUSINESS}&month=2026-11`);
+
+    const body = (await response.json()) as {
+      byWeekday: { weekday: number; jobsDone: number; revenueCents: number }[];
+      byHour: { hour: number; jobsDone: number; revenueCents: number }[];
+    };
+    expect(body.byWeekday.map((item) => item.weekday)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(body.byHour.map((item) => item.hour)).toEqual(
+      Array.from({ length: 24 }, (_, hour) => hour),
+    );
+    expect(body.byWeekday[0]).toEqual({ weekday: 0, jobsDone: 0, revenueCents: 0 });
+    expect(body.byWeekday[6]).toEqual({ weekday: 6, jobsDone: 1, revenueCents: 30000 });
+    expect(body.byHour[19]).toEqual({ hour: 19, jobsDone: 1, revenueCents: 30000 });
+  });
+
+  it.each([
+    ["six weekdays", { by_weekday: slots("weekday", 6, {}) }],
+    ["23 hours", { by_hour: slots("hour", 23, {}) }],
+    ["no byLeadSource", { by_lead_source: undefined }],
+    [
+      "a payment method the contract does not know",
+      {
+        by_payment_method: [
+          { method: "bitcoin", jobs_done: 1, revenue_cents: 1, collected_by_techs_cents: 0 },
+        ],
+      },
+    ],
+  ])(
+    "given a database answer with %s, when it is read, then the API does not pass it on",
+    async (_, broken) => {
+      const { get } = breakdownsSetup({ ...moreAnswer, ...broken });
+
+      const response = await get(`businessId=${BUSINESS}&month=2026-11`);
+
+      expect(response.status).toBe(500);
+    },
+  );
+
+  it("given cash is 61% of the month's revenue from 80 jobs, $11,240 of it paid to techs, and 2 or more methods have revenue, when the owner reads the month, then a top_payment_method highlight has method cash, its revenue, collectedByTechsCents 1124000, 80 jobs and 6100 basis points", async () => {
+    const { get } = breakdownsSetup({
+      ...moreAnswer,
+      highlights: [
+        {
+          kind: "top_payment_method",
+          method: "cash",
+          revenue_cents: 1830000,
+          collected_by_techs_cents: 1124000,
+          jobs_done: 80,
+          share_basis_points: 6100,
+        },
+      ],
+    });
+
+    const response = await get(`businessId=${BUSINESS}&month=2026-11`);
+
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { highlights: unknown }).highlights).toEqual([
+      {
+        kind: "top_payment_method",
+        method: "cash",
+        revenueCents: 1830000,
+        collectedByTechsCents: 1124000,
+        jobsDone: 80,
+        shareBasisPoints: 6100,
+      },
+    ]);
+  });
+
+  it("given all four rules apply, when the month is read, then the highlights are top_job_type, top_payment_method, top_tech, and best_month is left out (at most 3)", async () => {
+    const { get } = breakdownsSetup(moreAnswer);
+
+    const response = await get(`businessId=${BUSINESS}&month=2026-11`);
+
+    const body = (await response.json()) as { highlights: { kind: string }[] };
+    expect(body.highlights.map((one) => one.kind)).toEqual([
+      "top_job_type",
+      "top_payment_method",
+      "top_tech",
+    ]);
+  });
+
+  it("given a tech and another tech's jobs, when the first asks a month, then the payment method, lead source, weekday and hour lists the database scoped to them are passed on and highlights are empty", async () => {
+    const own = {
+      ...moreAnswer,
+      scope: "own",
+      profit_by_job_type: null,
+      by_tech: [{ tech_id: ANN, name: "Ann", jobs_done: 3, revenue_cents: 65000 }],
+      by_payment_method: [
+        { method: "cash", jobs_done: 1, revenue_cents: 30000, collected_by_techs_cents: 30000 },
+      ],
+      by_lead_source: [{ lead_source: "google", jobs_done: 1, revenue_cents: 30000 }],
+      by_weekday: slots("weekday", WEEKDAYS, { 6: [1, 30000] }),
+      by_hour: slots("hour", DAY_HOURS, { 19: [1, 30000] }),
+      highlights: [],
+    };
+    const { get, db } = breakdownsSetup(own);
+
+    const response = await get(`businessId=${BUSINESS}&month=2026-11`, "ann");
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      scope: "own",
+      byPaymentMethod: [
+        { method: "cash", jobsDone: 1, revenueCents: 30000, collectedByTechsCents: 30000 },
+      ],
+      byLeadSource: [{ leadSource: "google", jobsDone: 1, revenueCents: 30000 }],
+      highlights: [],
+    });
+    expect(db.calls[0]).toMatchObject({ userId: ANN, params: [BUSINESS, "2026-11"] });
+  });
+
+  it("given someone not in the business, when they ask, then the answer is still 404 not_found (B191 errors unchanged)", async () => {
+    const { get, db } = breakdownsSetup(moreAnswer);
+
+    const response = await get(`businessId=${OTHER_BUSINESS}&month=2026-11`);
+
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+    expect(db.calls).toHaveLength(0);
+  });
+
+  it("given the contract, when its weekday and hour sizes are read, then WEEKDAYS is 7 and DAY_HOURS is 24", () => {
+    const sizes = [WEEKDAYS, DAY_HOURS];
+
+    expect(sizes).toEqual([7, 24]);
   });
 });

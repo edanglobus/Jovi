@@ -1,4 +1,4 @@
-// This month's breakdowns on web (F9, B191). The API decides every number and which highlights
+// This month's breakdowns on web (F9, B191, B192 payment highlight). The API decides every number and which highlights
 // apply (B191 analytics.month_breakdowns); this words them, sizes bars, folds "Other" and picks
 // the cards' state. Spec: agent-os/specs/2026-12-15-1125-month-breakdowns
 import { BREAKDOWN_TREND_MONTHS, type Highlight, type MonthBreakdowns } from "@jovi/shared";
@@ -34,6 +34,20 @@ function highlightCard(highlight: Highlight): HighlightCard {
         percent: percent(highlight.shareBasisPoints),
       }),
       subtitle: jobsLine(highlight.profitCents, highlight.jobsDone),
+    };
+  }
+  if (kind === "top_payment_method") {
+    return {
+      kind,
+      title: t("insights.topPaymentMethod", {
+        method: t(`jobs.payment.${highlight.method}`),
+        percent: percent(highlight.shareBasisPoints),
+      }),
+      // Design: "collected by techs"; when techs held none, the B191 jobs line.
+      subtitle:
+        highlight.collectedByTechsCents > 0
+          ? t("insights.collectedByTechs", { amount: money(highlight.collectedByTechsCents) })
+          : jobsLine(highlight.revenueCents, highlight.jobsDone),
     };
   }
   if (kind === "top_tech") {
