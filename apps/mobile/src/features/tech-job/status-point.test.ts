@@ -6,6 +6,7 @@ import {
   moveBody,
   type PermissionStatus,
   type PhoneLocation,
+  pickPhoneLocation,
   planMove,
   type RawPoint,
   toStatusPoint,
@@ -222,5 +223,26 @@ describe("answers after a move with a point", () => {
       kind: "failed",
       error: { code: "boom", message: "x" },
     });
+  });
+});
+
+describe("pickPhoneLocation: an app built before the location module", () => {
+  it("Given a phone with no location module, when the app starts, then the module is never loaded and moves go with no point", async () => {
+    const load = vi.fn(() => fake("granted"));
+    const phone = pickPhoneLocation(false, load);
+    expect(load).not.toHaveBeenCalled();
+    expect(await planMove("on_the_way", phone)).toEqual({ kind: "send" });
+  });
+
+  it("Given the module fails to load, when the app starts, then moves go with no point", async () => {
+    const phone = pickPhoneLocation(true, () => {
+      throw new Error("Cannot find native module 'ExpoLocation'");
+    });
+    expect(await planMove("on_the_way", phone)).toEqual({ kind: "send" });
+  });
+
+  it("Given a phone with the location module, when the app starts, then the real adapter is used", () => {
+    const real = fake("granted");
+    expect(pickPhoneLocation(true, () => real)).toBe(real);
   });
 });

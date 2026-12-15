@@ -26,6 +26,20 @@ export const unavailableLocation: PhoneLocation = {
   current: async () => null,
 };
 
+/**
+ * A dev client built before expo-location has no native module, and loading the library there
+ * throws. So the adapter loads only when the module is present, else "unavailable".
+ */
+export function pickPhoneLocation(hasModule: boolean, load: () => PhoneLocation): PhoneLocation {
+  if (!hasModule) return unavailableLocation;
+  try {
+    return load();
+  } catch {
+    // No logger in the app yet; "unavailable" already makes the move go with no point.
+    return unavailableLocation;
+  }
+}
+
 /** What the job screen does next: show a view, send the move (with a point or not), or wait. */
 export type MovePlan =
   | { kind: "explainer" }
@@ -100,6 +114,7 @@ async function readWithin(phone: PhoneLocation, ms: number): Promise<RawPoint | 
   try {
     return await Promise.race([phone.current(), late]);
   } catch {
+    // No logger in the app yet (nothing to send it to); the move goes with no point.
     return null;
   } finally {
     clearTimeout(timer);

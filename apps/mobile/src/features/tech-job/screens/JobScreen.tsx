@@ -32,11 +32,6 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
     errorCode,
   });
   if (state === "gone") return <Message title={t("techJob.noJob")} />;
-  // Asked on "On the way" (B87): the views stand in place of the job until answered.
-  if (location.view?.kind === "explainer") {
-    return <LocationExplainer busy={moving} onAnswer={location.explainer} />;
-  }
-  if (location.view?.kind === "denied") return <LocationDenied onAnswer={location.denied} />;
   if (state !== "ready" || !work.data) {
     return (
       <SafeAreaView style={styles.screen}>
@@ -47,6 +42,13 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
       </SafeAreaView>
     );
   }
+
+  // Asked on "On the way" (B87): the views stand in place of the job until answered, and only
+  // while the job is ready (a 404 or 403 above wins).
+  if (location.view?.kind === "explainer") {
+    return <LocationExplainer busy={moving} onAnswer={location.explainer} />;
+  }
+  if (location.view?.kind === "denied") return <LocationDenied onAnswer={location.denied} />;
 
   // No app for the link (no maps or dialer): say so instead of failing quietly (errors.md).
   const open = (url: string) => {

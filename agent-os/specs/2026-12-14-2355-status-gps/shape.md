@@ -21,6 +21,13 @@ optional `location` (`statusPointSchema`: lat, lng, accuracyMeters) that the API
 - **Dependency**: `expo-location` added with `pnpm --filter @jovi/mobile add` at the SDK 58
   version; `app.json` gets the `expo-location` plugin with the iOS "while using" text. A new
   native module: the dev client needs a rebuild (EAS)
+- **Asked on the first "On the way", not at join**: `reference/product-spec.md` (Onboarding,
+  Tech join) puts location consent in the join flow. The approved design (Permissions / Location
+  / Prompt) is newer and asks on the first "On the way", with an explainer. We follow the design;
+  the join flow asks for notifications only
+- **New EAS dev build needed**: expo-location is a native module. Until the dev client is
+  rebuilt (`eas build --profile development`), the app loads it only if `ExpoLocation` is present
+  (`requireOptionalNativeModule`) and else treats location as unavailable: moves go with no point
 - **When the explainer shows**: only on "On the way" while the phone says "never asked". Not now
   sends the move with no point and asks again on the next "On the way". "Arrived" never shows a
   view: it sends a point only if already allowed
