@@ -11,18 +11,21 @@ import { type FreeTechsRouteDeps, mountFreeTechsRoutes } from "./free-techs.rout
 import { type JobCancelRouteDeps, mountJobCancelRoutes } from "./job-cancel.routes";
 import { type JobCloseRouteDeps, mountJobCloseRoutes } from "./job-close.routes";
 import { type JobCorrectRouteDeps, mountJobCorrectRoutes } from "./job-correct.routes";
+import { type JobEditRouteDeps, mountJobEditRoutes } from "./job-edit.routes";
 import { type JobPercentRouteDeps, mountJobPercentRoutes } from "./job-percent.routes";
 import { type JobSearchRouteDeps, mountJobSearchRoutes } from "./job-search.routes";
 import { type JobStatusRouteDeps, mountJobStatusRoutes } from "./job-status.routes";
 import { type JobTypesRouteDeps, mountJobTypesRoutes } from "./job-types.routes";
 import { type JobWorkRouteDeps, mountJobWorkRoutes } from "./job-work.routes";
 import { type MyScheduleRouteDeps, mountMyScheduleRoutes } from "./my-schedule.routes";
+import { mountSavedFiltersRoutes, type SavedFiltersRouteDeps } from "./saved-filters.routes";
 
 export interface JobRouteDeps
   extends JobStatusRouteDeps,
     JobCloseRouteDeps,
     JobCorrectRouteDeps,
     JobCancelRouteDeps,
+    JobEditRouteDeps,
     JobPercentRouteDeps,
     JobTypesRouteDeps,
     JobWorkRouteDeps,
@@ -31,6 +34,7 @@ export interface JobRouteDeps
     FreeTechsRouteDeps,
     MyScheduleRouteDeps,
     JobSearchRouteDeps,
+    SavedFiltersRouteDeps,
     AddressRouteDeps {
   createJob: ReturnType<typeof createJob>;
 }
@@ -41,6 +45,7 @@ export function mountJobRoutes(app: Hono<AppEnv>, deps: JobRouteDeps) {
   mountJobCloseRoutes(app, deps);
   mountJobCorrectRoutes(app, deps);
   mountJobCancelRoutes(app, deps);
+  mountJobEditRoutes(app, deps);
   mountJobPercentRoutes(app, deps);
   mountJobWorkRoutes(app, deps);
   mountBoardRoutes(app, deps);
@@ -48,6 +53,7 @@ export function mountJobRoutes(app: Hono<AppEnv>, deps: JobRouteDeps) {
   mountFreeTechsRoutes(app, deps);
   mountMyScheduleRoutes(app, deps);
   mountJobSearchRoutes(app, deps);
+  mountSavedFiltersRoutes(app, deps);
   mountAddressRoutes(app, deps);
   mountRoute(app, createJobRoute, async ({ caller, body }) => {
     assertCan(caller, body.businessId, "job.create");

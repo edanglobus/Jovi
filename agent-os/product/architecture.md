@@ -29,15 +29,16 @@ agent-os/              Product, standards, specs, decisions, learnings
 
 ## Modules
 
-| Module    | Owns                                           | Publishes                               |
-| --------- | ---------------------------------------------- | --------------------------------------- |
-| identity  | businesses, users, roles, permissions, invites | TechnicianAdded                         |
-| customers | customers, addresses, history                  | CustomerCreated                         |
-| jobs      | job types, create, status, close               | JobCreated, JobStatusChanged, JobClosed |
-| dispatch  | offers to techs, accept, fallback              | OffersSent, JobAccepted, OfferExpired   |
-| ledger    | split, balances, settlements (append-only)     | SettlementClosed                        |
-| messaging | notification center, settings, push, email     | MessageDelivered                        |
-| analytics | monthly totals, insights, export               | nothing (listens only)                  |
+| Module    | Owns                                             | Publishes                               |
+| --------- | ------------------------------------------------ | --------------------------------------- |
+| identity  | businesses, users, roles, permissions, invites   | TechnicianAdded                         |
+| customers | customers, addresses, history                    | CustomerCreated                         |
+| jobs      | job types, create, status, close                 | JobCreated, JobStatusChanged, JobClosed |
+| dispatch  | offers to techs, accept, fallback                | OffersSent, JobAccepted, OfferExpired   |
+| ledger    | split, balances, settlements (append-only)       | SettlementClosed                        |
+| messaging | notification center, settings, push, email       | MessageDelivered                        |
+| analytics | monthly totals, insights, export                 | nothing (listens only)                  |
+| files     | job files (photos, receipts): rows, signed links | nothing yet                             |
 
 Later modules, added when their feature starts: `import` (F12, `ImportCompleted`), `billing`
 (F13, `SubscriptionChanged`; its screens only in `apps/web`), `inventory` (F14, `StockLow`), `documents` (F16), `trade-packs`
@@ -67,6 +68,9 @@ App -> HTTP /v1/... -> middleware: requestContext -> auth -> requirePermission
     -> adapters/db repo write + outbox event (same transaction)
     -> after commit: outbox deliverer (platform/outbox.ts; right away and a 10 s timer,
        retries with backoff) -> event bus -> listeners in other modules (idempotent)
+
+Slow work (B172): use case -> enqueue(query, ...) in the same transaction (platform/queue.ts)
+    -> queue worker (10 s timer) -> one handler per kind (idempotent, 5 tries, then parked)
 ```
 
 Errors and logs: every request gets a `requestId` and a request logger; one error handler maps

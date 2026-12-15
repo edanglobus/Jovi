@@ -5,6 +5,7 @@ import { createMapsProvider } from "./integrations/maps";
 import { createPushSender } from "./integrations/push";
 import { createSmsProvider } from "./integrations/sms";
 import { createSpreadsheetWriter } from "./integrations/spreadsheet";
+import { createFileStorage } from "./integrations/storage";
 import { configSummary, docsEnabled, loadConfig } from "./platform/config";
 import { createPostgresDb, unavailableDb } from "./platform/db";
 import { createSupabaseTokenVerifier, rejectAllTokens } from "./platform/http";
@@ -49,13 +50,21 @@ const app = createApp({
   sms: createSmsProvider(config),
   spreadsheet: createSpreadsheetWriter(),
   maps: createMapsProvider(config),
+  storage: createFileStorage(config),
   sessionMinter,
   trustedProxyCount: config.TRUSTED_PROXY_COUNT,
   limitsHmacSecret: config.LIMITS_HMAC_SECRET,
 });
 // The event outbox timer (B76, every 10 s). Offer alerts and job reminders run in pg_cron and
-// reach the API as outbox events (B93). Without a database there is nothing to deliver.
-const stopTimers = config.DATABASE_URL ? app.outbox.start() : () => undefined;
+// reach the API as outbox events (B93). The work queue timer (B172, every 10 s) runs slow work
+// after the request. Without a database there is nothing to deliver or run.
+const stopTimers = (() => {
+  if (!config.DATABASE_URL) return () => undefined;
+  const stops = [app.outbox.start(), app.queue.start()];
+  return () => {
+    for (const stop of stops) stop();
+  };
+})();
 const server = serve({ fetch: app.fetch, port: config.PORT }, (info) => {
   logger.info("api started", { port: info.port });
 });

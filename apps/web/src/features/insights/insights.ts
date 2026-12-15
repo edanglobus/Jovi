@@ -27,8 +27,8 @@ export interface InsightTile {
   change: StatChange | null;
 }
 
-// "percent": change in percent of last month; "money": in whole dollars; "rate": in points.
-type Kind = "percent" | "money" | "count" | "rate";
+// "percent": change in percent of the month before; "money": in whole dollars; "rate": in points.
+export type NumberKind = "percent" | "money" | "count" | "rate";
 
 // The design shows whole dollars on tiles.
 const wholeDollars = new Intl.NumberFormat(LOCALE, {
@@ -38,8 +38,21 @@ const wholeDollars = new Intl.NumberFormat(LOCALE, {
 });
 const dollars = (cents: number) => wholeDollars.format(cents / 100);
 const rate = (basisPoints: number) => `${(basisPoints / 100).toFixed(1)}%`;
-const show = (kind: Kind, value: number) =>
+const show = (kind: NumberKind, value: number) =>
   kind === "rate" ? rate(value) : kind === "count" ? String(value) : dollars(value);
+
+/** One number as the tiles and the compare cards show it; "—" for none. */
+export const showNumber = (kind: NumberKind, value: number | null) =>
+  value === null ? t("insights.noValue") : show(kind, value);
+
+/** The five numbers in design order: Revenue, Business profit, Jobs, Avg. ticket, Cancel rate. */
+export const numberRows = (): { key: keyof MonthNumbers; label: string; kind: NumberKind }[] => [
+  { key: "revenueCents", label: t("insights.revenue"), kind: "percent" },
+  { key: "businessProfitCents", label: t("insights.businessProfit"), kind: "percent" },
+  { key: "jobsDone", label: t("insights.jobs"), kind: "count" },
+  { key: "averageCents", label: t("insights.avgTicket"), kind: "money" },
+  { key: "cancelRateBasisPoints", label: t("insights.cancelRate"), kind: "rate" },
+];
 
 const MONTH_FORMS = {
   long: { month: "long", year: "numeric" },
@@ -53,14 +66,25 @@ export const monthName = (month: string, form: keyof typeof MONTH_FORMS = "long"
     new Date(`${month}-01T00:00:00Z`),
   );
 
-// The month picker's second entry is the month before.
-const monthBefore = (month: string) => monthChoices(month)[1] as string;
+/** The month before (yyyy-mm): the month picker's second entry. */
+export const monthBefore = (month: string) => monthChoices(month)[1] as string;
 
-function changeOf(kind: Kind, now: number | null, before: number | null, vs: string) {
+/** How one number moved between two months: the amount (no sign), which way, good or bad. */
+export type Difference = { amount: string; way: "up" | "down" | "same"; news: StatChange["news"] };
+
+/**
+ * The one difference rule of the This month tiles and the compare Difference card. None when
+ * either value is missing or a percent has nothing to compare with.
+ */
+export function difference(
+  kind: NumberKind,
+  now: number | null,
+  before: number | null,
+): Difference | null {
   if (now === null || before === null) return null;
   if (kind === "percent" && before === 0) return null;
   const diff = now - before;
-  if (diff === 0) return { text: t("insights.same", { month: vs }), news: "none" } as StatChange;
+  if (diff === 0) return { amount: "", way: "same", news: "none" };
   const amount =
     kind === "percent"
       ? `${Math.round((Math.abs(diff) / before) * 100)}%`
@@ -68,6 +92,16 @@ function changeOf(kind: Kind, now: number | null, before: number | null, vs: str
         ? t("insights.points", { points: (Math.abs(diff) / 100).toFixed(1) })
         : show(kind, Math.abs(diff));
   const up = diff > 0;
+  // A rise in cancel rate is bad news.
+  const good = kind === "rate" ? !up : up;
+  return { amount, way: up ? "up" : "down", news: good ? "good" : "bad" };
+}
+
+/** The tile's line against last month, e.g. "↑ 12% vs Oct". */
+function tileChange(kind: NumberKind, change: Difference | null, vs: string): StatChange | null {
+  if (change === null) return null;
+  if (change.way === "same") return { text: t("insights.same", { month: vs }), news: "none" };
+  const up = change.way === "up";
   const key =
     kind === "percent"
       ? up
@@ -76,28 +110,19 @@ function changeOf(kind: Kind, now: number | null, before: number | null, vs: str
       : up
         ? "insights.up"
         : "insights.down";
-  // A rise in cancel rate is bad news.
-  const good = kind === "rate" ? !up : up;
-  return { text: t(key, { amount, month: vs }), news: good ? "good" : "bad" } as StatChange;
+  return { text: t(key, { amount: change.amount, month: vs }), news: change.news };
 }
 
 /** Five tiles in design order: Revenue, Business profit, Jobs, Avg. ticket, Cancel rate. */
 export function insightTiles(month: MonthInsights): InsightTile[] {
   const vs = monthName(monthBefore(month.month), "short");
-  const rows: { key: keyof MonthNumbers; label: string; kind: Kind }[] = [
-    { key: "revenueCents", label: t("insights.revenue"), kind: "percent" },
-    { key: "businessProfitCents", label: t("insights.businessProfit"), kind: "percent" },
-    { key: "jobsDone", label: t("insights.jobs"), kind: "count" },
-    { key: "averageCents", label: t("insights.avgTicket"), kind: "money" },
-    { key: "cancelRateBasisPoints", label: t("insights.cancelRate"), kind: "rate" },
-  ];
-  return rows.map(({ key, label, kind }) => {
+  return numberRows().map(({ key, label, kind }) => {
     const now = month.current[key];
     return {
       key,
       label,
-      value: now === null ? t("insights.noValue") : show(kind, now),
-      change: changeOf(kind, now, month.previous[key], vs),
+      value: showNumber(kind, now),
+      change: tileChange(kind, difference(kind, now, month.previous[key]), vs),
     };
   });
 }

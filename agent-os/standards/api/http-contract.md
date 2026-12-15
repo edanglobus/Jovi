@@ -45,7 +45,9 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
   plus `assertMember(caller, businessId)` (404 when not a member); the database still keeps each
   person to their own rows (B21). A second one: a business catalog every member reads (job
   types, B12) uses `"signed_in"` plus `assertMember`, and its definer function checks
-  `platform.my_business_ids()` live
+  `platform.my_business_ids()` live. A third: reading job files (B170) is "see jobs", all or
+  own only (8.6), which no single key holds: `"signed_in"` plus `assertMember`, and the definer
+  function asks the door `jobs.file_access` live
 - A list across the caller's businesses (ADR 0010: notifications, job search) uses `"signed_in"`
   plus `noBusinessCheck`, `assertMember` on an optional `businessId` filter, and a definer
   function that scopes each business by the caller's live actions. List its 403

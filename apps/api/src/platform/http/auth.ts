@@ -21,7 +21,12 @@ export function auth(verify: TokenVerifier): MiddlewareHandler<AppEnv> {
         businessCount: Object.keys(caller.businesses).length,
       });
     }
-    c.set("caller", caller);
+    // A new object per request. The token rides along for Storage links signed as the caller
+    // (B170), not enumerable, so a log line or JSON answer of the caller never holds it.
+    c.set(
+      "caller",
+      Object.defineProperty({ ...caller }, "accessToken", { value: token, enumerable: false }),
+    );
     await next();
   };
 }

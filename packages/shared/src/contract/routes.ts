@@ -3,6 +3,7 @@ import { z } from "zod";
 import { analyticsRoutes } from "./analytics";
 import { customerRoutes } from "./customers";
 import { dispatchRoutes } from "./dispatch";
+import { fileRoutes } from "./files";
 import { identityRoutes } from "./identity";
 import { jobRoutes } from "./jobs";
 import { ledgerRoutes } from "./ledger";
@@ -28,4 +29,5 @@ export const apiRoutes = [
   ...ledgerRoutes,
   ...messagingRoutes,
   ...analyticsRoutes,
+  ...fileRoutes,
 ] as const;

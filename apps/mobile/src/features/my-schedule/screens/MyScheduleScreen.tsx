@@ -8,7 +8,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { AgendaRow } from "../components/AgendaRow";
-import { OfflineNote, StateCard } from "../components/StateCard";
+import { OfflineNote, ScheduleStateCard } from "../components/ScheduleStateCard";
 import { useMySchedule } from "../hooks/use-my-schedule";
 import {
   agendaGroups,
@@ -46,7 +46,7 @@ export function MyScheduleScreen({
     return (
       <SafeAreaView style={styles.screen}>
         <Header subtitle={data ? subtitle(data.businesses.length) : null} />
-        <StateCard state={view.card} onRetry={retry} />
+        <ScheduleStateCard state={view.card} onRetry={retry} />
       </SafeAreaView>
     );
   }
@@ -64,7 +64,7 @@ export function MyScheduleScreen({
             onPick={(value) => setBusinessId(value === ALL ? null : value)}
           />
         ) : null}
-        {view.card ? <StateCard inline state={view.card} onRetry={retry} /> : null}
+        {view.card ? <ScheduleStateCard inline state={view.card} onRetry={retry} /> : null}
         {groups.map((group) => (
           <View key={group.title} style={styles.group}>
             <Text accessibilityRole="header" style={styles.day}>
