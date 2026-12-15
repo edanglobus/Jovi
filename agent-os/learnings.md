@@ -523,3 +523,4 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-15 [api] (#320) the spec said `defineQueueKind({ name, action, payload })` but the red tests use `defineQueueKind(name, { action, schema })` -> build to the tests and fix shape.md in the same PR
 - 2026-12-15 [api] (#320) an optional dep forwarded from a test helper (`handlerLimitMs: options.handlerLimitMs`) fails typecheck under exactOptionalPropertyTypes -> type such deps `x?: T | undefined`
 - 2026-12-15 [git] (#319) commitlint header max is 72 chars, the `[bNNN]` tag counts -> keep the subject short before the tag
+- 2026-12-15 [web] (#315) `useMutationState` with `select: (m) => m` never renders again: the mutation object is the same reference, so its deep-equal check sees no change -> select a copy (`{ id: m.mutationId, state: m.state }`), and read runs for the current key from `getMutationCache().findAll` in render so a key change is never one render late
