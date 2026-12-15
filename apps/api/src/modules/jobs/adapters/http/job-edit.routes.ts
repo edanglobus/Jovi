@@ -3,18 +3,25 @@ import { editJob as editJobRoute } from "@jovi/shared";
 import type { Hono } from "hono";
 import { conflict, notFound, validationFailed } from "../../../../platform/errors";
 import { type AppEnv, assertCan, mountRoute } from "../../../../platform/http";
+import type { RateLimiter } from "../../../../platform/rate-limit";
 import type { editJob } from "../../application/edit-job";
 
 export interface JobEditRouteDeps {
   editJob: ReturnType<typeof editJob>;
 }
 
-export function mountJobEditRoutes(app: Hono<AppEnv>, deps: JobEditRouteDeps) {
+export function mountJobEditRoutes(
+  app: Hono<AppEnv>,
+  deps: JobEditRouteDeps,
+  addressLimit: RateLimiter,
+) {
   mountRoute(app, editJobRoute, async ({ caller, params, body }) => {
     assertCan(caller, body.businessId, "job.create");
     // The answer is the whole job, so the caller must see every job too (same as the database).
     assertCan(caller, body.businessId, "job.view_all");
-    const result = await deps.editJob(caller.userId, { ...body, jobId: params.jobId });
+    // Over the address limit: no lookup, so a new address clears the place.
+    const placeId = body.placeId && addressLimit.hit(caller.userId) ? body.placeId : undefined;
+    const result = await deps.editJob(caller.userId, { ...body, placeId, jobId: params.jobId });
     if (result.ok) return result.value;
     switch (result.error.code) {
       case "invalid":

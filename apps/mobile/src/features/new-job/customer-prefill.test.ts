@@ -201,3 +201,41 @@ describe("Permissions on New job from a customer card", () => {
     expect(customerFromParams({ businessId: BUSINESS_A }, businesses)).toBeUndefined();
   });
 });
+
+// Spec: agent-os/specs/2026-12-15-1740-new-job-picked-place (B207, New job form)
+describe("New job pick when a customer or slot fills the form", () => {
+  const PICKED_STREET = "9 Oak Ave, Austin, TX 78701, USA";
+  const pickedDraft = {
+    ...savedDraft,
+    street: PICKED_STREET,
+    picked: { placeId: "fake-9-oak-ave", street: PICKED_STREET },
+  } as NewJobDraft;
+  const slot = { businessId: BUSINESS_A, scheduledAt: "2026-12-16T15:00:00.000Z" };
+
+  it("Given a known customer that changes the street, when it fills the form from the card, then the pick is cleared", () => {
+    const draft = pickedDraft;
+
+    const next = draftFromCustomer(draft, tomParams);
+
+    expect(next.street).toBe(TOM_ADDRESS);
+    expect(next.picked).toBeNull();
+  });
+
+  it("Given a calendar slot opened with a customer that changes the street, when it fills the form, then the pick is cleared", () => {
+    const draft = pickedDraft;
+
+    const next = draftOnOpen(draft, { customer: tomParams, slot, canAssign: true });
+
+    expect(next.street).toBe(TOM_ADDRESS);
+    expect(next.picked).toBeNull();
+  });
+
+  it("Given a calendar slot that does not change the street, when it fills the form, then the pick stays (derived)", () => {
+    const draft = pickedDraft;
+
+    const next = draftOnOpen(draft, { slot, canAssign: true });
+
+    expect(next.street).toBe(PICKED_STREET);
+    expect(next.picked).toEqual({ placeId: "fake-9-oak-ave", street: PICKED_STREET });
+  });
+});

@@ -2,6 +2,7 @@
 import { type CustomFields, type FieldProblem, type Job, scheduledInPast } from "@jovi/shared";
 import type { OutboxDeliverer } from "../../../platform/outbox";
 import { customFieldProblems, withoutBlanks } from "../domain/custom-fields";
+import type { PlaceLookup } from "./place-lookup";
 import type { JobChanges, JobEditRepo, JobsRepo } from "./ports";
 
 export type EditJobError =
@@ -19,21 +20,42 @@ const fail = (error: EditJobError): EditJobResult => ({ ok: false, error });
 const invalid = (problem: FieldProblem) => fail({ code: "invalid", problems: [problem] });
 const unknownJobType = () => invalid({ path: "jobTypeId", message: "Unknown job type" });
 
+/** A new address with a pick: its looked-up place. Else undefined, and the repo clears it (B62). */
+const placeOf = async (
+  places: PlaceLookup,
+  edit: {
+    userId: string;
+    businessId: string;
+    placeId?: string | undefined;
+    address?: string | undefined;
+  },
+) =>
+  edit.address !== undefined && edit.placeId
+    ? places(edit.userId, edit.businessId, edit.placeId)
+    : undefined;
+
 export const editJob =
   ({
     jobs,
     edits,
     outbox,
+    places,
   }: {
     jobs: Pick<JobsRepo, "jobTypeFields">;
     edits: JobEditRepo;
     outbox: Pick<OutboxDeliverer, "deliverDue">;
+    places: PlaceLookup;
   }) =>
   async (
     userId: string,
-    input: JobChanges & { businessId: string; jobId: string },
+    input: Omit<JobChanges, "place"> & {
+      businessId: string;
+      jobId: string;
+      /** Only with a new address (B207): the picked suggestion, looked up here. */
+      placeId?: string | undefined;
+    },
   ): Promise<EditJobResult> => {
-    const { businessId, jobId, ...sent } = input;
+    const { businessId, jobId, placeId, ...sent } = input;
     /** Reads the job type's fields and checks the values (same as create); answers the non-blank ones. */
     const checkFields = async (
       jobTypeId: string,
@@ -53,6 +75,12 @@ export const editJob =
       if ("refused" in checked) return checked.refused;
       changes.customFields = checked.customFields;
     }
+    changes.place = await placeOf(places, {
+      userId,
+      businessId,
+      placeId,
+      address: changes.address,
+    });
 
     const saved = await edits.edit(userId, businessId, jobId, changes);
     switch (saved.outcome) {

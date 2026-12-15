@@ -100,7 +100,7 @@ function NewJobSheet(props: {
   const addresses = useAddressSuggestions({
     businessId: props.businessId,
     lastAddress: form.customer?.lastAddress ?? null,
-    onPick: (street) => form.update("street", street),
+    onPick: form.pickAddress,
   });
   if (form.pick) {
     return (

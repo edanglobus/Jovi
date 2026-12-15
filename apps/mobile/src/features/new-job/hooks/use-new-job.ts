@@ -14,6 +14,7 @@ import {
   emptyDraft,
   type FieldErrors,
   fillFromCustomer,
+  fillFromPick,
   formProblems,
   lookupPhone,
   type NewJobDraft,
@@ -204,6 +205,25 @@ export function useNewJob({
       return next;
     });
   }, [saveSoon]);
+
+  /** A picked address row: the street and, for a suggestion, its placeId (B207). */
+  const pickAddress = useCallback(
+    (pick: { street: string; placeId: string | null }) => {
+      setDraft((current) => {
+        if (!current) return current;
+        const next = fillFromPick(current, pick);
+        latest.current = next;
+        saveSoon(next);
+        return next;
+      });
+      setErrors((current) => {
+        const next = { ...current };
+        for (const path of pathsOf("street")) delete next[path];
+        return next;
+      });
+    },
+    [saveSoon],
+  );
 
   /** A time from the picker: its wall clock is the business's, stored as UTC. */
   const pickTime = useCallback(
@@ -430,6 +450,7 @@ export function useNewJob({
     timeZone,
     pickNow,
     pickTime,
+    pickAddress,
     jobTypes,
     jobType,
     customer: customer && customer.phone === phone ? customer : null,

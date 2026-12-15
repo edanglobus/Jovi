@@ -2999,35 +2999,12 @@ paths:
                         maxLength: 200
                       - type: number
                       - type: boolean
-                place:
-                  description: Send with an address picked from resolveAddress; gives the offer its area
-                  type: object
-                  properties:
-                    lat:
-                      type: number
-                      minimum: -90
-                      maximum: 90
-                    lng:
-                      type: number
-                      minimum: -180
-                      maximum: 180
-                    city:
-                      anyOf:
-                        - type: string
-                          minLength: 1
-                          maxLength: 100
-                        - type: "null"
-                    postalCode:
-                      anyOf:
-                        - type: string
-                          minLength: 1
-                          maxLength: 20
-                        - type: "null"
-                  required:
-                    - lat
-                    - lng
-                    - city
-                    - postalCode
+                placeId:
+                  description:
+                    The picked suggestion's placeId. The API looks up its city, ZIP and point for the
+                    offer's area; if that fails the job still saves with no place
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{1,300}$
                 allowOpenJob:
                   default: false
                   description: Send true after the owner saw the open job warning
@@ -4705,37 +4682,12 @@ paths:
                     - type: string
                       maxLength: 1000
                     - type: "null"
-                place:
-                  description: Send with a new address. A new address without it clears the place
-                  anyOf:
-                    - type: object
-                      properties:
-                        lat:
-                          type: number
-                          minimum: -90
-                          maximum: 90
-                        lng:
-                          type: number
-                          minimum: -180
-                          maximum: 180
-                        city:
-                          anyOf:
-                            - type: string
-                              minLength: 1
-                              maxLength: 100
-                            - type: "null"
-                        postalCode:
-                          anyOf:
-                            - type: string
-                              minLength: 1
-                              maxLength: 20
-                            - type: "null"
-                      required:
-                        - lat
-                        - lng
-                        - city
-                        - postalCode
-                    - type: "null"
+                placeId:
+                  description:
+                    Send with a new address picked from suggestAddresses. A new address without it, or one
+                    the API can't look up, clears the place
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{1,300}$
               required:
                 - businessId
       responses:
