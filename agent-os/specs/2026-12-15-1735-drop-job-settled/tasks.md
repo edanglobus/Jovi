@@ -9,5 +9,5 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-15
 - [x] 3. Green: contract `correctJobAmount` errors and `closeSettlement` summary, `pnpm contract`;
       remove `settled` / `job_settled` from the jobs port, repo, use case, route and their unit
       tests; migration `20261215183000_drop_job_is_settled.sql`; `settlement.sql` grant check
-- [ ] 4. `scripts/db-test.sh`, `pnpm test:db`, `pnpm verify` green, reviewers (db-reviewer too),
+- [x] 4. `scripts/db-test.sh`, `pnpm test:db`, `pnpm verify` green, reviewers (db-reviewer too),
       PR notes the DROP, retro, PR ready
