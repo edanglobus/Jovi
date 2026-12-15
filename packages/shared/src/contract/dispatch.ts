@@ -382,4 +382,5 @@ export const dispatchRoutes = [
   setAvailability,
   listUnavailableTechs,
   handBackJob,
+  takeBackJob,
 ] as const;
