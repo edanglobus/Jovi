@@ -965,6 +965,7 @@ export const jobRoutes = [
   correctJobAmount,
   setJobPercent,
   cancelJob,
+  editJob,
   getJobWork,
   getBoard,
   getCalendar,

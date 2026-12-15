@@ -1,6 +1,6 @@
 // Create a job (F1): check custom fields against the job type, then save job and customer.
-import { type Customer, type CustomFields, type NumberedJob, scheduledInPast } from "@jovi/shared";
-import { customFieldProblems, type FieldProblem } from "../domain/custom-fields";
+import { type Customer, type NumberedJob, scheduledInPast } from "@jovi/shared";
+import { customFieldProblems, type FieldProblem, withoutBlanks } from "../domain/custom-fields";
 import type { JobsRepo, NewJobRow } from "./ports";
 
 export type NewJob = NewJobRow;
@@ -18,12 +18,6 @@ const unknownJobType: CreateJobResult = {
   ok: false,
   error: { code: "invalid", problems: [{ path: "jobTypeId", message: "Unknown job type" }] },
 };
-
-/** A blank optional value is the same as leaving the field out. */
-const withoutBlanks = (values: CustomFields): CustomFields =>
-  Object.fromEntries(
-    Object.entries(values).filter(([, value]) => typeof value !== "string" || value.trim() !== ""),
-  );
 
 export const createJob =
   ({ jobs }: { jobs: JobsRepo }) =>
