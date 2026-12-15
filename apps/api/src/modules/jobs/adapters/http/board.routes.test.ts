@@ -27,6 +27,7 @@ function setup(refuse = false) {
           open_now: [
             {
               id: JOB,
+              number: 1001,
               status: "offered",
               urgent: false,
               scheduled_at: null,

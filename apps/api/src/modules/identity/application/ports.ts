@@ -96,11 +96,17 @@ export interface InvitesRepo {
 
 export type DisableMemberOutcome =
   | { outcome: "disabled"; member: Member }
-  | { outcome: "not_technician" | "not_found" };
+  | { outcome: "protected_member" | "not_found" };
+
+export type EnableMemberOutcome =
+  | { outcome: "enabled"; member: Member }
+  | { outcome: "protected_member" | "not_found" };
 
 export interface MembersRepo {
-  /** Turns off a tech's membership and ends every session of that person. */
+  /** Turns off a member and ends every session of that person. */
   disable(userId: string, businessId: string, memberId: string): Promise<DisableMemberOutcome>;
+  /** Turns a disabled member back on with the role and percent they had. */
+  enable(userId: string, businessId: string, memberId: string): Promise<EnableMemberOutcome>;
 }
 
 export type SetMemberPercentOutcome =

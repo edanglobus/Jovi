@@ -466,3 +466,83 @@ describe("POST /v1/customers/search against the real database", () => {
     }
   }, 120_000);
 });
+
+// Spec: agent-os/specs/2026-12-15-0555-web-customers (B105). The list's `lastAddress` and
+// `lastJob` on a real database: speed (v0-acceptance) and business isolation. The scenario
+// rules are in supabase/tests/customer_history.sql.
+type CustomerRow = {
+  id: string;
+  businessId: string;
+  lastAddress: string | null;
+  lastJob: { start: string; jobType: string } | null;
+};
+
+describe("POST /v1/customers/search last address and last job against the real database", () => {
+  it("Given 10,000 customers in one business, when the owner searches 4 phone digits or part of a name, then the answer with `lastAddress` and `lastJob` comes in under 1 second", async () => {
+    const owner = await ownerWithBusiness("+15125553101");
+    const typeId = await jobTypeOf(owner.businessId);
+    // 10,000 customers with two jobs each over 400 days. Triggers off for the bulk load only.
+    await db.admin.begin(async (tx) => {
+      await tx.unsafe("set local session_replication_role = replica");
+      await tx`
+        insert into customers.customers (id, business_id, phone, name, last_address, job_count)
+        select gen_random_uuid(), ${owner.businessId}, '+1512' || lpad((5550000 + n)::text, 7, '0'),
+               'Customer ' || n || ' ' || (array['Lopez', 'Ray', 'Hill', 'Stone'])[1 + n % 4],
+               n || ' Main St', 2
+          from generate_series(1, 10000) n`;
+      await tx`
+        insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by,
+                               created_at, scheduled_at, status)
+        select gen_random_uuid(), ${owner.businessId}, c.id, ${typeId}, c.last_address,
+               ${owner.userId}::uuid, now() - make_interval(days => k % 400),
+               now() - make_interval(days => k % 400), 'new'
+          from customers.customers c, generate_series(1, 2) k
+         where c.business_id = ${owner.businessId}`;
+    });
+    await db.admin`analyze customers.customers`;
+    await db.admin`analyze jobs.jobs`;
+    const searches = [{ q: "5550" }, { q: "lopez" }];
+
+    for (const body of searches) {
+      const started = performance.now();
+      const response = await post(owner.userId, "/v1/customers/search", {
+        businessId: owner.businessId,
+        ...body,
+      });
+      const took = performance.now() - started;
+
+      const page = (await response.json()) as { items: CustomerRow[]; total: number };
+      expect(response.status).toBe(200);
+      expect(page.total).toBeGreaterThan(0);
+      expect(page.items[0]?.lastAddress).toEqual(expect.stringContaining("Main St"));
+      expect(page.items[0]?.lastJob).toEqual({
+        start: expect.any(String),
+        jobType: expect.any(String),
+      });
+      expect(took).toBeLessThan(1000);
+    }
+  }, 120_000);
+
+  it("Given a user of business A, when they list customers with `businessId` A, then no row and no `lastJob` of business B comes back (API)", async () => {
+    const a = await ownerWithBusiness("+15125553111");
+    const b = await ownerWithBusiness("+15125553112");
+    const carla = await customerOf(a.businessId, "+15125553199", "Carla A", 1);
+    const bella = await customerOf(b.businessId, "+15125553199", "Bella B", 1);
+    await jobFor(a.businessId, a.userId, carla, "new");
+    const bJob = await jobFor(b.businessId, b.userId, bella, "new");
+    // B's job is the newest anywhere: an A row must still not take it.
+    await db.admin`
+      update jobs.jobs set scheduled_at = now() + interval '30 days' where id = ${bJob}`;
+
+    const response = await post(a.userId, "/v1/customers/search", { businessId: a.businessId });
+
+    const page = (await response.json()) as { items: CustomerRow[] };
+    const [row] = page.items ?? [];
+    expect(response.status).toBe(200);
+    expect(page.items.map((i) => i.businessId)).toEqual([a.businessId]);
+    expect(page.items.map((i) => i.id)).toEqual([carla]);
+    expect(row?.lastJob).not.toBeNull();
+    expect(Date.parse(row?.lastJob?.start ?? "")).toBeLessThan(Date.now() + 86_400_000);
+    expect(JSON.stringify(page)).not.toContain("Bella B");
+  });
+});

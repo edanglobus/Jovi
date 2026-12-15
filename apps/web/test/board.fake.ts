@@ -17,6 +17,7 @@ const id = () => {
 export function boardJob(overrides: Partial<BoardJob> = {}): BoardJob {
   return {
     id: id(),
+    number: 1001,
     status: "new",
     urgent: false,
     scheduledAt: null,

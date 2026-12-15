@@ -252,7 +252,36 @@ export const disableMember = defineRoute({
       code: "not_found",
       when: "The caller or the person is not in the business",
     },
-    { status: 409, code: "not_a_technician", when: "The person is not a technician there" },
+    {
+      status: 409,
+      code: "protected_member",
+      when: "The person can manage the business (business.manage) or is the caller",
+    },
+  ],
+});
+
+/** Turn a disabled member back on (B111): same role and percent, no new invite. Not served yet. */
+export const enableMember = defineRoute({
+  id: "enableMember",
+  method: "post",
+  path: "/v1/members/enable",
+  tag: "identity",
+  summary:
+    "Turn a disabled member of a business back on, with the role and percent they had. No invite is sent. Sending it again answers the same",
+  access: "team.manage",
+  body: z.object({ businessId: z.uuid(), userId: z.uuid() }),
+  response: { status: 200, schema: z.object({ member: memberSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller or the person is not in the business",
+    },
+    {
+      status: 409,
+      code: "protected_member",
+      when: "The person can manage the business (business.manage)",
+    },
   ],
 });
 
@@ -507,6 +536,7 @@ export const identityRoutes = [
   createInvite,
   joinInvite,
   disableMember,
+  enableMember,
   setMemberPercent,
   setBusinessSplit,
   sendSmsCode,
