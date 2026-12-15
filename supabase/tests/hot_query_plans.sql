@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(4);
+select plan(5);
 
 create schema hot_test;
 
@@ -77,10 +77,20 @@ insert into messaging.notifications (business_id, user_id, category, job_id, cre
          now() - (n || ' hours')::interval
     from seed_people p, generate_series(1, 100) n;
 
+-- B206: one fix request per job, one in five answered, for the two foreign key reads below.
+insert into ledger.fix_requests (business_id, job_id, tech_id, reason, created_at, answered_at,
+                                 answered_entry_id)
+  select p.business_id, md5('job ' || p.b || ' ' || p.t || ' ' || n)::uuid, p.tech_id,
+         'wrong_price', now() - (n || ' days')::interval,
+         case when n % 5 = 0 then now() end,
+         case when n % 5 = 0 then md5('entry ' || p.b || ' ' || p.t || ' ' || n)::uuid end
+    from seed_people p, generate_series(1, 100) n;
+
 set local session_replication_role = origin;
 analyze jobs.jobs;
 analyze ledger.entries;
 analyze messaging.notifications;
+analyze ledger.fix_requests;
 
 -- Business 7 and its tech 3 stand for one owner and one tech.
 select is(
@@ -117,6 +127,19 @@ select is(
     md5('tech 7 3')::uuid), 'messaging', 'notifications'),
   '{notifications_user_newest}'::text[],
   'Given seeded notifications, when the inbox query is planned, then it reads `messaging.notifications` through an index, with no Seq Scan'
+);
+
+-- B206: the foreign key reads on `ledger.fix_requests` (a job's or an entry's delete or check)
+-- read through the B176 indexes now that their older copies are dropped.
+select is(
+  hot_test.reads(format(
+    $q$select * from ledger.fix_requests where business_id = %L and job_id = %L$q$,
+    md5('business 7')::uuid, md5('job 7 3 10')::uuid), 'ledger', 'fix_requests')
+  || hot_test.reads(format(
+    $q$select * from ledger.fix_requests where answered_entry_id = %L$q$,
+    md5('entry 7 3 10')::uuid), 'ledger', 'fix_requests'),
+  '{fix_requests_business_job,fix_requests_answered_entry_all}'::text[],
+  'Given the drops, when the hot query plans run, then each still reads through its named index'
 );
 
 select * from finish();

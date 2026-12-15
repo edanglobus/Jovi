@@ -14,6 +14,9 @@
 - Each table with `business_id` has an index that starts with it, and each foreign key has an
   index whose first columns are the key's. A partial index counts only on `deleted_at is null`.
   CI checks both from the catalog (`supabase/tests/schema_rules.sql`, B176); no allow-list
+- No plain non-unique index may be a leading prefix (same columns, order, sort) of another plain
+  index on its table: it costs writes and serves no read (check 4 in `schema_rules.sql`, B206).
+  Partial twins are judged by hand in the spec: keep one when a read relies on its condition
 - Hot queries keep their index: `supabase/tests/hot_query_plans.sql` names the index each one
   must read through. A new hot query joins it in its own spec
 - Use the `db-migration` skill
