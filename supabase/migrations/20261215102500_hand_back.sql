@@ -3,9 +3,11 @@
 -- Spec: agent-os/specs/2026-12-15-1025-hand-back
 
 -- The holder's offer of a handed-back job answers handed_back: they are not offered it again.
+-- not valid, then validate: the add takes only a short lock, the check runs after it.
 alter table dispatch.job_offers drop constraint job_offers_answer_check;
 alter table dispatch.job_offers add constraint job_offers_answer_check
-  check (answer in ('accepted', 'declined', 'taken', 'canceled', 'handed_back'));
+  check (answer in ('accepted', 'declined', 'taken', 'canceled', 'handed_back')) not valid;
+alter table dispatch.job_offers validate constraint job_offers_answer_check;
 
 -- Same list as notificationCategories in @jovi/shared, plus job_handed_back (owner).
 create or replace function messaging.is_category(category text) returns boolean
@@ -63,7 +65,8 @@ create policy hand_backs_read on dispatch.hand_backs for select to authenticated
          or (select platform.can(business_id, 'job.view_all')));
 
 -- A move back to new is legal only inside jobs.take_back, which sets jobs.taking_back to the
--- job's id for its one update. Same function as 20261214030000 otherwise.
+-- job's id for its one update. Same function as 20261214030000 otherwise. This trigger is a
+-- definer, so it can't see who updates: jobs.guard_taking_back (below) checks that.
 create or replace function jobs.check_status_move() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -75,6 +78,23 @@ begin
         using errcode = 'check_violation';
     end if;
     new.status_changed_at := now();
+  end if;
+  return new;
+end
+$$;
+
+-- Only service_role has UPDATE on jobs.jobs (app roles have none), so only it could set
+-- jobs.taking_back itself. Like the jobs.correcting door, the flag counts only when the update
+-- runs as the role that owns jobs.take_back. Invoker, so current_user is the updater.
+create function jobs.guard_taking_back() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if coalesce(current_setting('jobs.taking_back', true), '') <> ''
+     and current_user <> (select r.rolname from pg_catalog.pg_proc p
+                            join pg_catalog.pg_roles r on r.oid = p.proowner
+                           where p.oid = 'jobs.take_back(uuid,uuid,text[])'::pg_catalog.regprocedure) then
+    raise exception 'jobs.taking_back is set only by jobs.take_back'
+      using errcode = 'insufficient_privilege';
   end if;
   return new;
 end
@@ -96,13 +116,17 @@ begin
   if was is null then
     return null;
   end if;
-  perform set_config('jobs.taking_back', take_back.job::text, true);
+  -- No exception handler may wrap this update: an error must end the transaction, or the flag
+  -- would stay on after it.
+  perform pg_catalog.set_config('jobs.taking_back', take_back.job::text, true);
   update jobs.jobs j set status = 'new', tech_id = null, accepted_at = null
    where j.id = take_back.job;
-  perform set_config('jobs.taking_back', '', true);
+  perform pg_catalog.set_config('jobs.taking_back', '', true);
   return was;
 end
 $$;
+create trigger guard_taking_back before update of status on jobs.jobs
+  for each row execute function jobs.guard_taking_back();
 
 -- Door for messaging: when the tech's open offer on the job was last sent (null: none open).
 -- Granted to no one.
@@ -113,10 +137,30 @@ language sql stable set search_path = '' as $$
      and o.tech_id = open_offer_sent_at.tech and o.answer is null
 $$;
 
--- An offer sent again (after a hand-back) pushes again, so "one offer notification per tech per
--- job" becomes "one per sending": notify_offers checks the offer's sent_at instead.
-drop index messaging.notifications_one_offer;
-create index notifications_job_user on messaging.notifications (job_id, user_id, category);
+-- Same function as 20261214090000, only the comment changes: an offer sent again (after a
+-- hand-back) pushes again, so 20261215102700 drops the one-offer index and notify_offers checks
+-- the offer's sent_at instead.
+-- Every sender goes through here. Reads the setting in the same statement that writes, so a
+-- category turned off stops at once (job_offer is always on). Answers the row, or null when the
+-- category is off. Granted to no one: senders are definer functions that decide who gets what
+-- from the data, never from the caller.
+create or replace function messaging.record(business uuid, recipient uuid, category text, job uuid)
+returns messaging.notifications
+language plpgsql security definer set search_path = '' as $$
+declare
+  saved messaging.notifications;
+begin
+  insert into messaging.notifications (business_id, user_id, category, job_id)
+    select record.business, record.recipient, record.category, record.job
+     where record.category = 'job_offer'
+        or coalesce((select s.enabled from messaging.settings s
+                      where s.business_id = record.business and s.user_id = record.recipient
+                        and s.category = record.category), true)
+    on conflict do nothing
+    returning * into saved;
+  return saved;
+end
+$$;
 
 -- Same function as 20261215020100, except it skips a tech already notified since the offer was
 -- (last) sent, and one job's notifies wait on each other so none pushes twice.
@@ -301,7 +345,7 @@ begin
 end
 $$;
 
-revoke execute on function dispatch.refuse_hand_back_change(),
+revoke execute on function dispatch.refuse_hand_back_change(), jobs.guard_taking_back(),
   jobs.take_back(uuid, uuid, text[]), dispatch.open_offer_sent_at(uuid, uuid, uuid),
   messaging.notify_hand_back(uuid, uuid, uuid), dispatch.hand_back(uuid, uuid, text)
   from public, anon, authenticated, service_role;

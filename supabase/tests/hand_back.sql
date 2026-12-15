@@ -4,7 +4,7 @@
 -- Calls go through pg_temp helpers that catch errors, so each test fails on its own.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(23);
+select plan(26);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro; Ann and Dan are its techs; Hal is
 -- a dispatcher (job.assign); Ivy is office staff who only sees jobs. Bob owns Bob Locks.
@@ -223,7 +223,7 @@ select results_eq(
            (pg_temp.error_of($q$truncate dispatch.hand_backs$q$) not in ('ok', '42P01')),
            (pg_temp.hand_back_rows(pg_temp.job(1)) = '00000000-0000-0000-0000-0000001150a1 Flat tire accepted')$$,
   $$values (true), (true), (true), (true)$$,
-  'Given a hand-back row, when anyone updates or deletes it, then the database refuses'
+  'Given a hand-back row, when anyone updates, deletes or truncates it, then the database refuses and the row stays'
 );
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000001150a1');
@@ -238,6 +238,15 @@ select results_eq(
   $$values (pg_temp.hand_back(pg_temp.job(4), 'Flat tire')), (pg_temp.hand_back(pg_temp.job(5), 'Flat tire'))$$,
   $$values ('illegal'), ('illegal')$$,
   'Given a done or canceled job, when its tech hands it back, then the answer is illegal'
+);
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000001150a1');
+select results_eq(
+  $$values (pg_temp.hand_back(pg_temp.job(6), '')), (pg_temp.hand_back(pg_temp.job(6), '   ')),
+           (pg_temp.hand_back(pg_temp.job(6), repeat('x', 301))),
+           ((pg_temp.job_of(pg_temp.job(6)) like 'accepted 00000000-0000-0000-0000-0000001150a1 %')::text)$$,
+  $$values ('error 22023'), ('error 22023'), ('error 22023'), ('true')$$,
+  'Given a reason that is empty, only spaces or over 300 characters, when the tech hands the job back, then the database refuses (22023) and the job is unchanged'
 );
 
 -- The offer of a handed-back job
@@ -257,6 +266,30 @@ select is(
     + case when pg_temp.hand_back_rows(pg_temp.job(1)) like '%Flat tire accepted' then 0 else 1 end,
   0,
   'Given a hand-back, when it is saved, then no ledger line is written'
+);
+
+-- What the API's work view answers the person for the job, then back to the owner.
+create function pg_temp.work_outcome(person uuid, job uuid) returns text language plpgsql as $$
+declare
+  answer jsonb;
+begin
+  perform pg_temp.as_caller(person);
+  answer := pg_temp.try(format('select jobs.work_view(%L, %L)',
+                               '00000000-0000-0000-0000-00000011500a', job));
+  reset role;
+  return coalesce(answer ->> 'outcome', 'error ' || (answer ->> 'error'));
+end
+$$;
+
+-- After the hand-back Ann sees nothing of c1 or its customer; c6 (still hers) is the control.
+reset role;
+select results_eq(
+  $$values (pg_temp.seen_by('00000000-0000-0000-0000-0000001150a1', 'select count(*)::text from jobs.jobs where id = ''00000000-0000-0000-0000-0000001150c1''')),
+           (pg_temp.seen_by('00000000-0000-0000-0000-0000001150a1', 'select count(*)::text from customers.customers where id = ''00000000-0000-0000-0000-0000001150f1''')),
+           (pg_temp.work_outcome('00000000-0000-0000-0000-0000001150a1', pg_temp.job(1))),
+           (pg_temp.work_outcome('00000000-0000-0000-0000-0000001150a1', pg_temp.job(6)))$$,
+  $$values ('0'), ('0'), ('not_found'), ('found')$$,
+  'Given a handed-back job, when its old tech reads it or its customer''s phone and address, then the database shows nothing'
 );
 
 -- Owner notice (c1 was handed back by Ann above)
@@ -371,6 +404,27 @@ select results_eq(
            (pg_temp.notices(pg_temp.job(7), '00000000-0000-0000-0000-0000001150a5', 'job_handed_back')::text)$$,
   $$values ('handed_back'), ('0'), ('1')$$,
   'Given an owner who turned `job_handed_back` off, when a tech hands a job back, then the owner gets no notification'
+);
+
+-- service_role may update jobs.jobs, but setting jobs.taking_back itself does not let it move a
+-- job back to new: only an update that runs as jobs.take_back's owner counts.
+create function pg_temp.service_role_takes_back(job uuid) returns text language plpgsql as $$
+begin
+  reset role;
+  execute 'set local role service_role';
+  perform pg_catalog.set_config('jobs.taking_back', job::text, true);
+  update jobs.jobs set status = 'new', tech_id = null where id = job;
+  return 'ok';
+exception when others then
+  return sqlstate;
+end
+$$;
+reset role;
+select results_eq(
+  $$values (pg_temp.service_role_takes_back(pg_temp.job(6))),
+           ((pg_temp.job_of(pg_temp.job(6)) like 'accepted 00000000-0000-0000-0000-0000001150a1 %')::text)$$,
+  $$values ('42501'), ('true')$$,
+  'Given service_role, when it sets jobs.taking_back itself and moves a job back to new, then the database refuses (42501)'
 );
 
 reset role;

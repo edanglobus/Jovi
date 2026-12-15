@@ -30,7 +30,8 @@ export function useHandBack(businessId: string, jobId: string) {
       const done = await flow.current?.give(choice, note);
       if (!done || done.kind === "busy") return;
       if (done.kind === "given_back") {
-        await queryClient.invalidateQueries({ queryKey: workKey(businessId, jobId) });
+        // The job is no longer theirs: drop its address and phone from the cache, not re-read.
+        queryClient.removeQueries({ queryKey: workKey(businessId, jobId) });
         handBackToast.show(done.note);
         router.dismissTo(done.home);
         return;
@@ -49,10 +50,8 @@ export function useHandBack(businessId: string, jobId: string) {
     }
   };
 
-  const keep = () => {
-    flow.current?.keep();
-    router.back();
-  };
+  // Keep the job: nothing is sent, the screen closes.
+  const keep = () => router.back();
 
   return { give, keep, sending, outcome, clearOutcome: () => setOutcome(null) };
 }

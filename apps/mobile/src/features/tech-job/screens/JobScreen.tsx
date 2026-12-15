@@ -1,7 +1,8 @@
 // Job Flow / Job status (design/mobile/job-flow): the address, who to call and one next step
 // (F3), then Close job or Customer canceled (B19), or Give job back before arriving (B115). The
-// map and route wait on the Maps key (B82); Message waits on customer SMS (B30). A move saved offline shows the Job status Offline
-// card (design technician-state-coverage) and the next step from its status (B94).
+// map and route wait on the Maps key (B82); Message waits on customer SMS (B30). A move saved
+// offline shows the Job status Offline card (design technician-state-coverage) and the next step
+// from its status (B94).
 import { activeJobStatuses } from "@jovi/shared";
 import { Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";

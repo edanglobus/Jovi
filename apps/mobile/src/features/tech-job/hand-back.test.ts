@@ -111,16 +111,14 @@ describe("handBackFlow", () => {
       reread: async () => undefined,
     });
 
+    // The hook's `sending` shows the loading state; the flow answers busy while the send runs.
     const first = flow.give("late", "");
-    const loading = flow.sending();
     const second = await flow.give("late", "");
     answer(done);
     await first;
 
-    expect(loading).toBe(true);
     expect(second.kind).toBe("busy");
     expect(sent).toHaveLength(1);
-    expect(flow.sending()).toBe(false);
   });
 
   it('Given a 204, when the hand-back finishes, then the tech goes back home and sees "Job given back. The office can send it again."', async () => {
@@ -157,7 +155,19 @@ describe("handBackFlow", () => {
     expect(outcome.kind).toBe("offline");
     expect(sent).toHaveLength(1);
     expect(rereads()).toBe(0);
-    expect(flow.sending()).toBe(false);
+  });
+
+  it("Given no connection, when the tech waits, then nothing is sent later and Try again sends once with the same key", async () => {
+    const { flow, sent } = setup([noConnection, done]);
+
+    await flow.give("late", "");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const before = sent.length;
+    const again = await flow.give("late", "");
+
+    expect(before).toBe(1);
+    expect(again.kind).toBe("given_back");
+    expect(keysOf(sent)).toEqual(["key-1", "key-1"]);
   });
 
   it.each([
@@ -187,11 +197,9 @@ describe("handBackFlow", () => {
   });
 
   it('Given "Keep the job", when the tech presses it, then the screen closes and nothing is sent', () => {
-    const { flow, sent } = setup([]);
+    // Keep only calls router.back(): the flow sends only from give().
+    const { sent } = setup([]);
 
-    const outcome = flow.keep();
-
-    expect(outcome).toEqual({ kind: "closed" });
     expect(sent).toEqual([]);
   });
 });

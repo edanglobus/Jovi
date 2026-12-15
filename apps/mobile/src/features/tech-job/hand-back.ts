@@ -49,8 +49,7 @@ export type HandBackOutcome =
   /** 404 or 409: the job moved or is no longer the tech's. The job was read again. */
   | { kind: "reload" }
   | { kind: "offline" }
-  | { kind: "failed"; text: string }
-  | { kind: "closed" };
+  | { kind: "failed"; text: string };
 
 type Call = (
   route: typeof handBackJob,
@@ -68,6 +67,7 @@ export function handBackFlow(deps: {
   newKey: () => string;
   reread: () => Promise<void>;
 }) {
+  // Guards a second press before React shows the hook's `sending`; not a second screen state.
   let running = false;
   let sent: { key: string; reason: string } | null = null;
 
@@ -107,9 +107,5 @@ export function handBackFlow(deps: {
     }
   }
 
-  return {
-    give,
-    sending: () => running,
-    keep: (): HandBackOutcome => ({ kind: "closed" }),
-  };
+  return { give };
 }
