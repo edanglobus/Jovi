@@ -114,6 +114,7 @@ describe("APP_ENV and clear errors", () => {
       docs: true,
       sms: "fake",
       push: "fake",
+      email: "fake",
       maps: true,
     });
     expect(JSON.stringify(summary)).not.toMatch(/hunter2|supabase\.co|sentry\.io|maps-key-value/);
@@ -208,6 +209,91 @@ describe("sms code limits config (B42)", () => {
       expect(secretNames(block)).toEqual(
         expect.arrayContaining(["LIMITS_HMAC_SECRET", "SUPABASE_SECRET_KEY"]),
       );
+    }
+  });
+});
+
+describe("email config (B123)", () => {
+  const resend = {
+    EMAIL_PROVIDER: "resend",
+    EMAIL_API_KEY: "re_secretkey123",
+    EMAIL_FROM: "Jovi <jobs@mail.example.com>",
+  };
+
+  it("Given EMAIL_PROVIDER=postmark, when config loads, then it fails naming EMAIL_PROVIDER", () => {
+    expect(() => loadConfig({ ...required, EMAIL_PROVIDER: "postmark" })).toThrow(/EMAIL_PROVIDER/);
+  });
+
+  it("Given EMAIL_PROVIDER=resend and no EMAIL_API_KEY, when config loads, then it fails naming EMAIL_API_KEY", () => {
+    expect(() => loadConfig({ ...required, ...resend, EMAIL_API_KEY: undefined })).toThrow(
+      /EMAIL_API_KEY/,
+    );
+  });
+
+  it("Given EMAIL_PROVIDER=resend and no EMAIL_FROM, when config loads, then it fails naming EMAIL_FROM", () => {
+    expect(() => loadConfig({ ...required, ...resend, EMAIL_FROM: undefined })).toThrow(
+      /EMAIL_FROM/,
+    );
+  });
+
+  it("Given an EMAIL_API_KEY that does not start with re_, when config loads, then it fails naming EMAIL_API_KEY and the message does not contain the value", () => {
+    const run = () => loadConfig({ ...required, ...resend, EMAIL_API_KEY: "sk_wrongvalue99" });
+
+    expect(run).toThrow(/EMAIL_API_KEY/);
+    expect(run).not.toThrow(/sk_wrongvalue99/);
+  });
+
+  it("Given an EMAIL_FROM that is not a@b.c or Name <a@b.c>, when config loads, then it fails naming EMAIL_FROM", () => {
+    for (const bad of [
+      "not-an-address",
+      "Name <nope>",
+      "a@b",
+      "Jovi\r\nBcc: x@y.z <jobs@mail.example.com>",
+      "Jovi\n <jobs@mail.example.com>",
+    ]) {
+      expect(() => loadConfig({ ...required, ...resend, EMAIL_FROM: bad })).toThrow(/EMAIL_FROM/);
+    }
+    expect(loadConfig({ ...required, ...resend, EMAIL_FROM: "a@b.co" }).EMAIL_FROM).toBe("a@b.co");
+  });
+
+  it("Given EMAIL_API_KEY= and EMAIL_FROM= empty as in .env.example, when config loads with the fake, then they are not set and it loads", () => {
+    const config = loadConfig({
+      ...required,
+      EMAIL_PROVIDER: "fake",
+      EMAIL_API_KEY: "",
+      EMAIL_FROM: "",
+    });
+
+    expect(config.EMAIL_API_KEY).toBeUndefined();
+    expect(config.EMAIL_FROM).toBeUndefined();
+  });
+
+  it("Given a valid resend config, when configSummary runs, then it shows email resend and no key or sender value", () => {
+    const summary = configSummary(loadConfig({ ...required, ...resend }));
+
+    expect(summary).toMatchObject({ email: "resend" });
+    expect(JSON.stringify(summary)).not.toContain("re_secretkey123");
+    expect(JSON.stringify(summary)).not.toContain("mail.example.com");
+  });
+
+  it("Given .env.example and the Terraform stack, when names are compared with the API schema, then EMAIL_PROVIDER, EMAIL_API_KEY and EMAIL_FROM match", () => {
+    const stack = readFileSync(join(root, "infra/terraform/stack/main.tf"), "utf8");
+    const envBlock = stack.match(/\n {2}env = \{\n([\s\S]*?)\n {2}\}/)?.[1] ?? "";
+    const envs = join(root, "infra/terraform/envs");
+    const files = readdirSync(envs).filter((file) => file.endsWith(".tfvars"));
+    const names = ["EMAIL_PROVIDER", "EMAIL_API_KEY", "EMAIL_FROM"];
+
+    for (const name of names) {
+      expect(apiConfigKeys).toContain(name);
+      expect(exampleNames()).toContain(name);
+    }
+    expect(envBlock).toMatch(/^\s+EMAIL_PROVIDER\s+=/m);
+    expect(envBlock).toMatch(/^\s+EMAIL_FROM\s+=/m);
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
+      const block =
+        readFileSync(join(envs, file), "utf8").match(/secret_env\s*=\s*\{([\s\S]*?)\}/)?.[1] ?? "";
+      expect(block).toMatch(/^[\s#]*EMAIL_API_KEY\s*=/m);
     }
   });
 });

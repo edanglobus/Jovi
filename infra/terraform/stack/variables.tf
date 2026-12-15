@@ -48,11 +48,14 @@ variable "site_url" {
 variable "api" {
   description = "Cloud Run sizing and settings."
   type = object({
-    min_instances       = optional(number, 0)
-    max_instances       = optional(number, 3)
-    log_level           = optional(string, "info")
-    sms_provider        = optional(string, "fake")
-    push_provider       = optional(string, "fake")
+    min_instances  = optional(number, 0)
+    max_instances  = optional(number, 3)
+    log_level      = optional(string, "info")
+    sms_provider   = optional(string, "fake")
+    push_provider  = optional(string, "fake")
+    email_provider = optional(string, "fake")
+    # Verified sender, a@b.c or Name <a@b.c>. Required with resend (B129).
+    email_from          = optional(string, "")
     deletion_protection = optional(bool, true)
     # Proxies in front of the API that append to X-Forwarded-For (TRUSTED_PROXY_COUNT).
     trusted_proxy_count = optional(number, 1)
@@ -69,6 +72,11 @@ variable "api" {
   validation {
     condition     = contains(["fake", "expo"], var.api.push_provider)
     error_message = "api.push_provider must be fake or expo (same list as PUSH_PROVIDER in the API config)."
+  }
+
+  validation {
+    condition     = contains(["fake", "resend"], var.api.email_provider)
+    error_message = "api.email_provider must be fake or resend (same list as EMAIL_PROVIDER in the API config)."
   }
 }
 
