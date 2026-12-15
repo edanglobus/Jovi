@@ -1,6 +1,6 @@
 // This month in numbers (F9, B26). The API decides the numbers and the scope; this only turns
 // them into tiles, offers months and picks the state. Spec: agent-os/specs/2026-12-14-2035-monthly-insights
-import type { BusinessActions, MonthInsights, MonthNumbers } from "@jovi/shared";
+import type { BusinessActions, MonthInsights, MonthNumbers, MyMonth } from "@jovi/shared";
 import { t } from "../../i18n";
 
 export type ChangeDirection = "up" | "down" | "same";
@@ -117,4 +117,105 @@ export function insightsState(query: {
   }
   if (query.isPending) return "loading";
   return query.offline ? "offline" : "failed";
+}
+
+// B144: a tech's "My month" (design earnings-my-month-default).
+// Spec: agent-os/specs/2026-12-15-0019-tech-my-month
+
+export interface MyMonthLine {
+  /** "You earned" amount, whole dollars. */
+  earned: string;
+  /** "↑ 8% vs October · 41 jobs · $96 average"; the % part only when last month earned. */
+  text: string;
+  /** Of the % part; null when it is left out. */
+  direction: ChangeDirection | null;
+}
+
+/** "↑ 8% vs October": whole percent, half up, from the two integers; null when last month earned 0. */
+function earningsChange(month: MonthInsights): { text: string; direction: ChangeDirection } | null {
+  const now = month.current.earningsCents ?? 0;
+  const before = month.previous.earningsCents;
+  if (before === null || before <= 0) return null;
+  const diff = now - before;
+  const direction: ChangeDirection = diff > 0 ? "up" : diff < 0 ? "down" : "same";
+  const vs = monthName(monthBefore(month.month), false);
+  if (direction === "same") return { text: t("insights.sameAs", { month: vs }), direction };
+  const points = Math.round((Math.abs(diff) * 100) / before);
+  const arrow = direction === "up" ? "↑" : "↓";
+  return {
+    text: t("insights.percentVs", { arrow, percent: String(points), month: vs }),
+    direction,
+  };
+}
+
+/** The hero of My month: earnings, then % vs last month, jobs and average earnings per job. */
+export function myMonthLine(month: MonthInsights): MyMonthLine {
+  const change = earningsChange(month);
+  const jobs = month.current.jobsDone;
+  const average = month.myMonth?.averageEarningsCents ?? null;
+  const parts = [
+    change?.text,
+    jobs === 1 ? t("insights.oneJob") : t("insights.jobCount", { count: String(jobs) }),
+    average === null ? undefined : t("insights.average", { amount: wholeDollars(average) }),
+  ].filter((part): part is string => part !== undefined);
+  return {
+    earned: wholeDollars(month.current.earningsCents ?? 0),
+    text: parts.join(" · "),
+    direction: change?.direction ?? null,
+  };
+}
+
+export interface DayBar {
+  /** "M" … "S". */
+  label: string;
+  /** "Saturday", for screen readers. */
+  day: string;
+  value: string;
+  /** Bar length against the highest day, 0 to 1. */
+  ratio: number;
+  highlighted: boolean;
+}
+
+// 2024-01-01 is a Monday; weekday names come from Intl so they follow the locale.
+const weekday = (index: number, style: "narrow" | "long") =>
+  new Intl.DateTimeFormat("en-US", { weekday: style, timeZone: "UTC" }).format(
+    new Date(Date.UTC(2024, 0, 1 + index)),
+  );
+
+/** Best days: 7 bars Monday first; the highest (earliest on a tie) is highlighted, none if all 0. */
+export function myMonthBestDays(days: readonly number[]): {
+  bars: DayBar[];
+  subtitle: string | null;
+} {
+  const top = Math.max(0, ...days);
+  const best = top > 0 ? days.indexOf(top) : -1;
+  return {
+    bars: days.map((cents, index) => ({
+      label: weekday(index, "narrow"),
+      day: weekday(index, "long"),
+      value: wholeDollars(cents),
+      ratio: top > 0 ? cents / top : 0,
+      highlighted: index === best,
+    })),
+    subtitle: best >= 0 ? t("insights.paidMost", { day: weekday(best, "long") }) : null,
+  };
+}
+
+export interface JobTypeRow {
+  key: string;
+  name: string;
+  value: string;
+  /** Bar length against the top type, 0 to 1. */
+  ratio: number;
+}
+
+/** Earnings by job type, in the API's order (most first), bars relative to the top type. */
+export function myMonthJobTypes(rows: MyMonth["byJobType"]): JobTypeRow[] {
+  const top = Math.max(0, ...rows.map((row) => row.earningsCents));
+  return rows.map((row) => ({
+    key: row.jobTypeId,
+    name: row.name,
+    value: wholeDollars(row.earningsCents),
+    ratio: top > 0 ? row.earningsCents / top : 0,
+  }));
 }

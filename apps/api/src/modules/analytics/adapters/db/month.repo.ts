@@ -1,5 +1,5 @@
-// Postgres side of MonthNumbersRepo: analytics.month_numbers (migration 20261214203500).
-import { type MonthInsights, type MonthNumbers, monthScopes } from "@jovi/shared";
+// Postgres side of MonthNumbersRepo: analytics.month_numbers (migrations 20261214203500, 20261215003000).
+import { type MonthInsights, type MonthNumbers, type MyMonth, monthScopes } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import type { MonthNumbersRepo } from "../../application/ports";
@@ -26,6 +26,26 @@ const numbersRow = z
     }),
   );
 
+const myMonthRow = z
+  .object({
+    average_earnings_cents: z.int().nullable(),
+    best_days: z.array(z.int()).length(7),
+    by_job_type: z.array(
+      z.object({ job_type_id: z.uuid(), name: z.string(), earnings_cents: z.int() }),
+    ),
+  })
+  .transform(
+    (r): MyMonth => ({
+      averageEarningsCents: r.average_earnings_cents,
+      bestDays: r.best_days,
+      byJobType: r.by_job_type.map((t) => ({
+        jobTypeId: t.job_type_id,
+        name: t.name,
+        earningsCents: t.earnings_cents,
+      })),
+    }),
+  );
+
 const monthAnswer = z
   .object({
     time_zone: z.string(),
@@ -33,6 +53,7 @@ const monthAnswer = z
     scope: z.enum(monthScopes),
     current: numbersRow,
     previous: numbersRow,
+    my_month: myMonthRow.nullable(),
   })
   .transform(
     (a): MonthInsights => ({
@@ -41,6 +62,7 @@ const monthAnswer = z
       scope: a.scope,
       current: a.current,
       previous: a.previous,
+      myMonth: a.my_month,
     }),
   );
 
