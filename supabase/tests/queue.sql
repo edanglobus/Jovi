@@ -127,8 +127,8 @@ select is(
         where conrelid = 'platform.queue_kinds'::regclass and contype = 'p'),
       (select pg_get_constraintdef(oid) from pg_constraint
         where conrelid = 'platform.queue_kinds'::regclass and contype = 'f'))$$),
-  'PRIMARY KEY (kind) / FOREIGN KEY (action) REFERENCES identity.permissions(key)',
-  'Given the migration ran, when `platform.queue_kinds` is read, then it has a `kind` primary key and an `action` that references `identity.permissions (key)`'
+  'PRIMARY KEY (kind) / FOREIGN KEY (action) REFERENCES identity.permissions(key) ON DELETE RESTRICT',
+  'Given the migration ran, when `platform.queue_kinds` is read, then it has a `kind` primary key and an `action` that references `identity.permissions (key)` on delete restrict'
 );
 
 select is(
@@ -282,12 +282,16 @@ select is(
           format($$select platform.enqueue('00000000-0000-0000-0000-00000001720a', 'exports.build',
             %L)::text$$, json_build_object('note', repeat('x', 2000))::text)) ~ '^[0-9A-Z]{5}$',
         pg_temp.as_role('jovi_api', '00000000-0000-0000-0000-0000000172a1',
-          $$select platform.enqueue('00000000-0000-0000-0000-00000001720a', 'Exports.Build', '{}')::text$$) ~ '^[0-9A-Z]{5}$',
+          $$select platform.enqueue('00000000-0000-0000-0000-00000001720a', 'Exports.Build', '{}')::text$$) = '42501',
         pg_temp.as_role('jovi_api', '00000000-0000-0000-0000-0000000172a1',
-          $$select platform.enqueue('00000000-0000-0000-0000-00000001720a', 'exports build', '{}')::text$$) ~ '^[0-9A-Z]{5}$',
+          $$select platform.enqueue('00000000-0000-0000-0000-00000001720a', 'exports build', '{}')::text$$) = '42501',
+        -- A bad name has no queue_kinds row, so enqueue refuses it first; the table's own CHECK
+        -- still guards a direct insert.
+        pg_temp.owner($$insert into platform.queue (business_id, kind, payload)
+          values ('00000000-0000-0000-0000-00000001720a', 'Exports.Build', '{}')$$) = 'error 23514',
         pg_temp.owner('select count(*)::text from platform.queue') = '0'],
-  array[true, true, true, true],
-  'Given a payload over 1 KB or a kind with capitals or spaces, when `platform.enqueue` runs, then it is refused'
+  array[true, true, true, true, true],
+  'Given a payload over 1 KB or a kind with capitals or spaces, when `platform.enqueue` runs, then it is refused, and a direct insert of a bad kind fails the kind CHECK'
 );
 
 select is(

@@ -8,7 +8,7 @@
 create table platform.queue_kinds (
   -- Same name rule as platform.queue.kind.
   kind text primary key check (kind ~ '^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$'),
-  action text not null references identity.permissions (key)
+  action text not null references identity.permissions (key) on delete restrict
 );
 create index on platform.queue_kinds (action);
 alter table platform.queue_kinds enable row level security;
