@@ -70,15 +70,25 @@ export function useInsights() {
   const online = useOnline();
   const navigate = useNavigate();
   // The month from the URL search (B189); null: the business's current month, as the API answers.
-  const picked =
+  const urlMonth =
     insightsSearch(useSearch({ strict: false }) as Record<string, unknown>).month ?? null;
   const [menuOpen, setMenuOpen] = useState(false);
-  // A new business starts with the menu shut.
+  // A's month in the URL, dropped for the new business until the URL change lands (B212).
+  const [dropMonth, setDropMonth] = useState(false);
+  // A new business starts clean: menu shut, no month (the first render keeps the URL's month).
   const [shownBusiness, setShownBusiness] = useState(businessId);
   if (shownBusiness !== businessId) {
     setShownBusiness(businessId);
     setMenuOpen(false);
+    if (urlMonth !== null) setDropMonth(true);
   }
+  if (dropMonth && urlMonth === null) setDropMonth(false);
+  // Counts as none in render, so B is never asked with A's month.
+  const picked = dropMonth ? null : urlMonth;
+  // Replace: A's month under B is not a page the owner chose, so Back skips it.
+  useEffect(() => {
+    if (dropMonth) void navigate({ to: "/insights", search: {}, replace: true });
+  }, [dropMonth, navigate]);
 
   // The business's current month: the menu starts there, whatever month is shown.
   const current = useQuery({
@@ -118,6 +128,7 @@ export function useInsights() {
     onMenu: (open: boolean) => setMenuOpen(open),
     onPick: (value: string) => {
       setMenuOpen(false);
+      setDropMonth(false);
       void navigate({ to: "/insights", search: { month: value } });
       exporter.reset();
     },

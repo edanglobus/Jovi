@@ -537,3 +537,110 @@ describe("business details permissions", () => {
     expect((await saved(s.businessId))?.name).toBe("Key Pro");
   });
 });
+
+// B164: the business time zone for every member.
+// Spec: agent-os/specs/2026-12-15-1150-business-time-zone (acceptance, route and permission lines).
+
+/** A person who joined the shop as a tech by invite, with their id. */
+async function joinedTech(s: Shop) {
+  const phone = nextPhone();
+  const userId = await db.signUp(phone);
+  const invite = await send(s.app, s.owner, "POST", "/v1/invites", {
+    businessId: s.businessId,
+    phone,
+    name: "Ann",
+  });
+  expect(invite.status).toBe(201);
+  const { token } = (await invite.json()) as { token: string };
+  const joined = await send(s.app, (await db.tokenFor(userId)).bearer, "POST", "/v1/invites/join", {
+    token,
+  });
+  expect(joined.status).toBe(200);
+  return { userId, bearer: (await db.tokenFor(userId)).bearer };
+}
+
+const timeZoneOf = (s: Shop, bearer: string, businessId = s.businessId) =>
+  send(s.app, bearer, "GET", `/v1/businesses/${businessId}/time-zone`);
+
+describe("GET /v1/businesses/{businessId}/time-zone", () => {
+  it("given an owner, when they ask for their business time zone, then they get 200 with the business's IANA time zone", async () => {
+    const s = await shop("America/Denver");
+
+    const response = await timeZoneOf(s, s.owner);
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toEqual({ timeZone: "America/Denver" });
+  });
+
+  it("given a tech of the business, when they ask for the business time zone, then they get 200 with the business's IANA time zone", async () => {
+    const s = await shop("America/Phoenix");
+    const tech = await joinedTech(s);
+
+    const response = await timeZoneOf(s, tech.bearer);
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toEqual({ timeZone: "America/Phoenix" });
+  });
+
+  it("given the owner changed the time zone, when a tech asks again, then they get the new zone at once (no new token needed)", async () => {
+    const s = await shop("America/New_York");
+    const tech = await joinedTech(s);
+    const before = await timeZoneOf(s, tech.bearer);
+    const changed = await s.patch({ timeZone: "America/Los_Angeles" });
+    expect(changed.status).toBe(200);
+
+    const after = await timeZoneOf(s, tech.bearer);
+
+    expect(before.status, await before.clone().text()).toBe(200);
+    expect(await before.json()).toEqual({ timeZone: "America/New_York" });
+    expect(after.status).toBe(200);
+    expect(await after.json()).toEqual({ timeZone: "America/Los_Angeles" });
+  });
+});
+
+describe("GET /v1/businesses/{businessId}/time-zone permissions", () => {
+  it("given a user of business A, when they ask for business B's time zone, then the answer is 404 not_found and no zone", async () => {
+    const a = await shop("America/Chicago");
+    const b = await shop("America/Denver");
+    const own = await timeZoneOf(a, a.owner);
+
+    const response = await timeZoneOf(a, a.owner, b.businessId);
+    const answer = (await response.json()) as ApiError & { timeZone?: string };
+
+    expect(own.status, await own.clone().text()).toBe(200);
+    expect(response.status).toBe(404);
+    expect(answer.error.code).toBe("not_found");
+    expect(answer.timeZone).toBeUndefined();
+  });
+
+  it("given a tech disabled after their token was made, when they ask with that token, then the answer is 404 not_found (the database checks live)", async () => {
+    const s = await shop();
+    const tech = await joinedTech(s);
+    const live = await timeZoneOf(s, tech.bearer);
+    const disabled = await send(s.app, s.owner, "POST", "/v1/members/disable", {
+      businessId: s.businessId,
+      userId: tech.userId,
+    });
+    expect(disabled.status, await disabled.clone().text()).toBe(200);
+
+    const response = await timeZoneOf(s, tech.bearer);
+
+    expect(live.status, await live.clone().text()).toBe(200);
+    expect(response.status).toBe(404);
+    expect(await codeOf(response)).toBe("not_found");
+  });
+
+  it("given a business removed after the token was made, when a member asks, then the answer is 404 not_found", async () => {
+    const s = await shop();
+    const tech = await joinedTech(s);
+    const live = await timeZoneOf(s, tech.bearer);
+    await db.admin`update identity.businesses set deleted_at = now() where id = ${s.businessId}`;
+
+    const owner = await timeZoneOf(s, s.owner);
+    const member = await timeZoneOf(s, tech.bearer);
+
+    expect(live.status, await live.clone().text()).toBe(200);
+    expect([owner.status, member.status]).toEqual([404, 404]);
+    expect([await codeOf(owner), await codeOf(member)]).toEqual(["not_found", "not_found"]);
+  });
+});

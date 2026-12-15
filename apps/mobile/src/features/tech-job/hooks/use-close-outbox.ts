@@ -1,11 +1,19 @@
 // The action queue (F15) wired to the device: one per signed-in person, sent in rounds when the
 // tabs open, when the app comes back, and every 30 s while something waits. Rules live in
-// ../close-outbox.ts. Specs: agent-os/specs/2026-12-14-2020-tech-offline, 2026-12-15-0715-offline-moves
-import { closeJob, getJobWork, moveJobStatus } from "@jovi/shared";
+// ../close-outbox.ts. Specs: agent-os/specs/2026-12-14-2020-tech-offline, 2026-12-15-0715-offline-moves,
+// 2026-12-15-1510-photo-shrink
+import {
+  closeJob,
+  finishAttachmentUpload,
+  getJobWork,
+  moveJobStatus,
+  startAttachmentUpload,
+} from "@jovi/shared";
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { api, deviceStorage, sessionStore, useSignedIn } from "../../auth";
+import { type PhotoDevice, photoDeviceFor } from "../../photos";
 import { setWaitingCount } from "../../shell";
 import {
   type ActionQueue,
@@ -18,7 +26,11 @@ import {
 /** How often a round runs while the app is open and something waits. */
 export const OUTBOX_RETRY_MS = 30_000;
 
-type Queue = ActionQueue & { rounds: ReturnType<typeof createActionRounds> };
+type Queue = ActionQueue & {
+  rounds: ReturnType<typeof createActionRounds>;
+  /** Null on a build without the shrinker: no photo is saved, and any listed one waits. */
+  device: PhotoDevice | null;
+};
 
 // One queue per person, so every screen sees the same list and rounds never overlap.
 const queues = new Map<string, Queue>();
@@ -29,6 +41,7 @@ function queueFor(userId: string): Queue {
     // Someone else signed in: the one before goes from memory (its rounds stop on their own).
     queues.clear();
     const store = createActionQueue(deviceStorage, userId);
+    const device = photoDeviceFor(userId);
     // api.call sends the token signed in now: a round stops once that is someone else.
     const isOwner = () => {
       const state = sessionStore.state();
@@ -54,8 +67,16 @@ function queueFor(userId: string): Queue {
           }),
       },
       isOwner,
+      device
+        ? {
+            device,
+            start: (body) => api.call(startAttachmentUpload, { body }),
+            finish: ({ attachmentId, businessId }) =>
+              api.call(finishAttachmentUpload, { params: { attachmentId }, body: { businessId } }),
+          }
+        : undefined,
     );
-    queue = { ...store, rounds };
+    queue = { ...store, rounds, device };
     queues.set(userId, queue);
     // Load the saved list, so screens show it at once.
     void store.list().catch(() => undefined);

@@ -1,11 +1,14 @@
 // Door of the tech-job feature (B15, B19, B28): the offer card, the job screen, Today's offers
-// list, closing a job, giving a job back (B115), and closes saved offline (the bar and the send rounds).
+// list, closing a job, giving a job back (B115), actions saved offline (the bar and the send
+// rounds), and job photos saved to send (B171, no screen calls them yet).
 export { HandBackToast } from "./components/HandBackToast";
 export { OutboxBar } from "./components/OutboxBar";
 export { TechOffers } from "./components/TechOffers";
 export { useOutboxRounds } from "./hooks/use-close-outbox";
+export { useSavePhoto } from "./hooks/use-save-photo";
 export { acceptsJobs } from "./offer";
 export { jobRoute } from "./routes";
+export { type PhotoToSave, savePhoto } from "./save-photo";
 export { CloseJobScreen } from "./screens/CloseJobScreen";
 export { HandBackScreen } from "./screens/HandBackScreen";
 export { JobScreen } from "./screens/JobScreen";

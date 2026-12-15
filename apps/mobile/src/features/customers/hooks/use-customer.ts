@@ -1,16 +1,14 @@
 // One customer's card (B25): the customer, their jobs and totals from the job search, and the
 // business time zone for the job dates (the business's, never the phone's).
-import { getBusinessDetails, getCustomer, searchJobs } from "@jovi/shared";
-import { skipToken, useQuery } from "@tanstack/react-query";
-import { ApiFailure, api, useSignedIn, valueOrThrow } from "../../auth";
-import { customersScreenState } from "../customers";
+import { getBusinessTimeZone, getCustomer, searchJobs } from "@jovi/shared";
+import { useQuery } from "@tanstack/react-query";
+import { ApiFailure, api, valueOrThrow } from "../../auth";
+import { cardTimeZone, customersScreenState } from "../customers";
 
 /** Most jobs the card reads: one search page (paging the history is out of scope). */
 const CARD_JOBS = 100;
 
 export function useCustomer(businessId: string, customerId: string) {
-  const canReadBusiness =
-    useSignedIn()?.businesses[businessId]?.includes("business.manage") ?? false;
   const customer = useQuery({
     queryKey: ["customers", "card", businessId, customerId],
     queryFn: async () =>
@@ -26,13 +24,11 @@ export function useCustomer(businessId: string, customerId: string) {
       ),
     gcTime: 0,
   });
-  // Only the owner may read the business details; anyone else sees dates in the phone's zone.
-  const business = useQuery({
-    queryKey: ["businessDetails", businessId],
-    queryFn: canReadBusiness
-      ? async () =>
-          valueOrThrow(await api.call(getBusinessDetails, { params: { businessId } })).business
-      : skipToken,
+  // Every member reads the business zone (B164).
+  const businessZone = useQuery({
+    queryKey: ["businessTimeZone", businessId],
+    queryFn: async () =>
+      valueOrThrow(await api.call(getBusinessTimeZone, { params: { businessId } })).timeZone,
   });
   const failed = customer.error ?? jobs.error;
   const state = customersScreenState({
@@ -40,8 +36,10 @@ export function useCustomer(businessId: string, customerId: string) {
     hasData: customer.data !== undefined && jobs.data !== undefined,
     errorCode: failed instanceof ApiFailure ? failed.code : null,
   });
-  const timeZone =
-    business.data?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? "UTC";
+  const timeZone = cardTimeZone(
+    businessZone.data,
+    Intl.DateTimeFormat().resolvedOptions().timeZone,
+  );
   const retry = () => {
     void customer.refetch();
     void jobs.refetch();

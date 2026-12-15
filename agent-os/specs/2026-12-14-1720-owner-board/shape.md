@@ -22,6 +22,8 @@ Offline).
   `{ timeZone, day, openNow: BoardJob[], today: BoardJob[], closed: BoardJob[], revenueCents }`.
   `BoardJob` = `{ id, status, urgent, scheduledAt, jobType: { name, icon }, techName, since,
   offeredTo, amountCents }`: no address, phone or customer (the board does not need them).
+  Later: `number` (B155), `techId` (B149) and `customerName` (B121, only with `customer.view`,
+  spec `2026-12-15-1150-board-row-details`); still no address or phone
   `since` is when the job was made (not taken), last moved (taken) or closed (closed)
 - Read through `jobs.board(business)`, a definer function granted to `jovi_api`. It refuses
   (42501) a caller without `job.view_all`, checked live. Day bounds come from the business's
