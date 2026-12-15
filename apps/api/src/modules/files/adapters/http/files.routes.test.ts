@@ -1,8 +1,9 @@
-// Spec: agent-os/specs/2026-12-15-1030-storage-base. Lines that need the real rules of the
-// database (rows, rights, finish) are in files.routes.db.test.ts.
+// Spec: agent-os/specs/2026-12-15-1030-storage-base and 2026-12-15-1600-upload-limits (B202).
+// Lines that need the real rules of the database (rows, rights, finish, pending cap) are in
+// files.routes.db.test.ts.
 import { type ApiError, apiRoutes, type PermissionKey } from "@jovi/shared";
 import { Hono } from "hono";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { createApp } from "../../../../app";
 import {
@@ -30,21 +31,28 @@ const PHOTO = "0193b6a0-7c00-7000-8000-0000000000f1";
 const MB = 1024 * 1024;
 const PATH = `${BUSINESS}/${JOB}/${PHOTO}`;
 
+const AL = "0193b6a0-7c00-7000-8000-0000000000a2";
+
 const tokens: Record<string, { userId: string; keys: PermissionKey[] }> = {
   "olive-token": { userId: OLIVE, keys: ["job.view_all", "job.update_status"] },
   "ann-token": { userId: ANN, keys: ["job.accept", "job.update_status"] },
+  "al-token": { userId: AL, keys: ["job.accept", "job.update_status"] },
   // Sees every job but may not move one: no job.update_status.
   "viewer-token": { userId: OLIVE, keys: ["job.view_all"] },
 };
 
 /**
  * A database that answers like the files functions: every start is started at PATH in
- * job-media, every read target is PATH.
+ * job-media (or `startAnswer` when given), every read target is PATH.
  */
-function setup(options: { storage?: FileStorage } = {}) {
+function setup(options: { storage?: FileStorage; startAnswer?: unknown } = {}) {
   const db = createFakeDb((text) => {
     if (text.includes("files.start_upload"))
-      return [{ answer: { outcome: "started", bucket: "job-media", path: PATH } }];
+      return [
+        {
+          answer: options.startAnswer ?? { outcome: "started", bucket: "job-media", path: PATH },
+        },
+      ];
     if (text.includes("files.read_target"))
       return [{ answer: { outcome: "found", bucket: "job-media", path: PATH } }];
     return [{ answer: { outcome: "not_found" } }];
@@ -304,6 +312,137 @@ describe("files permissions", () => {
     expect(lines.length).toBeGreaterThan(0);
     for (const line of lines) {
       for (const secret of secrets) expect(line).not.toContain(secret);
+    }
+  });
+});
+
+describe("start rate (B202)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const startMany = async (send: ReturnType<typeof setup>["send"], token: string, n: number) => {
+    for (let i = 0; i < n; i++) {
+      const response = await send("POST", "/v1/attachments", token, startBody());
+      expect(response.status, `start ${i + 1}`).toBe(201);
+    }
+  };
+  const startsSaved = (db: ReturnType<typeof setup>["db"]) =>
+    db.calls.filter((call) => call.text.includes("files.start_upload")).length;
+
+  it("Given a person who started 60 files in the window, when they start one more, then the answer is 429 rate_limited and the database is not called", async () => {
+    const { send, db, storage } = setup();
+    await startMany(send, "ann-token", 60);
+    const dbCalls = db.calls.length;
+    const storageCalls = storage.calls.length;
+
+    const response = await send("POST", "/v1/attachments", "ann-token", startBody());
+
+    expect(response.status).toBe(429);
+    expect((await errorOf(response)).code).toBe("rate_limited");
+    expect(db.calls.length).toBe(dbCalls);
+    expect(storage.calls.length).toBe(storageCalls);
+  });
+
+  it("Given one person refused by the start rate, when another person of the business starts a file, then it works", async () => {
+    const { send } = setup();
+    await startMany(send, "ann-token", 60);
+    const refused = await send("POST", "/v1/attachments", "ann-token", startBody());
+
+    const other = await send("POST", "/v1/attachments", "al-token", startBody());
+
+    expect(refused.status).toBe(429);
+    expect(other.status).toBe(201);
+  });
+
+  it("Given a refused person, when the window has passed, then they can start again", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const t0 = Date.parse("2026-12-15T16:00:00Z");
+    vi.setSystemTime(t0);
+    const { send } = setup();
+    await startMany(send, "ann-token", 60);
+    const refused = await send("POST", "/v1/attachments", "ann-token", startBody());
+    vi.setSystemTime(t0 + 15 * 60 * 1000 + 1);
+
+    const again = await send("POST", "/v1/attachments", "ann-token", startBody());
+
+    expect(refused.status).toBe(429);
+    expect(again.status).toBe(201);
+  });
+
+  it("Given a person without `job.update_status`, when they start files, then they get 403 `permission_denied` and no tries are spent", async () => {
+    const { send, db } = setup();
+    // viewer-token is Olive without job.update_status; olive-token is Olive with it.
+    const denied: number[] = [];
+    for (let i = 0; i < 61; i++) {
+      const response = await send("POST", "/v1/attachments", "viewer-token", startBody());
+      denied.push(response.status);
+    }
+    const deniedCode = (
+      await errorOf(await send("POST", "/v1/attachments", "viewer-token", startBody()))
+    ).code;
+
+    const allowed = await send("POST", "/v1/attachments", "olive-token", startBody());
+
+    expect(new Set(denied)).toEqual(new Set([403]));
+    expect(deniedCode).toBe("permission_denied");
+    expect(allowed.status).toBe(201);
+    // The 403s spent none of Olive's 60 tries: 59 more still start.
+    await startMany(send, "olive-token", 59);
+    expect(startsSaved(db)).toBe(60);
+    const over = await send("POST", "/v1/attachments", "olive-token", startBody());
+    expect(over.status).toBe(429);
+  });
+});
+
+describe("pending cap (B202)", () => {
+  it("Given the start route, when it calls the database, then it sends the caps from the files limits constants", async () => {
+    const { send, db } = setup();
+    // Loaded here so only this line fails while limits.ts is missing.
+    const limits = (await import("../../application/limits")) as Record<string, number>;
+
+    const response = await send("POST", "/v1/attachments", "ann-token", startBody());
+
+    expect(response.status).toBe(201);
+    expect(limits).toMatchObject({
+      MAX_PENDING_PER_JOB: 20,
+      MAX_PENDING_PER_USER: 50,
+      PENDING_COUNT_HOURS: 24,
+    });
+    const call = db.calls.find((c) => c.text.includes("files.start_upload"));
+    expect(call?.params.slice(-3)).toEqual([
+      limits.MAX_PENDING_PER_JOB,
+      limits.MAX_PENDING_PER_USER,
+      limits.PENDING_COUNT_HOURS,
+    ]);
+  });
+
+  it("Given a refused call, when it is logged, then the log has the limit name and no file id, path, link or token", async () => {
+    const perJob = setup({ startAnswer: { outcome: "too_many_pending", limit: "job" } });
+    const perUser = setup({ startAnswer: { outcome: "too_many_pending", limit: "user" } });
+    const rate = setup();
+    for (let i = 0; i < 60; i++)
+      await rate.send("POST", "/v1/attachments", "ann-token", startBody());
+
+    const jobRefused = await perJob.send("POST", "/v1/attachments", "ann-token", startBody());
+    const userRefused = await perUser.send("POST", "/v1/attachments", "ann-token", startBody());
+    const rateRefused = await rate.send("POST", "/v1/attachments", "ann-token", startBody());
+
+    expect(jobRefused.status).toBe(429);
+    expect((await errorOf(jobRefused)).code).toBe("too_many_pending_files");
+    expect(userRefused.status).toBe(429);
+    expect((await errorOf(userRefused)).code).toBe("too_many_pending_files");
+    expect(rateRefused.status).toBe(429);
+    const warningsOf = (lines: string[]) =>
+      JSON.stringify(logged(lines).filter((entry) => entry.severity === "WARNING"));
+    expect(warningsOf(perJob.lines)).toContain("attachment_pending_per_job");
+    expect(warningsOf(perUser.lines)).toContain("attachment_pending_per_user");
+    expect(warningsOf(rate.lines)).toContain("attachment_start_per_user");
+    const refusedLines = [...perJob.lines, ...perUser.lines, rate.lines.at(-1) ?? ""];
+    for (const line of refusedLines) {
+      for (const secret of [PHOTO, PATH, "storage.fake", "ann-token"]) {
+        expect(line).not.toContain(secret);
+      }
     }
   });
 });

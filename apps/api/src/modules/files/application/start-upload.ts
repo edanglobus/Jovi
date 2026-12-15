@@ -10,7 +10,13 @@ import {
   storageFailed,
 } from "./ports";
 
-export type StartError = "bad_type" | "too_big" | "not_found" | "taken";
+export type StartError =
+  | "bad_type"
+  | "too_big"
+  | "not_found"
+  | "taken"
+  | "too_many_pending_job"
+  | "too_many_pending_user";
 
 export const startUpload =
   ({ files, signer }: { files: FilesRepo; signer: LinkSigner }) =>
@@ -27,6 +33,7 @@ export const startUpload =
     if (request.sizeBytes > limits.maxBytes) return err("too_big");
 
     const started = await files.start(userId, request);
+    if (started.outcome === "too_many_pending") return err(`too_many_pending_${started.limit}`);
     if (started.outcome !== "started") return err(started.outcome);
     const signed = await signer.upload(started, accessToken);
     if (!signed.ok) return storageFailed(signed.failure);

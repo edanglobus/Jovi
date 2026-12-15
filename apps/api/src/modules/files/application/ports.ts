@@ -19,7 +19,8 @@ export interface StartRequest {
 
 export type StartAnswer =
   | ({ outcome: "started" } & FileTarget)
-  | { outcome: "taken" | "not_found" };
+  | { outcome: "taken" | "not_found" }
+  | { outcome: "too_many_pending"; limit: "job" | "user" };
 
 export type FinishAnswer =
   | { outcome: "finished"; attachment: Attachment }

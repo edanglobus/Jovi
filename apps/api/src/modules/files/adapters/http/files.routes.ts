@@ -7,10 +7,18 @@ import {
   startAttachmentUpload,
 } from "@jovi/shared";
 import type { Context, Hono } from "hono";
-import { AppError, conflict, notFound, validationFailed } from "../../../../platform/errors";
+import {
+  AppError,
+  conflict,
+  notFound,
+  rateLimited,
+  validationFailed,
+} from "../../../../platform/errors";
 import type { Caller } from "../../../../platform/http";
 import { type AppEnv, assertCan, assertMember, mountRoute } from "../../../../platform/http";
+import { createRateLimiter } from "../../../../platform/rate-limit";
 import type { finishUpload } from "../../application/finish-upload";
+import { ATTACHMENT_START_WINDOW_MS, ATTACHMENT_STARTS_PER_USER } from "../../application/limits";
 import type { listJobFiles } from "../../application/list-job-files";
 import type { SignFailure, StorageFailed } from "../../application/ports";
 import type { readLink } from "../../application/read-link";
@@ -63,9 +71,27 @@ function tokenOf(caller: Caller): string {
   return caller.accessToken;
 }
 
+/** A separate code from rate_limited, so the phone finishes its outbox rather than waits. */
+const tooManyPending = (limit: string) =>
+  new AppError({
+    kind: "rate_limited",
+    code: "too_many_pending_files",
+    message: "Finish the files you started first, then try again",
+    limit,
+  });
+
 export function mountFileRoutes(app: Hono<AppEnv>, deps: FileRouteDeps) {
+  // B202: per API instance; the pending cap in files.start_upload is the hard net.
+  const starts = createRateLimiter({
+    limit: ATTACHMENT_STARTS_PER_USER,
+    windowMs: ATTACHMENT_START_WINDOW_MS,
+    now: () => Date.now(),
+  });
+
   mountRoute(app, startAttachmentUpload, async ({ caller, body, c }) => {
     assertCan(caller, body.businessId, "job.update_status");
+    // Every call counts, the same id again too. A refused call never reaches the database.
+    if (!starts.hit(caller.userId)) throw rateLimited("attachment_start_per_user");
     const result = await deps.startUpload(caller.userId, tokenOf(caller), body);
     if (result.ok) return result.value;
     switch (result.error) {
@@ -79,6 +105,10 @@ export function mountFileRoutes(app: Hono<AppEnv>, deps: FileRouteDeps) {
         throw conflict("attachment_id_taken", "This file id is already used");
       case "not_found":
         throw noFile();
+      case "too_many_pending_job":
+        throw tooManyPending("attachment_pending_per_job");
+      case "too_many_pending_user":
+        throw tooManyPending("attachment_pending_per_user");
       case "storage_refused":
       case "storage_unavailable":
         throw storageError(c, result);

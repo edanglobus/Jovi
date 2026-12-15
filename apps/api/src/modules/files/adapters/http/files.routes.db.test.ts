@@ -1,5 +1,6 @@
-// Spec: agent-os/specs/2026-12-15-1030-storage-base. The buckets, and the files routes on a real
-// Postgres with the fake Storage: rows, live rights (jobs.file_access), what Storage saved.
+// Spec: agent-os/specs/2026-12-15-1030-storage-base and 2026-12-15-1600-upload-limits (B202).
+// The buckets, and the files routes on a real Postgres with the fake Storage: rows, live rights
+// (jobs.file_access), what Storage saved, the pending cap.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -580,6 +581,82 @@ describe("files permissions", () => {
     }
     expect(s.storage.calls).toHaveLength(signsBefore);
     expect(await rowsOf(body.id)).toEqual([]);
+  });
+});
+
+/** `n` pending photos of `who` on `jobId`, written straight to the table; gives their ids. */
+async function pendingFiles(businessId: string, jobId: string, who: Person, n: number) {
+  const rows = await db.admin<{ id: string }[]>`
+    insert into files.attachments (id, business_id, job_id, kind, bucket, storage_path,
+                                   mime_type, size_bytes, sha256, uploaded_by)
+    select f.id, ${businessId}, ${jobId}, 'photo', 'job-media',
+           ${businessId} || '/' || ${jobId} || '/' || f.id, 'image/jpeg', 4000,
+           repeat('a', 64), ${who.userId}
+      from (select gen_random_uuid() as id from generate_series(1, ${n}::int)) f
+    returning id`;
+  return rows.map((row) => row.id);
+}
+
+async function pendingOf(who: Person) {
+  const [row] = await db.admin<{ n: number }[]>`
+    select count(*)::int as n from files.attachments
+     where uploaded_by = ${who.userId} and state = 'pending' and deleted_at is null`;
+  return row?.n ?? 0;
+}
+
+describe("pending cap (B202)", () => {
+  it("Given a tech with 20 pending files on their job, when they start one more, then the answer is 429 `too_many_pending_files` and the error names no file", async () => {
+    const s = await shop();
+    const jobId = await job(s, s.ann);
+    const pending = await pendingFiles(s.businessId, jobId, s.ann, 20);
+    const body = photo(s, jobId);
+    const signsBefore = s.storage.calls.length;
+
+    const response = await start(s, s.ann, body);
+
+    const text = await response.clone().text();
+    expect(response.status, text).toBe(429);
+    expect(await codeOf(response)).toBe("too_many_pending_files");
+    for (const id of [body.id, ...pending]) expect(text).not.toContain(id);
+    expect(text).not.toContain(`${s.businessId}/${jobId}`);
+    expect(await rowsOf(body.id)).toEqual([]);
+    expect(s.storage.calls).toHaveLength(signsBefore);
+  });
+});
+
+describe("files permissions with the pending cap (B202)", () => {
+  it("Given a tech, when they start a file on another tech's job, then they still get 404 and no pending file is counted for them", async () => {
+    const s = await shop();
+    const alsJob = await job(s, s.al);
+    const annsJob = await job(s, s.ann);
+    // Al is at the per-person cap, so a cap check before the rights check would answer 429.
+    await pendingFiles(s.businessId, alsJob, s.al, 50);
+
+    const response = await start(s, s.al, photo(s, annsJob));
+
+    expect(response.status, await response.clone().text()).toBe(404);
+    expect(await codeOf(response)).toBe("not_found");
+    expect(await pendingOf(s.al)).toBe(50);
+  });
+
+  it("Given a person in business A, when they start a file on a job of business B, then they get 404", async () => {
+    const a = await shop();
+    const b = await shop();
+    const jobOfA = await job(a, a.ann);
+    const jobOfB = await job(b, b.ann);
+    // Olive is at the per-person cap in A, so a cap check before the rights check would say 429.
+    await pendingFiles(a.businessId, jobOfA, a.olive, 50);
+
+    const answers = [
+      await start(a, a.olive, photo(b, jobOfB)),
+      await start(a, a.olive, photo(a, jobOfB)),
+    ];
+
+    for (const response of answers) {
+      expect(response.status, await response.clone().text()).toBe(404);
+      expect(await codeOf(response)).toBe("not_found");
+    }
+    expect(await pendingOf(a.olive)).toBe(50);
   });
 });
 
