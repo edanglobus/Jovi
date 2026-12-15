@@ -105,6 +105,8 @@ function rememberedOn(supabase: SupabaseClient, stayLoggedIn: boolean) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let inFlight: Promise<WebRefresh> | null = null;
   let opening: Promise<void> | null = null;
+  /** After a failed refresh on open, reads answer "no session" without a call until then (B163). */
+  let openAgainAt = 0;
 
   const emit = (session: AuthSession | null) => {
     for (const listener of listeners) listener(session);
@@ -150,13 +152,16 @@ function rememberedOn(supabase: SupabaseClient, stayLoggedIn: boolean) {
     start: (accessToken: string, refreshToken: string) => api.start(accessToken, refreshToken),
     /**
      * Once per page open, with no tab session: the cookie may hold a remembered one. A failed
-     * answer (503, network) shows log in but is not kept, so the next session read asks again.
+     * answer (503, 429, network) shows log in but is not kept: the first read 30 s later asks again.
      */
     async open(): Promise<AuthSession | null> {
-      if (!stayLoggedIn) return null;
+      if (!stayLoggedIn || Date.now() < openAgainAt) return null;
       opening ??= refreshOnce().then((answer) => {
         if (isAccess(answer)) keep(answer);
-        else if (answer === "failed") opening = null;
+        else if (answer === "failed") {
+          openAgainAt = Date.now() + REFRESH_RETRY_MS;
+          opening = null;
+        }
       });
       await opening;
       return memory?.session ?? null;

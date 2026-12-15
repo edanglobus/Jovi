@@ -2,6 +2,7 @@
 // /config.json, the real supabase-js adapter and a stubbed fetch that answers like Supabase Auth,
 // the Jovi API and its /auth/web-session routes on the web's own origin. No network.
 // Spec: agent-os/specs/2026-12-15-0135-web-stay-logged-in
+// B163 (429, network, 30 s backoff on open): agent-os/specs/2026-12-15-0555-web-session-hardening
 import { getHealth, type PhoneE164, WEB_SESSION_HEADER } from "@jovi/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -243,20 +244,6 @@ describe("remembered session on the web", () => {
     expect(auth.pageFor(sessionStore.state())).toBe("owner");
   });
 
-  it("Given no tab session, when the web opens and refreshWebSession fails (503), then the log in page shows and the next session read asks again", async () => {
-    const { auth, sessionStore, webSessionCalls } = await open(STAY_LOGGED_IN, {
-      webSession: { refresh: [503, 200] },
-    });
-    const pageAtOpen = auth.pageFor(sessionStore.state());
-
-    const later = await sessionStore.accessToken();
-
-    expect(pageAtOpen).toBe("log_in");
-    expect(webSessionCalls()).toHaveLength(2);
-    expect(later).toBe(FIRST_REFRESH);
-    await vi.waitFor(() => expect(auth.pageFor(sessionStore.state())).toBe("owner"));
-  });
-
   it("Given no tab session, when the web opens and refreshWebSession answers 422, then a later session read does not ask again", async () => {
     const { sessionStore, webSessionCalls } = await open(STAY_LOGGED_IN, {
       webSession: { refresh: [422, 200] },
@@ -340,5 +327,244 @@ describe("remembered session on the web", () => {
     expect(paths.filter((path) => path === "/auth/web-session/log-out")).toEqual([]);
     expect(auth.pageFor(sessionStore.state())).toBe("owner");
     expect(await sessionStore.accessToken()).toBe(STARTED);
+  });
+});
+
+const SECOND = 1000;
+/** The wait before refreshWebSession is asked again after a failure (B118 REFRESH_RETRY_MS). */
+const RETRY_MS = 30 * SECOND;
+
+/** Fresh page and store for each failure kind; the globals are reset between them. */
+async function forEachFailure<T>(run: (failure: 429 | "network") => Promise<T>) {
+  const outcomes: Record<string, T> = {};
+  for (const failure of [429, "network"] as const) {
+    vi.unstubAllGlobals();
+    outcomes[String(failure)] = await run(failure);
+  }
+  return outcomes;
+}
+
+/** Collects unhandled rejections while it is on. */
+function watchUnhandled() {
+  const seen: unknown[] = [];
+  const listener = (reason: unknown) => void seen.push(reason);
+  process.on("unhandledRejection", listener);
+  return { seen, stop: () => void process.off("unhandledRejection", listener) };
+}
+
+describe("B163: 429 and network on refresh (web)", () => {
+  it("Given a remembered session, when a timed refresh answers 429 rate_limited, then it is tried again in 30 s and the person stays signed in", async () => {
+    const { sessionStore, webCalls, auth } = await rememberedLogIn({ refresh: [429, 200] });
+    const refreshes = () => webCalls().filter((call) => call.path === "/auth/web-session/refresh");
+
+    await vi.advanceTimersByTimeAsync(HOUR - 59 * SECOND);
+    const afterFirst = refreshes().length;
+    const pageAfterFirst = auth.pageFor(sessionStore.state());
+    await vi.advanceTimersByTimeAsync(RETRY_MS - 2 * SECOND);
+    const before30s = refreshes().length;
+    await vi.advanceTimersByTimeAsync(4 * SECOND);
+
+    expect(afterFirst).toBe(1);
+    expect(pageAfterFirst).toBe("owner");
+    expect(before30s).toBe(1);
+    expect(refreshes()).toHaveLength(2);
+    expect(await sessionStore.accessToken()).toBe(FIRST_REFRESH);
+    expect(auth.pageFor(sessionStore.state())).toBe("owner");
+  });
+
+  it("Given a remembered session, when a timed refresh fails on the network (fetch throws), then it is tried again in 30 s, the person stays signed in and no error escapes the timer", async () => {
+    const unhandled = watchUnhandled();
+    const { sessionStore, webCalls, auth } = await rememberedLogIn({
+      refresh: ["network", 200],
+    });
+    const refreshes = () => webCalls().filter((call) => call.path === "/auth/web-session/refresh");
+
+    await vi.advanceTimersByTimeAsync(HOUR - 59 * SECOND);
+    const afterFirst = refreshes().length;
+    const pageAfterFirst = auth.pageFor(sessionStore.state());
+    await vi.advanceTimersByTimeAsync(RETRY_MS - 2 * SECOND);
+    const before30s = refreshes().length;
+    await vi.advanceTimersByTimeAsync(4 * SECOND);
+    unhandled.stop();
+
+    expect(afterFirst).toBe(1);
+    expect(pageAfterFirst).toBe("owner");
+    expect(before30s).toBe(1);
+    expect(refreshes()).toHaveLength(2);
+    expect(await sessionStore.accessToken()).toBe(FIRST_REFRESH);
+    expect(auth.pageFor(sessionStore.state())).toBe("owner");
+    expect(unhandled.seen).toEqual([]);
+  });
+
+  it("Given no tab session, when the web opens and refreshWebSession answers 429, then the log in page shows and the answer is not kept (a read after 30 s asks again)", async () => {
+    const { auth, sessionStore, webSessionCalls } = await open(STAY_LOGGED_IN, {
+      webSession: { refresh: [429, 200] },
+    });
+    const pageAtOpen = auth.pageFor(sessionStore.state());
+
+    await vi.advanceTimersByTimeAsync(RETRY_MS);
+    const later = await sessionStore.accessToken();
+
+    expect(pageAtOpen).toBe("log_in");
+    expect(webSessionCalls()).toHaveLength(2);
+    expect(later).toBe(FIRST_REFRESH);
+    await vi.waitFor(() => expect(auth.pageFor(sessionStore.state())).toBe("owner"));
+  });
+
+  it("Given no tab session, when the web opens and refreshWebSession fails on the network, then the log in page shows, sessionStore.start() does not throw and the answer is not kept (a read after 30 s asks again)", async () => {
+    stubBrowser({ businesses: OWNER, webSession: { refresh: ["network", 200] } });
+    const page = await loadPage(STAY_LOGGED_IN);
+    const { sessionStore } = page.auth.getWebAuth();
+    const webSessionCalls = () =>
+      vi.mocked(fetch).mock.calls.filter(([input]) => String(input).includes("/auth/web-session"));
+
+    const started = await sessionStore.start().then(
+      () => "started",
+      (error: unknown) => error,
+    );
+    const pageAtOpen = page.auth.pageFor(sessionStore.state());
+    await vi.advanceTimersByTimeAsync(RETRY_MS);
+    const later = await sessionStore.accessToken();
+
+    expect(started).toBe("started");
+    expect(pageAtOpen).toBe("log_in");
+    expect(webSessionCalls()).toHaveLength(2);
+    expect(later).toBe(FIRST_REFRESH);
+  });
+
+  it("Given a remembered session, when the API answers 401 and that one refresh answers 429, then the first 401 is answered, the session is kept and endWebSession is not called", async () => {
+    const { api, auth, sessionStore, webCalls } = await rememberedLogIn(
+      { refresh: [429, 200] },
+      () => 401,
+    );
+
+    const result = await api.getApi().call(getHealth, {});
+
+    expect(result).toMatchObject({ ok: false, status: 401 });
+    const paths = webCalls().map((call) => call.path);
+    expect(paths.filter((path) => path === "/auth/web-session/refresh")).toHaveLength(1);
+    expect(paths.filter((path) => path === "/auth/web-session/log-out")).toEqual([]);
+    expect(auth.pageFor(sessionStore.state())).toBe("owner");
+    expect(await sessionStore.accessToken()).toBe(STARTED);
+  });
+
+  it("Given a remembered session, when the API answers 401 and that one refresh fails on the network, then the first 401 is answered, the session is kept and endWebSession is not called", async () => {
+    const { api, auth, sessionStore, webCalls } = await rememberedLogIn(
+      { refresh: ["network", 200] },
+      () => 401,
+    );
+
+    const result = await api.getApi().call(getHealth, {});
+
+    expect(result).toMatchObject({ ok: false, status: 401 });
+    const paths = webCalls().map((call) => call.path);
+    expect(paths.filter((path) => path === "/auth/web-session/refresh")).toHaveLength(1);
+    expect(paths.filter((path) => path === "/auth/web-session/log-out")).toEqual([]);
+    expect(auth.pageFor(sessionStore.state())).toBe("owner");
+    expect(await sessionStore.accessToken()).toBe(STARTED);
+  });
+
+  it("Given a remembered session, when Log out answers 429 or fails on the network, then the person stays signed in and Log out rejects (the page shows the retry error, as for 503)", async () => {
+    const outcomes = await forEachFailure(async (failure) => {
+      const { auth, sessionStore } = await rememberedLogIn({ logOut: failure });
+      const rejected = await auth.logOut().then(
+        () => false,
+        () => true,
+      );
+      return {
+        rejected,
+        page: auth.pageFor(sessionStore.state()),
+        token: await sessionStore.accessToken(),
+      };
+    });
+
+    const signedIn = { rejected: true, page: "owner", token: STARTED };
+    expect(outcomes).toEqual({ "429": signedIn, network: signedIn });
+  });
+
+  it("Given the box is on, when startWebSession answers 429 or fails on the network, then the person is still signed in, tab-only as with the box off", async () => {
+    const outcomes = await forEachFailure(async (failure) => {
+      const { authClient, auth, sessionStore, tab, local, webSessionCalls } = await open(
+        STAY_LOGGED_IN,
+        { webSession: { start: failure } },
+      );
+      const result = await authClient.verifyCode(PHONE, CODE, { remember: true });
+      await vi.waitFor(() => expect(auth.pageFor(sessionStore.state())).toBe("owner"));
+      return {
+        ok: result.ok,
+        starts: webSessionCalls().filter((call) => call.path === "/auth/web-session").length,
+        inTab: storedText(tab).includes("refresh-1"),
+        localItems: local.length,
+        token: await sessionStore.accessToken(),
+      };
+    });
+
+    const tabOnly = { ok: true, starts: 1, inTab: true, localItems: 0, token: tokenWith(OWNER, 1) };
+    expect(outcomes).toEqual({ "429": tabOnly, network: tabOnly });
+  });
+});
+
+describe("B163: 30 s backoff on open (web)", () => {
+  it("Given no tab session and the refresh on open failed (503), when the session is read again within 30 s, then refreshWebSession is not called and no one is signed in", async () => {
+    const { auth, sessionStore, webSessionCalls } = await open(STAY_LOGGED_IN, {
+      webSession: { refresh: [503, 200] },
+    });
+
+    await vi.advanceTimersByTimeAsync(RETRY_MS - SECOND);
+    const later = await sessionStore.accessToken();
+
+    expect(later).toBeNull();
+    expect(webSessionCalls()).toHaveLength(1);
+    expect(auth.pageFor(sessionStore.state())).toBe("log_in");
+  });
+
+  it("Given no tab session and the refresh on open failed (503), when the session is read again 30 s after the failure, then refreshWebSession is called once more and a 200 signs the person in", async () => {
+    const { auth, sessionStore, webSessionCalls } = await open(STAY_LOGGED_IN, {
+      webSession: { refresh: [503, 200] },
+    });
+    const pageAtOpen = auth.pageFor(sessionStore.state());
+
+    await vi.advanceTimersByTimeAsync(RETRY_MS);
+    const later = await sessionStore.accessToken();
+
+    expect(pageAtOpen).toBe("log_in");
+    expect(webSessionCalls()).toHaveLength(2);
+    expect(later).toBe(FIRST_REFRESH);
+    await vi.waitFor(() => expect(auth.pageFor(sessionStore.state())).toBe("owner"));
+  });
+
+  it("Given the refresh on open failed and 30 s passed, when several session reads come at once, then refreshWebSession is called once", async () => {
+    const { sessionStore, webSessionCalls } = await open(STAY_LOGGED_IN, {
+      webSession: { refresh: [503, 200] },
+    });
+    await vi.advanceTimersByTimeAsync(RETRY_MS - SECOND);
+    await sessionStore.accessToken();
+    const callsInWait = webSessionCalls().length;
+    await vi.advanceTimersByTimeAsync(SECOND);
+
+    const reads = await Promise.all([
+      sessionStore.accessToken(),
+      sessionStore.accessToken(),
+      sessionStore.accessToken(),
+    ]);
+
+    expect(callsInWait).toBe(1);
+    expect(webSessionCalls()).toHaveLength(2);
+    expect(reads).toEqual([FIRST_REFRESH, FIRST_REFRESH, FIRST_REFRESH]);
+  });
+
+  it("Given no tab session, when the refresh on open answers 422, then later reads never ask again, also after 30 s", async () => {
+    const { sessionStore, webSessionCalls } = await open(STAY_LOGGED_IN, {
+      webSession: { refresh: [422, 200] },
+    });
+
+    const soon = await sessionStore.accessToken();
+    await vi.advanceTimersByTimeAsync(RETRY_MS + SECOND);
+    const later = await sessionStore.accessToken();
+    await vi.advanceTimersByTimeAsync(HOUR);
+    const muchLater = await sessionStore.accessToken();
+
+    expect([soon, later, muchLater]).toEqual([null, null, null]);
+    expect(webSessionCalls()).toHaveLength(1);
   });
 });
