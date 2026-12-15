@@ -10,6 +10,7 @@
 - Signal tables (like `jobs.board_changes`) hold no personal data, have no audit trigger or soft
   delete, are written only by a trigger, and are excluded by exact name in `audit_log.sql`
 - `platform.outbox` (B76) is signal-like too: ids only, no audit trigger or soft delete (every
-  claim would write an audit row), written only by definer functions, excluded by name
+  claim would write an audit row), written only by definer functions, excluded by name.
+  `platform.queue` (B172, work queue) follows the same rule
 - Audit log and ledger are append-only, enforced in the DB (grants + trigger), not only in code
 - Business data must never be lost. When in doubt, keep it
