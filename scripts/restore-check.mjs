@@ -93,16 +93,35 @@ function safeMessage(error, secrets) {
 }
 
 /**
+ * Values to blank out of any message: the url, its password and PGPASSWORD. Real values are long;
+ * a short one (filtered after collecting) would blank out ordinary words.
+ */
+function secretsOf(env) {
+  const url = env.DATABASE_URL;
+  // Not a url: no password to take out of it, the whole value is still hidden.
+  const password = url && URL.canParse(url) ? pgEnv(url).PGPASSWORD : undefined;
+  return [url, env.PGPASSWORD, password].filter((value) => value?.length >= 8);
+}
+
+/** Reads the source and writes its manifest. Returns the exit code; a failure is one safe line. */
+export async function writeManifest({ read, write, log, env = {} }) {
+  let manifest;
+  try {
+    manifest = await read();
+  } catch (error) {
+    log(`::error::manifest: ${safeMessage(error, secretsOf(env))}`);
+    return 1;
+  }
+  write(`${JSON.stringify(manifest, null, 2)}\n`);
+  return 0;
+}
+
+/**
  * Checks a restored copy (from `read`) against the manifest. Returns the exit code.
  * `files` are the migration file names; `env` only feeds the secrets to hide.
  */
 export async function runCheck({ manifest, files, read, log, env = {} }) {
-  const secrets = [env.DATABASE_URL, env.PGPASSWORD].filter((value) => value?.length >= 8);
-  try {
-    secrets.push(pgEnv(env.DATABASE_URL).PGPASSWORD);
-  } catch {
-    // No url: nothing more to hide.
-  }
+  const secrets = secretsOf(env);
   const fails = [];
   const say = (name, problems) => {
     const line = problems.length ? `fail ${name}: ${problems.join("; ")}` : `ok ${name}`;
@@ -114,7 +133,7 @@ export async function runCheck({ manifest, files, read, log, env = {} }) {
   try {
     copy = await read();
   } catch (error) {
-    say("read", [safeMessage(error, secrets.filter(Boolean))]);
+    say("read", [safeMessage(error, secrets)]);
   }
   if (copy) {
     say("migrations", checkMigrations(manifest, copy, files));
@@ -211,7 +230,13 @@ if (isMain) {
     });
     process.exit(code);
   } else if (mode === "manifest" && args[0]) {
-    writeFileSync(args[0], `${JSON.stringify(await readDatabase(sql, texts()), null, 2)}\n`);
+    const code = await writeManifest({
+      read: () => readDatabase(sql, texts()),
+      write: (text) => writeFileSync(args[0], text),
+      log: out,
+      env: process.env,
+    });
+    process.exit(code);
   } else if (mode === "same" && args[1]) {
     try {
       assertSameSource(
@@ -226,6 +251,11 @@ if (isMain) {
     out(createdSchemas(texts()).join("\n"));
   } else if (mode === "pg-env" && process.env.DATABASE_URL) {
     // For `eval` in dump.sh only: the output holds the password and must never be printed.
+    if (!URL.canParse(process.env.DATABASE_URL)) {
+      // Never the value itself: it may hold the password.
+      process.stderr.write("::error::DATABASE_URL is not a valid url\n");
+      process.exit(1);
+    }
     const { env } = psqlSettings(process.env.DATABASE_URL);
     out(
       Object.entries(env)

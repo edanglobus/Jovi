@@ -15,17 +15,19 @@ fi
 export PGDATABASE="${PGDATABASE:-postgres}"
 err="$(mktemp)"
 trap 'rm -f "$err"' EXIT
-# Errors can quote row values (DETAIL, CONTEXT, key values): print only the redacted first lines.
+# Errors can quote row values (DETAIL, CONTEXT, LINE, key values, quoted text): print only the
+# ERROR lines, with key values and quoted text blanked like safeMessage in restore-check.mjs.
 run() {
   if ! psql -qX -v ON_ERROR_STOP=1 -d "$db" "$@" >/dev/null 2>"$err"; then
-    grep -vE '^(DETAIL|CONTEXT|HINT):' "$err" | sed -E 's/=\([^)]*\)/=(***)/g' | head -5 >&2
+    { grep -E 'ERROR:|FATAL:|^psql: ' "$err" || echo "psql failed (details hidden)"; } |
+      sed -E -e 's/=\([^)]*\)/=(***)/g' -e "s/\"[^\"]*\"|'[^']*'/***/g" | head -5 >&2
     exit 1
   fi
 }
 
 psql -qX -v ON_ERROR_STOP=1 -c "create database $db"
 # pgTAP is for the database tests only; a plain postgres image doesn't have it.
-grep -v 'create extension if not exists pgtap' "$root/scripts/db/supabase-stub.sql" | run -f -
+PGOPTIONS="${PGOPTIONS:+$PGOPTIONS }-c jovi.skip_pgtap=on" run -f "$root/scripts/db/supabase-stub.sql"
 # Our migrations make this role; roles live outside the dump.
 run -c "do \$\$ begin if not exists (select 1 from pg_roles where rolname = 'jovi_api') then create role jovi_api nologin noinherit; end if; end \$\$"
 run -c "\\copy auth.users (id, phone, phone_confirmed_at, created_at) from '$dir/auth_users.csv' with csv"

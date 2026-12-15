@@ -164,6 +164,14 @@ describe("restore end to end", () => {
     assert.match(out, new RegExp(`^fail migrations\\b.*${gone}`, "m"));
   });
 
+  it("Given the restore, when it loads the Supabase stub, then it does not install pgTAP (a plain postgres image has none)", () => {
+    const copy = restore("no_pgtap");
+
+    const installed = psql(copy, "select count(*) from pg_extension where extname = 'pgtap'");
+
+    assert.equal(installed, "0");
+  });
+
   it("Given no reachable Postgres, when `pnpm test:restore` runs, then it fails with a message naming the PG settings; nothing is skipped", () => {
     const nowhere = join(work, "no-postgres-here");
 

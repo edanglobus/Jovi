@@ -1,7 +1,11 @@
 // Spec: agent-os/specs/2026-12-15-1110-restore-test
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 import { pgEnv } from "./db-smoke.mjs";
 
 // Loaded per test, so a missing module fails each test with its own reason.
@@ -229,6 +233,166 @@ describe("restore check", () => {
     assert.match(code, /import \{[^}]*\bpgEnv\b[^}]*\} from "\.\/db-smoke\.mjs"/);
     assert.match(code, /import \{[^}]*\bcreatedSchemas\b[^}]*\} from "\.\/db-smoke\.mjs"/);
   });
+
+  it("Given a database password shorter than 8 characters, when a read error is printed, then ordinary words are not blanked out", async () => {
+    const { runCheck } = await restoreCheck();
+    const out = [];
+
+    const code = await runCheck({
+      manifest: manifest(),
+      files,
+      read: async () => {
+        throw new Error("could not read: connection refused");
+      },
+      log: (line) => out.push(line),
+      env: { DATABASE_URL: "postgresql://postgres:on@db.example.com:5432/postgres" },
+    });
+
+    assert.equal(code, 1);
+    assert.match(out.join("\n"), /connection refused/);
+  });
+
+  it("Given psql fails while the manifest is read, when manifest mode ends, then it exits 1 with one redacted `::error::` line and no stack", async () => {
+    const { writeManifest } = await restoreCheck();
+    const out = [];
+    let written = false;
+
+    const code = await writeManifest({
+      read: async () => {
+        throw new Error(
+          `psql: error: connection to server at "db.example.com" failed for ${databaseUrl}: password hunter2pw`,
+        );
+      },
+      write: () => {
+        written = true;
+      },
+      log: (line) => out.push(line),
+      env: { DATABASE_URL: databaseUrl },
+    });
+
+    const text = out.join("\n");
+    assert.equal(code, 1);
+    assert.equal(written, false);
+    assert.match(text, /^::error::manifest\b/m);
+    assert.doesNotMatch(text, /hunter2pw|db\.example\.com|postgresql:\/\//);
+    assert.doesNotMatch(text, /^\s+at /m);
+  });
+});
+
+const repoRoot = fileURLToPath(new URL("../", import.meta.url));
+
+/**
+ * Fake psql and pg_dump on PATH: they log each call and answer like a Postgres 17 source whose
+ * sessions report transaction_read_only as `readOnly`. Any other psql call fails with `fail`.
+ */
+function fakeTools({ readOnly = "on", fail = "" } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "jovi-restore-fake-"));
+  const calls = join(dir, "calls.log");
+  writeFileSync(
+    join(dir, "psql"),
+    `#!/bin/sh
+echo "psql $*" >> "${calls}"
+case "$*" in
+  *"create database"*) exit 0 ;;
+  *transaction_read_only*) echo "${readOnly}"; exit 0 ;;
+  *server_version_num*) echo 170002; exit 0 ;;
+esac
+printf '%b\n' ${JSON.stringify(fail)} >&2
+exit 3
+`,
+  );
+  writeFileSync(
+    join(dir, "pg_dump"),
+    `#!/bin/sh
+echo "pg_dump $*" >> "${calls}"
+[ "$1" = "--version" ] && echo "pg_dump (PostgreSQL) 17.2" && exit 0
+exit 1
+`,
+  );
+  chmodSync(join(dir, "psql"), 0o755);
+  chmodSync(join(dir, "pg_dump"), 0o755);
+  const called = () => (existsSync(calls) ? readFileSync(calls, "utf8") : "");
+  return { dir, called, done: () => rmSync(dir, { recursive: true, force: true }) };
+}
+
+function runScript(script, args, { tools, env = {} }) {
+  const { NODE_TEST_CONTEXT, DATABASE_URL, ...base } = process.env;
+  const result = spawnSync("bash", [script, ...args], {
+    cwd: repoRoot,
+    encoding: "utf8",
+    env: { ...base, PATH: `${tools.dir}:${process.env.PATH}`, PGHOST: "/nowhere", ...env },
+  });
+  return { code: result.status, out: `${result.stdout ?? ""}${result.stderr ?? ""}` };
+}
+
+describe("restore scripts (fake psql, no database)", () => {
+  it("Given a DATABASE_URL that is not a url, when dump.sh starts, then it stops before any connection with a fixed message that does not print the value", () => {
+    const tools = fakeTools();
+    const out = join(tools.dir, "dump");
+    try {
+      const bad = "not a url hunter2secret";
+
+      const pgEnv = spawnSync("node", ["scripts/restore-check.mjs", "pg-env"], {
+        cwd: repoRoot,
+        encoding: "utf8",
+        env: { ...process.env, DATABASE_URL: bad },
+      });
+      const dump = runScript("scripts/restore/dump.sh", [out], {
+        tools,
+        env: { DATABASE_URL: bad },
+      });
+
+      assert.equal(pgEnv.status, 1);
+      assert.equal(pgEnv.stdout, "");
+      assert.match(pgEnv.stderr, /DATABASE_URL is not a valid url/);
+      assert.doesNotMatch(`${pgEnv.stdout}${pgEnv.stderr}`, /hunter2secret|\n\s+at /);
+      assert.notEqual(dump.code, 0);
+      assert.doesNotMatch(dump.out, /hunter2secret/);
+      assert.equal(tools.called(), "", "dump.sh connected after a bad url");
+    } finally {
+      tools.done();
+    }
+  });
+
+  it("Given a source whose sessions are not read-only (a pooler that drops PGOPTIONS), when dump.sh connects, then it fails before dumping", () => {
+    const tools = fakeTools({ readOnly: "off" });
+    const out = join(tools.dir, "dump");
+    try {
+      const { code, out: log } = runScript("scripts/restore/dump.sh", [out], { tools });
+
+      assert.notEqual(code, 0);
+      assert.match(log, /::error::.*not read-only/);
+      assert.doesNotMatch(tools.called(), /pg_dump --no-owner/);
+      assert.ok(!existsSync(join(out, "manifest.before.json")), "a manifest was written");
+    } finally {
+      tools.done();
+    }
+  });
+
+  it("Given a restore error whose first line quotes a row value in double or single quotes, when restore.sh prints it, then the quoted values are blanked and only ERROR lines are shown", () => {
+    const rowValue = "+15551118300";
+    const tools = fakeTools({
+      fail: [
+        `psql:/tmp/dump.sql:9: ERROR:  invalid input syntax for type integer: "${rowValue}"`,
+        `LINE 1: insert into identity.users values ('${rowValue}');`,
+        `DETAIL:  Key (phone)=(${rowValue}) already exists.`,
+        `psql:/tmp/dump.sql:10: ERROR:  value '${rowValue}' is out of range`,
+      ].join("\n"),
+    });
+    try {
+      const { code, out } = runScript("scripts/restore/restore.sh", [tools.dir, "restored"], {
+        tools,
+      });
+
+      assert.notEqual(code, 0);
+      assert.match(out, /ERROR: {2}invalid input syntax for type integer: \*\*\*/);
+      assert.match(out, /ERROR: {2}value \*\*\* is out of range/);
+      assert.ok(!out.includes(rowValue), "a row value was printed");
+      assert.doesNotMatch(out, /^LINE /m);
+    } finally {
+      tools.done();
+    }
+  });
 });
 
 /** The text of one job (two-space key under `jobs:`), up to the next job. */
@@ -335,6 +499,15 @@ describe("restore-test workflow", () => {
     assert.match(job, /pnpm test:restore/);
     assert.doesNotMatch(job, /secrets\./);
     assert.doesNotMatch(job, /environment:/);
+  });
+
+  it("Given restore-test.yml, when it is read, then the restore job checks out without keeping the git token (`persist-credentials: false`)", () => {
+    const steps = stepsOf(jobText(readWorkflow(), "restore"));
+
+    const checkout = steps.find((step) => step.startsWith("uses: actions/checkout@"));
+
+    assert.ok(checkout, "no checkout step");
+    assert.match(checkout, /with:\n\s+persist-credentials: false/);
   });
 });
 

@@ -12,11 +12,18 @@ out="${1:?usage: dump.sh <out dir>}"
 check="$root/scripts/restore-check.mjs"
 
 if [ -n "${DATABASE_URL:-}" ]; then
-  eval "$(node "$check" pg-env)"
-  unset DATABASE_URL
+  # In a variable first: `eval "$(...)"` would hide a node failure from set -e.
+  settings="$(node "$check" pg-env)"
+  eval "$settings"
+  unset DATABASE_URL settings
 fi
 # Every session on the source is read-only, so a stray write fails instead of landing.
 export PGOPTIONS="${PGOPTIONS:+$PGOPTIONS }-c default_transaction_read_only=on"
+# A pooler may drop startup options: check the session really is read-only before going on.
+if [ "$(psql -qAtX -c 'show transaction_read_only')" != "on" ]; then
+  echo "::error::source session is not read-only (PGOPTIONS was not applied); not dumping" >&2
+  exit 1
+fi
 
 # pg_dump must be the source's major version; the restore Postgres matches it in the workflow.
 client_major="$(pg_dump --version | grep -oE '[0-9]+' | head -1)"
