@@ -7,6 +7,8 @@ export { type Action, Button, type ButtonVariant, buttonStyle, offStyle } from "
 export { firstBusinessWith, viewAllBusiness } from "./business";
 // Moved down from jobs for every owner table (B105 customers).
 export { readBusinessDay, useBusinessDay, type ZoneState } from "./business-day";
+// Calendar assign (B147): the Tech busy check.
+export { Dialog } from "./Dialog";
 export { Drawer } from "./Drawer";
 export { drawerKeyDown } from "./drawer";
 export { EmptyState } from "./EmptyState";

@@ -17,13 +17,16 @@ import {
   weekStart,
   weekTitle,
 } from "../calendar";
+import { AssignDrawer } from "../components/AssignDrawer";
 import { DayGrid } from "../components/DayGrid";
 import { ERROR_MIN_HEIGHT } from "../components/looks";
 import { StateBanner } from "../components/StateBanner";
+import { TechBusyDialog } from "../components/TechBusyDialog";
 import { TechFilter } from "../components/TechFilter";
 import { Toolbar } from "../components/Toolbar";
 import { WeekEmpty } from "../components/WeekEmpty";
 import { WeekGrid } from "../components/WeekGrid";
+import { type AssignView, useAssign } from "../hooks/use-assign";
 import { useCalendar } from "../hooks/use-calendar";
 
 type PanelProps = {
@@ -40,6 +43,8 @@ type PanelProps = {
   onView: (view: CalendarView) => void;
   onTech: (techId: string | null) => void;
   onRetry: () => void;
+  /** Assign or move from a block (B147); left out, blocks open nothing. */
+  assign?: AssignView;
 };
 
 /** The held day or week under the toolbar. */
@@ -51,13 +56,19 @@ function Grid({
   onDay,
   onView,
   today,
+  assign,
 }: PanelProps & {
   calendar: Calendar;
   today: string;
 }) {
   if (view === "day") {
     return (
-      <DayGrid calendar={calendar} nowMinute={nowLine(now, calendar.from, calendar.timeZone)} />
+      <DayGrid
+        calendar={calendar}
+        nowMinute={nowLine(now, calendar.from, calendar.timeZone)}
+        preview={assign?.preview}
+        opener={assign?.opener}
+      />
     );
   }
   const shown = byTech(calendar, techId);
@@ -71,6 +82,7 @@ function Grid({
         onDay(open);
         onView("day");
       }}
+      opener={assign?.opener}
     >
       {shown.jobs.length === 0 ? (
         <WeekEmpty range={weekTitle(calendar.from)} onThisWeek={() => onDay(today)} />
@@ -155,6 +167,8 @@ export function CalendarPanel(props: PanelProps) {
           <Grid {...props} calendar={calendar} today={today} />
         </>
       ) : null}
+      {props.assign?.drawer ? <AssignDrawer {...props.assign.drawer} /> : null}
+      {props.assign?.busy ? <TechBusyDialog {...props.assign.busy} /> : null}
     </>
   );
 }
@@ -167,6 +181,7 @@ export function CalendarPage() {
   const [techId, setTechId] = useState<string | null>(null);
   const { calendar, state, retry } = useCalendar(view, day);
   const now = useNow();
+  const assign = useAssign(calendar, now);
   // A picked tech the new week does not list goes back to All techs.
   const kept = view === "week" ? keptTech(calendar, techId) : techId;
   if (kept !== techId) setTechId(kept);
@@ -182,6 +197,7 @@ export function CalendarPage() {
       onView={setView}
       onTech={setTechId}
       onRetry={retry}
+      assign={assign}
     />
   );
 }

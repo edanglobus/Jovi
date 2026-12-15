@@ -1,0 +1,269 @@
+// Spec: agent-os/specs/2026-12-15-2050-web-calendar-assign (Open the drawer, Tech list, Pick and
+// preview, Tech busy, Assign error). Design: design/web/calendar-week-and-assign (Assign tech /
+// Drawer, Tech busy, Move to another tech / Drawer, Assign tech / Error). The drawer's words and
+// choices in plain .ts, tested in node. Examples use the design's frames: Thursday 2025-12-11,
+// America/New_York (5:00 PM there is 22:00 UTC).
+// Assumed shape of `assign.ts`:
+// - drawerKind(status) -> "assign" | "move" | null
+// - techRow(tech, { timeZone, jobs }) -> { name, detail, pill, pickable }
+// - drawerNote({ kind, status, holder }) -> string | null
+// - mainButton(kind, pickedName | null) -> { label, disabled }
+// - whenLine(job, now, timeZone) -> "Today, 5:00–6:00 PM · about 1 hour"
+// - previewBlock(job, tech, calendar) -> { techId, startMinute, minutes, title, detail }
+// - busyDialog({ tech, techs, job, timeZone, jobs }) -> { title, body, freeAt, free }
+// - assignErrorReason(code) -> the banner's short reason
+import type { Calendar, CalendarJob, FreeTech } from "@jovi/shared";
+import { describe, expect, it } from "vitest";
+import {
+  assignErrorReason,
+  busyDialog,
+  drawerKind,
+  drawerNote,
+  mainButton,
+  previewBlock,
+  techRow,
+  whenLine,
+} from "./assign";
+
+const NEW_YORK = "America/New_York";
+const DANI = "0193b6a0-7c00-7000-8000-0000000000a2";
+const MIKE = "0193b6a0-7c00-7000-8000-0000000000a3";
+const CARLOS = "0193b6a0-7c00-7000-8000-0000000000a1";
+const SARA = "0193b6a0-7c00-7000-8000-0000000000a4";
+const DRAIN = "0193b6a0-7c00-7000-8000-0000000000c1";
+const OUTLET = "0193b6a0-7c00-7000-8000-0000000000c2";
+
+const job = (parts: Partial<CalendarJob> = {}): CalendarJob => ({
+  id: DRAIN,
+  status: "offered",
+  urgent: false,
+  techId: null,
+  jobType: { name: "Drain cleaning", icon: "drain" },
+  address: "Bay Ridge · 82nd St",
+  start: "2025-12-11T22:00:00.000Z", // 5:00 PM in New York
+  minutes: 60,
+  ...parts,
+});
+
+const outlet = job({
+  id: OUTLET,
+  status: "accepted",
+  techId: MIKE,
+  jobType: { name: "Outlet repair", icon: "bolt" },
+  address: "Windsor Terrace",
+  start: "2025-12-11T21:30:00.000Z", // 4:30 PM
+});
+
+const tech = (parts: Partial<FreeTech> = {}): FreeTech => ({
+  id: DANI,
+  name: "Dani",
+  current: false,
+  overlapMinutes: 0,
+  freeFrom: null,
+  freeUntil: null,
+  clashes: [],
+  ...parts,
+});
+
+const mikeBusy = tech({
+  id: MIKE,
+  name: "Mike",
+  overlapMinutes: 30,
+  clashes: [{ jobId: OUTLET, start: "2025-12-11T21:30:00.000Z", minutes: 60 }],
+});
+
+const calendar = (jobs: CalendarJob[] = [job(), outlet]): Calendar => ({
+  timeZone: NEW_YORK,
+  from: "2025-12-11",
+  days: 1,
+  techs: [
+    { id: DANI, name: "Dani" },
+    { id: MIKE, name: "Mike" },
+    { id: CARLOS, name: "Carlos" },
+    { id: SARA, name: "Sara" },
+  ],
+  jobs,
+});
+
+const view = { timeZone: NEW_YORK, jobs: [job(), outlet] };
+
+describe("assign which block opens what", () => {
+  it("Given an owner with `job.assign` and a `new` or `offered` job block, when they click it, then the Assign tech drawer opens", () => {
+    expect(drawerKind("new")).toBe("assign");
+    expect(drawerKind("offered")).toBe("assign");
+  });
+
+  it('Given an `accepted` or `on_the_way` job block, when the owner clicks it, then the drawer opens titled "Move to another tech"', () => {
+    expect(drawerKind("accepted")).toBe("move");
+    expect(drawerKind("on_the_way")).toBe("move");
+  });
+
+  it("Given an `arrived` or `done` job block, when the owner clicks it, then no drawer opens", () => {
+    expect(drawerKind("arrived")).toBeNull();
+    expect(drawerKind("done")).toBeNull();
+    expect(drawerKind("canceled")).toBeNull();
+  });
+
+  it('Given a `new` or `offered` job block, when the drawer opens, then When reads "Today, 5:00–6:00 PM · about 1 hour"', () => {
+    const now = new Date("2025-12-11T19:40:00Z"); // 2:40 PM in New York
+
+    const when = whenLine(job(), now, NEW_YORK);
+
+    expect(when).toBe("Today, 5:00–6:00 PM · about 1 hour");
+  });
+});
+
+describe("assign tech list rows", () => {
+  it('Given a free tech with only `freeFrom` 3:10 PM, when the row shows, then it reads the name, "Free from 3:10 PM" and a Free pill; with `freeFrom` and `freeUntil` both null, then "Free all day"', () => {
+    const from = techRow(tech({ freeFrom: "2025-12-11T20:10:00.000Z" }), view);
+    const allDay = techRow(tech({ id: CARLOS, name: "Carlos" }), view);
+
+    expect(from).toMatchObject({
+      name: "Dani",
+      detail: "Free from 3:10 PM",
+      pill: "Free",
+      pickable: true,
+    });
+    expect(allDay).toMatchObject({ name: "Carlos", detail: "Free all day", pill: "Free" });
+  });
+
+  it('Given a free tech with only `freeUntil` 12:15 PM, when the row shows, then it reads "Free until 12:15 PM"; with both 10:30 AM and 1:00 PM, then "Free 10:30 AM–1:00 PM"', () => {
+    const until = techRow(tech({ freeUntil: "2025-12-11T17:15:00.000Z" }), view);
+    const both = techRow(
+      tech({ freeFrom: "2025-12-11T15:30:00.000Z", freeUntil: "2025-12-11T18:00:00.000Z" }),
+      view,
+    );
+
+    expect(until.detail).toBe("Free until 12:15 PM");
+    expect(both.detail).toBe("Free 10:30 AM–1:00 PM");
+  });
+
+  it('Given a tech with `overlapMinutes` 30 and a clash 4:30–5:30 PM that is a calendar block, when the row shows, then it reads that block\'s job type and "4:30–5:30 PM" with an "Overlaps 30 min" pill; a clash not on the calendar reads the time only', () => {
+    const named = techRow(mikeBusy, view);
+    const unnamed = techRow(mikeBusy, { timeZone: NEW_YORK, jobs: [job()] });
+
+    expect(named).toMatchObject({
+      name: "Mike",
+      detail: "Outlet repair 4:30–5:30 PM",
+      pill: "Overlaps 30 min",
+      pickable: true,
+    });
+    expect(unnamed.detail).toBe("4:30–5:30 PM");
+    expect(unnamed.pill).toBe("Overlaps 30 min");
+  });
+
+  it('Given the move drawer, when the list shows, then the tech who holds the job (`current`) reads "Has this job now" with a Now pill and cannot be picked', () => {
+    const row = techRow(tech({ current: true, freeFrom: "2025-12-11T15:00:00.000Z" }), view);
+
+    expect(row).toMatchObject({ detail: "Has this job now", pill: "Now", pickable: false });
+  });
+});
+
+describe("assign drawer notes", () => {
+  it('Given the assign drawer of an `offered` job, when it shows, then the note under the list reads "Assigning ends the open offer."', () => {
+    const offered = drawerNote({ kind: "assign", status: "offered", holder: null });
+    const fresh = drawerNote({ kind: "assign", status: "new", holder: null });
+
+    expect(offered).toBe("Assigning ends the open offer.");
+    expect(fresh).toBeNull();
+  });
+
+  it('Given the move drawer of a job held by Dani, when it shows, then the note reads "Dani gets a push. The customer is not messaged."', () => {
+    const note = drawerNote({ kind: "move", status: "accepted", holder: "Dani" });
+
+    expect(note).toBe("Dani gets a push. The customer is not messaged.");
+  });
+});
+
+describe("assign pick and preview", () => {
+  it('Given no tech is picked, when the drawer shows, then the main button reads "Pick a tech" and is off', () => {
+    expect(mainButton("assign", null)).toEqual({ label: "Pick a tech", disabled: true });
+    expect(mainButton("move", null)).toEqual({ label: "Pick a tech", disabled: true });
+  });
+
+  it('Given the owner picks Dani, when the row is picked, then the button reads "Assign to Dani" (move drawer: "Move to Dani")', () => {
+    expect(mainButton("assign", "Dani")).toEqual({ label: "Assign to Dani", disabled: false });
+    expect(mainButton("move", "Dani")).toEqual({ label: "Move to Dani", disabled: false });
+  });
+
+  it('Given the Day view and Dani picked for a 5:00–6:00 PM job, when the grid shows, then a dashed preview block reads the job type and "Dani · 5:00 PM · preview" in Dani\'s column at 5:00–6:00 PM', () => {
+    const preview = previewBlock(job(), tech(), calendar());
+
+    expect(preview).toEqual({
+      techId: DANI,
+      startMinute: 17 * 60,
+      minutes: 60,
+      title: "Drain cleaning",
+      detail: "Dani · 5:00 PM · preview",
+    });
+  });
+
+  it('Given a picked tech who overlaps, when the preview shows, then it reads "overlaps" instead of "preview"', () => {
+    const preview = previewBlock(job(), mikeBusy, calendar());
+
+    expect(preview.techId).toBe(MIKE);
+    expect(preview.detail).toBe("Mike · 5:00 PM · overlaps");
+  });
+});
+
+describe("assign tech busy dialog", () => {
+  it('Given the assign answers 409 `tech_busy` for Mike whose Outlet repair is 4:30–5:30 PM and the job is 5:00–6:00 PM, when it lands, then a dialog reads "Mike is busy then" and says Mike has Outlet repair 4:30–5:30 PM and they overlap by 30 min', () => {
+    const dialog = busyDialog({
+      tech: mikeBusy,
+      techs: [mikeBusy],
+      job: job(),
+      timeZone: NEW_YORK,
+      jobs: view.jobs,
+    });
+
+    expect(dialog.title).toBe("Mike is busy then");
+    expect(dialog.body).toContain("Mike has Outlet repair 4:30–5:30 PM");
+    expect(dialog.body).toContain("5:00–6:00 PM");
+    expect(dialog.body).toContain("overlap by 30 min");
+  });
+
+  it('Given that dialog and Dani, Carlos and Sara free in the list, when it shows, then "Free at 5:00 PM" lists Dani, Carlos and Sara; with no free tech the line does not show', () => {
+    const free = [
+      tech(),
+      tech({ id: CARLOS, name: "Carlos" }),
+      tech({ id: SARA, name: "Sara" }),
+      mikeBusy,
+    ];
+
+    const withFree = busyDialog({
+      tech: mikeBusy,
+      techs: free,
+      job: job(),
+      timeZone: NEW_YORK,
+      jobs: view.jobs,
+    });
+    const none = busyDialog({
+      tech: mikeBusy,
+      techs: [mikeBusy],
+      job: job(),
+      timeZone: NEW_YORK,
+      jobs: view.jobs,
+    });
+
+    expect(withFree.freeAt).toBe("Free at 5:00 PM");
+    expect(withFree.free.map((one) => one.name)).toEqual(["Dani", "Carlos", "Sara"]);
+    expect(none.freeAt).toBeNull();
+    expect(none.free).toEqual([]);
+  });
+});
+
+describe("assign error reasons", () => {
+  it("Given the answer is 409 `job_not_open` or `illegal_status_change`, when the banner shows, then the reason says the job changed and to check the calendar; given 400 `validation_failed`, then it says that tech can't take jobs now; given 404, then it says the job is no longer there", () => {
+    const notOpen = assignErrorReason("job_not_open");
+    const illegal = assignErrorReason("illegal_status_change");
+    const invalid = assignErrorReason("validation_failed");
+    const gone = assignErrorReason("not_found");
+
+    expect(notOpen).toMatch(/changed/i);
+    expect(notOpen).toMatch(/calendar/i);
+    expect(illegal).toBe(notOpen);
+    expect(invalid).toMatch(/can't take jobs now/i);
+    expect(gone).toMatch(/no longer there/i);
+    expect(new Set([notOpen, invalid, gone]).size).toBe(3);
+  });
+});
