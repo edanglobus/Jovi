@@ -338,7 +338,8 @@ export const verifySmsCode = defineRoute({
 });
 
 // Remembered web session (B118, spec 2026-12-15-0135-web-stay-logged-in). The refresh token
-// lives only in an HttpOnly cookie the API sets; the web reaches these routes on its own origin.
+// lives only in an HttpOnly `__Host-` cookie the API sets; the web reaches these routes on its
+// own origin. Once a call has rotated the token it sets the new cookie or ends the session.
 
 /** Header every web session call sends; a cross-site form or script without CORS can't. */
 export const WEB_SESSION_HEADER = "x-jovi-web";
@@ -373,13 +374,18 @@ export const startWebSession = defineRoute({
   path: "/auth/web-session",
   tag: "identity",
   summary:
-    "Stay logged in for 30 days: takes the refresh token of a log in made in this tab, rotates it, caps its session at 30 days from log in and sets the new refresh token in an HttpOnly, Secure, SameSite=Strict cookie. Answers only the access token",
+    "Stay logged in for 30 days: send the access token of a log in made in this tab as `Authorization: Bearer` and its refresh token in the body. The API caps that session at 30 days from log in first, then rotates the refresh token and sets the new one in an HttpOnly, Secure, SameSite=Strict `__Host-` cookie. Answers only the access token. On any error the sent refresh token is still unused unless the answer says otherwise",
   access: "public",
-  noBusinessCheck: "Log in step: the refresh token proves the person, no business involved",
+  noBusinessCheck:
+    "Log in step: the bearer access token and its refresh token prove the person, no business involved",
   body: z.object({ refreshToken: z.string().min(1).max(512) }),
   response: { status: 200, schema: webAccessSchema },
   errors: [
-    { status: 422, code: "session_invalid", when: "The refresh token is unknown, used or ended" },
+    {
+      status: 422,
+      code: "session_invalid",
+      when: "The bearer is missing or bad, the refresh token is unknown, used or ended, or the two belong to different sessions (that rotated session is ended). No cookie",
+    },
     webHeaderMissing,
     webSessionLimited,
     authUnavailable,
@@ -401,12 +407,15 @@ export const refreshWebSession = defineRoute({
     {
       status: 422,
       code: "session_invalid",
-      when: "No remembered session: no cookie, or the token was used twice, logged out, ended by a disable, or is past 30 days from log in. The cookie is cleared",
+      when: "No remembered session: no cookie, or the token was used twice, logged out, ended by a disable, never remembered or past 30 days from log in. The session is ended and the cookie cleared",
     },
     webHeaderMissing,
     webSessionLimited,
     authUnavailable,
-    databaseBusy,
+    {
+      ...databaseBusy,
+      when: "The database is busy after the token was rotated. The new token is set in the cookie; retry",
+    },
   ],
 });
 
@@ -416,7 +425,7 @@ export const endWebSession = defineRoute({
   path: "/auth/web-session/log-out",
   tag: "identity",
   summary:
-    "Log out a remembered web session: ends it on the server (its refresh tokens stop working) and clears the cookie. No cookie, or a session already ended: 204 too",
+    "Log out a remembered web session: rotates the cookie token once, then ends that session through Supabase Auth log out (scope local; its refresh tokens stop working) and clears the cookie. No cookie, or a session already ended: 204 too",
   access: "public",
   noBusinessCheck: "The HttpOnly cookie proves the person, no business involved",
   response: { status: 204 },
@@ -426,9 +435,8 @@ export const endWebSession = defineRoute({
     {
       status: 503,
       code: "auth_unavailable",
-      when: "Supabase Auth could not be reached, so the session could not be ended. The cookie is kept; retry",
+      when: "Supabase Auth could not be reached, so the session could not be ended. The cookie holds a working token (the new one if it was rotated); retry",
     },
-    databaseBusy,
   ],
 });
 
