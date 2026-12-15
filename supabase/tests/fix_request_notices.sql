@@ -4,7 +4,7 @@
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(17);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro; Ann and Dan are its techs; Fay is
 -- a senior tech who may also change amounts after close; Eve dispatches (job.assign, no
@@ -349,6 +349,26 @@ select results_eq(
            (pg_temp.notices('c1', pg_temp.ann(), 'fix_answered')::text)$$,
   $$values ('600'), ('0'), ('0'), ('1')$$,
   'Given a tech who turned `fix_answered` off, when the owner corrects the job, then the ask is answered and the tech gets no notification'
+);
+
+-- Dan asks about c8, then leaves Key Pro before Olive corrects it.
+select pg_temp.as_caller(pg_temp.dan());
+create temp table c8_ask as select pg_temp.ask('c8') as outcome;
+select pg_temp.as_owner();
+update identity.memberships set active = false
+ where business_id = pg_temp.key_pro() and user_id = pg_temp.dan();
+select pg_temp.as_caller(pg_temp.olive());
+create temp table c8_fix as select pg_temp.correct('c8', 13000) as answer;
+select pg_temp.as_owner();
+update identity.memberships set active = true
+ where business_id = pg_temp.key_pro() and user_id = pg_temp.dan();
+select results_eq(
+  $$values ((select outcome from c8_ask)),
+           ((select answer ->> 'correction_cents' from c8_fix)),
+           (pg_temp.open_asks('c8')::text),
+           (pg_temp.all_notices('c8', 'fix_answered')::text)$$,
+  $$values ('asked'), ('900'), ('0'), ('0')$$,
+  'Given a tech who is no longer an active member of the business, when the owner corrects a job they asked about, then the ask is answered and the tech gets no `fix_answered`'
 );
 
 -- Pushes

@@ -22,6 +22,7 @@ vitest in `apps/api/src/modules/ledger` (`fix-requests` use case and route db te
 - [ ] Given an answered ask, when the owner corrects the job again, then no second `fix_answered` is written
 - [ ] Given an owner who turned `fix_requested` off in that business, when a tech asks, then the ask is saved and the owner gets no notification; turned on again, the next ask notifies
 - [ ] Given a tech who turned `fix_answered` off, when the owner corrects the job, then the ask is answered and the tech gets no notification
+- [ ] Given a tech who is no longer an active member of the business, when the owner corrects a job they asked about, then the ask is answered and the tech gets no `fix_answered`
 - [ ] Given a `fix_requested` or `fix_answered` that should push, when it is saved, then one `NotificationSaved` outbox row with its id, user, job and category is written in the same transaction
 - [ ] Given a recipient inside quiet hours and a non-urgent job, when the notice is saved, then the center row is written and no outbox row
 - [ ] Given `messaging.notify_fix_requested` and `messaging.notify_fix_answered`, when their grants are checked, then no role can run them

@@ -34,14 +34,21 @@ begin
 end
 $$;
 
--- One fix_answered for the tech whose ask was answered, pushed like above. Granted to no one:
--- only ledger.answer_fix_requests calls it.
+-- One fix_answered for the tech whose ask was answered, pushed like above. A tech who left the
+-- business (or was turned off) gets none. Granted to no one: only ledger.answer_fix_requests
+-- calls it.
 create function messaging.notify_fix_answered(business uuid, job uuid, tech uuid) returns integer
 language plpgsql set search_path = '' as $$
 declare
   saved messaging.notifications;
   made jsonb := '[]';
 begin
+  if not exists (select 1 from identity.memberships m
+                  where m.business_id = notify_fix_answered.business
+                    and m.user_id = notify_fix_answered.tech
+                    and m.active and m.deleted_at is null) then
+    return 0;
+  end if;
   saved := messaging.record(notify_fix_answered.business, notify_fix_answered.tech, 'fix_answered',
                             notify_fix_answered.job);
   if saved.id is not null then
