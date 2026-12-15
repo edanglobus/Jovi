@@ -56,6 +56,7 @@ export {
   JOB_REMINDER_MINUTES,
   MAX_CALENDAR_DAYS,
   MAX_CLOSE_CENTS,
+  MAX_MONTHLY_GOAL_CENTS,
   OFFER_ALERT_MINUTES,
   PHONE_SEARCH_MIN_DIGITS,
   SMS_CODE_LENGTH,
@@ -80,6 +81,7 @@ export {
   monthSchema,
   monthScopes,
   myMonthSchema,
+  setMonthlyGoal,
 } from "./contract/analytics";
 export {
   type ApiClient,
