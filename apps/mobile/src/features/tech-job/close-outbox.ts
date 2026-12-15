@@ -200,7 +200,10 @@ export type ActionQueue = ReturnType<typeof createActionQueue>;
 export type SendOutcome = CloseOutcome | { kind: "saved" };
 
 /** Saves an action, answering false when the phone could not (locked keychain). */
-async function trySave(queue: Pick<ActionQueue, "save">, entry: NewAction): Promise<boolean> {
+export async function trySave(
+  queue: Pick<ActionQueue, "save">,
+  entry: NewAction,
+): Promise<boolean> {
   try {
     await queue.save(entry);
     return true;

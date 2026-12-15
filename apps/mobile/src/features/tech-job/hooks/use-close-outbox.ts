@@ -26,6 +26,8 @@ const queues = new Map<string, Queue>();
 function queueFor(userId: string): Queue {
   let queue = queues.get(userId);
   if (!queue) {
+    // Someone else signed in: the one before goes from memory (its rounds stop on their own).
+    queues.clear();
     const store = createActionQueue(deviceStorage, userId);
     // api.call sends the token signed in now: a round stops once that is someone else.
     const isOwner = () => {

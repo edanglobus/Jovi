@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Linking } from "react-native";
 import { ApiFailure, api, useSignedIn } from "../../auth";
 import { type Read, readSavedJobWork } from "../../my-schedule";
-import { type MoveOrSave, moveOrSave, pendingMove } from "../close-outbox";
+import { type MoveOrSave, moveOrSave, pendingMove, trySave } from "../close-outbox";
 import { answerDenied, answerExplainer, type MovePlan, moveBody, planMove } from "../status-point";
 import { afterMove } from "../work";
 import { phoneLocation } from "./phone-location";
@@ -16,7 +16,13 @@ import { sendRound, useCloseOutbox } from "./use-close-outbox";
 /** A location view shown in place of the job, and the move it waits for. */
 export type LocationView = { kind: "explainer" | "denied"; to: MovableStatus } | null;
 
+/** The job's reads for every person: invalidate with it. */
 export const workKey = (businessId: string, jobId: string) => ["jobWork", businessId, jobId];
+/** One person's read of the job (a saved copy is theirs only): read and set with it. */
+export const workKeyFor = (userId: string | undefined, businessId: string, jobId: string) => [
+  ...workKey(businessId, jobId),
+  userId,
+];
 
 export function useJobWork(businessId: string, jobId: string) {
   const queryClient = useQueryClient();
@@ -26,7 +32,7 @@ export function useJobWork(businessId: string, jobId: string) {
   const [locationView, setLocationView] = useState<LocationView>(null);
   const [reading, setReading] = useState(false);
   const read = useQuery({
-    queryKey: workKey(businessId, jobId),
+    queryKey: workKeyFor(userId, businessId, jobId),
     queryFn: userId ? () => readSavedJobWork(userId, businessId, jobId) : skipToken,
     // The address and phone leave memory as soon as the job screen closes (8.6). While it is
     // open, a 404 shows "gone" before any held data (../screen-state.ts).
@@ -45,10 +51,7 @@ export function useJobWork(businessId: string, jobId: string) {
       // A move of this job already waits: this one goes behind it, in order (F15).
       if (queue && pendingMove(queue.items, jobId)) {
         // Not saved (locked keychain): the screen says offline, as with no network.
-        const saved = await queue.outbox.save({ ...entry, kind: "move" }).then(
-          () => true,
-          () => false,
-        );
+        const saved = await trySave(queue.outbox, { ...entry, kind: "move" });
         setMoved({ kind: saved ? "saved" : "offline" });
         if (saved) sendRound(queue.outbox, queryClient);
         return;
@@ -58,7 +61,7 @@ export function useJobWork(businessId: string, jobId: string) {
       setMoved(queue ? await moveOrSave(result, entry, queue.outbox) : step.outcome);
       const { job } = step;
       if (job) {
-        queryClient.setQueryData<Read<JobWork>>(workKey(businessId, jobId), (old) =>
+        queryClient.setQueryData<Read<JobWork>>(workKeyFor(userId, businessId, jobId), (old) =>
           old ? { ...old, value: { ...old.value, job } } : old,
         );
       }
