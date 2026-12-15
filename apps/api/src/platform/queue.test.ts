@@ -23,7 +23,7 @@ type Row = ReturnType<typeof row>;
 type Handlers = Record<string, (item: QueueItem) => Promise<void>>;
 
 /**
- * A database that claims the given rows once and keeps what the worker marks. queue_failed
+ * A database that hands out the given rows as they are claimed and keeps what the worker marks. queue_failed
  * answers 'parked' at 5 tries, like the SQL, unless `failedAnswer` says otherwise. With
  * `markError`, queue_done throws it. Log lines are kept in `lines`.
  */
@@ -33,12 +33,10 @@ function setup(
   options: { failedAnswer?: string | null; markError?: Error } = {},
 ) {
   const { failedAnswer, markError } = options;
-  let claimed = false;
+  // Each claim takes the next `max` rows ($1), like the SQL; later claims find none left.
+  const due = [...rows];
   const db = createFakeDb((text, params) => {
-    if (text.includes("claim_queue") && !claimed) {
-      claimed = true;
-      return rows;
-    }
+    if (text.includes("claim_queue")) return due.splice(0, Number(params[0]));
     if (text.includes("queue_done") && markError) throw markError;
     if (text.includes("queue_failed")) {
       if (failedAnswer !== undefined) return [{ state: failedAnswer }];
@@ -81,6 +79,42 @@ describe("queue worker", () => {
     ]);
     expect(marks("queue_done").map((call) => call.params[0])).toEqual([row(1).id]);
     expect(marks("queue_failed")).toHaveLength(0);
+  });
+
+  it("given several due items, when the worker runs, then it claims one item at a time, each only after the one before it is marked, so no lease runs out while earlier items run", async () => {
+    const { worker, db } = setup([row(1), row(2), row(3)], {
+      "exports.build": async () => undefined,
+    });
+
+    await worker.runDue();
+
+    const steps = db.calls
+      .filter((call) => /claim_queue|queue_done/.test(call.text))
+      .map((call) =>
+        call.text.includes("claim_queue") ? `claim ${call.params[0]}` : `done ${call.params[0]}`,
+      );
+    expect(steps).toEqual([
+      "claim 1",
+      `done ${row(1).id}`,
+      "claim 1",
+      `done ${row(2).id}`,
+      "claim 1",
+      `done ${row(3).id}`,
+      "claim 1",
+    ]);
+  });
+
+  it("given more due items than the limit, when the worker runs, then it runs only `limit` items and leaves the rest for the next run", async () => {
+    const seen: string[] = [];
+    const { worker } = setup([row(1), row(2), row(3)], {
+      "exports.build": async (item) => {
+        seen.push(item.id);
+      },
+    });
+
+    await worker.runDue(2);
+
+    expect(seen).toEqual([row(1).id, row(2).id]);
   });
 
   it("given a handler that throws, when the worker runs, then the row is marked failed with the error and the next item still runs", async () => {

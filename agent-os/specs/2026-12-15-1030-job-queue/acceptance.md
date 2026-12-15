@@ -25,6 +25,8 @@ Each line becomes one test with the same words. Tests are written before code.
 ## Worker (module tests with fakes, `platform/queue.test.ts`)
 
 - [ ] Given a due item with a handler for its kind, when the worker runs, then the handler gets the item and the row is marked done
+- [ ] Given several due items, when the worker runs, then it claims one item at a time, each only after the one before it is marked, so no lease runs out while earlier items run
+- [ ] Given more due items than the limit, when the worker runs, then it runs only `limit` items and leaves the rest for the next run
 - [ ] Given a handler that throws, when the worker runs, then the row is marked failed with the error and the next item still runs
 - [ ] Given an item whose kind has no handler, when the worker runs, then the row is marked failed with "no handler" and no other handler runs
 - [ ] Given an item that fails for the 5th time, when `queue_failed` answers `parked`, then the error is reported once with id, kind and business id and no payload value

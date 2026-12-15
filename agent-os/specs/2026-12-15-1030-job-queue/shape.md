@@ -54,8 +54,8 @@ Name: "queue item", never "job" (a job is a service call, `glossary.md`). The ta
 - `createQueueWorker({ db, handlers, logger, errorReporter })`; `handlers` maps a kind to
   `(item) => Promise<void>` where item is `{ id, businessId, kind, payload, tries }`. Handlers
   check their own payload (zod) and are idempotent (a lease that ran out runs an item twice)
-- `runDue(limit = 10)`: claim, run each item's handler one after another, then `queue_done` or
-  `queue_failed`. A kind with no handler fails like a throw (and parks after 5). One item's
+- `runDue(limit = 10)`: up to `limit` times, claim one item (so its lease starts when it runs),
+  run its handler, then `queue_done` or `queue_failed`. A kind with no handler fails like a throw (and parks after 5). One item's
   failure never stops the next; `runDue` never throws (claim and mark errors are reported)
 - A parked item is logged as error and sent to the error reporter once, with id, kind and
   business id only. Retries before that are warnings. A failed mark or a row that does not parse is reported with

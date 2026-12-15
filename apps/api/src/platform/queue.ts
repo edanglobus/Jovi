@@ -72,7 +72,7 @@ const errorText = (error: unknown) =>
   );
 
 export interface QueueWorker {
-  /** Claims up to `limit` due items (any business) and runs their handlers. Never throws. */
+  /** Runs up to `limit` due items (any business), claiming one at a time. Never throws. */
   runDue(limit?: number): Promise<void>;
   /** Runs `runDue` every `intervalMs`, never two at once. Answers the function that stops it. */
   start(intervalMs?: number): () => void;
@@ -128,22 +128,29 @@ export function createQueueWorker(deps: {
     await db.asSystem((query) => query("select platform.queue_done($1)", [item.id]));
   };
 
+  // Claims one item at a time: each lease starts when its item starts, so a long item never
+  // lets the lease of a later one run out (another instance would then run it twice).
+  const claimOne = () =>
+    db.asSystem((query) => query("select * from platform.claim_queue($1)", [1]));
+
   const runDue = async (limit = MAX_PER_RUN) => {
-    try {
-      const rows = await db.asSystem((query) =>
-        query("select * from platform.claim_queue($1)", [limit]),
-      );
-      for (const row of rows) {
-        // One item's failure never stops the next; a lost mark comes back after the lease.
-        await runOne(row).catch((error: unknown) => {
-          const ref = rowRef(row);
-          logger.error("queue mark failed", { ...ref, error });
-          errorReporter.capture(error, { step: "queue mark", ...ref });
-        });
+    for (let n = 0; n < limit; n += 1) {
+      let rows: unknown[];
+      try {
+        rows = await claimOne();
+      } catch (error) {
+        logger.error("queue claim failed", { error });
+        errorReporter.capture(error, { step: "queue claim" });
+        return;
       }
-    } catch (error) {
-      logger.error("queue claim failed", { error });
-      errorReporter.capture(error, { step: "queue claim" });
+      const [row] = rows;
+      if (row === undefined) return;
+      // One item's failure never stops the next; a lost mark comes back after the lease.
+      await runOne(row).catch((error: unknown) => {
+        const ref = rowRef(row);
+        logger.error("queue mark failed", { ...ref, error });
+        errorReporter.capture(error, { step: "queue mark", ...ref });
+      });
     }
   };
 
