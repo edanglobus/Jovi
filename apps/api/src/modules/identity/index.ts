@@ -17,8 +17,14 @@ import { createWebSessionsRepo } from "./adapters/db/web-sessions.repo";
 import { mountIdentityRoutes } from "./adapters/http/identity.routes";
 import { getBusinessDetails, updateBusinessDetails } from "./application/business-details";
 import { createBusiness } from "./application/create-business";
-import { createInvite, joinInvite } from "./application/invites";
-import { disableMember, enableMember } from "./application/members";
+import {
+  cancelInvite,
+  createInvite,
+  joinInvite,
+  listInvites,
+  resendInvite,
+} from "./application/invites";
+import { disableMember, enableMember, listMembers } from "./application/members";
 import type { JobTypesLoader, LoginSessions, SmsCodeStore, SmsSender } from "./application/ports";
 import { sendSmsCode, verifySmsCode } from "./application/sms-codes";
 import { setBusinessSplit, setMemberPercent } from "./application/split-percents";
@@ -64,8 +70,12 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     updateBusinessDetails: updateBusinessDetails(details),
     createInvite: createInvite(invites),
     joinInvite: joinInvite(invites),
+    listInvites: listInvites(invites),
+    resendInvite: resendInvite(invites),
+    cancelInvite: cancelInvite(invites),
     disableMember: disableMember({ members: createMembersRepo(deps.db) }),
     enableMember: enableMember({ members: createMembersRepo(deps.db) }),
+    listMembers: listMembers({ members: createMembersRepo(deps.db) }),
     setMemberPercent: setMemberPercent(percents),
     setBusinessSplit: setBusinessSplit(percents),
     createBusiness: createBusiness({

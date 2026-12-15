@@ -36,6 +36,9 @@ function setup(created: CreateInviteOutcome, joined: JoinInviteOutcome = { outco
       calls.push(args);
       return joined;
     },
+    listPending: async () => [],
+    resend: async () => ({ outcome: "not_found" }),
+    cancel: async () => ({ outcome: "not_found" }),
   };
   const deps = { invites, newToken: () => TOKEN, hashToken: hashInviteToken };
   return { create: createInvite(deps), join: joinInvite(deps), calls };

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { type ApiError, INVITE_DAYS } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
@@ -249,5 +250,241 @@ describe("POST /v1/invites/join rate limit", () => {
     expect(warns.filter((w) => w.message.startsWith("join refused"))).toHaveLength(1);
     expect(line).toContain("join_per_user");
     expect(line).not.toMatch(/5\.5\.5\.5|u1"|ttttt/);
+  });
+});
+
+// SHA-256 hex, written here: an http test may not import the crypto adapter (boundaries).
+const hashInviteToken = (token: string) => createHash("sha256").update(token).digest("hex");
+
+const INVITE = "0193b6a0-7c00-7000-8000-0000000000f1";
+const NEW_INVITE = "0193b6a0-7c00-7000-8000-0000000000f2";
+const SENT = "2026-12-14T20:00:00+00:00";
+
+type ResendOutcome = "resent" | "used" | "already_member" | "not_found";
+type CancelOutcome = "canceled" | "used" | "not_found";
+
+/** A database that answers like identity.pending_invites, resend_invite and cancel_invite. */
+function setupTeamInvites(resend: ResendOutcome = "resent", cancel: CancelOutcome = "canceled") {
+  const db = createFakeDb((text, params) => {
+    if (text.includes("pending_invites")) {
+      return [
+        {
+          answer: [
+            {
+              id: INVITE,
+              name: "Tia",
+              phone: "+15551234567",
+              tech_percent: 45,
+              sent_at: SENT,
+              expires_at: "2026-12-21T20:00:00+00:00",
+              expired: false,
+            },
+            {
+              id: NEW_INVITE,
+              name: "Ted",
+              phone: "+15551234568",
+              tech_percent: 35,
+              sent_at: "2026-12-01T20:00:00+00:00",
+              expires_at: "2026-12-08T20:00:00+00:00",
+              expired: true,
+            },
+          ],
+        },
+      ];
+    }
+    if (text.includes("resend_invite")) {
+      if (resend !== "resent") return [{ answer: { outcome: resend } }];
+      const invite = {
+        id: NEW_INVITE,
+        business_id: params[0],
+        phone: "+15551234567",
+        name: "Tia",
+        tech_percent: 45,
+        expires_at: new Date(NOW + DAYS).toISOString().replace("Z", "+00:00"),
+      };
+      return [{ answer: { outcome: "resent", invite } }];
+    }
+    return [{ answer: { outcome: cancel } }];
+  });
+  const verifyToken = async (token: string): Promise<Caller> => {
+    const caller = callers[token];
+    if (!caller) throw new Error("unknown test token");
+    return caller;
+  };
+  const app = createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken,
+    db,
+  });
+  const auth = (token: string) => ({ authorization: `Bearer ${token}` });
+  const list = (query: string, token: string) =>
+    app.request(`/v1/invites${query}`, { headers: auth(token) });
+  const act = (verb: "resend" | "cancel", id: string, payload: unknown, token: string) =>
+    app.request(`/v1/invites/${id}/${verb}`, {
+      method: "POST",
+      headers: { ...auth(token), "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  return { list, act, db };
+}
+
+describe("GET /v1/invites", () => {
+  it("given an owner, when they list invites, then they get 200 with the pending invites and no token", async () => {
+    const { list, db } = setupTeamInvites();
+    const response = await list(`?businessId=${BUSINESS}`, "olive");
+    const text = await response.text();
+    expect(response.status).toBe(200);
+    expect(JSON.parse(text)).toEqual({
+      invites: [
+        {
+          id: INVITE,
+          name: "Tia",
+          phone: "+15551234567",
+          techPercent: 45,
+          sentAt: "2026-12-14T20:00:00.000Z",
+          expiresAt: "2026-12-21T20:00:00.000Z",
+          expired: false,
+        },
+        {
+          id: NEW_INVITE,
+          name: "Ted",
+          phone: "+15551234568",
+          techPercent: 35,
+          sentAt: "2026-12-01T20:00:00.000Z",
+          expiresAt: "2026-12-08T20:00:00.000Z",
+          expired: true,
+        },
+      ],
+    });
+    expect(text).not.toMatch(/token/i);
+    expect(db.calls.map((c) => c.params)).toEqual([[BUSINESS]]);
+  });
+});
+
+describe("POST /v1/invites/{inviteId}/resend", () => {
+  it("given an owner, when they resend a pending invite, then they get 201 with the new invite and a new token, and the token's hash is what the database stored", async () => {
+    const { act, db } = setupTeamInvites();
+    const response = await act("resend", INVITE, { businessId: BUSINESS }, "olive");
+    const answer = (await response.json()) as {
+      invite: { id: string; phone: string; expiresAt: string };
+      token: string;
+    };
+
+    expect(response.status).toBe(201);
+    expect(answer.invite).toMatchObject({ id: NEW_INVITE, phone: "+15551234567", name: "Tia" });
+    expect(Date.parse(answer.invite.expiresAt) - NOW).toBe(DAYS);
+    expect(answer.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(db.calls[0]?.userId).toBe(OLIVE);
+    expect(db.calls[0]?.params).toEqual([BUSINESS, INVITE, hashInviteToken(answer.token)]);
+  });
+
+  it("given an owner, when they resend a used invite, then they get 409 invite_used", async () => {
+    const { act } = setupTeamInvites("used");
+    const response = await act("resend", INVITE, { businessId: BUSINESS }, "olive");
+    expect(response.status).toBe(409);
+    expect((await errorOf(response)).code).toBe("invite_used");
+  });
+
+  it("given an owner, when they resend an invite whose phone is an active member, then they get 409 already_member", async () => {
+    const { act } = setupTeamInvites("already_member");
+    const response = await act("resend", INVITE, { businessId: BUSINESS }, "olive");
+    expect(response.status).toBe(409);
+    expect((await errorOf(response)).code).toBe("already_member");
+  });
+
+  it("given an owner, when they resend or cancel an unknown invite, then they get 404 not_found", async () => {
+    const { act, db } = setupTeamInvites("not_found", "not_found");
+    const resend = await act("resend", INVITE, { businessId: BUSINESS }, "olive");
+    const cancel = await act("cancel", INVITE, { businessId: BUSINESS }, "olive");
+    expect(resend.status).toBe(404);
+    expect((await errorOf(resend)).code).toBe("not_found");
+    expect(cancel.status).toBe(404);
+    expect((await errorOf(cancel)).code).toBe("not_found");
+    expect(db.calls).toHaveLength(2);
+  });
+});
+
+describe("POST /v1/invites/{inviteId}/cancel", () => {
+  it("given an owner, when they cancel a pending invite, then they get 204, and again 204 when they send it again", async () => {
+    const { act, db } = setupTeamInvites();
+    const first = await act("cancel", INVITE, { businessId: BUSINESS }, "olive");
+    const again = await act("cancel", INVITE, { businessId: BUSINESS }, "olive");
+    expect(first.status).toBe(204);
+    expect(again.status).toBe(204);
+    expect(db.calls.map((c) => c.params)).toEqual([
+      [BUSINESS, INVITE],
+      [BUSINESS, INVITE],
+    ]);
+  });
+
+  it("given an owner, when they cancel a used invite, then they get 409 invite_used", async () => {
+    const { act } = setupTeamInvites("resent", "used");
+    const response = await act("cancel", INVITE, { businessId: BUSINESS }, "olive");
+    expect(response.status).toBe(409);
+    expect((await errorOf(response)).code).toBe("invite_used");
+  });
+});
+
+describe("team invite routes: who may call them", () => {
+  const calls = {
+    list: (t: ReturnType<typeof setupTeamInvites>, business: string, token: string) =>
+      t.list(`?businessId=${business}`, token),
+    resend: (t: ReturnType<typeof setupTeamInvites>, business: string, token: string) =>
+      t.act("resend", INVITE, { businessId: business }, token),
+    cancel: (t: ReturnType<typeof setupTeamInvites>, business: string, token: string) =>
+      t.act("cancel", INVITE, { businessId: business }, token),
+  };
+
+  it("given a tech, when they call any of the four routes, then they get 403 permission_denied and the database is not called", async () => {
+    const t = setupTeamInvites();
+    for (const call of Object.values(calls)) {
+      const response = await call(t, BUSINESS, "ann");
+      expect(response.status).toBe(403);
+      expect((await errorOf(response)).code).toBe("permission_denied");
+    }
+    expect(t.db.calls).toEqual([]);
+  });
+
+  it("given a business the caller is not in, when they call any of the four routes for it, then they get 404 not_found and the database is not called", async () => {
+    const t = setupTeamInvites();
+    for (const call of Object.values(calls)) {
+      expect((await call(t, BUSINESS, "olive")).status).toBeLessThan(300);
+    }
+    t.db.calls.length = 0;
+
+    for (const call of Object.values(calls)) {
+      const response = await call(t, OTHER_BUSINESS, "olive");
+      expect(response.status).toBe(404);
+      expect((await errorOf(response)).code).toBe("not_found");
+    }
+    expect(t.db.calls).toEqual([]);
+  });
+
+  it("given a signed-in person with no business, when they call any of the four routes, then they get 403 no_business", async () => {
+    const t = setupTeamInvites();
+    for (const call of Object.values(calls)) {
+      const response = await call(t, BUSINESS, "tia");
+      expect(response.status).toBe(403);
+      expect((await errorOf(response)).code).toBe("no_business");
+    }
+    expect(t.db.calls).toEqual([]);
+  });
+
+  it("given a missing or non-UUID businessId or inviteId, when a route is called, then the answer is 400 validation_failed", async () => {
+    const t = setupTeamInvites();
+    const answers = [
+      await t.list("", "olive"),
+      await t.list("?businessId=nope", "olive"),
+      await t.act("resend", INVITE, {}, "olive"),
+      await t.act("resend", "not-a-uuid", { businessId: BUSINESS }, "olive"),
+      await t.act("cancel", INVITE, { businessId: "nope" }, "olive"),
+      await t.act("cancel", "not-a-uuid", { businessId: BUSINESS }, "olive"),
+    ];
+    for (const response of answers) {
+      expect(response.status).toBe(400);
+      expect((await errorOf(response)).code).toBe("validation_failed");
+    }
+    expect(t.db.calls).toEqual([]);
   });
 });
