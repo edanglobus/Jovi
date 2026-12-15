@@ -13,4 +13,5 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-15; the 
 - [x] 5. `AppError.retryAfterSeconds`, `rateLimited(limit, seconds)`, error handler sets `Retry-After`
 - [x] 6. Files: `ATTACHMENT_RETRIES_PER_ID`; start route takes `[seen, budget]`, retry path, Retry-After
 - [x] 7. Docs: `supabase/AGENTS.md` if it lists the rate limit functions
-- [ ] 8. `pnpm verify` green, reviewers (security, db), retro, PR ready
+- [x] 8. `pnpm verify` green, reviewers (security, db), PR ready
+- [ ] 9. Retro

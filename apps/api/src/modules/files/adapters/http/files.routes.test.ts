@@ -667,8 +667,11 @@ describe("start retries and Retry-After (B223)", () => {
       JSON.stringify(logged(lines).filter((entry) => entry.severity === "WARNING"));
     expect(warningsOf(budget.lines)).toContain("attachment_start_per_user");
     expect(warningsOf(retries.lines)).toContain("attachment_start_retry");
-    const refusedLines = [budget.lines.at(-1) ?? "", retries.lines.at(-1) ?? ""];
-    for (const line of refusedLines) {
+    const warningLines = [...budget.lines, ...retries.lines].filter((line) =>
+      logged([line]).some((entry) => entry.severity === "WARNING"),
+    );
+    expect(warningLines.length).toBeGreaterThanOrEqual(2);
+    for (const line of warningLines) {
       for (const secret of [PHOTO, ANN, `${ANN}:${PHOTO}`, "ann-token"]) {
         expect(line).not.toContain(secret);
       }

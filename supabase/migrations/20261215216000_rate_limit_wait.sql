@@ -22,14 +22,14 @@ begin
      or coalesce(pg_catalog.array_length(key_hmacs, 1), 0) <> n
      or coalesce(pg_catalog.array_length(caps, 1), 0) <> n
      or coalesce(pg_catalog.array_length(window_ms, 1), 0) <> n then
-    raise exception 'take_rate_limits: 1 to 4 checks, arrays of one length' using errcode = '22023';
+    raise exception 'take_rate_limits_wait: 1 to 4 checks, arrays of one length' using errcode = '22023';
   end if;
   for i in 1..n loop
     if names[i] is null or names[i] !~ '^[a-z_]{1,40}$'
        or key_hmacs[i] is null or key_hmacs[i] !~ '^[0-9a-f]{64}$'
        or caps[i] is null or caps[i] < 1
        or window_ms[i] is null or window_ms[i] < 1000 or window_ms[i] > 86400000 then
-      raise exception 'take_rate_limits: bad check %', i using errcode = '22023';
+      raise exception 'take_rate_limits_wait: bad check %', i using errcode = '22023';
     end if;
   end loop;
 
@@ -95,9 +95,10 @@ grant execute on function platform.take_rate_limits_wait(text[], text[], integer
   to jovi_api;
 
 -- B178's function, same arguments and answer, now one call to the new body. Grants are kept.
+-- Security invoker: jovi_api can already run take_rate_limits_wait, which does the work.
 create or replace function platform.take_rate_limits(
   names text[], key_hmacs text[], caps integer[], window_ms integer[]
 ) returns integer
-language sql security definer set search_path = '' as $$
+language sql security invoker set search_path = '' as $$
   select w.full_at from platform.take_rate_limits_wait(names, key_hmacs, caps, window_ms) as w;
 $$;
