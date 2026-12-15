@@ -10,6 +10,15 @@ import { exportBanner } from "../insights";
 /** What to export and how to name the file once the job count is known. */
 export type ExportAsk = { body: JobFilters; fileName: (jobs: number) => string };
 
+/** Same business and same bounds: a run for another year or month is not this view's (B213). */
+function sameAsk(asked: ExportAsk | undefined, ask: ExportAsk | null, businessId: string | null) {
+  return (
+    asked?.body.businessId === businessId &&
+    asked.body.from === ask?.body.from &&
+    asked.body.to === ask?.body.to
+  );
+}
+
 /** One run at a time; off while offline or with nothing to ask. */
 export function useExport(businessId: string | null, online: boolean, ask: ExportAsk | null) {
   const run = useMutation({
@@ -29,8 +38,8 @@ export function useExport(businessId: string | null, online: boolean, ask: Expor
   useEffect(() => {
     if (businessId !== undefined) reset();
   }, [businessId, reset]);
-  // Until the reset lands, a run for another business counts as none.
-  const last = run.variables?.body.businessId === businessId ? run : null;
+  // A run for another business (until the reset lands), year or month counts as none.
+  const last = sameAsk(run.variables, ask, businessId) ? run : null;
   const errorCode = last?.error ? (codeOf(last.error) ?? "internal") : null;
   return {
     exporting: run.isPending,
@@ -45,6 +54,9 @@ export function useExport(businessId: string | null, online: boolean, ask: Expor
     onRetryExport: () => {
       if (last?.variables && !run.isPending) run.mutate(last.variables);
     },
-    reset,
+    // A running export is kept (its file still downloads); only a finished one is dropped.
+    reset: () => {
+      if (!run.isPending) reset();
+    },
   };
 }

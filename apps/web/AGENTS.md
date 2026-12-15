@@ -41,7 +41,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/insights/`: `/insights`, This month (B106): five tiles against last month from
   `/v1/insights/month` (first business with `analytics.view_all`), a month menu (`monthChoices`
   from `@jovi/shared`, as the phone) and Export to Excel (`/v1/exports/jobs`, the month's done and
-  canceled jobs by `monthBounds`, downloaded by `download.ts`). Logic in `insights.ts`;
+  canceled jobs by `monthBounds`, downloaded by `download.ts`; `hooks/use-export.ts`, shared
+  with History, runs one at a time: a month pick or year chip keeps a running export, and its
+  banner shows only on the month or year it asked for, B213). Logic in `insights.ts`;
   `InsightsPanel` is the page without hooks. `/insights/compare` (B190): Compare periods, two
   months in the URL search (`month`, `with`, read by `compareMonths`, changed by navigating), one
   `/v1/insights/month` call per month plus the no-month call (menus' anchor, 24 months); tiles
