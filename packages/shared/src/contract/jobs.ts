@@ -550,10 +550,12 @@ export const getJobWork = defineRoute({
 export type JobWork = z.infer<typeof getJobWork.response.schema>;
 
 // Spec: agent-os/specs/2026-12-14-1720-owner-board
-/** One job on the owner's board: no address, phone or customer (the board does not need them). */
+/** One job on the owner's board: no address or phone; the customer name only with `customer.view`. */
 export const boardJobSchema = z.object({
   id: z.uuid(),
   number: jobNumberSchema,
+  /** Null without `customer.view`, with no saved name, or once the customer is erased (B121). */
+  customerName: z.string().nullable(),
   status: z.enum(jobStatuses),
   urgent: z.boolean(),
   scheduledAt: z.iso.datetime().nullable(),

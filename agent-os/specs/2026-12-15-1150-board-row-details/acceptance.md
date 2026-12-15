@@ -12,19 +12,19 @@ and the database function (`supabase/tests/board.sql`).
 
 ## Customer name
 
-- [ ] Given a job for a customer named "Derrick Cho", when the owner asks the board, then its row carries `customerName` "Derrick Cho" on every list it is in (Open now, Today, Closed)
-- [ ] Given a job whose customer has no name, when the owner asks the board, then its row carries `customerName` null
-- [ ] Given a job whose customer was erased, when the owner asks the board, then its row carries `customerName` null and the job stays on the board
-- [ ] Given a board row, when the owner asks the board, then it carries no customer phone or address
-- [ ] Given the database answer, when the repo reads it, then `customer_name` becomes `customerName` and a missing or non-text value fails the parse
-- [ ] Given the contract, when `getBoard` is read, then `BoardJob` has `customerName` as a string or null
+- [x] Given a job for a customer named "Derrick Cho", when the owner asks the board, then its row carries `customerName` "Derrick Cho" on every list it is in (Open now, Today, Closed)
+- [x] Given a job whose customer has no name, when the owner asks the board, then its row carries `customerName` null
+- [x] Given a job whose customer was erased, when the owner asks the board, then its row carries `customerName` null and the job stays on the board
+- [x] Given a board row, when the owner asks the board, then it carries no customer phone or address
+- [x] Given the database answer, when the repo reads it, then `customer_name` becomes `customerName` and a missing or non-text value fails the parse
+- [x] Given the contract, when `getBoard` is read, then `BoardJob` has `customerName` as a string or null
 
 ## Permissions
 
-- [ ] Given a person with `job.view_all` but without `customer.view` in the business, when they ask the board, then every row carries `customerName` null
-- [ ] Given an owner whose `customer.view` is taken away after the token was issued, when they ask the board, then names are null (checked live)
-- [ ] Given a tech (no `job.view_all`), when they ask the board, then the answer is still 403 and the database refuses (42501)
-- [ ] Given two businesses with customers of the same name and phone, when the owner of one asks the board, then each row's name is its own business's customer
+- [x] Given a person with `job.view_all` but without `customer.view` in the business, when they ask the board, then every row carries `customerName` null
+- [x] Given an owner whose `customer.view` is taken away after the token was issued, when they ask the board, then names are null (checked live)
+- [x] Given a tech (no `job.view_all`), when they ask the board, then the answer is still 403 and the database refuses (42501)
+- [x] Given two businesses with customers of the same name and phone, when the owner of one asks the board, then each row's name is its own business's customer
 
 ## Out of scope
 

@@ -3,18 +3,21 @@
 -- jobs.board_at takes the moment, so day edges test without a clock.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(26);
+select plan(36);
 
--- Olive owns Key Pro (New York). Ann and Dan are its techs. Bob owns Bob Locks (Chicago).
+-- Olive owns Key Pro (New York). Ann and Dan are its techs, Dee its dispatcher (B121: sees every
+-- job, no customer.view). Bob owns Bob Locks (Chicago).
 insert into auth.users (id, phone, phone_confirmed_at) values
   ('00000000-0000-0000-0000-0000000040a0', '+15550004010', now()),
   ('00000000-0000-0000-0000-0000000040a1', '+15550004011', now()),
   ('00000000-0000-0000-0000-0000000040a3', '+15550004013', now()),
+  ('00000000-0000-0000-0000-0000000040a4', '+15550004014', now()),
   ('00000000-0000-0000-0000-0000000040b0', '+15550004020', now());
 insert into identity.users (id, phone, name) values
   ('00000000-0000-0000-0000-0000000040a0', '+15550004010', 'Olive'),
   ('00000000-0000-0000-0000-0000000040a1', '+15550004011', 'Ann'),
   ('00000000-0000-0000-0000-0000000040a3', '+15550004013', 'Dan'),
+  ('00000000-0000-0000-0000-0000000040a4', '+15550004014', 'Dee'),
   ('00000000-0000-0000-0000-0000000040b0', '+15550004020', 'Bob');
 insert into identity.businesses (id, name, time_zone, default_tech_percent) values
   ('00000000-0000-0000-0000-00000000400a', 'Key Pro', 'America/New_York', 40),
@@ -22,6 +25,7 @@ insert into identity.businesses (id, name, time_zone, default_tech_percent) valu
 insert into identity.roles (id, business_id, key, name) values
   ('00000000-0000-0000-0000-0000000040ad', '00000000-0000-0000-0000-00000000400a', 'owner', 'Owner'),
   ('00000000-0000-0000-0000-0000000040ae', '00000000-0000-0000-0000-00000000400a', 'technician', 'Technician'),
+  ('00000000-0000-0000-0000-0000000040af', '00000000-0000-0000-0000-00000000400a', 'dispatcher', 'Dispatcher'),
   ('00000000-0000-0000-0000-0000000040bd', '00000000-0000-0000-0000-00000000400b', 'owner', 'Owner');
 insert into identity.role_permissions (business_id, role_id, permission_key)
   select '00000000-0000-0000-0000-00000000400a'::uuid, '00000000-0000-0000-0000-0000000040ad'::uuid, key
@@ -31,18 +35,24 @@ insert into identity.role_permissions (business_id, role_id, permission_key)
     from identity.permissions
   union all
   select '00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040ae', k
-    from unnest(array['job.accept', 'job.update_status', 'job.close']) k;
+    from unnest(array['job.accept', 'job.update_status', 'job.close']) k
+  union all
+  select '00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040af', 'job.view_all';
 insert into identity.memberships (business_id, user_id, role_id, active) values
   ('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040a0', '00000000-0000-0000-0000-0000000040ad', true),
   ('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040a1', '00000000-0000-0000-0000-0000000040ae', true),
   ('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040a3', '00000000-0000-0000-0000-0000000040ae', true),
+  ('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040a4', '00000000-0000-0000-0000-0000000040af', true),
   ('00000000-0000-0000-0000-00000000400b', '00000000-0000-0000-0000-0000000040b0', '00000000-0000-0000-0000-0000000040bd', true);
 insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes) values
   ('00000000-0000-0000-0000-0000000040e1', '00000000-0000-0000-0000-00000000400a', 'car_lockout', 'Car lockout', 'car', 30),
   ('00000000-0000-0000-0000-0000000040e3', '00000000-0000-0000-0000-00000000400b', 'rekey', 'Rekey', 'key', 60);
 insert into customers.customers (id, business_id, phone, name, last_address, job_count) values
-  ('00000000-0000-0000-0000-0000000040f1', '00000000-0000-0000-0000-00000000400a', '+15551114444', 'Carla', '1 Main St', 9),
-  ('00000000-0000-0000-0000-0000000040f3', '00000000-0000-0000-0000-00000000400b', '+15553336666', null, null, 1);
+  ('00000000-0000-0000-0000-0000000040f1', '00000000-0000-0000-0000-00000000400a', '+15551114444', 'Derrick Cho', '1 Main St', 9),
+  ('00000000-0000-0000-0000-0000000040f2', '00000000-0000-0000-0000-00000000400a', '+15551115555', null, '2 Main St', 1),
+  ('00000000-0000-0000-0000-0000000040f4', '00000000-0000-0000-0000-00000000400a', '+15551116666', 'Erin Gone', '3 Main St', 1),
+  -- B121: Bob Locks has its own customer with Derrick's name and phone.
+  ('00000000-0000-0000-0000-0000000040f3', '00000000-0000-0000-0000-00000000400b', '+15551114444', 'Derrick Cho', null, 1);
 
 -- The board is read at 2026-12-14 12:00 New York (17:00 UTC). Key Pro jobs:
 -- d1 new, made 10:00 NY; d2 offered to Ann and Dan; d3 Ann on the way; d4 scheduled 15:00 NY
@@ -94,6 +104,10 @@ update jobs.jobs set status = 'done', amount_cents = case id when '00000000-0000
  where id in ('00000000-0000-0000-0000-0000000040de', '00000000-0000-0000-0000-0000000040df');
 update jobs.jobs set deleted_at = now()
  where id in ('00000000-0000-0000-0000-0000000040d9', '00000000-0000-0000-0000-0000000040df');
+-- B121: da is for a customer with no name, d2 for a customer later erased; the rest are Derrick's.
+update jobs.jobs set customer_id = '00000000-0000-0000-0000-0000000040f2' where id = '00000000-0000-0000-0000-0000000040da';
+update jobs.jobs set customer_id = '00000000-0000-0000-0000-0000000040f4' where id = '00000000-0000-0000-0000-0000000040d2';
+update customers.customers set deleted_at = now() where id = '00000000-0000-0000-0000-0000000040f4';
 grant usage on schema extensions to jovi_api;
 
 create function pg_temp.as_caller(person uuid) returns void language plpgsql as $$
@@ -117,6 +131,26 @@ $$;
 create function pg_temp.ids(board jsonb, list text) returns text language sql as $$
   select coalesce(string_agg(right(r->>'id', 2), ',' order by right(r->>'id', 2)), '')
     from jsonb_array_elements(board->list) r
+$$;
+
+-- B121: one row's customer_name (jsonb; SQL null when the row or the key is missing).
+create function pg_temp.name_of(board jsonb, list text, short text) returns jsonb language sql as $$
+  select r->'customer_name' from jsonb_array_elements(board->list) r where right(r->>'id', 2) = short
+$$;
+
+-- B121: true when the board has rows and every row carries customer_name as JSON null.
+create function pg_temp.all_names_null(board jsonb) returns boolean language sql as $$
+  select count(*) > 0 and bool_and(r ? 'customer_name' and r->'customer_name' = 'null'::jsonb)
+    from jsonb_array_elements((board->'open_now') || (board->'today') || (board->'closed')) r
+$$;
+
+-- B121: board_at at a fixed moment with a person's claims (customer.view is read from them).
+create function pg_temp.board_as(person uuid, business uuid, at timestamptz) returns jsonb language plpgsql as $$
+begin
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', person, 'role', 'authenticated')::text, true);
+  return jobs.board_at(business, at);
+end
 $$;
 
 -- As the database owner (board_at is granted to no one): noon in New York.
@@ -176,6 +210,35 @@ select pg_temp.as_caller('00000000-0000-0000-0000-0000000040b0');
 select ok(pg_temp.fails_with($$select jobs.board('00000000-0000-0000-0000-00000000400a')$$, '42501'),
   'the owner of another business is refused');
 
+-- B121: customer name on board rows. Spec: agent-os/specs/2026-12-15-1150-board-row-details
+create temp table ob as
+  select pg_temp.board_as('00000000-0000-0000-0000-0000000040a0', '00000000-0000-0000-0000-00000000400a', '2026-12-14 17:00Z') as board;
+select is((select pg_temp.name_of(board, 'open_now', 'd1') from ob), '"Derrick Cho"'::jsonb,
+  'a job for Derrick Cho carries customer_name Derrick Cho under open now');
+select is((select pg_temp.name_of(board, 'today', 'd4') from ob), '"Derrick Cho"'::jsonb,
+  'a job for Derrick Cho carries customer_name Derrick Cho under today');
+select is((select pg_temp.name_of(board, 'closed', 'd6') from ob), '"Derrick Cho"'::jsonb,
+  'a job for Derrick Cho carries customer_name Derrick Cho under closed');
+select is((select pg_temp.name_of(board, 'open_now', 'da') from ob), 'null'::jsonb,
+  'a job whose customer has no name carries customer_name null');
+select is((select pg_temp.name_of(board, 'open_now', 'd2') from ob), 'null'::jsonb,
+  'a job whose customer was erased carries customer_name null');
+select ok((select pg_temp.ids(board, 'open_now') like '%d2%' from ob),
+  'a job whose customer was erased stays on the board');
+select ok((select bool_and(not (r ?| array['phone', 'customer_phone', 'address', 'last_address']))
+             from ob, jsonb_array_elements((board->'open_now') || (board->'today') || (board->'closed')) r),
+  'a board row carries no customer phone or address');
+select is(pg_temp.name_of(pg_temp.board_as('00000000-0000-0000-0000-0000000040b0', '00000000-0000-0000-0000-00000000400b', '2026-12-14 17:00Z'), 'open_now', 'db'),
+  '"Derrick Cho"'::jsonb, 'two businesses with a same name and phone customer: each row has its own business''s customer');
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000040a4');
+select ok(pg_temp.all_names_null(jobs.board('00000000-0000-0000-0000-00000000400a')),
+  'a person with job.view_all but without customer.view sees every customer_name null');
+reset role;
+update identity.role_permissions set deleted_at = now()
+ where role_id = '00000000-0000-0000-0000-0000000040ad' and permission_key = 'customer.view';
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000040a0');
+select ok(pg_temp.all_names_null(jobs.board('00000000-0000-0000-0000-00000000400a')),
+  'an owner whose customer.view was taken away after the token was issued sees names null (checked live)');
 
 -- Stale token: the live check refuses once the owner is disabled or loses job.view_all.
 reset role;

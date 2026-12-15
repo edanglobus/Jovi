@@ -35,7 +35,7 @@ the number and the name on screens is B186 (see Out of scope).
 
 ## Database
 
-- Migration `20261215115000_board_customer_name.sql` (reserved version): `create or replace
+- Migration `20261215160000_board_customer_name.sql` (reserved version): `create or replace
   function jobs.board_row(saved jobs.jobs)` adds `'customer_name'`. The name comes through the
   customers door `customers.contact_by_id(business, customer) ->> 'name'` (a module reads only
   its own tables; dispatch's accept already uses it), only when

@@ -348,6 +348,7 @@ describe("job number in the answers", () => {
     const boardRow = (id: string, number: number) => ({
       id,
       number,
+      customer_name: null,
       status: "offered",
       urgent: false,
       scheduled_at: null,

@@ -5055,6 +5055,10 @@ paths:
                           minimum: 1001
                           maximum: 9007199254740991
                           description: "Running number per business, shown as #1042; not the job id"
+                        customerName:
+                          type:
+                            - string
+                            - "null"
                         status:
                           type: string
                           enum:
@@ -5111,6 +5115,7 @@ paths:
                       required:
                         - id
                         - number
+                        - customerName
                         - status
                         - urgent
                         - scheduledAt
@@ -5135,6 +5140,10 @@ paths:
                           minimum: 1001
                           maximum: 9007199254740991
                           description: "Running number per business, shown as #1042; not the job id"
+                        customerName:
+                          type:
+                            - string
+                            - "null"
                         status:
                           type: string
                           enum:
@@ -5191,6 +5200,7 @@ paths:
                       required:
                         - id
                         - number
+                        - customerName
                         - status
                         - urgent
                         - scheduledAt
@@ -5215,6 +5225,10 @@ paths:
                           minimum: 1001
                           maximum: 9007199254740991
                           description: "Running number per business, shown as #1042; not the job id"
+                        customerName:
+                          type:
+                            - string
+                            - "null"
                         status:
                           type: string
                           enum:
@@ -5271,6 +5285,7 @@ paths:
                       required:
                         - id
                         - number
+                        - customerName
                         - status
                         - urgent
                         - scheduledAt
