@@ -7,6 +7,7 @@ import {
   clearTech,
   createAssignFlow,
   draftFromSlot,
+  draftOnOpen,
   overlapDialog,
   whoGetsIt,
 } from "./assign";
@@ -186,6 +187,17 @@ describe("New job from a slot", () => {
     });
   });
 
+  it("Given a draft with its own id, when Create job succeeds, then `assignJob` is sent for the id Create job sent (the draft's id)", async () => {
+    const OWN = "0193b6a0-7c00-7000-8000-0000000000c7";
+    const api = fakeCall({ createJob: [created], assignJob: [assigned] });
+    const flow = createAssignFlow({ call: api.call, businessId: BUSINESS });
+
+    await flow.create({ ...mikesJob, id: OWN }, { jobType: outletRepair });
+
+    expect(api.sent[0]?.input.body?.id).toBe(OWN);
+    expect(api.sent[1]?.input.params?.jobId).toBe(OWN);
+  });
+
   it("Given assign answers 200, when it lands, then New job closes as after a normal create", async () => {
     const api = fakeCall({ createJob: [created], assignJob: [assigned] });
     const flow = createAssignFlow({ call: api.call, businessId: BUSINESS });
@@ -197,7 +209,7 @@ describe("New job from a slot", () => {
 });
 
 describe("Overlap dialog (`tech_busy`)", () => {
-  it('Given assign answers 409 `tech_busy` with Mike\'s 4:30-5:30 PM outlet repair in `busyJobIds` and in the held calendar, and this job type lasts 60 min at 5:00 PM, when the dialog shows, then it reads "Mike is busy then", "Mike has an outlet repair 4:30–5:30 PM. This job is about 1 hour, so it overlaps by 30 min.", "Pick another tech" and "Assign to Mike anyway"', async () => {
+  it('Given assign answers 409 `tech_busy` with Mike\'s 4:30-5:30 PM outlet repair in `busyJobIds` and in the held calendar, and this job type lasts 60 min at 5:00 PM, when the dialog shows, then it reads "Mike is busy then", "Mike is booked 4:30–5:30 PM (Outlet repair). This job is about 1 hour, so it overlaps by 30 min.", "Pick another tech" and "Assign to Mike anyway"', async () => {
     const api = fakeCall({ createJob: [created], assignJob: [techBusy([BUSY_JOB])] });
     const flow = createAssignFlow({ call: api.call, businessId: BUSINESS });
 
@@ -213,7 +225,7 @@ describe("Overlap dialog (`tech_busy`)", () => {
     expect(outcome).toEqual({ kind: "tech_busy", busyJobIds: [BUSY_JOB] });
     expect(dialog).toEqual({
       title: "Mike is busy then",
-      body: "Mike has an outlet repair 4:30–5:30 PM. This job is about 1 hour, so it overlaps by 30 min.",
+      body: "Mike is booked 4:30–5:30 PM (Outlet repair). This job is about 1 hour, so it overlaps by 30 min.",
       pickAnother: "Pick another tech",
       anyway: "Assign to Mike anyway",
     });
@@ -319,5 +331,25 @@ describe("Permissions on New job", () => {
 
     expect(draft.assignTo).toBeNull();
     expect(whoGetsIt(draft)).toBeNull();
+  });
+
+  it("Given a saved draft with Mike, when New job opens without a slot and the person still has `job.assign`, then Mike stays (shown with his X)", () => {
+    const draft = draftOnOpen(mikesJob, { canAssign: true });
+
+    expect(whoGetsIt(draft)).toEqual({ option: "assign_directly", name: "Mike" });
+  });
+
+  it("Given a saved draft with Mike, when New job opens after the person lost `job.assign` there, then the tech is dropped and only Create job is sent", async () => {
+    const api = fakeCall({ createJob: [created] });
+    const flow = createAssignFlow({ call: api.call, businessId: BUSINESS });
+
+    const withoutSlot = draftOnOpen(mikesJob, { canAssign: false });
+    const fromSlot = draftOnOpen(mikesJob, { slot: slotParams, canAssign: false });
+    await flow.create(withoutSlot, { jobType: outletRepair });
+
+    expect(withoutSlot.assignTo).toBeNull();
+    expect(fromSlot.assignTo).toBeNull();
+    expect(withoutSlot.phone).toBe(mikesJob.phone);
+    expect(api.routes()).toEqual(["createJob"]);
   });
 });

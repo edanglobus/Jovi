@@ -62,6 +62,7 @@ export function NewJobScreen({ slot }: { slot?: SlotRoute }) {
       businessId={businessId}
       userId={signedIn.userId}
       canSeeCustomers={canSeeCustomers}
+      canAssign={canAssign}
       slot={fromSlot}
     />
   );
@@ -71,6 +72,7 @@ function NewJobSheet(props: {
   businessId: string;
   userId: string;
   canSeeCustomers: boolean;
+  canAssign: boolean;
   slot: SlotParams | undefined;
 }) {
   const form = useNewJob({ ...props, onCreated: close });

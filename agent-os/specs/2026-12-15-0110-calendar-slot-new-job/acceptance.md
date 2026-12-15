@@ -28,7 +28,7 @@ test the feature logic (`features/calendar/slot.test.ts`, `features/new-job/*.te
 
 ## Overlap dialog (`tech_busy`)
 
-- [ ] Given assign answers 409 `tech_busy` with Mike's 4:30-5:30 PM outlet repair in `busyJobIds` and in the held calendar, and this job type lasts 60 min at 5:00 PM, when the dialog shows, then it reads "Mike is busy then", "Mike has an outlet repair 4:30–5:30 PM. This job is about 1 hour, so it overlaps by 30 min.", "Pick another tech" and "Assign to Mike anyway"
+- [ ] Given assign answers 409 `tech_busy` with Mike's 4:30-5:30 PM outlet repair in `busyJobIds` and in the held calendar, and this job type lasts 60 min at 5:00 PM, when the dialog shows, then it reads "Mike is busy then", "Mike is booked 4:30–5:30 PM (Outlet repair). This job is about 1 hour, so it overlaps by 30 min.", "Pick another tech" and "Assign to Mike anyway"
 - [ ] Given a busy job id not in the held calendar, when the dialog shows, then it reads "Mike has another job then."
 - [ ] Given "Assign to Mike anyway", when it is tapped, then `assignJob` is sent again for the same job with `allowOverlap` true, and no second Create job is sent
 - [ ] Given "Pick another tech", when it is tapped, then the dialog and New job close and the calendar shows, with no assign sent
@@ -44,6 +44,8 @@ test the feature logic (`features/calendar/slot.test.ts`, `features/new-job/*.te
 - [ ] Given a person with `job.create` but without `job.assign` there, when they tap a tech's slot, then the sheet has only the time and New job gets no tech
 - [ ] Given a person in businesses A and B, when they tap a slot on B's calendar, then Create job and assign name business B
 - [ ] Given a person without `job.assign` who still sends assign, when it lands, then the API answers 403 (unchanged, B13; covered by the dispatch route tests)
+- [ ] Given a saved draft with Mike, when New job opens without a slot and the person still has `job.assign`, then Mike stays (shown with his X)
+- [ ] Given a saved draft with Mike, when New job opens after the person lost `job.assign` there, then the tech is dropped and only Create job is sent
 
 ## Out of scope
 

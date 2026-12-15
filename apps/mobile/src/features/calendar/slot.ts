@@ -5,7 +5,7 @@ import {
   businessTimeToUtc,
   type Calendar,
   DEFAULT_LOCALE,
-  formatDate,
+  formatTime,
   placeBlock,
 } from "@jovi/shared";
 import { t } from "../../i18n";
@@ -59,16 +59,12 @@ export function slotFromTap(tap: {
   };
 }
 
-/** "6:00 PM" in the business zone (plain spaces, whatever the phone's Intl gives). */
-const timeText = (at: string, timeZone: string) =>
-  formatDate(at, { locale: DEFAULT_LOCALE, timeZone, show: "time" }).replace(/\s/g, " ");
-
 /** The sheet's words: title, chips (time, then tech) and button. */
 export function slotSheet(
   slot: Slot,
   where: { now: Date; timeZone: string },
 ): { title: string; chips: string[]; button: string } {
-  const time = timeText(slot.scheduledAt, where.timeZone);
+  const time = formatTime(slot.scheduledAt, { locale: DEFAULT_LOCALE, timeZone: where.timeZone });
   const day = businessClock(new Date(slot.scheduledAt), where.timeZone).day;
   const today = businessClock(where.now, where.timeZone).day;
   const timeChip =

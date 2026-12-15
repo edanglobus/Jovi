@@ -7,7 +7,7 @@ import {
   type Calendar,
   createJob,
   DEFAULT_LOCALE,
-  formatDate,
+  formatTime,
   type JobType,
 } from "@jovi/shared";
 import { t } from "../../i18n";
@@ -30,6 +30,19 @@ export function draftFromSlot(draft: NewJobDraft, slot: SlotParams): NewJobDraft
     scheduledAt: slot.scheduledAt,
     assignTo: slot.techId && slot.techName ? { id: slot.techId, name: slot.techName } : null,
   };
+}
+
+/**
+ * The draft New job starts from: the saved one (or a new one), then the slot's time and tech.
+ * A tech kept from an earlier slot stays (shown with its X, spec "Hand-off"), but only while the
+ * person may still assign here: without `job.assign` it is dropped, so no assign is sent.
+ */
+export function draftOnOpen(
+  draft: NewJobDraft,
+  open: { slot?: SlotParams | undefined; canAssign: boolean },
+): NewJobDraft {
+  const start = open.slot ? draftFromSlot(draft, open.slot) : draft;
+  return open.canAssign || !start.assignTo ? start : clearTech(start);
 }
 
 /** The Who gets it row: only "Assign directly" for now (others are B79); null shows none. */
@@ -118,14 +131,10 @@ export type AssignFlow = ReturnType<typeof createAssignFlow>;
 
 const MINUTE_MS = 60_000;
 
-/** "4:30 PM" in the business zone (plain spaces, whatever the phone's Intl gives). */
-const timeText = (at: Date, timeZone: string) =>
-  formatDate(at, { locale: DEFAULT_LOCALE, timeZone, show: "time" }).replace(/\s/g, " ");
-
 /** "4:30–5:30 PM"; both periods when they differ ("11:30 AM–12:30 PM"). */
 function rangeText(start: Date, end: Date, timeZone: string): string {
-  const from = timeText(start, timeZone);
-  const to = timeText(end, timeZone);
+  const from = formatTime(start, { locale: DEFAULT_LOCALE, timeZone });
+  const to = formatTime(end, { locale: DEFAULT_LOCALE, timeZone });
   const period = (text: string) => text.split(" ")[1];
   const shortFrom = period(from) === period(to) ? from.split(" ")[0] : from;
   return `${shortFrom}–${to}`;
@@ -139,12 +148,6 @@ export function lengthText(minutes: number): string {
   if (rest > 0) return t("newJob.length.hoursMinutes", { hours, minutes: rest });
   return t(hours === 1 ? "newJob.length.hours" : "newJob.length.hoursMany", { hours });
 }
-
-/** "an outlet repair", "a lockout". */
-const jobName = (name: string) => {
-  const job = name.toLowerCase();
-  return t(/^[aeiou]/.test(job) ? "newJob.overlap.an" : "newJob.overlap.a", { job });
-};
 
 /** The overlap dialog's words: the first busy job found in the held calendar, else the short form. */
 export function overlapDialog(input: {
@@ -169,7 +172,7 @@ export function overlapDialog(input: {
   const shared = Math.min(end, busyEnd.getTime()) - Math.max(start, busyStart.getTime());
   const body = t("newJob.overlap.body", {
     name,
-    job: jobName(busy.jobType.name),
+    job: busy.jobType.name,
     range: rangeText(busyStart, busyEnd, input.calendar.timeZone),
     length: lengthText(input.durationMinutes),
     overlap: lengthText(Math.max(0, Math.round(shared / MINUTE_MS))),

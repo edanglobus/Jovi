@@ -2,6 +2,7 @@
 // Words from ../assign.ts. Stays in this feature until a second screen needs a dialog (reuse.md).
 import { Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { Modal, StyleSheet, Text, View } from "react-native";
+import { t } from "../../../i18n";
 
 export function OverlapDialog({
   words,
@@ -21,7 +22,7 @@ export function OverlapDialog({
         {words ? (
           <View style={styles.card} accessibilityRole="alert">
             <View style={styles.icon}>
-              <Text style={styles.iconText}>!</Text>
+              <Text style={styles.iconText}>{t("newJob.overlap.icon")}</Text>
             </View>
             <Text accessibilityRole="header" style={styles.title}>
               {words.title}

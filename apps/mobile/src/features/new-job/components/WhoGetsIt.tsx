@@ -19,7 +19,7 @@ export function WhoGetsIt({ name, onClear }: { name: string; onClear: () => void
         onPress={onClear}
         style={styles.clear}
       >
-        <Text style={styles.x}>×</Text>
+        <Text style={styles.x}>{t("newJob.clearTech.icon")}</Text>
       </Pressable>
     </View>
   );

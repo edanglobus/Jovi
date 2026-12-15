@@ -11,7 +11,7 @@ import {
   type CallApi,
   clearTech,
   createAssignFlow,
-  draftFromSlot,
+  draftOnOpen,
   type SlotParams,
 } from "../assign";
 import { createDraftSaver } from "../draft-saver";
@@ -47,6 +47,8 @@ export interface NewJobOptions {
   userId: string;
   /** customer.view in this business: only then the phone is looked up. */
   canSeeCustomers: boolean;
+  /** job.assign in this business: else a tech kept in the draft is dropped. */
+  canAssign: boolean;
   /** Opened from a calendar slot (B137): its time and tech replace the draft's, once. */
   slot?: SlotParams | undefined;
   /** Called after the job was created (and given to the tech, if any) and the draft cleared. */
@@ -62,7 +64,14 @@ export type AssignState =
   | { kind: "offline" }
   | { kind: "failed"; error: { code: string; message: string } };
 
-export function useNewJob({ businessId, userId, canSeeCustomers, slot, onCreated }: NewJobOptions) {
+export function useNewJob({
+  businessId,
+  userId,
+  canSeeCustomers,
+  canAssign,
+  slot,
+  onCreated,
+}: NewJobOptions) {
   // The screen keys this hook's component by person and business, so these never change in place.
   const store = useMemo(
     () => createDraftStore(deviceStorage, userId, businessId),
@@ -78,7 +87,7 @@ export function useNewJob({ businessId, userId, canSeeCustomers, slot, onCreated
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const filledFor = useRef<string | null>(null);
   // The slot is read once, when the form opens.
-  const openedFrom = useRef(slot);
+  const openedFrom = useRef({ slot, canAssign });
 
   // The saved draft comes back; none: a new one with its own job id.
   useEffect(() => {
@@ -88,8 +97,7 @@ export function useNewJob({ businessId, userId, canSeeCustomers, slot, onCreated
     void saved.then((found) => {
       if (!live) return;
       const base = found ?? emptyDraft(randomUUID());
-      const from = openedFrom.current;
-      const start = from ? draftFromSlot(base, from) : base;
+      const start = draftOnOpen(base, openedFrom.current);
       latest.current = start;
       setDraft(start);
     });

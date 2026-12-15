@@ -42,7 +42,9 @@ None new or changed. Mobile only. Uses what B12, B13 and B23 shipped:
 - **Hand-off**: route params on `/new-job` (`businessId`, `scheduledAt`, `techId`, `techName`); New
   job reads them once into its draft. They replace the draft's When and tech; other draft fields
   stay. The tech is kept in the draft (`assignTo: { id, name } | null`, default null, so older
-  drafts still load)
+  drafts still load). Opened later without a slot, a saved tech stays (shown with its X);
+  without `job.assign` in that business it is dropped when the draft loads (`draftOnOpen`), so no
+  assign is sent
 - **Who gets it on New job**: only the designed "Assign directly" row shows, selected, when the
   draft has a tech, with the tech's name on its second line, and an X to clear it (back to how New
   job sends today). The other options (Send to all, Pick techs, I'll take it) are B79
@@ -53,8 +55,9 @@ None new or changed. Mobile only. Uses what B12, B13 and B23 shipped:
   calendar read for job type name, start and length; overlap minutes = the shared part of both
   ranges, this job's length from its job type's `durationMinutes`. New job reads that day's
   `getCalendar` once on `tech_busy` (the calendar's own query is the calendar feature's inside). A busy job not in the held read
-  shows the short form "Mike has another job then." Text names the tech (no "He"/"She"), times in
-  the business zone with `formatDate`
+  shows the short form "Mike has another job then." Text names the tech (no "He"/"She") and the
+  job type as a name in brackets ("Mike is booked 4:30–5:30 PM (Outlet repair)"), so no a/an rule
+  in code; times in the business zone with `formatTime` (`@jovi/shared`)
 - **Assign anyway**: sends `assignJob` again with `allowOverlap: true`; success closes New job
   as a normal create does. **Pick another tech**: closes the dialog and New job and goes back to
   the calendar, where the created job shows under Unassigned (see Out of scope)
