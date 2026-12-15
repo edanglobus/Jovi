@@ -155,9 +155,12 @@ export const exportBody = (businessId: string, month: MonthInsights): JobFilters
   statuses: ["done", "canceled"],
 });
 
+/** A count as people read it: "1,204". `count` picks the plural form, `jobs` is shown. */
+export const jobCount = (jobs: number) => ({ count: jobs, jobs: jobs.toLocaleString(LOCALE) });
+
 /** "Jovi · Nov 2026 · 142 jobs.xlsx", the phone's file name. */
 export const exportFileName = (month: string, jobs: number) =>
-  t("insights.fileName", { month: monthName(month, "shortYear"), count: jobs });
+  t("insights.fileName", { month: monthName(month, "shortYear"), ...jobCount(jobs) });
 
 /**
  * Export to Excel shows only with `export.run` and `job.view_all` in the business: the export
@@ -204,7 +207,7 @@ export function exportBanner(
   return {
     type: "success",
     title: t("insights.exported", {
-      count: run.answer.jobs,
+      ...jobCount(run.answer.jobs),
       total: formatMoney(cents as Cents, LOCALE),
     }),
     body: t("insights.exportedBody"),

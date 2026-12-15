@@ -5,12 +5,16 @@
 // link (`<a href>`, AppLink) to This month at that month; the settlement is the shared Pill.
 // B210 (agent-os/specs/2026-12-15-1630-archive-avg-ticket): an Avg. ticket column between
 // Settlement and vs prev.; the table's header cells are <th>.
+// B211 (agent-os/specs/2026-12-15-1700-archive-export): props `showExport`, `exporting`,
+// `canExport`, `banner` (`ExportBanner` or null), `onExport()` and `onRetryExport()`; the header's
+// action is the B106 Export to Excel button when `showExport`.
 import type { HistoryMonth } from "@jovi/shared";
 import type { ComponentProps } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ArchivePanel } from "..";
 import { archiveRows, yearChips } from "../archive";
+import type { ExportBanner } from "../insights";
 
 type PanelProps = ComponentProps<typeof ArchivePanel>;
 
@@ -36,13 +40,29 @@ const MONTHS = [
   month("2026-10", { revenueCents: 1640000 }),
 ];
 
-const props = (overrides: Partial<PanelProps> = {}): PanelProps =>
+// B211's export props, until ArchivePanel takes them.
+type ExportProps = {
+  showExport: boolean;
+  exporting: boolean;
+  canExport: boolean;
+  banner: ExportBanner | null;
+  onExport: () => void;
+  onRetryExport: () => void;
+};
+
+const props = (overrides: Partial<PanelProps & ExportProps> = {}): PanelProps =>
   ({
     state: "ready",
     chips: yearChips([2026], 2026),
     rows: archiveRows(MONTHS, 2026),
     onYear: () => undefined,
     onRetry: () => undefined,
+    showExport: false,
+    exporting: false,
+    canExport: true,
+    banner: null,
+    onExport: () => undefined,
+    onRetryExport: () => undefined,
     ...overrides,
   }) as PanelProps;
 
@@ -163,9 +183,22 @@ describe("archive page", () => {
 
     expect(found).toContainEqual({ words: "November 2026", href: "/insights?month=2026-11" });
   });
+});
 
-  it("Given the History page, when it shows, then there is no Export to Excel button", () => {
-    const page = renderToString(<ArchivePanel {...props()} />);
+describe("archive page export to excel", () => {
+  it('Given `export.run` and `job.view_all` in the business, when the History page shows, then the header shows "Export to Excel"', () => {
+    const page = renderToString(<ArchivePanel {...props({ showExport: true })} />);
+
+    const buttons = [...page.matchAll(/<button\b[^>]*>(.*?)<\/button>/gs)].map(([, inner = ""]) =>
+      plain(inner),
+    );
+
+    expect(buttons).toContain("Export to Excel");
+    expect(plain(page)).toContain("November 2026");
+  });
+
+  it("Given a person without `export.run` or without `job.view_all` in the business, when the History page shows, then there is no Export to Excel button", () => {
+    const page = renderToString(<ArchivePanel {...props({ showExport: false })} />);
 
     const words = plain(page);
 

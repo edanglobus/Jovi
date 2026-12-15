@@ -9,27 +9,27 @@ in node; the page with `renderToString` and the DOM tests. Reuses `exportJobs` (
 
 ## The ask (`archive.ts`)
 
-- [ ] Given business time zone America/New_York and the 2026 chip pressed, when the owner exports, then `exportJobs` gets the business id, from `2026-01-01T05:00:00.000Z`, to `2027-01-01T05:00:00.000Z` and statuses done and canceled, and nothing else
-- [ ] Given the All time chip pressed, when the owner exports, then `exportJobs` gets the business id and statuses done and canceled, with no from or to
-- [ ] Given the 2025 chip pressed after 2026, when the owner exports, then the ask holds 2025's bounds, not 2026's
-- [ ] Given the export answers 1204 jobs for 2026, when the file downloads, then it is named "Jovi · 2026 · 1,204 jobs.xlsx" with the answered MIME type and bytes; given All time and 1 job, "Jovi · All time · 1 job.xlsx"
+- [x] Given business time zone America/New_York and the 2026 chip pressed, when the owner exports, then `exportJobs` gets the business id, from `2026-01-01T05:00:00.000Z`, to `2027-01-01T05:00:00.000Z` and statuses done and canceled, and nothing else
+- [x] Given the All time chip pressed, when the owner exports, then `exportJobs` gets the business id and statuses done and canceled, with no from or to
+- [x] Given the 2025 chip pressed after 2026, when the owner exports, then the ask holds 2025's bounds, not 2026's
+- [x] Given the export answers 1204 jobs for 2026, when the file downloads, then it is named "Jovi · 2026 · 1,204 jobs.xlsx" with the answered MIME type and bytes; given All time and 1 job, "Jovi · All time · 1 job.xlsx"
 
 ## Button and banners (`pages/archive-page.tsx`, B106 states)
 
-- [ ] Given `export.run` and `job.view_all` in the business, when the History page shows, then the header shows "Export to Excel"
-- [ ] Given the months are still loading, or the browser is offline, when the page shows, then Export to Excel is off
-- [ ] Given an export is running, when the button shows, then it reads "Exporting…" and is off, and a second press asks nothing
-- [ ] Given the export answers 1204 jobs and totals 15240000 for the business, when it is done, then the banner reads "Downloaded 1,204 jobs · $152,400" and "The file is in your downloads."
-- [ ] Given the export answers 422 `export_too_large`, when it is done, then the banner reads "Too many jobs to export" and "One file holds up to 10,000 jobs." with no Try again
-- [ ] Given the export fails with another error, when it is done, then the banner reads "Export failed" with Try again, and Try again asks the same year again
-- [ ] Given a banner after exporting 2026, when the owner presses another chip, then the banner goes
+- [x] Given `export.run` and `job.view_all` in the business, when the History page shows, then the header shows "Export to Excel"
+- [x] Given the months are still loading, or the browser is offline, when the page shows, then Export to Excel is off
+- [x] Given an export is running, when the button shows, then it reads "Exporting…" and is off, and a second press asks nothing
+- [x] Given the export answers 1204 jobs and totals 15240000 for the business, when it is done, then the banner reads "Downloaded 1,204 jobs · $152,400" and "The file is in your downloads."
+- [x] Given the export answers 422 `export_too_large`, when it is done, then the banner reads "Too many jobs to export" and "One file holds up to 10,000 jobs." with no Try again
+- [x] Given the export fails with another error, when it is done, then the banner reads "Export failed" with Try again, and Try again asks the same year again
+- [x] Given a banner after exporting 2026, when the owner presses another chip, then the banner goes
 
 ## Permissions (display only; the API decides, 8.6)
 
-- [ ] Given a person without `export.run` or without `job.view_all` in the business, when the History page shows, then there is no Export to Excel button
-- [ ] Given a person with no business giving `analytics.view_all`, when the page shows, then there is no Export to Excel button and nothing is asked
-- [ ] Given an export banner for business A, when the business in view changes to B, then A's banner goes and Try again never asks with A's id
-- [ ] Given This month, when the owner exports, then it still asks the month's bounds and names the file as before (shared export hook)
+- [x] Given a person without `export.run` or without `job.view_all` in the business, when the History page shows, then there is no Export to Excel button
+- [x] Given a person with no business giving `analytics.view_all`, when the page shows, then there is no Export to Excel button and nothing is asked
+- [x] Given an export banner for business A, when the business in view changes to B, then A's banner goes and Try again never asks with A's id
+- [x] Given This month, when the owner exports, then it still asks the month's bounds and names the file as before (shared export hook)
 
 ## Out of scope
 

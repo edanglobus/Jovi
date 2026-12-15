@@ -13,6 +13,7 @@ import {
 import { highlightCards } from "../breakdowns";
 import { compareHref, sameMonthLastYear } from "../compare";
 import { ExportButton } from "../components/ExportButton";
+import { ExportResult } from "../components/ExportResult";
 import { Highlights } from "../components/Highlights";
 import { InsightTiles, InsightTilesLoading } from "../components/InsightTiles";
 import { MonthMenu } from "../components/MonthMenu";
@@ -79,14 +80,7 @@ function InsightsBody({
       : [];
   return (
     <>
-      {banner ? (
-        <Banner
-          type={banner.type}
-          title={banner.title}
-          body={banner.body}
-          action={banner.retry ? { label: t("ui.error.retry"), onPress: onRetryExport } : undefined}
-        />
-      ) : null}
+      <ExportResult banner={banner} onRetry={onRetryExport} />
       {state === "offline" ? <OfflineBanner onRetry={onRetry} /> : null}
       {state === "stale" ? (
         <Banner
