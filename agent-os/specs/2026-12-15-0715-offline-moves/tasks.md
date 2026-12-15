@@ -13,3 +13,6 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-15
 - [x] 8. Review fixes: a resent move refused 409 counts as sent once the job is at or past it;
       saved reads expire after 24 h, are wiped at start for anyone not signed in (index of users) and
       on sign out (awaited); job work key per person, one `trySave`, old stores leave memory
+- [x] 9. Review fixes: acceptance says a 409 with the job at or past the saved status counts as
+      sent, lines for expiry, start wipe and awaited sign out; a future saved time is too old, closed
+      jobs are not saved, a read in flight at sign out saves nothing; F15 "told what changed" out of scope
