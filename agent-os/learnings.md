@@ -481,3 +481,16 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-15 [web] (#289) moving page state (This month's month) into the URL search loses the "current month" anchor -> keep the no-month query as the menu's anchor and ask the picked month beside it
 - 2026-12-15 [web] (#289) a test cast `as ComponentType` for a route component fails typecheck -> cast to the function type of the fallback component
 - 2026-12-15 [agents] `item-builder` was not a registered agent type in the run's session (agents load at session start) -> run it as a general-purpose agent on Opus that first reads `.claude/agents/item-builder.md`
+- 2026-12-15 [db] (#273) A new business table without an `id` column fails `audit.capture_change` (row_id not null, 23502) -> every audited table keeps `id uuid` PK, even a one-row-per-job table
+- 2026-12-15 [db] (#273) A new business table must get fixture rows in `business_isolation.sql` for both businesses, or its first test fails -> add the insert with the table
+- 2026-12-15 [security] (#273) An API that answers a distance to a hidden point from a caller-given point leaks the point by trilateration -> coarse steps, a per-user-per-record rate limit, and answer only while the caller still needs it (open offer)
+- 2026-12-15 [api] (#273) Saving a side row after an idempotent create on `created` or `existing` lets a replay overwrite later edits -> write side rows only on `created`
+- 2026-12-15 [mobile] (#287) the app has no `@types/node`, so `import { createHash } from "node:crypto"` in a test fails typecheck -> type the call and load it with `process.getBuiltinModule("node:crypto")`
+- 2026-12-15 [mobile] (#287) `"\0" + digit` in a TS string is an octal escape and fails typecheck (TS1487) -> write `"\x00"` before a digit in byte fixtures
+- 2026-12-15 [mobile] (#287) a feature door that reaches native code breaks vitest for every importer -> put the `require` of the expo adapter inside a function (`photos/device.ts`), never at the top of a door file
+- 2026-12-15 [mobile] (#287) a JPEG metadata drop-list missed APP3-15, MPF in APP2, APPn between progressive scans and bytes after EOI -> clean with a keep-list and walk every segment to EOI
+- 2026-12-15 [mobile] (#287) a file uri read back from the action list is untrusted -> save only the kept file's name and build the uri with `device.keptUri(name)` (null for any other name) before PUT or delete
+- 2026-12-15 [mobile] (#287) the iOS documents path can change after an app update or restore -> never save an absolute file uri; save the name and build the uri from the folder at use time
+- 2026-12-15 [mobile] (#287) an outbox item that answers "wait" forever holds its job's close -> cap it with a saved try count (`MAX_PHOTO_WAITS`), then mark it not sent
+- 2026-12-15 [mobile] (#287) Storage answers 400/403 to an expired signed PUT link -> treat as `unreachable` (fresh link next round), not a refusal
+- 2026-12-15 [agents] (#287) an item-builder fix phase tried `git commit --no-verify` to commit red tests alone (auto mode blocked it) -> red tests go in with the green code in one commit; tell every subagent never to use --no-verify
