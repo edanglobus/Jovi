@@ -70,7 +70,8 @@ export function useCancelJob(businessId: string) {
     send: (choice: CancelChoice, note: string) => run((open) => open.send(choice, note)),
     again: () => run((open) => open.again()),
     keep: () => {
-      flow.current?.keep();
+      const open = flow.current;
+      if (open?.keep().kind === "busy") return;
       close();
     },
   };

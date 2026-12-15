@@ -286,6 +286,28 @@ describe("Sending", () => {
     expect(sent).toEqual([]);
     expect(rereads()).toBe(0);
   });
+
+  it("Given a cancel being sent, when the owner presses Keep the job, the backdrop or back, then the sheet stays open and shows the answer", async () => {
+    let answer: (value: Answer) => void = () => undefined;
+    const flow = cancelFlow({
+      businessId: A,
+      job: annsJob,
+      call: () =>
+        new Promise<Answer>((resolve) => {
+          answer = resolve;
+        }) as never,
+      reread: async () => undefined,
+    });
+
+    const sending = flow.send(CANCEL_REASONS[0].value, "");
+    const kept = flow.keep();
+    answer(canceled(true));
+    const outcome = await sending;
+
+    expect(kept).toEqual({ kind: "busy" });
+    expect(outcome).toMatchObject({ kind: "canceled", closes: true });
+    expect(flow.keep()).toEqual({ kind: "kept", closes: true });
+  });
 });
 
 describe("Permissions", () => {

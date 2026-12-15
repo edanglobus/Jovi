@@ -4,6 +4,9 @@
 import type { Board, BoardJob, BusinessActions } from "@jovi/shared";
 import { t } from "../../i18n";
 
+/** Which list a board job is drawn in. */
+export type RowKind = "needsYou" | "inProgress" | "later" | "closed";
+
 /** Businesses whose board shows: where the person sees every job, sorted so boards keep their place. */
 export const boardBusinesses = (businesses: BusinessActions): string[] =>
   Object.entries(businesses)

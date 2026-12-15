@@ -36,7 +36,12 @@ function Card({
           loading={sending}
           onPress={onAgain}
         />
-        <Button variant="ghost" label={t("board.cancel.keep")} onPress={onClose} />
+        <Button
+          variant="ghost"
+          label={t("board.cancel.keep")}
+          disabled={sending}
+          onPress={onClose}
+        />
       </View>
     );
   }
@@ -68,10 +73,20 @@ export function CancelJobSheet({
 }) {
   const [form, setForm] = useState(cancelSheetStart);
   return (
-    <Modal visible={job !== null} transparent animationType="slide" onRequestClose={onKeep}>
+    // While a cancel is on its way it can't be undone: Keep, the backdrop and back wait for it.
+    <Modal
+      visible={job !== null}
+      transparent
+      animationType="slide"
+      onRequestClose={() => {
+        if (!sending) onKeep();
+      }}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t("board.cancel.keep")}
+        accessibilityState={{ disabled: sending }}
+        disabled={sending}
         style={styles.shade}
         onPress={onKeep}
       />
@@ -127,7 +142,12 @@ export function CancelJobSheet({
                   loading={sending}
                   onPress={() => onSend(form.choice, form.note)}
                 />
-                <Button variant="accent" label={t("board.cancel.keep")} onPress={onKeep} />
+                <Button
+                  variant="accent"
+                  label={t("board.cancel.keep")}
+                  disabled={sending}
+                  onPress={onKeep}
+                />
               </>
             )}
           </ScrollView>

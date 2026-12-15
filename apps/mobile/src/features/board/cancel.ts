@@ -3,7 +3,7 @@
 // Spec: agent-os/specs/2026-12-15-1805-cancel-taken-job-app
 import { type ApiResult, type BoardJob, type CallInput, cancelJob } from "@jovi/shared";
 import { t } from "../../i18n";
-import type { RowKind } from "./components/BoardJobRow";
+import type { RowKind } from "./board";
 
 /** In progress and Later today rows open Job actions; Needs you cards and Closed rows don't. */
 export const opensJobActions = (kind: RowKind): boolean =>
@@ -176,7 +176,9 @@ export function cancelFlow(deps: {
       run(toCancelInput(deps.businessId, deps.job.id, cancelReason(choice, note))),
     /** Try again / Check connection: the same body as the last send. */
     again: async (): Promise<CancelOutcome> => (last ? run(last) : { kind: "closed" }),
+    /** Keep the job, the backdrop and back: refused while a send is on its way (it can't be undone). */
     keep: (): CancelOutcome => {
+      if (busy) return { kind: "busy" };
       last = null;
       return { kind: "kept", closes: true };
     },

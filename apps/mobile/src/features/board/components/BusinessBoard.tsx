@@ -7,11 +7,11 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
-import { boardSections, isEmptyBoard } from "../board";
+import { boardSections, isEmptyBoard, type RowKind } from "../board";
 import { opensJobActions } from "../cancel";
 import { useBoard } from "../hooks/use-board";
 import { BoardJobActions } from "./BoardJobActions";
-import { BoardJobRow, type RowKind } from "./BoardJobRow";
+import { BoardJobRow } from "./BoardJobRow";
 
 const sections: {
   kind: RowKind;
