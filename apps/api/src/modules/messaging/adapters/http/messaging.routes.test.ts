@@ -97,7 +97,25 @@ const answers: Record<string, (params: Params) => unknown> = {
 /** `answer` swaps some database answers for one test only. */
 function setup({ pushFails = false, answer = {} as typeof answers } = {}) {
   const table = { ...answers, ...answer };
+  // The outbox (B76): add_event keeps the row, claim_events hands it out once.
+  const waiting: unknown[] = [];
   const db = createFakeDb((text, params) => {
+    if (text.includes("add_event")) {
+      const [businessId, name, occurredAt, payload] = params;
+      const id = "0193b6a0-7c00-7000-8000-0000000000e9";
+      const parsed = typeof payload === "string" ? JSON.parse(payload) : payload;
+      waiting.push({
+        id,
+        business_id: businessId,
+        name,
+        occurred_at: occurredAt,
+        payload: parsed,
+        attempts: 1,
+      });
+      return [{ answer: id, id, add_event: id }];
+    }
+    if (text.includes("claim_events")) return waiting.splice(0);
+    if (text.includes("event_delivered") || text.includes("event_failed")) return [];
     const name =
       Object.keys(table).find((key) => text.includes(`messaging.${key}`)) ??
       Object.keys(table).find((key) => text.includes(key)) ??

@@ -33,6 +33,7 @@ import {
 } from "./platform/http";
 import type { Logger } from "./platform/logger";
 import type { ErrorReporter } from "./platform/monitoring";
+import { createOutboxDeliverer } from "./platform/outbox";
 
 export interface AppDeps {
   logger: Logger;
@@ -81,8 +82,14 @@ export function createApp(deps: AppDeps) {
   app.use("/v1/*", auth(deps.verifyToken));
   // Module routes go below auth: Hono runs middleware only for routes added after it.
   const db = deps.db ?? unavailableDb;
-  // In memory until the outbox lands: listeners run after the change is committed.
+  // The listeners. Events reach them only through the outbox, after the change commits (B76).
   const events = createInMemoryEventBus();
+  const outbox = createOutboxDeliverer({
+    db,
+    bus: events,
+    logger: deps.logger,
+    errorReporter: deps.errorReporter,
+  });
   const jobs = createJobsModule({ db, maps: deps.maps ?? createFakeMapsProvider() });
   const identity = createIdentityModule({
     db,
@@ -101,7 +108,7 @@ export function createApp(deps: AppDeps) {
   mountIdentityRoutes(app, identity);
   mountCustomerRoutes(app, createCustomersModule({ db }));
   mountJobRoutes(app, jobs);
-  mountDispatchRoutes(app, createDispatchModule({ db, events }));
+  mountDispatchRoutes(app, createDispatchModule({ db, outbox }));
   mountLedgerRoutes(app, createLedgerModule({ db }));
   const analytics = createAnalyticsModule({
     db,
@@ -120,5 +127,6 @@ export function createApp(deps: AppDeps) {
   mountMessagingRoutes(app, messaging);
   subscribeMessaging(events, messaging);
 
-  return app;
+  // server.ts starts the outbox timer; tests start none.
+  return Object.assign(app, { outbox });
 }

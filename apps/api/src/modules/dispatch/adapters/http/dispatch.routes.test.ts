@@ -95,8 +95,29 @@ const answers: Record<string, (params: Params) => unknown> = {
   decline_offer: (params) => ({ outcome: params[1] === ACCEPTED_JOB ? "answered" : "declined" }),
 };
 
-function setup() {
+const EVENT_ID = "0193b6a0-7c00-7000-8000-0000000000e9";
+
+function setup({ deliveryFails = false } = {}) {
+  // The outbox (B76): add_event keeps the row, claim_events hands it out once, or fails.
+  const waiting: unknown[] = [];
   const db = createFakeDb((text, params) => {
+    if (text.includes("add_event")) {
+      const [businessId, name, occurredAt, payload] = params;
+      waiting.push({
+        id: EVENT_ID,
+        business_id: businessId,
+        name,
+        occurred_at: occurredAt,
+        payload: typeof payload === "string" ? JSON.parse(payload) : payload,
+        attempts: 1,
+      });
+      return [{ answer: EVENT_ID, id: EVENT_ID, add_event: EVENT_ID }];
+    }
+    if (text.includes("claim_events")) {
+      if (deliveryFails) throw new Error("outbox down");
+      return waiting.splice(0);
+    }
+    if (text.includes("event_delivered") || text.includes("event_failed")) return [];
     const name = Object.keys(answers).find((key) => text.includes(key)) ?? "";
     return [{ answer: answers[name]?.(params) }];
   });
@@ -133,6 +154,20 @@ const errorOf = async (response: Response) => ((await response.json()) as ApiErr
 const inBusiness = { businessId: BUSINESS };
 
 describe("POST /v1/jobs/{jobId}/offers", () => {
+  it("given delivery fails during the request, when an owner sends offers, then the answer is still 201 with the offers", async () => {
+    const { call, db } = setup({ deliveryFails: true });
+
+    const response = await call("POST", `/v1/jobs/${JOB}/offers`, "olive", inBusiness);
+
+    expect(response.status).toBe(201);
+    const answer = (await response.json()) as { job: { status: string }; offers: unknown[] };
+    expect(answer.job.status).toBe("offered");
+    expect(answer.offers).toHaveLength(2);
+    // The event was written with the send, and delivery was tried and failed.
+    expect(db.calls.filter((c) => c.text.includes("add_event"))).toHaveLength(1);
+    expect(db.calls.some((c) => c.text.includes("claim_events"))).toBe(true);
+  });
+
   it("given an owner, when they post offers for a new job to two techs, then they get 201 with the job offered and two offers", async () => {
     const { call } = setup();
     const response = await call("POST", `/v1/jobs/${JOB}/offers`, "olive", {
