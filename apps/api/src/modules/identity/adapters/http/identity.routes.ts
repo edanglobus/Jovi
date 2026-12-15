@@ -11,6 +11,7 @@ import {
 import { type InviteRouteDeps, mountInviteRoutes } from "./invites.routes";
 import { type MemberRouteDeps, mountMemberRoutes } from "./members.routes";
 import { mountSmsCodeRoutes, type SmsCodeRouteDeps } from "./sms-codes.routes";
+import { mountSplitPercentRoutes, type SplitPercentRouteDeps } from "./split-percents.routes";
 import { mountWebSessionRoutes, type WebSessionRouteDeps } from "./web-sessions.routes";
 
 export interface IdentityRouteDeps
@@ -18,6 +19,7 @@ export interface IdentityRouteDeps
     InviteRouteDeps,
     MemberRouteDeps,
     SmsCodeRouteDeps,
+    SplitPercentRouteDeps,
     WebSessionRouteDeps {
   createBusiness: ReturnType<typeof createBusiness>;
 }
@@ -44,6 +46,7 @@ export function mountIdentityRoutes(app: Hono<AppEnv>, deps: IdentityRouteDeps) 
   mountBusinessDetailsRoutes(app, deps);
   mountInviteRoutes(app, deps);
   mountMemberRoutes(app, deps);
+  mountSplitPercentRoutes(app, deps);
   // Public, outside /v1 (app.ts limits their body on /auth/*).
   mountSmsCodeRoutes(app, deps);
   mountWebSessionRoutes(app, deps);

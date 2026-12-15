@@ -1,6 +1,7 @@
 // Design: design/mobile/owner-companion-new-job (Phone first, Full form, Duplicate warning) and
 // design/mobile/states-new-job; from a calendar slot: owner-companion-calendar (Overlap warning).
-// Logic: ../hooks/use-new-job.ts and ../assign.ts.
+// Who gets it and Pick techs (B79): owner-companion-new-job (Full form, Pick technicians) and
+// states-new-job (Pick technicians). Logic: ../hooks/use-new-job.ts, ../who.ts, ../dispatch-flow.ts.
 import { type Cents, formatMoney, leadSources } from "@jovi/shared";
 import { Button, ChoiceChips, colors, radius, space, TextField, textStyles } from "@jovi/ui";
 import { router } from "expo-router";
@@ -14,9 +15,9 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { t } from "../../../i18n";
+import { errorMessage, t } from "../../../i18n";
 import { isOffline, useSignedIn } from "../../auth";
-import { assignFailedNote, overlapDialog, type SlotParams, whoGetsIt } from "../assign";
+import { assignFailedNote, overlapDialog, type SlotParams } from "../assign";
 import { jobBusinessId } from "../business";
 import { AddressSuggestions } from "../components/AddressSuggestions";
 import { CustomerCard } from "../components/CustomerCard";
@@ -24,10 +25,13 @@ import { CustomFieldInput } from "../components/CustomFieldInput";
 import { JobTypeTiles } from "../components/JobTypeTiles";
 import { OpenJobWarning } from "../components/OpenJobWarning";
 import { OverlapDialog } from "../components/OverlapDialog";
+import { PickTechs } from "../components/PickTechs";
 import { WhenField } from "../components/WhenField";
 import { WhoGetsIt } from "../components/WhoGetsIt";
 import { useAddressSuggestions } from "../hooks/use-address-suggestions";
-import { type NewJobForm, useNewJob } from "../hooks/use-new-job";
+import { type NewJobForm, type OffersState, useNewJob } from "../hooks/use-new-job";
+import { pickStepView } from "../pick-techs";
+import { sendButtonLabel, whoOf, whoOptions } from "../who";
 
 const close = () => (router.canGoBack() ? router.back() : router.replace("/today"));
 
@@ -48,6 +52,7 @@ export function NewJobScreen({ slot }: { slot?: SlotRoute }) {
   const actions = businesses[businessId] ?? [];
   const canSeeCustomers = actions.includes("customer.view");
   const canAssign = actions.includes("job.assign");
+  const canAccept = actions.includes("job.accept");
   const fromSlot: SlotParams | undefined =
     slotBusiness && slot?.scheduledAt
       ? {
@@ -65,6 +70,7 @@ export function NewJobScreen({ slot }: { slot?: SlotRoute }) {
       userId={signedIn.userId}
       canSeeCustomers={canSeeCustomers}
       canAssign={canAssign}
+      canAccept={canAccept}
       slot={fromSlot}
     />
   );
@@ -75,6 +81,7 @@ function NewJobSheet(props: {
   userId: string;
   canSeeCustomers: boolean;
   canAssign: boolean;
+  canAccept: boolean;
   slot: SlotParams | undefined;
 }) {
   const form = useNewJob({ ...props, onCreated: close });
@@ -84,6 +91,22 @@ function NewJobSheet(props: {
     lastAddress: form.customer?.lastAddress ?? null,
     onPick: (street) => form.update("street", street),
   });
+  if (form.pick) {
+    return (
+      <SafeAreaView edges={["top", "bottom"]} style={styles.screen}>
+        <PickTechs
+          view={pickStepView(form.pickLoad, props.userId, draft?.when === "scheduled")}
+          ticked={form.pick.ticked}
+          message={form.pick.message}
+          sending={form.sending}
+          onTick={form.tick}
+          onSend={form.sendPicked}
+          onReload={form.reloadTechs}
+          onClose={form.closePick}
+        />
+      </SafeAreaView>
+    );
+  }
   return (
     <SafeAreaView edges={["top", "bottom"]} style={styles.screen}>
       <View style={styles.header}>
@@ -148,7 +171,7 @@ function NewJobSheet(props: {
               onPick={form.pickTime}
               onRetry={() => void form.timeZone.refetch()}
             />
-            <Who form={form} />
+            <Who form={form} canAssign={props.canAssign} canAccept={props.canAccept} />
             <View style={styles.urgent}>
               <View style={styles.fill}>
                 <Text style={styles.urgentTitle}>{t("newJob.urgent")}</Text>
@@ -195,28 +218,37 @@ function NewJobSheet(props: {
   );
 }
 
-/** Who gets it: only when the draft has a tech (from a slot). */
-function Who({ form }: { form: NewJobForm }) {
-  const who = form.draft ? whoGetsIt(form.draft) : null;
-  if (!who) return null;
+/** Who gets it: only with job.assign here. */
+function Who(props: { form: NewJobForm; canAssign: boolean; canAccept: boolean }) {
+  const { form } = props;
+  if (!form.draft) return null;
+  const options = whoOptions({ draft: form.draft, ...props });
+  if (options.length === 0) return null;
   return (
     <>
       <Section title={t("newJob.whoGetsIt")} />
-      <WhoGetsIt name={who.name} onClear={form.removeTech} />
+      <WhoGetsIt options={options} onChoose={form.choose} onClear={form.removeTech} />
     </>
   );
 }
 
+/** Who the assign named, for its messages: "you" for I'll take it. */
+const assigneeName = (draft: NewJobForm["draft"]) =>
+  draft?.who === "self" ? t("newJob.self.name") : draft?.assignTo?.name;
+
 /** The overlap dialog after assign answered tech_busy. */
 function Overlap({ form }: { form: NewJobForm }) {
   const { draft, assign } = form;
+  const name = assigneeName(draft);
+  // No time picked: no calendar was read, so the dialog takes its short form.
   const words =
-    assign?.kind === "tech_busy" && draft?.assignTo && draft.scheduledAt
+    assign?.kind === "tech_busy" && draft && name
       ? overlapDialog({
-          techName: draft.assignTo.name,
+          techName: name,
+          self: draft.who === "self",
           busyJobIds: assign.busyJobIds,
           calendar: assign.calendar,
-          scheduledAt: draft.scheduledAt,
+          scheduledAt: draft.scheduledAt ?? "",
           durationMinutes: form.jobType?.durationMinutes ?? 0,
         })
       : null;
@@ -230,10 +262,37 @@ function Overlap({ form }: { form: NewJobForm }) {
   );
 }
 
+/** The job exists; only the offers did not go out. Offline: Try again sends only them. */
+function OffersFooter({ form, offers }: { form: NewJobForm; offers: OffersState }) {
+  const note =
+    offers.kind === "no_techs"
+      ? t("newJob.offers.noTechs")
+      : offers.kind === "offline"
+        ? t("newJob.offers.offline")
+        : t("newJob.offers.failed", { message: errorMessage(offers.error) });
+  return (
+    <View style={styles.footer}>
+      <Text accessibilityLiveRegion="polite" style={styles.banner}>
+        {note}
+      </Text>
+      {offers.kind === "offline" ? (
+        <Button
+          variant="accent"
+          label={t("newJob.assign.retry")}
+          loading={form.sending}
+          onPress={form.retryAssign}
+        />
+      ) : null}
+      <Button variant="tinted" label={t("newJob.assign.done")} onPress={close} />
+    </View>
+  );
+}
+
 /** Messages, Create job (or Create anyway after the open job warning) and the draft note. */
 function Footer({ form }: { form: NewJobForm }) {
-  const { assign } = form;
-  const techName = form.draft?.assignTo?.name;
+  const { assign, offers } = form;
+  if (offers) return <OffersFooter form={form} offers={offers} />;
+  const techName = assigneeName(form.draft);
   if (techName && assign && assign.kind !== "tech_busy") {
     // The job exists; only the assign failed. Offline: Try again sends the assign only.
     const offline = assign.kind === "offline";
@@ -265,7 +324,14 @@ function Footer({ form }: { form: NewJobForm }) {
       ) : null}
       <Button
         variant="accent"
-        label={form.openJob ? t("newJob.createAnyway") : t("newJob.create")}
+        label={
+          form.openJob
+            ? t("newJob.createAnyway")
+            : sendButtonLabel({
+                canAssign: form.canAssign,
+                who: form.draft ? whoOf(form.draft) : "all",
+              })
+        }
         loading={form.sending}
         // Job types first: without them the job type can't be checked or marked.
         disabled={!form.draft || !form.jobTypes.isSuccess}
