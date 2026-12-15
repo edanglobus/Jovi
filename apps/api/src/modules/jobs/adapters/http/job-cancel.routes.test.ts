@@ -23,6 +23,7 @@ const callers: Record<string, Caller> = {
 const canceledJob = {
   id: JOB,
   business_id: BUSINESS,
+  number: 1042,
   customer_id: "0193b6a0-7c00-7000-8000-0000000000f1",
   job_type_id: "0193b6a0-7c00-7000-8000-0000000000e1",
   status: "canceled",
@@ -127,5 +128,16 @@ describe("POST /v1/jobs/{jobId}/cancel", () => {
     const response = await post(JOB, { ...cancel(), businessId: OTHER_BUSINESS });
     expect(response.status).toBe(404);
     expect(db.calls).toEqual([]);
+  });
+
+  // Spec: agent-os/specs/2026-12-15-1630-job-number-everywhere (B185)
+  it("given an owner, when they cancel a new job, then the answer's job carries its number", async () => {
+    const { post } = setup();
+
+    const response = await post(JOB, cancel());
+
+    expect(response.status).toBe(200);
+    const answer = (await response.json()) as { job: { number?: number } };
+    expect(answer.job.number).toBe(1042);
   });
 });

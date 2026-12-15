@@ -11,6 +11,7 @@ const KEY = "0193b6a0-7c00-7000-8000-0000000000f9";
 
 const savedJob = {
   id: JOB,
+  number: 1042,
   business_id: BUSINESS,
   customer_id: "0193b6a0-7c00-7000-8000-0000000000f1",
   job_type_id: "0193b6a0-7c00-7000-8000-0000000000e1",
@@ -210,6 +211,7 @@ describe("job close repo", () => {
 function jobCamel() {
   return {
     id: JOB,
+    number: 1042,
     businessId: BUSINESS,
     customerId: savedJob.customer_id,
     jobTypeId: savedJob.job_type_id,

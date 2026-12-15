@@ -21,7 +21,6 @@ import type {
   MoneyParty,
   MovableStatus,
   MySchedule,
-  NumberedJob,
   PartLine,
   PaymentMethod,
   PhoneE164,
@@ -50,7 +49,7 @@ export interface NewJobRow {
 }
 
 export type CreateJobOutcome =
-  | { outcome: "created" | "existing"; job: NumberedJob; customer: Customer | null }
+  | { outcome: "created" | "existing"; job: Job; customer: Customer | null }
   | { outcome: "open_job_exists"; openJobIds: string[] }
   | { outcome: "id_taken" | "unknown_job_type" | "scheduled_in_past" };
 
@@ -91,7 +90,7 @@ export interface JobChanges {
 }
 
 export type EditOutcome =
-  | { outcome: "edited"; job: NumberedJob; techNotified: boolean }
+  | { outcome: "edited"; job: Job; techNotified: boolean }
   | { outcome: "illegal" | "not_found" | "unknown_job_type" | "scheduled_in_past" };
 
 export interface JobEditRepo {

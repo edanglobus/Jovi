@@ -10,6 +10,7 @@ const CARLA = "0193b6a0-7c00-7000-8000-0000000000f1";
 
 const savedJob = {
   id: JOB,
+  number: 1042,
   business_id: BUSINESS,
   customer_id: CARLA,
   job_type_id: TYPE,

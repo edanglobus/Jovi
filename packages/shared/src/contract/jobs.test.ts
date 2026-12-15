@@ -11,6 +11,8 @@ import {
   getBoard,
   getFreeTechs,
   getJobWork,
+  JOB_NUMBER_START,
+  jobSchema,
   listJobTypes,
   MAX_QUOTED_PRICE_CENTS,
   moveJobStatus,
@@ -444,4 +446,44 @@ describe("address contract", () => {
       );
     },
   );
+});
+
+// Spec: agent-os/specs/2026-12-15-1630-job-number-everywhere (B185)
+describe("jobSchema contract", () => {
+  const job = {
+    id: JOB,
+    businessId: BUSINESS,
+    customerId: "0193b6a0-7c00-7000-8000-0000000000f1",
+    jobTypeId: TYPE,
+    status: "new",
+    techId: null,
+    address: "1 Main St",
+    scheduledAt: null,
+    urgent: false,
+    quotedPriceCents: null,
+    leadSource: null,
+    notes: null,
+    customFields: {},
+    createdAt: "2026-12-14T03:00:00.000Z",
+    stuck: false,
+  };
+
+  it("given a job answer without `number`, when it is checked against `jobSchema`, then it is refused", () => {
+    const answer = job;
+
+    const checked = jobSchema.safeParse(answer);
+
+    expect(checked.error?.issues.map((i) => i.path.join("."))).toEqual(["number"]);
+  });
+
+  it("given a job answer with `number` 1000, when it is checked against `jobSchema`, then it is refused (numbers start at 1001)", () => {
+    const below = { ...job, number: JOB_NUMBER_START - 1 };
+    const first = { ...job, number: JOB_NUMBER_START };
+
+    const checkedBelow = jobSchema.safeParse(below);
+    const checkedFirst = jobSchema.safeParse(first);
+
+    expect(checkedBelow.error?.issues.map((i) => i.path.join("."))).toEqual(["number"]);
+    expect(checkedFirst.data).toMatchObject({ number: 1001 });
+  });
 });

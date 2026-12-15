@@ -1,5 +1,5 @@
 // Edit a job before and after accept (spec 2026-12-15-1030-edit-job).
-import type { FieldDefinition, NumberedJob } from "@jovi/shared";
+import type { FieldDefinition, Job } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { editJob } from "./edit-job";
 import type { EditOutcome, JobEditRepo, JobsRepo } from "./ports";
@@ -13,7 +13,7 @@ const fields: FieldDefinition[] = [
   { key: "car_make", label: "Car make", type: "text", required: true },
   { key: "plate", label: "Plate", type: "text", required: false },
 ];
-const job: NumberedJob = {
+const job: Job = {
   id: JOB,
   businessId: BUSINESS,
   number: 1001,

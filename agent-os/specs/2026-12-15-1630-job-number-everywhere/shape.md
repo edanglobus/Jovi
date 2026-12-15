@@ -29,13 +29,16 @@ No new route and no route list change, so no drift issue. Answers change:
   change in `modules/dispatch`
 - **Stored answers** (close and correct, idempotency keys live 24 hours): an answer saved before
   this change has no `number`. On replay the repo reads the job's number in the same
-  transaction and adds it (the number never changes, so the answer is the same as a fresh one).
+  transaction (`jobs.stored_job_number`) and adds it (the number never changes, so the answer is the same as a fresh one).
   Without it a retry in that window fails with a 500
 - App test builders (unit tests in `application/`) gain `number: 1001`
 
 ## Database
 
-No migration. Every answer SQL function (`jobs.move_status`, `cancel_job`, `close_job`,
+One small migration (`20261215172000_stored_job_number.sql`): `jobs.stored_job_number(business,
+key)`, definer, granted only to `jovi_api`. A tech can no longer read a closed job (RLS), so the
+close replay reads the number through the key the caller already holds (own key, own business).
+No answer function changes. Every answer SQL function (`jobs.move_status`, `cancel_job`, `close_job`,
 `correct_amount`, `work_view`, `dispatch.send_offers`, `assign_job`, `accept_offer`,
 `jobs.create_job`, `edit_job`) builds its job through `jobs.job_answer`, which has carried
 `number` since `20261215062200_job_number_answers.sql`. A pgTAP file checks that each one answers
@@ -57,6 +60,8 @@ Open PR #293 works in `modules/dispatch`. Dispatch answers are covered by the pg
 
 - Remove `numberedJobSchema`, not keep it as an alias: one name for one shape
 - Old stored answers get the number on replay, not by rewriting saved keys in a migration
+- Found in build: the replay needs a definer function (closed jobs are hidden from the tech), so
+  the "no migration" plan gained one read-only function
 
 ## Out of scope
 

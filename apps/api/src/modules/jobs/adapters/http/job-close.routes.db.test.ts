@@ -1,4 +1,5 @@
 // Spec: agent-os/specs/2026-12-15-0059-idempotency-cleanup (acceptance "Two sends of one key").
+// Spec: agent-os/specs/2026-12-15-1630-job-number-everywhere (acceptance "Stored answers").
 import { randomUUID } from "node:crypto";
 import type { ApiError } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -206,5 +207,76 @@ describe("two sends of one key against the real database", () => {
     expect(second.status).toBe(409);
     expect(await codeOf(second)).toBe("idempotency_key_reused");
     expect(await kept(s, jobId, key)).toMatchObject({ status: "done", amountCents: 20_000 });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-1630-job-number-everywhere (B185), "Stored answers". An answer
+// saved before B185 has no `number`; keys live 24 hours, so a retry in that window must still work.
+const correct = (s: Shop, jobId: string, key: string, amountCents: number) =>
+  post(
+    s.owner.app,
+    s.owner.bearer,
+    `/v1/jobs/${jobId}/correct-amount`,
+    { businessId: s.businessId, amountCents },
+    key,
+  );
+
+/** The job's saved number, read as the superuser. */
+async function numberOf(jobId: string) {
+  const [job] = await db.admin`select number from jobs.jobs where id = ${jobId}`;
+  return Number(job?.number);
+}
+
+/** Makes a stored answer look like one saved before B185: its job has no number. */
+async function dropStoredNumber(s: Shop, userId: string, key: string) {
+  await db.admin`
+    update platform.idempotency_keys set answer = answer #- '{job,number}'
+     where business_id = ${s.businessId} and user_id = ${userId} and key = ${key}`;
+}
+
+const jobNumberOf = async (response: Response) =>
+  ((await response.clone().json()) as { job: { number?: number } }).job.number;
+
+describe("stored answers carry the job number", () => {
+  it("given a close answer stored before this change (no `number`), when the same key is sent again, then the answer carries the job's number", async () => {
+    const s = await shop();
+    const jobId = await arrivedJob(s);
+    const key = randomUUID();
+    expect((await close(s, s.ann, jobId, key, 20_000)).status).toBe(200);
+    await dropStoredNumber(s, s.ann.userId, key);
+
+    const again = await close(s, s.annAgain, jobId, key, 20_000);
+
+    await expectNoCrash([again]);
+    expect(again.status).toBe(200);
+    expect(await jobNumberOf(again)).toBe(await numberOf(jobId));
+  });
+
+  it("given a correct answer stored before this change (no `number`), when the same key is sent again, then the answer carries the job's number", async () => {
+    const s = await shop();
+    const jobId = await arrivedJob(s);
+    expect((await close(s, s.ann, jobId, randomUUID(), 20_000)).status).toBe(200);
+    const key = randomUUID();
+    expect((await correct(s, jobId, key, 25_000)).status).toBe(200);
+    await dropStoredNumber(s, s.owner.userId, key);
+
+    const again = await correct(s, jobId, key, 25_000);
+
+    await expectNoCrash([again]);
+    expect(again.status).toBe(200);
+    expect(await jobNumberOf(again)).toBe(await numberOf(jobId));
+  });
+
+  it("given a close answer stored with `number`, when the same key is sent again, then the same answer comes back", async () => {
+    const s = await shop();
+    const jobId = await arrivedJob(s);
+    const key = randomUUID();
+    const first = await close(s, s.ann, jobId, key, 20_000);
+
+    const again = await close(s, s.annAgain, jobId, key, 20_000);
+
+    expect([first.status, again.status]).toEqual([200, 200]);
+    expect(await jobNumberOf(first)).toBe(await numberOf(jobId));
+    expect(await again.json()).toEqual(await first.json());
   });
 });

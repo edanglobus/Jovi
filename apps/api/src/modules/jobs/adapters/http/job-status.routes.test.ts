@@ -25,6 +25,7 @@ const callers: Record<string, Caller> = {
 const savedJob = (status: string) => ({
   id: JOB,
   business_id: BUSINESS,
+  number: 1042,
   customer_id: CARLA,
   job_type_id: TYPE,
   status,
@@ -122,5 +123,16 @@ describe("POST /v1/jobs/{jobId}/status", () => {
     const otherBusiness = await post(JOB, { ...move("arrived"), businessId: OTHER_BUSINESS });
     const unseen = await post("0193b6a0-7c00-7000-8000-0000000000c9", move("arrived"));
     expect([otherBusiness.status, unseen.status]).toEqual([404, 404]);
+  });
+
+  // Spec: agent-os/specs/2026-12-15-1630-job-number-everywhere (B185)
+  it("given a tech, when they move their job on the way, then the answer's job carries its number", async () => {
+    const { post } = setup();
+
+    const response = await post(JOB, move("on_the_way"));
+
+    expect(response.status).toBe(200);
+    const answer = (await response.json()) as { job: { number?: number } };
+    expect(answer.job.number).toBe(1042);
   });
 });

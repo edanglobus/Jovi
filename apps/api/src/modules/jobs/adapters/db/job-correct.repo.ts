@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import { onceOnly } from "../../../../platform/idempotency";
 import type { CorrectMoney, CorrectOutcome, JobCorrectRepo } from "../../application/ports";
-import { closeRow } from "./job-close.repo";
+import { closeRow, withJobNumber } from "./job-close.repo";
 import { jobRow } from "./jobs.repo";
 
 const viewAnswer = z.discriminatedUnion("outcome", [
@@ -61,8 +61,8 @@ export function createJobCorrectRepo(db: Db): JobCorrectRepo {
   return {
     correct: async (userId, request, decide): Promise<CorrectOutcome> => {
       try {
-        const once = await db.asCaller(userId, (query) =>
-          onceOnly(
+        const once = await db.asCaller(userId, async (query) => {
+          const done = await onceOnly(
             query,
             { businessId: request.businessId, key: request.key, requestHash: request.requestHash },
             async () => {
@@ -84,8 +84,11 @@ export function createJobCorrectRepo(db: Db): JobCorrectRepo {
                 correctionCents: corrected.correction_cents as Cents,
               };
             },
-          ),
-        );
+          );
+          if (done.outcome !== "repeat") return done;
+          const answer = await withJobNumber(query, request.businessId, request.key, done.answer);
+          return { ...done, answer };
+        });
         switch (once.outcome) {
           case "first":
             return { outcome: "corrected", answer: once.value };

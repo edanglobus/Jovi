@@ -1,0 +1,17 @@
+-- B185: the job number for a close or correct answer stored before jobs answered it.
+-- Spec: agent-os/specs/2026-12-15-1630-job-number-everywhere
+-- Keys live 24 hours; a retry in that window replays a stored answer without `number`. A tech
+-- can no longer read a closed job, so the API asks through the key the caller already holds.
+create function jobs.stored_job_number(business uuid, key uuid) returns integer
+language sql stable security definer set search_path = '' as $$
+  select j.number
+    from platform.idempotency_keys k
+    join jobs.jobs j on j.business_id = k.business_id and j.id = (k.answer #>> '{job,id}')::uuid
+   where k.business_id = stored_job_number.business and k.user_id = auth.uid()
+     and k.key = stored_job_number.key
+     and stored_job_number.business = any (platform.my_business_ids())
+$$;
+
+revoke execute on function jobs.stored_job_number(uuid, uuid)
+  from public, anon, authenticated, service_role;
+grant execute on function jobs.stored_job_number(uuid, uuid) to jovi_api;
