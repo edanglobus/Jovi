@@ -15,7 +15,10 @@ const toSession = (session: Session | null): AuthSession | null =>
 /** The remembered session (B118), for the API client's one refresh after a 401. */
 export interface RememberedSession {
   isOn(): boolean;
-  /** One refresh: true means retry with the new token; false means it ended and log in shows. */
+  /**
+   * One refresh: true means retry with the new token. False answers the first 401: after "ended"
+   * the session ends and log in shows; after "failed" (503, 429, network) it is kept.
+   */
   renewAfter401(): Promise<boolean>;
 }
 
@@ -145,11 +148,15 @@ function rememberedOn(supabase: SupabaseClient, stayLoggedIn: boolean) {
     current: () => memory?.session ?? null,
     keep,
     start: (accessToken: string, refreshToken: string) => api.start(accessToken, refreshToken),
-    /** Once per page open, with no tab session: the cookie may hold a remembered one. */
+    /**
+     * Once per page open, with no tab session: the cookie may hold a remembered one. A failed
+     * answer (503, network) shows log in but is not kept, so the next session read asks again.
+     */
     async open(): Promise<AuthSession | null> {
       if (!stayLoggedIn) return null;
       opening ??= refreshOnce().then((answer) => {
         if (isAccess(answer)) keep(answer);
+        else if (answer === "failed") opening = null;
       });
       await opening;
       return memory?.session ?? null;
@@ -167,6 +174,8 @@ function rememberedOn(supabase: SupabaseClient, stayLoggedIn: boolean) {
         keep(answer);
         return true;
       }
+      // Not ended (API or network down): keep the session, the person can try again.
+      if (answer === "failed") return false;
       await api.end();
       forget();
       return false;

@@ -18,6 +18,7 @@ export function createWebSessionsRepo(db: Db): WebSessionStore {
   return {
     remember: (sessionId, userId) =>
       one("select identity.remember_web_session($1, $2) as answer", [sessionId, userId]),
-    endsAt: (sessionId) => one("select identity.web_session_ends_at($1) as answer", [sessionId]),
+    endsAt: (sessionId, userId) =>
+      one("select identity.web_session_ends_at($1, $2) as answer", [sessionId, userId]),
   };
 }

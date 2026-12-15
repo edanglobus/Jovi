@@ -3,7 +3,8 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CODE, loadPage, STAY_LOGGED_IN, stubBrowser } from "../../../../test/auth.fake";
+import { CODE, loadPage, STAY_LOGGED_IN, stubBrowser, TECH } from "../../../../test/auth.fake";
+import { t } from "../../../i18n";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -101,5 +102,26 @@ describe("stay logged in checkbox", () => {
 
     await vi.waitFor(() => expect(tab.length).toBeGreaterThan(0));
     expect(webSessionCalls().filter((call) => call.path === "/auth/web-session")).toEqual([]);
+  });
+});
+
+describe("log out of a remembered session", () => {
+  it("Given a remembered session, when Log out answers 503, then the page shows the retry error (role=alert) and the person stays signed in", async () => {
+    stubBrowser({ businesses: TECH, webSession: { refresh: 200, logOut: 503 } });
+    const { auth } = await loadPage(STAY_LOGGED_IN);
+    const { sessionStore } = auth.getWebAuth();
+    await act(async () => {
+      await sessionStore.start();
+    });
+    act(() => root.render(<auth.UsePhoneAppPage />));
+
+    await act(async () => {
+      host.querySelector<HTMLButtonElement>("button")?.click();
+    });
+
+    await vi.waitFor(() =>
+      expect(host.querySelector('[role="alert"]')?.textContent).toBe(t("logOut.failed")),
+    );
+    expect(auth.pageFor(sessionStore.state())).toBe("use_phone_app");
   });
 });

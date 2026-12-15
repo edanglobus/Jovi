@@ -126,7 +126,7 @@ describe("committed public/config.json", () => {
     });
   });
 
-  it("Given the committed public/config.json, then it is local and sets no server and no feature but stay logged in (the Vite proxy serves it locally)", () => {
+  it("Given the committed public/config.json, then it is local, sets no server and every feature flag empty or off", () => {
     expect(file.EXPO_PUBLIC_APP_ENV).toBe("local");
     for (const [key, value] of Object.entries(file)) {
       if (key !== "EXPO_PUBLIC_APP_ENV" && key !== "EXPO_PUBLIC_WEB_STAY_LOGGED_IN") {
@@ -136,8 +136,10 @@ describe("committed public/config.json", () => {
   });
 
   // B118: spec agent-os/specs/2026-12-15-0135-web-stay-logged-in
-  it("Given the repo's local apps/web/public/config.json, then it sets EXPO_PUBLIC_WEB_STAY_LOGGED_IN to on", () => {
-    expect(file.EXPO_PUBLIC_WEB_STAY_LOGGED_IN).toBe("on");
+  // Off until B107 hosting forwards /auth/web-session: a build of this file must never offer a
+  // box that does nothing. Set it to "on" by hand to try it with the Vite proxy.
+  it("Given the repo's local apps/web/public/config.json, then it sets EXPO_PUBLIC_WEB_STAY_LOGGED_IN to off", () => {
+    expect(file.EXPO_PUBLIC_WEB_STAY_LOGGED_IN).toBe("off");
   });
 });
 
@@ -152,7 +154,11 @@ describe("Vite dev server", () => {
     const rule = viteConfig.server?.proxy?.["/auth/web-session"];
     const target = typeof rule === "string" ? rule : rule?.target;
 
-    expect(target).toBe("http://localhost:8080");
+    const port = /^PORT=(\d+)$/m.exec(
+      readFileSync(new URL("../../../.env.example", import.meta.url), "utf8"),
+    )?.[1];
+
+    expect(target).toBe(`http://localhost:${port}`);
     expect(Object.keys(viteConfig.server?.proxy ?? {})).toEqual(["/auth/web-session"]);
   });
 });

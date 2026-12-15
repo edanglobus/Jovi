@@ -59,6 +59,8 @@ export function pageFor(state: SessionState): WebPage {
 /** Throws when a remembered session could not be ended on the server: the person stays signed in. */
 export async function logOut(): Promise<void> {
   const { authClient, remembered, sessionStore } = getWebAuth();
+  // Remembered: end it first, outside the store, whose signOut clears the state even when the
+  // client throws. Once ended the store's own signOut only clears the (empty) tab session.
   if (remembered.isOn()) await authClient.signOut();
   await sessionStore.signOut();
 }

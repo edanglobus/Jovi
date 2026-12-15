@@ -73,16 +73,18 @@ function setup() {
     row.notAfter = row.notAfter === null ? cap : Math.min(row.notAfter, cap);
     return [{ answer: new Date(row.notAfter) }];
   };
-  const endsAt = (sessionId: string) => {
+  const endsAt = (sessionId: string, userId: string) => {
     order.push("ends_at");
     if (dbState.endsAtBusy) throw busy();
-    const notAfter = sessions.get(sessionId)?.notAfter ?? null;
+    const row = sessions.get(sessionId);
+    // Like the function: another user's session id answers null.
+    const notAfter = row && row.userId === userId ? row.notAfter : null;
     return [{ answer: notAfter === null ? null : new Date(notAfter) }];
   };
   const db = createFakeDb((text, params) => {
     if (text.includes("remember_web_session"))
       return remember(String(params[0]), String(params[1]));
-    if (text.includes("web_session_ends_at")) return endsAt(String(params[0]));
+    if (text.includes("web_session_ends_at")) return endsAt(String(params[0]), String(params[1]));
     return [];
   });
 

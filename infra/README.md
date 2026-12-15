@@ -192,4 +192,7 @@ After a provider upgrade run, in both folders,
 - Web hosting (B107), for "Stay logged in" (B118): forward `/auth/web-session/*` to the API on the
   web's own origin, then set `EXPO_PUBLIC_WEB_STAY_LOGGED_IN=on` and `TRUSTED_PROXY_COUNT=2`; first
   check `auth.sessions.not_after` on the hosted project. GoTrue's per-IP refresh limit is now
-  shared by all web users (refresh comes from the API): watch it
+  shared by all web users (refresh comes from the API): watch it. Until then the committed
+  `apps/web/public/config.json` ships the flag `off`. With `TRUSTED_PROXY_COUNT` left at its
+  default behind the web host, the API's own per-IP limit (30 per 10 min) sees one address for
+  every web user: set it to the real hop count before turning the flag on

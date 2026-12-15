@@ -7,5 +7,6 @@ export default defineConfig({
   envPrefix: "JOVI_BUILD_ONLY_",
   // B118: the remembered session cookie is first-party only on the web's own origin, so the dev
   // server forwards these routes to the local API. Hosted: the web's host does it (B107).
+  // 8080 is the API's PORT in .env.example; change both together (config.test.ts checks it).
   server: { proxy: { "/auth/web-session": "http://localhost:8080" } },
 });

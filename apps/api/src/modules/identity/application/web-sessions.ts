@@ -88,7 +88,7 @@ export function createWebSessions(deps: WebSessionDeps) {
       if (rotated === "ended") return ended("clear");
       let notAfter: Date | null;
       try {
-        notAfter = await deps.store.endsAt(rotated.sessionId);
+        notAfter = await deps.store.endsAt(rotated.sessionId, rotated.userId);
       } catch (error) {
         return { kind: "failed", error, cookie: retryCookie(rotated.session.refreshToken) };
       }

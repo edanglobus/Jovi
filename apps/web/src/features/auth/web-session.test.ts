@@ -212,6 +212,62 @@ describe("remembered session on the web", () => {
     expect(webSessionCalls()).toHaveLength(1);
   });
 
+  it("Given a remembered session, when a timed refresh fails (503 or network), then it is tried again in 30 s", async () => {
+    const { sessionStore, webCalls, auth } = await rememberedLogIn({ refresh: [503, 200] });
+    const refreshes = () => webCalls().filter((call) => call.path === "/auth/web-session/refresh");
+
+    await vi.advanceTimersByTimeAsync(HOUR - 59 * 1000);
+    const afterFirst = refreshes().length;
+    await vi.advanceTimersByTimeAsync(28 * 1000);
+    const before30s = refreshes().length;
+    await vi.advanceTimersByTimeAsync(4 * 1000);
+
+    expect(afterFirst).toBe(1);
+    expect(before30s).toBe(1);
+    expect(refreshes()).toHaveLength(2);
+    expect(await sessionStore.accessToken()).toBe(FIRST_REFRESH);
+    expect(auth.pageFor(sessionStore.state())).toBe("owner");
+  });
+
+  it("Given a remembered session, when a timed refresh answers 422, then the timer stops: no more timed refreshes", async () => {
+    const { webCalls, auth, sessionStore } = await rememberedLogIn({ refresh: [422, 200] });
+    const refreshes = () => webCalls().filter((call) => call.path === "/auth/web-session/refresh");
+
+    await vi.advanceTimersByTimeAsync(HOUR);
+    const afterFirst = refreshes().length;
+    await vi.advanceTimersByTimeAsync(3 * HOUR);
+
+    expect(afterFirst).toBe(1);
+    expect(refreshes()).toHaveLength(1);
+    // Still shown signed in: the next API 401 tries once more, then log in shows.
+    expect(auth.pageFor(sessionStore.state())).toBe("owner");
+  });
+
+  it("Given no tab session, when the web opens and refreshWebSession fails (503), then the log in page shows and the next session read asks again", async () => {
+    const { auth, sessionStore, webSessionCalls } = await open(STAY_LOGGED_IN, {
+      webSession: { refresh: [503, 200] },
+    });
+    const pageAtOpen = auth.pageFor(sessionStore.state());
+
+    const later = await sessionStore.accessToken();
+
+    expect(pageAtOpen).toBe("log_in");
+    expect(webSessionCalls()).toHaveLength(2);
+    expect(later).toBe(FIRST_REFRESH);
+    await vi.waitFor(() => expect(auth.pageFor(sessionStore.state())).toBe("owner"));
+  });
+
+  it("Given no tab session, when the web opens and refreshWebSession answers 422, then a later session read does not ask again", async () => {
+    const { sessionStore, webSessionCalls } = await open(STAY_LOGGED_IN, {
+      webSession: { refresh: [422, 200] },
+    });
+
+    const later = await sessionStore.accessToken();
+
+    expect(later).toBeNull();
+    expect(webSessionCalls()).toHaveLength(1);
+  });
+
   it("Given a remembered session, when the person taps Log out, then endWebSession is called, memory is cleared and the log in page shows", async () => {
     const { auth, sessionStore, webCalls } = await rememberedLogIn();
 
@@ -256,7 +312,7 @@ describe("remembered session on the web", () => {
     expect(auth.pageFor(sessionStore.state())).toBe("owner");
   });
 
-  it("Given a remembered session, when the API answers 401 and that one refresh does not answer 200, then endWebSession is called and the log in page shows; no second refresh is tried", async () => {
+  it("Given a remembered session, when the API answers 401 and that one refresh answers 422 (ended), then endWebSession is called and the log in page shows; no second refresh is tried", async () => {
     const { api, auth, sessionStore, webCalls } = await rememberedLogIn(
       { refresh: [422, 200] },
       () => 401,
@@ -268,5 +324,21 @@ describe("remembered session on the web", () => {
     const paths = webCalls().map((call) => call.path);
     expect(paths.filter((path) => path === "/auth/web-session/refresh")).toHaveLength(1);
     expect(paths.filter((path) => path === "/auth/web-session/log-out")).toHaveLength(1);
+  });
+
+  it("Given a remembered session, when the API answers 401 and that one refresh fails (503 or network), then the original 401 is answered, the session is kept and endWebSession is not called", async () => {
+    const { api, auth, sessionStore, webCalls } = await rememberedLogIn(
+      { refresh: [503, 200] },
+      () => 401,
+    );
+
+    const result = await api.getApi().call(getHealth, {});
+
+    expect(result).toMatchObject({ ok: false, status: 401 });
+    const paths = webCalls().map((call) => call.path);
+    expect(paths.filter((path) => path === "/auth/web-session/refresh")).toHaveLength(1);
+    expect(paths.filter((path) => path === "/auth/web-session/log-out")).toEqual([]);
+    expect(auth.pageFor(sessionStore.state())).toBe("owner");
+    expect(await sessionStore.accessToken()).toBe(STARTED);
   });
 });

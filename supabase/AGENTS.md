@@ -40,7 +40,8 @@
   (stubbed like Supabase's). Same check on the first hosted project: the function owner may
   delete there
 - Web "Stay logged in" (B118): `identity.remember_web_session` sets `auth.sessions.not_after` to
-  log in + 30 days (only earlier, never later) and `identity.web_session_ends_at` reads it; both
+  log in + `interval '720 hours'` (only earlier, never later; hours, as days follow DST) and
+  `identity.web_session_ends_at(session_id, user_id)` reads that user's; both
   `plpgsql`, granted only to `jovi_api`. `not_after` is the API's only write into `auth` (log out
   goes through GoTrue). Undocumented GoTrue column: check it on the first hosted project (B107)
 - Removing a person (`identity.users.deleted_at` set, B46) ends their sessions the same way. The

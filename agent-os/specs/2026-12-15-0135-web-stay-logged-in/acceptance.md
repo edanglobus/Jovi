@@ -12,7 +12,7 @@ web log in spec `2026-12-14-2205-web-login` (B97 session rules stay), security d
 
 - [ ] Given `EXPO_PUBLIC_WEB_STAY_LOGGED_IN` is `on`, when the log in page opens on the phone step, then a "Stay logged in for 30 days" checkbox shows unchecked (`auth-pages` test)
 - [ ] Given the flag is `off` or missing, when the log in page opens, then no checkbox shows and the web never calls `refreshWebSession` on open (`auth-pages` + `web-session` tests)
-- [ ] Given the shared app config, when `EXPO_PUBLIC_WEB_STAY_LOGGED_IN` is missing it reads as off, `on`/`off` parse, anything else is refused naming the key (`app-config` test); the repo's local `apps/web/public/config.json` sets `on` (`config` test)
+- [ ] Given the shared app config, when `EXPO_PUBLIC_WEB_STAY_LOGGED_IN` is missing it reads as off, `on`/`off` parse, anything else is refused naming the key (`app-config` test); the repo's `apps/web/public/config.json` sets `off` until B107 forwards the routes (`config` test)
 - [ ] Given the log in page opened again after a log out, when it shows, then the checkbox is unchecked again (`auth-pages` test)
 - [ ] Given the box is off, when the code is accepted, then the session is written only to the tab's `sessionStorage` (B97), `startWebSession` is never called and nothing is written to `localStorage` (`supabase-auth-client` / `web-session` tests with stub storages and fetch)
 - [ ] Given the box is on, when the code is accepted, then `startWebSession` is called once with the new access token as `Authorization: Bearer`, the new refresh token in the body and the header `x-jovi-web: 1`, and afterwards no refresh token is in `sessionStorage`, `localStorage` or the supabase-js client (`web-session` test)
@@ -24,11 +24,15 @@ web log in spec `2026-12-14-2205-web-login` (B97 session rules stay), security d
 - [ ] Given a remembered session, when the web keeps it, then only the access token is in memory and it asks `refreshWebSession` 60 s before `expiresAt` (`web-session` test, fake clock)
 - [ ] Given no tab session, when the web opens and `refreshWebSession` answers 200, then the person is signed in without the log in page (`web-session` + `AuthGate` test)
 - [ ] Given no tab session, when the web opens and `refreshWebSession` answers 422, then the log in page shows (`web-session` test)
+- [ ] Given a remembered session, when a timed refresh fails (503 or network), then it is tried again in 30 s (`web-session` test, fake clock)
+- [ ] Given a remembered session, when a timed refresh answers 422, then no more timed refreshes run (`web-session` test, fake clock)
+- [ ] Given no tab session, when the web opens and `refreshWebSession` fails (503), then the log in page shows and the next session read asks again; after a 422 it does not ask again (`web-session` test)
 - [ ] Given a remembered session, when the access token changes, then Realtime gets the new token (`supabase-auth-client` test, fake client)
 - [ ] Given a remembered session, when the person taps Log out, then `endWebSession` is called, memory is cleared and the log in page shows (`web-session` test)
-- [ ] Given a remembered session, when Log out answers 503, then the person stays signed in and the retry error shows (`web-session` test)
+- [ ] Given a remembered session, when Log out answers 503, then the person stays signed in and the retry error shows (`web-session` test, and `auth-pages` dom test: `role=alert` with `t("logOut.failed")`)
 - [ ] Given a remembered session, when the API answers 401 for the current token, then `refreshWebSession` is tried once first; on 200 the call is retried with the new token and the person stays signed in (`web-session` test)
-- [ ] Given a remembered session, when the API answers 401 and that one refresh does not answer 200, then `endWebSession` is called and the log in page shows; no second refresh is tried (`web-session` test)
+- [ ] Given a remembered session, when the API answers 401 and that one refresh answers 422, then `endWebSession` is called and the log in page shows; no second refresh is tried (`web-session` test)
+- [ ] Given a remembered session, when the API answers 401 and that one refresh fails (503, 429 or network), then the first 401 is answered, the session is kept and `endWebSession` is not called (`web-session` test)
 - [ ] Given the Vite dev server, when the web calls `/auth/web-session/*`, then it is forwarded to the API on the same origin (`vite.config` test reads `server.proxy`)
 
 ## Start (API route tests with the fake session port and a fixed clock)
@@ -66,11 +70,12 @@ web log in spec `2026-12-14-2205-web-login` (B97 session rules stay), security d
 
 ## 30 days hard limit (pgTAP `supabase/tests/web_sessions.sql` + route tests)
 
-- [ ] Given a session created at T, when `identity.remember_web_session` runs, then `auth.sessions.not_after` is T + 30 days and the function answers it
-- [ ] Given a remembered session, when `identity.remember_web_session` runs again later, then `not_after` does not move
+- [ ] Given a session created at T, when `identity.remember_web_session` runs, then `auth.sessions.not_after` is T + 720 hours (30 days, never moved by DST) and the function answers it
+- [ ] Given a remembered session, when `identity.remember_web_session` runs again, then `not_after` does not move
 - [ ] Given another user's session id, when `identity.remember_web_session` runs, then it answers null and changes nothing
-- [ ] Given `anon` or `authenticated`, when they call either of the two functions, then they are refused (only `jovi_api` may run them)
+- [ ] Given `anon` or `authenticated`, when they call either of the two functions, then they are refused with SQLSTATE 42501 (only `jovi_api` may run them)
 - [ ] Given a session never remembered or already deleted, when `identity.web_session_ends_at` runs, then it answers null
+- [ ] Given another user's id, when `identity.web_session_ends_at(session_id, user_id)` runs, then it answers null
 - [ ] Given a remembered session whose `not_after` is past, when refresh runs, then it answers 422 `session_invalid`, ends the session (the port's `logOut` with the new access token) and clears the cookie, even when the port would still refresh it
 - [ ] Given a session that was never remembered (`web_session_ends_at` null: a tab session's token in the cookie), when refresh runs, then it answers 422 `session_invalid`, ends that session through the port's `logOut` (the safer answer) and clears the cookie; other sessions of the person stay
 - [ ] Given a remembered session, when refresh runs on day 29, then `Max-Age` is the time left to day 30, never 30 days again (no sliding)

@@ -187,8 +187,8 @@ export interface LoginSessions {
 export interface WebSessionStore {
   /** Caps the user's session at log in + 30 days and answers the cap; null when no such session. */
   remember(sessionId: string, userId: string): Promise<Date | null>;
-  /** The session's cap; null when it is gone or was never remembered. */
-  endsAt(sessionId: string): Promise<Date | null>;
+  /** The user's session's cap; null when it is gone, not this user's or never remembered. */
+  endsAt(sessionId: string, userId: string): Promise<Date | null>;
 }
 
 /** Keyed HMACs of phones, addresses and codes (adapters/crypto/limits-hmac.ts). */

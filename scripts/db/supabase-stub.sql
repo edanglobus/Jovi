@@ -51,6 +51,8 @@ create table if not exists auth.sessions (
   -- GoTrue refuses a refresh after this (B118 sets it for remembered web sessions).
   not_after timestamptz
 );
+-- A database stubbed before B118 has the table without it.
+alter table auth.sessions add column if not exists not_after timestamptz;
 
 create table if not exists auth.refresh_tokens (
   id bigserial primary key,

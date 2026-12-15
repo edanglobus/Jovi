@@ -122,8 +122,9 @@ live token nobody holds:
    - `identity.remember_web_session(session_id uuid, user_id uuid) returns timestamptz`: sets
      `not_after = least(coalesce(not_after, 'infinity'), created_at + interval '30 days')` on that
      user's session, answers it; null when there is no such session
-   - `identity.web_session_ends_at(session_id uuid) returns timestamptz`: the session's
-     `not_after`; null when the session is gone or was never remembered
+   - `identity.web_session_ends_at(session_id uuid, user_id uuid) returns timestamptz`: that
+     user's session's `not_after`; null when the session is gone, not theirs or never remembered.
+     The cap is `interval '720 hours'` (not `'30 days'`, which follows the time zone across DST)
      No delete function: log out goes through GoTrue (rule 4). `scripts/db/supabase-stub.sql` gets
      `auth.sessions.not_after timestamptz`. The new functions join the list in
      `tests/business_isolation.sql`
@@ -136,7 +137,7 @@ live token nobody holds:
      tab session); rotated `sessionId` or `userId` differs from the bearer's -> `logOut` it, 422;
      else set the cookie with the new token, `Max-Age` to `not_after`, answer the access token
    - refresh: header, limit; no cookie -> 422; `refresh(cookie)`; ended -> 422 + clear cookie;
-     auth down -> 503, cookie untouched (not rotated); then `web_session_ends_at(sessionId)`:
+     auth down -> 503, cookie untouched (not rotated); then `web_session_ends_at(sessionId, userId)`:
      database busy -> 503 + new cookie (1 hour); null (never remembered, safer to end) or past ->
      `logOut`, 422 + clear cookie; else set the new cookie, answer the access token
    - log out: header, limit; no cookie -> 204; `refresh(cookie)`; ended -> clear cookie, 204;
@@ -152,6 +153,8 @@ live token nobody holds:
      touches the tab; start ok forgets it (no `signOut`), start failed moves it to the tab
    - A timed refresh that answers 422 stops the timer; the next API 401 tries once more, then
      calls `endWebSession` and log in shows (a failed one, 503 or network, retries in 30 s)
+   - Refresh on open that fails (503, network) shows log in but is not kept as the answer: the
+     next session read (or a reload) asks again. A 422 on open is kept for the page
    - Box on: right after the code is accepted the web calls `startWebSession` with the new
      access token as bearer and the new refresh token in the body, then forgets the whole
      supabase-js session (memory only client, no `storage` write, `autoRefreshToken` off, never
@@ -163,8 +166,8 @@ live token nobody holds:
      signs in (remembered), 422 shows log in. Log out in remembered mode calls `endWebSession`,
      then clears memory; a 503 keeps the person signed in and shows the retry error
    - A 401 from the API in remembered mode: **one** `refreshWebSession` first (the access token
-     may just be stale); 200 retries with the new token, anything else calls `endWebSession`
-     and shows log in
+     may just be stale); 200 retries with the new token; 422 (ended) calls `endWebSession` and
+     shows log in; a failed one (503, 429, network) answers the first 401 and keeps the session
    - `supabase-auth-client.ts` stays the only supabase-js importer; the cookie calls go through
      the shared typed client with a same-origin base and the header
 8. **Works for both log in ways**: start takes any fresh Supabase access and refresh token pair,
@@ -174,9 +177,10 @@ live token nobody holds:
    the shared app config (`packages/shared/src/config/app-config.ts`, like
    `EXPO_PUBLIC_EMAIL_LOGIN`), read from the web's `/config.json`. `on` means "this origin
    forwards `/auth/web-session/*` to the API". Off: no checkbox and no `refreshWebSession` on
-   open, so a hosted build never shows a box that does nothing. The repo's local
-   `apps/web/public/config.json` sets `on` (the Vite proxy serves the path); B107 turns it on for
-   hosted environments only after the forward and the hosted check below
+   open, so a hosted build never shows a box that does nothing. The repo's
+   `apps/web/public/config.json` sets `off` too (a build ships it), even though the Vite proxy
+   serves the path locally; set it to `on` by hand to try it. B107 turns it on for hosted
+   environments only after the forward and the hosted check below
 
 ## Notes for B107 (not this PR)
 

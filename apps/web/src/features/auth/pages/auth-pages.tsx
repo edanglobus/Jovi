@@ -1,12 +1,12 @@
 // The bare auth pages (no sidebar): log in by phone code, and "use the phone app" for techs.
-import { useState } from "react";
 import { t } from "../../../i18n";
 import { AuthCard } from "../components/AuthCard";
 import { CodeBoxes } from "../components/CodeBoxes";
 import { authStyles } from "../components/styles";
 import { useLogIn, useNow } from "../hooks/use-log-in";
+import { useLogOut } from "../hooks/use-log-out";
 import { type CodeStep, type PhoneStep, resendWait } from "../log-in-steps";
-import { logOut, offersStayLoggedIn } from "../web-auth";
+import { offersStayLoggedIn } from "../web-auth";
 
 /** Design: design/web/new-communication-and-system-web/auth-log-in-default.png (phone code). */
 export function LogInPage() {
@@ -105,12 +105,7 @@ function CodeForm({ step, logIn }: { step: CodeStep; logIn: LogIn }) {
 
 /** Signed in without owner actions (a tech): the web is for owners (ADR 0016). */
 export function UsePhoneAppPage() {
-  const [failed, setFailed] = useState(false);
-  const tryLogOut = () => {
-    setFailed(false);
-    // A remembered session that could not be ended keeps the person signed in (B118).
-    logOut().catch(() => setFailed(true));
-  };
+  const { failed, logOut } = useLogOut();
   return (
     <AuthCard title={t("usePhoneApp.title")}>
       <p style={authStyles.subtitle}>{t("usePhoneApp.body")}</p>
@@ -119,7 +114,7 @@ export function UsePhoneAppPage() {
           {t("logOut.failed")}
         </p>
       ) : null}
-      <button type="button" onClick={tryLogOut} style={authStyles.button}>
+      <button type="button" onClick={() => void logOut()} style={authStyles.button}>
         {t("usePhoneApp.logOut")}
       </button>
     </AuthCard>

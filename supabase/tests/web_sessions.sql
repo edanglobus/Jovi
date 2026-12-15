@@ -3,7 +3,7 @@
 -- The API calls both functions as jovi_api with no caller (like the SMS login functions).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(15);
+select plan(17);
 
 -- Fixtures, written as the database owner. Ann (owner) and Tia (tech) are in Key Pro. Bob is
 -- in no business. Times are relative to now(), which is fixed for the whole transaction.
@@ -56,6 +56,24 @@ exception when others then
 end
 $$;
 
+-- True only when the query as this role is refused for lack of privilege (SQLSTATE 42501);
+-- any other error (a missing function or column) is false, so a red run cannot pass.
+create function pg_temp.denied(who text, query text) returns boolean
+language plpgsql as $$
+begin
+  execute format('set local role %I', who);
+  execute query;
+  reset role;
+  return false;
+exception when insufficient_privilege then
+  reset role;
+  return true;
+when others then
+  reset role;
+  return false;
+end
+$$;
+
 -- The same as the owner (reads auth.sessions.not_after, which only exists after the stub change).
 create function pg_temp.check(query text) returns boolean
 language plpgsql as $$
@@ -74,23 +92,23 @@ select ok(
   pg_temp.as_role('jovi_api', $$
     select identity.remember_web_session('00000000-0000-0000-0000-0000000118f1',
                                          '00000000-0000-0000-0000-0000000118a1')
-           = now() - interval '10 days' + interval '30 days' $$),
+           = now() - interval '10 days' + interval '720 hours' $$),
   'Given a session created at T, when identity.remember_web_session runs, then it answers T + 30 days'
 );
 select ok(
   pg_temp.check($$
-    select not_after = now() - interval '10 days' + interval '30 days'
+    select not_after = now() - interval '10 days' + interval '720 hours'
       from auth.sessions where id = '00000000-0000-0000-0000-0000000118f1' $$),
   'Given a session created at T, when identity.remember_web_session runs, then auth.sessions.not_after is T + 30 days'
 );
 
--- Never later.
+-- Run again: the cap is from log in, so it does not move.
 select ok(
   pg_temp.as_role('jovi_api', $$
     select identity.remember_web_session('00000000-0000-0000-0000-0000000118f1',
                                          '00000000-0000-0000-0000-0000000118a1')
-           = now() - interval '10 days' + interval '30 days' $$),
-  'Given a remembered session, when identity.remember_web_session runs again later, then not_after does not move'
+           = now() - interval '10 days' + interval '720 hours' $$),
+  'Given a remembered session, when identity.remember_web_session runs again, then not_after does not move'
 );
 select ok(
   pg_temp.check($$
@@ -129,32 +147,53 @@ select ok(
                     and has_function_privilege('jovi_api', p, 'execute'))
            and count(*) = 2
       from unnest(array[to_regprocedure('identity.remember_web_session(uuid,uuid)'),
-                        to_regprocedure('identity.web_session_ends_at(uuid)')]) p
+                        to_regprocedure('identity.web_session_ends_at(uuid,uuid)')]) p
      where p is not null), false),
   'Given anon or authenticated, when they call either of the two functions, then they are refused (only jovi_api may run them)'
 );
 select ok(
-  not pg_temp.as_role('authenticated', $$
+  pg_temp.denied('authenticated', $$
     select identity.remember_web_session('00000000-0000-0000-0000-0000000118f2',
-                                         '00000000-0000-0000-0000-0000000118a1') is not null $$)
+                                         '00000000-0000-0000-0000-0000000118a1') $$)
   and pg_temp.check($$
     select not_after is null from auth.sessions where id = '00000000-0000-0000-0000-0000000118f2' $$),
-  'Given authenticated, when it calls identity.remember_web_session, then the call fails and not_after stays unset'
+  'Given authenticated, when it calls identity.remember_web_session, then it is refused (42501) and not_after stays unset'
+);
+select ok(
+  pg_temp.denied('anon', $$
+    select identity.remember_web_session('00000000-0000-0000-0000-0000000118f2',
+                                         '00000000-0000-0000-0000-0000000118a1') $$)
+  and pg_temp.denied('anon', $$
+    select identity.web_session_ends_at('00000000-0000-0000-0000-0000000118f1',
+                                        '00000000-0000-0000-0000-0000000118a1') $$)
+  and pg_temp.denied('authenticated', $$
+    select identity.web_session_ends_at('00000000-0000-0000-0000-0000000118f1',
+                                        '00000000-0000-0000-0000-0000000118a1') $$),
+  'Given anon or authenticated, when they call either function, then the call is refused for lack of privilege (42501)'
 );
 
 -- Ends at.
 select ok(
   pg_temp.as_role('jovi_api', $$
-    select identity.web_session_ends_at('00000000-0000-0000-0000-0000000118f1')
-           = now() - interval '10 days' + interval '30 days'
-       and identity.web_session_ends_at('00000000-0000-0000-0000-0000000118f2') is null $$),
+    select identity.web_session_ends_at('00000000-0000-0000-0000-0000000118f1',
+                                        '00000000-0000-0000-0000-0000000118a1')
+           = now() - interval '10 days' + interval '720 hours'
+       and identity.web_session_ends_at('00000000-0000-0000-0000-0000000118f2',
+                                        '00000000-0000-0000-0000-0000000118a1') is null $$),
   'Given a remembered session and one never remembered, when identity.web_session_ends_at runs, then it answers the not_after of the first and null for the second'
 );
 select ok(
   pg_temp.as_role('jovi_api', $$
-    select identity.web_session_ends_at('00000000-0000-0000-0000-0000000118ff') is null
-       and to_regprocedure('identity.web_session_ends_at(uuid)') is not null $$),
+    select identity.web_session_ends_at('00000000-0000-0000-0000-0000000118ff',
+                                        '00000000-0000-0000-0000-0000000118a1') is null
+       and to_regprocedure('identity.web_session_ends_at(uuid,uuid)') is not null $$),
   'Given a session already deleted, when identity.web_session_ends_at runs, then it answers null'
+);
+select ok(
+  pg_temp.as_role('jovi_api', $$
+    select identity.web_session_ends_at('00000000-0000-0000-0000-0000000118f1',
+                                        '00000000-0000-0000-0000-0000000118b1') is null $$),
+  'Given another user''s id, when identity.web_session_ends_at runs, then it answers null (never another person''s cap)'
 );
 
 -- Migration shape.
@@ -203,7 +242,8 @@ select ok(
     select (identity.disable_member('00000000-0000-0000-0000-00000001180a',
                                     '00000000-0000-0000-0000-0000000118a2') ->> 'outcome') = 'disabled' $$)
   and pg_temp.as_role('jovi_api', $$
-    select identity.web_session_ends_at('00000000-0000-0000-0000-0000000118f5') is null $$)
+    select identity.web_session_ends_at('00000000-0000-0000-0000-0000000118f5',
+                                        '00000000-0000-0000-0000-0000000118a2') is null $$)
   and pg_temp.check($$
     select not exists (select 1 from auth.sessions where id = '00000000-0000-0000-0000-0000000118f5') $$),
   'Given a tech with a remembered session and no other active business, when identity.disable_member runs, then the session is gone and identity.web_session_ends_at answers null'
