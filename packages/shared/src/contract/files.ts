@@ -149,7 +149,6 @@ export const listJobAttachments = defineRoute({
   ],
 });
 
-/** Not in apiRoutes yet: test-writer adds them with the red tests (the drift test). */
 export const fileRoutes = [
   startAttachmentUpload,
   finishAttachmentUpload,
