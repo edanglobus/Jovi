@@ -498,3 +498,9 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-15 [web] (#291) Page tests that change the business with `open()` remount the page and cannot catch a missing reset -> fake `useBusinesses` as a small `useSyncExternalStore` store and change it on the mounted page
 - 2026-12-15 [git] (#298) `git merge origin/pre-develop` refuses while the red tests sit uncommitted and touch a file pre-develop also changed (`openapi.yaml`) -> commit the red tests with the code first, then merge
 - 2026-12-15 [web] (#301) `t()` prints `{count}` as a raw number (`1204`) because `count` also picks the plural form -> to show "1,204", put the formatted number in its own slot (`{jobs}`) and still pass `count` as a number
+- 2026-12-15 [api] (#299) the request log (`platform/http/context.ts`) writes every 5xx at `error`, so a 5xx already logged in the application showed twice -> throw `AppError({ reported: true })` (no `cause`); handler and request log then write one warn line, no second error or report
+- 2026-12-15 [testing] (#299) comparing two 5xx error bodies with `toEqual` fails on the per-request `requestId` -> compare with `requestId: expect.any(String)`
+- 2026-12-15 [db] (#300) `scripts/db-test.sh` needs pgTAP in the local Postgres (`pnpm test:db` runs only the API db tests) -> install `postgresql-16-pgtap`, `pg_ctlcluster 16 main start`, run `PGHOST=/var/run/postgresql bash scripts/db-test.sh`
+- 2026-12-15 [db] (#300) `jovi.skip_pgtap=on` on the database applies all migrations without the tests -> use it to inspect the catalog (indexes) before writing a spec
+- 2026-12-15 [db] (#300) migration versions must be unique and sort after every open PR's migrations -> list them with `gh api repos/<owner>/<repo>/pulls/<n>/files` per open PR
+- 2026-12-15 [api] (#302) Supabase issues the session inside `POST /verify`, so a failed verify may still have made one -> mark errors from the issue step on (`sessionMayExist`) and never undo a claim after it
