@@ -8,10 +8,8 @@ import type { ErrorReporter } from "./monitoring";
 
 /** How often the timer looks for due rows. Technical default, not a product rule. */
 export const OUTBOX_POLL_MS = 10_000;
-/** Rows one run claims; the next run takes the rest. */
+/** Rows one timer run claims; the next run takes the rest. */
 const MAX_PER_RUN = 50;
-/** platform.event_failed marks the row failed at this many attempts; then it is reported. */
-const MAX_ATTEMPTS = 10;
 /** last_error keeps the error class and message only, never a payload value. */
 const MAX_ERROR_CHARS = 500;
 
@@ -42,8 +40,11 @@ const errorText = (error: unknown) =>
   );
 
 export interface OutboxDeliverer {
-  /** Claims due rows and runs their listeners. Never throws: the timer and the request live on. */
-  deliverDue(): Promise<void>;
+  /**
+   * Claims up to `limit` due rows (any business) and runs their listeners. Never throws: the
+   * timer and the request live on.
+   */
+  deliverDue(limit?: number): Promise<void>;
   /** Runs `deliverDue` every `intervalMs`, never two at once. Answers the function that stops it. */
   start(intervalMs?: number): () => void;
 }
@@ -70,11 +71,15 @@ export function createOutboxDeliverer(deps: {
     } catch (error) {
       const log = logger.child({ eventId: row.id, eventName: row.name, attempts: row.attempts });
       log.warn("event delivery failed", { error });
-      await db.asSystem((query) =>
-        query("select platform.event_failed($1, $2)", [row.id, errorText(error)]),
+      // event_failed answers the new state: the SQL owns the attempt limit (10).
+      const marked = await db.asSystem((query) =>
+        query<{ state: string | null }>("select platform.event_failed($1, $2) as state", [
+          row.id,
+          errorText(error),
+        ]),
       );
       // Retries are normal; only a row that gave up needs a person.
-      if (row.attempts >= MAX_ATTEMPTS) {
+      if (marked[0]?.state === "failed") {
         log.error("event delivery gave up", { error });
         errorReporter.capture(error, {
           eventId: row.id,
@@ -87,19 +92,21 @@ export function createOutboxDeliverer(deps: {
     await db.asSystem((query) => query("select platform.event_delivered($1)", [row.id]));
   };
 
-  const deliverDue = async () => {
+  const deliverDue = async (limit = MAX_PER_RUN) => {
     try {
       const rows = await db.asSystem((query) =>
-        query("select * from platform.claim_events($1)", [MAX_PER_RUN]),
+        query("select * from platform.claim_events($1)", [limit]),
       );
       for (const row of rows) {
         // One row's failure never stops the next; a lost mark comes back after the lease.
-        await deliverOne(row).catch((error: unknown) =>
-          logger.error("event mark failed", { error }),
-        );
+        await deliverOne(row).catch((error: unknown) => {
+          logger.error("event mark failed", { error });
+          errorReporter.capture(error, { step: "outbox mark" });
+        });
       }
     } catch (error) {
       logger.error("outbox claim failed", { error });
+      errorReporter.capture(error, { step: "outbox claim" });
     }
   };
 

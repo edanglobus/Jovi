@@ -1,5 +1,5 @@
 // Spec: agent-os/specs/2026-12-15-0450-event-outbox
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createFakeDb } from "./db";
 import { createInMemoryEventBus, type DomainEvent } from "./events";
 import { createLogger } from "./logger";
@@ -21,13 +21,20 @@ const row = (n: number, attempts = 1) => ({
   attempts,
 });
 
-/** A database that claims the given rows once and keeps what the deliverer marks. */
+/**
+ * A database that claims the given rows once and keeps what the deliverer marks. event_failed
+ * answers 'failed' at 10 attempts, like the SQL.
+ */
 function setup(rows: ReturnType<typeof row>[], listener: (event: DomainEvent) => Promise<void>) {
   let claimed = false;
-  const db = createFakeDb((text) => {
+  const db = createFakeDb((text, params) => {
     if (text.includes("claim_events") && !claimed) {
       claimed = true;
       return rows;
+    }
+    if (text.includes("event_failed")) {
+      const attempts = rows.find((r) => r.id === params[0])?.attempts ?? 0;
+      return [{ state: attempts >= 10 ? "failed" : "waiting" }];
     }
     return [];
   });
@@ -101,6 +108,86 @@ describe("outbox deliverer", () => {
     await deliverer.deliverDue();
 
     expect(reporter.captured).toHaveLength(0);
+  });
+});
+
+describe("outbox deliverer failures and timer", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("given a late failure on a row another deliverer already delivered, when event_failed answers no state, then nothing is reported", async () => {
+    const db = createFakeDb((text) => (text.includes("claim_events") ? [row(1, 10)] : []));
+    const bus = createInMemoryEventBus();
+    bus.subscribe("OffersSent", async () => {
+      throw new Error("center down");
+    });
+    const reporter = createFakeErrorReporter();
+    const deliverer = createOutboxDeliverer({
+      db,
+      bus,
+      logger: createLogger("fatal"),
+      errorReporter: reporter,
+    });
+
+    await deliverer.deliverDue();
+
+    expect(reporter.captured).toHaveLength(0);
+  });
+
+  it("given the claim fails, when the deliverer runs, then it does not throw and the error is reported", async () => {
+    const db = createFakeDb(() => {
+      throw new Error("db down");
+    });
+    const reporter = createFakeErrorReporter();
+    const deliverer = createOutboxDeliverer({
+      db,
+      bus: createInMemoryEventBus(),
+      logger: createLogger("fatal"),
+      errorReporter: reporter,
+    });
+
+    await expect(deliverer.deliverDue()).resolves.toBeUndefined();
+
+    expect(reporter.captured).toHaveLength(1);
+    expect(String(reporter.captured[0]?.error)).toContain("db down");
+  });
+
+  it("given a run is still going, when the timer ticks again, then no second run starts; after stop no run starts", async () => {
+    vi.useFakeTimers();
+    const db = createFakeDb(() => []);
+    // Counts started runs and holds each claim open until `finish` runs.
+    let started = 0;
+    let finish: () => void = () => undefined;
+    const slowDb = {
+      ...db,
+      asSystem: <T>(work: Parameters<typeof db.asSystem<T>>[0]) => {
+        started++;
+        return new Promise<T>((resolve, reject) => {
+          finish = () => void db.asSystem(work).then(resolve, reject);
+        });
+      },
+    };
+    const deliverer = createOutboxDeliverer({
+      db: slowDb,
+      bus: createInMemoryEventBus(),
+      logger: createLogger("fatal"),
+      errorReporter: createFakeErrorReporter(),
+    });
+    const setIntervalSpy = vi.spyOn(globalThis, "setInterval");
+
+    const stop = deliverer.start(1000);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(started).toBe(1);
+    finish();
+    await vi.advanceTimersByTimeAsync(0);
+
+    stop();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(started).toBe(1);
+    // unref: the timer alone does not keep the process alive.
+    const timer = setIntervalSpy.mock.results[0]?.value as { hasRef?: () => boolean };
+    expect(timer.hasRef?.()).toBe(false);
   });
 });
 

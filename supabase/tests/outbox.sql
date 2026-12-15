@@ -1,7 +1,7 @@
 -- B76 acceptance: event outbox. Spec: agent-os/specs/2026-12-15-0450-event-outbox
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(14);
 
 -- Fixtures, written as the database owner. Ann owns business A, Bob owns business B.
 insert into auth.users (id, phone, phone_confirmed_at) values
@@ -151,6 +151,47 @@ select is(
   array[(select state from platform.outbox), pg_temp.claim(10)::text],
   array['failed', '{}'],
   'Given a claimed row with 10 attempts, when `platform.event_failed` runs, then the row is `failed` and is never claimed again'
+);
+
+delete from platform.outbox;
+delete from one;
+insert into one select pg_temp.seed('00000000-0000-0000-0000-00000000760a', 1, 2, interval '1 minute');
+select is(
+  array[pg_temp.api(format('select platform.event_failed(%L, %L)', (select id from one), 'push down')),
+        (select state from platform.outbox)],
+  array['waiting', 'waiting'],
+  'Given a waiting row, when `platform.event_failed` runs, then it answers the new state'
+);
+
+delete from platform.outbox;
+delete from one;
+insert into one select pg_temp.seed('00000000-0000-0000-0000-00000000760a', 1, 2, interval '1 minute');
+update platform.outbox set state = 'delivered', delivered_at = now();
+select is(
+  array[coalesce(pg_temp.api(format('select platform.event_failed(%L, %L)', (select id from one), 'late')), 'null'),
+        (select concat_ws('/', state, coalesce(last_error, 'none')) from platform.outbox),
+        pg_temp.claim(10)::text],
+  array['null', 'delivered/none', '{}'],
+  'Given a row another deliverer already delivered, when a late `platform.event_failed` runs, then the row stays `delivered` and is never claimed again'
+);
+
+delete from platform.outbox;
+delete from one;
+insert into one select pg_temp.seed('00000000-0000-0000-0000-00000000760a', 1, 10, interval '1 minute');
+update platform.outbox set state = 'failed';
+select pg_temp.api(format('select platform.event_delivered(%L)::text', (select id from one)));
+select is(
+  (select concat_ws('/', state, (delivered_at is null)::text) from platform.outbox),
+  'failed/true',
+  'Given a `failed` row, when `platform.event_delivered` runs, then the row stays `failed`'
+);
+
+select is(
+  pg_temp.as_role('jovi_api', '00000000-0000-0000-0000-0000000076a1',
+    format($$select platform.add_event('00000000-0000-0000-0000-00000000760a', 'OffersSent', now(),
+      %L)::text$$, json_build_object('note', repeat('x', 2000))::text)),
+  '23514',
+  'Given a payload over 1 KB, when `platform.add_event` runs, then it is refused (ids only)'
 );
 
 select is(

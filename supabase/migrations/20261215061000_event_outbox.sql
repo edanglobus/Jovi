@@ -6,9 +6,11 @@
 -- Delivered rows stay; a later pg_cron job deletes old ones.
 create table platform.outbox (
   id uuid primary key default gen_random_uuid(),
-  business_id uuid not null references identity.businesses (id),
+  -- restrict, like monthly_goals: a business with events is never deleted from under them.
+  business_id uuid not null references identity.businesses (id) on delete restrict,
   name text not null,
-  payload jsonb not null,
+  -- Ids and facts only: 1 KB is far above any ids-only payload and stops a whole record.
+  payload jsonb not null check (octet_length(payload::text) <= 1024),
   occurred_at timestamptz not null,
   created_at timestamptz not null default now(),
   state text not null default 'waiting' check (state in ('waiting', 'delivered', 'failed')),
@@ -18,7 +20,10 @@ create table platform.outbox (
   -- Error class and message, cut to 500 chars; never a payload value.
   last_error text check (char_length(last_error) <= 500)
 );
-create index outbox_due on platform.outbox (next_try_at) where state = 'waiting';
+-- claim_events reads waiting rows in (created_at, id) order and stops at `max`: this index walks
+-- them in that order, so the next_try_at filter only skips the few rows still in a lease or wait.
+create index outbox_due on platform.outbox (created_at, id) where state = 'waiting';
+create index on platform.outbox (business_id);
 
 -- Only the API touches rows, through the functions below: RLS on, no policy, no grant to the app
 -- or to jovi_api (rls.md, like platform.idempotency_keys).
@@ -70,25 +75,29 @@ begin
 end
 $$;
 
--- Every listener ran: the row is never claimed again.
+-- Every listener ran: the row is never claimed again. Only a waiting row: a row that already
+-- gave up (failed) stays failed.
 create function platform.event_delivered(id uuid)
 returns void
 language sql security definer set search_path = '' as $$
   update platform.outbox o set state = 'delivered', delivered_at = now(), last_error = null
-   where o.id = event_delivered.id
+   where o.id = event_delivered.id and o.state = 'waiting'
 $$;
 
 -- A listener threw: try again after 2^attempts seconds (at most 5 minutes); at 10 attempts the
--- row is failed and the API reports it.
+-- row is failed and the API reports it. Only a waiting row: after a lease ran out another
+-- deliverer may have delivered it, and a late failure must not send it again. Answers the new
+-- state ('waiting' or 'failed'), or null when the row was not waiting; the API reports 'failed'.
 create function platform.event_failed(id uuid, error text)
-returns void
+returns text
 language sql security definer set search_path = '' as $$
   update platform.outbox o
      set last_error = left(event_failed.error, 500),
          state = case when o.attempts >= 10 then 'failed' else 'waiting' end,
          next_try_at = case when o.attempts >= 10 then o.next_try_at
                             else now() + make_interval(secs => least(2 ^ o.attempts, 300)) end
-   where o.id = event_failed.id
+   where o.id = event_failed.id and o.state = 'waiting'
+  returning o.state
 $$;
 
 revoke execute on function platform.add_event(uuid, text, timestamptz, jsonb),

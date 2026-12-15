@@ -20,8 +20,16 @@ const repo = (answer: unknown): OffersRepo => {
 
 /** An outbox that counts the "deliver now" asks. */
 const outboxCounting = () => {
-  const asked = { count: 0 };
-  return { asked, outbox: { deliverDue: async () => void asked.count++ } };
+  const asked = { count: 0, limits: [] as (number | undefined)[] };
+  return {
+    asked,
+    outbox: {
+      deliverDue: async (limit?: number) => {
+        asked.count++;
+        asked.limits.push(limit);
+      },
+    },
+  };
 };
 const { outbox } = outboxCounting();
 
@@ -80,6 +88,17 @@ describe("dispatch use cases", () => {
     await sendOffers({ outbox: counting, offers: repo({ outcome: "not_open" }) })(OLIVE, input);
 
     expect(asked.count).toBe(1);
+  });
+
+  it("given saved offers, when they are sent, then the request delivers only a few rows (5); the timer takes the rest", async () => {
+    const { asked, outbox: counting } = outboxCounting();
+
+    await sendOffers({ outbox: counting, offers: repo({ outcome: "sent", job, offers: [] }) })(
+      OLIVE,
+      { businessId: BUSINESS, jobId: JOB },
+    );
+
+    expect(asked.limits).toEqual([5]);
   });
 
   it("given each assign outcome, when a job is assigned, then it maps to a result", async () => {

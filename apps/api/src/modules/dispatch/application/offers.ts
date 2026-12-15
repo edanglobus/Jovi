@@ -14,6 +14,8 @@ export type DispatchError =
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: DispatchError };
 
+/** Rows one offer send delivers; the timer takes the rest. Technical default. */
+const REQUEST_DELIVER_MAX = 5;
 const NOT_A_TECH = "Not an active member who can accept jobs";
 const NOT_AVAILABLE = "Not available for offers";
 const fail = (code: Exclude<DispatchError["code"], "invalid" | "tech_busy">) =>
@@ -33,7 +35,8 @@ export const sendOffers =
       case "sent": {
         // The repo wrote OffersSent with the offers. Deliver it now, so the push goes out inside
         // the request while Cloud Run gives the CPU. deliverDue never throws; the timer retries.
-        await outbox.deliverDue();
+        // A small claim: rows of other businesses wait for the timer, not this owner's request.
+        await outbox.deliverDue(REQUEST_DELIVER_MAX);
         return { ok: true, value: { job: saved.job, offers: saved.offers } };
       }
       case "bad_techs":
