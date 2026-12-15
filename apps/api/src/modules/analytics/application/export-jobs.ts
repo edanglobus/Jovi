@@ -40,11 +40,11 @@ const methodWords: Record<PaymentMethod, string> = {
   venmo: "Venmo",
 };
 
-const MONEY_FORMAT = "#,##0.00";
-const dollars = (cents: number) => cents / 100;
+export const MONEY_FORMAT = "#,##0.00";
+export const dollars = (cents: number) => cents / 100;
 
 /** "yyyy-mm-dd HH:mm" in the business time zone. */
-function localTime(utc: string, timeZone: string): string {
+export function localTime(utc: string, timeZone: string): string {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-US", {
       timeZone,

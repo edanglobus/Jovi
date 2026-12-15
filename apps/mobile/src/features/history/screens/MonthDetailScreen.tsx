@@ -7,6 +7,7 @@ import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { type TextKey, t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
+import { monthDetailBackRoute } from "../archive";
 import { FilterSheet } from "../components/FilterSheet";
 import {
   defaultHistoryFilters,
@@ -20,6 +21,7 @@ import {
 } from "../history";
 import { useExport } from "../hooks/use-export";
 import { useFilterCount } from "../hooks/use-filter-count";
+import { useMonthSubtitle } from "../hooks/use-history-months";
 import { useMonthHistory } from "../hooks/use-month-history";
 
 export function MonthDetailScreen() {
@@ -44,8 +46,10 @@ function MonthDetail({ businessId, month }: { businessId: string; month: string 
   const count = useFilterCount(history.ctx, picked, sheetOpen);
   const exporting = useExport();
   const { ctx, state } = history;
+  const subtitle = useMonthSubtitle(businessId, ctx?.month);
 
-  const back = () => router.back();
+  // Back to the months list, wherever Month detail was opened from.
+  const back = () => router.dismissTo(monthDetailBackRoute());
   const startExport = () => {
     if (ctx) exporting.run.mutate({ ctx, filters });
   };
@@ -83,7 +87,7 @@ function MonthDetail({ businessId, month }: { businessId: string; month: string 
       <Text accessibilityRole="header" style={styles.title}>
         {monthTitle(ctx.month)}
       </Text>
-      <Text style={styles.muted}>{t("history.subtitle")}</Text>
+      <Text style={styles.muted}>{subtitle}</Text>
       <View style={styles.tiles}>
         {tiles.map((tile) => (
           <View key={tile.key} style={[styles.card, styles.tile]} accessible>

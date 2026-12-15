@@ -243,4 +243,10 @@ export const exportSettlement = defineRoute({
 
 export type SettlementExport = z.infer<typeof exportSettlement.response.schema>;
 
-export const analyticsRoutes = [getMonthInsights, setMonthlyGoal, exportJobs] as const;
+export const analyticsRoutes = [
+  getMonthInsights,
+  setMonthlyGoal,
+  exportJobs,
+  listHistoryMonths,
+  exportSettlement,
+] as const;
