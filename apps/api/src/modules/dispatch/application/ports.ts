@@ -22,7 +22,9 @@ export type ViewOutcome = { outcome: "found"; offer: OfferView } | { outcome: "n
 /** The job's point while the caller's own offer is open; null when the job has no place. */
 export type PointOutcome =
   | { outcome: "found"; point: { lat: number; lng: number } | null }
-  | { outcome: "not_found" };
+  | { outcome: "not_found" }
+  // B209: the offer used its 10 measures (counted in the database for the offer's life).
+  | { outcome: "rate_limited" };
 
 export type AcceptOutcome =
   | { outcome: "accepted"; job: Job; customer: JobContact }

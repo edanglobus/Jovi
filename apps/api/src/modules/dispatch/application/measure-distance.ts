@@ -3,7 +3,9 @@
 import { milesBetween, type Point } from "./distance";
 import type { OffersRepo } from "./ports";
 
-export type MeasureResult = { ok: true; value: { miles: number | null } } | { ok: false };
+export type MeasureResult =
+  | { ok: true; value: { miles: number | null } }
+  | { ok: false; error: "not_found" | "rate_limited" };
 
 export const measureOfferDistance =
   ({ offers }: { offers: Pick<OffersRepo, "point"> }) =>
@@ -14,6 +16,6 @@ export const measureOfferDistance =
     from: Point,
   ): Promise<MeasureResult> => {
     const found = await offers.point(userId, businessId, jobId);
-    if (found.outcome === "not_found") return { ok: false };
+    if (found.outcome !== "found") return { ok: false, error: found.outcome };
     return { ok: true, value: { miles: found.point ? milesBetween(from, found.point) : null } };
   };

@@ -53,7 +53,7 @@ the answer shape does not change).
 
 - pgTAP `supabase/tests/offer_place_hardening.sql`; `offer_area.sql` lines that read a closed
   offer's area change to null
-- `apps/api/src/modules/jobs/adapters/http/create-job-place.routes.db.test.ts` (real Postgres,
+- `apps/api/src/modules/jobs/application/create-job.db.test.ts` (real Postgres,
   `startTestDb`, two `db.app()` for two instances)
 
 ## Out of scope
