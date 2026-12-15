@@ -1,12 +1,48 @@
 // `/insights`: This month (design web reports-and-payroll, states from 07). Read only.
 import type { MonthInsights } from "@jovi/shared";
 import { t } from "../../../i18n";
-import { Banner, EmptyState, ErrorState, OfflineBanner, PageHeader } from "../../ui";
+import {
+  AppLink,
+  Banner,
+  buttonStyle,
+  EmptyState,
+  ErrorState,
+  OfflineBanner,
+  PageHeader,
+} from "../../ui";
+import { compareHref, sameMonthLastYear } from "../compare";
 import { ExportButton } from "../components/ExportButton";
 import { InsightTiles, InsightTilesLoading } from "../components/InsightTiles";
 import { MonthMenu } from "../components/MonthMenu";
 import { useInsights } from "../hooks/use-insights";
-import { type ExportBanner, type InsightsState, insightTiles, monthName } from "../insights";
+import {
+  type ExportBanner,
+  type InsightsState,
+  insightTiles,
+  monthBefore,
+  monthName,
+} from "../insights";
+
+/** The month chip, then "vs {last month}" and "Compare…" (design This month). */
+function MonthChips({
+  month,
+  ...menu
+}: { month: string } & Omit<Parameters<typeof MonthMenu>[0], "shown">) {
+  const before = monthBefore(month);
+  return (
+    <div
+      style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "var(--space-md)" }}
+    >
+      <MonthMenu shown={month} {...menu} />
+      <AppLink href={compareHref(month, before)} style={buttonStyle("ghost")}>
+        {t("insights.vsMonth", { month: monthName(before, "short") })}
+      </AppLink>
+      <AppLink href={compareHref(month, sameMonthLastYear(month))} style={buttonStyle("ghost")}>
+        {t("insights.compareLink")}
+      </AppLink>
+    </div>
+  );
+}
 
 type BodyProps = {
   month: MonthInsights | undefined;
@@ -52,8 +88,8 @@ function InsightsBody({
         />
       ) : null}
       {month ? (
-        <MonthMenu
-          shown={month.month}
+        <MonthChips
+          month={month.month}
           choices={choices}
           open={menuOpen}
           onOpen={onMenu}
