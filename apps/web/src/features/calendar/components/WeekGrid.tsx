@@ -1,4 +1,4 @@
-import type { Calendar } from "@jovi/shared";
+import type { Calendar, CalendarJob } from "@jovi/shared";
 import type { ReactNode } from "react";
 import { text } from "../../ui";
 import {
@@ -69,6 +69,7 @@ export function WeekGrid({
   today,
   nowMinute,
   onOpenDay,
+  opener,
   children,
 }: {
   calendar: Calendar;
@@ -77,6 +78,8 @@ export function WeekGrid({
   /** Minutes since the business midnight of today, or null when today is not in this week. */
   nowMinute: number | null;
   onOpenDay: (day: string) => void;
+  /** What a press on a job's block does, or undefined when it does nothing. */
+  opener?: (job: CalendarJob) => (() => void) | undefined;
   /** Laid over the grid (the empty week card). */
   children?: ReactNode;
 }) {
@@ -128,6 +131,7 @@ export function WeekGrid({
                     firstHour={from}
                     lane={placed.get(job.id) ?? { lane: 0, of: 1 }}
                     detail={weekBlockLine(calendar, job)}
+                    onOpen={opener?.(job)}
                   />
                 ))}
                 {head.today && now !== null ? (

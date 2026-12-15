@@ -66,7 +66,7 @@ const changesOf = (call: FakeDbCall | undefined) => {
   return typeof sent === "string" ? JSON.parse(sent) : sent;
 };
 
-/** Answers like jobs.job_type_for_job. The deleted type is still found here: it goes between this read and the edit. */
+/** Answers like jobs.job_type_for_edit (B112). The deleted type is still found here: it goes between this read and the edit. */
 function typeAnswer(type: unknown) {
   if (type !== TYPE && type !== DELETED_TYPE) return { outcome: "not_found" };
   const fields = [{ key: "car_make", label: "Car make", type: "text", required: true }];
@@ -103,7 +103,7 @@ function setup(options: { maps?: MapsProvider } = {}) {
   const db = createFakeDb((text, params) => {
     // B62: jobs.save_place answers {outcome: saved | not_found}.
     if (text.includes("save_place")) return [{ answer: { outcome: "saved" } }];
-    if (text.includes("job_type_for_job")) return [{ answer: typeAnswer(params[1]) }];
+    if (text.includes("job_type_for_edit")) return [{ answer: typeAnswer(params[2]) }];
     if (text.includes("claim_events")) return waiting.splice(0);
     if (!text.includes("edit_job")) return [];
     const answer = editAnswer(params[1], changesOf({ userId: "", text, params }), params[0]);

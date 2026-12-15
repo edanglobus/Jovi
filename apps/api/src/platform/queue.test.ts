@@ -1,5 +1,6 @@
 // Spec: agent-os/specs/2026-12-15-1030-job-queue (acceptance "Worker"), and
 // agent-os/specs/2026-12-15-1735-queue-hardening (payload schema, time limit, outside a transaction)
+// and agent-os/specs/2026-12-15-2110-queue-kinds-table (the action lives in SQL).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { createFakeDb, insideTransaction } from "./db";
@@ -21,7 +22,6 @@ const EXPORT_ID = "0193b6a0-7c00-7000-8000-0000000000e1";
 const OWNER = "0193b6a0-7c00-7000-8000-0000000000a1";
 
 const exportsBuild = defineQueueKind("exports.build", {
-  action: "export.run",
   schema: z.object({ exportId: z.string().uuid() }),
 });
 type ExportItem = QueueItem<{ exportId: string }>;
@@ -348,13 +348,12 @@ describe("queue payload schema at enqueue", () => {
   it("given a kind name with capitals or spaces, when `defineQueueKind` runs, then it throws", () => {
     const schema = z.object({});
 
-    expect(() => defineQueueKind("Exports.Build", { action: "export.run", schema })).toThrow();
-    expect(() => defineQueueKind("exports build", { action: "export.run", schema })).toThrow();
+    expect(() => defineQueueKind("Exports.Build", { schema })).toThrow();
+    expect(() => defineQueueKind("exports build", { schema })).toThrow();
   });
 
   it("given a kind name already defined, when `defineQueueKind` runs again with it, then it throws", () => {
-    const again = () =>
-      defineQueueKind("exports.build", { action: "export.run", schema: z.object({}) });
+    const again = () => defineQueueKind("exports.build", { schema: z.object({}) });
 
     expect(again).toThrow("already defined");
   });
@@ -387,7 +386,6 @@ describe("queue payload schema at enqueue", () => {
 
   it("given a payload with a bad value under a record key, when `enqueue` runs, then the `QueuePayloadInvalid` message shows the key as `*` and never the key itself", async () => {
     const countsKind = defineQueueKind("tests.counts", {
-      action: "export.run",
       schema: z.object({ counts: z.record(z.string().uuid(), z.number()) }),
     });
     const db = createFakeDb(() => []);
@@ -406,7 +404,7 @@ describe("queue payload schema at enqueue", () => {
     expect((error as Error).message).not.toContain(BAD_VALUE);
   });
 
-  it("given a payload that matches, when `enqueue` runs, then `platform.enqueue` gets the business, the kind's action, the kind name, the parsed payload (unknown keys dropped) and the run at", async () => {
+  it("given a payload that matches, when `enqueue` runs, then `platform.enqueue` gets the business, the kind name, the parsed payload (unknown keys dropped) and the run at, and no action", async () => {
     const db = createFakeDb(() => []);
     const runAt = "2026-12-15T12:00:00.000Z";
 
@@ -421,11 +419,12 @@ describe("queue payload schema at enqueue", () => {
     expect(db.calls).toHaveLength(1);
     const [call] = db.calls;
     expect(call?.text).toContain("platform.enqueue");
+    expect(call?.params).toHaveLength(4);
     expect(call?.params[0]).toBe(BUSINESS);
-    expect(call?.params[1]).toBe("export.run");
-    expect(call?.params[2]).toBe("exports.build");
-    expect(JSON.parse(String(call?.params[3]))).toEqual({ exportId: EXPORT_ID });
-    expect(call?.params[4]).toBe(runAt);
+    expect(call?.params[1]).toBe("exports.build");
+    expect(JSON.parse(String(call?.params[2]))).toEqual({ exportId: EXPORT_ID });
+    expect(call?.params[3]).toBe(runAt);
+    expect(call?.params).not.toContain("export.run");
   });
 });
 

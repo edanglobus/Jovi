@@ -1,7 +1,6 @@
 // Background work queue (B172): a queue item is written in the caller's transaction, then a
 // worker runs one handler per kind with retries, a time limit and a payload check (B200).
 // Specs: agent-os/specs/2026-12-15-1030-job-queue, agent-os/specs/2026-12-15-1735-queue-hardening
-import type { PermissionKey } from "@jovi/shared";
 import { z } from "zod";
 import type { Db, Query } from "./db";
 import { type Logger, scrub } from "./logger";
@@ -85,10 +84,12 @@ export class QueueTimeout extends Error {
   }
 }
 
-/** One kind of work: its name, the action a caller needs to add it, and its payload (ids only). */
+/**
+ * One kind of work: its name and its payload (ids only). The action a caller needs to add it is
+ * its `platform.queue_kinds` row, added by the module's migration.
+ */
 export interface QueueKind<Payload> {
   name: string;
-  action: PermissionKey;
   schema: z.ZodType<Payload>;
 }
 
@@ -97,13 +98,13 @@ const kindNames = new Set<string>();
 /** Declares a kind once. Modules keep their kinds in their own folder. */
 export function defineQueueKind<Payload>(
   name: string,
-  options: { action: PermissionKey; schema: z.ZodType<Payload> },
+  options: { schema: z.ZodType<Payload> },
 ): QueueKind<Payload> {
   if (!KIND_NAME.test(name)) throw new Error(`queue kind ${name} must be lower case with dots`);
   // Two kinds with one name would share rows, and the worker would run one with the other's schema.
   if (kindNames.has(name)) throw new Error(`queue kind ${name} is already defined`);
   kindNames.add(name);
-  return { name, action: options.action, schema: options.schema };
+  return { name, schema: options.schema };
 }
 
 const parsePayload = <Payload>(kind: QueueKind<Payload>, payload: unknown): Payload => {
@@ -148,7 +149,8 @@ export function queueHandler<Payload>(
 
 /**
  * Adds a queue item with the caller's `query`, so it commits or rolls back with the change.
- * The payload is checked first (no query on a mismatch); the database checks the kind's action.
+ * The payload is checked first (no query on a mismatch); the database reads the kind's action
+ * from `platform.queue_kinds` and checks it (a kind with no row is refused).
  */
 export async function enqueue<Payload>(
   query: Query,
@@ -156,11 +158,10 @@ export async function enqueue<Payload>(
   item: { businessId: string; payload: Payload; runAt?: string },
 ): Promise<void> {
   const payload = parsePayload(kind, item.payload);
-  // $4::text::jsonb: the driver would send a bound string as one JSON string (learnings).
+  // $3::text::jsonb: the driver would send a bound string as one JSON string (learnings).
   // A null run_at means now (platform.enqueue).
-  await query("select platform.enqueue($1, $2, $3, $4::text::jsonb, $5)", [
+  await query("select platform.enqueue($1, $2, $3::text::jsonb, $4)", [
     item.businessId,
-    kind.action,
     kind.name,
     JSON.stringify(payload),
     item.runAt ?? null,
