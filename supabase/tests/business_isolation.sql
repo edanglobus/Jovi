@@ -203,6 +203,9 @@ insert into dispatch.hand_backs (business_id, job_id, tech_id, reason, from_stat
     from jobs.jobs j
     join identity.memberships m on m.business_id = j.business_id
    where m.user_id in ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1');
+-- jobs.job_places (B62): a picked place for every job.
+insert into jobs.job_places (business_id, job_id, city, postal_code, lat, lng)
+  select j.business_id, j.id, 'Brooklyn', '11215', 40.6635, -73.9826 from jobs.jobs j;
 insert into jobs.job_parts (business_id, job_id, line, name, quantity, cost_cents, paid_by)
   select j.business_id, j.id, 1, 'Cylinder', 1, 3000, 'tech' from jobs.jobs j
    where j.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
@@ -400,6 +403,7 @@ select is(
       and has_function_privilege('jovi_api', p.oid, 'EXECUTE')
       and p.prosecdef),
   array['analytics.business_time_zone(uuid)', 'analytics.history_months(uuid)',
+        'analytics.month_breakdowns(uuid,text)',
         'analytics.month_numbers(uuid,text)', 'analytics.set_monthly_goal(uuid,bigint)',
         'analytics.settlement_export(uuid,uuid)',
         'audit.record_export(uuid,integer)',
@@ -409,7 +413,7 @@ select is(
         'dispatch.accept_offer(uuid,uuid)', 'dispatch.assign_job(uuid,uuid,uuid,boolean)',
         'dispatch.availability_of(uuid)',
         'dispatch.decline_offer(uuid,uuid)', 'dispatch.hand_back(uuid,uuid,text)',
-        'dispatch.offer_view(uuid,uuid)',
+        'dispatch.offer_point(uuid,uuid)', 'dispatch.offer_view(uuid,uuid)',
         'dispatch.send_offers(uuid,uuid,uuid[])', 'dispatch.set_availability(uuid,boolean)',
         'dispatch.unavailable_techs(uuid)',
         'files.finish_upload(uuid,uuid)',
@@ -445,7 +449,7 @@ select is(
         'jobs.list_saved_filters(uuid)', 'jobs.load_trade_pack(uuid,text,jsonb)',
         'jobs.move_status(uuid,uuid,text,double precision,double precision,double precision)',
         'jobs.my_schedule(date,integer)',
-        'jobs.save_filters(uuid,text,jsonb)',
+        'jobs.save_filters(uuid,text,jsonb)', 'jobs.save_place(uuid,uuid,jsonb)',
         'jobs.search_jobs(uuid,text,text[],uuid[],uuid[],uuid,text[],integer,integer,timestamp with time zone,timestamp with time zone,timestamp with time zone,uuid,integer)',
         'jobs.set_job_percent(uuid,uuid,smallint)',
         'jobs.work_view(uuid,uuid)',
