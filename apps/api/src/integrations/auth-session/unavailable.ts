@@ -19,6 +19,12 @@ export const unavailableSessionMinter: SessionMinter = {
   mint: async () => {
     throw authUnavailable();
   },
+  refresh: async () => {
+    throw authUnavailable();
+  },
+  logOut: async () => {
+    throw authUnavailable();
+  },
 };
 
 /** The one log line per session: who and how, nothing else personal. */

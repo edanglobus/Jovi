@@ -1,12 +1,13 @@
 // Supabase Auth adapter of the session port (ADR 0015, spike in specs/2026-12-13-0840-login).
 // Admin calls use the secret key in `apikey` only (sb_secret_ keys are not JWTs). Token values
 // from generate_link and verify never leave this file: not returned, stored, logged or in errors.
+// Refresh and log out (B118) send the person's own tokens; those never go in a log or error either.
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Db } from "../../platform/db";
 import type { Logger } from "../../platform/logger";
 import type { ErrorReporter } from "../../platform/monitoring";
-import type { MintedSession, SessionMinter } from "./port";
+import type { MintedSession, RefreshedSession, SessionMinter } from "./port";
 import { authUnavailable, logMinted } from "./unavailable";
 
 export interface SupabaseSessionMinterDeps {
@@ -28,6 +29,17 @@ const sessionBody = z.object({
   refresh_token: z.string().min(1),
   expires_at: z.number().int().positive(),
 });
+/** The claims refresh reads from the access token Supabase just sent over TLS (no check needed). */
+const accessClaims = z.object({ sub: z.string().min(1), session_id: z.string().min(1) });
+
+function readAccessClaims(token: string) {
+  const payload = token.split(".")[1] ?? "";
+  try {
+    return accessClaims.parse(JSON.parse(Buffer.from(payload, "base64url").toString("utf8")));
+  } catch {
+    throw new AuthCallFailed("read_claims", 200);
+  }
+}
 
 /** An Auth call failed. Only the step and status go in the message, never the body. */
 class AuthCallFailed extends Error {
@@ -41,10 +53,16 @@ class AuthCallFailed extends Error {
 }
 
 export function createSupabaseSessionMinter(deps: SupabaseSessionMinterDeps): SessionMinter {
-  const call = async (step: string, method: string, path: string, body?: unknown) => {
+  const call = async (
+    step: string,
+    method: string,
+    path: string,
+    body?: unknown,
+    headers: Record<string, string> = {},
+  ) => {
     const response = await deps.fetch(`${deps.url}/auth/v1${path}`, {
       method,
-      headers: { "content-type": "application/json", apikey: deps.secretKey },
+      headers: { "content-type": "application/json", apikey: deps.secretKey, ...headers },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const json: unknown = await response.json().catch(() => null);
@@ -113,7 +131,7 @@ export function createSupabaseSessionMinter(deps: SupabaseSessionMinterDeps): Se
     } catch (error) {
       // Our own short error, never a fetch or zod error that could carry a body.
       const safe = error instanceof AuthCallFailed ? error : new Error("Supabase Auth call failed");
-      deps.logger.warn("session mint failed", {
+      deps.logger.warn("auth session call failed", {
         step: error instanceof AuthCallFailed ? error.step : "unknown",
       });
       throw authUnavailable(safe);
@@ -170,6 +188,38 @@ export function createSupabaseSessionMinter(deps: SupabaseSessionMinterDeps): Se
           refreshToken: session.refresh_token,
           expiresAt: new Date(session.expires_at * 1000).toISOString(),
         };
+      }),
+
+    refresh: (refreshToken) =>
+      wrap(async (): Promise<RefreshedSession | "ended"> => {
+        const answer = await call("refresh", "POST", "/token?grant_type=refresh_token", {
+          refresh_token: refreshToken,
+        });
+        // 4xx: unknown, used, revoked or past not_after. 429 and 5xx: retry later (wrap throws
+        // 503, the cookie is untouched): GoTrue's per-IP limit is shared by every web user here.
+        if (answer.status >= 400 && answer.status < 500 && answer.status !== 429) return "ended";
+        const parsed = answer.ok ? sessionBody.safeParse(answer.json) : null;
+        if (!parsed?.success) throw new AuthCallFailed("refresh", answer.status);
+        const claims = readAccessClaims(parsed.data.access_token);
+        return {
+          session: {
+            accessToken: parsed.data.access_token,
+            refreshToken: parsed.data.refresh_token,
+            expiresAt: new Date(parsed.data.expires_at * 1000).toISOString(),
+          },
+          userId: claims.sub,
+          sessionId: claims.session_id,
+        };
+      }),
+
+    logOut: (accessToken) =>
+      wrap(async () => {
+        const answer = await call("log_out", "POST", "/logout?scope=local", undefined, {
+          authorization: `Bearer ${accessToken}`,
+        });
+        // 401, 403, 404: the session is already gone, which is what log out wants.
+        if (answer.ok || [401, 403, 404].includes(answer.status)) return;
+        throw new AuthCallFailed("log_out", answer.status);
       }),
   };
 }

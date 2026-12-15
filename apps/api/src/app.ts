@@ -93,6 +93,7 @@ export function createApp(deps: AppDeps) {
     smsCodes: deps.smsCodes,
     trustedProxyCount: deps.trustedProxyCount ?? 1,
     limitsHmacSecret: deps.limitsHmacSecret ?? randomBytes(32).toString("hex"),
+    verifyToken: deps.verifyToken,
   });
   mountIdentityRoutes(app, identity);
   mountCustomerRoutes(app, createCustomersModule({ db }));

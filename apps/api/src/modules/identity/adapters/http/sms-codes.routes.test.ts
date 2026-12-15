@@ -566,6 +566,7 @@ describe("POST /auth/sms-codes/verify", () => {
     let down = true;
     const working = createFakeSessionMinter({ users: [] });
     const flaky: SessionMinter = {
+      ...working,
       ensurePhoneUser: (phone) => working.ensurePhoneUser(phone),
       mint: async (userId) => {
         if (down) throw new Error("supabase auth is unreachable");
@@ -591,6 +592,7 @@ describe("POST /auth/sms-codes/verify", () => {
   it("given a phone held only by a removed person, when the right code is posted, then 422 code_invalid and no session is made (interim answer until issue #130)", async () => {
     const working = createFakeSessionMinter({ users: [] });
     const removed: SessionMinter = {
+      ...working,
       ensurePhoneUser: async () => null,
       mint: (userId) => working.mint(userId),
     };
@@ -615,6 +617,7 @@ describe("POST /auth/sms-codes/verify", () => {
     });
     const working = createFakeSessionMinter({ users: [] });
     const slow: SessionMinter = {
+      ...working,
       ensurePhoneUser: (phone) => working.ensurePhoneUser(phone),
       mint: async (userId) => {
         started();

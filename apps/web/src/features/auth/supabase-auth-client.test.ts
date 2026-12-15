@@ -1,6 +1,7 @@
 // Spec: agent-os/specs/2026-12-14-2205-web-login (Session). The real supabase-js adapter runs
 // against a fetch that answers like Supabase Auth; no network.
 import type { PhoneE164 } from "@jovi/shared";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CODE,
@@ -10,8 +11,23 @@ import {
   SUPABASE_URL,
   stubBrowser,
   tokenWith,
+  webTokenWith,
 } from "../../../test/auth.fake";
 import { createSupabaseWeb } from "./supabase-auth-client";
+
+// The real supabase-js client, kept so a test can watch what Realtime is told (B118).
+const clients = vi.hoisted(() => [] as unknown[]);
+vi.mock("@supabase/supabase-js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@supabase/supabase-js")>();
+  return {
+    ...real,
+    createClient: (...args: Parameters<typeof real.createClient>) => {
+      const client = real.createClient(...args);
+      clients.push(client);
+      return client;
+    },
+  };
+});
 
 const PHONE = "+15552140198" as PhoneE164;
 
@@ -79,5 +95,31 @@ describe("web Supabase auth client", () => {
 
     expect(await auth.getSession()).toBeNull();
     expect(tab.length).toBe(0);
+  });
+});
+
+// B118: spec agent-os/specs/2026-12-15-0135-web-stay-logged-in
+describe("web Supabase auth client: remembered session (B118)", () => {
+  it("Given a remembered session, when the access token changes, then Realtime gets the new token", async () => {
+    vi.useFakeTimers({
+      toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"],
+    });
+    try {
+      vi.setSystemTime(Date.parse("2026-12-15T15:00:00Z"));
+      stubBrowser({ webSession: { refresh: 200 } });
+      clients.length = 0;
+      const auth = createSupabaseWeb(SUPABASE_URL, PUBLISHABLE_KEY).authClient;
+      const client = clients.at(-1) as SupabaseClient;
+      const setAuth = vi.spyOn(client.realtime, "setAuth");
+      await auth.verifyCode(PHONE, CODE, { remember: true });
+
+      await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
+
+      const tokens = setAuth.mock.calls.map(([token]) => token);
+      expect(tokens).toContain(webTokenWith(OWNER, 100));
+      expect(tokens.at(-1)).toBe(webTokenWith(OWNER, 201));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

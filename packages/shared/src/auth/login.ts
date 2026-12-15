@@ -3,7 +3,7 @@
 import { type AppConfig, passwordLogin } from "../config/app-config";
 import { SMS_CODE_LENGTH, SMS_RESEND_SECONDS } from "../constants/limits";
 import { type PhoneE164, toE164 } from "../phone";
-import type { AuthClient } from "./auth-client";
+import type { AuthClient, VerifyOptions } from "./auth-client";
 
 export type WelcomeWay = "phone" | "email";
 
@@ -45,8 +45,9 @@ export async function submitCode(
   auth: AuthClient,
   phone: PhoneE164,
   code: string,
+  options?: VerifyOptions,
 ): Promise<SubmitCodeResult> {
-  const result = await auth.verifyCode(phone, code);
+  const result = await auth.verifyCode(phone, code, options);
   if (result.ok) return { kind: "signed_in" };
   return result.error === "wrong_code" ? { kind: "wrong" } : { kind: "failed" };
 }
@@ -58,9 +59,10 @@ export async function typeCode(
   auth: AuthClient,
   phone: PhoneE164,
   typed: string,
+  options?: VerifyOptions,
 ): Promise<TypeCodeResult> {
   const { digits, complete } = codeDigits(typed);
-  return { digits, result: complete ? await submitCode(auth, phone, digits) : null };
+  return { digits, result: complete ? await submitCode(auth, phone, digits, options) : null };
 }
 
 /** Whole seconds until resend, rounded up, 0 when it may be asked for. */

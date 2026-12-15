@@ -17,6 +17,9 @@ export const SUPABASE_URL = "https://abcdefgh.supabase.co";
 export const PUBLISHABLE_KEY = "sb_publishable_test";
 export const API_URL = "https://api.example.com";
 export const CODE = "482917";
+/** The web's own origin: /auth/web-session is called there, never on the API url (B118). */
+export const WEB_ORIGIN = "https://owner.example.com";
+export const WEB_SESSION_PATH = "/auth/web-session";
 export const A = "0193b6a0-7c00-7000-8000-00000000000a";
 export const OWNER = { [A]: ["job.create", "job.view_all"] } as const satisfies BusinessActions;
 export const TECH = { [A]: ["job.create"] } as const satisfies BusinessActions;
@@ -86,10 +89,26 @@ export function memoryStorage() {
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
+/** Answers of the API's /auth/web-session routes (B118), by HTTP status. */
+export interface WebSessionAnswers {
+  /** POST /auth/web-session. Default 200. */
+  start?: number;
+  /** POST /auth/web-session/refresh, one status per call (the last repeats). Default 422 (no cookie). */
+  refresh?: number | number[];
+  /** POST /auth/web-session/log-out. Default 204. */
+  logOut?: number;
+}
+
+/** The access token the stub's web session routes hand out: start is 100, the nth refresh that answers 200 is 200 + n. */
+export const webTokenWith = (businesses: BusinessActions, n: number) => tokenWith(businesses, n);
+
 interface BrowserOptions {
   businesses?: BusinessActions;
   tab?: ReturnType<typeof memoryStorage>;
   apiStatus?: number;
+  /** The API status for a call made with this bearer token (wins over apiStatus). */
+  apiStatusFor?: (token: string | null) => number;
+  webSession?: WebSessionAnswers;
   /** Runs while the API call is in flight, before it answers. */
   duringApiCall?: () => Promise<void>;
 }
@@ -122,19 +141,72 @@ function verifyAnswer(init: RequestInit | undefined, businesses: BusinessActions
   });
 }
 
-async function apiAnswer(options: BrowserOptions) {
+async function apiAnswer(options: BrowserOptions, init: RequestInit | undefined) {
   await options.duringApiCall?.();
-  const status = options.apiStatus ?? 200;
+  const bearer = new Headers(init?.headers).get("authorization");
+  const token = bearer?.startsWith("Bearer ") ? bearer.slice(7) : null;
+  const status = options.apiStatusFor?.(token) ?? options.apiStatus ?? 200;
   return status === 200
     ? json(200, { status: "ok" })
     : json(status, { error: { code: "unauthorized", message: "Sign in" } });
+}
+
+const failedWith = (status: number) =>
+  json(status, {
+    error: {
+      code: status === 422 ? "session_invalid" : status === 503 ? "auth_unavailable" : "failed",
+      message: "Try again",
+    },
+  });
+
+/**
+ * The API's /auth/web-session routes on the web's own origin (B118). The cookie is HttpOnly: the
+ * page never sees it, so the stub keeps no token the page could read.
+ */
+function webSessionRoutes(answers: WebSessionAnswers, businesses: BusinessActions) {
+  let refreshes = 0;
+  let refreshed = 0;
+  const access = (n: number) =>
+    json(200, {
+      accessToken: webTokenWith(businesses, n),
+      expiresAt: new Date(Date.now() + 3600 * 1000).toISOString(),
+    });
+  const refresh = () => {
+    const list = [answers.refresh ?? 422].flat();
+    const status = list[Math.min(refreshes, list.length - 1)] ?? 422;
+    refreshes += 1;
+    if (status !== 200) return failedWith(status);
+    refreshed += 1;
+    return access(200 + refreshed);
+  };
+  const logOut = () => {
+    const status = answers.logOut ?? 204;
+    return status === 204 ? new Response(null, { status }) : failedWith(status);
+  };
+  const start = () => {
+    const status = answers.start ?? 200;
+    return status === 200 ? access(100) : failedWith(status);
+  };
+  return (path: string) => {
+    if (path === `${WEB_SESSION_PATH}/refresh`) return refresh();
+    if (path === `${WEB_SESSION_PATH}/log-out`) return logOut();
+    return start();
+  };
 }
 
 /** Stubs the browser globals. The same tab storage can be passed again to act as a reload. */
 export function stubBrowser(options: BrowserOptions = {}) {
   const tab = options.tab ?? memoryStorage();
   const local = memoryStorage();
+  const webSession = webSessionRoutes(options.webSession ?? {}, options.businesses ?? OWNER);
   let issued = 0;
+  /** The Jovi API, or its /auth/web-session routes on the web's own origin. */
+  const otherAnswer = (url: string, init: RequestInit | undefined) => {
+    if (url.startsWith(API_URL)) return apiAnswer(options, init);
+    const path = new URL(url, WEB_ORIGIN).pathname;
+    if (path.startsWith(WEB_SESSION_PATH)) return webSession(path);
+    throw new Error(`No network in tests: ${url}`);
+  };
   const fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
     if (url.startsWith(`${SUPABASE_URL}/auth/v1/otp`)) return json(200, {});
@@ -145,8 +217,7 @@ export function stubBrowser(options: BrowserOptions = {}) {
       if (answer.ok) issued += 1;
       return answer;
     }
-    if (url.startsWith(API_URL)) return apiAnswer(options);
-    throw new Error(`No network in tests: ${url}`);
+    return otherAnswer(url, init);
   });
   vi.stubGlobal("sessionStorage", tab);
   vi.stubGlobal("localStorage", local);
@@ -155,7 +226,28 @@ export function stubBrowser(options: BrowserOptions = {}) {
     fetch.mock.calls
       .filter(([input]) => String(input).startsWith(API_URL))
       .map(([, init]) => new Headers(init?.headers));
-  return { tab, local, fetch, apiCalls };
+  /** Calls to /auth/web-session/* with path, method, headers and parsed body. */
+  const webSessionCalls = () =>
+    fetch.mock.calls
+      .map(([input, init]) => ({
+        url: String(input instanceof Request ? input.url : input),
+        init,
+      }))
+      .filter(({ url }) => new URL(url, WEB_ORIGIN).pathname.startsWith(WEB_SESSION_PATH))
+      .map(({ url, init }) => ({
+        url,
+        path: new URL(url, WEB_ORIGIN).pathname,
+        method: (init?.method ?? "GET").toUpperCase(),
+        headers: new Headers(init?.headers),
+        body: typeof init?.body === "string" ? (JSON.parse(init.body) as unknown) : undefined,
+        credentials: init?.credentials,
+      }));
+  /** Calls to Supabase Auth with this path start, such as "/auth/v1/token". */
+  const supabaseCalls = (path: string) =>
+    fetch.mock.calls.filter(([input]) =>
+      String(input instanceof Request ? input.url : input).startsWith(`${SUPABASE_URL}${path}`),
+    );
+  return { tab, local, fetch, apiCalls, webSessionCalls, supabaseCalls };
 }
 
 /** Fresh modules with config from a fake /config.json, like a page (re)load. */
@@ -173,3 +265,6 @@ export const CONFIGURED = {
   EXPO_PUBLIC_SUPABASE_URL: SUPABASE_URL,
   EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE_KEY,
 };
+
+/** CONFIGURED with the "Stay logged in for 30 days" flag on (B118). */
+export const STAY_LOGGED_IN = { ...CONFIGURED, EXPO_PUBLIC_WEB_STAY_LOGGED_IN: "on" };

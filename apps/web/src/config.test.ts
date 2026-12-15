@@ -126,10 +126,39 @@ describe("committed public/config.json", () => {
     });
   });
 
-  it("Given the committed public/config.json, then it is local and sets no server and no feature", () => {
+  it("Given the committed public/config.json, then it is local, sets no server and every feature flag empty or off", () => {
     expect(file.EXPO_PUBLIC_APP_ENV).toBe("local");
     for (const [key, value] of Object.entries(file)) {
-      if (key !== "EXPO_PUBLIC_APP_ENV") expect(value, key).toBe("");
+      if (key !== "EXPO_PUBLIC_APP_ENV" && key !== "EXPO_PUBLIC_WEB_STAY_LOGGED_IN") {
+        expect(value, key).toBe("");
+      }
     }
+  });
+
+  // B118: spec agent-os/specs/2026-12-15-0135-web-stay-logged-in
+  // Off until B107 hosting forwards /auth/web-session: a build of this file must never offer a
+  // box that does nothing. Set it to "on" by hand to try it with the Vite proxy.
+  it("Given the repo's local apps/web/public/config.json, then it sets EXPO_PUBLIC_WEB_STAY_LOGGED_IN to off", () => {
+    expect(file.EXPO_PUBLIC_WEB_STAY_LOGGED_IN).toBe("off");
+  });
+});
+
+// B118: the remembered session cookie is first-party only when /auth/web-session is on the web's
+// own origin. Spec: agent-os/specs/2026-12-15-0135-web-stay-logged-in
+describe("Vite dev server", () => {
+  it("Given the Vite dev server, when the web calls /auth/web-session/*, then it is forwarded to the API on the same origin", async () => {
+    const viteConfig = (await import("../vite.config")).default as {
+      server?: { proxy?: Record<string, string | { target?: string }> };
+    };
+
+    const rule = viteConfig.server?.proxy?.["/auth/web-session"];
+    const target = typeof rule === "string" ? rule : rule?.target;
+
+    const port = /^PORT=(\d+)$/m.exec(
+      readFileSync(new URL("../../../.env.example", import.meta.url), "utf8"),
+    )?.[1];
+
+    expect(target).toBe(`http://localhost:${port}`);
+    expect(Object.keys(viteConfig.server?.proxy ?? {})).toEqual(["/auth/web-session"]);
   });
 });

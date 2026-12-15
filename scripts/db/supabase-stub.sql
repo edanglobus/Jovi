@@ -47,8 +47,12 @@ create table if not exists auth.identities (
 create table if not exists auth.sessions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,
-  created_at timestamptz default now()
+  created_at timestamptz default now(),
+  -- GoTrue refuses a refresh after this (B118 sets it for remembered web sessions).
+  not_after timestamptz
 );
+-- A database stubbed before B118 has the table without it.
+alter table auth.sessions add column if not exists not_after timestamptz;
 
 create table if not exists auth.refresh_tokens (
   id bigserial primary key,

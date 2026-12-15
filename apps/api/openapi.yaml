@@ -1110,6 +1110,204 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /auth/web-session:
+    post:
+      operationId: startWebSession
+      summary: "Stay logged in for 30 days: send the access token of a log in made in this tab as
+        `Authorization: Bearer` and its refresh token in the body. The API caps that session at 30
+        days from log in first, then rotates the refresh token and sets the new one in an HttpOnly,
+        Secure, SameSite=Strict `__Host-` cookie. Answers only the access token. On any error the
+        sent refresh token is still unused unless the answer says otherwise"
+      tags:
+        - identity
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken:
+                  type: string
+                  minLength: 1
+                  maxLength: 512
+              required:
+                - refreshToken
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accessToken:
+                    type: string
+                    minLength: 1
+                  expiresAt:
+                    type: string
+                    format: date-time
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    description: When the access token expires, ISO UTC
+                required:
+                  - accessToken
+                  - expiresAt
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: "web_header_missing: The x-jovi-web header is missing (cross-site call)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description:
+            "session_invalid: The bearer is missing or bad, the refresh token is unknown, used or
+            ended, or the two belong to different sessions (that rotated session is ended). No
+            cookie"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many web session calls from this address"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: Supabase Auth could not be reached. Nothing changed; retry
+
+            database_busy: The database took too long. Nothing was saved; retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /auth/web-session/refresh:
+    post:
+      operationId: refreshWebSession
+      summary:
+        A new access token from the remembered session cookie. Rotates the refresh token on every
+        call and sets the new one in the cookie; never moves the 30-day end
+      tags:
+        - identity
+      security: []
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accessToken:
+                    type: string
+                    minLength: 1
+                  expiresAt:
+                    type: string
+                    format: date-time
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    description: When the access token expires, ISO UTC
+                required:
+                  - accessToken
+                  - expiresAt
+                additionalProperties: false
+        "403":
+          description: "web_header_missing: The x-jovi-web header is missing (cross-site call)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description:
+            "session_invalid: No remembered session: no cookie, or the token was used twice, logged
+            out, ended by a disable, never remembered or past 30 days from log in. The session is
+            ended and the cookie cleared"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many web session calls from this address"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: >-
+            auth_unavailable: Supabase Auth could not be reached. Nothing changed; retry
+
+
+            database_busy: The database is busy after the token was rotated. The new token is set in
+            the cookie; retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /auth/web-session/log-out:
+    post:
+      operationId: endWebSession
+      summary:
+        "Log out a remembered web session: rotates the cookie token once, then ends that session
+        through Supabase Auth log out (scope local; its refresh tokens stop working) and clears the
+        cookie. No cookie, or a session already ended: 204 too"
+      tags:
+        - identity
+      security: []
+      responses:
+        "204":
+          description: Done, no body
+        "403":
+          description: "web_header_missing: The x-jovi-web header is missing (cross-site call)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many web session calls from this address"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description:
+            "auth_unavailable: Supabase Auth could not be reached, so the session could not be
+            ended. The cookie holds a working token (the new one if it was rotated); retry"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/customers/lookup:
     post:
       operationId: lookupCustomer
