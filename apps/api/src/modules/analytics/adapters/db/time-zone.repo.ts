@@ -1,4 +1,4 @@
-// Postgres side of TimeZoneRepo: analytics.business_time_zone (migration 20261215041700).
+// Postgres side of TimeZoneRepo: analytics.business_time_zone (migration 20261215053200).
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import type { TimeZoneRepo } from "../../application/ports";

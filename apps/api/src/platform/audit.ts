@@ -73,7 +73,7 @@ const exportEntrySchema = z.object({
 });
 
 /**
- * Postgres side: `audit.record_export()` (migration 20261215041700), the only audit door granted
+ * Postgres side: `audit.record_export()` (migration 20261215053200), the only audit door granted
  * to jovi_api. The database takes the actor from the caller and checks the business is theirs,
  * so any other entry is refused here before it reaches the database.
  */
