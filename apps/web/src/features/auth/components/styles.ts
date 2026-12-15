@@ -67,6 +67,15 @@ export const authStyles = {
     cursor: "pointer",
   },
   note: { ...text("footnote", "footnote"), margin: 0, color: "var(--color-ink-faint)" },
+  check: {
+    ...text("subhead", "subhead"),
+    display: "flex",
+    alignItems: "center",
+    gap: "var(--space-sm)",
+    color: "var(--color-ink)",
+    cursor: "pointer",
+  },
+  checkBox: { margin: 0, accentColor: "var(--color-accent)" },
   error: { ...text("footnote", "footnote"), margin: 0, color: "var(--color-danger)" },
   codeRow: { position: "relative", display: "flex", gap: "var(--space-sm)" },
   codeBox: {

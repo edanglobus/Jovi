@@ -9,15 +9,22 @@ import {
   type SessionState,
   type SessionStore,
   unconfiguredAuthClient,
+  webStayLoggedIn,
 } from "@jovi/shared";
 import { getConfig } from "../../config";
 import { type LiveJobs, unconfiguredLiveJobs } from "./live-jobs";
-import { createSupabaseWeb } from "./supabase-auth-client";
+import {
+  createSupabaseWeb,
+  noRememberedSession,
+  type RememberedSession,
+} from "./supabase-auth-client";
 
 interface WebAuth {
   authClient: AuthClient;
   sessionStore: SessionStore;
   liveJobs: LiveJobs;
+  /** "Stay logged in for 30 days" (B118): the API client's one refresh after a 401. */
+  remembered: RememberedSession;
 }
 
 let webAuth: WebAuth | undefined;
@@ -28,11 +35,15 @@ export function getWebAuth(): WebAuth {
     const config = getConfig();
     const url = config.EXPO_PUBLIC_SUPABASE_URL;
     const key = config.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-    const { authClient, liveJobs } =
+    const { authClient, liveJobs, remembered } =
       url && key
-        ? createSupabaseWeb(url, key)
-        : { authClient: unconfiguredAuthClient, liveJobs: unconfiguredLiveJobs };
-    webAuth = { authClient, liveJobs, sessionStore: createSessionStore(authClient) };
+        ? createSupabaseWeb(url, key, { stayLoggedIn: webStayLoggedIn(config) })
+        : {
+            authClient: unconfiguredAuthClient,
+            liveJobs: unconfiguredLiveJobs,
+            remembered: noRememberedSession,
+          };
+    webAuth = { authClient, liveJobs, remembered, sessionStore: createSessionStore(authClient) };
   }
   return webAuth;
 }
@@ -45,4 +56,14 @@ export function pageFor(state: SessionState): WebPage {
   return canUseOwnerWeb(businessesFromToken(state.session.accessToken)) ? "owner" : "use_phone_app";
 }
 
-export const logOut = () => getWebAuth().sessionStore.signOut();
+/** Throws when a remembered session could not be ended on the server: the person stays signed in. */
+export async function logOut(): Promise<void> {
+  const { authClient, remembered, sessionStore } = getWebAuth();
+  // Remembered: end it first, outside the store, whose signOut clears the state even when the
+  // client throws. Once ended the store's own signOut only clears the (empty) tab session.
+  if (remembered.isOn()) await authClient.signOut();
+  await sessionStore.signOut();
+}
+
+/** Whether the log in page offers "Stay logged in for 30 days" (only where the origin serves it). */
+export const offersStayLoggedIn = (): boolean => webStayLoggedIn(getConfig());

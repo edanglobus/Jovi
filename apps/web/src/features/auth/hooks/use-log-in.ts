@@ -8,6 +8,8 @@ export function useLogIn() {
   const [step, setStep] = useState<LogInStep>(firstStep);
   const [typedPhone, setTypedPhone] = useState("");
   const [busy, setBusy] = useState(false);
+  // "Stay logged in for 30 days" (B118): unticked each time the page opens, read at the code.
+  const [remember, setRemember] = useState(false);
 
   async function sendCode(typed: string) {
     if (busy) return;
@@ -37,7 +39,7 @@ export function useLogIn() {
     setStep({ ...current, digits: codeDigits(typed).digits, error: null });
     setBusy(true);
     try {
-      setStep(await enterCode(getWebAuth().authClient, current, typed));
+      setStep(await enterCode(getWebAuth().authClient, current, typed, { remember }));
     } finally {
       setBusy(false);
     }
@@ -48,6 +50,8 @@ export function useLogIn() {
     busy,
     typedPhone,
     setTypedPhone,
+    remember,
+    setRemember,
     sendCode: () => sendCode(typedPhone),
     resend,
     changeCode,
