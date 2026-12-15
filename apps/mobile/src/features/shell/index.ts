@@ -1,8 +1,10 @@
 // Door of the shell feature: the four tabs, their screens before each feature lands, the
-// server data provider every screen reads through, whether the app is in front, and the count
-// of updates waiting on the phone for the offline bar.
+// server data provider every screen reads through, whether the app is in front, the business
+// time zone screens show dates in, and the count of updates waiting on the phone for the
+// offline bar.
 export { QueryProvider } from "./components/QueryProvider";
 export { useAppActive } from "./hooks/use-app-active";
+export { useBusinessTimeZone } from "./hooks/use-business-time-zone";
 export { setWaitingCount } from "./hooks/use-waiting";
 export { TabScreen } from "./screens/TabScreen";
 export { APP_TABS, type AppTab } from "./tabs";
