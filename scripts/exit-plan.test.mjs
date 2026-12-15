@@ -174,6 +174,38 @@ describe("finding Supabase-only parts", () => {
     assert.ok(names.includes("vault.secrets"), `found ${names}`);
     assert.ok(names.includes("net.http_post"), `found ${names}`);
   });
+
+  it("Given a table alias named `net` (`net.amount_cents`), when it is scanned, then nothing is found, but `net.http_get` is", async () => {
+    const sql =
+      "select net.amount_cents from money.splits net;\nselect net.http_get('https://example.com');";
+
+    const names = await found(sql);
+
+    assert.deepEqual(names, ["net.http_get"]);
+  });
+
+  it('Given quoted schemas (`"auth".uid()`, `"storage"."objects"`), when it is scanned, then it finds `auth.uid` and `storage.objects`', async () => {
+    const sql = 'create policy own on "storage"."objects" for select using (owner = "auth".uid());';
+
+    const names = await found(sql);
+
+    assert.deepEqual([...names].sort(), ["auth.uid", "storage.objects"]);
+  });
+
+  it("Given a dollar-quoted body with a quote mark and a `--` comment, when it is scanned, then the comment is skipped and code in the body is found", async () => {
+    const sql = [
+      "comment on table app.notes is $$it's a note$$; -- auth.uid() is not used here",
+      "create function app.me() returns uuid language sql as $body$",
+      "  -- reads vault.secrets? no",
+      "  select auth.users.id from auth.users limit 1",
+      "$body$;",
+      "select 'done';",
+    ].join("\n");
+
+    const names = await found(sql);
+
+    assert.deepEqual(names, ["auth.users"]);
+  });
 });
 
 describe("the list", () => {
@@ -356,6 +388,22 @@ describe("plain Postgres (scripts/exit-plan.sh, fake psql)", () => {
       assert.notEqual(code, 0);
       assert.match(out, /20260102000000_broken\.sql/);
       assert.doesNotMatch(tools.called(), /20260103000000_c\.sql/);
+    } finally {
+      tools.done();
+    }
+  });
+
+  it("Given a `.sql` file without a version prefix in the migrations folder, when `scripts/exit-plan.sh` runs, then it is skipped, like `scripts/exit-plan.mjs` skips it", () => {
+    const tools = fakePsql();
+    try {
+      writeFileSync(join(tools.migrations, "20260101000000_a.sql"), "select 1;\n");
+      writeFileSync(join(tools.migrations, "notes.sql"), "select 1;\n");
+
+      const { code, out } = runExitPlan(tools);
+
+      assert.equal(code, 0, out);
+      assert.match(tools.called(), /20260101000000_a\.sql/);
+      assert.doesNotMatch(tools.called(), /notes\.sql/);
     } finally {
       tools.done();
     }

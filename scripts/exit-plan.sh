@@ -19,7 +19,11 @@ PGOPTIONS="${PGOPTIONS:+$PGOPTIONS }-c jovi.skip_pgtap=on" \
   psql -qX -v ON_ERROR_STOP=1 -d "$db" -f "$root/scripts/db/supabase-stub.sql"
 
 shopt -s nullglob
-migrations=("$dir"/*.sql)
+# Same rule as MIGRATION_FILE in exit-plan.mjs: a version, `_`, a name.
+migrations=()
+for file in "$dir"/*.sql; do
+  if [[ "$(basename "$file")" =~ ^[0-9]+_.+\.sql$ ]]; then migrations+=("$file"); fi
+done
 if [ ${#migrations[@]} -eq 0 ]; then echo "::error::no migrations in $dir" >&2; exit 1; fi
 # Globs sort by name, and names start with the version, so this is apply order.
 for migration in "${migrations[@]}"; do

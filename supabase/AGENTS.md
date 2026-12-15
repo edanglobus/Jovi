@@ -123,12 +123,13 @@
 - Real databases get migrations only through CI: `.github/workflows/db-migrate.yml` (develop ->
   dev, or by hand), then `scripts/db-smoke.mjs` checks history, `jovi_api`, RLS and the keys
 - Restore test: `restore-test.yml` restores a dump of dev monthly and checks it
-- Exit plan (B181): a new Supabase-only part (`auth.*`, `storage.*`, `cron.*`, `vault.*`, a
-  Supabase role, an extension, the `supabase_realtime` publication) needs an entry in
-  `scripts/db/supabase-only.json`, a stub line and a line in `infra/README.md` "Leaving Supabase";
-  CI job `exit-plan` (`scripts/exit-plan.sh`, `node scripts/exit-plan.mjs`) fails otherwise
   (`scripts/restore/`, `pnpm test:restore`). A new schema is counted on its own; a new role in a
   migration must also be made in `scripts/restore/restore.sh` (roles are not in the dump)
+- Exit plan (B181): a new Supabase-only part (`auth.*`, `storage.*`, `cron.*`, `vault.*`,
+  `net.http_*`, a Supabase role, an extension, the `supabase_realtime` publication) needs an entry
+  in `scripts/db/supabase-only.json`, a stub line and a line in `infra/README.md` "Leaving
+  Supabase"; CI job `exit-plan` (`scripts/exit-plan.sh`, `node scripts/exit-plan.mjs`) fails
+  otherwise. A new Supabase role also needs a line in `scripts/restore/restore.sh`, like any role
 - Use the `db-migration` skill. Standards: `@agent-os/standards/database/`
 - The Supabase MCP in `.mcp.json` is read-only and pinned to the dev project
   (`project_ref=ckzgurctcvnydkqgppnw`), so agents can never reach staging or prod

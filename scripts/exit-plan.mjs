@@ -12,7 +12,6 @@ const SCHEMAS = [
   "realtime",
   "vault",
   "pgsodium",
-  "net",
   "graphql",
   "graphql_public",
   "supabase_functions",
@@ -21,16 +20,27 @@ const SCHEMAS = [
 const PUBLICATION = "supabase_realtime";
 const ROLES =
   /(?<![\w.$])(anon|authenticated|service_role|authenticator|dashboard_user|supabase_[a-z0-9_]+)(?![\w$])/gi;
+// `net` only before `http_*` (pg_net), so a table alias `net` is not flagged. Quotes are optional.
 const QUALIFIED = new RegExp(
-  `(?<![\\w.$])(${SCHEMAS.join("|")})\\s*\\.\\s*"?([a-z_][a-z0-9_]*)`,
+  `(?<![\\w.$])"?(${SCHEMAS.join("|")}|net(?="?\\s*\\.\\s*"?http_))"?\\s*\\.\\s*"?([a-z_][a-z0-9_]*)`,
   "gi",
 );
+/** Migration file names, the same rule in exit-plan.sh: a version, `_`, a name. */
+export const MIGRATION_FILE = /^\d+_.+\.sql$/;
 const EXTENSION = /\bcreate\s+extension\s+(?:if\s+not\s+exists\s+)?"?([a-z_][a-z0-9_]*)/gi;
 
-/** SQL without `--` and `/* *\/` comments. Quoted text is kept whole, so `'--'` stays. */
+/**
+ * SQL without `--` and `/* *\/` comments. Quoted text is kept whole, so `'--'` stays. A
+ * dollar-quoted body (`$$ ... $$`, `$tag$ ... $tag$`) is code: its own comments go too.
+ */
 export function stripComments(sql) {
-  return sql.replace(/'(?:[^']|'')*'|--[^\n]*|\/\*[\s\S]*?\*\//g, (part) =>
-    part.startsWith("'") ? part : " ",
+  return sql.replace(
+    /'(?:[^']|'')*'|\$([a-z_][a-z0-9_]*)?\$([\s\S]*?)\$\1\$|--[^\n]*|\/\*[\s\S]*?\*\//gi,
+    (part, tag = "", body = "") => {
+      if (part.startsWith("'")) return part;
+      if (part.startsWith("$")) return `$${tag}$${stripComments(body)}$${tag}$`;
+      return " ";
+    },
   );
 }
 
@@ -128,7 +138,7 @@ if (isMain) {
   const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
   const dir = new URL("../supabase/migrations/", import.meta.url);
   const migrations = readdirSync(dir)
-    .filter((name) => /^\d+_.+\.sql$/.test(name))
+    .filter((name) => MIGRATION_FILE.test(name))
     .map((file) => ({ file, sql: readFileSync(new URL(file, dir), "utf8") }));
   const code = await runCheck({
     migrations,
