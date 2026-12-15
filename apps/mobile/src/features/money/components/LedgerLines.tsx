@@ -2,15 +2,25 @@
 // first. Takes any techId so the owner's by-tech screen (B89) can reuse it.
 import { DEFAULT_LOCALE } from "@jovi/shared";
 import { Button, colors, space, textStyles } from "@jovi/ui";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { useLedgerLines } from "../hooks/use-ledger-lines";
+import { lineTap } from "../ledger-lines";
 import { ledgerLine } from "../lines";
 
 // The device zone until the business zone is on the device (as on the offer screens).
 const zone = { locale: DEFAULT_LOCALE, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
 
-export function LedgerLines({ businessId, techId }: { businessId: string; techId: string }) {
+/** onAskFix: the tech's own card passes it, so a line with a job opens "Question a line" (B69). */
+export function LedgerLines({
+  businessId,
+  techId,
+  onAskFix,
+}: {
+  businessId: string;
+  techId: string;
+  onAskFix?: (jobId: string) => void;
+}) {
   const { query, view } = useLedgerLines(businessId, techId);
   if (view.state === "settled") return null;
   if (view.state === "loading") return <Text style={styles.muted}>{t("money.lines.loading")}</Text>;
@@ -28,13 +38,29 @@ export function LedgerLines({ businessId, techId }: { businessId: string; techId
     <View style={styles.list}>
       {view.lines.map((entry) => {
         const line = ledgerLine(entry, zone);
-        return (
-          <View key={entry.id} style={styles.row}>
+        const tap = lineTap(entry, onAskFix);
+        const words = (
+          <>
             <View style={styles.words}>
               <Text style={styles.title}>{line.title}</Text>
               <Text style={styles.muted}>{line.detail}</Text>
             </View>
             <Text style={styles.amount}>{line.amount}</Text>
+          </>
+        );
+        return tap ? (
+          <Pressable
+            key={entry.id}
+            accessibilityRole="button"
+            accessibilityHint={t("money.question.title")}
+            onPress={tap}
+            style={styles.row}
+          >
+            {words}
+          </Pressable>
+        ) : (
+          <View key={entry.id} style={styles.row}>
+            {words}
           </View>
         );
       })}

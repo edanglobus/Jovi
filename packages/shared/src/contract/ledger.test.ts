@@ -46,6 +46,9 @@ describe("ledger contract", () => {
       ["get", "/v1/settlements", "balance.view_own"],
       ["get", "/v1/settlements/{settlementId}", "balance.view_own"],
       ["post", "/v1/jobs/{jobId}/close-preview", "job.close"],
+      ["get", "/v1/jobs/{jobId}/line", "balance.view_own"],
+      ["post", "/v1/jobs/{jobId}/fix-requests", "balance.view_own"],
+      ["get", "/v1/fix-requests", "balance.view_own"],
     ]);
   });
 

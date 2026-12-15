@@ -71,6 +71,32 @@ export interface JobCancelRepo {
   cancel(userId: string, businessId: string, jobId: string, reason: string): Promise<CancelOutcome>;
 }
 
+/** The fields an edit changes; a key left out stays as it is, null clears it. */
+export interface JobChanges {
+  address?: string | undefined;
+  jobTypeId?: string | undefined;
+  customFields?: CustomFields | undefined;
+  scheduledAt?: string | null | undefined;
+  urgent?: boolean | undefined;
+  quotedPriceCents?: number | null | undefined;
+  leadSource?: LeadSource | null | undefined;
+  notes?: string | null | undefined;
+}
+
+export type EditOutcome =
+  | { outcome: "edited"; job: NumberedJob; techNotified: boolean }
+  | { outcome: "illegal" | "not_found" | "unknown_job_type" | "scheduled_in_past" };
+
+export interface JobEditRepo {
+  /** Saves the changes of a job not yet closed; tells its tech after accept. Needs job.create and job.view_all. */
+  edit(
+    userId: string,
+    businessId: string,
+    jobId: string,
+    changes: JobChanges,
+  ): Promise<EditOutcome>;
+}
+
 export type WorkOutcome = { outcome: "found"; work: JobWork } | { outcome: "not_found" };
 
 export interface JobWorkRepo {

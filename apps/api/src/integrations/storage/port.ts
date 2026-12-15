@@ -1,0 +1,47 @@
+// Storage port (B170). Business code depends on this interface, never on Supabase Storage.
+// Links are signed with the caller's own access token, so Storage RLS checks them live too.
+
+export interface SignedLink {
+  url: string;
+  expiresAt: string;
+}
+
+export interface FileStorage {
+  /** A link the phone PUTs the file to. Supabase keeps it 2 hours. */
+  signUpload(input: { bucket: string; path: string; accessToken: string }): Promise<SignedLink>;
+  /** A link to read the file for `seconds`. */
+  signRead(input: {
+    bucket: string;
+    path: string;
+    accessToken: string;
+    seconds: number;
+  }): Promise<SignedLink>;
+}
+
+/** How long Supabase keeps a signed upload link (not settable). */
+export const UPLOAD_LINK_SECONDS = 2 * 60 * 60;
+
+/**
+ * Storage said no (400, 401, 403, 404): no right, no object. Only the step and status go in the
+ * message, never a token, url or answer body.
+ */
+export class StorageRefused extends Error {
+  override readonly name = "StorageRefused";
+  constructor(
+    readonly step: string,
+    readonly status?: number,
+  ) {
+    super(`Storage ${step} refused${status === undefined ? "" : ` (${status})`}`);
+  }
+}
+
+/** Storage could not be reached, or answered 5xx or junk. Try again later. */
+export class StorageUnavailable extends Error {
+  override readonly name = "StorageUnavailable";
+  constructor(
+    readonly step: string,
+    readonly status?: number,
+  ) {
+    super(`Storage ${step} unavailable${status === undefined ? "" : ` (${status})`}`);
+  }
+}

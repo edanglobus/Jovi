@@ -1,5 +1,13 @@
 // What the ledger's use cases need from the outside. Adapters implement these.
-import type { Balance, LedgerEntry, ListedLedgerEntry, Settlement } from "@jovi/shared";
+import type {
+  Balance,
+  FixReason,
+  FixRequest,
+  JobLine,
+  LedgerEntry,
+  ListedLedgerEntry,
+  Settlement,
+} from "@jovi/shared";
 
 /** A line with the database's own time text, for the next page's cursor. */
 export interface PagedEntry {
@@ -70,4 +78,42 @@ export type PreviewViewOutcome =
 export interface ClosePreviewRepo {
   /** ledger.close_preview_view: the same check close runs. */
   view(userId: string, businessId: string, jobId: string): Promise<PreviewViewOutcome>;
+}
+
+/** A tech's own done job: anything else is not_found (not theirs) or illegal (not done). */
+export type JobLineOutcome =
+  | { outcome: "ok"; line: JobLine }
+  | { outcome: "not_found" | "illegal" };
+
+export type AskFixOutcome =
+  | { outcome: "asked" | "repeat"; fixRequest: FixRequest }
+  | { outcome: "fix_already_asked" | "not_found" | "illegal" | "reused" };
+
+export interface FixRequestsPageRequest {
+  businessId: string;
+  state: "open" | "all";
+  before: { at: string; id: string } | null;
+  rows: number;
+}
+
+export interface FixRequestsRepo {
+  /** ledger.job_line: the caller's line for one done job of theirs. */
+  jobLine(userId: string, businessId: string, jobId: string): Promise<JobLineOutcome>;
+  /** ledger.ask_fix with the Idempotency-Key in the same transaction. */
+  ask(
+    userId: string,
+    request: {
+      businessId: string;
+      jobId: string;
+      reason: FixReason;
+      note: string | null;
+      key: string;
+      requestHash: string;
+    },
+  ): Promise<AskFixOutcome>;
+  /** ledger.fix_requests_page: newest first; every tech's with balance.view_all. */
+  page(
+    userId: string,
+    request: FixRequestsPageRequest,
+  ): Promise<{ fixRequest: FixRequest; at: string }[]>;
 }

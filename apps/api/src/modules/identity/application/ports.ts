@@ -121,7 +121,7 @@ export type EnableMemberOutcome =
   | { outcome: "protected_member" | "not_found" };
 
 export interface MembersRepo {
-  /** Turns off a member and ends every session of that person. */
+  /** Turns off a member; their sessions end only when no other active business is left. */
   disable(userId: string, businessId: string, memberId: string): Promise<DisableMemberOutcome>;
   /** Turns a disabled member back on with the role and percent they had. */
   enable(userId: string, businessId: string, memberId: string): Promise<EnableMemberOutcome>;

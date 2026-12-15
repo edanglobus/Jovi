@@ -76,3 +76,26 @@ describe("monthChoices and monthBounds", () => {
     expect(history).toMatch(/monthBounds[^;]*from "@jovi\/shared"/s);
   });
 });
+
+// Spec: agent-os/specs/2026-12-15-1050-compare-months (Months). Compare periods offers two years.
+describe("monthChoices count", () => {
+  it("Given the business's current month 2026-12, when a month chip opens, then it offers December 2026 and the 23 months before it, newest first", () => {
+    const current = "2026-12";
+
+    const choices = shared.monthChoices(current, 24);
+
+    expect(choices).toHaveLength(24);
+    expect(choices.slice(0, 3)).toEqual(["2026-12", "2026-11", "2026-10"]);
+    expect(choices.slice(-3)).toEqual(["2025-03", "2025-02", "2025-01"]);
+    expect(choices).toContain("2025-12");
+  });
+
+  it("Given `monthChoices` with no count, when the phone and This month use it, then they still get 12 months", () => {
+    const current = "2026-12";
+
+    const choices = shared.monthChoices(current);
+
+    expect(choices).toHaveLength(12);
+    expect(choices.at(-1)).toBe("2026-01");
+  });
+});

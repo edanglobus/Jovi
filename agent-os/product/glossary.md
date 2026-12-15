@@ -32,6 +32,7 @@ first. Source of truth for behavior: `reference/product-spec.md`.
 | Ledger entry      | One signed money line for a tech. Never edited or deleted; fixes are new entries                                                            | `ledgerEntry`                                  |
 | Balance           | Sum of a tech's ledger entries since the last settlement. Never stored                                                                      | `balanceCents`                                 |
 | Settlement        | Closing a period with a tech: records payment, resets balance; never changes after (a fix is a new correction in the open week)             | `settlement`                                   |
+| Fix request       | A tech's ask to fix a done job's amount (reason, note). Changes no money; answered when the owner corrects that job                         | `fixRequest`                                   |
 | Attachment        | A stored file (photo, receipt, signature) with path, size, MIME, hash                                                                       | `attachment`                                   |
 | Lead source       | Where the customer came from: Google, Yelp, repeat, referral, other                                                                         | `leadSource`                                   |
 | Entitlement       | What the subscription allows (e.g. `jobs.create` needs an active plan)                                                                      | `entitlement`                                  |
