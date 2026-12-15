@@ -7,7 +7,7 @@ Approval note: every line traces to ADR 0011 (cancel reason personal), product s
 erase) and the B59 spec, whose Out of scope names this row. No new product decision.
 
 - [x] 1. Save spec documentation
-- [ ] 2. Red (`test-writer`): `supabase/tests/customer_erase_cancel_reason.sql` from acceptance
-- [ ] 3. Green: new migration `create or replace` `jobs.lock_closed_money` (erase exception) and
+- [x] 2. Red (`test-writer`): `supabase/tests/customer_erase_cancel_reason.sql` from acceptance
+- [x] 3. Green: new migration `create or replace` `jobs.lock_closed_money` (erase exception) and
       `jobs.erase_customer_details` (clears `cancel_reason` under `jobs.erasing`)
 - [ ] 4. `pnpm verify` green, reviewers (`db-reviewer`, `security-reviewer`), retro, PR ready
