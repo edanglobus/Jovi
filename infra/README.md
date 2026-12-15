@@ -196,4 +196,5 @@ After a provider upgrade run, in both folders,
   shared by all web users (refresh comes from the API): watch it. Until then the committed
   `apps/web/public/config.json` ships the flag `off`. With `TRUSTED_PROXY_COUNT` left at its
   default behind the web host, the API's own per-IP limit (30 per 10 min) sees one address for
-  every web user: set it to the real hop count before turning the flag on
+  every web user: set it to the real hop count before turning the flag on. Run the GoTrue hand
+  check in `agent-os/specs/2026-12-15-0555-web-session-hardening/shape.md` (B163) first
