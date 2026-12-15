@@ -1,12 +1,31 @@
-// Spec: agent-os/specs/2026-12-15-1030-job-queue (acceptance "Worker")
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { createFakeDb } from "./db";
+// Spec: agent-os/specs/2026-12-15-1030-job-queue (acceptance "Worker"), and
+// agent-os/specs/2026-12-15-1735-queue-hardening (payload schema, time limit, outside a transaction)
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+import { createFakeDb, insideTransaction } from "./db";
 import { createLogger } from "./logger";
 import { createFakeErrorReporter } from "./monitoring";
-import { createQueueWorker, type QueueItem } from "./queue";
+import { outsideTransaction } from "./outside-transaction";
+import {
+  createQueueWorker,
+  defineQueueKind,
+  enqueue,
+  QUEUE_HANDLER_LIMIT_MS,
+  type QueueItem,
+  QueuePayloadInvalid,
+  queueHandler,
+} from "./queue";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const EXPORT_ID = "0193b6a0-7c00-7000-8000-0000000000e1";
+const OWNER = "0193b6a0-7c00-7000-8000-0000000000a1";
+
+const exportsBuild = defineQueueKind("exports.build", {
+  action: "export.run",
+  schema: z.object({ exportId: z.string().uuid() }),
+});
+type ExportItem = QueueItem<{ exportId: string }>;
+type Run = (item: ExportItem, context: { signal: AbortSignal }) => Promise<void>;
 
 /** A row as `platform.claim_queue` answers it (tries already counted for this run). */
 const row = (n: number, tries = 1, kind = "exports.build", state = "waiting") => ({
@@ -20,7 +39,6 @@ const row = (n: number, tries = 1, kind = "exports.build", state = "waiting") =>
 });
 
 type Row = ReturnType<typeof row>;
-type Handlers = Record<string, (item: QueueItem) => Promise<void>>;
 
 /**
  * A database that hands out the given rows as they are claimed and keeps what the worker marks. queue_failed
@@ -29,10 +47,10 @@ type Handlers = Record<string, (item: QueueItem) => Promise<void>>;
  */
 function setup(
   rows: Row[],
-  handlers: Handlers,
-  options: { failedAnswer?: string | null; markError?: Error } = {},
+  handlers: { "exports.build": Run },
+  options: { failedAnswer?: string | null; markError?: Error; handlerLimitMs?: number } = {},
 ) {
-  const { failedAnswer, markError } = options;
+  const { failedAnswer, markError, handlerLimitMs } = options;
   // Each claim takes the next `max` rows ($1), like the SQL; later claims find none left.
   const due = [...rows];
   const db = createFakeDb((text, params) => {
@@ -49,7 +67,8 @@ function setup(
   const lines: { severity: string; message: string }[] = [];
   const worker = createQueueWorker({
     db,
-    handlers,
+    handlers: [queueHandler(exportsBuild, handlers["exports.build"])],
+    handlerLimitMs,
     logger: createLogger("debug", {}, (line) => lines.push(JSON.parse(line))),
     errorReporter: reporter,
   });
@@ -59,7 +78,7 @@ function setup(
 
 describe("queue worker", () => {
   it("given a due item with a handler for its kind, when the worker runs, then the handler gets the item and the row is marked done", async () => {
-    const seen: QueueItem[] = [];
+    const seen: ExportItem[] = [];
     const { worker, marks } = setup([row(1)], {
       "exports.build": async (item) => {
         seen.push(item);
@@ -268,7 +287,7 @@ describe("queue worker", () => {
     const reporter = createFakeErrorReporter();
     const worker = createQueueWorker({
       db,
-      handlers: {},
+      handlers: [],
       logger: createLogger("fatal"),
       errorReporter: reporter,
     });
@@ -302,7 +321,7 @@ describe("queue worker timer", () => {
     };
     const worker = createQueueWorker({
       db: slowDb,
-      handlers: {},
+      handlers: [],
       logger: createLogger("fatal"),
       errorReporter: createFakeErrorReporter(),
     });
@@ -320,5 +339,288 @@ describe("queue worker timer", () => {
     // unref: the timer alone does not keep the process alive.
     const timer = setIntervalSpy.mock.results[0]?.value as { hasRef?: () => boolean };
     expect(timer.hasRef?.()).toBe(false);
+  });
+});
+
+const BAD_VALUE = "jane@example.com";
+
+describe("queue payload schema at enqueue", () => {
+  it("given a kind name with capitals or spaces, when `defineQueueKind` runs, then it throws", () => {
+    const schema = z.object({});
+
+    expect(() => defineQueueKind("Exports.Build", { action: "export.run", schema })).toThrow();
+    expect(() => defineQueueKind("exports build", { action: "export.run", schema })).toThrow();
+  });
+
+  it("given a kind name already defined, when `defineQueueKind` runs again with it, then it throws", () => {
+    const again = () =>
+      defineQueueKind("exports.build", { action: "export.run", schema: z.object({}) });
+
+    expect(again).toThrow("already defined");
+  });
+
+  it("given a payload that does not match the kind's schema, when `enqueue` runs, then it throws `QueuePayloadInvalid` naming the kind and no query runs", async () => {
+    const db = createFakeDb(() => []);
+
+    const call = db.asCaller(OWNER, (query) =>
+      enqueue(query, exportsBuild, { businessId: BUSINESS, payload: { exportId: BAD_VALUE } }),
+    );
+
+    await expect(call).rejects.toBeInstanceOf(QueuePayloadInvalid);
+    await expect(call).rejects.toThrow("exports.build");
+    expect(db.calls).toHaveLength(0);
+  });
+
+  it("given a `QueuePayloadInvalid` error, when its message is read, then it holds the bad paths and no payload value", async () => {
+    const db = createFakeDb(() => []);
+
+    const error = await db
+      .asCaller(OWNER, (query) =>
+        enqueue(query, exportsBuild, { businessId: BUSINESS, payload: { exportId: BAD_VALUE } }),
+      )
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(QueuePayloadInvalid);
+    expect((error as Error).message).toContain("exportId");
+    expect((error as Error).message).not.toContain(BAD_VALUE);
+  });
+
+  it("given a payload with a bad value under a record key, when `enqueue` runs, then the `QueuePayloadInvalid` message shows the key as `*` and never the key itself", async () => {
+    const countsKind = defineQueueKind("tests.counts", {
+      action: "export.run",
+      schema: z.object({ counts: z.record(z.string().uuid(), z.number()) }),
+    });
+    const db = createFakeDb(() => []);
+
+    const error = await db
+      .asCaller(OWNER, (query) =>
+        enqueue(query, countsKind, {
+          businessId: BUSINESS,
+          payload: { counts: { [BAD_VALUE]: 1 } },
+        }),
+      )
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(QueuePayloadInvalid);
+    expect((error as Error).message).toContain("counts.*");
+    expect((error as Error).message).not.toContain(BAD_VALUE);
+  });
+
+  it("given a payload that matches, when `enqueue` runs, then `platform.enqueue` gets the business, the kind's action, the kind name, the parsed payload (unknown keys dropped) and the run at", async () => {
+    const db = createFakeDb(() => []);
+    const runAt = "2026-12-15T12:00:00.000Z";
+
+    await db.asCaller(OWNER, (query) =>
+      enqueue(query, exportsBuild, {
+        businessId: BUSINESS,
+        payload: { exportId: EXPORT_ID, extra: "dropped" } as { exportId: string },
+        runAt,
+      }),
+    );
+
+    expect(db.calls).toHaveLength(1);
+    const [call] = db.calls;
+    expect(call?.text).toContain("platform.enqueue");
+    expect(call?.params[0]).toBe(BUSINESS);
+    expect(call?.params[1]).toBe("export.run");
+    expect(call?.params[2]).toBe("exports.build");
+    expect(JSON.parse(String(call?.params[3]))).toEqual({ exportId: EXPORT_ID });
+    expect(call?.params[4]).toBe(runAt);
+  });
+});
+
+describe("queue payload schema in the worker", () => {
+  it("given a claimed row whose payload matches its kind, when the worker runs, then the handler gets the parsed payload", async () => {
+    const seen: unknown[] = [];
+    const claimed = { ...row(1), payload: { exportId: EXPORT_ID, extra: "dropped" } };
+    const { worker } = setup([claimed], {
+      "exports.build": async (item) => {
+        seen.push(item.payload);
+      },
+    });
+
+    await worker.runDue();
+
+    expect(seen).toEqual([{ exportId: EXPORT_ID }]);
+  });
+
+  it("given a claimed row whose payload does not match its kind, when the worker runs, then no handler runs and the row is marked failed with `QueuePayloadInvalid` and no payload value", async () => {
+    const handler = vi.fn(async () => undefined);
+    const claimed = { ...row(1), payload: { exportId: BAD_VALUE } };
+    const { worker, marks } = setup([claimed], { "exports.build": handler });
+
+    await worker.runDue();
+
+    expect(handler).not.toHaveBeenCalled();
+    const failed = marks("queue_failed");
+    expect(failed.map((call) => call.params[0])).toEqual([row(1).id]);
+    expect(String(failed[0]?.params[1])).toContain("QueuePayloadInvalid");
+    expect(String(failed[0]?.params[1])).not.toContain(BAD_VALUE);
+    expect(marks("queue_done")).toHaveLength(0);
+  });
+
+  it("given two handlers for one kind, when the worker is built, then it throws", () => {
+    const run = async () => undefined;
+
+    const build = () =>
+      createQueueWorker({
+        db: createFakeDb(() => []),
+        handlers: [queueHandler(exportsBuild, run), queueHandler(exportsBuild, run)],
+        logger: createLogger("fatal"),
+        errorReporter: createFakeErrorReporter(),
+      });
+
+    expect(build).toThrow();
+  });
+});
+
+describe("queue handler time limit", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** A handler that never ends by itself; `finish` ends it. Keeps the `signal` it got. */
+  const stuck = () => {
+    const signals: AbortSignal[] = [];
+    let finish: () => void = () => undefined;
+    const run: Run = (_item, { signal }) => {
+      signals.push(signal);
+      return new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+    };
+    return { run, signals, finish: () => finish() };
+  };
+
+  it("given a handler that runs past the time limit, when the worker runs, then the row is marked failed with `QueueTimeout` and the next item still runs", async () => {
+    const seen: string[] = [];
+    const { run } = stuck();
+    const { worker, marks } = setup(
+      [row(1), row(2)],
+      {
+        "exports.build": async (item, context) => {
+          seen.push(item.id);
+          if (item.id === row(1).id) await run(item, context);
+        },
+      },
+      { handlerLimitMs: 1000 },
+    );
+
+    const running = worker.runDue();
+    await vi.advanceTimersByTimeAsync(1000);
+    await running;
+
+    const failed = marks("queue_failed");
+    expect(failed.map((call) => call.params[0])).toEqual([row(1).id]);
+    expect(String(failed[0]?.params[1])).toContain("QueueTimeout");
+    expect(seen).toEqual([row(1).id, row(2).id]);
+    expect(marks("queue_done").map((call) => call.params[0])).toEqual([row(2).id]);
+  });
+
+  it("given a handler that runs past the time limit, when the limit passes, then the `signal` it got is aborted", async () => {
+    const { run, signals } = stuck();
+    const { worker } = setup([row(1)], { "exports.build": run }, { handlerLimitMs: 1000 });
+
+    const running = worker.runDue();
+    await vi.advanceTimersByTimeAsync(999);
+    expect(signals[0]?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await running;
+
+    expect(signals[0]?.aborted).toBe(true);
+  });
+
+  it("given a handler that times out and finishes later, when it finishes, then the row is not marked again", async () => {
+    const { run, finish } = stuck();
+    const { worker, marks } = setup([row(1)], { "exports.build": run }, { handlerLimitMs: 1000 });
+    const running = worker.runDue();
+    await vi.advanceTimersByTimeAsync(1000);
+    await running;
+
+    finish();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(marks("queue_failed")).toHaveLength(1);
+    expect(marks("queue_done")).toHaveLength(0);
+  });
+
+  it("given a handler that throws before it returns a promise, when the worker runs, then the row is marked failed with its error and no timer is left", async () => {
+    const run: Run = () => {
+      throw new Error("bad start");
+    };
+    const { worker, marks } = setup([row(1)], { "exports.build": run }, { handlerLimitMs: 1000 });
+
+    await worker.runDue();
+
+    const failed = marks("queue_failed");
+    expect(failed.map((call) => call.params[0])).toEqual([row(1).id]);
+    expect(String(failed[0]?.params[1])).toContain("bad start");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("given a handler that finishes in time, when the worker runs, then the row is marked done and no timer is left", async () => {
+    const { worker, marks } = setup(
+      [row(1)],
+      { "exports.build": async () => undefined },
+      { handlerLimitMs: 1000 },
+    );
+
+    await worker.runDue();
+
+    expect(marks("queue_done").map((call) => call.params[0])).toEqual([row(1).id]);
+    expect(marks("queue_failed")).toHaveLength(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("given no `handlerLimitMs`, when the worker is built, then the limit is `QUEUE_HANDLER_LIMIT_MS`, 5 minutes, half the 10 minute lease", async () => {
+    const { run } = stuck();
+    const { worker, marks } = setup([row(1)], { "exports.build": run });
+
+    const running = worker.runDue();
+    await vi.advanceTimersByTimeAsync(QUEUE_HANDLER_LIMIT_MS - 1);
+    expect(marks("queue_failed")).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1);
+    await running;
+
+    expect(QUEUE_HANDLER_LIMIT_MS).toBe(5 * 60 * 1000);
+    expect(marks("queue_failed")).toHaveLength(1);
+  });
+});
+
+describe("queue handler outside a transaction", () => {
+  it("given a handler, when the worker runs it, then `insideTransaction()` is false inside it", async () => {
+    const seen: boolean[] = [];
+    const { worker } = setup([row(1)], {
+      "exports.build": async () => {
+        seen.push(insideTransaction());
+      },
+    });
+
+    await worker.runDue();
+
+    expect(seen).toEqual([false]);
+  });
+
+  it("given a handler that calls an `outsideTransaction`-wrapped port, when the worker runs, then the call is not refused and the row is marked done", async () => {
+    const sent: string[] = [];
+    const mail = outsideTransaction("mail", {
+      send: async (to: string) => {
+        sent.push(to);
+      },
+    });
+    const { worker, marks } = setup([row(1)], {
+      "exports.build": async () => {
+        await mail.send("owner");
+      },
+    });
+
+    await worker.runDue();
+
+    expect(sent).toEqual(["owner"]);
+    expect(marks("queue_done").map((call) => call.params[0])).toEqual([row(1).id]);
+    expect(marks("queue_failed")).toHaveLength(0);
   });
 });

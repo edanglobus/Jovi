@@ -9,5 +9,6 @@
   `createApp` wraps every port with `outsideTransaction` (`platform/outside-transaction.ts`), so a
   call inside a transaction throws `VendorCallInTransaction`. Wrap a new port there too
 - Every port handed to background work (queue and outbox handlers) must be the
-  `outsideTransaction` one, never the raw adapter
+  `outsideTransaction` one, never the raw adapter. Queue handlers run outside any transaction
+  and get a `signal` (5 minute limit, B200): pass it to vendor calls where they take one
 - Use the `new-integration` skill

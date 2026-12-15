@@ -14,3 +14,5 @@
 - The API gate reads token claims, which stay up to 1 hour after a tech is disabled (B29). So a
   use case reaches a live `platform.can()` (a definer function or RLS) before any side effect,
   such as an SMS, a payment or a vendor call
+- A queue kind names its action (`defineQueueKind(name, { action, schema })`); `platform.enqueue`
+  checks it live with `platform.can()` before it writes the row (B200)

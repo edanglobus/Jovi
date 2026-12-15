@@ -22,7 +22,7 @@ describe("shared timer", () => {
       errorReporter: createFakeErrorReporter(),
     };
     const outbox = createOutboxDeliverer({ ...deps, bus: createInMemoryEventBus() });
-    const queue = createQueueWorker({ ...deps, handlers: {} });
+    const queue = createQueueWorker({ ...deps, handlers: [] });
 
     const stops = [outbox.start(1000), queue.start(2000)];
     for (const stop of stops) stop();

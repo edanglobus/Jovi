@@ -472,11 +472,11 @@ select is(
         'platform.add_event(uuid,text,timestamp with time zone,jsonb)',
         'platform.claim_events(integer)',
         'platform.claim_idempotency_key(uuid,uuid,text)', 'platform.claim_queue(integer)',
-        'platform.enqueue(uuid,text,jsonb,timestamp with time zone)',
+        'platform.enqueue(uuid,text,text,jsonb,timestamp with time zone)',
         'platform.event_delivered(uuid)', 'platform.event_failed(uuid,text)',
         'platform.queue_done(uuid)', 'platform.queue_failed(uuid,text)',
         'platform.save_idempotency_answer(uuid,uuid,jsonb)'],
-  'Given every security definer function, when its grants are checked, then the API role runs only the listed ones'
+  'Given every security definer function, when its grants are checked, then the API role runs only the listed ones, with the new `platform.enqueue(uuid,text,text,jsonb,timestamp with time zone)`'
 );
 
 -- Permissions
