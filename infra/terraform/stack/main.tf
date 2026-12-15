@@ -11,7 +11,8 @@ locals {
     "supabase-secret-key", # sb_secret_..., the API mints sessions after an SMS code (B42)
     "limits-hmac-secret",  # HMAC key of the SMS code limits (B42)
     "twilio-auth-token",
-    "email-api-key", # re_..., Resend key for customer email (B129 adds the value)
+    "email-api-key",     # re_..., Resend key for customer email (B129 adds the value)
+    "email-link-secret", # keys the email unsubscribe links (B125; B129 adds the value)
   ]
 }
 
@@ -54,6 +55,8 @@ module "api" {
     EMAIL_PROVIDER = var.api.email_provider
     EMAIL_FROM     = var.api.email_from
     SUPABASE_URL   = module.supabase.api_url
+    # Public https base of the API: email unsubscribe links point here (B125).
+    PUBLIC_API_URL = var.api.public_api_url
 
     # Cloud Run alone appends one X-Forwarded-For entry; 2 once a load balancer sits in front.
     TRUSTED_PROXY_COUNT = tostring(var.api.trusted_proxy_count)

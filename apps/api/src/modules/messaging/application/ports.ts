@@ -73,3 +73,47 @@ export interface PushPort {
     jobId: string | null;
   }): Promise<void>;
 }
+
+/** A business postal address as identity keeps it (B113). unit may be missing. */
+export interface PostalAddress {
+  street: string;
+  unit?: string | null | undefined;
+  city: string;
+  region: string;
+  postal_code: string;
+  country: string;
+}
+
+/** What a customer email needs from the database (B125). */
+export type EmailContext =
+  | { outcome: "found"; name: string; address: PostalAddress | null; suppressed: boolean }
+  | { outcome: "not_found" };
+
+/** The unsubscribe pages: run with no caller, only after the token checked out. */
+export type UnsubscribeOutcome =
+  | { outcome: "found" | "unsubscribed"; name: string }
+  | { outcome: "not_found" };
+
+export interface EmailRepo {
+  /** As the caller: refused unless they are an active member of the business. */
+  context(userId: string, businessId: string, email: string): Promise<EmailContext>;
+  /** The name of a live business, for the unsubscribe page. */
+  unsubscribeTarget(businessId: string): Promise<UnsubscribeOutcome>;
+  /** Adds the address to the business's list (once). */
+  unsubscribe(businessId: string, email: string): Promise<UnsubscribeOutcome>;
+}
+
+/**
+ * Same shape as the email integration's EmailMessage, kept here because the application layer
+ * may not import integrations (boundaries).
+ */
+export interface CustomerEmailMessage {
+  to: string;
+  subject: string;
+  text: string;
+  html?: string;
+  senderName?: string;
+  replyTo?: string;
+  unsubscribeUrl?: string;
+  idempotencyKey?: string;
+}

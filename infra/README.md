@@ -144,6 +144,27 @@ branch `develop`. If dev moves to a new Postgres major, change `PG_MAJOR` and th
 together. Locally: `pnpm test:restore` (seeded data, needs Postgres 16 + pgTAP like `test:db`).
 After B182 the dump step reads the newest bucket backup instead.
 
+## Leaving Supabase (exit plan)
+
+If price or limits force a move to plain Postgres (`scale-1000.md`, B181), these are the
+Supabase-only parts our migrations use (`scripts/db/supabase-only.json`) and what each needs.
+Options only: which replacement to use is decided when a move is on the table.
+
+- `auth`: phone code login and the `users`, `identities`, `sessions`, `refresh_tokens` tables;
+  `auth.uid()` and `auth.jwt()` must read our own token (the API's Supabase Auth port has a fake)
+- `storage`: the buckets, their files and the `storage.objects` access checks (API Storage port)
+- `pg_cron`: the timer jobs of ADR 0018 (`cron.schedule`); load `pg_cron` or run them elsewhere
+- `realtime`: the board change feed (`supabase_realtime` publication on `jobs.board_changes`)
+- `roles`: create `anon`, `authenticated`, `service_role`, `supabase_auth_admin` and their grants
+
+CI job `exit-plan` (stock `postgres:17`, no secret) runs `scripts/exit-plan.sh` (the stub
+`scripts/db/supabase-stub.sql` without pgTAP, then every migration) and `node scripts/exit-plan.mjs`
+(fails on a part not on the list, a stale entry, an entry the stub does not make, or a part
+without a line here). Locally: `scripts/exit-plan.sh && node scripts/exit-plan.mjs` with the
+usual `PG*` variables. A new Supabase-only part needs, in the same PR: an entry in
+`supabase-only.json`, a stub line in `supabase-stub.sql` (not for an extension or publication)
+and a line here.
+
 ## App builds (`eas-build.yml`)
 
 The app is linked to the Expo project `jovi` (account `jovi-app`, project id in `apps/mobile/app.json`,
