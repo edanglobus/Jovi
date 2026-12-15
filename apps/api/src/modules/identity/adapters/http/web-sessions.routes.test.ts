@@ -4,13 +4,14 @@
 import type { ApiError } from "@jovi/shared";
 import postgres from "postgres";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../../../../app";
+import { type AppDeps, createApp } from "../../../../app";
 import { createFakeSessionMinter } from "../../../../integrations/auth-session";
 import { createFakeDb } from "../../../../platform/db";
 import { AppError } from "../../../../platform/errors";
 import type { Caller } from "../../../../platform/http";
 import type { LogFields, Logger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
+import { createMemoryRateLimits } from "../../../../platform/rate-limit";
 
 const NOW = Date.parse("2026-12-15T15:00:00Z");
 const SECOND = 1000;
@@ -53,7 +54,7 @@ const busy = () =>
 const authDown = () =>
   new AppError({ kind: "unavailable", code: "auth_unavailable", message: "Auth is down" });
 
-function setup() {
+function setup(deps: Partial<AppDeps> = {}) {
   const { logger, lines } = captureLogger();
   const errorReporter = createFakeErrorReporter();
   const fake = createFakeSessionMinter({ logger });
@@ -124,6 +125,7 @@ function setup() {
     sessionMinter: fake,
     trustedProxyCount: 1,
     limitsHmacSecret: "test-limits-hmac-secret-0123456789abcdef",
+    ...deps,
   });
 
   const realMint = fake.mint.bind(fake);
@@ -490,6 +492,20 @@ describe("web session routes: header, limit and logs", () => {
     expect(thirtyFirst.status).toBe(429);
     expect((await errorOf(thirtyFirst)).code).toBe("rate_limited");
     expect(otherAddress.status).toBe(422);
+  });
+
+  // B178: spec agent-os/specs/2026-12-15-1948-shared-rate-limits ("Per-route limits move to the shared store").
+  it("Given the web session limit (30 per address in 10 minutes), when it runs on the shared store, then its route tests pass unchanged (two API instances share one count)", async () => {
+    const rateLimits = createMemoryRateLimits({ now: () => Date.now() });
+    const first = setup({ rateLimits });
+    const second = setup({ rateLimits });
+    for (let i = 0; i < 15; i++) expect((await first.refresh(null)).status).not.toBe(429);
+    for (let i = 0; i < 15; i++) expect((await second.refresh(null)).status).not.toBe(429);
+
+    const thirtyFirst = await first.refresh(null);
+
+    expect(thirtyFirst.status).toBe(429);
+    expect((await errorOf(thirtyFirst)).code).toBe("rate_limited");
   });
 
   it("Given any answer or error of the three routes, when the log lines and error reports are read, then no refresh or access token is in them, and no Cookie, Set-Cookie or Authorization header value is logged", async () => {

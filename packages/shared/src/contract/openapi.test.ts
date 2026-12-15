@@ -88,3 +88,29 @@ describe("OpenAPI document", () => {
     expect(op(doc, "/health", "get").responses["413"]).toBeUndefined();
   });
 });
+
+// Spec: agent-os/specs/2026-12-15-1948-shared-rate-limits (acceptance "Broad cap", the contract).
+describe("broad rate cap in the contract (B178)", () => {
+  it("Given the contract, when any /v1 or /auth route's errors are read, then 429 rate_limited is listed exactly once; /health does not list it", () => {
+    const doc: Json = buildOpenApi([...apiRoutes, closeJob]);
+    const operations = Object.entries(doc.paths as Record<string, Record<string, Json>>).flatMap(
+      ([path, methods]) =>
+        Object.entries(methods).map(([method, operation]) => ({ path, method, operation })),
+    );
+    const timesListed = (operation: Json) =>
+      String(operation.responses["429"]?.description ?? "")
+        .split("\n\n")
+        .filter((line) => line.startsWith("rate_limited:")).length;
+
+    const capped = operations.filter(
+      ({ path }) => path.startsWith("/v1/") || path.startsWith("/auth/"),
+    );
+    const wrong = capped
+      .filter(({ operation }) => timesListed(operation) !== 1)
+      .map(({ path, method, operation }) => `${method} ${path}: ${timesListed(operation)}`);
+
+    expect(capped.length).toBeGreaterThan(0);
+    expect(wrong).toEqual([]);
+    expect(op(doc, "/health", "get").responses["429"]).toBeUndefined();
+  });
+});

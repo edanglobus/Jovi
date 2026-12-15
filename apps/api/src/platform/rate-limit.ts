@@ -1,51 +1,104 @@
-// A small in-memory limiter: at most `limit` hits per key in each fixed window.
-// Per API instance (see agent-os/specs/2026-12-14-1900-join-rate-limit). No business rules here.
+// Rate limits shared by every API instance (B178, spec 2026-12-15-1948-shared-rate-limits).
+// One port, two stores: Postgres (all instances count together) and memory (tests, local with no
+// DATABASE_URL). A fixed window starts at a key's first hit. No business rules here.
+import { createHmac } from "node:crypto";
+import type { Db } from "./db";
 
-export interface RateLimiter {
-  /** Counts one hit. False when the key already used its hits in this window. */
-  hit(key: string): boolean;
-  /** True when the key has no hits left, without counting. */
-  isFull(key: string): boolean;
-  /** Keys held now (for tests and memory checks). */
-  size(): number;
-}
-
-export function createRateLimiter(options: {
+export interface RateLimitCheck {
+  /** Names the limit in logs and keeps counters apart: `[a-z_]`, at most 40. */
+  name: string;
+  /** Who is counted: a user id, an address. Never stored raw by the Postgres store. */
+  key: string;
   limit: number;
   windowMs: number;
-  now?: () => number;
-}): RateLimiter {
-  const { limit, windowMs, now = Date.now } = options;
-  const windows = new Map<string, { startedAt: number; count: number }>();
-  let nextSweep = now() + windowMs;
+}
 
-  // Once per window, drop keys whose window ended, so memory follows recent callers only.
+export interface RateLimits {
+  /**
+   * 1 to 4 checks, all or nothing. Every check has room: counts one hit on each, answers null.
+   * Else answers the first full check's name and counts nothing (a refused address spends no
+   * person's tries).
+   */
+  take(checks: readonly RateLimitCheck[]): Promise<string | null>;
+}
+
+export interface Limiter {
+  /** Counts one hit. False when the key already used its hits in this window. */
+  hit(key: string): Promise<boolean>;
+}
+
+/** The one-check form the routes use. */
+export function limiter(
+  rateLimits: RateLimits,
+  options: { name: string; limit: number; windowMs: number },
+): Limiter {
+  return {
+    hit: async (key) => (await rateLimits.take([{ ...options, key }])) === null,
+  };
+}
+
+/** Counts in this process only. */
+export function createMemoryRateLimits(options: { now?: () => number } = {}): RateLimits {
+  const { now = Date.now } = options;
+  const windows = new Map<string, { endsAt: number; hits: number }>();
+  let nextSweep = 0;
+
+  // At most once a minute, drop ended windows, so memory follows recent callers only.
   const sweep = (at: number) => {
     if (at < nextSweep) return;
-    for (const [key, entry] of windows) {
-      if (at - entry.startedAt >= windowMs) windows.delete(key);
-    }
-    nextSweep = at + windowMs;
+    for (const [id, entry] of windows) if (entry.endsAt <= at) windows.delete(id);
+    nextSweep = at + 60_000;
   };
-  const current = (key: string, at: number) => {
-    const entry = windows.get(key);
-    return entry && at - entry.startedAt < windowMs ? entry : undefined;
+  const idOf = (check: RateLimitCheck) => `${check.name}\u0000${check.key}`;
+  const live = (check: RateLimitCheck, at: number) => {
+    const entry = windows.get(idOf(check));
+    return entry && entry.endsAt > at ? entry : undefined;
   };
 
   return {
-    hit(key) {
+    // Synchronous inside, so takes at once can't both pass a full key.
+    take: async (checks) => {
       const at = now();
       sweep(at);
-      const entry = current(key, at);
-      if (!entry) {
-        windows.set(key, { startedAt: at, count: 1 });
-        return limit > 0;
+      const full = checks.find((check) => (live(check, at)?.hits ?? 0) >= check.limit);
+      if (full) return full.name;
+      for (const check of checks) {
+        const entry = live(check, at);
+        if (entry) entry.hits += 1;
+        else windows.set(idOf(check), { endsAt: at + check.windowMs, hits: 1 });
       }
-      if (entry.count >= limit) return false;
-      entry.count += 1;
-      return true;
+      return null;
     },
-    isFull: (key) => (current(key, now())?.count ?? 0) >= limit,
-    size: () => windows.size,
+  };
+}
+
+/**
+ * Counts in `platform.rate_limit_counters`, one function call per take. Keys go only as
+ * HMAC-SHA256 with LIMITS_HMAC_SECRET. The database clock decides windows (instance clocks
+ * differ). A database error goes on to the caller: per-route limits fail closed.
+ */
+export function createPostgresRateLimits(deps: { db: Db; hmacSecret: string }): RateLimits {
+  const hmac = (check: RateLimitCheck) =>
+    createHmac("sha256", deps.hmacSecret)
+      .update(`rate_limit:${check.name}:${check.key}`)
+      .digest("hex");
+
+  return {
+    take: async (checks) => {
+      const [row] = await deps.db.asSystem((query) =>
+        query<{ full_at: number }>(
+          `select platform.take_rate_limits($1::text[], $2::text[], $3::integer[], $4::integer[])
+                  as full_at`,
+          [
+            checks.map((check) => check.name),
+            checks.map(hmac),
+            checks.map((check) => check.limit),
+            checks.map((check) => check.windowMs),
+          ],
+        ),
+      );
+      const fullAt = row?.full_at ?? 0;
+      return fullAt > 0 ? (checks[fullAt - 1]?.name ?? null) : null;
+    },
   };
 }

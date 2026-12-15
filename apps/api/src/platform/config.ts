@@ -43,6 +43,10 @@ const configFields = z.object({
   // Proxies in front that append to X-Forwarded-For: Cloud Run alone 1, behind a load balancer
   // 2, local dev 0 (socket address). Required: a wrong guess breaks every limit by address.
   TRUSTED_PROXY_COUNT: z.coerce.number().int().min(0).max(5),
+  // Broad caps on every /v1 and /auth call per minute (B178): per signed-in user and per client
+  // address. Defaults and why: agent-os/specs/2026-12-15-1948-shared-rate-limits/shape.md.
+  RATE_LIMIT_USER_PER_MINUTE: z.coerce.number().int().min(1).max(100_000).default(300),
+  RATE_LIMIT_IP_PER_MINUTE: z.coerce.number().int().min(1).max(100_000).default(1200),
   // Keys the HMAC of phones, addresses and codes kept for limits (B42). Secret store.
   LIMITS_HMAC_SECRET: z.string().min(32, "At least 32 characters"),
   // Supabase Auth admin key (sb_secret_...), mints the session after an SMS code (ADR 0015).
@@ -107,7 +111,9 @@ const FAKE_PUBLIC_API_URL = "https://api.jovi.invalid";
  * set: a random one per process, never a fixed string in code (it would be a known live key on
  * any deployed env still on the fake). Call once at startup.
  */
-export const emailLinks = (config: Config) => ({
+export const emailLinks = (
+  config: Partial<Pick<Config, "EMAIL_LINK_SECRET" | "PUBLIC_API_URL">>,
+) => ({
   secret: config.EMAIL_LINK_SECRET ?? randomBytes(32).toString("hex"),
   publicApiUrl: config.PUBLIC_API_URL ?? FAKE_PUBLIC_API_URL,
 });
@@ -126,6 +132,8 @@ export const configSummary = (config: Config) => ({
   maps: Boolean(config.GOOGLE_MAPS_API_KEY),
   pooler: poolerMode(config.DATABASE_URL),
   poolSize: config.DB_MAX_CONNECTIONS,
+  // server.ts uses the shared Postgres store whenever there is a database.
+  rateLimits: config.DATABASE_URL ? ("postgres" as const) : ("memory" as const),
 });
 
 /**

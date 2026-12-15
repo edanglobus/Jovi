@@ -11,6 +11,7 @@ import { createPostgresDb, unavailableDb } from "./platform/db";
 import { createSupabaseTokenVerifier, rejectAllTokens } from "./platform/http";
 import { createLogger } from "./platform/logger";
 import { createNoopErrorReporter } from "./platform/monitoring";
+import { createPostgresRateLimits } from "./platform/rate-limit";
 
 const config = loadConfig();
 const logger = createLogger(config.LOG_LEVEL, { service: "api", env: config.APP_ENV });
@@ -58,6 +59,12 @@ const app = createApp({
   trustedProxyCount: config.TRUSTED_PROXY_COUNT,
   limitsHmacSecret: config.LIMITS_HMAC_SECRET,
   emailLinks: emailLinks(config),
+  // Shared by every instance whenever there is a database (B178); else the memory store.
+  ...(config.DATABASE_URL
+    ? { rateLimits: createPostgresRateLimits({ db, hmacSecret: config.LIMITS_HMAC_SECRET }) }
+    : {}),
+  rateLimitUserPerMinute: config.RATE_LIMIT_USER_PER_MINUTE,
+  rateLimitIpPerMinute: config.RATE_LIMIT_IP_PER_MINUTE,
 });
 // The event outbox timer (B76, every 10 s). Offer alerts and job reminders run in pg_cron and
 // reach the API as outbox events (B93). The work queue timer (B172, every 10 s) runs slow work

@@ -141,6 +141,7 @@ describe("APP_ENV and clear errors", () => {
       maps: true,
       pooler: "transaction",
       poolSize: 5,
+      rateLimits: "postgres",
     });
     expect(JSON.stringify(summary)).not.toMatch(
       /hunter2|supabase\.co|aws-0|sentry\.io|maps-key-value/,
@@ -640,5 +641,54 @@ describe("instances x pool under the pooler limit (B175)", () => {
     const run = () => poolBudget(tfvars, stackDefaults());
 
     expect(run).toThrow(/huge-unknown/);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-1948-shared-rate-limits (acceptance "Config").
+describe("broad rate cap config (B178)", () => {
+  const capNames = ["RATE_LIMIT_USER_PER_MINUTE", "RATE_LIMIT_IP_PER_MINUTE"] as const;
+
+  it("Given env without RATE_LIMIT_USER_PER_MINUTE and RATE_LIMIT_IP_PER_MINUTE, when config loads, then they are 300 and 1200", () => {
+    const config = loadConfig(required);
+
+    expect(config).toMatchObject({
+      RATE_LIMIT_USER_PER_MINUTE: 300,
+      RATE_LIMIT_IP_PER_MINUTE: 1200,
+    });
+  });
+
+  it("Given either set to 0, a fraction, above 100000 or not a number, when config loads, then it fails and names the variable, never its value", () => {
+    for (const name of capNames) {
+      expect(loadConfig({ ...required, [name]: "7" })).toMatchObject({ [name]: 7 });
+      for (const bad of ["0", "2.5", "100001", "plenty-xyz"]) {
+        const run = () => loadConfig({ ...required, [name]: bad });
+
+        expect(run).toThrow(new RegExp(name));
+        expect(run).not.toThrow(new RegExp(bad.replace(".", "\\.")));
+      }
+    }
+  });
+
+  it("Given .env.example and Terraform, when compared with the API schema, then both names are in them", () => {
+    const stack = readFileSync(join(root, "infra/terraform/stack/main.tf"), "utf8");
+    const envBlock = stack.match(/\n {2}env = \{\n([\s\S]*?)\n {2}\}/)?.[1] ?? "";
+    const stackNames = [...envBlock.matchAll(/^\s+([A-Z][A-Z0-9_]*)\s+=/gm)].map((m) => m[1]);
+
+    for (const name of capNames) {
+      expect(apiConfigKeys).toContain(name);
+      expect(exampleNames()).toContain(name);
+      expect(stackNames).toContain(name);
+    }
+  });
+
+  it("Given DATABASE_URL set, when the server starts, then the app uses the Postgres store and the startup log says rateLimits: postgres; not set, memory", () => {
+    const withDb = loadConfig({
+      ...required,
+      DATABASE_URL: "postgresql://jovi_api:pw@127.0.0.1:6543/postgres",
+    });
+    const withoutDb = loadConfig(required);
+
+    expect(configSummary(withDb)).toMatchObject({ rateLimits: "postgres" });
+    expect(configSummary(withoutDb)).toMatchObject({ rateLimits: "memory" });
   });
 });

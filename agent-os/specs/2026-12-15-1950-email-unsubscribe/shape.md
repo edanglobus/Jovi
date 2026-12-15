@@ -99,7 +99,7 @@ errors; `configSummary` shows only whether each is set.
 No `replyTo`: the business has no email field yet (ADR 0020 says "if set").
 The address is matched lower case and trimmed (B124 saves it that way).
 
-## Database (`supabase/migrations/20261215201500_email_suppressions.sql`)
+## Database (`supabase/migrations/20261215213000_email_suppressions.sql`)
 
 - `messaging.email_suppressions`: `id uuid` primary key (the audit trigger keys rows by a uuid
   id), `business_id uuid not null references identity.businesses`, `email_hash bytea not null`

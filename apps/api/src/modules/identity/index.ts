@@ -4,6 +4,7 @@ import type { Db } from "../../platform/db";
 import type { TokenVerifier } from "../../platform/http";
 import type { Logger } from "../../platform/logger";
 import type { ErrorReporter } from "../../platform/monitoring";
+import type { RateLimits } from "../../platform/rate-limit";
 import { hashInviteToken, newInviteToken } from "./adapters/crypto/invite-token";
 import { createLimitsHmac, newSmsCode } from "./adapters/crypto/limits-hmac";
 import { createBusinessDetailsRepo } from "./adapters/db/business-details.repo";
@@ -50,6 +51,8 @@ export interface IdentityModuleDeps {
   limitsHmacSecret: string;
   /** Web session start checks the bearer with the app's verifier (B118). */
   verifyToken: TokenVerifier;
+  /** Join and web session limits, shared by every API instance (B178). */
+  rateLimits: RateLimits;
 }
 
 export function createIdentityModule(deps: IdentityModuleDeps) {
@@ -97,5 +100,6 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     }),
     verifyToken: deps.verifyToken,
     trustedProxyCount: deps.trustedProxyCount,
+    rateLimits: deps.rateLimits,
   };
 }

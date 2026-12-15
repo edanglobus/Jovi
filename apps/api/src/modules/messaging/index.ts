@@ -1,6 +1,5 @@
 // Module: messaging. Notification center, category settings, push (later SMS, WhatsApp).
 // This file is the only public door into the module. Other modules import from here only.
-import { randomBytes } from "node:crypto";
 import type { PushSender } from "../../integrations/push";
 import type { Db } from "../../platform/db";
 import type { EventBus } from "../../platform/events";
@@ -38,15 +37,12 @@ export function createMessagingModule(deps: {
   push: PushSender;
   logger: Logger;
   errorReporter: ErrorReporter;
-  /** Not set (tests only): a random key, so no outside link reads. */
-  emailLinks?: EmailLinks | undefined;
+  /** Built once at startup by platform/config emailLinks (its random-key fallback lives there). */
+  emailLinks: EmailLinks;
 }) {
   const notifications = createNotificationsRepo(deps.db);
   const emails = createEmailRepo(deps.db);
-  const { secret, publicApiUrl } = deps.emailLinks ?? {
-    secret: randomBytes(32).toString("hex"),
-    publicApiUrl: "https://api.jovi.invalid",
-  };
+  const { secret, publicApiUrl } = deps.emailLinks;
   const readToken = (token: string) => readUnsubscribeToken(secret, token);
   return {
     listNotifications: listNotifications({ notifications }),

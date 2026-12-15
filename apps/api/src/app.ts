@@ -18,6 +18,7 @@ import {
   createDispatchModule,
   mountDispatchRoutes,
   mountHandBackRoutes,
+  mountTakeBackRoutes,
   mountUnavailableRoutes,
 } from "./modules/dispatch";
 import { createFilesModule, mountFileRoutes } from "./modules/files";
@@ -32,6 +33,7 @@ import {
   subscribeMessaging,
 } from "./modules/messaging";
 import { type AuditLog, createPostgresAuditLog } from "./platform/audit";
+import { emailLinks } from "./platform/config";
 import { type Db, unavailableDb } from "./platform/db";
 import { createInMemoryEventBus } from "./platform/events";
 import {
@@ -42,6 +44,7 @@ import {
   mountDocs,
   mountRoute,
   notFoundHandler,
+  rateCap,
   requestContext,
   type TokenVerifier,
 } from "./platform/http";
@@ -50,6 +53,7 @@ import type { ErrorReporter } from "./platform/monitoring";
 import { createOutboxDeliverer } from "./platform/outbox";
 import { outsideTransaction } from "./platform/outside-transaction";
 import { createQueueWorker } from "./platform/queue";
+import { createMemoryRateLimits, type RateLimits } from "./platform/rate-limit";
 
 export interface AppDeps {
   logger: Logger;
@@ -80,8 +84,14 @@ export interface AppDeps {
   trustedProxyCount?: number;
   /** LIMITS_HMAC_SECRET. Not set (tests only): a random one, so counters last one process. */
   limitsHmacSecret?: string;
-  /** Unsubscribe link key and public base (platform/config emailLinks). Not set: a random key. */
+  /** Unsubscribe link key and public base (platform/config emailLinks). Not set (tests): emailLinks({}). */
   emailLinks?: EmailLinks;
+  /** Not set: counts in this process only (server.ts passes the Postgres store with a database). */
+  rateLimits?: RateLimits;
+  /** RATE_LIMIT_USER_PER_MINUTE. Not set: 300. */
+  rateLimitUserPerMinute?: number;
+  /** RATE_LIMIT_IP_PER_MINUTE. Not set: 1200. */
+  rateLimitIpPerMinute?: number;
 }
 
 /** Builds the HTTP app. Kept apart from server.ts so tests can call it without a port. */
@@ -98,8 +108,20 @@ export function createApp(deps: AppDeps) {
   // Before auth, so a junk body costs no token check (spec 2026-12-14-1030-body-limit).
   app.use("/v1/*", limitBody());
   app.use("/auth/*", limitBody());
+  // The broad cap (B178): per address on /auth, per address and user on /v1 after auth, so a
+  // call with no or a bad token counts nothing. /health and /docs are never capped.
+  const rateLimits = deps.rateLimits ?? createMemoryRateLimits();
+  const trustedProxyCount = deps.trustedProxyCount ?? 1;
+  const cap = rateCap({
+    rateLimits,
+    userPerMinute: deps.rateLimitUserPerMinute ?? 300,
+    ipPerMinute: deps.rateLimitIpPerMinute ?? 1200,
+    trustedProxyCount,
+  });
+  app.use("/auth/*", cap);
   // Every /v1 route needs a signed-in caller; each route then declares its permission.
   app.use("/v1/*", auth(deps.verifyToken));
+  app.use("/v1/*", cap);
   // Module routes go below auth: Hono runs middleware only for routes added after it.
   const db = deps.db ?? unavailableDb;
   // Vendor ports refuse a call inside a transaction (B175): it would hold a pooled connection
@@ -126,6 +148,7 @@ export function createApp(deps: AppDeps) {
     maps,
     outbox,
     logger: deps.logger,
+    rateLimits,
   });
   const identity = createIdentityModule({
     db,
@@ -135,17 +158,19 @@ export function createApp(deps: AppDeps) {
     sms,
     sessions,
     smsCodes: deps.smsCodes,
-    trustedProxyCount: deps.trustedProxyCount ?? 1,
+    trustedProxyCount,
     limitsHmacSecret: deps.limitsHmacSecret ?? randomBytes(32).toString("hex"),
     verifyToken: deps.verifyToken,
+    rateLimits,
   });
   mountIdentityRoutes(app, identity);
   mountCustomerRoutes(app, createCustomersModule({ db }));
   mountJobRoutes(app, jobs);
-  const dispatch = createDispatchModule({ db, outbox });
+  const dispatch = createDispatchModule({ db, outbox, rateLimits });
   mountDispatchRoutes(app, dispatch);
   mountUnavailableRoutes(app, dispatch);
   mountHandBackRoutes(app, dispatch);
+  mountTakeBackRoutes(app, dispatch);
   mountLedgerRoutes(app, createLedgerModule({ db }));
   const analytics = createAnalyticsModule({
     db,
@@ -161,12 +186,12 @@ export function createApp(deps: AppDeps) {
     push,
     logger: deps.logger,
     errorReporter: deps.errorReporter,
-    emailLinks: deps.emailLinks,
+    emailLinks: deps.emailLinks ?? emailLinks({}),
   });
   mountMessagingRoutes(app, messaging);
   // HTML pages for people with no login (B125), outside /v1 and its auth.
   mountMessagingPages(app, messaging);
-  mountFileRoutes(app, createFilesModule({ db, storage }));
+  mountFileRoutes(app, createFilesModule({ db, storage, rateLimits }));
   subscribeMessaging(events, messaging);
 
   // Background work (B172). No handlers yet: modules add theirs through index.ts (B173 and later).

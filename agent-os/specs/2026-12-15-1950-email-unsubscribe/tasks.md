@@ -9,7 +9,7 @@ B123 (port). The one open product question (on the way to unsubscribed, B128) is
 - [x] 2. Tests (red): token and footer unit tests; config lines in `platform/config.test.ts`;
       page route tests (fake db) and `*.db.test.ts`; pgTAP `supabase/tests/email_suppressions.sql`
       (hash, audit, no update or delete, A vs B, grants); `pageRoutes` in the app route test
-- [x] 3. Migration `20261215201500_email_suppressions.sql`: table, RLS, audit, `email_hash`,
+- [x] 3. Migration `20261215213000_email_suppressions.sql`: table, RLS, audit, `email_hash`,
       `identity.business_for_email`, `messaging.email_context`, `unsubscribe_target`,
       `unsubscribe_email`, grants
 - [x] 4. Config `EMAIL_LINK_SECRET`, `PUBLIC_API_URL` (schema, resend cross-check, summary),

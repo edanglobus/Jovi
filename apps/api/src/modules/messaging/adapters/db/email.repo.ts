@@ -1,5 +1,5 @@
 // Postgres side of EmailRepo: messaging.email_context, unsubscribe_target and unsubscribe_email
-// (migration 20261215201500, B125).
+// (migration 20261215213000, B125).
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import type { EmailContext, EmailRepo, UnsubscribeOutcome } from "../../application/ports";
