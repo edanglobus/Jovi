@@ -297,6 +297,27 @@ export const en = {
   "insights.plus": "+{amount}",
   "insights.minus": "−{amount}",
   "insights.noChange": "Same",
+  // Breakdowns (B191, design reports-and-payroll This month).
+  "insights.highlights": "Highlights",
+  "insights.topJobType": "{name} was {percent}% of profit",
+  "insights.topTech": "{name} brought in {percent}% of revenue",
+  "insights.bestMonthIn": "{month} is your best month in {count}",
+  "insights.monthRevenue": "{amount} revenue",
+  "insights.fromJobs": {
+    one: "{amount} from {count} job",
+    other: "{amount} from {count} jobs",
+  },
+  "insights.trend": "6-month revenue",
+  "insights.bestMonth": "{month} is your best month",
+  "insights.byJobType": "Profit by job type",
+  "insights.byJobTypeSubtitle": "After parts and tech share",
+  "insights.otherTypes": "Other",
+  "insights.byTech": "By technician",
+  "insights.byTechSubtitle": "Revenue from jobs each tech closed",
+  "insights.unassigned": "Unassigned",
+  "insights.formerTech": "Former tech",
+  "insights.jobsCount": { one: "{count} job", other: "{count} jobs" },
+  "insights.breakdownsError": "Breakdowns couldn't load",
 
   // Money (B102, design reports-and-payroll Balances and settlements; confirm words from the
   // phone's Confirm settlement dialog, B89).

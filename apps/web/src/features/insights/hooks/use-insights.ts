@@ -17,6 +17,7 @@ import {
   isEmptyMonth,
   mayExport,
 } from "../insights";
+import { useBreakdowns } from "./use-breakdowns";
 
 type ExportAsk = { body: JobFilters; month: string };
 
@@ -98,6 +99,7 @@ export function useInsights() {
     errorCode,
     online,
   });
+  const breakdowns = useBreakdowns(businessId, picked, state);
   return {
     month: state === "error" ? undefined : month,
     state,
@@ -105,6 +107,7 @@ export function useInsights() {
     menuOpen,
     showExport: mayExport(businesses, businessId),
     ...exporter,
+    ...breakdowns,
     onMenu: (open: boolean) => setMenuOpen(open),
     onPick: (value: string) => {
       setPicked(value);

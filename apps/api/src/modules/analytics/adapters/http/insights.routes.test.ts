@@ -573,3 +573,300 @@ describe("GET /v1/insights/month, myMonth.goalCents", () => {
     expect(response.status).toBe(500);
   });
 });
+
+// B191 acceptance, API side: GET /v1/insights/breakdowns through the app, with a fake database.
+// The numbers, the order and the highlights are decided by analytics.month_breakdowns
+// (supabase/tests/month_breakdowns.sql); the API checks the answer's shape and passes it on.
+// Spec: agent-os/specs/2026-12-15-1125-month-breakdowns
+const DANI = "0193b6a0-7c00-7000-8000-0000000000a3";
+const AC_SERVICE = "0193b6a0-7c00-7000-8000-0000000000e3";
+
+const trend = [
+  { month: "2026-06", revenue_cents: 0 },
+  { month: "2026-07", revenue_cents: 1210000 },
+  { month: "2026-08", revenue_cents: 1390000 },
+  { month: "2026-09", revenue_cents: 1550000 },
+  { month: "2026-10", revenue_cents: 1644600 },
+  { month: "2026-11", revenue_cents: 1842000 },
+];
+
+const breakdownsAnswer = {
+  time_zone: "America/New_York",
+  month: "2026-11",
+  scope: "business",
+  revenue_by_month: trend,
+  best_month: "2026-11",
+  profit_by_job_type: [
+    { job_type_id: AC_SERVICE, name: "AC service call", jobs_done: 54, profit_cents: 421000 },
+    { job_type_id: CAR_LOCKOUT, name: "Car lockout", jobs_done: 40, profit_cents: 298000 },
+    { job_type_id: REKEY, name: "Rekey", jobs_done: 30, profit_cents: 298000 },
+  ],
+  by_tech: [
+    { tech_id: DANI, name: "Dani", jobs_done: 58, revenue_cents: 754000 },
+    { tech_id: ANN, name: "Ann", jobs_done: 50, revenue_cents: 700000 },
+    { tech_id: null, name: null, jobs_done: 1, revenue_cents: 388000 },
+  ],
+  highlights: [
+    {
+      kind: "top_job_type",
+      job_type_id: AC_SERVICE,
+      name: "AC service call",
+      profit_cents: 421000,
+      jobs_done: 54,
+      share_basis_points: 3800,
+    },
+    {
+      kind: "top_tech",
+      tech_id: DANI,
+      name: "Dani",
+      revenue_cents: 754000,
+      jobs_done: 58,
+      share_basis_points: 4100,
+    },
+    { kind: "best_month", month: "2026-11", revenue_cents: 1842000 },
+  ],
+};
+
+const ownBreakdowns = {
+  ...breakdownsAnswer,
+  scope: "own",
+  profit_by_job_type: null,
+  by_tech: [{ tech_id: ANN, name: "Ann", jobs_done: 50, revenue_cents: 700000 }],
+  highlights: [],
+};
+
+function breakdownsSetup(answer: unknown = breakdownsAnswer, refuse = false) {
+  const db = createFakeDb(() => {
+    if (refuse) throw dbRefused("only a member of the business reads its breakdowns");
+    return [{ answer }];
+  });
+  const app = createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken: async (token) => {
+      const found = callers[token];
+      if (!found) throw new Error("unknown test token");
+      return found;
+    },
+    db,
+  });
+  const get = (query: string, token = "olive") =>
+    app.request(`/v1/insights/breakdowns?${query}`, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+  return { get, db };
+}
+
+describe("GET /v1/insights/breakdowns", () => {
+  it("given done jobs in November 2026 and the 5 months before, when the owner asks 2026-11, then the answer carries revenueByMonth June to November, profit by job type, by tech and highlights the database decided", async () => {
+    const { get, db } = breakdownsSetup();
+
+    const response = await get(`businessId=${BUSINESS}&month=2026-11`);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      timeZone: "America/New_York",
+      month: "2026-11",
+      scope: "business",
+      revenueByMonth: [
+        { month: "2026-06", revenueCents: 0 },
+        { month: "2026-07", revenueCents: 1210000 },
+        { month: "2026-08", revenueCents: 1390000 },
+        { month: "2026-09", revenueCents: 1550000 },
+        { month: "2026-10", revenueCents: 1644600 },
+        { month: "2026-11", revenueCents: 1842000 },
+      ],
+      bestMonth: "2026-11",
+      profitByJobType: [
+        { jobTypeId: AC_SERVICE, name: "AC service call", jobsDone: 54, profitCents: 421000 },
+        { jobTypeId: CAR_LOCKOUT, name: "Car lockout", jobsDone: 40, profitCents: 298000 },
+        { jobTypeId: REKEY, name: "Rekey", jobsDone: 30, profitCents: 298000 },
+      ],
+      byTech: [
+        { techId: DANI, name: "Dani", jobsDone: 58, revenueCents: 754000 },
+        { techId: ANN, name: "Ann", jobsDone: 50, revenueCents: 700000 },
+        { techId: null, name: null, jobsDone: 1, revenueCents: 388000 },
+      ],
+      highlights: [
+        {
+          kind: "top_job_type",
+          jobTypeId: AC_SERVICE,
+          name: "AC service call",
+          profitCents: 421000,
+          jobsDone: 54,
+          shareBasisPoints: 3800,
+        },
+        {
+          kind: "top_tech",
+          techId: DANI,
+          name: "Dani",
+          revenueCents: 754000,
+          jobsDone: 58,
+          shareBasisPoints: 4100,
+        },
+        { kind: "best_month", month: "2026-11", revenueCents: 1842000 },
+      ],
+    });
+    expect(db.calls[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS, "2026-11"] });
+    expect(db.calls[0]?.text).toContain("analytics.month_breakdowns($1, $2)");
+  });
+
+  it("given no month asked, when the breakdowns are read, then the database is asked for the business's current month (null) and its month comes back", async () => {
+    const { get, db } = breakdownsSetup({ ...breakdownsAnswer, month: "2026-12" });
+
+    const response = await get(`businessId=${BUSINESS}`);
+
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { month: string }).month).toBe("2026-12");
+    expect(db.calls[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS, null] });
+  });
+
+  it("given all six months are 0, when the breakdowns are read, then bestMonth is null and the lines are empty", async () => {
+    const zeros = trend.map((one) => ({ ...one, revenue_cents: 0 }));
+    const { get } = breakdownsSetup({
+      ...breakdownsAnswer,
+      revenue_by_month: zeros,
+      best_month: null,
+      profit_by_job_type: [],
+      by_tech: [],
+      highlights: [],
+    });
+
+    const response = await get(`businessId=${BUSINESS}&month=2026-11`);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      bestMonth: null,
+      profitByJobType: [],
+      byTech: [],
+      highlights: [],
+    });
+  });
+
+  it("given a job type whose parts the business paid are more than its business share, when the month is read, then its profit below 0 is passed on", async () => {
+    const { get } = breakdownsSetup({
+      ...breakdownsAnswer,
+      profit_by_job_type: [
+        { job_type_id: REKEY, name: "Rekey", jobs_done: 1, profit_cents: -4000 },
+      ],
+      highlights: [],
+    });
+
+    const response = await get(`businessId=${BUSINESS}&month=2026-11`);
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { profitByJobType: { profitCents: number }[] };
+    expect(body.profitByJobType[0]?.profitCents).toBe(-4000);
+  });
+
+  it("given a tech, when they ask a month, then scope is own, their one byTech line comes back, profitByJobType is null and highlights are empty", async () => {
+    const { get, db } = breakdownsSetup(ownBreakdowns);
+
+    const response = await get(`businessId=${BUSINESS}&month=2026-11`, "ann");
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      scope: "own",
+      byTech: [{ techId: ANN, name: "Ann", jobsDone: 50, revenueCents: 700000 }],
+      profitByJobType: null,
+      highlights: [],
+    });
+    expect(db.calls[0]).toMatchObject({ userId: ANN, params: [BUSINESS, "2026-11"] });
+  });
+
+  it("given an owner (analytics.view_all), when they ask, then scope is business", async () => {
+    const { get } = breakdownsSetup();
+
+    const response = await get(`businessId=${BUSINESS}&month=2026-11`);
+
+    expect(((await response.json()) as { scope: string }).scope).toBe("business");
+  });
+
+  it("given someone not in the business, when they ask, then the answer is 404 not_found and the database is not asked", async () => {
+    const { get, db } = breakdownsSetup();
+
+    const response = await get(`businessId=${OTHER_BUSINESS}&month=2026-11`);
+
+    expect(response.status).toBe(404);
+    const error = await errorOf(response);
+    expect(error.code).toBe("not_found");
+    expect(error.message).not.toBe("No such route");
+    expect(db.calls).toHaveLength(0);
+  });
+
+  it("given someone removed after the token was issued (the database refuses, 42501), when they ask, then the answer is 404 not_found with no database words", async () => {
+    const { get } = breakdownsSetup(breakdownsAnswer, true);
+
+    const response = await get(`businessId=${BUSINESS}&month=2026-11`);
+
+    expect(response.status).toBe(404);
+    const text = await response.text();
+    expect(JSON.parse(text).error.code).toBe("not_found");
+    expect(JSON.parse(text).error.message).not.toBe("No such route");
+    expect(text).not.toMatch(/reads its breakdowns/);
+  });
+
+  it.each([
+    ["a month not in yyyy-mm", `businessId=${BUSINESS}&month=2026-13`],
+    ["a month with a day", `businessId=${BUSINESS}&month=2026-11-01`],
+    ["year 0000", `businessId=${BUSINESS}&month=0000-01`],
+    ["a bad businessId", "businessId=nope&month=2026-11"],
+  ])("given %s, when asked, then the answer is 400 validation_failed", async (_, query) => {
+    const { get, db } = breakdownsSetup();
+
+    const response = await get(query);
+
+    expect(response.status).toBe(400);
+    expect((await errorOf(response)).code).toBe("validation_failed");
+    expect(db.calls).toHaveLength(0);
+  });
+
+  it("given a database answer with five trend months, when it is read, then the API does not pass it on", async () => {
+    const { get } = breakdownsSetup({ ...breakdownsAnswer, revenue_by_month: trend.slice(1) });
+
+    const response = await get(`businessId=${BUSINESS}&month=2026-11`);
+
+    expect(response.status).toBe(500);
+  });
+
+  it("given one job type made $500 and another lost $200, when the owner reads the month, then the answer is 200 with profit lines and no top_job_type highlight", async () => {
+    const { get } = breakdownsSetup({
+      ...breakdownsAnswer,
+      profit_by_job_type: [
+        { job_type_id: REKEY, name: "Rekey", jobs_done: 1, profit_cents: 50000 },
+        { job_type_id: CAR_LOCKOUT, name: "Car lockout", jobs_done: 1, profit_cents: -20000 },
+      ],
+      // The database skips top_job_type: its share would be 16667 basis points.
+      highlights: breakdownsAnswer.highlights.slice(1),
+    });
+
+    const response = await get(`businessId=${BUSINESS}&month=2026-11`);
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { highlights: { kind: string }[] };
+    expect(body.highlights.map((one) => one.kind)).toEqual(["top_tech", "best_month"]);
+  });
+
+  it("given a database answer with a highlight share above 10000 basis points, when it is read, then the API does not pass it on", async () => {
+    const [topJobType, ...rest] = breakdownsAnswer.highlights;
+    const { get } = breakdownsSetup({
+      ...breakdownsAnswer,
+      highlights: [{ ...topJobType, share_basis_points: 16667 }, ...rest],
+    });
+
+    const response = await get(`businessId=${BUSINESS}&month=2026-11`);
+
+    expect(response.status).toBe(500);
+  });
+
+  it("given a database answer with a highlight kind the contract does not know, when it is read, then the API does not pass it on", async () => {
+    const { get } = breakdownsSetup({
+      ...breakdownsAnswer,
+      highlights: [{ kind: "slow_offers", month: "2026-11", revenue_cents: 0 }],
+    });
+
+    const response = await get(`businessId=${BUSINESS}&month=2026-11`);
+
+    expect(response.status).toBe(500);
+  });
+});
