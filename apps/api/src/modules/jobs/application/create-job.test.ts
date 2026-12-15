@@ -19,6 +19,7 @@ const customer: Customer = {
   phone: "+15551234567",
   name: "Carla",
   pastJobCount: 1,
+  email: null,
   lastAddress: "1 Main St",
 };
 const job: Job = {

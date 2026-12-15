@@ -280,3 +280,106 @@ describe("stored answers carry the job number", () => {
     expect(await again.json()).toEqual(await first.json());
   });
 });
+
+// Spec: agent-os/specs/2026-12-15-1700-customer-email (B124). Optional customer email at close.
+describe("customer email through POST /v1/jobs/{jobId}/close on a real database", () => {
+  /** The email saved on the job's customer; to_jsonb so a missing column reads as undefined. */
+  const emailOfJob = async (jobId: string) => {
+    const [row] = await db.admin<{ email: string | null }[]>`
+      select to_jsonb(c) -> 'email' as email
+        from jobs.jobs j join customers.customers c on c.id = j.customer_id
+       where j.id = ${jobId}`;
+    return row?.email;
+  };
+  /** Updates that wrote the email; the customer's insert row lists every column, so it is left out. */
+  const emailAuditRows = async (jobId: string) => {
+    const [row] = await db.admin<{ n: number }[]>`
+      select count(*)::int as n from audit.log l
+        join jobs.jobs j on j.customer_id = l.row_id
+       where j.id = ${jobId} and l.action = 'customers.customers.update'
+         and l.changed_columns @> array['email']`;
+    return row?.n;
+  };
+  const closeWith = (s: Shop, jobId: string, key: string, more: Record<string, unknown>) =>
+    post(
+      s.ann.app,
+      s.ann.bearer,
+      `/v1/jobs/${jobId}/close`,
+      { ...closeBody(s, 20000), ...more },
+      key,
+    );
+
+  it("Given a tech with their own arrived job, when they close it done with customerEmail, then the job's customer is saved with that email", async () => {
+    const s = await shop();
+    const jobId = await arrivedJob(s);
+
+    const response = await closeWith(s, jobId, randomUUID(), { customerEmail: "Dana@Example.com" });
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await emailOfJob(jobId)).toBe("dana@example.com");
+  });
+
+  it("Given a tech with their own arrived job, when they close it done without customerEmail, then the customer's saved email stays", async () => {
+    const s = await shop();
+    const jobId = await arrivedJob(s);
+    const first = await arrivedJob(s);
+    await closeWith(s, first, randomUUID(), { customerEmail: "carla@example.com" });
+    await db.admin`
+      update jobs.jobs set customer_id = (select customer_id from jobs.jobs where id = ${first})
+       where id = ${jobId}`;
+
+    const response = await closeWith(s, jobId, randomUUID(), {});
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await emailOfJob(jobId)).toBe("carla@example.com");
+  });
+
+  it("Given a done close with customerEmail, when the same Idempotency-Key is sent again, then the same answer comes back and the email is written once", async () => {
+    const s = await shop();
+    const jobId = await arrivedJob(s);
+    const key = randomUUID();
+    const first = await closeWith(s, jobId, key, { customerEmail: "dana@example.com" });
+
+    const again = await closeWith(s, jobId, key, { customerEmail: "dana@example.com" });
+
+    expect([first.status, again.status]).toEqual([200, 200]);
+    expect(await again.json()).toEqual(await first.json());
+    expect(await emailOfJob(jobId)).toBe("dana@example.com");
+    expect(await emailAuditRows(jobId)).toBe(1);
+  });
+
+  it("Given a tech without customer.view, when they close their job done with customerEmail, then the email is saved and nothing in the answer shows the customer's email", async () => {
+    const s = await shop();
+    const jobId = await arrivedJob(s);
+    const [rights] = await db.admin<{ n: number }[]>`
+      select count(*)::int as n from identity.memberships m
+        join identity.role_permissions p on p.role_id = m.role_id
+       where m.user_id = ${s.ann.userId} and p.permission_key = 'customer.view'`;
+
+    const response = await closeWith(s, jobId, randomUUID(), { customerEmail: "dana@example.com" });
+
+    expect(rights?.n).toBe(0);
+    expect(response.status).toBe(200);
+    expect(await response.text()).not.toContain("dana@example.com");
+    expect(await emailOfJob(jobId)).toBe("dana@example.com");
+  });
+
+  it("Given a tech, when they open the work view of their job, then the contact shows name and phone only, no email", async () => {
+    const s = await shop();
+    const jobId = await arrivedJob(s);
+    await closeWith(s, jobId, randomUUID(), { customerEmail: "dana@example.com" });
+    const other = await arrivedJob(s);
+    await db.admin`
+      update jobs.jobs set customer_id = (select customer_id from jobs.jobs where id = ${jobId})
+       where id = ${other}`;
+
+    const response = await s.ann.app.request(`/v1/jobs/${other}/work?businessId=${s.businessId}`, {
+      headers: { authorization: `Bearer ${s.ann.bearer}` },
+    });
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    const answer = (await response.json()) as { customer: Record<string, unknown> | null };
+    expect(Object.keys(answer.customer ?? {}).sort()).toEqual(["name", "phone"]);
+    expect(await emailOfJob(other)).toBe("dana@example.com");
+  });
+});

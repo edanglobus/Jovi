@@ -449,7 +449,7 @@ select is(
         'jobs.free_techs(uuid,uuid)', 'jobs.job_type_for_job(uuid,uuid)', 'jobs.list_job_types(uuid)',
         'jobs.list_saved_filters(uuid)', 'jobs.load_trade_pack(uuid,text,jsonb)',
         'jobs.move_status(uuid,uuid,text,double precision,double precision,double precision)',
-        'jobs.my_schedule(date,integer)',
+        'jobs.my_schedule(date,integer)', 'jobs.save_customer_email(uuid,uuid,text)',
         'jobs.save_filters(uuid,text,jsonb)', 'jobs.save_place(uuid,uuid,jsonb)',
         'jobs.search_jobs(uuid,text,text[],uuid[],uuid[],uuid,text[],integer,integer,timestamp with time zone,timestamp with time zone,timestamp with time zone,uuid,integer)',
         'jobs.set_job_percent(uuid,uuid,smallint)',

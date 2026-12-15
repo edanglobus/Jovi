@@ -40,6 +40,7 @@ function setup(refuse = false) {
             name: "Dan",
             last_address: "4 Pine St, Austin",
             job_count: 2,
+            email: null,
             last_job_amount_cents: null,
           },
         },
@@ -56,6 +57,7 @@ function setup(refuse = false) {
           name: "Carla",
           last_address: "9 Oak Ave, Austin",
           job_count: 3,
+          email: null,
           last_job_amount_cents: 18000,
         },
       },
@@ -95,6 +97,7 @@ const carla = {
   phone: "+15551234567",
   name: "Carla",
   pastJobCount: 3,
+  email: null,
   lastAddress: "9 Oak Ave, Austin",
   lastJobAmountCents: 18000,
 };
@@ -297,6 +300,7 @@ describe("customer history (B25)", () => {
     name: "Maria Lopez",
     last_address: "2100 Ross Ave",
     job_count: 4,
+    email: null,
   });
 
   function setup(rows: Record<string, unknown>[] = [row(1)], total = rows.length) {
@@ -580,6 +584,7 @@ describe("customer history (B25)", () => {
         name: "Maria Lopez",
         lastAddress: "2100 Ross Ave",
         pastJobCount: 4,
+        email: null,
       });
       expect(db.calls[0]?.text).toContain("customers.by_id(");
       expect(db.calls[0]?.params).toEqual([BUSINESS, MARIA]);
@@ -669,5 +674,78 @@ describe("customer history (B25)", () => {
       expect((JSON.parse(text) as ApiError).error.code).toBe("permission_denied");
       expect(text).not.toContain("secret database words");
     });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-1700-customer-email (B124). The email on the customer card.
+describe("customer email (B124)", () => {
+  const DANA = "0193b6a0-7c00-7000-8000-0000000000e3";
+  const danaRow = (email: string | null) => ({
+    outcome: "found",
+    id: DANA,
+    business_id: BUSINESS,
+    phone: "+15553334444",
+    name: "Dana",
+    last_address: "5 Elm St, Austin",
+    job_count: 1,
+    last_job_amount_cents: null,
+    email,
+  });
+
+  /** customers.find_by_phone and customers.by_id both answer Dana with this email. */
+  function setupWithEmail(email: string | null) {
+    const db = createFakeDb(() => [{ answer: danaRow(email) }]);
+    const app = createApp({
+      logger: createLogger("fatal"),
+      errorReporter: createFakeErrorReporter(),
+      verifyToken: async (token) => {
+        const caller = callers[token];
+        if (!caller) throw new Error("unknown test token");
+        return caller;
+      },
+      db,
+    });
+    const headers = { "content-type": "application/json", authorization: "Bearer olive" };
+    const get = () => app.request(`/v1/customers/${DANA}?businessId=${BUSINESS}`, { headers });
+    const lookup = () =>
+      app.request("/v1/customers/lookup", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ businessId: BUSINESS, phone: "+15553334444" }),
+      });
+    return { get, lookup };
+  }
+
+  it("Given a customer with a saved email, when the owner opens the customer card (getCustomer), then the answer shows the email", async () => {
+    const { get } = setupWithEmail("dana@example.com");
+
+    const response = await get();
+
+    expect(response.status).toBe(200);
+    const answer = (await response.json()) as { customer: Record<string, unknown> };
+    expect(answer.customer).toMatchObject({ id: DANA, email: "dana@example.com" });
+  });
+
+  it("Given a customer with no email, when the owner opens the customer card or looks them up by phone, then email is null", async () => {
+    const { get, lookup } = setupWithEmail(null);
+
+    const card = await get();
+    const found = await lookup();
+
+    expect([card.status, found.status]).toEqual([200, 200]);
+    const cardAnswer = (await card.json()) as { customer: Record<string, unknown> };
+    const foundAnswer = (await found.json()) as { customer: Record<string, unknown> };
+    expect(cardAnswer.customer).toHaveProperty("email", null);
+    expect(foundAnswer.customer).toHaveProperty("email", null);
+  });
+
+  it("Given a customer with a saved email, when the owner looks them up by phone, then the answer shows the email", async () => {
+    const { lookup } = setupWithEmail("dana@example.com");
+
+    const response = await lookup();
+
+    expect(response.status).toBe(200);
+    const answer = (await response.json()) as { customer: Record<string, unknown> };
+    expect(answer.customer).toMatchObject({ id: DANA, email: "dana@example.com" });
   });
 });

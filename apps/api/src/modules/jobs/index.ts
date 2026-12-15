@@ -51,7 +51,7 @@ export function createJobsModule(deps: {
   const addresses = createAddressFinder(deps.maps);
   const rights = createJobCreateCheck(deps.db);
   const savedFilters = createSavedFiltersRepo(deps.db);
-  const jobs = createJobsRepo(deps.db);
+  const jobs = createJobsRepo(deps.db, deps.logger);
   return {
     jobTypes: createJobTypesRepo(deps.db),
     createJob: createJob({ jobs }),

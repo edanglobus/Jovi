@@ -46,6 +46,8 @@ export interface NewJobRow {
   allowOpenJob: boolean;
   /** Saved with the job in the same transaction; left out: no place. */
   place?: AddressPlace | undefined;
+  /** Saved on the customer after the job (B124); left out: the saved one stays. */
+  customerEmail?: string | undefined;
 }
 
 export type CreateJobOutcome =
@@ -172,6 +174,8 @@ export interface CloseRequest {
   /** The Idempotency-Key and its request's hash. */
   key: string;
   requestHash: string;
+  /** A done close only: saved on the job's customer in the same transaction (B124). */
+  customerEmail?: string | undefined;
 }
 
 export type CloseOutcome =

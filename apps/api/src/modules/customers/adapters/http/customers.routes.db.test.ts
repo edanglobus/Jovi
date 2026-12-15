@@ -548,3 +548,70 @@ describe("POST /v1/customers/search last address and last job against the real d
     expect(JSON.stringify(page)).not.toContain("Bella B");
   });
 });
+
+// Spec: agent-os/specs/2026-12-15-1700-customer-email (B124). The email on the card and lookup.
+describe("customer email against the real database (B124)", () => {
+  const getCard = async (userId: string, businessId: string, customerId: string) => {
+    const { bearer } = await db.tokenFor(userId);
+    return db.app().request(`/v1/customers/${customerId}?businessId=${businessId}`, {
+      headers: { authorization: `Bearer ${bearer}` },
+    });
+  };
+  const saveEmail = (customerId: string, email: string) =>
+    db.admin`update customers.customers set email = ${email} where id = ${customerId}`;
+
+  it("Given a customer with a saved email, when the owner opens the customer card (getCustomer), then the answer shows the email", async () => {
+    const a = await ownerWithBusiness("+15125551241");
+    const dana = await customerOf(a.businessId, "+15125551291", "Dana");
+    await saveEmail(dana, "dana@example.com");
+
+    const response = await getCard(a.userId, a.businessId, dana);
+
+    expect(response.status).toBe(200);
+    const answer = (await response.json()) as { customer: Record<string, unknown> };
+    expect(answer.customer).toMatchObject({ id: dana, email: "dana@example.com" });
+  });
+
+  it("Given a customer with no email, when the owner opens the customer card or looks them up by phone, then email is null", async () => {
+    const a = await ownerWithBusiness("+15125551242");
+    const eve = await customerOf(a.businessId, "+15125551292", "Eve");
+    const { bearer } = await db.tokenFor(a.userId);
+
+    const card = await getCard(a.userId, a.businessId, eve);
+    const found = await lookup(bearer, a.businessId, "+15125551292");
+
+    expect([card.status, found.status]).toEqual([200, 200]);
+    const cardAnswer = (await card.json()) as { customer: Record<string, unknown> };
+    const foundAnswer = (await found.json()) as { customer: Record<string, unknown> };
+    expect(cardAnswer.customer).toHaveProperty("email", null);
+    expect(foundAnswer.customer).toHaveProperty("email", null);
+  });
+
+  it("Given a customer with a saved email, when the owner looks them up by phone, then the answer shows the email", async () => {
+    const a = await ownerWithBusiness("+15125551243");
+    const dana = await customerOf(a.businessId, "+15125551293", "Dana");
+    await saveEmail(dana, "dana@example.com");
+    const { bearer } = await db.tokenFor(a.userId);
+
+    const response = await lookup(bearer, a.businessId, "+15125551293");
+
+    expect(response.status).toBe(200);
+    const answer = (await response.json()) as { customer: Record<string, unknown> };
+    expect(answer.customer).toMatchObject({ id: dana, email: "dana@example.com" });
+  });
+
+  it("Given business A's customer with an email, when a user of business B looks up or opens that customer, then they get 404 and no email", async () => {
+    const a = await ownerWithBusiness("+15125551244");
+    const b = await ownerWithBusiness("+15125551245");
+    const dana = await customerOf(a.businessId, "+15125551294", "Dana");
+    await saveEmail(dana, "dana@example.com");
+    const { bearer } = await db.tokenFor(b.userId);
+
+    const found = await lookup(bearer, a.businessId, "+15125551294");
+    const card = await getCard(b.userId, a.businessId, dana);
+
+    expect([found.status, card.status]).toEqual([404, 404]);
+    expect(await found.text()).not.toContain("dana@example.com");
+    expect(await card.text()).not.toContain("dana@example.com");
+  });
+});
