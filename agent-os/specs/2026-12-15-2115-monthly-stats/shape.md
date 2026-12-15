@@ -33,21 +33,21 @@ change. One migration plus tests and docs.
 
 ## Table `analytics.monthly_stats`
 
-| Column                 | Type                       | Note                                        |
-| ---------------------- | -------------------------- | ------------------------------------------- |
-| `id`                   | `uuid` pk, default random  |                                             |
-| `business_id`          | `uuid not null`            | FK `identity.businesses` `on delete restrict` |
-| `month`                | `date not null`            | first day, business time zone; check day 1  |
-| `tech_id`              | `uuid` null                | null: a closed job with no tech             |
-| `job_type_id`          | `uuid not null`            |                                             |
-| `jobs_done`            | `integer not null` ≥ 0     |                                             |
-| `jobs_canceled`        | `integer not null` ≥ 0     |                                             |
-| `revenue_cents`        | `bigint not null`          | sum of `amount_cents`, done jobs only       |
-| `tech_share_cents`     | `bigint not null`          | done jobs only                              |
-| `business_share_cents` | `bigint not null`          | done jobs only                              |
-| `parts_business_cents` | `bigint not null`          | done jobs only, `paid_by = 'business'`      |
-| `parts_tech_cents`     | `bigint not null`          | done jobs only, `paid_by = 'tech'`          |
-| `created_at`, `updated_at` | `timestamptz not null` | `platform.set_updated_at` trigger           |
+| Column                     | Type                      | Note                                          |
+| -------------------------- | ------------------------- | --------------------------------------------- |
+| `id`                       | `uuid` pk, default random |                                               |
+| `business_id`              | `uuid not null`           | FK `identity.businesses` `on delete restrict` |
+| `month`                    | `date not null`           | first day, business time zone; check day 1    |
+| `tech_id`                  | `uuid` null               | null: a closed job with no tech               |
+| `job_type_id`              | `uuid not null`           |                                               |
+| `jobs_done`                | `integer not null` ≥ 0    |                                               |
+| `jobs_canceled`            | `integer not null` ≥ 0    |                                               |
+| `revenue_cents`            | `bigint not null`         | sum of `amount_cents`, done jobs only         |
+| `tech_share_cents`         | `bigint not null`         | done jobs only                                |
+| `business_share_cents`     | `bigint not null`         | done jobs only                                |
+| `parts_business_cents`     | `bigint not null`         | done jobs only, `paid_by = 'business'`        |
+| `parts_tech_cents`         | `bigint not null`         | done jobs only, `paid_by = 'tech'`            |
+| `created_at`, `updated_at` | `timestamptz not null`    | `platform.set_updated_at` trigger             |
 
 - Key: unique index `monthly_stats_key (business_id, month, tech_id, job_type_id) nulls not
   distinct`. It starts with `business_id` and serves the month read (B176 rules)
