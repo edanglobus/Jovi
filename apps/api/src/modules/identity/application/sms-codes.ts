@@ -28,6 +28,8 @@ export const SMS_CODE_KEEP_MS = 2 * 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
 
 export type SmsLimit = "sms_per_ip" | "sms_per_phone" | "sms_daily" | "sms_resend";
+/** The SMS provider threw: the code stays stored and counted (lost send accepted, B151). */
+export type SendSmsCodeError = SmsLimit | "sms_unavailable";
 export type VerifySmsCodeError = "code_invalid" | "rate_limited";
 export type LoginSession = Awaited<ReturnType<LoginSessions["mint"]>>;
 
@@ -45,6 +47,14 @@ export interface SmsCodeDeps {
   newCode: () => string;
   logger: Logger;
   errorReporter: ErrorReporter;
+}
+
+/** The request a send runs in, so its log line and report carry requestId and route
+ * (standards logging.md). Left out by callers with no request. */
+export interface RequestScope {
+  logger: Logger;
+  requestId: string;
+  route: string;
 }
 
 const smsText = (code: string) =>
@@ -69,7 +79,13 @@ function refusedBy(counts: SendCounts, now: Date): SmsLimit | null {
 /** Sends a code to an E.164 phone. No account lookup, so every phone gets the same answer. */
 export const sendSmsCode =
   (deps: SmsCodeDeps) =>
-  async (phone: string, ip: string): Promise<Result<void, SmsLimit>> => {
+  async (
+    phone: string,
+    ip: string,
+    scope?: RequestScope,
+  ): Promise<Result<void, SendSmsCodeError>> => {
+    const logger = scope?.logger ?? deps.logger;
+    const where = scope ? { requestId: scope.requestId, route: scope.route } : {};
     const now = new Date();
     const phoneHmac = deps.hmac("phone", phone);
     const ipHmac = deps.hmac("ip", ip);
@@ -98,14 +114,28 @@ export const sendSmsCode =
     // Refused: nothing was sent or stored.
     if (outcome.limit) return err(outcome.limit);
     if (outcome.today === SMS_CODES_PER_DAY) {
-      deps.logger.error("sms_daily_cap_reached", { limit: "sms_daily", cap: SMS_CODES_PER_DAY });
+      logger.error("sms_daily_cap_reached", { limit: "sms_daily", cap: SMS_CODES_PER_DAY });
       deps.errorReporter.capture(new Error("sms_daily_cap_reached"), {
         alert: "sms_daily_cap_reached",
         cap: SMS_CODES_PER_DAY,
+        ...where,
       });
     }
     // Only the SMS port sees the raw phone and the code.
-    await deps.sms.send({ to: phone, body: smsText(code) });
+    try {
+      await deps.sms.send({ to: phone, body: smsText(code) });
+    } catch {
+      // The vendor error may hold the phone: log and report a constant, never the error.
+      logger.error("sms_send_failed", {
+        code: "sms_unavailable",
+        ...(scope ? { route: scope.route } : {}),
+      });
+      deps.errorReporter.capture(new Error("sms_send_failed"), {
+        alert: "sms_send_failed",
+        ...where,
+      });
+      return err("sms_unavailable");
+    }
     return ok(undefined);
   };
 

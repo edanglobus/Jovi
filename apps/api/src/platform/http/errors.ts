@@ -54,6 +54,10 @@ export function createErrorHandler(reporter: ErrorReporter): ErrorHandler<AppEnv
         route,
         ...(error.limit ? { limit: error.limit } : {}),
       });
+    } else if (error.reported) {
+      // Logged as an error where it happened; one constant line here so every 5xx leaves a trace.
+      logger.warn("reported error", { code: error.code, route });
+      c.set("errorReported", true);
     } else {
       const original = error.cause instanceof Error ? error.cause : error;
       logger.error("unexpected error", {

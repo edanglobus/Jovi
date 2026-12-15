@@ -1,6 +1,7 @@
 // HTTP side of SMS code login (spec 2026-12-14-2030-sms-code-limits). Public: no caller yet.
 import { sendSmsCode as sendSmsCodeRoute, verifySmsCode as verifySmsCodeRoute } from "@jovi/shared";
 import type { Hono } from "hono";
+import { routePath } from "hono/route";
 import { AppError, rateLimited } from "../../../../platform/errors";
 import { type AppEnv, addressForLimits, clientIp, mountRoute } from "../../../../platform/http";
 import {
@@ -31,12 +32,25 @@ export function mountSmsCodeRoutes(app: Hono<AppEnv>, deps: SmsCodeRouteDeps) {
     addressForLimits(clientIp(c, deps.trustedProxyCount));
 
   mountRoute(app, sendSmsCodeRoute, async ({ body, c }) => {
-    const result = await deps.sendSmsCode(body.phone, limitAddress(c));
+    const result = await deps.sendSmsCode(body.phone, limitAddress(c), {
+      logger: c.get("logger"),
+      requestId: c.get("requestId"),
+      route: routePath(c, -1),
+    });
     if (result.ok) {
       return {
         resendAfterSeconds: SMS_CODE_RESEND_SECONDS,
         expiresInSeconds: SMS_CODE_TTL_SECONDS,
       };
+    }
+    // Logged and reported in sendSmsCode with no vendor text, so no cause here.
+    if (result.error === "sms_unavailable") {
+      throw new AppError({
+        kind: "unavailable",
+        code: "sms_unavailable",
+        message: "The text could not be sent. Ask again in 30 seconds",
+        reported: true,
+      });
     }
     // The log line names the limit (error handler), never the phone, address or code.
     if (result.error !== "sms_resend") throw rateLimited(result.error);

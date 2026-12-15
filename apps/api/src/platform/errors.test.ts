@@ -30,4 +30,17 @@ describe("AppError", () => {
     expect(error.isExpected).toBe(false);
     expect(error.cause).toBe(cause);
   });
+
+  it("given reported and a cause together, when the AppError is made, then it throws (a reported error has no vendor cause to log)", () => {
+    expect(
+      () =>
+        new AppError({
+          kind: "unavailable",
+          code: "sms_unavailable",
+          message: "x",
+          reported: true,
+          cause: new Error("vendor text"),
+        }),
+    ).toThrow(/reported/);
+  });
 });
