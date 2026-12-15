@@ -4,7 +4,7 @@
 -- the audit log are read as the database owner or the service role.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(16);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro, Ann is its tech, Bob owns Bob Locks.
 insert into auth.users (id, phone, phone_confirmed_at) values
@@ -187,25 +187,46 @@ select results_eq(
 
 -- Hard delete stays refused
 
-create temp table job_delete as
+set local role service_role;
+create temp table job_delete_svc as
   select pg_temp.fails_with_state(format('delete from jobs.jobs where id = %L',
            '00000000-0000-0000-0000-0000000164c1')) as state;
+reset role;
 select results_eq(
-  $$select (select state from job_delete) is not null,
-           (select count(*)::int from jobs.jobs where id = '00000000-0000-0000-0000-0000000164c1'),
+  $$select (select state from job_delete_svc), (select count(*)::int from jobs.jobs where id = '00000000-0000-0000-0000-0000000164c1'),
            pg_temp.events_of('00000000-0000-0000-0000-0000000164c1')$$,
-  $$values (true, 1, 3)$$,
+  $$values ('23503', 1, 3)$$,
   'Given a job with events, when the service role hard deletes the job, then the database refuses and the job and its events stay'
 );
 
-create temp table event_delete as
+create temp table job_delete_own as
+  select pg_temp.fails_with_state(format('delete from jobs.jobs where id = %L',
+           '00000000-0000-0000-0000-0000000164c1')) as state;
+select results_eq(
+  $$select (select state from job_delete_own), (select count(*)::int from jobs.jobs where id = '00000000-0000-0000-0000-0000000164c1'),
+           pg_temp.events_of('00000000-0000-0000-0000-0000000164c1')$$,
+  $$values ('23503', 1, 3)$$,
+  'Given a job with events, when the owner hard deletes the job, then the database refuses (events keep it) and the job and its events stay'
+);
+
+set local role service_role;
+create temp table event_delete_svc as
+  select pg_temp.fails_with_state(format('delete from jobs.job_events where job_id = %L',
+           '00000000-0000-0000-0000-0000000164c2')) as state;
+reset role;
+select results_eq(
+  $$select (select state from event_delete_svc), pg_temp.events_of('00000000-0000-0000-0000-0000000164c2')$$,
+  $$values ('42501', 3)$$,
+  'Given a soft-deleted job older than 30 days with events, when the service role deletes its events, then the database refuses (append-only)'
+);
+
+create temp table event_delete_own as
   select pg_temp.fails_with_state(format('delete from jobs.job_events where job_id = %L',
            '00000000-0000-0000-0000-0000000164c2')) as state;
 select results_eq(
-  $$select (select state from event_delete) is not null,
-           pg_temp.events_of('00000000-0000-0000-0000-0000000164c2')$$,
-  $$values (true, 3)$$,
-  'Given a soft-deleted job older than 30 days with events, when the service role deletes its events, then the database refuses (append-only)'
+  $$select (select state from event_delete_own), pg_temp.events_of('00000000-0000-0000-0000-0000000164c2')$$,
+  $$values ('P0001', 3)$$,
+  'Given a soft-deleted job older than 30 days with events, when the owner deletes its events, then the append-only trigger refuses'
 );
 
 -- Erase: snapshots, then the owner erases Carla in her own statement
