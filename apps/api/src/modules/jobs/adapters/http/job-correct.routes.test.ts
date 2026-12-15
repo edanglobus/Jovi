@@ -24,6 +24,7 @@ const callers: Record<string, Caller> = {
 const savedJob = {
   id: JOB,
   business_id: BUSINESS,
+  number: 1042,
   customer_id: "0193b6a0-7c00-7000-8000-0000000000f1",
   job_type_id: "0193b6a0-7c00-7000-8000-0000000000e1",
   status: "done",
@@ -210,5 +211,16 @@ describe("POST /v1/jobs/{jobId}/correct-amount", () => {
     expect(tech.status).toBe(403);
     expect(outside.status).toBe(404);
     expect(db.calls).toHaveLength(0);
+  });
+
+  // Spec: agent-os/specs/2026-12-15-1630-job-number-everywhere (B185)
+  it("given an owner and a done job, when they correct its amount, then the answer's job carries its number", async () => {
+    const { post } = setup();
+
+    const response = await post(JOB, body());
+
+    expect(response.status).toBe(200);
+    const answer = (await response.json()) as { job: { number?: number } };
+    expect(answer.job.number).toBe(1042);
   });
 });

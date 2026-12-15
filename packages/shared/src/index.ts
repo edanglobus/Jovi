@@ -287,8 +287,6 @@ export {
   moneyParties,
   movableStatuses,
   moveJobStatus,
-  type NumberedJob,
-  numberedJobSchema,
   type PartLine,
   type PaymentMethod,
   partLineSchema,

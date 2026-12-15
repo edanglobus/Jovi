@@ -2,6 +2,7 @@
 // This file is the only public door into the module. Other modules import from here only.
 import type { MapsProvider } from "../../integrations/maps";
 import type { Db } from "../../platform/db";
+import type { Logger } from "../../platform/logger";
 import type { OutboxDeliverer } from "../../platform/outbox";
 import { createBoardRepo } from "./adapters/db/board.repo";
 import { createCalendarRepo } from "./adapters/db/calendar.repo";
@@ -45,6 +46,7 @@ export function createJobsModule(deps: {
   db: Db;
   maps: MapsProvider;
   outbox: Pick<OutboxDeliverer, "deliverDue">;
+  logger: Pick<Logger, "warn">;
 }) {
   const addresses = createAddressFinder(deps.maps);
   const rights = createJobCreateCheck(deps.db);
@@ -55,8 +57,8 @@ export function createJobsModule(deps: {
     createJob: createJob({ jobs }),
     editJob: editJob({ jobs, edits: createJobEditRepo(deps.db), outbox: deps.outbox }),
     moveStatus: moveStatus({ statuses: createJobStatusRepo(deps.db) }),
-    closeJob: closeJob({ closes: createJobCloseRepo(deps.db) }),
-    correctJobAmount: correctJobAmount({ corrections: createJobCorrectRepo(deps.db) }),
+    closeJob: closeJob({ closes: createJobCloseRepo(deps.db, deps.logger) }),
+    correctJobAmount: correctJobAmount({ corrections: createJobCorrectRepo(deps.db, deps.logger) }),
     cancelJob: cancelJob({ cancels: createJobCancelRepo(deps.db) }),
     setJobPercent: setJobPercent({ percents: createJobPercentRepo(deps.db) }),
     getWork: getWork({ works: createJobWorkRepo(deps.db) }),

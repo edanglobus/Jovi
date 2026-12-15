@@ -50,6 +50,7 @@ const job: Job = {
   notes: null,
   customFields: {},
   createdAt: "2026-12-14T03:00:00.000Z",
+  number: 1001,
   stuck: false,
 };
 const close: JobClose = {

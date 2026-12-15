@@ -2,11 +2,11 @@
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import type { JobChanges, JobEditRepo } from "../../application/ports";
-import { numberedJobRow, savePlace } from "./jobs.repo";
+import { jobRow, savePlace } from "./jobs.repo";
 
 const editAnswer = z.discriminatedUnion("outcome", [
   z
-    .object({ outcome: z.literal("edited"), job: numberedJobRow, tech_notified: z.boolean() })
+    .object({ outcome: z.literal("edited"), job: jobRow, tech_notified: z.boolean() })
     .transform((a) => ({ outcome: a.outcome, job: a.job, techNotified: a.tech_notified })),
   z.object({ outcome: z.enum(["illegal", "not_found", "unknown_job_type", "scheduled_in_past"]) }),
 ]);

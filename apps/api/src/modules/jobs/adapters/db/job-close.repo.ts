@@ -11,8 +11,10 @@ import {
 import { z } from "zod";
 import { type Db, utcTime } from "../../../../platform/db";
 import { onceOnly } from "../../../../platform/idempotency";
+import type { Logger } from "../../../../platform/logger";
 import type { CloseOutcome, CloseWrite, JobCloseRepo } from "../../application/ports";
 import { jobRow } from "./jobs.repo";
+import { withJobNumber } from "./stored-job-number";
 
 const viewAnswer = z.discriminatedUnion("outcome", [
   z
@@ -93,7 +95,7 @@ const closedAnswer = z.discriminatedUnion("outcome", [
 ]);
 
 /** A stored answer is already in the API's shape. Keys live 24 hours, so a schema change that
- * adds a required field can break only retries from that window. */
+ * adds a required field can break only retries from that window (see withJobNumber). */
 const storedAnswer = z.object({ job: jobSchema, close: closeSchema });
 
 /** The money in the database's snake case, for jobs.close_job. */
@@ -123,12 +125,12 @@ class Refused extends Error {
   }
 }
 
-export function createJobCloseRepo(db: Db): JobCloseRepo {
+export function createJobCloseRepo(db: Db, logger: Pick<Logger, "warn">): JobCloseRepo {
   return {
     close: async (userId, request, decide): Promise<CloseOutcome> => {
       try {
-        const once = await db.asCaller(userId, (query) =>
-          onceOnly(
+        const once = await db.asCaller(userId, async (query) => {
+          const done = await onceOnly(
             query,
             { businessId: request.businessId, key: request.key, requestHash: request.requestHash },
             async () => {
@@ -153,8 +155,17 @@ export function createJobCloseRepo(db: Db): JobCloseRepo {
               if (closed.outcome !== "closed") throw new Refused(closed.outcome);
               return { job: closed.job, close: closed.close };
             },
-          ),
-        );
+          );
+          if (done.outcome !== "repeat") return done;
+          const answer = await withJobNumber(
+            query,
+            logger,
+            request.businessId,
+            request.key,
+            done.answer,
+          );
+          return { ...done, answer };
+        });
         switch (once.outcome) {
           case "first":
             return { outcome: "closed", answer: once.value };

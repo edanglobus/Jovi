@@ -1,10 +1,5 @@
 // Edit a job before it closes (F1): free before accept; after accept the database tells the tech.
-import {
-  type CustomFields,
-  type FieldProblem,
-  type NumberedJob,
-  scheduledInPast,
-} from "@jovi/shared";
+import { type CustomFields, type FieldProblem, type Job, scheduledInPast } from "@jovi/shared";
 import type { OutboxDeliverer } from "../../../platform/outbox";
 import { customFieldProblems, withoutBlanks } from "../domain/custom-fields";
 import type { JobChanges, JobEditRepo, JobsRepo } from "./ports";
@@ -17,7 +12,7 @@ export type EditJobError =
 const REQUEST_DELIVER_MAX = 5;
 
 type EditJobResult =
-  | { ok: true; value: { job: NumberedJob; techNotified: boolean } }
+  | { ok: true; value: { job: Job; techNotified: boolean } }
   | { ok: false; error: EditJobError };
 
 const fail = (error: EditJobError): EditJobResult => ({ ok: false, error });

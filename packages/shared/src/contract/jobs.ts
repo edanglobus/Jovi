@@ -60,8 +60,18 @@ export const customFieldValueSchema = z.union([z.string().max(200), z.number(), 
 export const customFieldsSchema = z.record(z.string(), customFieldValueSchema);
 export type CustomFields = z.infer<typeof customFieldsSchema>;
 
+// Spec: agent-os/specs/2026-12-15-0552-job-number
+/** The first job number of every business (issue #150). */
+export const JOB_NUMBER_START = 1001;
+export const jobNumberSchema = z
+  .int()
+  .min(JOB_NUMBER_START)
+  .describe("Running number per business, shown as #1042; not the job id");
+
+// Spec: agent-os/specs/2026-12-15-1630-job-number-everywhere (B185: number on every job answer)
 export const jobSchema = z.object({
   id: z.uuid(),
+  number: jobNumberSchema,
   businessId: z.uuid(),
   customerId: z.uuid(),
   jobTypeId: z.uuid(),
@@ -79,18 +89,6 @@ export const jobSchema = z.object({
 });
 
 export type Job = z.infer<typeof jobSchema>;
-
-// Spec: agent-os/specs/2026-12-15-0552-job-number
-/** The first job number of every business (issue #150). */
-export const JOB_NUMBER_START = 1001;
-export const jobNumberSchema = z
-  .int()
-  .min(JOB_NUMBER_START)
-  .describe("Running number per business, shown as #1042; not the job id");
-
-/** A job with its number. A follow-up moves the number onto jobSchema itself (spec shape.md). */
-export const numberedJobSchema = jobSchema.extend({ number: jobNumberSchema });
-export type NumberedJob = z.infer<typeof numberedJobSchema>;
 
 /**
  * Upper limit for a quoted price, same as a close amount: a typo above it. createJob and editJob
@@ -158,7 +156,7 @@ export const createJob = defineRoute({
   response: {
     status: 201,
     schema: z.object({
-      job: numberedJobSchema,
+      job: jobSchema,
       customer: customerSchema.nullable().describe("null when the caller may not see customers"),
     }),
   },
@@ -449,7 +447,7 @@ export const editJob = defineRoute({
   response: {
     status: 200,
     schema: z.object({
-      job: numberedJobSchema,
+      job: jobSchema,
       techNotified: z
         .boolean()
         .describe("True when this edit saved a job_changed notification for the job's tech"),

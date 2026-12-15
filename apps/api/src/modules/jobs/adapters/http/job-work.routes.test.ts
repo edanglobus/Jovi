@@ -20,6 +20,7 @@ const callers: Record<string, Caller> = {
 const savedJob = {
   id: JOB,
   business_id: BUSINESS,
+  number: 1042,
   customer_id: "0193b6a0-7c00-7000-8000-0000000000f1",
   job_type_id: "0193b6a0-7c00-7000-8000-0000000000e1",
   status: "on_the_way",
@@ -109,5 +110,26 @@ describe("GET /v1/jobs/{jobId}/work", () => {
     const { get } = setup();
     const response = await get("nope");
     expect(response.status).toBe(400);
+  });
+
+  // Spec: agent-os/specs/2026-12-15-1630-job-number-everywhere (B185)
+  it("given a tech with their own active job, when they open the work view, then the answer's job carries its number", async () => {
+    const { get } = setup();
+
+    const response = await get(JOB);
+
+    expect(response.status).toBe(200);
+    const answer = (await response.json()) as { job: { number?: number } };
+    expect(answer.job.number).toBe(1042);
+  });
+
+  it("given a tech, when they ask for the work view of another tech's job, then they get 404 and no number", async () => {
+    const { get } = setup();
+
+    const response = await get(DANS_JOB);
+
+    expect(response.status).toBe(404);
+    const text = await response.text();
+    expect(text).not.toMatch(/number|1042/);
   });
 });

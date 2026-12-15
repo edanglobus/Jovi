@@ -53,6 +53,7 @@ const job = (id: string): Job => ({
   notes: null,
   customFields: {},
   createdAt: "2026-12-14T03:00:00.000Z",
+  number: 1001,
   stuck: false,
 });
 const work = (id = JOB): JobWork => ({
@@ -156,6 +157,24 @@ describe("cached reads", () => {
     const read = readSchedule(async () => offline, createSavedReads(storage, ANN));
 
     await expect(read).rejects.toMatchObject({ code: "service_unavailable" });
+  });
+
+  // B185: jobs saved before the app update have no number; the update must not lose the schedule.
+  it("Given a job saved before the app update (no number), when read with no network, then the schedule still shows and only that job is gone", async () => {
+    const storage = memoryStorage();
+    const reads = createSavedReads(storage, ANN);
+    await readSchedule(async () => ok(schedule), reads);
+    await readJobWork(async () => ok(work()), reads, KEY_PRO, JOB);
+    const key = `${SAVED_READS_KEY_PREFIX}.${ANN}`;
+    const saved = JSON.parse(storage.values.get(key) ?? "null");
+    delete saved.jobs[`${KEY_PRO}.${JOB}`].work.job.number;
+    storage.values.set(key, JSON.stringify(saved));
+    const after = createSavedReads(storage, ANN);
+
+    const read = await readSchedule(async () => offline, after);
+
+    expect(read).toEqual({ value: schedule, saved: true });
+    expect(await after.job(KEY_PRO, JOB)).toBeNull();
   });
 
   it("Given saved reads, when the person signs out, then none of them shows", async () => {

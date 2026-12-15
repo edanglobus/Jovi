@@ -50,6 +50,7 @@ const annRows = [3, 2, 1].map((n) => row(n));
 
 const sentJob = {
   id: JOB,
+  number: 1042,
   business_id: BUSINESS,
   customer_id: CARLA,
   job_type_id: TYPE,

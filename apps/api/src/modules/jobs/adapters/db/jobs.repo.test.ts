@@ -1,7 +1,7 @@
 import type { PhoneE164 } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createFakeDb } from "../../../../platform/db";
-import { createJobsRepo } from "./jobs.repo";
+import { createJobsRepo, jobRow } from "./jobs.repo";
 
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
@@ -118,5 +118,17 @@ describe("jobs repo", () => {
     expect(await createJobsRepo(found).jobTypeFields(OLIVE, BUSINESS, TYPE)).toEqual(fields);
     expect(await createJobsRepo(missing).jobTypeFields(OLIVE, BUSINESS, TYPE)).toBeNull();
     expect(found.calls[0]?.params).toEqual([BUSINESS, TYPE]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-1630-job-number-everywhere (B185). Dispatch answers read jobs
+// through jobRow too, so this covers send offers, assign and accept on the API side.
+describe("jobRow", () => {
+  it("given a jobs.job_answer row, when the API reads it with jobRow, then the job carries its number", () => {
+    const answerRow = { ...savedJob, number: 1042 };
+
+    const job = jobRow.parse(answerRow);
+
+    expect(job).toMatchObject({ id: JOB, number: 1042 });
   });
 });

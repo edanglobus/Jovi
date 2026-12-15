@@ -77,6 +77,7 @@ function closedAnswer(params: readonly unknown[]) {
     outcome: "closed",
     job: {
       id: params[1],
+      number: 1042,
       business_id: BUSINESS,
       customer_id: "0193b6a0-7c00-7000-8000-0000000000f1",
       job_type_id: "0193b6a0-7c00-7000-8000-0000000000f2",

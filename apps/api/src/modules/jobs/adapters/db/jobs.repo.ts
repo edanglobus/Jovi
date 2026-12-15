@@ -7,7 +7,6 @@ import {
   jobNumberSchema,
   jobStatuses,
   leadSources,
-  type NumberedJob,
 } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, type Query, utcTime as utc } from "../../../../platform/db";
@@ -18,6 +17,7 @@ import type { CreateJobOutcome, JobsRepo } from "../../application/ports";
 export const jobRow = z
   .object({
     id: z.uuid(),
+    number: jobNumberSchema,
     business_id: z.uuid(),
     customer_id: z.uuid(),
     job_type_id: z.uuid(),
@@ -36,6 +36,7 @@ export const jobRow = z
   .transform(
     (j): Job => ({
       id: j.id,
+      number: j.number,
       businessId: j.business_id,
       customerId: j.customer_id,
       jobTypeId: j.job_type_id,
@@ -53,16 +54,10 @@ export const jobRow = z
     }),
   );
 
-/** A jobs.job_answer row with its number (B155): the answers that show the job number. */
-export const numberedJobRow = z
-  .object({ number: jobNumberSchema })
-  .and(jobRow)
-  .transform((j): NumberedJob => ({ ...j, number: j.number }));
-
 const createAnswer = z.discriminatedUnion("outcome", [
   z.object({
     outcome: z.enum(["created", "existing"]),
-    job: numberedJobRow,
+    job: jobRow,
     customer: customerRow.nullable(),
   }),
   z
