@@ -59,6 +59,9 @@ variable "api" {
     deletion_protection = optional(bool, true)
     # Proxies in front of the API that append to X-Forwarded-For (TRUSTED_PROXY_COUNT).
     trusted_proxy_count = optional(number, 1)
+    # Connections each instance keeps open (DB_MAX_CONNECTIONS). 2 x max_instances x this must
+    # fit the pooler client limit of supabase_instance_size (platform/config.test.ts checks).
+    db_max_connections = optional(number, 5)
     # Secret env vars to mount. Add a name only after its secret has a version.
     secret_env = optional(map(string), {})
   })
@@ -67,6 +70,11 @@ variable "api" {
   validation {
     condition     = var.api.trusted_proxy_count >= 0 && var.api.trusted_proxy_count <= 5 && floor(var.api.trusted_proxy_count) == var.api.trusted_proxy_count
     error_message = "api.trusted_proxy_count must be a whole number from 0 to 5 (TRUSTED_PROXY_COUNT in the API config)."
+  }
+
+  validation {
+    condition     = var.api.db_max_connections >= 1 && var.api.db_max_connections <= 50 && floor(var.api.db_max_connections) == var.api.db_max_connections
+    error_message = "api.db_max_connections must be a whole number from 1 to 50 (DB_MAX_CONNECTIONS in the API config)."
   }
 
   validation {
