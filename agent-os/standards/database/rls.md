@@ -15,7 +15,8 @@
   `identity.sms_verify_attempts`, `identity.login_emails` (B42: a login has no business yet; RLS
   on, no policy, no table grant; `jovi_api` uses definer functions only), and
   `platform.rate_limit_counters` (B178: a limit is per person or address across businesses;
-  keys as HMAC only, same rules)
+  keys as HMAC only, same rules), and `platform.queue_kinds` (B224: global catalog of queue
+  kinds and their action; same rules, only `platform.enqueue` reads it)
 - Hide soft-deleted rows in policies (`deleted_at is null`)
 - Wrap `auth.uid()`, `auth.jwt()`, `platform.current_user_id()`, `my_business_ids()` and
   `my_business_ids_with()` in `(select ...)` so they run once per query, not per row. CI checks

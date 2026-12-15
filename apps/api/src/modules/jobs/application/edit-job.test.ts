@@ -2,7 +2,7 @@
 import type { FieldDefinition, Job } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { editJob } from "./edit-job";
-import type { EditOutcome, JobEditRepo, JobsRepo } from "./ports";
+import type { EditOutcome, JobEditRepo } from "./ports";
 
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
@@ -36,11 +36,15 @@ function setup(answer: EditOutcome) {
   const edited: unknown[][] = [];
   const typesRead: string[] = [];
   const deliverLimits: (number | undefined)[] = [];
-  const jobs: Pick<JobsRepo, "jobTypeFields"> = {
-    jobTypeFields: async (_user, _business, id) => {
-      typesRead.push(id);
-      return id === TYPE ? fields : null;
-    },
+  // Both reads, so the tests hold while edit-job moves to jobTypeFieldsForEdit (B112).
+  const fieldsOf = async (id: string) => {
+    typesRead.push(id);
+    return id === TYPE ? fields : null;
+  };
+  const jobs = {
+    jobTypeFields: async (_user: string, _business: string, id: string) => fieldsOf(id),
+    jobTypeFieldsForEdit: async (_user: string, _business: string, _job: string, id: string) =>
+      fieldsOf(id),
   };
   const edits: JobEditRepo = {
     edit: async (...args) => {
@@ -150,5 +154,40 @@ describe("editJob", () => {
       expect(result).toMatchObject({ ok: false, error });
       expect(deliverLimits).toEqual([]);
     }
+  });
+
+  // Spec: agent-os/specs/2026-12-15-2100-edit-job-types (B112)
+  it("given an open job whose type was renamed or archived, when the job's custom fields are edited with its own job type, then the fields are read for this job and the edit is saved", async () => {
+    const read: unknown[][] = [];
+    const edited: unknown[][] = [];
+    const run = editJob({
+      jobs: {
+        jobTypeFieldsForEdit: async (...args: [string, string, string, string]) => {
+          read.push(args);
+          return fields;
+        },
+      },
+      edits: {
+        edit: async (...args) => {
+          edited.push(args);
+          return { outcome: "edited", job, techNotified: false };
+        },
+      },
+      outbox: { deliverDue: async () => undefined },
+      places: async () => null,
+    });
+
+    const result = await run(OLIVE, {
+      businessId: BUSINESS,
+      jobId: JOB,
+      jobTypeId: TYPE,
+      customFields: { car_make: "Ford" },
+    });
+
+    expect(result).toEqual({ ok: true, value: { job, techNotified: false } });
+    expect(read).toEqual([[OLIVE, BUSINESS, JOB, TYPE]]);
+    expect(edited).toEqual([
+      [OLIVE, BUSINESS, JOB, { jobTypeId: TYPE, customFields: { car_make: "Ford" } }],
+    ]);
   });
 });

@@ -7,6 +7,8 @@ export { type Action, Button, type ButtonVariant, buttonStyle, offStyle } from "
 export { firstBusinessWith, viewAllBusiness } from "./business";
 // Moved down from jobs for every owner table (B105 customers).
 export { readBusinessDay, useBusinessDay, type ZoneState } from "./business-day";
+// Calendar assign (B147): the Tech busy check.
+export { Dialog } from "./Dialog";
 export { Drawer } from "./Drawer";
 export { drawerKeyDown } from "./drawer";
 export { EmptyState } from "./EmptyState";
@@ -22,7 +24,7 @@ export { type PageState, pageState, type QueryView, showsData } from "./page-sta
 export { SearchBox } from "./SearchBox";
 // Insights on web (B106): StatCard moved down from the dashboard.
 export { cardStyle, StatCard, type StatChange } from "./StatCard";
-export { PILL_TONES, Pill, type PillTone, StatusPill } from "./StatusPill";
+export { PILL_TONES, Pill, type PillTone, StatusPill, statusColor } from "./StatusPill";
 export { SEARCH_DEBOUNCE_MS, SEARCH_MIN_LENGTH, searchText } from "./search";
 export { CELL_MAX_WIDTH, muted, oneLine, tableCard, text } from "./styles";
 export { type Column, Table, TableRow, type TableRowState } from "./Table";

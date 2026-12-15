@@ -5,6 +5,7 @@ import { statusLook } from "../calendar";
 import { HOUR_HEIGHT, looks } from "./looks";
 
 const line = {
+  display: "block",
   margin: 0,
   overflow: "hidden",
   textOverflow: "ellipsis",
@@ -19,6 +20,7 @@ export function Block({
   firstHour,
   lane,
   detail = job.address,
+  onOpen,
 }: {
   job: CalendarJob;
   startMinute: number;
@@ -27,11 +29,16 @@ export function Block({
   lane: { lane: number; of: number };
   /** The second line: the address (Day) or "Mike · 9:30" (Week). */
   detail?: string;
+  /** Opens the job's assign or move drawer; the block is then a button. */
+  onOpen?: () => void;
 }) {
   const look = statusLook(job.status);
   const colors = looks[look];
+  // A button only when a press does something, so other blocks are not in the Tab order.
+  const Tag = onOpen ? "button" : "div";
   return (
-    <div
+    <Tag
+      {...(onOpen ? { type: "button" as const, onClick: onOpen } : {})}
       data-job={job.id}
       data-start-minute={startMinute}
       data-minutes={minutes}
@@ -51,6 +58,7 @@ export function Block({
         color: colors.ink,
         border: colors.dashed ? `1px dashed ${colors.edge}` : "none",
         paddingInlineStart: "calc(var(--space-sm) + 3px)",
+        ...(onOpen ? { cursor: "pointer", textAlign: "start", font: "inherit" } : {}),
       }}
     >
       {/* The status stripe at the inline start (design). */}
@@ -64,8 +72,8 @@ export function Block({
           background: colors.edge,
         }}
       />
-      <div style={{ display: "flex", alignItems: "center", gap: "var(--space-xs)" }}>
-        <p style={{ ...text("subhead"), ...line, flex: 1 }}>{job.jobType.name}</p>
+      <span style={{ display: "flex", alignItems: "center", gap: "var(--space-xs)" }}>
+        <span style={{ ...text("subhead"), ...line, flex: 1 }}>{job.jobType.name}</span>
         {job.urgent ? (
           <span
             style={{
@@ -79,8 +87,8 @@ export function Block({
             {t("calendar.urgent")}
           </span>
         ) : null}
-      </div>
-      <p style={{ ...text("caption"), ...line, opacity: 0.8 }}>{detail}</p>
-    </div>
+      </span>
+      <span style={{ ...text("caption"), ...line, opacity: 0.8 }}>{detail}</span>
+    </Tag>
   );
 }
