@@ -22,17 +22,17 @@ Plus the B175 rule for handlers: a handler runs outside any transaction, so the
 
 ## API (`apps/api/src/platform/queue.ts`, exported like today)
 
-- `defineQueueKind({ name, action, payload })`: `name` lower case with dots and underscores
+- `defineQueueKind(name, { action, schema })`: `name` lower case with dots and underscores
   (the SQL rule, checked here too: throws on `Exports.Build`), `action: PermissionKey`
-  (`@jovi/shared`), `payload`: a zod schema (ids only). Answers a typed `QueueKind<P>`. Modules
+  (`@jovi/shared`), `schema`: a zod schema of the payload (ids only). Answers a typed `QueueKind<P>`. Modules
   define their kinds in their own folder and export the handler entry through `index.ts`
 - `enqueue(query, kind, { businessId, payload, runAt? })`: parses `payload` with
-  `kind.payload` first; a mismatch throws `QueuePayloadInvalid` (names the kind and the bad
+  `kind.schema` first; a mismatch throws `QueuePayloadInvalid` (names the kind and the bad
   paths, never a value) before any query, so no row is written and the use case's transaction
   rolls back. Then calls `platform.enqueue(business, action, kind, payload, run_at)` with the
   parsed payload
-- `queueHandler(kind, run)`: one entry; `run(item)` gets `{ id, businessId, kind, payload: P,
-  tries, signal }` where `signal` is an `AbortSignal` aborted when the time limit passes
+- `queueHandler(kind, run)`: one entry; `run(item, { signal })` gets `item = { id, businessId,
+  kind, payload: P, tries }` and `signal`, an `AbortSignal` aborted when the time limit passes
 - `createQueueWorker({ db, handlers, logger, errorReporter, handlerLimitMs? })`: `handlers` is a
   list of `queueHandler` entries (was a kind -> function record). Two entries for one kind throw
   when the worker is built. `app.ts` passes `[]` (no kinds yet)

@@ -1,15 +1,18 @@
 -- B172 acceptance: background work queue. Spec: agent-os/specs/2026-12-15-1030-job-queue
+-- B200 adds the action check. Spec: agent-os/specs/2026-12-15-1735-queue-hardening
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(15);
+select plan(18);
 
--- Fixtures, written as the database owner. Ann owns business A, Bob owns business B. Cal was in
--- business A, but his membership is disabled.
+-- Fixtures, written as the database owner. Ann owns business A, Bob owns business B. Dan is a
+-- tech of business A. Cal was in business A, but his membership is disabled.
 insert into auth.users (id, phone, phone_confirmed_at) values
+  ('00000000-0000-0000-0000-0000000172d1', '+15550017204', now()),
   ('00000000-0000-0000-0000-0000000172a1', '+15550017201', now()),
   ('00000000-0000-0000-0000-0000000172b1', '+15550017202', now()),
   ('00000000-0000-0000-0000-0000000172c1', '+15550017203', now());
 insert into identity.users (id, phone, name) values
+  ('00000000-0000-0000-0000-0000000172d1', '+15550017204', 'Dan'),
   ('00000000-0000-0000-0000-0000000172a1', '+15550017201', 'Ann'),
   ('00000000-0000-0000-0000-0000000172b1', '+15550017202', 'Bob'),
   ('00000000-0000-0000-0000-0000000172c1', '+15550017203', 'Cal');
@@ -18,6 +21,7 @@ insert into identity.businesses (id, name, time_zone) values
   ('00000000-0000-0000-0000-00000001720b', 'Bob Locks', 'America/Chicago');
 insert into identity.roles (id, business_id, key, name) values
   ('00000000-0000-0000-0000-0000000172ad', '00000000-0000-0000-0000-00000001720a', 'owner', 'Owner'),
+  ('00000000-0000-0000-0000-0000000172ae', '00000000-0000-0000-0000-00000001720a', 'technician', 'Technician'),
   ('00000000-0000-0000-0000-0000000172bd', '00000000-0000-0000-0000-00000001720b', 'owner', 'Owner');
 insert into identity.role_permissions (business_id, role_id, permission_key)
   select '00000000-0000-0000-0000-00000001720a'::uuid, '00000000-0000-0000-0000-0000000172ad'::uuid, key
@@ -25,7 +29,11 @@ insert into identity.role_permissions (business_id, role_id, permission_key)
   union all
   select '00000000-0000-0000-0000-00000001720b', '00000000-0000-0000-0000-0000000172bd', key
     from identity.permissions;
+-- The technician role holds job rights but not `export.run`.
+insert into identity.role_permissions (business_id, role_id, permission_key) values
+  ('00000000-0000-0000-0000-00000001720a', '00000000-0000-0000-0000-0000000172ae', 'job.close');
 insert into identity.memberships (business_id, user_id, role_id) values
+  ('00000000-0000-0000-0000-00000001720a', '00000000-0000-0000-0000-0000000172d1', '00000000-0000-0000-0000-0000000172ae'),
   ('00000000-0000-0000-0000-00000001720a', '00000000-0000-0000-0000-0000000172a1', '00000000-0000-0000-0000-0000000172ad'),
   ('00000000-0000-0000-0000-00000001720b', '00000000-0000-0000-0000-0000000172b1', '00000000-0000-0000-0000-0000000172bd');
 insert into identity.memberships (business_id, user_id, role_id, active) values
@@ -113,18 +121,18 @@ $$;
 -- Queue table and functions ---------------------------------------------------------------------
 
 select pg_temp.as_role('jovi_api', '00000000-0000-0000-0000-0000000172a1',
-  $$select platform.enqueue('00000000-0000-0000-0000-00000001720a', 'exports.build',
+  $$select platform.enqueue('00000000-0000-0000-0000-00000001720a', 'export.run', 'exports.build',
       '{"exportId": "e1"}')::text$$);
 select is(
   pg_temp.owner($$select string_agg(concat_ws('/', business_id, kind, state, tries, payload::text,
                     (run_at = now())::text), ',') from platform.queue$$),
   '00000000-0000-0000-0000-00000001720a/exports.build/waiting/0/{"exportId": "e1"}/true',
-  'Given an owner of business A, when `platform.enqueue` runs for A, then one `waiting` row with 0 tries and `run_at` now is saved'
+  'Given an owner of business A whose role holds `export.run`, when `platform.enqueue` runs for A with action `export.run`, then one `waiting` row with 0 tries and `run_at` now is saved'
 );
 
 select pg_temp.clear();
 select pg_temp.as_role('jovi_api', '00000000-0000-0000-0000-0000000172a1',
-  $$select platform.enqueue('00000000-0000-0000-0000-00000001720a', 'exports.build',
+  $$select platform.enqueue('00000000-0000-0000-0000-00000001720a', 'export.run', 'exports.build',
       '{"exportId": "e1"}', now() + interval '1 hour')::text$$);
 select is(
   array[pg_temp.owner($$select string_agg((run_at = now() + interval '1 hour')::text, ',') from platform.queue$$),
@@ -234,12 +242,12 @@ select pg_temp.clear();
 -- A refusal answers a SQLSTATE (5 characters); a saved row would answer its id.
 select is(
   array[pg_temp.as_role('jovi_api', '00000000-0000-0000-0000-0000000172a1',
-          format($$select platform.enqueue('00000000-0000-0000-0000-00000001720a', 'exports.build',
+          format($$select platform.enqueue('00000000-0000-0000-0000-00000001720a', 'export.run', 'exports.build',
             %L)::text$$, json_build_object('note', repeat('x', 2000))::text)) ~ '^[0-9A-Z]{5}$',
         pg_temp.as_role('jovi_api', '00000000-0000-0000-0000-0000000172a1',
-          $$select platform.enqueue('00000000-0000-0000-0000-00000001720a', 'Exports.Build', '{}')::text$$) ~ '^[0-9A-Z]{5}$',
+          $$select platform.enqueue('00000000-0000-0000-0000-00000001720a', 'export.run', 'Exports.Build', '{}')::text$$) ~ '^[0-9A-Z]{5}$',
         pg_temp.as_role('jovi_api', '00000000-0000-0000-0000-0000000172a1',
-          $$select platform.enqueue('00000000-0000-0000-0000-00000001720a', 'exports build', '{}')::text$$) ~ '^[0-9A-Z]{5}$',
+          $$select platform.enqueue('00000000-0000-0000-0000-00000001720a', 'export.run', 'exports build', '{}')::text$$) ~ '^[0-9A-Z]{5}$',
         pg_temp.owner('select count(*)::text from platform.queue') = '0'],
   array[true, true, true, true],
   'Given a payload over 1 KB or a kind with capitals or spaces, when `platform.enqueue` runs, then it is refused'
@@ -260,18 +268,41 @@ select is(
   'Given `platform.queue`, when `authenticated` or `jovi_api` selects, inserts or updates directly, then it is refused'
 );
 
+select pg_temp.clear();
+select is(
+  array[pg_temp.as_role('jovi_api', '00000000-0000-0000-0000-0000000172d1',
+          $$select platform.enqueue('00000000-0000-0000-0000-00000001720a', 'export.run', 'exports.build',
+            '{"exportId": "e1"}')::text$$),
+        pg_temp.owner('select count(*)::text from platform.queue')],
+  array['42501', '0'],
+  'Given an active tech of business A whose role does not hold `export.run`, when `platform.enqueue` runs for A with action `export.run`, then it is refused with 42501 and no row is saved'
+);
+
+select is(
+  pg_temp.as_role('jovi_api', '00000000-0000-0000-0000-0000000172a1',
+    $$select platform.enqueue('00000000-0000-0000-0000-00000001720a', 'no.such_action', 'exports.build', '{}')::text$$),
+  '42501',
+  'Given an action that is not in the catalog, when `platform.enqueue` runs, then it is refused with 42501'
+);
+
+select is(
+  to_regprocedure('platform.enqueue(uuid,text,jsonb,timestamp with time zone)')::text,
+  null,
+  'Given the migration ran, when the old 4-argument `platform.enqueue(uuid, text, jsonb, timestamptz)` is looked up, then it does not exist'
+);
+
 -- Permissions -----------------------------------------------------------------------------------
 
 select is(
   pg_temp.as_role('jovi_api', '00000000-0000-0000-0000-0000000172a1',
-    $$select platform.enqueue('00000000-0000-0000-0000-00000001720b', 'exports.build', '{}')::text$$),
+    $$select platform.enqueue('00000000-0000-0000-0000-00000001720b', 'export.run', 'exports.build', '{}')::text$$),
   '42501',
   'Given a caller who is not a member of business B, when `platform.enqueue` runs for B, then it is refused with 42501'
 );
 
 select is(
   pg_temp.as_role('jovi_api', '00000000-0000-0000-0000-0000000172c1',
-    $$select platform.enqueue('00000000-0000-0000-0000-00000001720a', 'exports.build', '{}')::text$$),
+    $$select platform.enqueue('00000000-0000-0000-0000-00000001720a', 'export.run', 'exports.build', '{}')::text$$),
   '42501',
   'Given a member whose membership is disabled, when `platform.enqueue` runs for that business, then it is refused with 42501'
 );
@@ -279,7 +310,7 @@ select is(
 select is(
   (select array_agg(pg_temp.as_role(r, '00000000-0000-0000-0000-0000000172a1', stmt) order by r, stmt)
      from (values ('anon'), ('authenticated')) roles(r)
-    cross join (values ($$select platform.enqueue('00000000-0000-0000-0000-00000001720a', 'exports.build', '{}')::text$$),
+    cross join (values ($$select platform.enqueue('00000000-0000-0000-0000-00000001720a', 'export.run', 'exports.build', '{}')::text$$),
                        ('select count(*)::text from platform.claim_queue(5)'),
                        ('select platform.queue_done(gen_random_uuid())::text'),
                        ('select platform.queue_failed(gen_random_uuid(), ''x'')::text')) calls(stmt)),

@@ -165,7 +165,7 @@ export function createApp(deps: AppDeps) {
   // Background work (B172). No handlers yet: modules add theirs through index.ts (B173 and later).
   const queue = createQueueWorker({
     db,
-    handlers: {},
+    handlers: [],
     logger: deps.logger,
     errorReporter: deps.errorReporter,
   });
