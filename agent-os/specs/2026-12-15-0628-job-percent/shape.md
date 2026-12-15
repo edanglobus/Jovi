@@ -43,7 +43,7 @@ owner only), V0 acceptance F4 (order, whole numbers 0-100). API and database onl
 - **Checks twice**: contract `z.int().min(0).max(100).nullable()` and the database column check
   plus the function's `invalid_percent` outcome (mapped to 400)
 
-## Database (new migration, timestamp >= 20261215070000)
+## Database (new migration, timestamp >= 20261215073000)
 
 - `alter table jobs.jobs add column job_percent smallint check (job_percent between 0 and 100)`
   (null by default, every existing job follows the tech and default as now)

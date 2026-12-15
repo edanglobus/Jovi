@@ -875,6 +875,7 @@ export const jobRoutes = [
   moveJobStatus,
   closeJob,
   correctJobAmount,
+  setJobPercent,
   cancelJob,
   getJobWork,
   getBoard,
