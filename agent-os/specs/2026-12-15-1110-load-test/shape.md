@@ -113,7 +113,23 @@ pass when the 75 requests/s step meets both. The smoke run fails on any 5xx, 401
 
 ## Decisions taken here (technical, no product question)
 
+- **Baseline only (decided 2026-12-15)**: the number from the runner is a baseline for
+  regressions and the cost of each call, never the capacity number. The real capacity number
+  (Cloud Run plus Supabase Micro) waits for the cloud environment, as a later backlog row
+  (proposed in the PR; the run adds it). The report says so on every runner run
+
 - Key server instead of `supabase start`: seconds instead of minutes, and the API's token check
   stays the production code path
 - Lives in `scripts/load/` so no top-level folder change; `folder-structure.md` names it
 - Runner capacity is labeled as such; the cloud number is a later run with `base_url`
+- Seed path (found while building): `identity.create_business` makes each business, its roles
+  and the owner's membership; techs' memberships, job types, customers and jobs are plain
+  inserts (jobs as they are: `create_job` refuses past times, and last month needs them);
+  offered jobs get their `dispatch.job_offers` row; done jobs' ledger rows come from
+  `ledger.record_job_close` as each tech, the function `close_job` calls. Triggers (audit, job
+  numbers, status events) run as usual. The owner's plan membership id is not used (the
+  function makes its own)
+- Extra files beside the table above: `random.mjs` (seeded numbers and uuids, shared by plan and
+  k6), `seed.mjs` (guard, psql, hook claims, tokens), `local-stack.sh` (database, login role,
+  key server, API), `write-report.mjs`. The `base_url` job also needs the variable
+  `LOAD_SUPABASE_URL` (token issuer of that target)

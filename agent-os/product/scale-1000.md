@@ -15,6 +15,14 @@ Assumed, until the load test gives the real number:
 - 5,000 users: same design, bigger Supabase compute and more Cloud Run instances; partition
   fast tables by month only above ~1,000 businesses (product spec 8)
 
+## Running B180 (load test)
+
+Actions, "Load test", Run workflow (`scripts/load/README.md`). Default: `full` on the runner's own
+stack (Postgres, the API on fakes, 1,000 seeded users), report in the job summary. That number is
+a **runner baseline** (API and Postgres share one 4 vCPU runner): use it to spot regressions and
+costly calls. The capacity number for Cloud Run plus Supabase Micro needs the cloud environment
+and a run with `base_url`; decide compute with that one, not the runner's.
+
 ## The rows and why
 
 | Row        | What it buys                                                                                           |
