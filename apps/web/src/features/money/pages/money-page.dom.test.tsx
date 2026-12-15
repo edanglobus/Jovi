@@ -203,6 +203,8 @@ beforeEach(() => {
     listSettlements: (query) => api.settlements(query),
     getSettlement: () => api.settlement(),
     closeSettlement: () => api.close(),
+    // B196: the page also asks the open fix requests; none here.
+    listFixRequests: () => ok({ items: [], nextCursor: null }),
   };
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-12-15T18:00:00Z"));

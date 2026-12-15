@@ -1,5 +1,7 @@
-// Postgres side of JobsRepo: jobs.create_job and jobs.job_type_for_job (migration 20261213223000).
+// Postgres side of JobsRepo: jobs.create_job and jobs.job_type_for_job (migration 20261213223000),
+// then jobs.save_place.
 import {
+  type AddressPlace,
   fieldDefinitionSchema,
   type Job,
   jobNumberSchema,
@@ -8,7 +10,7 @@ import {
   type NumberedJob,
 } from "@jovi/shared";
 import { z } from "zod";
-import { type Db, utcTime as utc } from "../../../../platform/db";
+import { type Db, type Query, utcTime as utc } from "../../../../platform/db";
 import { customerRow } from "../../../customers";
 import type { CreateJobOutcome, JobsRepo } from "../../application/ports";
 
@@ -74,6 +76,35 @@ const typeAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("not_found") }),
 ]);
 
+const saveAnswer = z.object({ outcome: z.literal("saved") });
+
+/**
+ * Saves or clears a job's place (jobs.save_place, migration 20261215114000), in the caller's open
+ * transaction right after the job is saved. Anything but saved ends the transaction.
+ */
+export async function savePlace(
+  query: Query,
+  businessId: string,
+  jobId: string,
+  place: AddressPlace | null,
+): Promise<void> {
+  const [row] = await query<{ answer: unknown }>(
+    "select jobs.save_place($1, $2, $3::text::jsonb) as answer",
+    [
+      businessId,
+      jobId,
+      place &&
+        JSON.stringify({
+          city: place.city,
+          postal_code: place.postalCode,
+          lat: place.lat,
+          lng: place.lng,
+        }),
+    ],
+  );
+  saveAnswer.parse(row?.answer);
+}
+
 export function createJobsRepo(db: Db): JobsRepo {
   return {
     jobTypeFields: (userId, businessId, jobTypeId) =>
@@ -107,7 +138,12 @@ export function createJobsRepo(db: Db): JobsRepo {
             job.allowOpenJob,
           ],
         );
-        return createAnswer.parse(row?.answer);
+        const answer = createAnswer.parse(row?.answer);
+        // Only a new job: a replay (existing) must not overwrite a place edited since.
+        if (answer.outcome === "created" && job.place) {
+          await savePlace(query, job.businessId, job.id, job.place);
+        }
+        return answer;
       }),
   };
 }

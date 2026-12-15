@@ -93,8 +93,46 @@ describe("address routes", () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      address: { text: expect.any(String), lat: expect.any(Number), lng: expect.any(Number) },
+      address: {
+        text: expect.any(String),
+        lat: expect.any(Number),
+        lng: expect.any(Number),
+        city: expect.any(String),
+        postalCode: expect.any(String),
+      },
     });
+  });
+
+  // Spec: agent-os/specs/2026-12-15-1140-offer-area (Places)
+  it("Given an owner, when they resolve an address, then the answer has `city` and `postalCode`", async () => {
+    const { resolve } = setup();
+
+    const response = await resolve("fake-412-7th-ave");
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { address: Record<string, unknown> };
+    expect(body.address).toMatchObject({ city: "Brooklyn", postalCode: "11215" });
+  });
+
+  it("Given a place with no city or ZIP, when an owner resolves it, then city and postalCode are null", async () => {
+    const maps = createFakeMapsProvider();
+    const bare = {
+      ...maps,
+      resolve: async () => ({
+        text: "Somewhere, USA",
+        lat: 40.1,
+        lng: -74.2,
+        city: null,
+        postalCode: null,
+      }),
+    };
+    const { resolve } = setup(bare);
+
+    const response = await resolve("anything");
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { address: Record<string, unknown> };
+    expect(body.address).toMatchObject({ city: null, postalCode: null });
   });
 
   it("Given a placeId the provider does not know, when resolve is called, then it is 404 not_found", async () => {

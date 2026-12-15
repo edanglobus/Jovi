@@ -51,7 +51,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   with open lines (`/v1/ledger-entries`, 20 a page) and Close week (`settlement.manage`, one
   Idempotency-Key per confirm step, `settle.ts`), Settle up menu, and the history from one
   `/v1/settlements` per tech (10 newest) opening a read-only settlement. Every query sits under
-  `moneyKey(businessId)`, so a settle-up reads all again. Word-free balance logic
+  `moneyKey(businessId)`, so a settle-up reads all again. Open fix requests (B196,
+  `/v1/fix-requests` `state` open, 20 a page): a questions line under the header opens a read-only
+  questions drawer, a tech with an ask reads "(disputed)"; logic in `questions.ts`. Word-free balance logic
   (`balanceTotals`, `compareBalances`, `settleSide`) is in `@jovi/shared`, shared with the phone
 - `src/features/ui/`: web components (`PageHeader`, `Table`, `Drawer`, `StatusPill`, `Pill`, `StatCard`, states, banners,
   `SearchBox`, `PagingFooter`), `pageState`, `useOnline`, `useVisible`, `useNow`,

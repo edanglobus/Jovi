@@ -15,7 +15,7 @@ const job = { id: JOB, status: "offered" } as Job;
 /** A repo whose every call answers the given outcome. */
 const repo = (answer: unknown): OffersRepo => {
   const call = async () => answer as never;
-  return { send: call, assign: call, view: call, accept: call, decline: call };
+  return { send: call, assign: call, view: call, point: call, accept: call, decline: call };
 };
 
 /** An outbox that counts the "deliver now" asks. */

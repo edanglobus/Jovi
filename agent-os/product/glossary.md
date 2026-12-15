@@ -22,6 +22,7 @@ first. Source of truth for behavior: `reference/product-spec.md`.
 | Trade pack        | Data bundle for one trade: job types, fields, parts catalog, terms, templates                                                               | `tradePack`                                    |
 | Custom field      | A per-trade field defined as data, value stored in `custom_fields`                                                                          | `fieldDefinition`, `customFields`              |
 | Offer             | A job sent to a tech who can accept or decline                                                                                              | `jobOffer`                                     |
+| Area              | The job's general place on an offer: city, else ZIP. All a tech sees of where before accepting                                              | `area`, table `jobs.job_places`                |
 | Dispatch          | Choosing techs and sending offers. Direct assign skips the accept step                                                                      | `dispatch`                                     |
 | Hand back         | The tech who holds a job gives it back before arriving, with a reason; it goes back to Unassigned                                           | `handBackJob`                                  |
 | Status            | `new`, `offered`, `accepted`, `on_the_way`, `arrived`, `done`, `canceled`                                                                   | `JobStatus`                                    |

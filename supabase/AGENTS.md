@@ -2,7 +2,10 @@
 
 - `migrations/`: SQL, one Postgres schema per API module. Name files
   `<yyyymmddhhmmss>_<name>.sql` (or `supabase migration new <name>`). Never edit a merged migration
-- `tests/`: pgTAP tests for RLS, constraints and triggers. One assertion per acceptance line
+- `tests/`: pgTAP tests for RLS, constraints and triggers. One assertion per acceptance line.
+  `schema_rules.sql` (B176) reads the catalog: index starting with `business_id`, an index per
+  foreign key, caller functions wrapped in `select` in RLS. `hot_query_plans.sql` checks the
+  named hot queries read through their index on seeded data
 - Run them: `scripts/db-test.sh` (plain Postgres + pgTAP, no Docker; CI job `db` runs it). It
   makes a throwaway database, adds `scripts/db/supabase-stub.sql` (roles, `auth.uid()`,
   `auth.jwt()`), applies every migration and runs `pg_prove`. Needs a local Postgres superuser:
@@ -115,6 +118,9 @@
   too-big upload is refused
 - Real databases get migrations only through CI: `.github/workflows/db-migrate.yml` (develop ->
   dev, or by hand), then `scripts/db-smoke.mjs` checks history, `jovi_api`, RLS and the keys
+- Restore test: `restore-test.yml` restores a dump of dev monthly and checks it
+  (`scripts/restore/`, `pnpm test:restore`). A new schema is counted on its own; a new role in a
+  migration must also be made in `scripts/restore/restore.sh` (roles are not in the dump)
 - Use the `db-migration` skill. Standards: `@agent-os/standards/database/`
 - The Supabase MCP in `.mcp.json` is read-only and pinned to the dev project
   (`project_ref=ckzgurctcvnydkqgppnw`), so agents can never reach staging or prod

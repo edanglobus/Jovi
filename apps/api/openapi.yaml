@@ -2910,6 +2910,35 @@ paths:
                         maxLength: 200
                       - type: number
                       - type: boolean
+                place:
+                  description: Send with an address picked from resolveAddress; gives the offer its area
+                  type: object
+                  properties:
+                    lat:
+                      type: number
+                      minimum: -90
+                      maximum: 90
+                    lng:
+                      type: number
+                      minimum: -180
+                      maximum: 180
+                    city:
+                      anyOf:
+                        - type: string
+                          minLength: 1
+                          maxLength: 100
+                        - type: "null"
+                    postalCode:
+                      anyOf:
+                        - type: string
+                          minLength: 1
+                          maxLength: 20
+                        - type: "null"
+                  required:
+                    - lat
+                    - lng
+                    - city
+                    - postalCode
                 allowOpenJob:
                   default: false
                   description: Send true after the owner saw the open job warning
@@ -4547,6 +4576,37 @@ paths:
                   anyOf:
                     - type: string
                       maxLength: 1000
+                    - type: "null"
+                place:
+                  description: Send with a new address. A new address without it clears the place
+                  anyOf:
+                    - type: object
+                      properties:
+                        lat:
+                          type: number
+                          minimum: -90
+                          maximum: 90
+                        lng:
+                          type: number
+                          minimum: -180
+                          maximum: 180
+                        city:
+                          anyOf:
+                            - type: string
+                              minLength: 1
+                              maxLength: 100
+                            - type: "null"
+                        postalCode:
+                          anyOf:
+                            - type: string
+                              minLength: 1
+                              maxLength: 20
+                            - type: "null"
+                      required:
+                        - lat
+                        - lng
+                        - city
+                        - postalCode
                     - type: "null"
               required:
                 - businessId
@@ -6612,10 +6672,21 @@ paths:
                         type: number
                         minimum: -180
                         maximum: 180
+                      city:
+                        description: locality, else sublocality, else postal town
+                        type:
+                          - string
+                          - "null"
+                      postalCode:
+                        type:
+                          - string
+                          - "null"
                     required:
                       - text
                       - lat
                       - lng
+                      - city
+                      - postalCode
                     additionalProperties: false
                 required:
                   - address
@@ -7223,6 +7294,11 @@ paths:
                           - taken
                           - canceled
                           - handed_back
+                      area:
+                        description: The job's city, else ZIP; null when the address was typed, not picked
+                        type:
+                          - string
+                          - "null"
                     required:
                       - jobId
                       - businessId
@@ -7231,6 +7307,7 @@ paths:
                       - scheduledAt
                       - sentAt
                       - state
+                      - area
                     additionalProperties: false
                 required:
                   - offer
@@ -7261,6 +7338,125 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "404":
           description: "not_found: The caller is not in the business or has no offer"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/jobs/{jobId}/offer/distance:
+    post:
+      operationId: measureOfferDistance
+      summary: About how far the offered job is from the phone, in a straight line. Not saved
+      tags:
+        - dispatch
+      security:
+        - bearer: []
+      x-permission: job.accept
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                from:
+                  type: object
+                  properties:
+                    lat:
+                      type: number
+                      minimum: -90
+                      maximum: 90
+                    lng:
+                      type: number
+                      minimum: -180
+                      maximum: 180
+                  required:
+                    - lat
+                    - lng
+              required:
+                - businessId
+                - from
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  miles:
+                    anyOf:
+                      - type: number
+                        minimum: 0
+                      - type: "null"
+                    description: Straight line, rounded to 0.5 mi; null when the job has no picked address
+                required:
+                  - miles
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.accept
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business or has no open offer"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many measures of this job by this caller"
           content:
             application/json:
               schema:
@@ -10381,6 +10577,414 @@ paths:
                   - current
                   - previous
                   - myMonth
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            validation_failed: businessId or month is wrong
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/insights/breakdowns:
+    get:
+      operationId: getMonthBreakdowns
+      summary:
+        "One month broken down for one business: 6-month revenue, profit by job type, revenue by
+        tech, payment method, lead source, weekday and hour, and highlights. Every job if you see
+        all analytics, else only your own"
+      tags:
+        - analytics
+      security:
+        - bearer: []
+      x-permission: signed_in
+      parameters:
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: month
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  timeZone:
+                    type: string
+                  month:
+                    type: string
+                    pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                  scope:
+                    type: string
+                    enum:
+                      - business
+                      - own
+                  revenueByMonth:
+                    minItems: 6
+                    maxItems: 6
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        month:
+                          type: string
+                          pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                        revenueCents:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                      required:
+                        - month
+                        - revenueCents
+                      additionalProperties: false
+                  bestMonth:
+                    anyOf:
+                      - type: string
+                        pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                      - type: "null"
+                  profitByJobType:
+                    anyOf:
+                      - type: array
+                        items:
+                          type: object
+                          properties:
+                            jobTypeId:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            name:
+                              type: string
+                            jobsDone:
+                              type: integer
+                              minimum: 1
+                              maximum: 9007199254740991
+                            profitCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                          required:
+                            - jobTypeId
+                            - name
+                            - jobsDone
+                            - profitCents
+                          additionalProperties: false
+                      - type: "null"
+                  byTech:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        techId:
+                          anyOf:
+                            - type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            - type: "null"
+                        name:
+                          type:
+                            - string
+                            - "null"
+                        jobsDone:
+                          type: integer
+                          minimum: 1
+                          maximum: 9007199254740991
+                        revenueCents:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                      required:
+                        - techId
+                        - name
+                        - jobsDone
+                        - revenueCents
+                      additionalProperties: false
+                  byPaymentMethod:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        method:
+                          anyOf:
+                            - type: string
+                              enum:
+                                - cash
+                                - card
+                                - check
+                                - zelle
+                                - venmo
+                            - type: "null"
+                        jobsDone:
+                          type: integer
+                          minimum: 1
+                          maximum: 9007199254740991
+                        revenueCents:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                        collectedByTechsCents:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                      required:
+                        - method
+                        - jobsDone
+                        - revenueCents
+                        - collectedByTechsCents
+                      additionalProperties: false
+                  byLeadSource:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        leadSource:
+                          anyOf:
+                            - type: string
+                              enum:
+                                - google
+                                - yelp
+                                - repeat
+                                - referral
+                                - other
+                            - type: "null"
+                        jobsDone:
+                          type: integer
+                          minimum: 1
+                          maximum: 9007199254740991
+                        revenueCents:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                      required:
+                        - leadSource
+                        - jobsDone
+                        - revenueCents
+                      additionalProperties: false
+                  byWeekday:
+                    minItems: 7
+                    maxItems: 7
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        weekday:
+                          type: integer
+                          minimum: 0
+                          maximum: 6
+                        jobsDone:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                        revenueCents:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                      required:
+                        - weekday
+                        - jobsDone
+                        - revenueCents
+                      additionalProperties: false
+                  byHour:
+                    minItems: 24
+                    maxItems: 24
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        hour:
+                          type: integer
+                          minimum: 0
+                          maximum: 23
+                        jobsDone:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                        revenueCents:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                      required:
+                        - hour
+                        - jobsDone
+                        - revenueCents
+                      additionalProperties: false
+                  highlights:
+                    maxItems: 3
+                    type: array
+                    items:
+                      oneOf:
+                        - type: object
+                          properties:
+                            kind:
+                              type: string
+                              const: top_job_type
+                            jobTypeId:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            name:
+                              type: string
+                            profitCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            jobsDone:
+                              type: integer
+                              minimum: 1
+                              maximum: 9007199254740991
+                            shareBasisPoints:
+                              type: integer
+                              minimum: 0
+                              maximum: 10000
+                          required:
+                            - kind
+                            - jobTypeId
+                            - name
+                            - profitCents
+                            - jobsDone
+                            - shareBasisPoints
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            kind:
+                              type: string
+                              const: top_payment_method
+                            method:
+                              type: string
+                              enum:
+                                - cash
+                                - card
+                                - check
+                                - zelle
+                                - venmo
+                            revenueCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            collectedByTechsCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            jobsDone:
+                              type: integer
+                              minimum: 1
+                              maximum: 9007199254740991
+                            shareBasisPoints:
+                              type: integer
+                              minimum: 0
+                              maximum: 10000
+                          required:
+                            - kind
+                            - method
+                            - revenueCents
+                            - collectedByTechsCents
+                            - jobsDone
+                            - shareBasisPoints
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            kind:
+                              type: string
+                              const: top_tech
+                            techId:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            name:
+                              type:
+                                - string
+                                - "null"
+                            revenueCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            jobsDone:
+                              type: integer
+                              minimum: 1
+                              maximum: 9007199254740991
+                            shareBasisPoints:
+                              type: integer
+                              minimum: 0
+                              maximum: 10000
+                          required:
+                            - kind
+                            - techId
+                            - name
+                            - revenueCents
+                            - jobsDone
+                            - shareBasisPoints
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            kind:
+                              type: string
+                              const: best_month
+                            month:
+                              type: string
+                              pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                            revenueCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                          required:
+                            - kind
+                            - month
+                            - revenueCents
+                          additionalProperties: false
+                required:
+                  - timeZone
+                  - month
+                  - scope
+                  - revenueByMonth
+                  - bestMonth
+                  - profitByJobType
+                  - byTech
+                  - byPaymentMethod
+                  - byLeadSource
+                  - byWeekday
+                  - byHour
+                  - highlights
                 additionalProperties: false
         "400":
           description: |-

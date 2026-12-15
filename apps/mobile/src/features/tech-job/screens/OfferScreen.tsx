@@ -1,5 +1,6 @@
 // Job Offer / Offer / New (design/mobile/job-offer): job type, urgency and time; never the
-// address or phone before accepting (F2). Map, distance and countdown wait on B82, B62, B22.
+// address or phone before accepting (F2). Area and distance (B62): "Brooklyn · 2.4 mi · Now".
+// Map and countdown wait on B82, B22.
 import { DEFAULT_LOCALE, type OfferView } from "@jovi/shared";
 import { Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { Redirect } from "expo-router";
@@ -9,7 +10,8 @@ import { errorMessage, t } from "../../../i18n";
 import { Message } from "../components/Message";
 import { StateView } from "../components/StateView";
 import { useOffer } from "../hooks/use-offer";
-import { type OfferCard, offerCard, offlineText } from "../offer";
+import { useOfferDistance } from "../hooks/use-offer-distance";
+import { type OfferCard, offerCard, offerMeta, offlineText } from "../offer";
 import { jobRoute } from "../routes";
 import { screenState } from "../screen-state";
 
@@ -18,6 +20,7 @@ const zone = { locale: DEFAULT_LOCALE, timeZone: Intl.DateTimeFormat().resolvedO
 
 export function OfferScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
   const { offer, errorCode, accept, pass, answer } = useOffer(businessId, jobId);
+  const miles = useOfferDistance(businessId, jobId, offer.data?.state === "open");
 
   if (answer?.kind === "taken" || answer?.kind === "gone") {
     const taken = answer.kind === "taken";
@@ -45,7 +48,7 @@ export function OfferScreen({ businessId, jobId }: { businessId: string; jobId: 
     );
   }
 
-  const card = offerCard(offer.data, zone);
+  const card = offerCard(offer.data, zone, miles);
   if (card.kind === "accepted") return <Redirect href={jobRoute(businessId, jobId)} />;
   if (card.kind === "gone") return <Message title={t("techJob.gone")} />;
 
@@ -82,9 +85,11 @@ function OpenOffer({
   onPass: () => void;
 }) {
   const offline = offlineText(answer);
-  const meta = [card.urgent ? t("techJob.urgent") : null, card.when ?? t("techJob.now")]
-    .filter(Boolean)
-    .join(" · ");
+  const parts = offerMeta(card, {
+    miles: (miles) => t("techJob.offerMiles", { miles }),
+    now: t("techJob.now"),
+  });
+  const meta = (card.urgent ? [t("techJob.urgent"), ...parts] : parts).join(" · ");
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.card}>

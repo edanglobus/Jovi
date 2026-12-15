@@ -10,6 +10,9 @@ export interface PlaceAddress {
   text: string;
   lat: number;
   lng: number;
+  /** The offer's area: locality, else sublocality_level_1, else postal_town. null: none. */
+  city: string | null;
+  postalCode: string | null;
 }
 
 export interface MapsProvider {

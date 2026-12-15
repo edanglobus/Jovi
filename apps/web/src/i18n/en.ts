@@ -297,6 +297,29 @@ export const en = {
   "insights.plus": "+{amount}",
   "insights.minus": "−{amount}",
   "insights.noChange": "Same",
+  // Breakdowns (B191, design reports-and-payroll This month).
+  "insights.highlights": "Highlights",
+  "insights.topJobType": "{name} was {percent}% of profit",
+  "insights.topTech": "{name} brought in {percent}% of revenue",
+  "insights.topPaymentMethod": "{method} was {percent}% of payments",
+  "insights.collectedByTechs": "{amount} collected by techs",
+  "insights.bestMonthIn": "{month} is your best month in {count}",
+  "insights.monthRevenue": "{amount} revenue",
+  "insights.fromJobs": {
+    one: "{amount} from {count} job",
+    other: "{amount} from {count} jobs",
+  },
+  "insights.trend": "6-month revenue",
+  "insights.bestMonth": "{month} is your best month",
+  "insights.byJobType": "Profit by job type",
+  "insights.byJobTypeSubtitle": "After parts and tech share",
+  "insights.otherTypes": "Other",
+  "insights.byTech": "By technician",
+  "insights.byTechSubtitle": "Revenue from jobs each tech closed",
+  "insights.unassigned": "Unassigned",
+  "insights.formerTech": "Former tech",
+  "insights.jobsCount": { one: "{count} job", other: "{count} jobs" },
+  "insights.breakdownsError": "Breakdowns couldn't load",
 
   // Money (B102, design reports-and-payroll Balances and settlements; confirm words from the
   // phone's Confirm settlement dialog, B89).
@@ -367,6 +390,26 @@ export const en = {
   "money.staleBody": "You're seeing the balances from before.",
   "money.noAccess": "No access to money",
   "money.noAccessBody": "Ask the business owner for access to see balances and settle-ups.",
+  "money.questions.line": {
+    one: "{count} question from a technician",
+    other: "{count} questions from technicians",
+  },
+  "money.questions.lineMore": "{count}+ questions from technicians",
+  "money.questions.disputed": "{name} (disputed)",
+  "money.questions.titleOne": "Question from {name}",
+  "money.questions.titleTech": "Questions from {name}",
+  "money.questions.titleMany": "Questions from technicians",
+  "money.questions.detail": "#{number} · {type} · {date}",
+  "money.questions.note": "Their note",
+  "money.questions.quote": "“{note}”",
+  "money.questions.noNote": "No note",
+  "money.questions.reason": "Reason: {reason}",
+  // Same words as the phone's chips (apps/mobile money.question.reason.*).
+  "money.questions.reason.wrong_price": "Wrong price",
+  "money.questions.reason.parts_missing": "Parts missing",
+  "money.questions.reason.not_my_job": "Not my job",
+  "money.questions.more": "Show more",
+  "money.questions.moreError": "Couldn't load more questions",
 
   // Shown when config.json is missing or wrong. The detail goes to the console only.
   "start.error.title": "Jovi can't start",

@@ -1,5 +1,6 @@
 // The money page's state (open drawer, Settle up menu) and its queries: balances, each tech's
-// settlements for the history, the open tech's lines a page at a time, and the open settlement.
+// settlements for the history, the open tech's lines a page at a time, the open settlement and
+// the open fix requests (B196).
 // Asked again on window focus and on Try again (TanStack Query); no polling.
 import type { Balance, ListedLedgerEntry, Settlement } from "@jovi/shared";
 import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
@@ -9,11 +10,14 @@ import { useBusinesses } from "../../auth";
 import { useBusinessDay, useOnline } from "../../ui";
 import { moneyKey, readBalances, readLines, readSettlement, readSettlements } from "../api";
 import { type MoneyState, maySettle, moneyBusiness, moneyState } from "../money";
+import { disputedIds } from "../questions";
+import { useQuestions } from "./use-questions";
 import { useSettle } from "./use-settle";
 
 export type Selected =
   | { kind: "tech"; techId: string }
   | { kind: "settlement"; settlementId: string }
+  | { kind: "questions" }
   | null;
 
 /** The open tech's lines, as the drawer shows them. */
@@ -151,6 +155,7 @@ export function useMoney() {
   const lines = useLines(businessId, techId);
   const settlementId = selected?.kind === "settlement" ? selected.settlementId : null;
   const settlement = useSettlement(businessId, settlementId);
+  const questions = useQuestions(businessId);
 
   const closeDrawer = () => {
     setSelected(null);
@@ -166,6 +171,8 @@ export function useMoney() {
     lines,
     settlement,
     settle,
+    questions,
+    disputed: disputedIds(questions.asks ?? []),
     // Display only: the API decides who may close a week.
     canSettle: maySettle(businesses, businessId),
     // Offline (or the API unreachable) nothing can be sent. Stale too: closeSettlement settles
@@ -185,6 +192,11 @@ export function useMoney() {
     onSelectSettlement: (id: string) => {
       settle.reset();
       setSelected({ kind: "settlement", settlementId: id });
+    },
+    onOpenQuestions: () => {
+      settle.reset();
+      setSelected({ kind: "questions" });
+      questions.onRefresh();
     },
     onCloseDrawer: closeDrawer,
     onRetry: () => {
