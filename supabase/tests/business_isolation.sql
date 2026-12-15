@@ -361,8 +361,9 @@ select is(
       and has_function_privilege('jovi_api', p.oid, 'EXECUTE')
       and p.prosecdef),
   array['analytics.month_numbers(uuid,text)', 'analytics.set_monthly_goal(uuid,bigint)',
-        'customers.erase(uuid,uuid)',
+        'customers.by_id(uuid,uuid)', 'customers.erase(uuid,uuid)',
         'customers.find_by_phone(uuid,text)',
+        'customers.search(uuid,text,text,timestamp with time zone,uuid,integer)',
         'dispatch.accept_offer(uuid,uuid)', 'dispatch.assign_job(uuid,uuid,uuid,boolean)',
         'dispatch.availability_of(uuid)',
         'dispatch.decline_offer(uuid,uuid)', 'dispatch.offer_view(uuid,uuid)',
