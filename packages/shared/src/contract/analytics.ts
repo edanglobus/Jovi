@@ -75,6 +75,109 @@ export const getMonthInsights = defineRoute({
 
 export type MonthInsights = z.infer<typeof getMonthInsights.response.schema>;
 
+// Monthly breakdowns (F9, B191): 6-month revenue, profit by job type, revenue by tech, highlights.
+// Spec: agent-os/specs/2026-12-15-1125-month-breakdowns
+
+/** Months in the revenue trend: the asked month and the 5 before it. */
+export const BREAKDOWN_TREND_MONTHS = 6;
+
+/** Most highlight cards one month answers. */
+export const MAX_HIGHLIGHTS = 3;
+
+/** Rule-based highlights (no AI in V0), in this order when more than one applies. */
+export const highlightKinds = ["top_job_type", "top_tech", "best_month"] as const;
+
+export const highlightSchema = z.discriminatedUnion("kind", [
+  /** The job type with the most business profit, when profit > 0 and 2 or more types have done jobs. */
+  z.object({
+    kind: z.literal("top_job_type"),
+    jobTypeId: z.uuid(),
+    name: z.string(),
+    profitCents: z.int(),
+    jobsDone: z.int().min(1),
+    /** Its share of the month's business profit, basis points (3800 = 38%), half up. */
+    shareBasisPoints: z.int().min(0).max(10_000),
+  }),
+  /** The tech with the most revenue, when revenue > 0 and 2 or more techs have revenue. */
+  z.object({
+    kind: z.literal("top_tech"),
+    techId: z.uuid(),
+    name: z.string().nullable(),
+    revenueCents: z.int(),
+    jobsDone: z.int().min(1),
+    /** Its share of the month's revenue, basis points, half up. */
+    shareBasisPoints: z.int().min(0).max(10_000),
+  }),
+  /** The asked month has more revenue than each of the 5 before it, and one of them had some. */
+  z.object({
+    kind: z.literal("best_month"),
+    month: monthSchema,
+    revenueCents: z.int(),
+  }),
+]);
+export type Highlight = z.infer<typeof highlightSchema>;
+
+export const getMonthBreakdowns = defineRoute({
+  id: "getMonthBreakdowns",
+  method: "get",
+  path: "/v1/insights/breakdowns",
+  tag: "analytics",
+  summary:
+    "One month broken down for one business: 6-month revenue, profit by job type, revenue by tech and highlights. Every job if you see all analytics, else only your own",
+  access: "signed_in",
+  query: z.object({ businessId: z.uuid(), month: monthSchema.optional() }),
+  response: {
+    status: 200,
+    schema: z.object({
+      /** IANA zone of the business; months follow it. */
+      timeZone: z.string(),
+      /** The month asked, or the business's current month. */
+      month: monthSchema,
+      scope: z.enum(monthScopes),
+      /** The month and the 5 before, oldest first: revenue of jobs done (as getMonthInsights). */
+      revenueByMonth: z
+        .array(z.object({ month: monthSchema, revenueCents: z.int() }))
+        .length(BREAKDOWN_TREND_MONTHS),
+      /** The month of revenueByMonth with the most revenue (latest on a tie); null when all are 0. */
+      bestMonth: monthSchema.nullable(),
+      /**
+       * Business profit (business share minus parts the business paid) of done jobs per job type,
+       * most first, then name, then id; no row for 0 jobs. Only in scope business, else null.
+       */
+      profitByJobType: z
+        .array(
+          z.object({
+            jobTypeId: z.uuid(),
+            name: z.string(),
+            jobsDone: z.int().min(1),
+            profitCents: z.int(),
+          }),
+        )
+        .nullable(),
+      /**
+       * Revenue of done jobs per tech, most first, then name, then id. techId null: done jobs with
+       * no tech, one line. In scope own only the caller's line.
+       */
+      byTech: z.array(
+        z.object({
+          techId: z.uuid().nullable(),
+          name: z.string().nullable(),
+          jobsDone: z.int().min(1),
+          revenueCents: z.int(),
+        }),
+      ),
+      /** At most MAX_HIGHLIGHTS, in highlightKinds order; empty in scope own. */
+      highlights: z.array(highlightSchema).max(MAX_HIGHLIGHTS),
+    }),
+  },
+  errors: [
+    { status: 400, code: "validation_failed", when: "businessId or month is wrong" },
+    { status: 404, code: "not_found", when: "The caller is not in the business" },
+  ],
+});
+
+export type MonthBreakdowns = z.infer<typeof getMonthBreakdowns.response.schema>;
+
 // Excel export of the filtered job list (F12, B27).
 // Spec: agent-os/specs/2026-12-15-0200-history-export
 
@@ -250,6 +353,7 @@ export type SettlementExport = z.infer<typeof exportSettlement.response.schema>;
 
 export const analyticsRoutes = [
   getMonthInsights,
+  getMonthBreakdowns,
   setMonthlyGoal,
   exportJobs,
   listHistoryMonths,
