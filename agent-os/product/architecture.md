@@ -79,9 +79,10 @@ Errors and logs: every request gets a `requestId` and a request logger; one erro
 errors to `{ error: { code, message, requestId } }`, logs them and reports 5xx to Sentry. See
 `standards/global/errors.md` and `logging.md`.
 
-Example: `JobClosed` makes messaging send the receipt and review request. A new feature is a new listener, not a change to jobs. Money is the exception: close
-writes the tech's ledger move in its own transaction through the ledger's database door
-(`ledger.record_job_close`, B16), so no money waits between two commits. The month summary
-`analytics.monthly_stats` (B177) is money-like derived data too: triggers on `jobs.jobs`,
+Example: `JobClosed` makes messaging send the receipt and review request. A new feature is a
+new listener, not a change to jobs. Money is the exception: close writes the tech's ledger move
+in its own transaction through the ledger's database door (`ledger.record_job_close`, B16), so
+no money waits between two commits. The month summary `analytics.monthly_stats` (B177) is
+money-like derived data too: triggers on `jobs.jobs`,
 `jobs.job_parts` and `identity.businesses` recount the month in the same transaction (close,
 cancel, correction, soft delete, time zone change), not a `JobClosed` listener.

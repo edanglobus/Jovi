@@ -36,9 +36,9 @@ revoke all on analytics.monthly_stats from public, anon, authenticated, service_
 create trigger set_updated_at before update on analytics.monthly_stats
   for each row execute function platform.set_updated_at();
 
--- The jobs door for the summary: the rows of jobs.closed_in plus closed_at and job_type_id. Keep
--- it in step with jobs.closed_in (same rows), or the tiles and the summary disagree. Granted to
--- no one; only definer functions call it.
+-- The jobs door for the summary: closed (done or canceled), live rows with closed_at in
+-- [from, to), plus their parts. jobs.closed_in below now selects from it, so the tiles and the
+-- summary can't disagree. Granted to no one; only definer functions call it.
 create function jobs.closed_rows_in(business uuid, from_at timestamptz, to_at timestamptz)
 returns table (id uuid, status text, closed_at timestamptz, tech_id uuid, job_type_id uuid,
                amount_cents bigint, tech_share_cents bigint, business_share_cents bigint,
@@ -59,11 +59,35 @@ $$;
 revoke execute on function jobs.closed_rows_in(uuid, timestamptz, timestamptz)
   from public, anon, authenticated, service_role, jovi_api;
 
+-- Same signature and rows as 20261214203500_month_numbers.sql; one filter to keep, in
+-- closed_rows_in. create or replace keeps its grants.
+create or replace function jobs.closed_in(business uuid, from_at timestamptz, to_at timestamptz)
+returns table (id uuid, status text, tech_id uuid, amount_cents bigint, tech_share_cents bigint,
+               business_share_cents bigint, parts_business_cents bigint, parts_tech_cents bigint)
+language sql stable set search_path = '' as $$
+  select c.id, c.status, c.tech_id, c.amount_cents, c.tech_share_cents, c.business_share_cents,
+         c.parts_business_cents, c.parts_tech_cents
+    from jobs.closed_rows_in(closed_in.business, closed_in.from_at, closed_in.to_at) c
+$$;
+
+-- When a job closed, for the parts trigger: closed_at of a done or canceled job, else null. The
+-- analytics side reads jobs only through jobs.* functions. Granted to no one.
+create function jobs.closed_at_of(business uuid, job uuid) returns timestamptz
+language sql stable set search_path = '' as $$
+  select j.closed_at from jobs.jobs j
+   where j.business_id = closed_at_of.business and j.id = closed_at_of.job
+     and j.status in ('done', 'canceled')
+$$;
+
+revoke execute on function jobs.closed_at_of(uuid, uuid)
+  from public, anon, authenticated, service_role, jovi_api;
+
 -- Recounts one month of one business from live sums: upserts each (tech, type) that has closed
 -- jobs and sets every other row of that month to 0. A recount, not a delta, so an old mistake is
 -- never carried forward. The advisory lock makes two closes in one month at once wait for each
 -- other; each statement below then sees the other's committed rows. Rows that already hold the
--- right numbers are not written.
+-- right numbers are not written. Callers that lock more than one month take them in (business,
+-- month) order, so two transactions never wait on each other in a circle (deadlock).
 create function analytics.refresh_monthly_stats(business uuid, month date) returns void
 language plpgsql security definer set search_path = '' as $$
 -- Column names (month) win over the parameter of the same name; the parameter is always qualified.
@@ -71,8 +95,9 @@ language plpgsql security definer set search_path = '' as $$
 declare
   zone text;
 begin
-  perform pg_advisory_xact_lock(hashtext('analytics.monthly_stats ' || refresh_monthly_stats.business::text),
-                                refresh_monthly_stats.month - date '2000-01-01');
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtext('analytics.monthly_stats ' || refresh_monthly_stats.business::text),
+    refresh_monthly_stats.month - date '2000-01-01');
   zone := identity.business_time_zone(refresh_monthly_stats.business);
 
   insert into analytics.monthly_stats as s (business_id, month, tech_id, job_type_id, jobs_done, jobs_canceled,
@@ -142,11 +167,13 @@ revoke execute on function analytics.rebuild_monthly_stats(uuid)
   from public, anon, authenticated, service_role, jovi_api;
 
 -- Trigger on jobs.jobs: refreshes the old and the new month of a closed (done or canceled) row.
+-- Why per row: a recount of the whole month per row makes a bulk import O(n^2) in one month; an
+-- import should disable these triggers and call rebuild_monthly_stats once (shape.md, Risks).
 create function analytics.job_changed_monthly_stats() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
   months jsonb := '[]';
-  key jsonb;
+  key record;
 begin
   if tg_op in ('UPDATE', 'DELETE') and old.status in ('done', 'canceled') and old.closed_at is not null then
     months := months || jsonb_build_object('business', old.business_id,
@@ -156,8 +183,13 @@ begin
     months := months || jsonb_build_object('business', new.business_id,
       'month', date_trunc('month', new.closed_at at time zone identity.business_time_zone(new.business_id))::date);
   end if;
-  for key in select distinct m from jsonb_array_elements(months) m loop
-    perform analytics.refresh_monthly_stats((key ->> 'business')::uuid, (key ->> 'month')::date);
+  -- Why ordered: locks in a fixed (business, month) order, so no deadlock with another close.
+  for key in
+    select distinct (m ->> 'business')::uuid as business_id, (m ->> 'month')::date as month
+      from jsonb_array_elements(months) m
+     order by 1, 2
+  loop
+    perform analytics.refresh_monthly_stats(key.business_id, key.month);
   end loop;
   return null;
 end
@@ -192,11 +224,12 @@ declare
   key record;
 begin
   for key in
-    select distinct j.business_id,
-           date_trunc('month', j.closed_at at time zone identity.business_time_zone(j.business_id))::date as month
-      from added a
-      join jobs.jobs j on j.business_id = a.business_id and j.id = a.job_id
-     where j.status in ('done', 'canceled') and j.closed_at is not null
+    select distinct c.business_id,
+           date_trunc('month', c.closed_at at time zone identity.business_time_zone(c.business_id))::date as month
+      from (select a.business_id, jobs.closed_at_of(a.business_id, a.job_id) as closed_at from added a) c
+     where c.closed_at is not null
+     -- Why ordered: fixed (business, month) lock order, see refresh_monthly_stats.
+     order by 1, 2
   loop
     perform analytics.refresh_monthly_stats(key.business_id, key.month);
   end loop;
@@ -346,6 +379,9 @@ begin
 end
 $$;
 
+-- Why one transaction: the cron job runs it as one statement, so it holds the lock of every
+-- drifted month until it ends; drift should be rare and months few. If it grows, split it per
+-- business (shape.md, Risks).
 -- Nightly check: compares each business's rows with the live sums (a row of zeros equals no live
 -- row), rewrites the drifted months from live sums and reports the counts. Not security definer:
 -- the cron job runs it as the owner. Safe to repeat: a second run finds 0. The warning holds

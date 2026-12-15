@@ -485,7 +485,8 @@ declare
     format('analytics.stats_numbers(uuid,date,uuid)|select analytics.stats_numbers(%L, %L, null)',
            pg_temp.id('0a0'), '2026-07-01'),
     format('jobs.closed_rows_in(uuid,timestamptz,timestamptz)|select * from jobs.closed_rows_in(%L, %L, %L)',
-           pg_temp.id('0a0'), '2026-07-01Z', '2026-08-01Z')];
+           pg_temp.id('0a0'), '2026-07-01Z', '2026-08-01Z'),
+    format('jobs.closed_at_of(uuid,uuid)|select jobs.closed_at_of(%L, %L)', pg_temp.id('0a0'), pg_temp.id('0a0'))];
   call text;
   who text;
   state text;

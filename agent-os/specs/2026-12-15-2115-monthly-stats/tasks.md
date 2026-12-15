@@ -19,4 +19,4 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-15
       pg_cron line names the new job, `standards/database/audit-and-delete.md` names
       `analytics.monthly_stats` as derived (no audit trigger, no soft delete), comments in
       `month.repo.ts` and `archive.repo.ts`
-- [ ] 5. `pnpm verify`, `scripts/db-test.sh` and `pnpm test:db` green, retro done, PR ready
+- [x] 5. `pnpm verify`, `scripts/db-test.sh` and `pnpm test:db` green, retro done, PR ready

@@ -63,13 +63,17 @@ change. One migration plus tests and docs.
 
 ## Functions (all `set search_path = ''`, granted to no role)
 
-- `jobs.closed_rows_in(business, from_at, to_at)`: the jobs door. Same rows as
+- `jobs.closed_rows_in(business, from_at, to_at)`: the jobs door. The rows of
   `jobs.closed_in` (live, `done` or `canceled`, `closed_at` in [from, to)) plus `closed_at` and
-  `job_type_id`. Comment: keep it in step with `closed_in`. `closed_in` is not changed
+  `job_type_id`. `closed_in` is redefined as a select over it (same signature and answers), so
+  the filter lives in one place
+- `jobs.closed_at_of(business, job)`: `closed_at` of a `done` or `canceled` job, else null. The
+  parts trigger reads the job's month through it, not by joining `jobs.jobs`
 - `analytics.refresh_monthly_stats(business, month date)`: definer. Takes
   `pg_advisory_xact_lock` on (business, month) so two closes in one month at once can't
   overwrite each other, then upserts the live sums of that month per (tech, type) and sets
-  every other row of that business and month to 0
+  every other row of that business and month to 0. A caller that locks more than one month
+  takes them in (business, month) order, so two transactions can't deadlock
 - `analytics.rebuild_monthly_stats(business)`: refreshes every month that has a closed job or a
   row. The migration runs it for every business (backfill)
 - Trigger functions (definer), each refreshes the old and the new month of the row:
@@ -122,6 +126,17 @@ triggers, backfill, cron job in one file: the table is new, so its index may sit
 - **Only month numbers and the archive move to it**: they are the two reads that sum whole
   months (the archive up to 120 of them). Weekday, hour, payment method and lead source need
   columns the summary does not hold
+
+## Risks
+
+- **Bulk import is O(n^2)**: the triggers recount the whole month for each row (jobs) or
+  statement (parts). An import of many closed jobs should disable the `monthly_stats_*`
+  triggers, load, then call `analytics.rebuild_monthly_stats(business)` once; a later row
+  builds that path when imports exist
+- **Nightly check holds its locks till the end**: `check_monthly_stats` runs as one statement,
+  so every drifted month it refreshes stays locked until it commits, and a close in such a
+  month waits. Drift should be rare and it runs at 04:53 UTC; if it grows, refresh each
+  business in its own transaction (a later row)
 
 ## Out of scope
 
