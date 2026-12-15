@@ -10622,7 +10622,8 @@ paths:
       operationId: getMonthBreakdowns
       summary:
         "One month broken down for one business: 6-month revenue, profit by job type, revenue by
-        tech and highlights. Every job if you see all analytics, else only your own"
+        tech, payment method, lead source, weekday and hour, and highlights. Every job if you see
+        all analytics, else only your own"
       tags:
         - analytics
       security:
@@ -10739,6 +10740,115 @@ paths:
                         - jobsDone
                         - revenueCents
                       additionalProperties: false
+                  byPaymentMethod:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        method:
+                          anyOf:
+                            - type: string
+                              enum:
+                                - cash
+                                - card
+                                - check
+                                - zelle
+                                - venmo
+                            - type: "null"
+                        jobsDone:
+                          type: integer
+                          minimum: 1
+                          maximum: 9007199254740991
+                        revenueCents:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                        collectedByTechsCents:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                      required:
+                        - method
+                        - jobsDone
+                        - revenueCents
+                        - collectedByTechsCents
+                      additionalProperties: false
+                  byLeadSource:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        leadSource:
+                          anyOf:
+                            - type: string
+                              enum:
+                                - google
+                                - yelp
+                                - repeat
+                                - referral
+                                - other
+                            - type: "null"
+                        jobsDone:
+                          type: integer
+                          minimum: 1
+                          maximum: 9007199254740991
+                        revenueCents:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                      required:
+                        - leadSource
+                        - jobsDone
+                        - revenueCents
+                      additionalProperties: false
+                  byWeekday:
+                    minItems: 7
+                    maxItems: 7
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        weekday:
+                          type: integer
+                          minimum: 0
+                          maximum: 6
+                        jobsDone:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                        revenueCents:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                      required:
+                        - weekday
+                        - jobsDone
+                        - revenueCents
+                      additionalProperties: false
+                  byHour:
+                    minItems: 24
+                    maxItems: 24
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        hour:
+                          type: integer
+                          minimum: 0
+                          maximum: 23
+                        jobsDone:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                        revenueCents:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                      required:
+                        - hour
+                        - jobsDone
+                        - revenueCents
+                      additionalProperties: false
                   highlights:
                     maxItems: 3
                     type: array
@@ -10772,6 +10882,43 @@ paths:
                             - jobTypeId
                             - name
                             - profitCents
+                            - jobsDone
+                            - shareBasisPoints
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            kind:
+                              type: string
+                              const: top_payment_method
+                            method:
+                              type: string
+                              enum:
+                                - cash
+                                - card
+                                - check
+                                - zelle
+                                - venmo
+                            revenueCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            collectedByTechsCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            jobsDone:
+                              type: integer
+                              minimum: 1
+                              maximum: 9007199254740991
+                            shareBasisPoints:
+                              type: integer
+                              minimum: 0
+                              maximum: 10000
+                          required:
+                            - kind
+                            - method
+                            - revenueCents
+                            - collectedByTechsCents
                             - jobsDone
                             - shareBasisPoints
                           additionalProperties: false
@@ -10833,6 +10980,10 @@ paths:
                   - bestMonth
                   - profitByJobType
                   - byTech
+                  - byPaymentMethod
+                  - byLeadSource
+                  - byWeekday
+                  - byHour
                   - highlights
                 additionalProperties: false
         "400":

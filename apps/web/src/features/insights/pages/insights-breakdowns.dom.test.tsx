@@ -4,7 +4,13 @@
 // Assumed markup: the month chip is a button with aria-haspopup="menu" and one role="menuitemradio"
 // (or "menuitem") per month; a loading card has data-skeleton="card"; the failed line's button
 // reads "Try again".
-import { getMonthBreakdowns, type MonthBreakdowns, type MonthNumbers } from "@jovi/shared";
+import {
+  DAY_HOURS,
+  getMonthBreakdowns,
+  type MonthBreakdowns,
+  type MonthNumbers,
+  WEEKDAYS,
+} from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -81,6 +87,18 @@ const breakdownsAnswer = (query: Record<string, unknown>): Answer => {
     bestMonth: "2026-11",
     profitByJobType: [],
     byTech: [{ techId: DANI, name: tech, jobsDone: 58, revenueCents: 754000 }],
+    byPaymentMethod: [],
+    byLeadSource: [],
+    byWeekday: Array.from({ length: WEEKDAYS }, (_, weekday) => ({
+      weekday,
+      jobsDone: 0,
+      revenueCents: 0,
+    })),
+    byHour: Array.from({ length: DAY_HOURS }, (_, hour) => ({
+      hour,
+      jobsDone: 0,
+      revenueCents: 0,
+    })),
     highlights: [
       {
         kind: "top_tech",
