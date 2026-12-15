@@ -1,33 +1,39 @@
-// The tech's own active job and its one next step (F3). The API keeps the legal order.
-import {
-  getJobWork,
-  type JobWork,
-  type MovableStatus,
-  moveJobStatus,
-  type StatusPoint,
-} from "@jovi/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+// The tech's own active job and its one next step (F3). The API keeps the legal order. With no
+// network the move is saved and sent later, and the job shows from its saved copy (F15, B94).
+import { type JobWork, type MovableStatus, moveJobStatus, type StatusPoint } from "@jovi/shared";
+import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { randomUUID } from "expo-crypto";
 import { useState } from "react";
 import { Linking } from "react-native";
-import { ApiFailure, api, valueOrThrow } from "../../auth";
+import { ApiFailure, api, useSignedIn } from "../../auth";
+import { type Read, readSavedJobWork } from "../../my-schedule";
+import { type MoveOrSave, moveOrSave, pendingMove, trySave } from "../close-outbox";
 import { answerDenied, answerExplainer, type MovePlan, moveBody, planMove } from "../status-point";
-import { afterMove, type MoveOutcome } from "../work";
+import { afterMove } from "../work";
 import { phoneLocation } from "./phone-location";
+import { sendRound, useCloseOutbox } from "./use-close-outbox";
 
 /** A location view shown in place of the job, and the move it waits for. */
 export type LocationView = { kind: "explainer" | "denied"; to: MovableStatus } | null;
 
+/** The job's reads for every person: invalidate with it. */
 export const workKey = (businessId: string, jobId: string) => ["jobWork", businessId, jobId];
+/** One person's read of the job (a saved copy is theirs only): read and set with it. */
+export const workKeyFor = (userId: string | undefined, businessId: string, jobId: string) => [
+  ...workKey(businessId, jobId),
+  userId,
+];
 
 export function useJobWork(businessId: string, jobId: string) {
   const queryClient = useQueryClient();
-  const [moved, setMoved] = useState<MoveOutcome | null>(null);
+  const userId = useSignedIn()?.userId;
+  const queue = useCloseOutbox();
+  const [moved, setMoved] = useState<MoveOrSave | null>(null);
   const [locationView, setLocationView] = useState<LocationView>(null);
   const [reading, setReading] = useState(false);
-  const work = useQuery({
-    queryKey: workKey(businessId, jobId),
-    queryFn: async () =>
-      valueOrThrow(await api.call(getJobWork, { params: { jobId }, query: { businessId } })),
+  const read = useQuery({
+    queryKey: workKeyFor(userId, businessId, jobId),
+    queryFn: userId ? () => readSavedJobWork(userId, businessId, jobId) : skipToken,
     // The address and phone leave memory as soon as the job screen closes (8.6). While it is
     // open, a 404 shows "gone" before any held data (../screen-state.ts).
     gcTime: 0,
@@ -36,17 +42,27 @@ export function useJobWork(businessId: string, jobId: string) {
   const move = useMutation({
     // The point is read before the move and kept nowhere else (F3, 8.6).
     mutationFn: async ({ to, location }: { to: MovableStatus; location?: StatusPoint }) => {
-      const step = afterMove(
-        await api.call(moveJobStatus, {
-          params: { jobId },
-          body: moveBody(businessId, to, location),
-        }),
-      );
-      setMoved(step.outcome);
+      const entry = {
+        key: randomUUID(),
+        businessId,
+        jobId,
+        body: moveBody(businessId, to, location),
+      };
+      // A move of this job already waits: this one goes behind it, in order (F15).
+      if (queue && pendingMove(queue.items, jobId)) {
+        // Not saved (locked keychain): the screen says offline, as with no network.
+        const saved = await trySave(queue.outbox, { ...entry, kind: "move" });
+        setMoved({ kind: saved ? "saved" : "offline" });
+        if (saved) sendRound(queue.outbox, queryClient);
+        return;
+      }
+      const result = await api.call(moveJobStatus, { params: { jobId }, body: entry.body });
+      const step = afterMove(result);
+      setMoved(queue ? await moveOrSave(result, entry, queue.outbox) : step.outcome);
       const { job } = step;
       if (job) {
-        queryClient.setQueryData<JobWork>(workKey(businessId, jobId), (old) =>
-          old ? { ...old, job } : old,
+        queryClient.setQueryData<Read<JobWork>>(workKeyFor(userId, businessId, jobId), (old) =>
+          old ? { ...old, value: { ...old.value, job } } : old,
         );
       }
       if (step.reread)
@@ -84,9 +100,12 @@ export function useJobWork(businessId: string, jobId: string) {
     },
   };
 
-  const errorCode = work.error instanceof ApiFailure ? work.error.code : null;
+  const errorCode = read.error instanceof ApiFailure ? read.error.code : null;
+  const pending = pendingMove(queue?.items ?? [], jobId);
   return {
-    work,
+    work: { data: read.data?.value, isPending: read.isPending, refetch: read.refetch },
+    /** The Job status Offline card while a move of this job waits; its status sets the next step. */
+    pending,
     errorCode,
     moveTo: (to: MovableStatus) => void withReading(to, () => planMove(to, phoneLocation)),
     moving: reading || move.isPending,

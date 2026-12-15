@@ -4,10 +4,11 @@ import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { signOut } from "../../auth";
+import { OfflineBar } from "../components/OfflineBar";
 import type { AppTab } from "../tabs";
 
 /**
- * A tab: title, then a feature's button (`action`, Today: New job, B12), then its content
+ * A tab: title, the offline bar (F15), then a feature's button (`action`, Today: New job, B12), then its content
  * (`children`, Today: a tech's job offers, B15). With no content, the "coming soon" state shows
  * until the tab's feature lands (B19, B20). Me signs out.
  */
@@ -25,6 +26,7 @@ export function TabScreen({
       <Text accessibilityRole="header" style={styles.title}>
         {t(`tabs.${tab}`)}
       </Text>
+      <OfflineBar />
       {action}
       {children ?? (
         <View style={styles.empty}>
