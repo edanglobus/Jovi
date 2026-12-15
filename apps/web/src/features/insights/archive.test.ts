@@ -8,9 +8,29 @@
 //   the rows shown, each `{ id, month, name, revenue, profit, jobs, average, settlement, vsPrev,
 //   href }` (`average`: B210, agent-os/specs/2026-12-15-1630-archive-avg-ticket);
 //   `settlement` is the answer's "open" or "closed", `href` the This month link
-import type { HistoryMonth } from "@jovi/shared";
+// B211 (agent-os/specs/2026-12-15-1700-archive-export), the export ask:
+// - `archiveExportBody(businessId, year, timeZone)`: the `exportJobs` body (`JobFilters`) for a
+//   year (its bounds in the business time zone) or "all" (no bounds)
+// - `archiveFileName(year, jobs)`: the file name, from the `insights.fileName` words
+import type { HistoryMonth, JobFilters } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { archiveRows, archiveYear, yearChips } from "./archive";
+import * as archive from "./archive";
+import { type ArchiveYear, archiveRows, archiveYear, yearChips } from "./archive";
+
+// Read through the module so the red step fails on the missing behavior, not on a type error.
+const missing = (name: string) => () => {
+  throw new Error(`archive.ts does not export ${name}`);
+};
+const archiveExportBody =
+  ((archive as Record<string, unknown>).archiveExportBody as
+    | ((businessId: string, year: ArchiveYear, timeZone: string) => JobFilters)
+    | undefined) ?? missing("archiveExportBody");
+const archiveFileName =
+  ((archive as Record<string, unknown>).archiveFileName as
+    | ((year: ArchiveYear, jobs: number) => string)
+    | undefined) ?? missing("archiveFileName");
+
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 
 const month = (id: string, parts: Partial<HistoryMonth> = {}): HistoryMonth => ({
   month: id,
@@ -208,5 +228,38 @@ describe("archive open a month", () => {
     const november = row(rows, "2026-11");
 
     expect(november.href).toBe("/insights?month=2026-11");
+  });
+});
+
+describe("archive export ask", () => {
+  it("Given business time zone America/New_York and the 2026 chip pressed, when the owner exports, then `exportJobs` gets the business id, from `2026-01-01T05:00:00.000Z`, to `2027-01-01T05:00:00.000Z` and statuses done and canceled, and nothing else", () => {
+    const year = archiveYear({ year: 2026 }, YEARS);
+
+    const body = archiveExportBody(BUSINESS, year, "America/New_York");
+
+    expect(body).toEqual({
+      businessId: BUSINESS,
+      from: "2026-01-01T05:00:00.000Z",
+      to: "2027-01-01T05:00:00.000Z",
+      statuses: ["done", "canceled"],
+    });
+  });
+
+  it("Given the All time chip pressed, when the owner exports, then `exportJobs` gets the business id and statuses done and canceled, with no from or to", () => {
+    const year = archiveYear({ year: "all" }, YEARS);
+
+    const body = archiveExportBody(BUSINESS, year, "America/New_York");
+
+    expect(body).toEqual({ businessId: BUSINESS, statuses: ["done", "canceled"] });
+  });
+
+  it('Given the export answers 1204 jobs for 2026, when the file downloads, then it is named "Jovi · 2026 · 1,204 jobs.xlsx" with the answered MIME type and bytes; given All time and 1 job, "Jovi · All time · 1 job.xlsx"', () => {
+    const year = archiveYear({ year: 2026 }, YEARS);
+
+    const named = archiveFileName(year, 1204);
+    const allTime = archiveFileName("all", 1);
+
+    expect(named).toBe("Jovi · 2026 · 1,204 jobs.xlsx");
+    expect(allTime).toBe("Jovi · All time · 1 job.xlsx");
   });
 });

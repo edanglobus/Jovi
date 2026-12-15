@@ -4,7 +4,7 @@ import { type ApiError, MAX_BODY_BYTES } from "@jovi/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeSessionMinter, type SessionMinter } from "../../../../integrations/auth-session";
-import { createFakeSmsProvider } from "../../../../integrations/sms";
+import { createFakeSmsProvider, type SmsProvider } from "../../../../integrations/sms";
 import { createFakeDb } from "../../../../platform/db";
 import type { LogFields, Logger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
@@ -26,20 +26,23 @@ const phoneNo = (n: number) => `+1555300${String(n).padStart(4, "0")}`;
 
 function captureLogger() {
   const lines: { level: string; message: string; fields: LogFields | undefined }[] = [];
-  const at =
-    (level: string) =>
-    (message: string, fields?: LogFields): void => {
-      lines.push({ level, message, fields });
+  /** A child keeps its bound fields (like requestId) on every line, as the real logger does. */
+  const make = (bound: LogFields): Logger => {
+    const at =
+      (level: string) =>
+      (message: string, fields?: LogFields): void => {
+        lines.push({ level, message, fields: { ...bound, ...fields } });
+      };
+    return {
+      debug: at("debug"),
+      info: at("info"),
+      warn: at("warn"),
+      error: at("error"),
+      fatal: at("fatal"),
+      child: (fields) => make({ ...bound, ...fields }),
     };
-  const logger: Logger = {
-    debug: at("debug"),
-    info: at("info"),
-    warn: at("warn"),
-    error: at("error"),
-    fatal: at("fatal"),
-    child: () => logger,
   };
-  return { logger, lines };
+  return { logger: make({}), lines };
 }
 
 function setup(
@@ -48,6 +51,7 @@ function setup(
     users?: { id: string; phone: string; email: string }[];
     db?: ReturnType<typeof createFakeDb>;
     memory?: boolean;
+    sms?: SmsProvider;
   } = {},
 ) {
   const { logger, lines } = captureLogger();
@@ -63,7 +67,7 @@ function setup(
       throw new Error("no sign-in on /auth routes");
     },
     db,
-    sms,
+    sms: options.sms ?? sms,
     sessionMinter: options.minter ?? fakeMinter,
     ...(options.memory === false ? {} : { smsCodes: store }),
     trustedProxyCount: 1,
@@ -430,6 +434,135 @@ describe("POST /auth/sms-codes: client IP", () => {
   });
 });
 
+describe("POST /auth/sms-codes: send fails (B151)", () => {
+  const VENDOR = `provider refused ${PHONE}: account suspended`;
+
+  /** Throws while down, then sends through the fake (which keeps the texts). */
+  function flakySms() {
+    const working = createFakeSmsProvider();
+    const state = { down: true };
+    const provider: SmsProvider = {
+      async send(message) {
+        if (state.down) throw new Error(`provider refused ${message.to}: account suspended`);
+        return working.send(message);
+      },
+    };
+    return { provider, working, state };
+  }
+
+  it("given an SMS provider that throws, when a code is asked for, then 503 sms_unavailable, not 500 internal_error", async () => {
+    const { provider } = flakySms();
+    const { send } = setup({ sms: provider });
+
+    const response = await send();
+
+    expect(response.status).toBe(503);
+    expect((await errorOf(response)).code).toBe("sms_unavailable");
+  });
+
+  it("given an SMS provider that throws an error holding the phone, when a code is asked for, then one error log sms_send_failed and one error report go out, and no log line or report holds the phone, the code or the vendor message", async () => {
+    let code = "";
+    const provider: SmsProvider = {
+      async send(message) {
+        code = message.body.match(TEXT)?.[1] ?? "no code";
+        throw new Error(VENDOR);
+      },
+    };
+    const { send, lines, errorReporter } = setup({ sms: provider });
+
+    await send();
+
+    const errors = lines.filter((line) => line.level === "error" || line.level === "fatal");
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.message).toBe("sms_send_failed");
+    expect(errorReporter.captured).toHaveLength(1);
+    const written = `${JSON.stringify(lines)} ${JSON.stringify(errorReporter.captured)} ${errorReporter.captured.map((c) => `${String(c.error)} ${String((c.error as Error).cause)}`).join(" ")}`;
+    for (const secret of [PHONE, PHONE.slice(1), "5551234567", code, "account suspended"]) {
+      expect(written).not.toContain(secret);
+    }
+  });
+
+  it("given an SMS provider that throws, when a code is asked for, then the sms_send_failed line and the error report carry the request id and the route", async () => {
+    const { provider } = flakySms();
+    const { send, lines, errorReporter } = setup({ sms: provider });
+
+    const response = await send();
+    const requestId = response.headers.get("x-request-id");
+
+    expect(requestId).toBeTruthy();
+    const failed = lines.find((line) => line.message === "sms_send_failed");
+    expect(failed?.fields).toMatchObject({ requestId, route: "/auth/sms-codes" });
+    expect(errorReporter.captured[0]?.context).toMatchObject({
+      requestId,
+      route: "/auth/sms-codes",
+    });
+  });
+
+  it("given an SMS provider that throws, when the 503 reaches the error handler, then it writes one constant warn line with code and route, and still only one error line", async () => {
+    const { provider } = flakySms();
+    const { send, lines } = setup({ sms: provider });
+
+    await send();
+
+    expect(lines.filter((line) => line.message === "reported error")).toEqual([
+      {
+        level: "warn",
+        message: "reported error",
+        fields: expect.objectContaining({ code: "sms_unavailable", route: "/auth/sms-codes" }),
+      },
+    ]);
+    expect(lines.filter((line) => line.level === "error")).toHaveLength(1);
+  });
+
+  it("given an SMS provider that throws, when a code is asked for, then the code stays stored and counted: a new ask within 30 s answers 429 resend_too_soon (the lost send is accepted)", async () => {
+    const { provider } = flakySms();
+    const { send, store } = setup({ sms: provider });
+    await send();
+
+    at(NOW + 29_000);
+    const again = await send();
+
+    expect(store.codes).toHaveLength(1);
+    expect(again.status).toBe(429);
+    expect((await errorOf(again)).code).toBe("resend_too_soon");
+  });
+
+  it("given an SMS provider that throws once and then works, when a code is asked for again after 30 s, then 202 and the new code logs in", async () => {
+    const { provider, working, state } = flakySms();
+    const { send, verify } = setup({ sms: provider });
+    const failed = await send();
+    state.down = false;
+
+    at(NOW + 30_000);
+    const response = await send();
+    const code = working.sent.at(-1)?.body.match(TEXT)?.[1] ?? "no code sent";
+    const login = await verify(code);
+
+    expect(failed.status).toBe(503);
+    expect(response.status).toBe(202);
+    expect(login.status).toBe(200);
+  });
+
+  it("Public route, no caller: no change. Given the send fails, when the answer is read, then it says nothing about whether the phone has an account (same 503 for both)", async () => {
+    const { provider } = flakySms();
+    const { send } = setup({
+      sms: provider,
+      users: [
+        { id: "0193b6a0-7c00-7000-8000-0000000042a1", phone: PHONE, email: "a@login.invalid" },
+      ],
+    });
+
+    const withAccount = await send(PHONE);
+    const without = await send(OTHER_PHONE);
+
+    expect(withAccount.status).toBe(503);
+    expect(without.status).toBe(withAccount.status);
+    // Each answer has its own requestId; everything else is the same.
+    const first = await errorOf(withAccount);
+    expect(await errorOf(without)).toEqual({ ...first, requestId: expect.any(String) });
+  });
+});
+
 describe("POST /auth/sms-codes/verify", () => {
   const session = (body: unknown) => (body as { session: Record<string, string> }).session;
 
@@ -562,7 +695,7 @@ describe("POST /auth/sms-codes/verify", () => {
     expect(newestRow(store)?.wrongTries).toBe(0);
   });
 
-  it("given the minter fails, when the right code is posted, then 503 auth_unavailable, the code is not spent and its tries are unchanged", async () => {
+  it("given the minter fails before the session was issued, when the right code is posted, then 503 auth_unavailable, the code is not spent and its tries are unchanged", async () => {
     let down = true;
     const working = createFakeSessionMinter({ users: [] });
     const flaky: SessionMinter = {
@@ -686,5 +819,127 @@ describe("POST /auth/sms-codes/verify", () => {
       });
     }
     expect(JSON.stringify(lines)).not.toContain(PHONE);
+  });
+});
+
+// B150 (SMS login hardening): release a claimed code only before the session exists.
+// Spec: agent-os/specs/2026-12-15-1626-sms-login-hardening
+/** The fake minter's test switch: fail mint before or after Supabase issued the session. */
+type FailMint = "before_issue" | "after_issue" | null;
+const failMint = (minter: SessionMinter, when: FailMint) =>
+  (minter as SessionMinter & { failMint(when: FailMint): void }).failMint(when);
+/** The error body without the request id, which differs per request. */
+const bodyOf = async (response: Response) => {
+  const { requestId: _requestId, ...rest } = await errorOf(response);
+  return { status: response.status, ...rest };
+};
+
+describe("POST /auth/sms-codes/verify: release only before the session exists (B150)", () => {
+  it("given ensurePhoneUser fails, when the right code is posted, then 503 auth_unavailable, the code is released and a second try with it logs in", async () => {
+    let down = true;
+    const working = createFakeSessionMinter({ users: [] });
+    const flaky: SessionMinter = {
+      ...working,
+      ensurePhoneUser: async (phone) => {
+        if (down) throw new Error("supabase auth is unreachable");
+        return working.ensurePhoneUser(phone);
+      },
+      mint: (userId) => working.mint(userId),
+    };
+    const { send, verify, lastCode, store } = setup({ minter: flaky });
+    await send();
+
+    const failed = await verify(lastCode());
+    const usedAt = newestRow(store)?.usedAt;
+    down = false;
+    const retry = await verify(lastCode());
+
+    expect(failed.status).toBe(503);
+    expect((await errorOf(failed)).code).toBe("auth_unavailable");
+    expect(usedAt).toBeNull();
+    expect(retry.status).toBe(200);
+  });
+
+  it("given mint fails before the session was issued, when the right code is posted, then 503 auth_unavailable, the code is released and its tries are unchanged", async () => {
+    const { send, verify, lastCode, store, minter } = setup();
+    await send();
+    await verify(wrong(lastCode()));
+    failMint(minter, "before_issue");
+
+    const failed = await verify(lastCode());
+
+    const row = newestRow(store);
+    expect(failed.status).toBe(503);
+    expect((await errorOf(failed)).code).toBe("auth_unavailable");
+    expect(row?.usedAt).toBeNull();
+    expect(row?.wrongTries).toBe(1);
+  });
+
+  it("given mint fails after the session may have been issued, when the right code is posted, then 503 auth_unavailable and the code stays spent: the same code again answers 422 code_invalid", async () => {
+    const { send, verify, lastCode, store, minter } = setup();
+    await send();
+    failMint(minter, "after_issue");
+
+    const failed = await verify(lastCode());
+    const usedAt = newestRow(store)?.usedAt;
+    failMint(minter, null);
+    const again = await verify(lastCode());
+
+    expect(failed.status).toBe(503);
+    expect((await errorOf(failed)).code).toBe("auth_unavailable");
+    expect(usedAt).toBeInstanceOf(Date);
+    expect(again.status).toBe(422);
+    expect((await errorOf(again)).code).toBe("code_invalid");
+  });
+
+  it("given mint fails after the session may have been issued, when the right code is posted, then one warn sms_code_kept_spent is logged with no phone, code or user id", async () => {
+    const { send, verify, lastCode, lines, minter } = setup();
+    await send();
+    const code = lastCode();
+    failMint(minter, "after_issue");
+
+    await verify(code);
+
+    const kept = lines.filter((line) => line.message === "sms_code_kept_spent");
+    const userId = String(minter.users[0]?.id);
+    expect(kept).toHaveLength(1);
+    expect(kept[0]?.level).toBe("warn");
+    const text = JSON.stringify(kept);
+    for (const secret of [PHONE, PHONE.slice(1), code, userId]) {
+      expect(text).not.toContain(secret);
+    }
+  });
+
+  it("given the unavailable minter, when the right code is posted, then 503 auth_unavailable and the code is released", async () => {
+    const { createSessionMinter } = await import("../../../../integrations/auth-session");
+    const unavailable = createSessionMinter(
+      { SUPABASE_URL: undefined, SUPABASE_SECRET_KEY: undefined },
+      {
+        db: createFakeDb(() => []),
+        logger: captureLogger().logger,
+        errorReporter: createFakeErrorReporter(),
+      },
+    );
+    const { send, verify, lastCode, store } = setup({ minter: unavailable });
+    await send();
+
+    const response = await verify(lastCode());
+
+    expect(response.status).toBe(503);
+    expect((await errorOf(response)).code).toBe("auth_unavailable");
+    expect(newestRow(store)?.usedAt).toBeNull();
+  });
+});
+
+describe("POST /auth/sms-codes/verify: permissions (B150)", () => {
+  it("Public pre-login route, no caller: no change. Given no live code and given a wrong code, when the answers are read, then both are the same 422 code_invalid body", async () => {
+    const { send, verify, lastCode } = setup();
+    await send();
+
+    const wrongCode = await bodyOf(await verify(wrong(lastCode())));
+    const noLiveCode = await bodyOf(await verify("123456", OTHER_PHONE));
+
+    expect(wrongCode).toMatchObject({ status: 422, code: "code_invalid" });
+    expect(noLiveCode).toEqual(wrongCode);
   });
 });

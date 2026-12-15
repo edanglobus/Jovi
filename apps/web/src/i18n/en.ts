@@ -270,12 +270,12 @@ export const en = {
   "insights.export": "Export to Excel",
   "insights.exporting": "Exporting…",
   "insights.fileName": {
-    one: "Jovi · {month} · {count} job.xlsx",
-    other: "Jovi · {month} · {count} jobs.xlsx",
+    one: "Jovi · {month} · {jobs} job.xlsx",
+    other: "Jovi · {month} · {jobs} jobs.xlsx",
   },
   "insights.exported": {
-    one: "Downloaded {count} job · {total}",
-    other: "Downloaded {count} jobs · {total}",
+    one: "Downloaded {jobs} job · {total}",
+    other: "Downloaded {jobs} jobs · {total}",
   },
   "insights.exportedBody": "The file is in your downloads.",
   "insights.tooLarge": "Too many jobs to export",

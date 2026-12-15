@@ -58,7 +58,7 @@ carry login spec lines (6th send refused, two first logins at once).
 - [ ] Given a phone with no live code, when a code is posted, then the code is still compared once in constant time, like a wrong code
 - [ ] Given a code that is not 6 digits, when it is posted, then 400 `validation_failed` and no try is counted
 - [ ] Given 20 verify calls from one address in 15 minutes, when one more comes, then 429 `rate_limited` and no try is counted on the code
-- [ ] Given the minter fails, when the right code is posted, then 503 `auth_unavailable`, the code is not spent and its tries are unchanged
+- [ ] Given the minter fails before the session was issued, when the right code is posted, then 503 `auth_unavailable`, the code is not spent and its tries are unchanged
 - [ ] Given two right-code posts at once, when they run, then only one gets a session
 - [ ] Given a right code whose session is still being minted, when another code is sent meanwhile, then the send is not kept waiting
 - [ ] Given a phone held only by a removed person, when the right code is posted, then 422 `code_invalid` and no session is made (interim answer until issue #130)

@@ -50,7 +50,8 @@ the page with `renderToString`.
 - [x] Given a person with no business giving `analytics.view_all`, when the page shows, then "No access to insights" shows and nothing is asked
 - [x] Given business A's months are shown, when the business in view changes to B, then A's months are not kept while B's load
 - [x] Given the list answers 403 or 404, when the page shows, then the held months no longer show and the error state shows
-- [x] Given the History page, when it shows, then there is no Export to Excel button
+- [x] ~~Given the History page, when it shows, then there is no Export to Excel button~~
+      Superseded by B211: `agent-os/specs/2026-12-15-1700-archive-export` (the year's jobs)
 
 ## Out of scope
 

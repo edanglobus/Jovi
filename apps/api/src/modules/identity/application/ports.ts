@@ -230,6 +230,7 @@ export interface TokenPair {
 /** The session port (integrations/auth-session), as identity uses it. */
 export interface LoginSessions {
   ensurePhoneUser(phone: string): Promise<string | null>;
+  /** Its error may be a `MintFailure`: once marked, Supabase may have issued the session. */
   mint(userId: string): Promise<TokenPair>;
   /** Rotates a refresh token (B118); "ended" when Supabase refuses it, throws when Auth is down. */
   refresh(
@@ -237,6 +238,11 @@ export interface LoginSessions {
   ): Promise<{ session: TokenPair; userId: string; sessionId: string } | "ended">;
   /** Ends this access token's session only. Throws when Auth is down. */
   logOut(accessToken: string): Promise<void>;
+}
+
+/** A failed mint's error, as identity reads it: set once the session issue request was sent. */
+export interface MintFailure {
+  readonly sessionMayExist?: true;
 }
 
 /** The two definer functions on `auth.sessions.not_after` (B118). */
