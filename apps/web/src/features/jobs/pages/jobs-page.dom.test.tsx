@@ -1,5 +1,5 @@
 // Spec: agent-os/specs/2026-12-15-0030-web-jobs-table (Search, Quick views and filters, Paging,
-// Job drawer, States, Permissions). The whole page with its hooks in happy-dom: what it asks the
+// Job drawer, States, Permissions) and agent-os/specs/2026-12-15-0100-web-jobs-reset (B158). The whole page with its hooks in happy-dom: what it asks the
 // API as the owner types and presses. No network: getApi is a fake; the signed in person is a fake.
 // Dates: Tuesday 2026-12-15 in America/Chicago (CST, UTC-6); Nov 1 2026 00:00 is still CDT (UTC-5).
 // Assumed markup: the search box is an <input> with placeholder "Search jobs, customers, or
@@ -671,5 +671,77 @@ describe("jobs page permissions", () => {
     expect(api.searched.at(-1)?.businessId).toBe(B);
     expect(shown()).not.toContain("Only In A");
     expect(shown()).toContain("Loading jobs list…");
+  });
+});
+
+describe("jobs page resets (B158)", () => {
+  const renderWith = (client: QueryClient) =>
+    act(() =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <JobsPage />
+        </QueryClientProvider>,
+      ),
+    );
+
+  it("Given the owner paged ahead, picked tech Dani, typed a search and opened a row in business A, when the business in view changes to B, then B's first search has no cursor, no `techIds` and no `q`, the search box is empty and no row is open", async () => {
+    api.search = fortyJobs();
+    vi.setSystemTime(new Date(TUESDAY));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderWith(client);
+    await settle();
+    await openFilters();
+    await press(inDialog("Dani"));
+    await press(inDialog("Show 40 jobs") ?? inDialog("Close"));
+    type("Belmont");
+    await wait(300);
+    await settle();
+    await press(button("Next page"));
+    await press(rowOf("Job 26"));
+    const before = lastSearch();
+    expect(before).toMatchObject({ businessId: A, cursor: "c2", techIds: [DANI], q: "Belmont" });
+    expect(dialog()).not.toBeNull();
+
+    const askedBefore = api.searched.length;
+    auth.businesses = { [B]: ["job.view_all"] };
+    renderWith(client);
+    await settle();
+
+    const forB = api.searched.slice(askedBefore).filter((body) => body.businessId === B);
+    expect(forB.length).toBeGreaterThan(0);
+    for (const field of ["cursor", "techIds", "q"]) {
+      expect(field in (forB[0] ?? {}), field).toBe(false);
+    }
+    expect(api.searched.slice(askedBefore).every((body) => body.businessId === B)).toBe(true);
+    expect(searchBox()?.value).toBe("");
+    expect(dialog()).toBeNull();
+    expect(host.querySelector('tr[aria-selected="true"]')).toBeNull();
+  });
+
+  it("Given a row is open, when the owner pages ahead and back, then no row is open", async () => {
+    api.search = fortyJobs();
+    await open();
+    await press(host.querySelector<HTMLElement>("tbody tr"));
+    expect(dialog()).not.toBeNull();
+
+    await press(button("Next page"));
+    await press(button("Previous page"));
+
+    expect(dialog()).toBeNull();
+    expect(host.querySelector('tr[aria-selected="true"]')).toBeNull();
+  });
+
+  it("Given a row is open, when the owner changes a filter, then no row is open", async () => {
+    const one = job({ status: "new", jobType: { name: "Rekey", icon: "key" } });
+    api.search = () => pageOf([one]);
+    await open();
+    await press(rowOf("Rekey"));
+    expect(dialog()).not.toBeNull();
+
+    await press(button("Needs dispatch"));
+
+    expect(lastSearch().statuses).toEqual(["new", "offered"]);
+    expect(dialog()).toBeNull();
+    expect(host.querySelector('tr[aria-selected="true"]')).toBeNull();
   });
 });
