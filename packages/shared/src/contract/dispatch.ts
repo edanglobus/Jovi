@@ -40,6 +40,10 @@ export const offerViewSchema = z.object({
   scheduledAt: z.iso.datetime().nullable().describe("UTC; null = now"),
   sentAt: z.iso.datetime(),
   state: z.enum(offerStates),
+  area: z
+    .string()
+    .nullable()
+    .describe("The job's city, else ZIP; null when the address was typed, not picked"),
 });
 
 export type OfferView = z.infer<typeof offerViewSchema>;
@@ -319,6 +323,7 @@ export const dispatchRoutes = [
   sendOffers,
   assignJob,
   getOffer,
+  measureOfferDistance,
   acceptOffer,
   declineOffer,
   getAvailability,

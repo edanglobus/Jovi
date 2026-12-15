@@ -162,8 +162,9 @@ select results_eq(
            a #>> '{offer,state}',
            (select array_agg(k order by k) from jsonb_object_keys(a -> 'offer') k)
       from (select dispatch.offer_view('00000000-0000-0000-0000-00000000200a', pg_temp.job(1)) a) s$$,
+  -- B62 adds area (city, else ZIP), never the street.
   $$values ('found', 'Car lockout', true, 'open',
-            array['business_id', 'job_id', 'job_type', 'scheduled_at', 'sent_at', 'state', 'urgent'])$$,
+            array['area', 'business_id', 'job_id', 'job_type', 'scheduled_at', 'sent_at', 'state', 'urgent'])$$,
   'Given an open offer, when the tech reads it, then they get job type, urgency, time and state, and no address, notes, custom fields or customer'
 );
 

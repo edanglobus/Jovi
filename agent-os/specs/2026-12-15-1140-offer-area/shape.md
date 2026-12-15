@@ -25,7 +25,8 @@ New table `jobs.job_places`, one row per job with a picked address:
 
 | Column        | Type            | Rule                                       |
 | ------------- | --------------- | ------------------------------------------ |
-| `job_id`      | uuid PK         | FK `jobs.jobs(id)` on delete cascade       |
+| `id`          | uuid PK         | the audit log names rows by `id`           |
+| `job_id`      | uuid unique     | FK `(business_id, job_id)` to `jobs.jobs`  |
 | `business_id` | uuid not null   | FK `identity.businesses`, equals the job's |
 | `city`        | text null       | 1-100 trimmed                              |
 | `postal_code` | text null       | 1-20 trimmed                               |

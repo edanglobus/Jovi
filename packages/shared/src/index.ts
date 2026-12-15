@@ -213,8 +213,10 @@ export {
   webAccessSchema,
 } from "./contract/identity";
 export {
+  type AddressPlace,
   type AddressSuggestion,
   activeJobStatuses,
+  addressPlaceSchema,
   addressSuggestionSchema,
   type Board,
   type BoardJob,

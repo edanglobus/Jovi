@@ -5,6 +5,7 @@ import {
   declineOffer as declineOfferRoute,
   getAvailability as getAvailabilityRoute,
   getOffer as getOfferRoute,
+  measureOfferDistance as measureOfferDistanceRoute,
   sendOffers as sendOffersRoute,
   setAvailability as setAvailabilityRoute,
 } from "@jovi/shared";
@@ -12,6 +13,7 @@ import type { Hono } from "hono";
 import { AppError, conflict, notFound, validationFailed } from "../../../../platform/errors";
 import { type AppEnv, assertCan, mountRoute } from "../../../../platform/http";
 import type { getAvailability, setAvailability } from "../../application/availability";
+import type { measureOfferDistance } from "../../application/measure-distance";
 import type {
   acceptOffer,
   assignJob,
@@ -25,6 +27,7 @@ export interface DispatchRouteDeps {
   sendOffers: ReturnType<typeof sendOffers>;
   assignJob: ReturnType<typeof assignJob>;
   getOffer: ReturnType<typeof getOffer>;
+  measureOfferDistance: ReturnType<typeof measureOfferDistance>;
   acceptOffer: ReturnType<typeof acceptOffer>;
   declineOffer: ReturnType<typeof declineOffer>;
   getAvailability: ReturnType<typeof getAvailability>;
@@ -56,6 +59,18 @@ function toHttpError(error: DispatchError): Error {
   }
 }
 
+/** The database's live check said no (removed since the token): same as no offer. */
+async function notMemberIsNotFound<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof AppError && error.code === "permission_denied") {
+      throw notFound("not_found", "Not found");
+    }
+    throw error;
+  }
+}
+
 export function mountDispatchRoutes(app: Hono<AppEnv>, deps: DispatchRouteDeps) {
   mountRoute(app, sendOffersRoute, async ({ caller, params, body }) => {
     assertCan(caller, body.businessId, "job.assign");
@@ -75,6 +90,16 @@ export function mountDispatchRoutes(app: Hono<AppEnv>, deps: DispatchRouteDeps) 
     assertCan(caller, query.businessId, "job.accept");
     const result = await deps.getOffer(caller.userId, query.businessId, params.jobId);
     if (!result.ok) throw toHttpError(result.error);
+    return result.value;
+  });
+
+  // B62: the phone's point comes in the body and is never logged; only miles go back.
+  mountRoute(app, measureOfferDistanceRoute, async ({ caller, params, body }) => {
+    assertCan(caller, body.businessId, "job.accept");
+    const result = await notMemberIsNotFound(() =>
+      deps.measureOfferDistance(caller.userId, body.businessId, params.jobId, body.from),
+    );
+    if (!result.ok) throw notFound("not_found", "Not found");
     return result.value;
   });
 

@@ -32,13 +32,14 @@ describe("dispatch contract", () => {
       scheduledAt: null,
       sentAt: "2026-12-14T00:00:00.000Z",
       state: "open",
+      area: "Brooklyn",
       address: "1 Main St",
       notes: "gate 1234",
       customFields: { car: "Civic" },
       customer: { phone: "+15551234567" },
     });
     expect(Object.keys(view).sort()).toEqual(
-      ["businessId", "jobId", "jobType", "scheduledAt", "sentAt", "state", "urgent"].sort(),
+      ["area", "businessId", "jobId", "jobType", "scheduledAt", "sentAt", "state", "urgent"].sort(),
     );
   });
 

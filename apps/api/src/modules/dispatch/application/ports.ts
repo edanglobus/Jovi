@@ -19,6 +19,11 @@ export type AssignOutcome =
 
 export type ViewOutcome = { outcome: "found"; offer: OfferView } | { outcome: "not_found" };
 
+/** The job's point for the caller's own offer (any state); null when the job has no place. */
+export type PointOutcome =
+  | { outcome: "found"; point: { lat: number; lng: number } | null }
+  | { outcome: "not_found" };
+
 export type AcceptOutcome =
   | { outcome: "accepted"; job: Job; customer: JobContact }
   | { outcome: "taken" | "not_found" };
@@ -43,6 +48,8 @@ export interface OffersRepo {
     allowOverlap: boolean,
   ): Promise<AssignOutcome>;
   view(userId: string, businessId: string, jobId: string): Promise<ViewOutcome>;
+  /** Only for the API to work out miles; never sent to the phone. */
+  point(userId: string, businessId: string, jobId: string): Promise<PointOutcome>;
   accept(userId: string, businessId: string, jobId: string): Promise<AcceptOutcome>;
   decline(userId: string, businessId: string, jobId: string): Promise<DeclineOutcome>;
 }

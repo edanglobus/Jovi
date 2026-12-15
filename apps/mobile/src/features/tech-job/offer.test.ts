@@ -8,9 +8,12 @@ import {
   afterDecline,
   declineOutcome,
   offerCard,
+  offerMeta,
+  offerMiles,
   offerRows,
   offlineText,
 } from "./offer";
+import type { PermissionStatus, PhoneLocation } from "./status-point";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
@@ -24,13 +27,21 @@ const offer: OfferView = {
   scheduledAt: null,
   sentAt: "2026-12-14T15:00:00.000Z",
   state: "open",
+  area: null,
 };
 const zone = { locale: "en-US", timeZone: "America/New_York" };
 
 describe("offerCard", () => {
   it("Given an open offer for now, when the card shows, then it shows job type, urgency and Now, and has no address or phone", () => {
     const card = offerCard(offer, zone);
-    expect(card).toEqual({ kind: "open", jobType: "Car lockout", urgent: true, when: null });
+    expect(card).toEqual({
+      kind: "open",
+      jobType: "Car lockout",
+      urgent: true,
+      when: null,
+      area: null,
+      miles: null,
+    });
     expect(JSON.stringify(card)).not.toMatch(/address|phone/i);
   });
 
@@ -200,4 +211,147 @@ describe("acceptsJobs", () => {
   it("Given an owner who doesn't accept jobs, when Today shows, then no offers list shows", () => {
     expect(acceptsJobs({ [BUSINESS]: ["job.create", "job.view_all"] })).toBe(false);
   });
+});
+
+// Spec: agent-os/specs/2026-12-15-1140-offer-area (Offer card)
+const NEAR = { lat: 40.6935, lng: -73.9826 };
+
+/** A phone whose location permission is `status`; records every ask and reading. */
+function phoneWith(status: PermissionStatus, reading: () => Promise<typeof NEAR | null>) {
+  const asked: string[] = [];
+  const phone: PhoneLocation = {
+    status: async () => status,
+    ask: async () => {
+      asked.push("ask");
+      return status;
+    },
+    current: async () => {
+      asked.push("current");
+      return reading();
+    },
+  };
+  return { phone, asked };
+}
+
+const openCard = (area: string | null, miles: number | null) =>
+  offerCard({ ...offer, urgent: false, area }, zone, miles);
+
+describe("offerMeta", () => {
+  it('Given an open offer with area "Brooklyn", 2.4 mi and no time, when the card is built, then the meta line is "Brooklyn · 2.4 mi · Now"', () => {
+    const card = openCard("Brooklyn", 2.4);
+
+    const meta = card.kind === "open" ? offerMeta(card) : [];
+
+    expect(meta.join(" · ")).toBe("Brooklyn · 2.4 mi · Now");
+  });
+
+  it("Given an open offer with no area and no distance, when the card is built, then the meta line is only the time", () => {
+    const card = openCard(null, null);
+
+    const meta = card.kind === "open" ? offerMeta(card) : [];
+
+    expect(meta).toEqual(["Now"]);
+  });
+});
+
+describe("offerMiles", () => {
+  it.each(["denied", "undetermined", "unavailable"] as const)(
+    "Given location not granted (%s), when the offer screen opens, then it does not ask for location and shows no distance",
+    async (status) => {
+      const { phone, asked } = phoneWith(status, async () => NEAR);
+      const sent: unknown[] = [];
+      const measure = async (from: unknown) => {
+        sent.push(from);
+        return { ok: true as const, value: { miles: 2.1 } };
+      };
+
+      const miles = await offerMiles(phone, measure);
+
+      expect(miles).toBeNull();
+      expect(asked).toEqual([]);
+      expect(sent).toEqual([]);
+      const card = openCard("Brooklyn", miles);
+      expect(card.kind === "open" ? offerMeta(card) : []).toEqual(["Brooklyn", "Now"]);
+    },
+  );
+
+  it("Given location granted, when the offer screen opens, then one reading is measured and the miles are shown", async () => {
+    const { phone, asked } = phoneWith("granted", async () => NEAR);
+    const sent: unknown[] = [];
+    const measure = async (from: unknown) => {
+      sent.push(from);
+      return { ok: true as const, value: { miles: 2.1 } };
+    };
+
+    const miles = await offerMiles(phone, measure);
+
+    expect(miles).toBe(2.1);
+    expect(asked).toEqual(["current"]);
+    expect(sent).toEqual([NEAR]);
+  });
+
+  it.each([
+    [
+      "the distance call fails",
+      async () => ({ ok: false as const, status: 500, error: { code: "internal", message: "x" } }),
+    ],
+    [
+      "the phone is offline",
+      async () => ({
+        ok: false as const,
+        error: { code: "service_unavailable", message: "No connection" },
+      }),
+    ],
+    [
+      "the distance call throws",
+      async () => {
+        throw new Error("network");
+      },
+    ],
+  ])(
+    "Given %s, when the offer screen opens, then the card shows without distance and Accept still works",
+    async (_name, measure) => {
+      const { phone } = phoneWith("granted", async () => NEAR);
+
+      const miles = await offerMiles(phone, measure);
+
+      expect(miles).toBeNull();
+      const card = openCard("Brooklyn", miles);
+      expect(card.kind).toBe("open");
+      expect(card.kind === "open" ? offerMeta(card) : []).toEqual(["Brooklyn", "Now"]);
+      const accepted = afterAccept(
+        {
+          ok: true,
+          value: { job: {} as never, customer: { name: "Carla", phone: "+15551112222" } },
+        },
+        offer.jobType,
+      );
+      expect(accepted.open).toBe("job");
+    },
+  );
+
+  it.each([
+    ["has no reading", async () => null],
+    [
+      "fails to read",
+      async () => {
+        throw new Error("no fix");
+      },
+    ],
+  ])(
+    "Given location granted but the phone %s, when the offer screen opens, then it shows no distance",
+    async (_name, reading) => {
+      const { phone } = phoneWith("granted", reading);
+      const sent: unknown[] = [];
+      const measure = async (from: unknown) => {
+        sent.push(from);
+        return { ok: true as const, value: { miles: 2.1 } };
+      };
+
+      const miles = await offerMiles(phone, measure);
+
+      expect(miles).toBeNull();
+      expect(sent).toEqual([]);
+    },
+  );
 });
