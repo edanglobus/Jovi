@@ -310,6 +310,7 @@ select is(
         'identity.sms_verify_attempts', -- per-address verify limit (B42): sms_codes.sql
         'identity.login_emails', -- placeholder login emails (B42): sms_codes.sql
         'platform.rate_limit_counters', -- shared rate limit counters, keys as HMAC (B178): rate_limits.sql
+        'platform.queue_kinds',  -- global catalog of queue kinds and their action (B224): queue.sql
         'audit.columns')),       -- global list of audited columns, no one reads it
   '{}'::text[],
   'Given every table in the app schemas, when it is checked, then it has a business_id or is a named exception'
@@ -483,12 +484,12 @@ select is(
         'platform.add_event(uuid,text,timestamp with time zone,jsonb)',
         'platform.claim_events(integer)',
         'platform.claim_idempotency_key(uuid,uuid,text)', 'platform.claim_queue(integer)',
-        'platform.enqueue(uuid,text,text,jsonb,timestamp with time zone)',
+        'platform.enqueue(uuid,text,jsonb,timestamp with time zone)',
         'platform.event_delivered(uuid)', 'platform.event_failed(uuid,text)',
         'platform.queue_done(uuid)', 'platform.queue_failed(uuid,text)',
         'platform.save_idempotency_answer(uuid,uuid,jsonb)',
         'platform.take_rate_limits(text[],text[],integer[],integer[])'],
-  'Given every security definer function, when its grants are checked, then the API role runs only the listed ones, with the new `platform.take_rate_limits(text[],text[],integer[],integer[])`'
+  'Given every security definer function, when its grants are checked, then the API role runs only the listed ones, with the new `platform.enqueue(uuid,text,jsonb,timestamp with time zone)`'
 );
 
 -- Permissions

@@ -1,5 +1,5 @@
 // Spec: agent-os/specs/2026-12-15-1030-job-queue (acceptance "Enqueue in the caller's transaction")
-// and agent-os/specs/2026-12-15-1735-queue-hardening.
+// agent-os/specs/2026-12-15-1735-queue-hardening and agent-os/specs/2026-12-15-2110-queue-kinds-table.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -7,7 +7,10 @@ import { defineQueueKind, enqueue } from "./queue";
 import { startTestDb, type TestDb } from "./testing";
 
 const exportsBuild = defineQueueKind("exports.build", {
-  action: "export.run",
+  schema: z.object({ exportId: z.string().uuid() }),
+});
+// Defined in code, but no migration adds its `platform.queue_kinds` row.
+const unlisted = defineQueueKind("tests.unlisted", {
   schema: z.object({ exportId: z.string().uuid() }),
 });
 
@@ -17,6 +20,10 @@ let businessId: string;
 
 beforeAll(async () => {
   testDb = await startTestDb();
+  // No real kind has a row yet (B173 adds this one in its migration).
+  await testDb.admin`
+    insert into platform.queue_kinds (kind, action) values ('exports.build', 'export.run')
+    on conflict do nothing`;
   ownerId = await testDb.signUp("+15125558172");
   const { bearer } = await testDb.tokenFor(ownerId);
   businessId = randomUUID();
@@ -52,7 +59,7 @@ async function saved() {
 
 // Each test reads the rows before and compares, so it passes alone or after the other.
 describe("enqueue in the caller's transaction", () => {
-  it("given an owner's change and an enqueue of a defined kind in one `asCaller` call, when the call commits, then the queue row is saved with the kind name and payload", async () => {
+  it("given a kind row and an owner's change with an enqueue of that kind in one `asCaller` call, when the call commits, then the queue row is saved with the kind name and payload", async () => {
     const db = testDb.openDb(1);
     const exportId = randomUUID();
     const before = await saved();
@@ -96,6 +103,18 @@ describe("enqueue in the caller's transaction", () => {
 
     const call = db.asCaller(techId, (query) =>
       enqueue(query, exportsBuild, { businessId, payload: { exportId: randomUUID() } }),
+    );
+
+    await expect(call).rejects.toMatchObject({ kind: "forbidden" });
+    expect(await saved()).toEqual(before);
+  });
+
+  it("given a kind defined in code with no row in `platform.queue_kinds`, when an owner enqueues it in an `asCaller` call, then it is refused with forbidden and no queue row is saved", async () => {
+    const db = testDb.openDb(1);
+    const before = await saved();
+
+    const call = db.asCaller(ownerId, (query) =>
+      enqueue(query, unlisted, { businessId, payload: { exportId: randomUUID() } }),
     );
 
     await expect(call).rejects.toMatchObject({ kind: "forbidden" });
