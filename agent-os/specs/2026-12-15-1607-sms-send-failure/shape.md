@@ -45,3 +45,5 @@ tests), `packages/shared/src/contract/identity.ts` (+ test), `apps/api/openapi.y
 - Giving the send back to the limits when it failed (accepted above)
 - The phone and web screens showing `sms_unavailable` (they move to these routes in B152)
 - Other B42 hardening (B150)
+- Telling per-number vendor refusals apart from an outage: every failure alerts the same way
+  until the real provider (B31) shows which refusals are per number

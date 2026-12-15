@@ -25,8 +25,7 @@ function writeAccessLog(
   fields: { method: string; route: string; status: number; durationMs: number },
   errorReported: boolean,
 ) {
-  if (fields.status >= 500 && !errorReported) logger.error("request failed", fields);
-  else if (fields.status >= 500) logger.warn("request failed", fields);
+  if (fields.status >= 500) logger[errorReported ? "warn" : "error"]("request failed", fields);
   else if (fields.status >= 400) logger.warn("request rejected", fields);
   else logger.info("request", fields);
 }

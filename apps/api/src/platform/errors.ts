@@ -42,7 +42,8 @@ interface AppErrorInput {
   cause?: unknown;
   /** Which limit refused the call, for the log line only (never a phone, IP or code). */
   limit?: string;
-  /** A 5xx already logged and reported where it happened: the handler only answers it. */
+  /** A 5xx already logged and reported where it happened: the handler writes one warn line and
+   * answers it. Never with a cause: a cause is what the handler must log (errors.md). */
   reported?: boolean;
 }
 
@@ -55,6 +56,9 @@ export class AppError extends Error {
   readonly reported: boolean;
 
   constructor({ kind, code, message, details, cause, limit, reported }: AppErrorInput) {
+    if (reported && cause !== undefined) {
+      throw new Error("AppError: reported cannot have a cause, so the cause is not lost unlogged");
+    }
     super(message, { cause });
     this.kind = kind;
     this.code = code;

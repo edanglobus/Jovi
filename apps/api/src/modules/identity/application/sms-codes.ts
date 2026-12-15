@@ -49,6 +49,14 @@ export interface SmsCodeDeps {
   errorReporter: ErrorReporter;
 }
 
+/** The request a send runs in, so its log line and report carry requestId and route
+ * (standards logging.md). Left out by callers with no request. */
+export interface RequestScope {
+  logger: Logger;
+  requestId: string;
+  route: string;
+}
+
 const smsText = (code: string) =>
   `Your Jovi code is ${code}. It expires in ${SMS_CODE_TTL_SECONDS / 60} minutes.`;
 
@@ -71,7 +79,13 @@ function refusedBy(counts: SendCounts, now: Date): SmsLimit | null {
 /** Sends a code to an E.164 phone. No account lookup, so every phone gets the same answer. */
 export const sendSmsCode =
   (deps: SmsCodeDeps) =>
-  async (phone: string, ip: string): Promise<Result<void, SendSmsCodeError>> => {
+  async (
+    phone: string,
+    ip: string,
+    scope?: RequestScope,
+  ): Promise<Result<void, SendSmsCodeError>> => {
+    const logger = scope?.logger ?? deps.logger;
+    const where = scope ? { requestId: scope.requestId, route: scope.route } : {};
     const now = new Date();
     const phoneHmac = deps.hmac("phone", phone);
     const ipHmac = deps.hmac("ip", ip);
@@ -100,10 +114,11 @@ export const sendSmsCode =
     // Refused: nothing was sent or stored.
     if (outcome.limit) return err(outcome.limit);
     if (outcome.today === SMS_CODES_PER_DAY) {
-      deps.logger.error("sms_daily_cap_reached", { limit: "sms_daily", cap: SMS_CODES_PER_DAY });
+      logger.error("sms_daily_cap_reached", { limit: "sms_daily", cap: SMS_CODES_PER_DAY });
       deps.errorReporter.capture(new Error("sms_daily_cap_reached"), {
         alert: "sms_daily_cap_reached",
         cap: SMS_CODES_PER_DAY,
+        ...where,
       });
     }
     // Only the SMS port sees the raw phone and the code.
@@ -111,8 +126,14 @@ export const sendSmsCode =
       await deps.sms.send({ to: phone, body: smsText(code) });
     } catch {
       // The vendor error may hold the phone: log and report a constant, never the error.
-      deps.logger.error("sms_send_failed", { code: "sms_unavailable" });
-      deps.errorReporter.capture(new Error("sms_send_failed"), { alert: "sms_send_failed" });
+      logger.error("sms_send_failed", {
+        code: "sms_unavailable",
+        ...(scope ? { route: scope.route } : {}),
+      });
+      deps.errorReporter.capture(new Error("sms_send_failed"), {
+        alert: "sms_send_failed",
+        ...where,
+      });
       return err("sms_unavailable");
     }
     return ok(undefined);

@@ -26,20 +26,23 @@ const phoneNo = (n: number) => `+1555300${String(n).padStart(4, "0")}`;
 
 function captureLogger() {
   const lines: { level: string; message: string; fields: LogFields | undefined }[] = [];
-  const at =
-    (level: string) =>
-    (message: string, fields?: LogFields): void => {
-      lines.push({ level, message, fields });
+  /** A child keeps its bound fields (like requestId) on every line, as the real logger does. */
+  const make = (bound: LogFields): Logger => {
+    const at =
+      (level: string) =>
+      (message: string, fields?: LogFields): void => {
+        lines.push({ level, message, fields: { ...bound, ...fields } });
+      };
+    return {
+      debug: at("debug"),
+      info: at("info"),
+      warn: at("warn"),
+      error: at("error"),
+      fatal: at("fatal"),
+      child: (fields) => make({ ...bound, ...fields }),
     };
-  const logger: Logger = {
-    debug: at("debug"),
-    info: at("info"),
-    warn: at("warn"),
-    error: at("error"),
-    fatal: at("fatal"),
-    child: () => logger,
   };
-  return { logger, lines };
+  return { logger: make({}), lines };
 }
 
 function setup(
@@ -477,6 +480,38 @@ describe("POST /auth/sms-codes: send fails (B151)", () => {
     for (const secret of [PHONE, PHONE.slice(1), "5551234567", code, "account suspended"]) {
       expect(written).not.toContain(secret);
     }
+  });
+
+  it("given an SMS provider that throws, when a code is asked for, then the sms_send_failed line and the error report carry the request id and the route", async () => {
+    const { provider } = flakySms();
+    const { send, lines, errorReporter } = setup({ sms: provider });
+
+    const response = await send();
+    const requestId = response.headers.get("x-request-id");
+
+    expect(requestId).toBeTruthy();
+    const failed = lines.find((line) => line.message === "sms_send_failed");
+    expect(failed?.fields).toMatchObject({ requestId, route: "/auth/sms-codes" });
+    expect(errorReporter.captured[0]?.context).toMatchObject({
+      requestId,
+      route: "/auth/sms-codes",
+    });
+  });
+
+  it("given an SMS provider that throws, when the 503 reaches the error handler, then it writes one constant warn line with code and route, and still only one error line", async () => {
+    const { provider } = flakySms();
+    const { send, lines } = setup({ sms: provider });
+
+    await send();
+
+    expect(lines.filter((line) => line.message === "reported error")).toEqual([
+      {
+        level: "warn",
+        message: "reported error",
+        fields: expect.objectContaining({ code: "sms_unavailable", route: "/auth/sms-codes" }),
+      },
+    ]);
+    expect(lines.filter((line) => line.level === "error")).toHaveLength(1);
   });
 
   it("given an SMS provider that throws, when a code is asked for, then the code stays stored and counted: a new ask within 30 s answers 429 resend_too_soon (the lost send is accepted)", async () => {
