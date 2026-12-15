@@ -1,17 +1,20 @@
 // HTTP side of monthly insights (spec 2026-12-14-2035-monthly-insights) and the monthly goal
-// (spec 2026-12-15-0110-monthly-goal).
+// (spec 2026-12-15-0110-monthly-goal), monthly breakdowns (spec 2026-12-15-1125-month-breakdowns).
 import {
+  getMonthBreakdowns as getMonthBreakdownsRoute,
   getMonthInsights as getMonthInsightsRoute,
   setMonthlyGoal as setMonthlyGoalRoute,
 } from "@jovi/shared";
 import type { Hono } from "hono";
 import { AppError, notFound } from "../../../../platform/errors";
 import { type AppEnv, assertMember, mountRoute } from "../../../../platform/http";
+import type { getMonthBreakdowns } from "../../application/get-month-breakdowns";
 import type { getMonthInsights } from "../../application/get-month-insights";
 import type { setMonthlyGoal } from "../../application/set-monthly-goal";
 
 export interface InsightsRouteDeps {
   getMonthInsights: ReturnType<typeof getMonthInsights>;
+  getMonthBreakdowns: ReturnType<typeof getMonthBreakdowns>;
   setMonthlyGoal: ReturnType<typeof setMonthlyGoal>;
 }
 
@@ -33,6 +36,14 @@ export function mountInsightsRoutes(app: Hono<AppEnv>, deps: InsightsRouteDeps) 
     assertMember(caller, query.businessId);
     return notMemberIsNotFound(() =>
       deps.getMonthInsights(caller.userId, query.businessId, query.month ?? null),
+    );
+  });
+
+  mountRoute(app, getMonthBreakdownsRoute, async ({ caller, query }) => {
+    // As getMonthInsights: any member reads their own; analytics.view_all widens it, live.
+    assertMember(caller, query.businessId);
+    return notMemberIsNotFound(() =>
+      deps.getMonthBreakdowns(caller.userId, query.businessId, query.month ?? null),
     );
   });
 

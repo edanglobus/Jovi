@@ -353,6 +353,7 @@ export type SettlementExport = z.infer<typeof exportSettlement.response.schema>;
 
 export const analyticsRoutes = [
   getMonthInsights,
+  getMonthBreakdowns,
   setMonthlyGoal,
   exportJobs,
   listHistoryMonths,

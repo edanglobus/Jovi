@@ -9956,6 +9956,263 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/insights/breakdowns:
+    get:
+      operationId: getMonthBreakdowns
+      summary:
+        "One month broken down for one business: 6-month revenue, profit by job type, revenue by
+        tech and highlights. Every job if you see all analytics, else only your own"
+      tags:
+        - analytics
+      security:
+        - bearer: []
+      x-permission: signed_in
+      parameters:
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: month
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  timeZone:
+                    type: string
+                  month:
+                    type: string
+                    pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                  scope:
+                    type: string
+                    enum:
+                      - business
+                      - own
+                  revenueByMonth:
+                    minItems: 6
+                    maxItems: 6
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        month:
+                          type: string
+                          pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                        revenueCents:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                      required:
+                        - month
+                        - revenueCents
+                      additionalProperties: false
+                  bestMonth:
+                    anyOf:
+                      - type: string
+                        pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                      - type: "null"
+                  profitByJobType:
+                    anyOf:
+                      - type: array
+                        items:
+                          type: object
+                          properties:
+                            jobTypeId:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            name:
+                              type: string
+                            jobsDone:
+                              type: integer
+                              minimum: 1
+                              maximum: 9007199254740991
+                            profitCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                          required:
+                            - jobTypeId
+                            - name
+                            - jobsDone
+                            - profitCents
+                          additionalProperties: false
+                      - type: "null"
+                  byTech:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        techId:
+                          anyOf:
+                            - type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            - type: "null"
+                        name:
+                          type:
+                            - string
+                            - "null"
+                        jobsDone:
+                          type: integer
+                          minimum: 1
+                          maximum: 9007199254740991
+                        revenueCents:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                      required:
+                        - techId
+                        - name
+                        - jobsDone
+                        - revenueCents
+                      additionalProperties: false
+                  highlights:
+                    maxItems: 3
+                    type: array
+                    items:
+                      oneOf:
+                        - type: object
+                          properties:
+                            kind:
+                              type: string
+                              const: top_job_type
+                            jobTypeId:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            name:
+                              type: string
+                            profitCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            jobsDone:
+                              type: integer
+                              minimum: 1
+                              maximum: 9007199254740991
+                            shareBasisPoints:
+                              type: integer
+                              minimum: 0
+                              maximum: 10000
+                          required:
+                            - kind
+                            - jobTypeId
+                            - name
+                            - profitCents
+                            - jobsDone
+                            - shareBasisPoints
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            kind:
+                              type: string
+                              const: top_tech
+                            techId:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            name:
+                              type:
+                                - string
+                                - "null"
+                            revenueCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            jobsDone:
+                              type: integer
+                              minimum: 1
+                              maximum: 9007199254740991
+                            shareBasisPoints:
+                              type: integer
+                              minimum: 0
+                              maximum: 10000
+                          required:
+                            - kind
+                            - techId
+                            - name
+                            - revenueCents
+                            - jobsDone
+                            - shareBasisPoints
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            kind:
+                              type: string
+                              const: best_month
+                            month:
+                              type: string
+                              pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                            revenueCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                          required:
+                            - kind
+                            - month
+                            - revenueCents
+                          additionalProperties: false
+                required:
+                  - timeZone
+                  - month
+                  - scope
+                  - revenueByMonth
+                  - bestMonth
+                  - profitByJobType
+                  - byTech
+                  - highlights
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            validation_failed: businessId or month is wrong
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/insights/goal:
     put:
       operationId: setMonthlyGoal
