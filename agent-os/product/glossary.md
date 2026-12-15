@@ -25,6 +25,7 @@ first. Source of truth for behavior: `reference/product-spec.md`.
 | Area              | The job's general place on an offer: city, else ZIP. All a tech sees of where before accepting                                              | `area`, table `jobs.job_places`                |
 | Dispatch          | Choosing techs and sending offers. Direct assign skips the accept step                                                                      | `dispatch`                                     |
 | Hand back         | The tech who holds a job gives it back before arriving, with a reason; it goes back to Unassigned                                           | `handBackJob`                                  |
+| Take back         | The owner takes a job from the tech who holds it, before arriving: to Unassigned, or straight to another person                             | `takeBackJob`                                  |
 | Status            | `new`, `offered`, `accepted`, `on_the_way`, `arrived`, `done`, `canceled`                                                                   | `JobStatus`                                    |
 | Stuck job         | Not accepted in X minutes, or on the way for more than 60 minutes                                                                           | `isStuck`                                      |
 | Close             | Finish a job with amount, parts, payment method, photo (or canceled with reason)                                                            | `closeJob`                                     |

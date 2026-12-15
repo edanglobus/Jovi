@@ -81,3 +81,17 @@ export interface HandBackRepo {
     },
   ): Promise<HandBackOutcome>;
 }
+
+/** What one take-back did (B109): moved, already where asked, or refused. */
+export type TakeBackOutcome =
+  | { outcome: "taken_back" | "unchanged"; job: Job; techNotified: boolean }
+  | { outcome: "tech_busy"; busyJobIds: string[] }
+  | { outcome: "not_found" | "illegal" | "bad_tech" };
+
+/** B109. Runs as the caller; techId null puts the job under Unassigned. */
+export interface TakeBackRepo {
+  takeBack(
+    userId: string,
+    request: { businessId: string; jobId: string; techId: string | null; allowOverlap: boolean },
+  ): Promise<TakeBackOutcome>;
+}
