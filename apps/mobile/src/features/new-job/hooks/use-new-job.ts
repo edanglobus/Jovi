@@ -74,7 +74,7 @@ export type OffersState =
 
 /** The Pick techs step, shown once the job exists. */
 export interface PickState {
-  ticked: string[];
+  ticked: readonly string[];
   /** Under the button: the API's words (400) or no connection. */
   message: string | null;
 }
@@ -363,7 +363,7 @@ export function useNewJob({
   }, []);
   const sendPicked = useCallback(() => {
     const ticked = pick?.ticked ?? [];
-    if (ticked.length > 0) send.mutate(() => flow.sendPicked(ticked));
+    if (ticked.length > 0) send.mutate(() => flow.sendPicked([...ticked]));
   }, [flow, pick?.ticked, send]);
   /** The X on Pick techs: no offer, the job stays new, the sheet closes to Today. */
   const closePick = useCallback(() => void land(flow.closePick()), [flow, land]);

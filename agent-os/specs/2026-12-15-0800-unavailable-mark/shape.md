@@ -31,7 +31,7 @@ No new drawing: both marks are text in the detail line the approved designs alre
   `dispatchRoutes` yet (drift test); `test-writer` adds it and runs `pnpm contract`
 - Read through `dispatch.unavailable_techs(business uuid) returns jsonb`, security definer,
   granted to `jovi_api` only (new migration, functions only)
-- **Board row** (build step 5, after PR #240 merges, see Touches): `BoardJob` gains
+- **Board row** (build step 5, see Touches): `BoardJob` gains
   `techId: uuid | null` (additive answer field, `/v1` stays). `jobs.board` row adds `tech_id`;
   `board.repo.ts` maps it
 
@@ -66,7 +66,7 @@ No new drawing: both marks are text in the detail line the approved designs alre
 
 `apps/api/src/modules/dispatch`, `packages/shared/src/contract/dispatch.ts`,
 `supabase/migrations` (new), `supabase/tests/unavailable_techs.sql` (new),
-`apps/mobile/src/features/new-job`, `apps/mobile/src/features/board`, `apps/mobile/src/i18n`;
-after #240 merges: `packages/shared/src/contract/jobs.ts` (`boardJobSchema`),
+`apps/mobile/src/features/new-job`, `apps/mobile/src/features/board`, `apps/mobile/src/i18n`,
+`packages/shared/src/contract/jobs.ts` (`boardJobSchema`),
 `apps/api/src/modules/jobs/adapters/db/board.repo.ts`. Tables: `dispatch.availability` (read
 only). Functions: `dispatch.unavailable_techs` (new), `jobs.board` row (replaced, step 5)

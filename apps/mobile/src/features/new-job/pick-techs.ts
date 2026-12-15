@@ -51,10 +51,11 @@ export function pickRows(
   return [...rows.filter((row) => !row.unavailable), ...rows.filter((row) => row.unavailable)];
 }
 
-/** A tap ticks or unticks a row; an unavailable row stays unticked. */
-export function tapRow(ticked: readonly string[], row: PickRow): string[] {
+/** A tap ticks or unticks a row; an unavailable row changes nothing. */
+export function tapRow(ticked: readonly string[], row: PickRow): readonly string[] {
+  if (row.unavailable) return ticked;
   if (ticked.includes(row.id)) return ticked.filter((id) => id !== row.id);
-  return row.unavailable ? [...ticked] : [...ticked, row.id];
+  return [...ticked, row.id];
 }
 
 /** "Send to 2 techs"; off until someone is ticked. */

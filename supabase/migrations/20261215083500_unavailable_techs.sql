@@ -4,6 +4,8 @@
 -- not in. Needs job.view_all (42501). Only active members who can still accept are listed.
 create function dispatch.unavailable_techs(business uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
+declare
+  accepters uuid[];
 begin
   if not (unavailable_techs.business = any (platform.my_business_ids())) then
     return jsonb_build_object('outcome', 'not_found');
@@ -12,11 +14,12 @@ begin
     raise exception 'only someone who sees all jobs can see who is unavailable'
       using errcode = 'insufficient_privilege';
   end if;
+  accepters := identity.accepter_ids(unavailable_techs.business);
   return jsonb_build_object('outcome', 'ok', 'tech_ids', coalesce(
     (select jsonb_agg(a.tech_id order by a.tech_id)
        from dispatch.availability a
       where a.business_id = unavailable_techs.business and not a.available
-        and a.tech_id = any (identity.accepter_ids(unavailable_techs.business))),
+        and a.tech_id = any (accepters)),
     '[]'::jsonb));
 end
 $$;

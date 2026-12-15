@@ -119,7 +119,13 @@ export function createDispatchFlow(options: {
       const [result, unavailable] = await Promise.all([
         call(getFreeTechs, { params: { jobId }, query: { businessId } }),
         // Marks only (B149): a throw here must not block the list; the send still refuses them.
-        call(listUnavailableTechs, { query: { businessId } }).catch(() => null),
+        call(listUnavailableTechs, { query: { businessId } }).catch((error: unknown) => {
+          console.warn("unavailable techs load failed", {
+            businessId,
+            error: error instanceof Error ? error.name : "unknown",
+          });
+          return null;
+        }),
       ]);
       if (result.ok) {
         const unavailableIds = unavailable?.ok
