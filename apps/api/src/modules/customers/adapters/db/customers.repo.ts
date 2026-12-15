@@ -1,8 +1,9 @@
-// Postgres side of CustomersRepo: customers.find_by_phone (migrations 20261213211500, B83).
+// Postgres side of CustomersRepo: customers.find_by_phone (migrations 20261213211500, B83) and
+// customers.erase (20261215020200, B59).
 import type { Customer, CustomerLookup } from "@jovi/shared";
 import { z } from "zod";
-import type { Db } from "../../../../platform/db";
-import type { CustomersRepo } from "../../application/ports";
+import { type Db, utcTime } from "../../../../platform/db";
+import type { CustomersRepo, EraseAnswer } from "../../application/ports";
 
 const customerFields = {
   id: z.uuid(),
@@ -38,6 +39,27 @@ const findAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("not_found") }).transform(() => null),
 ]);
 
+const eraseAnswer = z.discriminatedUnion("outcome", [
+  z
+    .object({
+      outcome: z.literal("erased"),
+      id: z.uuid(),
+      business_id: z.uuid(),
+      erased_at: utcTime,
+    })
+    .transform(
+      (e): EraseAnswer => ({
+        outcome: "erased",
+        customer: {
+          id: e.id,
+          businessId: e.business_id,
+          erasedAt: e.erased_at,
+        },
+      }),
+    ),
+  z.object({ outcome: z.enum(["has_open_job", "not_found"]) }),
+]);
+
 export function createCustomersRepo(db: Db): CustomersRepo {
   return {
     findByPhone: (userId, businessId, phone) =>
@@ -47,6 +69,14 @@ export function createCustomersRepo(db: Db): CustomersRepo {
           [businessId, phone],
         );
         return findAnswer.parse(row?.answer);
+      }),
+    erase: (userId, businessId, customerId) =>
+      db.asCaller(userId, async (query) => {
+        const [row] = await query<{ answer: unknown }>("select customers.erase($1, $2) as answer", [
+          businessId,
+          customerId,
+        ]);
+        return eraseAnswer.parse(row?.answer);
       }),
   };
 }

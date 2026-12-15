@@ -80,6 +80,10 @@
   once per call, not `can()` per row). Customer text goes through the door `customers.search_ids`,
   granted to no one. A new definer function granted to `jovi_api` must join the list in
   `tests/business_isolation.sql`
+- Cross-module doors (definer, granted to no one; only the named caller runs them). Customer
+  erase (B59): `jobs.customer_has_open_job`, `jobs.erase_customer_details`,
+  `jobs.customer_job_ids`, `platform.forget_answers` (sets stored answers that hold the ids to
+  null, so a replay gets `reused`). A new table or answer with a customer's details must join it
 - SMS login (B42): `identity.sms_codes`, `identity.sms_verify_attempts` and
   `identity.login_emails` have no `business_id` (a login has none): RLS on, no policy, no table
   grant to anyone: `jovi_api` uses only the `identity.sms_*` and login email definer
