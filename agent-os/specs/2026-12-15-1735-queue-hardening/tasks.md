@@ -9,4 +9,4 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-15
 - [x] 4. `platform/queue.test.ts` and `platform/queue.db.test.ts`: payload schema, time limit, outside-transaction lines; B172 fixtures moved to `defineQueueKind` and `queueHandler` (same assertions) (red)
 - [x] 5. `platform/queue.ts`: `defineQueueKind`, `QueuePayloadInvalid`, typed `enqueue`, `queueHandler`, handler list, `QUEUE_HANDLER_LIMIT_MS` with `signal`, `QueueTimeout` (green); `app.ts` passes `[]`
 - [x] 6. Docs: `architecture.md` slow work lines (kind, action, time limit); `standards/security/permissions.md` one line (a kind names its action, `platform.enqueue` checks it); `standards/api/integrations.md` one line (handlers get wrapped ports, run outside a transaction)
-- [ ] 7. `pnpm verify`, `scripts/db-test.sh` and `pnpm test:db` green, retro done, PR ready
+- [x] 7. `pnpm verify`, `scripts/db-test.sh` and `pnpm test:db` green, retro done, PR ready

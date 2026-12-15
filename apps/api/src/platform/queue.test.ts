@@ -352,6 +352,13 @@ describe("queue payload schema at enqueue", () => {
     expect(() => defineQueueKind("exports build", { action: "export.run", schema })).toThrow();
   });
 
+  it("given a kind name already defined, when `defineQueueKind` runs again with it, then it throws", () => {
+    const again = () =>
+      defineQueueKind("exports.build", { action: "export.run", schema: z.object({}) });
+
+    expect(again).toThrow("already defined");
+  });
+
   it("given a payload that does not match the kind's schema, when `enqueue` runs, then it throws `QueuePayloadInvalid` naming the kind and no query runs", async () => {
     const db = createFakeDb(() => []);
 
@@ -375,6 +382,27 @@ describe("queue payload schema at enqueue", () => {
 
     expect(error).toBeInstanceOf(QueuePayloadInvalid);
     expect((error as Error).message).toContain("exportId");
+    expect((error as Error).message).not.toContain(BAD_VALUE);
+  });
+
+  it("given a payload with a bad value under a record key, when `enqueue` runs, then the `QueuePayloadInvalid` message shows the key as `*` and never the key itself", async () => {
+    const countsKind = defineQueueKind("tests.counts", {
+      action: "export.run",
+      schema: z.object({ counts: z.record(z.string().uuid(), z.number()) }),
+    });
+    const db = createFakeDb(() => []);
+
+    const error = await db
+      .asCaller(OWNER, (query) =>
+        enqueue(query, countsKind, {
+          businessId: BUSINESS,
+          payload: { counts: { [BAD_VALUE]: 1 } },
+        }),
+      )
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(QueuePayloadInvalid);
+    expect((error as Error).message).toContain("counts.*");
     expect((error as Error).message).not.toContain(BAD_VALUE);
   });
 
@@ -517,6 +545,20 @@ describe("queue handler time limit", () => {
 
     expect(marks("queue_failed")).toHaveLength(1);
     expect(marks("queue_done")).toHaveLength(0);
+  });
+
+  it("given a handler that throws before it returns a promise, when the worker runs, then the row is marked failed with its error and no timer is left", async () => {
+    const run: Run = () => {
+      throw new Error("bad start");
+    };
+    const { worker, marks } = setup([row(1)], { "exports.build": run }, { handlerLimitMs: 1000 });
+
+    await worker.runDue();
+
+    const failed = marks("queue_failed");
+    expect(failed.map((call) => call.params[0])).toEqual([row(1).id]);
+    expect(String(failed[0]?.params[1])).toContain("bad start");
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("given a handler that finishes in time, when the worker runs, then the row is marked done and no timer is left", async () => {

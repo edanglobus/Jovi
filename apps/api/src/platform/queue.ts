@@ -22,11 +22,57 @@ const MAX_ERROR_CHARS = 500;
 /** The SQL rule for kind names (platform.queue check). */
 const KIND_NAME = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/;
 
+/** The parts of a zod schema's definition the path walk reads (zod 4 `_zod.def`). */
+interface SchemaDef {
+  type: string;
+  shape?: Record<string, SchemaNode>;
+  innerType?: SchemaNode;
+  in?: SchemaNode;
+  element?: SchemaNode;
+}
+interface SchemaNode {
+  _zod: { def: SchemaDef };
+}
+
+/** Wrappers whose inner schema holds the keys. */
+const WRAPPERS = new Set(["optional", "nullable", "default", "prefault", "readonly", "catch"]);
+
+/**
+ * An issue path with every key the schema does not name (record or map keys, which are data)
+ * shown as `*`. Array indexes stay. After a step the walk cannot follow, all keys are `*`.
+ */
+const safePath = (schema: SchemaNode, path: PropertyKey[]): string => {
+  let node: SchemaNode | undefined = schema;
+  const parts = path.map((segment) => {
+    while (node && (WRAPPERS.has(node._zod.def.type) || node._zod.def.type === "pipe")) {
+      node = node._zod.def.innerType ?? node._zod.def.in;
+    }
+    const def: SchemaDef | undefined = node?._zod.def;
+    if (def?.type === "array" && typeof segment === "number") {
+      node = def.element;
+      return String(segment);
+    }
+    if (
+      def?.type === "object" &&
+      typeof segment === "string" &&
+      def.shape &&
+      segment in def.shape
+    ) {
+      node = def.shape[segment];
+      return segment;
+    }
+    node = undefined;
+    return "*";
+  });
+  return parts.join(".") || "(root)";
+};
+
 /** A payload that does not match its kind's schema. Names the kind and paths, never a value. */
 export class QueuePayloadInvalid extends Error {
   override name = "QueuePayloadInvalid";
-  constructor(kind: string, error: z.ZodError) {
-    const paths = error.issues.map((issue) => issue.path.join(".") || "(root)");
+  constructor(kind: string, schema: z.ZodType, error: z.ZodError) {
+    const node = schema as unknown as SchemaNode;
+    const paths = error.issues.map((issue) => safePath(node, issue.path));
     super(`payload for ${kind} does not match at ${[...new Set(paths)].join(", ")}`);
   }
 }
@@ -46,18 +92,23 @@ export interface QueueKind<Payload> {
   schema: z.ZodType<Payload>;
 }
 
+const kindNames = new Set<string>();
+
 /** Declares a kind once. Modules keep their kinds in their own folder. */
 export function defineQueueKind<Payload>(
   name: string,
   options: { action: PermissionKey; schema: z.ZodType<Payload> },
 ): QueueKind<Payload> {
   if (!KIND_NAME.test(name)) throw new Error(`queue kind ${name} must be lower case with dots`);
+  // Two kinds with one name would share rows, and the worker would run one with the other's schema.
+  if (kindNames.has(name)) throw new Error(`queue kind ${name} is already defined`);
+  kindNames.add(name);
   return { name, action: options.action, schema: options.schema };
 }
 
 const parsePayload = <Payload>(kind: QueueKind<Payload>, payload: unknown): Payload => {
   const parsed = kind.schema.safeParse(payload);
-  if (!parsed.success) throw new QueuePayloadInvalid(kind.name, parsed.error);
+  if (!parsed.success) throw new QueuePayloadInvalid(kind.name, kind.schema, parsed.error);
   return parsed.data;
 };
 
@@ -91,6 +142,7 @@ export function queueHandler<Payload>(
   kind: QueueKind<Payload>,
   run: QueueRun<Payload>,
 ): QueueHandlerEntry {
+  // Safe: the worker parses each payload with this same `kind.schema` before calling `run`.
   return { kind, run } as unknown as QueueHandlerEntry;
 }
 
@@ -133,10 +185,12 @@ async function runWithLimit(
     }, limitMs);
     timer.unref?.();
   });
-  const work = run(controller.signal);
   // A handler that fails after its timeout must not become an unhandled rejection.
-  work.catch(() => undefined);
+  limit.catch(() => undefined);
   try {
+    // Started in a promise, so a handler that throws before its first await still clears the timer.
+    const work = Promise.resolve().then(() => run(controller.signal));
+    work.catch(() => undefined);
     await Promise.race([work, limit]);
   } finally {
     clearTimeout(timer);
