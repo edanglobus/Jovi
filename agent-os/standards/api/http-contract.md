@@ -46,6 +46,11 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
   person to their own rows (B21). A second one: a business catalog every member reads (job
   types, B12) uses `"signed_in"` plus `assertMember`, and its definer function checks
   `platform.my_business_ids()` live
+- A list across the caller's businesses (ADR 0010: notifications, job search) uses `"signed_in"`
+  plus `noBusinessCheck`, `assertMember` on an optional `businessId` filter, and a definer
+  function that scopes each business by the caller's live actions. List its 403
+  `permission_denied` (turned off after the token was issued) in `errors`: `errorsOf` adds 403
+  only for permission routes
 - A row the caller may not see is 404, not 403 (don't reveal it exists)
 
 ## Input, output, errors
@@ -71,6 +76,8 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
   `{ items, nextCursor }` (`pageOf(item)`), `nextCursor: null` on the last page. No page numbers
 - Filters are plain query fields (`?status=open&techId=`). A list filter is one comma-separated value
   (`?status=open,closed`), never a repeated key (only the first is read); sort with `?sort=createdAt` / `-createdAt`
+- A search whose text can be personal (phone, name) is `POST /v1/<things>/search` with the
+  filters, `limit` and `cursor` in the body, so they stay out of URLs and logs (`searchJobs`)
 
 ## Money and once-only actions
 

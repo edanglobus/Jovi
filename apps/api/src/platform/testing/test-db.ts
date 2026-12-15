@@ -183,11 +183,14 @@ export async function startTestDb(): Promise<TestDb> {
     },
     tokenFor: async (userId) => {
       const event = { user_id: userId, claims: { sub: userId, role: "authenticated" } };
-      const [row] = await admin<{ result: { claims: { businesses?: unknown } } }[]>`
+      const [row] = await admin<
+        { result: { claims: { businesses?: unknown; businesses_truncated?: unknown } } }[]
+      >`
         select identity.custom_access_token_hook(${admin.json(event)}) as result`;
       const caller: Caller = {
         userId,
         businesses: readBusinessesClaim(row?.result.claims.businesses),
+        businessesTruncated: row?.result.claims.businesses_truncated === true,
       };
       const bearer = `test-${randomUUID()}`;
       tokens.set(bearer, caller);

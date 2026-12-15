@@ -11,6 +11,7 @@ locals {
     "supabase-secret-key", # sb_secret_..., the API mints sessions after an SMS code (B42)
     "limits-hmac-secret",  # HMAC key of the SMS code limits (B42)
     "twilio-auth-token",
+    "email-api-key", # re_..., Resend key for customer email (B129 adds the value)
   ]
 }
 
@@ -50,6 +51,8 @@ module "api" {
     GCP_PROJECT_ID = var.project_id
     SMS_PROVIDER   = var.api.sms_provider
     PUSH_PROVIDER  = var.api.push_provider
+    EMAIL_PROVIDER = var.api.email_provider
+    EMAIL_FROM     = var.api.email_from
     SUPABASE_URL   = module.supabase.api_url
 
     # Cloud Run alone appends one X-Forwarded-For entry; 2 once a load balancer sits in front.

@@ -18,6 +18,8 @@ import {
   toCreateBody,
 } from "../form";
 import { outcomeOf, type SendOutcome } from "../send";
+import { chooseNow, scheduledAtFromPick } from "../when";
+import { useBusinessTimeZone } from "./use-business-time-zone";
 import { useCustomerLookup } from "./use-customer-lookup";
 import { useJobTypes } from "./use-job-types";
 
@@ -30,7 +32,9 @@ const pathsOf = (key: keyof NewJobDraft): string[] =>
     ? ["address"]
     : key === "price"
       ? ["quotedPriceCents"]
-      : [key];
+      : key === "when"
+        ? ["scheduledAt"]
+        : [key];
 
 export interface NewJobOptions {
   businessId: string;
@@ -137,6 +141,34 @@ export function useNewJob({ businessId, userId, canSeeCustomers, onCreated }: Ne
     [saveSoon],
   );
 
+  const timeZone = useBusinessTimeZone(businessId);
+
+  /** "Now": the picked time is dropped and never sent. */
+  const pickNow = useCallback(() => {
+    setDraft((current) => {
+      if (!current) return current;
+      const next = chooseNow(current);
+      latest.current = next;
+      saveSoon(next);
+      return next;
+    });
+    setErrors((current) => {
+      const next = { ...current };
+      for (const path of pathsOf("when")) delete next[path];
+      return next;
+    });
+  }, [saveSoon]);
+
+  /** A time from the picker: its wall clock is the business's, stored as UTC. */
+  const pickTime = useCallback(
+    (picked: Date) => {
+      if (!timeZone.data) return;
+      update("scheduledAt", scheduledAtFromPick(picked, timeZone.data));
+      update("when", "scheduled");
+    },
+    [timeZone.data, update],
+  );
+
   const jobTypes = useJobTypes(businessId);
   const jobType: JobType | undefined = jobTypes.data?.find((type) => type.id === draft?.jobTypeId);
   const phone = draft ? lookupPhone(draft.phone) : null;
@@ -227,6 +259,9 @@ export function useNewJob({ businessId, userId, canSeeCustomers, onCreated }: Ne
     openJob,
     sending: send.isPending,
     saveFailed,
+    timeZone,
+    pickNow,
+    pickTime,
     jobTypes,
     jobType,
     customer: customer && customer.phone === phone ? customer : null,
