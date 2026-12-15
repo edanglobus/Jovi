@@ -43,7 +43,8 @@ Only a migration and tests. No route, no app change, no API production code.
 
 - `outbox_delivered` on `platform.outbox (delivered_at) where state = 'delivered'` and
   `queue_done` on `platform.queue (done_at) where state = 'done'`, so the nightly delete does not
-  read every row. Small: the delete keeps each to about 7 days of rows
+  read every row. Small: the delete keeps each to about 7 days of rows. In their own migration
+  `20261215160150_outbox_cleanup_indexes.sql` with `if not exists` (migrations standard)
 
 ## Routes
 
@@ -66,7 +67,9 @@ No route added or changed.
 
 ## Files
 
-- `supabase/migrations/20261215160200_outbox_cleanup.sql`: indexes, function, revoke, job
+- `supabase/migrations/20261215160150_outbox_cleanup_indexes.sql`: the two partial indexes
+  (`create index if not exists`, own migration: indexes on existing tables)
+- `supabase/migrations/20261215160200_outbox_cleanup.sql`: function, revoke, job
 - `supabase/tests/outbox_cleanup.sql` (new pgTAP): answer, deletes, kept rows, job, permissions
 - `apps/api/src/platform/outbox.db.test.ts` (new, `pnpm test:db`): the warning, read
   with a `postgres` client whose `onnotice` collects notices (pgTAP can't see warnings)

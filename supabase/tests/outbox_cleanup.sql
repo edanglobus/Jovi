@@ -138,10 +138,12 @@ insert into runs select 'second', pg_temp.cleanup();
 select is(
   array[(select answer ->> 'deleted_events' from runs where name = 'second'),
         (select answer ->> 'deleted_queue_items' from runs where name = 'second'),
+        (select answer ->> 'failed_events' from runs where name = 'second'),
+        (select answer ->> 'parked_queue_items' from runs where name = 'second'),
         pg_temp.outbox_ids(),
         pg_temp.queue_ids()],
-  array['0', '0', 'e2,e4,e5,e6,e7', 'f2,f4,f5,f6'],
-  'Given the cleanup just ran, when it runs again, then it deletes nothing, answers deleted_events 0 and deleted_queue_items 0, and does not fail'
+  array['0', '0', '2', '1', 'e2,e4,e5,e6,e7', 'f2,f4,f5,f6'],
+  'Given the cleanup just ran, when it runs again, then it deletes nothing, answers deleted_events 0 and deleted_queue_items 0 with the same failed_events 2 and parked_queue_items 1, and does not fail'
 );
 
 -- Report -------------------------------------------------------------------------------------------

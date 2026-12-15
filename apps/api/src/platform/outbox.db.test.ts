@@ -2,7 +2,7 @@
 // pgTAP can't see warnings, so this reads them with a superuser client that collects notices.
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { startTestDb, type TestDb } from "./testing";
 
 let testDb: TestDb;
@@ -47,6 +47,12 @@ async function runCleanup() {
 }
 
 describe("outbox cleanup report", () => {
+  // Each test starts with no stuck rows, so it does not depend on another test's rows.
+  beforeEach(async () => {
+    await testDb.admin`delete from platform.outbox where state = 'failed'`;
+    await testDb.admin`delete from platform.queue where state = 'parked'`;
+  });
+
   it("given 2 `failed` outbox rows and 1 `parked` queue row, when the cleanup runs, then it raises one warning with the two counts and no row id, event name, kind or payload value", async () => {
     for (const id of failedIds) {
       await testDb.admin`
@@ -77,9 +83,6 @@ describe("outbox cleanup report", () => {
   });
 
   it("given no `failed` or `parked` rows, when the cleanup runs, then it raises no warning", async () => {
-    await testDb.admin`delete from platform.outbox where state = 'failed'`;
-    await testDb.admin`delete from platform.queue where state = 'parked'`;
-
     const warnings = await runCleanup();
 
     expect(warnings).toEqual([]);

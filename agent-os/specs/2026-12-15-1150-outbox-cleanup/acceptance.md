@@ -14,7 +14,7 @@ scope (`specs/2026-12-15-1030-job-queue`); ADR 0018; `standards/database/audit-a
 - [ ] Given a queue row `waiting` created 30 days ago, when the cleanup runs, then it stays
 - [ ] Given an outbox row `failed` created 30 days ago, when the cleanup runs, then it stays
 - [ ] Given a queue row `parked` created 30 days ago, when the cleanup runs, then it stays
-- [ ] Given the cleanup just ran, when it runs again, then it deletes nothing, answers `deleted_events` 0 and `deleted_queue_items` 0, and does not fail
+- [ ] Given the cleanup just ran, when it runs again, then it deletes nothing, answers `deleted_events` 0 and `deleted_queue_items` 0 with the same `failed_events` 2 and `parked_queue_items` 1, and does not fail
 
 ## Report
 

@@ -4,9 +4,7 @@
 
 -- pg_cron is loaded by 20261215020300 (or stubbed on plain Postgres).
 
--- So the nightly delete reads only old finished rows, not the whole table.
-create index outbox_delivered on platform.outbox (delivered_at) where state = 'delivered';
-create index queue_done on platform.queue (done_at) where state = 'done';
+-- Its partial indexes are in 20261215160150_outbox_cleanup_indexes.sql.
 
 -- Not security definer: the cron job runs it as the owner. Safe to repeat. No audit rows: outbox
 -- and queue are signal-like tables. The warning holds counts only (logging standard).
