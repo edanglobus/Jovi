@@ -10,9 +10,9 @@ points the customer card hook at it for every member.
 
 ## Route
 
-| Method | Path                                    | Access      | Errors            |
-| ------ | --------------------------------------- | ----------- | ----------------- |
-| GET    | `/v1/businesses/{businessId}/time-zone` | `signed_in` | 404 `not_found`   |
+| Method | Path                                    | Access      | Errors          |
+| ------ | --------------------------------------- | ----------- | --------------- |
+| GET    | `/v1/businesses/{businessId}/time-zone` | `signed_in` | 404 `not_found` |
 
 - `getBusinessTimeZone` (contract `packages/shared/src/contract/identity.ts`) answers 200
   `{ timeZone }` (IANA name)
