@@ -235,6 +235,19 @@ insert into platform.idempotency_keys (business_id, user_id, key, request_hash, 
 insert into platform.outbox (business_id, name, payload, occurred_at) values
   ('00000000-0000-0000-0000-00000000000a', 'OffersSent', '{}', now()),
   ('00000000-0000-0000-0000-00000000000b', 'OffersSent', '{}', now());
+-- files.attachments (B170): one finished photo per job, uploaded by the business's tech. No role
+-- reads it; the API uses definer functions.
+insert into files.attachments (id, business_id, job_id, kind, bucket, storage_path, mime_type,
+                               size_bytes, sha256, uploaded_by, state, finished_at)
+  select f.id, f.business_id, f.job_id, 'photo', 'job-media',
+         format('%s/%s/%s', f.business_id, f.job_id, f.id), 'image/jpeg', 4000, repeat('a', 64),
+         f.user_id, 'ready', now()
+    -- A new id per row: gen_random_uuid() in a select list runs once per row.
+    from (select gen_random_uuid() as id, j.business_id, j.id as job_id, m.user_id
+            from jobs.jobs j
+            join identity.memberships m on m.business_id = j.business_id
+           where m.user_id in ('00000000-0000-0000-0000-0000000000a1',
+                               '00000000-0000-0000-0000-0000000000b1')) f;
 
 -- Dan owns business A and is a tech in business B (B40). Added last so the fixtures above give
 -- him no jobs, offers or ledger lines of his own.
@@ -340,7 +353,11 @@ select is(
       -- caller's own memberships, keyed by auth.uid(); platform_helpers.sql tests them.
       and not (r = 'authenticated' and p.oid in ('platform.my_business_ids()'::regprocedure,
                                                  'platform.can(uuid, text)'::regprocedure,
-                                                 'platform.my_business_ids_with(text)'::regprocedure))),
+                                                 'platform.my_business_ids_with(text)'::regprocedure))
+      -- Storage RLS asks these about the caller's own upload or read (B170); they answer only a
+      -- boolean. files_storage_rls.sql tests them. Text, so a missing one is not a cast error.
+      and not (r = 'authenticated' and p.oid::regprocedure::text in ('files.may_read(text,text)',
+                                                                     'files.may_upload(text,text)'))),
   '{}'::text[],
   'Given every security definer function in the app schemas, when its grants are checked, then signed-in users and anon can run none'
 );
@@ -376,6 +393,10 @@ select is(
         'dispatch.decline_offer(uuid,uuid)', 'dispatch.offer_view(uuid,uuid)',
         'dispatch.send_offers(uuid,uuid,uuid[])', 'dispatch.set_availability(uuid,boolean)',
         'dispatch.unavailable_techs(uuid)',
+        'files.finish_upload(uuid,uuid)',
+        'files.job_attachments(uuid,uuid,timestamp with time zone,uuid,integer)',
+        'files.read_target(uuid,uuid)',
+        'files.start_upload(uuid,uuid,uuid,text,text,integer,text)',
         'identity.business_details(uuid)', 'identity.cancel_invite(uuid,uuid)',
         'identity.create_business(uuid,text,text,smallint)',
         'identity.create_invite(uuid,text,text,smallint,bytea)', 'identity.disable_member(uuid,uuid)', 'identity.enable_member(uuid,uuid)',
@@ -400,6 +421,7 @@ select is(
         'jobs.close_job(uuid,uuid,text,jsonb,text)', 'jobs.close_view(uuid,uuid,text)',
         'jobs.correct_amount(uuid,uuid,jsonb)', 'jobs.correct_view(uuid,uuid)',
         'jobs.create_job(uuid,uuid,text,text,text,uuid,timestamp with time zone,boolean,integer,text,text,jsonb,boolean)',
+        'jobs.edit_job(uuid,uuid,jsonb)',
         'jobs.free_techs(uuid,uuid)', 'jobs.job_type_for_job(uuid,uuid)', 'jobs.list_job_types(uuid)', 'jobs.load_trade_pack(uuid,text,jsonb)',
         'jobs.move_status(uuid,uuid,text,double precision,double precision,double precision)',
         'jobs.my_schedule(date,integer)',

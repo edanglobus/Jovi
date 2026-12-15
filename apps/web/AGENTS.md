@@ -42,7 +42,10 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `/v1/insights/month` (first business with `analytics.view_all`), a month menu (`monthChoices`
   from `@jovi/shared`, as the phone) and Export to Excel (`/v1/exports/jobs`, the month's done and
   canceled jobs by `monthBounds`, downloaded by `download.ts`). Logic in `insights.ts`;
-  `InsightsPanel` is the page without hooks
+  `InsightsPanel` is the page without hooks. `/insights/compare` (B190): Compare periods, two
+  months in the URL search (`month`, `with`, read by `compareMonths`, changed by navigating), one
+  `/v1/insights/month` call per month plus the no-month call (menus' anchor, 24 months); tiles
+  and Difference share `difference`. Logic in `compare.ts`; `ComparePanel` is the page without hooks
 - `src/features/money/`: `/money`, balances and settle-ups (B102): Owed to you / You owe cards,
   a row per tech from `/v1/balances` (first business with `balance.view_all`), a tech drawer
   with open lines (`/v1/ledger-entries`, 20 a page) and Close week (`settlement.manage`, one

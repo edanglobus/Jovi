@@ -17,6 +17,11 @@ export interface Caller {
   businessesTruncated?: boolean;
   /** The Supabase session of this token (`session_id` claim); only web session start reads it. */
   sessionId?: string;
+  /**
+   * The Bearer token itself, set by the auth middleware. Only the files module reads it, to sign
+   * Storage links as the caller (B170). Never logged.
+   */
+  accessToken?: string;
 }
 
 /** Returns the caller, or throws 401 token_invalid (bad token) or 503 auth_unavailable (keys unreachable). */

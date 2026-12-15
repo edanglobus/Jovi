@@ -2,7 +2,7 @@ import { t } from "../../../i18n";
 import { buttonStyle, Icon, text } from "../../ui";
 import { monthName } from "../insights";
 
-/** The month chip and its menu: the business's current month and the 11 before, newest first. */
+/** The month chip and its menu: the months offered (newest first), the shown one marked. */
 export function MonthMenu({
   shown,
   choices,

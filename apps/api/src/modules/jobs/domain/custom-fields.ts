@@ -19,6 +19,12 @@ function valueProblem(field: FieldDefinition, value: string | number | boolean):
   }
 }
 
+/** A blank optional value is the same as leaving the field out. */
+export const withoutBlanks = (values: CustomFields): CustomFields =>
+  Object.fromEntries(
+    Object.entries(values).filter(([, value]) => typeof value !== "string" || value.trim() !== ""),
+  );
+
 const isBlank = (value: unknown) =>
   value === undefined || (typeof value === "string" && value.trim() === "");
 

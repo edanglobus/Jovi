@@ -32,10 +32,10 @@ export function businessTimeToUtc(day: string, minute: number, timeZone: string)
   return new Date(fits[0] ?? wall - before);
 }
 
-/** The month picker: the given month (yyyy-mm) and the 11 before it, newest first. */
-export function monthChoices(current: string): string[] {
+/** The month picker: the given month (yyyy-mm) and the `count - 1` before it, newest first. */
+export function monthChoices(current: string, count = 12): string[] {
   const [year, month] = current.split("-").map(Number) as [number, number];
-  return Array.from({ length: 12 }, (_, back) => monthAt(year * 12 + (month - 1) - back));
+  return Array.from({ length: count }, (_, back) => monthAt(year * 12 + (month - 1) - back));
 }
 
 /** yyyy-mm for a month index (year * 12 + month - 1). */
