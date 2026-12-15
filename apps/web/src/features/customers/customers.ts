@@ -10,17 +10,16 @@ import {
   type CustomerSearchPage,
   DEFAULT_LOCALE,
   formatMoney,
-  formatUsPhone,
   type JobListItem,
   type JobSearch,
   type JobSearchPage,
-  type PhoneE164,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import {
   firstBusinessWith,
   type PageState,
   pageState,
+  phoneText,
   type QueryView,
   type ZoneState,
 } from "../ui";
@@ -60,10 +59,6 @@ export const jobsBody = (ask: {
   limit: CUSTOMER_JOBS_PAGE_SIZE,
   ...(ask.cursor && { cursor: ask.cursor }),
 });
-
-/** "(718) 555-0142": the design shows US phones without the +1. */
-export const phoneText = (phone: string): string =>
-  formatUsPhone(phone as PhoneE164).replace(/^\+1 /, "");
 
 export const nameText = (customer: Pick<CustomerListItem, "name">): string =>
   customer.name ?? t("customers.noName");

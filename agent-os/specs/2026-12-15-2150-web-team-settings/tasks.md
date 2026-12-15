@@ -13,12 +13,12 @@ approved design, so they are out of scope too (needs-edan issue #351 point 1); l
 change. Settings (business details, default split, job types) is a follow-up row.
 
 - [x] 1. Spec: shape, acceptance, standards, references
-- [ ] 2. Red (`test-writer`): `team.test.ts` (rows, counts, status and share text, form checks,
+- [x] 2. Red (`test-writer`): `team.test.ts` (rows, counts, status and share text, form checks,
       error messages), `api.test.ts` (calls and bodies), `invite-link.test.ts` in shared,
       `pages/team-page.dom.test.tsx` (list, page states, invite, link, permissions)
-- [ ] 3. Green, logic: `inviteLink` in `@jovi/shared`, `team.ts`, `api.ts`
-- [ ] 4. Green, UI: `TextField` and `Dialog` role in `src/features/ui`, `phoneText` moved down,
+- [x] 3. Green, logic: `inviteLink` in `@jovi/shared`, `team.ts`, `api.ts`
+- [x] 4. Green, UI: `TextField` and `Dialog` role in `src/features/ui`, `phoneText` moved down,
       `TeamTable`, `InviteDialog`, `InviteLink`, hooks, page, route, i18n keys
-- [ ] 5. Fix the stale "Not served yet" comments on the team list (`listMembers`, `listInvites`) in
+- [x] 5. Fix the stale "Not served yet" comments on the team list (`listMembers`, `listInvites`) in
       `packages/shared/src/contract/identity.ts` (all are served)
 - [ ] 6. Update `apps/web/AGENTS.md` (team line); `pnpm verify` green, reviews, retro, PR ready
