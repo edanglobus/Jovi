@@ -40,8 +40,9 @@ Read only. **No API, contract or DB change**: the page reuses B71's `listHistory
    revenue…"), error ("Reports couldn't load", Try again asks again), offline banner above the
    held months, "Couldn't refresh" banner when a reload fails with months held, 403/404 drop
    the held months and show the error, "No access to insights" with no business holding
-   `analytics.view_all`, nothing asked. **No empty state**: every month since the business
-   started is answered, a month with no jobs shows "$0" and "0" (as B190)
+   `analytics.view_all`, nothing asked. A month with no jobs shows "$0" and "0" (as B190); a
+   business with no month with a job shows the 07 Empty state (B215:
+   `agent-os/specs/2026-12-15-1710-history-empty-state`)
 6. **Long content** (07): many months scroll in the table; values stay on one line, cut with "…"
 
 ## Decisions (autopilot, small and reversible)

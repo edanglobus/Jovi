@@ -206,3 +206,97 @@ describe("archive page export to excel", () => {
     expect(words).not.toContain("Export to Excel");
   });
 });
+
+// B215 (agent-os/specs/2026-12-15-1710-history-empty-state), design 07 Empty. Assumed: a prop
+// `empty` (boolean, from `useArchive`, `archiveEmpty` of the answer) and `state` "empty" when
+// the answer held has no month with a job; then the page shows the shared EmptyState (icon
+// `chart`, its title an <h2>) and no year chips (buttons with aria-pressed) and no <table>, even
+// when `chips` and `rows` are given.
+const CHART = "M4 4v16h16M8 16v-4M12 16V8M16 16v-6";
+const ZERO = { revenueCents: 0, businessProfitCents: 0, jobsDone: 0, averageCents: null };
+const EMPTY_MONTHS = [month("2026-12", ZERO), month("2026-11", ZERO)];
+
+const emptyProps = (overrides: Partial<PanelProps & ExportProps> = {}) =>
+  props({
+    state: "empty",
+    empty: true,
+    chips: yearChips([2026], 2026),
+    rows: archiveRows(EMPTY_MONTHS, 2026),
+    ...overrides,
+  } as Partial<PanelProps & ExportProps>);
+
+const buttonWords = (html: string) =>
+  [...html.matchAll(/<button\b[^>]*>(.*?)<\/button>/gs)].map(([, inner = ""]) => plain(inner));
+
+/** The empty state's title (an <h2>), body and whether its icon is the chart. */
+const emptyState = (html: string) => {
+  const section = /<section\b[^>]*>(.*?)<\/section>/s.exec(html)?.[1] ?? "";
+  return {
+    title: plain(/<h2\b[^>]*>(.*?)<\/h2>/s.exec(section)?.[1] ?? ""),
+    body: plain(/<p\b[^>]*>(.*?)<\/p>/s.exec(section)?.[1] ?? ""),
+    chart: section.includes(`d="${CHART}"`),
+  };
+};
+
+describe("archive page empty state", () => {
+  it('Given an empty answer, when the page shows, then "No collected revenue in this period" and "Revenue and pay are calculated from collected jobs." show with the chart icon', () => {
+    const page = renderToString(<ArchivePanel {...emptyProps()} />);
+
+    const found = emptyState(page);
+
+    expect(found).toEqual({
+      title: "No collected revenue in this period",
+      body: "Revenue and pay are calculated from collected jobs.",
+      chart: true,
+    });
+  });
+
+  it('Given an empty answer, when the page shows, then no year chip (not even "All time") and no table show', () => {
+    const page = renderToString(<ArchivePanel {...emptyProps()} />);
+
+    const words = plain(page);
+
+    expect(words).toContain("No collected revenue in this period");
+    expect(page).not.toContain("aria-pressed");
+    expect(words).not.toContain("All time");
+    expect(words).not.toContain("2026");
+    expect(page).not.toContain("<table");
+  });
+
+  it('Given an empty answer, when the page shows, then the header reads "History" and its subtitle, and Export to Excel shows by the same actions as before (B211)', () => {
+    const withExport = renderToString(<ArchivePanel {...emptyProps({ showExport: true })} />);
+    const without = renderToString(<ArchivePanel {...emptyProps({ showExport: false })} />);
+
+    const title = /<h1\b[^>]*>(.*?)<\/h1>/s.exec(withExport)?.[1] ?? "";
+
+    expect(plain(title)).toBe("History");
+    expect(plain(withExport)).toContain(
+      "Every month since you started. Open a month to see its numbers and closed jobs.",
+    );
+    expect(emptyState(withExport).title).toBe("No collected revenue in this period");
+    expect(buttonWords(withExport)).toContain("Export to Excel");
+    expect(buttonWords(without)).not.toContain("Export to Excel");
+  });
+
+  it('Given an empty answer, when the page shows, then no "Change date range" button shows', () => {
+    const page = renderToString(<ArchivePanel {...emptyProps()} />);
+
+    const words = plain(page);
+
+    expect(words).toContain("No collected revenue in this period");
+    expect(words).not.toContain("Change date range");
+    expect(words).not.toContain("Choose a different");
+  });
+});
+
+describe("archive page empty state permissions", () => {
+  it('Given a person with no business giving `analytics.view_all`, when the page shows, then "No access to insights" shows, not the empty state', () => {
+    const page = renderToString(<ArchivePanel {...emptyProps({ state: "no_access" })} />);
+
+    const words = plain(page);
+
+    expect(words).toContain("No access to insights");
+    expect(words).not.toContain("No collected revenue in this period");
+    expect(page).not.toContain(`d="${CHART}"`);
+  });
+});

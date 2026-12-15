@@ -8,6 +8,7 @@ import { useOnline, viewAllBusiness } from "../../ui";
 import { readHistoryMonths } from "../api";
 import {
   type ArchiveYear,
+  archiveEmpty,
   archiveExportBody,
   archiveFileName,
   archiveRows,
@@ -33,7 +34,7 @@ export function useArchive() {
   const state = insightsState(businessId, {
     isPending: query.isPending,
     hasData: query.data !== undefined,
-    isEmpty: false,
+    isEmpty: query.data !== undefined && archiveEmpty(query.data.months),
     errorCode: query.error ? (codeOf(query.error) ?? "internal") : null,
     online,
   });
@@ -54,6 +55,7 @@ export function useArchive() {
   );
   return {
     state,
+    empty: answer !== undefined && archiveEmpty(answer.months),
     chips: answer ? yearChips(years, year) : [],
     rows: answer ? archiveRows(answer.months, year) : [],
     showExport: mayExport(businesses, businessId),

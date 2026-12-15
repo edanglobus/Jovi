@@ -263,3 +263,42 @@ describe("archive export ask", () => {
     expect(allTime).toBe("Jovi · All time · 1 job.xlsx");
   });
 });
+
+// B215 (agent-os/specs/2026-12-15-1710-history-empty-state), the rule. Assumed shape:
+// - `archiveEmpty(months)`: true when the answer has no months or no month has `jobsDone` above 0
+const archiveEmpty =
+  ((archive as Record<string, unknown>).archiveEmpty as
+    | ((months: HistoryMonth[]) => boolean)
+    | undefined) ?? missing("archiveEmpty");
+
+describe("archive empty rule", () => {
+  it("Given the answer has no months, when the page decides, then it is empty", () => {
+    const months: HistoryMonth[] = [];
+
+    const empty = archiveEmpty(months);
+
+    expect(empty).toBe(true);
+  });
+
+  it("Given every month answered has 0 jobs, when the page decides, then it is empty", () => {
+    const zero = { revenueCents: 0, businessProfitCents: 0, jobsDone: 0, averageCents: null };
+    const months = [month("2026-12", zero), month("2026-11", zero)];
+
+    const empty = archiveEmpty(months);
+
+    expect(empty).toBe(true);
+  });
+
+  it("Given one month answered has 1 job, when the page decides, then it is not empty", () => {
+    const zero = { revenueCents: 0, businessProfitCents: 0, jobsDone: 0, averageCents: null };
+    const months = [
+      month("2026-12", zero),
+      month("2026-11", { revenueCents: 12500, jobsDone: 1 }),
+      month("2026-10", zero),
+    ];
+
+    const empty = archiveEmpty(months);
+
+    expect(empty).toBe(false);
+  });
+});
