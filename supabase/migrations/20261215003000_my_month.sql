@@ -42,7 +42,9 @@ language sql stable set search_path = '' as $$
   )
   select jsonb_build_object(
     'average_earnings_cents',
-      (select case when count(*) > 0 then round(sum(earnings_cents)::numeric / count(*))::bigint end from done),
+      -- floor(x + 0.5), not round(): round() goes away from zero, so a negative average was not half up.
+      (select case when count(*) > 0 then floor(sum(earnings_cents)::numeric / count(*) + 0.5)::bigint end
+         from done),
     'best_days', (select jsonb_agg(earnings order by n) from days),
     'by_job_type', coalesce((select jsonb_agg(jsonb_build_object('job_type_id', job_type_id,
                                                                  'name', job_type_name,

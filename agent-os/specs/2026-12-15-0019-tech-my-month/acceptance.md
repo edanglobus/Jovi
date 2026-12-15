@@ -37,4 +37,4 @@ feature logic (`features/insights/*.test.ts`); API lines test the route and the 
 
 ## Out of scope
 
-- Goal ring and Set goal, balance card, By business card, Ask bar, My settle-ups history (see shape.md)
+- Goal ring and Set goal (follow-up row B156, personal monthly goal), balance card, By business card, Ask bar, My settle-ups history (see shape.md)

@@ -18,8 +18,11 @@ export interface InsightTile {
   lowerIsBetter: boolean;
 }
 
+// One locale for money, months and weekdays until the app picks one per user.
+const LOCALE = "en-US";
+
 // The design shows whole dollars on tiles.
-const dollars = new Intl.NumberFormat("en-US", {
+const dollars = new Intl.NumberFormat(LOCALE, {
   style: "currency",
   currency: "USD",
   maximumFractionDigits: 0,
@@ -76,7 +79,7 @@ export function monthChoices(current: string): string[] {
 
 /** "November 2026" for "2026-11"; months are labels, so no time zone shift. */
 export const monthName = (month: string, withYear = true) =>
-  new Intl.DateTimeFormat("en-US", {
+  new Intl.DateTimeFormat(LOCALE, {
     month: "long",
     ...(withYear ? { year: "numeric" } : {}),
     timeZone: "UTC",
@@ -122,29 +125,42 @@ export function insightsState(query: {
 // B144: a tech's "My month" (design earnings-my-month-default).
 // Spec: agent-os/specs/2026-12-15-0019-tech-my-month
 
+export interface EarningsChange {
+  /** "↑ 8% vs October" or "Same as October". */
+  text: string;
+  direction: ChangeDirection;
+  /** Only a drop is coloured (danger); the rest of the line stays muted. */
+  danger: boolean;
+}
+
 export interface MyMonthLine {
   /** "You earned" amount, whole dollars. */
   earned: string;
   /** "↑ 8% vs October · 41 jobs · $96 average"; the % part only when last month earned. */
   text: string;
-  /** Of the % part; null when it is left out. */
-  direction: ChangeDirection | null;
+  /** The % part on its own, so only it gets a colour; null when it is left out. */
+  change: EarningsChange | null;
+  /** The line after the % part: "41 jobs · $96 average". */
+  rest: string;
 }
 
 /** "↑ 8% vs October": whole percent, half up, from the two integers; null when last month earned 0. */
-function earningsChange(month: MonthInsights): { text: string; direction: ChangeDirection } | null {
+function earningsChange(month: MonthInsights): EarningsChange | null {
   const now = month.current.earningsCents ?? 0;
   const before = month.previous.earningsCents;
   if (before === null || before <= 0) return null;
-  const diff = now - before;
-  const direction: ChangeDirection = diff > 0 ? "up" : diff < 0 ? "down" : "same";
+  const change = changeOf("money", now, before);
+  if (change === null) return null;
+  const { direction } = change;
+  const danger = direction === "down";
   const vs = monthName(monthBefore(month.month), false);
-  if (direction === "same") return { text: t("insights.sameAs", { month: vs }), direction };
-  const points = Math.round((Math.abs(diff) * 100) / before);
+  if (direction === "same") return { text: t("insights.sameAs", { month: vs }), direction, danger };
+  const points = Math.round((Math.abs(now - before) * 100) / before);
   const arrow = direction === "up" ? "↑" : "↓";
   return {
     text: t("insights.percentVs", { arrow, percent: String(points), month: vs }),
     direction,
+    danger,
   };
 }
 
@@ -153,15 +169,17 @@ export function myMonthLine(month: MonthInsights): MyMonthLine {
   const change = earningsChange(month);
   const jobs = month.current.jobsDone;
   const average = month.myMonth?.averageEarningsCents ?? null;
-  const parts = [
-    change?.text,
+  const rest = [
     jobs === 1 ? t("insights.oneJob") : t("insights.jobCount", { count: String(jobs) }),
     average === null ? undefined : t("insights.average", { amount: wholeDollars(average) }),
-  ].filter((part): part is string => part !== undefined);
+  ]
+    .filter((part): part is string => part !== undefined)
+    .join(" · ");
   return {
     earned: wholeDollars(month.current.earningsCents ?? 0),
-    text: parts.join(" · "),
-    direction: change?.direction ?? null,
+    text: change ? `${change.text} · ${rest}` : rest,
+    change,
+    rest,
   };
 }
 
@@ -176,9 +194,9 @@ export interface DayBar {
   highlighted: boolean;
 }
 
-// 2024-01-01 is a Monday; weekday names come from Intl so they follow the locale.
+// 2024-01-01 is a Monday; weekday names come from Intl in the app's LOCALE.
 const weekday = (index: number, style: "narrow" | "long") =>
-  new Intl.DateTimeFormat("en-US", { weekday: style, timeZone: "UTC" }).format(
+  new Intl.DateTimeFormat(LOCALE, { weekday: style, timeZone: "UTC" }).format(
     new Date(Date.UTC(2024, 0, 1 + index)),
   );
 

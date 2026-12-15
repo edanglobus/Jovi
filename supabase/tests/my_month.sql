@@ -3,7 +3,7 @@
 -- The API calls analytics.month_numbers as jovi_api with the caller's claims; scope own adds my_month.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(15);
 
 -- Olive owns Key Pro (New York). Ann and Dan are its techs; Ann is also a tech of Bob Locks (Chicago).
 insert into auth.users (id, phone, phone_confirmed_at) values
@@ -94,10 +94,16 @@ select pg_temp.done('00000000-0000-0000-0000-000000007105', '00000000-0000-0000-
 update jobs.jobs set deleted_at = now() where id = '00000000-0000-0000-0000-000000007105';
 select pg_temp.done('00000000-0000-0000-0000-000000007106', '00000000-0000-0000-0000-0000000070a1', 10000, 4000, '2026-10-20 15:00Z');
 select pg_temp.done('00000000-0000-0000-0000-000000007107', '00000000-0000-0000-0000-0000000070a3', 5000, 2000, '2026-11-06 15:00Z');
+-- Dan in September: two jobs where his parts cost more than his share (earns -100 and -201).
+select pg_temp.new_job('00000000-0000-0000-0000-000000007109', '00000000-0000-0000-0000-0000000070e1'); select pg_temp.new_job('00000000-0000-0000-0000-000000007110', '00000000-0000-0000-0000-0000000070e1');
+select pg_temp.done('00000000-0000-0000-0000-000000007109', '00000000-0000-0000-0000-0000000070a3', 1000, 100, '2026-09-08 15:00Z');
+select pg_temp.done('00000000-0000-0000-0000-000000007110', '00000000-0000-0000-0000-0000000070a3', 1000, 100, '2026-09-09 15:00Z');
 select pg_temp.done('00000000-0000-0000-0000-000000007108', '00000000-0000-0000-0000-0000000070a1', 12500, 5000, '2026-11-10 15:00Z');
 insert into jobs.job_parts (business_id, job_id, line, name, quantity, cost_cents, paid_by) values
   ('00000000-0000-0000-0000-00000000700a', '00000000-0000-0000-0000-000000007101', 1, 'Battery', 1, 300, 'tech'),
-  ('00000000-0000-0000-0000-00000000700a', '00000000-0000-0000-0000-000000007101', 2, 'Key blank', 1, 500, 'business');
+  ('00000000-0000-0000-0000-00000000700a', '00000000-0000-0000-0000-000000007101', 2, 'Key blank', 1, 500, 'business'),
+  ('00000000-0000-0000-0000-00000000700a', '00000000-0000-0000-0000-000000007109', 1, 'Lock', 1, 200, 'tech'),
+  ('00000000-0000-0000-0000-00000000700a', '00000000-0000-0000-0000-000000007110', 1, 'Lock', 1, 301, 'tech');
 
 grant usage on schema extensions to jovi_api;
 
@@ -143,6 +149,17 @@ select pg_temp.as_caller('00000000-0000-0000-0000-0000000070a3');
 select is(pg_temp.mine('00000000-0000-0000-0000-00000000700a', '2026-11'),
   '{"average_earnings_cents": 2000, "best_days": [0, 0, 0, 0, 2000, 0, 0], "by_job_type": [{"job_type_id": "00000000-0000-0000-0000-0000000070e1", "name": "Car lockout", "earnings_cents": 2000}]}'::jsonb,
   'another tech''s jobs in the same month change none of a tech''s my_month (Nov 6 is a Friday)');
+
+select is(pg_temp.mine('00000000-0000-0000-0000-00000000700a', '2026-09') -> 'average_earnings_cents', '-150'::jsonb,
+  'a negative average rounds half up too (-301 / 2 = -150.5 -> -150, not -151)');
+
+-- The helpers are granted to no one: the API reaches them only through month_numbers.
+select throws_ok($$select analytics.my_month_of('00000000-0000-0000-0000-00000000700a', '00000000-0000-0000-0000-0000000070a3',
+                                                '2026-11-01Z', '2026-12-01Z', 'UTC')$$, '42501',
+  null, 'jovi_api cannot call analytics.my_month_of directly (42501)');
+select throws_ok($$select * from jobs.done_by_tech_in('00000000-0000-0000-0000-00000000700a', '00000000-0000-0000-0000-0000000070a3',
+                                                      '2026-11-01Z', '2026-12-01Z')$$, '42501',
+  null, 'jovi_api cannot call jobs.done_by_tech_in directly (42501)');
 
 -- Olive, an owner (analytics.view_all): my_month is null, the owner numbers stay.
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000070a0');

@@ -17,18 +17,20 @@ export function MyMonth({ month, mine }: { month: MonthInsights; mine: MyMonthNu
 }
 
 function Earned({ month }: { month: MonthInsights }) {
-  const line = myMonthLine(month);
-  const color =
-    line.direction === "down"
-      ? colors.danger
-      : line.direction === "up"
-        ? colors.success
-        : colors.inkMuted;
+  const { earned, change, rest } = myMonthLine(month);
   return (
     <View style={styles.hero} accessible>
       <Text style={styles.muted}>{t("insights.youEarned")}</Text>
-      <Text style={styles.earned}>{line.earned}</Text>
-      <Text style={[styles.subhead, { color }]}>{line.text}</Text>
+      <Text style={styles.earned}>{earned}</Text>
+      <Text style={styles.subhead}>
+        {change ? (
+          <>
+            <Text style={change.danger ? styles.danger : null}>{change.text}</Text>
+            {" · "}
+          </>
+        ) : null}
+        {rest}
+      </Text>
     </View>
   );
 }
@@ -117,7 +119,8 @@ const styles = StyleSheet.create({
   typeBar: { height: space.xs, borderRadius: radius.full, backgroundColor: colors.accent },
   headline: { ...textStyles.headline, color: colors.ink },
   body: { ...textStyles.body, color: colors.ink },
-  subhead: { ...textStyles.subhead },
+  subhead: { ...textStyles.subhead, color: colors.inkMuted },
+  danger: { color: colors.danger },
   caption: { ...textStyles.caption, color: colors.inkMuted },
   strong: { color: colors.ink, fontWeight: "600" },
   muted: { ...textStyles.callout, color: colors.inkMuted },

@@ -311,7 +311,7 @@ describe("myMonthLine", () => {
     const line = myMonthLine(month);
 
     expect(line.text).toBe("↑ 8% vs October · 41 jobs · $96 average");
-    expect(line.direction).toBe("up");
+    expect(line.change?.direction).toBe("up");
   });
 
   it("given last month's earnings are 0, when the line shows, then it leaves out the % part and shows jobs and average", () => {
@@ -320,7 +320,7 @@ describe("myMonthLine", () => {
     const line = myMonthLine(month);
 
     expect(line.text).toBe("41 jobs · $96 average");
-    expect(line.direction).toBeNull();
+    expect(line.change).toBeNull();
   });
 
   it("given last month has no earnings value (null), when the line shows, then it leaves out the % part", () => {
@@ -335,7 +335,22 @@ describe("myMonthLine", () => {
     const line = myMonthLine(month);
 
     expect(line.text).toBe("↓ 25% vs October · 41 jobs · $96 average");
-    expect(line.direction).toBe("down");
+    expect(line.change?.direction).toBe("down");
+  });
+
+  it("given earnings lower than last month, when the line shows, then only the % part is its own danger piece and the rest stays plain", () => {
+    const month = ownMonth({ earningsCents: 300000 }, { earningsCents: 400000 });
+
+    const line = myMonthLine(month);
+
+    expect(line.change).toEqual({ text: "↓ 25% vs October", direction: "down", danger: true });
+    expect(line.rest).toBe("41 jobs · $96 average");
+  });
+
+  it("given earnings higher than last month, when the line shows, then the % part is not coloured", () => {
+    const month = ownMonth({ earningsCents: 396000 }, { earningsCents: 366700 });
+
+    expect(myMonthLine(month).change?.danger).toBe(false);
   });
 
   it("given earnings equal to last month, when the line shows, then it says Same as October", () => {
@@ -344,7 +359,7 @@ describe("myMonthLine", () => {
     const line = myMonthLine(month);
 
     expect(line.text).toBe("Same as October · 41 jobs · $96 average");
-    expect(line.direction).toBe("same");
+    expect(line.change?.direction).toBe("same");
   });
 
   it("given a change of 12.5%, when the line shows, then the percent rounds half up to 13", () => {

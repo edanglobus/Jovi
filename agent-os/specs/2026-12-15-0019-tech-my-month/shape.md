@@ -79,7 +79,7 @@ No new route, no new error code, no new permission key. `routes.ts` does not cha
 ## Out of scope
 
 - Goal ring, "Set goal" and "About N more jobs" (needs a stored personal goal: new table and
-  route; follow-up row)
+  route; follow-up row B156 (personal monthly goal))
 - "Balance with <business>" card: the balance is on the Money tab right above the link
   (`features/money`, outside Touches), as decided in B26
 - "By business" card (only with more than one business; the screen shows one business until
