@@ -19,7 +19,7 @@ import {
   type NewJobDraft,
   type Who,
 } from "../form";
-import type { PickLoad } from "../pick-techs";
+import { type PickLoad, type PickRow, tapRow } from "../pick-techs";
 import { sentToast } from "../sent-toast";
 import { chooseNow, scheduledAtFromPick } from "../when";
 import { withWho } from "../who";
@@ -348,7 +348,9 @@ export function useNewJob({
     queryKey: ["newJob.freeTechs", businessId, draft?.id],
     queryFn: async (): Promise<PickLoad> => {
       const load = await flow.loadFreeTechs();
-      return load.kind === "loaded" ? { status: "loaded", data: load.data } : { status: load.kind };
+      return load.kind === "loaded"
+        ? { status: "loaded", data: load.data, unavailableIds: load.unavailableIds }
+        : { status: load.kind };
     },
     enabled: pick !== null,
     gcTime: 0,
@@ -356,16 +358,8 @@ export function useNewJob({
   const pickLoad: PickLoad =
     freeTechs.isFetching || !freeTechs.data ? { status: "loading" } : freeTechs.data;
   const reloadTechs = useCallback(() => void freeTechs.refetch(), [freeTechs]);
-  const tick = useCallback((techId: string) => {
-    setPick(
-      (current) =>
-        current && {
-          message: null,
-          ticked: current.ticked.includes(techId)
-            ? current.ticked.filter((id) => id !== techId)
-            : [...current.ticked, techId],
-        },
-    );
+  const tick = useCallback((row: PickRow) => {
+    setPick((current) => current && { message: null, ticked: tapRow(current.ticked, row) });
   }, []);
   const sendPicked = useCallback(() => {
     const ticked = pick?.ticked ?? [];

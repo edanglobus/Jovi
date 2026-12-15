@@ -52,3 +52,8 @@ export interface AvailabilityRepo {
   get(userId: string, businessId: string): Promise<boolean | null>;
   set(userId: string, businessId: string, available: boolean): Promise<boolean | null>;
 }
+
+/** Techs who turned new offers off in one business (B149); null when the caller is not in it. */
+export interface UnavailableRepo {
+  list(userId: string, businessId: string): Promise<string[] | null>;
+}

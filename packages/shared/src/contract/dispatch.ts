@@ -248,4 +248,5 @@ export const dispatchRoutes = [
   declineOffer,
   getAvailability,
   setAvailability,
+  listUnavailableTechs,
 ] as const;

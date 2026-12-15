@@ -8,6 +8,7 @@ import {
   type FreeTechs,
   getFreeTechs,
   type JobType,
+  listUnavailableTechs,
   sendOffers,
 } from "@jovi/shared";
 import { t } from "../../i18n";
@@ -30,7 +31,8 @@ export type DispatchOutcome =
 
 /** What `getFreeTechs` answered for the Pick techs step. */
 export type FreeTechsLoad =
-  | { kind: "loaded"; data: FreeTechs }
+  /** unavailableIds is empty when that list failed: rows then show with no mark (B149). */
+  | { kind: "loaded"; data: FreeTechs; unavailableIds: string[] }
   | { kind: "offline" }
   | { kind: "failed" };
 
@@ -39,9 +41,14 @@ type Input = {
   query?: { businessId: string };
   body?: Record<string, unknown>;
 };
-/** `api.call` from features/auth for the four routes Send job uses; tests pass a fake. */
+/** `api.call` from features/auth for the routes Send job uses; tests pass a fake. */
 export type DispatchCall = (
-  route: typeof createJob | typeof assignJob | typeof sendOffers | typeof getFreeTechs,
+  route:
+    | typeof createJob
+    | typeof assignJob
+    | typeof sendOffers
+    | typeof getFreeTechs
+    | typeof listUnavailableTechs,
   input: Input,
 ) => Promise<ApiResult<unknown>>;
 
@@ -109,8 +116,17 @@ export function createDispatchFlow(options: {
     },
     async loadFreeTechs(): Promise<FreeTechsLoad> {
       if (!jobId) return { kind: "failed" };
-      const result = await call(getFreeTechs, { params: { jobId }, query: { businessId } });
-      if (result.ok) return { kind: "loaded", data: result.value as FreeTechs };
+      const [result, unavailable] = await Promise.all([
+        call(getFreeTechs, { params: { jobId }, query: { businessId } }),
+        // Marks only (B149): a throw here must not block the list; the send still refuses them.
+        call(listUnavailableTechs, { query: { businessId } }).catch(() => null),
+      ]);
+      if (result.ok) {
+        const unavailableIds = unavailable?.ok
+          ? (unavailable.value as { techIds: string[] }).techIds
+          : [];
+        return { kind: "loaded", data: result.value as FreeTechs, unavailableIds };
+      }
       return result.error.code === "service_unavailable" ? { kind: "offline" } : { kind: "failed" };
     },
     sendPicked: (techIds: string[]) => offer(techIds),

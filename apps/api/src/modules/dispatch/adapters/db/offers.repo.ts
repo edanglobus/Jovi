@@ -6,7 +6,7 @@ import { type Db, utcTime as utc } from "../../../../platform/db";
 import { writeEvent } from "../../../../platform/outbox";
 import { jobRow } from "../../../jobs";
 import type { OffersSent } from "../../application/offers";
-import type { AvailabilityRepo, OffersRepo } from "../../application/ports";
+import type { AvailabilityRepo, OffersRepo, UnavailableRepo } from "../../application/ports";
 
 const offerRow = z
   .object({ tech_id: z.uuid(), sent_at: utc, state: z.enum(offerStates) })
@@ -127,5 +127,25 @@ export function createAvailabilityRepo(db: Db): AvailabilityRepo {
     get: (userId, businessId) => call(userId, "dispatch.availability_of($1)", [businessId]),
     set: (userId, businessId, available) =>
       call(userId, "dispatch.set_availability($1, $2)", [businessId, available]),
+  };
+}
+
+const unavailableAnswer = z
+  .discriminatedUnion("outcome", [
+    z.object({ outcome: z.literal("ok"), tech_ids: z.array(z.uuid()) }),
+    z.object({ outcome: z.literal("not_found") }),
+  ])
+  .transform((a) => (a.outcome === "ok" ? a.tech_ids : null));
+
+export function createUnavailableRepo(db: Db): UnavailableRepo {
+  return {
+    list: (userId, businessId) =>
+      db.asCaller(userId, async (query) => {
+        const [row] = await query<{ answer: unknown }>(
+          "select dispatch.unavailable_techs($1) as answer",
+          [businessId],
+        );
+        return unavailableAnswer.parse(row?.answer);
+      }),
   };
 }

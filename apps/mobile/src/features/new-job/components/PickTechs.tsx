@@ -3,7 +3,7 @@
 import { Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { type TextKey, t } from "../../../i18n";
-import { type PickStepView, pickButton } from "../pick-techs";
+import { type PickRow, type PickStepView, pickButton } from "../pick-techs";
 
 const stateBody: Record<"error" | "offline" | "empty", TextKey> = {
   error: "newJob.pick.errorBody",
@@ -16,7 +16,7 @@ export function PickTechs(props: {
   ticked: string[];
   message: string | null;
   sending: boolean;
-  onTick: (techId: string) => void;
+  onTick: (row: PickRow) => void;
   onSend: () => void;
   onReload: () => void;
   onClose: () => void;
@@ -55,8 +55,8 @@ export function PickTechs(props: {
                 <Pressable
                   key={row.id}
                   accessibilityRole="checkbox"
-                  accessibilityState={{ checked: on }}
-                  onPress={() => props.onTick(row.id)}
+                  accessibilityState={{ checked: on, disabled: row.unavailable === true }}
+                  onPress={() => props.onTick(row)}
                   style={[styles.row, on && styles.ticked]}
                 >
                   <View style={styles.avatar}>

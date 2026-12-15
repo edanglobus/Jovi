@@ -3,21 +3,23 @@ import { type BoardJob, type Cents, DEFAULT_LOCALE, formatDate, formatMoney } fr
 import { colors, radius, space, textStyles } from "@jovi/ui";
 import { StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
-import { elapsedText } from "../board";
+import { elapsedText, inProgressDetail } from "../board";
 
 export type RowKind = "needsYou" | "inProgress" | "later" | "closed";
 
-function detail(job: BoardJob, kind: RowKind, timeZone: string): string {
+function detail(
+  job: BoardJob,
+  kind: RowKind,
+  timeZone: string,
+  unavailableIds: readonly string[],
+): string {
   switch (kind) {
     case "needsYou":
       return job.offeredTo > 0
         ? t("board.offeredTo", { count: job.offeredTo })
         : t("board.notSent");
     case "inProgress":
-      return t("board.techStatus", {
-        tech: job.techName ?? t("board.someone"),
-        status: t(`board.status.${job.status}`),
-      });
+      return inProgressDetail(job, unavailableIds);
     case "later":
       return job.scheduledAt
         ? formatDate(job.scheduledAt, { locale: DEFAULT_LOCALE, timeZone, show: "time" })
@@ -34,11 +36,14 @@ export function BoardJobRow({
   kind,
   now,
   timeZone,
+  unavailableIds,
 }: {
   job: BoardJob;
   kind: RowKind;
   now: Date;
   timeZone: string;
+  /** Techs who turned new offers off (B149); marked on In progress rows. */
+  unavailableIds: readonly string[];
 }) {
   if (kind === "needsYou") {
     return (
@@ -49,7 +54,7 @@ export function BoardJobRow({
           </Text>
         </View>
         <Text style={styles.title}>{job.jobType.name}</Text>
-        <Text style={styles.muted}>{detail(job, kind, timeZone)}</Text>
+        <Text style={styles.muted}>{detail(job, kind, timeZone, unavailableIds)}</Text>
       </View>
     );
   }
@@ -57,7 +62,7 @@ export function BoardJobRow({
     <View style={styles.row}>
       <View style={styles.rowText}>
         <Text style={styles.rowTitle}>{job.jobType.name}</Text>
-        <Text style={styles.muted}>{detail(job, kind, timeZone)}</Text>
+        <Text style={styles.muted}>{detail(job, kind, timeZone, unavailableIds)}</Text>
       </View>
       {kind === "inProgress" ? (
         <Text style={styles.time}>{elapsedText(job.since, now)}</Text>
