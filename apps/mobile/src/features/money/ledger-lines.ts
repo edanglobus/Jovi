@@ -68,3 +68,16 @@ export function linesView(query: {
     moreFailed: query.isFetchNextPageError,
   };
 }
+
+/**
+ * What tapping a line does: with onAskFix (the tech's own balance, B69) a line with a job opens
+ * "Question a line"; without it (the owner's by-tech screen) rows don't open anything.
+ */
+export function lineTap(
+  entry: ListedLedgerEntry,
+  onAskFix: ((jobId: string) => void) | undefined,
+): (() => void) | undefined {
+  const { jobId } = entry;
+  if (!onAskFix || jobId === null) return undefined;
+  return () => onAskFix(jobId);
+}

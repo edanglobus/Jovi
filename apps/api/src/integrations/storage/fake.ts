@@ -1,0 +1,46 @@
+import { randomUUID } from "node:crypto";
+import {
+  type FileStorage,
+  type SignedLink,
+  StorageRefused,
+  StorageUnavailable,
+  UPLOAD_LINK_SECONDS,
+} from "./port";
+
+export type FakeStorageCall =
+  | { op: "signUpload"; bucket: string; path: string; accessToken: string }
+  | { op: "signRead"; bucket: string; path: string; accessToken: string; seconds: number };
+
+export interface FakeFileStorage extends FileStorage {
+  calls: FakeStorageCall[];
+  /** Set to act out Storage saying no or being down; undefined signs again. */
+  fail: "refused" | "unavailable" | undefined;
+}
+
+const link = (kind: string, bucket: string, path: string, seconds: number): SignedLink => ({
+  url: `https://storage.fake.invalid/storage/v1/object/${kind}/${bucket}/${path}?token=fake-${randomUUID()}`,
+  expiresAt: new Date(Date.now() + seconds * 1000).toISOString(),
+});
+
+/** Signs fake links and keeps every call. Used in tests and local dev. */
+export function createFakeFileStorage(): FakeFileStorage {
+  const storage: FakeFileStorage = {
+    calls: [],
+    fail: undefined,
+    async signUpload({ bucket, path, accessToken }) {
+      storage.calls.push({ op: "signUpload", bucket, path, accessToken });
+      failIfSet("sign_upload");
+      return link("upload/sign", bucket, path, UPLOAD_LINK_SECONDS);
+    },
+    async signRead({ bucket, path, accessToken, seconds }) {
+      storage.calls.push({ op: "signRead", bucket, path, accessToken, seconds });
+      failIfSet("sign_read");
+      return link("sign", bucket, path, seconds);
+    },
+  };
+  const failIfSet = (step: string) => {
+    if (storage.fail === "refused") throw new StorageRefused(step, 403);
+    if (storage.fail === "unavailable") throw new StorageUnavailable(step, 503);
+  };
+  return storage;
+}

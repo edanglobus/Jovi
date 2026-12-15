@@ -770,7 +770,8 @@ describe("disable ends it", () => {
   it("Given a disabled person's cookie, when refresh runs, then it answers 422 session_invalid and clears the cookie (the fake answers ended)", async () => {
     const { remembered, refresh, fake } = setup();
     const session = await remembered();
-    // disable_member deletes the person's auth sessions; the fake models it as that session ending.
+    // disable_member deletes the person's auth sessions when no other active business is left;
+    // the fake models it as that session ending.
     await fake.logOut(session.accessToken);
 
     const response = await refresh(session.cookie);

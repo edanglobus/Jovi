@@ -11,6 +11,7 @@ import { type FreeTechsRouteDeps, mountFreeTechsRoutes } from "./free-techs.rout
 import { type JobCancelRouteDeps, mountJobCancelRoutes } from "./job-cancel.routes";
 import { type JobCloseRouteDeps, mountJobCloseRoutes } from "./job-close.routes";
 import { type JobCorrectRouteDeps, mountJobCorrectRoutes } from "./job-correct.routes";
+import { type JobEditRouteDeps, mountJobEditRoutes } from "./job-edit.routes";
 import { type JobPercentRouteDeps, mountJobPercentRoutes } from "./job-percent.routes";
 import { type JobSearchRouteDeps, mountJobSearchRoutes } from "./job-search.routes";
 import { type JobStatusRouteDeps, mountJobStatusRoutes } from "./job-status.routes";
@@ -24,6 +25,7 @@ export interface JobRouteDeps
     JobCloseRouteDeps,
     JobCorrectRouteDeps,
     JobCancelRouteDeps,
+    JobEditRouteDeps,
     JobPercentRouteDeps,
     JobTypesRouteDeps,
     JobWorkRouteDeps,
@@ -43,6 +45,7 @@ export function mountJobRoutes(app: Hono<AppEnv>, deps: JobRouteDeps) {
   mountJobCloseRoutes(app, deps);
   mountJobCorrectRoutes(app, deps);
   mountJobCancelRoutes(app, deps);
+  mountJobEditRoutes(app, deps);
   mountJobPercentRoutes(app, deps);
   mountJobWorkRoutes(app, deps);
   mountBoardRoutes(app, deps);

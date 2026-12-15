@@ -1,0 +1,309 @@
+// Spec: agent-os/specs/2026-12-15-1030-storage-base (integration `storage`: port, adapter, fake).
+import { describe, expect, it } from "vitest";
+import { loadConfig } from "../../platform/config";
+import {
+  createFakeFileStorage,
+  createFileStorage,
+  createSupabaseFileStorage,
+  StorageRefused,
+  StorageUnavailable,
+} from "./index";
+
+const SUPABASE_URL = "https://abc.supabase.co";
+const PUBLISHABLE_KEY = "sb_publishable_fake_test_key";
+const ACCESS_TOKEN = "caller-access-token-1";
+const BUCKET = "job-media";
+const PATH =
+  "0193b6a0-7c00-7000-8000-00000000000a/0193b6a0-7c00-7000-8000-0000000000c1/0193b6a0-7c00-7000-8000-0000000000f1";
+const UPLOAD_TOKEN = "signed-upload-token-1";
+const READ_TOKEN = "signed-read-token-1";
+
+// Required since B42.
+const required = { TRUSTED_PROXY_COUNT: "1", LIMITS_HMAC_SECRET: "l".repeat(32) };
+
+interface FakeCall {
+  method: string;
+  path: string;
+  body: Record<string, unknown> | undefined;
+  headers: Headers;
+}
+
+type Answer = { status: number; body: unknown } | "network_error";
+
+/** A fake Supabase Storage: answers by "METHOD /path" prefix and keeps every request. No network. */
+function fakeSupabase(answers: Record<string, Answer>) {
+  const calls: FakeCall[] = [];
+  const fetch = async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new globalThis.URL(String(input instanceof Request ? input.url : input));
+    const method = (init?.method ?? "GET").toUpperCase();
+    const text = typeof init?.body === "string" ? init.body : undefined;
+    calls.push({
+      method,
+      path: decodeURIComponent(url.pathname),
+      body: text ? JSON.parse(text) : undefined,
+      headers: new Headers(init?.headers),
+    });
+    const key = `${method} ${decodeURIComponent(url.pathname)}`;
+    const answer = Object.entries(answers).find(([prefix]) => key.startsWith(prefix))?.[1];
+    if (answer === "network_error") throw new TypeError("fetch failed");
+    if (!answer) return new Response(JSON.stringify({ message: "not faked" }), { status: 500 });
+    return new Response(JSON.stringify(answer.body), {
+      status: answer.status,
+      headers: { "content-type": "application/json" },
+    });
+  };
+  return { fetch: fetch as typeof globalThis.fetch, calls };
+}
+
+const uploadAnswer: Answer = {
+  status: 200,
+  body: { url: `/object/upload/sign/${BUCKET}/${PATH}?token=${UPLOAD_TOKEN}` },
+};
+const readAnswer: Answer = {
+  status: 200,
+  body: { signedURL: `/object/sign/${BUCKET}/${PATH}?token=${READ_TOKEN}` },
+};
+
+const adapter = (answers: Record<string, Answer>) => {
+  const supabase = fakeSupabase(answers);
+  const storage = createSupabaseFileStorage({
+    url: SUPABASE_URL,
+    publishableKey: PUBLISHABLE_KEY,
+    fetch: supabase.fetch,
+  });
+  return { storage, calls: supabase.calls };
+};
+
+const failureOf = async (work: Promise<unknown>) => {
+  try {
+    await work;
+  } catch (error) {
+    return error as Error;
+  }
+  throw new Error("expected the call to fail");
+};
+
+describe("Supabase Storage adapter", () => {
+  it("given a path, when an upload link is signed, then it posts to upload/sign with the caller's own token and the publishable key and answers an absolute Storage url that lasts 2 hours", async () => {
+    const { storage, calls } = adapter({
+      [`POST /storage/v1/object/upload/sign/${BUCKET}/${PATH}`]: uploadAnswer,
+    });
+    const before = Date.now();
+
+    const link = await storage.signUpload({
+      bucket: BUCKET,
+      path: PATH,
+      accessToken: ACCESS_TOKEN,
+    });
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.method).toBe("POST");
+    expect(calls[0]?.path).toBe(`/storage/v1/object/upload/sign/${BUCKET}/${PATH}`);
+    expect(calls[0]?.headers.get("authorization")).toBe(`Bearer ${ACCESS_TOKEN}`);
+    expect(calls[0]?.headers.get("apikey")).toBe(PUBLISHABLE_KEY);
+    expect(link.url).toBe(
+      `${SUPABASE_URL}/storage/v1/object/upload/sign/${BUCKET}/${PATH}?token=${UPLOAD_TOKEN}`,
+    );
+    const lasts = new Date(link.expiresAt).getTime() - before;
+    expect(lasts).toBeGreaterThan(2 * 60 * 60 * 1000 - 5_000);
+    expect(lasts).toBeLessThanOrEqual(2 * 60 * 60 * 1000 + 5_000);
+  });
+
+  it("given a path and 300 seconds, when a read link is signed, then it posts to object/sign with expiresIn 300 and the caller's token and answers an absolute url that ends in 300 seconds", async () => {
+    const { storage, calls } = adapter({
+      [`POST /storage/v1/object/sign/${BUCKET}/${PATH}`]: readAnswer,
+    });
+    const before = Date.now();
+
+    const link = await storage.signRead({
+      bucket: BUCKET,
+      path: PATH,
+      accessToken: ACCESS_TOKEN,
+      seconds: 300,
+    });
+
+    expect(calls[0]?.path).toBe(`/storage/v1/object/sign/${BUCKET}/${PATH}`);
+    expect(calls[0]?.body).toEqual({ expiresIn: 300 });
+    expect(calls[0]?.headers.get("authorization")).toBe(`Bearer ${ACCESS_TOKEN}`);
+    expect(calls[0]?.headers.get("apikey")).toBe(PUBLISHABLE_KEY);
+    expect(link.url).toBe(
+      `${SUPABASE_URL}/storage/v1/object/sign/${BUCKET}/${PATH}?token=${READ_TOKEN}`,
+    );
+    const lasts = new Date(link.expiresAt).getTime() - before;
+    expect(lasts).toBeGreaterThan(295_000);
+    expect(lasts).toBeLessThanOrEqual(305_000);
+  });
+
+  it.each([400, 401, 403, 404])(
+    "given Storage answers %i, when a link is signed, then it fails with StorageRefused and no token in the message",
+    async (status) => {
+      const { storage } = adapter({
+        "POST /storage/v1/object/": { status, body: { message: `bad ${ACCESS_TOKEN}` } },
+      });
+
+      const upload = await failureOf(
+        storage.signUpload({ bucket: BUCKET, path: PATH, accessToken: ACCESS_TOKEN }),
+      );
+      const read = await failureOf(
+        storage.signRead({ bucket: BUCKET, path: PATH, accessToken: ACCESS_TOKEN, seconds: 300 }),
+      );
+
+      for (const error of [upload, read]) {
+        expect(error).toBeInstanceOf(StorageRefused);
+        expect(`${error.message} ${error.stack}`).not.toContain(ACCESS_TOKEN);
+      }
+    },
+  );
+
+  it.each([
+    ["a 503", { status: 503, body: { message: "down" } } as Answer],
+    ["a network error", "network_error" as Answer],
+  ])(
+    "given Storage gives %s, when a link is signed, then it fails with StorageUnavailable and no token in the message",
+    async (_name, answer) => {
+      const { storage } = adapter({ "POST /storage/v1/object/": answer });
+
+      const upload = await failureOf(
+        storage.signUpload({ bucket: BUCKET, path: PATH, accessToken: ACCESS_TOKEN }),
+      );
+      const read = await failureOf(
+        storage.signRead({ bucket: BUCKET, path: PATH, accessToken: ACCESS_TOKEN, seconds: 300 }),
+      );
+
+      for (const error of [upload, read]) {
+        expect(error).toBeInstanceOf(StorageUnavailable);
+        expect(`${error.message} ${error.stack}`).not.toContain(ACCESS_TOKEN);
+      }
+    },
+  );
+});
+
+describe("fake Storage", () => {
+  it("given a path, when an upload link is signed, then the link points at the bucket and path and the call is kept", async () => {
+    const storage = createFakeFileStorage();
+
+    const link = await storage.signUpload({
+      bucket: BUCKET,
+      path: PATH,
+      accessToken: ACCESS_TOKEN,
+    });
+
+    expect(new URL(link.url).pathname).toContain(`/${BUCKET}/${PATH}`);
+    expect(new Date(link.expiresAt).getTime()).toBeGreaterThan(Date.now());
+    expect(storage.calls).toEqual([
+      { op: "signUpload", bucket: BUCKET, path: PATH, accessToken: ACCESS_TOKEN },
+    ]);
+  });
+
+  it("given 300 seconds, when a read link is signed, then it ends in 300 seconds and the call is kept", async () => {
+    const storage = createFakeFileStorage();
+    const before = Date.now();
+
+    const link = await storage.signRead({
+      bucket: BUCKET,
+      path: PATH,
+      accessToken: ACCESS_TOKEN,
+      seconds: 300,
+    });
+
+    expect(new URL(link.url).pathname).toContain(`/${BUCKET}/${PATH}`);
+    const lasts = new Date(link.expiresAt).getTime() - before;
+    expect(lasts).toBeGreaterThan(295_000);
+    expect(lasts).toBeLessThanOrEqual(305_000);
+    expect(storage.calls).toEqual([
+      { op: "signRead", bucket: BUCKET, path: PATH, accessToken: ACCESS_TOKEN, seconds: 300 },
+    ]);
+  });
+
+  it("given the fake is set to fail, when a link is signed, then it throws the matching error", async () => {
+    const storage = createFakeFileStorage();
+
+    storage.fail = "unavailable";
+    const down = await failureOf(
+      storage.signUpload({ bucket: BUCKET, path: PATH, accessToken: ACCESS_TOKEN }),
+    );
+    storage.fail = "refused";
+    const refused = await failureOf(
+      storage.signRead({ bucket: BUCKET, path: PATH, accessToken: ACCESS_TOKEN, seconds: 300 }),
+    );
+
+    expect(down).toBeInstanceOf(StorageUnavailable);
+    expect(refused).toBeInstanceOf(StorageRefused);
+  });
+});
+
+describe("picking the Storage adapter", () => {
+  it("uses the fake when STORAGE_PROVIDER is not set", async () => {
+    const storage = createFileStorage(loadConfig(required));
+
+    const link = await storage.signUpload({
+      bucket: BUCKET,
+      path: PATH,
+      accessToken: ACCESS_TOKEN,
+    });
+
+    expect(link.url).toContain(`/${BUCKET}/${PATH}`);
+  });
+
+  it("given APP_ENV staging or prod and no STORAGE_PROVIDER, when a link is signed, then it throws StorageUnavailable and hands out no fake link", async () => {
+    for (const APP_ENV of ["staging", "prod"]) {
+      const storage = createFileStorage(
+        loadConfig({ ...required, APP_ENV, GOOGLE_MAPS_API_KEY: "maps-key" }),
+      );
+
+      const upload = storage.signUpload({ bucket: BUCKET, path: PATH, accessToken: ACCESS_TOKEN });
+      const read = storage.signRead({
+        bucket: BUCKET,
+        path: PATH,
+        accessToken: ACCESS_TOKEN,
+        seconds: 300,
+      });
+
+      await expect(upload, APP_ENV).rejects.toBeInstanceOf(StorageUnavailable);
+      await expect(read, APP_ENV).rejects.toBeInstanceOf(StorageUnavailable);
+    }
+  });
+
+  it("given APP_ENV dev and no STORAGE_PROVIDER, when a link is signed, then the fake signs it", async () => {
+    const storage = createFileStorage(loadConfig({ ...required, APP_ENV: "dev" }));
+
+    const link = await storage.signUpload({
+      bucket: BUCKET,
+      path: PATH,
+      accessToken: ACCESS_TOKEN,
+    });
+
+    expect(link.url).toContain(`/${BUCKET}/${PATH}`);
+  });
+
+  it("refuses supabase without the url and an sb_publishable_ key", () => {
+    expect(() => loadConfig({ ...required, STORAGE_PROVIDER: "supabase" })).toThrow(
+      /SUPABASE_PUBLISHABLE_KEY/,
+    );
+    expect(() =>
+      loadConfig({
+        ...required,
+        STORAGE_PROVIDER: "supabase",
+        SUPABASE_URL,
+        SUPABASE_PUBLISHABLE_KEY: "sb_secret_wrong_key",
+      }),
+    ).toThrow(/SUPABASE_PUBLISHABLE_KEY/);
+  });
+
+  it("uses the Supabase adapter with the url and the publishable key", async () => {
+    const supabase = fakeSupabase({ "POST /storage/v1/object/upload/sign/": uploadAnswer });
+    const storage = createFileStorage(
+      loadConfig({
+        ...required,
+        STORAGE_PROVIDER: "supabase",
+        SUPABASE_URL,
+        SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE_KEY,
+      }),
+      { fetch: supabase.fetch },
+    );
+
+    await storage.signUpload({ bucket: BUCKET, path: PATH, accessToken: ACCESS_TOKEN });
+
+    expect(supabase.calls[0]?.headers.get("apikey")).toBe(PUBLISHABLE_KEY);
+  });
+});
