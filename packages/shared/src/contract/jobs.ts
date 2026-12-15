@@ -93,6 +93,13 @@ export const numberedJobSchema = jobSchema.extend({ number: jobNumberSchema });
 export type NumberedJob = z.infer<typeof numberedJobSchema>;
 
 /**
+ * Upper limit for a quoted price, same as a close amount: a typo above it. createJob and editJob
+ * share it; without it a price past the database integer fails the save with a 500.
+ */
+export const MAX_QUOTED_PRICE_CENTS = MAX_CLOSE_CENTS;
+const quotedPriceCents = z.int().min(0).max(MAX_QUOTED_PRICE_CENTS);
+
+/**
  * How far in the past createJob still takes scheduledAt, against the database clock (B160).
  * Covers a phone clock a little off and the time from picking to the save landing.
  */
@@ -125,7 +132,7 @@ export const createJob = defineRoute({
         `UTC; leave out for now. More than ${SCHEDULED_AT_GRACE_MINUTES} minutes in the past is refused`,
       ),
     urgent: z.boolean().default(false),
-    quotedPriceCents: z.int().min(0).optional().describe("Cents"),
+    quotedPriceCents: quotedPriceCents.optional().describe("Cents"),
     leadSource: z.enum(leadSources).optional(),
     notes: z.string().trim().min(1).max(1000).optional(),
     customFields: customFieldsSchema.default({}).describe("Keys from the job type's fields"),
@@ -376,9 +383,6 @@ export const cancelJob = defineRoute({
 });
 
 // Spec: agent-os/specs/2026-12-15-1030-edit-job
-/** Statuses where an edit tells the tech who holds the job (F1: "edit after accept"). */
-export const notifyOnEditStatuses = ["accepted", "on_the_way", "arrived"] as const;
-
 /** The job fields an edit may change. Phone, customer and tech are not edited here. */
 const jobEditFields = z.object({
   address: z.string().trim().min(1).max(300).optional(),
@@ -394,7 +398,7 @@ const jobEditFields = z.object({
       `UTC; null = now. A changed time more than ${SCHEDULED_AT_GRACE_MINUTES} minutes in the past is refused`,
     ),
   urgent: z.boolean().optional(),
-  quotedPriceCents: z.int().min(0).nullable().optional().describe("Cents; null clears it"),
+  quotedPriceCents: quotedPriceCents.nullable().optional().describe("Cents; null clears it"),
   leadSource: z.enum(leadSources).nullable().optional().describe("null clears it"),
   notes: z.string().trim().max(1000).nullable().optional().describe("null or blank clears it"),
 });

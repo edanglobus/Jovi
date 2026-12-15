@@ -12,6 +12,7 @@ import {
   getFreeTechs,
   getJobWork,
   listJobTypes,
+  MAX_QUOTED_PRICE_CENTS,
   moveJobStatus,
   paymentMethods,
   resolveAddress,
@@ -268,6 +269,19 @@ describe("editJob contract", () => {
     const body = { businessId: BUSINESS, quotedPriceCents: null, leadSource: null, notes: null };
 
     expect(editJob.body.parse(body)).toEqual(body);
+  });
+
+  it("given a quoted price at MAX_QUOTED_PRICE_CENTS and one above it, when create and edit parse it, then both take the cap and refuse above it", () => {
+    for (const parse of [
+      (quotedPriceCents: number) => createJob.body.safeParse({ ...body, quotedPriceCents }),
+      (quotedPriceCents: number) =>
+        editJob.body.safeParse({ businessId: BUSINESS, quotedPriceCents }),
+    ]) {
+      expect(parse(MAX_QUOTED_PRICE_CENTS).success).toBe(true);
+      expect(parse(MAX_QUOTED_PRICE_CENTS + 1).error?.issues.map((i) => i.path.join("."))).toEqual([
+        "quotedPriceCents",
+      ]);
+    }
   });
 });
 

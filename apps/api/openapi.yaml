@@ -2885,7 +2885,7 @@ paths:
                   description: Cents
                   type: integer
                   minimum: 0
-                  maximum: 9007199254740991
+                  maximum: 10000000
                 leadSource:
                   type: string
                   enum:
@@ -4529,7 +4529,7 @@ paths:
                   anyOf:
                     - type: integer
                       minimum: 0
-                      maximum: 9007199254740991
+                      maximum: 10000000
                     - type: "null"
                 leadSource:
                   description: null clears it

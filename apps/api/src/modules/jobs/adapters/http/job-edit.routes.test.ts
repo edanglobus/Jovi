@@ -1,5 +1,5 @@
 // Edit a job before and after accept (spec 2026-12-15-1030-edit-job).
-import type { ApiError } from "@jovi/shared";
+import { type ApiError, MAX_QUOTED_PRICE_CENTS } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakePushSender } from "../../../../integrations/push";
@@ -179,6 +179,19 @@ describe("PATCH /v1/jobs/{jobId}", () => {
 
     expect(response.status).toBe(400);
     expect((await errorOf(response)).code).toBe("validation_failed");
+    expect(db.calls).toEqual([]);
+  });
+
+  it("given a quoted price above MAX_QUOTED_PRICE_CENTS (or past the database integer), when it is sent, then the answer is 400 with path quotedPriceCents and the database is not called", async () => {
+    const { patch, db } = setup();
+
+    for (const quotedPriceCents of [MAX_QUOTED_PRICE_CENTS + 1, 2_147_483_648]) {
+      const response = await patch(NEW_JOB, { businessId: BUSINESS, quotedPriceCents });
+      expect(response.status).toBe(400);
+      expect((await errorOf(response)).details?.map((detail) => detail.path)).toEqual([
+        "quotedPriceCents",
+      ]);
+    }
     expect(db.calls).toEqual([]);
   });
 

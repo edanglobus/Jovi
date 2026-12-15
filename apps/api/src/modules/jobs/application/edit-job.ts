@@ -38,20 +38,25 @@ export const editJob =
     userId: string,
     input: JobChanges & { businessId: string; jobId: string },
   ): Promise<EditJobResult> => {
-    const { businessId, jobId, ...changes } = input;
-    /** Reads the job type's fields and checks the values (same as create); keeps the non-blank ones. */
-    const checkFields = async (jobTypeId: string, values: CustomFields) => {
+    const { businessId, jobId, ...sent } = input;
+    /** Reads the job type's fields and checks the values (same as create); answers the non-blank ones. */
+    const checkFields = async (
+      jobTypeId: string,
+      values: CustomFields,
+    ): Promise<{ refused: EditJobResult } | { customFields: CustomFields }> => {
       const fields = await jobs.jobTypeFields(userId, businessId, jobTypeId);
-      if (!fields) return unknownJobType();
-      changes.customFields = withoutBlanks(values);
-      const problems = customFieldProblems(fields, changes.customFields);
-      return problems.length > 0 ? fail({ code: "invalid", problems }) : null;
+      if (!fields) return { refused: unknownJobType() };
+      const customFields = withoutBlanks(values);
+      const problems = customFieldProblems(fields, customFields);
+      if (problems.length > 0) return { refused: fail({ code: "invalid", problems }) };
+      return { customFields };
     };
     // Blank notes clear them, like null.
-    if (changes.notes === "") changes.notes = null;
+    const changes: JobChanges = sent.notes === "" ? { ...sent, notes: null } : sent;
     if (changes.jobTypeId !== undefined) {
-      const refused = await checkFields(changes.jobTypeId, changes.customFields ?? {});
-      if (refused) return refused;
+      const checked = await checkFields(changes.jobTypeId, changes.customFields ?? {});
+      if ("refused" in checked) return checked.refused;
+      changes.customFields = checked.customFields;
     }
 
     const saved = await edits.edit(userId, businessId, jobId, changes);

@@ -6,7 +6,7 @@
 -- scheduled_in_past.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(28);
+select plan(29);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro; Ann, Dan and Tia are its techs;
 -- Cal holds a custom role with job.create only. Bob owns Bob Locks.
@@ -306,6 +306,15 @@ select results_eq(
             '{"doors": 3}'::jsonb)$$,
   'Given a job, when its job type and custom fields are edited, then both are saved'
 );
+select results_eq(
+  $$select l.changed_columns, l.before ->> 'job_type_id', l.after ->> 'job_type_id',
+           l.before ->> 'custom_fields', l.after ->> 'custom_fields'
+      from audit.log l
+     where l.table_name = 'jobs.jobs' and l.row_id = pg_temp.job('cf') and l.action = 'jobs.jobs.update'$$,
+  $$values (array['custom_fields', 'job_type_id', 'updated_at'], '00000000-0000-0000-0000-0000000085e1',
+            '00000000-0000-0000-0000-0000000085e2', 'changed', 'changed')$$,
+  'Given a job type and custom fields edit, when the audit log is read, then the job type is kept and the custom fields are written as changed'
+);
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000085a0');
 select results_eq(
@@ -396,10 +405,12 @@ select ok(
     and not has_function_privilege('authenticated', 'jobs.edit_job(uuid,uuid,jsonb)', 'execute'),
   'Given jobs.edit_job, when its grants are read, then only the API role runs it'
 );
-select ok(
-  not has_function_privilege('jovi_api', 'messaging.notify_job_changed(uuid,uuid,uuid)', 'execute')
-    and not has_function_privilege('authenticated', 'messaging.notify_job_changed(uuid,uuid,uuid)', 'execute'),
-  'Given messaging.notify_job_changed, when its grants are read, then no one runs it directly'
+select is(
+  (select coalesce(array_agg(r order by r), '{}')
+     from (values ('anon'), ('authenticated'), ('service_role'), ('public'), ('jovi_api')) roles(r)
+    where has_function_privilege(r, 'messaging.notify_job_changed(uuid,uuid,uuid)', 'execute')),
+  '{}'::text[],
+  'Given messaging.notify_job_changed, when its grants are read, then no app role runs it (not security definer; only jobs.edit_job calls it)'
 );
 
 select * from finish();
