@@ -165,6 +165,43 @@ describe("tapAction", () => {
   });
 });
 
+// B197. Spec: agent-os/specs/2026-12-15-2200-fix-request-notices (Phone)
+describe("fix request notices (B197)", () => {
+  const fixRequested = "fix_requested" as ListedNotification["category"];
+  const fixAnswered = "fix_answered" as ListedNotification["category"];
+
+  it('Given a `fix_requested` row, when it shows, then its title starts with "Fix requested"; a `fix_answered` row starts with "Fix answered"', () => {
+    const list = [
+      note({ id: "n-1", category: fixRequested, jobTitle: "Car lockout" }),
+      note({ id: "n-2", category: fixAnswered, jobTitle: null }),
+    ];
+
+    const { rows } = inboxRows(list, NOW, ZONE);
+
+    expect(rows[0]?.title.startsWith("Fix requested")).toBe(true);
+    expect(rows[1]?.title.startsWith("Fix answered")).toBe(true);
+  });
+
+  it("Given a `fix_answered` notification with a job, when the tech taps it, then it is marked read and opens `/question-line/[jobId]` with the job and business", () => {
+    const tapped = note({ category: fixAnswered, businessId: B });
+
+    const action = tapAction(tapped);
+
+    expect(action).toEqual({
+      markRead: true,
+      open: { pathname: "/question-line/[jobId]", params: { jobId: JOB, businessId: B } },
+    });
+  });
+
+  it("Given a `fix_requested` notification, when the owner taps it, then it is marked read and opens Today", () => {
+    const tapped = note({ category: fixRequested });
+
+    const action = tapAction(tapped);
+
+    expect(action).toEqual({ markRead: true, open: "/today" });
+  });
+});
+
 describe("inboxState", () => {
   it("Given no notifications, when the inbox loads, then the empty state shows", () => {
     expect(inboxState({ isPending: false, hasData: true, count: 0, errorCode: null })).toEqual({
