@@ -2,6 +2,7 @@
 // Through the module's door, with a fake database that answers like dispatch.take_back_job.
 import { describe, expect, it } from "vitest";
 import { createFakeDb } from "../../../platform/db";
+import { createMemoryRateLimits } from "../../../platform/rate-limit";
 import { createDispatchModule } from "../index";
 
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
@@ -39,7 +40,7 @@ function setup(answer: unknown) {
       deliverLimits.push(limit);
     },
   };
-  const dispatch = createDispatchModule({ db, outbox });
+  const dispatch = createDispatchModule({ db, outbox, rateLimits: createMemoryRateLimits() });
   return { dispatch, db, deliverLimits };
 }
 

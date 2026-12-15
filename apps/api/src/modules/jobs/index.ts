@@ -4,6 +4,7 @@ import type { MapsProvider } from "../../integrations/maps";
 import type { Db } from "../../platform/db";
 import type { Logger } from "../../platform/logger";
 import type { OutboxDeliverer } from "../../platform/outbox";
+import type { RateLimits } from "../../platform/rate-limit";
 import { createBoardRepo } from "./adapters/db/board.repo";
 import { createCalendarRepo } from "./adapters/db/calendar.repo";
 import { createFreeTechsRepo } from "./adapters/db/free-techs.repo";
@@ -48,6 +49,8 @@ export function createJobsModule(deps: {
   maps: MapsProvider;
   outbox: Pick<OutboxDeliverer, "deliverDue">;
   logger: Pick<Logger, "warn" | "error">;
+  /** The address lookup limit, shared by every API instance (B178). */
+  rateLimits: RateLimits;
 }) {
   const addresses = createAddressFinder(deps.maps);
   const rights = createJobCreateCheck(deps.db);
@@ -73,5 +76,6 @@ export function createJobsModule(deps: {
     saveFilters: saveFilters({ savedFilters }),
     suggestAddresses: suggestAddresses({ addresses, rights }),
     resolveAddress: resolveAddress({ addresses, rights }),
+    rateLimits: deps.rateLimits,
   };
 }

@@ -61,10 +61,12 @@ SQL
     stop_pid api
     nohup node "$root/scripts/load/jwks-server.mjs" "$out/jwks.json" 54321 >"$out/jwks.log" 2>&1 &
     echo $! >"$out/jwks.pid"
+    # Every seeded user calls from one address, so the address cap is lifted (B178).
     APP_ENV=local NODE_ENV=production PORT=8080 LOG_LEVEL=warn \
       SUPABASE_URL=http://127.0.0.1:54321 \
       DATABASE_URL="$(cat "$out/api-database-url")" \
       TRUSTED_PROXY_COUNT=0 LIMITS_HMAC_SECRET="$(openssl rand -hex 32)" \
+      RATE_LIMIT_IP_PER_MINUTE=100000 \
       nohup node "$root/apps/api/dist/server.js" >"$out/api.log" 2>&1 &
     echo $! >"$out/api.pid"
     for _ in $(seq 1 30); do
