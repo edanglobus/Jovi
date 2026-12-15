@@ -14,16 +14,13 @@ export function useSavePhoto() {
   const queryClient = useQueryClient();
   return useCallback(
     async (input: PhotoToSave): Promise<PhotoResult<SavedPhoto["body"]>> => {
-      if (!saved?.outbox.device) {
+      const outbox = saved?.outbox;
+      const device = outbox?.device;
+      if (!outbox || !device) {
         // Signed out, or a build without the shrinker: a raw photo is never sent.
         return { ok: false, error: { code: "photo_not_saved", message: "Photos need an update" } };
       }
-      const { outbox } = saved;
-      const answer = await savePhoto(input, {
-        queue: outbox,
-        device: outbox.device as NonNullable<typeof outbox.device>,
-        newId: randomUUID,
-      });
+      const answer = await savePhoto(input, { queue: outbox, device, newId: randomUUID });
       if (answer.ok) sendRound(outbox, queryClient);
       return answer;
     },

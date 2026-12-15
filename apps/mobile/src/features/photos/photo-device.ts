@@ -19,6 +19,8 @@ export interface PhotoDevice {
   /** Writes into the signed-in person's photo folder (kept until sent); answers its uri. */
   writeKept(name: string, bytes: Uint8Array): Promise<string>;
   remove(uri: string): Promise<void>;
+  /** True only for a file in this person's kept-photos folder: nothing else is sent or deleted. */
+  isKept(uri: string): boolean;
   exists(uri: string): Promise<boolean>;
   /** Hex SHA-256 of the bytes. */
   sha256(bytes: Uint8Array): Promise<string>;

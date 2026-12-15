@@ -50,9 +50,11 @@ npx expo-doctor              # diagnose dependency and config issues
 - Login logic (the `AuthClient` port, code steps, session store, token claims) is in `@jovi/shared`
   (`src/auth/`), shared with the web; `features/auth` keeps the Supabase adapter and screens
 - Photos go through `features/photos` (shrink to 1600 px JPEG, metadata removed, kept by
-  attachment id) and wait in the `tech-job` action list (`savePhoto`). Never upload a raw photo
+  attachment id) and wait in the `tech-job` action list (`savePhoto`). Never upload a raw photo.
+  A file uri read back from storage is PUT or deleted only when `device.isKept(uri)` says so
 - A native module added after the last build loads lazily (`requireOptionalNativeModule`, then
-  `require` inside a function, as `photos/device.ts` and `tech-job/hooks/phone-location.ts`): an
-  older build has none, and a feature door must stay loadable in vitest
+  `require` inside a function, as `photos/expo-photo-device.ts` and
+  `tech-job/hooks/phone-location.ts`): an older build has none, and a feature door must stay
+  loadable in vitest
 - The app has no `@types/node`: a test that needs `node:` code types it and loads it with
   `process.getBuiltinModule` (see `photos/fake-photo-device.ts`)

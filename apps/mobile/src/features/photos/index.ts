@@ -3,6 +3,7 @@
 // Spec: agent-os/specs/2026-12-15-1510-photo-shrink
 export { photoDeviceFor } from "./device";
 export { cleanJpeg } from "./jpeg-clean";
+export { isKeptPhotoUri } from "./kept-folder";
 export type { PhotoDevice, PutAnswer } from "./photo-device";
 export type { PhotoErrorCode, PhotoResult } from "./photo-result";
 export { fitLongEdge, PHOTO_LONG_EDGE, PHOTO_QUALITY } from "./photo-size";

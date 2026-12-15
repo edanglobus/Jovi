@@ -39,8 +39,8 @@ Also used, already installed: `expo-crypto` (`digest(SHA256, bytes)` for `sha256
   or no EOI: `photo_unreadable`
 - `photo-device.ts`: port `PhotoDevice`, so tests pass a fake: `shrink(uri, size, quality)`,
   `readBytes(uri)`, `writeKept(name, bytes)` (into `Paths.document/photos/<userId>/`),
-  `remove(uri)`, `exists(uri)`, `sha256(bytes)` (hex), `put(url, uri, mimeType)` -> `ok` |
-  `already_there` (Storage 409) | `refused` (other 4xx, with status) | `unreachable` (network
+  `remove(uri)`, `isKept(uri)` (in this person's kept-photos folder, named `<id>.jpg`),
+  `exists(uri)`, `sha256(bytes)` (hex), `put(url, uri, mimeType)` -> `ok` | `already_there` (Storage 409) | `refused` (other 4xx, with status) | `unreachable` (network
   error, 5xx, or 400/403: the signed link ran out, the next round asks a fresh one). The status
   mapping is the pure `putAnswerFor(status)` in `put-answer.ts`
 - `expo-photo-device.ts`: the adapter (manipulator, file system, crypto, `fetch` PUT of the raw
@@ -75,6 +75,8 @@ moves, photos and the close, as saved.
   - start `storage_unavailable` (503) or `put` `unreachable`: kept for the next round (like
     `rate_limited`); `service_unavailable` and `unauthorized` stop the round as today
   - other refusals (404, 403, 400, `put` `refused`): marked not sent with the reason
+  - the saved `fileUri` is not in the person's kept-photos folder: marked not sent,
+    `photo_not_kept`, no call made, the file never PUT or deleted (dismiss leaves it too)
   - the kept file is gone: marked not sent, `photo_missing`, no call made
   - sent: removed from the list, then the kept file deleted
 - **A photo still waiting holds its job's later actions** (like a waiting move): B170 takes files
@@ -84,6 +86,14 @@ moves, photos and the close, as saved.
   `outbox.photoNotSent` ("A saved photo was not sent: {reason}")
 - Retries: the existing rounds (tabs open, app back to front, every 30 s while something waits,
   `OUTBOX_RETRY_MS`). No age limit; the waiting count includes photos
+
+## Local error codes
+
+- `photo_too_big`: the cleaned JPEG is over the `job-media` limit; nothing kept
+- `photo_unreadable`: the shrinker failed, or the bytes are not a whole JPEG
+- `photo_not_saved`: the phone could not write the kept file or save the list entry (kept file
+  removed), or `useSavePhoto` has no device (signed out, or a build without the shrinker)
+- `photo_not_kept`, `photo_missing`, `upload_refused`: a round's not-sent reasons (see above)
 
 ## Routes
 

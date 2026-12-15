@@ -22,6 +22,7 @@ export function OutboxBar() {
             variant="ghost"
             size="small"
             label={t("outbox.dismiss")}
+            // A failed write keeps it listed, to dismiss again; reporting waits on Sentry (ADR 0005).
             onPress={() =>
               void dismissAction(saved.outbox, saved.outbox.device, action).catch(() => undefined)
             }

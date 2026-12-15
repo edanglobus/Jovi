@@ -281,9 +281,13 @@ const atOrPast = (status: JobStatus, saved: MovableStatus) =>
 /** B170's two routes and the phone's files; without them (an old build) photos just wait. */
 export type PhotoRoundParts = PhotoSenders & { device: PhotoDevice };
 
-const removeFile = (device: Pick<PhotoDevice, "remove"> | null, saved: SavedAction) =>
-  saved.kind === "photo" && device
-    ? device.remove(saved.body.fileUri).catch(() => undefined)
+type FileRemover = Pick<PhotoDevice, "remove" | "isKept">;
+
+// Only the person's own kept photo is deleted: the uri was read back from storage.
+const removeFile = (device: FileRemover | null, saved: SavedAction) =>
+  saved.kind === "photo" && device?.isKept(saved.body.fileUri)
+    ? // A file left behind only takes space; reporting waits on Sentry (ADR 0005).
+      device.remove(saved.body.fileUri).catch(() => undefined)
     : Promise.resolve();
 
 /**
@@ -404,7 +408,7 @@ export function createActionRounds(
 /** The tech dismisses a refused action: it leaves the list, and a photo's kept file goes too. */
 export async function dismissAction(
   queue: Pick<ActionQueue, "remove">,
-  device: Pick<PhotoDevice, "remove"> | null,
+  device: FileRemover | null,
   saved: SavedAction,
 ): Promise<void> {
   await queue.remove(saved.key);

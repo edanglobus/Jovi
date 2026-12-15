@@ -1,5 +1,6 @@
 // Test fake of the PhotoDevice port (B171): files in a map, every call recorded, no native code.
 // Spec: agent-os/specs/2026-12-15-1510-photo-shrink
+import { isKeptPhotoUri } from "./kept-folder";
 import type { PhotoDevice, PutAnswer } from "./photo-device";
 
 // The app has no @types/node (React Native types only), so type just the hash call we use.
@@ -136,6 +137,7 @@ export function fakePhotoDevice(userId: string): FakePhotoDevice {
       device.removed.push(uri);
       device.files.delete(uri);
     },
+    isKept: (uri) => isKeptPhotoUri(uri, `file:///document/photos/${userId}/`),
     async exists(uri) {
       return device.files.has(uri);
     },

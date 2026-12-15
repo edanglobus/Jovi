@@ -38,7 +38,8 @@ export interface PhotoSenders {
 
 /**
  * `sent`: the file is finished. `wait`: try again next round. `failed`: an API refusal (the
- * caller decides: stop, wait or not sent) or a local one (`photo_missing`, `upload_refused`).
+ * caller decides: stop, wait or not sent) or a local one (`photo_not_kept`, `photo_missing`,
+ * `upload_refused`).
  */
 export type PhotoSendAnswer =
   | { kind: "sent" }
@@ -66,6 +67,10 @@ export async function sendPhoto(
   senders: PhotoSenders,
   device: PhotoDevice,
 ): Promise<PhotoSendAnswer> {
+  // The list is read back from storage: only the person's own kept photo is ever sent.
+  if (!device.isKept(photo.fileUri)) {
+    return failed({ code: "photo_not_kept", message: "The photo is not one this phone kept" });
+  }
   if (!(await device.exists(photo.fileUri))) {
     return failed({ code: "photo_missing", message: "The photo is no longer on this phone" });
   }

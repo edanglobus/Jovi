@@ -24,6 +24,7 @@ export interface PreparedPhoto {
   height: number;
 }
 
+// A cache file left behind only takes space; reporting waits on Sentry (ADR 0005).
 const removeQuietly = (device: PhotoDevice, uri: string) =>
   device.remove(uri).catch(() => undefined);
 

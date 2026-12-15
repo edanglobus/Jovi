@@ -41,7 +41,8 @@ export async function savePhoto(
       body,
     });
   } catch {
-    // Not in the list: the kept file would never be sent or deleted.
+    // Not in the list: the kept file would never be sent or deleted. A failed delete only
+    // takes space; reporting waits on Sentry (ADR 0005).
     await deps.device.remove(prepared.value.uri).catch(() => undefined);
     return { ok: false, error: { code: "photo_not_saved", message: "The photo was not saved" } };
   }

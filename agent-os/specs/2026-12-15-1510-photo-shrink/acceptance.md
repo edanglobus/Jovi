@@ -46,6 +46,8 @@ senders). Tests are written before code.
 - [ ] Given Storage answers 409 to the PUT, when a round sends a photo, then finish is asked and a finished answer removes the photo
 - [ ] Given start answers 409 `attachment_id_taken`, when a round sends a photo, then finish is asked and a finished answer removes the photo
 - [ ] Given finish answers 409 `file_missing`, when a round sends a photo, then it waits and the next round uploads it again
+- [ ] Given a saved photo whose file is outside the person's kept-photos folder, when a round sends it, then it is marked not sent with `photo_not_kept`, no call is made and the file is not touched
+- [ ] Given a kept photo in the person's folder, when it is checked, then it is kept; another person's folder, a sub folder, a step up or another file is not
 - [ ] Given the kept file is gone, when a round sends a photo, then it is marked not sent with `photo_missing` and no call is made
 - [ ] Given a photo was sent and its answer was lost, when it is sent again, then exactly one finished file is left (same id) and it leaves the list once
 - [ ] Given a photo saved before a close of the same job, when a round runs, then the photo is sent before the close

@@ -7,6 +7,7 @@ import type * as ExpoFetch from "expo/fetch";
 import type * as ExpoCrypto from "expo-crypto";
 import type * as ExpoFileSystem from "expo-file-system";
 import type * as ExpoImageManipulator from "expo-image-manipulator";
+import { isKeptPhotoUri } from "./kept-folder";
 import type { PhotoDevice, PutAnswer } from "./photo-device";
 import { putAnswerFor } from "./put-answer";
 
@@ -23,6 +24,7 @@ function adapter(userId: string): PhotoDevice {
   const Crypto = require("expo-crypto") as typeof ExpoCrypto;
   const { fetch } = require("expo/fetch") as typeof ExpoFetch;
   const folder = () => new Directory(Paths.document, "photos", folderPart(userId));
+  const isKept = (uri: string) => isKeptPhotoUri(uri, folder().uri);
 
   return {
     async shrink(uri, size, quality) {
@@ -39,13 +41,17 @@ function adapter(userId: string): PhotoDevice {
       return file.uri;
     },
     async remove(uri) {
+      // The shrinker's cache file, or a kept photo: never any other file.
+      if (!isKept(uri) && !uri.startsWith(Paths.cache.uri)) return;
       const file = new File(uri);
       if (file.exists) file.delete();
     },
+    isKept,
     exists: async (uri) => new File(uri).exists,
     sha256: async (bytes) =>
       hex(await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, bytes as BufferSource)),
     async put(url, uri, mimeType): Promise<PutAnswer> {
+      if (!isKept(uri)) return { kind: "refused", status: 0 };
       try {
         const body = await new File(uri).bytes();
         const answer = await fetch(url, {

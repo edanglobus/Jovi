@@ -2,7 +2,7 @@
 // phone and waits in the one action list until B170's routes take it, exactly once)
 import type { ApiResult, Attachment, JobClose } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import type { PhotoDevice, PutAnswer } from "../photos";
+import { isKeptPhotoUri, type PhotoDevice, type PutAnswer } from "../photos";
 import type { CloseBody } from "./close-form";
 import {
   type CloseStorage,
@@ -130,6 +130,7 @@ function fakePhone(userId = ANN) {
       phone.removed.push(uri);
       phone.files.delete(uri);
     },
+    isKept: (uri) => isKeptPhotoUri(uri, `file:///document/photos/${userId}/`),
     exists: async (uri) => phone.files.has(uri),
     sha256: async (bytes) => createHash("sha256").update(bytes).digest("hex"),
     put: async (url, uri, mimeType) => {
@@ -644,6 +645,33 @@ describe("upload and retry", () => {
     expect(photo?.key).toBe(PHOTO);
     expect(photo?.notSent?.code).toBe("upload_refused");
     expect(phone.files.has(fileUri)).toBe(true);
+  });
+
+  it("Given a saved photo whose file is outside the person's kept-photos folder, when a round sends it, then it is marked not sent with `photo_not_kept`, no call is made and the file is not touched", async () => {
+    const { queue, phone, device, files, rounds } = setup();
+    const { body } = await keptPhoto(queue, phone);
+    const outside = "file:///document/photos/olive/report.jpg";
+    phone.files.set(outside, plainJpeg());
+    await queue.save({
+      kind: "photo",
+      key: PHOTO,
+      businessId: BUSINESS,
+      jobId: JOB,
+      body: { ...body, fileUri: outside },
+      savedAt: 1,
+    });
+
+    await rounds.run();
+    const [photo] = await queue.list();
+    if (!photo) throw new Error("no saved photo");
+    await dismissAction(queue, device, photo);
+
+    expect(files.calls).toEqual([]);
+    expect(phone.puts).toEqual([]);
+    expect(photo.notSent?.code).toBe("photo_not_kept");
+    expect(await queue.list()).toEqual([]);
+    expect(phone.removed).toEqual([]);
+    expect(phone.files.has(outside)).toBe(true);
   });
 
   it("Given a photo was sent and its answer was lost, when it is sent again, then exactly one finished file is left (same id) and it leaves the list once", async () => {
