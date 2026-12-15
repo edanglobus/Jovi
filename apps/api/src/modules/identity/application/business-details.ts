@@ -1,8 +1,13 @@
-// Business details (F18, B113): the name, phone and time zone customer messages and receipts show.
+// Business details (F18, B113): the name, phone, address and time zone customer messages and
+// receipts show.
 import { type BusinessDetails, err, ok, type Result } from "@jovi/shared";
 import type { BusinessDetailsChange, BusinessDetailsRepo } from "./ports";
 
-export type UpdateBusinessDetailsError = "not_found" | "unknown_time_zone";
+export type UpdateBusinessDetailsError =
+  | "not_found"
+  | "unknown_time_zone"
+  | "invalid_name"
+  | "invalid_address";
 
 export const getBusinessDetails =
   ({ businesses }: { businesses: BusinessDetailsRepo }) =>

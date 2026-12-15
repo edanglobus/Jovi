@@ -1,5 +1,13 @@
 // What the identity use cases need from the outside. Adapters implement these.
-import type { Business, BusinessDetails, Invite, JobType, Member, TradePack } from "@jovi/shared";
+import type {
+  Business,
+  BusinessAddress,
+  BusinessDetails,
+  Invite,
+  JobType,
+  Member,
+  TradePack,
+} from "@jovi/shared";
 
 export interface NewBusinessRow {
   id: string;
@@ -19,10 +27,16 @@ export type CreateBusinessOutcome =
         | "phone_taken";
     };
 
-/** A change of business details: undefined keeps a field, phone null clears it. */
+/** An address as the owner sends it: unit may be left out. */
+export type BusinessAddressChange = Omit<BusinessAddress, "unit"> & {
+  unit?: string | null | undefined;
+};
+
+/** A change of business details: undefined keeps a field, phone or address null clears it. */
 export interface BusinessDetailsChange {
   name?: string | undefined;
   phone?: string | null | undefined;
+  address?: BusinessAddressChange | null | undefined;
   timeZone?: string | undefined;
 }
 
@@ -32,7 +46,7 @@ export type BusinessDetailsOutcome =
 
 export type UpdateBusinessOutcome =
   | { outcome: "updated"; business: BusinessDetails }
-  | { outcome: "not_found" | "unknown_time_zone" };
+  | { outcome: "not_found" | "unknown_time_zone" | "invalid_name" | "invalid_address" };
 
 export interface BusinessesRepo {
   /** Creates the business owned by the caller, or answers the one they already made. */
@@ -40,7 +54,7 @@ export interface BusinessesRepo {
 }
 
 export interface BusinessDetailsRepo {
-  /** The live business's name, phone and time zone (B113). */
+  /** The live business's name, phone, address and time zone (B113). */
   details(userId: string, businessId: string): Promise<BusinessDetailsOutcome>;
   /** Saves the fields sent and answers the whole business (B113). */
   update(

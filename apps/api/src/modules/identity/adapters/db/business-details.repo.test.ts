@@ -61,7 +61,7 @@ describe("business details repo", () => {
     expect(db.calls).toEqual([
       {
         userId: OLIVE,
-        text: "select identity.update_business($1, $2, $3, $4, $5, $6, $7) as answer",
+        text: "select identity.update_business($1, $2, $3, $4, $5, $6::text::jsonb, $7) as answer",
         params: [BUSINESS, null, null, true, null, null, false],
       },
     ]);
@@ -91,7 +91,15 @@ describe("business details repo", () => {
     expect(
       await createBusinessDetailsRepo(db).update(OLIVE, BUSINESS, { address: dallas }),
     ).toEqual({ outcome: "updated", business: { ...details, address: dallas } });
-    expect(db.calls[0]?.params).toEqual([BUSINESS, null, null, false, null, dallasRow, false]);
+    expect(db.calls[0]?.params).toEqual([
+      BUSINESS,
+      null,
+      null,
+      false,
+      null,
+      JSON.stringify(dallasRow),
+      false,
+    ]);
   });
 
   it("given address null, when the change is saved, then the address is cleared", async () => {
