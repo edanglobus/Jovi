@@ -1,7 +1,8 @@
 // Postgres side of JobsRepo: jobs.create_job and jobs.job_type_for_job (migration 20261213223000),
-// then jobs.save_place.
+// then jobs.save_place and jobs.save_customer_email (B124).
 import {
   type AddressPlace,
+  type Customer,
   fieldDefinitionSchema,
   type Job,
   jobNumberSchema,
@@ -73,6 +74,26 @@ const typeAnswer = z.discriminatedUnion("outcome", [
 
 const saveAnswer = z.object({ outcome: z.literal("saved") });
 
+const emailAnswer = z.object({ outcome: z.literal("saved"), customer: customerRow });
+
+/**
+ * Saves the customer's email on the job's customer (jobs.save_customer_email, B124) in the
+ * caller's open transaction, after the job is saved or closed. Answers the saved customer.
+ * Anything but saved ends the transaction.
+ */
+export async function saveCustomerEmail(
+  query: Query,
+  businessId: string,
+  jobId: string,
+  email: string,
+): Promise<Customer> {
+  const [row] = await query<{ answer: unknown }>(
+    "select jobs.save_customer_email($1, $2, $3) as answer",
+    [businessId, jobId, email],
+  );
+  return emailAnswer.parse(row?.answer).customer;
+}
+
 /**
  * Saves or clears a job's place (jobs.save_place, migration 20261215114000), in the caller's open
  * transaction right after the job is saved. Anything but saved ends the transaction.
@@ -137,6 +158,17 @@ export function createJobsRepo(db: Db): JobsRepo {
         // Only a new job: a replay (existing) must not overwrite a place edited since.
         if (answer.outcome === "created" && job.place) {
           await savePlace(query, job.businessId, job.id, job.place);
+        }
+        // Same rule as the place: a replay keeps the email saved since.
+        if (answer.outcome === "created" && job.customerEmail) {
+          const customer = await saveCustomerEmail(
+            query,
+            job.businessId,
+            job.id,
+            job.customerEmail,
+          );
+          // null stays null: the caller may not see customers.
+          return { ...answer, customer: answer.customer && customer };
         }
         return answer;
       }),

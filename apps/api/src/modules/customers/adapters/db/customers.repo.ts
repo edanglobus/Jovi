@@ -13,6 +13,7 @@ const customerFields = {
   name: z.string().nullable(),
   last_address: z.string().nullable(),
   job_count: z.int(),
+  email: z.string().nullable(),
 };
 
 const toCustomer = (c: z.infer<z.ZodObject<typeof customerFields>>): Customer => ({
@@ -22,6 +23,7 @@ const toCustomer = (c: z.infer<z.ZodObject<typeof customerFields>>): Customer =>
   name: c.name,
   pastJobCount: c.job_count,
   lastAddress: c.last_address,
+  email: c.email,
 });
 
 /** customers.answer() as the API shape. Jobs reads it too (create job answers the customer). */

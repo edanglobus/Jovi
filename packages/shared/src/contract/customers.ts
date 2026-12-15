@@ -3,6 +3,14 @@ import { z } from "zod";
 import { phoneSchema } from "../phone";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
 
+/** A customer's email as typed (B124): trimmed and saved lower case, so one address is one key. */
+export const customerEmailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.email().max(254))
+  .describe("The customer's email; saved lower case");
+
 export const customerSchema = z.object({
   id: z.uuid(),
   businessId: z.uuid(),
@@ -10,6 +18,7 @@ export const customerSchema = z.object({
   name: z.string().nullable(),
   pastJobCount: z.int().min(0),
   lastAddress: z.string().nullable(),
+  email: z.string().nullable().describe("null when the customer gave none"),
 });
 
 export type Customer = z.infer<typeof customerSchema>;

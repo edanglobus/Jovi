@@ -26,6 +26,7 @@ describe("customers repo", () => {
           name: "Carla",
           last_address: "9 Oak Ave, Austin",
           job_count: 2,
+          email: null,
           last_job_amount_cents: 18000,
         },
       },
@@ -36,6 +37,7 @@ describe("customers repo", () => {
       phone: "+15551234567",
       name: "Carla",
       pastJobCount: 2,
+      email: null,
       lastAddress: "9 Oak Ave, Austin",
       lastJobAmountCents: 18000,
     });
@@ -59,6 +61,7 @@ describe("customers repo", () => {
           name: "Carla",
           last_address: null,
           job_count: 2,
+          email: null,
           last_job_amount_cents: null,
         },
       },

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { MAX_CALENDAR_DAYS, MAX_CLOSE_CENTS } from "../constants/limits";
 import { phoneSchema } from "../phone";
 import { fieldDefinitionSchema } from "../trade-packs";
-import { customerSchema, jobContactSchema } from "./customers";
+import { customerEmailSchema, customerSchema, jobContactSchema } from "./customers";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
 
 export const jobTypeSchema = z.object({
@@ -132,6 +132,9 @@ export const createJob = defineRoute({
     businessId: z.uuid(),
     phone: phoneSchema.describe("Typed any way; saved as E.164"),
     customerName: z.string().trim().min(1).max(80).optional(),
+    customerEmail: customerEmailSchema
+      .optional()
+      .describe("Saved on the customer; leave out to keep the saved one"),
     address: z.string().trim().min(1).max(300),
     jobTypeId: z.uuid(),
     scheduledAt: z.iso
@@ -164,7 +167,7 @@ export const createJob = defineRoute({
     {
       status: 400,
       code: "validation_failed",
-      when: "A field is missing or wrong, a custom field breaks its job type (path customFields.<key>), or the job type is not in the business (path jobTypeId), or scheduledAt is more than 5 minutes (SCHEDULED_AT_GRACE_MINUTES) in the past (path scheduledAt). Sending the same id again answers the saved job, never this",
+      when: "A field is missing or wrong, a custom field breaks its job type (path customFields.<key>), or the job type is not in the business (path jobTypeId), or scheduledAt is more than 5 minutes (SCHEDULED_AT_GRACE_MINUTES) in the past (path scheduledAt), or customerEmail is not an email (path customerEmail). Sending the same id again answers the saved job, never this",
     },
     { status: 404, code: "not_found", when: "The caller is not in the business" },
     {
@@ -294,6 +297,9 @@ export const closeJob = defineRoute({
         .boolean()
         .default(false)
         .describe("The person confirmed parts that cost more than the amount (B32)"),
+      customerEmail: customerEmailSchema
+        .optional()
+        .describe("Saved on the job's customer; leave out to keep the saved one"),
     }),
     z.object({
       businessId: z.uuid(),

@@ -2285,6 +2285,11 @@ paths:
                             type:
                               - string
                               - "null"
+                          email:
+                            description: null when the customer gave none
+                            type:
+                              - string
+                              - "null"
                           lastJobAmountCents:
                             anyOf:
                               - type: integer
@@ -2299,6 +2304,7 @@ paths:
                           - name
                           - pastJobCount
                           - lastAddress
+                          - email
                           - lastJobAmountCents
                         additionalProperties: false
                       - type: "null"
@@ -2710,6 +2716,11 @@ paths:
                         type:
                           - string
                           - "null"
+                      email:
+                        description: null when the customer gave none
+                        type:
+                          - string
+                          - "null"
                     required:
                       - id
                       - businessId
@@ -2717,6 +2728,7 @@ paths:
                       - name
                       - pastJobCount
                       - lastAddress
+                      - email
                     additionalProperties: false
                 required:
                   - customer
@@ -2939,6 +2951,9 @@ paths:
                   type: string
                   minLength: 1
                   maxLength: 80
+                customerEmail:
+                  description: Saved on the customer; leave out to keep the saved one
+                  type: string
                 address:
                   type: string
                   minLength: 1
@@ -3165,6 +3180,11 @@ paths:
                             type:
                               - string
                               - "null"
+                          email:
+                            description: null when the customer gave none
+                            type:
+                              - string
+                              - "null"
                         required:
                           - id
                           - businessId
@@ -3172,6 +3192,7 @@ paths:
                           - name
                           - pastJobCount
                           - lastAddress
+                          - email
                         additionalProperties: false
                       - type: "null"
                     description: null when the caller may not see customers
@@ -3187,7 +3208,8 @@ paths:
             validation_failed: A field is missing or wrong, a custom field breaks its job type (path
             customFields.<key>), or the job type is not in the business (path jobTypeId), or
             scheduledAt is more than 5 minutes (SCHEDULED_AT_GRACE_MINUTES) in the past (path
-            scheduledAt). Sending the same id again answers the saved job, never this
+            scheduledAt), or customerEmail is not an email (path customerEmail). Sending the same id
+            again answers the saved job, never this
           content:
             application/json:
               schema:
@@ -3573,6 +3595,9 @@ paths:
                       default: false
                       description: The person confirmed parts that cost more than the amount (B32)
                       type: boolean
+                    customerEmail:
+                      description: Saved on the job's customer; leave out to keep the saved one
+                      type: string
                   required:
                     - businessId
                     - result

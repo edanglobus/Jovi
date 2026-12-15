@@ -125,6 +125,7 @@ export {
   type CustomerLookup,
   type CustomerSearch,
   type CustomerSearchPage,
+  customerEmailSchema,
   customerListItemSchema,
   customerLookupSchema,
   customerSchema,

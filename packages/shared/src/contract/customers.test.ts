@@ -39,6 +39,7 @@ describe("lookupCustomer contract", () => {
         name: "Carla",
         pastJobCount: 3,
         lastAddress: null,
+        email: null,
         lastJobAmountCents: 18000,
       },
     };
@@ -56,6 +57,7 @@ describe("lookupCustomer contract", () => {
       name: "Carla",
       pastJobCount: 2,
       lastAddress: null,
+      email: null,
     };
 
     const noDoneJob = customerLookupSchema.safeParse({ ...carla, lastJobAmountCents: null });
@@ -116,5 +118,29 @@ describe("searchCustomers contract (B105)", () => {
     expect(without.success).toBe(false);
     expect(openapi).toContain("lastAddress");
     expect(openapi).toContain("lastJob");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-1700-customer-email (B124). Email on the customer card.
+describe("customer email in customerSchema (B124)", () => {
+  const carla = {
+    id: CARLA,
+    businessId: BUSINESS,
+    phone: "+15551234567",
+    name: "Carla",
+    pastJobCount: 2,
+    lastAddress: null,
+  };
+
+  it("Given a customer answer without email, when it is checked against customerSchema, then it is refused (email is required, may be null)", () => {
+    const withoutEmail = carla;
+
+    const missing = customerSchema.safeParse(withoutEmail);
+    const nullEmail = customerSchema.safeParse({ ...carla, email: null });
+    const saved = customerSchema.safeParse({ ...carla, email: "carla@example.com" });
+
+    expect(missing.error?.issues.map((issue) => issue.path.join("."))).toEqual(["email"]);
+    expect(nullEmail.data).toMatchObject({ email: null });
+    expect(saved.data).toMatchObject({ email: "carla@example.com" });
   });
 });

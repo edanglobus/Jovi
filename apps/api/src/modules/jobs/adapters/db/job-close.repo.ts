@@ -1,5 +1,5 @@
 // Postgres side of JobCloseRepo: jobs.close_view and jobs.close_job, with the idempotency key in
-// the same transaction (migration 20261214040000).
+// the same transaction (migration 20261214040000), then jobs.save_customer_email (B124).
 import {
   closeResults,
   closeSchema,
@@ -9,11 +9,11 @@ import {
   paymentMethods,
 } from "@jovi/shared";
 import { z } from "zod";
-import { type Db, utcTime } from "../../../../platform/db";
+import { type Db, type Query, utcTime } from "../../../../platform/db";
 import { onceOnly } from "../../../../platform/idempotency";
 import type { Logger } from "../../../../platform/logger";
-import type { CloseOutcome, CloseWrite, JobCloseRepo } from "../../application/ports";
-import { jobRow } from "./jobs.repo";
+import type { CloseOutcome, CloseRequest, CloseWrite, JobCloseRepo } from "../../application/ports";
+import { jobRow, saveCustomerEmail } from "./jobs.repo";
 import { withJobNumber } from "./stored-job-number";
 
 const viewAnswer = z.discriminatedUnion("outcome", [
@@ -118,6 +118,12 @@ const moneyJson = (write: CloseWrite) =>
       })
     : null;
 
+/** A done close's customer email (B124), saved in the close's transaction. */
+async function saveCloseEmail(query: Query, request: CloseRequest, write: CloseWrite) {
+  if (write.result !== "done" || !request.customerEmail) return;
+  await saveCustomerEmail(query, request.businessId, request.jobId, request.customerEmail);
+}
+
 /** Thrown inside the transaction to roll it back (the key claim too) with an outcome. */
 class Refused extends Error {
   constructor(readonly outcome: "not_found" | "illegal") {
@@ -153,6 +159,8 @@ export function createJobCloseRepo(db: Db, logger: Pick<Logger, "warn">): JobClo
               );
               const closed = closedAnswer.parse(saved?.answer);
               if (closed.outcome !== "closed") throw new Refused(closed.outcome);
+              // Inside onceOnly, so a retry with the same key writes nothing again (B124).
+              await saveCloseEmail(query, request, write);
               return { job: closed.job, close: closed.close };
             },
           );

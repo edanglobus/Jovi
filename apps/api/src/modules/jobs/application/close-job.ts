@@ -26,6 +26,8 @@ export type CloseJobInput = { businessId: string; jobId: string } & (
       paidTo?: MoneyParty | undefined;
       /** The person confirmed parts that cost more than the amount (B32 rule). */
       confirmPartsAboveAmount?: boolean | undefined;
+      /** Saved on the job's customer (B124); left out: the saved one stays. */
+      customerEmail?: string | undefined;
     }
   | { result: "customer_canceled"; cancelReason: string }
 );
@@ -86,7 +88,15 @@ export const closeJob =
     }
     const closed = await closes.close(
       userId,
-      { businessId: input.businessId, jobId: input.jobId, result: input.result, ...once },
+      {
+        businessId: input.businessId,
+        jobId: input.jobId,
+        result: input.result,
+        ...once,
+        ...(input.result === "done" && input.customerEmail
+          ? { customerEmail: input.customerEmail }
+          : {}),
+      },
       (view) => decide(input, view),
     );
     switch (closed.outcome) {

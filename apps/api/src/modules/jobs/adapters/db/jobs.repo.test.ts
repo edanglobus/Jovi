@@ -35,6 +35,7 @@ const savedCustomer = {
   name: "Carla",
   last_address: "1 Main St",
   job_count: 1,
+  email: null,
 };
 const row = {
   id: JOB,
@@ -79,6 +80,7 @@ describe("jobs repo", () => {
         phone: "+15551234567",
         name: "Carla",
         pastJobCount: 1,
+        email: null,
         lastAddress: "1 Main St",
       },
     });
