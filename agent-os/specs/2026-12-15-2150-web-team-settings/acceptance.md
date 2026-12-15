@@ -6,7 +6,8 @@ section 6 (name, phone, percent; join only by invite, 7 days), ADR 0020 point 7 
 owner sends the link), v0-acceptance F18 (expired invite) and F4 (whole percents 0-100), the
 approved designs `design/web/new-business-setup-team-and-roles/` (Team & roles, Invite person
 modal, Step 3) and `design/web/settings/` (Team & settings), and the B08, B29, B110, B111, B114
-specs. Logic lines are node tests of `team.ts`; page lines render `TeamPanel` or the page in
+specs. Member actions (drawer, turn off, turn back on, tech share) and invite row actions (new
+link, cancel) have no approved frame: out of scope, issue #351. Logic lines are node tests of `team.ts`; page lines render `TeamPanel` or the page in
 happy-dom with a fake `getApi`.
 
 ## List
@@ -33,30 +34,6 @@ happy-dom with a fake `getApi`.
 - [ ] Given the invite answers 409 `already_member`, when it lands, then the dialog stays with its fields and reads "This phone is already on your team"; given 400 `validation_failed`, then it reads "Check the phone number and name"; given no answer, then it reads a network error and Send invite works again
 - [ ] Given Send invite was pressed, when the answer has not come, then the button is off and a second press sends nothing
 
-## Invite rows: new link and cancel
-
-- [ ] Given a pending invite row, when the owner presses "New link", then `POST /v1/invites/{id}/resend` is sent once with the business id, and its 201 shows the new link the same way and asks the invites again
-- [ ] Given a pending invite row, when the owner presses "Cancel invite" and confirms, then `POST /v1/invites/{id}/cancel` is sent once with the business id and the invites are asked again; pressing "Keep it" sends nothing
-- [ ] Given a resend or cancel answers 409 `invite_used`, when it lands, then a banner reads that the person already joined, and members and invites are asked again; given 404, then the invites are asked again
-
-## Member drawer: disable and turn back on
-
-- [ ] Given an active tech row, when the owner clicks it, then a drawer opens with the name, phone, role, open jobs count, the Tech share field and "Disable"
-- [ ] Given a member who manages the business, when the owner clicks the row, then no drawer opens
-- [ ] Given Dani with 2 open jobs, when the owner presses Disable, then a dialog says Dani can no longer see or take this business's jobs, past jobs and money stay, and Dani still holds 2 open jobs; with 0 open jobs that last line does not show
-- [ ] Given that dialog, when the owner confirms, then `POST /v1/members/disable` is sent once with the business id and Dani's user id, and the team is asked again so Dani reads Disabled
-- [ ] Given a disabled tech's drawer, when it shows, then it has "Turn back on" and no share field, and pressing it sends `POST /v1/members/enable` once with the business id and user id, then the team is asked again
-- [ ] Given disable or enable answers 409 `protected_member` or 404, when it lands, then the drawer shows a short reason and the team is asked again
-
-## Member drawer: tech share
-
-- [ ] Given a tech at 40%, when the drawer opens, then the share field reads "40"; given a tech who follows the default, then it is empty with "Business default (35%)"
-- [ ] Given the owner types "45" and presses Save, when it is sent, then `POST /v1/members/percent` is sent once with the business id, the user id and `techPercent` 45, and the team is asked again
-- [ ] Given the owner empties the field and presses Save, when it is sent, then `techPercent` is null
-- [ ] Given "37.5", "-1" or "101", when the owner presses Save, then nothing is sent and the field reads "Use a whole number from 0 to 100"
-- [ ] Given the share field, when it shows, then a line under it reads that the change counts for jobs closed from now on and closed jobs keep their split
-- [ ] Given the save answers an error, when it lands, then the drawer shows a short reason and keeps the typed value
-
 ## Invite link
 
 - [ ] Given a token, when `inviteLink` builds the link, then it is `jovi://join?token=<token>` with the token URL-encoded
@@ -79,5 +56,10 @@ happy-dom with a fake `getApi`.
   gives them; Balance lives on Money
 - **Technicians list and profile** (design 06: hourly pay, availability, service area, revenue
   tiles): no API, and Jovi pays by split, not by hour
-- **The final link format**: B38 settles it (an https link opens better in text apps); one
-  function changes
+- **Member drawer, turn off (disable) with its confirm, turn back on, and tech share edit**: the
+  approved designs have no frame for them (no drawer, no confirm, no share field). The API is
+  built (B29/B117, B111, B110); the screens wait for the design, needs-edan issue #351 point 1
+- **"New link" and "Cancel invite" on invite rows**: the designs show no action on an invite row
+  (B114 serves resend and cancel); they wait for the same design, issue #351 point 1
+- **The final link format**: default `jovi://join?token=<token>` for now (issue #351 point 2); B38
+  settles it (an https link opens better in text apps); one function changes
