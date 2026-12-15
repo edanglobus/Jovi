@@ -913,7 +913,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "409":
-          description: "not_a_technician: The person is not a technician there"
+          description: "protected_member: The person can manage the business (business.manage) or is the caller"
           content:
             application/json:
               schema:
