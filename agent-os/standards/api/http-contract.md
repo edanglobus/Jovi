@@ -91,6 +91,18 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
   request (`requestHash` of route, params and body) is 409 `idempotency_key_reused`. To refuse,
   throw inside the work: the rollback drops the key too, so the caller can fix and retry (B16)
 
+## Pages (HTML, no login)
+
+- For people with no app and no login (email unsubscribe, B125). `definePage` in
+  `packages/shared/src/contract/page.ts`, listed in `pageRoutes`; not in `apiRoutes` or
+  `openapi.yaml`. Paths outside `/v1` and `/auth`, kebab-case; the app serves exactly
+  `apiRoutes` + `pageRoutes` (drift test)
+- GET never changes anything (mail scanners open links); a form POST to the same path does.
+  Body at most `MAX_PAGE_BODY_BYTES`. A link token is opaque and encrypted: no personal data
+  in the URL, and the access log keeps the route pattern only
+- Every answer is HTML with `no-store`, `no-referrer`, `noindex` and a `default-src 'none'`
+  CSP; text is escaped; a down database is a 503 page, not JSON
+
 ## Versions
 
 - All business routes under `/v1`. Adding a route, an optional field or an answer field is fine

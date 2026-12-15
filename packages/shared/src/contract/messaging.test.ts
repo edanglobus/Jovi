@@ -7,6 +7,7 @@ import {
   lockedNotificationCategories,
   notificationAudience,
   notificationCategories,
+  pageRoutes,
   readNotification,
   setNotificationSetting,
 } from "../index";
@@ -56,5 +57,27 @@ describe("messaging contract", () => {
       expect(apiRoutes).toContain(route);
       expect(route.access).toBe("signed_in");
     }
+  });
+});
+
+// B125 pages. Spec: agent-os/specs/2026-12-15-1950-email-unsubscribe
+describe("page contract (B125)", () => {
+  it("Given pageRoutes, when they are read, then each is outside /v1 and /auth, kebab-case, and no id or method and path is also an API route", () => {
+    const apiIds = new Set<string>(apiRoutes.map((route) => route.id));
+    const apiKeys = new Set<string>(apiRoutes.map((route) => `${route.method} ${route.path}`));
+
+    const problems = pageRoutes.flatMap((page) => [
+      ...(page.path.startsWith("/v1/") || page.path.startsWith("/auth/")
+        ? [`${page.id} path`]
+        : []),
+      ...(/^(\/([a-z0-9]+(-[a-z0-9]+)*|\{[a-z][A-Za-z0-9]*\}))+$/.test(page.path)
+        ? []
+        : [`${page.id} not kebab-case`]),
+      ...(apiIds.has(page.id) ? [`${page.id} id clash`] : []),
+      ...(apiKeys.has(`${page.method} ${page.path}`) ? [`${page.id} route clash`] : []),
+    ]);
+
+    expect(pageRoutes.map((page) => page.id)).toEqual(["showUnsubscribe", "confirmUnsubscribe"]);
+    expect(problems).toEqual([]);
   });
 });
