@@ -78,8 +78,8 @@ and `@jovi/shared` already has `weekStart`, `calendarRequest("week", day)`, `wee
 - **Header subtitle** ("Click a day to open it, click a job to open it…"): not shown, it
   promises the job drawer (B101), as B104 dropped the Day one
 - **Week empty with a filter**: the card shows when the filtered week has no job
-- **Load error has its own `LoadError`** in `components/`: the shared `ErrorState` has a fixed
-  body; giving it a `body` prop is a later `ui` change
+- **Load error reuses `ErrorState`** with the new optional `body` and `minBlockSize` (surface
+  card of the grid's height) props; no local copy
 - **A job ending after midnight** is drawn in its start day, cut at the grid's end (as Day)
 
 ## Out of scope

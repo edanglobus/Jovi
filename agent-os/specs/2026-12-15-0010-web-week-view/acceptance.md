@@ -37,6 +37,7 @@ those days fall on other weekdays. The Today line keeps 2026 (2026-12-17 is a Th
 - [x] Given a week with jobs of Mike, Dani and one not taken, when the filter is All techs, then all three show
 - [x] Given the owner picks Dani in the filter, when the grid shows, then only Dani's jobs show
 - [x] Given Dani is picked, when the owner moves to the next week, then the filter still shows Dani
+- [x] Given Mike is picked, when the owner moves to a week whose techs do not list Mike, then the filter goes back to All techs
 - [x] Given the Day view, when the toolbar shows, then there is no tech filter
 
 ## Open a day
@@ -61,6 +62,7 @@ those days fall on other weekdays. The Today line keeps 2026 (2026-12-17 is a Th
 
 - [x] Given a person with `job.view_all` in two businesses, when the Week view opens, then it asks the calendar of the first business by id
 - [x] Given the week calendar answers 403 or 404 after a week was held, when the page shows, then the held week no longer shows and the error state shows
+- [x] Given the week calendar answers 403 or 404, when the toolbar shows, then the tech filter is hidden (no held tech names)
 - [x] Given a person with no business giving `job.view_all`, when the page shows, then "No access to the calendar" shows and nothing is asked
 
 ## Out of scope

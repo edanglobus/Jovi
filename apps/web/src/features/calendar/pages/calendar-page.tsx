@@ -1,13 +1,14 @@
 import type { Calendar } from "@jovi/shared";
 import { useState } from "react";
 import { t } from "../../../i18n";
-import { EmptyState, LoadingState, PageHeader, useNow } from "../../ui";
+import { EmptyState, ErrorState, LoadingState, PageHeader, useNow } from "../../ui";
 import {
   browserDay,
   businessToday,
   byTech,
   type CalendarPageState,
   type CalendarView,
+  keptTech,
   nowLine,
   shiftDay,
   shownDay,
@@ -17,7 +18,7 @@ import {
   weekTitle,
 } from "../calendar";
 import { DayGrid } from "../components/DayGrid";
-import { LoadError } from "../components/LoadError";
+import { ERROR_MIN_HEIGHT } from "../components/looks";
 import { StateBanner } from "../components/StateBanner";
 import { TechFilter } from "../components/TechFilter";
 import { Toolbar } from "../components/Toolbar";
@@ -109,7 +110,8 @@ export function CalendarPanel(props: PanelProps) {
       onToday={() => onDay(today)}
       onView={onView}
       filter={
-        view === "week" && calendar ? (
+        // After a 403 or 404 the held tech names must not show.
+        view === "week" && calendar && state !== "error" ? (
           <TechFilter techs={calendar.techs} techId={techId} onTech={onTech} />
         ) : undefined
       }
@@ -120,7 +122,12 @@ export function CalendarPanel(props: PanelProps) {
       <>
         {header}
         {toolbar}
-        <LoadError onRetry={onRetry} />
+        <ErrorState
+          title={t("calendar.error")}
+          body={t("calendar.errorBody")}
+          minBlockSize={ERROR_MIN_HEIGHT}
+          onRetry={onRetry}
+        />
       </>
     );
   }
@@ -160,6 +167,9 @@ export function CalendarPage() {
   const [techId, setTechId] = useState<string | null>(null);
   const { calendar, state, retry } = useCalendar(view, day);
   const now = useNow();
+  // A picked tech the new week does not list goes back to All techs.
+  const kept = view === "week" ? keptTech(calendar, techId) : techId;
+  if (kept !== techId) setTechId(kept);
   return (
     <CalendarPanel
       calendar={calendar}
@@ -167,7 +177,7 @@ export function CalendarPage() {
       now={now}
       view={view}
       day={day}
-      techId={techId}
+      techId={kept}
       onDay={setDay}
       onView={setView}
       onTech={setTechId}

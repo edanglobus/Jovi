@@ -35,10 +35,8 @@ vi.mock("../../../api", () => ({
     },
   }),
 }));
-vi.mock("../../auth", () => ({
-  // Two businesses giving `job.view_all`; the page shows the first by id (A).
-  useBusinesses: () => ({ [B]: ["job.view_all"], [A]: ["job.view_all"] }),
-}));
+const auth = vi.hoisted(() => ({ businesses: {} as Record<string, string[]> }));
+vi.mock("../../auth", () => ({ useBusinesses: () => auth.businesses }));
 
 let next = 0;
 const job = (parts: Partial<CalendarJob> = {}): CalendarJob => {
@@ -134,6 +132,8 @@ beforeEach(() => {
   vi.useFakeTimers();
   api.asked.length = 0;
   api.answer = answerWith();
+  // Two businesses giving `job.view_all`; the page shows the first by id (A).
+  auth.businesses = { [B]: ["job.view_all"], [A]: ["job.view_all"] };
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -290,5 +290,54 @@ describe("calendar page week permissions", () => {
     await press(button("Week"));
 
     expect(lastAsked()).toEqual({ businessId: A, from: "2025-12-08", days: 7 });
+  });
+
+  it("Given the week calendar answers 403 or 404 after a week was held, when the page shows, then the held week no longer shows and the error state shows", async () => {
+    api.answer = answerWith([job()]);
+    await open(THURSDAY);
+    await press(button("Week"));
+    api.answer = () => ({ ok: false, error: { code: "permission_denied" } });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15_000);
+    });
+    await settle();
+
+    expect(shown()).toContain("Couldn't load the calendar");
+    expect(shown()).not.toContain("Car lockout");
+    expect(host.querySelector("select")).toBeNull();
+  });
+
+  it('Given a person with no business giving `job.view_all`, when the page shows, then "No access to the calendar" shows and nothing is asked', async () => {
+    auth.businesses = { [A]: ["job.view_own"] };
+    await open(THURSDAY);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15_000);
+    });
+
+    expect(shown()).toContain("No access to the calendar");
+    expect(button("Week")).toBeUndefined();
+    expect(api.asked).toEqual([]);
+  });
+});
+
+describe("calendar page week filter reset", () => {
+  it("Given Mike is picked, when the owner moves to a week whose techs do not list Mike, then the filter goes back to All techs", async () => {
+    const full = answerWith([job({ techId: DANI, start: "2025-12-16T16:00:00.000Z" })]);
+    api.answer = (query) => {
+      const answer = full(query);
+      if (!answer.ok || query.from !== "2025-12-15") return answer;
+      return { ok: true, value: { ...answer.value, techs: [{ id: DANI, name: "Dani" }] } };
+    };
+    await open(THURSDAY);
+    await press(button("Week"));
+    await pick(MIKE);
+
+    await press(button("Next week"));
+
+    expect(lastAsked()).toMatchObject({ from: "2025-12-15", days: 7 });
+    expect(host.querySelector("select")?.value).toBe("");
+    expect(shown()).toContain("Car lockout");
   });
 });

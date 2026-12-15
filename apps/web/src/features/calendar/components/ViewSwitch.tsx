@@ -1,6 +1,7 @@
 import { t } from "../../../i18n";
 import { text } from "../../ui";
 import type { CalendarView } from "../calendar";
+import { SWITCH_INSET, SWITCH_MIN_WIDTH } from "./looks";
 
 const VIEWS: CalendarView[] = ["day", "week"];
 
@@ -16,7 +17,7 @@ export function ViewSwitch({
     <div
       style={{
         display: "flex",
-        padding: 2,
+        padding: SWITCH_INSET,
         borderRadius: "var(--radius-sm)",
         background: "var(--color-soft)",
       }}
@@ -29,7 +30,7 @@ export function ViewSwitch({
           onClick={() => onView(one)}
           style={{
             ...text("subhead"),
-            minInlineSize: 96,
+            minInlineSize: SWITCH_MIN_WIDTH,
             padding: "var(--space-xs) var(--space-lg)",
             border: "none",
             borderRadius: "var(--radius-sm)",

@@ -272,7 +272,10 @@ describe("calendar page permissions", () => {
     const words = wordsOn(page({ calendar: undefined, state: "no_access" }));
 
     expect(words).toContain("No access to the calendar");
-    expect(words).not.toContain("Try again");
+    // Nothing to press that asks: no Try again, arrows, Today or Day / Week switch.
+    for (const asks of ["Try again", "Today", "Day", "Week", "Previous day", "Next day"]) {
+      expect(words).not.toContain(asks);
+    }
   });
 });
 
@@ -605,10 +608,23 @@ describe("calendar page week states", () => {
     expect(words).not.toContain("MON");
   });
 
-  it('Given a person with no business giving `job.view_all`, when the Week view shows, then "No access to the calendar" shows', () => {
+  it('Given a person with no business giving `job.view_all`, when the page shows, then "No access to the calendar" shows and nothing is asked', () => {
     const words = wordsOn(weekPage({ calendar: undefined, state: "no_access" }));
 
     expect(words).toContain("No access to the calendar");
-    expect(words).not.toContain("Try again");
+    // Nothing to press that asks: no Try again, arrows, Today, switch or tech filter.
+    for (const asks of ["Try again", "Today", "Day", "Week", "Previous week", "Next week"]) {
+      expect(words).not.toContain(asks);
+    }
+    expect(words).not.toContain("All techs");
+  });
+
+  it("Given the week calendar answers 403 or 404, when the toolbar shows, then the tech filter is hidden (no held tech names)", () => {
+    const words = wordsOn(weekPage({ state: "error" }));
+
+    expect(words).toContain("Couldn't load the calendar");
+    expect(words).not.toContain("All techs");
+    expect(words).not.toContain("Dani");
+    expect(words).not.toContain("Mike");
   });
 });

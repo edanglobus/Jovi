@@ -11,6 +11,7 @@ import {
   dayColumns,
   dayTitle,
   gridHours,
+  keptTech,
   refreshEvery,
   statusLook,
   weekBlockLine,
@@ -222,5 +223,20 @@ describe("calendar week", () => {
 
     expect(byTech(all, null).jobs).toEqual([danis, mikes, open]);
     expect(byTech(all, DANI).jobs).toEqual([danis]);
+  });
+
+  it("Given Mike is picked, when the owner moves to a week whose techs do not list Mike, then the filter goes back to All techs", () => {
+    const withoutMike: Calendar = { ...week(), techs: [{ id: DANI, name: "Dani" }] };
+
+    expect(keptTech(withoutMike, MIKE)).toBeNull();
+    expect(keptTech(week(), MIKE)).toBe(MIKE);
+    expect(keptTech(undefined, MIKE)).toBe(MIKE);
+  });
+
+  it("Given the week calendar answers 403 or 404 after a week was held, when the page shows, then the error state shows and it is not asked again", () => {
+    // A week was held (hasData), so only lost access turns it into the error state.
+    expect(calendarState(query({ errorCode: "permission_denied" }))).toBe("error");
+    expect(calendarState(query({ errorCode: "not_found" }))).toBe("error");
+    expect(refreshEvery({ visible: true, errorCode: "permission_denied" })).toBe(false);
   });
 });

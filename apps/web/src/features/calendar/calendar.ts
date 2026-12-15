@@ -78,6 +78,10 @@ export const byTech = (calendar: Calendar, techId: string | null): Calendar =>
     ? calendar
     : { ...calendar, jobs: calendar.jobs.filter((job) => job.techId === techId) };
 
+/** The picked tech, or All techs (null) when the shown week does not list them. */
+export const keptTech = (calendar: Calendar | undefined, techId: string | null): string | null =>
+  calendar && techId !== null && !calendar.techs.some((tech) => tech.id === techId) ? null : techId;
+
 const dayFormat = (day: string, options: Intl.DateTimeFormatOptions): string =>
   new Intl.DateTimeFormat(DEFAULT_LOCALE, { timeZone: "UTC", ...options }).format(
     new Date(`${day}T00:00:00Z`),

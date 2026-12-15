@@ -39,3 +39,8 @@ export const RAIL_WIDTH = 64;
 export const COLUMN_MIN_WIDTH = 180;
 /** A Week day column's least width (seven fit a laptop screen, as the design). */
 export const WEEK_COLUMN_MIN_WIDTH = 120;
+/** The error card's least height, so the toolbar does not jump (design Day / Error). */
+export const ERROR_MIN_HEIGHT = 480;
+/** The Day / Week switch: inset of the pressed button and each button's least width (design). */
+export const SWITCH_INSET = 2;
+export const SWITCH_MIN_WIDTH = 96;
