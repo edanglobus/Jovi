@@ -72,6 +72,13 @@ function whereLines(run) {
   ];
 }
 
+/** A call with no requests in this run has no p95 (k6 shows 0). */
+function callP95(metrics, name) {
+  const key = `http_req_duration{call:${name}}`;
+  if (value(metrics, key, "count") === 0) return "no calls";
+  return ms(value(metrics, key, "p(95)"));
+}
+
 /**
  * @param {{ metrics: Record<string, { values: Record<string, number> }> }} summary k6 handleSummary data
  * @param {{ users: number, baseUrl?: string, stepSeconds?: number }} run
@@ -102,9 +109,7 @@ export function makeReport(summary, run) {
     "",
     "| Call | p95 |",
     "| ---- | --: |",
-    ...calls.map(
-      (name) => `| ${name} | ${ms(value(metrics, `http_req_duration{call:${name}}`, "p(95)"))} |`,
-    ),
+    ...calls.map((name) => `| ${name} | ${callP95(metrics, name)} |`),
     "",
   ];
   return lines.join("\n");

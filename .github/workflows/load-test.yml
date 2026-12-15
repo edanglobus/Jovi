@@ -47,7 +47,6 @@ jobs:
       LOAD_DB_NAME: jovi_load
       LOAD_RUN_ID: gh-${{ github.run_id }}-${{ github.run_attempt }}
       SUPABASE_URL: http://127.0.0.1:54321
-      LOAD_BASE_URL: http://127.0.0.1:8080
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -90,8 +89,9 @@ jobs:
           mkdir -p load-report
           start=$(date +%s)
           status=0
+          # The runner's own API. No LOAD_BASE_URL in the job: the report then says "runner".
           k6 run --quiet \
-            -e LOAD_MODE="$MODE" -e LOAD_BASE_URL="$LOAD_BASE_URL" \
+            -e LOAD_MODE="$MODE" -e LOAD_BASE_URL=http://127.0.0.1:8080 \
             -e LOAD_PEOPLE_FILE="$LOAD_OUT_DIR/people.json" \
             -e LOAD_SUMMARY_FILE="$PWD/load-report/k6-summary.json" \
             scripts/load/load.k6.js || status=$?

@@ -65,7 +65,7 @@ function thresholds() {
 export const options = {
   scenarios: scenarios(),
   thresholds: thresholds(),
-  summaryTrendStats: ["avg", "med", "p(90)", "p(95)", "max"],
+  summaryTrendStats: ["avg", "med", "p(90)", "p(95)", "max", "count"],
   discardResponseBodies: false,
 };
 
