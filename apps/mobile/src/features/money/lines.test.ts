@@ -26,8 +26,8 @@ describe("ledgerLine", () => {
     const plus = ledgerLine(owedToTech, utc);
     const minus = ledgerLine(owedToBusiness, utc);
 
-    expect(plus).toEqual({ title: "Job", date: "Dec 14, 2026", amount: "+$12.50" });
-    expect(minus).toEqual({ title: "Job", date: "Dec 14, 2026", amount: "−$430.00" });
+    expect(plus).toEqual({ title: "Job", detail: "Dec 14, 2026", amount: "+$12.50" });
+    expect(minus).toEqual({ title: "Job", detail: "Dec 14, 2026", amount: "−$430.00" });
   });
 
   it('Given a correction entry, when it shows, then it reads "Amount corrected", its date and its signed amount the same way', () => {
@@ -37,10 +37,10 @@ describe("ledgerLine", () => {
     const upLine = ledgerLine(up, utc);
     const downLine = ledgerLine(down, utc);
 
-    expect(upLine).toEqual({ title: "Amount corrected", date: "Dec 10, 2026", amount: "+$5.00" });
+    expect(upLine).toEqual({ title: "Amount corrected", detail: "Dec 10, 2026", amount: "+$5.00" });
     expect(downLine).toEqual({
       title: "Amount corrected",
-      date: "Dec 10, 2026",
+      detail: "Dec 10, 2026",
       amount: "−$25.99",
     });
   });
@@ -58,7 +58,7 @@ describe("ledgerLine", () => {
   it('Given a job entry with type "Repair", when it shows, then it reads "Repair", its date and its signed amount', () => {
     const line = ledgerLine(entry({ kind: "job", cents: -4300, jobTypeName: "Repair" }), utc);
 
-    expect(line).toEqual({ title: "Repair", date: "Dec 14, 2026", amount: "−$43.00" });
+    expect(line).toEqual({ title: "Repair", detail: "Dec 14, 2026", amount: "−$43.00" });
   });
 
   it('Given a correction entry with type "Repair", when it shows, then it reads "Amount corrected" with "Repair · <date>" and its signed amount', () => {
@@ -73,7 +73,7 @@ describe("ledgerLine", () => {
 
     expect(line).toEqual({
       title: "Amount corrected",
-      date: "Repair · Dec 10, 2026",
+      detail: "Repair · Dec 10, 2026",
       amount: "+$5.00",
     });
   });
@@ -82,7 +82,7 @@ describe("ledgerLine", () => {
     const job = ledgerLine(entry({ kind: "job", jobTypeName: null }), utc);
     const correction = ledgerLine(entry({ kind: "correction", jobTypeName: null }), utc);
 
-    expect(job).toMatchObject({ title: "Job", date: "Dec 14, 2026" });
-    expect(correction).toMatchObject({ title: "Amount corrected", date: "Dec 14, 2026" });
+    expect(job).toMatchObject({ title: "Job", detail: "Dec 14, 2026" });
+    expect(correction).toMatchObject({ title: "Amount corrected", detail: "Dec 14, 2026" });
   });
 });

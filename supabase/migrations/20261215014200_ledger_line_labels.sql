@@ -1,8 +1,9 @@
 -- B142: a tech's ledger lines name the job type.
 -- Spec: agent-os/specs/2026-12-15-0142-ledger-line-labels
 
--- Jobs' door for a job's type name, or null when the business has no such job. It keeps the name
--- of a type or job deleted later, so an old line still reads right (history, not a live view).
+-- Jobs' door for a job's type name, or null when the business has no such job. It ignores
+-- deleted_at, so a soft deleted type or job still names its line. It is the live type name: a
+-- rename changes it on old lines too.
 -- It does not check the caller: only definer functions that already checked call it. Granted to
 -- no one.
 create function jobs.type_name(business uuid, job uuid) returns text

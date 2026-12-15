@@ -9,4 +9,4 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-15
 - [x] 4. Migration: `jobs.type_name` door, `ledger.entries_page` replaced with `job_type_name`
 - [x] 5. API: `listedEntryRow` in `ledger.repo.ts`, port and `list-entries.ts` (green)
 - [x] 6. App: `lines.ts` title and detail, `ledger-lines.ts` types, `money.lines.detail` key
-- [ ] 7. Docs, `pnpm verify`, reviewers, retro, PR ready
+- [x] 7. Docs, `pnpm verify`, reviewers, retro, PR ready

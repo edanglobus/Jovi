@@ -143,25 +143,18 @@ describe("GET /v1/ledger-entries", () => {
     });
   });
 
-  it("given a tech's job entry and a correction entry, when they list their entries, then each answers jobTypeName with the job's type name", async () => {
+  it("given a tech's job entry and a correction entry, when they list their entries, then each answers jobTypeName with the job's type name, and an entry with no job answers null", async () => {
     const { get } = setup();
     const response = await get(`/v1/ledger-entries?businessId=${BUSINESS}&techId=${ANN}`);
-    const page = (await response.json()) as { items: { kind: string; jobTypeName: unknown }[] };
+    const page = (await response.json()) as {
+      items: { kind: string; jobId: string | null; jobTypeName: unknown }[];
+    };
 
-    expect(page.items.map((item) => [item.kind, item.jobTypeName])).toEqual([
-      ["correction", "Repair"],
-      ["job", "Repair"],
-      ["job", null],
+    expect(page.items.map((item) => [item.kind, item.jobId !== null, item.jobTypeName])).toEqual([
+      ["correction", true, "Repair"],
+      ["job", true, "Repair"],
+      ["job", false, null],
     ]);
-  });
-
-  it("given an entry with no job, when it is listed, then jobTypeName is null", async () => {
-    const { get } = setup();
-    const response = await get(`/v1/ledger-entries?businessId=${BUSINESS}&techId=${ANN}`);
-    const page = (await response.json()) as { items: { jobId: string | null }[] };
-    const noJob = page.items.find((item) => item.jobId === null);
-
-    expect(noJob).toMatchObject({ jobId: null, jobTypeName: null });
   });
 
   it("given a listed entry, when it answers, then it holds no customer name, phone or address", async () => {

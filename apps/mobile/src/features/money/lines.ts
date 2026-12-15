@@ -10,7 +10,7 @@ import {
 } from "@jovi/shared";
 import { t } from "../../i18n";
 
-export type LedgerLine = { title: string; date: string; amount: string };
+export type LedgerLine = { title: string; detail: string; amount: string };
 
 // U+2212, the real minus sign the design uses (acceptance.md), not a hyphen.
 const MINUS = "−";
@@ -22,11 +22,11 @@ export function ledgerLine(entry: ListedLedgerEntry, zone: DateFormat): LedgerLi
   const type = entry.jobTypeName;
   // A job line is titled by its type; a correction keeps its words and names the type beside the date.
   if (entry.kind === "job") {
-    return { title: type ?? t("money.lines.job"), date, amount: `${sign}${money}` };
+    return { title: type ?? t("money.lines.job"), detail: date, amount: `${sign}${money}` };
   }
   return {
     title: t("money.lines.correction"),
-    date: type === null ? date : t("money.lines.detail", { type, date }),
+    detail: type === null ? date : t("money.lines.detail", { type, date }),
     amount: `${sign}${money}`,
   };
 }
