@@ -483,6 +483,71 @@ export const getCalendar = defineRoute({
 
 export type Calendar = z.infer<typeof getCalendar.response.schema>;
 
+// Spec: agent-os/specs/2026-12-15-0025-my-schedule
+/** One of the caller's own taken jobs on their "My schedule" agenda (F11). */
+export const scheduleJobSchema = z.object({
+  id: z.uuid(),
+  businessId: z.uuid(),
+  status: z.enum(activeJobStatuses),
+  urgent: z.boolean(),
+  jobType: z.object({ name: z.string(), icon: z.string() }),
+  address: z.string(),
+  /** UTC. The scheduled time, or when the job was made for a "now" job. */
+  start: z.iso.datetime(),
+  /** Null for a "now" job: no reminder goes out for it. */
+  scheduledAt: z.iso.datetime().nullable(),
+  /** Length from the job type. */
+  minutes: z.int().min(1),
+  /** The start's day, `yyyy-mm-dd` in the job's business time zone. */
+  day: z.iso.date(),
+});
+
+export type ScheduleJob = z.infer<typeof scheduleJobSchema>;
+
+export const getMySchedule = defineRoute({
+  id: "getMySchedule",
+  method: "get",
+  path: "/v1/my-schedule",
+  tag: "jobs",
+  summary:
+    "Your own taken jobs (accepted, on the way, arrived) that start in the asked days, across every business where you work jobs, by each business time zone",
+  access: "signed_in",
+  noBusinessCheck:
+    "Reads across the caller's businesses; the database keeps only businesses where the caller holds job.update_status, checked live, and only jobs they hold",
+  query: z.object({
+    from: z.iso
+      .date()
+      .optional()
+      .describe(
+        "First day, `yyyy-mm-dd` in each business time zone; leave out for each one's today",
+      ),
+    days: z.coerce.number().int().min(1).max(MAX_CALENDAR_DAYS).default(MAX_CALENDAR_DAYS),
+  }),
+  response: {
+    status: 200,
+    schema: z.object({
+      /** Every business where the caller works jobs, by name, even with no job in these days. */
+      businesses: z.array(
+        z.object({
+          id: z.uuid(),
+          name: z.string(),
+          /** IANA zone; days follow it, never the phone's or the server's. */
+          timeZone: z.string(),
+          /** The business's today, `yyyy-mm-dd`. */
+          today: z.iso.date(),
+        }),
+      ),
+      /** Ordered by start, then id. */
+      jobs: z.array(scheduleJobSchema),
+    }),
+  },
+  errors: [
+    { status: 400, code: "validation_failed", when: "A field is wrong, or days is not 1 to 7" },
+  ],
+});
+
+export type MySchedule = z.infer<typeof getMySchedule.response.schema>;
+
 // Spec: agent-os/specs/2026-12-14-2130-search-filters
 /** Most ids one search filter takes (techs, job types). */
 export const MAX_SEARCH_IDS = 50;
