@@ -9,8 +9,8 @@ this row. A person's deletion request and the job purge need new product decisio
 asked of Edan.
 
 - [x] 1. Save spec documentation
-- [ ] 2. Red (`test-writer`): `supabase/tests/customer_erase_gps.sql` from acceptance
-- [ ] 3. Green: new migration (timestamp >= `20261215071000`) `create or replace`
+- [x] 2. Red (`test-writer`): `supabase/tests/customer_erase_gps.sql` from acceptance
+- [x] 3. Green: new migration (timestamp >= `20261215071000`) `create or replace`
       `jobs.erase_customer_details` from `20261215063000_erase_cancel_reason.sql`, adding the
       `job_events` point clear; re-run the revoke
 - [ ] 4. `pnpm verify` green, reviewers (`db-reviewer`, `security-reviewer`), retro, PR ready
