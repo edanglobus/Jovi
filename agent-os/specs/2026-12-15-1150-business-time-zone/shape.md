@@ -31,7 +31,7 @@ the identity module needs no other module's function. Read only: no table, colum
 ## Code
 
 - API: `apps/api/src/modules/identity`: repo method (`adapters/db/business-details.repo.ts`),
-  use case (`application/business-details.ts`), handler in `adapters/http/business-details.routes.ts`,
+  use case (`application/business-details.ts`), handler in `adapters/http/business-time-zone.routes.ts`,
   wired in `index.ts`; route joins `identityRoutes`, `pnpm contract` updates `openapi.yaml`
 - Phone: `apps/mobile/src/features/customers/hooks/use-customer.ts` reads `getBusinessTimeZone`
   for every member instead of `getBusinessDetails` for owners only. The zone choice moves to a

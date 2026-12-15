@@ -54,13 +54,13 @@ export type CardStatus = "done" | "canceled" | "open";
 export const cardStatus = (status: JobListItem["status"]): CardStatus =>
   status === "done" || status === "canceled" ? status : "open";
 
-/** One job of the card: type, date in the business zone, tech (when there is one), status word. */
 /** The card's date zone (B164): the business's, else the phone's while it loads or fails, else UTC. */
 export const cardTimeZone = (
   businessZone: string | undefined,
   phoneZone: string | undefined,
 ): string => businessZone ?? phoneZone ?? "UTC";
 
+/** One job of the card: type, date in the business zone, tech (when there is one), status word. */
 export function cardJobRow(job: JobListItem, timeZone: string) {
   const date = formatDate(job.start, { locale: DEFAULT_LOCALE, timeZone, show: "date" });
   return {
