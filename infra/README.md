@@ -126,7 +126,11 @@ branches), so no other branch's workflow can read its secrets. The environment h
 | `SUPABASE_PUBLISHABLE_KEY` | variable | `sb_publishable_...`; the app gets it as `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` |
 
 The API's own `DATABASE_URL` is a different url with the same name: role `jovi_api` through the
-transaction pooler (ADR 0014), in Secret Manager. The dev project was made by hand (eu-west-1,
+transaction pooler (port 6543, ADR 0014), in Secret Manager; migrations and dumps stay on 5432.
+The API logs its pooler mode at start and warns outside local if it is not `transaction`. Pool
+budget (B175): `2 x api.max_instances x api.db_max_connections` (2 for the rollout overlap) must fit
+the Supavisor client limit of `supabase_instance_size` (Micro 200); `platform/config.test.ts`
+checks every `envs/*.tfvars`. The dev project was made by hand (eu-west-1,
 not Terraform's us-east-1); move it under Terraform before the pilot.
 
 ## Restore test (`restore-test.yml`)

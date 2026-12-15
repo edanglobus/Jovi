@@ -1,7 +1,14 @@
 import { type ApiError, apiRoutes, MAX_BODY_BYTES } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app";
-import { rejectAllTokens, toHonoPath } from "./platform/http";
+import type { SessionMinter } from "./integrations/auth-session";
+import { createFakeMapsProvider } from "./integrations/maps";
+import { createFakePushSender } from "./integrations/push";
+import { createFakeSmsProvider } from "./integrations/sms";
+import { createFakeFileStorage } from "./integrations/storage";
+import { createMemorySmsCodeStore } from "./modules/identity";
+import { createFakeDb } from "./platform/db";
+import { type Caller, rejectAllTokens, toHonoPath } from "./platform/http";
 import { createLogger } from "./platform/logger";
 import { createFakeErrorReporter } from "./platform/monitoring";
 
@@ -77,5 +84,177 @@ describe("drift (CI)", () => {
     );
 
     expect([...served].sort()).toEqual([...contract].sort());
+  });
+});
+
+// B175: every vendor port createApp uses refuses a call inside a transaction.
+// Spec: agent-os/specs/2026-12-15-1630-db-connections
+describe("vendor ports outside transactions (B175)", () => {
+  const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
+  const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+  const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
+  const PHOTO = "0193b6a0-7c00-7000-8000-0000000000f1";
+  const NOTE = "0193b6a0-7c00-7000-8000-0000000000f2";
+  const SESSION_TOKEN = "0193b6a0-7c00-7000-8000-0000000000aa";
+
+  /** A session minter that only keeps which method was called. */
+  function recordingMinter() {
+    const calls: string[] = [];
+    const minter: SessionMinter = {
+      ensurePhoneUser: async () => {
+        calls.push("ensurePhoneUser");
+        return null;
+      },
+      mint: async () => {
+        calls.push("mint");
+        throw new Error("not in this test");
+      },
+      refresh: async () => {
+        calls.push("refresh");
+        return "ended";
+      },
+      logOut: async () => {
+        calls.push("logOut");
+      },
+    };
+    return { minter, calls };
+  }
+
+  function setup() {
+    const db = createFakeDb((text) => {
+      if (text.includes("check_job_create")) return [{ check_job_create: null }];
+      if (text.includes("files.start_upload"))
+        return [
+          {
+            answer: {
+              outcome: "started",
+              bucket: "job-media",
+              path: `${BUSINESS}/${JOB}/${PHOTO}`,
+            },
+          },
+        ];
+      if (text.includes("claim_events"))
+        return [
+          {
+            id: "0193b6a0-7c00-7000-8000-0000000000e1",
+            business_id: BUSINESS,
+            name: "NotificationSaved",
+            payload: { notificationId: NOTE, userId: OLIVE, jobId: JOB, category: "job_not_taken" },
+            occurred_at: "2026-12-15T16:30:00.000Z",
+            attempts: 0,
+          },
+        ];
+      return [];
+    });
+    const sms = createFakeSmsProvider();
+    const push = createFakePushSender();
+    const maps = createFakeMapsProvider();
+    const storage = createFakeFileStorage();
+    const sessions = recordingMinter();
+    const caller: Caller & { accessToken: string } = {
+      userId: OLIVE,
+      businesses: { [BUSINESS]: ["job.create", "job.view_all", "job.update_status"] },
+      accessToken: "olive-token",
+    };
+    const app = createApp({
+      logger: createLogger("fatal"),
+      errorReporter: createFakeErrorReporter(),
+      verifyToken: async () => caller,
+      db,
+      sms,
+      push,
+      maps,
+      storage,
+      sessionMinter: sessions.minter,
+      smsCodes: createMemorySmsCodeStore(),
+      trustedProxyCount: 1,
+      limitsHmacSecret: "test-limits-hmac-secret-0123456789abcdef",
+    });
+    const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
+      app.request(path, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-forwarded-for": "1.2.3.4",
+          authorization: "Bearer olive-token",
+          ...headers,
+        },
+        body: JSON.stringify(body),
+      });
+    // Each port, the call that reaches it through the app, and how many vendor calls it made.
+    const ports = [
+      {
+        name: "sms",
+        use: () => post("/auth/sms-codes", { phone: "+15125550175" }),
+        made: () => sms.sent.length,
+      },
+      {
+        name: "push",
+        use: () => app.outbox.deliverDue(),
+        made: () => push.sent.length,
+      },
+      {
+        name: "maps",
+        use: () =>
+          post("/v1/addresses/suggest", {
+            businessId: BUSINESS,
+            text: "412 7th",
+            sessionToken: SESSION_TOKEN,
+          }),
+        made: () => maps.calls.length,
+      },
+      {
+        name: "storage",
+        use: () =>
+          post("/v1/attachments", {
+            id: PHOTO,
+            businessId: BUSINESS,
+            jobId: JOB,
+            kind: "photo",
+            mimeType: "image/jpeg",
+            sizeBytes: 400_000,
+            sha256: "a".repeat(64),
+          }),
+        made: () => storage.calls.length,
+      },
+      {
+        name: "session minter",
+        use: () =>
+          app.request("/auth/web-session/refresh", {
+            method: "POST",
+            headers: {
+              "x-forwarded-for": "1.2.3.4",
+              "x-jovi-web": "1",
+              cookie: "__Host-jovi_web_session=old-refresh-token",
+            },
+          }),
+        made: () => sessions.calls.length,
+      },
+    ];
+    return { ports };
+  }
+
+  it("Given createApp, when it is built with fakes or real ports, then push, SMS, maps, storage and the session minter it uses are all wrapped", async () => {
+    const outer = createFakeDb(() => []);
+    const insideATransaction = <T>(work: () => Promise<T>) => outer.asSystem(work);
+
+    const results = [];
+    for (const port of setup().ports) {
+      const before = port.made();
+      await port.use();
+      const outside = port.made() - before;
+      await insideATransaction(async () => port.use()).catch(() => undefined);
+      const inside = port.made() - before - outside;
+      results.push({ port: port.name, outside, inside });
+    }
+
+    // Outside a transaction each vendor is reached (so the call is right); inside, never.
+    expect(results).toEqual([
+      { port: "sms", outside: 1, inside: 0 },
+      { port: "push", outside: 1, inside: 0 },
+      { port: "maps", outside: 1, inside: 0 },
+      { port: "storage", outside: 1, inside: 0 },
+      { port: "session minter", outside: 1, inside: 0 },
+    ]);
   });
 });

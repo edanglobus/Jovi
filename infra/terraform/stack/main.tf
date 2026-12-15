@@ -57,6 +57,9 @@ module "api" {
 
     # Cloud Run alone appends one X-Forwarded-For entry; 2 once a load balancer sits in front.
     TRUSTED_PROXY_COUNT = tostring(var.api.trusted_proxy_count)
+
+    # Pool size per instance; the API connects through the transaction pooler (port 6543).
+    DB_MAX_CONNECTIONS = tostring(var.api.db_max_connections)
   }
 
   secret_env = { for env_name, secret in var.api.secret_env : env_name => module.secrets.ids[secret] }

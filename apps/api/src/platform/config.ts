@@ -1,5 +1,6 @@
 import { appEnvSchema, baseUrlSchema, optionalEnv, parseEnv } from "@jovi/shared";
 import { z } from "zod";
+import type { Logger } from "./logger";
 
 // All env vars are read and checked here, once, at startup. Nowhere else reads process.env.
 // Rules: agent-os/standards/global/config.md. Every name here is in .env.example (a test checks).
@@ -29,6 +30,9 @@ const configFields = z.object({
   SUPABASE_URL: optionalEnv(baseUrlSchema),
   // The API's limited role jovi_api (ADR 0014). Not set: calls that need the database answer 503.
   DATABASE_URL: optionalEnv(z.string().regex(/^postgres(ql)?:\/\//, "Must be a postgres:// url")),
+  // Connections each instance keeps open (B175). Instances x this x 2 (rollout overlap) must fit
+  // the pooler's client limit; a vitest checks every Terraform env.
+  DB_MAX_CONNECTIONS: z.coerce.number().int().min(1).max(50).default(5),
   // Proxies in front that append to X-Forwarded-For: Cloud Run alone 1, behind a load balancer
   // 2, local dev 0 (socket address). Required: a wrong guess breaks every limit by address.
   TRUSTED_PROXY_COUNT: z.coerce.number().int().min(0).max(5),
@@ -92,4 +96,37 @@ export const configSummary = (config: Config) => ({
   push: config.PUSH_PROVIDER,
   email: config.EMAIL_PROVIDER,
   maps: Boolean(config.GOOGLE_MAPS_API_KEY),
+  pooler: poolerMode(config.DATABASE_URL),
+  poolSize: config.DB_MAX_CONNECTIONS,
 });
+
+/**
+ * How DATABASE_URL reaches Postgres (B175): Supavisor transaction mode on 6543, session mode on
+ * a pooler.supabase.com host on 5432, anything else direct. Only the mode is ever logged.
+ */
+export function poolerMode(url: string | undefined): "transaction" | "session" | "direct" | "none" {
+  if (!url) return "none";
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return "direct";
+  }
+  if (parsed.port === "6543") return "transaction";
+  if (parsed.hostname.endsWith(".pooler.supabase.com") && (parsed.port || "5432") === "5432")
+    return "session";
+  return "direct";
+}
+
+/** Cloud envs should use the transaction pooler: many instances x pool can't run it out. Warns, never stops. */
+export function warnPooler(config: Config, logger: Logger): void {
+  if (config.APP_ENV === "local") return;
+  const pooler = poolerMode(config.DATABASE_URL);
+  if (pooler === "transaction" || pooler === "none") return;
+  logger.warn(
+    "DATABASE_URL is not the transaction pooler (port 6543): instances may run out of connections",
+    {
+      pooler,
+    },
+  );
+}

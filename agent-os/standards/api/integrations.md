@@ -5,4 +5,7 @@
 - `index.ts` picks the adapter from config. Nowhere else knows the vendor name
 - Every port has a fake for tests and local dev. Default in dev is `fake`
 - Webhooks enter at one route, `/webhooks/:provider`, verify the signature, then become events
+- Never call a port inside `db.asCaller`/`db.asSystem`: commit first, then call the vendor.
+  `createApp` wraps every port with `outsideTransaction` (`platform/outside-transaction.ts`), so a
+  call inside a transaction throws `VendorCallInTransaction`. Wrap a new port there too
 - Use the `new-integration` skill
