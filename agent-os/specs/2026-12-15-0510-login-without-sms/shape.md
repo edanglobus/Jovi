@@ -19,7 +19,9 @@ Each has the default this spec is written with. Change one and the matching line
 2. **Emailed code limits**: 6 digits, valid 10 minutes, at most 5 wrong tries, resend after
    30 s; 5 codes per email address per hour, 20 per IP per hour, **50 per UTC day for all
    addresses** with an alert. The Resend free plan sends 100 a day, shared with customer
-   emails, so the day cap is lower than the SMS one (500)
+   emails, so the day cap is lower than the SMS one (500). Trade-off: three IPs at their hourly
+   cap can use up the day cap, and then nobody can sign up or reset until the next UTC day;
+   the alert tells us, and a reserved share for `password_reset` is the fix if it happens
 3. **Neutral answers everywhere**: sign up, forgot password and log in answer the same for a
    known and an unknown email or username. Sign up with an email that already has an account
    sends that address a "you already have an account" email instead of a code, and the API
@@ -94,8 +96,9 @@ spec and ADR 0015 stand unless a line here changes them.
 ### Forgot password (B132 routes, B37 lock and sessions)
 
 1. `POST /auth/password-resets { name }` (email or username) -> 202 for every name. A known
-   name with a proven email gets a `password_reset` code to that email; an unknown or locked
-   name gets nothing; the answer never holds the email or a masked email
+   name with a proven email gets a `password_reset` code to that email, locked or not (reset
+   is the way out of a lock); an unknown name gets nothing; send counts never depend on lock
+   state; the answer never holds the email or a masked email
 2. `POST /auth/password-resets/confirm { name, code, password }` -> 200 `{ session }`: new
    password rules, then the code, then save the Argon2 hash, end every other session and refresh
    token, clear the lockout for that account's names (not the code send or try counts), audit

@@ -24,6 +24,8 @@ Each line becomes one test with the same words. Tests are written before code. L
 - [ ] Given a code sent for "Sam@Example.com ", when it is typed for "sam@example.com", then it is accepted
 - [ ] Given a `sign_up` code, when it is used to reset a password, then the answer is `code_invalid`
 - [ ] Given a `password_reset` code, when it is used to sign up, then the answer is `code_invalid`
+- [ ] Given an `email_change` code, when it is used to sign up or reset a password, then the answer is `code_invalid`
+- [ ] Given a `sign_up` or `password_reset` code, when it is used to confirm an email change, then the answer is `code_invalid`
 - [ ] Given a code sent to address A, when it is typed with address B, then the answer is `code_invalid`
 - [ ] Given the email port fails after the code is stored, when the API answers, then it is 503 `email_unavailable` and the log line holds no address or code
 - [ ] Given code rows older than 2 days, when a code is sent, then they are deleted
@@ -62,6 +64,7 @@ Each line becomes one test with the same words. Tests are written before code. L
 - [ ] Given a reset, when it is done, then other sessions and refresh tokens of that user stop working, the lockout for the account's names is cleared and an audit row with no values is written (choice 4)
 - [ ] Given a reset or a cleared lockout, when code counts are read, then send and try counts are not reset
 - [ ] Given a locked name, when its owner resets by emailed code, then the new password logs in at once (choice 4)
+- [ ] Given a locked name with a proven email, when a reset is asked, then a `password_reset` code is sent like for any known name, and resend and per-address counts are the same locked or not (choice 4)
 
 ## Log in (B37, replaces the SMS lines of the login spec)
 

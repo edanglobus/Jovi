@@ -1,7 +1,7 @@
 # Tasks: Log in without SMS (B130)
 
-Status: draft, spec only (no code in the B130 PR)
-Spec approval: waiting for Edan (security): the 6 choices at the top of `shape.md`
+Status: approved, spec only (no code in the B130 PR)
+Spec approval: Edan approved the 6 choices on 2026-12-18 (issue #210)
 
 Build rows take their acceptance sections. Each row writes its own contract routes first
 (ADR 0012), red tests (`test-writer`), then code.
