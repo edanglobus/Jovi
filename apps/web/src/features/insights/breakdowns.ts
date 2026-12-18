@@ -2,7 +2,12 @@
 // apply (B191 analytics.month_breakdowns); this words them, sizes bars, folds "Other" and picks
 // the cards' state. Spec: agent-os/specs/2026-12-15-1125-month-breakdowns; the payment, lead
 // source, weekday and hour cards: agent-os/specs/2026-12-18-2040-web-breakdown-cards (B247)
-import { BREAKDOWN_TREND_MONTHS, type Highlight, type MonthBreakdowns } from "@jovi/shared";
+import {
+  BREAKDOWN_TREND_MONTHS,
+  DAY_HOURS,
+  type Highlight,
+  type MonthBreakdowns,
+} from "@jovi/shared";
 import { t } from "../../i18n";
 import { monthName, showNumber } from "./insights";
 
@@ -151,6 +156,12 @@ const topIndex = (values: number[]) => {
   return highest > 0 ? values.indexOf(highest) : -1;
 };
 
+/** Revenue per line for picking the subtitle's top; the null ("Not set") line never tops it. */
+const subtitleRevenue = <T extends { revenueCents: number }>(
+  lines: T[],
+  isNull: (line: T) => boolean,
+) => lines.map((line) => (isNull(line) ? 0 : line.revenueCents));
+
 /** A list card: rows in the API's order and a subtitle naming the top line, if any. */
 export type ListCard = { subtitle: string | null; rows: BarRow[] };
 
@@ -169,7 +180,7 @@ export function paymentCard(lines: MonthBreakdowns["byPaymentMethod"]): ListCard
     amount: money(line.revenueCents),
     size: size(line.revenueCents, highest),
   }));
-  const top = worded[topIndex(lines.map((line) => line.revenueCents))];
+  const top = worded[topIndex(subtitleRevenue(lines, (line) => line.method === null))];
   return {
     subtitle: top
       ? t("insights.topPaymentMethod", { method: top.method, percent: top.percent })
@@ -190,7 +201,7 @@ export function leadSourceCard(lines: MonthBreakdowns["byLeadSource"]): ListCard
     amount: money(line.revenueCents),
     size: size(line.revenueCents, highest),
   }));
-  const top = rows[topIndex(lines.map((line) => line.revenueCents))];
+  const top = rows[topIndex(subtitleRevenue(lines, (line) => line.leadSource === null))];
   return {
     subtitle: top ? t("insights.topLeadSource", { source: top.name }) : null,
     rows,
@@ -243,22 +254,24 @@ export function weekdayCard(lines: MonthBreakdowns["byWeekday"]): ColumnCard {
 /** The design shows 8a to 7p; the card widens to the first and last hour with a job. */
 const FIRST_HOUR = 8;
 const LAST_HOUR = 19;
-const HOURS_IN_DAY = 24;
 const NOON = 12;
 
 /** 12-hour clock number: 0 → 12, 13 → 1. */
 const clockHour = (hour: number) => hour % NOON || NOON;
-const isPm = (hour: number) => hour % HOURS_IN_DAY >= NOON;
+const isPm = (hour: number) => hour % DAY_HOURS >= NOON;
 
 const hourLabel = (hour: number) =>
   t(isPm(hour) ? "insights.hourPm" : "insights.hourAm", { hour: clockHour(hour) });
 
-/** "9 to 11 AM", "11 AM to 1 PM": the busiest two hours side by side, the earliest on a tie. */
+/**
+ * "9 to 11 AM", "11 AM to 1 PM": the busiest two hours side by side, the earliest on a tie.
+ * Windows start at 0 to 22: 11 PM is not paired with midnight, another day's hour.
+ */
 function busyHours(jobs: number[]): string | null {
-  const pairs = jobs.map((count, hour) => count + (jobs[(hour + 1) % HOURS_IN_DAY] ?? 0));
+  const pairs = jobs.slice(0, -1).map((count, hour) => count + (jobs[hour + 1] ?? 0));
   const start = topIndex(pairs);
   if (start < 0) return null;
-  const end = (start + 2) % HOURS_IN_DAY;
+  const end = start + 2;
   const half = (hour: number) => t(isPm(hour) ? "insights.pm" : "insights.am");
   return isPm(start) === isPm(end)
     ? t("insights.busyHours", { from: clockHour(start), to: clockHour(end), half: half(start) })
@@ -273,7 +286,7 @@ function busyHours(jobs: number[]): string | null {
 /** By hour: 8a to 7p widened to every hour with a job, bars by jobs, the busiest in accent. */
 export function hourCard(lines: MonthBreakdowns["byHour"]): ColumnCard {
   const slots = Array.from(
-    { length: HOURS_IN_DAY },
+    { length: DAY_HOURS },
     (_, hour) => lines.find((line) => line.hour === hour) ?? { jobsDone: 0, revenueCents: 0 },
   );
   const jobs = slots.map((slot) => slot.jobsDone);

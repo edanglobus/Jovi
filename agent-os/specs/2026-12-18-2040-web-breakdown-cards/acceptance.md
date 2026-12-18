@@ -13,12 +13,14 @@ design, now given); product spec F9 ("payment method, lead source, day and hour"
 - [ ] Given a share that is 60.496% (6050 basis points half up), when the row is worded, then it reads 61%, the same as the `top_payment_method` highlight
 - [ ] Given a line with method null, when the card is worded, then its row reads "Not set" and stays last
 - [ ] Given every line has revenue 0, when the card is worded, then rows read 0% and there is no subtitle
+- [ ] Given the null line has the most money, when the card is worded, then the subtitle names the top line with a method ("Cash was 30% of payments"), and with money only on the null line there is no subtitle
 
 ## By lead source (design card 2)
 
 - [ ] Given lines Google $6,980, repeat $4,870, referral $3,310, Yelp $1,840, other $1,420, when the card is worded, then the rows read "Google", "Repeat", "Referral", "Yelp", "Other" with their amounts in that order and the subtitle reads "Google brought the most money"
 - [ ] Given a line with lead source null, when the card is worded, then its row reads "Not set" and stays last
 - [ ] Given every line has revenue 0, when the card is worded, then there is no subtitle
+- [ ] Given the null line has the most money, when the card is worded, then the subtitle names the top line with a source ("Google brought the most money"), and with money only on the null line there is no subtitle
 
 ## By weekday (design card 3)
 
@@ -36,6 +38,7 @@ design, now given); product spec F9 ("payment method, lead source, day and hour"
 - [ ] Given 9 AM and 10 AM together have the most jobs of any two hours side by side, when the card is built, then the subtitle reads "Most jobs start 9 to 11 AM"
 - [ ] Given the busiest two hours are 11 AM and 12 PM, when the card is built, then the subtitle reads "Most jobs start 11 AM to 1 PM"
 - [ ] Given two windows tie, when the card is built, then the subtitle names the earlier one
+- [ ] Given the most jobs are at 11 PM and midnight, when the card is built, then the window stays within the day and the subtitle reads "Most jobs start 10 PM to 12 AM"
 - [ ] Given no jobs in any hour, when the card is built, then no bar is marked top and there is no subtitle
 
 ## On the page (design layout and B191 states)

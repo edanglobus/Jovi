@@ -416,12 +416,24 @@ describe("by payment method card", () => {
   });
 
   it('Given a line with method null, when the card is worded, then its row reads "Not set" and stays last', () => {
-    const lines = [pay("cash", 50000), pay("card", 30000), pay(null, 20000)];
+    // The null line has the most money, so only the API's order keeps it last.
+    const lines = [pay("cash", 30000), pay("card", 20000), pay(null, 50000)];
 
     const card = paymentCard(lines);
 
     expect(card.rows.at(-1)?.name).toMatch(/^Not set/);
-    expect(card.rows.map((row) => row.name)).toEqual(["Cash · 50%", "Card · 30%", "Not set · 20%"]);
+    expect(card.rows.map((row) => row.name)).toEqual(["Cash · 30%", "Card · 20%", "Not set · 50%"]);
+  });
+
+  it('Given the null line has the most money, when the card is worded, then the subtitle names the top line with a method ("Cash was 30% of payments"), and with money only on the null line there is no subtitle', () => {
+    const lines = [pay("cash", 30000), pay("card", 20000), pay(null, 50000)];
+    const onlyNull = [pay("cash", 0), pay(null, 50000)];
+
+    const card = paymentCard(lines);
+    const nullCard = paymentCard(onlyNull);
+
+    expect(card.subtitle).toBe("Cash was 30% of payments");
+    expect(nullCard.subtitle).toBeNull();
   });
 
   it("Given every line has revenue 0, when the card is worded, then rows read 0% and there is no subtitle", () => {
@@ -460,11 +472,23 @@ describe("by lead source card", () => {
   });
 
   it('Given a line with lead source null, when the card is worded, then its row reads "Not set" and stays last', () => {
-    const lines = [source("google", 50000), source("yelp", 20000), source(null, 10000)];
+    // The null line has the most money, so only the API's order keeps it last.
+    const lines = [source("google", 30000), source("yelp", 20000), source(null, 50000)];
 
     const card = leadSourceCard(lines);
 
     expect(card.rows.map((row) => row.name)).toEqual(["Google", "Yelp", "Not set"]);
+  });
+
+  it('Given the null line has the most money, when the card is worded, then the subtitle names the top line with a source ("Google brought the most money"), and with money only on the null line there is no subtitle', () => {
+    const lines = [source("google", 30000), source("yelp", 20000), source(null, 50000)];
+    const onlyNull = [source("google", 0), source(null, 50000)];
+
+    const card = leadSourceCard(lines);
+    const nullCard = leadSourceCard(onlyNull);
+
+    expect(card.subtitle).toBe("Google brought the most money");
+    expect(nullCard.subtitle).toBeNull();
   });
 
   it("Given every line has revenue 0, when the card is worded, then there is no subtitle", () => {
@@ -609,6 +633,14 @@ describe("by hour card", () => {
     const card = hourCard(lines);
 
     expect(card.subtitle).toBe("Most jobs start 9 to 11 AM");
+  });
+
+  it('Given the most jobs are at 11 PM and midnight, when the card is built, then the window stays within the day and the subtitle reads "Most jobs start 10 PM to 12 AM"', () => {
+    const lines = hours({ 0: 4, 22: 1, 23: 5 });
+
+    const card = hourCard(lines);
+
+    expect(card.subtitle).toBe("Most jobs start 10 PM to 12 AM");
   });
 
   it("Given no jobs in any hour, when the card is built, then no bar is marked top and there is no subtitle", () => {

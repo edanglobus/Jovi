@@ -38,10 +38,12 @@ Same `BreakdownCard` shell as B191 (title, subtitle, body), two per row in `card
   half up, then whole percent half up (`percent`), the same two steps as the B192 highlight, so
   the top row and the "Cash was 61% of payments" highlight always show the same number
 - Subtitles name the top item only when its revenue (jobs for hour) is above 0; else no subtitle
-  and no accent bar. Ties: the first in the order shown (API order for lists, Mon to Sun, earliest
+  and no accent bar. Payment and lead source subtitles skip the null ("Not set") line: no
+  "Not set was 61% of payments"; with money only on null, no subtitle. Ties: the first in the order shown (API order for lists, Mon to Sun, earliest
   hour)
 - Hour window: the busiest two hours side by side by jobs done (ties earliest), worded "9 to 11
-  AM", "11 AM to 1 PM", "11 PM to 1 AM"
+  AM", "11 AM to 1 PM", "10 PM to 12 AM". Windows start at 0 to 22 and stay within the day (11 PM
+  is not paired with the next midnight, which is another day's hour)
 
 ## Decisions (autopilot, small and reversible)
 
