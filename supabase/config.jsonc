@@ -1,6 +1,6 @@
 {
   "$schema": "https://supabase.com/schemas/config/v1.json",
-  // Local Supabase for `pnpm local:db` (Supabase CLI 3.7, pinned in package.json). Local only:
+  // Local Supabase for `pnpm local:db` (CLI pinned in scripts/local-db.mjs). Local only:
   // hosted projects are set in their dashboard and Terraform. Omitted keys use the CLI defaults.
   // How to run it: agent-os/product/local-run.md
   "project_id": "jovi",

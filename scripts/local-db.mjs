@@ -1,11 +1,11 @@
-// `pnpm local:db`: starts the local Supabase (Docker) for running Jovi on your computer.
+// `pnpm local:db` (and `pnpm local:db:stop`): starts the local Supabase (Docker) for running Jovi on your computer.
 // Makes the local token signing key once (supabase/signing_keys.json, gitignored): the API
 // takes only ES256/RS256 tokens. Then `supabase start` applies every migration.
 // Guide: agent-os/product/local-run.md
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 
-/** Same CLI everywhere: config.jsonc needs CLI 3.x. Change it here and in local-run.md. */
+/** The one pin for local runs (start and stop): config.jsonc needs CLI 3.x. */
 export const SUPABASE_CLI = "supabase@3.7.0";
 
 /** Local Postgres container, named by project_id in supabase/config.jsonc. */
@@ -19,7 +19,8 @@ const cli = (...args) => ["npx", "-y", SUPABASE_CLI, ...args];
  * runs every call as that role (ADR 0014), and on Supabase `postgres` is not a superuser.
  * Hosted environments use their own jovi_api login instead (B50).
  */
-export function plan({ hasKeys }) {
+export function plan({ hasKeys, stop = false }) {
+  if (stop) return [cli("stop")];
   const steps = [];
   if (!hasKeys) steps.push(cli("gen", "signing-key", "--algorithm", "ES256"));
   steps.push(cli("start"));
@@ -41,7 +42,8 @@ export function plan({ hasKeys }) {
 function main() {
   const root = new URL("..", import.meta.url);
   const hasKeys = existsSync(new URL("supabase/signing_keys.json", root));
-  for (const [command, ...args] of plan({ hasKeys })) {
+  const stop = process.argv[2] === "stop";
+  for (const [command, ...args] of plan({ hasKeys, stop })) {
     // shell on Windows so npx resolves there too
     const run = spawnSync(command, args, {
       cwd: root,
@@ -50,7 +52,7 @@ function main() {
     });
     if (run.status !== 0) process.exit(run.status ?? 1);
   }
-  console.warn("Local Supabase is up. Next: pnpm local:seed");
+  if (!stop) console.warn("Local Supabase is up. Next: pnpm local:seed");
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main();

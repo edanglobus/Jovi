@@ -24,7 +24,7 @@
     "prepare": "lefthook install || true",
     "contract": "pnpm --filter @jovi/api contract && biome format --write apps/api/openapi.yaml",
     "local:db": "node scripts/local-db.mjs",
-    "local:db:stop": "npx -y supabase@3.7.0 stop",
+    "local:db:stop": "node scripts/local-db.mjs stop",
     "local:seed": "pnpm --filter @jovi/api seed:local"
   },
   "devDependencies": {
