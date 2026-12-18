@@ -14,7 +14,7 @@ Active and Invited pills, "Invite a tech").
 **No member or invite row actions.** The approved designs have no frame for a member drawer,
 the turn-off (disable) confirm, turn back on, the tech share edit, or actions on an invite row
 (new link, cancel). The autopilot never invents a screen with no approved design, so these wait
-for needs-edan issue #351 (point 1). The API for all of them is built.
+for a Figma design (issue #351 point 1; Edan confirmed 2026-12-18). The API for all of them is built.
 
 **This PR is the Team page only.** Settings (business details, default split, job types) is a
 follow-up row: together they are well over 1500 lines, and the default split has no read route

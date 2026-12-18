@@ -9,7 +9,7 @@ F4, ADR 0020 point 7, the approved designs `design/web/new-business-setup-team-a
 (roles, last active, other businesses #231, SMS) are out of scope. Revised 2026-12-15: member
 drawer, turn off / turn back on, tech share edit and invite row actions (new link, cancel) have no
 approved design, so they are out of scope too (needs-edan issue #351 point 1); link format default
-`jovi://` (#351 point 2). No API, contract or database
+`jovi://` (#351 point 2). Edan confirmed both on 2026-12-18 (#351 closed). No API, contract or database
 change. Settings (business details, default split, job types) is a follow-up row.
 
 - [x] 1. Spec: shape, acceptance, standards, references
@@ -21,4 +21,4 @@ change. Settings (business details, default split, job types) is a follow-up row
       `TeamTable`, `InviteDialog`, `InviteLink`, hooks, page, route, i18n keys
 - [x] 5. Fix the stale "Not served yet" comments on the team list (`listMembers`, `listInvites`) in
       `packages/shared/src/contract/identity.ts` (all are served)
-- [ ] 6. Update `apps/web/AGENTS.md` (team line); `pnpm verify` green, reviews, retro, PR ready
+- [x] 6. Update `apps/web/AGENTS.md` (team line); `pnpm verify` green, reviews, retro, PR ready

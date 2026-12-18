@@ -58,8 +58,10 @@ happy-dom with a fake `getApi`.
   tiles): no API, and Jovi pays by split, not by hour
 - **Member drawer, turn off (disable) with its confirm, turn back on, and tech share edit**: the
   approved designs have no frame for them (no drawer, no confirm, no share field). The API is
-  built (B29/B117, B111, B110); the screens wait for the design, needs-edan issue #351 point 1
+  built (B29/B117, B111, B110); the screens wait for a Figma design (issue #351 point 1, Edan
+  confirmed 2026-12-18)
 - **"New link" and "Cancel invite" on invite rows**: the designs show no action on an invite row
   (B114 serves resend and cancel); they wait for the same design, issue #351 point 1
-- **The final link format**: default `jovi://join?token=<token>` for now (issue #351 point 2); B38
+- **The final link format**: `jovi://join?token=<token>` for now (issue #351 point 2, Edan accepted
+  the default 2026-12-18); B38
   settles it (an https link opens better in text apps); one function changes
