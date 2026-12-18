@@ -1,6 +1,7 @@
 // Public API of @jovi/ui. Components get added here as they are built from Figma.
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./components/Button";
 export { type Choice, ChoiceChips } from "./components/ChoiceChips";
+export { Icon, type IconName, type IconProps } from "./components/Icon";
 export {
   IconButton,
   type IconButtonIcon,

@@ -7,9 +7,11 @@ import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { type TextKey, t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { FilterSheet } from "../components/FilterSheet";
+import { SavedSetsSheet } from "../components/SavedSetsSheet";
 import { SearchBox } from "../components/SearchBox";
 import { useFilterSheet } from "../hooks/use-filter-sheet";
 import { useJobsList } from "../hooks/use-jobs-list";
+import { useSavedSets } from "../hooks/use-saved-sets";
 import {
   clearAll,
   filtersChip,
@@ -19,9 +21,12 @@ import {
   jobsLine,
   noPicks,
   pickChips,
+  pickSet,
+  pressSaveCurrent,
   pressShow,
   runStateAction,
   type SearchPicks,
+  savedSetsView,
   saveToggle,
   showButtonLabel,
   stateCard,
@@ -39,14 +44,38 @@ const looks: Record<
   offline: { tone: "warning", body: "search.offlineBody" },
 };
 
-export function JobsList() {
+/** The Saved sets sheet opens from the bookmark on the tab's title row, so the tab holds `setsOpen`. */
+export function JobsList({
+  setsOpen,
+  onSetsClose,
+}: {
+  setsOpen: boolean;
+  onSetsClose: () => void;
+}) {
   const signedIn = useSignedIn();
   const businessId = signedIn ? jobsBusiness(signedIn.businesses) : null;
   if (!signedIn || !businessId) return null;
-  return <Jobs businessId={businessId} actions={signedIn.businesses[businessId] ?? []} />;
+  return (
+    <Jobs
+      businessId={businessId}
+      actions={signedIn.businesses[businessId] ?? []}
+      setsOpen={setsOpen}
+      onSetsClose={onSetsClose}
+    />
+  );
 }
 
-function Jobs({ businessId, actions }: { businessId: string; actions: readonly string[] }) {
+function Jobs({
+  businessId,
+  actions,
+  setsOpen,
+  onSetsClose,
+}: {
+  businessId: string;
+  actions: readonly string[];
+  setsOpen: boolean;
+  onSetsClose: () => void;
+}) {
   const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
   const [picks, setPicks] = useState<SearchPicks>(noPicks);
@@ -54,12 +83,18 @@ function Jobs({ businessId, actions }: { businessId: string; actions: readonly s
   const [draft, setDraft] = useState<SearchPicks>(picks);
   const [saveOn, setSaveOn] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [setsMessage, setSetsMessage] = useState<string | null>(null);
   const box = useMemo(() => createSearchBox({ onQuery: (next) => setQ(next ?? "") }), []);
   useEffect(() => () => box.stop(), [box]);
 
   const jobs = useJobsList(businessId, picks, q);
   const sheet = useFilterSheet(jobs.ctx, draft, q, actions, sheetOpen);
+  const sets = useSavedSets(jobs.ctx, actions, setsOpen);
   const { ctx, state } = jobs;
+  // A new opening starts without the last failure's message.
+  useEffect(() => {
+    if (setsOpen) setSetsMessage(null);
+  }, [setsOpen]);
 
   const openSheet = () => {
     setDraft(picks);
@@ -89,6 +124,19 @@ function Jobs({ businessId, actions }: { businessId: string; actions: readonly s
     if (shown.message === null) setSheetOpen(false);
   };
 
+  const pick = (id: string) => {
+    const set = sets.savedSets.find((one) => one.id === id);
+    if (!set) return;
+    const picked = pickSet(set, sets.techs, q);
+    setPicks(picked.picks);
+    if (!picked.sheetOpen) onSetsClose();
+  };
+  const saveCurrent = async () => {
+    if (!ctx) return;
+    const shown = await pressSaveCurrent({ ctx, picks, save: sets.save });
+    setSetsMessage(shown.message);
+  };
+
   const top = (
     <View style={styles.top}>
       <SearchBox
@@ -110,23 +158,33 @@ function Jobs({ businessId, actions }: { businessId: string; actions: readonly s
   );
 
   const sheetView = ctx ? (
-    <FilterSheet
-      open={sheetOpen}
-      today={ctx.today}
-      picks={draft}
-      techs={sheet.techs}
-      showLabel={sheet.totals ? showButtonLabel(sheet.totals, businessId) : t("search.filters")}
-      toggle={saveToggle(draft, sheet.savedSets)}
-      saveOn={saveOn}
-      message={message}
-      onChange={(next) => {
-        setDraft(next);
-        setMessage(null);
-      }}
-      onSaveOn={setSaveOn}
-      onShow={() => void show()}
-      onClose={() => setSheetOpen(false)}
-    />
+    <>
+      <SavedSetsSheet
+        open={setsOpen}
+        view={savedSetsView(sets.savedSets, picks, sets.techs)}
+        message={setsMessage}
+        onPick={pick}
+        onSave={() => void saveCurrent()}
+        onClose={onSetsClose}
+      />
+      <FilterSheet
+        open={sheetOpen}
+        today={ctx.today}
+        picks={draft}
+        techs={sheet.techs}
+        showLabel={sheet.totals ? showButtonLabel(sheet.totals, businessId) : t("search.filters")}
+        toggle={saveToggle(draft, sheet.savedSets)}
+        saveOn={saveOn}
+        message={message}
+        onChange={(next) => {
+          setDraft(next);
+          setMessage(null);
+        }}
+        onSaveOn={setSaveOn}
+        onShow={() => void show()}
+        onClose={() => setSheetOpen(false)}
+      />
+    </>
   ) : null;
 
   if (state !== "ready") {

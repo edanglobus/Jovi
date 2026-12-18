@@ -1,12 +1,12 @@
 // Figma "Components · Icon Buttons" (node 42:418): Style x Size. The back button on login
 // screens is Plain 48 with chevron-left.
-import { I18nManager, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet } from "react-native";
 import { colors, radius } from "../tokens";
+import { Icon, type IconName } from "./Icon";
 
 export type IconButtonStyle = "plain" | "tinted" | "filled";
 export type IconButtonSize = 36 | 44 | 48;
-/** Icons drawn so far; more come with the screens that need them. */
-export type IconButtonIcon = "chevron-back";
+export type IconButtonIcon = IconName;
 
 export interface IconButtonProps {
   icon: IconButtonIcon;
@@ -50,24 +50,8 @@ export function IconButton({
         pressed && styles.pressed,
       ]}
     >
-      {icon === "chevron-back" ? <ChevronBack color={colorsFor.ink} /> : null}
+      <Icon name={icon} color={colorsFor.ink} />
     </Pressable>
-  );
-}
-
-// A chevron from the start and bottom borders of a square, turned 45 degrees so its corner points
-// to the start side. In right-to-left the start border is on the right, so it turns the other way.
-function ChevronBack({ color }: { color: string }) {
-  return (
-    <View
-      style={[
-        styles.chevron,
-        {
-          borderColor: color,
-          transform: [{ rotate: I18nManager.isRTL ? "-45deg" : "45deg" }],
-        },
-      ]}
-    />
   );
 }
 
@@ -79,11 +63,4 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   pressed: { opacity: 0.85 },
-  chevron: {
-    width: 11,
-    height: 11,
-    borderStartWidth: 2,
-    borderBottomWidth: 2,
-    marginStart: 4,
-  },
 });
