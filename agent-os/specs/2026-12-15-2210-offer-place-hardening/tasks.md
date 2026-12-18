@@ -1,0 +1,17 @@
+# Tasks: Offer place hardening (B209)
+
+Status: approved
+Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-15
+
+- [x] 1. Spec: shape, acceptance, standards (no route or contract change: 429 `rate_limited`
+      is already in `measureOfferDistance`)
+- [x] 2. Red (`test-writer`): pgTAP `supabase/tests/offer_place_hardening.sql` (cap, reset on
+      resend, closed offers, `area` once closed, grants); `business_isolation.sql` and
+      `audit_log.sql` lists; dispatch route and `measure-distance` tests for `rate_limited`; `create-job.db.test.ts`
+- [x] 3. Green, database: migration `20261215231000_offer_place_hardening.sql` (or later free
+      version): `dispatch.offer_measures`, replaced `dispatch.offer_point` and `dispatch.offer_view`
+- [x] 4. Green, API: offers repo answers `rate_limited`, `measure-distance.ts` passes it, route
+      answers 429 (keeps the hourly shared limiter in front)
+- [x] 5. Standard `audit-and-delete.md`: list `dispatch.offer_measures` with the signal-like tables
+- [x] 6. `pnpm verify` green, reviews
+- [ ] 7. Retro, PR ready

@@ -536,3 +536,8 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-15 [web] (#341) TanStack keeps old `data` after a failed refetch -> show list rows only when `isSuccess`, so a 403 or 404 shows no old names
 - 2026-12-15 [web] (#341) a `change.isPending` guard reads the last render, so two presses in one tick both send -> guard one-call mutations with a ref set before `mutate` and cleared in `onSettled`
 - 2026-12-15 [web] (#341) hiding business-tied state while the business differs brings it back on A→B→A -> clear it when the business changes
+- 2026-12-15 [db] (#346) a plpgsql parameter named like a column (`month`) is ambiguous inside `insert ... on conflict` -> add `#variable_conflict use_column` and qualify the parameter
+- 2026-12-15 [db] (#346) drift between a summary table and live sums: `union all` the summary rows with the negated live rows, `group by` the key, `having` sums `<> 0` -> no full join, null keys compare equal
+- 2026-12-15 [db] (#346) triggers that take several advisory locks must take them in a fixed (business, month) order, or two opposite moves deadlock
+- 2026-12-15 [agents] (#346) `check-structure` refuses `x.db.test.ts` with no `x.ts` next to it, and Biome checks markdown tables in new spec files at pre-push -> name db tests after an existing source file and run biome format on new spec .md before committing
+- 2026-12-15 [web] (B103) B103's last blocker B119 (invite SMS) is V1 by ADR 0020 and B112 is merged -> B103 is ready; web invites give the link to copy, SMS waits for V1

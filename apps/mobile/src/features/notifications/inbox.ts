@@ -76,20 +76,31 @@ export const nextCursor = (page: { items: readonly unknown[]; nextCursor: string
 // The Expo Router paths of the tech job screens (same shape as tech-job's routes; that door
 // also carries screens, which plain .ts tests can't load).
 export type TapTarget =
-  | { pathname: "/offer/[jobId]" | "/job/[jobId]"; params: { jobId: string; businessId: string } }
+  | {
+      pathname: "/offer/[jobId]" | "/job/[jobId]" | "/question-line/[jobId]";
+      params: { jobId: string; businessId: string };
+    }
   | "/today"
   | null;
 
+const techScreens: Partial<
+  Record<Notification["category"], "/offer/[jobId]" | "/question-line/[jobId]">
+> = {
+  job_offer: "/offer/[jobId]",
+  fix_answered: "/question-line/[jobId]",
+};
+
 /**
- * A tap marks an unread row read, then opens: an offer its offer screen, other tech categories
- * the job screen, owner categories the Today tab (no owner job screen yet). No job: nothing.
+ * A tap marks an unread row read, then opens: an offer its offer screen, an answered fix the
+ * job's money line (the job is done), other tech categories the job screen, owner categories
+ * the Today tab (no owner job screen yet). No job: nothing.
  */
 export function tapAction(n: Notification): { markRead: boolean; open: TapTarget } {
   const markRead = n.readAt === null;
   if (n.jobId === null) return { markRead, open: null };
   if (notificationAudience[n.category] === "owner") return { markRead, open: "/today" };
   const params = { jobId: n.jobId, businessId: n.businessId };
-  const pathname = n.category === "job_offer" ? "/offer/[jobId]" : "/job/[jobId]";
+  const pathname = techScreens[n.category] ?? "/job/[jobId]";
   return { markRead, open: { pathname, params } };
 }
 

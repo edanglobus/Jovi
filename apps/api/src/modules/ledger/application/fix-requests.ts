@@ -2,6 +2,7 @@
 // correction answers it. Spec: agent-os/specs/2026-12-15-1025-ask-amount-fix
 import { err, type FixReason, type FixRequest, type JobLine, ok, type Result } from "@jovi/shared";
 import { decodeCursor, pageOfRows } from "../../../platform/cursor";
+import type { OutboxDeliverer } from "../../../platform/outbox";
 import type { FixRequestsRepo } from "./ports";
 
 export type FixRequestError =
@@ -27,8 +28,17 @@ export const getJobLine =
     }
   };
 
+/** Rows one ask delivers; the timer takes the rest. Technical default, as for hand-backs. */
+const REQUEST_DELIVER_MAX = 5;
+
 export const askFix =
-  ({ fixRequests }: { fixRequests: FixRequestsRepo }) =>
+  ({
+    fixRequests,
+    outbox,
+  }: {
+    fixRequests: FixRequestsRepo;
+    outbox: Pick<OutboxDeliverer, "deliverDue">;
+  }) =>
   async (
     userId: string,
     input: { businessId: string; jobId: string; reason: FixReason; note: string | null },
@@ -39,6 +49,10 @@ export const askFix =
     const asked = await fixRequests.ask(userId, { ...input, note, ...once });
     switch (asked.outcome) {
       case "asked":
+        // The fix_requested pushes wait in the outbox (B197): send them now, while Cloud Run
+        // gives the CPU. deliverDue never throws; the timer retries.
+        await outbox.deliverDue(REQUEST_DELIVER_MAX);
+        return ok(asked.fixRequest);
       case "repeat":
         return ok(asked.fixRequest);
       case "fix_already_asked":

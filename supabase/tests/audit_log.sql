@@ -29,6 +29,8 @@ select is(
       and (n.nspname, c.relname) <> ('platform', 'outbox')
       -- B172: the work queue is signal-like too (ids only); every claim would write an audit row.
       and (n.nspname, c.relname) <> ('platform', 'queue')
+      -- B209: the offer distance count is signal-like (ids and a count); each measure would write an audit row.
+      and (n.nspname, c.relname) <> ('dispatch', 'offer_measures')
       and not exists (select 1 from pg_trigger t
                        where t.tgrelid = c.oid and not t.tgisinternal
                          and t.tgfoid in ('audit.capture_change()'::regprocedure, 'identity.audit_user_change()'::regprocedure))),
