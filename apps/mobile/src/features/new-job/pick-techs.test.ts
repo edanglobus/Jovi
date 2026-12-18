@@ -140,7 +140,7 @@ describe("Pick techs", () => {
     const outcome = await flow.sendPicked([DANI, MIKE]);
 
     expect(fake.sent[1]?.input.body).toEqual({ businessId: BUSINESS, techIds: [DANI, MIKE] });
-    expect(outcome).toEqual({ kind: "offers_sent", count: 2 });
+    expect(outcome).toEqual({ kind: "offers_sent", count: 2, jobId: JOB });
   });
 
   it("Given `sendOffers` answers 400 `validation_failed` for a tech, when it lands, then the API's message shows under the button and the ticks stay", async () => {
@@ -164,7 +164,7 @@ describe("Pick techs", () => {
 
     const outcome = await flow.sendPicked([DANI]);
 
-    expect(outcome).toEqual({ kind: "offers_sent", count: 1 });
+    expect(outcome).toEqual({ kind: "offers_sent", count: 1, jobId: JOB });
     expect(fake.routes()).toEqual(["createJob", "sendOffers", "sendOffers"]);
   });
 

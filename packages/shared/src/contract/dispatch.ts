@@ -1,7 +1,7 @@
 // Dispatch routes: send a job to techs, the tech's redacted offer, accept, decline, direct assign.
 // Spec: agent-os/specs/2026-12-14-0020-offer-accept, availability: 2026-12-14-2350-quiet-hours,
 // who is unavailable: 2026-12-15-0800-unavailable-mark, hand back: 2026-12-15-1025-hand-back,
-// take back: 2026-12-15-1947-take-back-job
+// take back: 2026-12-15-1947-take-back-job, pull back: 2026-12-18-1600-undo-job-sent
 import { z } from "zod";
 import { jobContactSchema } from "./customers";
 import { jobSchema } from "./jobs";
@@ -371,6 +371,37 @@ export const takeBackJob = defineRoute({
   ],
 });
 
+/** B233: Undo on the "Job sent" toast. Pulls the offers or the assignment back, no reason. */
+export const pullBackJob = defineRoute({
+  id: "pullBackJob",
+  method: "post",
+  path: "/v1/jobs/{jobId}/pull-back",
+  tag: "dispatch",
+  summary:
+    "Undo a send: pull the open offers back, or take the job from the tech who just took it. It goes back to Unassigned, with no cancel and no reason",
+  access: "job.assign",
+  params: jobParams,
+  body: z.object({ businessId: z.uuid() }),
+  response: {
+    status: 200,
+    schema: z.object({
+      job: jobSchema,
+      techNotified: z
+        .boolean()
+        .describe("true when a tech who had taken the job got a job_changed notification"),
+    }),
+  },
+  errors: [
+    { status: 400, code: "validation_failed", when: "businessId or jobId is not a UUID" },
+    { status: 404, code: "not_found", when: "The caller is not in the business, or no such job" },
+    {
+      status: 409,
+      code: "illegal_status_change",
+      when: "The job is arrived, done or canceled",
+    },
+  ],
+});
+
 export const dispatchRoutes = [
   sendOffers,
   assignJob,
@@ -383,4 +414,5 @@ export const dispatchRoutes = [
   listUnavailableTechs,
   handBackJob,
   takeBackJob,
+  pullBackJob,
 ] as const;

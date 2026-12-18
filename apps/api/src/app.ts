@@ -18,6 +18,7 @@ import {
   createDispatchModule,
   mountDispatchRoutes,
   mountHandBackRoutes,
+  mountPullBackRoutes,
   mountTakeBackRoutes,
   mountUnavailableRoutes,
 } from "./modules/dispatch";
@@ -171,6 +172,7 @@ export function createApp(deps: AppDeps) {
   mountUnavailableRoutes(app, dispatch);
   mountHandBackRoutes(app, dispatch);
   mountTakeBackRoutes(app, dispatch);
+  mountPullBackRoutes(app, dispatch);
   mountLedgerRoutes(app, createLedgerModule({ db, outbox }));
   const analytics = createAnalyticsModule({
     db,

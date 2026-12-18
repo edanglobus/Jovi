@@ -96,7 +96,7 @@ describe("Send to all", () => {
 
     const outcome = await flowOf(fake).send(filled("all"), JOB_TYPE);
 
-    expect(outcome).toEqual({ kind: "offers_sent", count: 3 });
+    expect(outcome).toEqual({ kind: "offers_sent", count: 3, jobId: JOB });
     expect(sentToastText(3)).toBe("Job sent · Offered to 3 · waiting");
   });
 
@@ -115,7 +115,7 @@ describe("Send to all", () => {
 
     const outcome = await flow.tryAgain();
 
-    expect(outcome).toEqual({ kind: "offers_sent", count: 2 });
+    expect(outcome).toEqual({ kind: "offers_sent", count: 2, jobId: JOB });
     expect(fake.routes()).toEqual(["createJob", "sendOffers", "sendOffers"]);
   });
 });
