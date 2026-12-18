@@ -87,6 +87,8 @@ export function useMember(
   const [confirmFailed, setConfirmFailed] = useState<string | null>(null);
   // A second press before the answer sends nothing, even before the button re-renders off.
   const busy = useRef(false);
+  // The open tech as the answer lands: the owner may close or open another row meanwhile (B258).
+  const openNow = useRef<string | null>(null);
 
   const member = members?.find((one) => one.userId === openId) ?? null;
   const choice = picked ?? (member ? shareChoiceOf(member) : null);
@@ -99,8 +101,13 @@ export function useMember(
     gcTime: 0,
   });
 
+  function open(userId: string | null) {
+    openNow.current = userId;
+    setOpenId(userId);
+  }
+
   function close() {
-    setOpenId(null);
+    open(null);
     setPicked(null);
     setFailed(null);
     setConfirmOpen(false);
@@ -111,6 +118,7 @@ export function useMember(
     mutationFn: (action: Action) => send(businessId as string, action),
     onSuccess: (_answer, action) => {
       void queryClient.invalidateQueries({ queryKey: teamKey(businessId) });
+      if (action.userId !== openNow.current) return;
       if (action.kind === "save") close();
       if (action.kind === "off") setConfirmOpen(false);
     },
@@ -122,6 +130,7 @@ export function useMember(
         onLost();
         return;
       }
+      if (action.userId !== openNow.current) return;
       if (action.kind === "off") setConfirmFailed(memberErrorText(code));
       else setFailed(memberErrorText(code));
     },
@@ -156,7 +165,7 @@ export function useMember(
     confirm: { open: confirmOpen && member !== null, failed: confirmFailed, openJobs },
     onOpen: (userId) => {
       close();
-      setOpenId(userId);
+      open(userId);
     },
     onClose: close,
     onPickDefault: () => {
