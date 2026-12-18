@@ -96,7 +96,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/team/`: `/team`, members then pending invites (B103) from `/v1/members` and
   `/v1/invites` (first business with `team.manage`), both under `teamKey(businessId)`. A tech's
   row opens the member drawer (B245, `hooks/use-member.ts`, logic in `member.ts`): tech share
-  (business default, read from a member who follows it, or a custom whole percent with − and +;
+  (business default from `GET /v1/businesses/{id}/split` (B254; no number until it answers),
+  or a custom whole percent with − and +;
   Save sends `setMemberPercent`), turn off with a confirm listing the tech's open jobs
   (`searchJobs` + `useBusinessDay` for the zone; accepted jobs go back to Unassigned, started
   ones stay, B256), turn back on. Rows of

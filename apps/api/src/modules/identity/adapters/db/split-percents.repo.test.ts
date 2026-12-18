@@ -49,3 +49,28 @@ describe("split percents repo", () => {
     ).rejects.toThrow();
   });
 });
+
+describe("split percents repo: read the default (B254)", () => {
+  it("given business A with default percent 40, when it is read, then the function runs as the caller and the answer is mapped", async () => {
+    const split = { business_id: KEY_PRO, default_tech_percent: 40 };
+    const db = createFakeDb(() => [{ answer: { outcome: "found", split } }]);
+
+    const outcome = await createSplitPercentsRepo(db).readBusinessSplit(OLIVE, KEY_PRO);
+
+    expect(outcome).toEqual({
+      outcome: "found",
+      split: { businessId: KEY_PRO, defaultTechPercent: 40 },
+    });
+    expect(db.calls).toEqual([
+      { userId: OLIVE, text: "select identity.business_split($1) as answer", params: [KEY_PRO] },
+    ]);
+  });
+
+  it("given business A was removed, when it is read, then the answer is not_found", async () => {
+    const db = createFakeDb(() => [{ answer: { outcome: "not_found" } }]);
+
+    const outcome = await createSplitPercentsRepo(db).readBusinessSplit(OLIVE, KEY_PRO);
+
+    expect(outcome).toEqual({ outcome: "not_found" });
+  });
+});

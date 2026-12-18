@@ -142,6 +142,10 @@ export type SetBusinessSplitOutcome =
   | { outcome: "changed"; split: BusinessSplit }
   | { outcome: "not_found" | "invalid_percent" };
 
+export type ReadBusinessSplitOutcome =
+  | { outcome: "found"; split: BusinessSplit }
+  | { outcome: "not_found" };
+
 export interface SplitPercentsRepo {
   /** Saves a member's own percent; null puts them on the business default. */
   setMemberPercent(
@@ -155,6 +159,8 @@ export interface SplitPercentsRepo {
     businessId: string,
     defaultTechPercent: number,
   ): Promise<SetBusinessSplitOutcome>;
+  /** Reads the business default percent; writes nothing (B254). */
+  readBusinessSplit(userId: string, businessId: string): Promise<ReadBusinessSplitOutcome>;
 }
 
 /** One SMS login code as stored: phone, address and code only as HMACs (B42). */
