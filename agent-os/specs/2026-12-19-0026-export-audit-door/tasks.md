@@ -8,9 +8,9 @@ and its learning, or the approved B71 spec. No new product decision.
 
 - [x] 1. Save spec documentation; contract `exportSettlement` 403 `when` text, `pnpm contract`
 - [ ] 2. Failing tests (red): pgTAP `supabase/tests/settlement_export_audit.sql` (door lines),
-     `business_isolation.sql` entry; route tests in `archive.routes.test.ts` (door call, order,
-     live 403, no row on 404 and 403); repo db test of `recordExport` if the repo has one
+      `business_isolation.sql` entry; route tests in `archive.routes.test.ts` (door call, order,
+      live 403, no row on 404 and 403); repo db test of `recordExport` if the repo has one
 - [ ] 3. Migration `audit.record_settlement_export` (definer, `search_path = ''`, `jovi_api` only)
 - [ ] 4. `SettlementExportRepo.recordExport`, `exportSettlement` records before the file and drops
-     `AuditLog`; route maps the door's 42501 to 403; wiring in `analytics/index.ts`
+      `AuditLog`; route maps the door's 42501 to 403; wiring in `analytics/index.ts`
 - [ ] 5. `pnpm verify` green, `pnpm test:db` green, retro done, PR ready
