@@ -63,14 +63,18 @@ jobs:
           fi
           # GitHub masks the whole url; also mask its decoded password in case a tool prints it.
           node -e 'const p = decodeURIComponent(new URL(process.env.DATABASE_URL).password); if (p) process.stdout.write(`::add-mask::${p}\n`)'
+      # Push from a folder with the migrations only: supabase/config.jsonc is the LOCAL setup
+      # (test phone codes, a signing key file CI never has, B229) and must never load here.
+      - name: Migrations only
+        run: mkdir -p "$RUNNER_TEMP/push/supabase" && cp -r supabase/migrations "$RUNNER_TEMP/push/supabase/"
       - name: Migrations to apply
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: npx --yes supabase@3.6.0 db push --remote="$DATABASE_URL" --dry-run --yes
+        run: npx --yes supabase@3.6.0 db push --workdir "$RUNNER_TEMP/push" --remote="$DATABASE_URL" --dry-run --yes
       - name: Apply migrations
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: npx --yes supabase@3.6.0 db push --remote="$DATABASE_URL" --yes
+        run: npx --yes supabase@3.6.0 db push --workdir "$RUNNER_TEMP/push" --remote="$DATABASE_URL" --yes
       - name: Smoke check
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}

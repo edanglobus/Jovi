@@ -15,9 +15,11 @@ export const demo = {
 
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
+// No query string: postgres.js lets `?host=` override the url's host, which would pass this check
 const isLocal = (url: string) => {
   try {
-    return LOCAL_HOSTS.has(new URL(url).hostname);
+    const parsed = new URL(url);
+    return LOCAL_HOSTS.has(parsed.hostname) && parsed.search === "";
   } catch {
     return false;
   }

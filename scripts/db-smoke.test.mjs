@@ -227,12 +227,19 @@ describe("db-migrate workflow", () => {
     assert.match(workflow, /::add-mask::/);
     assert.match(
       workflow,
-      /npx --yes supabase@\d+\.\d+\.\d+ db push --remote="\$DATABASE_URL" --yes/,
+      /npx --yes supabase@\d+\.\d+\.\d+ db push --workdir "\$RUNNER_TEMP\/push" --remote="\$DATABASE_URL" --yes/,
     );
     assert.doesNotMatch(
       workflow,
       /echo[^\n]*\$(DATABASE_URL|SUPABASE_SECRET_KEY|SUPABASE_ACCESS_TOKEN|GOOGLE_MAPS_API_KEY)/,
     );
     assert.doesNotMatch(workflow, /^\s*set -[a-z]*x/m);
+  });
+
+  it("Given db-migrate.yml, when it pushes, then every push runs from a folder holding only the migrations, never the local supabase/config.jsonc (B229)", () => {
+    assert.match(workflow, /cp -r supabase\/migrations "\$RUNNER_TEMP\/push\/supabase\/"/);
+    const pushes = workflow.match(/db push[^\n]*/g) ?? [];
+    assert.equal(pushes.length, 2);
+    for (const push of pushes) assert.match(push, /--workdir "\$RUNNER_TEMP\/push"/);
   });
 });

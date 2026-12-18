@@ -23,6 +23,11 @@ describe("local seed guard", () => {
       },
       "DATABASE_URL",
     ],
+    [
+      "a local database url whose query names another host",
+      { ...local, databaseUrl: "postgresql://u:p@127.0.0.1:5432/postgres?host=db.abc.supabase.co" },
+      "DATABASE_URL",
+    ],
     ["an empty database url", { ...local, databaseUrl: "" }, "DATABASE_URL"],
     ["no key", { ...local, key: undefined }, "PUBLISHABLE_KEY"],
   ])("Given %s, then the seed refuses to run", (_name, target, names) => {

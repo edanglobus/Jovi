@@ -15,6 +15,8 @@ export function devConfig(
   webOrigin: string,
 ): Record<string, string> | null {
   if (!env.EXPO_PUBLIC_APP_ENV) return null;
+  // By prefix: vite.config can't load @jovi/shared (TS source). The web refuses unknown names,
+  // and the test below keeps .env.example's names equal to the app config keys
   const config = Object.fromEntries(Object.entries(env).filter(([key]) => key.startsWith(PREFIX)));
   return { ...config, EXPO_PUBLIC_API_URL: webOrigin };
 }

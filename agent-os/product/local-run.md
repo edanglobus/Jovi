@@ -45,5 +45,8 @@ Stop the database with `pnpm local:db:stop`. Studio (tables) is on http://localh
   `join_invite` as the API would. Refuses any non-local url
 - The web dev server answers `/config.json` from the root `.env` and forwards `/v1` to the API
   (`apps/web/scripts/dev-config.ts`): the API sends no CORS headers
+- `supabase/config.jsonc` is for this computer only. Never `supabase link` + `config push` with
+  it (that would put test codes on a hosted project); `db-migrate.yml` pushes from a folder
+  without it
 - Real login without SMS (email + password) is B130 to B134; until then the test phones are the
   way in locally
