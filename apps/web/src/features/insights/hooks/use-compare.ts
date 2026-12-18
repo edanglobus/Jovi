@@ -8,8 +8,15 @@ import { codeOf } from "../../../api-failure";
 import { useBusinesses } from "../../auth";
 import { useOnline, viewAllBusiness } from "../../ui";
 import { readMonth } from "../api";
-import { type CompareMonths, compareCards, compareMonths, compareState } from "../compare";
-import { insightsQuery } from "../insights";
+import {
+  type CompareMonths,
+  compareCards,
+  compareExportAsk,
+  compareMonths,
+  compareState,
+} from "../compare";
+import { insightsQuery, mayExport } from "../insights";
+import { useExport } from "./use-export";
 
 // Two years, so last year's same month can be picked.
 const MENU_MONTHS = 24;
@@ -56,6 +63,13 @@ export function useCompare() {
   const state = compareState(businessId, [current.view, a.view, b.view], online);
   const numbersA = a.query.data?.current;
   const numbersB = b.query.data?.current;
+  // Nothing to ask while loading or failed: Export to Excel is off (B239).
+  const ready = state === "ready" || state === "stale";
+  const exporter = useExport(
+    businessId,
+    online,
+    businessId && months && ready ? compareExportAsk(businessId, months) : null,
+  );
   const show = (next: CompareMonths) => {
     setMenu(null);
     void navigate({ to: "/insights/compare", search: next });
@@ -73,6 +87,8 @@ export function useCompare() {
         : null,
     choices: current.query.data ? monthChoices(current.query.data.month, MENU_MONTHS) : [],
     menu,
+    showExport: mayExport(businesses, businessId),
+    ...exporter,
     onMenu: (open: CompareMenu) => setMenu(open),
     onPick: (side: "a" | "b", month: string) => {
       if (months) show(side === "a" ? { ...months, month } : { ...months, with: month });

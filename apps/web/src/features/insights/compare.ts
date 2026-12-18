@@ -11,6 +11,7 @@ import {
   type InsightsState,
   insightsState,
   isMonth,
+  jobCount,
   monthName,
   numberRows,
   showNumber,
@@ -51,6 +52,28 @@ export const compareSearch = (
 /** The compare page for two months, e.g. "/insights/compare?month=2026-11&with=2026-10". */
 export const compareHref = (month: string, other: string) =>
   `/insights/compare?month=${month}&with=${other}`;
+
+/** "Jovi · Nov 2026 vs Nov 2025 · 246 jobs.xlsx" (B239): This month's file name with both months. */
+export const compareFileName = (months: CompareMonths, jobs: number) =>
+  t("insights.fileName", {
+    month: t("insights.versus", {
+      a: monthName(months.month, "shortYear"),
+      b: monthName(months.with, "shortYear"),
+    }),
+    ...jobCount(jobs),
+  });
+
+/** The compare export's ask (B239); null when both months are the same (nothing to compare). */
+export const compareExportAsk = (businessId: string, months: CompareMonths) =>
+  months.month === months.with
+    ? null
+    : {
+        body: { businessId, month: months.month, with: months.with },
+        fileName: (jobs: number) => compareFileName(months, jobs),
+      };
+
+/** The archive's year view of month A's year (Full year chip, issue 262). */
+export const fullYearHref = (month: string) => `/insights/history?year=${month.slice(0, 4)}`;
 
 /** "+42%", "−1.7 pt", "Same", or "—" when there is nothing to compare. */
 const differenceWords = (change: Difference | null) => {

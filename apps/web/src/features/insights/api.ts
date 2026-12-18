@@ -1,5 +1,6 @@
 // The insights feature's API calls through the web's typed client. A failure throws its code.
 import {
+  exportCompare,
   exportJobs,
   exportTechPay,
   getMonthBreakdowns,
@@ -28,3 +29,9 @@ export const readTechPay = async (query: { businessId: string; month?: string })
 
 export const readTechPayExport = async (body: { businessId: string; month: string }) =>
   valueOrThrow(await getApi().call(exportTechPay, { body }));
+
+export const readCompareExport = async (body: {
+  businessId: string;
+  month: string;
+  with: string;
+}) => valueOrThrow(await getApi().call(exportCompare, { body }));

@@ -10,6 +10,7 @@ import { createFakeFileStorage, type FileStorage } from "./integrations/storage"
 import {
   createAnalyticsModule,
   mountArchiveRoutes,
+  mountExportCompareRoutes,
   mountExportRoutes,
   mountInsightsRoutes,
   mountTechPayRoutes,
@@ -185,6 +186,7 @@ export function createApp(deps: AppDeps) {
   mountExportRoutes(app, analytics);
   mountArchiveRoutes(app, analytics);
   mountTechPayRoutes(app, analytics);
+  mountExportCompareRoutes(app, analytics);
   const messaging = createMessagingModule({
     db,
     push,

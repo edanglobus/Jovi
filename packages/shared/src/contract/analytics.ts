@@ -524,6 +524,58 @@ export const exportTechPay = defineRoute({
 
 export type TechPayExport = z.infer<typeof exportTechPay.response.schema>;
 
+// Compare periods export (F12, B239; Edan on issue 262): one file, two months.
+// Spec: agent-os/specs/2026-12-18-2130-compare-export
+// POST: each export writes an audit row (8.6 "export" is a sensitive action).
+export const exportCompare = defineRoute({
+  id: "exportCompare",
+  method: "post",
+  path: "/v1/exports/compare",
+  tag: "analytics",
+  summary:
+    "An Excel file comparing two months of one business: a Summary sheet with both months and the difference, then one sheet of done and canceled jobs per month. Needs every analytics and every job too",
+  access: "export.run",
+  body: z
+    .object({ businessId: z.uuid(), month: monthSchema, with: monthSchema })
+    .refine((b) => b.month !== b.with, { path: ["with"], message: "Must be another month" }),
+  response: {
+    status: 200,
+    schema: z.object({
+      /** The .xlsx file, base64. Sheets: Summary, then Jobs of `month`, then Jobs of `with`. */
+      fileBase64: z.base64(),
+      mimeType: z.literal(XLSX_MIME_TYPE),
+      month: monthSchema,
+      with: monthSchema,
+      /** Jobs in both jobs sheets. */
+      jobs: z.int().min(0),
+      /** One line, this business: the jobs and done amount of both months (as exportJobs). */
+      totals: z.array(
+        z.object({ businessId: z.uuid(), jobs: z.int().min(0), amountCents: z.int() }),
+      ),
+    }),
+  },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "businessId or a month is wrong, or both months are the same",
+    },
+    {
+      status: 403,
+      code: "permission_denied",
+      when: "The caller lacks export.run or job.view_all, or analytics.view_all (checked live)",
+    },
+    { status: 404, code: "not_found", when: "The caller is not in the business" },
+    {
+      status: 422,
+      code: "export_too_large",
+      when: "The two months hold more than EXPORT_MAX_JOBS jobs together",
+    },
+  ],
+});
+
+export type CompareExport = z.infer<typeof exportCompare.response.schema>;
+
 export const analyticsRoutes = [
   getMonthInsights,
   getMonthBreakdowns,
@@ -533,4 +585,5 @@ export const analyticsRoutes = [
   exportSettlement,
   getTechPay,
   exportTechPay,
+  exportCompare,
 ] as const;

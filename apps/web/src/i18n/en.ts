@@ -438,6 +438,7 @@ export const en = {
     "Pick two months, or the same month last year. Differences are highlighted.",
   "insights.vs": "vs",
   "insights.sameMonthLastYear": "Same month last year",
+  "insights.fullYear": "Full year",
   "insights.thisYear": "This year",
   "insights.lastYear": "Last year",
   "insights.difference": "Difference",
