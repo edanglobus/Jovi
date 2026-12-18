@@ -368,6 +368,7 @@ export {
   type NotificationCategory,
   type NotificationSetting,
   type NotificationSwitch,
+  noSwitchNotificationCategories,
   notificationAudience,
   notificationCategories,
   notificationCategorySchema,

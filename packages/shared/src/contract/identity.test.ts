@@ -149,6 +149,21 @@ describe("sms code contracts (B42)", () => {
   });
 });
 
+describe("new device login (B262)", () => {
+  it("given the contract, when verifySmsCode's body is read, then it takes an optional deviceId that is a UUID", () => {
+    const body = verifySmsCode.body;
+    const base = { phone: "+15550001111", code: "123456" };
+
+    const withId = body.safeParse({ ...base, deviceId: "0193b6a0-7c00-7000-8000-000000000262" });
+    const without = body.safeParse(base);
+    const notUuid = body.safeParse({ ...base, deviceId: "iphone-of-dana" });
+
+    expect(withId.success).toBe(true);
+    expect(without.success).toBe(true);
+    expect(notUuid.success).toBe(false);
+  });
+});
+
 describe("web session contracts (B118)", () => {
   const errorsOf = (route: { errors: readonly { status: number; code: string }[] }) =>
     route.errors.map((e) => `${e.status} ${e.code}`);

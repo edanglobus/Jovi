@@ -175,6 +175,8 @@ export const verifySmsCode =
     phone: string,
     code: string,
     ip: string,
+    /** The install's random id (B262); only its HMAC is kept. */
+    deviceId?: string,
   ): Promise<Result<{ session: LoginSession }, VerifySmsCodeError>> => {
     const now = new Date();
     const ipHmac = deps.hmac("ip", ip);
@@ -218,7 +220,8 @@ export const verifySmsCode =
     if (!minted) return err("code_invalid");
     // No login row, no session (B229). A failed write throws: the code stays spent and nobody
     // gets the tokens of the session Supabase made.
-    await deps.store.recordLogin(minted.userId, "sms_code");
+    const deviceHmac = deviceId === undefined ? null : deps.hmac("device", deviceId);
+    await deps.store.recordLogin(minted.userId, "sms_code", deviceHmac);
     return ok({ session: minted.session });
   };
 

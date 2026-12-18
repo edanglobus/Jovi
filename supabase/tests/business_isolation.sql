@@ -436,6 +436,7 @@ select is(
         'analytics.month_numbers(uuid,text)', 'analytics.set_monthly_goal(uuid,bigint)',
         'analytics.settlement_export(uuid,uuid)',
         'audit.record_export(uuid,integer)', 'audit.record_login(uuid,text)',
+        'audit.record_login(uuid,text,text)',
         'customers.by_id(uuid,uuid)', 'customers.erase(uuid,uuid)',
         'customers.find_by_phone(uuid,text)',
         'customers.search(uuid,text,text,timestamp with time zone,uuid,integer)',

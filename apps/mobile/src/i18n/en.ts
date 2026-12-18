@@ -711,6 +711,8 @@ export const en = {
   "notifications.category.job_closed": "Job closed",
   "notifications.category.job_stuck": "Job stuck",
   "notifications.category.evening_summary": "Evening summary",
+  // B262: always on, for whoever logged in; no job, so a tap only marks it read.
+  "notifications.category.new_device_login": "New sign-in on another device",
   "notifications.yesterday": "Yesterday",
   "notifications.empty": "No notifications yet",
   "notifications.emptyBody": "New jobs and changes show here.",

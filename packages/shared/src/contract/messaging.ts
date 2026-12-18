@@ -20,6 +20,8 @@ export const notificationAudience = {
   job_closed: "owner",
   job_stuck: "owner",
   evening_summary: "owner",
+  // B262: a login from a device the person has not used before. For whoever logged in.
+  new_device_login: "everyone",
 } as const;
 
 export type NotificationCategory = keyof typeof notificationAudience;
@@ -39,11 +41,23 @@ export const notificationSwitchOf = { offer_canceled: "job_changed" } as const s
   Record<NotificationCategory, NotificationCategory>
 >;
 
+/** B262: security notices have no switch at all: always on, never in the settings list. */
+export const noSwitchNotificationCategories = [
+  "new_device_login",
+] as const satisfies readonly NotificationCategory[];
+
+type NoSwitch = (typeof noSwitchNotificationCategories)[number];
+
 /** A category with its own on/off switch in the settings list. */
-export type NotificationSwitch = Exclude<NotificationCategory, keyof typeof notificationSwitchOf>;
+export type NotificationSwitch = Exclude<
+  NotificationCategory,
+  keyof typeof notificationSwitchOf | NoSwitch
+>;
 
 export const notificationSwitches = notificationCategories.filter(
-  (c): c is NotificationSwitch => !(c in notificationSwitchOf),
+  (c): c is NotificationSwitch =>
+    !(c in notificationSwitchOf) &&
+    !(noSwitchNotificationCategories as readonly string[]).includes(c),
 ) as [NotificationSwitch, ...NotificationSwitch[]];
 
 export const notificationSwitchSchema = z.enum(notificationSwitches);

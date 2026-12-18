@@ -1,5 +1,6 @@
 // B42 acceptance: SMS code login with limits and real client IP.
 // Spec: agent-os/specs/2026-12-14-2030-sms-code-limits
+import { createHmac } from "node:crypto";
 import { type ApiError, MAX_BODY_BYTES } from "@jovi/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../../../app";
@@ -997,6 +998,73 @@ describe("POST /auth/sms-codes/verify: login log (B229)", () => {
     await Promise.all([verify(code), verify(code)]);
 
     expect(store.logins).toHaveLength(1);
+  });
+});
+
+// B262: the code check takes the install's random device id; the login row keeps only its HMAC.
+// Spec: agent-os/specs/2026-12-18-2330-new-device-login
+describe("POST /auth/sms-codes/verify: device id (B262)", () => {
+  const DEVICE = "0193b6a0-7c00-7000-8000-000000000262";
+  const deviceHmac = (id: string) =>
+    createHmac("sha256", SECRET).update(`device:${id}`).digest("hex");
+
+  it("given a right code with a deviceId, when it is posted, then 200 and the login row keeps the device's hmac, never the raw id", async () => {
+    const { send, post, lastCode, store, minter } = setup();
+    await send();
+
+    const response = await post("/auth/sms-codes/verify", {
+      phone: PHONE,
+      code: lastCode(),
+      deviceId: DEVICE,
+    });
+
+    expect(response.status).toBe(200);
+    expect(store.logins).toEqual([
+      { userId: minter.minted[0], method: "sms_code", deviceHmac: deviceHmac(DEVICE) },
+    ]);
+    expect(JSON.stringify(store.logins)).not.toContain(DEVICE);
+  });
+
+  it("given a right code with no deviceId, when it is posted, then 200 and the login row has no device", async () => {
+    const { send, verify, lastCode, store } = setup();
+    await send();
+
+    const response = await verify(lastCode());
+
+    expect(response.status).toBe(200);
+    expect(store.logins).toHaveLength(1);
+    expect(store.logins[0]).not.toHaveProperty("deviceHmac");
+  });
+
+  it("given a deviceId that is not a UUID, when it is posted, then 400 validation_failed and no code is spent", async () => {
+    const { send, post, lastCode, store } = setup();
+    await send();
+
+    const response = await post("/auth/sms-codes/verify", {
+      phone: PHONE,
+      code: lastCode(),
+      deviceId: "iphone-of-dana",
+    });
+
+    expect(response.status).toBe(400);
+    expect((await errorOf(response)).code).toBe("validation_failed");
+    expect(newestRow(store)?.usedAt).toBeNull();
+    expect(store.logins).toEqual([]);
+  });
+
+  it("given a wrong code with a deviceId, when it is posted, then 422 code_invalid and no login row is written", async () => {
+    const { send, post, lastCode, store } = setup();
+    await send();
+
+    const response = await post("/auth/sms-codes/verify", {
+      phone: PHONE,
+      code: wrong(lastCode()),
+      deviceId: DEVICE,
+    });
+
+    expect(response.status).toBe(422);
+    expect((await errorOf(response)).code).toBe("code_invalid");
+    expect(store.logins).toEqual([]);
   });
 });
 

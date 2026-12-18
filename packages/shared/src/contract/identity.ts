@@ -552,7 +552,16 @@ export const verifySmsCode = defineRoute({
     "Log in with the phone's newest code: answers a Supabase session (creates the person on a first login). 5 wrong tries spend the code",
   access: "public",
   noBusinessCheck: "Before login: no caller and no business yet, the code and limits guard it",
-  body: z.object({ phone: phoneSchema, code: smsCodeSchema }),
+  body: z.object({
+    phone: phoneSchema,
+    code: smsCodeSchema,
+    deviceId: z
+      .uuid()
+      .optional()
+      .describe(
+        "A random id this install made once and keeps (no hardware id). A login from an id the person has not used before sends them a notice (B262)",
+      ),
+  }),
   response: { status: 200, schema: z.object({ session: loginSessionSchema }) },
   errors: [
     {
