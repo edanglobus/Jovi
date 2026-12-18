@@ -290,10 +290,10 @@ The phone decides if Jovi may notify at all; inside the app the user picks categ
 
 ### F18. First-run onboarding (V0)
 
-Goal: a new owner sends the first job within 5 minutes. Phone + code (a password can be added
-later in Me, for login by email or username); business name, time zone,
-trade (Trade Pack) loads job types and fields; default tech split (35%); invite techs by phone
-(skippable); empty home offers one action, "Create your first job". An invited tech only does
+Goal: a new owner sends the first job within 5 minutes. Email + password, the email proven by a
+code sent to it (ADR 0020; a username can be added later in Me); business name, time zone,
+trade (Trade Pack) loads job types and fields; default tech split (35%); invite techs by a link
+the owner sends from their phone (skippable); empty home offers one action, "Create your first job". An invited tech only does
 login, notification and location consent, and a 3-slide intro.
 
 ## 6. Flows

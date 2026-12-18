@@ -2,7 +2,7 @@
 
 > **2026-12-14, ADR 0020**: no SMS code in V0. Login is email or username + password, and the
 > SMS code parts below (first login, forgot password, invite proof) move to V1. B130 writes the
-> V0 spec for login without SMS; the password, lockout and session parts here still hold.
+> V0 spec for login without SMS (`specs/2026-12-15-0510-login-without-sms/`); the password, lockout and session parts here still hold.
 
 ## Scope
 
