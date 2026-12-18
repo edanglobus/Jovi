@@ -2,7 +2,7 @@
 import type { ApiError } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
-import { createFakeDb } from "../../../../platform/db";
+import { createFakeDb, dbRefused } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
@@ -20,7 +20,7 @@ const callers: Record<string, Caller> = {
   ann: { userId: ANN, businesses: { [BUSINESS]: ["job.accept"] } },
   cal: { userId: CAL, businesses: {} },
   // Owner of a business that was removed: a token issued after the removal no longer lists it.
-  rosa: { userId: ROSA, businesses: { [OTHER_BUSINESS]: ["business.manage"] } },
+  rosa: { userId: ROSA, businesses: { [OTHER_BUSINESS]: ["business.manage", "team.manage"] } },
 };
 
 type Outcome = "changed" | "not_found" | "invalid_percent";
@@ -299,7 +299,7 @@ describe("PUT /v1/businesses/{businessId}/split", () => {
 });
 
 // B254 acceptance. Spec: agent-os/specs/2026-12-18-2010-default-share-read
-type ReadOutcome = "found" | "not_found";
+type ReadOutcome = "found" | "not_found" | "refused";
 
 /**
  * A database that answers like identity.business_split(business) for the read and
@@ -320,6 +320,7 @@ function setupRead(businessDefault = 40, readOutcome: ReadOutcome = "found") {
         },
       ];
     }
+    if (readOutcome === "refused") throw dbRefused("only someone who manages the team can read");
     if (readOutcome === "not_found") return [{ answer: { outcome: "not_found" } }];
     return [
       {
@@ -389,7 +390,29 @@ describe("GET /v1/businesses/{businessId}/split", () => {
     expect(db.calls).toEqual([]);
   });
 
-  it("given business A was removed, when its owner reads its split, then the answer is 404 not_found", async () => {
+  it("given business A was removed and a token issued after the removal, when its owner reads its split, then the answer is 404 not_found and the database is not called", async () => {
+    const { readSplit, db } = setupRead();
+
+    const response = await readSplit("rosa", REMOVED_BUSINESS);
+
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+    expect(db.calls).toEqual([]);
+  });
+
+  it("given a token that still lists team.manage but the database refuses (42501), when the owner reads the split, then the answer is 403 permission_denied with no database words", async () => {
+    const { readSplit, db } = setupRead(40, "refused");
+
+    const response = await readSplit();
+
+    expect(db.calls).toHaveLength(1);
+    expect(response.status).toBe(403);
+    const text = await response.text();
+    expect(JSON.parse(text).error.code).toBe("permission_denied");
+    expect(text).not.toMatch(/manages the team/);
+  });
+
+  it("given the database answers not_found (a removal racing the read), when the owner reads the split, then the answer is 404 not_found", async () => {
     const { readSplit, db } = setupRead(40, "not_found");
 
     const response = await readSplit();

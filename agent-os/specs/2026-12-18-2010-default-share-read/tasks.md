@@ -16,4 +16,4 @@ default" with its percent). Small UX choice made: no number while the read is pe
       application test, web `api.test.ts`, `components/MemberDrawer.dom.test.tsx`
 - [x] 3. Green: migration `identity.business_split`, repo, application, route; web `readSplit`,
       `use-member.ts`; remove `businessDefault` guess
-- [ ] 4. `apps/web/AGENTS.md` team line if it names the guess; `pnpm verify` green, reviews, PR ready
+- [x] 4. `apps/web/AGENTS.md` team line if it names the guess; `pnpm verify` green, reviews, PR ready

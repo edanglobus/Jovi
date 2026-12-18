@@ -7,7 +7,8 @@ Each line becomes one test with the same words. Tests are written before code.
 - [x] Given business A with default percent 40, when its owner reads `GET /v1/businesses/{A}/split`, then the answer is 200 `{ split: { businessId: A, defaultTechPercent: 40 } }`
 - [x] Given the owner set A's default to 45 with `PUT /v1/businesses/{A}/split`, when they read it again, then it reads 45
 - [x] Given a business id that is not a uuid, when it is read, then the answer is 400 `validation_failed`
-- [x] Given business A was removed, when its owner reads its split, then the answer is 404 `not_found`
+- [x] Given business A was removed and a token issued after the removal, when its owner reads its split, then the answer is 404 `not_found` and the database is not called
+- [x] Given the database answers not_found (a removal racing the read), when the owner reads the split, then the answer is 404 `not_found`
 - [x] Given the read, when it runs, then no audit row is written
 
 ## Web member drawer
@@ -22,6 +23,9 @@ Each line becomes one test with the same words. Tests are written before code.
 - [x] Given a tech of A (no `team.manage`), when they read A's split, then the answer is 403 `permission_denied`
 - [x] Given the owner of A, when they read business B's split, then the answer is 404 `not_found`
 - [x] Given a caller without `team.manage` in a business, when they call `identity.business_split` in the database, then it raises 42501, for another business too
+- [x] Given a token that still lists team.manage but the database refuses (42501), when the owner reads the split, then the answer is 403 `permission_denied` with no database words (a removed business with a token from before the removal answers this way)
+- [x] Given business A was removed, when its owner calls `identity.business_split`, then it raises 42501
+- [x] Given a token minted while the owner could manage the team, when `team.manage` is taken from their role or their membership is made inactive, then `identity.business_split` raises 42501
 
 ## Out of scope
 

@@ -2,7 +2,7 @@
 -- The API calls identity.business_split as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(6);
+select plan(7);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro (default 40%), Ann is its tech.
 -- Bob owns Bob Locks (default 35%). Gil owns Gone Co, removed.
@@ -120,14 +120,15 @@ select results_eq(
   'Given the read, when it runs, then no audit row is written'
 );
 
--- Removed business: the API answers 404 at its door (a token never lists it); a direct call
--- meets can() first, which refuses a removed business.
+-- Removed business: the API answers 404 at its door (a token issued after the removal never
+-- lists it). A direct call, or a token from before the removal, meets can() first: 42501, so 403.
 select pg_temp.as_caller(pg_temp.u('d0'));
 create temp table gone_read as select pg_temp.read_split(pg_temp.b('c')) as answer;
 select pg_temp.as_owner();
-select ok(
-  (select coalesce(answer ->> 'error' = '42501' or answer ->> 'outcome' = 'not_found', false) from gone_read),
-  'Given business A was removed, when its owner calls identity.business_split, then it answers not_found or refuses with 42501, never the split'
+select is(
+  (select answer from gone_read),
+  jsonb_build_object('error', '42501'),
+  'Given business A was removed, when its owner calls identity.business_split, then it raises 42501'
 );
 
 -- Permissions ---------------------------------------------------------------------------------
@@ -142,6 +143,25 @@ select results_eq(
   $$select t.own ->> 'error', t.other ->> 'error', o.other ->> 'error' from tech_read t, owner_other o$$,
   $$values ('42501', '42501', '42501')$$,
   'Given a caller without team.manage in a business, when they call identity.business_split in the database, then it raises 42501, for another business too'
+);
+
+-- Live check: the database reads rights now, not from the token. Bob owns Bob Locks.
+update identity.role_permissions set deleted_at = now()
+ where role_id = pg_temp.u('bd') and permission_key = 'team.manage';
+select pg_temp.as_caller(pg_temp.u('b0'));
+create temp table key_removed as select pg_temp.read_split(pg_temp.b('b')) as answer;
+select pg_temp.as_owner();
+update identity.role_permissions set deleted_at = null
+ where role_id = pg_temp.u('bd') and permission_key = 'team.manage';
+update identity.memberships set active = false
+ where business_id = pg_temp.b('b') and user_id = pg_temp.u('b0');
+select pg_temp.as_caller(pg_temp.u('b0'));
+create temp table member_inactive as select pg_temp.read_split(pg_temp.b('b')) as answer;
+select pg_temp.as_owner();
+select results_eq(
+  $$select k.answer ->> 'error', m.answer ->> 'error' from key_removed k, member_inactive m$$,
+  $$values ('42501', '42501')$$,
+  'Given a token minted while the owner could manage the team, when team.manage is taken from their role or their membership is made inactive, then identity.business_split raises 42501'
 );
 
 select is(
