@@ -54,17 +54,35 @@ vi.mock("../../../api", () => ({
         api.monthAsked.push(input.query ?? {});
         return api.month(input.query ?? {});
       }
-      // The breakdowns (B191) have their own tests (insights-breakdowns.dom.test.tsx): here they
-      // answer an empty month, so their failed line's Try again never mixes with the page's.
-      if (route.id === "getMonthBreakdowns") return noBreakdowns(input.query ?? {});
       if (route.id === "exportJobs") {
         api.exported.push(input.body ?? {});
         return api.exportJobs(input.body ?? {});
       }
-      return { ok: false, error: { code: "internal" } };
+      return quietCards(route.id, input.query ?? {});
     },
   }),
 }));
+/**
+ * The breakdowns (B191) and tech pay (B235) have their own tests (insights-breakdowns and
+ * insights-tech-pay .dom.test.tsx): here they answer an empty month, so their failed lines' Try
+ * again never mix with the page's. Any other route fails.
+ */
+function quietCards(id: string | undefined, query: Record<string, unknown>) {
+  if (id === "getMonthBreakdowns") return noBreakdowns(query);
+  if (id === "getTechPay") return noTechPay(query);
+  return { ok: false, error: { code: "internal" } };
+}
+
+const noTechPay = (query: Record<string, unknown>) => ({
+  ok: true,
+  value: {
+    timeZone: "America/Chicago",
+    month: typeof query.month === "string" ? query.month : "2026-11",
+    techs: [],
+    total: { jobsDone: 0, revenueCents: 0, partsPaidBackCents: 0, shareCents: 0 },
+  },
+});
+
 const noBreakdowns = (query: Record<string, unknown>) => {
   const month = typeof query.month === "string" ? query.month : "2026-11";
   return {

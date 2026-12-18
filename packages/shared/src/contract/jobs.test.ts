@@ -13,6 +13,7 @@ import {
   editJobType,
   getBoard,
   getFreeTechs,
+  getJobDetail,
   getJobWork,
   JOB_NUMBER_START,
   jobSchema,
@@ -355,6 +356,28 @@ describe("getJobWork contract", () => {
 
   it("given the active statuses, when they are read, then they are accepted, on the way and arrived", () => {
     expect(activeJobStatuses).toEqual(["accepted", "on_the_way", "arrived"]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-18-1932-web-job-drawer-extras (B255)
+describe("getJobDetail contract (B255)", () => {
+  it("given the contract, when getJobDetail is read, then its answer schema has customer.id and openOffers and no new route is listed", () => {
+    const detail = getJobDetail.response.schema.shape.job;
+    const offer = {
+      techId: "0193b6a0-7c00-7000-8000-0000000000a1",
+      techName: null,
+      sentAt: "2026-12-18T14:36:30.000Z",
+    };
+
+    const customerKeys = Object.keys(detail.shape.customer.unwrap().shape);
+    const parsedOffers = detail.shape.openOffers.parse([offer]);
+    const readOne = apiRoutes.filter((r) => r.path === "/v1/jobs/{jobId}" && r.method === "get");
+    const offerReads = apiRoutes.filter((r) => /open-?offers/i.test(`${r.id} ${r.path}`));
+
+    expect(customerKeys).toContain("id");
+    expect(parsedOffers).toEqual([offer]);
+    expect(readOne).toEqual([getJobDetail]);
+    expect(offerReads).toEqual([]);
   });
 });
 

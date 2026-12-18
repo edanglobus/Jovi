@@ -19,6 +19,7 @@ import {
 } from "../insights";
 import { useBreakdowns } from "./use-breakdowns";
 import { type ExportAsk, useExport } from "./use-export";
+import { useTechPay } from "./use-tech-pay";
 
 /** The shown month's export ask; null until a month is held. */
 const monthExport = (
@@ -111,6 +112,7 @@ export function useInsights() {
     online,
   });
   const breakdowns = useBreakdowns(businessId, picked, state);
+  const techPay = useTechPay(businessId, picked, state, online, businesses);
   return {
     month: state === "error" ? undefined : month,
     state,
@@ -119,6 +121,7 @@ export function useInsights() {
     showExport: mayExport(businesses, businessId),
     ...exporter,
     ...breakdowns,
+    ...techPay,
     onMenu: (open: boolean) => setMenuOpen(open),
     onPick: (value: string) => {
       keepPick();

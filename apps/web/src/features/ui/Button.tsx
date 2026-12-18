@@ -65,4 +65,4 @@ export function Button({
 }
 
 /** A button's words and what it does, for components that take one action. */
-export type Action = { label: string; onPress: () => void };
+export type Action = { label: string; onPress: () => void; disabled?: boolean };

@@ -42,11 +42,18 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   amount" instead of Payment (B240, `hooks/use-correction.ts`): `/v1/jobs/{id}/correction-preview`
   gives the saved money and the API's split for the typed amount (250 ms debounce), Save sends
   `correctJobAmount` with one Idempotency-Key per amount, then every `["jobs"]` query reads
-  again. Logic in `jobs.ts`, `detail.ts` and `correction.ts`; `JobsPanel` is the page without hooks
+  again. An offered job shows the "No tech has accepted yet" banner with Resend (`sendOffers`, no
+  `techIds`, `hooks/use-resend.ts`) and names its `openOffers` in the Timeline; the Customer card
+  links Open to `/customers?customer=<id>`; a new or offered job has Choose a tech (`job.assign`
+  only): the free techs list in the drawer, `assignJob`, Tech busy `Dialog` (B255,
+  `hooks/use-choose-tech.ts`; nothing from `features/calendar`). Logic in `jobs.ts`, `detail.ts`,
+  `correction.ts`, `offers.ts` and `assign.ts`; `JobsPanel` is the page without hooks
 - `src/features/customers/`: `/customers`, the business's customers (B105): search (same rules
   as jobs), 25 a page by cursor from `POST /v1/customers/search` (`lastAddress`, `lastJob`), and
   a customer drawer with Total spent and every job from `POST /v1/jobs/search` (`customerId`,
-  "Show more jobs"). Needs `customer.view` and `job.view_all`. Logic in `customers.ts`;
+  "Show more jobs"). Needs `customer.view` and `job.view_all`. `?customer=<id>` (route
+  `validateSearch`, B255) opens that customer's drawer, from the page or `getCustomer` (404: "This
+  customer is no longer available"); closing drops it. Logic in `customers.ts`;
   `CustomersPanel` is the page without hooks
 - `src/features/insights/`: `/insights`, This month (B106): five tiles against last month from
   `/v1/insights/month` (first business with `analytics.view_all`), a month menu (`monthChoices`

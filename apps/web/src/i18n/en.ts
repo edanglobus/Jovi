@@ -270,6 +270,28 @@ export const en = {
   "jobs.detail.loading": "Loading details…",
   "jobs.detail.error": "Details couldn't load",
   "jobs.detail.errorBody": "Try loading this job's details again.",
+  // Job drawer extras (B255, design jobs-and-customers details open): offers, Open, Choose a tech.
+  "jobs.offers.title": "No tech has accepted yet",
+  "jobs.offers.body": {
+    one: "Offered to {count} tech {age}.",
+    other: "Offered to {count} techs {age}.",
+  },
+  "jobs.offers.none": "No offer is waiting for an answer.",
+  "jobs.offers.justNow": "just now",
+  "jobs.offers.minutesAgo": "{minutes} min ago",
+  "jobs.offers.hoursAgo": "{hours} h ago",
+  "jobs.offers.resend": "Resend",
+  "jobs.offers.noTechs": "No one else can take it right now",
+  "jobs.offers.taken": "This job was already taken",
+  "jobs.offers.failed": "Couldn't resend",
+  "jobs.offers.offeredTo": "Offered to {names}",
+  "jobs.offers.more": "{names} +{count}",
+  "jobs.offers.waiting": "Waiting for accept",
+  "jobs.offers.noTime": "—",
+  "jobs.detail.openCustomer": "Open",
+  "jobs.assign.choose": "Choose a tech",
+  "jobs.assign.back": "Back",
+  "jobs.assign.anyway": "Assign anyway",
   "jobs.money.title": "Money",
   "jobs.money.closedBy": "Closed {time} by {name} · {method}",
   "jobs.money.closed": "Closed {time} · {method}",
@@ -347,6 +369,8 @@ export const en = {
   "customers.staleBody": "You're seeing the list from before.",
   "customers.noAccess": "No access to customers",
   "customers.noAccessBody": "Ask the business owner for access to see customers.",
+  "customers.gone": "This customer is no longer available",
+  "customers.goneBody": "They may have been removed. Search for another customer.",
   // Insights, This month (B106). Tiles and states from designs reports-and-payroll and 07.
   "insights.title": "Insights",
   "insights.subtitle": "The month in numbers, against the month before.",
@@ -436,6 +460,24 @@ export const en = {
   "insights.formerTech": "Former tech",
   "insights.jobsCount": { one: "{count} job", other: "{count} jobs" },
   "insights.breakdownsError": "Breakdowns couldn't load",
+  // Tech pay (B235, design 07 Monthly technician payroll; share from the percent split, issue 220).
+  "insights.techPay": "Monthly technician payroll",
+  "insights.techPaySubtitle":
+    "{month} · Each tech's share from the percent split, after parts are paid back",
+  "insights.techPayTech": "Technician",
+  "insights.techPayJobs": "Jobs",
+  "insights.techPayRevenue": "Revenue",
+  "insights.techPayParts": "Parts paid back",
+  "insights.techPayShare": "Tech share",
+  "insights.techPayTotal": "Total",
+  "insights.techPayEmpty": "No tech pay this month",
+  "insights.techPayError": "Tech pay couldn't load",
+  "insights.techPayExport": "Export payroll",
+  "insights.techPayFileName": "Jovi · Tech pay · {month}.xlsx",
+  "insights.techPayExported": {
+    one: "Downloaded tech pay · {techs} tech · {total}",
+    other: "Downloaded tech pay · {techs} techs · {total}",
+  },
 
   // Money (B102, design reports-and-payroll Balances and settlements; confirm words from the
   // phone's Confirm settlement dialog, B89).
