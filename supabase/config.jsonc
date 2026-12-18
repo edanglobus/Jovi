@@ -1,0 +1,53 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  // Local Supabase for `pnpm local:db` (Supabase CLI 3.7, pinned in package.json). Local only:
+  // hosted projects are set in their dashboard and Terraform. Omitted keys use the CLI defaults.
+  // How to run it: agent-os/product/local-run.md
+  "project_id": "jovi",
+  "db": {
+    // Same port as DATABASE_URL in .env.example
+    "port": 54322,
+    "major_version": 17,
+    // Demo data comes from `pnpm local:seed` (apps/api/scripts/seed-local.ts), not SQL, so it
+    // goes through the same functions as the API
+    "seed": { "enabled": false }
+  },
+  "studio": { "enabled": true, "port": 54323 },
+  "auth": {
+    "enabled": true,
+    "site_url": "http://localhost:5173",
+    "additional_redirect_urls": ["http://localhost:5173", "http://localhost:8081"],
+    // The API takes only ES256 or RS256 tokens (platform/http/token.ts). `pnpm local:db` makes
+    // this key file once (gitignored): a local key, never a hosted one
+    "signing_keys_path": "./signing_keys.json",
+    "enable_signup": true,
+    // Local only: so `pnpm local:seed` and quick log in retries are not slowed down
+    "rate_limit": { "sms_sent": 1000, "token_verifications": 1000 },
+    "sms": {
+      // V0 has no real SMS (ADR 0020). Locally, phone log in works only for the test numbers
+      // below, with a fixed code. Keys are the phone without "+". Same people as the seed
+      "enabled": true,
+      "enable_confirmations": false,
+      "max_frequency": "1s",
+      "test_otp": {
+        "15555550100": "123456",
+        "15555550101": "123456"
+      },
+      // GoTrue turns phone log in on only with a provider. Test numbers never reach it, any
+      // other number fails to send. Placeholder values, not an account
+      "twilio": {
+        "enabled": true,
+        "account_sid": "local-no-sms",
+        "message_service_sid": "local-no-sms",
+        "auth_token": "local-no-sms"
+      }
+    },
+    "hook": {
+      // Puts the caller's businesses and permission keys into each token (the API reads them)
+      "custom_access_token": {
+        "enabled": true,
+        "uri": "pg-functions://postgres/identity/custom_access_token_hook"
+      }
+    }
+  }
+}

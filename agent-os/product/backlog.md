@@ -239,6 +239,7 @@ conflict). New rows go at the bottom of this table.
 | B226 | Places cost: one paid lookup per picked job (pick and create both resolve), none on a replayed create or before edit finds the job; `rights.check` error still saves (B207)                                     | Security   | B207               | ready   |                                                                                    |
 | B227 | Owner cancel, rest of B220: web cancel reason step, tech's canceled job view with the reason, customer told or not (B220 out of scope)                                                                          | F1         | B220               | blocked | Edan #327                                                                          |
 | B228 | Web calendar assign drawer header: job number, customer name, quoted price and "offered to N" in the calendar or free-techs answer, shown in the drawer (B147 Out of scope)                                     | Web, F11   | B147, B112         | ready   |                                                                                    |
+| B229 | Run on your computer: local Supabase config (test phone codes, ES256 key, token hook), `pnpm local:db`, demo seed, web dev reads root `.env` and forwards `/v1` (agent-os/product/local-run.md)                 | Infra      | none               | done    |                                                                                    |
 
 Rules for editing this file:
 
