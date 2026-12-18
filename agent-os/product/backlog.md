@@ -261,6 +261,7 @@ conflict). New rows go at the bottom of this table.
 | B248 | Dropped queue items are counted in the nightly cleanup warning, like parked rows (from #347)                                                                                                                    | Platform   | B221               | ready   |                                                                                    |
 | B249 | One `REQUEST_DELIVER_MAX` constant in `platform/outbox` instead of 7 copies (from #364)                                                                                                                         | Platform   | B218               | ready   |                                                                                    |
 | B250 | Undo on "Job sent" also reloads the Today calendar view (from #363)                                                                                                                                             | F1, F2     | B233               | ready   |                                                                                    |
+| B251 | Demo log in for local dev and tests: `pnpm local:token owner` or `tech` prints a real local token, no API auth bypass; `local-run` skill                                                                        | Infra      | B246               | done    |                                                                                    |
 
 Rules for editing this file:
 
