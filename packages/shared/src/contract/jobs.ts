@@ -736,6 +736,16 @@ export const jobTimelineEntrySchema = z.object({
 
 export type JobTimelineEntry = z.infer<typeof jobTimelineEntrySchema>;
 
+// Spec: agent-os/specs/2026-12-18-1932-web-job-drawer-extras (B255)
+/** One offer of a job still waiting for an answer, for the owner's job drawer (B255). */
+export const jobOpenOfferSchema = z.object({
+  techId: z.uuid(),
+  techName: z.string().nullable().describe("null when the member has no name now"),
+  sentAt: z.iso.datetime(),
+});
+
+export type JobOpenOffer = z.infer<typeof jobOpenOfferSchema>;
+
 /** The owner's view of one job: contact (with customer.view) and timeline. */
 export const jobDetailSchema = z.object({
   id: z.uuid(),
@@ -751,6 +761,7 @@ export const jobDetailSchema = z.object({
   techName: z.string().nullable(),
   customer: z
     .object({
+      id: z.uuid(),
       name: z.string().nullable(),
       phone: z.string().describe("E.164"),
       address: z.string(),
@@ -759,6 +770,11 @@ export const jobDetailSchema = z.object({
     .nullable()
     .describe("null without customer.view, or once the customer is erased"),
   timeline: z.array(jobTimelineEntrySchema),
+  openOffers: z
+    .array(jobOpenOfferSchema)
+    .describe(
+      "Offers still waiting for an answer, of techs who can still accept, oldest first; [] unless offered",
+    ),
 });
 
 export type JobDetail = z.infer<typeof jobDetailSchema>;

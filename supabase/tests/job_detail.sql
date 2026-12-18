@@ -1,8 +1,9 @@
 -- B157 acceptance: the owner's job detail (contact and timeline). Spec: agent-os/specs/2026-12-18-2000-web-job-detail
+-- B255 acceptance: open offers and customer id. Spec: agent-os/specs/2026-12-18-1932-web-job-drawer-extras
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(17);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro; Ann is its tech; Vic sees every
 -- job but no customer. Bob owns Bob Locks.
@@ -10,8 +11,16 @@ insert into auth.users (id, phone, phone_confirmed_at) values
   ('00000000-0000-0000-0000-0000000040a0', '+15550004010', now()),
   ('00000000-0000-0000-0000-0000000040a1', '+15550004011', now()),
   ('00000000-0000-0000-0000-0000000040a5', '+15550004015', now()),
-  ('00000000-0000-0000-0000-0000000040b0', '+15550004020', now());
+  ('00000000-0000-0000-0000-0000000040b0', '+15550004020', now()),
+  ('00000000-0000-0000-0000-0000000040a2', '+15550004012', now()),
+  ('00000000-0000-0000-0000-0000000040a3', '+15550004013', now()),
+  ('00000000-0000-0000-0000-0000000040a4', '+15550004014', now()),
+  ('00000000-0000-0000-0000-0000000040a6', '+15550004016', now());
 insert into identity.users (id, phone, name) values
+  ('00000000-0000-0000-0000-0000000040a2', '+15550004012', 'Dani'),
+  ('00000000-0000-0000-0000-0000000040a3', '+15550004013', 'Mike'),
+  ('00000000-0000-0000-0000-0000000040a4', '+15550004014', 'Carl'),
+  ('00000000-0000-0000-0000-0000000040a6', '+15550004016', 'Tess'),
   ('00000000-0000-0000-0000-0000000040a0', '+15550004010', 'Olive'),
   ('00000000-0000-0000-0000-0000000040a1', '+15550004011', 'Ann'),
   ('00000000-0000-0000-0000-0000000040a5', '+15550004015', 'Vic'),
@@ -39,7 +48,12 @@ insert into identity.memberships (business_id, user_id, role_id, active) values
   ('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040a0', '00000000-0000-0000-0000-0000000040ad', true),
   ('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040a1', '00000000-0000-0000-0000-0000000040ae', true),
   ('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040a5', '00000000-0000-0000-0000-0000000040af', true),
-  ('00000000-0000-0000-0000-00000000400b', '00000000-0000-0000-0000-0000000040b0', '00000000-0000-0000-0000-0000000040bd', true);
+  ('00000000-0000-0000-0000-00000000400b', '00000000-0000-0000-0000-0000000040b0', '00000000-0000-0000-0000-0000000040bd', true),
+  ('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040a2', '00000000-0000-0000-0000-0000000040ae', true),
+  ('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040a3', '00000000-0000-0000-0000-0000000040ae', true),
+  ('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040a4', '00000000-0000-0000-0000-0000000040ae', true),
+  -- Tess was disabled, so she can no longer accept.
+  ('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040a6', '00000000-0000-0000-0000-0000000040ae', false);
 insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes) values
   ('00000000-0000-0000-0000-0000000040e1', '00000000-0000-0000-0000-00000000400a', 'rekey', 'Rekey', 'key', 60),
   ('00000000-0000-0000-0000-0000000040e3', '00000000-0000-0000-0000-00000000400b', 'rekey', 'Rekey', 'key', 60);
@@ -78,6 +92,29 @@ select pg_temp.as_person('00000000-0000-0000-0000-0000000040b0');
 insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by) values
   ('00000000-0000-0000-0000-0000000040c9', '00000000-0000-0000-0000-00000000400b', '00000000-0000-0000-0000-0000000040f3',
    '00000000-0000-0000-0000-0000000040e3', '9 Elm St', '00000000-0000-0000-0000-0000000040b0');
+-- c4 (B255): Olive offers it to Dani, Mike, Carl and Tess. Carl declined; Tess was disabled.
+-- c1 (accepted) still has an unanswered offer to Mike. c9 (Bob's) is offered to Bob.
+select pg_temp.as_person('00000000-0000-0000-0000-0000000040a0');
+insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by) values
+  ('00000000-0000-0000-0000-0000000040c4', '00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040f1',
+   '00000000-0000-0000-0000-0000000040e1', '4 Main St', '00000000-0000-0000-0000-0000000040a0');
+update jobs.jobs set status = 'offered' where id = '00000000-0000-0000-0000-0000000040c4';
+insert into dispatch.job_offers (business_id, job_id, tech_id, sent_by, sent_at, answer, answered_at) values
+  ('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040c4', '00000000-0000-0000-0000-0000000040a3',
+   '00000000-0000-0000-0000-0000000040a0', '2026-12-18 15:05Z', null, null),
+  ('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040c4', '00000000-0000-0000-0000-0000000040a2',
+   '00000000-0000-0000-0000-0000000040a0', '2026-12-18 15:00Z', null, null),
+  ('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040c4', '00000000-0000-0000-0000-0000000040a4',
+   '00000000-0000-0000-0000-0000000040a0', '2026-12-18 14:55Z', 'declined', '2026-12-18 15:01Z'),
+  ('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040c4', '00000000-0000-0000-0000-0000000040a6',
+   '00000000-0000-0000-0000-0000000040a0', '2026-12-18 14:50Z', null, null),
+  ('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040c1', '00000000-0000-0000-0000-0000000040a3',
+   '00000000-0000-0000-0000-0000000040a0', '2026-12-18 14:50Z', null, null);
+select pg_temp.as_person('00000000-0000-0000-0000-0000000040b0');
+update jobs.jobs set status = 'offered' where id = '00000000-0000-0000-0000-0000000040c9';
+insert into dispatch.job_offers (business_id, job_id, tech_id, sent_by) values
+  ('00000000-0000-0000-0000-00000000400b', '00000000-0000-0000-0000-0000000040c9', '00000000-0000-0000-0000-0000000040b0',
+   '00000000-0000-0000-0000-0000000040b0');
 grant usage on schema extensions to jovi_api;
 
 -- Runs as the API for one caller, like the API's transaction does.
@@ -156,6 +193,35 @@ select ok(
   'Given Olive is not in Bob Locks, when she reads its job, then the database refuses'
 );
 
+-- Open offers (B255)
+
+select results_eq(
+  $$select e ->> 'tech_id', e ->> 'tech_name', (e ->> 'sent_at')::timestamptz
+      from jsonb_array_elements(
+        jobs.job_detail('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040c4')
+          -> 'job' -> 'open_offers') with ordinality x(e, n)
+     order by n$$,
+  $$values ('00000000-0000-0000-0000-0000000040a2', 'Dani', '2026-12-18 15:00Z'::timestamptz),
+           ('00000000-0000-0000-0000-0000000040a3', 'Mike', '2026-12-18 15:05Z'::timestamptz)$$,
+  'Given a job offered to three techs where one declined, when the owner reads it, then open_offers has the two still waiting, oldest sent_at first, with their names'
+);
+select is(
+  jobs.job_detail('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040c4')
+    -> 'job' -> 'open_offers' @> '[{"tech_id": "00000000-0000-0000-0000-0000000040a6"}]',
+  false,
+  'Given an offered job whose open offer belongs to a tech who can no longer accept, when it is read, then that tech is not in open_offers'
+);
+select is(
+  jobs.job_detail('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040c1') -> 'job' -> 'open_offers',
+  '[]'::jsonb,
+  'Given an accepted job, when it is read, then open_offers is empty'
+);
+select is(
+  jobs.job_detail('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040c1') -> 'job' -> 'customer' ->> 'id',
+  '00000000-0000-0000-0000-0000000040f1',
+  'Given an owner with customer.view, when they read a job, then customer.id is the job''s customer id'
+);
+
 -- Without customer.view, or without job.view_all
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000040a5');
@@ -163,6 +229,12 @@ select is(
   jobs.job_detail('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040c1') -> 'job' -> 'customer',
   'null'::jsonb,
   'Given someone with job.view_all but no customer.view, when they read a job, then customer is null'
+);
+select results_eq(
+  $$select d -> 'job' -> 'customer', jsonb_array_length(d -> 'job' -> 'open_offers')
+      from jobs.job_detail('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040c4') d$$,
+  $$values ('null'::jsonb, 2)$$,
+  'Given someone with job.view_all but no customer.view, when they read a job, then customer is null, so no customer id'
 );
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000040a1');
@@ -172,5 +244,24 @@ select ok(
 );
 
 reset role;
+
+-- The dispatch door (B255)
+
+select is(
+  (select count(*)::int
+     from dispatch.open_offers_of('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040c9')),
+  0,
+  'Given a job of business B, when an owner of A asks with business A, then not_found and no offers are answered'
+);
+select is(
+  (select case when to_regprocedure('dispatch.open_offers_of(uuid, uuid)') is null then 'missing'
+               else coalesce(string_agg(r, ',' order by r), '') end
+     from unnest(array['anon', 'authenticated', 'jovi_api']) r
+    where to_regprocedure('dispatch.open_offers_of(uuid, uuid)') is null
+       or has_function_privilege(r, to_regprocedure('dispatch.open_offers_of(uuid, uuid)'), 'EXECUTE')),
+  '',
+  'Given dispatch.open_offers_of, when jovi_api, authenticated or anon calls it, then it is refused (granted to no one)'
+);
+
 select * from finish();
 rollback;

@@ -8,8 +8,10 @@ import { useBusinesses } from "../../auth";
 import { useBusinessDay, useDebouncedSearch, useOnline, viewAllBusiness } from "../../ui";
 import { readJobs } from "../api";
 import { type JobFilters, type JobsPageState, jobsState, NO_FILTERS, searchBody } from "../jobs";
+import { useChooseTech } from "./use-choose-tech";
 import { useCorrection } from "./use-correction";
 import { useJobDetail } from "./use-job-detail";
+import { useResend } from "./use-resend";
 
 export function useJobs() {
   const businesses = useBusinesses();
@@ -79,6 +81,11 @@ export function useJobs() {
     businessId === null ? [] : (businesses[businessId] ?? []),
   );
 
+  // B255: Resend and Choose a tech; `job.assign` is for display only, the API checks each call.
+  const canAssign = businessId !== null && (businesses[businessId] ?? []).includes("job.assign");
+  const resend = useResend(businessId, selectedId);
+  const choose = useChooseTech(businessId, selectedId);
+
   const changeFilters = (next: JobFilters) => {
     setFilters(next);
     toPageOne();
@@ -95,6 +102,9 @@ export function useJobs() {
     selectedId,
     detail,
     correction,
+    canAssign,
+    resend,
+    choose,
     onSearch: setSearch,
     onFilters: changeFilters,
     onReset: () => changeFilters(NO_FILTERS),

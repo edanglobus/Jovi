@@ -20,6 +20,7 @@ const detail = (parts: Partial<JobDetail> = {}): JobDetail => ({
   techName: null,
   customer: null,
   timeline: [],
+  openOffers: [],
   ...parts,
 });
 

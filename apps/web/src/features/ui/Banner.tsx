@@ -54,7 +54,11 @@ export function Banner({
         <p style={{ ...text("headline"), margin: 0, color: "var(--color-ink)" }}>{title}</p>
         <p style={{ ...text("subhead"), margin: 0, color: "var(--color-ink-muted)" }}>{body}</p>
       </div>
-      {action ? <Button onPress={action.onPress}>{action.label}</Button> : null}
+      {action ? (
+        <Button onPress={action.onPress} disabled={action.disabled}>
+          {action.label}
+        </Button>
+      ) : null}
     </div>
   );
 }

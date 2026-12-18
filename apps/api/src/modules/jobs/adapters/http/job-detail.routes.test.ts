@@ -1,4 +1,5 @@
 // Spec: agent-os/specs/2026-12-18-2000-web-job-detail (B157)
+// Spec: agent-os/specs/2026-12-18-1932-web-job-drawer-extras (B255)
 import type { ApiError } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
@@ -13,6 +14,9 @@ const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const MISSING_JOB = "0193b6a0-7c00-7000-8000-0000000000c9";
+const OFFERED_JOB = "0193b6a0-7c00-7000-8000-0000000000c2";
+const MIKE = "0193b6a0-7c00-7000-8000-0000000000a2";
+const CUSTOMER = "0193b6a0-7c00-7000-8000-0000000000d1";
 
 const callers: Record<string, Caller> = {
   owner: { userId: OLIVE, businesses: { [BUSINESS]: ["job.view_all", "customer.view"] } },
@@ -32,11 +36,13 @@ const savedDetail = {
   tech_id: DANI,
   tech_name: "Dani",
   customer: {
+    id: CUSTOMER,
     name: "John Reed",
     phone: "+13475550190",
     address: "7101 Shore Rd, Bay Ridge 11209",
     notes: "Has a dog",
   },
+  open_offers: [],
   timeline: [
     { from_status: null, to_status: "new", by_name: "Olive", at: "2026-12-18T14:36:00+00:00" },
     {
@@ -54,12 +60,26 @@ const savedDetail = {
   ],
 };
 
+const offeredDetail = {
+  ...savedDetail,
+  id: OFFERED_JOB,
+  status: "offered",
+  tech_id: null,
+  tech_name: null,
+  open_offers: [
+    { tech_id: DANI, tech_name: "Dani", sent_at: "2026-12-18T14:36:30.123456+00:00" },
+    { tech_id: MIKE, tech_name: "Mike", sent_at: "2026-12-18T14:38:00+00:00" },
+  ],
+  timeline: savedDetail.timeline.slice(0, 2),
+};
+
+const savedDetails: Record<string, unknown> = { [JOB]: savedDetail, [OFFERED_JOB]: offeredDetail };
+
 function setup() {
-  const db = createFakeDb((_text, params) => [
-    {
-      answer: params[1] === JOB ? { outcome: "found", job: savedDetail } : { outcome: "not_found" },
-    },
-  ]);
+  const db = createFakeDb((_text, params) => {
+    const job = savedDetails[String(params[1])];
+    return [{ answer: job ? { outcome: "found", job } : { outcome: "not_found" } }];
+  });
   const app = createApp({
     logger: createLogger("fatal"),
     errorReporter: createFakeErrorReporter(),
@@ -100,11 +120,13 @@ describe("GET /v1/jobs/{jobId}", () => {
         techId: DANI,
         techName: "Dani",
         customer: {
+          id: CUSTOMER,
           name: "John Reed",
           phone: "+13475550190",
           address: "7101 Shore Rd, Bay Ridge 11209",
           notes: "Has a dog",
         },
+        openOffers: [],
         timeline: [
           { fromStatus: null, toStatus: "new", byName: "Olive", at: "2026-12-18T14:36:00.000Z" },
           {
@@ -123,6 +145,29 @@ describe("GET /v1/jobs/{jobId}", () => {
       },
     });
     expect(db.calls[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS, JOB] });
+  });
+
+  it("given an offered job with open offers to Dani and Mike, when the owner reads it, then openOffers lists both with techId, techName and sentAt, oldest first", async () => {
+    const { get } = setup();
+
+    const response = await get(OFFERED_JOB);
+
+    expect(response.status).toBe(200);
+    const { job } = (await response.json()) as { job: { openOffers: unknown } };
+    expect(job.openOffers).toEqual([
+      { techId: DANI, techName: "Dani", sentAt: "2026-12-18T14:36:30.123Z" },
+      { techId: MIKE, techName: "Mike", sentAt: "2026-12-18T14:38:00.000Z" },
+    ]);
+  });
+
+  it("given an owner with customer.view, when they read a job, then customer.id is the job's customer id", async () => {
+    const { get } = setup();
+
+    const response = await get(JOB);
+
+    expect(response.status).toBe(200);
+    const { job } = (await response.json()) as { job: { customer: { id?: string } | null } };
+    expect(job.customer?.id).toBe(CUSTOMER);
   });
 
   it("given a caller without job.view_all, when they read a job, then 403 permission_denied and the database is not asked", async () => {

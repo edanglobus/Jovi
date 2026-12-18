@@ -16,9 +16,11 @@ import { JobDrawer } from "../components/JobDrawer";
 import { JobsTable } from "../components/JobsTable";
 import { QuickViews } from "../components/QuickViews";
 import { StateBanner } from "../components/StateBanner";
+import type { ChooseTechView } from "../hooks/use-choose-tech";
 import type { CorrectionView } from "../hooks/use-correction";
 import type { JobDetailView } from "../hooks/use-job-detail";
 import { useJobs } from "../hooks/use-jobs";
+import type { ResendView } from "../hooks/use-resend";
 import {
   countText,
   filtersOn,
@@ -42,6 +44,10 @@ type PanelProps = {
   detail: JobDetailView;
   /** The open done job's Money card and correction (B240). */
   correction: CorrectionView;
+  /** B255: Resend and Choose a tech show only with `job.assign` (display only). */
+  canAssign?: boolean;
+  resend?: ResendView;
+  choose?: ChooseTechView;
   filtersOpen: boolean;
   onSearch: (text: string) => void;
   onFilters: (next: JobFilters) => void;
@@ -165,6 +171,9 @@ export function JobsPanel(props: PanelProps) {
         job={shown?.items.find((job) => job.id === props.selectedId)}
         detail={props.detail}
         correction={props.correction}
+        canAssign={props.canAssign ?? false}
+        resend={props.resend}
+        choose={props.choose}
         timeZone={props.timeZone}
         onClose={props.onCloseJob}
       />
