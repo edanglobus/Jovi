@@ -334,6 +334,7 @@ export const closeJob = defineRoute({
 });
 
 // Spec: agent-os/specs/2026-12-14-0600-ledger-balance
+// Confirm below the parts (B78): agent-os/specs/2026-12-18-2310-correction-parts-confirm
 export const correctJobAmount = defineRoute({
   id: "correctJobAmount",
   method: "post",
@@ -347,6 +348,10 @@ export const correctJobAmount = defineRoute({
   body: z.object({
     businessId: z.uuid(),
     amountCents: closeCents.describe("The new amount the customer paid, in cents"),
+    confirmPartsAboveAmount: z
+      .boolean()
+      .default(false)
+      .describe("The person confirmed parts that cost more than the new amount (B78)"),
   }),
   response: {
     status: 200,
@@ -368,6 +373,11 @@ export const correctJobAmount = defineRoute({
       status: 409,
       code: "illegal_status_change",
       when: "Only a done job has an amount to correct",
+    },
+    {
+      status: 409,
+      code: "parts_above_amount_not_confirmed",
+      when: "The parts cost more than the new amount and confirmPartsAboveAmount is not true",
     },
   ],
 });

@@ -185,6 +185,7 @@ describe("correctJobAmount contract", () => {
     expect(correctJobAmount.body.parse({ businessId: BUSINESS, amountCents: 20000 })).toEqual({
       businessId: BUSINESS,
       amountCents: 20000,
+      confirmPartsAboveAmount: false,
     });
   });
 
