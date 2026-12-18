@@ -28,6 +28,7 @@ business zone); B247 Out of scope. Each line is one test, same words; ids in bra
 - [ ] [D6] Given done jobs of one month with cash and card, when searched with that month's done range and methods {cash}, then the count and amount equal the cash line of analytics.month_breakdowns
 - [ ] [D7] Given the same month, when searched with done range and weekdays {6}, hours {9} or lead_sources {google}, then each count and amount equal that weekday, hour or source line of analytics.month_breakdowns
 - [ ] [D8] Given two businesses in different zones, when searched across both with hours {9}, then each job is matched by its own business's zone
+- [ ] [D9] Given a renamed job type with done jobs on its old and new versions, when searched with job_type_ids of either version, then the jobs of every version come, and the count equals that profit by job type bar's jobs_done
 
 ## This month links (`apps/web/src/features/ui/jobs-drill.test.ts`, `apps/web/src/features/insights/drill-links.test.ts`)
 

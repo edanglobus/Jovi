@@ -8,7 +8,7 @@ begin;
 -- The helpers below call functions the migration makes; check them when called.
 set local check_function_bodies = off;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(16);
 
 -- Short ids: u('a','1') is a user, 'b' business, 'c' customer, 'd' job type, 'e' job, 'f' role.
 create function pg_temp.u(kind text, n text) returns uuid language sql as $$
@@ -43,16 +43,22 @@ insert into identity.memberships (business_id, user_id, role_id, active) values
 insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes) values
   (pg_temp.u('d', 'a'), pg_temp.u('b', 'a'), 'car_lockout', 'Car lockout', 'car', 30),
   (pg_temp.u('d', 'b'), pg_temp.u('b', 'b'), 'car_lockout', 'Car lockout', 'car', 30);
+-- 'e' is the old version of A's type, renamed (B112): archived, replaced_by 'a'.
+insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes, deleted_at, replaced_by)
+values (pg_temp.u('d', 'e'), pg_temp.u('b', 'a'), 'car_lockout', 'Car unlock', 'car', 30, now(),
+        pg_temp.u('d', 'a'));
 insert into customers.customers (id, business_id, phone, name, last_address, job_count) values
   (pg_temp.u('c', 'a'), pg_temp.u('b', 'a'), '+15551110001', 'Cara', '1 Main St', 1),
   (pg_temp.u('c', 'b'), pg_temp.u('b', 'b'), '+15551110002', 'Cory', '1 Main St', 1);
 
--- Job `code` (two hex digits) in business n, held by user `tech` or nobody.
+-- Job `code` (two hex digits) in business n, held by user `tech` or nobody, of type `jt` (else n).
 create function pg_temp.job(code text, n text, st text, tech text, lead text, scheduled timestamptz,
-                            created timestamptz default '2030-10-01 00:00Z') returns void language sql as $$
+                            created timestamptz default '2030-10-01 00:00Z', jt text default null)
+returns void language sql as $$
   insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, created_at,
                          scheduled_at, status, tech_id, lead_source)
-  values (pg_temp.u('e', code), pg_temp.u('b', n), pg_temp.u('c', n), pg_temp.u('d', n), '1 Main St',
+  values (pg_temp.u('e', code), pg_temp.u('b', n), pg_temp.u('c', n),
+          pg_temp.u('d', coalesce(jt, n)), '1 Main St',
           pg_temp.u('a', coalesce(tech, '1')), created, scheduled, st,
           case when tech is null then null else pg_temp.u('a', tech) end, lead)
 $$;
@@ -93,6 +99,11 @@ select pg_temp.finish('24', 7000, 'card', '2030-11-13 17:00Z');
 select pg_temp.job('31', 'a', 'accepted', '2', 'google', '2030-12-14 16:00Z');
 select pg_temp.finish('31', 4000, 'cash', '2030-12-15 18:00Z');
 select pg_temp.job('32', 'a', 'accepted', '2', 'google', '2030-11-16 16:00Z');
+-- A, February 2031, done by 2: 26 on the old type version 'e', 27 on the new one 'a'.
+select pg_temp.job('26', 'a', 'accepted', '2', 'google', '2031-02-10 16:00Z', jt => 'e');
+select pg_temp.finish('26', 6000, 'cash', '2031-02-10 18:00Z');
+select pg_temp.job('27', 'a', 'accepted', '2', 'google', '2031-02-11 16:00Z');
+select pg_temp.finish('27', 8000, 'cash', '2031-02-11 18:00Z');
 
 grant usage on schema extensions to jovi_api;
 
@@ -115,11 +126,13 @@ $$;
 -- the migration exists (red step); a missing function answers { error }.
 create function pg_temp.s(biz text default null, leads text[] default null, wd int[] default null,
     hrs int[] default null, done_from timestamptz default null, done_to timestamptz default null,
-    methods text[] default null, from_at timestamptz default null, to_at timestamptz default null)
+    methods text[] default null, from_at timestamptz default null, to_at timestamptz default null,
+    types text[] default null)
 returns jsonb language plpgsql as $$
 begin
   return jobs.search_jobs(
-    case when biz is null then null else pg_temp.u('b', biz) end, null, null, null, null, null,
+    case when biz is null then null else pg_temp.u('b', biz) end, null, null, null,
+    case when types is null then null else array(select pg_temp.u('d', x) from unnest(types) x) end, null,
     methods, null, null, from_at, to_at, null, null, 50, leads, wd, hrs, done_from, done_to);
 exception when undefined_function then
   return jsonb_build_object('error', sqlerrm);
@@ -208,6 +221,21 @@ select is(
   pg_temp.tot(pg_temp.s(done_from => '2030-11-01 05:00Z', done_to => '2030-12-01 06:00Z', leads => array['google'])),
   pg_temp.line('by_lead_source', 'lead_source', 'google'),
   '[D7] Given the same month, when searched with done range and lead_sources {google}, then the count and amount equal that source line of analytics.month_breakdowns'
+);
+
+select is(
+  pg_temp.ids(pg_temp.s(done_from => '2031-02-01 06:00Z', done_to => '2031-03-01 06:00Z', types => array['a']))
+    || '|' || pg_temp.ids(pg_temp.s(done_from => '2031-02-01 06:00Z', done_to => '2031-03-01 06:00Z', types => array['e'])),
+  '27,26|27,26',
+  '[D9] Given a renamed job type with done jobs on its old and new versions, when searched with job_type_ids of either version, then the jobs of every version come'
+);
+select is(
+  pg_temp.s(done_from => '2031-02-01 06:00Z', done_to => '2031-03-01 06:00Z', types => array['a'])
+    #>> '{totals,0,jobs}',
+  (select e ->> 'jobs_done'
+     from jsonb_array_elements(analytics.month_breakdowns(pg_temp.u('b', 'a'), '2031-02') -> 'profit_by_job_type') e
+    where e ->> 'job_type_id' = pg_temp.u('d', 'a')::text),
+  '[D9] Given the same month, when searched with the profit by job type bar''s id, then the count equals that bar''s jobs_done in analytics.month_breakdowns'
 );
 
 select pg_temp.as_caller(pg_temp.u('a', '3'));

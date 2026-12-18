@@ -16,6 +16,8 @@ drop function jobs.search_jobs(uuid, text, text[], uuid[], uuid[], uuid, text[],
 -- filters match done jobs only. B266: lead_sources match any status; weekdays (0 Sunday to 6) and
 -- hours (0 to 23) are of the job start in the job's own business time zone (as
 -- analytics.breakdowns_of counts them); done_from/done_to match done jobs closed in [from, to).
+-- job_type_ids match every version of each type (B238 rule, jobs.latest_job_types), so a profit
+-- by job type bar, which groups versions under the newest id, opens all the jobs it counts.
 -- jit off: the per-row calls (jobs.job_start) price the plan over
 -- jit_above_cost, and compiling took seconds on a cold CI runner for a query of a few ms. Answers {items: up to page_size jobs after (after_start,
 -- after_id), newest start first; totals: one per business with a match, over every page}.
@@ -64,6 +66,14 @@ begin
     -- One time zone lookup per target business, not per row.
     select t.b as business_id, identity.business_time_zone(t.b) as zone from unnest(targets) t(b)
   ),
+  wanted_types as materialized (
+    -- Per business, every type row whose newest version is the newest version of a given id.
+    select t.b as business_id, l.id
+      from unnest(targets) t(b), jobs.latest_job_types(t.b) l
+     where search_jobs.job_type_ids is not null
+       and l.latest_id in (select k.latest_id from jobs.latest_job_types(t.b) k
+                            where k.id = any (search_jobs.job_type_ids))
+  ),
   found_customers as materialized (
     select t.b as business_id, ids.id
       from unnest(targets) t(b), customers.search_ids(t.b, search_jobs.term, digits) ids(id)
@@ -81,7 +91,9 @@ begin
        and (j.business_id = any (see_all) or (j.tech_id = me and j.business_id = any (see_own)))
        and (search_jobs.statuses is null or j.status = any (search_jobs.statuses))
        and (search_jobs.tech_ids is null or j.tech_id = any (search_jobs.tech_ids))
-       and (search_jobs.job_type_ids is null or j.job_type_id = any (search_jobs.job_type_ids))
+       and (search_jobs.job_type_ids is null
+            or exists (select 1 from wanted_types w
+                        where w.business_id = j.business_id and w.id = j.job_type_id))
        and (search_jobs.customer is null or j.customer_id = search_jobs.customer)
        and (search_jobs.methods is null
             or (j.status = 'done' and j.payment_method = any (search_jobs.methods)))
