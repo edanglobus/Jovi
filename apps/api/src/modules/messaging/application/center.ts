@@ -4,10 +4,10 @@ import {
   err,
   type ListedNotification,
   lockedNotificationCategories,
-  type NotificationCategory,
   type NotificationSetting,
+  type NotificationSwitch,
   notificationAudience,
-  notificationCategories,
+  notificationSwitches,
   ok,
   type QuietHours,
   type Result,
@@ -41,14 +41,14 @@ export const listNotifications =
   };
 
 /** One category's setting as the app shows it. No saved row = on; locked ones are always on. */
-export function settingOf(category: NotificationCategory, enabled = true): NotificationSetting {
+export function settingOf(category: NotificationSwitch, enabled = true): NotificationSetting {
   const locked = lockedNotificationCategories.includes(category);
   return { category, audience: notificationAudience[category], enabled: locked || enabled, locked };
 }
 
-/** Every category, with the caller's saved choices on top of the defaults. */
+/** Every switch, with the caller's saved choices on top of the defaults (B257: no offer_canceled). */
 export function allSettings(saved: SavedSetting[]): NotificationSetting[] {
-  return notificationCategories.map((category) =>
+  return notificationSwitches.map((category) =>
     settingOf(category, saved.find((s) => s.category === category)?.enabled),
   );
 }
@@ -70,7 +70,7 @@ export const setNotificationSetting =
   ({ notifications }: { notifications: NotificationsRepo }) =>
   async (
     userId: string,
-    input: { businessId: string; category: NotificationCategory; enabled: boolean },
+    input: { businessId: string; category: NotificationSwitch; enabled: boolean },
   ): Promise<Result<NotificationSetting, "locked" | "not_found">> => {
     const saved = await notifications.setSetting(
       userId,

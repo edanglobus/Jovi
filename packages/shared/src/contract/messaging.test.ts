@@ -7,6 +7,8 @@ import {
   lockedNotificationCategories,
   notificationAudience,
   notificationCategories,
+  notificationSwitches,
+  notificationSwitchOf,
   pageRoutes,
   readNotification,
   setNotificationSetting,
@@ -58,6 +60,18 @@ describe("messaging contract", () => {
     expect(categories).toContain("offer_canceled");
     expect(audience.offer_canceled).toBe("tech");
     expect(lockedNotificationCategories).toEqual(["job_offer"]);
+  });
+
+  // B257. Spec: agent-os/specs/2026-12-18-2115-offer-canceled-switch
+  it("Given product spec F17 and B257, when the switches are read, then `offer_canceled` follows `job_changed` and has no switch of its own", () => {
+    const switches: readonly string[] = notificationSwitches;
+
+    expect(notificationSwitchOf).toEqual({ offer_canceled: "job_changed" });
+    expect(switches).not.toContain("offer_canceled");
+    expect(switches).toEqual(notificationCategories.filter((c) => c !== "offer_canceled"));
+    expect(setNotificationSetting.params.safeParse({ category: "offer_canceled" }).success).toBe(
+      false,
+    );
   });
 
   it("given no business, when the list query is parsed, then it passes with the page defaults", () => {

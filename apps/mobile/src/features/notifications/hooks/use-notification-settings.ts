@@ -2,8 +2,8 @@
 // the save fails.
 import {
   listNotificationSettings,
-  type NotificationCategory,
   type NotificationSetting,
+  type NotificationSwitch,
   setNotificationSetting,
 } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -24,7 +24,7 @@ export function useNotificationSettings(businessId: string) {
   const errorCode = query.error instanceof ApiFailure ? query.error.code : null;
   const view = settingsState({ isPending: query.isPending, hasData: !!query.data, errorCode });
 
-  async function change(category: NotificationCategory, enabled: boolean) {
+  async function change(category: NotificationSwitch, enabled: boolean) {
     const before = query.data;
     const action = before ? changeAction(before, businessId, category, enabled) : null;
     if (!before || !action) return;
