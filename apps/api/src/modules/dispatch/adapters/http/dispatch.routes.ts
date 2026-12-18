@@ -121,6 +121,9 @@ export function mountDispatchRoutes(app: Hono<AppEnv>, deps: DispatchRouteDeps) 
     const result = await notMemberIsNotFound(() =>
       deps.measureOfferDistance(caller.userId, body.businessId, params.jobId, body.from),
     );
+    if (!result.ok && result.error === "rate_limited") {
+      throw rateLimited("offer_distance_per_offer");
+    }
     if (!result.ok) throw notFound("not_found", "Not found");
     return result.value;
   });

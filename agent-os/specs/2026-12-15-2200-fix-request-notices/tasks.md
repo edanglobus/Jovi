@@ -8,7 +8,7 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-15
       settings, outbox, quiet hours, grants, business A/B); `fix-requests` use case test (deliver
       after `asked` only) and route db test (push to the owner, push failure); messaging settings
       route test; `messaging.test.ts` category list; mobile `inbox.test.ts` (titles, taps)
-- [x] 3. Green, database: `supabase/migrations/20261215220000_fix_request_notices.sql` (or
+- [x] 3. Green, database: `supabase/migrations/20261215230500_fix_request_notices.sql` (or
       later): `messaging.is_category`, `messaging.notify_fix_requested`,
       `messaging.notify_fix_answered`, replaced `ledger.ask_fix` and `ledger.answer_fix_requests`
 - [x] 4. Green, shared: `notificationAudience` gains `fix_requested` (owner) and `fix_answered`
