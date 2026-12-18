@@ -120,8 +120,11 @@ export function createSmsCodesRepo(db: Db): SmsCodeStore {
         );
         return row?.allowed === true;
       }),
-    recordLogin: async (userId, method) => {
-      await db.asSystem((query) => query("select audit.record_login($1, $2)", [userId, method]));
+    // B262: the database decides whether the device is new and writes the person's notice.
+    recordLogin: async (userId, method, deviceHmac) => {
+      await db.asSystem((query) =>
+        query("select audit.record_login($1, $2, $3::text)", [userId, method, deviceHmac]),
+      );
     },
   };
 }

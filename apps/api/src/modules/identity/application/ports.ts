@@ -213,8 +213,11 @@ export interface SmsCodeStore {
   release(id: string, usedAt: Date): Promise<void>;
   /** Counts the address's verify calls since `since`; under `limit`, records this one too. */
   tryVerifyCall(ipHmac: string, now: Date, since: Date, limit: number): Promise<boolean>;
-  /** One login row per minted session, not tied to a business (B229): user id and method only. */
-  recordLogin(userId: string, method: LoginMethod): Promise<void>;
+  /**
+   * One login row per minted session, not tied to a business (B229): user id, method and, when
+   * the app sent one, the HMAC of its device id (B262; a new device notifies the person).
+   */
+  recordLogin(userId: string, method: LoginMethod, deviceHmac: string | null): Promise<void>;
 }
 
 /** How a person proved who they are, as the login log names it. */
@@ -260,7 +263,7 @@ export interface WebSessionStore {
 
 /** Keyed HMACs of phones, addresses and codes (adapters/crypto/limits-hmac.ts). */
 export interface LimitsHmac {
-  (kind: "phone" | "ip" | "code", value: string): string;
+  (kind: "phone" | "ip" | "code" | "device", value: string): string;
   /** Two hex HMACs, compared in constant time. */
   same(a: string, b: string): boolean;
 }

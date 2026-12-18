@@ -5,6 +5,7 @@ import {
   listNotificationSettings,
   listNotifications,
   lockedNotificationCategories,
+  noSwitchNotificationCategories,
   notificationAudience,
   notificationCategories,
   notificationSwitches,
@@ -17,6 +18,17 @@ import {
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 
 describe("messaging contract", () => {
+  it("given the contract, when the notification switches are read, then new_device_login is a category with no switch", () => {
+    const categories = notificationCategories as readonly string[];
+
+    const switches = notificationSwitches as readonly string[];
+
+    expect(categories).toContain("new_device_login");
+    expect(noSwitchNotificationCategories).toEqual(["new_device_login"]);
+    expect(switches).not.toContain("new_device_login");
+    expect(notificationAudience.new_device_login).toBe("everyone");
+  });
+
   it("given product spec F17, when the categories are read, then tech and owner ones are there and only job_offer is locked", () => {
     expect(notificationCategories).toEqual([
       "job_offer",
@@ -32,6 +44,7 @@ describe("messaging contract", () => {
       "job_closed",
       "job_stuck",
       "evening_summary",
+      "new_device_login",
     ]);
     expect(notificationAudience.job_offer).toBe("tech");
     expect(notificationAudience.job_closed).toBe("owner");
@@ -68,7 +81,10 @@ describe("messaging contract", () => {
 
     expect(notificationSwitchOf).toEqual({ offer_canceled: "job_changed" });
     expect(switches).not.toContain("offer_canceled");
-    expect(switches).toEqual(notificationCategories.filter((c) => c !== "offer_canceled"));
+    // B262: new_device_login has no switch at all.
+    expect(switches).toEqual(
+      notificationCategories.filter((c) => c !== "offer_canceled" && c !== "new_device_login"),
+    );
     expect(setNotificationSetting.params.safeParse({ category: "offer_canceled" }).success).toBe(
       false,
     );

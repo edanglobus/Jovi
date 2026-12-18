@@ -55,8 +55,8 @@ select is(
      from pg_attribute a
     where a.attrelid = to_regclass('audit.login_events') and a.attnum > 0
       and not a.attisdropped),
-  array['id', 'user_id', 'method', 'occurred_at'],
-  'Given audit.login_events, when its columns are read, then they are only id, user_id, method and occurred_at (no phone, code, address or token)'
+  array['id', 'user_id', 'method', 'occurred_at', 'device_hmac'],
+  'Given audit.login_events, when its columns are read, then they are only id, user_id, method, occurred_at and device_hmac (no phone, code, address, token or raw device id; B262 adds device_hmac)'
 );
 
 select ok(
