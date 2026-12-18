@@ -1,4 +1,5 @@
 // Spec: agent-os/specs/2026-12-15-0107-free-techs
+// Spec: agent-os/specs/2026-12-18-1930-calendar-assign-header (B228: the answer's `job`)
 // Overlap, free times and order live in jobs.free_techs (supabase/tests/free_techs.sql). These
 // tests check the route: who may ask, which fields are checked, and what the answer carries.
 import type { ApiError, FreeTechs } from "@jovi/shared";
@@ -14,6 +15,7 @@ const MIKE = "0193b6a0-7c00-7000-8000-0000000000a1";
 const ANN = "0193b6a0-7c00-7000-8000-0000000000a2";
 const DANI = "0193b6a0-7c00-7000-8000-0000000000a3";
 const BOB = "0193b6a0-7c00-7000-8000-0000000000b0";
+const DEX = "0193b6a0-7c00-7000-8000-0000000000a4";
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
@@ -21,7 +23,11 @@ const BUSY_JOB = "0193b6a0-7c00-7000-8000-0000000000c2";
 const OTHER_JOB = "0193b6a0-7c00-7000-8000-0000000000c3";
 
 const callers: Record<string, Caller> = {
-  olive: { userId: OLIVE, businesses: { [BUSINESS]: ["job.view_all", "job.assign"] } },
+  olive: {
+    userId: OLIVE,
+    businesses: { [BUSINESS]: ["job.view_all", "job.assign", "customer.view"] },
+  },
+  dex: { userId: DEX, businesses: { [BUSINESS]: ["job.view_all", "job.assign"] } },
   mike: { userId: MIKE, businesses: { [BUSINESS]: ["job.accept", "job.update_status"] } },
   bob: { userId: BOB, businesses: { [OTHER_BUSINESS]: ["job.view_all", "job.assign"] } },
 };
@@ -32,6 +38,8 @@ const savedAnswer = {
   time_zone: "America/New_York",
   start: "2026-12-15T22:00:00.000000+00:00",
   minutes: 60,
+  // B228: job #1852 for Jordan Patel, quoted $95, offered to 2 techs.
+  job: { number: 1852, customer_name: "Jordan Patel", quoted_price_cents: 9500, offered_to: 2 },
   techs: [
     {
       id: DANI,
@@ -64,8 +72,10 @@ const savedAnswer = {
 };
 
 type Answer = "found" | "none" | "refused" | "extra fields";
+type SavedJob = (typeof savedAnswer)["job"];
+type JobRow = { [K in keyof SavedJob]: SavedJob[K] | null };
 
-function setup(answer: Answer = "found") {
+function setup(answer: Answer = "found", job: Partial<JobRow> = {}) {
   const db = createFakeDb(() => {
     if (answer === "refused") throw dbRefused("only someone who can assign jobs asks who is free");
     if (answer === "none") return [{ answer: null }];
@@ -76,6 +86,13 @@ function setup(answer: Answer = "found") {
           answer: {
             ...savedAnswer,
             customer_phone: "+15551112222",
+            job: {
+              ...savedAnswer.job,
+              customer_phone: "+15551112222",
+              address: "1 Main St",
+              notes: "Gate code 1234",
+              amount_cents: 18000,
+            },
             techs: [
               { ...first, phone: "+15553334444", amount_cents: 18000 },
               ...rest.map((t) => ({
@@ -92,7 +109,7 @@ function setup(answer: Answer = "found") {
         },
       ];
     }
-    return [{ answer: savedAnswer }];
+    return [{ answer: { ...savedAnswer, job: { ...savedAnswer.job, ...job } } }];
   });
   const app = createApp({
     logger: createLogger("fatal"),
@@ -179,9 +196,10 @@ describe("GET /v1/jobs/{jobId}/free-techs", () => {
     const response = await get(JOB, BUSINESS);
 
     expect(response.status).toBe(200);
-    const text = await response.text();
+    const body = (await response.json()) as FreeTechs;
+    // B228: the answer's `job` names the customer; the techs never do.
+    const text = JSON.stringify(body.techs);
     expect(text).not.toMatch(/customer|phone|address|amount|cents|jobType|job_type|Carla|Main St/i);
-    const body = JSON.parse(text) as FreeTechs;
     for (const tech of body.techs) {
       expect(Object.keys(tech).sort()).toEqual([
         "clashes",
@@ -266,5 +284,102 @@ describe("GET /v1/jobs/{jobId}/free-techs", () => {
     expect(response.status).toBe(404);
     expect((await errorOf(response)).code).toBe("not_found");
     expect(db.calls[0]?.params).toEqual([BUSINESS, OTHER_JOB]);
+  });
+});
+
+describe("GET /v1/jobs/{jobId}/free-techs job header (B228)", () => {
+  it('given job #1852 for customer Jordan Patel, quoted $95, offered to 2 techs, when an owner with `job.assign` and `customer.view` asks its free techs, then the answer\'s `job` reads number 1852, customerName "Jordan Patel", quotedPriceCents 9500 and offeredTo 2', async () => {
+    const { get } = setup();
+
+    const response = await get(JOB, BUSINESS);
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as FreeTechs;
+    expect(body.job).toEqual({
+      number: 1852,
+      customerName: "Jordan Patel",
+      quotedPriceCents: 9500,
+      offeredTo: 2,
+    });
+  });
+
+  it("given a job with status `new`, `accepted` or `on_the_way` (no open offer), when its free techs are asked, then `job.offeredTo` is 0", async () => {
+    const { get } = setup("found", { offered_to: 0 });
+
+    const response = await get(JOB, BUSINESS);
+
+    const body = (await response.json()) as FreeTechs;
+    expect(body.job?.offeredTo).toBe(0);
+  });
+
+  it("given a job with no quoted price, when its free techs are asked, then `job.quotedPriceCents` is null", async () => {
+    const { get } = setup("found", { quoted_price_cents: null });
+
+    const response = await get(JOB, BUSINESS);
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as FreeTechs;
+    expect(body.job).toMatchObject({ number: 1852, quotedPriceCents: null });
+  });
+
+  it("given a caller with `job.assign` but not `customer.view`, when they ask free techs, then `job.customerName` is null and the rest of the answer is the same", async () => {
+    const { get } = setup("found", { customer_name: null });
+
+    const response = await get(JOB, BUSINESS, "dex");
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as FreeTechs;
+    expect(body.job).toEqual({
+      number: 1852,
+      customerName: null,
+      quotedPriceCents: 9500,
+      offeredTo: 2,
+    });
+    expect(body.techs.map((t) => t.name)).toEqual(["Dani", "Ann", "Mike"]);
+  });
+
+  it("given a job whose customer was erased or has no saved name, when its free techs are asked, then `job.customerName` is null", async () => {
+    const { get } = setup("found", { customer_name: null });
+
+    const response = await get(JOB, BUSINESS);
+
+    const body = (await response.json()) as FreeTechs;
+    expect(body.job).toMatchObject({ number: 1852, customerName: null });
+  });
+
+  it("given the answer, when it is read, then `job` carries only number, customerName, quotedPriceCents and offeredTo (no phone, address or notes)", async () => {
+    const { get } = setup("extra fields");
+
+    const response = await get(JOB, BUSINESS);
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as FreeTechs;
+    expect(Object.keys(body.job ?? {}).sort()).toEqual([
+      "customerName",
+      "number",
+      "offeredTo",
+      "quotedPriceCents",
+    ]);
+    expect(JSON.stringify(body)).not.toMatch(/phone|address|notes|Gate code|amount|5551112222/i);
+  });
+
+  it("given a caller without `job.assign`, when they ask free techs, then they get no job number, customer or price", async () => {
+    const { get, db } = setup();
+
+    const response = await get(JOB, BUSINESS, "mike");
+
+    expect(response.ok).toBe(false);
+    expect(await response.text()).not.toMatch(/1852|Jordan|9500/);
+    expect(db.calls).toHaveLength(0);
+  });
+
+  it("given a member of business B, when they ask free techs of a job of business A with A's id, then they get 404 and no job number, customer or price", async () => {
+    const { get, db } = setup();
+
+    const response = await get(JOB, BUSINESS, "bob");
+
+    expect(response.status).toBe(404);
+    expect(await response.text()).not.toMatch(/1852|Jordan|9500/);
+    expect(db.calls).toHaveLength(0);
   });
 });

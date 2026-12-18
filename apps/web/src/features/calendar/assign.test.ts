@@ -12,13 +12,19 @@
 // - previewBlock(job, tech, calendar) -> { techId, startMinute, minutes, title, detail }
 // - busyDialog({ tech, techs, job, timeZone, jobs }) -> { title, body, freeAt, free }
 // - assignErrorReason(code) -> the banner's short reason
-import type { Calendar, CalendarJob, FreeTech } from "@jovi/shared";
+// B228 (agent-os/specs/2026-12-18-1930-calendar-assign-header), assumed:
+// - headerLine({ status, job: FreeTechsJob | null, holder: string | null }) -> the line above the
+//   title; job null while the free techs answer is loading or failed
+// - customerLine(job: FreeTechsJob | null) -> the Customer row, or null for no row
+import type { Calendar, CalendarJob, FreeTech, FreeTechsJob } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import {
   assignErrorReason,
   busyDialog,
+  customerLine,
   drawerKind,
   drawerNote,
+  headerLine,
   mainButton,
   previewBlock,
   techRow,
@@ -300,5 +306,89 @@ describe("assign error reasons", () => {
     expect(invalid).toMatch(/can't take jobs now/i);
     expect(gone).toMatch(/no longer there/i);
     expect(new Set([notOpen, invalid, gone]).size).toBe(3);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-18-1930-calendar-assign-header (Drawer header, Customer row)
+const header = (parts: Partial<FreeTechsJob> = {}): FreeTechsJob => ({
+  number: 11852,
+  customerName: "Jordan Patel",
+  quotedPriceCents: 9500,
+  offeredTo: 2,
+  ...parts,
+});
+
+describe("calendar assign drawer header", () => {
+  it('Given the assign drawer of `offered` job #11852 offered to 2, when the free techs answer lands, then the line above the title reads "#11852 · Offered · offered to 2"', () => {
+    const job = header();
+
+    const line = headerLine({ status: "offered", job, holder: null });
+
+    expect(line).toBe("#11852 · Offered · offered to 2");
+  });
+
+  it('Given the assign drawer of a `new` job #11853 (offeredTo 0), when the answer lands, then the line reads "#11853 · New"', () => {
+    const job = header({ number: 11853, offeredTo: 0 });
+
+    const line = headerLine({ status: "new", job, holder: null });
+
+    expect(line).toBe("#11853 · New");
+  });
+
+  it('Given the move drawer of `accepted` job #11838 held by Dani, when the answer lands, then the line reads "#11838 · Accepted · Dani"', () => {
+    const job = header({ number: 11838, offeredTo: 0 });
+
+    const line = headerLine({ status: "accepted", job, holder: "Dani" });
+
+    expect(line).toBe("#11838 · Accepted · Dani");
+  });
+
+  it("Given the free techs answer is loading or failed, when the drawer shows, then the line reads the status alone, as before", () => {
+    const offered = headerLine({ status: "offered", job: null, holder: null });
+    const accepted = headerLine({ status: "accepted", job: null, holder: "Dani" });
+
+    expect([offered, accepted]).toEqual(["Offered", "Accepted"]);
+  });
+});
+
+describe("calendar assign customer row", () => {
+  it('Given customerName "Jordan Patel" and quotedPriceCents 9500, when the drawer shows, then a Customer row under Where reads "Jordan Patel · $95 quoted"', () => {
+    const job = header();
+
+    const line = customerLine(job);
+
+    expect(line).toBe("Jordan Patel · $95 quoted");
+  });
+
+  it('Given quotedPriceCents 12550, when the row shows, then the price reads "$125.50 quoted"', () => {
+    const job = header({ quotedPriceCents: 12550 });
+
+    const line = customerLine(job);
+
+    expect(line).toBe("Jordan Patel · $125.50 quoted");
+  });
+
+  it("Given a customer name and no quoted price, when the drawer shows, then the Customer row reads the name only", () => {
+    const job = header({ quotedPriceCents: null });
+
+    const line = customerLine(job);
+
+    expect(line).toBe("Jordan Patel");
+  });
+
+  it('Given no customer name and quotedPriceCents 30000, when the drawer shows, then the Customer row reads "$300 quoted"', () => {
+    const job = header({ customerName: null, quotedPriceCents: 30000 });
+
+    const line = customerLine(job);
+
+    expect(line).toBe("$300 quoted");
+  });
+
+  it("Given no customer name and no quoted price, or the answer is loading or failed, when the drawer shows, then no Customer row shows", () => {
+    const job = header({ customerName: null, quotedPriceCents: null });
+
+    const lines = [customerLine(job), customerLine(null)];
+
+    expect(lines).toEqual([null, null]);
   });
 });

@@ -27,6 +27,7 @@ const answer: FreeTechs = {
       clashes: [{ jobId: BUSY_JOB, start: "2026-12-15T21:30:00.000Z", minutes: 60 }],
     },
   ],
+  job: { number: 1852, customerName: "Jordan Patel", quotedPriceCents: 9500, offeredTo: 2 },
 };
 
 function fakeRepo(found: FreeTechs | null) {
