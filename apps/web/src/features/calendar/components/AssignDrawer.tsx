@@ -1,8 +1,17 @@
-import type { CalendarJob, FreeTech } from "@jovi/shared";
+import type { CalendarJob, FreeTech, FreeTechsJob } from "@jovi/shared";
 import type { ReactNode } from "react";
 import { t } from "../../../i18n";
 import { Banner, Button, Drawer, muted, Pill, statusColor, text } from "../../ui";
-import { type DrawerKind, drawerNote, mainButton, rangeText, techRow, whenLine } from "../assign";
+import {
+  customerLine,
+  type DrawerKind,
+  drawerNote,
+  headerLine,
+  mainButton,
+  rangeText,
+  techRow,
+  whenLine,
+} from "../assign";
 
 /** The tech list: loading, failed (with Try again), or the API's rows in its order. */
 export type TechList =
@@ -19,6 +28,8 @@ export interface AssignDrawerProps {
   jobs: readonly CalendarJob[];
   /** Name of the tech who holds the job (move drawer). */
   holder: string | null;
+  /** The free techs answer's header (B228); null while it loads or after it fails. */
+  header: FreeTechsJob | null;
   list: TechList;
   picked: string | null;
   /** "Couldn't assign the job" banner; Try again only after a network failure. */
@@ -150,6 +161,7 @@ export function AssignDrawer(props: AssignDrawerProps) {
     list.state === "ready" ? list.techs.find((tech) => tech.id === props.picked) : undefined;
   const button = mainButton(kind, pickedTech?.name ?? null);
   const note = drawerNote({ kind, status: job.status, holder, picked: pickedTech?.name ?? null });
+  const customer = customerLine(props.header);
   return (
     <Drawer
       open
@@ -159,7 +171,7 @@ export function AssignDrawer(props: AssignDrawerProps) {
           data-status={job.status}
           style={{ ...text("caption"), color: statusColor(job.status) }}
         >
-          {t(`status.${job.status}`)}
+          {headerLine({ status: job.status, job: props.header, holder })}
         </span>
       }
       onClose={onClose}
@@ -200,6 +212,7 @@ export function AssignDrawer(props: AssignDrawerProps) {
         >
           <Fact name={t("calendar.assign.when")}>{whenLine(job, now, timeZone)}</Fact>
           <Fact name={t("calendar.assign.where")}>{job.address}</Fact>
+          {customer ? <Fact name={t("calendar.assign.customer")}>{customer}</Fact> : null}
         </dl>
         <section style={{ display: "flex", flexDirection: "column", gap: "var(--space-sm)" }}>
           <h3 style={{ ...text("headline"), ...line, color: "var(--color-ink)" }}>

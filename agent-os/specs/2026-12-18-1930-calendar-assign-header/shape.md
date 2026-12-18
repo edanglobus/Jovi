@@ -64,3 +64,10 @@ No new route. No table change.
   (free-techs repo parse only), `packages/shared/src/contract` (jobs), `supabase/migrations`
   (new file replacing `jobs.free_techs`), `apps/api/openapi.yaml`
 - Tables: none changed (reads `jobs.jobs`, the customers door, `dispatch` open offers)
+
+## Changes during build
+
+- Permissions line: a caller without `job.assign` gets 403, not 404. The free-techs route already
+  answers 403 for that (B145) and this item keeps it; the acceptance line said 404 by mistake
+- Web examples use five digit numbers (`#11852`, `#11853`, `#11838`): the web check for raw hex
+  colors reads `#1852` as a color. The API and SQL examples keep `#1852`

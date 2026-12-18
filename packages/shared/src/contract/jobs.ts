@@ -925,7 +925,7 @@ export type FreeTech = z.infer<typeof freeTechSchema>;
 // Spec: agent-os/specs/2026-12-18-1930-calendar-assign-header (B228)
 /**
  * The assign drawer's header: same rules as the board row (B121), so the two never disagree.
- * The B228 red step adds it to the getFreeTechs answer as `job`.
+ * The getFreeTechs answer carries it as `job`.
  */
 export const freeTechsJobSchema = z.object({
   number: jobNumberSchema,
@@ -961,6 +961,8 @@ export const getFreeTechs = defineRoute({
       minutes: z.int().min(1),
       /** Free first, then fewer overlap minutes, then name, then id. */
       techs: z.array(freeTechSchema),
+      /** The drawer's header and Customer row (B228). */
+      job: freeTechsJobSchema,
     }),
   },
   errors: [

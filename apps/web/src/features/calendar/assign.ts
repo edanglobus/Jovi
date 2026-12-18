@@ -6,8 +6,11 @@ import {
   businessClock,
   type Calendar,
   type CalendarJob,
+  type Cents,
   DEFAULT_LOCALE,
   type FreeTech,
+  type FreeTechsJob,
+  formatMoney,
   type JobStatus,
   shiftDay,
 } from "@jovi/shared";
@@ -276,4 +279,39 @@ export function assignErrorReason(code: string | null): string {
   if (code === "not_found" || code === "permission_denied") return t("calendar.assign.failedGone");
   if (isNetworkFailure(code)) return t("calendar.assign.failedNetwork");
   return t("calendar.assign.failedOther");
+}
+
+// Spec: agent-os/specs/2026-12-18-1930-calendar-assign-header (B228)
+const DOT = " · ";
+
+/**
+ * The line above the drawer's title: "#11852 · Offered · offered to 2", "#11838 · Accepted · Dani".
+ * job is null while the free techs answer loads or after it fails: the status alone, as before.
+ */
+export function headerLine(input: {
+  status: JobStatus;
+  job: FreeTechsJob | null;
+  holder: string | null;
+}): string {
+  const status = t(`status.${input.status}`);
+  const { job, holder } = input;
+  if (!job) return status;
+  const parts = [t("jobs.number", { number: job.number }), status];
+  if (holder) parts.push(holder);
+  else if (job.offeredTo > 0) parts.push(t("calendar.assign.offeredTo", { count: job.offeredTo }));
+  return parts.join(DOT);
+}
+
+/** The Customer row: "Jordan Patel · $95 quoted", either part alone, or null for no row. */
+export function customerLine(job: FreeTechsJob | null): string | null {
+  if (!job) return null;
+  const parts: string[] = [];
+  if (job.customerName) parts.push(job.customerName);
+  if (job.quotedPriceCents !== null) {
+    const price = formatMoney(job.quotedPriceCents as Cents, DEFAULT_LOCALE, "USD", {
+      trimZeroCents: true,
+    });
+    parts.push(t("calendar.assign.quoted", { price }));
+  }
+  return parts.length > 0 ? parts.join(DOT) : null;
 }

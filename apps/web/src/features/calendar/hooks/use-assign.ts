@@ -217,6 +217,7 @@ function openView(input: {
       now: input.now,
       jobs,
       holder: calendar?.techs.find((tech) => tech.id === job.techId)?.name ?? null,
+      header: free.isSuccess && free.data ? free.data.job : null,
       list: techList(free),
       picked: input.picked,
       failure: failureView(failure, actions.retry),

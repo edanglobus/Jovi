@@ -50,7 +50,8 @@ const list: FreeTechs = {
       overlapMinutes: 30,
       clashes: [{ jobId: CLASH_JOB, start: "2026-12-11T19:30:00.000Z", minutes: 60 }],
     }),
-  ],
+  ], // B228: the web drawer's header; the app does not show it.
+  job: { number: 1852, customerName: null, quotedPriceCents: null, offeredTo: 0 },
 };
 
 const ok = (value: unknown): ApiResult<unknown> => ({ ok: true, value });

@@ -144,6 +144,9 @@ export const en = {
   // Assign and move from the calendar (B147, design calendar-week-and-assign).
   "calendar.assign.when": "When",
   "calendar.assign.where": "Where",
+  "calendar.assign.customer": "Customer",
+  "calendar.assign.quoted": "{price} quoted",
+  "calendar.assign.offeredTo": "offered to {count}",
   "calendar.assign.whenLine": "{day}, {range} · about {length}",
   "calendar.assign.today": "Today",
   "calendar.assign.tomorrow": "Tomorrow",

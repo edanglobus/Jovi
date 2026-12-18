@@ -19,9 +19,9 @@ the drawer with a fake `getApi`. Examples use the design's frames.
 
 ## Drawer header (web)
 
-- [ ] Given the assign drawer of `offered` job #1852 offered to 2, when the free techs answer lands, then the line above the title reads "#1852 · Offered · offered to 2"
-- [ ] Given the assign drawer of a `new` job #1853 (offeredTo 0), when the answer lands, then the line reads "#1853 · New"
-- [ ] Given the move drawer of `accepted` job #1838 held by Dani, when the answer lands, then the line reads "#1838 · Accepted · Dani"
+- [ ] Given the assign drawer of `offered` job #11852 offered to 2, when the free techs answer lands, then the line above the title reads "#11852 · Offered · offered to 2"
+- [ ] Given the assign drawer of a `new` job #11853 (offeredTo 0), when the answer lands, then the line reads "#11853 · New"
+- [ ] Given the move drawer of `accepted` job #11838 held by Dani, when the answer lands, then the line reads "#11838 · Accepted · Dani"
 - [ ] Given the free techs answer is loading or failed, when the drawer shows, then the line reads the status alone, as before
 
 ## Customer row (web)
@@ -34,7 +34,7 @@ the drawer with a fake `getApi`. Examples use the design's frames.
 
 ## Permissions
 
-- [ ] Given a caller without `job.assign`, when they ask free techs, then they get 404 and no job number, customer or price
+- [ ] Given a caller without `job.assign`, when they ask free techs, then they get 403 (B145) and no job number, customer or price
 - [ ] Given the shown business is A, when the drawer reads the header, then it comes from the free techs call with business A's id; a 403 or 404 shows no number, customer or price
 - [ ] Given a member of business B, when they ask free techs of a job of business A with A's id, then they get 404
 
