@@ -722,14 +722,14 @@ describe("POST /auth/sms-codes/verify", () => {
     expect(retry.status).toBe(200);
   });
 
-  it("given a phone held only by a removed person, when the right code is posted, then 422 code_invalid and no session is made (interim answer until issue #130)", async () => {
+  it("given a phone held only by a removed person, when the right code is posted, then 422 code_invalid, no session is made and no login row is written (Edan #130)", async () => {
     const working = createFakeSessionMinter({ users: [] });
     const removed: SessionMinter = {
       ...working,
       ensurePhoneUser: async () => null,
       mint: (userId) => working.mint(userId),
     };
-    const { send, verify, lastCode } = setup({ minter: removed });
+    const { send, verify, lastCode, store } = setup({ minter: removed });
     await send();
 
     const response = await verify(lastCode());
@@ -737,6 +737,7 @@ describe("POST /auth/sms-codes/verify", () => {
     expect(response.status).toBe(422);
     expect((await errorOf(response)).code).toBe("code_invalid");
     expect(working.minted).toEqual([]);
+    expect(store.logins).toEqual([]);
   });
 
   it("given a right code whose session is still being minted, when another code is sent meanwhile, then the send is not kept waiting", async () => {
@@ -928,6 +929,74 @@ describe("POST /auth/sms-codes/verify: release only before the session exists (B
     expect(response.status).toBe(503);
     expect((await errorOf(response)).code).toBe("auth_unavailable");
     expect(newestRow(store)?.usedAt).toBeNull();
+  });
+});
+
+// B229: one login row per minted session, not tied to a business (Edan, issue #130).
+// Spec: agent-os/specs/2026-12-18-1645-login-events-log
+describe("POST /auth/sms-codes/verify: login log (B229)", () => {
+  it("given a right code, when it is posted, then 200 and one login row with the minted session's user id and method sms_code is written", async () => {
+    const { send, verify, lastCode, store, minter } = setup();
+    await send();
+
+    const response = await verify(lastCode());
+
+    expect(response.status).toBe(200);
+    expect(store.logins).toEqual([{ userId: minter.minted[0], method: "sms_code" }]);
+  });
+
+  it("given a wrong code, no live code or a rate limited verify, when it is posted, then no login row is written", async () => {
+    const { send, verify, lastCode, store } = setup();
+    await send();
+    const code = lastCode();
+
+    const wrongAnswer = await verify(wrong(code));
+    const neverSent = await verify("123456", OTHER_PHONE);
+    for (let i = 0; i < 18; i++) await verify("123456", phoneNo(i));
+    const limited = await verify(code);
+
+    expect([wrongAnswer.status, neverSent.status, limited.status]).toEqual([422, 422, 429]);
+    expect(store.logins).toEqual([]);
+  });
+
+  it("given minting fails before or after the session may exist, when the right code is posted, then 503 auth_unavailable and no login row is written", async () => {
+    const { send, verify, lastCode, store, minter } = setup();
+    await send();
+    failMint(minter, "before_issue");
+    const before = await verify(lastCode());
+    failMint(minter, "after_issue");
+
+    const after = await verify(lastCode());
+
+    expect([before.status, after.status]).toEqual([503, 503]);
+    expect((await errorOf(after)).code).toBe("auth_unavailable");
+    expect(store.logins).toEqual([]);
+  });
+
+  it("given the login row can't be written, when the right code is posted, then 500 internal_error with no session in the answer, and the code stays spent", async () => {
+    const { send, verify, lastCode, store } = setup();
+    await send();
+    store.recordLogin = async () => {
+      throw new Error("database down");
+    };
+
+    const response = await verify(lastCode());
+
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(response.status).toBe(500);
+    expect((body as unknown as ApiError).error.code).toBe("internal_error");
+    expect(body).not.toHaveProperty("session");
+    expect(newestRow(store)?.usedAt).toBeInstanceOf(Date);
+  });
+
+  it("given two right-code posts at once, when they run, then one login row is written", async () => {
+    const { send, verify, lastCode, store } = setup();
+    await send();
+    const code = lastCode();
+
+    await Promise.all([verify(code), verify(code)]);
+
+    expect(store.logins).toHaveLength(1);
   });
 });
 

@@ -1,19 +1,32 @@
 // In-memory SmsCodeStore for tests and local dev with no database. One piece of work at a time,
 // like the Postgres lock, and a throw undoes every change, like a rollback.
 import { randomUUID } from "node:crypto";
-import type { SmsCodeRow, SmsCodeStore, SmsSendTx, SmsVerifyTx } from "../../application/ports";
+import type {
+  LoginMethod,
+  SmsCodeRow,
+  SmsCodeStore,
+  SmsSendTx,
+  SmsVerifyTx,
+} from "../../application/ports";
 
 export interface SmsVerifyAttemptRow {
   ipHmac: string;
   at: Date;
 }
 
+export interface LoginRow {
+  userId: string;
+  method: LoginMethod;
+}
+
 export function createMemorySmsCodeStore(): SmsCodeStore & {
   codes: SmsCodeRow[];
   verifyAttempts: SmsVerifyAttemptRow[];
+  logins: LoginRow[];
 } {
   const codes: SmsCodeRow[] = [];
   const verifyAttempts: SmsVerifyAttemptRow[] = [];
+  const logins: LoginRow[] = [];
   let tail: Promise<unknown> = Promise.resolve();
 
   const alone = <T>(work: () => Promise<T>): Promise<T> => {
@@ -63,6 +76,7 @@ export function createMemorySmsCodeStore(): SmsCodeStore & {
   return {
     codes,
     verifyAttempts,
+    logins,
     send: (work) => alone(() => work(sendTx)),
     verify: (phoneHmac, work) => {
       const tx: SmsVerifyTx = {
@@ -99,5 +113,8 @@ export function createMemorySmsCodeStore(): SmsCodeStore & {
         verifyAttempts.push({ ipHmac, at: now });
         return true;
       }),
+    recordLogin: async (userId, method) => {
+      logins.push({ userId, method });
+    },
   };
 }
