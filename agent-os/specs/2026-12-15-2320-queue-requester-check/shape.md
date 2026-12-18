@@ -13,7 +13,7 @@ the business's numbers built and sent to them). Each queue item now keeps who as
 ## Database (migration `20261215232000_queue_requester_check.sql`)
 
 - `platform.queue` gets `requested_by uuid references identity.users (id) on delete restrict`
-  (nullable) and an index on it (every foreign key has one; `schema_rules.sql`). Null means
+  (nullable) and an index on it (every foreign key has one; `schema_rules.sql`; own migration). Null means
   system work: rows that SQL running as the owner inserts directly (pg_cron, B174). Existing rows
   stay null (no kind exists yet, so there are none in use)
 - `state` CHECK adds `'dropped'`: the requester no longer holds the kind's action. Final like
@@ -35,6 +35,12 @@ the business's numbers built and sent to them). Each queue item now keeps who as
   as no (fail closed). The check comes before the 5-tries park, so a dropped row never pages a
   person. Rows without a requester are claimed as today
 - Every claim re-checks, so a retry after a backoff checks again too
+
+- `platform.clean_outbox_and_queue()` deletes `dropped` rows 7 days after `done_at`, like `done`
+  rows (partial index `queue_dropped`); else they pile up and their `requested_by` blocks a hard
+  delete of the user
+- Lock safety (migrations standard): the key and the state check are added `not valid` and
+  validated in `20261215232020`; the indexes are in `20261215232010`
 
 ## API
 

@@ -2,12 +2,12 @@
 
 Each line becomes one test with the same words. Tests are written before code.
 
-## Requester saved (pgTAP, `supabase/tests/queue.sql`)
+## Requester saved (pgTAP, `supabase/tests/queue_requester_check.sql`)
 
 - [ ] Given the migration ran, when `platform.queue` is read, then `requested_by` references `identity.users (id)` on delete restrict and may be null
 - [ ] Given an owner of business A, when `platform.enqueue` runs for A with kind `exports.build`, then the row's `requested_by` is the owner's user id
 
-## Re-check at claim (pgTAP, `supabase/tests/queue.sql`)
+## Re-check at claim (pgTAP, `supabase/tests/queue_requester_check.sql`)
 
 - [ ] Given a due row whose requester still holds the kind's action, when `platform.claim_queue` runs, then it is answered with one more try
 - [ ] Given a due row whose requester's role no longer holds the kind's action, when `platform.claim_queue` runs, then it is not answered, the row is `dropped` with `done_at` set and an error, and it is never claimed again
@@ -16,6 +16,7 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given a due row with 5 tries whose requester no longer holds the kind's action, when `platform.claim_queue` runs, then the row is `dropped`, not `parked`
 - [ ] Given a due row with no requester (inserted by SQL as the owner), when `platform.claim_queue` runs, then it is answered as before
 - [ ] Given a `dropped` row, when `platform.queue_done` or `platform.queue_failed` runs, then the row stays `dropped`
+- [ ] Given a `dropped` row whose `done_at` is more than 7 days old, when `platform.clean_outbox_and_queue` runs, then it is deleted and a newer `dropped` row stays
 - [ ] Given `platform.person_can`, when its grants are checked, then `anon`, `authenticated`, `service_role` and `jovi_api` cannot run it
 
 ## End to end (DB API, `platform/queue.db.test.ts`)

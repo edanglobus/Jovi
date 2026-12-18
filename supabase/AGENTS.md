@@ -89,7 +89,7 @@
   `NotificationSaved` outbox row (`messaging.queue_pushes` inserts into `platform.outbox`
   directly: `platform.add_event` needs a member caller, a cron job has none); the API pushes.
   `clean-outbox-and-queue` (`41 3 * * *`, B188) runs `platform.clean_outbox_and_queue()`: deletes
-  `delivered` outbox and `done` queue rows older than 7 days, keeps `failed` / `parked` and logs
+  `delivered` outbox and `done` / `dropped` (B225) queue rows older than 7 days, keeps `failed` / `parked` and logs
   their counts as one warning (counts only). `check-monthly-stats` (`53 4 * * *`, B177) runs
   `analytics.check_monthly_stats()`: compares `analytics.monthly_stats` with live sums, rewrites
   drifted months and logs one counts-only warning. Jobs are made in

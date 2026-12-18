@@ -2,7 +2,7 @@
 -- Spec: agent-os/specs/2026-12-15-2320-queue-requester-check
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(13);
 
 -- Fixtures, written as the database owner. Ann owns business A, Bob owns business B. Dan is a
 -- tech of business A. Cal was in business A, but his membership is disabled.
@@ -161,9 +161,10 @@ select is(
 
 select pg_temp.clear();
 create temp table r1 as select pg_temp.seed('00000000-0000-0000-0000-00000001720a', '00000000-0000-0000-0000-0000000172a1', 0) as id;
+create temp table o1 as select pg_temp.outcome((select id from r1)) as outcome;
 select is(
-  pg_temp.outcome((select id from r1)),
-  'answered/waiting',
+  (select outcome from o1) || '/' || (select tries from platform.queue where id = (select id from r1)),
+  'answered/waiting/1',
   'Given a due row whose requester still holds the kind''s action, when `platform.claim_queue` runs, then it is answered with one more try'
 );
 
@@ -236,6 +237,19 @@ select is(
         pg_temp.owner('select state from platform.queue')],
   array[null, null, 'dropped'],
   'Given a `dropped` row, when `platform.queue_done` or `platform.queue_failed` runs, then the row stays `dropped`'
+);
+
+-- Cleanup ---------------------------------------------------------------------------------------
+
+select pg_temp.clear();
+insert into platform.queue (business_id, kind, payload, state, done_at, last_error) values
+  ('00000000-0000-0000-0000-00000001720a', 'exports.build', '{"age": "old"}', 'dropped', now() - interval '8 days', 'gone'),
+  ('00000000-0000-0000-0000-00000001720a', 'exports.build', '{"age": "new"}', 'dropped', now() - interval '6 days', 'gone');
+select pg_temp.owner('select platform.clean_outbox_and_queue()::text');
+select is(
+  pg_temp.owner($$select string_agg(payload->>'age', ',') from platform.queue where state = 'dropped'$$),
+  'new',
+  'Given a `dropped` row whose `done_at` is more than 7 days old, when `platform.clean_outbox_and_queue` runs, then it is deleted and a newer `dropped` row stays'
 );
 
 select is(

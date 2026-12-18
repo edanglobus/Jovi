@@ -4,14 +4,16 @@
 
 -- Null: system work, rows that SQL running as the owner inserts directly (pg_cron).
 -- restrict, like business_id: users are soft deleted; a soft-deleted user fails person_can.
-alter table platform.queue
-  add column requested_by uuid references identity.users (id) on delete restrict;
-create index on platform.queue (requested_by);
+-- The key and the check are added `not valid` (short lock on an existing table) and validated in
+-- 20261215232020; the index is in 20261215232010 (migrations standard).
+alter table platform.queue add column requested_by uuid;
+alter table platform.queue add constraint queue_requested_by_fkey
+  foreign key (requested_by) references identity.users (id) on delete restrict not valid;
 
 -- 'dropped': the requester no longer holds the kind's action. Final like 'done'.
 alter table platform.queue drop constraint queue_state_check;
 alter table platform.queue add constraint queue_state_check
-  check (state in ('waiting', 'done', 'parked', 'dropped'));
+  check (state in ('waiting', 'done', 'parked', 'dropped')) not valid;
 
 -- The live rule can() used, for a given person, so it is written once. Security invoker and no
 -- grant: only definer functions call it, as the owner.
@@ -102,5 +104,42 @@ begin
   select c.* from claimed c join picked p on p.id = c.id
    where not p.no_right
    order by p.run_at, p.id;
+end
+$$;
+
+-- As in 20261215160200, and a 'dropped' row is final too, so it is deleted after 7 days like a
+-- 'done' row (else dropped rows pile up and their requested_by blocks a user's hard delete).
+create or replace function platform.clean_outbox_and_queue()
+returns jsonb
+language plpgsql set search_path = '' as $$
+declare
+  deleted_events integer;
+  deleted_queue_items integer;
+  failed_events integer;
+  parked_queue_items integer;
+begin
+  delete from platform.outbox
+   where state = 'delivered' and delivered_at < now() - interval '7 days';
+  get diagnostics deleted_events = row_count;
+
+  delete from platform.queue
+   where state in ('done', 'dropped') and done_at < now() - interval '7 days';
+  get diagnostics deleted_queue_items = row_count;
+
+  select count(*) into failed_events from platform.outbox where state = 'failed';
+  select count(*) into parked_queue_items from platform.queue where state = 'parked';
+
+  -- pg_cron keeps only the command tag, so the Postgres log is where stuck rows show again.
+  if failed_events + parked_queue_items > 0 then
+    raise warning 'outbox cleanup: % failed events, % parked queue items',
+      failed_events, parked_queue_items;
+  end if;
+
+  return jsonb_build_object(
+    'deleted_events', deleted_events,
+    'failed_events', failed_events,
+    'deleted_queue_items', deleted_queue_items,
+    'parked_queue_items', parked_queue_items
+  );
 end
 $$;
