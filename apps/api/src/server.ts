@@ -5,7 +5,7 @@ import { createMapsProvider } from "./integrations/maps";
 import { createPushSender } from "./integrations/push";
 import { createSmsProvider } from "./integrations/sms";
 import { createSpreadsheetWriter } from "./integrations/spreadsheet";
-import { createFileStorage } from "./integrations/storage";
+import { createFileStorage, createStorageRemover } from "./integrations/storage";
 import { configSummary, docsEnabled, emailLinks, loadConfig, warnPooler } from "./platform/config";
 import { createPostgresDb, unavailableDb } from "./platform/db";
 import { createSupabaseTokenVerifier, rejectAllTokens } from "./platform/http";
@@ -55,6 +55,7 @@ const app = createApp({
   spreadsheet: createSpreadsheetWriter(),
   maps: createMapsProvider(config),
   storage: createFileStorage(config),
+  storageRemover: createStorageRemover(config),
   sessionMinter,
   trustedProxyCount: config.TRUSTED_PROXY_COUNT,
   limitsHmacSecret: config.LIMITS_HMAC_SECRET,

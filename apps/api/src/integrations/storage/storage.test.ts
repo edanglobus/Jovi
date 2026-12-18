@@ -4,7 +4,9 @@ import { loadConfig } from "../../platform/config";
 import {
   createFakeFileStorage,
   createFileStorage,
+  createStorageRemover,
   createSupabaseFileStorage,
+  createSupabaseStorageRemover,
   StorageRefused,
   StorageUnavailable,
 } from "./index";
@@ -305,5 +307,134 @@ describe("picking the Storage adapter", () => {
     await storage.signUpload({ bucket: BUCKET, path: PATH, accessToken: ACCESS_TOKEN });
 
     expect(supabase.calls[0]?.headers.get("apikey")).toBe(PUBLISHABLE_KEY);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-18-2311-storage-nightly-cleanup (B174, acceptance "Storage port").
+describe("removing files", () => {
+  const SECRET_KEY = "sb_secret_fake_test_key";
+  const EXPORT_PATHS = [
+    "0193b6a0-7c00-7000-8000-00000000000a/report-1.csv",
+    "0193b6a0-7c00-7000-8000-00000000000a/report-2.csv",
+  ];
+
+  // null: no key (undefined would take the default).
+  const remover = (answers: Record<string, Answer>, secretKey: string | null = SECRET_KEY) => {
+    const supabase = fakeSupabase(answers);
+    const storage = createSupabaseStorageRemover({
+      url: SUPABASE_URL,
+      secretKey: secretKey ?? undefined,
+      fetch: supabase.fetch,
+    });
+    return { storage, calls: supabase.calls };
+  };
+
+  it("given STORAGE_PROVIDER supabase with a secret key, when the request-path storage is built, then it has no `remove` (only the cleanup's remover does)", () => {
+    const config = loadConfig({
+      ...required,
+      STORAGE_PROVIDER: "supabase",
+      SUPABASE_URL,
+      SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE_KEY,
+      SUPABASE_SECRET_KEY: SECRET_KEY,
+    });
+
+    const storage = createFileStorage(config);
+
+    expect("remove" in storage).toBe(false);
+    expect(typeof createStorageRemover(config).remove).toBe("function");
+  });
+
+  it("given the Supabase adapter with a secret key, when `remove` runs, then it sends `DELETE /storage/v1/object/<bucket>` with `{ prefixes }` and the key as `apikey`", async () => {
+    const { storage, calls } = remover({
+      "DELETE /storage/v1/object/exports": { status: 200, body: [] },
+    });
+
+    await storage.remove({ bucket: "exports", paths: EXPORT_PATHS });
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.method).toBe("DELETE");
+    expect(calls[0]?.path).toBe("/storage/v1/object/exports");
+    expect(calls[0]?.body).toEqual({ prefixes: EXPORT_PATHS });
+    expect(calls[0]?.headers.get("apikey")).toBe(SECRET_KEY);
+  });
+
+  it("given STORAGE_PROVIDER supabase and SUPABASE_SECRET_KEY in config, when `remove` runs, then the secret key goes as `apikey`", async () => {
+    const supabase = fakeSupabase({ "DELETE /storage/v1/object/": { status: 200, body: [] } });
+    const storage = createStorageRemover(
+      loadConfig({
+        ...required,
+        STORAGE_PROVIDER: "supabase",
+        SUPABASE_URL,
+        SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE_KEY,
+        SUPABASE_SECRET_KEY: SECRET_KEY,
+      }),
+      { fetch: supabase.fetch },
+    );
+
+    await storage.remove({ bucket: "exports", paths: EXPORT_PATHS });
+
+    expect(supabase.calls[0]?.headers.get("apikey")).toBe(SECRET_KEY);
+  });
+
+  it.each([
+    [403, StorageRefused],
+    [503, StorageUnavailable],
+  ])(
+    "given the Supabase adapter answers %i, when `remove` runs, then it throws `StorageRefused` or `StorageUnavailable` with no path, key or url in the message",
+    async (status, kind) => {
+      const { storage } = remover({
+        "DELETE /storage/v1/object/": { status, body: { message: `bad ${EXPORT_PATHS[0]}` } },
+      });
+
+      const error = await failureOf(storage.remove({ bucket: "exports", paths: EXPORT_PATHS }));
+
+      expect(error).toBeInstanceOf(kind);
+      const text = `${error.message} ${error.stack}`;
+      for (const secret of [...EXPORT_PATHS, SECRET_KEY, SUPABASE_URL]) {
+        expect(text).not.toContain(secret);
+      }
+    },
+  );
+
+  it.each([
+    ["no key", null],
+    ["a publishable key", PUBLISHABLE_KEY],
+  ])(
+    "given no `sb_secret_` key (%s), when `remove` runs, then it throws `StorageUnavailable`",
+    async (_name, secretKey) => {
+      const { storage, calls } = remover(
+        { "DELETE /storage/v1/object/": { status: 200, body: [] } },
+        secretKey,
+      );
+
+      const error = await failureOf(storage.remove({ bucket: "exports", paths: EXPORT_PATHS }));
+
+      expect(error).toBeInstanceOf(StorageUnavailable);
+      expect(calls).toHaveLength(0);
+    },
+  );
+
+  it("given the fake with `fail` set, when `remove` runs, then it throws like the sign calls", async () => {
+    const storage = createFakeFileStorage();
+
+    await storage.remove({ bucket: "exports", paths: EXPORT_PATHS });
+    storage.fail = "unavailable";
+    const down = await failureOf(storage.remove({ bucket: "imports", paths: ["a/b"] }));
+    storage.fail = "refused";
+    const refused = await failureOf(storage.remove({ bucket: "imports", paths: ["a/b"] }));
+
+    expect(storage.calls[0]).toEqual({ op: "remove", bucket: "exports", paths: EXPORT_PATHS });
+    expect(down).toBeInstanceOf(StorageUnavailable);
+    expect(refused).toBeInstanceOf(StorageRefused);
+  });
+
+  it("given APP_ENV staging and no STORAGE_PROVIDER, when `remove` runs, then it throws `StorageUnavailable`", async () => {
+    const storage = createStorageRemover(
+      loadConfig({ ...required, APP_ENV: "staging", GOOGLE_MAPS_API_KEY: "maps-key" }),
+    );
+
+    const error = await failureOf(storage.remove({ bucket: "exports", paths: EXPORT_PATHS }));
+
+    expect(error).toBeInstanceOf(StorageUnavailable);
   });
 });

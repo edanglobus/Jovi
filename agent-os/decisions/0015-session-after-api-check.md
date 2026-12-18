@@ -70,7 +70,11 @@ These are hard requirements, each becomes an acceptance line:
 - **Secret key is an exception to the "service key only in named jobs" rule** in
   `standards/security`: it sits in the request path, in one adapter, `sb_secret_` only (never
   the legacy `service_role` JWT), with every mint audited (user id, method, no values) and a
-  rotation note in `infra/README.md`
+  rotation note in `infra/README.md`. **Second allowed use (B174, 2026-12-18, needs Edan's OK):**
+  the Storage remover in `integrations/storage` (`StorageRemover.remove`, its own port and
+  adapter, `sb_secret_` only), given only to the nightly `files.clean_storage` queue job, never
+  to request-path code. It deletes only paths under the business's own folder in `exports`,
+  `imports` and `job-media` (the handler drops anything else), never `receipts`
 - Same answer and same work for known and unknown phone, email or username (B37, B42)
 - Hosted project: Auth signup off, anonymous off, phone and email providers off; a smoke test
   that `/signup` and `/otp` with the publishable key answer provider-disabled. The dev project

@@ -6,7 +6,11 @@ import { createFakeMapsProvider, type MapsProvider } from "./integrations/maps";
 import { createFakePushSender, type PushSender } from "./integrations/push";
 import { createFakeSmsProvider, type SmsProvider } from "./integrations/sms";
 import { createFakeSpreadsheetWriter, type SpreadsheetWriter } from "./integrations/spreadsheet";
-import { createFakeFileStorage, type FileStorage } from "./integrations/storage";
+import {
+  createFakeFileStorage,
+  type FileStorage,
+  type StorageRemover,
+} from "./integrations/storage";
 import {
   createAnalyticsModule,
   mountArchiveRoutes,
@@ -23,7 +27,7 @@ import {
   mountTakeBackRoutes,
   mountUnavailableRoutes,
 } from "./modules/dispatch";
-import { createFilesModule, mountFileRoutes } from "./modules/files";
+import { createFilesModule, createStorageCleanup, mountFileRoutes } from "./modules/files";
 import { createIdentityModule, mountIdentityRoutes, type SmsCodeStore } from "./modules/identity";
 import { createJobsModule, mountJobRoutes } from "./modules/jobs";
 import { createLedgerModule, mountLedgerRoutes } from "./modules/ledger";
@@ -74,6 +78,8 @@ export interface AppDeps {
   spreadsheet?: SpreadsheetWriter;
   /** Not set: the fake signs links (server.ts picks the adapter from config). */
   storage?: FileStorage;
+  /** Not set: the fake. The secret-key remover, given only to the storage cleanup job (B174). */
+  storageRemover?: StorageRemover;
   /** Not set: actions that change no row are recorded through `db` (audit.record_export). */
   audit?: AuditLog;
   /** Not set: the fake answers a few fixed addresses (server.ts picks the adapter from config). */
@@ -94,6 +100,24 @@ export interface AppDeps {
   rateLimitUserPerMinute?: number;
   /** RATE_LIMIT_IP_PER_MINUTE. Not set: 1200. */
   rateLimitIpPerMinute?: number;
+}
+
+/**
+ * The vendor ports, fakes when not set. Each refuses a call inside a transaction (B175): it would
+ * hold a pooled connection while waiting on the network. Spreadsheet writing is local, so it is
+ * not wrapped.
+ */
+function vendorPorts(deps: AppDeps) {
+  return {
+    maps: outsideTransaction("maps", deps.maps ?? createFakeMapsProvider()),
+    sms: outsideTransaction("sms", deps.sms ?? createFakeSmsProvider()),
+    push: outsideTransaction("push", deps.push ?? createFakePushSender()),
+    storage: outsideTransaction("storage", deps.storage ?? createFakeFileStorage()),
+    storageRemover: outsideTransaction(
+      "storage remover",
+      deps.storageRemover ?? createFakeFileStorage(),
+    ),
+  };
 }
 
 /** Builds the HTTP app. Kept apart from server.ts so tests can call it without a port. */
@@ -126,12 +150,7 @@ export function createApp(deps: AppDeps) {
   app.use("/v1/*", cap);
   // Module routes go below auth: Hono runs middleware only for routes added after it.
   const db = deps.db ?? unavailableDb;
-  // Vendor ports refuse a call inside a transaction (B175): it would hold a pooled connection
-  // while waiting on the network. Spreadsheet writing is local, so it is not wrapped.
-  const maps = outsideTransaction("maps", deps.maps ?? createFakeMapsProvider());
-  const sms = outsideTransaction("sms", deps.sms ?? createFakeSmsProvider());
-  const push = outsideTransaction("push", deps.push ?? createFakePushSender());
-  const storage = outsideTransaction("storage", deps.storage ?? createFakeFileStorage());
+  const { maps, sms, push, storage, storageRemover } = vendorPorts(deps);
   const sessions = outsideTransaction(
     "session minter",
     deps.sessionMinter ??
@@ -201,7 +220,7 @@ export function createApp(deps: AppDeps) {
   // Background work (B172). No handlers yet: modules add theirs through index.ts (B173 and later).
   const queue = createQueueWorker({
     db,
-    handlers: [],
+    handlers: [createStorageCleanup({ db, remover: storageRemover, logger: deps.logger })],
     logger: deps.logger,
     errorReporter: deps.errorReporter,
   });

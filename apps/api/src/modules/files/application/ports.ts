@@ -81,3 +81,23 @@ export interface LinkSigner {
   upload(target: FileTarget, accessToken: string): Promise<Signed>;
   read(target: FileTarget, accessToken: string, seconds: number): Promise<Signed>;
 }
+
+/** One file the nightly cleanup removes (B174). attachmentId: the deleted row to mark, else null. */
+export interface StaleFile {
+  bucket: string;
+  path: string;
+  attachmentId: string | null;
+}
+
+/** Deletes files with the server's key (the storage remover port). Gone paths are fine. */
+export interface FileRemover {
+  remove(input: { bucket: string; paths: string[]; signal?: AbortSignal }): Promise<void>;
+}
+
+/** files.stale_files and files.mark_files_removed (migration 20261219050200), run as the system. */
+export interface StaleFiles {
+  /** Up to `max` stale files of the business, oldest first. Never a receipt. */
+  list(businessId: string, max: number): Promise<StaleFile[]>;
+  /** Marks deleted rows whose file is gone; answers how many it marked. */
+  markRemoved(businessId: string, ids: string[]): Promise<number>;
+}
