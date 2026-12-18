@@ -1,5 +1,6 @@
 // Owner cancels a job not yet done (F1 "cancel needs a reason and notifies the tech"). The
-// database closes the job's offers and, for a taken job, tells its tech (job_changed).
+// database closes the job's offers and, for a taken job, tells its tech (job_changed); for a job
+// not taken yet, each tech with an open offer (offer_canceled, B219).
 import { err, type Job, ok, type Result } from "@jovi/shared";
 import type { OutboxDeliverer } from "../../../platform/outbox";
 import type { JobCancelRepo } from "./ports";
@@ -18,9 +19,11 @@ export const cancelJob =
     const canceled = await cancels.cancel(userId, input.businessId, input.jobId, input.reason);
     switch (canceled.outcome) {
       case "canceled":
-        // The database wrote the push to the outbox with the cancel. Deliver it in the request;
-        // deliverDue never throws, the timer retries.
-        if (canceled.techNotified) await outbox.deliverDue(REQUEST_DELIVER_MAX);
+        // The database wrote the pushes to the outbox with the cancel. Deliver them in the
+        // request; deliverDue never throws, the timer retries.
+        if (canceled.techNotified || canceled.offersNotified > 0) {
+          await outbox.deliverDue(REQUEST_DELIVER_MAX);
+        }
         return ok({ job: canceled.job, techNotified: canceled.techNotified });
       case "illegal":
         return err("illegal_status_change");

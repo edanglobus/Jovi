@@ -297,12 +297,14 @@ select results_eq(
 
 select results_eq(
   $$select n, pg_temp.answer(n) ->> 'outcome', (pg_temp.row_of(n)).status,
-           (pg_temp.answer(n) ->> 'tech_notified')::boolean, pg_temp.notes(n),
+           (pg_temp.answer(n) ->> 'tech_notified')::boolean,
+           (select count(*)::integer from messaging.notifications
+             where job_id = pg_temp.job(n) and category = 'job_changed'),
            pg_temp.offer_answer(n, pg_temp.dan())
       from unnest(array['ca', 'cb']) n order by n$$,
   $$values ('ca', 'canceled', 'canceled', false, 0, null::text),
            ('cb', 'canceled', 'canceled', false, 0, 'canceled')$$,
-  'Given a new or offered job, when the owner cancels it, then it is canceled as in B66 and no notification is written'
+  'Given a new or offered job, when the owner cancels it, then it is canceled as in B66 and no job_changed notification is written (B219: open offers hear offer_canceled)'
 );
 
 select results_eq(

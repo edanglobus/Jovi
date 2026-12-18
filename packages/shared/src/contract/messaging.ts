@@ -11,6 +11,8 @@ export const notificationAudience = {
   job_changed: "tech",
   week_closed: "tech",
   fix_answered: "tech",
+  // B219: the owner canceled a job the tech had an open offer on ("Job no longer available").
+  offer_canceled: "tech",
   job_taken: "owner",
   job_not_taken: "owner",
   job_handed_back: "owner",

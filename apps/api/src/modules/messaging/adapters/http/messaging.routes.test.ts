@@ -278,7 +278,8 @@ describe("notification settings", () => {
     const response = await call("GET", `/v1/notification-settings?businessId=${BUSINESS}`);
     expect(response.status).toBe(200);
     const { settings } = (await response.json()) as { settings: NotificationSetting[] };
-    expect(settings).toHaveLength(12);
+    // 13 categories since offer_canceled (B219).
+    expect(settings).toHaveLength(13);
     expect(settings[0]).toEqual({
       category: "job_offer",
       audience: "tech",

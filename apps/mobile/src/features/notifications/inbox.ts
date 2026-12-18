@@ -100,10 +100,12 @@ const techScreens: Partial<
 > = {
   job_offer: "/offer/[jobId]",
   fix_answered: "/question-line/[jobId]",
+  // The job is canceled: the offer screen says the offer is no longer open (B219).
+  offer_canceled: "/offer/[jobId]",
 };
 
 /**
- * A tap marks an unread row read, then opens: an offer its offer screen, an answered fix the
+ * A tap marks an unread row read, then opens: an offer (or a canceled one) its offer screen, an answered fix the
  * job's money line (the job is done), other tech categories the job screen, owner categories
  * the Today tab (no owner job screen yet). No job: nothing.
  */

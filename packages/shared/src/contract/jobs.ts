@@ -379,7 +379,7 @@ export const cancelJob = defineRoute({
   path: "/v1/jobs/{jobId}/cancel",
   tag: "jobs",
   summary:
-    "Cancel a job that is not closed (new, offered, accepted, on the way or arrived) with a reason; its open offers and its tech's accepted offer close, and a taken job's tech gets a job_changed notification. No money moves. Sending it again, or canceling a job already canceled, answers the canceled job. Needs job.view_all too (the answer is the whole job)",
+    "Cancel a job that is not closed (new, offered, accepted, on the way or arrived) with a reason; its open offers and its tech's accepted offer close, a taken job's tech gets a job_changed notification, and on a job not taken yet each tech with an open offer gets offer_canceled. No money moves. Sending it again, or canceling a job already canceled, answers the canceled job. Needs job.view_all too (the answer is the whole job)",
   access: "job.cancel",
   params: z.object({ jobId: z.uuid() }),
   body: z.object({
