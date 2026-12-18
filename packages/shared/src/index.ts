@@ -195,6 +195,7 @@ export {
   enableMember,
   endWebSession,
   getBusinessDetails,
+  getBusinessSplit,
   getBusinessTimeZone,
   type Invite,
   inviteSchema,

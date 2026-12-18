@@ -368,6 +368,21 @@ export const setBusinessSplit = defineRoute({
   errors: [businessNotFound],
 });
 
+// Spec: agent-os/specs/2026-12-18-2010-default-share-read (B254). Not in identityRoutes until
+// the API serves it (contract drift test).
+export const getBusinessSplit = defineRoute({
+  id: "getBusinessSplit",
+  method: "get",
+  path: "/v1/businesses/{businessId}/split",
+  tag: "identity",
+  summary:
+    "The business default percent: what techs who follow the default get at close. For those who set techs' percents",
+  access: "team.manage",
+  params: businessParams,
+  response: { status: 200, schema: z.object({ split: businessSplitSchema }) },
+  errors: [businessNotFound],
+});
+
 // Team list (B114, spec 2026-12-15-0635-team-list).
 
 /** One person on the team list: active or disabled, never a removed one. */
