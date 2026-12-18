@@ -35,6 +35,9 @@ device id. Keep it simple and safe.
 - **Clients sending the id.** The phone and web still log in with Supabase phone OTP; they
   reach this route only with B152 (blocked). B152's API adapter must make and keep the id
   (phone: `expo-secure-store`; web: local storage) and send it as `deviceId`
+- **A login with no device id never alerts**, so a caller who leaves it out is never flagged.
+  Kept on purpose (Edan's brief: missing id, no alert) while no client sends it; once B152 ships
+  and every client sends one, a missing id could count as a new device (question for Edan)
 - Telling the owner; a device list screen; signing out other devices (Login & security, B44)
 - Device names or models, location or address in the notice
 - Notices for the dev-only login shortcut (it does not mint through this route)
