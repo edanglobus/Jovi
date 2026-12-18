@@ -4,8 +4,8 @@
 import type {
   ApiResult,
   BusinessActions,
-  NotificationCategory,
   NotificationSetting,
+  NotificationSwitch,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import { loadState } from "./inbox";
@@ -36,7 +36,7 @@ function settingsBusinesses(actions: BusinessActions): string[] {
 }
 
 export interface SettingRow {
-  category: NotificationCategory;
+  category: NotificationSwitch;
   title: string;
   on: boolean;
   disabled: boolean;
@@ -56,7 +56,7 @@ export const settingRows = (settings: readonly NotificationSetting[]): SettingRo
 /** The list with one switch changed; the given list is not changed. */
 export const applyChange = (
   settings: readonly NotificationSetting[],
-  category: NotificationCategory,
+  category: NotificationSwitch,
   enabled: boolean,
 ): NotificationSetting[] => settings.map((s) => (s.category === category ? { ...s, enabled } : s));
 
@@ -74,7 +74,7 @@ export interface ChangeOutcome {
 export function changeAction(
   settings: readonly NotificationSetting[],
   businessId: string,
-  category: NotificationCategory,
+  category: NotificationSwitch,
   enabled: boolean,
 ) {
   const setting = settings.find((s) => s.category === category);

@@ -34,6 +34,20 @@ export const lockedNotificationCategories: readonly NotificationCategory[] = ["j
 
 export const notificationCategorySchema = z.enum(notificationCategories);
 
+/** B257 (Edan): these categories have no switch of their own; the named one decides them. */
+export const notificationSwitchOf = { offer_canceled: "job_changed" } as const satisfies Partial<
+  Record<NotificationCategory, NotificationCategory>
+>;
+
+/** A category with its own on/off switch in the settings list. */
+export type NotificationSwitch = Exclude<NotificationCategory, keyof typeof notificationSwitchOf>;
+
+export const notificationSwitches = notificationCategories.filter(
+  (c): c is NotificationSwitch => !(c in notificationSwitchOf),
+) as [NotificationSwitch, ...NotificationSwitch[]];
+
+export const notificationSwitchSchema = z.enum(notificationSwitches);
+
 export const notificationSchema = z.object({
   id: z.uuid(),
   businessId: z.uuid(),
@@ -65,7 +79,7 @@ export const listedNotificationSchema = notificationSchema.extend({
 export type ListedNotification = z.infer<typeof listedNotificationSchema>;
 
 export const notificationSettingSchema = z.object({
-  category: notificationCategorySchema,
+  category: notificationSwitchSchema,
   audience: z.enum(["tech", "owner"]),
   enabled: z.boolean(),
   locked: z.boolean().describe("true: always on, the switch can't change it"),
@@ -127,7 +141,7 @@ export const setNotificationSetting = defineRoute({
   tag: "messaging",
   summary: "Turn one notification category on or off in one business. Off stops it at once",
   access: "signed_in",
-  params: z.object({ category: notificationCategorySchema }),
+  params: z.object({ category: notificationSwitchSchema }),
   body: z.object({ businessId: z.uuid(), enabled: z.boolean() }),
   response: { status: 200, schema: z.object({ setting: notificationSettingSchema }) },
   errors: [notFound, { status: 409, code: "category_locked", when: "Job offers are always on" }],

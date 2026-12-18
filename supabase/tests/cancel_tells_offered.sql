@@ -23,7 +23,7 @@ create function pg_temp.bea() returns uuid language sql immutable as $$ select p
 create function pg_temp.job(n text) returns uuid language sql immutable as $$ select pg_temp.id('0000' || n) $$;
 
 -- Fixtures, written as the database owner. Olive owns Key Pro (and may take jobs); Ann, Dan and
--- Tia are its techs, Sam turned offer_canceled off, Quinn is in quiet hours now, Rex left the
+-- Tia are its techs, Sam turned job_changed off (B257: offer_canceled follows it), Quinn is in quiet hours now, Rex left the
 -- team. Bob owns Bob Locks, Bea is his tech.
 insert into auth.users (id, phone, phone_confirmed_at) values
   (pg_temp.olive(), '+15552192010', now()),
@@ -114,7 +114,7 @@ insert into dispatch.job_offers (business_id, job_id, tech_id, sent_by, answer, 
       ('c8', pg_temp.dan(), null)
     ) as o (n, tech, answer);
 insert into messaging.settings (business_id, user_id, category, enabled) values
-  (pg_temp.key_pro(), pg_temp.sam(), 'offer_canceled', false);
+  (pg_temp.key_pro(), pg_temp.sam(), 'job_changed', false);
 insert into messaging.quiet_hours (business_id, user_id, starts, ends) values
   (pg_temp.key_pro(), pg_temp.quinn(),
    ((now() at time zone 'America/New_York') - interval '1 hour')::time,
@@ -228,7 +228,7 @@ select results_eq(
   $$values (pg_temp.answer('c4') ->> 'outcome', pg_temp.told('c4', pg_temp.sam()),
             pg_temp.pushes('c4', pg_temp.sam()))$$,
   $$values ('canceled', 0, 0)$$,
-  'Given a tech who turned `offer_canceled` off in that business, when the owner cancels the job, then the cancel succeeds and that tech gets no notification'
+  'Given a tech who turned `job_changed` off in that business (B257: `offer_canceled` follows it), when the owner cancels the job, then the cancel succeeds and that tech gets no notification'
 );
 
 select results_eq(

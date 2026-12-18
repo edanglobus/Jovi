@@ -11689,7 +11689,6 @@ paths:
                             - job_changed
                             - week_closed
                             - fix_answered
-                            - offer_canceled
                             - job_taken
                             - job_not_taken
                             - job_handed_back
@@ -11779,7 +11778,6 @@ paths:
               - job_changed
               - week_closed
               - fix_answered
-              - offer_canceled
               - job_taken
               - job_not_taken
               - job_handed_back
@@ -11822,7 +11820,6 @@ paths:
                           - job_changed
                           - week_closed
                           - fix_answered
-                          - offer_canceled
                           - job_taken
                           - job_not_taken
                           - job_handed_back

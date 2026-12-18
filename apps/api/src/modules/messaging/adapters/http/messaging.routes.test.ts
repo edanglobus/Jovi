@@ -278,8 +278,8 @@ describe("notification settings", () => {
     const response = await call("GET", `/v1/notification-settings?businessId=${BUSINESS}`);
     expect(response.status).toBe(200);
     const { settings } = (await response.json()) as { settings: NotificationSetting[] };
-    // 13 categories since offer_canceled (B219).
-    expect(settings).toHaveLength(13);
+    // 12 switches: offer_canceled (B219) follows job_changed (B257).
+    expect(settings).toHaveLength(12);
     expect(settings[0]).toEqual({
       category: "job_offer",
       audience: "tech",
@@ -311,6 +311,31 @@ describe("notification settings", () => {
 
     const unknown = await call("PUT", "/v1/notification-settings/spam", "ann", body);
     expect(unknown.status).toBe(400);
+  });
+
+  // B257. Spec: agent-os/specs/2026-12-18-2115-offer-canceled-switch
+  it("Given a signed-in tech, when `GET /v1/notification-settings` is sent, then the answer lists 12 categories and none is `offer_canceled`", async () => {
+    const { call } = setup();
+
+    const response = await call("GET", `/v1/notification-settings?businessId=${BUSINESS}`);
+
+    expect(response.status).toBe(200);
+    const { settings } = (await response.json()) as { settings: NotificationSetting[] };
+    expect(settings).toHaveLength(12);
+    expect(settings.map((s) => s.category)).not.toContain("offer_canceled");
+  });
+
+  it("Given a signed-in tech, when `PUT /v1/notification-settings/offer_canceled` is sent, then the answer is 400 `validation_failed` and nothing is saved", async () => {
+    const { call, db } = setup();
+
+    const response = await call("PUT", "/v1/notification-settings/offer_canceled", "ann", {
+      businessId: BUSINESS,
+      enabled: false,
+    });
+
+    expect(response.status).toBe(400);
+    expect((await errorOf(response)).code).toBe("validation_failed");
+    expect(db.calls).toHaveLength(0);
   });
 
   it("given a business the caller is not in, when they get or change its settings, then the answer is 404", async () => {
