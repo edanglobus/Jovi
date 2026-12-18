@@ -8,10 +8,12 @@ import { useBusinesses } from "../../auth";
 import { useBusinessDay, useDebouncedSearch, useOnline, viewAllBusiness } from "../../ui";
 import { readJobs } from "../api";
 import { type JobFilters, type JobsPageState, jobsState, NO_FILTERS, searchBody } from "../jobs";
+import { useCorrection } from "./use-correction";
 import { useJobDetail } from "./use-job-detail";
 
 export function useJobs() {
-  const businessId = viewAllBusiness(useBusinesses());
+  const businesses = useBusinesses();
+  const businessId = viewAllBusiness(businesses);
   const online = useOnline();
   const day = useBusinessDay(businessId);
   const { timeZone, techs } = day;
@@ -70,6 +72,12 @@ export function useJobs() {
         );
 
   const detail = useJobDetail(businessId, selectedId);
+  const selected = query.data?.items.find((job) => job.id === selectedId);
+  const correction = useCorrection(
+    businessId,
+    selected,
+    businessId === null ? [] : (businesses[businessId] ?? []),
+  );
 
   const changeFilters = (next: JobFilters) => {
     setFilters(next);
@@ -86,6 +94,7 @@ export function useJobs() {
     pageNumber: cursors.length,
     selectedId,
     detail,
+    correction,
     onSearch: setSearch,
     onFilters: changeFilters,
     onReset: () => changeFilters(NO_FILTERS),

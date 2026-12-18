@@ -20,6 +20,7 @@ import {
   MAX_QUOTED_PRICE_CENTS,
   moveJobStatus,
   paymentMethods,
+  previewJobCorrection,
   resolveAddress,
   searchJobs,
   suggestAddresses,
@@ -202,6 +203,36 @@ describe("correctJobAmount contract", () => {
       "job.change_amount_after_close",
     ]);
     expect(correctJobAmount.idempotent).toBe(true);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-18-2300-web-owner-correction (B240)
+describe("previewJobCorrection contract", () => {
+  it("given a query amount as text, when parsed, then it is whole cents; with none it is left out", () => {
+    expect(
+      previewJobCorrection.query.parse({ businessId: BUSINESS, amountCents: "38000" }),
+    ).toEqual({ businessId: BUSINESS, amountCents: 38000 });
+    expect(previewJobCorrection.query.parse({ businessId: BUSINESS })).toEqual({
+      businessId: BUSINESS,
+    });
+  });
+
+  it("given an amount that is not whole cents, below zero or too big, when parsed, then it fails", () => {
+    for (const amountCents of ["10.5", "-1", "10000001", "ten"]) {
+      expect(
+        previewJobCorrection.query.safeParse({ businessId: BUSINESS, amountCents }).success,
+      ).toBe(false);
+    }
+  });
+
+  it("given the route list, when it is read, then the preview is a GET for job.change_amount_after_close that is not idempotent", () => {
+    expect(apiRoutes).toContain(previewJobCorrection);
+    expect([
+      previewJobCorrection.method,
+      previewJobCorrection.path,
+      previewJobCorrection.access,
+    ]).toEqual(["get", "/v1/jobs/{jobId}/correction-preview", "job.change_amount_after_close"]);
+    expect("idempotent" in previewJobCorrection).toBe(false);
   });
 });
 

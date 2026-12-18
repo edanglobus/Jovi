@@ -477,6 +477,7 @@ select is(
         'jobs.check_job_create(uuid)',
         'jobs.close_job(uuid,uuid,text,jsonb,text)', 'jobs.close_view(uuid,uuid,text)',
         'jobs.correct_amount(uuid,uuid,jsonb)', 'jobs.correct_view(uuid,uuid)',
+        'jobs.correction_peek(uuid,uuid)',
         'jobs.create_job(uuid,uuid,text,text,text,uuid,timestamp with time zone,boolean,integer,text,text,jsonb,boolean)',
         'jobs.edit_job(uuid,uuid,jsonb)', 'jobs.edit_job_type(uuid,uuid,jsonb)',
         'jobs.free_techs(uuid,uuid)', 'jobs.job_detail(uuid,uuid)',

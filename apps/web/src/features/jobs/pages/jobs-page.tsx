@@ -16,6 +16,7 @@ import { JobDrawer } from "../components/JobDrawer";
 import { JobsTable } from "../components/JobsTable";
 import { QuickViews } from "../components/QuickViews";
 import { StateBanner } from "../components/StateBanner";
+import type { CorrectionView } from "../hooks/use-correction";
 import type { JobDetailView } from "../hooks/use-job-detail";
 import { useJobs } from "../hooks/use-jobs";
 import {
@@ -39,6 +40,8 @@ type PanelProps = {
   selectedId: string | null;
   /** The open job's contact and timeline (B157). */
   detail: JobDetailView;
+  /** The open done job's Money card and correction (B240). */
+  correction: CorrectionView;
   filtersOpen: boolean;
   onSearch: (text: string) => void;
   onFilters: (next: JobFilters) => void;
@@ -161,6 +164,7 @@ export function JobsPanel(props: PanelProps) {
       <JobDrawer
         job={shown?.items.find((job) => job.id === props.selectedId)}
         detail={props.detail}
+        correction={props.correction}
         timeZone={props.timeZone}
         onClose={props.onCloseJob}
       />

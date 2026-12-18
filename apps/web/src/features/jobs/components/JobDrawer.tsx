@@ -1,10 +1,13 @@
 import type { JobDetail, JobListItem } from "@jovi/shared";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { t } from "../../../i18n";
 import { Drawer, ErrorState, LoadingState, muted, StatusPill, text } from "../../ui";
 import { contactLine, timelineLines } from "../detail";
+import type { CorrectionView } from "../hooks/use-correction";
 import type { JobDetailView } from "../hooks/use-job-detail";
 import { jobTitle, shortDateTime, totalText } from "../jobs";
+import { CorrectionCards, CorrectionFooter } from "./CorrectionCards";
+import { card, cardTitle, line } from "./cards";
 import { UrgentMark } from "./JobsTable";
 
 function Part({ name, children }: { name: string; children: ReactNode }) {
@@ -15,8 +18,6 @@ function Part({ name, children }: { name: string; children: ReactNode }) {
     </section>
   );
 }
-
-const line = { margin: 0 };
 
 /** A done job's amount, payment method and closed time. */
 function Payment({ job, timeZone }: { job: JobListItem; timeZone: string }) {
@@ -33,16 +34,6 @@ function Payment({ job, timeZone }: { job: JobListItem; timeZone: string }) {
     </Part>
   );
 }
-
-const card: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: "var(--space-sm)",
-  padding: "var(--space-lg)",
-  borderRadius: "var(--radius-lg)",
-  background: "var(--color-soft)",
-};
-const cardTitle = { ...text("headline"), margin: 0, color: "var(--color-ink)" };
 
 /** Customer card: name · phone, address and notes, or no access without customer.view. */
 function CustomerCard({ customer }: { customer: JobDetail["customer"] }) {
@@ -130,21 +121,28 @@ function Detail({
 }
 
 /** The job beside the table (design jobs-and-customers, details open): the search row's
- * status, time, tech and payment, then the detail's customer and timeline (B157). */
+ * status, time, tech and payment, then the detail's customer and timeline (B157). An owner who
+ * may correct a done job sees its Money card and the correction in place of the payment (B240). */
 export function JobDrawer({
   job,
   detail,
+  correction,
   timeZone,
   onClose,
 }: {
   job: JobListItem | undefined;
   detail: JobDetailView;
+  /** The owner's amount correction of a done job (B240). */
+  correction: CorrectionView;
   timeZone: string;
   onClose: () => void;
 }) {
   if (!job) return null;
+  const footer = correction.shown ? (
+    <CorrectionFooter correction={correction} onCancel={onClose} />
+  ) : undefined;
   return (
-    <Drawer open title={jobTitle(job)} onClose={onClose}>
+    <Drawer open title={jobTitle(job)} onClose={onClose} footer={footer}>
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "var(--space-sm)" }}>
           <StatusPill status={job.status} />
@@ -152,7 +150,11 @@ export function JobDrawer({
         </div>
         <Part name={t("jobs.drawer.when")}>{shortDateTime(job.start, timeZone)}</Part>
         <Part name={t("jobs.drawer.tech")}>{job.techName ?? t("jobs.noTech")}</Part>
-        <Payment job={job} timeZone={timeZone} />
+        {correction.shown ? (
+          <CorrectionCards job={job} correction={correction} timeZone={timeZone} />
+        ) : (
+          <Payment job={job} timeZone={timeZone} />
+        )}
         <Detail job={job} detail={detail} timeZone={timeZone} />
       </div>
     </Drawer>

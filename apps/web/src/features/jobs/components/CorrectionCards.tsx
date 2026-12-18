@@ -1,0 +1,129 @@
+// The job drawer's Money card and "Correct the amount" card (B240, design
+// jobs-job-drawer-correct-amount, Figma 212:10152), and the drawer's Cancel / Save correction.
+import type { JobListItem } from "@jovi/shared";
+import { t } from "../../../i18n";
+import { Button, ErrorState, Icon, LoadingState, muted, TextField, text } from "../../ui";
+import { changeLines, correctionInfo, moneyCard } from "../correction";
+import type { CorrectionView } from "../hooks/use-correction";
+import { card, cardTitle, line, pairLine } from "./cards";
+
+type Shown = Extract<CorrectionView, { shown: true }>;
+
+const strong = { color: "var(--color-ink)", fontWeight: 600 } as const;
+
+export function CorrectionCards({
+  job,
+  correction,
+  timeZone,
+}: {
+  job: JobListItem;
+  correction: Shown;
+  timeZone: string;
+}) {
+  const { preview } = correction;
+  if (preview.state === "loading") return <LoadingState label={t("jobs.money.loading")} />;
+  if (preview.state === "error") {
+    return (
+      <ErrorState
+        title={t("jobs.money.error")}
+        body={t("jobs.money.errorBody")}
+        onRetry={preview.onRetry}
+      />
+    );
+  }
+  const money = moneyCard(job, preview.preview, timeZone);
+  const changes = changeLines(job, preview.preview);
+  return (
+    <>
+      <section style={card}>
+        <div>
+          <h3 style={cardTitle}>{t("jobs.money.title")}</h3>
+          {money.closed ? (
+            <p style={{ ...line, ...muted, ...text("caption") }}>{money.closed}</p>
+          ) : null}
+        </div>
+        {money.lines.map((one) => (
+          <p key={one.label} style={pairLine}>
+            <span style={muted}>{one.label}</span>
+            <span style={strong}>{one.value}</span>
+          </p>
+        ))}
+      </section>
+      <section style={card}>
+        <div>
+          <h3 style={cardTitle}>{t("jobs.correct.title")}</h3>
+          <p style={{ ...line, ...muted, ...text("caption") }}>{t("jobs.correct.hint")}</p>
+        </div>
+        <TextField
+          label={t("jobs.correct.amount")}
+          value={correction.amount}
+          onChange={correction.onAmount}
+          inputMode="decimal"
+          placeholder={money.lines[0]?.value}
+          error={correction.amountInvalid ? t("jobs.correct.amountInvalid") : undefined}
+        />
+        {changes.length > 0 ? (
+          <div
+            style={{
+              display: "grid",
+              gap: "var(--space-xs)",
+              padding: "var(--space-md)",
+              borderRadius: "var(--radius-md)",
+              background: "var(--color-surface)",
+            }}
+          >
+            {changes.map((one) => (
+              <p key={one.label} style={pairLine}>
+                <span style={muted}>{one.label}</span>
+                <span style={strong}>{one.change}</span>
+              </p>
+            ))}
+          </div>
+        ) : null}
+        <p
+          style={{
+            ...line,
+            display: "flex",
+            alignItems: "center",
+            gap: "var(--space-sm)",
+            padding: "var(--space-sm) var(--space-md)",
+            borderRadius: "var(--radius-md)",
+            background: "var(--color-accent-soft)",
+            color: "var(--color-ink)",
+            ...text("subhead"),
+          }}
+        >
+          <span style={{ display: "flex", color: "var(--color-accent)" }}>
+            <Icon name="info" size={16} />
+          </span>
+          {correctionInfo(job)}
+        </p>
+        {correction.failed ? (
+          <p role="alert" style={{ ...line, ...text("subhead"), color: "var(--color-danger)" }}>
+            {correction.failed}
+          </p>
+        ) : null}
+      </section>
+    </>
+  );
+}
+
+/** Cancel closes the drawer and sends nothing; Save correction is on for a new valid amount. */
+export function CorrectionFooter({
+  correction,
+  onCancel,
+}: {
+  correction: Shown;
+  onCancel: () => void;
+}) {
+  return (
+    <>
+      <Button variant="ghost" onPress={onCancel}>
+        {t("jobs.correct.cancel")}
+      </Button>
+      <Button onPress={correction.onSave} disabled={!correction.canSave}>
+        {t("jobs.correct.save")}
+      </Button>
+    </>
+  );
+}

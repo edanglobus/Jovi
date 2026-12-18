@@ -17,6 +17,8 @@ export { Icon, type IconName } from "./Icon";
 export { LoadingState } from "./LoadingState";
 export * from "./layout";
 export { AppLink, type LinkComponent, type LinkProps, LinkProvider } from "./link";
+// Job drawer correction (B240): moved down from the New job price.
+export { centsOfText } from "./money-text";
 export { listenOnline, useOnline } from "./online";
 export { PageHeader } from "./PageHeader";
 export { PagingFooter } from "./PagingFooter";

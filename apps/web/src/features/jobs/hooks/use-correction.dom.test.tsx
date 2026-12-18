@@ -1,0 +1,367 @@
+// Spec: agent-os/specs/2026-12-18-2300-web-owner-correction (B240, Web). The jobs page with its
+// hooks in happy-dom: the job drawer's Money card and correction, what it asks the API and sends.
+// No network: getApi is a fake; the signed in person is a fake. Assumed markup: the amount is a
+// TextField labeled "New amount"; buttons "Save correction", "Cancel", "Try again".
+import type { JobListItem } from "@jovi/shared";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { JobsPage } from "..";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const A = "0193b6a0-7c00-7000-8000-00000000000a";
+const DANI = "0193b6a0-7c00-7000-8000-0000000000a2";
+const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
+
+type Answer = { ok: true; value: unknown } | { ok: false; error: { code: string } };
+
+const api = vi.hoisted(() => ({
+  routes: [] as string[],
+  searches: 0,
+  details: 0,
+  previews: [] as Record<string, unknown>[],
+  /** The preview's answer; null keeps it loading. */
+  preview: null as null | ((query: Record<string, unknown>) => unknown),
+  saves: [] as { params: unknown; body: unknown; idempotencyKey: unknown }[],
+  save: (): unknown => undefined,
+  job: null as unknown,
+}));
+/** The detail's, the preview's and the save's fake answers, apart so the fake call stays simple. */
+function previewCall(input: Record<string, Record<string, unknown>>) {
+  api.previews.push({ ...input.params, ...input.query });
+  return api.preview ? api.preview(input.query ?? {}) : new Promise(() => undefined);
+}
+function detailCall() {
+  api.details += 1;
+  return {
+    ok: true,
+    value: {
+      job: {
+        id: JOB,
+        number: 1043,
+        businessId: A,
+        status: "done",
+        urgent: false,
+        scheduledAt: null,
+        createdAt: "2026-12-12T15:00:00.000Z",
+        leadSource: null,
+        jobType: { name: "Water heater repair", icon: "wrench" },
+        techId: DANI,
+        techName: "Dani",
+        customer: null,
+        timeline: [],
+      },
+    },
+  };
+}
+function saveCall(input: Record<string, Record<string, unknown>>) {
+  api.saves.push({
+    params: input.params,
+    body: input.body,
+    idempotencyKey: (input as { idempotencyKey?: unknown }).idempotencyKey,
+  });
+  return api.save();
+}
+vi.mock("../../../api", () => ({
+  getApi: () => ({
+    call: async (route: { id?: string }, input: Record<string, Record<string, unknown>>) => {
+      api.routes.push(String(route.id));
+      if (route.id === "getCalendar") {
+        return {
+          ok: true,
+          value: {
+            timeZone: "America/Chicago",
+            from: input.query?.from,
+            days: 1,
+            techs: [{ id: DANI, name: "Dani" }],
+            jobs: [],
+          },
+        };
+      }
+      if (route.id === "getJobDetail") return detailCall();
+      if (route.id === "previewJobCorrection") return previewCall(input);
+      if (route.id === "correctJobAmount") return saveCall(input);
+      api.searches += 1;
+      return {
+        ok: true,
+        value: {
+          items: [api.job],
+          nextCursor: null,
+          totals: [{ businessId: A, jobs: 1, amountCents: 42000 }],
+        },
+      };
+    },
+  }),
+}));
+const auth = vi.hoisted(() => ({ businesses: {} as Record<string, string[]> }));
+vi.mock("../../auth", () => ({ useBusinesses: () => auth.businesses }));
+
+const doneJob = (parts: Partial<JobListItem> = {}): JobListItem => ({
+  id: JOB,
+  businessId: A,
+  number: 1043,
+  status: "done",
+  urgent: false,
+  jobType: { name: "Water heater repair", icon: "wrench" },
+  customerId: "0193b6a0-7c00-7000-8000-0000000000f1",
+  customerName: "John Reed",
+  address: "1 Main St",
+  techId: DANI,
+  techName: "Dani",
+  start: "2026-12-12T16:00:00.000Z",
+  closedAt: "2026-12-12T18:30:00.000Z",
+  amountCents: 42000,
+  paymentMethod: "cash",
+  ...parts,
+});
+
+const split = (amount: number, tech: number, business: number, keeps: number) => ({
+  amountCents: amount,
+  techShareCents: tech,
+  businessShareCents: business,
+  businessKeepsCents: keeps,
+});
+/** The API's split for this job: parts first, then 35% to Dani (rounded toward zero). */
+const splitOf = (amount: number) => {
+  const cut = Math.trunc(((amount - 6000) * 35) / 100);
+  return split(amount, cut, amount - cut, amount - 6000 - cut);
+};
+/** The design's job: $420 cash, $60 parts of the business, 35%; $380 splits 112 / 268. */
+const previewAnswer = (query: Record<string, unknown>): Answer => ({
+  ok: true,
+  value: {
+    preview: {
+      techPercent: 35,
+      partsCents: 6000,
+      paidTo: "tech",
+      now: split(42000, 12600, 29400, 23400),
+      after: query.amountCents === undefined ? null : splitOf(Number(query.amountCents)),
+    },
+  },
+});
+
+let host: HTMLElement;
+let root: Root;
+
+const settle = async () => {
+  for (let i = 0; i < 5; i += 1) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5);
+    });
+  }
+};
+
+async function open() {
+  vi.setSystemTime(new Date("2026-12-15T18:00:00Z"));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  act(() =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <JobsPage />
+      </QueryClientProvider>,
+    ),
+  );
+  await settle();
+}
+
+const words = (one: Element) => one.textContent?.replace(/\s+/g, " ").trim() ?? "";
+const button = (name: string) =>
+  [...document.querySelectorAll("button")].find(
+    (one) => words(one) === name || one.getAttribute("aria-label") === name,
+  );
+const shown = () => document.body.textContent?.replace(/\s+/g, " ") ?? "";
+const amountBox = () =>
+  [...document.querySelectorAll("label")]
+    .find((label) => words(label).startsWith("New amount"))
+    ?.querySelector("input") ?? null;
+
+async function press(target: HTMLElement | undefined | null) {
+  if (!target) throw new Error("nothing to press");
+  act(() => target.click());
+  await settle();
+}
+
+async function typeAmount(text: string) {
+  const input = amountBox();
+  if (!input) throw new Error("no amount box");
+  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+  act(() => {
+    setValue?.call(input, text);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  // The preview is asked after the search's debounce.
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(300);
+  });
+  await settle();
+}
+
+async function openJob() {
+  await open();
+  const row = [...host.querySelectorAll<HTMLTableRowElement>("tbody tr")][0];
+  await press(row);
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  api.routes.length = 0;
+  api.searches = 0;
+  api.details = 0;
+  api.previews.length = 0;
+  api.preview = previewAnswer;
+  api.saves.length = 0;
+  api.save = () => ({ ok: true, value: {} });
+  api.job = doneJob();
+  auth.businesses = { [A]: ["job.view_all", "job.change_amount_after_close"] };
+  host = document.createElement("div");
+  document.body.appendChild(host);
+  root = createRoot(host);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+  vi.useRealTimers();
+});
+
+describe("job drawer correction", () => {
+  it("Given a done job and the owner holds job.change_amount_after_close, when its drawer opens, then the Money card shows Closed <date> by <tech> · <method>, Customer paid, Parts, Tech share <percent>% and <tech> gets, and the Correct the amount card shows", async () => {
+    await openJob();
+
+    expect(api.previews[0]).toEqual({ jobId: JOB, businessId: A });
+    expect(shown()).toContain("Money");
+    expect(shown()).toContain("Closed Dec 12, 12:30 PM by Dani · Cash");
+    expect(shown()).toContain("Customer paid$420.00");
+    expect(shown()).toContain("Parts$60.00");
+    expect(shown()).toContain("Tech share35%");
+    expect(shown()).toContain("Dani gets$126.00");
+    expect(shown()).toContain("Correct the amount");
+    expect(amountBox()).not.toBeNull();
+  });
+
+  it("Given a job not done, or an owner without job.change_amount_after_close, when the drawer opens, then no Money card, correction or Save correction shows", async () => {
+    api.job = doneJob({
+      status: "arrived",
+      closedAt: null,
+      amountCents: null,
+      paymentMethod: null,
+    });
+    await openJob();
+    expect(shown()).not.toContain("Correct the amount");
+    expect(button("Save correction")).toBeUndefined();
+    act(() => root.unmount());
+    root = createRoot(host);
+
+    api.job = doneJob();
+    auth.businesses = { [A]: ["job.view_all"] };
+    await openJob();
+
+    expect(shown()).not.toContain("Correct the amount");
+    expect(button("Save correction")).toBeUndefined();
+    expect(api.routes).not.toContain("previewJobCorrection");
+  });
+
+  it('Given a new amount, when the preview answers, then the lines read "<tech> gets $126.00 → $112.00" and "Business keeps $234.00 → $208.00"', async () => {
+    await openJob();
+
+    await typeAmount("$380.00");
+
+    expect(api.previews.at(-1)).toEqual({ jobId: JOB, businessId: A, amountCents: 38000 });
+    expect(shown()).toContain("Dani gets$126.00 → $112.00");
+    expect(shown()).toContain("Business keeps$234.00 → $208.00");
+    expect(shown()).toContain("Adds a correction line to Dani's balance.");
+  });
+
+  it("Given no amount, an invalid amount, or the saved amount, when the drawer shows, then Save correction is off", async () => {
+    await openJob();
+    expect(button("Save correction")?.hasAttribute("disabled")).toBe(true);
+
+    await typeAmount("ten");
+    expect(button("Save correction")?.hasAttribute("disabled")).toBe(true);
+
+    await typeAmount("420");
+    expect(button("Save correction")?.hasAttribute("disabled")).toBe(true);
+
+    await typeAmount("380");
+    expect(button("Save correction")?.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("Given a valid new amount, when the owner presses Save correction, then correctJobAmount is sent once with the business, the cents and an Idempotency-Key, and on success the jobs list and the drawer read again and the amount box clears", async () => {
+    await openJob();
+    await typeAmount("380");
+    const searches = api.searches;
+    const details = api.details;
+    const previews = api.previews.length;
+
+    await press(button("Save correction"));
+
+    expect(api.saves).toHaveLength(1);
+    expect(api.saves[0]).toMatchObject({
+      params: { jobId: JOB },
+      body: { businessId: A, amountCents: 38000 },
+    });
+    expect(String(api.saves[0]?.idempotencyKey)).toMatch(/^[0-9a-f-]{36}$/);
+    expect(api.searches).toBeGreaterThan(searches);
+    expect(api.details).toBeGreaterThan(details);
+    expect(api.previews.length).toBeGreaterThan(previews);
+    expect(amountBox()?.value).toBe("");
+  });
+
+  it("Given a save that failed, when the owner presses Save again with the same amount, then the same Idempotency-Key is sent and the typed amount is kept; a changed amount gets a new key", async () => {
+    api.save = () => ({ ok: false, error: { code: "internal_error" } });
+    await openJob();
+    await typeAmount("380");
+
+    await press(button("Save correction"));
+    expect(shown()).toContain("The correction didn't save. Try again.");
+    expect(amountBox()?.value).toBe("380");
+    await press(button("Save correction"));
+    await typeAmount("390");
+    await press(button("Save correction"));
+
+    const keys = api.saves.map((one) => one.idempotencyKey);
+    expect(keys).toHaveLength(3);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
+  });
+
+  it("Given a save answered 409 illegal_status_change or 404, when shown, then the drawer says the job can't be corrected now", async () => {
+    api.save = () => ({ ok: false, error: { code: "illegal_status_change" } });
+    await openJob();
+    await typeAmount("380");
+
+    await press(button("Save correction"));
+
+    expect(shown()).toContain("This job can't be corrected now.");
+  });
+
+  it("Given the preview is loading or failed, when shown, then the card shows the loading line, or the error with Try again", async () => {
+    api.preview = null;
+    await openJob();
+    expect(shown()).toContain("Loading the money…");
+    act(() => root.unmount());
+    root = createRoot(host);
+
+    let fail = true;
+    api.preview = (query) =>
+      fail ? { ok: false, error: { code: "internal_error" } } : previewAnswer(query);
+    await openJob();
+    expect(shown()).toContain("The money couldn't load");
+    fail = false;
+    await press(button("Try again"));
+
+    expect(shown()).toContain("Customer paid$420.00");
+  });
+
+  it("Given Cancel, when pressed, then the drawer closes and nothing is sent", async () => {
+    await openJob();
+    await typeAmount("380");
+
+    await press(button("Cancel"));
+
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(api.saves).toHaveLength(0);
+  });
+});

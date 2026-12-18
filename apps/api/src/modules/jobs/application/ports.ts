@@ -253,6 +253,22 @@ export interface JobCorrectRepo {
   ): Promise<CorrectOutcome>;
 }
 
+/** A done job's saved money and what a correction splits again, read with no lock (B240). */
+export interface CorrectionPeek extends CorrectView {
+  amountCents: Cents;
+  techShareCents: Cents;
+  businessShareCents: Cents;
+}
+
+export type CorrectionPeekOutcome =
+  | { outcome: "ready"; peek: CorrectionPeek }
+  | { outcome: "not_found" | "illegal" };
+
+export interface CorrectionPreviewRepo {
+  /** Needs job.change_amount_after_close; the database refuses (42501) without it. */
+  peek(userId: string, businessId: string, jobId: string): Promise<CorrectionPeekOutcome>;
+}
+
 /** Reads a business's job types (B12). Not a member: the database refuses (42501). */
 export interface JobTypesReader {
   list(userId: string, businessId: string): Promise<JobType[]>;

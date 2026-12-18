@@ -1,4 +1,4 @@
-// Module: jobs. Create jobs, address search for a new job, the owner's board and calendar, who is free for a job, the tech's own schedule, the job list and search, saved filter sets, change status, the tech's work view, the owner's job detail, edit, close and cancel jobs, correct amounts, the owner's percent on one job, job types (list, add, edit, archive). Publishes: JobCreated, JobStatusChanged, JobClosed.
+// Module: jobs. Create jobs, address search for a new job, the owner's board and calendar, who is free for a job, the tech's own schedule, the job list and search, saved filter sets, change status, the tech's work view, the owner's job detail, edit, close and cancel jobs, correct amounts (and preview a correction), the owner's percent on one job, job types (list, add, edit, archive). Publishes: JobCreated, JobStatusChanged, JobClosed.
 // This file is the only public door into the module. Other modules import from here only.
 import type { MapsProvider } from "../../integrations/maps";
 import type { Db } from "../../platform/db";
@@ -7,6 +7,7 @@ import type { OutboxDeliverer } from "../../platform/outbox";
 import type { RateLimits } from "../../platform/rate-limit";
 import { createBoardRepo } from "./adapters/db/board.repo";
 import { createCalendarRepo } from "./adapters/db/calendar.repo";
+import { createCorrectionPreviewRepo } from "./adapters/db/correction-preview.repo";
 import { createFreeTechsRepo } from "./adapters/db/free-techs.repo";
 import { createJobCancelRepo } from "./adapters/db/job-cancel.repo";
 import { createJobCloseRepo } from "./adapters/db/job-close.repo";
@@ -28,7 +29,7 @@ import { addJobType } from "./application/add-job-type";
 import { archiveJobType } from "./application/archive-job-type";
 import { cancelJob } from "./application/cancel-job";
 import { closeJob } from "./application/close-job";
-import { correctJobAmount } from "./application/correct-amount";
+import { correctJobAmount, previewCorrection } from "./application/correct-amount";
 import { createJob } from "./application/create-job";
 import { editJob } from "./application/edit-job";
 import { editJobType } from "./application/edit-job-type";
@@ -73,6 +74,7 @@ export function createJobsModule(deps: {
     moveStatus: moveStatus({ statuses: createJobStatusRepo(deps.db) }),
     closeJob: closeJob({ closes: createJobCloseRepo(deps.db, deps.logger), outbox: deps.outbox }),
     correctJobAmount: correctJobAmount({ corrections: createJobCorrectRepo(deps.db, deps.logger) }),
+    previewCorrection: previewCorrection({ previews: createCorrectionPreviewRepo(deps.db) }),
     cancelJob: cancelJob({ cancels: createJobCancelRepo(deps.db), outbox: deps.outbox }),
     setJobPercent: setJobPercent({ percents: createJobPercentRepo(deps.db) }),
     getWork: getWork({ works: createJobWorkRepo(deps.db) }),
