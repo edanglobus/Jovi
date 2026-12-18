@@ -48,3 +48,9 @@ device id. Keep it simple and safe.
 `POST /auth/sms-codes/verify`, public. Body `{ phone, code, deviceId? }`, `deviceId` a UUID.
 200 `{ session }`; 400 `validation_failed` (a device id that is not a UUID); 422 `code_invalid`;
 429 `rate_limited`; 503 `auth_unavailable`, `database_busy`. No new error code.
+
+## Decisions for B152 (2026-12-18, coordinator defaults)
+
+- Once the phone and web apps send a device id (B152), a login **without** one counts as a new
+  device and sends the notice.
+- V0 tells only the person who logged in. The owner is not told about a tech's new device login.
