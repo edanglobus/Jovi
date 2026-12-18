@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { codeOf } from "../../../api-failure";
 import { assignTech, readFreeTechs } from "../api";
-import { assignErrorReason, isNetworkFailure } from "../assign";
+import { failureView } from "../assign";
 
 /** The tech list: loading, failed (with Try again), or the API's answer. */
 export type TechList =
@@ -106,18 +106,10 @@ export function useChooseTech(businessId: string | null, jobId: string | null): 
     list,
     picked: techs.find((tech) => tech.id === pickedId) ?? null,
     busy: open && busy,
-    failure:
-      failure === null
-        ? null
-        : {
-            reason: assignErrorReason(failure.code),
-            onRetry: isNetworkFailure(failure.code)
-              ? () => {
-                  setFailure(null);
-                  fire(failure.send);
-                }
-              : undefined,
-          },
+    failure: failureView(failure, (send) => {
+      setFailure(null);
+      fire(send);
+    }),
     sending: assign.isPending,
     onOpen: () => {
       if (jobId === null) return;

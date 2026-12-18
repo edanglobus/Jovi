@@ -18,6 +18,7 @@
 // - customerLine(job: FreeTechsJob | null) -> the Customer row, or null for no row
 import type { Calendar, CalendarJob, FreeTech, FreeTechsJob } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
+import * as shared from "../ui";
 import {
   assignErrorReason,
   busyDialog,
@@ -25,11 +26,14 @@ import {
   drawerKind,
   drawerNote,
   headerLine,
+  isNetworkFailure,
   mainButton,
   previewBlock,
+  rangeText,
   techRow,
   whenLine,
 } from "./assign";
+import { timeLabel } from "./calendar";
 
 const NEW_YORK = "America/New_York";
 const DANI = "0193b6a0-7c00-7000-8000-0000000000a2";
@@ -390,5 +394,25 @@ describe("calendar assign customer row", () => {
     const lines = [customerLine(job), customerLine(null)];
 
     expect(lines).toEqual([null, null]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-18-2131-shared-assign-helpers (B263, one shared door)
+describe("calendar uses the shared assign helpers", () => {
+  it("Given the calendar feature, when its rangeText, techRow, assignErrorReason, isNetworkFailure (assign.ts) and timeLabel (calendar.ts) are compared with features/ui, then they are the same functions", () => {
+    const ours = { rangeText, techRow, assignErrorReason, isNetworkFailure, timeLabel };
+
+    const theirs = {
+      rangeText: shared.rangeText,
+      techRow: shared.techRow,
+      assignErrorReason: shared.assignErrorReason,
+      isNetworkFailure: shared.isNetworkFailure,
+      timeLabel: shared.timeLabel,
+    };
+
+    for (const name of Object.keys(ours) as (keyof typeof ours)[]) {
+      expect(theirs[name], name).toBeTypeOf("function");
+      expect(ours[name], name).toBe(theirs[name]);
+    }
   });
 });

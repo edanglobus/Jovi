@@ -9,11 +9,10 @@ import { viewAllBusiness } from "../../ui";
 import { assignTech, moveTech, readFreeTechs } from "../api";
 import {
   anywayLabel,
-  assignErrorReason,
   busyDialog,
   type DrawerKind,
   drawerKind,
-  isNetworkFailure,
+  failureView,
   type PreviewBlock,
   previewBlock,
 } from "../assign";
@@ -250,17 +249,4 @@ function techList(free: {
   if (free.isSuccess && free.data) return { state: "ready", techs: free.data.techs };
   if (free.isError) return { state: "error", onRetry: () => void free.refetch() };
   return { state: "loading" };
-}
-
-/** The banner's reason; Try again (the same call) only when no answer came. */
-function failureView(
-  failure: { code: string | null; send: Send } | null,
-  retry: (send: Send) => void,
-): AssignDrawerProps["failure"] {
-  if (!failure) return null;
-  const { code, send } = failure;
-  return {
-    reason: assignErrorReason(code),
-    onRetry: isNetworkFailure(code) ? () => retry(send) : undefined,
-  };
 }

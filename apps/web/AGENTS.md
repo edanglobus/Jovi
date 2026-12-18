@@ -31,7 +31,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `new`/`offered` job opens the Assign tech drawer, `accepted`/`on_the_way` the Move drawer (B147,
   only with `job.assign`): techs from `/v1/jobs/{id}/free-techs`, a dashed preview in the Day
   grid, `assignJob` or `takeBackJob`, a 409 `tech_busy` opens the Tech busy `Dialog` (anyway sends
-  `allowOverlap`). Logic in `assign.ts`, state in `hooks/use-assign.ts`
+  `allowOverlap`). Logic in `assign.ts` (rows, button, busy words and error reasons shared from
+  `features/ui/assign.ts`, B263), state in `hooks/use-assign.ts`
 - `src/features/jobs/`: `/jobs`, every job of the business (B101): quick views, search (250 ms
   debounce, `q` only from 2 characters, in the POST body, never the URL), Filter jobs drawer
   (Date, Status, Technician, Payment), 25 a page by cursor, and a job drawer from the row. One
@@ -46,7 +47,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `techIds`, `hooks/use-resend.ts`) and names its `openOffers` in the Timeline; the Customer card
   links Open to `/customers?customer=<id>`; a new or offered job has Choose a tech (`job.assign`
   only): the free techs list in the drawer, `assignJob`, Tech busy `Dialog` (B255,
-  `hooks/use-choose-tech.ts`; nothing from `features/calendar`). Logic in `jobs.ts`, `detail.ts`,
+  `hooks/use-choose-tech.ts`; nothing from `features/calendar`, the assign helpers come from
+  `features/ui`, B263). Logic in `jobs.ts`, `detail.ts`,
   `correction.ts`, `offers.ts` and `assign.ts`; `JobsPanel` is the page without hooks
 - `src/features/customers/`: `/customers`, the business's customers (B105): search (same rules
   as jobs), 25 a page by cursor from `POST /v1/customers/search` (`lastAddress`, `lastJob`), and
@@ -109,7 +111,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `SearchBox`, `PagingFooter`), `pageState`, `phoneText`, `useOnline`, `useVisible`, `useNow`,
   `useDebouncedSearch`, `centsOfText` (typed money to cents), `useBusinessDay` (time zone from one calendar day) and
   `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows; an optional action,
-  default `job.view_all`). Look here before writing a component or a page hook
+  default `job.view_all`), and the assign helpers the calendar and job drawer share (`assign.ts`:
+  `rangeText`, `techRow(s)`, `mainButton`, `busyText`, `failureView`, B263). Look here before writing a component or a page hook
 - `src/api-failure.ts`: `valueOrThrow` / `codeOf`, so a failed call throws its code for TanStack
   Query. Apart from `api.ts` so tests can fake `getApi` and keep these
 - `src/styles/tokens.css`: CSS variables from the shared tokens. Written, never edited
