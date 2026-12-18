@@ -7357,6 +7357,46 @@ paths:
                   type: string
                   format: date-time
                   pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                leadSources:
+                  minItems: 1
+                  maxItems: 5
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                      - google
+                      - yelp
+                      - repeat
+                      - referral
+                      - other
+                weekdays:
+                  description: 0 (Sunday) to 6, of the job start in each business's time zone
+                  minItems: 1
+                  maxItems: 7
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                    maximum: 6
+                hours:
+                  description: 0 to 23, of the job start in each business's time zone
+                  minItems: 1
+                  maxItems: 24
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                    maximum: 23
+                doneFrom:
+                  description: UTC; done jobs closed at or after it
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                doneTo:
+                  description: UTC; done jobs closed before it
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
       responses:
         "200":
           description: Done
@@ -7514,7 +7554,7 @@ paths:
 
 
             validation_failed: A field is wrong, minAmountCents is above maxAmountCents, from is not
-            before to, or the cursor is broken
+            before to, doneFrom is not before doneTo, or the cursor is broken
           content:
             application/json:
               schema:
@@ -13313,6 +13353,46 @@ paths:
                   pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                 to:
                   description: UTC; jobs that start before it
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                leadSources:
+                  minItems: 1
+                  maxItems: 5
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                      - google
+                      - yelp
+                      - repeat
+                      - referral
+                      - other
+                weekdays:
+                  description: 0 (Sunday) to 6, of the job start in each business's time zone
+                  minItems: 1
+                  maxItems: 7
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                    maximum: 6
+                hours:
+                  description: 0 to 23, of the job start in each business's time zone
+                  minItems: 1
+                  maxItems: 24
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                    maximum: 23
+                doneFrom:
+                  description: UTC; done jobs closed at or after it
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                doneTo:
+                  description: UTC; done jobs closed before it
                   type: string
                   format: date-time
                   pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
