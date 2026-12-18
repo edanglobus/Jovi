@@ -102,6 +102,6 @@ Repo functions `search` and `byId`, use cases, `mountRoute` handlers. `searchCus
 - **Tap a job row to open it**: no owner job detail screen on the phone yet
 - **Tech sees contact until 24 h after close in the work view** (8.6 "visible from accept until
   24 h after close"): changes `jobs.work_view` and the tech job screen (`features/tech-job`, open
-  PR #200 touches it). Follow-up row; today the work view hides it at close (stricter)
+  PR #200 touches it). Dropped: Edan #206 keeps the stricter rule, hidden at close
 - **Owner changes the 24 h** (8.6 "owner can change"): a business setting, later row
 - List filter chips other than All; customers on web (B105)

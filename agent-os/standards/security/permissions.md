@@ -16,4 +16,6 @@
   such as an SMS, a payment or a vendor call
 - A queue kind's action is its `platform.queue_kinds` row, added by the module's migration next to
   `defineQueueKind(name, { schema })`; `platform.enqueue` reads it and checks it live with
-  `platform.can()` before it writes the row. A kind with no row is refused (B200, B224)
+  `platform.can()` before it writes the row. A kind with no row is refused (B200, B224).
+  The row keeps `requested_by`; `platform.claim_queue` asks `platform.person_can()` again before it
+  hands the row out and sets it `dropped` when the right is gone (B225)

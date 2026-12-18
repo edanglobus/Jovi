@@ -1,9 +1,11 @@
 // Spec: agent-os/specs/2026-12-15-1030-job-queue (acceptance "Enqueue in the caller's transaction")
 // agent-os/specs/2026-12-15-1735-queue-hardening and agent-os/specs/2026-12-15-2110-queue-kinds-table.
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { defineQueueKind, enqueue } from "./queue";
+import { createLogger } from "./logger";
+import { createFakeErrorReporter } from "./monitoring";
+import { createQueueWorker, defineQueueKind, enqueue, queueHandler } from "./queue";
 import { startTestDb, type TestDb } from "./testing";
 
 const exportsBuild = defineQueueKind("exports.build", {
@@ -119,5 +121,48 @@ describe("enqueue in the caller's transaction", () => {
 
     await expect(call).rejects.toMatchObject({ kind: "forbidden" });
     expect(await saved()).toEqual(before);
+  });
+});
+
+describe("queue requester check", () => {
+  it("given an owner's enqueue of a kind and the owner's role loses the kind's action before the worker runs, when the worker runs, then the handler does not run and the row is `dropped`", async () => {
+    const lateOwnerId = await testDb.signUp("+15125558174");
+    const { bearer } = await testDb.tokenFor(lateOwnerId);
+    const lateBusinessId = randomUUID();
+    const created = await testDb.app().request("/v1/businesses", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${bearer}` },
+      body: JSON.stringify({
+        id: lateBusinessId,
+        name: "Late Rights Locks",
+        timeZone: "America/Chicago",
+        tradePack: "locksmith",
+      }),
+    });
+    expect(created.status).toBe(201);
+    const db = testDb.openDb(1);
+    await db.asCaller(lateOwnerId, (query) =>
+      enqueue(query, exportsBuild, {
+        businessId: lateBusinessId,
+        payload: { exportId: randomUUID() },
+      }),
+    );
+    await testDb.admin`
+      delete from identity.role_permissions
+       where business_id = ${lateBusinessId} and permission_key = 'export.run'`;
+    const run = vi.fn(async (_item: { businessId: string }) => undefined);
+    const worker = createQueueWorker({
+      db,
+      handlers: [queueHandler(exportsBuild, run)],
+      logger: createLogger("debug", {}, () => undefined),
+      errorReporter: createFakeErrorReporter(),
+    });
+
+    await worker.runDue(10);
+
+    const rows = await testDb.admin<{ state: string; done_at: Date | null }[]>`
+      select state, done_at from platform.queue where business_id = ${lateBusinessId}`;
+    expect(run.mock.calls.filter(([item]) => item.businessId === lateBusinessId)).toEqual([]);
+    expect(rows.map((r) => [r.state, r.done_at !== null])).toEqual([["dropped", true]]);
   });
 });

@@ -36,7 +36,7 @@
   that file then checks its RLS, grants and isolation by itself
 - `identity.custom_access_token_hook` puts `businesses` (business id -> permission keys) into each
   access token, one entry per active membership; the API checks actions with it. Only `supabase_auth_admin` may run it. Turn it on in
-  the project's Auth Hooks settings (hosted) or `config.toml` (local)
+  the project's Auth Hooks settings (hosted) or `supabase/config.jsonc` (local, B246)
 - `identity.users.phone` is always the verified `auth.users` phone (B36): saving another one fails
   with 23514, a newly verified auth phone flows in, and removing a person clears the auth phone.
   Test fixtures insert `auth.users` with `phone_confirmed_at` and the same phone
@@ -89,7 +89,7 @@
   `NotificationSaved` outbox row (`messaging.queue_pushes` inserts into `platform.outbox`
   directly: `platform.add_event` needs a member caller, a cron job has none); the API pushes.
   `clean-outbox-and-queue` (`41 3 * * *`, B188) runs `platform.clean_outbox_and_queue()`: deletes
-  `delivered` outbox and `done` queue rows older than 7 days, keeps `failed` / `parked` and logs
+  `delivered` outbox and `done` / `dropped` (B225) queue rows older than 7 days, keeps `failed` / `parked` and logs
   their counts as one warning (counts only). `check-monthly-stats` (`53 4 * * *`, B177) runs
   `analytics.check_monthly_stats()`: compares `analytics.monthly_stats` with live sums, rewrites
   drifted months and logs one counts-only warning. Jobs are made in
@@ -101,7 +101,9 @@
   once per call, not `can()` per row). Customer text goes through the door `customers.search_ids`,
   granted to no one. A new definer function granted to `jovi_api` must join the list in
   `tests/business_isolation.sql`
-- Cross-module doors (definer, granted to no one; only the named caller runs them). Customer
+- Cross-module doors (definer, granted to no one; only the named caller runs them). Month
+  breakdowns by job type (B238, plain `sql`): `jobs.latest_job_types` maps each type version to its newest
+  (`replaced_by` walked), so a renamed type is one row under its current name. Customer
   erase (B59): `jobs.customer_has_open_job`, `jobs.erase_customer_details`,
   `jobs.customer_job_ids`, `platform.forget_answers` (sets stored answers that hold the ids to
   null, so a replay gets `reused`). A new table or answer with a customer's details must join it

@@ -44,6 +44,9 @@ const row = (n: number, userId = ANN, readAt: string | null = null) => ({
   // The page function adds these two (B141).
   business_name: "Key Pro",
   job_title: "Car lockout" as string | null,
+  // And these two, set only on job_closed rows (B218).
+  job_number: null as number | null,
+  amount_cents: null as number | null,
 });
 /** Ann's three notifications, newest first. */
 const annRows = [3, 2, 1].map((n) => row(n));
@@ -173,6 +176,8 @@ describe("GET /v1/notifications", () => {
       readAt: null,
       businessName: "Key Pro",
       jobTitle: "Car lockout",
+      jobNumber: null,
+      amountCents: null,
     });
     expect(page.nextCursor).not.toBeNull();
     expect(db.calls[0]?.params[0]).toBeNull();
@@ -214,7 +219,28 @@ describe("GET /v1/notifications", () => {
       readAt: null,
       businessName: "Key Pro",
       jobTitle: null,
+      jobNumber: null,
+      amountCents: null,
     });
+  });
+
+  it("Given `job_closed` rows from the database, when the list is asked, then each item answers `jobNumber` and `amountCents` as the database gave them, and matches the contract", async () => {
+    const closed = [
+      { ...row(2, OLIVE), category: "job_closed", job_number: 1042, amount_cents: 18500 },
+      { ...row(1, OLIVE), category: "job_closed", job_number: 1041, amount_cents: null },
+    ];
+    const { call } = setup({
+      answer: { notifications_page: () => ({ outcome: "ok", notifications: closed }) },
+    });
+
+    const response = await call("GET", "/v1/notifications?limit=2");
+
+    const page = (await response.json()) as { items: ListedNotification[] };
+    expect(page.items.map((n) => [n.category, n.jobNumber, n.amountCents])).toEqual([
+      ["job_closed", 1042, 18500],
+      ["job_closed", 1041, null],
+    ]);
+    for (const item of page.items) expect(() => listedNotificationSchema.parse(item)).not.toThrow();
   });
 
   it("given a business filter the caller is not in, when they list, then the answer is 404", async () => {

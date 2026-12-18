@@ -45,9 +45,14 @@ const sentRow = notificationFields.extend({ push: z.boolean() }).transform(
 
 const notificationRow = notificationFields.transform(toNotification);
 
-/** A page row: the saved row plus the words the center shows (migration 20261214235500). */
+/** A page row: the saved row plus the words the center shows (20261214235500, 20261218160218). */
 const listedRow = notificationFields
-  .extend({ business_name: z.string(), job_title: z.string().nullable() })
+  .extend({
+    business_name: z.string(),
+    job_title: z.string().nullable(),
+    job_number: z.int().nullable(),
+    amount_cents: z.int().nullable(),
+  })
   .transform(
     (n): ListedRow => ({
       at: n.created_at,
@@ -55,6 +60,8 @@ const listedRow = notificationFields
         ...toNotification(n),
         businessName: n.business_name,
         jobTitle: n.job_title,
+        jobNumber: n.job_number,
+        amountCents: n.amount_cents,
       } satisfies ListedNotification,
     }),
   );

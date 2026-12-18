@@ -89,7 +89,7 @@ carry login spec lines (6th send refused, two first logins at once).
 ## Out of scope
 
 - Phone and web screens moving to these routes, real SMS (B31), forgot-password codes and
-  password login (B37), an audit-log row per login, removed people's final answer (issue #130;
-  the lines above are the interim answer, see `shape.md`)
+  password login (B37), a login log row per login (Edan, issue #130: separate `audit.login_events`,
+  no business; row B229). A removed person keeps `code_invalid` (Edan, issue #130: final answer)
 - Two login spec lines B42 changes on purpose (the login spec now says so): a wrong code answers
   one `code_invalid` with no tries left, and `TRUSTED_PROXY_COUNT` 0 is allowed for local dev

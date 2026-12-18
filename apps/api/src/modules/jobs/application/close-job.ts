@@ -13,6 +13,7 @@ import {
   type PaymentMethod,
   type Result,
 } from "@jovi/shared";
+import type { OutboxDeliverer } from "../../../platform/outbox";
 import { balanceChange, pickSplitPercent, splitPartLines } from "../../ledger";
 import { partsAboveAmount } from "../domain/close-rules";
 import type { CloseView, CloseWrite, JobCloseRepo } from "./ports";
@@ -31,6 +32,9 @@ export type CloseJobInput = { businessId: string; jobId: string } & (
     }
   | { result: "customer_canceled"; cancelReason: string }
 );
+
+/** Rows one close delivers; the timer takes the rest. Technical default, same as cancelJob. */
+const REQUEST_DELIVER_MAX = 5;
 
 export type CloseJobError =
   | "not_found"
@@ -72,7 +76,7 @@ function decide(input: CloseJobInput, view: CloseView): CloseWrite {
 }
 
 export const closeJob =
-  ({ closes }: { closes: JobCloseRepo }) =>
+  ({ closes, outbox }: { closes: JobCloseRepo; outbox: Pick<OutboxDeliverer, "deliverDue"> }) =>
   async (
     userId: string,
     input: CloseJobInput,
@@ -101,6 +105,10 @@ export const closeJob =
     );
     switch (closed.outcome) {
       case "closed":
+        // A done close wrote the office's job_closed pushes to the outbox (B218): send them now.
+        // deliverDue never throws, the timer retries.
+        if (input.result === "done") await outbox.deliverDue(REQUEST_DELIVER_MAX);
+        return ok(closed.answer);
       case "repeat":
         return ok(closed.answer);
       case "not_found":

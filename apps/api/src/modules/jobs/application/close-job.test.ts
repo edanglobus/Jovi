@@ -22,6 +22,15 @@ function fakeRepo(view: CloseView, outcome: CloseOutcome = { outcome: "closed", 
   return { closes, writes };
 }
 
+/** An outbox no test here looks at. */
+const quietOutbox = { deliverDue: async () => undefined };
+
+/** An outbox that keeps each deliver's limit. */
+function countingOutbox() {
+  const limits: (number | undefined)[] = [];
+  return { outbox: { deliverDue: async (limit?: number) => void limits.push(limit) }, limits };
+}
+
 const ann: CloseView = { techId: ANN, techPercent: 35, businessPercent: 40, jobPercent: null };
 const once = { key: KEY, requestHash: "a".repeat(64) };
 const done = (change: Partial<CloseJobInput> = {}): CloseJobInput =>
@@ -38,7 +47,7 @@ const done = (change: Partial<CloseJobInput> = {}): CloseJobInput =>
 describe("closeJob", () => {
   it("given the $200 job with $40 parts of the tech at 35% paid in cash, when it is closed, then the tech gets $96, the business $104 and the tech's move is -$104", async () => {
     const { closes, writes } = fakeRepo(ann);
-    const result = await closeJob({ closes })(ANN, done(), once);
+    const result = await closeJob({ closes, outbox: quietOutbox })(ANN, done(), once);
 
     expect(result).toEqual({ ok: true, value: answer });
     expect(writes).toEqual([
@@ -60,14 +69,18 @@ describe("closeJob", () => {
 
   it("given no paidTo, when the method is card, then the business received the money and owes the tech", async () => {
     const { closes, writes } = fakeRepo(ann);
-    await closeJob({ closes })(ANN, done({ paymentMethod: "card" }), once);
+    await closeJob({ closes, outbox: quietOutbox })(ANN, done({ paymentMethod: "card" }), once);
 
     expect(writes[0]).toMatchObject({ money: { paidTo: "business", balanceChangeCents: 9600 } });
   });
 
   it("given a paidTo switched by hand, when it is closed, then that payer counts", async () => {
     const { closes, writes } = fakeRepo(ann);
-    await closeJob({ closes })(ANN, done({ paymentMethod: "card", paidTo: "tech" }), once);
+    await closeJob({ closes, outbox: quietOutbox })(
+      ANN,
+      done({ paymentMethod: "card", paidTo: "tech" }),
+      once,
+    );
 
     expect(writes[0]).toMatchObject({ money: { paidTo: "tech", balanceChangeCents: -10400 } });
   });
@@ -79,14 +92,22 @@ describe("closeJob", () => {
       businessPercent: 40,
       jobPercent: null,
     });
-    await closeJob({ closes: business.closes })(ANN, done({ parts: [] }), once);
+    await closeJob({ closes: business.closes, outbox: quietOutbox })(
+      ANN,
+      done({ parts: [] }),
+      once,
+    );
     const fallback = fakeRepo({
       techId: ANN,
       techPercent: null,
       businessPercent: null,
       jobPercent: null,
     });
-    await closeJob({ closes: fallback.closes })(ANN, done({ parts: [] }), once);
+    await closeJob({ closes: fallback.closes, outbox: quietOutbox })(
+      ANN,
+      done({ parts: [] }),
+      once,
+    );
 
     expect(business.writes[0]).toMatchObject({ money: { techPercent: 40, techShareCents: 8000 } });
     expect(fallback.writes[0]).toMatchObject({ money: { techPercent: 35, techShareCents: 7000 } });
@@ -94,7 +115,7 @@ describe("closeJob", () => {
 
   it("given a customer canceled close, when it is closed, then only the reason is written", async () => {
     const { closes, writes } = fakeRepo(ann);
-    await closeJob({ closes })(
+    await closeJob({ closes, outbox: quietOutbox })(
       ANN,
       {
         businessId: BUSINESS,
@@ -119,7 +140,7 @@ describe("closeJob", () => {
       const repoAnswer: CloseOutcome = outcome === "repeat" ? { outcome, answer } : { outcome };
       const { closes } = fakeRepo(ann, repoAnswer);
 
-      expect(await closeJob({ closes })(ANN, done(), once)).toEqual(expected);
+      expect(await closeJob({ closes, outbox: quietOutbox })(ANN, done(), once)).toEqual(expected);
     },
   );
 
@@ -131,7 +152,11 @@ describe("closeJob", () => {
         return { outcome: "closed", answer };
       },
     };
-    const result = await closeJob({ closes })(ANN, done({ amountCents: 3000 }), once);
+    const result = await closeJob({ closes, outbox: quietOutbox })(
+      ANN,
+      done({ amountCents: 3000 }),
+      once,
+    );
     expect(result).toEqual({ ok: false, error: "parts_above_amount_not_confirmed" });
     // The repo never ran, so nothing is written and the Idempotency-Key is not spent.
     expect(called).toBe(false);
@@ -139,7 +164,7 @@ describe("closeJob", () => {
 
   it("Given parts that cost more than the amount and `confirmPartsAboveAmount: true`, when the job is closed done, then it closes and the loss is shared by percent", async () => {
     const { closes, writes } = fakeRepo(ann);
-    const result = await closeJob({ closes })(
+    const result = await closeJob({ closes, outbox: quietOutbox })(
       ANN,
       done({ amountCents: 3000, confirmPartsAboveAmount: true }),
       once,
@@ -154,7 +179,11 @@ describe("closeJob", () => {
 
   it("Given parts that cost exactly the amount, when the job is closed done without a confirm, then it closes", async () => {
     const { closes, writes } = fakeRepo(ann);
-    const result = await closeJob({ closes })(ANN, done({ amountCents: 4000 }), once);
+    const result = await closeJob({ closes, outbox: quietOutbox })(
+      ANN,
+      done({ amountCents: 4000 }),
+      once,
+    );
     expect(result.ok).toBe(true);
     expect(writes).toHaveLength(1);
   });
@@ -167,12 +196,12 @@ describe("closeJob", () => {
       result: "customer_canceled",
       cancelReason: "No one home",
     } as CloseJobInput;
-    expect((await closeJob({ closes })(ANN, canceled, once)).ok).toBe(true);
+    expect((await closeJob({ closes, outbox: quietOutbox })(ANN, canceled, once)).ok).toBe(true);
   });
 
   it("Given a tech at 35%, a business default of 30% and a job at 50%, when the tech closes it for $200 with $40 parts paid by the tech, then the tech share is $120 ($40 + 50% of $160), the job keeps tech_percent 50 and the ledger line matches", async () => {
     const { closes, writes } = fakeRepo({ ...ann, businessPercent: 30, jobPercent: 50 });
-    await closeJob({ closes })(ANN, done({ paymentMethod: "card" }), once);
+    await closeJob({ closes, outbox: quietOutbox })(ANN, done({ paymentMethod: "card" }), once);
 
     expect(writes[0]).toMatchObject({
       money: {
@@ -187,7 +216,11 @@ describe("closeJob", () => {
   it("Given a tech with no own percent, a default of 30% and a job at 0%, when the job is closed for $100, then the tech share is $0 and the business share $100", async () => {
     const view = { techId: ANN, techPercent: null, businessPercent: 30, jobPercent: 0 };
     const { closes, writes } = fakeRepo(view);
-    await closeJob({ closes })(ANN, done({ amountCents: 10000, parts: [] }), once);
+    await closeJob({ closes, outbox: quietOutbox })(
+      ANN,
+      done({ amountCents: 10000, parts: [] }),
+      once,
+    );
 
     expect(writes[0]).toMatchObject({
       money: { techPercent: 0, techShareCents: 0, businessShareCents: 10000 },
@@ -197,7 +230,7 @@ describe("closeJob", () => {
   it("Given a job at 100% closed for $40 with $50 parts paid by the business, then the tech carries the whole $10 loss (tech share -$10)", async () => {
     const { closes, writes } = fakeRepo({ ...ann, jobPercent: 100 });
     const parts = [{ name: "Lock", quantity: 1, costCents: 5000, paidBy: "business" as const }];
-    await closeJob({ closes })(
+    await closeJob({ closes, outbox: quietOutbox })(
       ANN,
       done({ amountCents: 4000, parts, confirmPartsAboveAmount: true }),
       once,
@@ -210,23 +243,48 @@ describe("closeJob", () => {
 
   it("Given a job whose percent was set to 50 and then to null, when it is closed, then the tech's percent is used", async () => {
     const { closes, writes } = fakeRepo({ ...ann, jobPercent: null });
-    await closeJob({ closes })(ANN, done({ parts: [] }), once);
+    await closeJob({ closes, outbox: quietOutbox })(ANN, done({ parts: [] }), once);
 
     expect(writes[0]).toMatchObject({ money: { techPercent: 35, techShareCents: 7000 } });
   });
 
   it("Given a job with no percent, when it is closed, then the split is the same as before this item (tech percent, else the default)", async () => {
     const own = fakeRepo({ ...ann, jobPercent: null });
-    await closeJob({ closes: own.closes })(ANN, done({ parts: [] }), once);
+    await closeJob({ closes: own.closes, outbox: quietOutbox })(ANN, done({ parts: [] }), once);
     const byDefault = fakeRepo({
       techId: ANN,
       techPercent: null,
       businessPercent: 40,
       jobPercent: null,
     });
-    await closeJob({ closes: byDefault.closes })(ANN, done({ parts: [] }), once);
+    await closeJob({ closes: byDefault.closes, outbox: quietOutbox })(
+      ANN,
+      done({ parts: [] }),
+      once,
+    );
 
     expect(own.writes[0]).toMatchObject({ money: { techPercent: 35 } });
     expect(byDefault.writes[0]).toMatchObject({ money: { techPercent: 40 } });
+  });
+
+  it("Given a done close answered closed, when the use case runs, then it asks the outbox to deliver once (5 rows); a repeat, a customer-canceled close and a refused close do not", async () => {
+    const closedDone = countingOutbox();
+    await closeJob({ closes: fakeRepo(ann).closes, outbox: closedDone.outbox })(ANN, done(), once);
+
+    const others = countingOutbox();
+    const repeat = fakeRepo(ann, { outcome: "repeat", answer });
+    await closeJob({ closes: repeat.closes, outbox: others.outbox })(ANN, done(), once);
+    const canceled = {
+      businessId: BUSINESS,
+      jobId: JOB,
+      result: "customer_canceled",
+      cancelReason: "No one home",
+    } as const;
+    await closeJob({ closes: fakeRepo(ann).closes, outbox: others.outbox })(ANN, canceled, once);
+    const refused = fakeRepo(ann, { outcome: "illegal" });
+    await closeJob({ closes: refused.closes, outbox: others.outbox })(ANN, done(), once);
+
+    expect(closedDone.limits).toEqual([5]);
+    expect(others.limits).toEqual([]);
   });
 });

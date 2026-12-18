@@ -42,13 +42,23 @@ export const notificationSchema = z.object({
 });
 export type Notification = z.infer<typeof notificationSchema>;
 
-/** A notification as the center lists it: with the words its row shows (B141). */
+/** A notification as the center lists it: with the words its row shows (B141, B218). */
 export const listedNotificationSchema = notificationSchema.extend({
   businessName: z.string().describe("The name of the business it came from"),
   jobTitle: z
     .string()
     .nullable()
     .describe("The job's type name; null with no job, or when the caller may not see the job now"),
+  jobNumber: z
+    .int()
+    .nullable()
+    .describe("The job's number on a job_closed row the caller sees all jobs of; null otherwise"),
+  amountCents: z
+    .int()
+    .nullable()
+    .describe(
+      "The closed job's amount on a job_closed row, only for a caller with balance.view_all; null otherwise (B218)",
+    ),
 });
 export type ListedNotification = z.infer<typeof listedNotificationSchema>;
 

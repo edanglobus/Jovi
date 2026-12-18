@@ -47,6 +47,8 @@ export function useInvite(businessId: string | null, onLost: () => void): Invite
   const busy = useRef(false);
 
   const mutation = useMutation({
+    // The 201 holds the join token: it leaves the cache when the dialog closes (reset, gcTime 0).
+    gcTime: 0,
     mutationFn: (invite: InviteBody) => sendInvite(businessId as string, invite),
     onSuccess: ({ invite, token }) => {
       setSent({ link: inviteLink(token), name: invite.name, phone: invite.phone });
@@ -74,6 +76,7 @@ export function useInvite(businessId: string | null, onLost: () => void): Invite
     setFailed(null);
     setSent(null);
     setCopied(false);
+    mutation.reset();
   }
 
   return {

@@ -97,3 +97,16 @@ export interface TakeBackRepo {
     request: { businessId: string; jobId: string; techId: string | null; allowOverlap: boolean },
   ): Promise<TakeBackOutcome>;
 }
+
+/** What one pull-back did (B233): pulled back to Unassigned, already there, or refused. */
+export type PullBackOutcome =
+  | { outcome: "pulled_back" | "unchanged"; job: Job; techNotified: boolean }
+  | { outcome: "not_found" | "illegal" };
+
+/** B233, Undo on "Job sent". Runs as the caller. */
+export interface PullBackRepo {
+  pullBack(
+    userId: string,
+    request: { businessId: string; jobId: string },
+  ): Promise<PullBackOutcome>;
+}
