@@ -1,0 +1,120 @@
+// Spec: agent-os/specs/2026-12-18-2000-sign-out-warning (Edan #247: warn with the count, "Stay
+// signed in" and "Sign out and drop them"; design me-sign-out-unsent-changes.png)
+import { describe, expect, it } from "vitest";
+import { createSignOutFlow, type UnsentChanges, type UnsentSource } from "./sign-out-warning";
+
+const none: UnsentChanges = { moves: 0, closes: 0, photos: 0 };
+
+/** A fake phone: what waits, and every sign out and drop in the order they ran. */
+function fakePhone(unsent: UnsentChanges, { dropFails = false } = {}) {
+  const seen: string[] = [];
+  const source: UnsentSource = {
+    read: async () => unsent,
+    drop: async () => {
+      seen.push("dropped");
+      if (dropFails) throw new Error("keychain locked");
+    },
+  };
+  const flow = createSignOutFlow({
+    signOut: async () => {
+      seen.push("signed out");
+    },
+    source: () => source,
+  });
+  return { flow, seen };
+}
+
+describe("sign-out warning", () => {
+  it('Given 2 status moves and 1 close waiting, when the person taps Sign out, then the warning says "3 changes not sent yet" and "2 status moves and 1 closed job are still on this phone. If you sign out now, they are dropped."', async () => {
+    const { flow, seen } = fakePhone({ moves: 2, closes: 1, photos: 0 });
+
+    const warning = await flow.start();
+
+    expect(warning?.title).toBe("3 changes not sent yet");
+    expect(warning?.body).toBe(
+      "2 status moves and 1 closed job are still on this phone. If you sign out now, they are dropped.",
+    );
+    expect(warning?.stay).toBe("Stay signed in");
+    expect(warning?.drop).toBe("Sign out and drop them");
+    expect(seen).toEqual([]);
+  });
+
+  it('Given one close waiting, when the warning shows, then it says "1 change not sent yet" and "1 closed job is still on this phone. If you sign out now, it is dropped."', async () => {
+    const { flow } = fakePhone({ moves: 0, closes: 1, photos: 0 });
+
+    const warning = await flow.start();
+
+    expect(warning?.title).toBe("1 change not sent yet");
+    expect(warning?.body).toBe(
+      "1 closed job is still on this phone. If you sign out now, it is dropped.",
+    );
+  });
+
+  it('Given a move and 2 photos waiting, when the warning shows, then the body says "1 status move and 2 photos"', async () => {
+    const { flow } = fakePhone({ moves: 1, closes: 0, photos: 2 });
+
+    const warning = await flow.start();
+
+    expect(warning?.title).toBe("3 changes not sent yet");
+    expect(warning?.body).toMatch(/^1 status move and 2 photos are still on this phone\./);
+  });
+
+  it("Given moves, closes and photos waiting, when the warning shows, then the body names all three", async () => {
+    const { flow } = fakePhone({ moves: 2, closes: 1, photos: 1 });
+
+    const warning = await flow.start();
+
+    expect(warning?.body).toMatch(/^2 status moves, 1 closed job and 1 photo are still/);
+  });
+
+  it("Given nothing waiting, when the person taps Sign out, then they are signed out with no warning", async () => {
+    const { flow, seen } = fakePhone(none);
+
+    const warning = await flow.start();
+
+    expect(warning).toBeNull();
+    expect(seen).toEqual(["signed out"]);
+  });
+
+  it("Given no queue on the phone (signed out of tech-job), when the person taps Sign out, then they are signed out with no warning", async () => {
+    const seen: string[] = [];
+    const flow = createSignOutFlow({
+      signOut: async () => {
+        seen.push("signed out");
+      },
+      source: () => null,
+    });
+
+    const warning = await flow.start();
+
+    expect(warning).toBeNull();
+    expect(seen).toEqual(["signed out"]);
+  });
+
+  it('Given the warning, when the person taps "Stay signed in", then they stay signed in and every change still waits', async () => {
+    const { flow, seen } = fakePhone({ moves: 1, closes: 1, photos: 0 });
+
+    await flow.start();
+    // Stay only closes the dialog: the flow is not called again.
+
+    expect(seen).toEqual([]);
+  });
+
+  it('Given the warning, when the person taps "Sign out and drop them", then the waiting changes leave the phone, and then the person is signed out', async () => {
+    const { flow, seen } = fakePhone({ moves: 1, closes: 1, photos: 0 });
+    await flow.start();
+
+    await flow.dropAndSignOut();
+
+    expect(seen).toEqual(["dropped", "signed out"]);
+  });
+
+  it('Given dropping fails, when the person taps "Sign out and drop them", then they are still signed out', async () => {
+    const { flow, seen } = fakePhone({ moves: 0, closes: 1, photos: 0 }, { dropFails: true });
+    await flow.start();
+
+    await flow.dropAndSignOut();
+
+    expect(seen).toEqual(["dropped", "signed out"]);
+  });
+});

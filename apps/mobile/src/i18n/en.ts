@@ -42,6 +42,19 @@ export const en = {
   "tabs.soon": "Coming soon",
   "tabs.soonBody": "This part of Jovi is being built.",
   "me.signOut": "Sign out",
+  // Sign out with changes still waiting (B243, design me-sign-out-unsent-changes)
+  "me.signOutUnsent.icon": "!",
+  "me.signOutUnsent.title": { one: "1 change not sent yet", other: "{count} changes not sent yet" },
+  "me.signOutUnsent.body": {
+    one: "{things} is still on this phone. If you sign out now, it is dropped.",
+    other: "{things} are still on this phone. If you sign out now, they are dropped.",
+  },
+  "me.signOutUnsent.moves": { one: "1 status move", other: "{count} status moves" },
+  "me.signOutUnsent.closes": { one: "1 closed job", other: "{count} closed jobs" },
+  "me.signOutUnsent.photos": { one: "1 photo", other: "{count} photos" },
+  "me.signOutUnsent.join": "{first} and {last}",
+  "me.signOutUnsent.stay": "Stay signed in",
+  "me.signOutUnsent.drop": "Sign out and drop them",
 
   // One per common API error code; module codes are added with their screens.
   "errors.general": "Something went wrong. Try again.",
