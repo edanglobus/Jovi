@@ -10,33 +10,36 @@ Database lines become pgTAP in `supabase/tests/correction_preview.sql`; API line
 
 ## Database
 
-- [ ] Given the owner and a done job with parts, when `jobs.correction_peek` is read, then it answers the saved amount, shares, percent, payer and part lines
-- [ ] Given a job not done (arrived or canceled), when it is peeked, then the answer is illegal; a deleted job or a job of another business is not found
-- [ ] Given a caller without `job.change_amount_after_close` (a tech), when they peek, then the database refuses (42501)
-- [ ] Given a peek, when it runs, then no job, ledger entry or audit row changes
-- [ ] Given the new function, when its grants are checked, then only the API role runs it
+- [x] Given the owner and a done job with parts, when `jobs.correction_peek` is read, then it answers the saved amount, shares, percent, payer and part lines
+- [x] Given a job not done (arrived or canceled), when it is peeked, then the answer is illegal; a deleted job or a job of another business is not found
+- [x] Given a caller without `job.change_amount_after_close` (a tech), when they peek, then the database refuses (42501)
+- [x] Given the owner of business A, when they peek a job of business B in business B, then the database refuses (42501)
+- [x] Given a peek, when it runs, then no job, ledger entry or audit row changes
+- [x] Given the peek, when its definition is read, then it is stable (it takes no row lock) and runs as its definer
+- [x] Given the peek, when its body is read, then it locks no row (a preview never queues behind a correction or a settle-up)
+- [x] Given the new function, when its grants are checked, then only the API role runs it
 
 ## API
 
-- [ ] Given the owner and a done job, when they call `previewJobCorrection` without an amount, then 200 with the saved amount and shares as `now`, `after` null
-- [ ] Given the owner and a new amount, when they preview, then `after` holds the split the correction would save (parts back, then the percent), and saving that amount answers the same shares
-- [ ] Given parts that cost more than the new amount, when they preview, then the loss is shared the same way (a share may be below zero)
-- [ ] Given a job not done, when previewed, then 409 `illegal_status_change`
-- [ ] Given a bad amount (not whole cents, below zero, too big), when previewed, then 400
-- [ ] Given a tech, when they preview, then 403; a job of another business is 404
+- [x] Given the owner and a done job, when they call `previewJobCorrection` without an amount, then 200 with the saved amount and shares as `now`, `after` null
+- [x] Given the owner and a new amount, when they preview, then `after` holds the split the correction would save (parts back, then the percent), and saving that amount answers the same shares
+- [x] Given parts that cost more than the new amount, when they preview, then the loss is shared the same way (a share may be below zero)
+- [x] Given a job not done, when previewed, then 409 `illegal_status_change`
+- [x] Given a bad amount (not whole cents, below zero, too big), when previewed, then 400
+- [x] Given a tech, when they preview, then 403; a job of another business is 404
 
 ## Web
 
-- [ ] Given a done job and the owner holds `job.change_amount_after_close`, when its drawer opens, then the Money card shows "Closed <date> by <tech> · <method>", Customer paid, Parts, Tech share "<percent>%" and "<tech> gets", and the "Correct the amount" card shows
-- [ ] Given a job not done, or an owner without `job.change_amount_after_close`, when the drawer opens, then no Money card, correction or Save correction shows
-- [ ] Given a typed amount like "$380.00", "380" or "1,250.5", when read, then it is whole cents; text that is not money, or more than 2 decimals, is not valid
-- [ ] Given a new amount, when the preview answers, then the lines read "<tech> gets $126.00 → $112.00" and "Business keeps $234.00 → $208.00"
-- [ ] Given no amount, an invalid amount, or the saved amount, when the drawer shows, then Save correction is off
-- [ ] Given a valid new amount, when the owner presses Save correction, then `correctJobAmount` is sent once with the business, the cents and an `Idempotency-Key`, and on success the jobs list and the drawer read again and the amount box clears
-- [ ] Given a save that failed, when the owner presses Save again with the same amount, then the same `Idempotency-Key` is sent and the typed amount is kept; a changed amount gets a new key
-- [ ] Given a save answered 409 `illegal_status_change` or 404, when shown, then the drawer says the job can't be corrected now
-- [ ] Given the preview is loading or failed, when shown, then the card shows the loading line, or the error with Try again
-- [ ] Given Cancel, when pressed, then the drawer closes and nothing is sent
+- [x] Given a done job and the owner holds `job.change_amount_after_close`, when its drawer opens, then the Money card shows "Closed <date> by <tech> · <method>", Customer paid, Parts, Tech share "<percent>%" and "<tech> gets", and the "Correct the amount" card shows
+- [x] Given a job not done, or an owner without `job.change_amount_after_close`, when the drawer opens, then no Money card, correction or Save correction shows
+- [x] Given a typed amount like "$380.00", "380" or "1,250.5", when read, then it is whole cents; text that is not money, or more than 2 decimals, is not valid
+- [x] Given a new amount, when the preview answers, then the lines read "<tech> gets $126.00 → $112.00" and "Business keeps $234.00 → $208.00"
+- [x] Given no amount, an invalid amount, or the saved amount, when the drawer shows, then Save correction is off
+- [x] Given a valid new amount, when the owner presses Save correction, then `correctJobAmount` is sent once with the business, the cents and an `Idempotency-Key`, and on success the jobs list and the drawer read again and the amount box clears
+- [x] Given a save that failed, when the owner presses Save again with the same amount, then the same `Idempotency-Key` is sent and the typed amount is kept; a changed amount gets a new key
+- [x] Given a save answered 409 `illegal_status_change` or 404, when shown, then the drawer says the job can't be corrected now
+- [x] Given the preview is loading or failed, when shown, then the card shows the loading line, or the error with Try again
+- [x] Given Cancel, when pressed, then the drawer closes and nothing is sent
 
 ## Out of scope (product questions for Edan, `needs-edan`)
 

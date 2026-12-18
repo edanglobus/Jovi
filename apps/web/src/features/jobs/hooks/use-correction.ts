@@ -64,7 +64,9 @@ export function useCorrection(
     setFailed(null);
     sent.current = null;
   }
-  const asked = useSettledCents(amount);
+  const settled = useSettledCents(amount);
+  // A cleared or broken amount asks for no split at once, so no stale split shows.
+  const asked = correctionCents(amount) === null ? null : settled;
 
   const query = useQuery({
     queryKey: ["jobs", "correction", businessId, jobId, asked],
