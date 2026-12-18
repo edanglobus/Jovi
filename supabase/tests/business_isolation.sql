@@ -442,6 +442,7 @@ select is(
         'dispatch.availability_of(uuid)',
         'dispatch.decline_offer(uuid,uuid)', 'dispatch.hand_back(uuid,uuid,text)',
         'dispatch.offer_point(uuid,uuid)', 'dispatch.offer_view(uuid,uuid)',
+        'dispatch.pull_back_job(uuid,uuid)',
         'dispatch.send_offers(uuid,uuid,uuid[])', 'dispatch.set_availability(uuid,boolean)',
         'dispatch.take_back_job(uuid,uuid,uuid,boolean)',
         'dispatch.unavailable_techs(uuid)',

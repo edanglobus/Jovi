@@ -4,7 +4,7 @@
 -- "Last try" is next_try_at for an outbox row and run_at for a queue row.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(18);
 
 insert into identity.businesses (id, name, time_zone) values
   ('00000000-0000-0000-0000-00000022100a', 'Key Pro', 'America/New_York'),
@@ -27,6 +27,13 @@ insert into platform.queue (id, business_id, kind, payload, created_at, state, t
   ('00000000-0000-0000-0000-0000002210e3', '00000000-0000-0000-0000-00000022100a', 'exports.build', '{"exportId": 3}', now() - interval '40 days', 'parked', 5, now() - interval '29 days', 'boom'),
   ('00000000-0000-0000-0000-0000002210e4', '00000000-0000-0000-0000-00000022100b', 'exports.build', '{"exportId": 4}', now() - interval '40 days', 'parked', 5, now() - interval '29 days', 'boom'),
   ('00000000-0000-0000-0000-0000002210e5', '00000000-0000-0000-0000-00000022100a', 'exports.build', '{"exportId": 5}', now() - interval '60 days', 'waiting', 0, now() - interval '60 days', null);
+
+-- Queue: b1 done 8 days, b2 dropped 8 days, b3 done 6 days, b4 dropped 6 days (B188, B225).
+insert into platform.queue (id, business_id, kind, payload, created_at, state, done_at, last_error) values
+  ('00000000-0000-0000-0000-0000002210b1', '00000000-0000-0000-0000-00000022100a', 'exports.build', '{"exportId": 6}', now() - interval '9 days', 'done', now() - interval '8 days', null),
+  ('00000000-0000-0000-0000-0000002210b2', '00000000-0000-0000-0000-00000022100a', 'exports.build', '{"exportId": 7}', now() - interval '9 days', 'dropped', now() - interval '8 days', 'gone'),
+  ('00000000-0000-0000-0000-0000002210b3', '00000000-0000-0000-0000-00000022100b', 'exports.build', '{"exportId": 8}', now() - interval '9 days', 'done', now() - interval '6 days', null),
+  ('00000000-0000-0000-0000-0000002210b4', '00000000-0000-0000-0000-00000022100b', 'exports.build', '{"exportId": 9}', now() - interval '9 days', 'dropped', now() - interval '6 days', 'gone');
 
 -- Runs a statement as the owner; answers its result as text, 'missing' while the function is not there.
 create function pg_temp.owner_call(stmt text) returns text language plpgsql as $$
@@ -95,6 +102,12 @@ select is(
         (select answer ->> 'parked_queue_items' from runs where name = 'first')],
   array['2', '2'],
   'Given those rows, when the cleanup runs, then it answers failed_events 2 and parked_queue_items 2 (only the rows that stay)'
+);
+
+select is(
+  pg_temp.ids('queue', '^b[1-4]$'),
+  'b3,b4',
+  'Given done and dropped queue rows finished 8 days ago and 6 days ago, when the cleanup runs, then the 8-day rows are gone and the 6-day rows stay (B188, B225 kept)'
 );
 
 select ok(

@@ -26,6 +26,7 @@ first. Source of truth for behavior: `reference/product-spec.md`.
 | Dispatch          | Choosing techs and sending offers. Direct assign skips the accept step                                                                      | `dispatch`                                     |
 | Hand back         | The tech who holds a job gives it back before arriving, with a reason; it goes back to Unassigned                                           | `handBackJob`                                  |
 | Take back         | The owner takes a job from the tech who holds it, before arriving: to Unassigned, or straight to another person                             | `takeBackJob`                                  |
+| Pull back         | Undo a send: the open offers, or the job a tech just took, come back and the job returns to Unassigned. No cancel, no reason                | `pullBackJob`                                  |
 | Status            | `new`, `offered`, `accepted`, `on_the_way`, `arrived`, `done`, `canceled`                                                                   | `JobStatus`                                    |
 | Stuck job         | Not accepted in X minutes, or on the way for more than 60 minutes                                                                           | `isStuck`                                      |
 | Close             | Finish a job with amount, parts, payment method, photo (or canceled with reason)                                                            | `closeJob`                                     |

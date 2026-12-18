@@ -124,7 +124,8 @@
         "apps/api/src/platform/config.ts",
         "apps/mobile/src/config.ts",
         "apps/api/src/platform/testing/**",
-        "apps/api/vitest.db.config.ts"
+        "apps/api/vitest.db.config.ts",
+        "apps/api/scripts/seed-local.ts"
       ],
       "linter": {
         "rules": {

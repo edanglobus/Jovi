@@ -63,7 +63,7 @@ in `apps/api/src/modules/customers/adapters/http/customers.routes*.test.ts`.
 
 ## Out of scope
 
-- Erased values in backups (hourly 7 d, daily 90 d, monthly 7 y) and re-erase after a restore: needs Edan, issue #189
+- Erased values in backups (hourly 7 d, daily 90 d, monthly 7 y) and re-erase after a restore: Edan chose both a 90-day limit for customer data in backups and re-erase after restore (issue #189): B230, B231
 - A canceled job's `cancel_reason` (personal in ADR 0011, locked by `jobs.lock_closed_money`): not in the B61 row, backlog row (bookkeeping)
 - GPS points of `job_events`: B64
 - Customer email, photos (`job-media`) and messages: no such data is stored yet; each feature that adds them must join the erase

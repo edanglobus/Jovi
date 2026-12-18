@@ -182,7 +182,7 @@ Owner, "This month" with month picker and compare to last month:
 - Tap any bar or number to open the filtered job list (F10)
 
 Tech, "My month": earnings, jobs, average, vs last month, by job type, best days, balance with the
-business, personal monthly goal ring. Never sees other techs.
+business. No personal monthly goal in V0 (Edan, issue #199). Never sees other techs.
 
 Tech: Postgres views by `date_trunc('month')` in the business time zone, read from `monthly_stats`
 (updated on `JobClosed`). Charts: Victory Native (Skia). V1 may add an LLM-written monthly summary.
@@ -446,8 +446,8 @@ Modular monolith: one server, closed modules; any module can become a service la
 | Manage techs and split percents | yes   | no           | no              | no                     |
 | Business settings, permissions  | yes   | no           | no              | no                     |
 
-- Customer address and phone are visible to a tech from accept until 24 h after close (owner can
-  change), then hidden in their history.
+- Customer address and phone are visible to a tech from accept until close, then hidden (Edan,
+  issue #206: the stricter rule, no 24 h after close).
 - **Tenant isolation**: RLS matches `business_id` to the token claim. API uses a limited DB user,
   not the service role key (that stays for named background jobs, never in the app). Files in
   private buckets under `business_id/`, only via short signed links.

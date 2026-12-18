@@ -52,7 +52,7 @@ with time and user), F11 (a job not taken shows under Unassigned; overlap warnin
 
 ## Out of scope
 
-- Taking back an arrived job (the tech is at the customer): needs Edan; until then 409
+- Taking back an arrived job (the tech is at the customer): Edan allowed it at any status (#333), row B234; until then 409
 - Telling the new tech they got the job: direct assign tells no one today (B72 shape); needs Edan
 - A reason for the take-back, and telling the customer: no source asks for them
 - A screen: owner take-back and reassign on phone and web (B147 uses this route)

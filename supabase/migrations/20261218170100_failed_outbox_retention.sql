@@ -3,7 +3,8 @@
 -- now, so a row that fails again gets a new 30 days.
 -- Spec: agent-os/specs/2026-12-15-2330-failed-outbox-retention
 
--- Same name, answer keys and job as B188 (20261215160200); adds the 30-day deletes. Not security
+-- Same name, answer keys and job as B188 (20261215160200), keeps B225's 7-day delete of
+-- 'dropped' queue rows (20261215232000); adds the 30-day deletes. Not security
 -- definer: the cron job runs it as the owner. The counts are taken after the deletes, so they
 -- are the rows that stay.
 create or replace function platform.clean_outbox_and_queue()
@@ -22,7 +23,7 @@ begin
   get diagnostics deleted_events = row_count;
 
   delete from platform.queue
-   where state = 'done' and done_at < now() - interval '7 days';
+   where state in ('done', 'dropped') and done_at < now() - interval '7 days';
   get diagnostics deleted_queue_items = row_count;
 
   delete from platform.outbox

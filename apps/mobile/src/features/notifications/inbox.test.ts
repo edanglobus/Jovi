@@ -20,6 +20,8 @@ function note(over: Partial<ListedNotification> = {}): ListedNotification {
     readAt: null,
     businessName: "Key Pro",
     jobTitle: "Lockout",
+    jobNumber: null,
+    amountCents: null,
     ...over,
   };
 }
@@ -55,6 +57,31 @@ describe("inboxRows", () => {
     const { rows } = inboxRows([note({ jobTitle: "Lockout" })], NOW, ZONE);
 
     expect(rows[0]?.title).toBe(`${t("notifications.category.job_offer")} · Lockout`);
+  });
+
+  // B218 (spec 2026-12-18-1600-job-closed-notice): the amount only for people with money rights.
+  it('Given a `job_closed` row with a number and an amount, when the inbox builds rows, then the title is "Job #1042 closed · $185.00"', () => {
+    const closed = note({ category: "job_closed", jobNumber: 1042, amountCents: 18500 });
+
+    const { rows } = inboxRows([closed], NOW, ZONE);
+
+    expect(rows[0]?.title).toBe("Job #1042 closed · $185.00");
+  });
+
+  it('Given a `job_closed` row with a number and no amount, when the inbox builds rows, then the title is "Job #1042 closed"', () => {
+    const closed = note({ category: "job_closed", jobNumber: 1042, amountCents: null });
+
+    const { rows } = inboxRows([closed], NOW, ZONE);
+
+    expect(rows[0]?.title).toBe("Job #1042 closed");
+  });
+
+  it('Given a `job_closed` row with no number, when the inbox builds rows, then the title is "Job closed"', () => {
+    const closed = note({ category: "job_closed", jobTitle: null, jobNumber: null });
+
+    const { rows } = inboxRows([closed], NOW, ZONE);
+
+    expect(rows[0]?.title).toBe("Job closed");
   });
 
   it("Given a notification with no job title, when its row is made, then the title is the category words only", () => {

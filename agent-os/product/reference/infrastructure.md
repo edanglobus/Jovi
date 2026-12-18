@@ -66,7 +66,9 @@ Goal: a business never loses more than an hour of work, nor years of history.
 4. Supabase daily backup (Pro, 7 days; loses up to 24 h, no Storage files)
 5. Off-site copy: hourly `pg_dump` (Cloud Run Job) and nightly `rclone` photo sync to a GCS bucket
    in `us-central1` with versioning and a 30-day retention lock; the writer can create, never
-   delete. Keep hourly 7 days, daily 90 days, monthly 7 years
+   delete. Keep hourly 7 days, daily 90 days, monthly 7 years. Customer personal data stays at most
+   90 days in backups (Edan, issue #189, B231), and erased customers are erased again after any
+   restore (B230)
 6. Monthly automated restore test in GitHub Actions into a temporary Postgres; quarterly manual
    full restore with timing
 

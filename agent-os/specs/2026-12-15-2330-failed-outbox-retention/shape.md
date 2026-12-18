@@ -89,8 +89,8 @@ No route added or changed.
 
 ## Files
 
-- `supabase/migrations/20261215233000_failed_outbox_indexes.sql`: the two partial indexes
-- `supabase/migrations/20261215233100_failed_outbox_retention.sql`: replaced cleanup, two
+- `supabase/migrations/20261218170000_failed_outbox_indexes.sql`: the two partial indexes
+- `supabase/migrations/20261218170100_failed_outbox_retention.sql`: replaced cleanup, two
   re-run functions, revokes
 - `supabase/tests/outbox_retention.sql` (new pgTAP): every acceptance line
 - `supabase/AGENTS.md`: pg_cron line says 30 days for failed and parked; how ops re-runs a row

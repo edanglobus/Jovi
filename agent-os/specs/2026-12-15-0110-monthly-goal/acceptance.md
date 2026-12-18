@@ -1,5 +1,7 @@
 # Acceptance: Personal monthly goal for a tech (B159)
 
+> Dropped by Edan (issue #199, 2026-12-18): no monthly goal in V0. B236 removes what B159 built.
+
 Source: product spec F9 ("Tech, My month: ... personal monthly goal ring. Never sees other
 techs"), 8.6 matrix ("tech own only"), `reference/v0-acceptance.md` ("A tech sees only their own
 numbers in analytics"), backlog B159 ("stored per tech per business") and the approved design
