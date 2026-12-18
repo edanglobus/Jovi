@@ -5,25 +5,10 @@
 import { createHash } from "node:crypto";
 import { tradePacks } from "@jovi/shared";
 import postgres from "postgres";
+import { logIn } from "./local-auth";
 import { checkLocalTarget, demo } from "./seed-local-plan";
 
 type Sql = postgres.Sql;
-
-async function logIn(supabaseUrl: string, key: string, phone: string): Promise<string> {
-  const call = async (path: string, body: object) => {
-    const response = await fetch(`${supabaseUrl}/auth/v1/${path}`, {
-      method: "POST",
-      headers: { apikey: key, "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (!response.ok) throw new Error(`Log in ${path} for ${phone}: ${response.status}`);
-    return (await response.json()) as { user?: { id: string } };
-  };
-  await call("otp", { phone });
-  const answer = await call("verify", { phone, token: demo.code, type: "sms" });
-  if (!answer.user?.id) throw new Error(`Log in for ${phone} gave no user`);
-  return answer.user.id;
-}
 
 /** Runs one call as the API does: role jovi_api, the caller's claims, one transaction. */
 const asCaller = <T>(sql: Sql, userId: string, work: (tx: postgres.TransactionSql) => Promise<T>) =>
@@ -43,8 +28,8 @@ async function main() {
   const problem = checkLocalTarget({ supabaseUrl, databaseUrl, key });
   if (problem) throw new Error(problem);
 
-  const ownerId = await logIn(supabaseUrl, key as string, demo.owner.phone);
-  const techId = await logIn(supabaseUrl, key as string, demo.tech.phone);
+  const { userId: ownerId } = await logIn(supabaseUrl, key as string, demo.owner.phone);
+  const { userId: techId } = await logIn(supabaseUrl, key as string, demo.tech.phone);
   const sql = postgres(databaseUrl, { max: 1, onnotice: () => undefined });
   try {
     const business = await asCaller(sql, ownerId, async (tx) => {

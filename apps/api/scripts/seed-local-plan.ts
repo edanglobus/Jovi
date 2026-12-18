@@ -25,14 +25,28 @@ const isLocal = (url: string) => {
   }
 };
 
+/** Why a demo log in must not run against this Supabase, or null. Never a hosted project. */
+export function checkLocalSupabase(target: {
+  supabaseUrl: string;
+  key: string | undefined;
+}): string | null {
+  if (!isLocal(target.supabaseUrl)) return "SUPABASE_URL must be a local address (127.0.0.1)";
+  if (!target.key) return "Set EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY (see .env.example)";
+  return null;
+}
+
 /** Why the seed must not run against these settings, or null. Never seeds a hosted project. */
 export function checkLocalTarget(target: {
   supabaseUrl: string;
   databaseUrl: string;
   key: string | undefined;
 }): string | null {
-  if (!isLocal(target.supabaseUrl)) return "SUPABASE_URL must be a local address (127.0.0.1)";
   if (!isLocal(target.databaseUrl)) return "DATABASE_URL must be a local address (127.0.0.1)";
-  if (!target.key) return "Set EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY (see .env.example)";
-  return null;
+  return checkLocalSupabase(target);
+}
+
+/** `owner` or `tech` (default owner) from the command line, or null for anything else. */
+export function demoPerson(arg: string | undefined): "owner" | "tech" | null {
+  const name = arg ?? "owner";
+  return name === "owner" || name === "tech" ? name : null;
 }

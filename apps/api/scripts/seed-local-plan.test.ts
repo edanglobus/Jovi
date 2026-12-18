@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { checkLocalTarget, demo } from "./seed-local-plan";
+import { checkLocalSupabase, checkLocalTarget, demo, demoPerson } from "./seed-local-plan";
 
 const local = {
   supabaseUrl: "http://127.0.0.1:54321",
@@ -41,5 +41,26 @@ describe("demo people", () => {
     for (const person of [demo.owner, demo.tech]) {
       expect(config).toContain(`"${person.phone.slice(1)}": "${demo.code}"`);
     }
+  });
+});
+
+describe("local token", () => {
+  it("Given a local Supabase url and a key, then a demo token may be made", () => {
+    expect(checkLocalSupabase(local)).toBeNull();
+  });
+
+  it("Given a hosted Supabase url, then no demo token is made", () => {
+    expect(checkLocalSupabase({ ...local, supabaseUrl: "https://abc.supabase.co" })).toContain(
+      "SUPABASE_URL",
+    );
+  });
+
+  it.each([
+    [undefined, "owner"],
+    ["owner", "owner"],
+    ["tech", "tech"],
+    ["admin", null],
+  ])("Given %s on the command line, then the demo person is %s", (arg, person) => {
+    expect(demoPerson(arg)).toBe(person);
   });
 });

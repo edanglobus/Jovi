@@ -25,6 +25,22 @@ Log in with a test phone and code `123456` (no SMS is sent; see `supabase/config
 - Owner: `+1 555 555 0100` (web and phone)
 - Tech: `+1 555 555 0101` (phone)
 
+If `pnpm local:db` says the database is "not ready" (Docker just started), run it again.
+
+## Call the API without typing a code
+
+`pnpm -s local:token owner` (or `tech`) prints a real access token (one hour) for the demo
+person. Use it with curl, or press Authorize on http://localhost:8080/docs and paste it:
+
+```bash
+TOKEN=$(pnpm -s local:token owner)
+curl -H "authorization: Bearer $TOKEN" "localhost:8080/v1/board?businessId=5eed0000-0000-4000-8000-000000000001"
+```
+
+There is no switch that turns the API's token check off, on purpose (B251): a real local token
+runs RLS, permissions and the token hook as in prod, and nothing that skips auth ships in the
+API image. Tests use fakes and need none of this. Agents: the `local-run` skill.
+
 Stop the database with `pnpm local:db:stop`. Studio (tables) is on http://localhost:54323.
 
 ## Phone on the same Wi-Fi
