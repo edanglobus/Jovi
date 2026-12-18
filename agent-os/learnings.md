@@ -598,3 +598,6 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-18 [web] (#399) a hint inside a radio's `<label>` changes its accessible name -> keep the hint outside the label
 - 2026-12-18 [web] (#400) hand-made page fakes of `MonthBreakdowns` missed new B192 fields and broke 30 unrelated tests -> when a contract answer grows, grep the route id in `*.test.tsx` and update every fake, or build fakes from one typed helper
 - 2026-12-18 [web] (#400) "the last N h2s" broke when another card rendered below -> find titles relative to a known neighbor, not the page end
+- 2026-12-18 [api] (#402) A rule checked inside a repo transaction (`decide` callback) can refuse by returning a refusal value; the repo throws its `Refused` so the key claim rolls back -> reuse this for new in-transaction checks instead of a second read
+- 2026-12-18 [database] (#404) send_offers reopens only `taken` offers -> close offers as `taken` (not `canceled`) when they should be re-offerable later
+- 2026-12-18 [database] (#404) turning off closes offers before unassigning -> a racing accept is caught by the unassign; keep that order in any future `disable_member` copy
