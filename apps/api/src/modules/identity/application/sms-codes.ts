@@ -201,9 +201,9 @@ export const verifySmsCode =
     });
     if (!claimed) return err("code_invalid");
 
-    let session: LoginSession | null;
+    let minted: Minted | null;
     try {
-      session = await mintFor(deps.sessions, phone);
+      minted = await mintFor(deps.sessions, phone);
     } catch (error) {
       // Releasing after Supabase may have issued a session would let the code mint a second one.
       if (error instanceof LoginUnavailable && error.sessionMayExist) {
@@ -213,14 +213,21 @@ export const verifySmsCode =
       }
       throw error;
     }
-    // A removed person (issue #130): no session, and the code stays spent.
-    return session ? ok({ session }) : err("code_invalid");
+    // A removed person (Edan, issue #130): no session, the same answer as a wrong code, and the
+    // code stays spent.
+    if (!minted) return err("code_invalid");
+    // No login row, no session (B229). A failed write throws: the code stays spent and nobody
+    // gets the tokens of the session Supabase made.
+    await deps.store.recordLogin(minted.userId, "sms_code");
+    return ok({ session: minted.session });
   };
 
-async function mintFor(
-  sessions: SmsCodeDeps["sessions"],
-  phone: string,
-): Promise<LoginSession | null> {
+interface Minted {
+  userId: string;
+  session: LoginSession;
+}
+
+async function mintFor(sessions: SmsCodeDeps["sessions"], phone: string): Promise<Minted | null> {
   const unavailable = (error: unknown, mayExist: boolean) =>
     new LoginUnavailable("Supabase Auth could not make the session", mayExist, { cause: error });
   let userId: string | null;
@@ -233,7 +240,7 @@ async function mintFor(
   }
   if (!userId) return null;
   try {
-    return await sessions.mint(userId);
+    return { userId, session: await sessions.mint(userId) };
   } catch (error) {
     throw unavailable(error, (error as MintFailure | null)?.sessionMayExist === true);
   }

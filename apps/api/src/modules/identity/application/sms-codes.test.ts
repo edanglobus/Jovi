@@ -40,6 +40,7 @@ function storeWith(row: SmsCodeRow | null): SmsCodeStore {
       }),
     release: async () => undefined,
     tryVerifyCall: async () => true,
+    recordLogin: async () => undefined,
   };
 }
 

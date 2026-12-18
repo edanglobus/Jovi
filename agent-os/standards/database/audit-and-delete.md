@@ -17,5 +17,8 @@
 - Derived summaries (`analytics.monthly_stats`, B177: counts and cents, no person) have no audit
   trigger and no soft delete, are written only by definer functions, are excluded by name, and
   set a key with nothing left to 0 instead of deleting it
+- Logins go to `audit.login_events` (B229), not `audit.log`: a login has no business. One row
+  per minted session (user id, method, time; no values), written by the API through
+  `audit.record_login` after the mint; no row written means no session handed back
 - Audit log and ledger are append-only, enforced in the DB (grants + trigger), not only in code
 - Business data must never be lost. When in doubt, keep it

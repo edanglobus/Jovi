@@ -1,4 +1,5 @@
-// Postgres side of SmsCodeStore: identity.sms_codes and identity.sms_verify_attempts (B42).
+// Postgres side of SmsCodeStore: identity.sms_codes and identity.sms_verify_attempts (B42), and
+// the login log audit.login_events (B229).
 // No caller yet, so every call runs as the system (db.asSystem). Limits are exact across all API
 // instances: the send functions take one transaction-scoped advisory lock before they count.
 import { z } from "zod";
@@ -119,5 +120,8 @@ export function createSmsCodesRepo(db: Db): SmsCodeStore {
         );
         return row?.allowed === true;
       }),
+    recordLogin: async (userId, method) => {
+      await db.asSystem((query) => query("select audit.record_login($1, $2)", [userId, method]));
+    },
   };
 }

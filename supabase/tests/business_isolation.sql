@@ -333,7 +333,8 @@ select is(
         'identity.login_emails', -- placeholder login emails (B42): sms_codes.sql
         'platform.rate_limit_counters', -- shared rate limit counters, keys as HMAC (B178): rate_limits.sql
         'platform.queue_kinds',  -- global catalog of queue kinds and their action (B224): queue.sql
-        'audit.columns')),       -- global list of audited columns, no one reads it
+        'audit.columns',         -- global list of audited columns, no one reads it
+        'audit.login_events')),  -- login log, a login has no business (B229): login_events.sql
   '{}'::text[],
   'Given every table in the app schemas, when it is checked, then it has a business_id or is a named exception'
 );
@@ -434,7 +435,7 @@ select is(
         'analytics.month_breakdowns(uuid,text)',
         'analytics.month_numbers(uuid,text)', 'analytics.set_monthly_goal(uuid,bigint)',
         'analytics.settlement_export(uuid,uuid)',
-        'audit.record_export(uuid,integer)',
+        'audit.record_export(uuid,integer)', 'audit.record_login(uuid,text)',
         'customers.by_id(uuid,uuid)', 'customers.erase(uuid,uuid)',
         'customers.find_by_phone(uuid,text)',
         'customers.search(uuid,text,text,timestamp with time zone,uuid,integer)',

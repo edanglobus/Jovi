@@ -16,7 +16,9 @@
   on, no policy, no table grant; `jovi_api` uses definer functions only), and
   `platform.rate_limit_counters` (B178: a limit is per person or address across businesses;
   keys as HMAC only, same rules), and `platform.queue_kinds` (B224: global catalog of queue
-  kinds and their action; same rules, only `platform.enqueue` reads it)
+  kinds and their action; same rules, only `platform.enqueue` reads it), and
+  `audit.login_events` (B229: one row per minted session, a login has no business; same rules,
+  `jovi_api` writes only through `audit.record_login`, append-only)
 - Hide soft-deleted rows in policies (`deleted_at is null`)
 - Wrap `auth.uid()`, `auth.jwt()`, `platform.current_user_id()`, `my_business_ids()` and
   `my_business_ids_with()` in `(select ...)` so they run once per query, not per row. CI checks

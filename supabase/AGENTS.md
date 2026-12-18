@@ -118,6 +118,9 @@
   grant to anyone: `jovi_api` uses only the `identity.sms_*` and login email definer
   functions (ADR 0014). `identity.user_id_by_phone` reads
   `auth.users` (a person who only logged in has no `identity.users` row)
+- Login log (B229, Edan #130): `audit.login_events` (user id, method, time; no business, no
+  values), one row per minted session through `audit.record_login` (definer, only `jovi_api`).
+  RLS on, no policy, no grant; append-only by trigger, the owner too. No device id yet
 - Shared rate limits (B178): `platform.rate_limit_counters` (unlogged, global, keys as HMAC;
   RLS on, no policy, no grant). `jovi_api` runs only `platform.take_rate_limits_wait` (1 to 4
   checks, all or nothing, the database clock decides windows; answers the full check and the ms

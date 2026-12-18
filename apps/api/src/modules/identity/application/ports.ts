@@ -213,7 +213,12 @@ export interface SmsCodeStore {
   release(id: string, usedAt: Date): Promise<void>;
   /** Counts the address's verify calls since `since`; under `limit`, records this one too. */
   tryVerifyCall(ipHmac: string, now: Date, since: Date, limit: number): Promise<boolean>;
+  /** One login row per minted session, not tied to a business (B229): user id and method only. */
+  recordLogin(userId: string, method: LoginMethod): Promise<void>;
 }
+
+/** How a person proved who they are, as the login log names it. */
+export type LoginMethod = "sms_code";
 
 /** The SMS port, as identity uses it (wired in index.ts). */
 export interface SmsSender {
