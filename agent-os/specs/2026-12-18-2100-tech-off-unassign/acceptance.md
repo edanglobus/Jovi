@@ -32,7 +32,7 @@ history), v0-acceptance Security, the B29, B117 and B234 specs. Database lines a
 ## Out of scope
 
 - **Open offers to the tech** (status offered, no answer): a turned off tech already can't accept
-  (`identity.accepter_ids`, B29); closing those offers is not part of this decision
+  (`identity.accepter_ids`, B29); closing those offers is B261 (`../2026-12-18-2312-tech-off-closes-offers/`)
 - **Telling the tech**: they are off; nobody is told (owner decision)
 - **Jobs of techs turned off before this change**: not moved by the migration; a second turn off
   of the same tech moves them (the door runs on every `disabled` answer)
