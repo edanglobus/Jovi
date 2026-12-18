@@ -45,35 +45,46 @@ const api = vi.hoisted(() => ({
   detailAsked: [] as Record<string, unknown>[],
   /** The job detail's answer (B157); null keeps it loading, so the row's part shows. */
   detail: null as null | (() => unknown),
+  /** B255: answers of sendOffers, getFreeTechs and assignJob by route id, and what was sent. */
+  answers: {} as Record<string, (input: Record<string, unknown>) => unknown>,
+  sent: [] as { id: string; params: unknown; query: unknown; body: unknown }[],
 }));
 /** The job detail's fake answer (B157), apart so the fake call stays simple. */
 function detailAnswer(input: Record<string, Record<string, unknown>>) {
   api.detailAsked.push({ ...input.params, ...input.query });
   return api.detail ? api.detail() : new Promise(() => undefined);
 }
+/** B255: an action's fake answer (sendOffers, getFreeTechs, assignJob), kept with what was sent. */
+function actionAnswer(id: string, input: Record<string, Record<string, unknown>>) {
+  api.sent.push({ id, params: input.params, query: input.query, body: input.body });
+  return api.answers[id]?.(input);
+}
+/** The calendar's fake answer (time zone and techs), apart so the fake call stays simple. */
+function calendarAnswer(input: Record<string, Record<string, unknown>>) {
+  api.calendarAsked.push(input.query ?? {});
+  if (api.calendar) return api.calendar();
+  return {
+    ok: true,
+    value: {
+      timeZone: "America/Chicago",
+      from: input.query?.from,
+      days: 1,
+      techs: [
+        { id: CARLOS, name: "Carlos" },
+        { id: DANI, name: "Dani" },
+      ],
+      jobs: [],
+    },
+  };
+}
 vi.mock("../../../api", () => ({
   getApi: () => ({
     call: async (route: { id?: string }, input: Record<string, Record<string, unknown>>) => {
       api.routes.push(route);
       api.inputs.push(input);
-      if (route.id === "getCalendar") {
-        api.calendarAsked.push(input.query ?? {});
-        if (api.calendar) return api.calendar();
-        return {
-          ok: true,
-          value: {
-            timeZone: "America/Chicago",
-            from: input.query?.from,
-            days: 1,
-            techs: [
-              { id: CARLOS, name: "Carlos" },
-              { id: DANI, name: "Dani" },
-            ],
-            jobs: [],
-          },
-        };
-      }
+      if (route.id === "getCalendar") return calendarAnswer(input);
       if (route.id === "getJobDetail") return detailAnswer(input);
+      if (route.id && route.id in api.answers) return actionAnswer(route.id, input);
       api.searched.push(input.body ?? {});
       return api.search(input.body ?? {});
     },
@@ -218,6 +229,8 @@ beforeEach(() => {
   api.calendar = null;
   api.detailAsked.length = 0;
   api.detail = null;
+  api.answers = {};
+  api.sent.length = 0;
   // Two businesses giving `job.view_all`; the page shows the first by id (A).
   auth.businesses = { [B]: ["job.view_all"], [A]: ["job.view_all"] };
   host = document.createElement("div");
@@ -853,5 +866,375 @@ describe("jobs page job detail (B157)", () => {
     }
     expect(api.detailAsked.length).toBe(asked + 1);
     expect(words(dialog() as HTMLElement)).toContain("John Reed · (347) 555-0190");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-18-1932-web-job-drawer-extras (B255: banner and Resend, timeline
+// offer words, customer Open, Choose a tech). Design: jobs-and-customers-jobs-table-details-open
+// (71:1934) and calendar-week-and-assign (Assign tech drawer, Tech busy, Assign error).
+// Assumed markup: the banner sits in the drawer body with a "Resend" button; the Customer card
+// has an <a> "Open"; the footer has "Choose a tech"; the tech list replaces the drawer body, with
+// a "Back" button (or aria-label "Back to the job"), one button per tech (`aria-pressed`, text
+// starting with the name) and the main button "Pick a tech" / "Assign to Dani"; the Tech busy
+// check is the shared Dialog (role="alertdialog") with "Pick another tech" and "Assign anyway".
+describe("jobs page job drawer extras (B255)", () => {
+  const MIKE = "0193b6a0-7c00-7000-8000-0000000000a3";
+  const OUTLET = "0193b6a0-7c00-7000-8000-0000000000e2";
+  const OWNER = ["job.view_all", "customer.view", "job.assign"];
+  const heater = (parts: Partial<JobListItem> = {}) =>
+    job({
+      status: "offered",
+      techId: null,
+      techName: null,
+      jobType: { name: "Water heater repair", icon: "wrench" },
+      ...parts,
+    });
+  /** Open offers to Dani, Mike and Carlos; the newest sent 4 minutes before noon Tuesday. */
+  const threeOffers = [
+    { techId: DANI, techName: "Dani", sentAt: "2026-12-15T17:50:00.000Z" },
+    { techId: MIKE, techName: "Mike", sentAt: "2026-12-15T17:53:00.000Z" },
+    { techId: CARLOS, techName: "Carlos", sentAt: "2026-12-15T17:56:00.000Z" },
+  ];
+  const detailOf =
+    (parts: Record<string, unknown> = {}) =>
+    () => ({
+      ok: true,
+      value: {
+        job: {
+          status: "offered",
+          leadSource: null,
+          customer: {
+            id: CUSTOMER,
+            name: "John Reed",
+            phone: "+13475550190",
+            address: "7101 Shore Rd, Bay Ridge 11209",
+            notes: null,
+          },
+          timeline: [
+            { fromStatus: null, toStatus: "new", byName: "Avi", at: "2026-12-15T17:49:00.000Z" },
+            {
+              fromStatus: "new",
+              toStatus: "offered",
+              byName: "Avi",
+              at: "2026-12-15T17:50:00.000Z",
+            },
+          ],
+          openOffers: threeOffers,
+          ...parts,
+        },
+      },
+    });
+  const freeTechs = () => ({
+    ok: true,
+    value: {
+      jobId: CUSTOMER,
+      timeZone: "America/Chicago",
+      start: "2026-12-15T22:00:00.000Z",
+      minutes: 60,
+      techs: [
+        {
+          id: DANI,
+          name: "Dani",
+          current: false,
+          overlapMinutes: 0,
+          freeFrom: null,
+          freeUntil: null,
+          clashes: [],
+        },
+        {
+          id: MIKE,
+          name: "Mike",
+          current: false,
+          overlapMinutes: 30,
+          freeFrom: null,
+          freeUntil: null,
+          clashes: [{ jobId: OUTLET, start: "2026-12-15T22:30:00.000Z", minutes: 60 }],
+        },
+      ],
+    },
+  });
+  const failed = (code: string) => ({ ok: false, error: { code } });
+  const sentTo = (id: string) => api.sent.filter((one) => one.id === id);
+  const drawerText = () => words(dialog() as HTMLElement);
+  const techButton = (name: string) =>
+    buttonsIn(dialog() as HTMLElement).find(
+      (one) => one.hasAttribute("aria-pressed") && words(one).startsWith(name),
+    );
+  const backButton = () => inDialog("Back") ?? inDialog("Back to the job");
+  const busyCheck = () => document.querySelector<HTMLElement>('[role="alertdialog"]');
+
+  async function openHeater(row = heater(), detail = detailOf()) {
+    api.search = () => pageOf([row]);
+    api.detail = detail;
+    await open();
+    await press(rowOf("Water heater repair"));
+    return row;
+  }
+
+  describe("banner and Resend", () => {
+    beforeEach(() => {
+      auth.businesses = { [A]: OWNER };
+      api.answers.sendOffers = () => ({ ok: true, value: { job: {}, offers: [] } });
+    });
+
+    it('Given an offered job with 3 open offers, the newest sent 4 minutes ago, when the drawer shows, then the banner reads "No tech has accepted yet" and "Offered to 3 techs 4 min ago."', async () => {
+      await openHeater();
+
+      const text = drawerText();
+
+      expect(text).toContain("No tech has accepted yet");
+      expect(text).toContain("Offered to 3 techs 4 min ago.");
+    });
+
+    it("Given a job that is not offered, when the drawer shows, then no banner shows", async () => {
+      await openHeater(
+        heater({ status: "accepted", techId: DANI, techName: "Dani" }),
+        detailOf({ status: "accepted", openOffers: [] }),
+      );
+
+      const text = drawerText();
+
+      expect(text).toContain("John Reed");
+      expect(text).not.toContain("No tech has accepted yet");
+      expect(inDialog("Resend")).toBeUndefined();
+    });
+
+    it("Given an owner without job.assign, when the banner shows, then Resend does not show", async () => {
+      auth.businesses = { [A]: ["job.view_all", "customer.view"] };
+
+      await openHeater();
+
+      expect(drawerText()).toContain("No tech has accepted yet");
+      expect(inDialog("Resend")).toBeUndefined();
+    });
+
+    it("Given Resend is pressed, when the API answers 201, then sendOffers was sent with only businessId and the detail and jobs list read again", async () => {
+      const row = await openHeater();
+      const details = api.detailAsked.length;
+      const searches = api.searched.length;
+
+      await press(inDialog("Resend"));
+
+      expect(sentTo("sendOffers")).toEqual([
+        { id: "sendOffers", params: { jobId: row.id }, query: undefined, body: { businessId: A } },
+      ]);
+      expect(api.detailAsked.length).toBeGreaterThan(details);
+      expect(api.searched.length).toBeGreaterThan(searches);
+    });
+
+    it('Given Resend is pressed, when the API answers 409 no_techs, then the banner says "No one else can take it right now"', async () => {
+      api.answers.sendOffers = () => failed("no_techs");
+      await openHeater();
+
+      await press(inDialog("Resend"));
+
+      expect(drawerText()).toContain("No one else can take it right now");
+    });
+
+    it('Given Resend is pressed, when the API answers 409 job_not_open, then the banner says "This job was already taken" and the detail reads again', async () => {
+      api.answers.sendOffers = () => failed("job_not_open");
+      await openHeater();
+      const details = api.detailAsked.length;
+
+      await press(inDialog("Resend"));
+
+      expect(drawerText()).toContain("This job was already taken");
+      expect(api.detailAsked.length).toBeGreaterThan(details);
+    });
+
+    it('Given Resend is pressed, when no answer comes, then "Couldn\'t resend" shows with Try again, and Try again sends the same call', async () => {
+      api.answers.sendOffers = () => failed("service_unavailable");
+      await openHeater();
+
+      await press(inDialog("Resend"));
+      const text = drawerText();
+      await press(inDialog("Try again"));
+
+      expect(text).toContain("Couldn't resend");
+      expect(sentTo("sendOffers")).toHaveLength(2);
+      expect(sentTo("sendOffers")[1]).toEqual(sentTo("sendOffers")[0]);
+    });
+
+    it("Given Resend is sending, when the drawer shows, then Resend is off", async () => {
+      api.answers.sendOffers = () => new Promise(() => undefined);
+      await openHeater();
+
+      await press(inDialog("Resend"));
+
+      expect(inDialog("Resend")?.disabled).toBe(true);
+    });
+  });
+
+  describe("timeline offer words", () => {
+    it('Given an offered job with open offers to Dani, Mike and Carlos, when the timeline shows, then the newest offered line reads "Offered to Dani, Mike, Carlos" and a last grey line reads "Waiting for accept" with "—"', async () => {
+      await openHeater();
+
+      const lines = [...(dialog() as HTMLElement).querySelectorAll("ol li")].map(words);
+
+      expect(lines.at(-2)).toContain("Offered to Dani, Mike, Carlos");
+      expect(lines.at(-1)).toBe("Waiting for accept —");
+    });
+  });
+
+  describe("customer Open", () => {
+    const openLink = () =>
+      [...(dialog() as HTMLElement).querySelectorAll("a")].find((one) => words(one) === "Open");
+
+    it("Given the detail has a customer, when the Customer card shows, then an Open link goes to /customers?customer=<id>", async () => {
+      await openHeater();
+
+      const link = openLink();
+
+      expect(link?.getAttribute("href")).toBe(`/customers?customer=${CUSTOMER}`);
+    });
+
+    it("Given no customer.view (customer null), when the Customer card shows, then no Open link shows", async () => {
+      await openHeater(heater(), detailOf({ customer: null }));
+
+      const link = openLink();
+
+      expect(drawerText()).toContain("No access to customer details");
+      expect(link).toBeUndefined();
+    });
+  });
+
+  describe("Choose a tech", () => {
+    beforeEach(() => {
+      auth.businesses = { [A]: OWNER };
+      api.answers.getFreeTechs = freeTechs;
+      api.answers.assignJob = () => ({ ok: true, value: { job: {}, techNotified: true } });
+    });
+
+    it("Given a new or offered job and job.assign, when the drawer shows, then the footer has Choose a tech; an accepted, done or canceled job, or no job.assign, has none", async () => {
+      const shownFor = async (status: JobListItem["status"], permissions = OWNER) => {
+        auth.businesses = { [A]: permissions };
+        api.search = () => pageOf([heater({ status })]);
+        api.detail = detailOf({ status, openOffers: [] });
+        await open();
+        await press(rowOf("Water heater repair"));
+        const there = inDialog("Choose a tech") !== undefined;
+        act(() => root.unmount());
+        root = createRoot(host);
+        return there;
+      };
+
+      const seen = [];
+      for (const status of ["new", "offered", "accepted", "done", "canceled"] as const) {
+        seen.push(await shownFor(status));
+      }
+      const withoutAssign = await shownFor("offered", ["job.view_all", "customer.view"]);
+
+      expect(seen).toEqual([true, true, false, false, false]);
+      expect(withoutAssign).toBe(false);
+    });
+
+    it('Given Choose a tech is pressed, when the techs load, then each tech shows name, detail and a "Free" or "Overlaps 30 min" pill, free first, and the main button reads "Pick a tech" and is off', async () => {
+      const row = await openHeater();
+
+      await press(inDialog("Choose a tech"));
+      const dani = techButton("Dani");
+      const mike = techButton("Mike");
+      const order = buttonsIn(dialog() as HTMLElement).filter((one) =>
+        one.hasAttribute("aria-pressed"),
+      );
+
+      expect(sentTo("getFreeTechs")[0]).toMatchObject({
+        params: { jobId: row.id },
+        query: { businessId: A },
+      });
+      expect(words(dani as HTMLElement)).toContain("Free all day");
+      expect(words(dani as HTMLElement)).toContain("Free");
+      expect(words(mike as HTMLElement)).toContain("4:30–5:30 PM");
+      expect(words(mike as HTMLElement)).toContain("Overlaps 30 min");
+      expect(order.indexOf(dani as HTMLButtonElement)).toBeLessThan(
+        order.indexOf(mike as HTMLButtonElement),
+      );
+      expect(inDialog("Pick a tech")?.disabled).toBe(true);
+    });
+
+    it('Given Dani is picked, when the button shows, then it reads "Assign to Dani", and pressing it sends assignJob with Dani\'s id and no allowOverlap', async () => {
+      const row = await openHeater();
+      await press(inDialog("Choose a tech"));
+
+      await press(techButton("Dani"));
+      const main = inDialog("Assign to Dani");
+      await press(main);
+
+      expect(main?.disabled).toBe(false);
+      expect(sentTo("assignJob")).toEqual([
+        {
+          id: "assignJob",
+          params: { jobId: row.id },
+          query: undefined,
+          body: { businessId: A, techId: DANI },
+        },
+      ]);
+    });
+
+    it("Given the assign answers 200, when it is done, then the drawer shows the job again and the jobs list and detail read again", async () => {
+      await openHeater();
+      await press(inDialog("Choose a tech"));
+      await press(techButton("Dani"));
+      const details = api.detailAsked.length;
+      const searches = api.searched.length;
+
+      await press(inDialog("Assign to Dani"));
+
+      expect(drawerText()).toContain("Timeline");
+      expect(techButton("Dani")).toBeUndefined();
+      expect(api.detailAsked.length).toBeGreaterThan(details);
+      expect(api.searched.length).toBeGreaterThan(searches);
+    });
+
+    it('Given the assign answers 409 tech_busy, when the dialog shows, then it offers "Pick another tech" first and "Assign anyway", and Assign anyway sends allowOverlap: true', async () => {
+      api.answers.assignJob = (input) =>
+        (input.body as { allowOverlap?: boolean }).allowOverlap
+          ? { ok: true, value: { job: {}, techNotified: true } }
+          : failed("tech_busy");
+      await openHeater();
+      await press(inDialog("Choose a tech"));
+      await press(techButton("Mike"));
+
+      await press(inDialog("Assign to Mike"));
+      const check = busyCheck();
+      const labels = check ? buttonsIn(check).map(words) : [];
+      await press(check ? named(check, "Assign anyway") : undefined);
+
+      expect(labels.indexOf("Pick another tech")).toBeGreaterThanOrEqual(0);
+      expect(labels.indexOf("Pick another tech")).toBeLessThan(labels.indexOf("Assign anyway"));
+      expect(sentTo("assignJob").map((one) => one.body)).toEqual([
+        { businessId: A, techId: MIKE },
+        { businessId: A, techId: MIKE, allowOverlap: true },
+      ]);
+    });
+
+    it("Given the assign answers 409 job_not_open, when the list shows, then the Assign error banner gives the calendar's reason and the tech list reads again", async () => {
+      api.answers.assignJob = () => failed("job_not_open");
+      await openHeater();
+      await press(inDialog("Choose a tech"));
+      await press(techButton("Dani"));
+      const lists = sentTo("getFreeTechs").length;
+
+      await press(inDialog("Assign to Dani"));
+
+      expect(drawerText()).toContain("Couldn't assign the job");
+      expect(drawerText()).toContain(
+        "The job just changed. Check the calendar and pick a tech again.",
+      );
+      expect(sentTo("getFreeTechs").length).toBeGreaterThan(lists);
+    });
+
+    it("Given Back is pressed, when the drawer shows, then it is the job again and nothing was sent", async () => {
+      await openHeater();
+      await press(inDialog("Choose a tech"));
+      await press(techButton("Dani"));
+
+      await press(backButton());
+
+      expect(drawerText()).toContain("Timeline");
+      expect(techButton("Dani")).toBeUndefined();
+      expect(sentTo("assignJob")).toEqual([]);
+      expect(sentTo("sendOffers")).toEqual([]);
+    });
   });
 });

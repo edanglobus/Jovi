@@ -1,10 +1,13 @@
 // The jobs table's API calls through the web's typed client. A failure throws its error code.
 import {
+  assignJob,
   correctJobAmount,
+  getFreeTechs,
   getJobDetail,
   type JobSearch,
   previewJobCorrection,
   searchJobs,
+  sendOffers,
 } from "@jovi/shared";
 import { getApi } from "../../api";
 import { valueOrThrow } from "../../api-failure";
@@ -42,5 +45,27 @@ export const saveCorrection = async (
       params: { jobId },
       body: { businessId, amountCents },
       idempotencyKey,
+    }),
+  );
+
+/** Resend (B255): offers the job to every free tech who can accept; open offers stay. */
+export const resendOffers = async (businessId: string, jobId: string) =>
+  valueOrThrow(await getApi().call(sendOffers, { params: { jobId }, body: { businessId } }));
+
+/** Who is free for the job's time (Choose a tech, B255). */
+export const readFreeTechs = async (businessId: string, jobId: string) =>
+  valueOrThrow(await getApi().call(getFreeTechs, { params: { jobId }, query: { businessId } }));
+
+/** Gives a job not taken yet to the tech, no accept step (F2). `allowOverlap` only after Tech busy. */
+export const assignTech = async (
+  businessId: string,
+  jobId: string,
+  techId: string,
+  allowOverlap: boolean,
+) =>
+  valueOrThrow(
+    await getApi().call(assignJob, {
+      params: { jobId },
+      body: allowOverlap ? { businessId, techId, allowOverlap } : { businessId, techId },
     }),
   );

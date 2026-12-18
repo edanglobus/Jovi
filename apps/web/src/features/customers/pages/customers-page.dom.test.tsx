@@ -15,6 +15,14 @@ import {
   searchJobs,
 } from "@jovi/shared";
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -38,26 +46,37 @@ const api = vi.hoisted(() => ({
   jobs: (_body: Record<string, unknown>): unknown => undefined,
   /** Replaces the calendar's answer (a slow calendar); null answers Chicago. */
   calendar: null as null | (() => unknown),
+  /** B255: getCustomer's answer and what it was asked. */
+  customerAsked: [] as Record<string, unknown>[],
+  customer: (): unknown => ({ ok: false, error: { code: "not_found" } }),
 }));
+/** B255: getCustomer's fake answer, apart so the fake call stays simple. */
+function customerAnswer(input: Record<string, Record<string, unknown>>) {
+  api.customerAsked.push({ ...input.params, ...input.query });
+  return api.customer();
+}
+/** The calendar's fake answer (time zone and techs), apart so the fake call stays simple. */
+function calendarAnswer(input: Record<string, Record<string, unknown>>) {
+  api.calendarAsked.push(input.query ?? {});
+  if (api.calendar) return api.calendar();
+  return {
+    ok: true,
+    value: {
+      timeZone: "America/Chicago",
+      from: input.query?.from,
+      days: 1,
+      techs: [{ id: DANI, name: "Dani" }],
+      jobs: [],
+    },
+  };
+}
 vi.mock("../../../api", () => ({
   getApi: () => ({
     call: async (route: { id?: string }, input: Record<string, Record<string, unknown>>) => {
       api.routes.push(route);
       api.inputs.push(input);
-      if (route.id === "getCalendar") {
-        api.calendarAsked.push(input.query ?? {});
-        if (api.calendar) return api.calendar();
-        return {
-          ok: true,
-          value: {
-            timeZone: "America/Chicago",
-            from: input.query?.from,
-            days: 1,
-            techs: [{ id: DANI, name: "Dani" }],
-            jobs: [],
-          },
-        };
-      }
+      if (route.id === "getCalendar") return calendarAnswer(input);
+      if (route.id === "getCustomer") return customerAnswer(input);
       if (route.id === "searchJobs") {
         api.jobsAsked.push(input.body ?? {});
         return api.jobs(input.body ?? {});
@@ -150,21 +169,46 @@ const settle = async () => {
 
 const NOW = "2026-12-15T18:00:00Z";
 
-function render(client: QueryClient) {
-  act(() =>
-    root.render(
-      <QueryClientProvider client={client}>
-        <CustomersPage />
-      </QueryClientProvider>,
-    ),
-  );
+// The page sits on a small test router, so it can read `customer` from the URL search (B255).
+function makeRouter(url: string) {
+  const top = createRootRoute({ component: () => <Outlet /> });
+  const customers = createRoute({
+    getParentRoute: () => top,
+    path: "/customers",
+    component: CustomersPage,
+  });
+  return createRouter({
+    routeTree: top.addChildren([customers]),
+    history: createMemoryHistory({ initialEntries: [url] }),
+  });
 }
 
-async function open() {
+let router: ReturnType<typeof makeRouter> | undefined;
+// Each render mounts the page again: the router keeps its page from rendering again on a parent
+// render, and the auth fake has no store to tell it the businesses changed.
+let opened = 0;
+
+async function render(client: QueryClient, url?: string) {
+  if (url !== undefined || router === undefined) router = makeRouter(url ?? "/customers");
+  const shownRouter = router;
+  opened += 1;
+  await act(async () => {
+    root.render(
+      <QueryClientProvider client={client}>
+        <RouterProvider key={opened} router={shownRouter} />
+      </QueryClientProvider>,
+    );
+  });
+}
+
+async function open(url?: string) {
   vi.setSystemTime(new Date(NOW));
-  render(new QueryClient({ defaultOptions: { queries: { retry: false } } }));
+  await render(new QueryClient({ defaultOptions: { queries: { retry: false } } }), url);
   await settle();
 }
+
+/** Where the test router is now: path and search. */
+const location = () => (router as ReturnType<typeof makeRouter>).state.location;
 
 const words = (one: Element) => one.textContent?.replace(/\s+/g, " ").trim() ?? "";
 const named = (scope: ParentNode, name: string) =>
@@ -234,6 +278,9 @@ beforeEach(() => {
   api.search = () => listOf([customer()]);
   api.jobs = () => jobsOf([]);
   api.calendar = null;
+  router = undefined;
+  api.customerAsked.length = 0;
+  api.customer = () => ({ ok: false, error: { code: "not_found" } });
   // Two businesses giving customer.view and job.view_all; the page shows the first by id (A).
   auth.businesses = { [B]: BOTH, [A]: BOTH };
   host = document.createElement("div");
@@ -670,13 +717,13 @@ describe("customers page permissions", () => {
     api.search = () => listOf([customer({ name: "Only In A" })]);
     vi.setSystemTime(new Date(NOW));
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(client);
+    await render(client);
     await settle();
     const shownInA = shown().includes("Only In A");
 
     api.search = () => new Promise(() => undefined);
     auth.businesses = { [B]: BOTH };
-    render(client);
+    await render(client);
     await settle();
 
     expect(shownInA).toBe(true);
@@ -722,5 +769,73 @@ describe("customers page job number", () => {
     await press(rowOf("Tom Becker"));
 
     expect(drawerJobTitles()).toEqual([`${jobNumber(1851)} · Water heater repair`]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-18-1932-web-job-drawer-extras (B255, Web customer Open). The job
+// drawer's Open link lands on `/customers?customer=<id>`. Assumed: the page reads `customer`
+// from the URL search (`useSearch({ strict: false })`, the route's `validateSearch`) and drops
+// it from the URL when the drawer closes; the gone message shows on the page, not in a drawer.
+describe("customers page customer from the URL (B255)", () => {
+  const MARIA = "0193b6a0-7c00-7000-8000-0000000000d7";
+
+  it("Given /customers?customer=<id> and that customer on the shown page, when the page opens, then that customer's drawer is open", async () => {
+    const ana = customer({ name: "Ana Ruiz", phone: "+17185550100" });
+    api.search = () => listOf([customer(), ana]);
+
+    await open(`/customers?customer=${ana.id}`);
+
+    expect(dialog()?.querySelector("h2")?.textContent).toBe("Ana Ruiz");
+    expect(rowOf("Ana Ruiz")?.getAttribute("aria-selected")).toBe("true");
+    expect(api.jobsAsked.at(-1)).toMatchObject({ businessId: A, customerId: ana.id });
+  });
+
+  it("Given /customers?customer=<id> and the customer not on the shown page, when the page opens, then the drawer opens from getCustomer", async () => {
+    api.customer = () => ({
+      ok: true,
+      value: {
+        customer: {
+          id: MARIA,
+          businessId: A,
+          phone: "+17185550111",
+          name: "Maria Lopez",
+          pastJobCount: 2,
+          lastAddress: "12 Shore Rd",
+          email: null,
+        },
+      },
+    });
+
+    await open(`/customers?customer=${MARIA}`);
+
+    expect(api.customerAsked).toEqual([{ customerId: MARIA, businessId: A }]);
+    expect(dialog()?.querySelector("h2")?.textContent).toBe("Maria Lopez");
+    expect(words(dialog() as HTMLElement)).toContain("(718) 555-0111 · 12 Shore Rd");
+    expect(api.jobsAsked.at(-1)).toMatchObject({ businessId: A, customerId: MARIA });
+  });
+
+  it('Given /customers?customer=<id> and getCustomer answers 404, when the page opens, then no drawer opens and "This customer is no longer available" shows', async () => {
+    api.customer = () => ({ ok: false, error: { code: "not_found" } });
+
+    await open(`/customers?customer=${MARIA}`);
+
+    expect(api.customerAsked).toEqual([{ customerId: MARIA, businessId: A }]);
+    expect(dialog()).toBeNull();
+    expect(shown()).toContain("This customer is no longer available");
+    expect(rowOf("Tom Becker")).toBeDefined();
+  });
+
+  it("Given a customer drawer opened from the URL, when it is closed, then customer leaves the URL", async () => {
+    const tom = customer();
+    api.search = () => listOf([tom]);
+    await open(`/customers?customer=${tom.id}`);
+    const opened = dialog() !== null;
+
+    await press(inDialog("Close"));
+
+    expect(opened).toBe(true);
+    expect(dialog()).toBeNull();
+    expect(location().pathname).toBe("/customers");
+    expect(location().search).not.toHaveProperty("customer");
   });
 });

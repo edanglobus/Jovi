@@ -1,7 +1,15 @@
-import type { CustomerListItem, JobListItem } from "@jovi/shared";
+import type { JobListItem } from "@jovi/shared";
 import { t } from "../../../i18n";
 import { Button, Drawer, ErrorState, LoadingState, muted, StatusPill, text } from "../../ui";
-import { drawerLine, jobLine, jobTitle, jobTotals, moneyText, nameText } from "../customers";
+import {
+  type DrawerCustomer,
+  drawerLine,
+  jobLine,
+  jobTitle,
+  jobTotals,
+  moneyText,
+  nameText,
+} from "../customers";
 import type { CustomerJobsView } from "../hooks/use-customers";
 
 function JobRow({ job, timeZone }: { job: JobListItem; timeZone: string }) {
@@ -97,7 +105,7 @@ export function CustomerDrawer({
   timeZone,
   onClose,
 }: {
-  customer: CustomerListItem | undefined;
+  customer: DrawerCustomer | undefined;
   jobs: CustomerJobsView | undefined;
   timeZone: string | null;
   onClose: () => void;

@@ -91,7 +91,7 @@ export function showingText(page: CustomerSearchPage, pageNumber: number): strin
 }
 
 /** The drawer's line: "(718) 555-0199 · 88 Bay Ridge Pkwy", or the phone alone. */
-export const drawerLine = (customer: CustomerListItem): string =>
+export const drawerLine = (customer: Pick<CustomerListItem, "phone" | "lastAddress">): string =>
   customer.lastAddress
     ? t("customers.drawer.line", {
         phone: phoneText(customer.phone),
@@ -139,3 +139,18 @@ export function customersState(query: QueryView, zone: ZoneState): CustomersPage
   const state = pageState(query);
   return state === "error" && query.hasData ? "stale" : state;
 }
+
+// Spec: agent-os/specs/2026-12-18-1932-web-job-drawer-extras (B255)
+/** What the drawer needs of a customer: a list row, or getCustomer's answer (Open from a job). */
+export type DrawerCustomer = Pick<
+  CustomerListItem,
+  "id" | "businessId" | "name" | "phone" | "lastAddress"
+>;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The page's URL search: `customer`, the customer whose drawer opens (the job drawer's Open). */
+export const customersSearch = (search: Record<string, unknown>): { customer?: string } =>
+  typeof search.customer === "string" && UUID.test(search.customer)
+    ? { customer: search.customer }
+    : {};

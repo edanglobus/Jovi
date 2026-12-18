@@ -1,11 +1,27 @@
 import type { JobDetail, JobListItem } from "@jovi/shared";
 import type { ReactNode } from "react";
 import { t } from "../../../i18n";
-import { Drawer, ErrorState, LoadingState, muted, StatusPill, text } from "../../ui";
+import {
+  AppLink,
+  Banner,
+  Button,
+  Drawer,
+  ErrorState,
+  LoadingState,
+  muted,
+  StatusPill,
+  text,
+  useNow,
+} from "../../ui";
+import { chooseTechShown } from "../assign";
 import { contactLine, timelineLines } from "../detail";
+import type { ChooseTechView } from "../hooks/use-choose-tech";
 import type { CorrectionView } from "../hooks/use-correction";
 import type { JobDetailView } from "../hooks/use-job-detail";
+import type { ResendView } from "../hooks/use-resend";
 import { jobTitle, shortDateTime, totalText } from "../jobs";
+import { offerBanner } from "../offers";
+import { ChooseTechBody, ChooseTechFooter, TechBusyCheck } from "./ChooseTech";
 import { CorrectionCards, CorrectionFooter } from "./CorrectionCards";
 import { card, cardTitle, line } from "./cards";
 import { UrgentMark } from "./JobsTable";
@@ -35,11 +51,22 @@ function Payment({ job, timeZone }: { job: JobListItem; timeZone: string }) {
   );
 }
 
-/** Customer card: name · phone, address and notes, or no access without customer.view. */
+/** Customer card: name · phone, address and notes, or no access without customer.view. Open
+ * goes to the customer's drawer on the customers page (B255). */
 function CustomerCard({ customer }: { customer: JobDetail["customer"] }) {
   return (
     <section style={card}>
-      <h3 style={cardTitle}>{t("jobs.drawer.customer")}</h3>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--space-md)" }}>
+        <h3 style={cardTitle}>{t("jobs.drawer.customer")}</h3>
+        {customer ? (
+          <AppLink
+            href={`/customers?customer=${encodeURIComponent(customer.id)}`}
+            style={{ ...text("subhead"), color: "var(--color-accent)" }}
+          >
+            {t("jobs.detail.openCustomer")}
+          </AppLink>
+        ) : null}
+      </div>
       {customer ? (
         <>
           <p style={{ ...line, ...text("body") }}>{contactLine(customer)}</p>
@@ -74,12 +101,44 @@ function TimelineCard({ job, timeZone }: { job: JobDetail; timeZone: string }) {
               ...text("body"),
             }}
           >
-            <span>{entry.text}</span>
+            <span style={entry.muted ? muted : undefined}>{entry.text}</span>{" "}
             <span style={{ ...muted, whiteSpace: "nowrap" }}>{entry.time}</span>
           </li>
         ))}
       </ol>
     </section>
+  );
+}
+
+/** "No tech has accepted yet" while the job is offered (B255), with Resend or Try again. */
+function OfferBannerCard({
+  job,
+  canAssign,
+  resend,
+}: {
+  job: JobDetail;
+  canAssign: boolean;
+  resend: ResendView | undefined;
+}) {
+  const now = useNow();
+  const banner = offerBanner(job, now, canAssign && resend !== undefined);
+  if (!banner) return null;
+  const outcome = resend?.outcome ?? null;
+  const action =
+    banner.resend && resend
+      ? {
+          label: outcome?.tryAgain ? t("calendar.assign.tryAgain") : t("jobs.offers.resend"),
+          onPress: resend.onResend,
+          disabled: resend.sending,
+        }
+      : undefined;
+  return (
+    <Banner
+      type={outcome ? "warning" : "info"}
+      title={banner.title}
+      body={outcome?.message ?? banner.body}
+      action={action}
+    />
   );
 }
 
@@ -127,6 +186,9 @@ export function JobDrawer({
   job,
   detail,
   correction,
+  canAssign = false,
+  resend,
+  choose,
   timeZone,
   onClose,
 }: {
@@ -134,16 +196,41 @@ export function JobDrawer({
   detail: JobDetailView;
   /** The owner's amount correction of a done job (B240). */
   correction: CorrectionView;
+  /** B255: Resend and Choose a tech show only with `job.assign` (display only). */
+  canAssign?: boolean;
+  resend?: ResendView;
+  choose?: ChooseTechView;
   timeZone: string;
   onClose: () => void;
 }) {
   if (!job) return null;
+  const status = detail.state === "ready" ? detail.job.status : job.status;
+  if (choose?.open) {
+    return (
+      <>
+        <Drawer
+          open
+          title={jobTitle(job)}
+          onClose={onClose}
+          footer={<ChooseTechFooter choose={choose} />}
+        >
+          <ChooseTechBody choose={choose} />
+        </Drawer>
+        <TechBusyCheck choose={choose} />
+      </>
+    );
+  }
   const footer = correction.shown ? (
     <CorrectionFooter correction={correction} onCancel={onClose} />
+  ) : choose && chooseTechShown(status, canAssign) ? (
+    <Button onPress={choose.onOpen}>{t("jobs.assign.choose")}</Button>
   ) : undefined;
   return (
     <Drawer open title={jobTitle(job)} onClose={onClose} footer={footer}>
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
+        {detail.state === "ready" ? (
+          <OfferBannerCard job={detail.job} canAssign={canAssign} resend={resend} />
+        ) : null}
         <div style={{ display: "flex", alignItems: "center", gap: "var(--space-sm)" }}>
           <StatusPill status={job.status} />
           {job.urgent ? <UrgentMark /> : null}
