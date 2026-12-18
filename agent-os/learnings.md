@@ -579,3 +579,5 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-18 [web] `pnpm structure` needs a source file next to each test, so a page-level DOM test of a hook goes beside the hook (`hooks/use-x.dom.test.tsx`), not in `pages/`
 - TanStack `useMutation` callbacks run with the state of the render that called `mutate`; read anything that can change before the answer (which drawer is open) from a ref.
 - 2026-12-18 [mobile] a feature door that exports components can't load in vitest (react-native parse error) -> keep query-key helpers in the feature's pure `.ts` file, test them there, and wire the cross-feature reread in the component
+- 2026-12-18 [db] pgTAP: Postgres may reorder `and` terms inside one `ok(...)`, so a read ran before the login call it checks -> run writes in their own statements (insert results into a temp table) before the check reads them
+- 2026-12-18 [api] Phone and web still log in with Supabase OTP, not `/auth/sms-codes/verify` -> login features built on the API route (B229 log, B262 device alert) reach users only after B152; say so in the spec's Out of scope
