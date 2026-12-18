@@ -310,6 +310,7 @@ export const en = {
   "jobs.cancel.closed": "This job is already done, so it can't be canceled.",
   "jobs.cancel.refused": "You can't cancel jobs in this business.",
   "jobs.cancel.failed": "Couldn't cancel the job",
+  "jobs.cancel.tryAgain": "Try again",
   "jobs.money.title": "Money",
   "jobs.money.closedBy": "Closed {time} by {name} · {method}",
   "jobs.money.closed": "Closed {time} · {method}",

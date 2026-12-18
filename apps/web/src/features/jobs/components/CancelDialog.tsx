@@ -86,7 +86,7 @@ export function CancelDialog({ cancel, line }: { cancel: CancelView; line: strin
             </p>
             {failure.tryAgain ? (
               <Button variant="ghost" onPress={cancel.onRetry} disabled={cancel.sending}>
-                {t("calendar.assign.tryAgain")}
+                {t("jobs.cancel.tryAgain")}
               </Button>
             ) : null}
           </div>

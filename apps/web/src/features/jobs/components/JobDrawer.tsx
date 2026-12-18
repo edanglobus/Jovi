@@ -222,6 +222,12 @@ function actionsFooter({
   );
 }
 
+/** The tech id and name from one source, so the name always matches the id. */
+const techOf = (source: { techId: string | null; techName: string | null }) => ({
+  techId: source.techId,
+  techName: source.techName,
+});
+
 /** The job beside the table (design jobs-and-customers, details open): the search row's
  * status, time, tech and payment, then the detail's customer and timeline (B157). An owner who
  * may correct a done job sees its Money card and the correction in place of the payment (B240). */
@@ -302,11 +308,7 @@ export function JobDrawer({
         <CancelDialog
           cancel={cancel}
           line={cancelLine(
-            {
-              status,
-              techId: detail.state === "ready" ? detail.job.techId : job.techId,
-              techName: job.techName,
-            },
+            { status, ...techOf(detail.state === "ready" ? detail.job : job) },
             userId,
           )}
         />

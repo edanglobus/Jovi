@@ -1268,12 +1268,13 @@ describe("jobs page cancel reason (B227)", () => {
       jobType: { name: "Rekey front door", icon: "key" },
       ...parts,
     });
-  const detailOf = (status: string, techId: string | null) => () => ({
+  const detailOf = (status: string, techId: string | null, techName: string | null) => () => ({
     ok: true,
     value: {
       job: {
         status,
         techId,
+        techName,
         leadSource: null,
         customer: {
           id: CUSTOMER,
@@ -1341,7 +1342,7 @@ describe("jobs page cancel reason (B227)", () => {
     });
   }
 
-  async function openRekey(row = rekey(), detail = detailOf(row.status, row.techId)) {
+  async function openRekey(row = rekey(), detail = detailOf(row.status, row.techId, row.techName)) {
     api.search = () => pageOf([row]);
     api.detail = detail;
     await open();
@@ -1451,6 +1452,18 @@ describe("jobs page cancel reason (B227)", () => {
       const text = words(cancelDialog() as HTMLElement);
 
       expect(text).toContain(TAKEN_LINE);
+    });
+
+    it("Given the row still says Dani but the detail says Mike holds the job, when the dialog opens, then it names Mike, the tech the detail reads", async () => {
+      const MIKE_ID = "0193b6a0-7c00-7000-8000-0000000000b3";
+      const row = rekey({ status: "on_the_way" });
+      await openRekey(row, detailOf("on_the_way", MIKE_ID, "Mike"));
+      await press(drawer() ? named(drawer() as HTMLElement, "Cancel job") : undefined);
+
+      const text = words(cancelDialog() as HTMLElement);
+
+      expect(text).toContain("Mike is on this job");
+      expect(text).not.toContain("Dani is on this job");
     });
 
     it('Given a new or offered job, or a job held by the signed-in owner, when the dialog opens, then it reads "No money moves. The customer gets no message." and names no tech', async () => {
