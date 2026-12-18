@@ -277,6 +277,7 @@ conflict). New rows go at the bottom of this table.
 | B264 | Web calendar job blocks show the quoted price and "offered to N" like the design (B228 Out of scope)                                                                                                            | Web, F11     | B228               | ready   |                                                                                    |
 | B265 | Settlement export audit row gets its own door: names its table and checks export.run live, like tech pay (#388 review)                                                                                          | Security     | B235               | ready   |                                                                                    |
 | B266 | Web This month: click a breakdown bar or highlight to open the jobs list filtered to it (needs lead source, weekday, hour filters; from B247)                                                                   | Web, F9      | B247               | ready   |                                                                                    |
+| B267 | Resend from the web job drawer also pushes the notice again to techs who already hold an open offer (coordinator default on #397)                                                                               | F11          | B255               | ready   |                                                                                    |
 
 Rules for editing this file:
 
