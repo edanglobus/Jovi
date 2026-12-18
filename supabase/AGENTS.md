@@ -98,7 +98,11 @@
   with `platform.rerun_event(id)` / `platform.rerun_queue_item(id)` (true when re-run; no app
   role). `check-monthly-stats` (`53 4 * * *`, B177) runs
   `analytics.check_monthly_stats()`: compares `analytics.monthly_stats` with live sums, rewrites
-  drifted months and logs one counts-only warning. Jobs are made in
+  drifted months and logs one counts-only warning. `clean-storage` (`29 5 * * *`, B174) runs
+  `files.enqueue_storage_cleanup()`: one system `files.clean_storage` queue item per live business
+  (kind has no `queue_kinds` row); the API handler reads `files.stale_files` and removes through
+  the Storage API with the secret key (never by deleting `storage.objects`), then
+  `files.mark_files_removed`. `receipts` are never removed. Jobs are made in
   migrations with `cron.schedule(name, ...)` (replaces by name, safe to repeat). Plain Postgres
   can't load pg_cron, so `scripts/db/supabase-stub.sql` makes a small `cron` schema and the
   migration enables the extension only when there is no `cron` schema. Tests can't see the real

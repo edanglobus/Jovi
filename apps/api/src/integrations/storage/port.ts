@@ -16,6 +16,11 @@ export interface FileStorage {
     accessToken: string;
     seconds: number;
   }): Promise<SignedLink>;
+  /**
+   * Deletes up to 100 files of one bucket with the server's secret key (system work, B174). A
+   * path that is not there is fine, so a second run changes nothing.
+   */
+  remove(input: { bucket: string; paths: string[]; signal?: AbortSignal }): Promise<void>;
 }
 
 /** How long Supabase keeps a signed upload link (not settable). */

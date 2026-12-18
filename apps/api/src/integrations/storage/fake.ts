@@ -9,7 +9,8 @@ import {
 
 export type FakeStorageCall =
   | { op: "signUpload"; bucket: string; path: string; accessToken: string }
-  | { op: "signRead"; bucket: string; path: string; accessToken: string; seconds: number };
+  | { op: "signRead"; bucket: string; path: string; accessToken: string; seconds: number }
+  | { op: "remove"; bucket: string; paths: string[] };
 
 export interface FakeFileStorage extends FileStorage {
   calls: FakeStorageCall[];
@@ -36,6 +37,10 @@ export function createFakeFileStorage(): FakeFileStorage {
       storage.calls.push({ op: "signRead", bucket, path, accessToken, seconds });
       failIfSet("sign_read");
       return link("sign", bucket, path, seconds);
+    },
+    async remove({ bucket, paths }) {
+      storage.calls.push({ op: "remove", bucket, paths: [...paths] });
+      failIfSet("remove");
     },
   };
   const failIfSet = (step: string) => {

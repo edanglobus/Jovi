@@ -12,5 +12,8 @@ export function createUnavailableFileStorage(): FileStorage {
     signRead: async () => {
       throw new StorageUnavailable("not_set_up");
     },
+    remove: async () => {
+      throw new StorageUnavailable("not_set_up");
+    },
   };
 }

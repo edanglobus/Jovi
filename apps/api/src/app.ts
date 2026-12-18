@@ -23,7 +23,7 @@ import {
   mountTakeBackRoutes,
   mountUnavailableRoutes,
 } from "./modules/dispatch";
-import { createFilesModule, mountFileRoutes } from "./modules/files";
+import { createFilesModule, createStorageCleanup, mountFileRoutes } from "./modules/files";
 import { createIdentityModule, mountIdentityRoutes, type SmsCodeStore } from "./modules/identity";
 import { createJobsModule, mountJobRoutes } from "./modules/jobs";
 import { createLedgerModule, mountLedgerRoutes } from "./modules/ledger";
@@ -201,7 +201,7 @@ export function createApp(deps: AppDeps) {
   // Background work (B172). No handlers yet: modules add theirs through index.ts (B173 and later).
   const queue = createQueueWorker({
     db,
-    handlers: [],
+    handlers: [createStorageCleanup({ db, storage, logger: deps.logger })],
     logger: deps.logger,
     errorReporter: deps.errorReporter,
   });

@@ -29,6 +29,7 @@ export function createFileStorage(
   return createSupabaseFileStorage({
     url: config.SUPABASE_URL,
     publishableKey: config.SUPABASE_PUBLISHABLE_KEY,
+    secretKey: config.SUPABASE_SECRET_KEY,
     fetch: deps.fetch ?? globalThis.fetch,
   });
 }
