@@ -19,7 +19,7 @@ available" and a push unless their setting is off or quiet hours hold it (an urg
 pushes, the F17 rule every notice uses). A taken job (accepted, on the way, arrived) keeps B108:
 only its tech hears (`job_changed`); the other techs' offers already answer `taken`.
 
-## Database (one new migration `20261218190000_cancel_tells_offered.sql`, no table change)
+## Database (one new migration `20261218190100_cancel_tells_offered.sql`, no table change)
 
 - `messaging.is_category` replaced: adds `offer_canceled` (same list as `notificationCategories`)
 - `messaging.notify_offer_canceled(business uuid, job uuid, techs uuid[]) returns integer`,

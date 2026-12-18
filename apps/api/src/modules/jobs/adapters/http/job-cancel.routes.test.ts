@@ -46,12 +46,15 @@ const canceledJob = {
 /** Answers like jobs.cancel_job: c1 is new, c3 is taken by Ann, c5 is done, anything else is missing. */
 function cancelAnswer(params: readonly unknown[]) {
   const [, job] = params;
-  if (job === JOB) return { outcome: "canceled", job: canceledJob, tech_notified: false };
+  if (job === JOB) {
+    return { outcome: "canceled", job: canceledJob, tech_notified: false, offers_notified: 0 };
+  }
   if (job === TAKEN_JOB) {
     return {
       outcome: "canceled",
       job: { ...canceledJob, id: TAKEN_JOB, tech_id: ANN },
       tech_notified: true,
+      offers_notified: 0,
     };
   }
   if (job === DONE_JOB) return { outcome: "illegal" };

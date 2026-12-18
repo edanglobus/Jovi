@@ -690,6 +690,7 @@ export const en = {
   "notifications.category.job_changed": "Job changed or canceled",
   "notifications.category.week_closed": "Week closed",
   "notifications.category.fix_answered": "Fix answered",
+  "notifications.category.offer_canceled": "Job no longer available",
   "notifications.category.job_taken": "Job taken",
   "notifications.category.job_not_taken": "Job not taken",
   "notifications.category.job_handed_back": "Job handed back",

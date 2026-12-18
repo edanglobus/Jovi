@@ -22,6 +22,7 @@ describe("messaging contract", () => {
       "job_changed",
       "week_closed",
       "fix_answered",
+      "offer_canceled",
       "job_taken",
       "job_not_taken",
       "job_handed_back",
@@ -45,6 +46,17 @@ describe("messaging contract", () => {
     expect(categories).toContain("fix_answered");
     expect(audience.fix_requested).toBe("owner");
     expect(audience.fix_answered).toBe("tech");
+    expect(lockedNotificationCategories).toEqual(["job_offer"]);
+  });
+
+  // B219. Spec: agent-os/specs/2026-12-18-1900-cancel-tells-offered
+  it("Given product spec F17, when the categories are read, then `offer_canceled` is a tech category and only `job_offer` is locked", () => {
+    const audience: Record<string, string> = notificationAudience;
+
+    const categories: readonly string[] = notificationCategories;
+
+    expect(categories).toContain("offer_canceled");
+    expect(audience.offer_canceled).toBe("tech");
     expect(lockedNotificationCategories).toEqual(["job_offer"]);
   });
 

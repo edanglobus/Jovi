@@ -1,4 +1,5 @@
 // Spec: agent-os/specs/2026-12-15-1700-cancel-taken-job (acceptance "API": the push on a real database).
+// B219: agent-os/specs/2026-12-18-1900-cancel-tells-offered (an offered tech hears offer_canceled).
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFakePushSender, type PushSender } from "../../../../integrations/push";
@@ -39,8 +40,8 @@ async function person(): Promise<Person> {
   return { userId, bearer, app: db.app({ db: db.openDb(2) }) };
 }
 
-/** An owner and one tech who joined by invite, and a job the tech took from an offer. */
-async function takenJob() {
+/** An owner and one tech who joined by invite, and an urgent job offered to the tech. */
+async function offeredJob() {
   const owner = await person();
   const businessId = randomUUID();
   const created = await post(owner.app, owner.bearer, "/v1/businesses", {
@@ -89,9 +90,16 @@ async function takenJob() {
     techIds: [ann.userId],
   });
   expect(sent.status).toBe(201);
+  return { businessId, owner: ownerCaller, ann, jobId };
+}
+
+/** The same, after the tech took the job from the offer. */
+async function takenJob() {
+  const offered = await offeredJob();
+  const { ann, businessId, jobId } = offered;
   const accepted = await post(ann.app, ann.bearer, `/v1/jobs/${jobId}/accept`, { businessId });
   expect(accepted.status, await accepted.clone().text()).toBe(200);
-  return { businessId, owner: ownerCaller, ann, jobId };
+  return offered;
 }
 
 /** An app for the owner with its own pool, push sender and error log. */
@@ -159,5 +167,28 @@ describe("owner cancels a taken job against the real database (B108)", () => {
       (e) => e.message === "push failed" && noticeIds.includes(String(e.fields?.notificationId)),
     );
     expect(logged).toHaveLength(1);
+  }, 60_000);
+});
+
+describe("owner cancels an offered job against the real database (B219)", () => {
+  it("given an offered job with a tech's open offer, when `POST /v1/jobs/{jobId}/cancel` is sent, then the answer is 200 with `techNotified` false and the tech got one push with the job id and category `offer_canceled`", async () => {
+    const { businessId, owner, ann, jobId } = await offeredJob();
+    const push = createFakePushSender();
+    const { app } = ownerApp(push);
+
+    const answer = await post(app, owner.bearer, `/v1/jobs/${jobId}/cancel`, {
+      businessId,
+      reason: "Customer found keys",
+    });
+
+    expect(answer.status, await answer.clone().text()).toBe(200);
+    expect(await answer.json()).toMatchObject({
+      job: { id: jobId, status: "canceled" },
+      techNotified: false,
+    });
+    const told = push.sent.filter((m) => m.jobId === jobId && m.category === "offer_canceled");
+    expect(told).toEqual([
+      expect.objectContaining({ userId: ann.userId, jobId, category: "offer_canceled" }),
+    ]);
   }, 60_000);
 });

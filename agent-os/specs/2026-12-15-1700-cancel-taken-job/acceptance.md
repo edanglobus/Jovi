@@ -24,7 +24,7 @@ in `apps/api/src/modules/jobs/` and `packages/shared/src/contract/jobs.test.ts`.
 - [ ] Given a taken job canceled by the owner, when the same cancel is sent again, then the job comes back unchanged, with no second event and no second notification
 - [ ] Given a taken job closed as customer canceled, when the owner cancels it, then the job comes back unchanged and no notification is written
 - [ ] Given a done job, when the owner cancels it, then the answer is illegal and the job, its money and the ledger are unchanged
-- [ ] Given a new or offered job, when the owner cancels it, then it is canceled as in B66 and no notification is written
+- [ ] Given a new or offered job, when the owner cancels it, then it is canceled as in B66 and no job_changed notification is written (B219: open offers hear offer_canceled)
 - [ ] Given a taken job cancel, when the audit log is read, then it has the status before and after and the reason as `changed` (ADR 0011)
 - [ ] Given `dispatch.cancel_offers`, when its grants are checked, then no role can run it
 

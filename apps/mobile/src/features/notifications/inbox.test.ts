@@ -254,3 +254,20 @@ describe("inboxState", () => {
     });
   });
 });
+
+// B219. Spec: agent-os/specs/2026-12-18-1900-cancel-tells-offered (App)
+describe("offer canceled notices (B219)", () => {
+  const offerCanceled = "offer_canceled" as ListedNotification["category"];
+
+  it('Given an `offer_canceled` row, when the inbox builds rows, then the title is "Job no longer available"', () => {
+    const { rows } = inboxRows([note({ category: offerCanceled, jobTitle: null })], NOW, ZONE);
+
+    expect(rows[0]?.title).toBe("Job no longer available");
+  });
+
+  it("Given an `offer_canceled` row, when it is tapped, then it opens the offer screen for the job", () => {
+    const { open } = tapAction(note({ category: offerCanceled, businessId: B }));
+
+    expect(open).toEqual({ pathname: "/offer/[jobId]", params: { jobId: JOB, businessId: B } });
+  });
+});
