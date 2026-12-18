@@ -256,6 +256,7 @@ conflict). New rows go at the bottom of this table.
 | B243 | Sign-out with unsent offline changes: warn with the count, "Stay signed in" and "Sign out and drop them" (Edan #247; B94 out of scope)                                                                          | F15        | B94                | blocked | Design missing (#247)                                                              |
 | B244 | Tech's canceled job view with the owner's reason, opened from the cancel notification (Edan #327; B220 out of scope)                                                                                            | F1, F17    | B220               | blocked | Design missing (#327)                                                              |
 | B245 | Web member actions: turn a tech off (confirm shows open jobs), turn back on, set share 0-100 or business default; invite links stay `jovi://` (Edan #351; B103 out of scope)                                    | Web, F18   | B103               | blocked | Design missing (#351)                                                              |
+| B246 | Run on your computer: local Supabase config (test phone codes, ES256 key, token hook), `pnpm local:db`, demo seed, web dev reads root `.env` and forwards `/v1` (agent-os/product/local-run.md)                 | Infra      | none               | done    |                                                                                    |
 
 Rules for editing this file:
 
