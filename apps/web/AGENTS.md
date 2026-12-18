@@ -71,6 +71,15 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   questions drawer, a tech with an ask reads "(disputed)"; logic in `questions.ts`. The open drawer
   is never empty (B214, `questionsDrawerState`): asks, loading, error with Try again, or none open. Word-free balance logic
   (`balanceTotals`, `compareBalances`, `settleSide`) is in `@jovi/shared`, shared with the phone
+- `src/features/new-job/`: the New job drawer (B156, Edan #183: a drawer, not a page; design
+  `212:10536`), opened by the sidebar's New job button (`AppShell` mounts it only while open) in
+  the first business with `job.create`. Cards: Customer (Name + Phone with lookup under
+  `customer.view`, Email, Address with suggestions from 3 characters and `placeId`), Job (Job type
+  `<select>` + Price with the type's range as placeholder, custom fields, When read in the business
+  zone), Who gets it (`job.assign`: Send to free techs = `sendOffers` with no `techIds`, or Leave
+  unassigned). `dispatch.ts` keeps the created job for Try again (no second job). The draft lives
+  in the tab's `sessionStorage` per business (`draft-store.ts`); Cancel and X keep it. Logic in
+  `form.ts`, `when.ts`, `dispatch.ts`; state in `hooks/use-new-job.ts`
 - `src/features/team/`: `/team`, members then pending invites (B103) from `/v1/members` and
   `/v1/invites` (first business with `team.manage`), both under `teamKey(businessId)`. Rows are
   read only (member and invite actions wait for a design, issue #351). Invite a tech (`Dialog`

@@ -1,5 +1,6 @@
 import type { BusinessActions } from "@jovi/shared";
 import { type ReactNode, useState } from "react";
+import { NewJobDrawer } from "../../new-job";
 import { CONTENT_MAX_WIDTH } from "../../ui";
 import { toggleCollapsed } from "../nav";
 import { WebSidebar } from "./WebSidebar";
@@ -16,6 +17,8 @@ export function AppShell({
 }) {
   // Open on load, kept in memory only (spec: no design for a saved choice).
   const [collapsed, setCollapsed] = useState(false);
+  // Mounted only while open: its draft lives in the tab, not here.
+  const [newJobOpen, setNewJobOpen] = useState(false);
   return (
     <div
       style={{
@@ -31,10 +34,14 @@ export function AppShell({
         businesses={businesses}
         collapsed={collapsed}
         onToggle={() => setCollapsed(toggleCollapsed)}
+        onNewJob={() => setNewJobOpen(true)}
       />
       <main style={{ flex: 1, minInlineSize: 0, padding: "var(--space-xl)" }}>
         <div style={{ maxInlineSize: CONTENT_MAX_WIDTH, marginInline: "auto" }}>{children}</div>
       </main>
+      {newJobOpen ? (
+        <NewJobDrawer businesses={businesses} onClose={() => setNewJobOpen(false)} />
+      ) : null}
     </div>
   );
 }
