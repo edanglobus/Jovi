@@ -1,10 +1,12 @@
 // Spec: agent-os/specs/2026-12-15-0450-event-outbox
+import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createFakeDb } from "./db";
 import { createInMemoryEventBus, type DomainEvent } from "./events";
 import { createLogger } from "./logger";
 import { createFakeErrorReporter } from "./monitoring";
-import { createOutboxDeliverer, writeEvent } from "./outbox";
+import { createOutboxDeliverer, REQUEST_DELIVER_MAX, writeEvent } from "./outbox";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
@@ -208,5 +210,20 @@ describe("writeEvent", () => {
     expect(call?.params.slice(0, 3)).toEqual([BUSINESS, "OffersSent", AT]);
     const payload = call?.params[3];
     expect(typeof payload === "string" ? JSON.parse(payload) : payload).toEqual(event.payload);
+  });
+});
+
+// One number for every request handler (B249). Spec: agent-os/specs/2026-12-19-0140-deliver-max-constant
+describe("REQUEST_DELIVER_MAX", () => {
+  it("is exported once, as 5", () => {
+    expect(REQUEST_DELIVER_MAX).toBe(5);
+  });
+
+  it("is defined in no other file of apps/api/src", () => {
+    const src = fileURLToPath(new URL("..", import.meta.url));
+    const owners = readdirSync(src, { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts"))
+      .filter((file) => /const REQUEST_DELIVER_MAX\b/.test(readFileSync(`${src}/${file}`, "utf8")));
+    expect(owners).toEqual(["platform/outbox.ts"]);
   });
 });
