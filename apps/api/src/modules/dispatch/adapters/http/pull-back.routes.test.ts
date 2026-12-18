@@ -139,7 +139,13 @@ describe("POST /v1/jobs/{jobId}/pull-back", () => {
     expect(response.status, await response.clone().text()).toBe(200);
     expect(((await response.json()) as PullBackBody).techNotified).toBe(true);
     expect(push.sent).toEqual([
-      { userId: ANN, notificationId: NOTIFICATION, category: "job_changed", jobId: TAKEN_JOB },
+      {
+        userId: ANN,
+        notificationId: NOTIFICATION,
+        category: "job_changed",
+        jobId: TAKEN_JOB,
+        text: null,
+      },
     ]);
   });
 
