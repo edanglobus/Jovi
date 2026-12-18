@@ -46,8 +46,9 @@ pgTAP in `supabase/tests/edit_job_types.sql`; API lines become vitest in
 - Screens to manage job types (mobile and web lanes, need designs)
 - Changing a type's icon, duration or custom fields, reordering types, bringing an archived type back
 - Moving open jobs onto the renamed type (every job keeps the version it was made with)
-- Showing a renamed type as one row in month breakdowns (each version is its own row, with the
-  name its jobs had): product question for Edan
+- Showing a renamed type as one row in month breakdowns: Edan chose one row under the current
+  name (#342), built in B238 (`agent-os/specs/2026-12-18-1200-renamed-type-one-row`). The
+  `jobs.done_in` row of a job still has its own version's name
 - Loading a second trade pack into a business
 - The F10 job type filter (`search_jobs` by `job_type_id`, saved filters) following a renamed
   type's old versions: it matches only the version picked. A follow-up backlog row covers it
