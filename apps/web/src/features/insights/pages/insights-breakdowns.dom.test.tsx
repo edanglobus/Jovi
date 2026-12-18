@@ -49,10 +49,26 @@ vi.mock("../../../api", () => ({
         api.breakdownsAsked.push(input.query ?? {});
         return api.breakdowns(input.query ?? {});
       }
-      return { ok: false, error: { code: "internal" } };
+      // Tech pay (B235) has its own tests: here a month with no tech line, so its Try again never
+      // mixes with the breakdowns'.
+      return route.id === "getTechPay"
+        ? noTechPay(input.query ?? {})
+        : { ok: false, error: { code: "internal" } };
     },
   }),
 }));
+function noTechPay(query: Record<string, unknown>) {
+  return {
+    ok: true,
+    value: {
+      timeZone: "America/Chicago",
+      month: typeof query.month === "string" ? query.month : "2026-11",
+      techs: [],
+      total: { jobsDone: 0, revenueCents: 0, partsPaidBackCents: 0, shareCents: 0 },
+    },
+  };
+}
+
 const auth = vi.hoisted(() => ({ businesses: {} as Record<string, string[]> }));
 vi.mock("../../auth", () => ({ useBusinesses: () => auth.businesses }));
 

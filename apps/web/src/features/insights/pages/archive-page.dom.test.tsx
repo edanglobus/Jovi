@@ -72,6 +72,16 @@ const fakeRoutes: Record<string, (input: Record<string, Record<string, unknown>>
     return monthAnswer(input.query ?? {});
   },
   getMonthBreakdowns: (input) => noBreakdowns(input.query ?? {}),
+  // Tech pay (B235) has its own tests: here a month with no tech line.
+  getTechPay: (input) => ({
+    ok: true,
+    value: {
+      timeZone: "America/Chicago",
+      month: typeof input.query?.month === "string" ? input.query.month : "2026-12",
+      techs: [],
+      total: { jobsDone: 0, revenueCents: 0, partsPaidBackCents: 0, shareCents: 0 },
+    },
+  }),
   exportJobs: (input) => {
     api.exported.push(input.body ?? {});
     return api.exportJobs(input.body ?? {});

@@ -436,6 +436,24 @@ export const en = {
   "insights.formerTech": "Former tech",
   "insights.jobsCount": { one: "{count} job", other: "{count} jobs" },
   "insights.breakdownsError": "Breakdowns couldn't load",
+  // Tech pay (B235, design 07 Monthly technician payroll; share from the percent split, issue 220).
+  "insights.techPay": "Monthly technician payroll",
+  "insights.techPaySubtitle":
+    "{month} · Each tech's share from the percent split, after parts are paid back",
+  "insights.techPayTech": "Technician",
+  "insights.techPayJobs": "Jobs",
+  "insights.techPayRevenue": "Revenue",
+  "insights.techPayParts": "Parts paid back",
+  "insights.techPayShare": "Tech share",
+  "insights.techPayTotal": "Total",
+  "insights.techPayEmpty": "No tech pay this month",
+  "insights.techPayError": "Tech pay couldn't load",
+  "insights.techPayExport": "Export payroll",
+  "insights.techPayFileName": "Jovi · Tech pay · {month}.xlsx",
+  "insights.techPayExported": {
+    one: "Downloaded tech pay · {techs} tech · {total}",
+    other: "Downloaded tech pay · {techs} techs · {total}",
+  },
 
   // Money (B102, design reports-and-payroll Balances and settlements; confirm words from the
   // phone's Confirm settlement dialog, B89).

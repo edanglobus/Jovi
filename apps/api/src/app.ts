@@ -12,6 +12,7 @@ import {
   mountArchiveRoutes,
   mountExportRoutes,
   mountInsightsRoutes,
+  mountTechPayRoutes,
 } from "./modules/analytics";
 import { createCustomersModule, mountCustomerRoutes } from "./modules/customers";
 import {
@@ -183,6 +184,7 @@ export function createApp(deps: AppDeps) {
   mountInsightsRoutes(app, analytics);
   mountExportRoutes(app, analytics);
   mountArchiveRoutes(app, analytics);
+  mountTechPayRoutes(app, analytics);
   const messaging = createMessagingModule({
     db,
     push,

@@ -8,6 +8,7 @@ import type {
   MonthInsights,
   Result,
   Settlement,
+  TechPay,
 } from "@jovi/shared";
 
 export interface MonthNumbersRepo {
@@ -18,6 +19,19 @@ export interface MonthNumbersRepo {
 export interface MonthBreakdownsRepo {
   /** One month (null: the business's current month) broken down. Not a member: 42501. */
   read(userId: string, businessId: string, month: string | null): Promise<MonthBreakdowns>;
+}
+
+export interface TechPayRepo {
+  /**
+   * Each tech's pay for one month (null: the business's current month). null when the caller is
+   * not a member (checked live). No analytics.view_all, live: 42501.
+   */
+  read(userId: string, businessId: string, month: string | null): Promise<TechPay | null>;
+  /**
+   * Keeps the export's audit row (only the tech count). Not a member or no export.run, live:
+   * 42501. Called before the file is built, so a removed right gets no file.
+   */
+  recordExport(userId: string, businessId: string, techs: number): Promise<void>;
 }
 
 export interface HistoryMonthsRepo {

@@ -5,19 +5,23 @@ import type { Db } from "../../platform/db";
 import { createHistoryMonthsRepo, createSettlementExportRepo } from "./adapters/db/archive.repo";
 import { createMonthBreakdownsRepo } from "./adapters/db/breakdowns.repo";
 import { createMonthlyGoalRepo, createMonthNumbersRepo } from "./adapters/db/month.repo";
+import { createTechPayRepo } from "./adapters/db/tech-pay.repo";
 import { createTimeZoneRepo } from "./adapters/db/time-zone.repo";
 import { mountArchiveRoutes } from "./adapters/http/archive.routes";
 import { mountExportRoutes } from "./adapters/http/export.routes";
 import { mountInsightsRoutes } from "./adapters/http/insights.routes";
+import { mountTechPayRoutes } from "./adapters/http/tech-pay.routes";
 import { exportJobs } from "./application/export-jobs";
 import { exportSettlement } from "./application/export-settlement";
+import { exportTechPay } from "./application/export-tech-pay";
 import { getMonthBreakdowns } from "./application/get-month-breakdowns";
 import { getMonthInsights } from "./application/get-month-insights";
+import { getTechPay } from "./application/get-tech-pay";
 import { listHistoryMonths } from "./application/list-history-months";
 import type { JobListPort, SheetPort } from "./application/ports";
 import { setMonthlyGoal } from "./application/set-monthly-goal";
 
-export { mountArchiveRoutes, mountExportRoutes, mountInsightsRoutes };
+export { mountArchiveRoutes, mountExportRoutes, mountInsightsRoutes, mountTechPayRoutes };
 
 export function createAnalyticsModule(deps: {
   db: Db;
@@ -26,6 +30,7 @@ export function createAnalyticsModule(deps: {
   spreadsheet: SheetPort;
   audit: AuditLog;
 }) {
+  const techPay = createTechPayRepo(deps.db);
   return {
     getMonthInsights: getMonthInsights({ months: createMonthNumbersRepo(deps.db) }),
     getMonthBreakdowns: getMonthBreakdowns({ breakdowns: createMonthBreakdownsRepo(deps.db) }),
@@ -42,5 +47,7 @@ export function createAnalyticsModule(deps: {
       sheets: deps.spreadsheet,
       audit: deps.audit,
     }),
+    getTechPay: getTechPay({ techPay }),
+    exportTechPay: exportTechPay({ techPay, sheets: deps.spreadsheet }),
   };
 }
