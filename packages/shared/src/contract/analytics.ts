@@ -621,6 +621,7 @@ export type CompareExport = z.infer<typeof exportCompare.response.schema>;
 export const analyticsRoutes = [
   getMonthInsights,
   getMonthBreakdowns,
+  getMonthByArea,
   setMonthlyGoal,
   exportJobs,
   listHistoryMonths,

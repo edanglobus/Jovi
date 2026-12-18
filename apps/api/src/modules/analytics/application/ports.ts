@@ -5,6 +5,7 @@ import type {
   JobSearchPage,
   LedgerEntry,
   MonthBreakdowns,
+  MonthByArea,
   MonthInsights,
   Result,
   Settlement,
@@ -19,6 +20,11 @@ export interface MonthNumbersRepo {
 export interface MonthBreakdownsRepo {
   /** One month (null: the business's current month) broken down. Not a member: 42501. */
   read(userId: string, businessId: string, month: string | null): Promise<MonthBreakdowns>;
+}
+
+export interface MonthByAreaRepo {
+  /** One month (null: the business's current month) by area. Not a member: 42501. */
+  read(userId: string, businessId: string, month: string | null): Promise<MonthByArea>;
 }
 
 export interface TechPayRepo {

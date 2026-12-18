@@ -112,7 +112,8 @@
   `tests/business_isolation.sql`
 - Cross-module doors (definer, granted to no one; only the named caller runs them). Month
   breakdowns by job type (B238, plain `sql`): `jobs.latest_job_types` maps each type version to its newest
-  (`replaced_by` walked), so a renamed type is one row under its current name. Customer
+  (`replaced_by` walked), so a renamed type is one row under its current name. Month by area (B242):
+  `jobs.done_areas_in` (area = city, else ZIP), same filter as `jobs.done_in`: keep them in step. Customer
   erase (B59): `jobs.customer_has_open_job`, `jobs.erase_customer_details`,
   `jobs.customer_job_ids`, `platform.forget_answers` (sets stored answers that hold the ids to
   null, so a replay gets `reused`). A new table or answer with a customer's details must join it

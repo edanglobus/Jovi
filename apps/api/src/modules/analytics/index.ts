@@ -3,6 +3,7 @@
 import type { AuditLog } from "../../platform/audit";
 import type { Db } from "../../platform/db";
 import { createHistoryMonthsRepo, createSettlementExportRepo } from "./adapters/db/archive.repo";
+import { createMonthByAreaRepo } from "./adapters/db/areas.repo";
 import { createMonthBreakdownsRepo } from "./adapters/db/breakdowns.repo";
 import { createMonthlyGoalRepo, createMonthNumbersRepo } from "./adapters/db/month.repo";
 import { createTechPayRepo } from "./adapters/db/tech-pay.repo";
@@ -17,6 +18,7 @@ import { exportJobs } from "./application/export-jobs";
 import { exportSettlement } from "./application/export-settlement";
 import { exportTechPay } from "./application/export-tech-pay";
 import { getMonthBreakdowns } from "./application/get-month-breakdowns";
+import { getMonthByArea } from "./application/get-month-by-area";
 import { getMonthInsights } from "./application/get-month-insights";
 import { getTechPay } from "./application/get-tech-pay";
 import { listHistoryMonths } from "./application/list-history-months";
@@ -43,6 +45,7 @@ export function createAnalyticsModule(deps: {
   return {
     getMonthInsights: getMonthInsights({ months }),
     getMonthBreakdowns: getMonthBreakdowns({ breakdowns: createMonthBreakdownsRepo(deps.db) }),
+    getMonthByArea: getMonthByArea({ areas: createMonthByAreaRepo(deps.db) }),
     setMonthlyGoal: setMonthlyGoal({ goals: createMonthlyGoalRepo(deps.db) }),
     exportJobs: exportJobs({
       searchJobs: deps.searchJobs,
