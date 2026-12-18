@@ -592,3 +592,9 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-18 [restore] (#394) re-erase after a restore writes audit rows, so `audit.log` in the copy outgrows the manifest -> any step that writes after restore must name its tables in `MAY_GROW` in `restore-check.mjs`
 - 2026-12-18 [tests] (#394) `concat_ws` turns a boolean into `t`, not `true` -> cast with `::text` when a test compares the text
 - 2026-12-18 [api] (#395) adding a required field to `PushMessage` breaks exact `push.sent` toEqual checks in other modules' route tests (jobs, dispatch) -> grep `sent).toEqual` across modules when changing a port's message shape
+- 2026-12-18 [web] (#391) a team-page test mapped call ids from `query`/`body` only, so a new path-param route read as "not A" -> id checks over api calls should read `params` too
+- 2026-12-18 [design] (#399) a design README note ("same reasons as the phone prompt") disagreed with its approved picture -> follow the picture, record the choice in the spec, keep the words in `en.ts`
+- 2026-12-18 [web] (#399) one more footer action and permission flag tripped Biome's cognitive complexity limit in `JobDrawer`/`useJobs` -> put footer actions in a small helper and read the business's actions once
+- 2026-12-18 [web] (#399) a hint inside a radio's `<label>` changes its accessible name -> keep the hint outside the label
+- 2026-12-18 [web] (#400) hand-made page fakes of `MonthBreakdowns` missed new B192 fields and broke 30 unrelated tests -> when a contract answer grows, grep the route id in `*.test.tsx` and update every fake, or build fakes from one typed helper
+- 2026-12-18 [web] (#400) "the last N h2s" broke when another card rendered below -> find titles relative to a known neighbor, not the page end
