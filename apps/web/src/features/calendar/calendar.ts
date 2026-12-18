@@ -163,14 +163,8 @@ export const hourLabel = (hour: number): string =>
     hour: hour % 12 === 0 ? 12 : hour % 12,
   });
 
-/** "2:40 PM" for the now line, from minutes since the business midnight. */
-export function timeLabel(minute: number): string {
-  const hour = Math.floor(minute / 60);
-  return t(hour < 12 ? "calendar.timeAm" : "calendar.timePm", {
-    hour: hour % 12 === 0 ? 12 : hour % 12,
-    minute: String(minute % 60).padStart(2, "0"),
-  });
-}
+/** "2:40 PM" for the now line: the shared assign time (B263). */
+export { timeLabel } from "../ui";
 
 /** Today in the business time zone (the Today button), never the browser's day. */
 export const businessToday = (now: Date, timeZone: string): string =>

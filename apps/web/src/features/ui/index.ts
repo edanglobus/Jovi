@@ -2,6 +2,22 @@
 // page state helpers. Shell and every web page take them from here.
 import "./ui.css";
 
+// Calendar and job drawer assign (B263): moved down from both features.
+export {
+  assignErrorReason,
+  type BusyText,
+  busyText,
+  type FailureView,
+  failureView,
+  isNetworkFailure,
+  mainButton,
+  rangeText,
+  type TechRow,
+  techRow,
+  techRows,
+  timeLabel,
+  timeText,
+} from "./assign";
 export { Banner, type BannerType, OfflineBanner } from "./Banner";
 export { type Action, Button, type ButtonVariant, buttonStyle, offStyle } from "./Button";
 export { firstBusinessWith, viewAllBusiness } from "./business";
