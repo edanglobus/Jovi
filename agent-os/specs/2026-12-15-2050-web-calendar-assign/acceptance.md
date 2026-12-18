@@ -68,8 +68,8 @@ America/New_York). Logic lines are node tests of `assign.ts`; page lines render
 
 ## Out of scope
 
-- New tech or assigned tech told by push: direct assign and reassign tell no one today (issue
-  #333 default); the design's "gets a push right away" and "both get a push" wait for Edan
+- New tech or assigned tech told by push: direct assign and reassign tell no one today; Edan
+  answered #333 (the tech on the job and the new tech are always told): row B234
 - Take back after Arrived, and Move to Unassigned (take back with no tech): #333 default and no design
 - Job number, customer name, quoted price and "offered to N" in the drawer's header and summary:
   the calendar answer has none of them; needs a small API follow-up (calendar row or free-techs answer)
