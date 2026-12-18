@@ -4,6 +4,8 @@ import type { Calendar, CalendarJob } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import {
   CALENDAR_REFRESH_MS,
+  calendarKey,
+  calendarQueryKey,
   calendarRequest,
   calendarState,
   dayColumns,
@@ -215,5 +217,20 @@ describe("calendarState", () => {
     expect(calendarState({ isPending: false, hasData: true, errorCode: "not_found" })).toBe(
       "failed",
     );
+  });
+});
+
+// Spec: agent-os/specs/2026-12-18-2100-undo-toast-fixes (B250)
+describe("calendar query key", () => {
+  it("given the calendar of a business for any day or week, when its query key is built, then it starts with that business's calendar key", () => {
+    const business = "0193b6a0-7c00-7000-8000-00000000000a";
+
+    const day = calendarQueryKey(business, "2026-12-18", 1);
+    const week = calendarQueryKey(business, "2026-12-14", 7);
+
+    expect(day.slice(0, calendarKey(business).length)).toEqual(calendarKey(business));
+    expect(week.slice(0, calendarKey(business).length)).toEqual(calendarKey(business));
+    expect(day).not.toEqual(week);
+    expect(calendarKey(business)).not.toEqual(calendarKey("0193b6a0-7c00-7000-8000-00000000000b"));
   });
 });

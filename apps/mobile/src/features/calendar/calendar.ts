@@ -20,6 +20,15 @@ export {
   weekStart,
 } from "@jovi/shared";
 
+/** Every day and week of one business's calendar; a feature that changes a job reads it again
+ * (B250). */
+export const calendarKey = (businessId: string) => ["calendar", businessId];
+export const calendarQueryKey = (businessId: string, from: string, days: number) => [
+  ...calendarKey(businessId),
+  from,
+  days,
+];
+
 /** Today's List / Calendar switch shows only to someone who sees every job. */
 export const todayViews = (actions: readonly string[]): TodayView[] =>
   actions.includes("job.view_all") ? ["list", "calendar"] : [];

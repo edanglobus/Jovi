@@ -1,13 +1,14 @@
-// Spec: agent-os/specs/2026-12-18-1600-undo-job-sent (B233, acceptance "App: Undo on the toast").
+// Spec: agent-os/specs/2026-12-18-1600-undo-job-sent (B233, acceptance "App: Undo on the toast")
+// and agent-os/specs/2026-12-18-2100-undo-toast-fixes (B252, B250).
 // The Job sent toast store with a fake call and fake timers.
 import type { ApiResult } from "@jovi/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createSentToast, type UndoCall } from "./sent-toast";
+import { createSentToast, type UndoCall, type UndoDeps } from "./sent-toast";
 
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const sent = { jobId: JOB, businessId: BUSINESS };
-const noReread = async (): Promise<void> => undefined;
+const noReread: UndoDeps["rereads"] = [];
 
 const pulledBack: ApiResult<unknown> = {
   ok: true,
@@ -60,7 +61,7 @@ describe("Job sent toast: Undo", () => {
     const { call, calls, answer } = deferredCall();
     toast.show(3, sent);
 
-    const undone = toast.undo({ call, reread: noReread });
+    const undone = toast.undo({ call, rereads: noReread });
     answer(pulledBack);
     await undone;
 
@@ -77,8 +78,8 @@ describe("Job sent toast: Undo", () => {
     const { call, calls, answer } = deferredCall();
     toast.show(3, sent);
 
-    const first = toast.undo({ call, reread: noReread });
-    const second = toast.undo({ call, reread: noReread });
+    const first = toast.undo({ call, rereads: noReread });
+    const second = toast.undo({ call, rereads: noReread });
 
     expect(toast.read()).toEqual({ text: "Job sent · Offered to 3 · waiting", undo: "sending" });
     answer(pulledBack);
@@ -86,7 +87,7 @@ describe("Job sent toast: Undo", () => {
     expect(calls).toHaveLength(1);
   });
 
-  it("given `pullBackJob` answers 200, when it lands, then the toast goes away and the board is read again", async () => {
+  it("given `pullBackJob` answers 200, when it lands, then the toast goes away and both Today views (board and calendar) of that business are read again", async () => {
     const toast = createSentToast();
     const { call, answer } = deferredCall();
     const rereads: string[] = [];
@@ -94,15 +95,44 @@ describe("Job sent toast: Undo", () => {
 
     const undone = toast.undo({
       call,
-      reread: async (businessId) => {
-        rereads.push(businessId);
-      },
+      rereads: [
+        async (businessId) => {
+          rereads.push(`board ${businessId}`);
+        },
+        async (businessId) => {
+          rereads.push(`calendar ${businessId}`);
+        },
+      ],
     });
     answer(pulledBack);
     await undone;
 
     expect(toast.read()).toBeNull();
-    expect(rereads).toEqual([BUSINESS]);
+    expect(rereads).toEqual([`board ${BUSINESS}`, `calendar ${BUSINESS}`]);
+  });
+
+  it("given `pullBackJob` answers 200, when reading the board again fails, then the toast still goes away and the calendar is still read again", async () => {
+    const toast = createSentToast();
+    const { call, answer } = deferredCall();
+    const rereads: string[] = [];
+    toast.show(3, sent);
+
+    const undone = toast.undo({
+      call,
+      rereads: [
+        async () => {
+          throw new Error("board read failed");
+        },
+        async (businessId) => {
+          rereads.push(`calendar ${businessId}`);
+        },
+      ],
+    });
+    answer(pulledBack);
+    await undone;
+
+    expect(toast.read()).toBeNull();
+    expect(rereads).toEqual([`calendar ${BUSINESS}`]);
   });
 
   it('given `pullBackJob` fails offline, when it lands, then the toast reads "No connection. Try again." without Undo', async () => {
@@ -110,7 +140,7 @@ describe("Job sent toast: Undo", () => {
     const { call, answer } = deferredCall();
     toast.show(3, sent);
 
-    const undone = toast.undo({ call, reread: noReread });
+    const undone = toast.undo({ call, rereads: noReread });
     answer(offline);
     await undone;
 
@@ -124,7 +154,7 @@ describe("Job sent toast: Undo", () => {
     const { call, answer } = deferredCall();
     toast.show(3, sent);
 
-    const undone = toast.undo({ call, reread: noReread });
+    const undone = toast.undo({ call, rereads: noReread });
     answer(illegal);
     await undone;
 
@@ -139,7 +169,7 @@ describe("Job sent toast: Undo", () => {
     const { call, answer } = deferredCall();
     toast.show(3, sent);
 
-    const undone = toast.undo({ call, reread: noReread });
+    const undone = toast.undo({ call, rereads: noReread });
     vi.advanceTimersByTime(5000);
 
     expect(toast.read()).toEqual({ text: "Job sent · Offered to 3 · waiting", undo: "sending" });
