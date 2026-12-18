@@ -9,7 +9,7 @@
 // "Custom for Dani ..."); the custom percent shows as "40%" between buttons labelled "Lower share"
 // and "Raise share"; "Save", "Close", "Turn off Dani", "Turn Dani back on" are buttons; the turn
 // off confirm is the shared Dialog with `role="alertdialog"`.
-import type { JobListItem, TeamMember } from "@jovi/shared";
+import type { JobListItem, PendingInvite, TeamMember } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -129,11 +129,13 @@ const world = {
   }),
 };
 
+let invites: PendingInvite[] = [];
+
 const ACTIONS = new Set(["setMemberPercent", "disableMember", "enableMember"]);
 
 function answer(route: string, input: unknown): Result | Promise<Result> {
   if (route === "listMembers") return world.members();
-  if (route === "listInvites") return { ok: true, value: { invites: [] } };
+  if (route === "listInvites") return { ok: true, value: { invites } };
   if (ACTIONS.has(route)) return world.action(route, input as Input);
   if (route === "searchJobs") return world.jobs();
   if (route === "getCalendar") {
@@ -224,6 +226,7 @@ beforeEach(() => {
   api.calls.length = 0;
   api.answer = answer;
   world.dani = member();
+  invites = [];
   world.members = () => ({ ok: true, value: { members: [owner(), mike(), world.dani] } });
   world.action = () => ({
     ok: true,
@@ -253,12 +256,26 @@ describe("member drawer", () => {
   });
 
   it("Given an owner row or an invite row, when it shows, then it opens nothing", async () => {
+    invites = [
+      {
+        id: "0193b6a0-7c00-7000-8000-0000000000b1",
+        name: "Rosa Lima",
+        phone: "+19295550144",
+        techPercent: 35,
+        sentAt: "2026-12-15T18:00:00.000Z",
+        expiresAt: "2026-12-22T18:00:00.000Z",
+        expired: false,
+      },
+    ];
     await open();
 
     await press(rowOf("Avi Cohen"));
+    await press(rowOf("Rosa Lima"));
 
     expect(drawer()).toBeNull();
     expect(rowOf("Avi Cohen")?.getAttribute("tabindex")).toBeNull();
+    expect(rowOf("Rosa Lima")?.getAttribute("tabindex")).toBeNull();
+    expect(rowOf("Dani Levi")?.getAttribute("tabindex")).toBe("0");
   });
 
   it('Given a tech at 40% and a member who follows a 35% default, when the drawer opens, then "Custom for Dani" is picked at "40%" and "Business default" reads "35%"', async () => {

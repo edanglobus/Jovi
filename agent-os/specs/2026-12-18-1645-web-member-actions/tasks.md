@@ -1,6 +1,6 @@
 # Tasks: Web member actions (B245)
 
-Status: in progress
+Status: done
 Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-18
 
 Approval note: every line traces to product spec 8.6 and F18, v0-acceptance F4 and Security,
@@ -15,4 +15,4 @@ the API does) are out of scope. No API, contract or database change.
       turned off, errors, permissions)
 - [x] 3. Green: `member.ts`, `api.ts`, `hooks/use-member.ts`, `MemberDrawer`, `TurnOffDialog`,
       `TeamTable` select, `Button` danger, i18n keys
-- [ ] 4. Update `apps/web/AGENTS.md` (team line); `pnpm verify` green, reviews, PR ready
+- [x] 4. Update `apps/web/AGENTS.md` (team line); `pnpm verify` green, reviews, PR ready
