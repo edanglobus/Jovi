@@ -320,6 +320,18 @@ describe("on the way email", () => {
     ]);
   });
 
+  it("Given the same JobMovedOnTheWay delivered twice, when both sends go out, then they have the same text and html (the provider refuses a repeated key with another body)", async () => {
+    const { deliver, sent } = setup();
+
+    await deliver();
+    await deliver();
+
+    expect(sent).toHaveLength(2);
+    expect(sent[1]?.text).toBe(sent[0]?.text);
+    expect(sent[1]?.html).toBe(sent[0]?.html);
+    expect(sent[1]?.unsubscribeUrl).toBe(sent[0]?.unsubscribeUrl);
+  });
+
   it("Given the job moved on the way again later (a new event), when it is delivered, then a second email goes with the new event's key", async () => {
     const { deliver, sent } = setup();
 

@@ -27,7 +27,11 @@ suppression); standards `api/events.md` (outbox, idempotent listeners), `securit
 - [ ] Given a deleted job or a removed business, when JobMovedOnTheWay is delivered, then nothing is sent
 - [ ] Given the same JobMovedOnTheWay delivered twice, when both sends go out, then both carry idempotencyKey "on-the-way-<eventId>"
 - [ ] Given the job moved on the way again later (a new event), when it is delivered, then a second email goes with the new event's key
+- [ ] Given a job taken back and moved on the way again at the same instant (events with one time), when the older event is delivered, then nothing is sent and the newer event sends
+- [ ] Given the same JobMovedOnTheWay delivered twice, when both sends go out, then they have the same text and html (the provider refuses a repeated key with another body)
+- [ ] Given the same business and address, when two stable unsubscribe tokens are made, then they are the same; a different address or business gives a different token, and each reads back
 - [ ] Given the email provider answers unavailable, when the listener runs, then it throws so the outbox retries
+- [ ] Given the database fails while reading the facts, when the listener runs, then it throws so the outbox retries
 - [ ] Given the email provider answers rejected or not_allowed, when the listener runs, then it does not throw, and the error is logged and reported
 - [ ] Given any send or skip, when the log lines are read, then they have jobId, eventId and the reason, and never the address, a name, the subject or the text
 - [ ] Given the move to on_the_way, when the email port is down, then the move still answers moved (the email never blocks the status)

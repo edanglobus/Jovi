@@ -7,7 +7,7 @@
 -- stop the rest of the plan.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(18);
 
 create function pg_temp.id(s text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-0000001280' || s)::uuid
@@ -305,6 +305,29 @@ select is(
   '[{"outcome": "skipped", "reason": "not_found"},
     {"outcome": "skipped", "reason": "not_found"}]'::jsonb,
   'Given a deleted job or a removed business, when messaging.on_the_way_email is called, then it answers skipped not_found'
+);
+
+-- d4 is on the way, taken back and moved on the way again, all three events at one instant
+-- (one transaction, or a clock that did not move): the newer event sends, the older is stale.
+insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, status, tech_id)
+  values (pg_temp.id('d4'), pg_temp.id('0a'), pg_temp.id('f1'), pg_temp.id('e1'), '1 Main St',
+          pg_temp.id('a0'), 'on_the_way', pg_temp.id('a1'));
+insert into jobs.job_events (id, business_id, job_id, from_status, to_status, occurred_at)
+  values (pg_temp.id('71'), pg_temp.id('0a'), pg_temp.id('d4'), 'accepted', 'on_the_way',
+          '2026-12-19 10:00:00+00');
+insert into jobs.job_events (id, business_id, job_id, from_status, to_status, occurred_at)
+  values (pg_temp.id('72'), pg_temp.id('0a'), pg_temp.id('d4'), 'on_the_way', 'accepted',
+          '2026-12-19 10:00:00+00');
+insert into jobs.job_events (id, business_id, job_id, from_status, to_status, occurred_at)
+  values (pg_temp.id('73'), pg_temp.id('0a'), pg_temp.id('d4'), 'accepted', 'on_the_way',
+          '2026-12-19 10:00:00+00');
+
+select is(
+  jsonb_build_array(pg_temp.email('0a', 'd4', pg_temp.id('71')) ->> 'outcome',
+                    pg_temp.email('0a', 'd4', pg_temp.id('71')) ->> 'reason',
+                    pg_temp.email('0a', 'd4', pg_temp.id('73')) ->> 'outcome'),
+  '["skipped", "not_on_the_way", "send"]'::jsonb,
+  'Given a job taken back and moved on the way again at the same instant (events with one time), when the older event is delivered, then nothing is sent and the newer event sends'
 );
 
 -- Permissions

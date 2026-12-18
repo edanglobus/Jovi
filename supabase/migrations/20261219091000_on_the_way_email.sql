@@ -2,6 +2,12 @@
 -- outbox row for each move to on_the_way, and the facts the messaging listener sends from.
 -- Spec: agent-os/specs/2026-12-19-0026-on-the-way-email
 
+-- Insert order of job events: occurred_at can tie (one instant, or a time given by hand), this
+-- cannot. Events of one job are made under the job's row lock, so seq order is their order.
+alter table jobs.job_events add column seq bigint generated always as identity;
+create index job_events_business_job_seq on jobs.job_events (business_id, job_id, seq);
+insert into audit.columns (table_name, column_name, personal) values ('jobs.job_events', 'seq', false);
+
 -- Writes JobMovedOnTheWay {jobId, eventId} in the same transaction as the job event, so every
 -- way into on_the_way is covered and jobs.move_status stays as is. A move to the status the job
 -- already has writes no event, so no row either. Inserts directly: platform.add_event checks
@@ -29,7 +35,7 @@ language sql stable security definer set search_path = '' as $$
            'status',
            case when exists (select 1 from jobs.job_events n
                               where n.business_id = j.business_id and n.job_id = j.id
-                                and n.occurred_at > e.occurred_at)
+                                and n.seq > e.seq)
                 then 'stale' else j.status end,
            'techId', j.tech_id, 'customerId', j.customer_id)
     from jobs.jobs j

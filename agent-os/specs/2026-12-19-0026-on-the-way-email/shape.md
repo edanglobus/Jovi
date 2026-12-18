@@ -57,8 +57,8 @@ jobs.move_status -> update jobs.jobs -> jobs.record_status_change inserts jobs.j
 
 ## Database (`supabase/migrations/20261219091000_on_the_way_email.sql`)
 
-- No new table or column. Trigger on `jobs.job_events` (after insert, when to_status is
-  `on_the_way`), function in the jobs schema, inserts the outbox row directly (definer, like the
+- No new table. New column `jobs.job_events.seq` (identity, insert order; audit: not
+  personal). Trigger on `jobs.job_events` (after insert, when to_status is `on_the_way`), function in the jobs schema, inserts the outbox row directly (definer, like the
   offer alert cron: `platform.add_event` checks membership, which a trigger need not repeat)
 - Door functions granted to no one; `messaging.on_the_way_email` granted to `jovi_api`
 - pgTAP: `supabase/tests/on_the_way_email.sql`
@@ -71,6 +71,11 @@ jobs.move_status -> update jobs.jobs -> jobs.record_status_change inserts jobs.j
   or cancel
 - An unsubscribed address gets no "on the way" (item text; ADR 0020 keeps only the receipt)
 - A job moved On the way again later (new tech after a take back) is a new event: one more email
+- The unsubscribe link uses a stable token (iv from an HMAC of the content, not random): a retry
+  must send the same body, or the provider refuses the repeated idempotency key. The B125 random
+  token stays for the other emails
+- "Newer event" is by a new `jobs.job_events.seq` (insert order), not `occurred_at`: two events
+  can share a time, and then the older one would still send
 
 ## Out of scope
 

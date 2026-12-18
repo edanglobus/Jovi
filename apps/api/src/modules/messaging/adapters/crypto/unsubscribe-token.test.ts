@@ -1,6 +1,7 @@
 // B125 acceptance "Token". Spec: agent-os/specs/2026-12-15-1950-email-unsubscribe
 import { describe, expect, it } from "vitest";
 import { makeUnsubscribeToken, readUnsubscribeToken } from "../../index";
+import { makeStableUnsubscribeToken } from "./unsubscribe-token";
 
 const SECRET = "test-email-link-secret-0123456789abcdef";
 const OTHER_SECRET = "other-email-link-secret-0123456789abcdef";
@@ -88,6 +89,31 @@ describe("unsubscribe token", () => {
     expect(reads).toEqual([
       { businessId: BUSINESS, email: "dana@example.com" },
       { businessId: BUSINESS, email: "dana@example.com" },
+    ]);
+  });
+});
+
+// B128 acceptance "Email": the token of an email sent with an idempotency key.
+// Spec: agent-os/specs/2026-12-19-0026-on-the-way-email
+const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
+
+describe("stable unsubscribe token", () => {
+  it("Given the same business and address, when two stable unsubscribe tokens are made, then they are the same; a different address or business gives a different token, and each reads back", () => {
+    const first = makeStableUnsubscribeToken(SECRET, BUSINESS, "dana@example.com");
+    const again = makeStableUnsubscribeToken(SECRET, BUSINESS, " Dana@Example.COM ");
+    const otherAddress = makeStableUnsubscribeToken(SECRET, BUSINESS, "sue@example.com");
+    const otherBusiness = makeStableUnsubscribeToken(SECRET, OTHER_BUSINESS, "dana@example.com");
+
+    const reads = [first, otherAddress, otherBusiness].map((token) =>
+      readUnsubscribeToken(SECRET, token),
+    );
+
+    expect(again).toBe(first);
+    expect(new Set([first, otherAddress, otherBusiness]).size).toBe(3);
+    expect(reads).toEqual([
+      { businessId: BUSINESS, email: "dana@example.com" },
+      { businessId: BUSINESS, email: "sue@example.com" },
+      { businessId: OTHER_BUSINESS, email: "dana@example.com" },
     ]);
   });
 });
