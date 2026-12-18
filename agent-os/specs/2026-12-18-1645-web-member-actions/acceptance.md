@@ -51,7 +51,8 @@ fake `getApi`.
 
 - **Open jobs back to Unassigned on turn off.** The design's confirm says the open jobs "go back
   to Unassigned", but turning off keeps them with the tech (B29 keeps history). The confirm
-  lists them and says the tech still holds them. Changing the API is a product question for Edan
+  lists them and says the tech still holds them. Changing the API is a product question for Edan. Edan
+  decided 2026-12-18: built in B256 (`../2026-12-18-2100-tech-off-unassign`)
 - **"Technician since", email and "Last active"** in the Person card: no API gives them
 - **"Turned off Dec 18 by Avi"**: the team list has no when or who of a turn off (audit log only)
 - **Invite row actions** (New link, Cancel invite): the design shows none

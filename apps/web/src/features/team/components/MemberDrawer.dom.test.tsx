@@ -13,7 +13,7 @@ import type { JobListItem, PendingInvite, TeamMember } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { TeamPage } from "..";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -407,6 +407,39 @@ describe("turn off", () => {
     expect(box).toContain("2 open jobs");
     expect(box).toContain("#10047 · AC service call · Dec 18, 4:30 PM");
     expect(box).toContain("#10049 · Drain cleaning · Dec 19, 9:00 AM");
+  });
+
+  // B256, spec agent-os/specs/2026-12-18-2100-tech-off-unassign: only jobs not yet started go back.
+  it('Given Dani holds an accepted job and an on the way job, when the confirm\'s jobs load, then the box reads "1 open job goes back to Unassigned" over the accepted job\'s line and "1 started job stays with Dani" over the on the way job\'s line', async () => {
+    world.dani = member({ openJobs: 2 });
+    const allAccepted = world.jobs;
+    onTestFinished(() => {
+      world.jobs = allAccepted;
+    });
+    world.jobs = () => ({
+      ok: true,
+      value: {
+        items: [
+          job(10047, "AC service call", "2026-12-18T22:30:00.000Z"),
+          { ...job(10049, "Drain cleaning", "2026-12-19T15:00:00.000Z"), status: "on_the_way" },
+        ],
+        nextCursor: null,
+        totals: [],
+      },
+    });
+    await openDani();
+
+    await press(inDrawer("Turn off Dani"));
+
+    const box = words(confirm());
+    const back = box.indexOf("1 open job goes back to Unassigned");
+    const accepted = box.indexOf("#10047 · AC service call");
+    const stay = box.indexOf("1 started job stays with Dani");
+    const started = box.indexOf("#10049 · Drain cleaning");
+    expect(back).toBeGreaterThanOrEqual(0);
+    expect(back).toBeLessThan(accepted);
+    expect(accepted).toBeLessThan(stay);
+    expect(stay).toBeLessThan(started);
   });
 
   it("Given Dani holds no open job, when the confirm opens, then no job search is sent and no box shows", async () => {

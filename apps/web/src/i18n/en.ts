@@ -639,6 +639,14 @@ export const en = {
     one: "{name} still holds {count} open job",
     other: "{name} still holds {count} open jobs",
   },
+  "team.member.jobsBack": {
+    one: "{count} open job goes back to Unassigned",
+    other: "{count} open jobs go back to Unassigned",
+  },
+  "team.member.jobsStay": {
+    one: "{count} started job stays with {name}",
+    other: "{count} started jobs stay with {name}",
+  },
   "team.member.openJobsLoading": "Loading open jobs…",
   "team.member.openJobsFailed": "The open jobs couldn't load.",
   "team.member.keepOn": "Keep {name} on",

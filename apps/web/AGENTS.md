@@ -87,7 +87,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   row opens the member drawer (B245, `hooks/use-member.ts`, logic in `member.ts`): tech share
   (business default, read from a member who follows it, or a custom whole percent with − and +;
   Save sends `setMemberPercent`), turn off with a confirm listing the tech's open jobs
-  (`searchJobs` + `useBusinessDay` for the zone; turning off keeps the jobs), turn back on. Rows of
+  (`searchJobs` + `useBusinessDay` for the zone; accepted jobs go back to Unassigned, started
+  ones stay, B256), turn back on. Rows of
   those who manage and invite rows stay read only (`Table` `canSelect`). Invite a tech (`Dialog`
   `role="dialog"`, `TextField`s) sends `POST /v1/invites`, then shows the join link once
   (`inviteLink` from `@jovi/shared`, Copy link); no SMS in V0. A 403/404, of a read or the invite,
