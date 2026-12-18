@@ -570,3 +570,12 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-18 [web] the no-raw-hex test in `css-variables.test.ts` flags job numbers like "#1047" in any web file (comments and tests too) -> use 5-digit job numbers ("#10047") in web code and tests
 - 2026-12-18 [web] `check-structure` needs a test file next to a source of the same name -> put a page-level dom test of a new component next to that component (`components/MemberDrawer.dom.test.tsx`)
 - 2026-12-18 [web] no route reads the business default percent; the member drawer reads it from a member with `techPercent` null -> add `defaultTechPercent` to a read route when Settings on web is built
+- 2026-12-18 [db] a plpgsql loop variable named like a column (`job_id`) makes `o.job_id = job_id` ambiguous and the whole call errors -> name loop variables `one_<thing>`
+- 2026-12-18 [db] pgTAP fixture ids built from text must stay hex (`'o1'` is not a uuid digit) -> use `c1`, `d1`, `e1`...
+- 2026-12-18 [git] a title of exactly the backlog wording plus `[bNNN]` went over commitlint's 72 chars (74) -> count the header before the first commit, the hook rejects it locally
+- 2026-12-18 [db] pgTAP ids built by string concat must stay hex (`'0000' || 'k1'` is not a uuid) -> use job keys like `c1`, `d1`
+- 2026-12-18 [web] A source comment like "Edan #237" fails the raw hex color check (`styles/css-variables.test.ts`) -> write "issue 237" in comments under `apps/web/src`
+- 2026-12-18 [web] TanStack Query `invalidateQueries` does not refetch a query that is still fetching with no data (it dedupes) -> in DOM tests that count reloads after a save, answer the query instead of leaving it pending
+- 2026-12-18 [web] `pnpm structure` needs a source file next to each test, so a page-level DOM test of a hook goes beside the hook (`hooks/use-x.dom.test.tsx`), not in `pages/`
+- TanStack `useMutation` callbacks run with the state of the render that called `mutate`; read anything that can change before the answer (which drawer is open) from a ref.
+- 2026-12-18 [mobile] a feature door that exports components can't load in vitest (react-native parse error) -> keep query-key helpers in the feature's pure `.ts` file, test them there, and wire the cross-feature reread in the component
