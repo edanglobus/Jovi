@@ -159,7 +159,7 @@ describe("Vite dev server", () => {
     )?.[1];
 
     expect(target).toBe(`http://localhost:${port}`);
-    // /v1: the dev web calls the API on its own origin (no CORS on the API; local run, B229)
+    // /v1: the dev web calls the API on its own origin (no CORS on the API; local run, B246)
     expect(Object.keys(viteConfig.server?.proxy ?? {})).toEqual(["/auth/web-session", "/v1"]);
     const v1 = viteConfig.server?.proxy?.["/v1"];
     expect(typeof v1 === "string" ? v1 : v1?.target).toBe(`http://localhost:${port}`);

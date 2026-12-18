@@ -1,7 +1,7 @@
 # Run Jovi on your computer
 
 Local only: your own database, fake SMS, push and email. Nothing here reaches a hosted project.
-Built in B229. Tested on Linux with Docker; on Windows use PowerShell and Docker Desktop.
+Built in B246. Tested on Linux with Docker; on Windows use PowerShell and Docker Desktop.
 
 ## Once
 

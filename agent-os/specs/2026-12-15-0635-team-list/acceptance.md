@@ -74,7 +74,7 @@ lines become vitest in `apps/api/src/modules/identity/`.
 - **Login email on the team list** (B130 choice 1, draft PR 209): added once Edan approves B130
 - **"Last active"** (design column): Jovi keeps no last-seen time today; needs its own item
 - **"Also works for <other business>"** (design, second line under a name): shows one business
-  another business's name, a privacy choice for Edan (ADR 0010); not built
+  another business's name; Edan #231: never shown, dropped from the team list
 - **Screens**: web Team page is B103; the phone has no approved team design yet
 - **Roles and permissions matrix** (design "Roles & permissions"), changing a role, dispatcher or
   partner roles (V1, V2), and the "Dispatcher + tech" row of the design

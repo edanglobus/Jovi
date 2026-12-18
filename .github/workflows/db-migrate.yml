@@ -64,7 +64,7 @@ jobs:
           # GitHub masks the whole url; also mask its decoded password in case a tool prints it.
           node -e 'const p = decodeURIComponent(new URL(process.env.DATABASE_URL).password); if (p) process.stdout.write(`::add-mask::${p}\n`)'
       # Push from a folder with the migrations only: supabase/config.jsonc is the LOCAL setup
-      # (test phone codes, a signing key file CI never has, B229) and must never load here.
+      # (test phone codes, a signing key file CI never has, B246) and must never load here.
       - name: Migrations only
         run: mkdir -p "$RUNNER_TEMP/push/supabase" && cp -r supabase/migrations "$RUNNER_TEMP/push/supabase/"
       - name: Migrations to apply

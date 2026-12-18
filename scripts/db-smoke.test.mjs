@@ -236,7 +236,7 @@ describe("db-migrate workflow", () => {
     assert.doesNotMatch(workflow, /^\s*set -[a-z]*x/m);
   });
 
-  it("Given db-migrate.yml, when it pushes, then every push runs from a folder holding only the migrations, never the local supabase/config.jsonc (B229)", () => {
+  it("Given db-migrate.yml, when it pushes, then every push runs from a folder holding only the migrations, never the local supabase/config.jsonc (B246)", () => {
     assert.match(workflow, /cp -r supabase\/migrations "\$RUNNER_TEMP\/push\/supabase\/"/);
     const pushes = workflow.match(/db push[^\n]*/g) ?? [];
     assert.equal(pushes.length, 2);

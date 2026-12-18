@@ -36,7 +36,7 @@
   that file then checks its RLS, grants and isolation by itself
 - `identity.custom_access_token_hook` puts `businesses` (business id -> permission keys) into each
   access token, one entry per active membership; the API checks actions with it. Only `supabase_auth_admin` may run it. Turn it on in
-  the project's Auth Hooks settings (hosted) or `supabase/config.jsonc` (local, B229)
+  the project's Auth Hooks settings (hosted) or `supabase/config.jsonc` (local, B246)
 - `identity.users.phone` is always the verified `auth.users` phone (B36): saving another one fails
   with 23514, a newly verified auth phone flows in, and removing a person clears the auth phone.
   Test fixtures insert `auth.users` with `phone_confirmed_at` and the same phone
