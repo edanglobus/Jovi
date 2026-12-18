@@ -541,3 +541,6 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-15 [db] (#346) triggers that take several advisory locks must take them in a fixed (business, month) order, or two opposite moves deadlock
 - 2026-12-15 [agents] (#346) `check-structure` refuses `x.db.test.ts` with no `x.ts` next to it, and Biome checks markdown tables in new spec files at pre-push -> name db tests after an existing source file and run biome format on new spec .md before committing
 - 2026-12-15 [web] (B103) B103's last blocker B119 (invite SMS) is V1 by ADR 0020 and B112 is merged -> B103 is ready; web invites give the link to copy, SMS waits for V1
+- 2026-12-18 [design] `scripts/design-export.py` deletes and rebuilds `design/components/` every run -> when you export only a few sections, also export the design system sections, or `git checkout design/components` and copy `components` back into `manifest.json` from the old one
+- 2026-12-18 [design] the sync reads a section's intro from the second text node's _layer name_, not its characters -> name Figma text layers after their full text
+- 2026-12-18 [agents] long notes in `backlog.md` cells re-pad the whole table (hundreds of changed lines, merge conflicts with lane books PRs) -> keep cell text within the current column width

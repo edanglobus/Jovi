@@ -1,7 +1,7 @@
 {
   "version": 2,
   "figmaFile": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk",
-  "exportedAt": "2026-12-14",
+  "exportedAt": "2026-12-18",
   "groups": [
     {
       "platform": "mobile",
@@ -4855,6 +4855,273 @@
       ]
     },
     {
+      "platform": "mobile",
+      "page": "02 Mobile – Technician",
+      "section": "NEW · Settle-ups, job share and give-backs",
+      "sectionNodeId": "208:8098",
+      "folder": "mobile/new-settle-ups-job-share-and-give-backs",
+      "approved": "2026-12-18",
+      "intro": "Owner phone · Past settle-ups with their jobs and export, a job's tech share, why a tech gave a job back, and what a tech sees when a job is canceled.",
+      "stale": false,
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=208-8098",
+      "screens": [
+        {
+          "id": "208:8105",
+          "name": "Mobile / Settle-ups / Settle-ups list / Default",
+          "flow": "Settle-ups",
+          "screen": "Settle-ups list",
+          "state": "Default",
+          "new": true,
+          "title": "S.1",
+          "notes": "Settle-ups Opened from Balances. Newest first, grou",
+          "image": "mobile/new-settle-ups-job-share-and-give-backs/settle-ups-settle-ups-list-default.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=208-8105"
+        },
+        {
+          "id": "208:8263",
+          "name": "Mobile / Settle-ups / One settle-up / Default",
+          "flow": "Settle-ups",
+          "screen": "One settle-up",
+          "state": "Default",
+          "new": true,
+          "title": "S.2",
+          "notes": "One settle-up The totals, then its jobs. Export makes ",
+          "image": "mobile/new-settle-ups-job-share-and-give-backs/settle-ups-one-settle-up-default.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=208-8263"
+        },
+        {
+          "id": "208:8388",
+          "name": "Mobile / Settle-ups / Settle-ups list / Empty",
+          "flow": "Settle-ups",
+          "screen": "Settle-ups list",
+          "state": "Empty",
+          "new": true,
+          "title": "S.3",
+          "notes": "Settle-ups, empty Says where settle-ups come from. No acti",
+          "image": "mobile/new-settle-ups-job-share-and-give-backs/settle-ups-settle-ups-list-empty.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=208-8388"
+        },
+        {
+          "id": "208:8468",
+          "name": "Mobile / Owner job / Given back / Default",
+          "flow": "Owner job",
+          "screen": "Given back",
+          "state": "Default",
+          "new": true,
+          "title": "S.4",
+          "notes": "Given back, owner The reason the tech typed, word for word",
+          "image": "mobile/new-settle-ups-job-share-and-give-backs/owner-job-given-back-default.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=208-8468"
+        },
+        {
+          "id": "208:8595",
+          "name": "Mobile / Owner job / Tech share / Sheet",
+          "flow": "Owner job",
+          "screen": "Tech share",
+          "state": "Sheet",
+          "new": true,
+          "title": "S.5",
+          "notes": "Tech share, sheet From the Tech share row. Default or a cu",
+          "image": "mobile/new-settle-ups-job-share-and-give-backs/owner-job-tech-share-sheet.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=208-8595"
+        },
+        {
+          "id": "208:8730",
+          "name": "Mobile / Job / Canceled by owner / Default",
+          "flow": "Job",
+          "screen": "Canceled by owner",
+          "state": "Default",
+          "new": true,
+          "title": "S.6",
+          "notes": "Canceled job, tech Opened from the cancel notice. Says who ",
+          "image": "mobile/new-settle-ups-job-share-and-give-backs/job-canceled-by-owner-default.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=208-8730"
+        }
+      ]
+    },
+    {
+      "platform": "mobile",
+      "page": "02 Mobile – Technician",
+      "section": "NEW · New job extras, sign-out and notices",
+      "sectionNodeId": "209:8344",
+      "folder": "mobile/new-new-job-extras-sign-out-and-notices",
+      "approved": "2026-12-18",
+      "intro": "Owner and technician phone · Pick the business when you create jobs for more than one, job length, customer email, sign-out with unsent changes, missing businesses notice and saved job sets.",
+      "stale": false,
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=209-8344",
+      "screens": [
+        {
+          "id": "209:8351",
+          "name": "Mobile / New job / Details / Business, email and length",
+          "flow": "New job",
+          "screen": "Details",
+          "state": "Business, email and length",
+          "new": true,
+          "title": "N.1",
+          "notes": "New job, details Business row only for people who create ",
+          "image": "mobile/new-new-job-extras-sign-out-and-notices/new-job-details-business-email-and-length.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=209-8351"
+        },
+        {
+          "id": "209:8480",
+          "name": "Mobile / New job / Business picker / Sheet",
+          "flow": "New job",
+          "screen": "Business picker",
+          "state": "Sheet",
+          "new": true,
+          "title": "N.2",
+          "notes": "Pick the business Opens from the business row. Last used b",
+          "image": "mobile/new-new-job-extras-sign-out-and-notices/new-job-business-picker-sheet.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=209-8480"
+        },
+        {
+          "id": "209:8608",
+          "name": "Mobile / Close the job / Customer email / Default",
+          "flow": "Close the job",
+          "screen": "Customer email",
+          "state": "Default",
+          "new": true,
+          "title": "N.3",
+          "notes": "Close, customer email Optional. On jobs the owner made, the te",
+          "image": "mobile/new-new-job-extras-sign-out-and-notices/close-the-job-customer-email-default.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=209-8608"
+        },
+        {
+          "id": "209:8710",
+          "name": "Mobile / Me / Sign out / Unsent changes",
+          "flow": "Me",
+          "screen": "Sign out",
+          "state": "Unsent changes",
+          "new": true,
+          "title": "N.4",
+          "notes": "Sign out, unsent changes Shows the count. Staying is the main but",
+          "image": "mobile/new-new-job-extras-sign-out-and-notices/me-sign-out-unsent-changes.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=209-8710"
+        },
+        {
+          "id": "209:8834",
+          "name": "Mobile / Today / Businesses left out / Banner",
+          "flow": "Today",
+          "screen": "Businesses left out",
+          "state": "Banner",
+          "new": true,
+          "title": "N.5",
+          "notes": "Businesses not shown Only when the login holds too many busin",
+          "image": "mobile/new-new-job-extras-sign-out-and-notices/today-businesses-left-out-banner.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=209-8834"
+        },
+        {
+          "id": "209:8942",
+          "name": "Mobile / Jobs / Saved sets / Sheet",
+          "flow": "Jobs",
+          "screen": "Saved sets",
+          "state": "Sheet",
+          "new": true,
+          "title": "N.6",
+          "notes": "Saved sets Behind the bookmark on Jobs. Up to 10 se",
+          "image": "mobile/new-new-job-extras-sign-out-and-notices/jobs-saved-sets-sheet.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=209-8942"
+        }
+      ]
+    },
+    {
+      "platform": "mobile",
+      "page": "02 Mobile – Technician",
+      "section": "NEW · Log in without phone code",
+      "sectionNodeId": "210:8551",
+      "folder": "mobile/new-log-in-without-phone-code",
+      "approved": "2026-12-18",
+      "intro": "Everyone · V0 logs in with email or username and a password. Codes go by email (ADR 0020, spec B130). The phone number is contact only. No glow, flat background.",
+      "stale": false,
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=210-8551",
+      "screens": [
+        {
+          "id": "210:8554",
+          "name": "Mobile / Log in / Welcome / No phone code",
+          "flow": "Log in",
+          "screen": "Welcome",
+          "state": "No phone code",
+          "new": true,
+          "title": "L.1",
+          "notes": "Welcome Two clear ways in. No phone code button in V0 (it comes back with SMS in V1).",
+          "image": "mobile/new-log-in-without-phone-code/log-in-welcome-no-phone-code.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=210-8554"
+        },
+        {
+          "id": "210:8629",
+          "name": "Mobile / Log in / Log in / Default",
+          "flow": "Log in",
+          "screen": "Log in",
+          "state": "Default",
+          "new": true,
+          "title": "L.2",
+          "notes": "Log in Email or username and password. Wrong details never say which part was wrong.",
+          "image": "mobile/new-log-in-without-phone-code/log-in-log-in-default.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=210-8629"
+        },
+        {
+          "id": "210:8687",
+          "name": "Mobile / Log in / Create account / Default",
+          "flow": "Log in",
+          "screen": "Create account",
+          "state": "Default",
+          "new": true,
+          "title": "L.3",
+          "notes": "Create account Name, email, password. Phone is optional and only for contact.",
+          "image": "mobile/new-log-in-without-phone-code/log-in-create-account-default.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=210-8687"
+        },
+        {
+          "id": "210:8767",
+          "name": "Mobile / Log in / Email code / Default",
+          "flow": "Log in",
+          "screen": "Email code",
+          "state": "Default",
+          "new": true,
+          "title": "L.4",
+          "notes": "Email code 6 digits, expires in 10 minutes. Same screen for sign up and password reset.",
+          "image": "mobile/new-log-in-without-phone-code/log-in-email-code-default.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=210-8767"
+        },
+        {
+          "id": "210:8851",
+          "name": "Mobile / Log in / Forgot password / Default",
+          "flow": "Log in",
+          "screen": "Forgot password",
+          "state": "Default",
+          "new": true,
+          "title": "L.5",
+          "notes": "Forgot password Same answer for known and unknown names, so nobody can test who has an account.",
+          "image": "mobile/new-log-in-without-phone-code/log-in-forgot-password-default.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=210-8851"
+        },
+        {
+          "id": "210:8910",
+          "name": "Mobile / Log in / New password / Default",
+          "flow": "Log in",
+          "screen": "New password",
+          "state": "Default",
+          "new": true,
+          "title": "L.6",
+          "notes": "New password Code and new password on one screen. Saving logs out every other device.",
+          "image": "mobile/new-log-in-without-phone-code/log-in-new-password-default.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=210-8910"
+        },
+        {
+          "id": "210:9005",
+          "name": "Mobile / Log in / Invitation / No phone code",
+          "flow": "Log in",
+          "screen": "Invitation",
+          "state": "No phone code",
+          "new": true,
+          "title": "L.7",
+          "notes": "Invited, no phone code Opens from the shared invite link. Log in or create an account, then join.",
+          "image": "mobile/new-log-in-without-phone-code/log-in-invitation-no-phone-code.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=210-9005"
+        }
+      ]
+    },
+    {
       "platform": "web",
       "page": "03 Web – Owner & Dispatcher",
       "section": "Dashboard",
@@ -4901,103 +5168,6 @@
           "notes": "Unassigned column first. Hover an empty slot to create a job there. Red line = now.",
           "image": "web/dispatch-board/dispatch-board-day-by-technician.png",
           "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=70-2508"
-        }
-      ]
-    },
-    {
-      "platform": "web",
-      "page": "03 Web – Owner & Dispatcher",
-      "section": "Calendar week and assign",
-      "sectionNodeId": "188:9138",
-      "folder": "web/calendar-week-and-assign",
-      "approved": "2026-12-14",
-      "intro": "Owner · See the whole week, assign or move a job to a tech from the calendar, and get warned before double booking. Same look as the Day by technician calendar.",
-      "stale": false,
-      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=188-9138",
-      "screens": [
-        {
-          "id": "188:9141",
-          "name": "Web / Calendar / Week / Default",
-          "flow": "Calendar",
-          "screen": "Week",
-          "state": "Default",
-          "new": false,
-          "title": "Week",
-          "notes": "Week view for all techs. One column per day, today circled, red line = now. Click a day header to open that Day view, click a job to open its drawer. \"All techs\" filter shows one tech's week.",
-          "image": "web/calendar-week-and-assign/calendar-week-default.png",
-          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=188-9141"
-        },
-        {
-          "id": "188:9350",
-          "name": "Web / Calendar / Assign tech / Drawer",
-          "flow": "Calendar",
-          "screen": "Assign tech",
-          "state": "Drawer",
-          "new": false,
-          "title": "Assign a tech",
-          "notes": "Click an unassigned job (or an empty slot in a tech column, which opens New job with that tech and time filled in). The drawer lists techs for that time: free first, then how much each one overlaps. A dashed preview shows where the job lands.",
-          "image": "web/calendar-week-and-assign/calendar-assign-tech-drawer.png",
-          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=188-9350"
-        },
-        {
-          "id": "188:9559",
-          "name": "Web / Calendar / Assign tech / Tech busy",
-          "flow": "Calendar",
-          "screen": "Assign tech",
-          "state": "Tech busy",
-          "new": false,
-          "title": "Tech is busy",
-          "notes": "Picking a tech who already has a job then (API 409 tech_busy) opens this check. Pick another tech is the main action and suggests who is free. Assign anyway sends allowOverlap.",
-          "image": "web/calendar-week-and-assign/calendar-assign-tech-tech-busy.png",
-          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=188-9559"
-        },
-        {
-          "id": "188:9768",
-          "name": "Web / Calendar / Move to another tech / Drawer",
-          "flow": "Calendar",
-          "screen": "Move to another tech",
-          "state": "Drawer",
-          "new": false,
-          "title": "Move to another tech",
-          "notes": "Open an assigned job and press Change. Same list as assign; the current tech is marked. Both techs are told when the job moves.",
-          "image": "web/calendar-week-and-assign/calendar-move-to-another-tech-drawer.png",
-          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=188-9768"
-        },
-        {
-          "id": "188:9977",
-          "name": "Web / Calendar / Week / Empty",
-          "flow": "Calendar",
-          "screen": "Week",
-          "state": "Empty",
-          "new": false,
-          "title": "Week with no jobs",
-          "notes": "Empty week: say so and offer New job and a jump back to this week.",
-          "image": "web/calendar-week-and-assign/calendar-week-empty.png",
-          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=188-9977"
-        },
-        {
-          "id": "188:10186",
-          "name": "Web / Calendar / Day / Error",
-          "flow": "Calendar",
-          "screen": "Day",
-          "state": "Error",
-          "new": false,
-          "title": "Calendar did not load",
-          "notes": "Load error: grid is replaced by a short reason and Try again. Toolbar stays so the owner can change the date.",
-          "image": "web/calendar-week-and-assign/calendar-day-error.png",
-          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=188-10186"
-        },
-        {
-          "id": "188:10395",
-          "name": "Web / Calendar / Assign tech / Error",
-          "flow": "Calendar",
-          "screen": "Assign tech",
-          "state": "Error",
-          "new": false,
-          "title": "Assign did not go through",
-          "notes": "Assign error: the drawer stays open, the tech list refreshes, and a short reason says what changed. Pick a tech again. A network failure shows the same banner with Try again.",
-          "image": "web/calendar-week-and-assign/calendar-assign-tech-error.png",
-          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=188-10395"
         }
       ]
     },
@@ -6541,6 +6711,224 @@
           "notes": "Same rules as phone Me › Login & security: phone always works, optional username/email + password, sessions list. Changing the password logs out other devices.",
           "image": "web/new-communication-and-system-web/settings-login-and-security-default.png",
           "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=171-17250"
+        }
+      ]
+    },
+    {
+      "platform": "web",
+      "page": "03 Web – Owner & Dispatcher",
+      "section": "Calendar week and assign",
+      "sectionNodeId": "188:9138",
+      "folder": "web/calendar-week-and-assign",
+      "approved": "2026-12-14",
+      "intro": "Owner · See the whole week, assign or move a job to a tech from the calendar, and get warned before double booking. Same look as the Day by technician calendar.",
+      "stale": false,
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=188-9138",
+      "screens": [
+        {
+          "id": "188:9141",
+          "name": "Web / Calendar / Week / Default",
+          "flow": "Calendar",
+          "screen": "Week",
+          "state": "Default",
+          "new": false,
+          "title": "Week",
+          "notes": "Week view for all techs. One column per day, today circled, red line = now. Click a day header to open that Day view, click a job to open its drawer. \"All techs\" filter shows one tech's week.",
+          "image": "web/calendar-week-and-assign/calendar-week-default.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=188-9141"
+        },
+        {
+          "id": "188:9350",
+          "name": "Web / Calendar / Assign tech / Drawer",
+          "flow": "Calendar",
+          "screen": "Assign tech",
+          "state": "Drawer",
+          "new": false,
+          "title": "Assign a tech",
+          "notes": "Click an unassigned job (or an empty slot in a tech column, which opens New job with that tech and time filled in). The drawer lists techs for that time: free first, then how much each one overlaps. A dashed preview shows where the job lands.",
+          "image": "web/calendar-week-and-assign/calendar-assign-tech-drawer.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=188-9350"
+        },
+        {
+          "id": "188:9559",
+          "name": "Web / Calendar / Assign tech / Tech busy",
+          "flow": "Calendar",
+          "screen": "Assign tech",
+          "state": "Tech busy",
+          "new": false,
+          "title": "Tech is busy",
+          "notes": "Picking a tech who already has a job then (API 409 tech_busy) opens this check. Pick another tech is the main action and suggests who is free. Assign anyway sends allowOverlap.",
+          "image": "web/calendar-week-and-assign/calendar-assign-tech-tech-busy.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=188-9559"
+        },
+        {
+          "id": "188:9768",
+          "name": "Web / Calendar / Move to another tech / Drawer",
+          "flow": "Calendar",
+          "screen": "Move to another tech",
+          "state": "Drawer",
+          "new": false,
+          "title": "Move to another tech",
+          "notes": "Open an assigned job and press Change. Same list as assign; the current tech is marked. Both techs are told when the job moves.",
+          "image": "web/calendar-week-and-assign/calendar-move-to-another-tech-drawer.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=188-9768"
+        },
+        {
+          "id": "188:9977",
+          "name": "Web / Calendar / Week / Empty",
+          "flow": "Calendar",
+          "screen": "Week",
+          "state": "Empty",
+          "new": false,
+          "title": "Week with no jobs",
+          "notes": "Empty week: say so and offer New job and a jump back to this week.",
+          "image": "web/calendar-week-and-assign/calendar-week-empty.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=188-9977"
+        },
+        {
+          "id": "188:10186",
+          "name": "Web / Calendar / Day / Error",
+          "flow": "Calendar",
+          "screen": "Day",
+          "state": "Error",
+          "new": false,
+          "title": "Calendar did not load",
+          "notes": "Load error: grid is replaced by a short reason and Try again. Toolbar stays so the owner can change the date.",
+          "image": "web/calendar-week-and-assign/calendar-day-error.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=188-10186"
+        },
+        {
+          "id": "188:10395",
+          "name": "Web / Calendar / Assign tech / Error",
+          "flow": "Calendar",
+          "screen": "Assign tech",
+          "state": "Error",
+          "new": false,
+          "title": "Assign did not go through",
+          "notes": "Assign error: the drawer stays open, the tech list refreshes, and a short reason says what changed. Pick a tech again. A network failure shows the same banner with Try again.",
+          "image": "web/calendar-week-and-assign/calendar-assign-tech-error.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=188-10395"
+        }
+      ]
+    },
+    {
+      "platform": "web",
+      "page": "03 Web – Owner & Dispatcher",
+      "section": "NEW · Team actions, job money, insights and log in (web)",
+      "sectionNodeId": "211:9801",
+      "folder": "web/new-team-actions-job-money-insights-and-log-in-web",
+      "approved": "2026-12-18",
+      "intro": "Owner web · Member drawer (turn off, turn on, tech share), job amount correction and tech share in the job drawer, cancel reason dialog, New job drawer, monthly breakdown cards, and log in or create an account without a phone code.",
+      "stale": false,
+      "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=211-9801",
+      "screens": [
+        {
+          "id": "211:9804",
+          "name": "Web / Team / Member drawer / Turned on",
+          "flow": "Team",
+          "screen": "Member drawer",
+          "state": "Turned on",
+          "new": true,
+          "title": "Team · Member drawer · Turned on",
+          "notes": "Click a person on Team. Contact, tech share (default or custom whole percent), and turn off.",
+          "image": "web/new-team-actions-job-money-insights-and-log-in-web/team-member-drawer-turned-on.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=211-9804"
+        },
+        {
+          "id": "211:10024",
+          "name": "Web / Team / Turn off tech / Confirm",
+          "flow": "Team",
+          "screen": "Turn off tech",
+          "state": "Confirm",
+          "new": true,
+          "title": "Team · Turn off tech · Confirm",
+          "notes": "Lists the open jobs that go back to Unassigned. The safe choice is first.",
+          "image": "web/new-team-actions-job-money-insights-and-log-in-web/team-turn-off-tech-confirm.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=211-10024"
+        },
+        {
+          "id": "211:10261",
+          "name": "Web / Team / Member drawer / Turned off",
+          "flow": "Team",
+          "screen": "Member drawer",
+          "state": "Turned off",
+          "new": true,
+          "title": "Team · Member drawer · Turned off",
+          "notes": "Says who turned the tech off and when. One button turns them back on.",
+          "image": "web/new-team-actions-job-money-insights-and-log-in-web/team-member-drawer-turned-off.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=211-10261"
+        },
+        {
+          "id": "211:10481",
+          "name": "Web / Auth / Log in / No phone code",
+          "flow": "Auth",
+          "screen": "Log in",
+          "state": "No phone code",
+          "new": true,
+          "title": "Auth · Log in · No phone code",
+          "notes": "Email or username and password only in V0. Phone code comes back with SMS (V1).",
+          "image": "web/new-team-actions-job-money-insights-and-log-in-web/auth-log-in-no-phone-code.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=211-10481"
+        },
+        {
+          "id": "211:10524",
+          "name": "Web / Auth / Create account / Default",
+          "flow": "Auth",
+          "screen": "Create account",
+          "state": "Default",
+          "new": true,
+          "title": "Auth · Create account · Default",
+          "notes": "Then the same 6-digit email code step as the phone app, and the business setup steps.",
+          "image": "web/new-team-actions-job-money-insights-and-log-in-web/auth-create-account-default.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=211-10524"
+        },
+        {
+          "id": "212:10152",
+          "name": "Web / Jobs / Job drawer / Correct amount",
+          "flow": "Jobs",
+          "screen": "Job drawer",
+          "state": "Correct amount",
+          "new": true,
+          "title": "Jobs · Job drawer · Correct amount",
+          "notes": "Owner fixes a closed job’s amount from the job drawer. Shows the new split before saving. Tech share can be changed here too.",
+          "image": "web/new-team-actions-job-money-insights-and-log-in-web/jobs-job-drawer-correct-amount.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=212-10152"
+        },
+        {
+          "id": "212:10356",
+          "name": "Web / Jobs / Cancel job / Reason",
+          "flow": "Jobs",
+          "screen": "Cancel job",
+          "state": "Reason",
+          "new": true,
+          "title": "Jobs · Cancel job · Reason",
+          "notes": "Same reasons as the phone prompt, as a web dialog (issue 327). The safe choice is first.",
+          "image": "web/new-team-actions-job-money-insights-and-log-in-web/jobs-cancel-job-reason.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=212-10356"
+        },
+        {
+          "id": "212:10536",
+          "name": "Web / Jobs / New job / Drawer",
+          "flow": "Jobs",
+          "screen": "New job",
+          "state": "Drawer",
+          "new": true,
+          "title": "Jobs · New job · Drawer",
+          "notes": "New job is a drawer over Jobs (issue 183). Same fields as the phone, with email, length and who gets it.",
+          "image": "web/new-team-actions-job-money-insights-and-log-in-web/jobs-new-job-drawer.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=212-10536"
+        },
+        {
+          "id": "212:10779",
+          "name": "Web / Insights / This month / Breakdowns",
+          "flow": "Insights",
+          "screen": "This month",
+          "state": "Breakdowns",
+          "new": true,
+          "title": "Insights · This month · Breakdowns",
+          "notes": "Four cards under the highlights: payment method, lead source, weekday and hour. Click a bar to open those jobs. City or area waits for structured addresses (B62).",
+          "image": "web/new-team-actions-job-money-insights-and-log-in-web/insights-this-month-breakdowns.png",
+          "figma": "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=212-10779"
         }
       ]
     }
