@@ -49,6 +49,9 @@
 - `identity.disable_member` also sends the tech's accepted jobs in that business back to new
   through `dispatch.unassign_not_started` (B256, door granted to no one, uses `jobs.take_back`);
   on the way and arrived jobs stay. The tech is not told
+- It first closes the tech's offers still waiting in that business as `taken` through
+  `dispatch.close_open_offers` (B261, door granted to no one); `send_offers` reopens only
+  `taken` offers, so a re-enabled tech can be offered the job again. Nobody is told
 - Web "Stay logged in" (B118): `identity.remember_web_session` sets `auth.sessions.not_after` to
   log in + `interval '720 hours'` (only earlier, never later; hours, as days follow DST) and
   `identity.web_session_ends_at(session_id, user_id)` reads that user's; both
