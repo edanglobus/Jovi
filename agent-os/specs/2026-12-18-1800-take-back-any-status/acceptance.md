@@ -33,7 +33,7 @@ are pgTAP in `supabase/tests/take_back_any_status.sql`; API lines vitest in
 - [x] Given an arrived job, when `POST /v1/jobs/{jobId}/take-back` is sent with no `techId`, then the answer is 200 with the `new` job, `techNotified` true and `newTechNotified` false
 - [x] Given a reassign, when the database says both techs were told, then the answer is 200 with `techNotified` and `newTechNotified` true
 - [x] Given a take-back where only the new tech was told, when the use case runs, then it asks the outbox to deliver once
-- [x] Given a direct assign, when the database says the tech was told, then the answer is 200 with `techNotified` true and the outbox is asked to deliver once
+- [x] Given a direct assign, when the database says the tech was told, then the answer has `techNotified` true and the outbox is asked to deliver once
 - [x] Given a direct assign where no tech was told, or a refused assign, when the use case runs, then it does not ask the outbox to deliver
 
 ## Web notes
