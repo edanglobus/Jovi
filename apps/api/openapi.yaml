@@ -13716,12 +13716,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "403":
-          description: |-
+          description: >-
             no_business: The caller belongs to no business
+
 
             permission_denied: The caller lacks balance.view_own
 
-            permission_denied: The caller may not see balances (dispatcher: no balance.view_own)
+
+            permission_denied: The caller may not see balances (dispatcher: no balance.view_own), or
+            lacks export.run for a settlement not their own (checked live)
           content:
             application/json:
               schema:

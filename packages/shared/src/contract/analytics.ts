@@ -418,7 +418,7 @@ export const exportSettlement = defineRoute({
     {
       status: 403,
       code: "permission_denied",
-      when: "The caller may not see balances (dispatcher: no balance.view_own)",
+      when: "The caller may not see balances (dispatcher: no balance.view_own), or lacks export.run for a settlement not their own (checked live)",
     },
     {
       status: 404,
