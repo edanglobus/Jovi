@@ -250,3 +250,122 @@ describe("this month breakdowns states", () => {
     expect(text).not.toContain("By technician");
   });
 });
+
+// B247 (spec agent-os/specs/2026-12-18-2040-web-breakdown-cards): the four new cards after the
+// three B191 cards. Assumed: card titles "By payment method", "By lead source", "By weekday",
+// "By hour"; a row's name and amount each in their own element with the `oneLine` style.
+const DAY = (weekday: number, revenueCents: number, jobsDone: number) => ({
+  weekday,
+  jobsDone,
+  revenueCents,
+});
+
+const fullMonth = (parts: Partial<MonthBreakdowns> = {}) =>
+  breakdowns({
+    highlights: [],
+    byPaymentMethod: [
+      { method: "cash", jobsDone: 80, revenueCents: 1124000, collectedByTechsCents: 1124000 },
+      { method: "card", jobsDone: 30, revenueCents: 442000, collectedByTechsCents: 0 },
+    ],
+    byLeadSource: [
+      { leadSource: "google", jobsDone: 50, revenueCents: 698000 },
+      { leadSource: "repeat", jobsDone: 30, revenueCents: 487000 },
+    ],
+    byWeekday: [0, 1, 2, 3, 4, 5, 6].map((day) => DAY(day, day === 6 ? 421000 : 100000, 3)),
+    byHour: Array.from({ length: DAY_HOURS }, (_, hour) => ({
+      hour,
+      jobsDone: hour === 9 ? 5 : hour === 10 ? 6 : 0,
+      revenueCents: 0,
+    })),
+    ...parts,
+  });
+
+const NEW_CARDS = ["By payment method", "By lead source", "By weekday", "By hour"];
+
+const literal = (one: string) => one.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+describe("this month breakdown cards (B247)", () => {
+  it('Given ready breakdowns, when This month shows, then after the three B191 cards come "By payment method", "By lead source", "By weekday" and "By hour" in that order', () => {
+    const html = page({ breakdowns: fullMonth() });
+
+    const text = words(html);
+
+    const at = ["6-month revenue", "Profit by job type", "By technician", ...NEW_CARDS].map(
+      (title) => text.indexOf(title),
+    );
+    expect(at.every((index) => index >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(text).toMatch(/Cash · 72% \$11,240/);
+    expect(text).toContain("Google brought the most money");
+    expect(text).toContain("Saturday paid the most");
+    expect(text).toContain("Most jobs start 9 to 11 AM");
+  });
+
+  it.each([
+    ["loading", { breakdowns: undefined, breakdownsView: "loading" as const }],
+    ["fail", { breakdowns: undefined, breakdownsView: "error" as const }],
+    ["the month is empty", { state: "empty" as const, breakdownsView: "none" as const }],
+  ])(
+    "Given the breakdowns are loading, fail, or the month is empty, when This month shows, then none of the four cards shows (B191 skeletons, failed line or nothing): %s",
+    (_state, overrides) => {
+      const shownWhenReady = words(page({ breakdowns: fullMonth() }));
+
+      const text = words(page({ breakdowns: fullMonth(), ...overrides }));
+
+      for (const title of NEW_CARDS) {
+        expect(shownWhenReady).toContain(title);
+        expect(text).not.toContain(title);
+      }
+    },
+  );
+
+  it('Given a lead source or payment row with a long amount in a narrow card, when it shows, then the name and amount stay on one line cut with "…"', () => {
+    const html = page({
+      breakdowns: fullMonth({
+        byPaymentMethod: [
+          { method: "cash", jobsDone: 9, revenueCents: 98765432100, collectedByTechsCents: 0 },
+        ],
+        byLeadSource: [{ leadSource: "referral", jobsDone: 9, revenueCents: 12345678900 }],
+      }),
+    });
+
+    const styleOf = (content: string) =>
+      new RegExp(`<[^>]*style="([^"]*)"[^>]*>${literal(content)}<`).exec(html)?.[1];
+
+    for (const content of ["Cash · 100%", "$987,654,321", "Referral", "$123,456,789"]) {
+      const style = styleOf(content);
+      expect(style, content).toMatch(/white-space:\s*nowrap/);
+      expect(style, content).toMatch(/text-overflow:\s*ellipsis/);
+      expect(style, content).toMatch(/overflow:\s*hidden/);
+    }
+  });
+
+  it("Given a tech's own-scope answer (only their jobs, no highlights), when This month shows, then the four cards show the caller's lines only, as the API sent them", () => {
+    const own = fullMonth({
+      scope: "own",
+      highlights: [],
+      byPaymentMethod: [
+        { method: "zelle", jobsDone: 2, revenueCents: 30000, collectedByTechsCents: 30000 },
+      ],
+      byLeadSource: [{ leadSource: "yelp", jobsDone: 2, revenueCents: 30000 }],
+      byWeekday: [0, 1, 2, 3, 4, 5, 6].map((day) =>
+        DAY(day, day === 2 ? 30000 : 0, day === 2 ? 2 : 0),
+      ),
+      byHour: Array.from({ length: DAY_HOURS }, (_, hour) => ({
+        hour,
+        jobsDone: hour === 14 ? 2 : 0,
+        revenueCents: hour === 14 ? 30000 : 0,
+      })),
+    });
+
+    const text = words(page({ breakdowns: own }));
+
+    for (const title of NEW_CARDS) expect(text).toContain(title);
+    expect(text).toMatch(/Zelle · 100% \$300/);
+    expect(text).toMatch(/Yelp \$300/);
+    expect(text).toContain("Tuesday paid the most");
+    expect(text).not.toContain("Cash ·");
+    expect(text).not.toContain("Google");
+    expect(text).not.toContain("Saturday paid the most");
+  });
+});

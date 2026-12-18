@@ -1,7 +1,9 @@
-// The shell the three breakdown cards share (design This month): title, subtitle, body.
+// The shell the breakdown cards share (design This month): title, subtitle, body, and the bar
+// rows and column chart drawn inside them (B191, B247).
 import type { CSSProperties, ReactNode } from "react";
 import { t } from "../../../i18n";
 import { Button, cardStyle, text } from "../../ui";
+import type { BarRow, Column } from "../breakdowns";
 
 // Long names and amounts stay on one line, cut with "…" (07 Long content).
 export const oneLine: CSSProperties = {
@@ -63,6 +65,68 @@ export function Bar({ size, title }: { size: number; title?: string }) {
         }}
       />
     </div>
+  );
+}
+
+/** Name and amount on one line, a bar under; one per row (job type, payment, lead source). */
+export function BarRows({ rows }: { rows: BarRow[] }) {
+  return (
+    <>
+      {rows.map((row) => (
+        <div key={row.key} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--space-md)" }}>
+            <span style={{ ...text("subhead"), ...oneLine, color: "var(--color-ink)" }}>
+              {row.name}
+            </span>
+            <span style={{ ...text("headline"), ...oneLine, color: "var(--color-ink)" }}>
+              {row.amount}
+            </span>
+          </div>
+          <Bar size={row.size} />
+        </div>
+      ))}
+    </>
+  );
+}
+
+const COLUMNS_HEIGHT = 120;
+const columnsLine: CSSProperties = { display: "flex", gap: "var(--space-xs)" };
+
+/** Upright bars with a short label under each; the top one in accent (weekday, hour). */
+export function ColumnChart({ columns }: { columns: Column[] }) {
+  return (
+    <>
+      <div style={{ ...columnsLine, alignItems: "flex-end", blockSize: COLUMNS_HEIGHT }}>
+        {columns.map((column) => (
+          <div
+            key={column.key}
+            title={column.title}
+            style={{
+              flex: "1 1 0",
+              blockSize: `${Math.round(column.size * 100)}%`,
+              borderRadius: "var(--radius-sm)",
+              background: column.top ? "var(--color-accent)" : "var(--color-soft)",
+            }}
+          />
+        ))}
+      </div>
+      <div style={columnsLine}>
+        {columns.map((column) => (
+          <span
+            key={column.key}
+            style={{
+              ...text("caption"),
+              ...oneLine,
+              flex: "1 1 0",
+              textAlign: "center",
+              color: column.top ? "var(--color-ink)" : "var(--color-ink-muted)",
+            }}
+          >
+            {column.label}
+          </span>
+        ))}
+      </div>
+    </>
   );
 }
 

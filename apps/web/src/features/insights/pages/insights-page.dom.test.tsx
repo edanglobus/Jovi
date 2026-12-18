@@ -8,10 +8,12 @@
 // with `disabled` when off; each tile is a <section> whose first child is its label and second its
 // value; while loading each skeleton tile has data-skeleton="tile"; banners are the shared Banner.
 import {
+  DAY_HOURS,
   exportJobs,
   getMonthInsights,
   type MonthNumbers,
   monthChoices,
+  WEEKDAYS,
   XLSX_MIME_TYPE,
 } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -98,6 +100,19 @@ const noBreakdowns = (query: Record<string, unknown>) => {
       bestMonth: null,
       profitByJobType: [],
       byTech: [],
+      // B192 lines: an empty month answers no rows and a 0 per weekday and hour.
+      byPaymentMethod: [],
+      byLeadSource: [],
+      byWeekday: Array.from({ length: WEEKDAYS }, (_, weekday) => ({
+        weekday,
+        jobsDone: 0,
+        revenueCents: 0,
+      })),
+      byHour: Array.from({ length: DAY_HOURS }, (_, hour) => ({
+        hour,
+        jobsDone: 0,
+        revenueCents: 0,
+      })),
       highlights: [],
     },
   };
