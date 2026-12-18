@@ -12,7 +12,7 @@ Source: issue #342 (Edan, 2026-12-18), B112 Out of scope. Database lines are pgT
 
 ## Permissions
 
-- [x] Given a type of business B, when business A's breakdowns are read, then B's versions never show (the walk stays in the business)
+- [x] Given Bob Locks with its own Car lockout type, when Bob reads his breakdowns, then only his one row shows under his type's id (the walk stays in the business)
 - [x] Given two businesses each with a Car lockout type, when Key Pro reads its breakdowns, then only its own three rows show
 - [x] Given jobs.latest_job_types, when anyone but the owner runs it, then it is refused (granted to no one)
 

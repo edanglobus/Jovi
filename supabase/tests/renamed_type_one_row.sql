@@ -190,7 +190,7 @@ select is(
   pg_temp.breakdowns('00b') -> 'profit_by_job_type',
   jsonb_build_array(jsonb_build_object('job_type_id', pg_temp.id('e09'), 'name', 'Car lockout',
                                        'jobs_done', 1, 'profit_cents', 600)),
-  'Given a type of business B, when business A''s breakdowns are read, then B''s versions never show (the walk stays in the business)'
+  'Given Bob Locks with its own Car lockout type, when Bob reads his breakdowns, then only his one row shows under his type''s id (the walk stays in the business)'
 );
 reset role;
 select ok(
