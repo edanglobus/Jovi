@@ -1,0 +1,76 @@
+// Postgres side of JobDetailRepo: jobs.job_detail (migration 20261218203000).
+import { type JobDetail, jobNumberSchema, jobStatuses, leadSources } from "@jovi/shared";
+import { z } from "zod";
+import { type Db, utcTime as utc } from "../../../../platform/db";
+import type { JobDetailRepo } from "../../application/ports";
+
+const detailRow = z
+  .object({
+    id: z.uuid(),
+    business_id: z.uuid(),
+    number: jobNumberSchema,
+    status: z.enum(jobStatuses),
+    urgent: z.boolean(),
+    scheduled_at: utc.nullable(),
+    created_at: utc,
+    lead_source: z.enum(leadSources).nullable(),
+    job_type: z.object({ name: z.string(), icon: z.string() }),
+    tech_id: z.uuid().nullable(),
+    tech_name: z.string().nullable(),
+    customer: z
+      .object({
+        name: z.string().nullable(),
+        phone: z.string(),
+        address: z.string(),
+        notes: z.string().nullable(),
+      })
+      .nullable(),
+    timeline: z.array(
+      z.object({
+        from_status: z.enum(jobStatuses).nullable(),
+        to_status: z.enum(jobStatuses),
+        by_name: z.string().nullable(),
+        at: utc,
+      }),
+    ),
+  })
+  .transform(
+    (j): JobDetail => ({
+      id: j.id,
+      number: j.number,
+      businessId: j.business_id,
+      status: j.status,
+      urgent: j.urgent,
+      scheduledAt: j.scheduled_at,
+      createdAt: j.created_at,
+      leadSource: j.lead_source,
+      jobType: j.job_type,
+      techId: j.tech_id,
+      techName: j.tech_name,
+      customer: j.customer,
+      timeline: j.timeline.map((e) => ({
+        fromStatus: e.from_status,
+        toStatus: e.to_status,
+        byName: e.by_name,
+        at: e.at,
+      })),
+    }),
+  );
+
+const detailAnswer = z.discriminatedUnion("outcome", [
+  z.object({ outcome: z.literal("found"), job: detailRow }),
+  z.object({ outcome: z.literal("not_found") }),
+]);
+
+export function createJobDetailRepo(db: Db): JobDetailRepo {
+  return {
+    view: (userId, businessId, jobId) =>
+      db.asCaller(userId, async (query) => {
+        const [row] = await query<{ answer: unknown }>("select jobs.job_detail($1, $2) as answer", [
+          businessId,
+          jobId,
+        ]);
+        return detailAnswer.parse(row?.answer);
+      }),
+  };
+}

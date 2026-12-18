@@ -11,6 +11,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { wordsOn } from "../../../../test/react-tree";
 import { JobsPanel } from "..";
+import type { JobDetailView } from "../hooks/use-job-detail";
 import { type JobsPageState, jobsState, NO_FILTERS, withStatus, withTech } from "../jobs";
 
 type PanelProps = ComponentProps<typeof JobsPanel>;
@@ -75,6 +76,7 @@ const props = (overrides: Partial<PanelProps> = {}): PanelProps =>
     search: "",
     pageNumber: 1,
     selectedId: null,
+    detail: { state: "loading" } as JobDetailView,
     filtersOpen: false,
     onSearch: noop,
     onFilters: noop,

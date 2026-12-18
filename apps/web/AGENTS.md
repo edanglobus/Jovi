@@ -36,7 +36,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   debounce, `q` only from 2 characters, in the POST body, never the URL), Filter jobs drawer
   (Date, Status, Technician, Payment), 25 a page by cursor, and a job drawer from the row. One
   `POST /v1/jobs/search` per change; `/v1/calendar` (`days` 1) once for time zone and tech names.
-  Filters are page state. Logic in `jobs.ts`; `JobsPanel` is the page without hooks
+  Filters are page state. The drawer adds Customer and Timeline cards from `GET /v1/jobs/{id}`
+  (B157, `getJobDetail`, `gcTime` 0; the row's customer part while it loads or failed). Logic in
+  `jobs.ts` and `detail.ts`; `JobsPanel` is the page without hooks
 - `src/features/customers/`: `/customers`, the business's customers (B105): search (same rules
   as jobs), 25 a page by cursor from `POST /v1/customers/search` (`lastAddress`, `lastJob`), and
   a customer drawer with Total spent and every job from `POST /v1/jobs/search` (`customerId`,
