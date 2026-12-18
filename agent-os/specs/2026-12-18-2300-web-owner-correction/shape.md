@@ -12,9 +12,9 @@ tech and the business, an info line), and Cancel / Save correction in the drawer
 
 ## Route (contract in `packages/shared/src/contract/jobs.ts`, tag `jobs`)
 
-| id                     | method, path                                | access                          |
-| ---------------------- | ------------------------------------------- | ------------------------------- |
-| `previewJobCorrection` | GET `/v1/jobs/{jobId}/correction-preview`   | `job.change_amount_after_close` |
+| id                     | method, path                              | access                          |
+| ---------------------- | ----------------------------------------- | ------------------------------- |
+| `previewJobCorrection` | GET `/v1/jobs/{jobId}/correction-preview` | `job.change_amount_after_close` |
 
 - Query `businessId`, `amountCents?` (0 to `MAX_CLOSE_CENTS`, whole cents). Reads only
 - Answer 200 `{ preview }`: `techPercent`, `partsCents`, `paidTo`, `now` (`amountCents`,
