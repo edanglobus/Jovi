@@ -92,7 +92,8 @@
   `delivered` outbox and `done` queue rows older than 7 days, `failed` / `parked` rows 30 days
   after their last try (`next_try_at` / `run_at`, B221), and logs the counts of the stuck rows
   that stay as one warning (counts only). Ops re-runs one stuck row as the owner with
-  `platform.rerun_event(id)` / `platform.rerun_queue_item(id)` (true when re-run; no app role). `check-monthly-stats` (`53 4 * * *`, B177) runs
+  `platform.rerun_event(id)` / `platform.rerun_queue_item(id)` (true when re-run; no app role).
+  `check-monthly-stats` (`53 4 * * *`, B177) runs
   `analytics.check_monthly_stats()`: compares `analytics.monthly_stats` with live sums, rewrites
   drifted months and logs one counts-only warning. Jobs are made in
   migrations with `cron.schedule(name, ...)` (replaces by name, safe to repeat). Plain Postgres
