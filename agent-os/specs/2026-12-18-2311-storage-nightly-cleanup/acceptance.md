@@ -31,9 +31,12 @@ product-spec 8.5 (soft delete with 30-day restore).
 - [ ] Given the item already ran, when it runs again, then `remove` is not called
 - [ ] Given a business with nothing stale, when the item runs, then `remove` is not called and the item is done
 - [ ] Given the item runs, when it logs, then the log holds counts per bucket and no path
+- [ ] Given the `signal` aborts after the first batch, when the item runs, then it throws so the queue retries and no further `remove` is called
+- [ ] Given a stale file outside `<businessId>/` or in a bucket other than `exports`, `imports` and `job-media`, when the item runs, then it is never passed to `remove`, not marked, and logged as skipped with no path
 
 ## Storage port
 
+- [ ] Given STORAGE_PROVIDER supabase with a secret key, when the request-path storage is built, then it has no `remove` (only the cleanup's remover does)
 - [ ] Given the Supabase adapter with a secret key, when `remove` runs, then it sends `DELETE /storage/v1/object/<bucket>` with `{ prefixes }` and the key as `apikey`
 - [ ] Given the Supabase adapter answers 403 or 503, when `remove` runs, then it throws `StorageRefused` or `StorageUnavailable` with no path, key or url in the message
 - [ ] Given no `sb_secret_` key, when `remove` runs, then it throws `StorageUnavailable`
@@ -51,5 +54,7 @@ product-spec 8.5 (soft delete with 30-day restore).
   `receipts` file
 - Files of soft-deleted jobs whose attachment rows are not deleted, and pending rows never
   finished: a later row
+- Files of soft-deleted businesses: `files.enqueue_storage_cleanup` queues live businesses only,
+  so a soft-deleted business's files are not cleaned here (a later row)
 - `STORAGE_PROVIDER=supabase` and the secret key on dev (B203); hosted runs
 - Changing `platform.clean_outbox_and_queue` (B248)

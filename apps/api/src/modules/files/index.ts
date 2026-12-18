@@ -3,7 +3,7 @@
 // the nightly files.clean_storage queue item (B174).
 // This file is the only public door into the module. Other modules import from here only.
 import { z } from "zod";
-import type { FileStorage } from "../../integrations/storage";
+import type { FileStorage, StorageRemover } from "../../integrations/storage";
 import type { Db } from "../../platform/db";
 import type { Logger } from "../../platform/logger";
 import { defineQueueKind, type QueueHandlerEntry, queueHandler } from "../../platform/queue";
@@ -29,16 +29,17 @@ export const cleanStorageKind = defineQueueKind("files.clean_storage", {
   schema: z.object({}).strict(),
 });
 
+/** `remover` holds the secret key: only this job gets it, never the routes (ADR 0015). */
 export function createStorageCleanup(deps: {
   db: Db;
-  storage: FileStorage;
+  remover: StorageRemover;
   logger: Logger;
 }): QueueHandlerEntry {
   return queueHandler(
     cleanStorageKind,
     cleanStorage({
       staleFiles: createStaleFilesRepo(deps.db),
-      storage: createFileRemover(deps.storage),
+      storage: createFileRemover(deps.remover),
       logger: deps.logger,
     }),
   );

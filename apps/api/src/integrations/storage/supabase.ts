@@ -1,12 +1,13 @@
 // Supabase Storage adapter of the storage port (B170). Signs with the caller's own access token
-// and the publishable key, so Storage RLS checks each link live. Only `remove` (the nightly
-// cleanup, B174) uses the secret key. Tokens, keys, paths and signed urls never go in a log or
-// error: only the step and status do.
+// and the publishable key, so Storage RLS checks each link live; no secret key here. The remover
+// (nightly cleanup only, B174) is a separate adapter with the secret key. Tokens, keys, paths and
+// signed urls never go in a log or error: only the step and status do.
 import { z } from "zod";
 import {
   type FileStorage,
   type SignedLink,
   StorageRefused,
+  type StorageRemover,
   StorageUnavailable,
   UPLOAD_LINK_SECONDS,
 } from "./port";
@@ -14,7 +15,12 @@ import {
 export interface SupabaseFileStorageDeps {
   url: string;
   publishableKey: string;
-  /** sb_secret_ key for `remove`; anything else: `remove` answers unavailable. */
+  fetch: typeof globalThis.fetch;
+}
+
+export interface SupabaseStorageRemoverDeps {
+  url: string;
+  /** sb_secret_ key; anything else: `remove` answers unavailable. */
   secretKey?: string | undefined;
   fetch: typeof globalThis.fetch;
 }
@@ -27,21 +33,22 @@ const REFUSED = new Set([400, 401, 403, 404]);
 const objectPath = (bucket: string, path: string) =>
   [bucket, ...path.split("/")].map(encodeURIComponent).join("/");
 
+/** The answer, or StorageRefused / StorageUnavailable with the step and status only. */
+async function answerOf(step: string, call: () => Promise<Response>): Promise<Response> {
+  let response: Response;
+  try {
+    response = await call();
+  } catch {
+    // The fetch error is left out: it may name the url.
+    throw new StorageUnavailable(step);
+  }
+  if (REFUSED.has(response.status)) throw new StorageRefused(step, response.status);
+  if (!response.ok) throw new StorageUnavailable(step, response.status);
+  return response;
+}
+
 export function createSupabaseFileStorage(deps: SupabaseFileStorageDeps): FileStorage {
   const storageUrl = `${deps.url}/storage/v1`;
-
-  const answerOf = async (step: string, call: () => Promise<Response>): Promise<Response> => {
-    let response: Response;
-    try {
-      response = await call();
-    } catch {
-      // The fetch error is left out: it may name the url.
-      throw new StorageUnavailable(step);
-    }
-    if (REFUSED.has(response.status)) throw new StorageRefused(step, response.status);
-    if (!response.ok) throw new StorageUnavailable(step, response.status);
-    return response;
-  };
 
   const sign = async <T>(
     step: string,
@@ -91,6 +98,13 @@ export function createSupabaseFileStorage(deps: SupabaseFileStorageDeps): FileSt
       );
       return { url: absolute(answer.signedURL), expiresAt: endsIn(seconds) };
     },
+  };
+}
+
+/** Deletes with the secret key. Given only to the nightly cleanup (ADR 0015). */
+export function createSupabaseStorageRemover(deps: SupabaseStorageRemoverDeps): StorageRemover {
+  const storageUrl = `${deps.url}/storage/v1`;
+  return {
     async remove({ bucket, paths, signal }): Promise<void> {
       const key = deps.secretKey;
       if (!key?.startsWith("sb_secret_")) throw new StorageUnavailable("remove");

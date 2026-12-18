@@ -4,7 +4,9 @@ import { loadConfig } from "../../platform/config";
 import {
   createFakeFileStorage,
   createFileStorage,
+  createStorageRemover,
   createSupabaseFileStorage,
+  createSupabaseStorageRemover,
   StorageRefused,
   StorageUnavailable,
 } from "./index";
@@ -319,14 +321,28 @@ describe("removing files", () => {
   // null: no key (undefined would take the default).
   const remover = (answers: Record<string, Answer>, secretKey: string | null = SECRET_KEY) => {
     const supabase = fakeSupabase(answers);
-    const storage = createSupabaseFileStorage({
+    const storage = createSupabaseStorageRemover({
       url: SUPABASE_URL,
-      publishableKey: PUBLISHABLE_KEY,
       secretKey: secretKey ?? undefined,
       fetch: supabase.fetch,
     });
     return { storage, calls: supabase.calls };
   };
+
+  it("given STORAGE_PROVIDER supabase with a secret key, when the request-path storage is built, then it has no `remove` (only the cleanup's remover does)", () => {
+    const config = loadConfig({
+      ...required,
+      STORAGE_PROVIDER: "supabase",
+      SUPABASE_URL,
+      SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE_KEY,
+      SUPABASE_SECRET_KEY: SECRET_KEY,
+    });
+
+    const storage = createFileStorage(config);
+
+    expect("remove" in storage).toBe(false);
+    expect(typeof createStorageRemover(config).remove).toBe("function");
+  });
 
   it("given the Supabase adapter with a secret key, when `remove` runs, then it sends `DELETE /storage/v1/object/<bucket>` with `{ prefixes }` and the key as `apikey`", async () => {
     const { storage, calls } = remover({
@@ -344,7 +360,7 @@ describe("removing files", () => {
 
   it("given STORAGE_PROVIDER supabase and SUPABASE_SECRET_KEY in config, when `remove` runs, then the secret key goes as `apikey`", async () => {
     const supabase = fakeSupabase({ "DELETE /storage/v1/object/": { status: 200, body: [] } });
-    const storage = createFileStorage(
+    const storage = createStorageRemover(
       loadConfig({
         ...required,
         STORAGE_PROVIDER: "supabase",
@@ -413,7 +429,7 @@ describe("removing files", () => {
   });
 
   it("given APP_ENV staging and no STORAGE_PROVIDER, when `remove` runs, then it throws `StorageUnavailable`", async () => {
-    const storage = createFileStorage(
+    const storage = createStorageRemover(
       loadConfig({ ...required, APP_ENV: "staging", GOOGLE_MAPS_API_KEY: "maps-key" }),
     );
 

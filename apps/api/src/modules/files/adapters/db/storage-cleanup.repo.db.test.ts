@@ -89,7 +89,11 @@ describe("files.clean_storage item on Postgres", () => {
   it("given a stale deleted attachment, when the item runs and `remove` succeeds, then its `file_removed_at` is set and an audit row is written", async () => {
     const photo = await deletedPhoto(31);
     const storage = createFakeFileStorage();
-    const cleanup = createStorageCleanup({ db: testDb.openDb(1), storage, logger: silent });
+    const cleanup = createStorageCleanup({
+      db: testDb.openDb(1),
+      remover: storage,
+      logger: silent,
+    });
 
     await cleanup.run(item(), { signal: new AbortController().signal });
 

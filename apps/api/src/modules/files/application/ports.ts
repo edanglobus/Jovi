@@ -89,7 +89,7 @@ export interface StaleFile {
   attachmentId: string | null;
 }
 
-/** Deletes files with the server's key (the storage port's `remove`). Gone paths are fine. */
+/** Deletes files with the server's key (the storage remover port). Gone paths are fine. */
 export interface FileRemover {
   remove(input: { bucket: string; paths: string[]; signal?: AbortSignal }): Promise<void>;
 }

@@ -1,4 +1,4 @@
-import { type FileStorage, StorageUnavailable } from "./port";
+import { type FileStorage, type StorageRemover, StorageUnavailable } from "./port";
 
 /**
  * Staging and prod with no real Storage set up: every link answers unavailable (503), so no
@@ -12,6 +12,12 @@ export function createUnavailableFileStorage(): FileStorage {
     signRead: async () => {
       throw new StorageUnavailable("not_set_up");
     },
+  };
+}
+
+/** Every remove throws StorageUnavailable (staging and prod with no STORAGE_PROVIDER). */
+export function createUnavailableStorageRemover(): StorageRemover {
+  return {
     remove: async () => {
       throw new StorageUnavailable("not_set_up");
     },

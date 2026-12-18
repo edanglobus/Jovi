@@ -96,11 +96,21 @@ function captureLogger() {
   return { logger, lines };
 }
 
-function setup(files: StaleFile[]) {
+function setup(files: StaleFile[], afterRemove?: () => void) {
   const storage = createFakeFileStorage();
   const stale = fakeStaleFiles(files, storage);
   const { logger, lines } = captureLogger();
-  const run = cleanStorage({ staleFiles: stale.repo, storage: createFileRemover(storage), logger });
+  const remover = createFileRemover(storage);
+  const run = cleanStorage({
+    staleFiles: stale.repo,
+    storage: {
+      async remove(input) {
+        await remover.remove(input);
+        afterRemove?.();
+      },
+    },
+    logger,
+  });
   const removes = () => storage.calls.flatMap((call) => (call.op === "remove" ? [call] : []));
   return { run, storage, stale, lines, removes };
 }
@@ -191,5 +201,48 @@ describe("files.clean_storage item", () => {
       expect(text).not.toContain(file.path);
     }
     expect(text).not.toContain(JOB);
+  });
+
+  it("given the `signal` aborts after the first batch, when the item runs, then it throws so the queue retries and no further `remove` is called", async () => {
+    const files = Array.from({ length: 250 }, (_, n) => ({
+      bucket: "exports",
+      path: `${BUSINESS}/report-${n}.csv`,
+      attachmentId: null,
+    }));
+    const controller = new AbortController();
+    const { run, removes } = setup(files, () => controller.abort());
+
+    const work = run(item, { signal: controller.signal });
+
+    await expect(work).rejects.toThrow();
+    expect(removes()).toHaveLength(1);
+  });
+
+  it("given a stale file outside `<businessId>/` or in a bucket other than `exports`, `imports` and `job-media`, when the item runs, then it is never passed to `remove`, not marked, and logged as skipped with no path", async () => {
+    const otherBusiness = "0193b6a0-7c00-7000-8000-00000000000b";
+    const foreign: StaleFile = {
+      bucket: "job-media",
+      path: `${otherBusiness}/${JOB}/${PHOTO}`,
+      attachmentId: PHOTO,
+    };
+    const receipt: StaleFile = {
+      bucket: "receipts",
+      path: `${BUSINESS}/${JOB}/receipt-1`,
+      attachmentId: null,
+    };
+    const unknownBucket: StaleFile = {
+      bucket: "avatars",
+      path: `${BUSINESS}/me.png`,
+      attachmentId: null,
+    };
+    const { run, removes, stale, lines } = setup([foreign, receipt, unknownBucket, exportFile]);
+
+    await run(item, context());
+
+    expect(removes()).toEqual([{ op: "remove", bucket: "exports", paths: [exportFile.path] }]);
+    expect(stale.marks).toEqual([]);
+    const text = JSON.stringify(lines);
+    expect(text).toContain('"skipped":3');
+    for (const file of [foreign, receipt, unknownBucket]) expect(text).not.toContain(file.path);
   });
 });

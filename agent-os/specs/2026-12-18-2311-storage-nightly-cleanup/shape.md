@@ -49,8 +49,10 @@ rows (scale-1000.md rules). Work runs on the B172 queue; no new service, no API 
 
 ## Storage port (define in the port, fake and adapter)
 
-- `FileStorage.remove({ bucket, paths, signal? }): Promise<void>`: deletes up to 100 paths;
-  a path that is not there is fine (idempotent)
+- `StorageRemover.remove({ bucket, paths, signal? }): Promise<void>`, a port of its own
+  (`createStorageRemover(config)`), so request-path code (`FileStorage`) never holds a delete
+  with the secret key; only `createStorageCleanup` gets it. Deletes up to 100 paths; a path that
+  is not there is fine (idempotent)
 - Fake: records `{ op: "remove", bucket, paths }`; honours `fail` like the sign calls
 - Supabase adapter: `DELETE {url}/storage/v1/object/{bucket}` with body `{ prefixes: paths }`,
   `apikey` = `SUPABASE_SECRET_KEY` (sb_secret_, already in config for auth admin; the user
@@ -65,8 +67,10 @@ rows (scale-1000.md rules). Work runs on the B172 queue; no new service, no API 
 
 `files.clean_storage` (`application/clean-storage.ts`, port `StaleFiles` in `ports.ts`, repo in
 `adapters/db`): loop: read up to 100 stale rows; none: done; group by bucket, `remove`, then
-`mark_files_removed` for the attachment ids; stop when `signal` aborts (the rest waits for next
-night). Logs counts per bucket only, never a path. A storage error throws (queue retries, parks
+`mark_files_removed` for the attachment ids. Before `remove`, drop (count as `skipped`, log no
+path) any file not under `<businessId>/` or not in `exports`, `imports`, `job-media`. When
+`signal` aborts, throw (`signal.throwIfAborted()`) so the queue retries the item instead of
+marking it done. Logs counts per bucket only, never a path. A storage error throws (queue retries, parks
 after 5 tries and reports).
 
 ## Risks

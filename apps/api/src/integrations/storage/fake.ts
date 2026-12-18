@@ -3,6 +3,7 @@ import {
   type FileStorage,
   type SignedLink,
   StorageRefused,
+  type StorageRemover,
   StorageUnavailable,
   UPLOAD_LINK_SECONDS,
 } from "./port";
@@ -12,7 +13,8 @@ export type FakeStorageCall =
   | { op: "signRead"; bucket: string; path: string; accessToken: string; seconds: number }
   | { op: "remove"; bucket: string; paths: string[] };
 
-export interface FakeFileStorage extends FileStorage {
+/** Both ports in one fake, so a test sees every call in one list. */
+export interface FakeFileStorage extends FileStorage, StorageRemover {
   calls: FakeStorageCall[];
   /** Set to act out Storage saying no or being down; undefined signs again. */
   fail: "refused" | "unavailable" | undefined;

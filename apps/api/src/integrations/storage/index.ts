@@ -1,14 +1,14 @@
 // Public API of the storage integration (B170). Pick the adapter from config, nowhere else.
 import type { Config } from "../../platform/config";
 import { createFakeFileStorage } from "./fake";
-import type { FileStorage } from "./port";
-import { createSupabaseFileStorage } from "./supabase";
-import { createUnavailableFileStorage } from "./unavailable";
+import type { FileStorage, StorageRemover } from "./port";
+import { createSupabaseFileStorage, createSupabaseStorageRemover } from "./supabase";
+import { createUnavailableFileStorage, createUnavailableStorageRemover } from "./unavailable";
 
 export type { FakeFileStorage, FakeStorageCall } from "./fake";
-export type { FileStorage, SignedLink } from "./port";
+export type { FileStorage, SignedLink, StorageRemover } from "./port";
 export { StorageRefused, StorageUnavailable } from "./port";
-export { createFakeFileStorage, createSupabaseFileStorage };
+export { createFakeFileStorage, createSupabaseFileStorage, createSupabaseStorageRemover };
 
 /**
  * STORAGE_PROVIDER=supabase: Supabase Storage (config checks the url and key). Else the fake in
@@ -29,6 +29,25 @@ export function createFileStorage(
   return createSupabaseFileStorage({
     url: config.SUPABASE_URL,
     publishableKey: config.SUPABASE_PUBLISHABLE_KEY,
+    fetch: deps.fetch ?? globalThis.fetch,
+  });
+}
+
+/**
+ * The remover with the secret key, for the nightly cleanup only (B174, ADR 0015); never give it
+ * to request-path code. Same provider choice as createFileStorage.
+ */
+export function createStorageRemover(
+  config: Config,
+  deps: { fetch?: typeof globalThis.fetch } = {},
+): StorageRemover {
+  if (config.STORAGE_PROVIDER !== "supabase") {
+    const cloud = config.APP_ENV === "staging" || config.APP_ENV === "prod";
+    return cloud ? createUnavailableStorageRemover() : createFakeFileStorage();
+  }
+  if (!config.SUPABASE_URL) throw new Error("STORAGE_PROVIDER=supabase needs SUPABASE_URL");
+  return createSupabaseStorageRemover({
+    url: config.SUPABASE_URL,
     secretKey: config.SUPABASE_SECRET_KEY,
     fetch: deps.fetch ?? globalThis.fetch,
   });

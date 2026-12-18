@@ -1,6 +1,8 @@
 // The files.clean_storage queue item (B174): removes a business's stale files through the
 // Storage port, a batch at a time, then marks the removed attachment rows. Idempotent: removed
-// objects and marked rows are not answered again. Logs counts per bucket, never a path.
+// objects and marked rows are not answered again. Logs counts per bucket, never a path. Defense
+// in depth: only paths under the business's own folder in the three cleaned buckets ever reach
+// `remove`, whatever the database answers; anything else is skipped and counted.
 // Spec: agent-os/specs/2026-12-18-2311-storage-nightly-cleanup
 import type { Logger } from "../../../platform/logger";
 import type { QueueRun } from "../../../platform/queue";
@@ -8,6 +10,9 @@ import type { FileRemover, StaleFile, StaleFiles } from "./ports";
 
 /** Files one batch reads and one `remove` call takes (the Storage API's own cap per call). */
 const BATCH = 100;
+
+/** The only buckets this job removes from. Never `receipts` (7-year tax rule). */
+const CLEANED = new Set(["exports", "imports", "job-media"]);
 
 const key = (file: StaleFile) => `${file.bucket}/${file.path}`;
 
@@ -47,13 +52,23 @@ export function cleanStorage(deps: {
     // Paths this run already removed: a batch with nothing new stops the loop, so a file Storage
     // keeps answering never spins the item until its time limit.
     const done = new Set<string>();
-    while (!signal.aborted) {
+    const own = (file: StaleFile) =>
+      CLEANED.has(file.bucket) && file.path.startsWith(`${item.businessId}/`);
+    let skipped = 0;
+    for (;;) {
+      // Aborted (time limit or shutdown): throw, so the queue retries instead of marking done.
+      signal.throwIfAborted();
       const files = await deps.staleFiles.list(item.businessId, BATCH);
       const fresh = files.filter((file) => !done.has(key(file)));
       if (fresh.length === 0) break;
-      await removeBatch(item.businessId, fresh, signal, removed);
+      const safe = fresh.filter(own);
+      skipped += fresh.length - safe.length;
+      if (safe.length > 0) await removeBatch(item.businessId, safe, signal, removed);
       for (const file of fresh) done.add(key(file));
     }
-    deps.logger.info("storage cleaned", { businessId: item.businessId, removed });
+    if (skipped > 0) {
+      deps.logger.warn("storage cleanup skipped files", { businessId: item.businessId, skipped });
+    }
+    deps.logger.info("storage cleaned", { businessId: item.businessId, removed, skipped });
   };
 }
