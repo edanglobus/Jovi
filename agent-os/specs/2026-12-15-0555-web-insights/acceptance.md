@@ -62,4 +62,4 @@ the page with `renderToString`.
   6-month revenue, profit by job type, by technician, breakdowns by city or area, payment
   method, lead source and day or hour (F9), the "summary per tech" Excel sheet (F12), new
   reviews, click to open filtered jobs, close-date filter, export on the Jobs page, technician
-  payroll (needs-edan, issue #220). See `shape.md`
+  payroll (Edan #220: tech share from the ledger, no hours x rate; row B235). See `shape.md`
