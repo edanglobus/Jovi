@@ -83,6 +83,8 @@ No new table. pgTAP: `supabase/tests/receipt_email.sql`.
   amountCents, paymentMethod, closedAt, techId, customerId}` of a live done job, else null
 - Door of customers `customers.name_of(business, customer)`, granted to no one (email reuses
   B128's `customers.email_of`)
+- Door of identity `identity.business_for_receipt(business)`: `{name, phone, timeZone}` of a live
+  business, granted to no one (B125's `business_for_email` has no phone or time zone)
 - `messaging.receipt_email(business, job, event) returns jsonb`, definer, `jovi_api` only:
   `{outcome: "send", to, name, address, suppressed, number, title, amountCents, closedAt,
   timeZone}` or `{outcome: "skipped", reason: "not_found" | "no_email"}` (not_found: business or

@@ -359,7 +359,8 @@ select is(
   (select jsonb_agg(jsonb_build_object('runners', pg_temp.runners(t.tgfoid::regprocedure::text)))
      from pg_trigger t
     where t.tgrelid = 'jobs.job_events'::regclass and not t.tgisinternal
-      and t.tgname not in ('refuse_update_delete', 'refuse_truncate', 'audit')),
+      and t.tgname not in ('refuse_update_delete', 'refuse_truncate', 'audit',
+                           'queue_receipt')),
   '[{"runners": []}]'::jsonb,
   'Given the JobMovedOnTheWay trigger on jobs.job_events, when its function''s grants are checked, then no role may call it'
 );

@@ -29,16 +29,16 @@ agent-os/              Product, standards, specs, decisions, learnings
 
 ## Modules
 
-| Module    | Owns                                             | Publishes                                                                 |
-| --------- | ------------------------------------------------ | ------------------------------------------------------------------------- |
-| identity  | businesses, users, roles, permissions, invites   | TechnicianAdded                                                           |
-| customers | customers, addresses, history                    | CustomerCreated                                                           |
-| jobs      | job types, create, status, close                 | JobCreated, JobStatusChanged, JobClosed, JobMovedOnTheWay (trigger, B128) |
-| dispatch  | offers to techs, accept, fallback                | OffersSent, JobAccepted, OfferExpired                                     |
-| ledger    | split, balances, settlements (append-only)       | SettlementClosed                                                          |
-| messaging | notification center, settings, push, email       | MessageDelivered                                                          |
-| analytics | monthly totals, insights, export                 | nothing (listens only)                                                    |
-| files     | job files (photos, receipts): rows, signed links | nothing yet                                                               |
+| Module    | Owns                                             | Publishes                                                                                          |
+| --------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| identity  | businesses, users, roles, permissions, invites   | TechnicianAdded                                                                                    |
+| customers | customers, addresses, history                    | CustomerCreated                                                                                    |
+| jobs      | job types, create, status, close                 | JobCreated, JobStatusChanged, JobClosed, JobMovedOnTheWay (trigger, B128), JobDone (trigger, B126) |
+| dispatch  | offers to techs, accept, fallback                | OffersSent, JobAccepted, OfferExpired                                                              |
+| ledger    | split, balances, settlements (append-only)       | SettlementClosed                                                                                   |
+| messaging | notification center, settings, push, email       | MessageDelivered                                                                                   |
+| analytics | monthly totals, insights, export                 | nothing (listens only)                                                                             |
+| files     | job files (photos, receipts): rows, signed links | nothing yet                                                                                        |
 
 Later modules, added when their feature starts: `import` (F12, `ImportCompleted`), `billing`
 (F13, `SubscriptionChanged`; its screens only in `apps/web`), `inventory` (F14, `StockLow`), `documents` (F16), `trade-packs`
@@ -94,3 +94,6 @@ called by `audit.record_login`)), and the push waits as a `NotificationSaved` ou
 The "on the way" email (B128): trigger `jobs.queue_on_the_way` on `jobs.job_events` writes
 `JobMovedOnTheWay` {jobId, eventId} in the move's transaction; messaging's listener reads
 `messaging.on_the_way_email` (asSystem) and sends through the email port after commit.
+The receipt (B126) works the same: trigger `jobs.queue_receipt` writes `JobDone` on the done
+event; the listener reads `messaging.receipt_email` and links `GET /r/{token}` (a sealed
+token, `messaging.receipt_page`, asSystem, 7 days from the close).

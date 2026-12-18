@@ -9,7 +9,7 @@ import type {
   UnsubscribeOutcome,
 } from "../../application/ports";
 
-const postalAddress = z
+export const postalAddress = z
   .object({
     street: z.string(),
     unit: z.string().nullish(),

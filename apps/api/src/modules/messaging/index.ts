@@ -6,6 +6,7 @@ import type { EventBus } from "../../platform/events";
 import type { Logger } from "../../platform/logger";
 import type { ErrorReporter } from "../../platform/monitoring";
 import type { OffersSent } from "../dispatch";
+import { makeReceiptToken, readReceiptToken } from "./adapters/crypto/receipt-token";
 import {
   makeStableUnsubscribeToken,
   makeUnsubscribeToken,
@@ -13,8 +14,10 @@ import {
 } from "./adapters/crypto/unsubscribe-token";
 import { createEmailRepo } from "./adapters/db/email.repo";
 import { createNotificationsRepo } from "./adapters/db/notifications.repo";
+import { createReceiptRepo } from "./adapters/db/receipt.repo";
 import { mountMessagingRoutes } from "./adapters/http/messaging.routes";
-import { mountMessagingPages } from "./adapters/http/unsubscribe.page";
+import { mountReceiptPage, type ReceiptPageDeps } from "./adapters/http/receipt.page";
+import { mountUnsubscribePages, type UnsubscribePageDeps } from "./adapters/http/unsubscribe.page";
 import {
   listNotifications,
   notificationSettings,
@@ -26,12 +29,29 @@ import {
 import { prepareCustomerEmail } from "./application/customer-email";
 import { type JobMovedOnTheWay, sendOnTheWay } from "./application/on-the-way";
 import type { EmailPort } from "./application/ports";
+import { type JobDone, receiptPage, sendReceipt } from "./application/receipt";
 import { notifyOffers, pushSaved } from "./application/send";
 import { unsubscribe, unsubscribeTarget } from "./application/unsubscribe";
 
 export type { CustomerEmail, PreparedEmail } from "./application/customer-email";
 export type { JobMovedOnTheWay } from "./application/on-the-way";
-export { makeUnsubscribeToken, mountMessagingPages, mountMessagingRoutes, readUnsubscribeToken };
+export type { JobDone } from "./application/receipt";
+export {
+  makeReceiptToken,
+  makeUnsubscribeToken,
+  mountMessagingRoutes,
+  readReceiptToken,
+  readUnsubscribeToken,
+};
+
+/** The customer pages outside /v1: unsubscribe (B125) and receipt (B126). */
+export function mountMessagingPages(
+  app: Parameters<typeof mountUnsubscribePages>[0],
+  deps: UnsubscribePageDeps & ReceiptPageDeps,
+) {
+  mountUnsubscribePages(app, deps);
+  mountReceiptPage(app, deps);
+}
 
 /** Key and public https base of the links in customer emails (platform/config emailLinks). */
 export interface EmailLinks {
@@ -51,10 +71,14 @@ export function createMessagingModule(deps: {
 }) {
   const notifications = createNotificationsRepo(deps.db);
   const emails = createEmailRepo(deps.db);
+  const receipts = createReceiptRepo(deps.db);
   const { secret, publicApiUrl } = deps.emailLinks;
   const readToken = (token: string) => readUnsubscribeToken(secret, token);
   const unsubscribeUrl = (businessId: string, email: string) =>
     `${publicApiUrl}/email/unsubscribe/${makeUnsubscribeToken(secret, businessId, email)}`;
+  // Stable: a retried send carries the same key, so it must carry the same body.
+  const stableUnsubscribeUrl = (businessId: string, email: string) =>
+    `${publicApiUrl}/email/unsubscribe/${makeStableUnsubscribeToken(secret, businessId, email)}`;
   return {
     listNotifications: listNotifications({ notifications }),
     readNotification: readNotification({ notifications }),
@@ -65,12 +89,17 @@ export function createMessagingModule(deps: {
     notifyOffers: notifyOffers({ notifications, ...deps }),
     pushSaved: pushSaved(deps),
     prepareCustomerEmail: prepareCustomerEmail({ emails, unsubscribeUrl }),
-    sendOnTheWay: sendOnTheWay({
-      emails,
-      // Stable: a retried send carries the same key, so it must carry the same body.
-      unsubscribeUrl: (businessId, email) =>
-        `${publicApiUrl}/email/unsubscribe/${makeStableUnsubscribeToken(secret, businessId, email)}`,
+    sendOnTheWay: sendOnTheWay({ emails, unsubscribeUrl: stableUnsubscribeUrl, ...deps }),
+    sendReceipt: sendReceipt({
+      receipts,
+      unsubscribeUrl: stableUnsubscribeUrl,
+      receiptUrl: (businessId, jobId) =>
+        `${publicApiUrl}/r/${makeReceiptToken(secret, businessId, jobId)}`,
       ...deps,
+    }),
+    receiptPage: receiptPage({
+      receipts,
+      readToken: (token) => readReceiptToken(secret, token),
     }),
     unsubscribeTarget: unsubscribeTarget({ emails, readToken }),
     unsubscribe: unsubscribe({ emails, readToken }),
@@ -87,4 +116,6 @@ export function subscribeMessaging(
   events.subscribe("NotificationSaved", messaging.pushSaved);
   // Written by the jobs trigger queue_on_the_way (B128).
   events.subscribe<JobMovedOnTheWay>("JobMovedOnTheWay", messaging.sendOnTheWay);
+  // Written by the jobs trigger queue_receipt (B126).
+  events.subscribe<JobDone>("JobDone", messaging.sendReceipt);
 }

@@ -122,6 +122,40 @@ export type OnTheWayFacts =
     }
   | { outcome: "skipped"; reason: "not_found" | "not_on_the_way" | "no_email" };
 
+/** What the receipt email is made from (B126): the job as saved when the listener reads it. */
+export type ReceiptFacts =
+  | {
+      outcome: "send";
+      to: string;
+      name: string;
+      address: PostalAddress | null;
+      suppressed: boolean;
+      number: number;
+      title: string;
+      amountCents: number;
+      closedAt: string;
+      timeZone: string;
+    }
+  | { outcome: "skipped"; reason: "not_found" | "no_email" };
+
+/** What the receipt page shows (B126). Names are full; the page shortens them. */
+export type ReceiptPageFacts =
+  | {
+      outcome: "found";
+      business: { name: string; phone: string | null };
+      number: number;
+      closedAt: string;
+      timeZone: string;
+      customerName: string | null;
+      address: string | null;
+      title: string;
+      amountCents: number;
+      paymentMethod: string;
+      techName: string | null;
+    }
+  | { outcome: "expired"; business: { name: string; phone: string | null } }
+  | { outcome: "not_found" };
+
 export interface EmailRepo {
   /** As the caller: refused unless they are an active member of the business. */
   context(userId: string, businessId: string, email: string): Promise<EmailContext>;
@@ -131,6 +165,14 @@ export interface EmailRepo {
   unsubscribeTarget(businessId: string): Promise<UnsubscribeOutcome>;
   /** Adds the address to the business's list (once). */
   unsubscribe(businessId: string, email: string): Promise<UnsubscribeOutcome>;
+}
+
+/** The receipt's reads (B126), with no caller. */
+export interface ReceiptRepo {
+  /** For the JobDone listener: the job's done event of this business. */
+  facts(businessId: string, jobId: string, eventId: string): Promise<ReceiptFacts>;
+  /** For the receipt page, after the link token checked out. */
+  page(businessId: string, jobId: string): Promise<ReceiptPageFacts>;
 }
 
 /**

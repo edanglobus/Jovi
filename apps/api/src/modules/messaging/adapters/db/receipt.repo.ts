@@ -1,0 +1,65 @@
+// Postgres side of ReceiptRepo: messaging.receipt_email and receipt_page (migration
+// 20261219095000, B126). Both run with no caller: the outbox listener, and the page after the
+// link token checked out.
+import { z } from "zod";
+import type { Db } from "../../../../platform/db";
+import type { ReceiptFacts, ReceiptPageFacts, ReceiptRepo } from "../../application/ports";
+import { postalAddress } from "./email.repo";
+
+const receiptAnswer: z.ZodType<ReceiptFacts> = z.discriminatedUnion("outcome", [
+  z.object({
+    outcome: z.literal("send"),
+    to: z.string(),
+    name: z.string(),
+    address: postalAddress,
+    suppressed: z.boolean(),
+    number: z.number().int(),
+    title: z.string(),
+    amountCents: z.number().int(),
+    closedAt: z.string(),
+    timeZone: z.string(),
+  }),
+  z.object({ outcome: z.literal("skipped"), reason: z.enum(["not_found", "no_email"]) }),
+]);
+
+const pageBusiness = z.object({ name: z.string(), phone: z.string().nullable() });
+
+// Strips any field the page may not show (z.object drops unknown keys).
+const receiptPageAnswer: z.ZodType<ReceiptPageFacts> = z.discriminatedUnion("outcome", [
+  z.object({
+    outcome: z.literal("found"),
+    business: pageBusiness,
+    number: z.number().int(),
+    closedAt: z.string(),
+    timeZone: z.string(),
+    customerName: z.string().nullable(),
+    address: z.string().nullable(),
+    title: z.string(),
+    amountCents: z.number().int(),
+    paymentMethod: z.string(),
+    techName: z.string().nullable(),
+  }),
+  z.object({ outcome: z.literal("expired"), business: pageBusiness }),
+  z.object({ outcome: z.literal("not_found") }),
+]);
+
+export function createReceiptRepo(db: Db): ReceiptRepo {
+  return {
+    facts: (businessId, jobId, eventId) =>
+      db.asSystem(async (query) => {
+        const [row] = await query<{ answer: unknown }>(
+          "select messaging.receipt_email($1, $2, $3) as answer",
+          [businessId, jobId, eventId],
+        );
+        return receiptAnswer.parse(row?.answer);
+      }),
+    page: (businessId, jobId) =>
+      db.asSystem(async (query) => {
+        const [row] = await query<{ answer: unknown }>(
+          "select messaging.receipt_page($1, $2) as answer",
+          [businessId, jobId],
+        );
+        return receiptPageAnswer.parse(row?.answer);
+      }),
+  };
+}
