@@ -46,7 +46,7 @@ area only; the distance shows on the offer card (B62) once the tech opens it. No
 ## Out of scope
 
 - Estimated distance in the push: needs the tech's position at send time, which the system does
-  not have (no tracking, Edan 2026-12-18). Shown on the offer card instead (B62)
+  not have (no tracking, Edan 2026-12-18). Shown on the offer card instead (B62); Edan to confirm in #396
 - Scheduled time in the push (needs the business time zone in the API); the card shows it
 - Words for the other categories (B73 decides with the Expo adapter)
 - The Expo adapter, iOS time-sensitive, Android channels (B73, blocked)

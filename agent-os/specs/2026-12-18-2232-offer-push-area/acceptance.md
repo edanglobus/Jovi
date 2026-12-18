@@ -36,7 +36,7 @@ type, city and urgency. Full address and phone never reach the device (checked i
 
 ## Out of scope
 
-- Estimated distance in the push: no tech position at send time (no tracking, Edan 2026-12-18); the offer card shows it (B62)
+- Estimated distance in the push: no tech position at send time (no tracking, Edan 2026-12-18); the offer card shows it (B62). Area-only push waits for Edan to confirm in #396
 - Scheduled time in the push (needs the business time zone)
 - Push words for the other categories, the Expo adapter, iOS time-sensitive, Android channels (B73)
 - Other languages
