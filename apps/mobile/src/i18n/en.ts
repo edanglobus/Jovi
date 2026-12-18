@@ -174,6 +174,8 @@ export const en = {
   "newJob.pick.emptyBody": "No technicians can take this job now.",
   "newJob.sent.toast": "Job sent · Offered to {count} · waiting",
   "newJob.sent.icon": "✓",
+  // Undo on the toast pulls the offers back (B233)
+  "newJob.sent.undo": "Undo",
   "newJob.length.hours": "{hours} hour",
   "newJob.length.hoursMany": "{hours} hours",
   "newJob.length.minutes": "{minutes} min",

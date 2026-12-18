@@ -302,7 +302,7 @@ export function useNewJob({
           onCreated();
           return;
         case "offers_sent":
-          sentToast.show(outcome.count);
+          sentToast.show(outcome.count, { jobId: outcome.jobId, businessId });
           onCreated();
           return;
         case "pick_techs":
@@ -347,7 +347,7 @@ export function useNewJob({
           return;
       }
     },
-    [busyCalendar, onCreated, pickMessage],
+    [busyCalendar, onCreated, pickMessage, businessId],
   );
 
   const send = useMutation({
