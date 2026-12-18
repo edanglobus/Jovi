@@ -87,3 +87,6 @@ no money waits between two commits. The month summary `analytics.monthly_stats` 
 money-like derived data too: triggers on `jobs.jobs`,
 `jobs.job_parts` and `identity.businesses` recount the month in the same transaction (close,
 cancel, correction, soft delete, time zone change), not a `JobClosed` listener.
+Center notifications work the same way: the action's transaction writes them through
+messaging's database doors (`messaging.notify_job_changed`, `notify_job_taken`,
+`notify_job_closed` (B218)), and the push waits as a `NotificationSaved` outbox row.

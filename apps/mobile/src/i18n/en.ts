@@ -683,6 +683,8 @@ export const en = {
   "notifications.back": "Back",
   "notifications.unread": "{count} unread",
   "notifications.rowTitle": "{category} · {job}",
+  "notifications.jobClosed": "Job #{number} closed",
+  "notifications.jobClosedAmount": "Job #{number} closed · {amount}",
   "notifications.category.job_offer": "Job offer",
   "notifications.category.job_reminder": "Job reminder",
   "notifications.category.job_changed": "Job changed or canceled",
