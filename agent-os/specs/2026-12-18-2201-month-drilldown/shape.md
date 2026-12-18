@@ -57,7 +57,7 @@ is unchanged (same route). `test-writer` runs `pnpm contract` and stages `apps/a
 
 ## Database
 
-Migration `supabase/migrations/20261219070000_job_search_drilldown.sql` (after pre-develop's
+Migration `supabase/migrations/20261219090000_job_search_drilldown.sql` (after pre-develop's
 `20261219060000` and open PR 403's `2026121905xx00`): drop `jobs.search_jobs` (14 args) and create
 it with 19, appending `lead_sources text[], weekdays integer[], hours integer[], done_from
 timestamptz, done_to timestamptz`; same revoke and grant. Weekday and hour by
@@ -70,7 +70,8 @@ column, index or RLS change. `job-search.repo.ts` passes the five new values.
 - **Time zone**: weekday and hour use the business time zone, as the B192 breakdowns do (never
   the browser's, never UTC)
 - **Which jobs**: done jobs closed in the month, as the bar counts them, so list totals equal the
-  bar. Filters the owner then adds apply on top (all must match)
+  bar. Filters the owner then adds apply on top (all must match). The drill holds one value, so
+  on its own filter (a drawer Payment or Technician pick) the drill's value is what is asked
 - **Not set lines are not links**: the "Not set" payment and lead source rows and the no tech line
   have no "none" filter; that is a new API concept, so they stay plain
 - **Highlights**: `top_job_type`, `top_payment_method`, `top_tech` open their value's jobs;

@@ -2,8 +2,34 @@
 // rows and column chart drawn inside them (B191, B247).
 import type { CSSProperties, ReactNode } from "react";
 import { t } from "../../../i18n";
-import { Button, cardStyle, text } from "../../ui";
+import { AppLink, Button, cardStyle, text } from "../../ui";
 import type { BarRow, Column } from "../breakdowns";
+import type { DrillTarget } from "../drill-links";
+
+/** B266: a card's links by its rows' or columns' keys; a key with none stays plain. */
+export type Drills = Partial<Record<string, DrillTarget>>;
+
+/** A link to the jobs it counts (B266), or a plain box when the line has no value to ask. */
+export function DrillBox({
+  drill,
+  style,
+  children,
+}: {
+  drill: DrillTarget | undefined;
+  style: CSSProperties;
+  children: ReactNode;
+}) {
+  if (!drill) return <div style={style}>{children}</div>;
+  return (
+    <AppLink
+      href={drill.href}
+      aria-label={drill.label}
+      style={{ ...style, color: "inherit", textDecoration: "none" }}
+    >
+      {children}
+    </AppLink>
+  );
+}
 
 // Long names and amounts stay on one line, cut with "…" (07 Long content).
 export const oneLine: CSSProperties = {
@@ -69,11 +95,15 @@ export function Bar({ size, title }: { size: number; title?: string }) {
 }
 
 /** Name and amount on one line, a bar under; one per row (job type, payment, lead source). */
-export function BarRows({ rows }: { rows: BarRow[] }) {
+export function BarRows({ rows, drills = {} }: { rows: BarRow[]; drills?: Drills }) {
   return (
     <>
       {rows.map((row) => (
-        <div key={row.key} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        <DrillBox
+          key={row.key}
+          drill={drills[row.key]}
+          style={{ display: "flex", flexDirection: "column", gap: 4 }}
+        >
           <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--space-md)" }}>
             <span style={{ ...text("subhead"), ...oneLine, color: "var(--color-ink)" }}>
               {row.name}
@@ -83,50 +113,79 @@ export function BarRows({ rows }: { rows: BarRow[] }) {
             </span>
           </div>
           <Bar size={row.size} />
-        </div>
+        </DrillBox>
       ))}
     </>
   );
 }
 
 const COLUMNS_HEIGHT = 120;
-const columnsLine: CSSProperties = { display: "flex", gap: "var(--space-xs)" };
+
+/** One upright bar with its label under it; a link to its jobs when it has one (B266). */
+export function ColumnBar({
+  drill,
+  title,
+  size,
+  accent,
+  label,
+}: {
+  drill: DrillTarget | undefined;
+  title: string;
+  size: number;
+  accent: boolean;
+  label: string;
+}) {
+  return (
+    <DrillBox
+      drill={drill}
+      style={{
+        flex: "1 1 0",
+        minInlineSize: 0,
+        display: "flex",
+        flexDirection: "column",
+        gap: "var(--space-xs)",
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "flex-end", blockSize: COLUMNS_HEIGHT }}>
+        <div
+          title={title}
+          style={{
+            inlineSize: "100%",
+            blockSize: `${Math.round(size * 100)}%`,
+            borderRadius: "var(--radius-sm)",
+            background: accent ? "var(--color-accent)" : "var(--color-soft)",
+          }}
+        />
+      </div>
+      <span
+        style={{
+          ...text("caption"),
+          ...oneLine,
+          textAlign: "center",
+          color: accent ? "var(--color-ink)" : "var(--color-ink-muted)",
+        }}
+      >
+        {label}
+      </span>
+    </DrillBox>
+  );
+}
 
 /** Upright bars with a short label under each; the top one in accent (weekday, hour). */
-export function ColumnChart({ columns }: { columns: Column[] }) {
+export function ColumnChart({ columns, drills = {} }: { columns: Column[]; drills?: Drills }) {
   return (
-    <>
-      <div style={{ ...columnsLine, alignItems: "flex-end", blockSize: COLUMNS_HEIGHT }}>
-        {columns.map((column) => (
-          <div
-            key={column.key}
-            title={column.title}
-            style={{
-              flex: "1 1 0",
-              blockSize: `${Math.round(column.size * 100)}%`,
-              borderRadius: "var(--radius-sm)",
-              background: column.top ? "var(--color-accent)" : "var(--color-soft)",
-            }}
-          />
-        ))}
-      </div>
-      <div style={columnsLine}>
-        {columns.map((column) => (
-          <span
-            key={column.key}
-            style={{
-              ...text("caption"),
-              ...oneLine,
-              flex: "1 1 0",
-              textAlign: "center",
-              color: column.top ? "var(--color-ink)" : "var(--color-ink-muted)",
-            }}
-          >
-            {column.label}
-          </span>
-        ))}
-      </div>
-    </>
+    <div style={{ display: "flex", gap: "var(--space-xs)" }}>
+      {columns.map((column) => (
+        <ColumnBar
+          key={column.key}
+          drill={drills[column.key]}
+          title={column.title}
+          size={column.size}
+          accent={column.top}
+          label={column.label}
+        />
+      ))}
+    </div>
   );
 }
 

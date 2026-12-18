@@ -2,16 +2,18 @@
 import type { MonthBreakdowns } from "@jovi/shared";
 import { t } from "../../../i18n";
 import { jobTypeRows } from "../breakdowns";
-import { BarRows, BreakdownCard } from "./BreakdownCard";
+import { BarRows, BreakdownCard, type Drills } from "./BreakdownCard";
 
 export function JobTypeProfitCard({
   lines,
+  drills = {},
 }: {
   lines: NonNullable<MonthBreakdowns["profitByJobType"]>;
+  drills?: Drills;
 }) {
   return (
     <BreakdownCard title={t("insights.byJobType")} subtitle={t("insights.byJobTypeSubtitle")}>
-      <BarRows rows={jobTypeRows(lines)} />
+      <BarRows rows={jobTypeRows(lines)} drills={drills} />
     </BreakdownCard>
   );
 }

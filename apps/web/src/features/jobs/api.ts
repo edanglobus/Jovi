@@ -6,6 +6,7 @@ import {
   getFreeTechs,
   getJobDetail,
   type JobSearch,
+  listJobTypes,
   previewJobCorrection,
   searchJobs,
   sendOffers,
@@ -17,6 +18,10 @@ import { cancelInput } from "./cancel";
 /** One page of the search (POST, so the search text stays out of URLs and logs). */
 export const readJobs = async (body: JobSearch) =>
   valueOrThrow(await getApi().call(searchJobs, { body }));
+
+/** The business's live job types: the drill chip names its job type (B266). */
+export const readJobTypes = async (businessId: string) =>
+  valueOrThrow(await getApi().call(listJobTypes, { query: { businessId } })).jobTypes;
 
 /** One job as the owner sees it: contact (with customer.view) and timeline (B157). */
 export const readJobDetail = async (businessId: string, jobId: string) =>

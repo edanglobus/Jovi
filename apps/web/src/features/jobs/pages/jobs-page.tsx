@@ -1,9 +1,12 @@
 import type { JobSearchPage } from "@jovi/shared";
-import { useState } from "react";
+import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
+import { useCallback, useState } from "react";
 import { t } from "../../../i18n";
 import {
   EmptyState,
   ErrorState,
+  type JobsDrill,
+  jobsDrillSearch,
   LoadingState,
   PageHeader,
   PagingFooter,
@@ -38,6 +41,9 @@ type PanelProps = {
   techs: { id: string; name: string }[];
   filters: JobFilters;
   search: string;
+  /** B266: the This month drill's chip words ("Cash · November 2026"), none without a drill. */
+  drillChip?: string | null;
+  onDropDrill?: () => void;
   /** 1 based. */
   pageNumber: number;
   selectedId: string | null;
@@ -113,7 +119,7 @@ function Body(props: PanelProps) {
     );
   }
   if (state === "empty") {
-    const clear = filtersOn(props.filters, props.search);
+    const clear = filtersOn(props.filters, props.search) || Boolean(props.drillChip);
     return (
       <EmptyState
         icon="list"
@@ -160,6 +166,8 @@ export function JobsPanel(props: PanelProps) {
           onSearch={props.onSearch}
           onFilters={props.onFilters}
           onOpenFilters={props.onOpenFilters}
+          drillChip={props.drillChip ?? null}
+          onDropDrill={props.onDropDrill ?? (() => undefined)}
         />
       </div>
       <Body {...props} />
@@ -189,10 +197,16 @@ export function JobsPanel(props: PanelProps) {
   );
 }
 
-/** `/jobs`: every job of the business, searched and filtered on the server (F10). */
-export function JobsPage() {
+/** The page with its hooks; `drill` from the URL, `onDropDrill` goes back to the plain list. */
+function JobsWithDrill({
+  drill,
+  onDropDrill,
+}: {
+  drill: JobsDrill | null;
+  onDropDrill: () => void;
+}) {
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const jobs = useJobs();
+  const jobs = useJobs(drill, onDropDrill);
   return (
     <JobsPanel
       {...jobs}
@@ -201,4 +215,24 @@ export function JobsPage() {
       onCloseFilters={() => setFiltersOpen(false)}
     />
   );
+}
+
+const noDrop = () => undefined;
+
+/** Under the router: the drill is the URL search (B266), read again here as a test route has no
+ * validateSearch. */
+function RoutedJobs() {
+  const drill = jobsDrillSearch(useSearch({ strict: false }) as Record<string, unknown>);
+  const navigate = useNavigate();
+  const dropDrill = useCallback(() => {
+    void navigate({ to: "/jobs", search: {} });
+  }, [navigate]);
+  return <JobsWithDrill drill={drill} onDropDrill={dropDrill} />;
+}
+
+/** `/jobs`: every job of the business, searched and filtered on the server (F10). Outside a
+ * router (page tests) there is no URL, so no drill. */
+export function JobsPage() {
+  const router = useRouter({ warn: false });
+  return router ? <RoutedJobs /> : <JobsWithDrill drill={null} onDropDrill={noDrop} />;
 }

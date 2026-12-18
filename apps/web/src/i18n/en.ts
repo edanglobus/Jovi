@@ -59,6 +59,17 @@ export const en = {
   "ui.offline.body":
     "You're seeing what was saved last. Changes can't be sent until you're back online.",
   "ui.offline.retry": "Retry connection",
+  // This month drill (B266): a breakdown bar opens the jobs list filtered to it.
+  "ui.drill.chip": "{name} · {month}",
+  "ui.drill.doneIn": "Done in {month}",
+  "ui.drill.open": "Open {name} jobs, {month}",
+  "ui.drill.openMonth": "Open done jobs, {month}",
+  "ui.drill.hours": "{from} to {to} {half}",
+  "ui.drill.hoursAcross": "{from} {fromHalf} to {to} {toHalf}",
+  "ui.drill.am": "AM",
+  "ui.drill.pm": "PM",
+  "ui.drill.tech": "Technician",
+  "ui.drill.jobType": "Job type",
   // Job statuses in glossary words (StatusPill, every page).
   "status.new": "New",
   "status.offered": "Offered",
