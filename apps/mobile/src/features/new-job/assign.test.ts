@@ -60,6 +60,8 @@ const busyJob: CalendarJob = {
   // 4:30 PM in New York, one hour.
   start: "2026-12-11T21:30:00.000Z",
   minutes: 60,
+  quotedPriceCents: null,
+  offeredTo: 0,
 };
 
 const heldCalendar: Calendar = {

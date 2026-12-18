@@ -1,7 +1,15 @@
 import type { Calendar, CalendarJob } from "@jovi/shared";
 import { text } from "../../ui";
 import type { PreviewBlock as Preview } from "../assign";
-import { type DayColumn, dayColumns, gridHours, lanes, placeBlock, timeLabel } from "../calendar";
+import {
+  type DayColumn,
+  dayBlockLine,
+  dayColumns,
+  gridHours,
+  lanes,
+  placeBlock,
+  timeLabel,
+} from "../calendar";
 import { Block } from "./Block";
 import { HourRail } from "./HourRail";
 import { COLUMN_MIN_WIDTH, HEAD_HEIGHT, HOUR_HEIGHT, RAIL_WIDTH } from "./looks";
@@ -107,6 +115,7 @@ export function DayGrid({
                   <Block
                     key={job.id}
                     job={job}
+                    detail={dayBlockLine(job)}
                     {...placeBlock(job, calendar.from, calendar.timeZone)}
                     firstHour={from}
                     lane={placed.get(job.id) ?? { lane: 0, of: 1 }}

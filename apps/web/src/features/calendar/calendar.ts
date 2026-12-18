@@ -8,7 +8,9 @@ import {
   type Calendar,
   type CalendarJob,
   type CalendarView,
+  type Cents,
   DEFAULT_LOCALE,
+  formatMoney,
   placeBlock,
   weekStart,
 } from "@jovi/shared";
@@ -141,6 +143,22 @@ export function weekBlockLine(calendar: Calendar, job: CalendarJob): string {
     who: tech?.name ?? t("calendar.unassigned"),
     time: shortTime(startMinute),
   });
+}
+
+/**
+ * A Day block's second line: "Sunset Park · $120", or "Bay Ridge · offered to 2" while offers are
+ * open (no price then), or the address alone with no price.
+ */
+export function dayBlockLine(job: CalendarJob): string {
+  if (job.status === "offered" && job.offeredTo > 0) {
+    const what = t("calendar.assign.offeredTo", { count: job.offeredTo });
+    return t("calendar.dayBlockLine", { place: job.address, what });
+  }
+  if (job.quotedPriceCents === null) return job.address;
+  const what = formatMoney(job.quotedPriceCents as Cents, DEFAULT_LOCALE, "USD", {
+    trimZeroCents: true,
+  });
+  return t("calendar.dayBlockLine", { place: job.address, what });
 }
 
 /**

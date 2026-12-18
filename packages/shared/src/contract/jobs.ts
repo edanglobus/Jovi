@@ -865,6 +865,18 @@ export const getBoard = defineRoute({
 
 export type Board = z.infer<typeof getBoard.response.schema>;
 
+// Spec: agent-os/specs/2026-12-18-2200-calendar-block-price (B264)
+/**
+ * A Day block's price and offer count: same rules as the board row (B121) and the assign
+ * drawer (B228).
+ */
+export const calendarJobPriceSchema = z.object({
+  quotedPriceCents: z.int().nullable().describe("Cents; null when not set"),
+  offeredTo: z.int().min(0).describe("Techs who hold an open offer; 0 unless offered"),
+});
+
+export type CalendarJobPrice = z.infer<typeof calendarJobPriceSchema>;
+
 // Spec: agent-os/specs/2026-12-14-2030-calendar
 /** One job block on the owner's calendar (F11). Canceled jobs never show. */
 export const calendarJobSchema = z.object({
@@ -879,6 +891,7 @@ export const calendarJobSchema = z.object({
   start: z.iso.datetime(),
   /** Length from the job type. */
   minutes: z.int().min(1),
+  ...calendarJobPriceSchema.shape,
 });
 
 export type CalendarJob = z.infer<typeof calendarJobSchema>;

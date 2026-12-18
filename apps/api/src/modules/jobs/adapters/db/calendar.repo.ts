@@ -1,4 +1,4 @@
-// Postgres side of CalendarRepo: jobs.calendar (migration 20261214203000).
+// Postgres side of CalendarRepo: jobs.calendar (migrations 20261214203000, 20261219080000).
 import { type Calendar, type CalendarJob, jobStatuses } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
@@ -15,6 +15,8 @@ const calendarRow = z
     address: z.string(),
     start: utc,
     minutes: z.int().min(1),
+    quoted_price_cents: z.int().min(0).nullable(),
+    offered_to: z.int().min(0),
   })
   .transform(
     (r): CalendarJob => ({
@@ -26,6 +28,8 @@ const calendarRow = z
       address: r.address,
       start: r.start,
       minutes: r.minutes,
+      quotedPriceCents: r.quoted_price_cents,
+      offeredTo: r.offered_to,
     }),
   );
 
