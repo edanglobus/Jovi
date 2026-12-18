@@ -21,6 +21,8 @@ export { listenOnline, useOnline } from "./online";
 export { PageHeader } from "./PageHeader";
 export { PagingFooter } from "./PagingFooter";
 export { type PageState, pageState, type QueryView, showsData } from "./page-state";
+// Team (B103): moved down from customers.
+export { phoneText } from "./phone";
 export { SearchBox } from "./SearchBox";
 // Insights on web (B106): StatCard moved down from the dashboard.
 export { cardStyle, StatCard, type StatChange } from "./StatCard";
@@ -28,6 +30,8 @@ export { PILL_TONES, Pill, type PillTone, StatusPill, statusColor } from "./Stat
 export { SEARCH_DEBOUNCE_MS, SEARCH_MIN_LENGTH, searchText } from "./search";
 export { CELL_MAX_WIDTH, muted, oneLine, tableCard, text } from "./styles";
 export { type Column, Table, TableRow, type TableRowState } from "./Table";
+// Team invite (B103): the web's first form field.
+export { TextField } from "./TextField";
 export { useDebouncedSearch } from "./use-debounced-search";
 export { msToNextMinute, useNow } from "./use-now";
 export { useVisible } from "./use-visible";
