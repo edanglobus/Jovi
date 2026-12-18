@@ -7844,7 +7844,8 @@ paths:
   /v1/jobs/{jobId}/assign:
     post:
       operationId: assignJob
-      summary: Give a new or offered job straight to one person, with no accept step
+      summary: Give a new or offered job straight to one person, with no accept step. The person is
+        notified unless they are the caller
       tags:
         - dispatch
       security:
@@ -7996,8 +7997,12 @@ paths:
                       - createdAt
                       - stuck
                     additionalProperties: false
+                  techNotified:
+                    type: boolean
+                    description: true when the person who got the job got a job_changed notification
                 required:
                   - job
+                  - techNotified
                 additionalProperties: false
         "400":
           description: >-
@@ -9075,8 +9080,8 @@ paths:
     post:
       operationId: takeBackJob
       summary:
-        Take an accepted or on the way job from its tech, to Unassigned or straight to another
-        person. The old tech is notified
+        Take an accepted, on the way or arrived job from its tech, to Unassigned or straight to
+        another person. The old tech is notified, and the new one too
       tags:
         - dispatch
       security:
@@ -9230,9 +9235,13 @@ paths:
                   techNotified:
                     type: boolean
                     description: true when the old tech got a job_changed notification
+                  newTechNotified:
+                    type: boolean
+                    description: true when the person who got the job got a job_changed notification
                 required:
                   - job
                   - techNotified
+                  - newTechNotified
                 additionalProperties: false
         "400":
           description: >-
@@ -9271,8 +9280,8 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "409":
           description: >-
-            illegal_status_change: The job is offered, arrived, done or canceled, or new while a
-            techId is sent (use assign)
+            illegal_status_change: The job is offered, done or canceled, or new while a techId is
+            sent (use assign)
 
 
             tech_busy: The new tech has another taken job whose time overlaps this one and

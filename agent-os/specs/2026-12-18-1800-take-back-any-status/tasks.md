@@ -8,13 +8,13 @@ tech on the job always told; the new tech told on reassign), the approved web de
 (`188:9350`, `188:9768`), product spec F1 and F17, and the B109, B147 and B233 specs. Whether
 "always" overrides a tech's own F17 setting is out of scope (needs Edan).
 
-- [ ] 1. Spec: shape, acceptance, standards; contract answer fields `newTechNotified`
+- [x] 1. Spec: shape, acceptance, standards; contract answer fields `newTechNotified`
       (`takeBackJob`) and `techNotified` (`assignJob`)
-- [ ] 2. Red: pgTAP `supabase/tests/take_back_any_status.sql`; B109 pgTAP lines for arrived
+- [x] 2. Red: pgTAP `supabase/tests/take_back_any_status.sql`; B109 pgTAP lines for arrived
       moved here; `take-back.test.ts`, `take-back.routes.test.ts`, `offers.test.ts` (assign);
       web `assign.test.ts`; `pnpm contract`
-- [ ] 3. Green, database: migration replacing `jobs.check_status_move`,
+- [x] 3. Green, database: migration replacing `jobs.check_status_move`,
       `dispatch.take_back_job`, `dispatch.assign_job`
-- [ ] 4. Green, API: repos and use cases, `assignJob` gets the outbox
-- [ ] 5. Green, web: `drawerKind`, `drawerNote`, i18n keys
+- [x] 4. Green, API: repos and use cases, `assignJob` gets the outbox
+- [x] 5. Green, web: `drawerKind`, `drawerNote`, i18n keys
 - [ ] 6. `pnpm verify` green, reviews, retro, PR ready

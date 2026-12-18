@@ -95,7 +95,8 @@ export const assignJob = defineRoute({
   method: "post",
   path: "/v1/jobs/{jobId}/assign",
   tag: "dispatch",
-  summary: "Give a new or offered job straight to one person, with no accept step",
+  summary:
+    "Give a new or offered job straight to one person, with no accept step. The person is notified unless they are the caller",
   access: "job.assign",
   params: jobParams,
   body: z.object({
@@ -106,7 +107,15 @@ export const assignJob = defineRoute({
       .default(false)
       .describe("Send true after the owner saw the overlap warning"),
   }),
-  response: { status: 200, schema: z.object({ job: jobSchema }) },
+  response: {
+    status: 200,
+    schema: z.object({
+      job: jobSchema,
+      techNotified: z
+        .boolean()
+        .describe("true when the person who got the job got a job_changed notification"),
+    }),
+  },
   errors: [
     {
       status: 400,
@@ -323,14 +332,14 @@ export const handBackJob = defineRoute({
   ],
 });
 
-/** B109: the office takes a taken job from its tech, to Unassigned or straight to someone else. */
+/** B109, B234: the office takes a job from its tech, to Unassigned or straight to someone else. */
 export const takeBackJob = defineRoute({
   id: "takeBackJob",
   method: "post",
   path: "/v1/jobs/{jobId}/take-back",
   tag: "dispatch",
   summary:
-    "Take an accepted or on the way job from its tech, to Unassigned or straight to another person. The old tech is notified",
+    "Take an accepted, on the way or arrived job from its tech, to Unassigned or straight to another person. The old tech is notified, and the new one too",
   access: "job.assign",
   params: jobParams,
   body: z.object({
@@ -349,6 +358,9 @@ export const takeBackJob = defineRoute({
     schema: z.object({
       job: jobSchema,
       techNotified: z.boolean().describe("true when the old tech got a job_changed notification"),
+      newTechNotified: z
+        .boolean()
+        .describe("true when the person who got the job got a job_changed notification"),
     }),
   },
   errors: [
@@ -361,7 +373,7 @@ export const takeBackJob = defineRoute({
     {
       status: 409,
       code: "illegal_status_change",
-      when: "The job is offered, arrived, done or canceled, or new while a techId is sent (use assign)",
+      when: "The job is offered, done or canceled, or new while a techId is sent (use assign)",
     },
     {
       status: 409,

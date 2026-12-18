@@ -1,6 +1,6 @@
-// Take back (B109): the owner takes a job from its tech, to Unassigned or straight to another
-// person. The database tells the old tech in the same transaction.
-// Spec: agent-os/specs/2026-12-15-1947-take-back-job
+// Take back (B109, B234): the owner takes a job from its tech at any open status, to Unassigned or
+// straight to another person. The database tells the old and the new tech in the same transaction.
+// Spec: agent-os/specs/2026-12-15-1947-take-back-job, agent-os/specs/2026-12-18-1800-take-back-any-status
 import type { FieldProblem, Job } from "@jovi/shared";
 import type { OutboxDeliverer } from "../../../platform/outbox";
 import type { TakeBackRepo } from "./ports";
@@ -31,15 +31,24 @@ export const takeBackJob =
       techId?: string | undefined;
       allowOverlap: boolean;
     },
-  ): Promise<Result<{ job: Job; techNotified: boolean }>> => {
+  ): Promise<Result<{ job: Job; techNotified: boolean; newTechNotified: boolean }>> => {
     const saved = await takeBacks.takeBack(userId, { ...input, techId: input.techId ?? null });
     switch (saved.outcome) {
       case "taken_back":
       case "unchanged":
-        // The old tech's push waits in the outbox: send it now, while Cloud Run gives the CPU.
+        // The techs' pushes wait in the outbox: send them now, while Cloud Run gives the CPU.
         // deliverDue never throws; the timer retries.
-        if (saved.techNotified) await outbox.deliverDue(REQUEST_DELIVER_MAX);
-        return { ok: true, value: { job: saved.job, techNotified: saved.techNotified } };
+        if (saved.techNotified || saved.newTechNotified) {
+          await outbox.deliverDue(REQUEST_DELIVER_MAX);
+        }
+        return {
+          ok: true,
+          value: {
+            job: saved.job,
+            techNotified: saved.techNotified,
+            newTechNotified: saved.newTechNotified,
+          },
+        };
       case "tech_busy":
         return { ok: false, error: { code: "tech_busy", busyJobIds: saved.busyJobIds } };
       case "bad_tech":

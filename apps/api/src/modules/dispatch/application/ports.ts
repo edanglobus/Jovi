@@ -13,7 +13,7 @@ export type SendOutcome =
   | { outcome: "not_found" | "not_open" | "no_techs" };
 
 export type AssignOutcome =
-  | { outcome: "assigned"; job: Job }
+  | { outcome: "assigned"; job: Job; techNotified: boolean }
   | { outcome: "tech_busy"; busyJobIds: string[] }
   | { outcome: "not_found" | "not_open" | "bad_tech" };
 
@@ -84,9 +84,16 @@ export interface HandBackRepo {
   ): Promise<HandBackOutcome>;
 }
 
-/** What one take-back did (B109): moved, already where asked, or refused. */
+/** What one take-back did (B109, B234): moved, already where asked, or refused. */
 export type TakeBackOutcome =
-  | { outcome: "taken_back" | "unchanged"; job: Job; techNotified: boolean }
+  | {
+      outcome: "taken_back" | "unchanged";
+      job: Job;
+      /** The old tech was told. */
+      techNotified: boolean;
+      /** The person who got the job was told. */
+      newTechNotified: boolean;
+    }
   | { outcome: "tech_busy"; busyJobIds: string[] }
   | { outcome: "not_found" | "illegal" | "bad_tech" };
 

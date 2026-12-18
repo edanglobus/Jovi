@@ -1,4 +1,5 @@
-// Spec: agent-os/specs/2026-12-15-1947-take-back-job (B109, acceptance "API": outbox delivery).
+// Spec: agent-os/specs/2026-12-15-1947-take-back-job (B109, acceptance "API": outbox delivery),
+// agent-os/specs/2026-12-18-1800-take-back-any-status (B234: the new tech told).
 // Through the module's door, with a fake database that answers like dispatch.take_back_job.
 import { describe, expect, it } from "vitest";
 import { createFakeDb } from "../../../platform/db";
@@ -52,6 +53,7 @@ describe("takeBackJob", () => {
       outcome: "taken_back",
       job: jobRow("new", null),
       tech_notified: true,
+      new_tech_notified: false,
     });
 
     const result = await dispatch.takeBackJob(OLIVE, toUnassigned);
@@ -64,7 +66,15 @@ describe("takeBackJob", () => {
   });
 
   it.each([
-    ["unchanged", { outcome: "unchanged", job: jobRow("accepted", ANN), tech_notified: false }],
+    [
+      "unchanged",
+      {
+        outcome: "unchanged",
+        job: jobRow("accepted", ANN),
+        tech_notified: false,
+        new_tech_notified: false,
+      },
+    ],
     ["illegal", { outcome: "illegal" }],
     ["busy", { outcome: "tech_busy", busy_job_ids: [OTHER_JOB] }],
     ["bad tech", { outcome: "bad_tech" }],
@@ -85,11 +95,29 @@ describe("takeBackJob", () => {
       outcome: "taken_back",
       job: jobRow("new", null),
       tech_notified: false,
+      new_tech_notified: false,
     });
 
     const result = await dispatch.takeBackJob(OLIVE, toUnassigned);
 
     expect(result).toMatchObject({ ok: true, value: { techNotified: false } });
     expect(deliverLimits).toEqual([]);
+  });
+
+  it("given a take-back where only the new tech was told, when the use case runs, then it asks the outbox to deliver once", async () => {
+    const { dispatch, deliverLimits } = setup({
+      outcome: "taken_back",
+      job: jobRow("accepted", DAN),
+      tech_notified: false,
+      new_tech_notified: true,
+    });
+
+    const result = await dispatch.takeBackJob(OLIVE, { ...toUnassigned, techId: DAN });
+
+    expect(result).toMatchObject({
+      ok: true,
+      value: { techNotified: false, newTechNotified: true },
+    });
+    expect(deliverLimits).toHaveLength(1);
   });
 });

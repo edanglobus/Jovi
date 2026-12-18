@@ -42,7 +42,7 @@ export function createDispatchModule(deps: {
   const availability = createAvailabilityRepo(deps.db);
   return {
     sendOffers: sendOffers({ offers, outbox: deps.outbox }),
-    assignJob: assignJob({ offers }),
+    assignJob: assignJob({ offers, outbox: deps.outbox }),
     getOffer: getOffer({ offers }),
     measureOfferDistance: measureOfferDistance({ offers }),
     acceptOffer: acceptOffer({ offers, outbox: deps.outbox }),

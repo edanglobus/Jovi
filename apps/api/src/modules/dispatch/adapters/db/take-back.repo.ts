@@ -1,5 +1,5 @@
-// Postgres side of TakeBackRepo: dispatch.take_back_job (migration 20261215203000). The
-// job_changed push waits in the outbox, written in the same transaction.
+// Postgres side of TakeBackRepo: dispatch.take_back_job (migrations 20261215203000,
+// 20261218180000). The job_changed pushes wait in the outbox, written in the same transaction.
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import { jobRow } from "../../../jobs";
@@ -11,8 +11,14 @@ const takeBackAnswer = z.discriminatedUnion("outcome", [
       outcome: z.enum(["taken_back", "unchanged"]),
       job: jobRow,
       tech_notified: z.boolean(),
+      new_tech_notified: z.boolean(),
     })
-    .transform((a) => ({ outcome: a.outcome, job: a.job, techNotified: a.tech_notified })),
+    .transform((a) => ({
+      outcome: a.outcome,
+      job: a.job,
+      techNotified: a.tech_notified,
+      newTechNotified: a.new_tech_notified,
+    })),
   z
     .object({ outcome: z.literal("tech_busy"), busy_job_ids: z.array(z.uuid()) })
     .transform((a) => ({ outcome: a.outcome, busyJobIds: a.busy_job_ids })),

@@ -141,7 +141,7 @@ describe("offers repo", () => {
     });
     expect(accepted.db.calls[0]?.text).toContain("dispatch.accept_offer($1, $2)");
 
-    const assigned = repoAnswering({ outcome: "assigned", job: savedJob });
+    const assigned = repoAnswering({ outcome: "assigned", job: savedJob, tech_notified: true });
     expect(await assigned.repo.assign(OLIVE, BUSINESS, JOB, ANN, false)).toMatchObject({
       outcome: "assigned",
     });

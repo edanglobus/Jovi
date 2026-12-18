@@ -166,7 +166,11 @@ export const en = {
   "calendar.assign.now": "Now",
   "calendar.assign.hasJob": "Has this job now",
   "calendar.assign.endsOffer": "Assigning ends the open offer.",
+  "calendar.assign.assignPush": "{name} gets a push right away.",
+  "calendar.assign.endsOfferPush": "Assigning ends the open offer. {name} gets a push right away.",
   "calendar.assign.movePush": "{name} gets a push. The customer is not messaged.",
+  "calendar.assign.moveBothPush":
+    "{holder} and {name} both get a push. The customer is not messaged.",
   "calendar.assign.pick": "Pick a tech",
   "calendar.assign.assignTo": "Assign to {name}",
   "calendar.assign.moveTo": "Move to {name}",

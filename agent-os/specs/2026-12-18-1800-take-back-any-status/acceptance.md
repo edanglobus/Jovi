@@ -10,44 +10,44 @@ are pgTAP in `supabase/tests/take_back_any_status.sql`; API lines vitest in
 
 ## Database
 
-- [ ] Given an arrived job, when the owner takes it back with no tech, then it is `new` with no tech and no `accepted_at`, with one event arrived -> new by the owner, and the old tech's accepted offer answers `taken`
-- [ ] Given an arrived job, when the owner reassigns it to another tech, then it is `accepted` with the new tech, with one event to `new` and one from `new` to `accepted`, both by the owner
-- [ ] Given an arrived job, when the owner takes it back or reassigns it, then the old tech gets one `job_changed` notification and one `NotificationSaved` outbox row
-- [ ] Given an arrived job, when the owner asks for the tech who already holds it, then it comes back unchanged with no event and no notification
-- [ ] Given a taken job, when the owner reassigns it to another tech, then the new tech gets one `job_changed` notification and one outbox row, and the answer says both techs were told
-- [ ] Given a taken job, when the owner takes it back to Unassigned, then the answer says no new tech was told
-- [ ] Given a taken job, when the owner reassigns it to themselves, then no notification is written for the owner
-- [ ] Given a new tech who turned `job_changed` off, when the owner reassigns to them, then it succeeds, they get no notification and the answer says the new tech was not told
-- [ ] Given a new tech inside quiet hours and a non-urgent job, when the owner reassigns to them, then the center row is written and no outbox row
-- [ ] Given a new or offered job, when the owner assigns it directly to a tech, then that tech gets one `job_changed` notification and one outbox row, and the answer says the tech was told
-- [ ] Given a new job, when the owner assigns it to themselves ("I'll take it"), then no notification is written and the answer says no tech was told
-- [ ] Given a tech who turned `job_changed` off, when the owner assigns a job to them, then it is assigned, no notification is written and the answer says the tech was not told
-- [ ] Given a direct assign refused as busy, bad tech or not open, when it is answered, then no notification is written
-- [ ] Given an offered, done or canceled job, or a `new` job with a tech asked, when the owner takes it back, then the answer is illegal and nothing changed (B109, still)
-- [ ] Given an arrived job, when its tech hands it back, then it is still refused (B115 unchanged)
-- [ ] Given an arrived job, when the owner pulls it back, then the answer is still illegal (B233 unchanged)
-- [ ] Given the move arrived -> new outside `jobs.take_back`, when it is tried as the database owner, then it is refused
+- [x] Given an arrived job, when the owner takes it back with no tech, then it is `new` with no tech and no `accepted_at`, with one event arrived -> new by the owner, and the old tech's accepted offer answers `taken`
+- [x] Given an arrived job, when the owner reassigns it to another tech, then it is `accepted` with the new tech, with one event to `new` and one from `new` to `accepted`, both by the owner
+- [x] Given an arrived job, when the owner takes it back or reassigns it, then the old tech gets one `job_changed` notification and one `NotificationSaved` outbox row
+- [x] Given an arrived job, when the owner asks for the tech who already holds it, then it comes back unchanged with no event and no notification
+- [x] Given a taken job, when the owner reassigns it to another tech, then the new tech gets one `job_changed` notification and one outbox row, and the answer says both techs were told
+- [x] Given a taken job, when the owner takes it back to Unassigned, then the answer says no new tech was told
+- [x] Given a taken job, when the owner reassigns it to themselves, then no notification is written for the owner
+- [x] Given a new tech who turned `job_changed` off, when the owner reassigns to them, then it succeeds, they get no notification and the answer says the new tech was not told
+- [x] Given a new tech inside quiet hours and a non-urgent job, when the owner reassigns to them, then the center row is written and no outbox row
+- [x] Given a new or offered job, when the owner assigns it directly to a tech, then that tech gets one `job_changed` notification and one outbox row, and the answer says the tech was told
+- [x] Given a new job, when the owner assigns it to themselves ("I'll take it"), then no notification is written and the answer says no tech was told
+- [x] Given a tech who turned `job_changed` off, when the owner assigns a job to them, then it is assigned, no notification is written and the answer says the tech was not told
+- [x] Given a direct assign refused as busy, bad tech or not open, when it is answered, then no notification is written
+- [x] Given an offered, done or canceled job, or a `new` job with a tech asked, when the owner takes it back, then the answer is illegal and nothing changed (B109, still)
+- [x] Given an arrived job, when its tech hands it back, then it is still refused (B115 unchanged)
+- [x] Given an arrived job, when the owner pulls it back, then the answer is still illegal (B233 unchanged)
+- [x] Given the move arrived -> new outside `jobs.take_back`, when it is tried as the database owner, then it is refused
 
 ## API
 
-- [ ] Given an arrived job, when `POST /v1/jobs/{jobId}/take-back` is sent with no `techId`, then the answer is 200 with the `new` job, `techNotified` true and `newTechNotified` false
-- [ ] Given a reassign, when the database says both techs were told, then the answer is 200 with `techNotified` and `newTechNotified` true
-- [ ] Given a take-back where only the new tech was told, when the use case runs, then it asks the outbox to deliver once
-- [ ] Given a direct assign, when the database says the tech was told, then the answer is 200 with `techNotified` true and the outbox is asked to deliver once
-- [ ] Given a direct assign where no tech was told, or a refused assign, when the use case runs, then it does not ask the outbox to deliver
+- [x] Given an arrived job, when `POST /v1/jobs/{jobId}/take-back` is sent with no `techId`, then the answer is 200 with the `new` job, `techNotified` true and `newTechNotified` false
+- [x] Given a reassign, when the database says both techs were told, then the answer is 200 with `techNotified` and `newTechNotified` true
+- [x] Given a take-back where only the new tech was told, when the use case runs, then it asks the outbox to deliver once
+- [x] Given a direct assign, when the database says the tech was told, then the answer is 200 with `techNotified` true and the outbox is asked to deliver once
+- [x] Given a direct assign where no tech was told, or a refused assign, when the use case runs, then it does not ask the outbox to deliver
 
 ## Web notes
 
-- [ ] Given an `arrived` job block, when the owner with `job.assign` clicks it, then the Move drawer opens
-- [ ] Given the assign drawer of a `new` job and Dani picked, when the note shows, then it reads "Dani gets a push right away."
-- [ ] Given the assign drawer of an `offered` job and Dani picked, when the note shows, then it reads "Assigning ends the open offer. Dani gets a push right away."; with no tech picked, "Assigning ends the open offer."
-- [ ] Given the move drawer of a job held by Dani and Mike picked, when the note shows, then it reads "Dani and Mike both get a push. The customer is not messaged."; with no tech picked, "Dani gets a push. The customer is not messaged."
+- [x] Given an `arrived` job block, when the owner with `job.assign` clicks it, then the Move drawer opens
+- [x] Given the assign drawer of a `new` job and Dani picked, when the note shows, then it reads "Dani gets a push right away."
+- [x] Given the assign drawer of an `offered` job and Dani picked, when the note shows, then it reads "Assigning ends the open offer. Dani gets a push right away."; with no tech picked, "Assigning ends the open offer."
+- [x] Given the move drawer of a job held by Dani and Mike picked, when the note shows, then it reads "Dani and Mike both get a push. The customer is not messaged."; with no tech picked, "Dani gets a push. The customer is not messaged."
 
 ## Permissions
 
-- [ ] Given the tech who holds an arrived job, when they take it back, then it is refused (42501) and the job is unchanged
-- [ ] Given the owner of business B, when they take back an arrived job of business A, then the answer is not found and A's job and techs get nothing
-- [ ] Given a tech of business B only, when the owner of A assigns or reassigns to them, then the answer is a bad tech and no one is told
+- [x] Given the tech who holds an arrived job, when they take it back, then it is refused (42501) and the job is unchanged
+- [x] Given the owner of business B, when they take back an arrived job of business A, then the answer is not found and A's job and techs get nothing
+- [x] Given a tech of business B only, when the owner of A assigns or reassigns to them, then the answer is a bad tech and no one is told
 
 ## Out of scope
 

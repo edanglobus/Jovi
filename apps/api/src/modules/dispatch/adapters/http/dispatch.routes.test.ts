@@ -78,7 +78,11 @@ function sendAnswer(params: Params) {
 function assignAnswer(params: Params) {
   if (params[1] === ACCEPTED_JOB) return { outcome: "not_open" };
   if (params[2] === EVE) return { outcome: "bad_tech" };
-  return { outcome: "assigned", job: jobAnswer("accepted", params[2] as string) };
+  return {
+    outcome: "assigned",
+    job: jobAnswer("accepted", params[2] as string),
+    tech_notified: params[2] !== OLIVE,
+  };
 }
 
 function acceptAnswer(params: Params) {
@@ -360,9 +364,9 @@ describe("POST /v1/jobs/{jobId}/assign", () => {
       techId: DAN,
     });
     expect(response.status).toBe(200);
-    expect(((await response.json()) as { job: unknown }).job).toMatchObject({
-      status: "accepted",
-      techId: DAN,
+    expect(await response.json()).toMatchObject({
+      job: { status: "accepted", techId: DAN },
+      techNotified: true,
     });
   });
 
@@ -410,7 +414,9 @@ const assignedJob = {
 /** Answers like dispatch.assign_job: Mike is busy unless the owner said "anyway" (4th param). */
 function overlapSetup() {
   const db = createFakeDb((_text, params) => {
-    if (params[3] === true) return [{ answer: { outcome: "assigned", job: assignedJob } }];
+    if (params[3] === true) {
+      return [{ answer: { outcome: "assigned", job: assignedJob, tech_notified: true } }];
+    }
     return [{ answer: { outcome: "tech_busy", busy_job_ids: [MIKES_OTHER_JOB] } }];
   });
   const app = createApp({
