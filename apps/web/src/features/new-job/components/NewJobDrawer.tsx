@@ -1,46 +1,28 @@
-// New job drawer (design/web/new-job, approved 2026-12-13; Edan, issue 183: a drawer, not a page).
-// Same fields and order as the phone sheet, two columns where it fits. Spec:
-// agent-os/specs/2026-12-18-0900-web-new-job-drawer
-import { type BusinessActions, leadSources } from "@jovi/shared";
+// New job drawer (design jobs-new-job-drawer.png, Figma 212:10536, approved 2026-12-18; Edan,
+// issue 183: a drawer, not a page). Customer, Job and Who gets it cards, then Cancel and Create
+// job. Spec: agent-os/specs/2026-12-18-0900-web-new-job-drawer
+import type { BusinessActions } from "@jovi/shared";
 import type { CSSProperties } from "react";
 import { t } from "../../../i18n";
 import { Banner, Button, Drawer } from "../../ui";
-import { foundLine, isLastAddress, priceHint, sendLabel, whoOptions } from "../form";
+import { foundLine, isLastAddress, pricePlaceholder, whoOptions } from "../form";
 import { JOB_EXISTS, type NewJobForm, useNewJob } from "../hooks/use-new-job";
 import { CustomFieldInput } from "./CustomFieldInput";
-import { ChipGroup, Note, TextInput } from "./Fields";
-import { note, twoColumns } from "./looks";
+import { Card, Note, Problem, TextInput } from "./Fields";
+import { choiceRow, fieldset, inputStyle, labelText, note, twoColumns } from "./looks";
 import { WhenField } from "./WhenField";
 
 const body: CSSProperties = { display: "flex", flexDirection: "column", gap: "var(--space-lg)" };
-
-function Customer({ form }: { form: NewJobForm }) {
-  const { draft, errors, customer } = form;
-  return (
-    <div style={twoColumns}>
-      <TextInput
-        field="phone"
-        name="phone"
-        label={t("newJob.phone")}
-        type="tel"
-        inputMode="tel"
-        value={draft.phone}
-        error={errors.phone}
-        onChange={(value) => form.setField("phone", value)}
-      >
-        <Note>{customer ? foundLine(customer) : null}</Note>
-      </TextInput>
-      <TextInput
-        field="customerName"
-        name="customerName"
-        label={t("newJob.name")}
-        value={draft.customerName}
-        error={errors.customerName}
-        onChange={(value) => form.setField("customerName", value)}
-      />
-    </div>
-  );
-}
+const column: CSSProperties = { display: "flex", flexDirection: "column", gap: "var(--space-xs)" };
+/** Read by screen readers only: the card's title already shows the words. */
+const hidden: CSSProperties = {
+  position: "absolute",
+  inlineSize: 1,
+  blockSize: 1,
+  overflow: "hidden",
+  clipPath: "inset(50%)",
+  whiteSpace: "nowrap",
+};
 
 function Address({ form }: { form: NewJobForm }) {
   const { draft, errors, customer, suggestions } = form;
@@ -96,9 +78,54 @@ function Address({ form }: { form: NewJobForm }) {
   );
 }
 
-/** Job type chips (or their loading, failed, empty line), then the type's fields and the price. */
-function JobType({ form }: { form: NewJobForm }) {
-  const { draft, errors, jobTypes, jobType } = form;
+/** Name and Phone, Email (optional), Address. */
+function Customer({ form }: { form: NewJobForm }) {
+  const { draft, errors, customer } = form;
+  return (
+    <Card title={t("newJob.customer")}>
+      <div style={twoColumns}>
+        <TextInput
+          field="customerName"
+          name="customerName"
+          label={t("newJob.name")}
+          value={draft.customerName}
+          error={errors.customerName}
+          onChange={(value) => form.setField("customerName", value)}
+        />
+        <TextInput
+          field="phone"
+          name="phone"
+          label={t("newJob.phone")}
+          type="tel"
+          inputMode="tel"
+          value={draft.phone}
+          error={errors.phone}
+          onChange={(value) => form.setField("phone", value)}
+        >
+          <Note>{customer ? foundLine(customer) : null}</Note>
+        </TextInput>
+      </div>
+      <TextInput
+        field="customerEmail"
+        name="customerEmail"
+        label={t("newJob.email")}
+        type="email"
+        inputMode="email"
+        placeholder={t("newJob.email.placeholder")}
+        value={draft.email}
+        error={errors.customerEmail}
+        onChange={(value) => form.setField("email", value)}
+      >
+        <Note>{t("newJob.email.hint")}</Note>
+      </TextInput>
+      <Address form={form} />
+    </Card>
+  );
+}
+
+/** The Job type list, or its loading, failed or empty line in its place. */
+function JobTypeSelect({ form }: { form: NewJobForm }) {
+  const { draft, errors, jobTypes } = form;
   const state = jobTypes.isPending ? (
     <p role="status" style={note}>
       {t("newJob.typesLoading")}
@@ -112,77 +139,97 @@ function JobType({ form }: { form: NewJobForm }) {
     </div>
   ) : jobTypes.data.length === 0 ? (
     <p style={note}>{t("newJob.typesEmpty")}</p>
-  ) : undefined;
+  ) : null;
   return (
-    <>
-      <ChipGroup
-        field="jobTypeId"
-        legend={t("newJob.jobType")}
-        choices={(jobTypes.data ?? []).map((one) => ({
-          id: one.id,
-          label: one.name,
-          selected: one.id === draft.jobTypeId,
-        }))}
-        onPick={(id) => form.setField("jobTypeId", id)}
-        error={errors.jobTypeId}
-        state={state}
-      />
+    <div data-field="jobTypeId" style={column}>
+      {state ? (
+        <>
+          <span style={labelText}>{t("newJob.jobType")}</span>
+          {state}
+        </>
+      ) : (
+        <label style={column}>
+          <span style={labelText}>{t("newJob.jobType")}</span>
+          <select
+            name="jobTypeId"
+            value={draft.jobTypeId ?? ""}
+            aria-invalid={errors.jobTypeId ? true : undefined}
+            onChange={(event) => form.setField("jobTypeId", event.target.value || null)}
+            style={inputStyle(Boolean(errors.jobTypeId))}
+          >
+            <option value="">{t("newJob.jobType.pick")}</option>
+            {(jobTypes.data ?? []).map((one) => (
+              <option key={one.id} value={one.id}>
+                {one.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <Problem path="jobTypeId" message={errors.jobTypeId} />
+    </div>
+  );
+}
+
+/** Job type and Price, then the type's own fields, then When. */
+function Job({ form }: { form: NewJobForm }) {
+  const { draft, errors, jobType } = form;
+  return (
+    <Card title={t("newJob.job")}>
       <div style={twoColumns}>
-        {jobType?.fields.map((field) => (
-          <CustomFieldInput
-            key={field.key}
-            field={field}
-            value={draft.customFields[field.key]}
-            error={errors[`customFields.${field.key}`]}
-            onChange={(value) => form.setCustomField(field.key, value)}
-          />
-        ))}
+        <JobTypeSelect form={form} />
         <TextInput
           field="quotedPriceCents"
           name="price"
           path="quotedPriceCents"
           label={t("newJob.price")}
           inputMode="decimal"
+          placeholder={pricePlaceholder(jobType)}
           value={draft.price}
           error={errors.quotedPriceCents}
           onChange={(value) => form.setField("price", value)}
-        >
-          <Note>{priceHint(jobType)}</Note>
-        </TextInput>
+        />
       </div>
-    </>
+      {jobType && jobType.fields.length > 0 ? (
+        <div style={twoColumns}>
+          {jobType.fields.map((field) => (
+            <CustomFieldInput
+              key={field.key}
+              field={field}
+              value={draft.customFields[field.key]}
+              error={errors[`customFields.${field.key}`]}
+              onChange={(value) => form.setCustomField(field.key, value)}
+            />
+          ))}
+        </div>
+      ) : null}
+      <WhenField form={form} />
+    </Card>
   );
 }
 
-function Source({ form }: { form: NewJobForm }) {
-  const picked = form.draft.leadSource;
-  return (
-    <ChipGroup
-      field="leadSource"
-      legend={t("newJob.source")}
-      choices={leadSources.map((id) => ({
-        id,
-        label: t(`newJob.source.${id}`),
-        selected: id === picked,
-      }))}
-      // A second press on the picked source clears it: the field is optional.
-      onPick={(id) =>
-        form.setField("leadSource", id === picked ? null : (id as (typeof leadSources)[number]))
-      }
-    />
-  );
-}
-
-function Who({ form }: { form: NewJobForm }) {
+/** Send to free techs or Leave unassigned; hidden without `job.assign`. */
+function WhoGetsIt({ form }: { form: NewJobForm }) {
   const options = whoOptions({ ...form.can, who: form.draft.who });
   if (options.length === 0) return null;
   return (
-    <ChipGroup
-      field="who"
-      legend={t("newJob.whoGetsIt")}
-      choices={options.map((one) => ({ ...one, label: t(`newJob.who.${one.id}`) }))}
-      onPick={(id) => form.setField("who", id as "all" | "self")}
-    />
+    <Card title={t("newJob.whoGetsIt")}>
+      <fieldset data-field="who" style={{ ...fieldset, ...column, gap: "var(--space-sm)" }}>
+        <legend style={hidden}>{t("newJob.whoGetsIt")}</legend>
+        {options.map((one) => (
+          <label key={one.id} style={choiceRow(one.selected)}>
+            <input
+              type="radio"
+              name="who"
+              value={one.id}
+              checked={one.selected}
+              onChange={() => form.setField("who", one.id)}
+            />
+            {t(`newJob.who.${one.id}`)}
+          </label>
+        ))}
+      </fieldset>
+    </Card>
   );
 }
 
@@ -200,14 +247,12 @@ function outcomeNote(form: NewJobForm): string | null {
       return t("newJob.offers.offline");
     case "dispatch_failed":
       return t("newJob.offers.failed", { message: outcome.message });
-    case "tech_busy":
-      return t("newJob.busy");
     default:
       return Object.keys(errors).length > 0 ? t("newJob.check") : null;
   }
 }
 
-function Footer({ form, onClose }: { form: NewJobForm; onClose: () => void }) {
+function Footer({ form }: { form: NewJobForm }) {
   const said = outcomeNote(form);
   const kind = form.outcome?.kind;
   const words = (
@@ -215,7 +260,7 @@ function Footer({ form, onClose }: { form: NewJobForm; onClose: () => void }) {
       {form.saveFailed ? t("newJob.draftNotSaved") : said}
     </p>
   );
-  // The job exists: only the offer or assign is left, so the form's buttons are gone.
+  // The job exists: only the offer is left, so the form's buttons are gone.
   if (kind && JOB_EXISTS.has(kind)) {
     return (
       <>
@@ -225,11 +270,6 @@ function Footer({ form, onClose }: { form: NewJobForm; onClose: () => void }) {
             {t("newJob.retry")}
           </Button>
         ) : null}
-        {kind === "tech_busy" ? (
-          <Button variant="ghost" disabled={form.sending} onPress={form.assignAnyway}>
-            {t("newJob.assignAnyway")}
-          </Button>
-        ) : null}
         <Button onPress={form.done}>{t("newJob.done")}</Button>
       </>
     );
@@ -237,36 +277,14 @@ function Footer({ form, onClose }: { form: NewJobForm; onClose: () => void }) {
   return (
     <>
       {words}
-      <Button variant="ghost" onPress={onClose}>
-        {t("newJob.saveDraft")}
+      {/* Cancel keeps the draft in the tab, like the X. */}
+      <Button variant="ghost" onPress={form.close}>
+        {t("newJob.cancel")}
       </Button>
       <Button disabled={form.sending || !form.jobTypes.isSuccess} onPress={form.submit}>
-        {kind === "open_job" ? t("newJob.createAnyway") : sendLabel(form.can.canAssign)}
+        {kind === "open_job" ? t("newJob.createAnyway") : t("newJob.create")}
       </Button>
     </>
-  );
-}
-
-/** The drawer's form, without the Drawer frame (so it reads as one list of fields). */
-function FormFields({ form }: { form: NewJobForm }) {
-  return (
-    <div style={body}>
-      {form.outcome?.kind === "open_job" ? (
-        <Banner
-          type="warning"
-          title={t("newJob.openJob.title", {
-            name: form.customer?.name ?? t("newJob.openJob.someone"),
-          })}
-          body={t("newJob.openJob.body")}
-        />
-      ) : null}
-      <Customer form={form} />
-      <Address form={form} />
-      <JobType form={form} />
-      <WhenField form={form} />
-      <Source form={form} />
-      <Who form={form} />
-    </div>
   );
 }
 
@@ -280,13 +298,21 @@ export function NewJobDrawer({
 }) {
   const form = useNewJob({ businesses, onClose });
   return (
-    <Drawer
-      open
-      title={t("newJob.title")}
-      onClose={form.close}
-      footer={<Footer form={form} onClose={onClose} />}
-    >
-      <FormFields form={form} />
+    <Drawer open title={t("newJob.title")} onClose={form.close} footer={<Footer form={form} />}>
+      <div style={body}>
+        {form.outcome?.kind === "open_job" ? (
+          <Banner
+            type="warning"
+            title={t("newJob.openJob.title", {
+              name: form.customer?.name ?? t("newJob.openJob.someone"),
+            })}
+            body={t("newJob.openJob.body")}
+          />
+        ) : null}
+        <Customer form={form} />
+        <Job form={form} />
+        <WhoGetsIt form={form} />
+      </div>
     </Drawer>
   );
 }

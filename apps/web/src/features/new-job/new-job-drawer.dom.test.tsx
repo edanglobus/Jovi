@@ -1,12 +1,13 @@
 // Spec: agent-os/specs/2026-12-18-0900-web-new-job-drawer (Opening, F1, Address, When, Who gets
-// it, States, Permissions). Design: design/web/new-job (drawer), design/web/04-new-job (address
-// list). The shell with its New job button and the drawer with its hooks, in happy-dom. No
-// network: getApi is a fake that answers by route id; the signed in person is a fake.
+// it, States, Permissions). Design: jobs-new-job-drawer.png (212:10536, 2026-12-18),
+// design/web/04-new-job (address list). The shell with its New job button and the drawer with
+// its hooks, in happy-dom. No network: getApi is a fake that answers by route id.
 // Assumed markup: the sidebar's `<button>` "New job"; the drawer is the shared Drawer
-// (`role="dialog"`); each field's wrapper carries `data-field` in screen order; inputs carry
-// `name` (phone, customerName, address, price, scheduledAt, customFields.<key>); chips are
-// `<button aria-pressed>`; a field's problem is `[data-error="<path>"]`; a suggestion is a
-// `<button data-place="<placeId>">`.
+// (`role="dialog"`); each card is a `<section>` with an `<h3>`; each field's wrapper carries
+// `data-field` in screen order; inputs carry `name` (customerName, phone, customerEmail,
+// address, jobTypeId (a `<select>`), price, scheduledAt, customFields.<key>); Who gets it is
+// `<input type="radio" name="who">`; When is `<button aria-pressed>` chips; a field's problem
+// is `[data-error="<path>"]`; a suggestion is a `<button data-place="<placeId>">`.
 import type { CustomerLookup, JobType } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
@@ -18,7 +19,6 @@ import { AppShell } from "../shell";
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
 const B = "0193b6a0-7c00-7000-8000-00000000000b";
-const ME = "0193b6a0-7c00-7000-8000-0000000000a9";
 const AC = "0193b6a0-7c00-7000-8000-0000000000e1";
 const DRAIN = "0193b6a0-7c00-7000-8000-0000000000e2";
 
@@ -43,7 +43,7 @@ vi.mock("../../api", () => ({
     },
   }),
 }));
-vi.mock("../auth", () => ({ useBusinesses: () => ({}), useUserId: () => ME }));
+vi.mock("../auth", () => ({ useBusinesses: () => ({}) }));
 
 const acType: JobType = {
   id: AC,
@@ -101,7 +101,6 @@ const world = {
   }),
   create: (): Result => ({ ok: true, value: { job: {}, customer: null } }),
   offers: (): Result => ({ ok: true, value: { job: {}, offers: [{}] } }),
-  assign: (): Result => ({ ok: true, value: { job: {} } }),
 };
 
 function answer(route: string, _input: unknown): Result | Promise<Result> {
@@ -110,7 +109,6 @@ function answer(route: string, _input: unknown): Result | Promise<Result> {
   if (route === "suggestAddresses") return world.suggest();
   if (route === "createJob") return world.create();
   if (route === "sendOffers") return world.offers();
-  if (route === "assignJob") return world.assign();
   if (route === "getCalendar") {
     return {
       ok: true,
@@ -179,6 +177,23 @@ async function type(name: string, value: string) {
   await settle();
 }
 
+/** Picks an option of a `<select>` by its value. */
+async function choose(name: string, value: string) {
+  const field = input(name);
+  if (!(field instanceof HTMLSelectElement)) throw new Error(`no list ${name}`);
+  act(() => {
+    field.value = value;
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await settle();
+}
+
+const radio = (value: string) =>
+  drawer()?.querySelector<HTMLInputElement>(`input[type="radio"][name="who"][value="${value}"]`) ??
+  null;
+const optionNames = () =>
+  [...(input("jobTypeId")?.querySelectorAll("option") ?? [])].map((one) => clean(one));
+
 async function openDrawer(businesses?: Record<string, readonly string[]>) {
   render(businesses);
   await press(buttonIn(host, "New job"));
@@ -188,7 +203,7 @@ async function openDrawer(businesses?: Record<string, readonly string[]>) {
 async function fillJob() {
   await type("phone", "(718) 555-0142");
   await type("address", "412 7th Ave");
-  await press(buttonIn(drawer(), "AC service call"));
+  await choose("jobTypeId", AC);
   await type("customFields.unit", "Honda Civic 2019");
 }
 
@@ -201,7 +216,6 @@ beforeEach(() => {
   world.lookup = () => ({ ok: true, value: { customer: null } });
   world.create = () => ({ ok: true, value: { job: {}, customer: null } });
   world.offers = () => ({ ok: true, value: { job: {}, offers: [{}] } });
-  world.assign = () => ({ ok: true, value: { job: {} } });
   sessionStorage.clear();
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   host = document.createElement("div");
@@ -225,43 +239,48 @@ describe("Opening", () => {
     expect(buttonIn(host, "New job")).toBeUndefined();
   });
 
-  it("Given the New job button, when it is pressed, then the New job drawer opens with its fields in order", async () => {
+  it("Given the New job button, when it is pressed, then the drawer opens with the Customer, Job and Who gets it cards, then Cancel and Create job", async () => {
     await openDrawer();
 
     const fields = [...(drawer()?.querySelectorAll("[data-field]") ?? [])].map((one) =>
       one.getAttribute("data-field"),
     );
+    const cards = [...(drawer()?.querySelectorAll("section h3") ?? [])].map(clean);
     expect(clean(drawer()?.querySelector("h2"))).toBe("New job");
+    expect(cards).toEqual(["Customer", "Job", "Who gets it"]);
     expect(fields).toEqual([
-      "phone",
       "customerName",
+      "phone",
+      "customerEmail",
       "address",
       "jobTypeId",
       "quotedPriceCents",
       "when",
-      "leadSource",
       "who",
     ]);
     for (const word of [
-      "Phone",
       "Name",
+      "Phone",
+      "Email (optional)",
+      "For the receipt and the review request.",
       "Address",
       "Job type",
-      "Price quoted",
+      "Price",
       "When",
-      "Where did they find you?",
-      "Who gets it",
     ]) {
       expect(clean(drawer())).toContain(word);
     }
+    expect(buttonIn(drawer(), "Cancel")).toBeDefined();
+    expect(buttonIn(drawer(), "Create job")).toBeDefined();
+    expect(clean(drawer())).not.toContain("Where did they find you?");
   });
 });
 
 describe("F1 Create a job", () => {
-  it("Given phone, address or job type is empty, when Send job is pressed, then no request is sent and each empty field shows Required", async () => {
+  it("Given phone, address or job type is empty, when Create job is pressed, then no request is sent and each empty field shows Required", async () => {
     await openDrawer();
 
-    await press(buttonIn(drawer(), "Send job"));
+    await press(buttonIn(drawer(), "Create job"));
 
     expect(asked("createJob")).toHaveLength(0);
     expect(errorOf("phone")).toBe("Required");
@@ -275,7 +294,7 @@ describe("F1 Create a job", () => {
     await openDrawer();
     await fillJob();
 
-    await press(buttonIn(drawer(), "Send job"));
+    await press(buttonIn(drawer(), "Create job"));
 
     expect(errorOf("address")).toBe("Address too long");
     expect(drawer()).not.toBeNull();
@@ -298,12 +317,22 @@ describe("F1 Create a job", () => {
     await openDrawer();
     await fillJob();
 
-    await press(buttonIn(drawer(), "Send job"));
+    await press(buttonIn(drawer(), "Create job"));
 
     expect(bodyOf("createJob")).toMatchObject({ phone: "+17185550142", businessId: A });
   });
 
-  it("Given the phone already has an open job (409 open_job_exists), when Send job is pressed, then a warning shows and Create anyway sends again with allowOpenJob and the same job id", async () => {
+  it("Given an email is typed, when the job is sent, then it goes as customerEmail", async () => {
+    await openDrawer();
+    await fillJob();
+
+    await type("customerEmail", "maria@example.com");
+    await press(buttonIn(drawer(), "Create job"));
+
+    expect(bodyOf("createJob")).toMatchObject({ customerEmail: "maria@example.com" });
+  });
+
+  it("Given the phone already has an open job (409 open_job_exists), when Create job is pressed, then a warning shows and Create anyway sends again with allowOpenJob and the same job id", async () => {
     let first = true;
     world.create = () => {
       if (!first) return { ok: true, value: { job: {}, customer: null } };
@@ -313,7 +342,7 @@ describe("F1 Create a job", () => {
     await openDrawer();
     await fillJob();
 
-    await press(buttonIn(drawer(), "Send job"));
+    await press(buttonIn(drawer(), "Create job"));
     const warned = clean(drawer());
     await press(buttonIn(drawer(), "Create anyway"));
 
@@ -324,7 +353,7 @@ describe("F1 Create a job", () => {
     });
   });
 
-  it("Given the open job warning, when the phone is changed, then the warning goes and Send job sends without allowOpenJob", async () => {
+  it("Given the open job warning, when the phone is changed, then the warning goes and Create job sends without allowOpenJob", async () => {
     let first = true;
     world.create = () => {
       if (!first) return { ok: true, value: { job: {}, customer: null } };
@@ -333,10 +362,10 @@ describe("F1 Create a job", () => {
     };
     await openDrawer();
     await fillJob();
-    await press(buttonIn(drawer(), "Send job"));
+    await press(buttonIn(drawer(), "Create job"));
 
     await type("phone", "(718) 555-0199");
-    await press(buttonIn(drawer(), "Send job"));
+    await press(buttonIn(drawer(), "Create job"));
 
     expect(bodyOf("createJob", 1)).toMatchObject({ phone: "+17185550199", allowOpenJob: false });
   });
@@ -346,7 +375,7 @@ describe("F1 Create a job", () => {
     const invalidate = vi.spyOn(client, "invalidateQueries");
     await openDrawer();
     await fillJob();
-    await press(buttonIn(drawer(), "Send job"));
+    await press(buttonIn(drawer(), "Create job"));
 
     await press(buttonIn(drawer(), "Close"));
     await press(buttonIn(host, "New job"));
@@ -360,44 +389,44 @@ describe("F1 Create a job", () => {
     await type("phone", "7185550142");
     await type("address", "412 7th Ave");
 
-    await press(buttonIn(drawer(), "AC service call"));
-    await press(buttonIn(drawer(), "Send job"));
+    await choose("jobTypeId", AC);
+    await press(buttonIn(drawer(), "Create job"));
 
     expect(clean(drawer())).toContain("Make, model, year");
     expect(errorOf("customFields.unit")).toBe("Required");
     expect(asked("createJob")).toHaveLength(0);
   });
 
-  it("Given a type with a price range, when it is picked, then Usual $95–$185 shows and $150 is sent as 15000 cents", async () => {
+  it("Given a type with a price range, when it is picked, then Price shows $95 to $185 as its placeholder and $150 is sent as 15000 cents", async () => {
     await openDrawer();
     await fillJob();
+    const placeholder = input("price")?.getAttribute("placeholder");
 
     await type("price", "$150");
-    await press(buttonIn(drawer(), "Send job"));
+    await press(buttonIn(drawer(), "Create job"));
 
+    expect(placeholder).toBe("$95 to $185");
     expect(clean(drawer())).not.toContain("Enter an amount");
     expect(bodyOf("createJob")).toMatchObject({ quotedPriceCents: 15000 });
   });
 
-  it("Given a price that is not money, when Send job is pressed, then Enter an amount like 150 or 150.50. shows", async () => {
+  it("Given a price that is not money, when Create job is pressed, then Enter an amount like 150 or 150.50. shows", async () => {
     await openDrawer();
     await fillJob();
 
     await type("price", "abc");
-    const hint = clean(drawer());
-    await press(buttonIn(drawer(), "Send job"));
+    await press(buttonIn(drawer(), "Create job"));
 
-    expect(hint).toContain("Usual $95–$185");
     expect(errorOf("quotedPriceCents")).toBe("Enter an amount like 150 or 150.50.");
     expect(asked("createJob")).toHaveLength(0);
   });
 
-  it("Given a typed draft, when the drawer is closed and opened again, or the page reloads in the same tab, then the draft shows as it was", async () => {
+  it("Given a typed draft, when the drawer is closed with Cancel and opened again, or the page reloads in the same tab, then the draft shows as it was", async () => {
     await openDrawer();
     await type("phone", "7185550142");
     await type("address", "412 7th Ave");
 
-    await press(buttonIn(drawer(), "Save draft"));
+    await press(buttonIn(drawer(), "Cancel"));
     const closed = drawer();
     await press(buttonIn(host, "New job"));
     const reopened = (input("address") as HTMLInputElement).value;
@@ -415,7 +444,7 @@ describe("F1 Create a job", () => {
     await openDrawer();
     await fillJob();
 
-    await press(buttonIn(drawer(), "Send job"));
+    await press(buttonIn(drawer(), "Create job"));
     const closed = drawer();
     await press(buttonIn(host, "New job"));
 
@@ -426,7 +455,7 @@ describe("F1 Create a job", () => {
 });
 
 describe("Address (B82, B207)", () => {
-  it("Given 3 or more typed characters, when typing pauses, then suggestions show; picking one fills the address and Send job sends its placeId", async () => {
+  it("Given 3 or more typed characters, when typing pauses, then suggestions show; picking one fills the address and Create job sends its placeId", async () => {
     await openDrawer();
     await type("phone", "7185550142");
 
@@ -439,8 +468,8 @@ describe("Address (B82, B207)", () => {
     const shown = drawer()?.querySelectorAll("[data-place]").length;
     await press(drawer()?.querySelector<HTMLElement>('[data-place="place_1"]'));
     const filled = (input("address") as HTMLInputElement).value;
-    await press(buttonIn(drawer(), "Drain cleaning"));
-    await press(buttonIn(drawer(), "Send job"));
+    await choose("jobTypeId", DRAIN);
+    await press(buttonIn(drawer(), "Create job"));
 
     expect(shown).toBe(2);
     expect(filled).toBe("5200 McKinney Ave, Dallas, TX 75205");
@@ -458,8 +487,8 @@ describe("Address (B82, B207)", () => {
     await press(drawer()?.querySelector<HTMLElement>('[data-place="place_1"]'));
 
     await type("address", "5200 McKinney Ave, Dallas, TX 75205 · Gate 2");
-    await press(buttonIn(drawer(), "Drain cleaning"));
-    await press(buttonIn(drawer(), "Send job"));
+    await choose("jobTypeId", DRAIN);
+    await press(buttonIn(drawer(), "Create job"));
 
     expect(bodyOf("createJob")).not.toHaveProperty("placeId");
   });
@@ -475,8 +504,8 @@ describe("Address (B82, B207)", () => {
     });
     await settle();
     const shown = drawer()?.querySelectorAll("[data-place]").length;
-    await press(buttonIn(drawer(), "Drain cleaning"));
-    await press(buttonIn(drawer(), "Send job"));
+    await choose("jobTypeId", DRAIN);
+    await press(buttonIn(drawer(), "Create job"));
 
     expect(shown).toBe(0);
     expect(bodyOf("createJob")).toMatchObject({ address: "5200 McKinney" });
@@ -488,7 +517,7 @@ describe("When (B81)", () => {
     await openDrawer();
     await fillJob();
 
-    await press(buttonIn(drawer(), "Send job"));
+    await press(buttonIn(drawer(), "Create job"));
 
     expect(bodyOf("createJob")).not.toHaveProperty("scheduledAt");
   });
@@ -499,18 +528,18 @@ describe("When (B81)", () => {
 
     await press(buttonIn(drawer(), "Pick date & time"));
     await type("scheduledAt", "2026-12-19T14:00");
-    await press(buttonIn(drawer(), "Send job"));
+    await press(buttonIn(drawer(), "Create job"));
 
     expect(bodyOf("createJob")).toMatchObject({ scheduledAt: "2026-12-19T20:00:00.000Z" });
   });
 
-  it("Given a picked time in the past, when Send job is pressed, then no request is sent and Pick a time later than now shows", async () => {
+  it("Given a picked time in the past, when Create job is pressed, then no request is sent and Pick a time later than now shows", async () => {
     await openDrawer();
     await fillJob();
 
     await press(buttonIn(drawer(), "Pick date & time"));
     await type("scheduledAt", "2026-12-18T08:00");
-    await press(buttonIn(drawer(), "Send job"));
+    await press(buttonIn(drawer(), "Create job"));
 
     expect(asked("createJob")).toHaveLength(0);
     expect(errorOf("scheduledAt")).toBe("Pick a time later than now");
@@ -518,39 +547,25 @@ describe("When (B81)", () => {
 });
 
 describe("Who gets it (B79)", () => {
-  it("Given job.assign and job.accept, when the drawer opens, then Who gets it shows Send to all (chosen) and I'll take it; without job.accept only Send to all", async () => {
+  it("Given job.assign, when the drawer opens, then Who gets it shows Send to free techs (chosen) and Leave unassigned", async () => {
     await openDrawer();
-    const all = buttonIn(drawer(), "Send to all");
-    const self = buttonIn(drawer(), "I'll take it");
-    act(() => root.unmount());
-    root = createRoot(host);
-    await openDrawer({ [A]: ["job.create", "job.assign", "job.view_all"] });
 
-    expect(all?.getAttribute("aria-pressed")).toBe("true");
-    expect(self?.getAttribute("aria-pressed")).toBe("false");
-    expect(buttonIn(drawer(), "Send to all")).toBeDefined();
-    expect(buttonIn(drawer(), "I'll take it")).toBeUndefined();
+    const who = clean(drawer()?.querySelector('[data-field="who"]'));
+    expect(who).toContain("Send to free techs");
+    expect(who).toContain("Leave unassigned");
+    expect(who).not.toContain("I'll take it");
+    expect(radio("free")?.checked).toBe(true);
+    expect(radio("none")?.checked).toBe(false);
   });
 
-  it("Given Send to all, when Send job is pressed, then the job is created and then offered to everyone", async () => {
+  it("Given Send to free techs, when Create job is pressed, then the job is created and then offered with no techIds", async () => {
     await openDrawer();
     await fillJob();
 
-    await press(buttonIn(drawer(), "Send job"));
+    await press(buttonIn(drawer(), "Create job"));
 
     expect(api.calls.map((one) => one.route)).toContain("sendOffers");
     expect(bodyOf("sendOffers")).toEqual({ businessId: A });
-  });
-
-  it("Given I'll take it, when Send job is pressed, then the job is created and then assigned to the signed-in person", async () => {
-    await openDrawer();
-    await fillJob();
-
-    await press(buttonIn(drawer(), "I'll take it"));
-    await press(buttonIn(drawer(), "Send job"));
-
-    expect(bodyOf("assignJob")).toEqual({ businessId: A, techId: ME, allowOverlap: false });
-    expect(asked("sendOffers")).toHaveLength(0);
   });
 
   it("Given no tech can take it (409 no_techs), when the offer answer comes back, then the note shows with Done, and no second job is made", async () => {
@@ -558,7 +573,7 @@ describe("Who gets it (B79)", () => {
     await openDrawer();
     await fillJob();
 
-    await press(buttonIn(drawer(), "Send job"));
+    await press(buttonIn(drawer(), "Create job"));
     const note = clean(drawer());
     await press(buttonIn(drawer(), "Done"));
 
@@ -577,7 +592,7 @@ describe("Who gets it (B79)", () => {
     await openDrawer();
     await fillJob();
 
-    await press(buttonIn(drawer(), "Send job"));
+    await press(buttonIn(drawer(), "Create job"));
     await press(buttonIn(drawer(), "Try again"));
 
     expect(asked("createJob")).toHaveLength(1);
@@ -585,34 +600,28 @@ describe("Who gets it (B79)", () => {
     expect(drawer()).toBeNull();
   });
 
-  it("Given I'll take it and the person has another job then (409 tech_busy), when Assign anyway is pressed, then the assign is sent again with allowOverlap", async () => {
-    let first = true;
-    world.assign = () => {
-      if (!first) return { ok: true, value: { job: {} } };
-      first = false;
-      return failed("tech_busy", [{ path: "busyJobIds", message: DRAIN }]);
-    };
+  it("Given Leave unassigned, when Create job is pressed, then only createJob is sent", async () => {
     await openDrawer();
     await fillJob();
 
-    await press(buttonIn(drawer(), "I'll take it"));
-    await press(buttonIn(drawer(), "Send job"));
-    await press(buttonIn(drawer(), "Assign anyway"));
+    await press(radio("none"));
+    await press(buttonIn(drawer(), "Create job"));
 
-    expect(bodyOf("assignJob", 1)).toEqual({ businessId: A, techId: ME, allowOverlap: true });
     expect(asked("createJob")).toHaveLength(1);
+    expect(asked("sendOffers")).toHaveLength(0);
+    expect(drawer()).toBeNull();
   });
 });
 
 describe("States", () => {
-  it("Given job types are loading, when the drawer shows, then a loading line shows instead of the chips and the rest can still be typed", async () => {
+  it("Given job types are loading, when the drawer shows, then a loading line shows instead of the list and the rest can still be typed", async () => {
     world.jobTypes = () => new Promise<Result>(() => undefined);
     await openDrawer();
 
     await type("phone", "7185550142");
 
     expect(drawer()?.querySelector('[data-field="jobTypeId"] [role="status"]')).not.toBeNull();
-    expect(buttonIn(drawer(), "AC service call")).toBeUndefined();
+    expect(input("jobTypeId")).toBeNull();
     expect((input("phone") as HTMLInputElement).value).toBe("7185550142");
   });
 
@@ -627,15 +636,15 @@ describe("States", () => {
 
     await press(buttonIn(drawer()?.querySelector('[data-field="jobTypeId"]') ?? null, "Try again"));
 
-    expect(buttonIn(drawer(), "AC service call")).toBeDefined();
+    expect(optionNames()).toContain("AC service call");
   });
 
-  it("Given sending fails on the network, when Send job is pressed, then the draft stays and the no connection note shows", async () => {
+  it("Given sending fails on the network, when Create job is pressed, then the draft stays and the no connection note shows", async () => {
     world.create = () => failed("service_unavailable");
     await openDrawer();
     await fillJob();
 
-    await press(buttonIn(drawer(), "Send job"));
+    await press(buttonIn(drawer(), "Create job"));
 
     expect(clean(drawer())).toContain("No connection. Your draft is saved; try again soon.");
     expect((input("phone") as HTMLInputElement).value).toBe("(718) 555-0142");
@@ -643,7 +652,7 @@ describe("States", () => {
 });
 
 describe("Permissions", () => {
-  it("Given no job.assign, when the drawer opens, then Who gets it is hidden, the button reads Create job and only createJob is sent", async () => {
+  it("Given no job.assign, when the drawer opens, then Who gets it is hidden and only createJob is sent", async () => {
     await openDrawer({ [A]: ["job.create", "job.view_all", "customer.view"] });
     await fillJob();
 

@@ -12,9 +12,8 @@ import {
   isLastAddress,
   lookupPhone,
   type NewJobDraft,
-  priceHint,
+  pricePlaceholder,
   problemText,
-  sendLabel,
   toCreateBody,
   whoOf,
   whoOptions,
@@ -61,7 +60,7 @@ const filled = (parts: Partial<NewJobDraft> = {}): NewJobDraft => ({
 });
 
 describe("New job form (F1)", () => {
-  it("Given phone, address or job type is empty, when Send job is pressed, then each empty field shows Required", () => {
+  it("Given phone, address or job type is empty, when Create job is pressed, then each empty field shows Required", () => {
     const problems = formProblems(emptyDraft(JOB), undefined, NOW);
 
     expect(problems).toMatchObject({
@@ -121,18 +120,29 @@ describe("New job form (F1)", () => {
     expect(numberProblem["customFields.floors"]).toBe("numberInvalid");
   });
 
-  it("Given a type with a price range, when it is picked, then Usual $95–$185 shows; $150 is sent as 15000 cents and abc is refused", () => {
+  it("Given a type with a price range, when it is picked, then Price shows $95 to $185 as its placeholder; $150 is sent as 15000 cents and abc is refused", () => {
     const body = toCreateBody(filled({ price: "$150" }), { businessId: A, jobType: acType });
     const problems = formProblems(filled({ price: "abc" }), acType, NOW);
 
-    expect(priceHint(acType)).toBe("Usual $95–$185");
-    expect(priceHint({ ...acType, priceMinCents: null })).toBeNull();
+    expect(pricePlaceholder(acType)).toBe("$95 to $185");
+    expect(pricePlaceholder({ ...acType, priceMinCents: null })).toBe("");
     expect(body.quotedPriceCents).toBe(15000);
     expect(problems.quotedPriceCents).toBe("priceInvalid");
     expect(problemText("priceInvalid")).toBe("Enter an amount like 150 or 150.50.");
   });
 
-  it("Given a picked address, when Send job is pressed, then its placeId is sent; typed over, none is", () => {
+  it("Given an email is typed, when the job is sent, then it goes as customerEmail; left empty, none is sent", () => {
+    const typed = toCreateBody(filled({ email: " maria@example.com " }), {
+      businessId: A,
+      jobType: acType,
+    });
+    const empty = toCreateBody(filled(), { businessId: A, jobType: acType });
+
+    expect(typed.customerEmail).toBe("maria@example.com");
+    expect(empty).not.toHaveProperty("customerEmail");
+  });
+
+  it("Given a picked address, when Create job is pressed, then its placeId is sent; typed over, none is", () => {
     const picked = fillFromPick(emptyDraft(JOB), {
       text: "412 7th Ave, Brooklyn, NY",
       placeId: "place_1",
@@ -157,7 +167,7 @@ describe("New job form (F1)", () => {
     expect(body).not.toHaveProperty("scheduledAt");
   });
 
-  it("Given a picked time in the past, when Send job is pressed, then Pick a time later than now shows", () => {
+  it("Given a picked time in the past, when Create job is pressed, then Pick a time later than now shows", () => {
     const problems = formProblems(
       filled({ when: "scheduled", scheduledAt: "2026-12-18T14:00:00.000Z" }),
       acType,
@@ -186,21 +196,20 @@ describe("New job form (F1)", () => {
 });
 
 describe("Who gets it (B79)", () => {
-  it("Given job.assign and job.accept, when the drawer opens, then Send to all (chosen) and I'll take it show; without job.accept only Send to all", () => {
-    const both = whoOptions({ canAssign: true, canAccept: true, who: "all" });
-    const noAccept = whoOptions({ canAssign: true, canAccept: false, who: "self" });
+  it("Given job.assign, when the drawer opens, then Send to free techs (chosen) and Leave unassigned show", () => {
+    const fresh = whoOptions({ canAssign: true, who: emptyDraft(JOB).who });
+    const none = whoOptions({ canAssign: true, who: "none" });
 
-    expect(both).toEqual([
-      { id: "all", selected: true },
-      { id: "self", selected: false },
+    expect(fresh).toEqual([
+      { id: "free", selected: true },
+      { id: "none", selected: false },
     ]);
-    expect(noAccept).toEqual([{ id: "all", selected: true }]);
+    expect(none.find((one) => one.selected)?.id).toBe("none");
   });
 
-  it("Given no job.assign, when the drawer opens, then Who gets it is hidden and the button reads Create job", () => {
-    expect(whoOptions({ canAssign: false, canAccept: true, who: "all" })).toEqual([]);
-    expect(whoOf(filled({ who: "self" }), { canAssign: false, canAccept: true })).toBeNull();
-    expect(sendLabel(false)).toBe("Create job");
-    expect(sendLabel(true)).toBe("Send job");
+  it("Given no job.assign, when the drawer opens, then Who gets it is hidden and only Create job is sent", () => {
+    expect(whoOptions({ canAssign: false, who: "free" })).toEqual([]);
+    expect(whoOf(filled({ who: "free" }), { canAssign: false })).toBe("none");
+    expect(whoOf(filled({ who: "free" }), { canAssign: true })).toBe("free");
   });
 });

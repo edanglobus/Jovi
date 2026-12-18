@@ -9,15 +9,16 @@ import {
   type FieldProblem,
   formatMoney,
   type JobType,
-  type LeadSource,
-  leadSources,
   toCents,
   toE164,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 
-/** Who gets it on web: Send to all or I'll take it (Pick techs waits for a web design). */
-export const whoChoices = ["all", "self"] as const;
+/**
+ * Who gets it on web (design 212:10536): Send to free techs (offer, the API picks who is free) or
+ * Leave unassigned. Assign one tech waits for a route that lists techs before the job exists.
+ */
+export const whoChoices = ["free", "none"] as const;
 export type Who = (typeof whoChoices)[number];
 
 /** What the owner typed, as typed. Kept in the tab until the job is created. */
@@ -26,13 +27,14 @@ export interface NewJobDraft {
   id: string;
   phone: string;
   customerName: string;
+  /** Optional; saved on the customer for the receipt and the review request. */
+  email: string;
   address: string;
   jobTypeId: string | null;
   /** Text, number and select fields as typed; yes/no fields as booleans. */
   customFields: Record<string, string | boolean>;
   /** Dollars as typed, like "150" or "$150.50". */
   price: string;
-  leadSource: LeadSource | null;
   when: "now" | "scheduled";
   /** The picked time in UTC; null until one is picked. */
   scheduledAt: string | null;
@@ -51,10 +53,11 @@ export function asDraft(value: unknown): NewJobDraft | null {
   if (!isRecord(value)) return null;
   const { customFields, picked } = value;
   const ok =
-    [value.id, value.phone, value.customerName, value.address, value.price].every(isText) &&
+    [value.id, value.phone, value.customerName, value.email, value.address, value.price].every(
+      isText,
+    ) &&
     isTextOrNull(value.jobTypeId) &&
     isTextOrNull(value.scheduledAt) &&
-    (value.leadSource === null || leadSources.includes(value.leadSource as LeadSource)) &&
     (value.when === "now" || value.when === "scheduled") &&
     whoChoices.includes(value.who as Who) &&
     isRecord(customFields) &&
@@ -78,15 +81,15 @@ export const emptyDraft = (id: string): NewJobDraft => ({
   id,
   phone: "",
   customerName: "",
+  email: "",
   address: "",
   jobTypeId: null,
   customFields: {},
   price: "",
-  leadSource: null,
   when: "now",
   scheduledAt: null,
   picked: null,
-  who: "all",
+  who: "free",
 });
 
 const blank = (value: string | boolean | undefined) =>
@@ -184,14 +187,14 @@ export const foundLine = (customer: CustomerLookup): string =>
     jobs: t("newJob.found.jobs", { count: customer.pastJobCount }),
   });
 
-/** "Usual $95–$185" under Price quoted, when the job type has a range. */
-export function priceHint(jobType: JobType | undefined): string | null {
-  if (!jobType || jobType.priceMinCents === null || jobType.priceMaxCents === null) return null;
+/** "$95 to $185" in the empty Price box, when the job type has a range; else "". */
+export function pricePlaceholder(jobType: JobType | undefined): string {
+  if (!jobType || jobType.priceMinCents === null || jobType.priceMaxCents === null) return "";
   const money = (cents: number) =>
     formatMoney(cents as Parameters<typeof formatMoney>[0], undefined, undefined, {
       trimZeroCents: true,
     });
-  return t("newJob.priceHint", {
+  return t("newJob.priceRange", {
     min: money(jobType.priceMinCents),
     max: money(jobType.priceMaxCents),
   });
@@ -202,30 +205,15 @@ export interface WhoOption {
   selected: boolean;
 }
 
-/** The Who gets it rows: none without `job.assign`; I'll take it only with `job.accept`. */
-export function whoOptions(input: {
-  canAssign: boolean;
-  canAccept: boolean;
-  who: Who;
-}): WhoOption[] {
+/** The Who gets it rows: none without `job.assign`. */
+export function whoOptions(input: { canAssign: boolean; who: Who }): WhoOption[] {
   if (!input.canAssign) return [];
-  const who = input.who === "self" && !input.canAccept ? "all" : input.who;
-  const ids: Who[] = input.canAccept ? ["all", "self"] : ["all"];
-  return ids.map((id) => ({ id, selected: id === who }));
+  return whoChoices.map((id) => ({ id, selected: id === input.who }));
 }
 
-/** What Send job does after create: null = create only. */
-export function whoOf(
-  draft: NewJobDraft,
-  can: { canAssign: boolean; canAccept: boolean },
-): Who | null {
-  if (!can.canAssign) return null;
-  return draft.who === "self" && !can.canAccept ? "all" : draft.who;
-}
-
-/** "Send job" for someone who may give the job out; else "Create job". */
-export const sendLabel = (canAssign: boolean): string =>
-  canAssign ? t("newJob.send") : t("newJob.create");
+/** What Create job does after create; without `job.assign` the job is only created. */
+export const whoOf = (draft: NewJobDraft, can: { canAssign: boolean }): Who =>
+  can.canAssign ? draft.who : "none";
 
 /** Only this job type's fields, blanks left out, numbers as numbers. */
 function customFieldValues(draft: NewJobDraft, jobType: JobType) {
@@ -253,12 +241,12 @@ export function toCreateBody(
     // Sent as E.164, so "(718) 555-0142" and "7185550142" are one customer (F1).
     phone: lookupPhone(draft.phone) ?? draft.phone,
     customerName: optional(draft.customerName),
+    customerEmail: optional(draft.email),
     address,
     jobTypeId: options.jobType.id,
     // "Now" sends no time, even if one was picked before.
     scheduledAt: draft.when === "scheduled" ? (draft.scheduledAt ?? undefined) : undefined,
     quotedPriceCents: priceCents(draft.price) ?? undefined,
-    leadSource: draft.leadSource ?? undefined,
     customFields: customFieldValues(draft, options.jobType),
     allowOpenJob: options.allowOpenJob ?? false,
     placeId: draft.picked?.address.trim() === address ? draft.picked.placeId : undefined,

@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import {
+  card,
+  cardTitle,
   chip,
   chipRow,
   fieldset,
@@ -34,6 +36,7 @@ export function TextInput({
   error,
   path = name,
   type = "text",
+  placeholder,
   inputMode,
   autoComplete = "off",
   children,
@@ -45,8 +48,9 @@ export function TextInput({
   onChange: (value: string) => void;
   error?: string | undefined;
   path?: string;
-  type?: "text" | "tel";
-  inputMode?: "text" | "tel" | "decimal" | "numeric";
+  type?: "text" | "tel" | "email";
+  placeholder?: string | undefined;
+  inputMode?: "text" | "tel" | "email" | "decimal" | "numeric";
   autoComplete?: string;
   children?: ReactNode;
 }) {
@@ -60,6 +64,7 @@ export function TextInput({
         <input
           name={name}
           type={type}
+          placeholder={placeholder || undefined}
           inputMode={inputMode}
           autoComplete={autoComplete}
           value={value}
@@ -80,7 +85,7 @@ export interface ChipChoice {
   selected: boolean;
 }
 
-/** A titled row of chips (job type, when, lead source, who gets it). */
+/** A titled row of chips (When). */
 export function ChipGroup({
   field,
   path = field ?? "",
@@ -124,5 +129,15 @@ export function ChipGroup({
       {children}
       <Problem path={path} message={error} />
     </fieldset>
+  );
+}
+
+/** One of the drawer's cards (design: Customer, Job, Who gets it). */
+export function Card({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section style={card}>
+      <h3 style={cardTitle}>{title}</h3>
+      {children}
+    </section>
   );
 }

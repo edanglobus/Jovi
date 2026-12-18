@@ -25,10 +25,3 @@ export function useBusinesses(): BusinessActions {
     [state],
   );
 }
-
-/** The signed-in person's id (New job's I'll take it, B156); null when signed out. */
-export function useUserId(): string | null {
-  const { sessionStore } = getWebAuth();
-  const state = useSyncExternalStore(sessionStore.subscribe, sessionStore.state);
-  return state.status === "signed_in" ? state.session.userId : null;
-}

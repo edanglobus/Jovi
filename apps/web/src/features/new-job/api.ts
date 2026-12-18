@@ -1,5 +1,5 @@
 // The New job drawer's API calls through the web's typed client. Reads throw their error code
-// (TanStack Query); Send job goes through `dispatchCall` and sorts the answers itself.
+// (TanStack Query); Create job goes through `dispatchCall` and sorts the answers itself.
 import {
   type AddressSuggestion,
   listJobTypes,

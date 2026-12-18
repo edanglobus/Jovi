@@ -1,10 +1,9 @@
 // The New job drawer's state: the draft (kept in the tab), job types, the customer lookup,
-// address suggestions, the business time zone and Send job. Logic lives in the plain .ts files.
+// address suggestions, the business time zone and Create job. Logic lives in the plain .ts files.
 // Spec: agent-os/specs/2026-12-18-0900-web-new-job-drawer
 import type { BusinessActions, JobType } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useUserId } from "../../auth";
 import { firstBusinessWith, SEARCH_DEBOUNCE_MS, useBusinessDay } from "../../ui";
 import { dispatchCall, readCustomer, readJobTypes, readSuggestions } from "../api";
 import { createDispatch, type SendOutcome } from "../dispatch";
@@ -30,7 +29,6 @@ const CHANGED_LISTS = [["dashboard"], ["calendar"], ["jobs"]] as const;
 /** Outcomes after Create job succeeded. */
 export const JOB_EXISTS: ReadonlySet<SendOutcome["kind"]> = new Set([
   "no_techs",
-  "tech_busy",
   "dispatch_offline",
   "dispatch_failed",
 ]);
@@ -61,12 +59,8 @@ export function useNewJob({
 }) {
   const businessId = firstBusinessWith(businesses, ["job.create"]) ?? "";
   const held = businesses[businessId] ?? [];
-  const can = {
-    canAssign: held.includes("job.assign"),
-    canAccept: held.includes("job.accept"),
-  };
+  const can = { canAssign: held.includes("job.assign") };
   const canLookup = held.includes("customer.view");
-  const selfId = useUserId() ?? "";
   const client = useQueryClient();
 
   const [draft, setDraft] = useState<NewJobDraft>(
@@ -77,11 +71,8 @@ export function useNewJob({
   const [sending, setSending] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [sessionToken] = useState(newId);
-  // One flow while the drawer is open: the created job is kept for Try again and Assign anyway.
-  const dispatch = useMemo(
-    () => createDispatch({ call: dispatchCall, businessId, selfId, canAssign: can.canAssign }),
-    [businessId, selfId, can.canAssign],
-  );
+  // One flow while the drawer is open: the created job is kept for Try again.
+  const dispatch = useMemo(() => createDispatch({ call: dispatchCall, businessId }), [businessId]);
 
   const update = (next: NewJobDraft) => {
     // The open job warning was for the old phone.
@@ -133,7 +124,7 @@ export function useNewJob({
 
   const show = (next: SendOutcome) => {
     if (next.kind === "sent") return finish();
-    // The job exists; only the offer or assign is left. The draft must not make it again.
+    // The job exists; only the offer is left. The draft must not make it again.
     if (JOB_EXISTS.has(next.kind)) clearDraft(tab(), businessId);
     if (next.kind === "invalid") setErrors(next.fieldErrors);
     setOutcome(next);
@@ -156,7 +147,7 @@ export function useNewJob({
     setErrors(shown);
     if (Object.keys(shown).length > 0 || !jobType) return;
     const allowOpenJob = outcome?.kind === "open_job";
-    const who = whoOf(draft, can) ?? "all";
+    const who = whoOf(draft, can);
     await run(() => dispatch.send({ ...draft, who }, { jobType, allowOpenJob }));
   }
 
@@ -182,10 +173,9 @@ export function useNewJob({
       update({ ...draft, customFields: { ...draft.customFields, [key]: value } }),
     submit: () => void submit(),
     tryAgain: () => void run(dispatch.tryAgain),
-    assignAnyway: () => void run(dispatch.assignAnyway),
-    /** Done after a dispatch note: the job exists, the draft goes. */
+    /** Done after an offer note: the job exists, the draft goes. */
     done: finish,
-    /** The X: once the job exists it closes like Done, else the draft stays in the tab. */
+    /** The X and Cancel: once the job exists they close like Done, else the draft stays in the tab. */
     close: () => (outcome && JOB_EXISTS.has(outcome.kind) ? finish() : onClose()),
   };
 }
