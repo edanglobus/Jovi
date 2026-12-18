@@ -32,7 +32,12 @@ function fakeRepo(view: CorrectView, outcome: CorrectOutcome = { outcome: "corre
   return { corrections, writes };
 }
 
-const input = (amountCents: number) => ({ businessId: BUSINESS, jobId: JOB, amountCents });
+const input = (amountCents: number) => ({
+  businessId: BUSINESS,
+  jobId: JOB,
+  amountCents,
+  reason: "Customer paid for a second lock",
+});
 
 describe("correctJobAmount", () => {
   it("given a done job of $200 with $40 parts of the tech at 35% paid to the tech, when the owner corrects it to $300, then the split is made again from the saved percent, parts and payer", async () => {

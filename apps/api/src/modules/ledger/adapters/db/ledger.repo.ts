@@ -18,6 +18,7 @@ const entryFields = z.object({
   kind: z.enum(ledgerEntryKinds),
   cents: z.int(),
   created_by: z.uuid().nullable(),
+  reason: z.string().nullable(),
   created_at: z.string(),
 });
 
@@ -28,6 +29,7 @@ const toEntry = (r: z.infer<typeof entryFields>): LedgerEntry => ({
   kind: r.kind,
   cents: r.cents,
   createdBy: r.created_by,
+  reason: r.reason,
   createdAt: utcTime.parse(r.created_at),
 });
 

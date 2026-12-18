@@ -333,6 +333,19 @@ export const closeJob = defineRoute({
   ],
 });
 
+// Spec: agent-os/specs/2026-12-19-0026-correction-reason (B259)
+/** Most characters in a correction reason, as in a cancel or hand-back reason. */
+export const MAX_CORRECTION_REASON = 300;
+/** Why the owner changed the amount. Kept on the correction line; the tech reads it there. */
+export const correctionReasonSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(MAX_CORRECTION_REASON)
+  .describe(
+    "Why the amount changed, in the owner's words. The tech sees it on the correction line",
+  );
+
 // Spec: agent-os/specs/2026-12-14-0600-ledger-balance
 // Confirm below the parts (B78): agent-os/specs/2026-12-18-2310-correction-parts-confirm
 export const correctJobAmount = defineRoute({
@@ -352,6 +365,7 @@ export const correctJobAmount = defineRoute({
       .boolean()
       .default(false)
       .describe("The person confirmed parts that cost more than the new amount (B78)"),
+    reason: correctionReasonSchema,
   }),
   response: {
     status: 200,
@@ -364,6 +378,11 @@ export const correctJobAmount = defineRoute({
     }),
   },
   errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "The reason is missing, blank or longer than 300 characters (B259)",
+    },
     {
       status: 404,
       code: "not_found",

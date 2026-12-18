@@ -1,9 +1,9 @@
 // The job drawer's Money card and "Correct the amount" card (B240, design
 // jobs-job-drawer-correct-amount, Figma 212:10152), and the drawer's Cancel / Save correction.
-import type { JobListItem } from "@jovi/shared";
+import { type JobListItem, MAX_CORRECTION_REASON } from "@jovi/shared";
 import { t } from "../../../i18n";
 import { Button, ErrorState, Icon, LoadingState, muted, TextField, text } from "../../ui";
-import { changeLines, correctionInfo, moneyCard } from "../correction";
+import { changeLines, correctionInfo, moneyCard, reasonHint } from "../correction";
 import type { CorrectionView } from "../hooks/use-correction";
 import { card, cardTitle, line, pairLine } from "./cards";
 
@@ -62,6 +62,13 @@ export function CorrectionCards({
           placeholder={money.lines[0]?.value}
           error={correction.amountInvalid ? t("jobs.correct.amountInvalid") : undefined}
         />
+        <TextField
+          label={t("jobs.correct.reason")}
+          value={correction.reason}
+          onChange={correction.onReason}
+          maxLength={MAX_CORRECTION_REASON}
+          hint={reasonHint(job)}
+        />
         {changes.length > 0 ? (
           <div
             style={{
@@ -108,7 +115,7 @@ export function CorrectionCards({
   );
 }
 
-/** Cancel closes the drawer and sends nothing; Save correction is on for a new valid amount. */
+/** Cancel closes the drawer and sends nothing; Save correction is on for a new valid amount and a reason. */
 export function CorrectionFooter({
   correction,
   onCancel,

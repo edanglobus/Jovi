@@ -13,6 +13,7 @@ const entry = (parts: Partial<ListedLedgerEntry> = {}): ListedLedgerEntry => ({
   kind: "job",
   cents: 1250,
   createdBy: null,
+  reason: null,
   createdAt: "2026-12-14T15:00:00.000Z",
   jobTypeName: null,
   ...parts,

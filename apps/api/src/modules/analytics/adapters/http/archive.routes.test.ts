@@ -167,6 +167,7 @@ const viewAnswer = {
     cents: m.cents,
     created_by: ANN,
     created_at: m.created_at,
+    reason: m.kind === "correction" ? "Customer paid for a second lock" : null,
   })),
 };
 

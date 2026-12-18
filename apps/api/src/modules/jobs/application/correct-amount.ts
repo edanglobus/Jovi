@@ -17,6 +17,8 @@ export interface CorrectAmountInput {
   businessId: string;
   jobId: string;
   amountCents: number;
+  /** Why the owner corrected the amount, trimmed (B259). */
+  reason: string;
   /** The person confirmed parts that cost more than the new amount (B78). */
   confirmPartsAboveAmount?: boolean | undefined;
 }
@@ -60,7 +62,7 @@ export const correctJobAmount =
   ): Promise<Result<CorrectAnswer, CorrectAmountError>> => {
     const corrected = await corrections.correct(
       userId,
-      { businessId: input.businessId, jobId: input.jobId, ...once },
+      { businessId: input.businessId, jobId: input.jobId, reason: input.reason, ...once },
       decideConfirmed(input),
     );
     switch (corrected.outcome) {
