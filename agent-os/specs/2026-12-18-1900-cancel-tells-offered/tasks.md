@@ -14,4 +14,4 @@ F17 (quiet hours, center). The own category is a small, reversible naming call (
 - [x] 4. Green, database: migration with `is_category`, `notify_offer_canceled`, `jobs.cancel_job`
 - [x] 5. Green, API: repo parses `offers_notified`, use case delivers
 - [x] 6. Green, app: i18n words, tap opens the offer screen
-- [ ] 7. `pnpm verify` green, reviews, retro, PR ready
+- [x] 7. `pnpm verify` green, reviews, retro, PR ready
