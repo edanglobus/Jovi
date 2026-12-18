@@ -63,6 +63,16 @@ export interface SettlementExportRepo {
     businessId: string,
     settlementId: string,
   ): Promise<SettlementForExport | null>;
+  /**
+   * Keeps the export's audit row (only the job count). No export.run and not the caller's own
+   * settlement, live: 42501. Called before the file is built, so a removed right gets no file.
+   */
+  recordExport(
+    userId: string,
+    businessId: string,
+    settlementId: string,
+    jobs: number,
+  ): Promise<void>;
 }
 
 export interface MonthlyGoalRepo {

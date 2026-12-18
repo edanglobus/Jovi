@@ -17,6 +17,11 @@
 // - sheets: Jobs [Closed, Job type, Customer, Amount, Tech move]; Moves [Date, Kind, Job type,
 //   Amount]; Summary [Tech, Closed at, Moves, Jobs, Total], one row. Money cells are dollars as
 //   numbers with the "#,##0.00" format; Closed and Date are in the business time zone
+// B265: the export keeps its audit row through its own database door, before the file is built:
+// one statement holding `audit.record_settlement_export($1, $2, $3)`, $1 = businessId,
+// $2 = settlementId, $3 = the job count, as the caller. It raises 42501 when the caller lost the
+// export right live (API: 403 permission_denied, no file). The jobs export's door
+// `audit.record_export` (platform AuditLog) is not used. Spec: agent-os/specs/2026-12-19-0026-export-audit-door
 import type { ApiError, HistoryMonths, SettlementExport } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
@@ -165,16 +170,26 @@ const viewAnswer = {
   })),
 };
 
-function setup(options: { months?: unknown; exported?: unknown; refuse?: boolean } = {}) {
+type Options = { months?: unknown; exported?: unknown; refuse?: boolean; refuseExport?: boolean };
+
+function setup(options: Options = {}) {
+  // How many files were built when the audit door ran, one number per call.
+  const builtAtDoor: number[] = [];
+  const recordExport = () => {
+    builtAtDoor.push(spreadsheet.built.length);
+    if (options.refuseExport) throw dbRefused("only someone who may export records the export");
+    return [{}];
+  };
+  // The database says who may read which settlement: only Ann's is found here.
+  const readExport = (params: readonly unknown[]) =>
+    params[0] !== BUSINESS || params[1] !== SETTLEMENT
+      ? [{ answer: { outcome: "not_found" } }]
+      : [{ answer: options.exported ?? exportAnswer }];
   const db = createFakeDb((text, params) => {
     if (options.refuse) throw dbRefused("only an active member of the business reads its months");
+    if (text.includes("record_settlement_export")) return recordExport();
     if (text.includes("history_months")) return [{ answer: options.months ?? monthsAnswer }];
-    if (text.includes("settlement_export")) {
-      // The database says who may read which settlement: only Ann's is found here.
-      if (params[0] !== BUSINESS || params[1] !== SETTLEMENT)
-        return [{ answer: { outcome: "not_found" } }];
-      return [{ answer: options.exported ?? exportAnswer }];
-    }
+    if (text.includes("settlement_export")) return readExport(params);
     if (text.includes("settlement_view")) return [{ answer: viewAnswer }];
     return [{}];
   });
@@ -209,7 +224,19 @@ function setup(options: { months?: unknown; exported?: unknown; refuse?: boolean
     const found = sheet(name);
     return found.rows[row]?.[found.columns.indexOf(column)];
   };
-  return { db, spreadsheet, audit, get, listMonths, exportSettlement, sheet, cell };
+  const doorCalls = () => db.calls.filter((c) => c.text.includes("audit.record_settlement_export"));
+  return {
+    db,
+    spreadsheet,
+    audit,
+    get,
+    listMonths,
+    exportSettlement,
+    sheet,
+    cell,
+    doorCalls,
+    builtAtDoor,
+  };
 }
 
 const errorOf = async (response: Response) => ((await response.json()) as ApiError).error;
@@ -511,24 +538,37 @@ describe("GET /v1/exports/settlements/{settlementId}", () => {
     expect(sheet("Jobs").formats?.Amount).toBe(MONEY_FORMAT);
   });
 
-  it("given an export, when it is done, then one export.run audit entry for the business is recorded with the caller, and no personal value", async () => {
-    const { exportSettlement, audit } = setup();
+  it("Given a closed settlement with 2 jobs, when the owner exports it, then audit.record_settlement_export runs as the caller with the business id, the settlement id and 2, once", async () => {
+    const { exportSettlement, doorCalls } = setup();
 
-    await exportSettlement();
+    const response = await exportSettlement();
 
-    const entries = audit.entries().filter((e) => e.action === "export.run");
-    expect(entries).toHaveLength(1);
-    expect(entries[0]).toMatchObject({ businessId: BUSINESS, actorUserId: OLIVE });
-    expect(JSON.stringify(entries)).not.toMatch(/Carla|Bea|Ann/);
+    expect(response.status).toBe(200);
+    expect(doorCalls()).toHaveLength(1);
+    expect(doorCalls()[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS, SETTLEMENT, 2] });
+    expect(doorCalls()[0]?.text).toContain("audit.record_settlement_export($1, $2, $3)");
   });
 
-  it("given an export, when it is done, then the export.run audit entry names the settlement as its row", async () => {
-    const { exportSettlement, audit } = setup();
+  it("Given an export, when it runs, then the audit door is called before the file is built, and the jobs export's audit.record_export is not called", async () => {
+    const { exportSettlement, builtAtDoor, spreadsheet, audit, db } = setup();
 
     await exportSettlement();
 
-    const entries = audit.entries().filter((e) => e.action === "export.run");
-    expect(entries[0]).toMatchObject({ tableName: "ledger.settlements", rowId: SETTLEMENT });
+    expect(builtAtDoor).toEqual([0]);
+    expect(spreadsheet.built).toHaveLength(1);
+    expect(audit.entries()).toHaveLength(0);
+    expect(db.calls.some((c) => c.text.includes("audit.record_export("))).toBe(false);
+  });
+
+  it("Given an owner whose export.run was removed after the token was issued, when they export another tech's settlement, then 403 permission_denied and no file is built", async () => {
+    const { exportSettlement, spreadsheet, doorCalls } = setup({ refuseExport: true });
+
+    const response = await exportSettlement(SETTLEMENT, { token: "olive" });
+
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("permission_denied");
+    expect(doorCalls()).toHaveLength(1);
+    expect(spreadsheet.built).toHaveLength(0);
   });
 
   it("given a settlement exported twice, when compared, then no ledger, settlement or job row changed (read-only)", async () => {
@@ -539,7 +579,7 @@ describe("GET /v1/exports/settlements/{settlementId}", () => {
 
     const writes = db.calls.filter((c) => /\b(insert|update|delete)\b/i.test(c.text));
     expect(writes).toEqual([]);
-    expect(db.calls.filter((c) => c.text.includes("settlement_export"))).toHaveLength(2);
+    expect(db.calls.filter((c) => c.text.includes("analytics.settlement_export"))).toHaveLength(2);
   });
 });
 
@@ -591,6 +631,63 @@ describe("GET /v1/exports/settlements/{settlementId} permissions", () => {
     expect(body.settlement.techId).toBe(ANN);
     expect(body.fileBase64.length).toBeGreaterThan(0);
     expect(db.calls[0]?.userId).toBe(ANN);
+  });
+
+  it("Given a tech, when they export their own settlement, then they still get the file and one audit row for it", async () => {
+    const { exportSettlement, spreadsheet, doorCalls } = setup();
+
+    const response = await exportSettlement(SETTLEMENT, { token: "ann" });
+
+    expect(response.status).toBe(200);
+    expect(spreadsheet.built).toHaveLength(1);
+    expect(doorCalls()).toHaveLength(1);
+    expect(doorCalls()[0]).toMatchObject({ userId: ANN, params: [BUSINESS, SETTLEMENT, 2] });
+  });
+
+  it("Given a tech, when they export another tech's settlement, then 404 not_found and no audit row", async () => {
+    const { exportSettlement, doorCalls, audit } = setup();
+
+    const response = await exportSettlement(DAN_SETTLEMENT, { token: "ann" });
+
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+    expect(doorCalls()).toHaveLength(0);
+    expect(audit.entries()).toHaveLength(0);
+  });
+
+  it("Given a user of business A, when they export with businessId of business B, then 404 not_found and no audit row", async () => {
+    const { exportSettlement, doorCalls, audit } = setup();
+
+    const response = await exportSettlement(BOB_SETTLEMENT, { businessId: OTHER_BUSINESS });
+
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+    expect(doorCalls()).toHaveLength(0);
+    expect(audit.entries()).toHaveLength(0);
+  });
+
+  it("Given a person removed from the business after the token was issued, when they export, then 404 not_found and no audit row", async () => {
+    const { exportSettlement, doorCalls, spreadsheet, audit, db } = setup({ refuse: true });
+
+    const response = await exportSettlement(SETTLEMENT, { token: "olive" });
+
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+    expect(db.calls.some((c) => c.text.includes("analytics.settlement_export"))).toBe(true);
+    expect(doorCalls()).toHaveLength(0);
+    expect(spreadsheet.built).toHaveLength(0);
+    expect(audit.entries()).toHaveLength(0);
+  });
+
+  it("Given a dispatcher without balance.view_own, when they export a settlement, then 403 permission_denied and no audit row", async () => {
+    const { exportSettlement, doorCalls, audit } = setup();
+
+    const response = await exportSettlement(SETTLEMENT, { token: "dina" });
+
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("permission_denied");
+    expect(doorCalls()).toHaveLength(0);
+    expect(audit.entries()).toHaveLength(0);
   });
 
   it("given a tech, when they export another tech's settlement, then 404 not_found", async () => {
