@@ -150,7 +150,13 @@ describe("POST /v1/jobs/{jobId}/cancel", () => {
       techNotified: true,
     });
     expect(push.sent).toEqual([
-      { userId: ANN, notificationId: NOTIFICATION, category: "job_changed", jobId: TAKEN_JOB },
+      {
+        userId: ANN,
+        notificationId: NOTIFICATION,
+        category: "job_changed",
+        jobId: TAKEN_JOB,
+        text: null,
+      },
     ]);
   });
 

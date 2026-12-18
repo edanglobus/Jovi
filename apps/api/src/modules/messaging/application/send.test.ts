@@ -15,7 +15,7 @@ const DAN = "0193b6a0-7c00-7000-8000-0000000000a3";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const AT = "2026-12-15T04:50:00.000Z";
 
-const note = (n: number, userId: string) => ({
+const note = (n: number, userId: string, push = true) => ({
   id: `0193b6a0-7c00-7000-8000-0000000000d${n}`,
   business_id: BUSINESS,
   user_id: userId,
@@ -23,8 +23,11 @@ const note = (n: number, userId: string) => ({
   job_id: JOB,
   created_at: "2026-12-15T04:50:00.123456+00:00",
   read_at: null,
-  push: true,
+  push,
 });
+
+// The push words the database answers with the offers (B208).
+const WORDS = { job_type: "Lockout", area: "Brooklyn", urgent: true };
 
 const event = {
   name: "OffersSent",
@@ -43,7 +46,7 @@ const outboxRow = {
 };
 
 /** Messaging over a database that answers like the real one: techs notified once per job. */
-function setup({ saveFails = false, pushFails = false, claims = 1 } = {}) {
+function setup({ saveFails = false, pushFails = false, claims = 1, quiet = [] as string[] } = {}) {
   const notified = new Set<string>();
   let claimsLeft = claims;
   const db = createFakeDb((text) => {
@@ -56,18 +59,26 @@ function setup({ saveFails = false, pushFails = false, claims = 1 } = {}) {
       {
         answer: {
           outcome: "ok",
-          notifications: fresh.map((tech, n) => note(n + 1, tech)),
+          notifications: fresh.map((tech, n) => note(n + 1, tech, !quiet.includes(tech))),
+          words: WORDS,
         },
       },
     ];
   });
   const pushed: Parameters<PushPort["send"]>[0][] = [];
   const errors: string[] = [];
-  const quiet = createLogger("fatal");
+  const logged: unknown[] = [];
+  const silent = createLogger("fatal");
   const logger: Logger = {
-    ...quiet,
-    error: (message) => errors.push(message),
-    child: () => logger,
+    ...silent,
+    error: (message, fields) => {
+      errors.push(message);
+      logged.push({ message, fields });
+    },
+    child: (fields) => {
+      logged.push({ child: fields });
+      return logger;
+    },
   };
   const reporter = createFakeErrorReporter();
   const messaging = createMessagingModule({
@@ -91,7 +102,7 @@ function setup({ saveFails = false, pushFails = false, claims = 1 } = {}) {
     subscribeMessaging(bus, messaging);
     return createOutboxDeliverer({ db, bus, logger, errorReporter: reporter });
   };
-  return { messaging, db, pushed, errors, reporter, deliverer };
+  return { messaging, db, pushed, errors, logged, reporter, deliverer };
 }
 
 describe("notifyOffers", () => {
@@ -135,6 +146,46 @@ describe("offers through the outbox", () => {
     await run.deliverDue();
 
     expect(pushed.map((p) => p.userId)).toEqual([ANN, DAN]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-18-2232-offer-push-area (acceptance "Push text (API)"), B208.
+describe("offer push text", () => {
+  it("given offers sent to two techs, when messaging handles OffersSent, then each push carries the same title and body", async () => {
+    const { messaging, pushed } = setup();
+
+    await messaging.notifyOffers(event);
+
+    expect(pushed.map((p) => p.userId)).toEqual([ANN, DAN]);
+    expect(pushed.map((p) => p.text)).toEqual([
+      { title: "New job offer", body: "Lockout · Brooklyn · Urgent" },
+      { title: "New job offer", body: "Lockout · Brooklyn · Urgent" },
+    ]);
+  });
+
+  it("given a tech inside quiet hours, when the offer is notified, then the center row is saved and no push goes out (as today)", async () => {
+    const { messaging, pushed, db } = setup({ quiet: [DAN] });
+
+    await messaging.notifyOffers(event);
+
+    expect(db.calls.some((call) => call.text.includes("notify_offers"))).toBe(true);
+    expect(pushed.map((p) => p.userId)).toEqual([ANN]);
+    expect(pushed[0]?.text).toEqual({
+      title: "New job offer",
+      body: "Lockout · Brooklyn · Urgent",
+    });
+  });
+
+  it("given a failed offer push, when it is logged and reported, then the log has no title or body", async () => {
+    const { messaging, errors, logged, reporter } = setup({ pushFails: true });
+
+    await messaging.notifyOffers(event);
+
+    expect(errors).toContain("push failed");
+    const written = JSON.stringify([logged, reporter.captured]);
+    expect(written).not.toContain("New job offer");
+    expect(written).not.toContain("Brooklyn");
+    expect(written).not.toContain("Lockout");
   });
 });
 
@@ -192,7 +243,7 @@ describe("NotificationSaved", () => {
     await bus.publish(saved(goodPayload));
 
     expect(pushed).toEqual([
-      { userId: OLIVE, notificationId: NOTE, category: "job_not_taken", jobId: JOB },
+      { userId: OLIVE, notificationId: NOTE, category: "job_not_taken", jobId: JOB, text: null },
     ]);
   });
 
@@ -239,6 +290,18 @@ describe("NotificationSaved", () => {
 
     expect(pushed.map((p) => p.notificationId)).toEqual([NOTE]);
     expect(db.calls.some((call) => call.text.includes("event_delivered"))).toBe(true);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-18-2232-offer-push-area, B208.
+describe("NotificationSaved push text", () => {
+  it("given a NotificationSaved event (other categories), when it is pushed, then `text` is null", async () => {
+    const { bus, pushed } = savedSetup();
+
+    await bus.publish(saved(goodPayload));
+
+    expect(pushed).toHaveLength(1);
+    expect(pushed[0]).toHaveProperty("text", null);
   });
 });
 

@@ -15,6 +15,18 @@ export interface SavedNotification {
   push: boolean;
 }
 
+/** What an offer push may say before accept: type, city or ZIP, urgency (B208). */
+export interface OfferWords {
+  jobType: string;
+  area: string | null;
+  urgent: boolean;
+}
+
+export interface NotifiedOffers {
+  notifications: SavedNotification[];
+  words: OfferWords | null;
+}
+
 /** A center row as the list shows it: with its business name and job title (B141). */
 export interface ListedRow {
   notification: ListedNotification;
@@ -37,8 +49,11 @@ export type SetOutcome = { outcome: "ok"; enabled: boolean } | { outcome: "locke
 
 /** Every call runs as the caller; the database keeps each person to their own rows. */
 export interface NotificationsRepo {
-  /** New job_offer rows for the job's open offers; empty when all were notified already. */
-  notifyOffers(userId: string, businessId: string, jobId: string): Promise<SavedNotification[]>;
+  /**
+   * New job_offer rows for the job's open offers (empty when all were notified already), and the
+   * offer's push words (null when the job is gone).
+   */
+  notifyOffers(userId: string, businessId: string, jobId: string): Promise<NotifiedOffers>;
   page(
     userId: string,
     request: { businessId: string | null; before: { at: string; id: string } | null; rows: number },
@@ -71,6 +86,7 @@ export interface PushPort {
     notificationId: string;
     category: NotificationCategory;
     jobId: string | null;
+    text: { title: string; body: string } | null;
   }): Promise<void>;
 }
 

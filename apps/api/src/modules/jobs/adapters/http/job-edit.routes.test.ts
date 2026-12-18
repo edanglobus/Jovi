@@ -180,7 +180,13 @@ describe("PATCH /v1/jobs/{jobId}", () => {
     expect(response.status).toBe(200);
     expect(((await response.json()) as { techNotified: boolean }).techNotified).toBe(true);
     expect(push.sent).toEqual([
-      { userId: ANN, notificationId: NOTIFICATION, category: "job_changed", jobId: ACCEPTED_JOB },
+      {
+        userId: ANN,
+        notificationId: NOTIFICATION,
+        category: "job_changed",
+        jobId: ACCEPTED_JOB,
+        text: null,
+      },
     ]);
   });
 

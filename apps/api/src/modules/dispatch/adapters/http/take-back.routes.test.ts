@@ -157,7 +157,13 @@ describe("POST /v1/jobs/{jobId}/take-back", () => {
       techNotified: true,
     });
     expect(sender.sent).toEqual([
-      { userId: ANN, notificationId: NOTIFICATION, category: "job_changed", jobId: JOB },
+      {
+        userId: ANN,
+        notificationId: NOTIFICATION,
+        category: "job_changed",
+        jobId: JOB,
+        text: null,
+      },
     ]);
   });
 

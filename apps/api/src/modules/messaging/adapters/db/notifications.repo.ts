@@ -1,5 +1,5 @@
 // Postgres side of NotificationsRepo: messaging.* functions (migrations 20261214090000,
-// 20261215010000 quiet hours).
+// 20261215010000 quiet hours, 20261219030000 offer push words).
 import {
   type ListedNotification,
   type Notification,
@@ -10,6 +10,7 @@ import { type Db, utcTime } from "../../../../platform/db";
 import type {
   ListedRow,
   NotificationsRepo,
+  NotifiedOffers,
   QuietHoursOutcome,
   SavedNotification,
 } from "../../application/ports";
@@ -66,10 +67,20 @@ const listedRow = notificationFields
     }),
   );
 
-const notifyAnswer = z.object({
-  outcome: z.literal("ok"),
-  notifications: z.array(sentRow),
-});
+const notifyAnswer = z
+  .object({
+    outcome: z.literal("ok"),
+    notifications: z.array(sentRow),
+    words: z
+      .object({ job_type: z.string(), area: z.string().nullable(), urgent: z.boolean() })
+      .nullable(),
+  })
+  .transform(
+    ({ notifications, words }): NotifiedOffers => ({
+      notifications,
+      words: words && { jobType: words.job_type, area: words.area, urgent: words.urgent },
+    }),
+  );
 
 const pageAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("ok"), notifications: z.array(listedRow) }),
@@ -116,15 +127,13 @@ export function createNotificationsRepo(db: Db): NotificationsRepo {
     });
 
   return {
-    notifyOffers: async (userId, businessId, jobId) =>
-      (
-        await call(
-          userId,
-          "select messaging.notify_offers($1, $2) as answer",
-          [businessId, jobId],
-          notifyAnswer,
-        )
-      ).notifications,
+    notifyOffers: (userId, businessId, jobId) =>
+      call(
+        userId,
+        "select messaging.notify_offers($1, $2) as answer",
+        [businessId, jobId],
+        notifyAnswer,
+      ),
     page: (userId, request) =>
       call(
         userId,
