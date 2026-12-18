@@ -585,4 +585,5 @@ export const analyticsRoutes = [
   exportSettlement,
   getTechPay,
   exportTechPay,
+  exportCompare,
 ] as const;

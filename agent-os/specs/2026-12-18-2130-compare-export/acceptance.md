@@ -27,7 +27,7 @@ zone, canceled not in revenue, the file matches the screen); design
 - [ ] CE14. Given the export failed, when the page shows, then the "Export failed" banner shows with Try again, which asks again with the same months; given 422, then the "Too many jobs" banner shows without Try again
 - [ ] CE15. Given the browser is offline, the page is loading, or both months are the same, when the page shows, then Export to Excel is off
 - [ ] CE16. Given a finished export of 2026-11 vs 2025-11, when the owner picks another month, then its banner is gone
-- [ ] CE17. Given month A is 2026-11, when the chips show, then a "Full year" chip shows after "Same month last year", is never pressed, and links to "/insights/archive?year=2026"
+- [ ] CE17. Given month A is 2026-11, when the chips show, then a "Full year" chip shows after "Same month last year", is never pressed, and links to "/insights/history?year=2026"
 - [ ] CE18. Given month A is 2025-03 and B is 2026-03, when Full year is pressed, then the archive opens at year 2025
 
 ## Permissions

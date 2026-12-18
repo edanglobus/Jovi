@@ -43,7 +43,11 @@ const methodWords: Record<PaymentMethod, string> = {
   venmo: "Venmo",
 };
 
-function jobsSheet(items: JobListItem[], zones: Map<string, string>, manyBusinesses: boolean) {
+export function jobsSheet(
+  items: JobListItem[],
+  zones: Map<string, string>,
+  manyBusinesses: boolean,
+) {
   const columns = [
     "Date",
     "Job type",
@@ -86,8 +90,13 @@ export interface ExportJobsDeps {
   audit: AuditLog;
 }
 
-/** Every page of the list for these filters; null when it holds too many jobs for one file. */
-async function readList(searchJobs: JobListPort, userId: string, filters: JobFilters) {
+/** Every page of the list for these filters; null when it holds more than `max` jobs. */
+export async function readList(
+  searchJobs: JobListPort,
+  userId: string,
+  filters: JobFilters,
+  max = EXPORT_MAX_JOBS,
+) {
   const items: JobListItem[] = [];
   let totals: JobSearchPage["totals"] = [];
   let cursor: string | undefined;
@@ -107,7 +116,7 @@ async function readList(searchJobs: JobListPort, userId: string, filters: JobFil
     }
     if (cursor === undefined) {
       totals = read.value.totals;
-      if (countOf(totals) > EXPORT_MAX_JOBS) return null;
+      if (countOf(totals) > max) return null;
     }
     items.push(...read.value.items);
     cursor = read.value.nextCursor ?? undefined;
@@ -115,7 +124,8 @@ async function readList(searchJobs: JobListPort, userId: string, filters: JobFil
   return { items, totals };
 }
 
-const countOf = (totals: JobSearchPage["totals"]) => totals.reduce((sum, t) => sum + t.jobs, 0);
+export const countOf = (totals: JobSearchPage["totals"]) =>
+  totals.reduce((sum, t) => sum + t.jobs, 0);
 
 export const exportJobs =
   (deps: ExportJobsDeps) =>

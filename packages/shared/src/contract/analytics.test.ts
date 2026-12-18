@@ -1,7 +1,13 @@
 // B159 acceptance, contract side: a tech's personal monthly goal.
 // Spec: agent-os/specs/2026-12-15-0110-monthly-goal
 import { describe, expect, it } from "vitest";
-import { apiRoutes, MAX_MONTHLY_GOAL_CENTS, myMonthSchema, setMonthlyGoal } from "../index";
+import {
+  apiRoutes,
+  exportCompare,
+  MAX_MONTHLY_GOAL_CENTS,
+  myMonthSchema,
+  setMonthlyGoal,
+} from "../index";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 
@@ -72,5 +78,58 @@ describe("analytics contract: monthly goal", () => {
     const parsed = myMonthSchema.safeParse(base);
 
     expect(parsed.success).toBe(false);
+  });
+});
+
+// B239 acceptance, contract side: the compare export's body.
+// Spec: agent-os/specs/2026-12-18-2130-compare-export
+describe("analytics contract: compare export", () => {
+  it("CE10. given months 2026-11 and 2025-11, when the compare export body is parsed, then it passes as POST /v1/exports/compare with export.run access", () => {
+    const body = exportCompare.body.parse({
+      businessId: BUSINESS,
+      month: "2026-11",
+      with: "2025-11",
+    });
+
+    expect(body).toEqual({ businessId: BUSINESS, month: "2026-11", with: "2025-11" });
+    expect(exportCompare.method).toBe("post");
+    expect(exportCompare.path).toBe("/v1/exports/compare");
+    expect(exportCompare.access).toBe("export.run");
+    expect(apiRoutes).toContain(exportCompare);
+  });
+
+  it("CE10. given month equal to with, when the compare export body is parsed, then it fails", () => {
+    const parsed = exportCompare.body.safeParse({
+      businessId: BUSINESS,
+      month: "2026-11",
+      with: "2026-11",
+    });
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it.each([
+    ["not yyyy-mm", "2026-11-01", "2025-11"],
+    ["month 13", "2026-13", "2025-11"],
+    ["year 0000", "0000-11", "2025-11"],
+    ["a wrong with", "2026-11", "Nov 2025"],
+  ])(
+    "CE10. given a month that is %s, when the compare export body is parsed, then it fails",
+    (_, month, other) => {
+      const parsed = exportCompare.body.safeParse({ businessId: BUSINESS, month, with: other });
+
+      expect(parsed.success).toBe(false);
+    },
+  );
+
+  it("CE10. given the compare export route, when its errors are read, then they are 400 validation_failed, 403 permission_denied, 404 not_found and 422 export_too_large", () => {
+    const codes = exportCompare.errors.map((error) => [error.status, error.code]);
+
+    expect(codes).toEqual([
+      [400, "validation_failed"],
+      [403, "permission_denied"],
+      [404, "not_found"],
+      [422, "export_too_large"],
+    ]);
   });
 });

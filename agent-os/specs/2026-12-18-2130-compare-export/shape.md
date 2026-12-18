@@ -23,7 +23,7 @@ in revenue, the file matches the screen); design `design/web/reports-and-payroll
   the other two pages). Off offline, while loading, while an export runs ("Exporting…"), and
   when both months are the same
 - **Full year** chip: a ghost chip after **Same month last year** in the chips row, never
-  pressed. It is a link to `/insights/archive?year=<month A's year>`: the archive's year chips are
+  pressed. It is a link to `/insights/history?year=<month A's year>`: the archive's year chips are
   the year view (issue 262). Month A is the page's main month (the first chip, "This year" card)
 - Banner words reuse This month's: "Downloaded 246 jobs · $31,370.00", "Export failed" with Try
   again, "Too many jobs" (no retry). The file name: "Jovi · Nov 2026 vs Nov 2025 · 246 jobs.xlsx"
@@ -67,7 +67,7 @@ in revenue, the file matches the screen); design `design/web/reports-and-payroll
 ## Web (`apps/web/src/features/insights`)
 
 - `compare.ts`: `compareExportAsk(businessId, months)` (null when the months are the same),
-  `compareFileName(months, jobs)`, `fullYearHref(month)` (`/insights/archive?year=2026`)
+  `compareFileName(months, jobs)`, `fullYearHref(month)` (`/insights/history?year=2026`)
 - `api.ts`: `readCompareExport(body)`
 - `hooks/use-export.ts`: the ask carries what to read, so Compare uses the same one run at a time
   per business (B217) and the same banner as This month and History; the "same ask" check
