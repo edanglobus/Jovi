@@ -31,6 +31,8 @@ select is(
       and (n.nspname, c.relname) <> ('platform', 'queue')
       -- B209: the offer distance count is signal-like (ids and a count); each measure would write an audit row.
       and (n.nspname, c.relname) <> ('dispatch', 'offer_measures')
+      -- B230: the list of erased customers is signal-like (ids and a time, append-only); no audit trigger.
+      and (n.nspname, c.relname) <> ('platform', 'erased_customers')
       and not exists (select 1 from pg_trigger t
                        where t.tgrelid = c.oid and not t.tgisinternal
                          and t.tgfoid in ('audit.capture_change()'::regprocedure, 'identity.audit_user_change()'::regprocedure))),

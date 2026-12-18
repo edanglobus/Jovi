@@ -5,7 +5,7 @@
 -- business_id (a person can be in many businesses); identity_rls.sql covers it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(22);
 
 -- Helpers, gone at rollback. Security invoker: they run as the role that calls them.
 create schema isolation_test;
@@ -282,6 +282,18 @@ begin
   end if;
 end
 $$;
+-- platform.erased_customers (B230): one erased customer per business (ids and a time only); no
+-- role reads it, only the database owner. Dynamic so a missing table fails its named check below.
+do $$
+begin
+  if to_regclass('platform.erased_customers') is not null then
+    execute $q$insert into platform.erased_customers (business_id, customer_id, erased_at)
+               select c.business_id, c.id, now() from customers.customers c
+                where c.business_id in ('00000000-0000-0000-0000-00000000000a',
+                                        '00000000-0000-0000-0000-00000000000b')$q$;
+  end if;
+end
+$$;
 -- files.attachments (B170): one finished photo per job, uploaded by the business's tech. No role
 -- reads it; the API uses definer functions.
 insert into files.attachments (id, business_id, job_id, kind, bucket, storage_path, mime_type,
@@ -551,6 +563,13 @@ select is(
   (select array_agg(s.n is null) from isolation_test.rows_seen() s where s.tbl = 'analytics.monthly_stats'),
   array[true],
   'Given `monthly_stats` rows of business A and B, when an owner of A reads `analytics.monthly_stats`, then they see none'
+);
+-- B230: the list of erased customers is checked by name too (one null row: refused, no B row).
+select is(
+  (select array_agg(s.business is distinct from '00000000-0000-0000-0000-00000000000b' order by 1)
+     from isolation_test.rows_seen() s where s.tbl = 'platform.erased_customers'),
+  array[true],
+  'Given businesses A and B each with an erased customer, when the isolation test reads the list as A, then no row of B is seen'
 );
 reset role;
 

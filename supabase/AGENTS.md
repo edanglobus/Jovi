@@ -113,6 +113,11 @@
   erase (B59): `jobs.customer_has_open_job`, `jobs.erase_customer_details`,
   `jobs.customer_job_ids`, `platform.forget_answers` (sets stored answers that hold the ids to
   null, so a replay gets `reused`). A new table or answer with a customer's details must join it
+- Re-erase after restore (B230): `customers.erase` lists the customer in
+  `platform.erased_customers` (ids and time, append-only, RLS on, no grant). After any restore the
+  owner runs `platform.re_erase()` (via `scripts/restore/erased.sh apply`), which calls the door
+  `customers.re_erase`; all three granted to no one. A new personal column must join both
+  `customers.erase` and `customers.re_erase`
 - Team list (B114): `identity.team_members` reads open jobs through the door
   `jobs.open_job_counts` (granted to no one). Resend and cancel mark the old invite `deleted_at`,
   the same mark as replaced, so `join_invite` answers `expired` for both

@@ -19,6 +19,9 @@
   kinds and their action; same rules, only `platform.enqueue` reads it), and
   `audit.login_events` (B229: one row per minted session, a login has no business; same rules,
   `jovi_api` writes only through `audit.record_login`, append-only)
+- Business tables no one reads, not even `service_role`: `platform.erased_customers` (B230, ids
+  of erased customers): RLS on, no policy, no table grant to any role; only the database owner
+  (restore runbook) and definer functions granted to no one touch it
 - Hide soft-deleted rows in policies (`deleted_at is null`)
 - Wrap `auth.uid()`, `auth.jwt()`, `platform.current_user_id()`, `my_business_ids()` and
   `my_business_ids_with()` in `(select ...)` so they run once per query, not per row. CI checks

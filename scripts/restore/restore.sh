@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Restores a dump from dump.sh into a new database: the Supabase stub, auth user stubs, then the
-# dump, stopping on the first error. Target: the PG* env vars (a throwaway Postgres).
+# dump, stopping on the first error, then erases listed customers again (erased.sh apply, with
+# <dump dir>/erased_customers.csv when there is a newer list). Target: the PG* env vars.
 # Usage: scripts/restore/restore.sh <dump dir> <db name>
-# Spec: agent-os/specs/2026-12-15-1110-restore-test
+# Spec: agent-os/specs/2026-12-15-1110-restore-test, agent-os/specs/2026-12-18-2231-re-erase-after-restore
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -33,3 +34,6 @@ run -c "do \$\$ begin if not exists (select 1 from pg_roles where rolname = 'jov
 run -c "\\copy auth.users (id, phone, phone_confirmed_at, created_at) from '$dir/auth_users.csv' with csv"
 run -f "$dir/dump.sql"
 echo "restore: done"
+list=()
+[ -f "$dir/erased_customers.csv" ] && list=("$dir/erased_customers.csv")
+bash "$root/scripts/restore/erased.sh" apply "$db" "${list[@]}"

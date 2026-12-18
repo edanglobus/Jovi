@@ -1,6 +1,7 @@
 -- Seed for the restore test (scripts/restore/restore.db.test.mjs): two businesses, their people,
--- jobs, ledger entries and one settlement. Fake data only. Never apply this to a real database.
--- Spec: agent-os/specs/2026-12-15-1110-restore-test
+-- jobs, ledger entries, one settlement and one erased customer. Fake data only. Never apply this
+-- to a real database.
+-- Spec: agent-os/specs/2026-12-15-1110-restore-test, agent-os/specs/2026-12-18-2231-re-erase-after-restore
 
 insert into auth.users (id, phone, phone_confirmed_at) values
   ('00000000-0000-0000-0000-0000000183a0', '+15550018300', now()),
@@ -31,6 +32,11 @@ insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes) 
 insert into customers.customers (id, business_id, phone, name, last_address, job_count) values
   ('00000000-0000-0000-0000-0000000183f1', '00000000-0000-0000-0000-00000001830a', '+15551118300', 'Carla', '1 Main St', 3),
   ('00000000-0000-0000-0000-0000000183f2', '00000000-0000-0000-0000-00000001830b', '+15551118310', null, '9 Elm St', 1);
+-- Eli (f3) was erased: no personal data, his job's address is `erased`, and he is on the list.
+-- Gina (f4) still has her data; the restore test erases her on the source after the dump.
+insert into customers.customers (id, business_id, phone, name, email, last_address, job_count, deleted_at) values
+  ('00000000-0000-0000-0000-0000000183f3', '00000000-0000-0000-0000-00000001830a', null, null, null, null, 1, '2026-11-01 10:00:00+00'),
+  ('00000000-0000-0000-0000-0000000183f4', '00000000-0000-0000-0000-00000001830a', '+15551118304', 'Gina Hart', 'gina@example.com', '4 Oak St', 1, null);
 insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by)
   select ('00000000-0000-0000-0000-0000000183' || n)::uuid, '00000000-0000-0000-0000-00000001830a',
          '00000000-0000-0000-0000-0000000183f1', '00000000-0000-0000-0000-0000000183e1', '1 Main St',
@@ -39,6 +45,17 @@ insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, creat
 insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by) values
   ('00000000-0000-0000-0000-0000000183c9', '00000000-0000-0000-0000-00000001830b', '00000000-0000-0000-0000-0000000183f2',
    '00000000-0000-0000-0000-0000000183e2', '9 Elm St', '00000000-0000-0000-0000-0000000183b0');
+
+insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, notes, custom_fields, created_by,
+                       status, closed_at, closed_by, cancel_reason) values
+  ('00000000-0000-0000-0000-0000000183c4', '00000000-0000-0000-0000-00000001830a', '00000000-0000-0000-0000-0000000183f3',
+   '00000000-0000-0000-0000-0000000183e1', 'erased', null, '{}', '00000000-0000-0000-0000-0000000183a0',
+   'canceled', '2026-10-30 10:00:00+00', '00000000-0000-0000-0000-0000000183a0', null),
+  ('00000000-0000-0000-0000-0000000183c5', '00000000-0000-0000-0000-00000001830a', '00000000-0000-0000-0000-0000000183f4',
+   '00000000-0000-0000-0000-0000000183e1', '4 Oak St', 'Gina gate 7788', '{"plate": "7GINA44"}', '00000000-0000-0000-0000-0000000183a0',
+   'canceled', '2026-12-01 10:00:00+00', '00000000-0000-0000-0000-0000000183a0', 'Gina Hart moved away');
+insert into platform.erased_customers (business_id, customer_id, erased_at) values
+  ('00000000-0000-0000-0000-00000001830a', '00000000-0000-0000-0000-0000000183f3', '2026-11-01 10:00:00+00');
 
 -- Key Pro: Ann earned on three jobs; the first two are settled. Bob Locks: Dan on one job.
 insert into ledger.entries (id, business_id, tech_id, job_id, kind, cents) values
