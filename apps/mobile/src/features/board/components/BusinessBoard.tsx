@@ -1,13 +1,17 @@
 // One business's board (design Today & Dispatch / Today): needs you, in progress, later today,
 // closed today with the day's revenue. Empty, loading, failed and offline states included.
-import { type Cents, formatMoney } from "@jovi/shared";
+// In progress and Later today jobs open Job actions, then the cancel reason sheet (B220).
+import { type BoardJob, type Cents, formatMoney } from "@jovi/shared";
 import { Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { router } from "expo-router";
+import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
-import { boardSections, isEmptyBoard } from "../board";
+import { boardSections, isEmptyBoard, type RowKind } from "../board";
+import { opensJobActions } from "../cancel";
 import { useBoard } from "../hooks/use-board";
-import { BoardJobRow, type RowKind } from "./BoardJobRow";
+import { BoardJobActions } from "./BoardJobActions";
+import { BoardJobRow } from "./BoardJobRow";
 
 const sections: {
   kind: RowKind;
@@ -21,7 +25,8 @@ const sections: {
 ];
 
 export function BusinessBoard({ businessId }: { businessId: string }) {
-  const { board, state } = useBoard(businessId);
+  const { board, state, unavailableIds } = useBoard(businessId);
+  const [picked, setPicked] = useState<BoardJob | null>(null);
 
   if (state !== "ready" || !board.data) {
     return (
@@ -74,11 +79,20 @@ export function BusinessBoard({ businessId }: { businessId: string }) {
               <Text style={styles.muted}>{t(hint)}</Text>
             ) : null}
             {lists[kind].map((job) => (
-              <BoardJobRow key={job.id} job={job} kind={kind} now={now} timeZone={data.timeZone} />
+              <BoardJobRow
+                key={job.id}
+                job={job}
+                kind={kind}
+                now={now}
+                timeZone={data.timeZone}
+                unavailableIds={unavailableIds}
+                onPress={opensJobActions(kind) ? () => setPicked(job) : undefined}
+              />
             ))}
           </View>
         ),
       )}
+      <BoardJobActions businessId={businessId} picked={picked} onClose={() => setPicked(null)} />
     </View>
   );
 }

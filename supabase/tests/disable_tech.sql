@@ -158,8 +158,8 @@ select results_eq(
            (select bool_and(m.active) from identity.memberships m
              where m.user_id in ('00000000-0000-0000-0000-0000000029a0', '00000000-0000-0000-0000-0000000029a3'))
       from owner_answers o$$,
-  $$values ('not_technician', 'not_technician', true)$$,
-  'Given an owner, when they disable another owner or themselves, then the answer is not a technician and nothing changes'
+  $$values ('protected_member', 'protected_member', true)$$,
+  'Given an owner, when they disable another owner or themselves, then the answer is protected_member and nothing changes'
 );
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000029a2');

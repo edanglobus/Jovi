@@ -4,9 +4,11 @@ import { type Cents, closeSchema, jobSchema, moneyParties } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import { onceOnly } from "../../../../platform/idempotency";
+import type { Logger } from "../../../../platform/logger";
 import type { CorrectMoney, CorrectOutcome, JobCorrectRepo } from "../../application/ports";
 import { closeRow } from "./job-close.repo";
 import { jobRow } from "./jobs.repo";
+import { withJobNumber } from "./stored-job-number";
 
 const viewAnswer = z.discriminatedUnion("outcome", [
   z
@@ -24,7 +26,7 @@ const viewAnswer = z.discriminatedUnion("outcome", [
         parts: v.parts.map((p) => ({ costCents: p.cost_cents as Cents, paidBy: p.paid_by })),
       },
     })),
-  z.object({ outcome: z.enum(["not_found", "illegal", "settled"]) }),
+  z.object({ outcome: z.enum(["not_found", "illegal"]) }),
 ]);
 
 const correctedAnswer = z.discriminatedUnion("outcome", [
@@ -34,7 +36,7 @@ const correctedAnswer = z.discriminatedUnion("outcome", [
     close: closeRow,
     correction_cents: z.int(),
   }),
-  z.object({ outcome: z.enum(["not_found", "illegal", "settled"]) }),
+  z.object({ outcome: z.enum(["not_found", "illegal"]) }),
 ]);
 
 /** A stored answer is already in the API's shape (keys live 24 hours). */
@@ -52,17 +54,17 @@ const moneyJson = (money: CorrectMoney) =>
 
 /** Thrown inside the transaction to roll it back (the key claim too) with an outcome. */
 class Refused extends Error {
-  constructor(readonly outcome: "not_found" | "illegal" | "settled") {
+  constructor(readonly outcome: "not_found" | "illegal") {
     super(outcome);
   }
 }
 
-export function createJobCorrectRepo(db: Db): JobCorrectRepo {
+export function createJobCorrectRepo(db: Db, logger: Pick<Logger, "warn">): JobCorrectRepo {
   return {
     correct: async (userId, request, decide): Promise<CorrectOutcome> => {
       try {
-        const once = await db.asCaller(userId, (query) =>
-          onceOnly(
+        const once = await db.asCaller(userId, async (query) => {
+          const done = await onceOnly(
             query,
             { businessId: request.businessId, key: request.key, requestHash: request.requestHash },
             async () => {
@@ -84,8 +86,17 @@ export function createJobCorrectRepo(db: Db): JobCorrectRepo {
                 correctionCents: corrected.correction_cents as Cents,
               };
             },
-          ),
-        );
+          );
+          if (done.outcome !== "repeat") return done;
+          const answer = await withJobNumber(
+            query,
+            logger,
+            request.businessId,
+            request.key,
+            done.answer,
+          );
+          return { ...done, answer };
+        });
         switch (once.outcome) {
           case "first":
             return { outcome: "corrected", answer: once.value };

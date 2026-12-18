@@ -1,5 +1,10 @@
+import { NotificationsLinks } from "../../features/notifications";
 import { TabScreen } from "../../features/shell";
 
 export default function MeTab() {
-  return <TabScreen tab="me" />;
+  return (
+    <TabScreen tab="me">
+      <NotificationsLinks />
+    </TabScreen>
+  );
 }

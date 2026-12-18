@@ -1,5 +1,5 @@
 // Postgres side of JobCloseRepo: jobs.close_view and jobs.close_job, with the idempotency key in
-// the same transaction (migration 20261214040000).
+// the same transaction (migration 20261214040000), then jobs.save_customer_email (B124).
 import {
   closeResults,
   closeSchema,
@@ -9,10 +9,12 @@ import {
   paymentMethods,
 } from "@jovi/shared";
 import { z } from "zod";
-import { type Db, utcTime } from "../../../../platform/db";
+import { type Db, type Query, utcTime } from "../../../../platform/db";
 import { onceOnly } from "../../../../platform/idempotency";
-import type { CloseOutcome, CloseWrite, JobCloseRepo } from "../../application/ports";
-import { jobRow } from "./jobs.repo";
+import type { Logger } from "../../../../platform/logger";
+import type { CloseOutcome, CloseRequest, CloseWrite, JobCloseRepo } from "../../application/ports";
+import { jobRow, saveCustomerEmail } from "./jobs.repo";
+import { withJobNumber } from "./stored-job-number";
 
 const viewAnswer = z.discriminatedUnion("outcome", [
   z
@@ -21,10 +23,16 @@ const viewAnswer = z.discriminatedUnion("outcome", [
       tech_id: z.uuid(),
       tech_percent: z.int().nullable(),
       business_percent: z.int().nullable(),
+      job_percent: z.int().nullable(),
     })
     .transform((v) => ({
       outcome: v.outcome,
-      view: { techId: v.tech_id, techPercent: v.tech_percent, businessPercent: v.business_percent },
+      view: {
+        techId: v.tech_id,
+        techPercent: v.tech_percent,
+        businessPercent: v.business_percent,
+        jobPercent: v.job_percent,
+      },
     })),
   z.object({ outcome: z.enum(["not_found", "illegal"]) }),
 ]);
@@ -87,7 +95,7 @@ const closedAnswer = z.discriminatedUnion("outcome", [
 ]);
 
 /** A stored answer is already in the API's shape. Keys live 24 hours, so a schema change that
- * adds a required field can break only retries from that window. */
+ * adds a required field can break only retries from that window (see withJobNumber). */
 const storedAnswer = z.object({ job: jobSchema, close: closeSchema });
 
 /** The money in the database's snake case, for jobs.close_job. */
@@ -110,6 +118,17 @@ const moneyJson = (write: CloseWrite) =>
       })
     : null;
 
+/** A done close's customer email (B124), saved in the close's transaction. */
+async function saveCloseEmail(
+  query: Query,
+  logger: Pick<Logger, "warn">,
+  request: CloseRequest,
+  write: CloseWrite,
+) {
+  if (write.result !== "done" || !request.customerEmail) return;
+  await saveCustomerEmail(query, logger, request.businessId, request.jobId, request.customerEmail);
+}
+
 /** Thrown inside the transaction to roll it back (the key claim too) with an outcome. */
 class Refused extends Error {
   constructor(readonly outcome: "not_found" | "illegal") {
@@ -117,12 +136,12 @@ class Refused extends Error {
   }
 }
 
-export function createJobCloseRepo(db: Db): JobCloseRepo {
+export function createJobCloseRepo(db: Db, logger: Pick<Logger, "warn">): JobCloseRepo {
   return {
     close: async (userId, request, decide): Promise<CloseOutcome> => {
       try {
-        const once = await db.asCaller(userId, (query) =>
-          onceOnly(
+        const once = await db.asCaller(userId, async (query) => {
+          const done = await onceOnly(
             query,
             { businessId: request.businessId, key: request.key, requestHash: request.requestHash },
             async () => {
@@ -145,10 +164,21 @@ export function createJobCloseRepo(db: Db): JobCloseRepo {
               );
               const closed = closedAnswer.parse(saved?.answer);
               if (closed.outcome !== "closed") throw new Refused(closed.outcome);
+              // Inside onceOnly, so a retry with the same key writes nothing again (B124).
+              await saveCloseEmail(query, logger, request, write);
               return { job: closed.job, close: closed.close };
             },
-          ),
-        );
+          );
+          if (done.outcome !== "repeat") return done;
+          const answer = await withJobNumber(
+            query,
+            logger,
+            request.businessId,
+            request.key,
+            done.answer,
+          );
+          return { ...done, answer };
+        });
         switch (once.outcome) {
           case "first":
             return { outcome: "closed", answer: once.value };

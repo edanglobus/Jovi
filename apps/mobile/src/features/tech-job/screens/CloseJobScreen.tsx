@@ -1,7 +1,8 @@
 // Payment / Close job (design/mobile/payment): Enter amount, Parts used, Check and close, then
-// the API's split. Customer canceled asks only the reason (F4). The split before close is B90;
-// photo B67; receipt SMS B30. With no network the close is saved and sent later (B28).
-// Specs: agent-os/specs/2026-12-14-1620-close-job-screens, 2026-12-14-2020-tech-offline
+// the API's split. Customer canceled asks only the reason (F4). The split preview before close
+// is B90; photo B67; receipt SMS B30. With no network the close is saved and sent later (B28).
+// Specs: agent-os/specs/2026-12-14-1620-close-job-screens, 2026-12-14-2020-tech-offline,
+// 2026-12-14-2105-close-split-preview
 import { type Cents, formatMoney } from "@jovi/shared";
 import { Button, ChoiceChips, colors, radius, space, TextField, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
@@ -25,10 +26,13 @@ import {
   typeAmount,
 } from "../close-form";
 import { type SendOutcome, savedMoney } from "../close-outbox";
+import { checkLines, type PreviewView } from "../close-preview";
 import { closedSummary } from "../close-send";
 import { NumberPad } from "../components/NumberPad";
 import { PartsEditor } from "../components/PartsEditor";
+import { SplitPreview } from "../components/SplitPreview";
 import { useCloseJob } from "../hooks/use-close-job";
+import { useClosePreview } from "../hooks/use-close-preview";
 import type { CloseMode } from "../routes";
 
 // Built on each render, so the words follow the locale (constants-and-text.md).
@@ -61,6 +65,7 @@ export function CloseJobScreen({
   const [reason, setReason] = useState("");
   const [triedReason, setTriedReason] = useState(false);
   const [askConfirm, setAskConfirm] = useState(false);
+  const preview = useClosePreview(businessId, jobId, form);
 
   const choice: CloseChoice =
     mode === "canceled" ? { kind: "canceled", reason } : { kind: "done", form };
@@ -97,9 +102,10 @@ export function CloseJobScreen({
             <Text style={styles.title}>{t("close.partsTitle")}</Text>
             <Text style={styles.muted}>{t("close.partsHint")}</Text>
             <PartsEditor parts={form.parts} onChange={(parts) => setForm({ ...form, parts })} />
+            <SplitPreview view={preview.view} onRetry={preview.retry} />
           </>
         ) : null}
-        {mode === "done" && step === 3 ? <Check form={form} /> : null}
+        {mode === "done" && step === 3 ? <Check form={form} preview={preview.view} /> : null}
         <Answer outcome={outcome} onBack={() => router.back()} />
         {showConfirm ? (
           <ConfirmParts
@@ -177,7 +183,7 @@ function AmountStep({ form, onChange }: { form: CloseForm; onChange: (form: Clos
   );
 }
 
-/** F4: "Are you sure? The parts cost more than the job." Inline, since Alert does nothing on web. */
+/** F4: "Are you sure? The parts cost more than the job." Inline, as in the design, and testable. */
 function ConfirmParts({
   sending,
   onAnswer,
@@ -241,14 +247,20 @@ function footerLabel(mode: CloseMode, step: number): string {
   return t("close.send");
 }
 
-/** Check and close: what the tech typed. The split comes from the API after close (B90). */
-function Check({ form }: { form: CloseForm }) {
+/** Check and close: the API's split preview ("You keep"), then what the tech typed. */
+function Check({ form, preview }: { form: CloseForm; preview: PreviewView }) {
   const parts = partsTotals(form.parts);
   const method = form.paymentMethod;
   return (
     <>
       <Text style={styles.title}>{t("close.checkTitle")}</Text>
-      <Text style={styles.note}>{t("close.splitNote")}</Text>
+      {preview.kind === "ready" ? (
+        <YouKeep lines={checkLines(preview.preview)} />
+      ) : (
+        <Text style={styles.note}>
+          {t(preview.kind === "changed" ? "close.changed" : "close.splitNote")}
+        </Text>
+      )}
       <Text style={styles.muted}>{t("close.entered")}</Text>
       <View style={styles.card}>
         <Row
@@ -263,6 +275,20 @@ function Check({ form }: { form: CloseForm }) {
         <Row label={t("close.paidToRow")} value={t(`close.paidTo.${form.paidTo}`)} />
       </View>
     </>
+  );
+}
+
+function YouKeep({ lines }: { lines: ReturnType<typeof checkLines> }) {
+  return (
+    <View style={styles.card}>
+      <Text style={styles.muted}>{t("close.youKeep")}</Text>
+      <Text style={styles.amount}>{formatMoney(lines.keepCents)}</Text>
+      <Text style={styles.headline}>
+        {t(lines.move.textKey, { amount: formatMoney(lines.move.cents) })}
+      </Text>
+      <Text style={styles.muted}>{t("close.preview.howSplitTitle")}</Text>
+      <Text style={styles.muted}>{t(lines.howSplit.textKey, lines.howSplit.params)}</Text>
+    </View>
   );
 }
 

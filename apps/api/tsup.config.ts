@@ -8,4 +8,8 @@ export default defineConfig({
   platform: "node",
   clean: true,
   noExternal: [/.*/],
+  // Bundled CJS deps (exceljs) call require("crypto"); ESM has no require, so give them one.
+  banner: {
+    js: 'import { createRequire as __jovi_createRequire } from "node:module"; const require = __jovi_createRequire(import.meta.url);',
+  },
 });

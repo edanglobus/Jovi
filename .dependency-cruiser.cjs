@@ -41,6 +41,14 @@ module.exports = {
       to: { path: "^apps/api/src/modules/" },
     },
     {
+      name: "api-testing-only-in-tests",
+      severity: "error",
+      comment:
+        "platform/testing/ makes superuser test databases. Only test files may import it, never shipped code.",
+      from: { path: "^apps/api/", pathNot: ["\\.test\\.ts$", "^apps/api/src/platform/testing/"] },
+      to: { path: "^apps/api/src/platform/testing/" },
+    },
+    {
       name: "mobile-feature-only-through-index",
       severity: "error",
       comment: "A mobile feature may use another feature only through its index.ts.",

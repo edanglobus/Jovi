@@ -1,16 +1,20 @@
 // Spec: agent-os/specs/2026-12-14-2020-tech-offline (F15: a close with no network is kept and
-// sent once when the network is back)
+// sent once when the network is back). Since B94 closes live in the one action queue
+// (offline-moves.test.ts has the moves).
 import type { ApiResult, JobClose } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import type { CloseBody } from "./close-form";
 import {
+  type ActionQueue,
   type CloseStorage,
   closeOrSave,
-  createCloseOutbox,
-  createSendRounds,
+  createActionQueue,
+  createActionRounds,
+  dropUnsent,
   jobCloseState,
-  OUTBOX_KEY_PREFIX,
-  outboxSummary,
+  QUEUE_KEY_PREFIX,
+  queueSummary,
+  readUnsent,
   type SavedClose,
   savedMoney,
   waitingFor,
@@ -71,7 +75,28 @@ function memoryStorage(): CloseStorage & { values: Map<string, string> } {
   };
 }
 
+/** Rounds over closes only: a move here would be a bug. */
+const createSendRounds = (
+  outbox: Pick<ActionQueue, "list" | "remove" | "markNotSent" | "countWait">,
+  send: (saved: SavedClose) => Promise<Sent>,
+  isOwner?: () => boolean,
+) =>
+  createActionRounds(
+    outbox,
+    {
+      move: async () => {
+        throw new Error("no moves saved here");
+      },
+      readJob: async () => {
+        throw new Error("no moves saved here");
+      },
+      close: send,
+    },
+    isOwner,
+  );
+
 const entry = (key: string, jobId = JOB, savedAt = 1) => ({
+  kind: "close" as const,
   key,
   businessId: BUSINESS,
   jobId,
@@ -82,19 +107,19 @@ const entry = (key: string, jobId = JOB, savedAt = 1) => ({
 describe("closeOrSave", () => {
   it("Given a close sent with no network, when the answer comes back, then the exact body and its key are saved and the screen shows saved", async () => {
     const storage = memoryStorage();
-    const outbox = createCloseOutbox(storage, ANN, () => 5);
+    const outbox = createActionQueue(storage, ANN, () => 5);
     const answer = await closeOrSave(
       offline,
       { key: "key-1", businessId: BUSINESS, jobId: JOB, body },
       outbox,
     );
     expect(answer).toEqual({ kind: "saved" });
-    const again = await createCloseOutbox(storage, ANN).list();
+    const again = await createActionQueue(storage, ANN).list();
     expect(again).toEqual([{ ...entry("key-1", JOB, 5), notSent: null }]);
   });
 
   it("Given a close that reached the API, when the answer comes back, then nothing is saved and the answer is shown", async () => {
-    const outbox = createCloseOutbox(memoryStorage(), ANN);
+    const outbox = createActionQueue(memoryStorage(), ANN);
     const sent = { key: "key-1", businessId: BUSINESS, jobId: JOB, body };
     expect(await closeOrSave(closed, sent, outbox)).toEqual({ kind: "closed", close });
     expect(await closeOrSave(fail("illegal_status_change"), sent, outbox)).toEqual({
@@ -108,7 +133,7 @@ describe("closeOrSave", () => {
     storage.setItem = async () => {
       throw new Error("keychain locked");
     };
-    const outbox = createCloseOutbox(storage, ANN);
+    const outbox = createActionQueue(storage, ANN);
     const sent = { key: "key-1", businessId: BUSINESS, jobId: JOB, body };
     expect(await closeOrSave(offline, sent, outbox)).toEqual({ kind: "offline" });
     // Not on disk, so the screens must not say it is saved.
@@ -118,14 +143,14 @@ describe("closeOrSave", () => {
 
   it("Given the saved list can't be read (locked keychain), when a close is saved, then nothing already saved is written over, and a later read works again", async () => {
     const storage = memoryStorage();
-    await createCloseOutbox(storage, ANN).save(entry("key-1"));
+    await createActionQueue(storage, ANN).save(entry("key-1"));
     const getItem = storage.getItem;
     let locked = true;
     storage.getItem = async (key) => {
       if (locked) throw new Error("keychain locked");
       return getItem(key);
     };
-    const outbox = createCloseOutbox(storage, ANN);
+    const outbox = createActionQueue(storage, ANN);
     await expect(outbox.save(entry("key-2", JOB_2, 2))).rejects.toThrow();
     locked = false;
     await outbox.save(entry("key-2", JOB_2, 2));
@@ -135,7 +160,7 @@ describe("closeOrSave", () => {
 
 describe("send rounds", () => {
   it("Given a saved close, when a round runs with the network back, then it is sent with the same body and key, removed, and the job is named", async () => {
-    const outbox = createCloseOutbox(memoryStorage(), ANN);
+    const outbox = createActionQueue(memoryStorage(), ANN);
     await outbox.save(entry("key-1"));
     const sent: SavedClose[] = [];
     const rounds = createSendRounds(outbox, async (saved) => {
@@ -150,9 +175,9 @@ describe("send rounds", () => {
 
   it("Given a saved close, when rounds run several times and two start at once, then every send uses the same key, rounds never overlap, and it leaves once", async () => {
     const storage = memoryStorage();
-    await createCloseOutbox(storage, ANN).save(entry("key-1"));
+    await createActionQueue(storage, ANN).save(entry("key-1"));
     // The app was closed and opened again: a new outbox over the same storage.
-    const outbox = createCloseOutbox(storage, ANN);
+    const outbox = createActionQueue(storage, ANN);
     const keys: string[] = [];
     let running = 0;
     let most = 0;
@@ -173,11 +198,11 @@ describe("send rounds", () => {
     expect(most).toBe(1);
     expect(a).toBe(b);
     expect(a.closed.map((s) => s.key)).toEqual(["key-1"]);
-    expect(await createCloseOutbox(storage, ANN).list()).toEqual([]);
+    expect(await createActionQueue(storage, ANN).list()).toEqual([]);
   });
 
   it("Given two saved closes, when the first still has no network, then the round stops and keeps both, oldest first", async () => {
-    const outbox = createCloseOutbox(memoryStorage(), ANN);
+    const outbox = createActionQueue(memoryStorage(), ANN);
     await outbox.save(entry("key-2", JOB_2, 2));
     await outbox.save(entry("key-1", JOB, 1));
     const keys: string[] = [];
@@ -198,7 +223,7 @@ describe("send rounds", () => {
   ])(
     "Given a saved close, when the API answers %s, then it stays waiting for the next round",
     async (_, answer) => {
-      const outbox = createCloseOutbox(memoryStorage(), ANN);
+      const outbox = createActionQueue(memoryStorage(), ANN);
       await outbox.save(entry("key-1"));
       await createSendRounds(outbox, async () => answer).run();
       expect(await outbox.list()).toEqual([{ ...entry("key-1"), notSent: null }]);
@@ -213,7 +238,7 @@ describe("send rounds", () => {
   ])(
     "Given a saved close, when the API answers %s, then it stays as not sent with the reason, is not sent again, and leaves when dismissed",
     async (_, answer) => {
-      const outbox = createCloseOutbox(memoryStorage(), ANN);
+      const outbox = createActionQueue(memoryStorage(), ANN);
       await outbox.save(entry("key-1"));
       let sends = 0;
       const rounds = createSendRounds(outbox, async () => {
@@ -232,7 +257,7 @@ describe("send rounds", () => {
   );
 
   it("Given a round in flight, when the person on the phone changes, then no further close is sent", async () => {
-    const outbox = createCloseOutbox(memoryStorage(), ANN);
+    const outbox = createActionQueue(memoryStorage(), ANN);
     await outbox.save(entry("key-1", JOB, 1));
     await outbox.save(entry("key-2", JOB_2, 2));
     let owner = true;
@@ -252,7 +277,7 @@ describe("send rounds", () => {
   });
 
   it("Given a close the server keeps failing (500 or 429), when a round runs, then it stays waiting and the closes after it are still sent", async () => {
-    const outbox = createCloseOutbox(memoryStorage(), ANN);
+    const outbox = createActionQueue(memoryStorage(), ANN);
     await outbox.save(entry("key-1", JOB, 1));
     await outbox.save(entry("key-2", JOB_2, 2));
     const rounds = createSendRounds(outbox, async (saved) =>
@@ -263,7 +288,7 @@ describe("send rounds", () => {
   });
 
   it("Given a send that throws, when the round runs, then the close stays waiting and the next round can run", async () => {
-    const outbox = createCloseOutbox(memoryStorage(), ANN);
+    const outbox = createActionQueue(memoryStorage(), ANN);
     await outbox.save(entry("key-1"));
     let calls = 0;
     const rounds = createSendRounds(outbox, async () => {
@@ -271,7 +296,7 @@ describe("send rounds", () => {
       if (calls === 1) throw new Error("boom");
       return closed;
     });
-    await expect(rounds.run()).resolves.toEqual({ closed: [] });
+    await expect(rounds.run()).resolves.toEqual({ moved: [], closed: [] });
     expect((await rounds.run()).closed).toHaveLength(1);
   });
 });
@@ -279,8 +304,8 @@ describe("send rounds", () => {
 describe("close outbox storage", () => {
   it("Given a person's saved closes, when another person uses the phone, then they see and send none of them", async () => {
     const storage = memoryStorage();
-    await createCloseOutbox(storage, ANN).save(entry("key-1"));
-    const olive = createCloseOutbox(storage, OLIVE);
+    await createActionQueue(storage, ANN).save(entry("key-1"));
+    const olive = createActionQueue(storage, OLIVE);
     expect(await olive.list()).toEqual([]);
     let sends = 0;
     await createSendRounds(olive, async () => {
@@ -288,7 +313,7 @@ describe("close outbox storage", () => {
       return closed;
     }).run();
     expect(sends).toBe(0);
-    expect([...storage.values.keys()]).toEqual([`${OUTBOX_KEY_PREFIX}.${ANN}`]);
+    expect([...storage.values.keys()]).toEqual([`${QUEUE_KEY_PREFIX}.${ANN}`]);
   });
 
   it.each([
@@ -299,13 +324,13 @@ describe("close outbox storage", () => {
     "Given saved data that is %s, when the list loads, then it is empty and nothing crashes",
     async (_, saved) => {
       const storage = memoryStorage();
-      storage.values.set(`${OUTBOX_KEY_PREFIX}.${ANN}`, saved);
-      expect(await createCloseOutbox(storage, ANN).list()).toEqual([]);
+      storage.values.set(`${QUEUE_KEY_PREFIX}.${ANN}`, saved);
+      expect(await createActionQueue(storage, ANN).list()).toEqual([]);
     },
   );
 
   it("Given saves and a listener, when the list loads and changes, then the listener gets each new list", async () => {
-    const outbox = createCloseOutbox(memoryStorage(), ANN);
+    const outbox = createActionQueue(memoryStorage(), ANN);
     const seen: number[] = [];
     const stop = outbox.subscribe((items) => seen.push(items.length));
     await outbox.save(entry("key-1"));
@@ -349,12 +374,109 @@ describe("what the screens show", () => {
       { ...entry("key-2", JOB_2), notSent: null },
       { ...entry("key-3"), notSent: error },
     ];
-    const summary = outboxSummary(items);
+    const summary = queueSummary(items);
     expect(savedMoney(body)).toEqual({ amountCents: 18500, method: "cash" });
     expect(
       savedMoney({ businessId: BUSINESS, result: "customer_canceled", cancelReason: "No show" }),
     ).toBeNull();
     expect(summary.waiting).toBe(2);
     expect(summary.notSent.map((s) => [s.key, s.notSent])).toEqual([["key-3", error]]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-18-2000-sign-out-warning (B243: sign out warns with the count of
+// changes still waiting, and "Sign out and drop them" removes them)
+describe("unsent changes at sign out", () => {
+  const move = (key: string, savedAt: number) => ({
+    kind: "move" as const,
+    key,
+    businessId: BUSINESS,
+    jobId: JOB,
+    body: { businessId: BUSINESS, status: "on_the_way" as const },
+    savedAt,
+  });
+  const saveClose = (key: string, savedAt: number) => ({
+    kind: "close" as const,
+    key,
+    businessId: BUSINESS,
+    jobId: JOB_2,
+    body,
+    savedAt,
+  });
+
+  it("Given 2 status moves and 1 close waiting, when the person taps Sign out, then they are counted by kind", async () => {
+    const queue = createActionQueue(memoryStorage(), ANN);
+    await queue.save(move("m-1", 1));
+    await queue.save(move("m-2", 2));
+    await queue.save(saveClose("c-1", 3));
+
+    const unsent = await readUnsent(queue);
+
+    expect(unsent).toEqual({ moves: 2, closes: 1, photos: 0 });
+  });
+
+  it('Given only refused ("not sent") rows, when the person taps Sign out, then no warning shows and those rows stay', async () => {
+    const queue = createActionQueue(memoryStorage(), ANN);
+    await queue.save(saveClose("c-1", 1));
+    await queue.markNotSent("c-1", { code: "illegal_status_change", message: "no" });
+
+    const unsent = await readUnsent(queue);
+    await dropUnsent(queue, null);
+
+    expect(unsent).toEqual({ moves: 0, closes: 0, photos: 0 });
+    expect((await queue.list()).map((s) => s.key)).toEqual(["c-1"]);
+  });
+
+  it("Given a saved list not loaded yet, when the person taps Sign out, then the list is read first and its waiting changes are counted", async () => {
+    const storage = memoryStorage();
+    await createActionQueue(storage, ANN).save(saveClose("c-1", 1));
+    const fresh = createActionQueue(storage, ANN);
+
+    const unsent = await readUnsent(fresh);
+
+    expect(fresh.snapshot()).toHaveLength(1);
+    expect(unsent).toEqual({ moves: 0, closes: 1, photos: 0 });
+  });
+
+  it("Given the saved list cannot be read, when the person taps Sign out, then the list as last loaded is counted", async () => {
+    const queue = createActionQueue(memoryStorage(), ANN);
+    await queue.save(move("m-1", 1));
+    const locked = {
+      list: async () => {
+        throw new Error("keychain locked");
+      },
+      snapshot: queue.snapshot,
+    };
+
+    const unsent = await readUnsent(locked);
+
+    expect(unsent).toEqual({ moves: 1, closes: 0, photos: 0 });
+  });
+
+  it('Given the warning, when the person taps "Sign out and drop them", then the waiting changes leave the phone and refused rows stay', async () => {
+    const storage = memoryStorage();
+    const queue = createActionQueue(storage, ANN);
+    await queue.save(move("m-1", 1));
+    await queue.save(saveClose("c-1", 2));
+    await queue.save(saveClose("c-2", 3));
+    await queue.markNotSent("c-2", { code: "not_found", message: "gone" });
+
+    await dropUnsent(queue, null);
+
+    expect((await queue.list()).map((s) => s.key)).toEqual(["c-2"]);
+    expect(await createActionQueue(storage, ANN).list()).toHaveLength(1);
+  });
+
+  it("Given Ann's and Olive's saved lists on one phone, when Ann signs out and drops hers, then Olive's list stays", async () => {
+    const storage = memoryStorage();
+    const ann = createActionQueue(storage, ANN);
+    const olive = createActionQueue(storage, OLIVE);
+    await ann.save(saveClose("ann-1", 1));
+    await olive.save(saveClose("olive-1", 2));
+
+    await dropUnsent(ann, null);
+
+    expect(await createActionQueue(storage, ANN).list()).toEqual([]);
+    expect((await createActionQueue(storage, OLIVE).list()).map((s) => s.key)).toEqual(["olive-1"]);
   });
 });

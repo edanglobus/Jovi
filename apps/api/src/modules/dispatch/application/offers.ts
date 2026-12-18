@@ -1,25 +1,30 @@
 // Dispatch use cases (F2): send offers, direct assign, the tech's view, accept, decline.
 import type { FieldProblem, Job, JobContact, OfferView } from "@jovi/shared";
-import type { DomainEvent, EventBus } from "../../../platform/events";
+import type { DomainEvent } from "../../../platform/events";
+import type { OutboxDeliverer } from "../../../platform/outbox";
 import type { Offer, OffersRepo } from "./ports";
 
-/** Published after offers are saved. Listeners: messaging (job_offer push). */
+/** Written to the outbox with the saved offers (B76). Listeners: messaging (job_offer push). */
 export type OffersSent = DomainEvent<"OffersSent", { jobId: string; sentBy: string }>;
 
 export type DispatchError =
   | { code: "invalid"; problems: FieldProblem[] }
+  | { code: "tech_busy"; busyJobIds: string[] }
   | { code: "not_found" | "job_not_open" | "no_techs" | "job_taken" | "offer_answered" };
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: DispatchError };
 
+/** Rows one offer send or accept delivers; the timer takes the rest. Technical default. */
+const REQUEST_DELIVER_MAX = 5;
 const NOT_A_TECH = "Not an active member who can accept jobs";
-const fail = (code: Exclude<DispatchError["code"], "invalid">) =>
+const NOT_AVAILABLE = "Not available for offers";
+const fail = (code: Exclude<DispatchError["code"], "invalid" | "tech_busy">) =>
   ({ ok: false, error: { code } }) as const;
 const invalid = (problems: FieldProblem[]) =>
   ({ ok: false, error: { code: "invalid", problems } }) as const;
 
 export const sendOffers =
-  ({ offers, events }: { offers: OffersRepo; events: EventBus }) =>
+  ({ offers, outbox }: { offers: OffersRepo; outbox: Pick<OutboxDeliverer, "deliverDue"> }) =>
   async (
     userId: string,
     input: { businessId: string; jobId: string; techIds?: string[] | undefined },
@@ -28,23 +33,23 @@ export const sendOffers =
     const saved = await offers.send(userId, input.businessId, input.jobId, techIds);
     switch (saved.outcome) {
       case "sent": {
-        const sent: OffersSent = {
-          name: "OffersSent",
-          businessId: input.businessId,
-          occurredAt: new Date().toISOString(),
-          payload: { jobId: input.jobId, sentBy: userId },
-        };
-        await events.publish(sent);
+        // The repo wrote OffersSent with the offers. Deliver it now, so the push goes out inside
+        // the request while Cloud Run gives the CPU. deliverDue never throws; the timer retries.
+        // A small claim: rows of other businesses wait for the timer, not this owner's request.
+        await outbox.deliverDue(REQUEST_DELIVER_MAX);
         return { ok: true, value: { job: saved.job, offers: saved.offers } };
       }
       case "bad_techs":
+      case "unavailable": {
         // Point at each bad entry of the list, so the screen marks the right person.
+        const message = saved.outcome === "bad_techs" ? NOT_A_TECH : NOT_AVAILABLE;
         return invalid(
           (techIds ?? [])
             .map((id, index) => ({ id, index }))
             .filter(({ id }) => saved.techIds.includes(id))
-            .map(({ index }) => ({ path: `techIds.${index}`, message: NOT_A_TECH })),
+            .map(({ index }) => ({ path: `techIds.${index}`, message })),
         );
+      }
       case "not_found":
         return fail("not_found");
       case "not_open":
@@ -55,15 +60,25 @@ export const sendOffers =
   };
 
 export const assignJob =
-  ({ offers }: { offers: OffersRepo }) =>
+  ({ offers, outbox }: { offers: OffersRepo; outbox: Pick<OutboxDeliverer, "deliverDue"> }) =>
   async (
     userId: string,
-    input: { businessId: string; jobId: string; techId: string },
-  ): Promise<Result<{ job: Job }>> => {
-    const saved = await offers.assign(userId, input.businessId, input.jobId, input.techId);
+    input: { businessId: string; jobId: string; techId: string; allowOverlap?: boolean },
+  ): Promise<Result<{ job: Job; techNotified: boolean }>> => {
+    const saved = await offers.assign(
+      userId,
+      input.businessId,
+      input.jobId,
+      input.techId,
+      input.allowOverlap ?? false,
+    );
     switch (saved.outcome) {
       case "assigned":
-        return { ok: true, value: { job: saved.job } };
+        // B234: the tech's job_changed push waits in the outbox; send it now (never throws).
+        if (saved.techNotified) await outbox.deliverDue(REQUEST_DELIVER_MAX);
+        return { ok: true, value: { job: saved.job, techNotified: saved.techNotified } };
+      case "tech_busy":
+        return { ok: false, error: { code: "tech_busy", busyJobIds: saved.busyJobIds } };
       case "bad_tech":
         return invalid([{ path: "techId", message: NOT_A_TECH }]);
       case "not_found":
@@ -87,7 +102,7 @@ export const getOffer =
   };
 
 export const acceptOffer =
-  ({ offers }: { offers: OffersRepo }) =>
+  ({ offers, outbox }: { offers: OffersRepo; outbox: Pick<OutboxDeliverer, "deliverDue"> }) =>
   async (
     userId: string,
     businessId: string,
@@ -96,6 +111,9 @@ export const acceptOffer =
     const answer = await offers.accept(userId, businessId, jobId);
     switch (answer.outcome) {
       case "accepted":
+        // The office's job_taken push waits in the outbox (B72): send it now, like sendOffers.
+        // Runs on every accepted answer (first or repeat); deliverDue never throws; the timer retries.
+        await outbox.deliverDue(REQUEST_DELIVER_MAX);
         return { ok: true, value: { job: answer.job, customer: answer.customer } };
       case "taken":
         return fail("job_taken");

@@ -1,5 +1,7 @@
 // Dispatch routes: send a job to techs, the tech's redacted offer, accept, decline, direct assign.
-// Spec: agent-os/specs/2026-12-14-0020-offer-accept
+// Spec: agent-os/specs/2026-12-14-0020-offer-accept, availability: 2026-12-14-2350-quiet-hours,
+// who is unavailable: 2026-12-15-0800-unavailable-mark, hand back: 2026-12-15-1025-hand-back,
+// take back: 2026-12-15-1947-take-back-job, pull back: 2026-12-18-1600-undo-job-sent
 import { z } from "zod";
 import { jobContactSchema } from "./customers";
 import { jobSchema } from "./jobs";
@@ -12,8 +14,16 @@ const noOffer = {
   when: "The caller is not in the business or has no offer",
 } as const;
 
-// canceled: the owner canceled the job before anyone took it (B66).
-export const offerStates = ["open", "declined", "accepted", "taken", "canceled"] as const;
+// canceled: the owner canceled the job before anyone took it (B66). handed_back: the tech gave
+// the accepted job back (B115); it is not offered to them again.
+export const offerStates = [
+  "open",
+  "declined",
+  "accepted",
+  "taken",
+  "canceled",
+  "handed_back",
+] as const;
 export type OfferState = (typeof offerStates)[number];
 
 export const offerSchema = z.object({
@@ -31,6 +41,10 @@ export const offerViewSchema = z.object({
   scheduledAt: z.iso.datetime().nullable().describe("UTC; null = now"),
   sentAt: z.iso.datetime(),
   state: z.enum(offerStates),
+  area: z
+    .string()
+    .nullable()
+    .describe("The job's city, else ZIP; null when the address was typed, not picked"),
 });
 
 export type OfferView = z.infer<typeof offerViewSchema>;
@@ -60,7 +74,7 @@ export const sendOffers = defineRoute({
     {
       status: 400,
       code: "validation_failed",
-      when: "A field is wrong, or a tech is not an active member who can accept (path techIds.<n>)",
+      when: "A field is wrong, or a tech is not an active member who can accept, or is unavailable (path techIds.<n>)",
     },
     { status: 404, code: "not_found", when: "The caller is not in the business, or no such job" },
     {
@@ -71,7 +85,7 @@ export const sendOffers = defineRoute({
     {
       status: 409,
       code: "no_techs",
-      when: "Sent to everyone, but no one else in the business can accept jobs",
+      when: "Sent to everyone, but no one else in the business who can accept is available",
     },
   ],
 });
@@ -81,14 +95,27 @@ export const assignJob = defineRoute({
   method: "post",
   path: "/v1/jobs/{jobId}/assign",
   tag: "dispatch",
-  summary: "Give a new or offered job straight to one person, with no accept step",
+  summary:
+    "Give a new or offered job straight to one person, with no accept step. The person is notified unless they are the caller",
   access: "job.assign",
   params: jobParams,
   body: z.object({
     businessId: z.uuid(),
     techId: z.uuid().describe('Your own id is "I\'ll take it"'),
+    allowOverlap: z
+      .boolean()
+      .default(false)
+      .describe("Send true after the owner saw the overlap warning"),
   }),
-  response: { status: 200, schema: z.object({ job: jobSchema }) },
+  response: {
+    status: 200,
+    schema: z.object({
+      job: jobSchema,
+      techNotified: z
+        .boolean()
+        .describe("true when the person who got the job got a job_changed notification"),
+    }),
+  },
   errors: [
     {
       status: 400,
@@ -100,6 +127,11 @@ export const assignJob = defineRoute({
       status: 409,
       code: "job_not_open",
       when: "The job is already accepted, done or canceled",
+    },
+    {
+      status: 409,
+      code: "tech_busy",
+      when: "The tech has another taken job whose time overlaps this one and allowOverlap is not true. details lists each (path busyJobIds, message = job id)",
     },
   ],
 });
@@ -115,6 +147,38 @@ export const getOffer = defineRoute({
   query: z.object({ businessId: z.uuid() }),
   response: { status: 200, schema: z.object({ offer: offerViewSchema }) },
   errors: [noOffer],
+});
+
+// Spec: agent-os/specs/2026-12-15-1140-offer-area
+/** Where the phone is, sent in the body so it stays out of URLs and logs. Never saved. */
+export const phonePointSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+});
+
+export const measureOfferDistance = defineRoute({
+  id: "measureOfferDistance",
+  method: "post",
+  path: "/v1/jobs/{jobId}/offer/distance",
+  tag: "dispatch",
+  summary: "About how far the offered job is from the phone, in a straight line. Not saved",
+  access: "job.accept",
+  params: jobParams,
+  body: z.object({ businessId: z.uuid(), from: phonePointSchema }),
+  response: {
+    status: 200,
+    schema: z.object({
+      miles: z
+        .number()
+        .min(0)
+        .nullable()
+        .describe("Straight line, rounded to 0.5 mi; null when the job has no picked address"),
+    }),
+  },
+  errors: [
+    { ...noOffer, when: "The caller is not in the business or has no open offer" },
+    { status: 429, code: "rate_limited", when: "Too many measures of this job by this caller" },
+  ],
 });
 
 export const acceptOffer = defineRoute({
@@ -164,4 +228,203 @@ export const declineOffer = defineRoute({
   ],
 });
 
-export const dispatchRoutes = [sendOffers, assignJob, getOffer, acceptOffer, declineOffer] as const;
+/** F17: an unavailable tech gets no offers in that business. */
+export const availabilitySchema = z.object({
+  available: z.boolean().describe("false: no new offers in this business until turned on again"),
+});
+export type Availability = z.infer<typeof availabilitySchema>;
+
+const badAvailabilityInput = {
+  status: 400,
+  code: "validation_failed",
+  when: "businessId is not a UUID, or available is not true or false",
+} as const;
+
+const notInBusiness = {
+  status: 404,
+  code: "not_found",
+  when: "The caller is not in the business",
+} as const;
+
+export const getAvailability = defineRoute({
+  id: "getAvailability",
+  method: "get",
+  path: "/v1/availability",
+  tag: "dispatch",
+  summary: "Whether you get new job offers in one business",
+  access: "job.accept",
+  query: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: z.object({ availability: availabilitySchema }) },
+  errors: [badAvailabilityInput, notInBusiness],
+});
+
+export const setAvailability = defineRoute({
+  id: "setAvailability",
+  method: "put",
+  path: "/v1/availability",
+  tag: "dispatch",
+  summary: "Turn new job offers to you on or off in one business. Open offers stay",
+  access: "job.accept",
+  body: z.object({ businessId: z.uuid(), available: z.boolean() }),
+  response: { status: 200, schema: z.object({ availability: availabilitySchema }) },
+  errors: [badAvailabilityInput, notInBusiness],
+});
+
+/** B149: the office sees which techs turned new offers off in its own business. */
+export const listUnavailableTechs = defineRoute({
+  id: "listUnavailableTechs",
+  method: "get",
+  path: "/v1/unavailable-techs",
+  tag: "dispatch",
+  summary:
+    "Techs of one business who turned new job offers off there (the board and send picker mark them)",
+  access: "job.view_all",
+  query: z.object({ businessId: z.uuid() }),
+  response: {
+    status: 200,
+    schema: z.object({
+      techIds: z
+        .array(z.uuid())
+        .describe("Active members who can take jobs and are unavailable in this business; sorted"),
+    }),
+  },
+  errors: [
+    { status: 400, code: "validation_failed", when: "businessId is not a UUID" },
+    notInBusiness,
+  ],
+});
+
+/** Most characters in a hand-back reason, as in a cancel reason. */
+export const MAX_HAND_BACK_REASON = 300;
+
+/** B115: the tech who holds a job gives it back before arriving; it goes back to Unassigned. */
+export const handBackJob = defineRoute({
+  id: "handBackJob",
+  method: "post",
+  path: "/v1/jobs/{jobId}/hand-back",
+  tag: "dispatch",
+  summary:
+    "Give back a job you hold before you arrive, with a reason. It goes back to Unassigned and the office is notified",
+  access: "job.accept",
+  idempotent: true,
+  params: jobParams,
+  body: z.object({
+    businessId: z.uuid(),
+    reason: z.string().trim().min(1).max(MAX_HAND_BACK_REASON),
+  }),
+  response: { status: 204 },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "businessId or jobId is not a UUID, or the reason is empty or longer than 300 characters",
+    },
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, no such job, or the caller does not hold the job",
+    },
+    {
+      status: 409,
+      code: "illegal_status_change",
+      when: "The job is arrived, done or canceled (only an accepted or on the way job is given back)",
+    },
+  ],
+});
+
+/** B109, B234: the office takes a job from its tech, to Unassigned or straight to someone else. */
+export const takeBackJob = defineRoute({
+  id: "takeBackJob",
+  method: "post",
+  path: "/v1/jobs/{jobId}/take-back",
+  tag: "dispatch",
+  summary:
+    "Take an accepted, on the way or arrived job from its tech, to Unassigned or straight to another person. The old tech is notified, and the new one too",
+  access: "job.assign",
+  params: jobParams,
+  body: z.object({
+    businessId: z.uuid(),
+    techId: z
+      .uuid()
+      .optional()
+      .describe('Leave out to put the job under Unassigned. Your own id is "I\'ll take it"'),
+    allowOverlap: z
+      .boolean()
+      .default(false)
+      .describe("Send true after the owner saw the overlap warning"),
+  }),
+  response: {
+    status: 200,
+    schema: z.object({
+      job: jobSchema,
+      techNotified: z.boolean().describe("true when the old tech got a job_changed notification"),
+      newTechNotified: z
+        .boolean()
+        .describe("true when the person who got the job got a job_changed notification"),
+    }),
+  },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "A field is wrong, or the tech is not an active member who can accept (path techId)",
+    },
+    { status: 404, code: "not_found", when: "The caller is not in the business, or no such job" },
+    {
+      status: 409,
+      code: "illegal_status_change",
+      when: "The job is offered, done or canceled, or new while a techId is sent (use assign)",
+    },
+    {
+      status: 409,
+      code: "tech_busy",
+      when: "The new tech has another taken job whose time overlaps this one and allowOverlap is not true. details lists each (path busyJobIds, message = job id)",
+    },
+  ],
+});
+
+/** B233: Undo on the "Job sent" toast. Pulls the offers or the assignment back, no reason. */
+export const pullBackJob = defineRoute({
+  id: "pullBackJob",
+  method: "post",
+  path: "/v1/jobs/{jobId}/pull-back",
+  tag: "dispatch",
+  summary:
+    "Undo a send: pull the open offers back, or take the job from the tech who just took it. It goes back to Unassigned, with no cancel and no reason",
+  access: "job.assign",
+  params: jobParams,
+  body: z.object({ businessId: z.uuid() }),
+  response: {
+    status: 200,
+    schema: z.object({
+      job: jobSchema,
+      techNotified: z
+        .boolean()
+        .describe("true when a tech who had taken the job got a job_changed notification"),
+    }),
+  },
+  errors: [
+    { status: 400, code: "validation_failed", when: "businessId or jobId is not a UUID" },
+    { status: 404, code: "not_found", when: "The caller is not in the business, or no such job" },
+    {
+      status: 409,
+      code: "illegal_status_change",
+      when: "The job is arrived, done or canceled",
+    },
+  ],
+});
+
+export const dispatchRoutes = [
+  sendOffers,
+  assignJob,
+  getOffer,
+  measureOfferDistance,
+  acceptOffer,
+  declineOffer,
+  getAvailability,
+  setAvailability,
+  listUnavailableTechs,
+  handBackJob,
+  takeBackJob,
+  pullBackJob,
+] as const;

@@ -22,6 +22,10 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 - Calendar: [Day by technician](mobile/owner-companion-calendar/calendar-calendar-day-by-technician.png), [Week](mobile/owner-companion-calendar/calendar-calendar-week.png), [Empty](mobile/states-calendar/calendar-calendar-empty.png), [Loading](mobile/states-calendar/calendar-calendar-loading.png), [Error](mobile/states-calendar/calendar-calendar-error.png), [Offline](mobile/states-calendar/calendar-calendar-offline.png), [Long content](mobile/states-calendar/calendar-calendar-long-content.png)
 - New calendar slot: [Empty slot](mobile/owner-companion-calendar/calendar-new-calendar-slot-empty-slot.png), [Overlap warning](mobile/owner-companion-calendar/calendar-new-calendar-slot-overlap-warning.png), [Empty](mobile/states-calendar/calendar-new-calendar-slot-empty.png), [Loading](mobile/states-calendar/calendar-new-calendar-slot-loading.png), [Error](mobile/states-calendar/calendar-new-calendar-slot-error.png), [Offline](mobile/states-calendar/calendar-new-calendar-slot-offline.png), [Long content](mobile/states-calendar/calendar-new-calendar-slot-long-content.png)
 
+### Close the job
+
+- Customer email **NEW**: [Default](mobile/new-new-job-extras-sign-out-and-notices/close-the-job-customer-email-default.png)
+
 ### Customer · Estimate
 
 - Approve **NEW**: [Default](mobile/new-customer-pages-sms-mobile-web/customer-estimate-approve-default.png)
@@ -78,6 +82,10 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 - Restock requests: [Default](mobile/owner-companion-inventory/inventory-restock-requests-default.png), [Empty](mobile/states-inventory/inventory-restock-requests-empty.png), [Loading](mobile/states-inventory/inventory-restock-requests-loading.png), [Error](mobile/states-inventory/inventory-restock-requests-error.png), [Offline](mobile/states-inventory/inventory-restock-requests-offline.png), [Long content](mobile/states-inventory/inventory-restock-requests-long-content.png)
 - Stock count: [Default](mobile/owner-companion-inventory/inventory-stock-count-default.png), [Empty](mobile/states-inventory/inventory-stock-count-empty.png), [Loading](mobile/states-inventory/inventory-stock-count-loading.png), [Error](mobile/states-inventory/inventory-stock-count-error.png), [Offline](mobile/states-inventory/inventory-stock-count-offline.png), [Long content](mobile/states-inventory/inventory-stock-count-long-content.png)
 
+### Job
+
+- Canceled by owner **NEW**: [Default](mobile/new-settle-ups-job-share-and-give-backs/job-canceled-by-owner-default.png)
+
 ### Job Flow
 
 - Arrived **NEW**: [Customer not home](mobile/new-job-edge-cases-and-field-work/job-flow-arrived-customer-not-home.png)
@@ -92,6 +100,24 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 
 - Offer **NEW**: [New](mobile/job-offer/job-offer-offer-new.png), [Empty](mobile/technician-state-coverage-offline-and-stress-cases/job-offer-offer-empty.png), [Loading](mobile/technician-state-coverage-offline-and-stress-cases/job-offer-offer-loading.png), [Error](mobile/technician-state-coverage-offline-and-stress-cases/job-offer-offer-error.png), [Offline](mobile/technician-state-coverage-offline-and-stress-cases/job-offer-offer-offline.png), [Long content](mobile/technician-state-coverage-offline-and-stress-cases/job-offer-offer-long-content.png), [Expired](mobile/new-job-edge-cases-and-field-work/job-offer-offer-expired.png)
 
+### Jobs
+
+- Saved sets **NEW**: [Sheet](mobile/new-new-job-extras-sign-out-and-notices/jobs-saved-sets-sheet.png)
+
+### Log in
+
+- Create account **NEW**: [Default](mobile/new-log-in-without-phone-code/log-in-create-account-default.png)
+- Email code **NEW**: [Default](mobile/new-log-in-without-phone-code/log-in-email-code-default.png)
+- Forgot password **NEW**: [Default](mobile/new-log-in-without-phone-code/log-in-forgot-password-default.png)
+- Invitation **NEW**: [No phone code](mobile/new-log-in-without-phone-code/log-in-invitation-no-phone-code.png)
+- Log in **NEW**: [Default](mobile/new-log-in-without-phone-code/log-in-log-in-default.png)
+- New password **NEW**: [Default](mobile/new-log-in-without-phone-code/log-in-new-password-default.png)
+- Welcome **NEW**: [No phone code](mobile/new-log-in-without-phone-code/log-in-welcome-no-phone-code.png)
+
+### Me
+
+- Sign out **NEW**: [Unsent changes](mobile/new-new-job-extras-sign-out-and-notices/me-sign-out-unsent-changes.png)
+
 ### Monthly Insights
 
 - Ask Jovi: [Default](mobile/owner-companion-monthly-insights/monthly-insights-ask-jovi-default.png), [Empty](mobile/states-monthly-insights/monthly-insights-ask-jovi-empty.png), [Loading](mobile/states-monthly-insights/monthly-insights-ask-jovi-loading.png), [Error](mobile/states-monthly-insights/monthly-insights-ask-jovi-error.png), [Offline](mobile/states-monthly-insights/monthly-insights-ask-jovi-offline.png), [Long content](mobile/states-monthly-insights/monthly-insights-ask-jovi-long-content.png)
@@ -102,6 +128,11 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 - New job: [Phone first](mobile/owner-companion-new-job/new-job-new-job-phone-first.png), [Full form](mobile/owner-companion-new-job/new-job-new-job-full-form.png), [Duplicate warning](mobile/owner-companion-new-job/new-job-new-job-duplicate-warning.png), [Garage doors pack](mobile/owner-companion-new-job/new-job-new-job-garage-doors-pack.png), [Empty](mobile/states-new-job/new-job-new-job-empty.png), [Loading](mobile/states-new-job/new-job-new-job-loading.png), [Error](mobile/states-new-job/new-job-new-job-error.png), [Offline](mobile/states-new-job/new-job-new-job-offline.png), [Long content](mobile/states-new-job/new-job-new-job-long-content.png)
 - Pick technicians: [Selection](mobile/owner-companion-new-job/new-job-pick-technicians-selection.png), [Empty](mobile/states-new-job/new-job-pick-technicians-empty.png), [Loading](mobile/states-new-job/new-job-pick-technicians-loading.png), [Error](mobile/states-new-job/new-job-pick-technicians-error.png), [Offline](mobile/states-new-job/new-job-pick-technicians-offline.png), [Long content](mobile/states-new-job/new-job-pick-technicians-long-content.png)
 - Today: [Job sent](mobile/owner-companion-new-job/new-job-today-job-sent.png), [Empty](mobile/states-new-job/new-job-today-empty.png), [Loading](mobile/states-new-job/new-job-today-loading.png), [Error](mobile/states-new-job/new-job-today-error.png), [Offline](mobile/states-new-job/new-job-today-offline.png), [Long content](mobile/states-new-job/new-job-today-long-content.png)
+
+### New job
+
+- Business picker **NEW**: [Sheet](mobile/new-new-job-extras-sign-out-and-notices/new-job-business-picker-sheet.png)
+- Details **NEW**: [Business, email and length](mobile/new-new-job-extras-sign-out-and-notices/new-job-details-business-email-and-length.png)
 
 ### Notifications
 
@@ -123,6 +154,11 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 - By area & costs **NEW**: [Default](mobile/new-owner-phone-dashboard-and-customers/owner-dashboard-by-area-and-costs-default.png)
 - By technician **NEW**: [Default](mobile/new-owner-phone-dashboard-and-customers/owner-dashboard-by-technician-default.png)
 - Overview **NEW**: [Default](mobile/new-owner-phone-dashboard-and-customers/owner-dashboard-overview-default.png), [Loading](mobile/new-owner-phone-dashboard-and-customers/owner-dashboard-overview-loading.png), [Empty](mobile/new-owner-phone-dashboard-and-customers/owner-dashboard-overview-empty.png), [Error](mobile/new-owner-phone-dashboard-and-customers/owner-dashboard-overview-error.png)
+
+### Owner job
+
+- Given back **NEW**: [Default](mobile/new-settle-ups-job-share-and-give-backs/owner-job-given-back-default.png)
+- Tech share **NEW**: [Sheet](mobile/new-settle-ups-job-share-and-give-backs/owner-job-tech-share-sheet.png)
 
 ### Payment
 
@@ -149,8 +185,14 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 - Jobs: [Filtered](mobile/search-and-filters-shared/search-and-filters-jobs-filtered.png), [Empty](mobile/states-search-and-filters/search-and-filters-jobs-empty.png), [Loading](mobile/states-search-and-filters/search-and-filters-jobs-loading.png), [Error](mobile/states-search-and-filters/search-and-filters-jobs-error.png), [Offline](mobile/states-search-and-filters/search-and-filters-jobs-offline.png), [Long content](mobile/states-search-and-filters/search-and-filters-jobs-long-content.png)
 - Search everything: [Default](mobile/search-and-filters-shared/search-and-filters-search-everything-default.png), [Empty](mobile/states-search-and-filters/search-and-filters-search-everything-empty.png), [Loading](mobile/states-search-and-filters/search-and-filters-search-everything-loading.png), [Error](mobile/states-search-and-filters/search-and-filters-search-everything-error.png), [Offline](mobile/states-search-and-filters/search-and-filters-search-everything-offline.png), [Long content](mobile/states-search-and-filters/search-and-filters-search-everything-long-content.png)
 
+### Settle-ups
+
+- One settle-up **NEW**: [Default](mobile/new-settle-ups-job-share-and-give-backs/settle-ups-one-settle-up-default.png)
+- Settle-ups list **NEW**: [Default](mobile/new-settle-ups-job-share-and-give-backs/settle-ups-settle-ups-list-default.png), [Empty](mobile/new-settle-ups-job-share-and-give-backs/settle-ups-settle-ups-list-empty.png)
+
 ### Today
 
+- Businesses left out **NEW**: [Banner](mobile/new-new-job-extras-sign-out-and-notices/today-businesses-left-out-banner.png)
 - Home **NEW**: [Technician on a job](mobile/new-home-after-login-fast-field-actions/today-home-technician-on-a-job.png), [Technician between jobs](mobile/new-home-after-login-fast-field-actions/today-home-technician-between-jobs.png), [Technician offline](mobile/new-home-after-login-fast-field-actions/today-home-technician-offline.png), [Owner](mobile/new-home-after-login-fast-field-actions/today-home-owner.png)
 - My schedule: [Agenda](mobile/today/today-my-schedule-agenda.png), [Empty](mobile/states-today/today-my-schedule-empty.png), [Loading](mobile/states-today/today-my-schedule-loading.png), [Error](mobile/states-today/today-my-schedule-error.png), [Offline](mobile/states-today/today-my-schedule-offline.png), [Long content](mobile/states-today/today-my-schedule-long-content.png)
 - Today: [Empty and offline](mobile/today/today-today-empty-and-offline.png), [Empty](mobile/technician-state-coverage-offline-and-stress-cases/today-today-empty.png), [Loading](mobile/technician-state-coverage-offline-and-stress-cases/today-today-loading.png), [Error](mobile/technician-state-coverage-offline-and-stress-cases/today-today-error.png), [Offline](mobile/technician-state-coverage-offline-and-stress-cases/today-today-offline.png), [Long content](mobile/technician-state-coverage-offline-and-stress-cases/today-today-long-content.png)
@@ -172,8 +214,16 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 
 ### Auth
 
+- Create account **NEW**: [Default](web/new-team-actions-job-money-insights-and-log-in-web/auth-create-account-default.png)
 - Forgot password **NEW**: [Code sent](web/new-communication-and-system-web/auth-forgot-password-code-sent.png)
-- Log in **NEW**: [Default](web/new-communication-and-system-web/auth-log-in-default.png)
+- Log in **NEW**: [Default](web/new-communication-and-system-web/auth-log-in-default.png), [No phone code](web/new-team-actions-job-money-insights-and-log-in-web/auth-log-in-no-phone-code.png)
+
+### Calendar
+
+- Assign tech: [Drawer](web/calendar-week-and-assign/calendar-assign-tech-drawer.png), [Tech busy](web/calendar-week-and-assign/calendar-assign-tech-tech-busy.png), [Error](web/calendar-week-and-assign/calendar-assign-tech-error.png)
+- Day: [Error](web/calendar-week-and-assign/calendar-day-error.png)
+- Move to another tech: [Drawer](web/calendar-week-and-assign/calendar-move-to-another-tech-drawer.png)
+- Week: [Default](web/calendar-week-and-assign/calendar-week-default.png), [Empty](web/calendar-week-and-assign/calendar-week-empty.png)
 
 ### Calls
 
@@ -199,6 +249,10 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 
 - Import from Excel: [Check and confirm](web/import-from-excel/import-from-excel-import-from-excel-check-and-confirm.png)
 
+### Insights
+
+- This month **NEW**: [Breakdowns](web/new-team-actions-job-money-insights-and-log-in-web/insights-this-month-breakdowns.png)
+
 ### Inventory
 
 - Inventory insights: [Default](web/inventory/inventory-inventory-insights-default.png)
@@ -207,8 +261,11 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 
 ### Jobs
 
+- Cancel job **NEW**: [Reason](web/new-team-actions-job-money-insights-and-log-in-web/jobs-cancel-job-reason.png)
 - Job detail **NEW**: [Default](web/03-jobs-and-customers-owner-and-dispatcher/jobs-job-detail-default.png), [Empty](web/03-jobs-and-customers-owner-and-dispatcher/jobs-job-detail-empty.png), [Loading](web/03-jobs-and-customers-owner-and-dispatcher/jobs-job-detail-loading.png), [Error](web/03-jobs-and-customers-owner-and-dispatcher/jobs-job-detail-error.png), [Offline](web/03-jobs-and-customers-owner-and-dispatcher/jobs-job-detail-offline.png), [Long content](web/03-jobs-and-customers-owner-and-dispatcher/jobs-job-detail-long-content.png), [Activity log](web/new-dispatch-edge-cases-web/jobs-job-detail-activity-log.png), [Notes](web/new-dispatch-edge-cases-web/jobs-job-detail-notes.png)
+- Job drawer **NEW**: [Correct amount](web/new-team-actions-job-money-insights-and-log-in-web/jobs-job-drawer-correct-amount.png)
 - Jobs list: [Default](web/03-jobs-and-customers-owner-and-dispatcher/jobs-jobs-list-default.png), [Empty](web/03-jobs-and-customers-owner-and-dispatcher/jobs-jobs-list-empty.png), [Loading](web/03-jobs-and-customers-owner-and-dispatcher/jobs-jobs-list-loading.png), [Error](web/03-jobs-and-customers-owner-and-dispatcher/jobs-jobs-list-error.png), [Offline](web/03-jobs-and-customers-owner-and-dispatcher/jobs-jobs-list-offline.png), [Long content](web/03-jobs-and-customers-owner-and-dispatcher/jobs-jobs-list-long-content.png)
+- New job **NEW**: [Drawer](web/new-team-actions-job-money-insights-and-log-in-web/jobs-new-job-drawer.png)
 - Reschedule **NEW**: [Modal](web/new-dispatch-edge-cases-web/jobs-reschedule-modal.png)
 
 ### Jobs & Customers
@@ -271,8 +328,10 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 ### Team
 
 - Invite person **NEW**: [Modal](web/new-business-setup-team-and-roles/team-invite-person-modal.png)
+- Member drawer **NEW**: [Turned on](web/new-team-actions-job-money-insights-and-log-in-web/team-member-drawer-turned-on.png), [Turned off](web/new-team-actions-job-money-insights-and-log-in-web/team-member-drawer-turned-off.png)
 - Roles & permissions **NEW**: [Default](web/new-business-setup-team-and-roles/team-roles-and-permissions-default.png)
 - Team & roles **NEW**: [Default](web/new-business-setup-team-and-roles/team-team-and-roles-default.png)
+- Turn off tech **NEW**: [Confirm](web/new-team-actions-job-money-insights-and-log-in-web/team-turn-off-tech-confirm.png)
 
 ### Technicians
 

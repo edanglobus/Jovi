@@ -98,7 +98,9 @@ jobs:
         run: docker build -f apps/api/Dockerfile -t jovi-api:ci .
       - name: Smoke test /health
         run: |
-          docker run -d --name api -p 8080:8080 jovi-api:ci
+          # Only the required vars, fake values: /health needs no database, auth or vendor.
+          docker run -d --name api -p 8080:8080 -e TRUSTED_PROXY_COUNT=0 \
+            -e LIMITS_HMAC_SECRET=ci-smoke-only-fake-limits-hmac-secret-000 jovi-api:ci
           for i in $(seq 1 20); do curl -fsS localhost:8080/health && exit 0; sleep 1; done
           docker logs api; exit 1
 
@@ -143,6 +145,48 @@ jobs:
           sudo -u postgres createuser --superuser "$USER"
       - name: Migrations and pgTAP tests (RLS, constraints)
         run: scripts/db-test.sh
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: API tests against the database, as a login copy of jovi_api
+        env:
+          TEST_DATABASE_URL: postgres:///postgres?host=/var/run/postgresql
+        run: pnpm test:db
+
+  exit-plan:
+    name: exit-plan
+    # B181: the migrations on a stock Postgres, so we can leave Supabase if price or limits force
+    # it. Runner Postgres only: no secret, no hosted database.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Migrations on plain Postgres (stub, no pgTAP)
+        run: scripts/exit-plan.sh
+      - name: Supabase-only parts match the list and the move checklist
+        run: node scripts/exit-plan.mjs
 
   visual:
     name: visual

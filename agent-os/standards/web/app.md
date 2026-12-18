@@ -14,9 +14,45 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
 - **`public/config.json`** is committed with safe local values (every url empty = off). Each
   deployed environment serves its own file in its place (B107). It is public: never a secret
 - **Server data** through TanStack Query; the API decides, the web shows
-- **Text** through `t()`, styles from tokens (B96 moves them to `@jovi/shared`). Words fit any
-  service business
+- **Text** through `t()`. Words fit any service business
+- **Styles** use the CSS variables in `src/styles/tokens.css` (`var(--color-accent)`), made from
+  the `@jovi/shared` tokens by `pnpm --filter @jovi/web tokens`; a test fails when it is stale
+  and on any raw hex color elsewhere in `src/`. Start/end, never left/right (RTL lint)
+- **API calls** through `getApi()` (`src/api.ts`), the shared typed client. It carries the session
+- **Session**: supabase-js with `storage: tabStorage` (the tab's `sessionStorage`), never
+  `localStorage`; a closed tab signs out. With "Stay logged in for 30 days" (B118) the refresh
+  token lives only in the API's HttpOnly `__Host-` cookie (`/auth/web-session/*` on the web's own
+  origin) and the access token only in memory; the box shows only with `EXPO_PUBLIC_WEB_STAY_LOGGED_IN=on`. Sign-in logic comes from `@jovi/shared` (`packages/shared/src/auth/`);
+  only `features/auth/supabase-auth-client.ts` imports supabase-js
+- **Live data** (B122): `getWebAuth().liveJobs` (`LiveJobs` port, Supabase Realtime on the same
+  client, so it carries the session) tells a page a job changed; the page only asks the API
+  again (TanStack `invalidateQueries`), never reads the row. Never publish a table with personal
+  columns (Realtime sends whole rows, ADR 0011): publish a signal table like
+  `jobs.board_changes` (business id + time, bumped by a trigger), with RLS deciding who gets it.
+  No Supabase in config: the watch stays `down` and the page keeps polling
+- **Owners only**: `AuthGate` shows "use the phone app" when no business gives `job.view_all`
+  (`canUseOwnerWeb`, token claim, display only; the API checks every call)
 - **Boundaries** (`pnpm boundaries`): no React Native, Expo or `@jovi/ui`; never import another
   app; features only through `index.ts`
+- **Shell** (B99): owner pages hang on the pathless `shell` layout route (`routes/shell.tsx`,
+  `AppShell` = `WebSidebar` + content); `/log-in` stays outside it, unknown URLs hit the `$`
+  route (`NotFoundPage`). Sidebar sections are one list, `NAV_SECTIONS` in
+  `features/shell/nav.ts`, shown by action (display only). A new section page swaps one
+  `routes/<section>.tsx` from `ComingSoonPage` to its page
+- **Components**: `features/ui` (door `index.ts`) holds `PageHeader`, `Table`, `Drawer` (optional `eyebrow` line above the title),
+  `Dialog` (centered check, `role="alertdialog"`), `StatusPill` (glossary status words, keys `status.*`), `EmptyState`, `LoadingState` (optional `label`), `ErrorState` (optional `title`, `body`, `minBlockSize` card), `Banner`/`OfflineBanner`,
+  `Button`, `Icon`, `StatCard` (optional change line, good/bad news colour) and `cardStyle`. Reuse them, named like the Figma library. `Table` without `onSelect` has
+  read-only rows. Owner tables also take from there `SearchBox`, `useDebouncedSearch`
+  (`SEARCH_DEBOUNCE_MS`, `searchText`), `PagingFooter` (words passed in), `oneLine`/`tableCard`,
+  `useBusinessDay` (time zone) and `firstBusinessWith(businesses, actions)`. Links use `AppLink` (plain `<a>` in tests, the router's
+  `Link` inside the shell)
+- **Page states**: `pageState()` (`loading | empty | error | offline | ready`) and `showsData()`
+  from `features/ui`; `useOnline()` for the browser's connection. Loaded data stays under the
+  offline banner
+- **File downloads**: bytes the API answers (base64) become a `Blob`, a hidden `<a download>` is
+  clicked and removed, and the object URL is freed a moment later (`features/insights/download.ts`)
 - **Tests**: Vitest in node next to the code; pages checked with `renderToString`. Keep page
-  logic in plain `.ts` files so it is tested without a browser
+  logic in plain `.ts` files so it is tested without a browser. A test that needs a real DOM
+  (focus, keyboard, `querySelectorAll`) is named `*.dom.test.tsx`: it runs in happy-dom, mounted
+  with `react-dom/client` `createRoot` and React's `act` (no Testing Library). The name is the
+  only switch, no `// @vitest-environment` comments. Helpers that import vitest live in `apps/web/test/`, not `src/`

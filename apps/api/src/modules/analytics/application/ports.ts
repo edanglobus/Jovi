@@ -1,0 +1,81 @@
+// What the analytics module needs from outside: month numbers, goals, the job list, time zones, files.
+import type {
+  HistoryMonths,
+  JobSearch,
+  JobSearchPage,
+  LedgerEntry,
+  MonthBreakdowns,
+  MonthInsights,
+  Result,
+  Settlement,
+} from "@jovi/shared";
+
+export interface MonthNumbersRepo {
+  /** One month (null: the business's current month) and the month before. Not a member: 42501. */
+  read(userId: string, businessId: string, month: string | null): Promise<MonthInsights>;
+}
+
+export interface MonthBreakdownsRepo {
+  /** One month (null: the business's current month) broken down. Not a member: 42501. */
+  read(userId: string, businessId: string, month: string | null): Promise<MonthBreakdowns>;
+}
+
+export interface HistoryMonthsRepo {
+  /** Every month of the business, newest first. Not a member: 42501. */
+  read(userId: string, businessId: string): Promise<Omit<HistoryMonths, "years">>;
+}
+
+/** One settlement as its export needs it (analytics.settlement_export). */
+export interface SettlementForExport {
+  timeZone: string;
+  techName: string | null;
+  settlement: Settlement;
+  /** Newest first. Cents from the tech's side. */
+  moves: { kind: LedgerEntry["kind"]; cents: number; createdAt: string; jobType: string | null }[];
+  /** Closed newest first. customerName null when the caller may not see it. */
+  jobs: {
+    closedAt: string | null;
+    jobType: string;
+    customerName: string | null;
+    amountCents: number | null;
+    moveCents: number;
+  }[];
+}
+
+export interface SettlementExportRepo {
+  /** null when the caller may not see the settlement (or it is not in the business). */
+  read(
+    userId: string,
+    businessId: string,
+    settlementId: string,
+  ): Promise<SettlementForExport | null>;
+}
+
+export interface MonthlyGoalRepo {
+  /** Upserts the caller's goal; null when they are not an active member. */
+  set(userId: string, businessId: string, goalCents: number): Promise<number | null>;
+}
+
+/** The job list as the jobs module answers it (its door's searchJobs), for the export. */
+export type JobListPort = (
+  userId: string,
+  input: JobSearch,
+) => Promise<Result<JobSearchPage, "bad_cursor">>;
+
+export interface TimeZoneRepo {
+  /** IANA zone of a business the caller is in; null when they are not. */
+  read(userId: string, businessId: string): Promise<string | null>;
+}
+
+/** Same shape as the spreadsheet integration's port, kept here because the application layer may not import integrations (boundaries). */
+export type SheetCell = string | number | null;
+export interface SheetPort {
+  write(workbook: {
+    sheets: {
+      name: string;
+      columns: string[];
+      rows: SheetCell[][];
+      formats?: Record<string, string>;
+    }[];
+  }): Promise<Uint8Array>;
+}

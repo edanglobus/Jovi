@@ -1,0 +1,160 @@
+// Spec: agent-os/specs/2026-12-14-2230-web-layout (Shell and sidebar). The eight section pages
+// hang on one pathless shell layout route; /log-in stays a bare page under the root.
+import { createMemoryHistory, createRouter } from "@tanstack/react-router";
+import { describe, expect, it } from "vitest";
+import { NotFoundPage, ShellLayout } from "./features/shell";
+import { router, routeTree } from "./router";
+
+type RouteNode = { id: string; parentRoute?: RouteNode; options: Record<string, unknown> };
+const byPath = router.routesByPath as unknown as Record<string, RouteNode | undefined>;
+const SECTION_PATHS = [
+  "/",
+  "/calendar",
+  "/jobs",
+  "/customers",
+  "/money",
+  "/insights",
+  "/team",
+  "/settings",
+];
+
+describe("router", () => {
+  it("Given a signed-in owner, when any section page opens, then it renders inside the shell layout route", () => {
+    const parents = SECTION_PATHS.map((path) => byPath[path]?.parentRoute);
+    const shell = parents[0];
+
+    expect(parents.every((parent) => parent !== undefined)).toBe(true);
+    expect(shell?.id).not.toBe("__root__");
+    expect(parents.every((parent) => parent === shell)).toBe(true);
+    expect(shell?.parentRoute?.id).toBe("__root__");
+  });
+
+  // Spec: agent-os/specs/2026-12-14-2300-web-dashboard (Permissions). Imported here so a missing
+  // feature fails only this test.
+  it('Given the `/` route, when it renders, then it shows the dashboard page, not "Coming soon"', async () => {
+    const dashboard = await import("./features/dashboard");
+
+    const component = byPath["/"]?.options.component;
+
+    expect(component).toBe(dashboard.DashboardPage);
+  });
+
+  // Spec: agent-os/specs/2026-12-15-0715-web-money (States). Imported here so a missing feature
+  // fails only this test.
+  it('Given the `/money` route, when it renders, then it shows the money page, not "Coming soon"', async () => {
+    const money = await import("./features/money");
+
+    const component = byPath["/money"]?.options.component;
+
+    expect(component).toBe(money.MoneyPage);
+  });
+
+  it("Given the log in page, when it shows, then there is no sidebar (it is not under the shell)", () => {
+    const logIn = byPath["/log-in"];
+
+    expect(logIn?.parentRoute?.id).toBe("__root__");
+  });
+
+  it("Given a URL that matches no page, then the router has a not found page", () => {
+    const shell = byPath["/jobs"]?.parentRoute;
+
+    expect(
+      Boolean(
+        (router.options as Record<string, unknown>).notFoundComponent ??
+          shell?.options.notFoundComponent,
+      ),
+    ).toBe(true);
+  });
+
+  it("Given a URL that matches no page, when it opens, then the router lands on the splat route under the shell and shows NotFoundPage inside ShellLayout", async () => {
+    const memory = createRouter({
+      routeTree,
+      history: createMemoryHistory({ initialEntries: ["/nowhere"] }),
+    });
+
+    await memory.load();
+    const matches = memory.state.matches;
+    const byId = memory.routesById as unknown as Record<string, RouteNode | undefined>;
+    const leaf = byId[matches[matches.length - 1]?.routeId ?? ""];
+    const parent = byId[matches[matches.length - 2]?.routeId ?? ""];
+
+    expect(matches.map((match) => match.routeId)).toEqual(["__root__", "/shell", "/shell/$"]);
+    expect(matches.every((match) => match.status === "success")).toBe(true);
+    expect(leaf?.options.component).toBe(NotFoundPage);
+    expect(parent?.options.component).toBe(ShellLayout);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-14-2350-web-calendar (Permissions).
+describe("router calendar", () => {
+  it('Given the `/calendar` route, when it renders, then it shows the calendar page, not "Coming soon"', async () => {
+    const calendar = await import("./features/calendar");
+
+    const component = byPath["/calendar"]?.options.component;
+
+    expect(component).toBe(calendar.CalendarPage);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-0030-web-jobs-table (Table).
+describe("router jobs", () => {
+  it('Given the `/jobs` route, when it renders, then it shows the jobs page, not "Coming soon"', async () => {
+    const jobs = await import("./features/jobs");
+
+    const component = byPath["/jobs"]?.options.component;
+
+    expect(component).toBe(jobs.JobsPage);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-0555-web-customers (Table). Imported here so a missing feature
+// fails only this test.
+describe("router customers", () => {
+  it('Given the `/customers` route, when it renders, then it shows the customers page, not "Coming soon"', async () => {
+    const customers = await import("./features/customers");
+
+    const component = byPath["/customers"]?.options.component;
+
+    expect(component).toBe(customers.CustomersPage);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-0555-web-insights (States).
+describe("router insights", () => {
+  it('Given the `/insights` route, when it renders, then it shows the insights page, not "Coming soon"', async () => {
+    const insights = await import("./features/insights");
+
+    const component = byPath["/insights"]?.options.component;
+
+    expect(component).toBe(insights.InsightsPage);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-1050-compare-months (States). A child route of Insights, the
+// months in the URL search.
+describe("router compare months", () => {
+  it("Given the `/insights/compare` route, when it renders, then it shows the compare page", async () => {
+    const insights = await import("./features/insights");
+
+    const route = byPath["/insights/compare"];
+
+    expect(route?.options.component).toBe(insights.ComparePage);
+    expect(route?.parentRoute).toBe(byPath["/insights"]?.parentRoute);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-1520-monthly-archive-web (Open a month). A child route of
+// Insights, the year in the URL search.
+describe("router monthly archive", () => {
+  it("Given `/insights/history`, when the sidebar shows, then Insights is marked, and the route renders the History page", async () => {
+    const insights = await import("./features/insights");
+    const { activeSection } = await import("./features/shell");
+
+    const route = byPath["/insights/history"];
+
+    expect(activeSection("/insights/history")).toBe("insights");
+    expect(route?.options.component).toBeDefined();
+    expect(route?.options.component).toBe((insights as Record<string, unknown>).ArchivePage);
+    expect(route?.parentRoute).toBe(byPath["/insights"]?.parentRoute);
+  });
+});

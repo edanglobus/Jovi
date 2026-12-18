@@ -1,6 +1,6 @@
 # 0015 How the API makes a Supabase session, and who owns the SMS code
 
-Status: proposed (result of the B43 spike; the owner accepts it by merging)
+Status: accepted; point 4 (SMS code) superseded in part by 0020 for V0, the session path stands
 Date: 2026-12-14
 
 ## Context
@@ -81,7 +81,8 @@ These are hard requirements, each becomes an acceptance line:
 - B11's screens call Supabase phone OTP from the app today. They must move to API routes (B42
   adds them; contract first, ADR 0012). Until then the dev project keeps its phone provider on
   with fake numbers only, as today
-- B42 adds the `SessionMinter` port and its fake; B37 reuses it
+- B42 adds the `SessionMinter` port and its fake (`integrations/auth-session`); B37 reuses it.
+  The placeholder email of each user is kept in `identity.login_emails`; mint refuses any other
 - Limits seen locally: 60 mints in a row from one IP had no 429. Hosted limits (token
   verifications per IP; all API traffic shares one IP) must be checked and raised if needed on
   the first hosted project (B31), together with: hosted accepts the secret key on

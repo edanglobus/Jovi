@@ -7,6 +7,9 @@ import {
   lockedNotificationCategories,
   notificationAudience,
   notificationCategories,
+  notificationSwitches,
+  notificationSwitchOf,
+  pageRoutes,
   readNotification,
   setNotificationSetting,
 } from "../index";
@@ -20,8 +23,12 @@ describe("messaging contract", () => {
       "job_reminder",
       "job_changed",
       "week_closed",
+      "fix_answered",
+      "offer_canceled",
       "job_taken",
       "job_not_taken",
+      "job_handed_back",
+      "fix_requested",
       "job_closed",
       "job_stuck",
       "evening_summary",
@@ -29,6 +36,42 @@ describe("messaging contract", () => {
     expect(notificationAudience.job_offer).toBe("tech");
     expect(notificationAudience.job_closed).toBe("owner");
     expect(lockedNotificationCategories).toEqual(["job_offer"]);
+  });
+
+  // B197. Spec: agent-os/specs/2026-12-15-2200-fix-request-notices
+  it("Given product spec F17, when the categories are read, then `fix_requested` is an owner category and `fix_answered` a tech category, and only `job_offer` is locked", () => {
+    const audience: Record<string, string> = notificationAudience;
+
+    const categories: readonly string[] = notificationCategories;
+
+    expect(categories).toContain("fix_requested");
+    expect(categories).toContain("fix_answered");
+    expect(audience.fix_requested).toBe("owner");
+    expect(audience.fix_answered).toBe("tech");
+    expect(lockedNotificationCategories).toEqual(["job_offer"]);
+  });
+
+  // B219. Spec: agent-os/specs/2026-12-18-1900-cancel-tells-offered
+  it("Given product spec F17, when the categories are read, then `offer_canceled` is a tech category and only `job_offer` is locked", () => {
+    const audience: Record<string, string> = notificationAudience;
+
+    const categories: readonly string[] = notificationCategories;
+
+    expect(categories).toContain("offer_canceled");
+    expect(audience.offer_canceled).toBe("tech");
+    expect(lockedNotificationCategories).toEqual(["job_offer"]);
+  });
+
+  // B257. Spec: agent-os/specs/2026-12-18-2115-offer-canceled-switch
+  it("Given product spec F17 and B257, when the switches are read, then `offer_canceled` follows `job_changed` and has no switch of its own", () => {
+    const switches: readonly string[] = notificationSwitches;
+
+    expect(notificationSwitchOf).toEqual({ offer_canceled: "job_changed" });
+    expect(switches).not.toContain("offer_canceled");
+    expect(switches).toEqual(notificationCategories.filter((c) => c !== "offer_canceled"));
+    expect(setNotificationSetting.params.safeParse({ category: "offer_canceled" }).success).toBe(
+      false,
+    );
   });
 
   it("given no business, when the list query is parsed, then it passes with the page defaults", () => {
@@ -55,5 +98,27 @@ describe("messaging contract", () => {
       expect(apiRoutes).toContain(route);
       expect(route.access).toBe("signed_in");
     }
+  });
+});
+
+// B125 pages. Spec: agent-os/specs/2026-12-15-1950-email-unsubscribe
+describe("page contract (B125)", () => {
+  it("Given pageRoutes, when they are read, then each is outside /v1 and /auth, kebab-case, and no id or method and path is also an API route", () => {
+    const apiIds = new Set<string>(apiRoutes.map((route) => route.id));
+    const apiKeys = new Set<string>(apiRoutes.map((route) => `${route.method} ${route.path}`));
+
+    const problems = pageRoutes.flatMap((page) => [
+      ...(page.path.startsWith("/v1/") || page.path.startsWith("/auth/")
+        ? [`${page.id} path`]
+        : []),
+      ...(/^(\/([a-z0-9]+(-[a-z0-9]+)*|\{[a-z][A-Za-z0-9]*\}))+$/.test(page.path)
+        ? []
+        : [`${page.id} not kebab-case`]),
+      ...(apiIds.has(page.id) ? [`${page.id} id clash`] : []),
+      ...(apiKeys.has(`${page.method} ${page.path}`) ? [`${page.id} route clash`] : []),
+    ]);
+
+    expect(pageRoutes.map((page) => page.id)).toEqual(["showUnsubscribe", "confirmUnsubscribe"]);
+    expect(problems).toEqual([]);
   });
 });

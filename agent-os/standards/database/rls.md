@@ -11,9 +11,23 @@
 - Tables with no `business_id`, on purpose: `identity.businesses` (policy on `id`),
   `identity.users` (self, or `team.manage` over members) and global catalogs like
   `identity.permissions` (read-only for everyone signed in), and `audit.columns` (RLS on, no
-  policy, no one reads it)
+  policy, no one reads it), and the SMS login tables `identity.sms_codes`,
+  `identity.sms_verify_attempts`, `identity.login_emails` (B42: a login has no business yet; RLS
+  on, no policy, no table grant; `jovi_api` uses definer functions only), and
+  `platform.rate_limit_counters` (B178: a limit is per person or address across businesses;
+  keys as HMAC only, same rules), and `platform.queue_kinds` (B224: global catalog of queue
+  kinds and their action; same rules, only `platform.enqueue` reads it), and
+  `audit.login_events` (B229: one row per minted session, a login has no business; same rules,
+  `jovi_api` writes only through `audit.record_login`, append-only)
 - Hide soft-deleted rows in policies (`deleted_at is null`)
+- Wrap `auth.uid()`, `auth.jwt()`, `platform.current_user_id()`, `my_business_ids()` and
+  `my_business_ids_with()` in `(select ...)` so they run once per query, not per row. CI checks
+  every policy (`supabase/tests/schema_rules.sql`, B176). It accepts `(select fn())` alone or in a
+  cast, as in `business_id = any ((select platform.my_business_ids_with(key))::uuid[])` (Postgres
+  shows it as `( SELECT fn() AS x)`); arguments with nested parentheses count as unwrapped
 - Techs see only their own jobs and balances. Write the policy and a test that proves it
-- The API uses a limited DB role, not the service role key
+- The API uses a limited DB role, not the service role key. The Supabase secret key is used only
+  for Auth admin calls by the session minter, never for tables
+  ([ADR 0015](../../decisions/0015-session-after-api-check.md))
 - Service role only in named background jobs. Never in the app
 - Every RLS or permission change needs the `security-reviewer` agent and the owner's review

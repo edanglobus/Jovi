@@ -3,16 +3,17 @@ import { acceptOffer, declineOffer, getOffer, type OfferView } from "@jovi/share
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
-import { ApiFailure, api, valueOrThrow } from "../../auth";
+import { ApiFailure, api, useSignedIn, valueOrThrow } from "../../auth";
 import { type AcceptOutcome, afterAccept, afterDecline, type DeclineOutcome } from "../offer";
 import { jobRoute } from "../routes";
-import { workKey } from "./use-job-work";
+import { workKeyFor } from "./use-job-work";
 import { offersKey } from "./use-offer-list";
 
 export const offerKey = (businessId: string, jobId: string) => ["offer", businessId, jobId];
 
 export function useOffer(businessId: string, jobId: string) {
   const queryClient = useQueryClient();
+  const userId = useSignedIn()?.userId;
   const [answer, setAnswer] = useState<AcceptOutcome | DeclineOutcome | null>(null);
   const offer = useQuery({
     queryKey: offerKey(businessId, jobId),
@@ -27,7 +28,13 @@ export function useOffer(businessId: string, jobId: string) {
         shown.jobType,
       );
       setAnswer(step.outcome);
-      if (step.work) queryClient.setQueryData(workKey(businessId, jobId), step.work);
+      // The job screen reads a Read<JobWork>: a fresh answer, not the saved copy.
+      if (step.work) {
+        queryClient.setQueryData(workKeyFor(userId, businessId, jobId), {
+          value: step.work,
+          saved: false,
+        });
+      }
       if (step.open === "job") router.replace(jobRoute(businessId, jobId));
     },
   });

@@ -1,21 +1,58 @@
-// Module: dispatch. Job offers to technicians, accept, fallback. Publishes: OffersSent (later JobAccepted, OfferExpired).
+// Module: dispatch. Job offers to technicians, accept, hand back, take back, pull back, fallback. Writes to the outbox: OffersSent (later JobAccepted, OfferExpired).
 // This file is the only public door into the module. Other modules import from here only.
 import type { Db } from "../../platform/db";
-import type { EventBus } from "../../platform/events";
-import { createOffersRepo } from "./adapters/db/offers.repo";
+import type { OutboxDeliverer } from "../../platform/outbox";
+import type { RateLimits } from "../../platform/rate-limit";
+import { createHandBackRepo } from "./adapters/db/hand-back.repo";
+import {
+  createAvailabilityRepo,
+  createOffersRepo,
+  createUnavailableRepo,
+} from "./adapters/db/offers.repo";
+import { createPullBackRepo } from "./adapters/db/pull-back.repo";
+import { createTakeBackRepo } from "./adapters/db/take-back.repo";
 import { mountDispatchRoutes } from "./adapters/http/dispatch.routes";
+import { mountHandBackRoutes } from "./adapters/http/hand-back.routes";
+import { mountPullBackRoutes } from "./adapters/http/pull-back.routes";
+import { mountTakeBackRoutes } from "./adapters/http/take-back.routes";
+import { mountUnavailableRoutes } from "./adapters/http/unavailable.routes";
+import { getAvailability, listUnavailableTechs, setAvailability } from "./application/availability";
+import { handBackJob } from "./application/hand-back";
+import { measureOfferDistance } from "./application/measure-distance";
 import { acceptOffer, assignJob, declineOffer, getOffer, sendOffers } from "./application/offers";
+import { pullBackJob } from "./application/pull-back";
+import { takeBackJob } from "./application/take-back";
 
 export type { OffersSent } from "./application/offers";
-export { mountDispatchRoutes };
+export {
+  mountDispatchRoutes,
+  mountHandBackRoutes,
+  mountPullBackRoutes,
+  mountTakeBackRoutes,
+  mountUnavailableRoutes,
+};
 
-export function createDispatchModule(deps: { db: Db; events: EventBus }) {
+export function createDispatchModule(deps: {
+  db: Db;
+  outbox: Pick<OutboxDeliverer, "deliverDue">;
+  /** The measure limit, shared by every API instance (B178). */
+  rateLimits: RateLimits;
+}) {
   const offers = createOffersRepo(deps.db);
+  const availability = createAvailabilityRepo(deps.db);
   return {
-    sendOffers: sendOffers({ offers, events: deps.events }),
-    assignJob: assignJob({ offers }),
+    sendOffers: sendOffers({ offers, outbox: deps.outbox }),
+    assignJob: assignJob({ offers, outbox: deps.outbox }),
     getOffer: getOffer({ offers }),
-    acceptOffer: acceptOffer({ offers }),
+    measureOfferDistance: measureOfferDistance({ offers }),
+    acceptOffer: acceptOffer({ offers, outbox: deps.outbox }),
     declineOffer: declineOffer({ offers }),
+    getAvailability: getAvailability({ availability }),
+    setAvailability: setAvailability({ availability }),
+    listUnavailableTechs: listUnavailableTechs({ unavailable: createUnavailableRepo(deps.db) }),
+    handBackJob: handBackJob({ handBacks: createHandBackRepo(deps.db), outbox: deps.outbox }),
+    takeBackJob: takeBackJob({ takeBacks: createTakeBackRepo(deps.db), outbox: deps.outbox }),
+    pullBackJob: pullBackJob({ pullBacks: createPullBackRepo(deps.db), outbox: deps.outbox }),
+    rateLimits: deps.rateLimits,
   };
 }

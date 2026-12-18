@@ -1,10 +1,23 @@
 // What the messaging use cases need from the outside. Adapters implement these.
-import type { Notification, NotificationCategory } from "@jovi/shared";
+import type {
+  ListedNotification,
+  Notification,
+  NotificationCategory,
+  QuietHours,
+} from "@jovi/shared";
 
 /** A center row with its owner and the raw database time (for the cursor). */
 export interface SavedNotification {
   userId: string;
   notification: Notification;
+  at: string;
+  /** false: inside the person's quiet hours and not urgent (B75). The row stays; no push. */
+  push: boolean;
+}
+
+/** A center row as the list shows it: with its business name and job title (B141). */
+export interface ListedRow {
+  notification: ListedNotification;
   at: string;
 }
 
@@ -13,8 +26,11 @@ export interface SavedSetting {
   enabled: boolean;
 }
 
-export type PageOutcome =
-  | { outcome: "ok"; notifications: SavedNotification[] }
+export type PageOutcome = { outcome: "ok"; notifications: ListedRow[] } | { outcome: "not_found" };
+
+/** The caller's quiet hours (null = none); not_found when they are not in the business. */
+export type QuietHoursOutcome =
+  | { outcome: "ok"; quietHours: QuietHours | null }
   | { outcome: "not_found" };
 
 export type SetOutcome = { outcome: "ok"; enabled: boolean } | { outcome: "locked" | "not_found" };
@@ -23,8 +39,6 @@ export type SetOutcome = { outcome: "ok"; enabled: boolean } | { outcome: "locke
 export interface NotificationsRepo {
   /** New job_offer rows for the job's open offers; empty when all were notified already. */
   notifyOffers(userId: string, businessId: string, jobId: string): Promise<SavedNotification[]>;
-  /** Timer, no caller: new job_not_taken rows for offered jobs waiting too long. */
-  alertUnansweredOffers(waitedMinutes: number, maxRows: number): Promise<SavedNotification[]>;
   page(
     userId: string,
     request: { businessId: string | null; before: { at: string; id: string } | null; rows: number },
@@ -38,6 +52,13 @@ export interface NotificationsRepo {
     category: NotificationCategory,
     enabled: boolean,
   ): Promise<SetOutcome>;
+  quietHours(userId: string, businessId: string): Promise<QuietHoursOutcome>;
+  /** null clears them. */
+  setQuietHours(
+    userId: string,
+    businessId: string,
+    quietHours: QuietHours | null,
+  ): Promise<QuietHoursOutcome>;
 }
 
 /**
@@ -51,4 +72,48 @@ export interface PushPort {
     category: NotificationCategory;
     jobId: string | null;
   }): Promise<void>;
+}
+
+/** A business postal address as identity keeps it (B113). unit may be missing. */
+export interface PostalAddress {
+  street: string;
+  unit?: string | null | undefined;
+  city: string;
+  region: string;
+  postal_code: string;
+  country: string;
+}
+
+/** What a customer email needs from the database (B125). */
+export type EmailContext =
+  | { outcome: "found"; name: string; address: PostalAddress | null; suppressed: boolean }
+  | { outcome: "not_found" };
+
+/** The unsubscribe pages: run with no caller, only after the token checked out. */
+export type UnsubscribeOutcome =
+  | { outcome: "found" | "unsubscribed"; name: string }
+  | { outcome: "not_found" };
+
+export interface EmailRepo {
+  /** As the caller: refused unless they are an active member of the business. */
+  context(userId: string, businessId: string, email: string): Promise<EmailContext>;
+  /** The name of a live business, for the unsubscribe page. */
+  unsubscribeTarget(businessId: string): Promise<UnsubscribeOutcome>;
+  /** Adds the address to the business's list (once). */
+  unsubscribe(businessId: string, email: string): Promise<UnsubscribeOutcome>;
+}
+
+/**
+ * Same shape as the email integration's EmailMessage, kept here because the application layer
+ * may not import integrations (boundaries).
+ */
+export interface CustomerEmailMessage {
+  to: string;
+  subject: string;
+  text: string;
+  html?: string;
+  senderName?: string;
+  replyTo?: string;
+  unsubscribeUrl?: string;
+  idempotencyKey?: string;
 }

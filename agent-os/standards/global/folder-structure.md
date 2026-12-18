@@ -9,7 +9,8 @@ supabase/                   migrations/, tests/, pgadmin/ (local viewer config)
 infra/terraform/            bootstrap/, stack/, modules/<name>/, envs/<env>.*
 design/                     Figma exports: mobile/<section>/, web/<section>/, components/, workflow/, brand/, INDEX.md, manifest.json
 agent-os/                   product/, standards/, specs/, decisions/, learnings.md
-scripts/                    repo tooling (CI and hook scripts), db/ for the DB test harness
+scripts/                    repo tooling (CI and hook scripts), db/ for the DB test harness,
+                            load/ for the k6 load test, restore/ for the monthly restore test
 .claude/  .github/          agent and CI config
 ```
 
@@ -23,10 +24,11 @@ scripts/                    repo tooling (CI and hook scripts), db/ for the DB t
 - App: `apps/mobile/src/app/` routes only; `src/features/<feature>/` with `index.ts`,
   `screens/`, `components/`, `hooks/`, `api.ts`
 - Web (ADR 0016): `apps/web/src/routes/` routes only; `src/features/<feature>/` with `index.ts`,
-  `pages/`, `components/`, `hooks/`, `api.ts`; `src/i18n/` for its UI text
+  `pages/`, `components/`, `hooks/`, `api.ts`; `src/i18n/` for its UI text. Shared web
+  components live in `features/ui/`, the sidebar frame in `features/shell/`
 - Shared homes (`constants-and-text.md`): `packages/shared/src/constants/` for constants,
   `apps/mobile/src/i18n/` and `apps/web/src/i18n/` for UI text (`en.ts`, later `he.ts`)
-- Tests sit next to their code as `*.test.ts(x)`. No `__tests__/` folders
+- Tests sit next to their code as `*.test.ts(x)`; `x.db.test.ts` and `x.dom.test.tsx` pair with `x.ts(x)` too. No `__tests__/` folders
 - Every module, integration, feature and package has an `index.ts`. Missing door = CI fails
 - Folder names: kebab-case, singular for a kind of thing (`integrations/sms`), plural for a
   list of them (`modules/`, `features/`)

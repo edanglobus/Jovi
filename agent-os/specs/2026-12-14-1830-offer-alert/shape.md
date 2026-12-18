@@ -24,13 +24,14 @@ No route and no screen: the owner sees it in the center (B74 builds the screen).
 - **A declined offer is not an answer to the job**: the job is still not taken, so it alerts too
 - **Who is the owner**: members whose role holds `job.assign` (`identity.permission_holder_ids`),
   not a role name (permissions check actions, not roles)
-- **Set time**: constant `OFFER_ALERT_MINUTES = 10` in `@jovi/shared`. Product spec says only
+- **Set time**: constant `OFFER_ALERT_MINUTES = 10` in `@jovi/shared` (5 since B93, ADR 0018). Product spec says only
   "X minutes". Reversible: one number, no data, no env var (it is a product rule, not a
   deployment setting). A per-business setting later if Edan wants it (see Open question)
 - **Timer**: `startOfferAlerts` in the API process sweeps every 60 s (`OFFER_ALERT_SWEEP_MS`),
   started in `server.ts`, stopped on SIGTERM. Errors are logged and reported, never crash the API.
   Limit: Cloud Run may throttle CPU between requests, so a sweep can run late. A real scheduler
   (Cloud Scheduler calling an internal route) is backlog B93, not needed for the pilot's tests
+  (Done differently: B93 moved the sweep to pg_cron, `specs/2026-12-15-0724-offer-alert-cron`)
 - **Push after commit** as in B21: the row is the source of truth, a failed push is logged
 - **Audit**: new rows go through the existing trigger; actor is null (system)
 

@@ -2,7 +2,7 @@ import type { ApiError } from "@jovi/shared";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { conflict } from "../errors";
+import { AppError, conflict, rateLimited } from "../errors";
 import { createLogger } from "../logger";
 import { createFakeErrorReporter } from "../monitoring";
 import { type AppEnv, createErrorHandler, requestContext } from "./index";
@@ -24,6 +24,29 @@ function setup() {
   });
   app.get("/boom", () => {
     throw new Error("db password=hunter2 leaked in message");
+  });
+  // B223: spec agent-os/specs/2026-12-15-2030-upload-retry-after ("Error handler").
+  app.get("/wait", () => {
+    throw new AppError({
+      kind: "rate_limited",
+      code: "rate_limited",
+      message: "Too many tries",
+      retryAfterSeconds: 600,
+    });
+  });
+  app.get("/wait-helper", () => {
+    throw rateLimited("attachment_start_per_user", 42);
+  });
+  app.get("/no-wait", () => {
+    throw rateLimited("attachment_start_per_user");
+  });
+  app.get("/reported", () => {
+    throw new AppError({
+      kind: "unavailable",
+      code: "sms_unavailable",
+      message: "The text could not be sent",
+      reported: true,
+    });
   });
   return { app, lines, reporter };
 }
@@ -112,5 +135,35 @@ describe("error handler", () => {
       error: { message: "db password=[redacted] leaked in message" },
     });
     expect(reporter.captured[0]?.context).toMatchObject({ requestId: "r9", route: "/boom" });
+  });
+
+  it("given a 5xx already logged and reported where it happened, when it reaches the handler, then it answers hidden, writes one constant warn line and is not logged as an error or reported again", async () => {
+    const { app, lines, reporter } = setup();
+
+    const response = await app.request("/reported");
+    const body = (await response.json()) as ApiError;
+
+    expect(response.status).toBe(503);
+    expect(body.error).toMatchObject({ code: "sms_unavailable", message: "Something went wrong" });
+    expect(lines.filter((line) => line.severity === "ERROR")).toHaveLength(0);
+    expect(lines.filter((line) => line.message === "reported error")).toEqual([
+      expect.objectContaining({ severity: "WARNING", code: "sms_unavailable", route: "/reported" }),
+    ]);
+    expect(reporter.captured).toHaveLength(0);
+  });
+
+  it("Given an `AppError` with `retryAfterSeconds`, when it is answered, then the response has `Retry-After` with that number; without it, no `Retry-After`", async () => {
+    const { app } = setup();
+
+    const wait = await app.request("/wait");
+    const helper = await app.request("/wait-helper");
+    const noWait = await app.request("/no-wait");
+
+    expect(wait.status).toBe(429);
+    expect(wait.headers.get("retry-after")).toBe("600");
+    expect(helper.status).toBe(429);
+    expect(helper.headers.get("retry-after")).toBe("42");
+    expect(noWait.status).toBe(429);
+    expect(noWait.headers.get("retry-after")).toBeNull();
   });
 });

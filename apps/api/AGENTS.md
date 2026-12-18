@@ -16,11 +16,16 @@ Hono on Node 22. One Docker image on Cloud Run. Read `agent-os/product/architect
   if routes and contract drift. Docs: `/docs` locally
 - Database: adapters call `db.asCaller(userId, query => ...)` (`platform/db.ts`): one transaction
   as the caller, as role `jovi_api`, writes only through granted SQL functions (ADR 0014). Tests
-  use `createFakeDb`
+  use `createFakeDb`. Never call a vendor port inside `asCaller`/`asSystem`: `createApp` wraps
+  every port with `outsideTransaction`, which throws `VendorCallInTransaction` (B175)
 - Log with `c.get("logger")` (JSON, has the request id), never `console.*`. Throw `AppError` for
   expected HTTP errors; let unexpected ones bubble to the error handler
 - Standards: `@agent-os/standards/global/logging.md`, `@agent-os/standards/global/errors.md`
 - Standards: `@agent-os/standards/api/modules.md`, `events.md`, `integrations.md`, `http-contract.md`
 
-Test: `pnpm --filter @jovi/api test`. Run locally: `pnpm --filter @jovi/api dev`.
+Test: `pnpm --filter @jovi/api test`. Against a real Postgres: `TEST_DATABASE_URL=postgres:///postgres?host=/var/run/postgresql pnpm test:db`
+(`*.db.test.ts`, helper `src/platform/testing`, test code only, local hosts only). A killed run
+leaves `jovi_api_test_*` databases and `jovi_api_login_*` roles; with no run going, drop them with
+`psql "$TEST_DATABASE_URL" -Atc "select format('drop database %I with (force);', datname) from pg_database where datname like 'jovi\_api\_test\_%' union all select format('drop role %I;', rolname) from pg_roles where rolname like 'jovi\_api\_login\_%'" | psql "$TEST_DATABASE_URL"`.
+Run locally: `pnpm --filter @jovi/api dev`.
 Docker: `docker build -f apps/api/Dockerfile .` from the repo root.

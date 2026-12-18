@@ -33,6 +33,12 @@ When two pictures of one screen differ, the `0N-…` web section and the `new-*`
 the earlier web drafts. Log in, forgot password and Login & security:
 `mobile/onboarding-and-login`, `mobile/new-account-access-and-roles`,
 `web/new-communication-and-system-web` (spec `agent-os/specs/2026-12-13-0840-login`).
+Web calendar Week view, assigning and moving a job, and the overlap dialog:
+`web/calendar-week-and-assign` (approved 2026-12-14, issue #154).
+Screens added 2026-12-18 for rows that waited on a design (settle-ups, job share, give-backs, new job
+extras, sign-out warning, log in without phone code, web team actions, job correction, New job drawer,
+breakdown cards): the four `new-*` folders dated 2026-12-18 (`mobile/new-settle-ups-…`,
+`mobile/new-new-job-extras-…`, `mobile/new-log-in-without-phone-code`, `web/new-team-actions-…`).
 
 Sample data is the neutral "Bright Home Services" (home services pack); the product is
 trade-neutral. The round **+** (New job) sits bottom right in the tab bar row and never covers

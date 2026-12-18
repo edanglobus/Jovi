@@ -1,10 +1,9 @@
 // AuthClient on Supabase phone OTP (login spec, B11). The only file that imports supabase-js.
 // The anon key is public by design; RLS and the API protect data.
-import { err, ok } from "@jovi/shared";
+import { type AuthClient, type AuthSession, err, ok } from "@jovi/shared";
 import { createClient, type Session } from "@supabase/supabase-js";
 import * as SecureStore from "expo-secure-store";
-import { AppState, Platform } from "react-native";
-import type { AuthClient, AuthSession } from "./auth-client";
+import { AppState } from "react-native";
 import { createChunkedStorage } from "./chunked-storage";
 
 const toSession = (session: Session | null): AuthSession | null =>
@@ -13,9 +12,8 @@ const toSession = (session: Session | null): AuthSession | null =>
 export function createSupabaseAuthClient(url: string, publishableKey: string): AuthClient {
   const supabase = createClient(url, publishableKey, {
     auth: {
-      // Phones keep the session in the keychain or keystore, never AsyncStorage. The owner web
-      // build uses supabase-js's own browser storage.
-      ...(Platform.OS === "web" ? {} : { storage: createChunkedStorage(SecureStore) }),
+      // The session stays in the keychain or keystore, never AsyncStorage.
+      storage: createChunkedStorage(SecureStore),
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,
@@ -23,12 +21,10 @@ export function createSupabaseAuthClient(url: string, publishableKey: string): A
   });
 
   // Supabase's advice for apps: refresh tokens only while the app is in front.
-  if (Platform.OS !== "web") {
-    AppState.addEventListener("change", (state) => {
-      if (state === "active") supabase.auth.startAutoRefresh();
-      else supabase.auth.stopAutoRefresh();
-    });
-  }
+  AppState.addEventListener("change", (state) => {
+    if (state === "active") supabase.auth.startAutoRefresh();
+    else supabase.auth.stopAutoRefresh();
+  });
 
   return {
     async sendCode(phone) {
@@ -63,12 +59,3 @@ export function createSupabaseAuthClient(url: string, publishableKey: string): A
     },
   };
 }
-
-/** No Supabase in config: every sign-in fails closed and nobody is signed in. */
-export const unconfiguredAuthClient: AuthClient = {
-  sendCode: async () => err("send_failed"),
-  verifyCode: async () => err("verify_failed"),
-  getSession: async () => null,
-  onSessionChange: () => () => undefined,
-  signOut: async () => undefined,
-};

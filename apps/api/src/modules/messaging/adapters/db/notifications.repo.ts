@@ -1,41 +1,78 @@
-// Postgres side of NotificationsRepo: messaging.* functions (migration 20261214090000).
-import { type Notification, notificationCategorySchema } from "@jovi/shared";
+// Postgres side of NotificationsRepo: messaging.* functions (migrations 20261214090000,
+// 20261215010000 quiet hours).
+import {
+  type ListedNotification,
+  type Notification,
+  notificationCategorySchema,
+} from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime } from "../../../../platform/db";
-import type { NotificationsRepo, SavedNotification } from "../../application/ports";
+import type {
+  ListedRow,
+  NotificationsRepo,
+  QuietHoursOutcome,
+  SavedNotification,
+} from "../../application/ports";
 
-const notificationRow = z
-  .object({
-    id: z.uuid(),
-    business_id: z.uuid(),
-    user_id: z.uuid(),
-    category: notificationCategorySchema,
-    job_id: z.uuid().nullable(),
-    created_at: z.string(),
-    read_at: z.string().nullable(),
+const notificationFields = z.object({
+  id: z.uuid(),
+  business_id: z.uuid(),
+  user_id: z.uuid(),
+  category: notificationCategorySchema,
+  job_id: z.uuid().nullable(),
+  created_at: z.string(),
+  read_at: z.string().nullable(),
+});
+
+const toNotification = (n: z.infer<typeof notificationFields>): Notification => ({
+  id: n.id,
+  businessId: n.business_id,
+  category: n.category,
+  jobId: n.job_id,
+  createdAt: utcTime.parse(n.created_at),
+  readAt: n.read_at === null ? null : utcTime.parse(n.read_at),
+});
+
+/** A row a sender just wrote, with whether to push it now (B75 quiet hours). */
+const sentRow = notificationFields.extend({ push: z.boolean() }).transform(
+  (n): SavedNotification => ({
+    userId: n.user_id,
+    notification: toNotification(n),
+    at: n.created_at,
+    push: n.push,
+  }),
+);
+
+const notificationRow = notificationFields.transform(toNotification);
+
+/** A page row: the saved row plus the words the center shows (20261214235500, 20261218160218). */
+const listedRow = notificationFields
+  .extend({
+    business_name: z.string(),
+    job_title: z.string().nullable(),
+    job_number: z.int().nullable(),
+    amount_cents: z.int().nullable(),
   })
   .transform(
-    (n): SavedNotification => ({
-      userId: n.user_id,
-      notification: {
-        id: n.id,
-        businessId: n.business_id,
-        category: n.category,
-        jobId: n.job_id,
-        createdAt: utcTime.parse(n.created_at),
-        readAt: n.read_at === null ? null : utcTime.parse(n.read_at),
-      } satisfies Notification,
+    (n): ListedRow => ({
       at: n.created_at,
+      notification: {
+        ...toNotification(n),
+        businessName: n.business_name,
+        jobTitle: n.job_title,
+        jobNumber: n.job_number,
+        amountCents: n.amount_cents,
+      } satisfies ListedNotification,
     }),
   );
 
 const notifyAnswer = z.object({
   outcome: z.literal("ok"),
-  notifications: z.array(notificationRow),
+  notifications: z.array(sentRow),
 });
 
 const pageAnswer = z.discriminatedUnion("outcome", [
-  z.object({ outcome: z.literal("ok"), notifications: z.array(notificationRow) }),
+  z.object({ outcome: z.literal("ok"), notifications: z.array(listedRow) }),
   z.object({ outcome: z.literal("not_found") }),
 ]);
 
@@ -51,6 +88,19 @@ const settingsAnswer = z.discriminatedUnion("outcome", [
   }),
   z.object({ outcome: z.literal("not_found") }),
 ]);
+
+const quietHoursAnswer = z
+  .discriminatedUnion("outcome", [
+    z.object({
+      outcome: z.literal("ok"),
+      quiet_hours: z.object({ start: z.string(), end: z.string() }).nullable(),
+    }),
+    z.object({ outcome: z.literal("not_found") }),
+  ])
+  .transform(
+    (a): QuietHoursOutcome =>
+      a.outcome === "ok" ? { outcome: "ok", quietHours: a.quiet_hours } : a,
+  );
 
 const setAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("ok"), enabled: z.boolean() }),
@@ -75,17 +125,6 @@ export function createNotificationsRepo(db: Db): NotificationsRepo {
           notifyAnswer,
         )
       ).notifications,
-    alertUnansweredOffers: async (waitedMinutes, maxRows) =>
-      notifyAnswer.parse(
-        (
-          await db.asSystem((query) =>
-            query<{ answer: unknown }>(
-              "select messaging.alert_unanswered_offers($1, $2) as answer",
-              [waitedMinutes, maxRows],
-            ),
-          )
-        )[0]?.answer,
-      ).notifications,
     page: (userId, request) =>
       call(
         userId,
@@ -100,7 +139,7 @@ export function createNotificationsRepo(db: Db): NotificationsRepo {
         [notificationId],
         readAnswer,
       );
-      return read.outcome === "ok" ? read.notification.notification : null;
+      return read.outcome === "ok" ? read.notification : null;
     },
     settings: async (userId, businessId) => {
       const found = await call(
@@ -117,6 +156,15 @@ export function createNotificationsRepo(db: Db): NotificationsRepo {
         "select messaging.set_setting($1, $2, $3) as answer",
         [businessId, category, enabled],
         setAnswer,
+      ),
+    quietHours: (userId, businessId) =>
+      call(userId, "select messaging.quiet_hours_of($1) as answer", [businessId], quietHoursAnswer),
+    setQuietHours: (userId, businessId, quietHours) =>
+      call(
+        userId,
+        "select messaging.set_quiet_hours($1, $2::time, $3::time) as answer",
+        [businessId, quietHours?.start ?? null, quietHours?.end ?? null],
+        quietHoursAnswer,
       ),
   };
 }

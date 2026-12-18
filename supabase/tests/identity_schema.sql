@@ -5,8 +5,9 @@ select plan(30);
 
 select tables_are(
   'identity',
-  array['businesses', 'users', 'memberships', 'roles', 'permissions', 'role_permissions', 'invites'],
-  'Given the identity schema, when it is listed, then it has businesses, users, memberships, roles, permissions, role_permissions and invites'
+  array['businesses', 'users', 'memberships', 'roles', 'permissions', 'role_permissions', 'invites',
+        'sms_codes', 'sms_verify_attempts', 'login_emails'],
+  'Given the identity schema, when it is listed, then it has businesses, users, memberships, roles, permissions, role_permissions, invites, sms_codes, sms_verify_attempts and login_emails'
 );
 
 select is(
@@ -101,7 +102,7 @@ select set_eq(
   'select key from identity.permissions',
   array[
     'job.create', 'job.assign', 'job.view_all', 'job.accept', 'job.update_status', 'job.close',
-    'job.change_amount_after_close', 'job.cancel', 'customer.view', 'balance.view_all',
+    'job.change_amount_after_close', 'job.cancel', 'customer.view', 'customer.erase', 'balance.view_all',
     'balance.view_own', 'settlement.manage', 'analytics.view_all', 'export.run', 'import.run', 'team.manage',
     'business.manage'
   ],

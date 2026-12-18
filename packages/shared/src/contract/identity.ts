@@ -1,6 +1,6 @@
 // Identity routes: businesses, people, roles, invites.
 // Specs: agent-os/specs/2026-12-13-1900-owner-onboarding, 2026-12-13-2005-tech-invites,
-// 2026-12-13-2205-disable-tech
+// 2026-12-13-2205-disable-tech, 2026-12-14-2030-sms-code-limits, 2026-12-14-2350-business-details
 import { z } from "zod";
 import { DEFAULT_TECH_PERCENT } from "../constants/limits";
 import { phoneSchema } from "../phone";
@@ -65,6 +65,121 @@ export const createBusiness = defineRoute({
       status: 409,
       code: "phone_taken",
       when: "Another live person already holds the caller's verified phone",
+    },
+  ],
+});
+
+/** The business's postal address in parts, for receipts and the email footer (issue #171). */
+export const businessAddressSchema = z.object({
+  street: z.string(),
+  unit: z.string().nullable().describe("Suite or unit, or null"),
+  city: z.string(),
+  region: z.string().describe("State or region"),
+  postalCode: z.string().describe("ZIP or postal code"),
+  country: z.string().describe("ISO 3166-1 alpha-2, such as US"),
+});
+
+export type BusinessAddress = z.infer<typeof businessAddressSchema>;
+
+/** What the owner sends: the whole address, never one part, so no half address is saved. */
+export const businessAddressInput = z.object({
+  street: z.string().trim().min(1).max(200),
+  unit: z.string().trim().max(50).nullable().optional().describe("Blank or null: no unit"),
+  city: z.string().trim().min(1).max(100),
+  region: z.string().trim().min(1).max(100).describe("State or region"),
+  postalCode: z.string().trim().min(1).max(20).describe("ZIP or postal code"),
+  country: z
+    .string()
+    .regex(/^[A-Z]{2}$/, "Use the 2-letter country code, such as US")
+    .describe("ISO 3166-1 alpha-2, such as US"),
+});
+
+/** What customer messages and receipts show about the business (B113). */
+export const businessDetailsSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  phone: z.string().nullable().describe("E.164, or null when not set"),
+  address: businessAddressSchema.nullable().describe("null when not set"),
+  timeZone: z.string().describe("IANA name"),
+});
+
+export type BusinessDetails = z.infer<typeof businessDetailsSchema>;
+
+const businessParams = z.object({ businessId: z.uuid() });
+
+const businessNotFound = {
+  status: 404,
+  code: "not_found",
+  when: "The caller is not in the business, or it was removed",
+} as const;
+
+export const getBusinessDetails = defineRoute({
+  id: "getBusinessDetails",
+  method: "get",
+  path: "/v1/businesses/{businessId}",
+  tag: "identity",
+  summary:
+    "The business's name, phone, address and time zone, as customer messages and receipts show them",
+  access: "business.manage",
+  params: businessParams,
+  response: { status: 200, schema: z.object({ business: businessDetailsSchema }) },
+  errors: [businessNotFound],
+});
+
+// Spec: agent-os/specs/2026-12-15-1150-business-time-zone (B164).
+export const getBusinessTimeZone = defineRoute({
+  id: "getBusinessTimeZone",
+  method: "get",
+  path: "/v1/businesses/{businessId}/time-zone",
+  tag: "identity",
+  summary:
+    "The business time zone, for any active member: the phone shows dates in it, never the phone's zone",
+  access: "signed_in",
+  params: businessParams,
+  response: {
+    status: 200,
+    schema: z.object({ timeZone: z.string().describe("IANA name, such as America/New_York") }),
+  },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not an active member of the business, or it was removed",
+    },
+  ],
+});
+
+export const updateBusinessDetails = defineRoute({
+  id: "updateBusinessDetails",
+  method: "patch",
+  path: "/v1/businesses/{businessId}",
+  tag: "identity",
+  summary:
+    "Change the business's name, phone, address or time zone. Only the fields sent change; phone or address null clears it, an address is sent whole. Answers the whole business",
+  access: "business.manage",
+  params: businessParams,
+  body: z
+    .object({
+      name: z.string().trim().min(1).max(80).optional(),
+      phone: phoneSchema.nullable().optional().describe("Typed any way; saved as E.164"),
+      address: businessAddressInput.nullable().optional(),
+      timeZone: z.string().refine(isTimeZone, "Unknown time zone").optional().describe("IANA name"),
+    })
+    .refine((body) => Object.values(body).some((value) => value !== undefined), {
+      message: "Send at least one field",
+    }),
+  response: { status: 200, schema: z.object({ business: businessDetailsSchema }) },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "A field is wrong, or the database does not know the time zone name",
+    },
+    businessNotFound,
+    {
+      status: 503,
+      code: "database_busy",
+      when: "The database took too long. Nothing was saved; retry",
     },
   ],
 });
@@ -150,7 +265,7 @@ export const disableMember = defineRoute({
   path: "/v1/members/disable",
   tag: "identity",
   summary:
-    "Disable a tech in a business: all their sessions end at once and the business's data is closed to them. Their jobs and history stay. Sending it again answers the same",
+    "Disable a tech in a business: the business's data is closed to them at once. Their sessions end only when no other active business is left. Their jobs and history stay. Sending it again answers the same",
   access: "team.manage",
   body: z.object({ businessId: z.uuid(), userId: z.uuid() }),
   response: { status: 200, schema: z.object({ member: memberSchema }) },
@@ -160,8 +275,426 @@ export const disableMember = defineRoute({
       code: "not_found",
       when: "The caller or the person is not in the business",
     },
-    { status: 409, code: "not_a_technician", when: "The person is not a technician there" },
+    {
+      status: 409,
+      code: "protected_member",
+      when: "The person can manage the business (business.manage) or is the caller",
+    },
   ],
 });
 
-export const identityRoutes = [createBusiness, createInvite, joinInvite, disableMember] as const;
+/** Turn a disabled member back on (B111): same role and percent, no new invite. */
+export const enableMember = defineRoute({
+  id: "enableMember",
+  method: "post",
+  path: "/v1/members/enable",
+  tag: "identity",
+  summary:
+    "Turn a disabled member of a business back on, with the role and percent they had. No invite is sent. Sending it again answers the same",
+  access: "team.manage",
+  body: z.object({ businessId: z.uuid(), userId: z.uuid() }),
+  response: { status: 200, schema: z.object({ member: memberSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller or the person is not in the business",
+    },
+    {
+      status: 409,
+      code: "protected_member",
+      when: "The person can manage the business (business.manage)",
+    },
+  ],
+});
+
+/** A whole split percent, 0-100 (F4: 37.5 is refused). */
+const splitPercent = z.int().min(0).max(100);
+
+/** A member's split percent (B110). */
+export const memberPercentSchema = z.object({
+  businessId: z.uuid(),
+  userId: z.uuid(),
+  techPercent: splitPercent.nullable().describe("null: follows the business default"),
+  percentInUse: splitPercent.describe(
+    "What the next close uses when the job has no own percent: techPercent, else the business default",
+  ),
+});
+
+export type MemberPercent = z.infer<typeof memberPercentSchema>;
+
+export const setMemberPercent = defineRoute({
+  id: "setMemberPercent",
+  method: "post",
+  path: "/v1/members/percent",
+  tag: "identity",
+  summary:
+    "Set a member's split percent, or null to follow the business default. It counts for jobs closed after the change only; closed jobs and their ledger lines keep their percent. Sending it again answers the same",
+  access: "team.manage",
+  body: z.object({
+    businessId: z.uuid(),
+    userId: z.uuid(),
+    techPercent: splitPercent.nullable().describe("null: follow the business default"),
+  }),
+  response: { status: 200, schema: z.object({ member: memberPercentSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller or the person is not in the business, or the person is disabled or removed",
+    },
+  ],
+});
+
+/** The business's split settings (B110). */
+export const businessSplitSchema = z.object({
+  businessId: z.uuid(),
+  defaultTechPercent: splitPercent,
+});
+
+export type BusinessSplit = z.infer<typeof businessSplitSchema>;
+
+export const setBusinessSplit = defineRoute({
+  id: "setBusinessSplit",
+  method: "put",
+  path: "/v1/businesses/{businessId}/split",
+  tag: "identity",
+  summary:
+    "Set the business default percent: for new invites without a percent and techs who follow the default. It counts for jobs closed after the change only. Sending it again answers the same",
+  access: "business.manage",
+  params: businessParams,
+  body: z.object({ defaultTechPercent: splitPercent }),
+  response: { status: 200, schema: z.object({ split: businessSplitSchema }) },
+  errors: [businessNotFound],
+});
+
+// Team list (B114, spec 2026-12-15-0635-team-list).
+
+/** One person on the team list: active or disabled, never a removed one. */
+export const teamMemberSchema = z.object({
+  userId: z.uuid(),
+  name: z.string().nullable().describe("null when the person never gave a name"),
+  phone: z.string().describe("E.164"),
+  roleKey: z.string().describe("owner, technician, ..."),
+  roleName: z.string(),
+  manages: z.boolean().describe("The role holds business.manage (owner): listed first"),
+  takesJobs: z.boolean().describe("The role holds job.accept"),
+  active: z.boolean().describe("false: disabled, the business is closed to them"),
+  techPercent: splitPercent.nullable().describe("null: follows the business default"),
+  percentInUse: splitPercent.describe(
+    "What the next close uses when the job has no own percent: techPercent, else the business default",
+  ),
+  openJobs: z
+    .int()
+    .min(0)
+    .describe("Jobs of this business they hold now: accepted, on the way or arrived"),
+});
+
+export type TeamMember = z.infer<typeof teamMemberSchema>;
+
+const teamNotFound = {
+  status: 404,
+  code: "not_found",
+  when: "The caller is not in the business",
+} as const;
+
+export const listMembers = defineRoute({
+  id: "listMembers",
+  method: "get",
+  path: "/v1/members",
+  tag: "identity",
+  summary:
+    "The business's team, unpaged: those who manage it first, then active members, then disabled ones, each by name. Removed people are left out",
+  access: "team.manage",
+  query: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: z.object({ members: z.array(teamMemberSchema) }) },
+  errors: [teamNotFound],
+});
+
+/** An invite not used, canceled or replaced yet. An expired one stays until resent or canceled. */
+export const pendingInviteSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  phone: z.string().describe("E.164"),
+  techPercent: splitPercent,
+  sentAt: z.iso.datetime().describe("When this link was made"),
+  expiresAt: z.iso.datetime(),
+  expired: z.boolean().describe("The link no longer works; resend makes a new one"),
+});
+
+export type PendingInvite = z.infer<typeof pendingInviteSchema>;
+
+export const listInvites = defineRoute({
+  id: "listInvites",
+  method: "get",
+  path: "/v1/invites",
+  tag: "identity",
+  summary:
+    "The business's pending invites, unpaged, newest first: not used, canceled or replaced. Expired ones are listed with expired true. Never the link token",
+  access: "team.manage",
+  query: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: z.object({ invites: z.array(pendingInviteSchema) }) },
+  errors: [teamNotFound],
+});
+
+const inviteParams = z.object({ inviteId: z.uuid() });
+
+const inviteUsed = {
+  status: 409,
+  code: "invite_used",
+  when: "The tech already joined with this invite",
+} as const;
+
+export const resendInvite = defineRoute({
+  id: "resendInvite",
+  method: "post",
+  path: "/v1/invites/{inviteId}/resend",
+  tag: "identity",
+  summary:
+    "Make a new link for a pending invite, expired or not: same phone, name and percent, 7 days from now. It replaces the old invite, whose link stops working. The app shares the new link from the owner's phone; the API sends nothing. The token comes back once, here",
+  access: "team.manage",
+  params: inviteParams,
+  body: z.object({ businessId: z.uuid() }),
+  response: { status: 201, schema: z.object({ invite: inviteSchema, token: z.string() }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or it has no pending invite with this id (canceled, replaced or unknown)",
+    },
+    inviteUsed,
+    { status: 409, code: "already_member", when: "The phone is already an active member" },
+  ],
+});
+
+export const cancelInvite = defineRoute({
+  id: "cancelInvite",
+  method: "post",
+  path: "/v1/invites/{inviteId}/cancel",
+  tag: "identity",
+  summary:
+    "Cancel a pending invite: its link stops working and it leaves the list. Sending it again, or for a replaced invite, answers the same",
+  access: "team.manage",
+  params: inviteParams,
+  body: z.object({ businessId: z.uuid() }),
+  response: { status: 204 },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or it has no invite with this id",
+    },
+    inviteUsed,
+  ],
+});
+
+/** A one-time SMS login code: exactly 6 digits. */
+export const smsCodeSchema = z.string().regex(/^[0-9]{6}$/, "Enter the 6-digit code");
+
+/** A normal Supabase session the API made after its own check (ADR 0015). */
+export const loginSessionSchema = z.object({
+  accessToken: z.string().min(1),
+  refreshToken: z.string().min(1),
+  expiresAt: z.iso.datetime().describe("When the access token expires, ISO UTC"),
+});
+
+export type LoginSession = z.infer<typeof loginSessionSchema>;
+
+const databaseBusy = {
+  status: 503,
+  code: "database_busy",
+  when: "The database took too long. Nothing was saved; retry",
+} as const;
+
+export const sendSmsCode = defineRoute({
+  id: "sendSmsCode",
+  method: "post",
+  path: "/auth/sms-codes",
+  tag: "identity",
+  summary:
+    "Send a 6-digit login code to a phone (valid 10 minutes). The same answer whether or not the phone has an account. A new code replaces the phone's earlier ones",
+  access: "public",
+  noBusinessCheck: "Before login: no caller and no business yet, limits guard it instead",
+  body: z.object({ phone: phoneSchema.describe("Typed any way; sent to its E.164 form") }),
+  response: {
+    status: 202,
+    schema: z.object({
+      resendAfterSeconds: z.int().positive(),
+      expiresInSeconds: z.int().positive(),
+    }),
+  },
+  errors: [
+    {
+      status: 429,
+      code: "resend_too_soon",
+      when: "A code went to this phone less than 30 seconds ago",
+    },
+    {
+      status: 429,
+      code: "rate_limited",
+      when: "5 codes to this phone or 20 from this address in the last hour, or the daily cap for everyone",
+    },
+    {
+      status: 503,
+      code: "sms_unavailable",
+      when: "The text could not be sent. The code still counts against the limits; ask again after 30 seconds",
+    },
+    databaseBusy,
+  ],
+});
+
+export const verifySmsCode = defineRoute({
+  id: "verifySmsCode",
+  method: "post",
+  path: "/auth/sms-codes/verify",
+  tag: "identity",
+  summary:
+    "Log in with the phone's newest code: answers a Supabase session (creates the person on a first login). 5 wrong tries spend the code",
+  access: "public",
+  noBusinessCheck: "Before login: no caller and no business yet, the code and limits guard it",
+  body: z.object({ phone: phoneSchema, code: smsCodeSchema }),
+  response: { status: 200, schema: z.object({ session: loginSessionSchema }) },
+  errors: [
+    {
+      status: 422,
+      code: "code_invalid",
+      when: "The code is wrong, expired, used, replaced or out of tries, or none was sent. Ask for a new code",
+    },
+    {
+      status: 429,
+      code: "rate_limited",
+      when: "Too many codes tried from this address in 15 minutes",
+    },
+    {
+      status: 503,
+      code: "auth_unavailable",
+      when: "Sign-in could not finish. The code is not spent; retry",
+    },
+    databaseBusy,
+  ],
+});
+
+// Remembered web session (B118, spec 2026-12-15-0135-web-stay-logged-in). The refresh token
+// lives only in an HttpOnly `__Host-` cookie the API sets; the web reaches these routes on its
+// own origin. Once a call has rotated the token it sets the new cookie or ends the session.
+
+/** Header every web session call sends; a cross-site form or script without CORS can't. */
+export const WEB_SESSION_HEADER = "x-jovi-web";
+
+/** What the web keeps in memory. Never the refresh token: that stays in the HttpOnly cookie. */
+export const webAccessSchema = z.object({
+  accessToken: z.string().min(1),
+  expiresAt: z.iso.datetime().describe("When the access token expires, ISO UTC"),
+});
+
+export type WebAccess = z.infer<typeof webAccessSchema>;
+
+const webHeaderMissing = {
+  status: 403,
+  code: "web_header_missing",
+  when: "The x-jovi-web header is missing (cross-site call)",
+} as const;
+const webSessionLimited = {
+  status: 429,
+  code: "rate_limited",
+  when: "Too many web session calls from this address",
+} as const;
+const authUnavailable = {
+  status: 503,
+  code: "auth_unavailable",
+  when: "Supabase Auth could not be reached. Nothing changed; retry",
+} as const;
+
+export const startWebSession = defineRoute({
+  id: "startWebSession",
+  method: "post",
+  path: "/auth/web-session",
+  tag: "identity",
+  summary:
+    "Stay logged in for 30 days: send the access token of a log in made in this tab as `Authorization: Bearer` and its refresh token in the body. The API caps that session at 30 days from log in first, then rotates the refresh token and sets the new one in an HttpOnly, Secure, SameSite=Strict `__Host-` cookie. Answers only the access token. On any error the sent refresh token is still unused unless the answer says otherwise",
+  access: "public",
+  noBusinessCheck:
+    "Log in step: the bearer access token and its refresh token prove the person, no business involved",
+  body: z.object({ refreshToken: z.string().min(1).max(512) }),
+  response: { status: 200, schema: webAccessSchema },
+  errors: [
+    {
+      status: 422,
+      code: "session_invalid",
+      when: "The bearer is missing or bad, the refresh token is unknown, used or ended, or the two belong to different sessions (that rotated session is ended). No cookie",
+    },
+    webHeaderMissing,
+    webSessionLimited,
+    authUnavailable,
+    databaseBusy,
+  ],
+});
+
+export const refreshWebSession = defineRoute({
+  id: "refreshWebSession",
+  method: "post",
+  path: "/auth/web-session/refresh",
+  tag: "identity",
+  summary:
+    "A new access token from the remembered session cookie. Rotates the refresh token on every call and sets the new one in the cookie; never moves the 30-day end",
+  access: "public",
+  noBusinessCheck: "The HttpOnly cookie proves the person, no business involved",
+  response: { status: 200, schema: webAccessSchema },
+  errors: [
+    {
+      status: 422,
+      code: "session_invalid",
+      when: "No remembered session: no cookie, or the token was used twice, logged out, ended by a disable, never remembered or past 30 days from log in. The session is ended and the cookie cleared",
+    },
+    webHeaderMissing,
+    webSessionLimited,
+    authUnavailable,
+    {
+      ...databaseBusy,
+      when: "The database is busy after the token was rotated. The new token is set in the cookie; retry",
+    },
+  ],
+});
+
+export const endWebSession = defineRoute({
+  id: "endWebSession",
+  method: "post",
+  path: "/auth/web-session/log-out",
+  tag: "identity",
+  summary:
+    "Log out a remembered web session: rotates the cookie token once, then ends that session through Supabase Auth log out (scope local; its refresh tokens stop working) and clears the cookie. No cookie, or a session already ended: 204 too",
+  access: "public",
+  noBusinessCheck: "The HttpOnly cookie proves the person, no business involved",
+  response: { status: 204 },
+  errors: [
+    webHeaderMissing,
+    webSessionLimited,
+    {
+      status: 503,
+      code: "auth_unavailable",
+      when: "Supabase Auth could not be reached, so the session could not be ended. The cookie holds a working token (the new one if it was rotated); retry",
+    },
+  ],
+});
+
+export const identityRoutes = [
+  createBusiness,
+  getBusinessDetails,
+  getBusinessTimeZone,
+  updateBusinessDetails,
+  createInvite,
+  joinInvite,
+  disableMember,
+  enableMember,
+  listMembers,
+  listInvites,
+  resendInvite,
+  cancelInvite,
+  setMemberPercent,
+  setBusinessSplit,
+  sendSmsCode,
+  verifySmsCode,
+  startWebSession,
+  refreshWebSession,
+  endWebSession,
+] as const;

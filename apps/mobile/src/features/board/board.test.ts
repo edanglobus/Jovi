@@ -7,8 +7,11 @@ import {
   boardState,
   elapsed,
   elapsedText,
+  inProgressDetail,
   isEmptyBoard,
   refreshEvery,
+  unavailableIdsOf,
+  unavailableRefreshEvery,
 } from "./board";
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
@@ -17,10 +20,13 @@ const C = "0193b6a0-7c00-7000-8000-00000000000c";
 
 const job = (id: string, status: BoardJob["status"]): BoardJob => ({
   id: `0193b6a0-7c00-7000-8000-0000000000${id}`,
+  number: 1001,
+  customerName: null,
   status,
   urgent: false,
   scheduledAt: null,
   jobType: { name: "Car lockout", icon: "car" },
+  techId: status === "new" || status === "offered" ? null : "0193b6a0-7c00-7000-8000-0000000000a1",
   techName: status === "new" || status === "offered" ? null : "Ann",
   since: "2026-12-14T15:00:00.000Z",
   offeredTo: status === "offered" ? 3 : 0,
@@ -151,5 +157,61 @@ describe("boardState", () => {
     expect(boardState({ isPending: false, hasData: false, errorCode: "service_unavailable" })).toBe(
       "offline",
     );
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-0800-unavailable-mark (acceptance "Board (Today)").
+describe("unavailable mark on the board (B149)", () => {
+  const DANI = "0193b6a0-7c00-7000-8000-0000000000a3";
+  const MIKE = "0193b6a0-7c00-7000-8000-0000000000a2";
+  const danisJob: BoardJob = { ...job("c2", "on_the_way"), techName: "Dani", techId: DANI };
+
+  it('Given an In progress job of an unavailable tech, when the board shows, then the row reads "Dani · on the way · Unavailable"', () => {
+    const unavailable = unavailableIdsOf({ techIds: [DANI] });
+
+    const detail = inProgressDetail(danisJob, unavailable);
+
+    expect(detail).toBe("Dani · on the way · Unavailable");
+  });
+
+  it('Given an In progress job of an available tech, when the board shows, then the row reads "Dani · on the way"', () => {
+    const unavailable = unavailableIdsOf({ techIds: [MIKE] });
+
+    const detail = inProgressDetail(danisJob, unavailable);
+
+    expect(detail).toBe("Dani · on the way");
+  });
+
+  it("Given the unavailable list fails, when the board shows, then the rows show with no mark and the board does not show an error", () => {
+    const unavailable = unavailableIdsOf(undefined);
+
+    const detail = inProgressDetail(danisJob, unavailable);
+    const state = boardState({ isPending: false, hasData: true, errorCode: null });
+
+    expect(unavailable).toEqual([]);
+    expect(detail).toBe("Dani · on the way");
+    expect(state).toBe("ready");
+  });
+
+  it("Given the board is asked again, when it refreshes, then the unavailable list is asked on the same schedule and stops with it", () => {
+    const views = [
+      { appActive: true, focused: true, errorCode: null },
+      { appActive: false, focused: true, errorCode: null },
+      { appActive: true, focused: false, errorCode: null },
+      { appActive: true, focused: true, errorCode: "permission_denied" },
+      { appActive: true, focused: true, errorCode: "not_found" },
+      { appActive: true, focused: true, errorCode: "service_unavailable" },
+    ];
+
+    const schedules = views.map((view) =>
+      unavailableRefreshEvery({
+        appActive: view.appActive,
+        focused: view.focused,
+        boardErrorCode: view.errorCode,
+      }),
+    );
+
+    expect(schedules).toEqual(views.map((view) => refreshEvery(view)));
+    expect(schedules[0]).toBe(BOARD_REFRESH_MS);
   });
 });

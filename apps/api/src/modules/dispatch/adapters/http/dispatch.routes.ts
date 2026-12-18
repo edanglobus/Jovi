@@ -3,12 +3,24 @@ import {
   acceptOffer as acceptOfferRoute,
   assignJob as assignJobRoute,
   declineOffer as declineOfferRoute,
+  getAvailability as getAvailabilityRoute,
   getOffer as getOfferRoute,
+  measureOfferDistance as measureOfferDistanceRoute,
   sendOffers as sendOffersRoute,
+  setAvailability as setAvailabilityRoute,
 } from "@jovi/shared";
 import type { Hono } from "hono";
-import { conflict, notFound, validationFailed } from "../../../../platform/errors";
+import {
+  AppError,
+  conflict,
+  notFound,
+  rateLimited,
+  validationFailed,
+} from "../../../../platform/errors";
 import { type AppEnv, assertCan, mountRoute } from "../../../../platform/http";
+import { limiter, type RateLimits } from "../../../../platform/rate-limit";
+import type { getAvailability, setAvailability } from "../../application/availability";
+import type { measureOfferDistance } from "../../application/measure-distance";
 import type {
   acceptOffer,
   assignJob,
@@ -22,8 +34,13 @@ export interface DispatchRouteDeps {
   sendOffers: ReturnType<typeof sendOffers>;
   assignJob: ReturnType<typeof assignJob>;
   getOffer: ReturnType<typeof getOffer>;
+  measureOfferDistance: ReturnType<typeof measureOfferDistance>;
   acceptOffer: ReturnType<typeof acceptOffer>;
   declineOffer: ReturnType<typeof declineOffer>;
+  getAvailability: ReturnType<typeof getAvailability>;
+  setAvailability: ReturnType<typeof setAvailability>;
+  /** Shared by every API instance (B178). */
+  rateLimits: RateLimits;
 }
 
 function toHttpError(error: DispatchError): Error {
@@ -40,10 +57,40 @@ function toHttpError(error: DispatchError): Error {
       return conflict("job_taken", "Job taken");
     case "offer_answered":
       return conflict("offer_answered", "You already answered this offer");
+    case "tech_busy":
+      // The app shows the overlap warning, then sends again with allowOverlap (F11).
+      return new AppError({
+        kind: "conflict",
+        code: "tech_busy",
+        message: "This tech has another job at that time. Send again to assign anyway",
+        details: error.busyJobIds.map((id) => ({ path: "busyJobIds", message: id })),
+      });
   }
 }
 
+/** The database's live check said no (removed since the token): same as no offer. */
+async function notMemberIsNotFound<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof AppError && error.code === "permission_denied") {
+      throw notFound("not_found", "Not found");
+    }
+    throw error;
+  }
+}
+
+// The app measures once per offer screen. A cap per tech and job stops many made-up `from`
+// points from pinning down the customer's door (with the 0.5 mi steps).
+const MEASURES_PER_JOB_PER_HOUR = 10;
+
 export function mountDispatchRoutes(app: Hono<AppEnv>, deps: DispatchRouteDeps) {
+  const measures = limiter(deps.rateLimits, {
+    name: "offer_distance_per_user_job",
+    limit: MEASURES_PER_JOB_PER_HOUR,
+    windowMs: 3_600_000,
+  });
+
   mountRoute(app, sendOffersRoute, async ({ caller, params, body }) => {
     assertCan(caller, body.businessId, "job.assign");
     const result = await deps.sendOffers(caller.userId, { ...body, jobId: params.jobId });
@@ -65,6 +112,22 @@ export function mountDispatchRoutes(app: Hono<AppEnv>, deps: DispatchRouteDeps) 
     return result.value;
   });
 
+  // B62: the phone's point comes in the body and is never logged; only miles go back.
+  mountRoute(app, measureOfferDistanceRoute, async ({ caller, params, body }) => {
+    assertCan(caller, body.businessId, "job.accept");
+    if (!(await measures.hit(`${caller.userId}:${params.jobId}`))) {
+      throw rateLimited("offer_distance_per_user_job");
+    }
+    const result = await notMemberIsNotFound(() =>
+      deps.measureOfferDistance(caller.userId, body.businessId, params.jobId, body.from),
+    );
+    if (!result.ok && result.error === "rate_limited") {
+      throw rateLimited("offer_distance_per_offer");
+    }
+    if (!result.ok) throw notFound("not_found", "Not found");
+    return result.value;
+  });
+
   mountRoute(app, acceptOfferRoute, async ({ caller, params, body }) => {
     assertCan(caller, body.businessId, "job.accept");
     const result = await deps.acceptOffer(caller.userId, body.businessId, params.jobId);
@@ -76,5 +139,20 @@ export function mountDispatchRoutes(app: Hono<AppEnv>, deps: DispatchRouteDeps) 
     assertCan(caller, body.businessId, "job.accept");
     const result = await deps.declineOffer(caller.userId, body.businessId, params.jobId);
     if (!result.ok) throw toHttpError(result.error);
+  });
+
+  // Availability (B75): the tech's own switch.
+  mountRoute(app, getAvailabilityRoute, async ({ caller, query }) => {
+    assertCan(caller, query.businessId, "job.accept");
+    const result = await deps.getAvailability(caller.userId, query.businessId);
+    if (!result.ok) throw notFound("not_found", "Not found");
+    return { availability: { available: result.value } };
+  });
+
+  mountRoute(app, setAvailabilityRoute, async ({ caller, body }) => {
+    assertCan(caller, body.businessId, "job.accept");
+    const result = await deps.setAvailability(caller.userId, body);
+    if (!result.ok) throw notFound("not_found", "Not found");
+    return { availability: { available: result.value } };
   });
 }

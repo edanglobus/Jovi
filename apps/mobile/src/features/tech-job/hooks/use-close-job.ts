@@ -7,7 +7,7 @@ import { randomUUID } from "expo-crypto";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../auth";
 import { type CloseBody, closeKey, type SentClose } from "../close-form";
-import { closeOrSave, type SendOutcome, waitingFor } from "../close-outbox";
+import { closeOrSave, pendingMove, type SendOutcome, trySave, waitingFor } from "../close-outbox";
 import { closeOutcome } from "../close-send";
 import { useCloseOutbox } from "./use-close-outbox";
 import { workKey } from "./use-job-work";
@@ -23,6 +23,13 @@ export function useCloseJob(businessId: string, jobId: string) {
     mutationFn: async (body: CloseBody) => {
       const { key } = closeKey(sent.current, body, randomUUID);
       sent.current = { key, body };
+      // A move of this job waits on the phone: the close goes behind it, in order (B94).
+      if (saved && pendingMove(saved.items, jobId)) {
+        const entry = { key, businessId, jobId, body, kind: "close" as const };
+        // Not saved (locked keychain): the screen says offline, and what was typed stays.
+        setOutcome({ kind: (await trySave(saved.outbox, entry)) ? "saved" : "offline" });
+        return;
+      }
       const answer = await api.call(closeJob, { params: { jobId }, body, idempotencyKey: key });
       // Signed out meanwhile: nothing to save under, so the plain answer shows.
       const result = saved

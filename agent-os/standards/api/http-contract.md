@@ -45,7 +45,14 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
   plus `assertMember(caller, businessId)` (404 when not a member); the database still keeps each
   person to their own rows (B21). A second one: a business catalog every member reads (job
   types, B12) uses `"signed_in"` plus `assertMember`, and its definer function checks
-  `platform.my_business_ids()` live
+  `platform.my_business_ids()` live. A third: reading job files (B170) is "see jobs", all or
+  own only (8.6), which no single key holds: `"signed_in"` plus `assertMember`, and the definer
+  function asks the door `jobs.file_access` live
+- A list across the caller's businesses (ADR 0010: notifications, job search) uses `"signed_in"`
+  plus `noBusinessCheck`, `assertMember` on an optional `businessId` filter, and a definer
+  function that scopes each business by the caller's live actions. List its 403
+  `permission_denied` (turned off after the token was issued) in `errors`: `errorsOf` adds 403
+  only for permission routes
 - A row the caller may not see is 404, not 403 (don't reveal it exists)
 
 ## Input, output, errors
@@ -71,6 +78,8 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
   `{ items, nextCursor }` (`pageOf(item)`), `nextCursor: null` on the last page. No page numbers
 - Filters are plain query fields (`?status=open&techId=`). A list filter is one comma-separated value
   (`?status=open,closed`), never a repeated key (only the first is read); sort with `?sort=createdAt` / `-createdAt`
+- A search whose text can be personal (phone, name) is `POST /v1/<things>/search` with the
+  filters, `limit` and `cursor` in the body, so they stay out of URLs and logs (`searchJobs`)
 
 ## Money and once-only actions
 
@@ -81,6 +90,18 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
   transaction: a repeat returns the first answer without running again, the same key with another
   request (`requestHash` of route, params and body) is 409 `idempotency_key_reused`. To refuse,
   throw inside the work: the rollback drops the key too, so the caller can fix and retry (B16)
+
+## Pages (HTML, no login)
+
+- For people with no app and no login (email unsubscribe, B125). `definePage` in
+  `packages/shared/src/contract/page.ts`, listed in `pageRoutes`; not in `apiRoutes` or
+  `openapi.yaml`. Paths outside `/v1` and `/auth`, kebab-case; the app serves exactly
+  `apiRoutes` + `pageRoutes` (drift test)
+- GET never changes anything (mail scanners open links); a form POST to the same path does.
+  Body at most `MAX_PAGE_BODY_BYTES`. A link token is opaque and encrypted: no personal data
+  in the URL, and the access log keeps the route pattern only
+- Every answer is HTML with `no-store`, `no-referrer`, `noindex` and a `default-src 'none'`
+  CSP; text is escaped; a down database is a 503 page, not JSON
 
 ## Versions
 

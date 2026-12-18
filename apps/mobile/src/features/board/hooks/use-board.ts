@@ -1,10 +1,10 @@
 // One business's board, asked again every few seconds while Today shows and the app is in front.
-import { getBoard } from "@jovi/shared";
+import { getBoard, listUnavailableTechs } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useIsFocused } from "expo-router";
 import { ApiFailure, api, valueOrThrow } from "../../auth";
-import { boardState, refreshEvery } from "../board";
-import { useAppActive } from "./use-app-active";
+import { useAppActive } from "../../shell";
+import { boardState, refreshEvery, unavailableIdsOf, unavailableRefreshEvery } from "../board";
 
 const codeOf = (error: unknown) => (error instanceof ApiFailure ? error.code : null);
 
@@ -24,10 +24,20 @@ export function useBoard(businessId: string) {
     gcTime: 0,
   });
   const errorCode = codeOf(board.error);
+  // Who is unavailable (B149): on the board's schedule; a failure only drops the marks.
+  const unavailable = useQuery({
+    queryKey: ["board.unavailable", businessId],
+    queryFn: async () =>
+      valueOrThrow(await api.call(listUnavailableTechs, { query: { businessId } })),
+    refetchInterval: () =>
+      unavailableRefreshEvery({ appActive, focused, boardErrorCode: errorCode }),
+    staleTime: 0,
+    gcTime: 0,
+  });
   const state = boardState({
     isPending: board.isPending,
     hasData: board.data !== undefined,
     errorCode,
   });
-  return { board, state };
+  return { board, state, unavailableIds: unavailableIdsOf(unavailable.data) };
 }

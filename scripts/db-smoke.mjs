@@ -56,7 +56,7 @@ export function pgEnv(databaseUrl) {
 /** Runs every check. Returns true when none failed (warnings pass). */
 export async function runSmoke({ env, files, sql, fetch, log }) {
   // Real values are long; a short one would blank out ordinary words.
-  const values = NAMES.map((name) => env[name]);
+  const values = [...NAMES, "GOOGLE_MAPS_API_KEY"].map((name) => env[name]);
   try {
     values.push(pgEnv(env.DATABASE_URL).PGPASSWORD);
   } catch {
@@ -143,7 +143,13 @@ export async function runSmoke({ env, files, sql, fetch, log }) {
     const res = await fetch(`https://api.supabase.com/v1/projects/${ref}/config/auth`, {
       headers: { Authorization: `Bearer ${env.SUPABASE_ACCESS_TOKEN}` },
     });
-    if (res.status !== 200) return { state: "fail", detail: `access token: status ${res.status}` };
+    // Only this check uses the token, so a refused token warns: the database itself is fine.
+    if (res.status !== 200) {
+      return {
+        state: "warn",
+        detail: `access token refused (status ${res.status}), hook not checked`,
+      };
+    }
     const auth = await res.json();
     const on =
       auth?.hook_custom_access_token_enabled === true &&
@@ -153,6 +159,12 @@ export async function runSmoke({ env, files, sql, fetch, log }) {
       ? undefined
       : { state: "warn", detail: `turn on Auth Hooks > Custom access token: ${HOOK_URI}` };
   });
+  // Presence only: the key is never sent anywhere from here. Not needed by the database.
+  await check("maps key", () =>
+    env.GOOGLE_MAPS_API_KEY
+      ? undefined
+      : { state: "warn", detail: "GOOGLE_MAPS_API_KEY not set (address autocomplete, B82)" },
+  );
   return ok;
 }
 

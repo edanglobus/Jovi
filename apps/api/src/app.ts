@@ -1,16 +1,40 @@
+import { randomBytes } from "node:crypto";
 import { getHealth } from "@jovi/shared";
 import { Hono } from "hono";
+import { createSessionMinter, type SessionMinter } from "./integrations/auth-session";
+import { createFakeMapsProvider, type MapsProvider } from "./integrations/maps";
 import { createFakePushSender, type PushSender } from "./integrations/push";
+import { createFakeSmsProvider, type SmsProvider } from "./integrations/sms";
+import { createFakeSpreadsheetWriter, type SpreadsheetWriter } from "./integrations/spreadsheet";
+import { createFakeFileStorage, type FileStorage } from "./integrations/storage";
+import {
+  createAnalyticsModule,
+  mountArchiveRoutes,
+  mountExportRoutes,
+  mountInsightsRoutes,
+} from "./modules/analytics";
 import { createCustomersModule, mountCustomerRoutes } from "./modules/customers";
-import { createDispatchModule, mountDispatchRoutes } from "./modules/dispatch";
-import { createIdentityModule, mountIdentityRoutes } from "./modules/identity";
+import {
+  createDispatchModule,
+  mountDispatchRoutes,
+  mountHandBackRoutes,
+  mountPullBackRoutes,
+  mountTakeBackRoutes,
+  mountUnavailableRoutes,
+} from "./modules/dispatch";
+import { createFilesModule, mountFileRoutes } from "./modules/files";
+import { createIdentityModule, mountIdentityRoutes, type SmsCodeStore } from "./modules/identity";
 import { createJobsModule, mountJobRoutes } from "./modules/jobs";
 import { createLedgerModule, mountLedgerRoutes } from "./modules/ledger";
 import {
   createMessagingModule,
+  type EmailLinks,
+  mountMessagingPages,
   mountMessagingRoutes,
   subscribeMessaging,
 } from "./modules/messaging";
+import { type AuditLog, createPostgresAuditLog } from "./platform/audit";
+import { emailLinks } from "./platform/config";
 import { type Db, unavailableDb } from "./platform/db";
 import { createInMemoryEventBus } from "./platform/events";
 import {
@@ -21,11 +45,16 @@ import {
   mountDocs,
   mountRoute,
   notFoundHandler,
+  rateCap,
   requestContext,
   type TokenVerifier,
 } from "./platform/http";
 import type { Logger } from "./platform/logger";
 import type { ErrorReporter } from "./platform/monitoring";
+import { createOutboxDeliverer } from "./platform/outbox";
+import { outsideTransaction } from "./platform/outside-transaction";
+import { createQueueWorker } from "./platform/queue";
+import { createMemoryRateLimits, type RateLimits } from "./platform/rate-limit";
 
 export interface AppDeps {
   logger: Logger;
@@ -38,6 +67,32 @@ export interface AppDeps {
   db?: Db;
   /** Not set: the fake keeps pushes in memory (server.ts picks the adapter from config). */
   push?: PushSender;
+  /** Not set: the fake keeps texts in memory (server.ts picks the adapter from config). */
+  sms?: SmsProvider;
+  /** Not set: the fake keeps workbooks in memory (server.ts passes the real writer). */
+  spreadsheet?: SpreadsheetWriter;
+  /** Not set: the fake signs links (server.ts picks the adapter from config). */
+  storage?: FileStorage;
+  /** Not set: actions that change no row are recorded through `db` (audit.record_export). */
+  audit?: AuditLog;
+  /** Not set: the fake answers a few fixed addresses (server.ts picks the adapter from config). */
+  maps?: MapsProvider;
+  /** Not set: the unavailable minter, so SMS code login answers 503 (deny by default). */
+  sessionMinter?: SessionMinter;
+  /** Not set: SMS codes and their limits live in Postgres (`db`). */
+  smsCodes?: SmsCodeStore;
+  /** TRUSTED_PROXY_COUNT. Not set: 1 (Cloud Run alone). */
+  trustedProxyCount?: number;
+  /** LIMITS_HMAC_SECRET. Not set (tests only): a random one, so counters last one process. */
+  limitsHmacSecret?: string;
+  /** Unsubscribe link key and public base (platform/config emailLinks). Not set (tests): emailLinks({}). */
+  emailLinks?: EmailLinks;
+  /** Not set: counts in this process only (server.ts passes the Postgres store with a database). */
+  rateLimits?: RateLimits;
+  /** RATE_LIMIT_USER_PER_MINUTE. Not set: 300. */
+  rateLimitUserPerMinute?: number;
+  /** RATE_LIMIT_IP_PER_MINUTE. Not set: 1200. */
+  rateLimitIpPerMinute?: number;
 }
 
 /** Builds the HTTP app. Kept apart from server.ts so tests can call it without a port. */
@@ -53,26 +108,102 @@ export function createApp(deps: AppDeps) {
   if (deps.docs) mountDocs(app);
   // Before auth, so a junk body costs no token check (spec 2026-12-14-1030-body-limit).
   app.use("/v1/*", limitBody());
+  app.use("/auth/*", limitBody());
+  // The broad cap (B178): per address on /auth, per address and user on /v1 after auth, so a
+  // call with no or a bad token counts nothing. /health and /docs are never capped.
+  const rateLimits = deps.rateLimits ?? createMemoryRateLimits();
+  const trustedProxyCount = deps.trustedProxyCount ?? 1;
+  const cap = rateCap({
+    rateLimits,
+    userPerMinute: deps.rateLimitUserPerMinute ?? 300,
+    ipPerMinute: deps.rateLimitIpPerMinute ?? 1200,
+    trustedProxyCount,
+  });
+  app.use("/auth/*", cap);
   // Every /v1 route needs a signed-in caller; each route then declares its permission.
   app.use("/v1/*", auth(deps.verifyToken));
+  app.use("/v1/*", cap);
   // Module routes go below auth: Hono runs middleware only for routes added after it.
   const db = deps.db ?? unavailableDb;
-  // In memory until the outbox lands: listeners run after the change is committed.
+  // Vendor ports refuse a call inside a transaction (B175): it would hold a pooled connection
+  // while waiting on the network. Spreadsheet writing is local, so it is not wrapped.
+  const maps = outsideTransaction("maps", deps.maps ?? createFakeMapsProvider());
+  const sms = outsideTransaction("sms", deps.sms ?? createFakeSmsProvider());
+  const push = outsideTransaction("push", deps.push ?? createFakePushSender());
+  const storage = outsideTransaction("storage", deps.storage ?? createFakeFileStorage());
+  const sessions = outsideTransaction(
+    "session minter",
+    deps.sessionMinter ??
+      createSessionMinter({}, { db, logger: deps.logger, errorReporter: deps.errorReporter }),
+  );
+  // The listeners. Events reach them only through the outbox, after the change commits (B76).
   const events = createInMemoryEventBus();
-  const jobs = createJobsModule({ db });
-  mountIdentityRoutes(app, createIdentityModule({ db, jobTypes: jobs.jobTypes }));
-  mountCustomerRoutes(app, createCustomersModule({ db }));
-  mountJobRoutes(app, jobs);
-  mountDispatchRoutes(app, createDispatchModule({ db, events }));
-  mountLedgerRoutes(app, createLedgerModule({ db }));
-  const messaging = createMessagingModule({
+  const outbox = createOutboxDeliverer({
     db,
-    push: deps.push ?? createFakePushSender(),
+    bus: events,
     logger: deps.logger,
     errorReporter: deps.errorReporter,
   });
+  const jobs = createJobsModule({
+    db,
+    maps,
+    outbox,
+    logger: deps.logger,
+    rateLimits,
+  });
+  const identity = createIdentityModule({
+    db,
+    jobTypes: jobs.jobTypes,
+    logger: deps.logger,
+    errorReporter: deps.errorReporter,
+    sms,
+    sessions,
+    smsCodes: deps.smsCodes,
+    trustedProxyCount,
+    limitsHmacSecret: deps.limitsHmacSecret ?? randomBytes(32).toString("hex"),
+    verifyToken: deps.verifyToken,
+    rateLimits,
+  });
+  mountIdentityRoutes(app, identity);
+  mountCustomerRoutes(app, createCustomersModule({ db }));
+  mountJobRoutes(app, jobs);
+  const dispatch = createDispatchModule({ db, outbox, rateLimits });
+  mountDispatchRoutes(app, dispatch);
+  mountUnavailableRoutes(app, dispatch);
+  mountHandBackRoutes(app, dispatch);
+  mountTakeBackRoutes(app, dispatch);
+  mountPullBackRoutes(app, dispatch);
+  mountLedgerRoutes(app, createLedgerModule({ db, outbox }));
+  const analytics = createAnalyticsModule({
+    db,
+    searchJobs: jobs.searchJobs,
+    spreadsheet: deps.spreadsheet ?? createFakeSpreadsheetWriter(),
+    audit: deps.audit ?? createPostgresAuditLog(db),
+  });
+  mountInsightsRoutes(app, analytics);
+  mountExportRoutes(app, analytics);
+  mountArchiveRoutes(app, analytics);
+  const messaging = createMessagingModule({
+    db,
+    push,
+    logger: deps.logger,
+    errorReporter: deps.errorReporter,
+    emailLinks: deps.emailLinks ?? emailLinks({}),
+  });
   mountMessagingRoutes(app, messaging);
+  // HTML pages for people with no login (B125), outside /v1 and its auth.
+  mountMessagingPages(app, messaging);
+  mountFileRoutes(app, createFilesModule({ db, storage, rateLimits }));
   subscribeMessaging(events, messaging);
 
-  return app;
+  // Background work (B172). No handlers yet: modules add theirs through index.ts (B173 and later).
+  const queue = createQueueWorker({
+    db,
+    handlers: [],
+    logger: deps.logger,
+    errorReporter: deps.errorReporter,
+  });
+
+  // server.ts starts the outbox and queue timers; tests start none.
+  return Object.assign(app, { outbox, queue });
 }

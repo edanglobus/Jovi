@@ -8,7 +8,7 @@ describe("limits", () => {
     expect(INVITE_DAYS).toBe(7);
     expect(DEFAULT_TECH_PERCENT).toBe(35);
     expect(MAX_CLOSE_CENTS).toBe(10_000_000);
-    expect(OFFER_ALERT_MINUTES).toBe(10);
+    expect(OFFER_ALERT_MINUTES).toBe(5);
 
     const body = createBusiness.body?.parse({
       id: "0193b6a4-7c1e-7d2a-9f00-1a2b3c4d5e6f",

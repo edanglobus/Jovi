@@ -3,8 +3,19 @@
 import type { Hono } from "hono";
 import type { Db } from "../../platform/db";
 import type { AppEnv } from "../../platform/http";
+import type { OutboxDeliverer } from "../../platform/outbox";
+import { createClosePreviewRepo } from "./adapters/db/close-preview.repo";
+import { createFixRequestsRepo } from "./adapters/db/fix-requests.repo";
 import { createLedgerRepo } from "./adapters/db/ledger.repo";
 import { createSettlementsRepo } from "./adapters/db/settlements.repo";
+import {
+  type ClosePreviewRouteDeps,
+  mountClosePreviewRoutes,
+} from "./adapters/http/close-preview.routes";
+import {
+  type FixRequestRouteDeps,
+  mountFixRequestRoutes,
+} from "./adapters/http/fix-requests.routes";
 import {
   type LedgerRouteDeps,
   mountLedgerRoutes as mountLines,
@@ -13,7 +24,9 @@ import {
   mountSettlementRoutes,
   type SettlementRouteDeps,
 } from "./adapters/http/settlements.routes";
+import { askFix, getJobLine, listFixRequests } from "./application/fix-requests";
 import { listLedgerEntries } from "./application/list-entries";
+import { previewClose } from "./application/preview-close";
 import { closeSettlement, listSettlements } from "./application/settlements";
 
 export {
@@ -28,20 +41,30 @@ export {
   splitPartLines,
 } from "./domain/split";
 
-/** Balances, lines and settlements. */
-export function mountLedgerRoutes(app: Hono<AppEnv>, deps: LedgerRouteDeps & SettlementRouteDeps) {
+/** Balances, lines, settlements, the close split preview and asks for a fix. */
+export function mountLedgerRoutes(
+  app: Hono<AppEnv>,
+  deps: LedgerRouteDeps & SettlementRouteDeps & ClosePreviewRouteDeps & FixRequestRouteDeps,
+) {
   mountLines(app, deps);
   mountSettlementRoutes(app, deps);
+  mountClosePreviewRoutes(app, deps);
+  mountFixRequestRoutes(app, deps);
 }
 
-export function createLedgerModule(deps: { db: Db }) {
+export function createLedgerModule(deps: { db: Db; outbox: Pick<OutboxDeliverer, "deliverDue"> }) {
   const ledger = createLedgerRepo(deps.db);
   const settlements = createSettlementsRepo(deps.db);
+  const fixRequests = createFixRequestsRepo(deps.db);
   return {
     ledger,
     listLedgerEntries: listLedgerEntries({ ledger }),
     settlements,
     closeSettlement: closeSettlement({ settlements }),
     listSettlements: listSettlements({ settlements }),
+    previewClose: previewClose({ previews: createClosePreviewRepo(deps.db) }),
+    getJobLine: getJobLine({ fixRequests }),
+    askFix: askFix({ fixRequests, outbox: deps.outbox }),
+    listFixRequests: listFixRequests({ fixRequests }),
   };
 }

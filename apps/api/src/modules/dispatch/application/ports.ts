@@ -9,14 +9,22 @@ export interface Offer {
 
 export type SendOutcome =
   | { outcome: "sent"; job: Job; offers: Offer[] }
-  | { outcome: "bad_techs"; techIds: string[] }
+  | { outcome: "bad_techs" | "unavailable"; techIds: string[] }
   | { outcome: "not_found" | "not_open" | "no_techs" };
 
 export type AssignOutcome =
-  | { outcome: "assigned"; job: Job }
+  | { outcome: "assigned"; job: Job; techNotified: boolean }
+  | { outcome: "tech_busy"; busyJobIds: string[] }
   | { outcome: "not_found" | "not_open" | "bad_tech" };
 
 export type ViewOutcome = { outcome: "found"; offer: OfferView } | { outcome: "not_found" };
+
+/** The job's point while the caller's own offer is open; null when the job has no place. */
+export type PointOutcome =
+  | { outcome: "found"; point: { lat: number; lng: number } | null }
+  | { outcome: "not_found" }
+  // B209: the offer used its 10 measures (counted in the database for the offer's life).
+  | { outcome: "rate_limited" };
 
 export type AcceptOutcome =
   | { outcome: "accepted"; job: Job; customer: JobContact }
@@ -33,8 +41,79 @@ export interface OffersRepo {
     jobId: string,
     techIds: string[] | null,
   ): Promise<SendOutcome>;
-  assign(userId: string, businessId: string, jobId: string, techId: string): Promise<AssignOutcome>;
+  /** allowOverlap false = refuse when the tech holds another job at that time. */
+  assign(
+    userId: string,
+    businessId: string,
+    jobId: string,
+    techId: string,
+    allowOverlap: boolean,
+  ): Promise<AssignOutcome>;
   view(userId: string, businessId: string, jobId: string): Promise<ViewOutcome>;
+  /** Only for the API to work out miles; never sent to the phone. */
+  point(userId: string, businessId: string, jobId: string): Promise<PointOutcome>;
   accept(userId: string, businessId: string, jobId: string): Promise<AcceptOutcome>;
   decline(userId: string, businessId: string, jobId: string): Promise<DeclineOutcome>;
+}
+
+/** A tech's switch for new offers in one business (B75); null when not in the business. */
+export interface AvailabilityRepo {
+  get(userId: string, businessId: string): Promise<boolean | null>;
+  set(userId: string, businessId: string, available: boolean): Promise<boolean | null>;
+}
+
+/** Techs who turned new offers off in one business (B149); null when the caller is not in it. */
+export interface UnavailableRepo {
+  list(userId: string, businessId: string): Promise<string[] | null>;
+}
+
+/** What one hand-back did: done now, a repeat of a done one, or refused. */
+export type HandBackOutcome = "handed_back" | "repeat" | "reused" | "not_found" | "illegal";
+
+/** B115. Runs as the caller, once per Idempotency-Key. */
+export interface HandBackRepo {
+  handBack(
+    userId: string,
+    request: {
+      businessId: string;
+      jobId: string;
+      reason: string;
+      key: string;
+      requestHash: string;
+    },
+  ): Promise<HandBackOutcome>;
+}
+
+/** What one take-back did (B109, B234): moved, already where asked, or refused. */
+export type TakeBackOutcome =
+  | {
+      outcome: "taken_back" | "unchanged";
+      job: Job;
+      /** The old tech was told. */
+      techNotified: boolean;
+      /** The person who got the job was told. */
+      newTechNotified: boolean;
+    }
+  | { outcome: "tech_busy"; busyJobIds: string[] }
+  | { outcome: "not_found" | "illegal" | "bad_tech" };
+
+/** B109. Runs as the caller; techId null puts the job under Unassigned. */
+export interface TakeBackRepo {
+  takeBack(
+    userId: string,
+    request: { businessId: string; jobId: string; techId: string | null; allowOverlap: boolean },
+  ): Promise<TakeBackOutcome>;
+}
+
+/** What one pull-back did (B233): pulled back to Unassigned, already there, or refused. */
+export type PullBackOutcome =
+  | { outcome: "pulled_back" | "unchanged"; job: Job; techNotified: boolean }
+  | { outcome: "not_found" | "illegal" };
+
+/** B233, Undo on "Job sent". Runs as the caller. */
+export interface PullBackRepo {
+  pullBack(
+    userId: string,
+    request: { businessId: string; jobId: string },
+  ): Promise<PullBackOutcome>;
 }

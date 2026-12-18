@@ -1,6 +1,8 @@
 // Ledger routes and shapes: balances and a tech's lines (F5).
-// Spec: agent-os/specs/2026-12-14-0600-ledger-balance
+// Spec: agent-os/specs/2026-12-14-0600-ledger-balance, 2026-12-15-0630-owner-balances (B89 techName)
 import { z } from "zod";
+import { MAX_CLOSE_CENTS } from "../constants/limits";
+import { moneyParties, partLineSchema, paymentMethods } from "./jobs";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
 
 /** job: the move written on close. correction: the owner changed a closed job's amount. */
@@ -17,8 +19,22 @@ export const ledgerEntrySchema = z.object({
 });
 export type LedgerEntry = z.infer<typeof ledgerEntrySchema>;
 
+// Spec: agent-os/specs/2026-12-15-0142-ledger-line-labels
+/** A ledger entry as the tech's lines list it: with the words its row shows (B142). */
+export const listedLedgerEntrySchema = ledgerEntrySchema.extend({
+  jobTypeName: z
+    .string()
+    .nullable()
+    .describe("The job's type name, e.g. Repair; null when the entry has no job"),
+});
+export type ListedLedgerEntry = z.infer<typeof listedLedgerEntrySchema>;
+
 export const balanceSchema = z.object({
   techId: z.uuid(),
+  techName: z
+    .string()
+    .nullable()
+    .describe("The tech's name as the business sees it; null when the person was deleted"),
   balanceCents: z.int().describe("Positive: the business owes the tech. Never stored"),
 });
 export type Balance = z.infer<typeof balanceSchema>;
@@ -51,7 +67,7 @@ export const listLedgerEntries = defineRoute({
     "A tech's ledger entries in one business, newest first: your own, or any tech's if you see every balance",
   access: "balance.view_own",
   query: pageQuerySchema.extend({ businessId: z.uuid(), techId: z.uuid() }),
-  response: { status: 200, schema: pageOf(ledgerEntrySchema) },
+  response: { status: 200, schema: pageOf(listedLedgerEntrySchema) },
   errors: [
     { status: 400, code: "validation_failed", when: "A field is wrong, or the cursor is broken" },
     {
@@ -84,7 +100,7 @@ export const closeSettlement = defineRoute({
   path: "/v1/settlements",
   tag: "ledger",
   summary:
-    "Close week for one tech: settles every entry not settled yet, so the balance starts again at 0 and those jobs are locked",
+    "Close week for one tech: settles every entry not settled yet, so the balance starts again at 0",
   access: "settlement.manage",
   idempotent: true,
   body: z.object({ businessId: z.uuid(), techId: z.uuid() }),
@@ -137,10 +153,183 @@ export const getSettlement = defineRoute({
   ],
 });
 
+// Spec: agent-os/specs/2026-12-14-2105-close-split-preview (B90). Reads only, writes nothing.
+export const closePreviewSchema = z.object({
+  amountCents: z.int(),
+  partsCents: z.int().describe("Every part line"),
+  techPartsCents: z.int().describe("Part lines the tech paid: they come back to the tech first"),
+  paidTo: z.enum(moneyParties),
+  techPercent: z.int(),
+  techCutCents: z
+    .int()
+    .describe("The tech's percent of the amount after parts: below zero when parts cost more"),
+  techShareCents: z.int().describe("What the tech keeps: their parts back plus their cut"),
+  businessShareCents: z.int(),
+  balanceChangeCents: z
+    .int()
+    .describe("The ledger move the close would write: positive, the business owes the tech"),
+});
+export type ClosePreview = z.infer<typeof closePreviewSchema>;
+
+const previewCents = z.int().min(0).max(MAX_CLOSE_CENTS);
+
+export const previewJobClose = defineRoute({
+  id: "previewJobClose",
+  method: "post",
+  path: "/v1/jobs/{jobId}/close-preview",
+  tag: "ledger",
+  summary:
+    "The split a done close would make for this amount and these parts, with the job's percent. Writes nothing",
+  access: "job.close",
+  params: z.object({ jobId: z.uuid() }),
+  body: z.object({
+    businessId: z.uuid(),
+    amountCents: previewCents.describe("What the customer paid, in cents"),
+    parts: z.array(partLineSchema).max(50).default([]),
+    paymentMethod: z.enum(paymentMethods),
+    paidTo: z
+      .enum(moneyParties)
+      .optional()
+      .describe("Who received the money; default: the business for card, else the tech"),
+  }),
+  response: { status: 200, schema: z.object({ preview: closePreviewSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or no such job they can close",
+    },
+    {
+      status: 409,
+      code: "illegal_status_change",
+      when: "The job is not arrived, so it can't close as done",
+    },
+  ],
+});
+
+// Spec: agent-os/specs/2026-12-15-1025-ask-amount-fix (B69). 8.6: a tech can't edit a closed
+// job's amount, they ask for a fix; the owner corrects it (correctJobAmount).
+/** The chips on "Question a line" (design: earnings-settle-up-dispute-a-line). */
+export const fixReasons = ["wrong_price", "parts_missing", "not_my_job"] as const;
+export type FixReason = (typeof fixReasons)[number];
+
+/** Longest "What's wrong" note. */
+export const MAX_FIX_NOTE_CHARS = 500;
+
+export const fixRequestSchema = z.object({
+  id: z.uuid(),
+  businessId: z.uuid(),
+  jobId: z.uuid(),
+  jobNumber: z.int().describe("Shown as #1042"),
+  jobTypeName: z.string(),
+  techId: z.uuid(),
+  techName: z.string().nullable().describe("null when the person was deleted"),
+  reason: z.enum(fixReasons),
+  note: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  answeredAt: z.iso
+    .datetime()
+    .nullable()
+    .describe("When the owner corrected the job after the ask; null: still open"),
+});
+export type FixRequest = z.infer<typeof fixRequestSchema>;
+
+/** One done job's money line as its tech sees it: what "Question a line" shows. */
+export const jobLineSchema = z.object({
+  jobId: z.uuid(),
+  businessName: z.string().describe("For the header: a tech can't read the business details"),
+  jobNumber: z.int(),
+  jobTypeName: z.string(),
+  amountCents: z.int().describe("What the customer paid, as last closed or corrected"),
+  techPercent: z.int(),
+  lineCents: z.int().describe("Sum of the tech's ledger moves for this job, from the tech's side"),
+  ownerName: z.string().nullable().describe("Who gets the ask; null when no owner has a name"),
+  openFixRequest: fixRequestSchema.nullable().describe("Your ask not answered yet, if any"),
+});
+export type JobLine = z.infer<typeof jobLineSchema>;
+
+const ownJobNotFound = {
+  status: 404,
+  code: "not_found",
+  when: "The caller is not in the business, or no such job of theirs",
+} as const;
+
+export const getJobLine = defineRoute({
+  id: "getJobLine",
+  method: "get",
+  path: "/v1/jobs/{jobId}/line",
+  tag: "ledger",
+  summary: "Your money line for one done job of yours, with the owner's name and your open ask",
+  access: "balance.view_own",
+  params: z.object({ jobId: z.uuid() }),
+  query: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: z.object({ line: jobLineSchema }) },
+  errors: [
+    ownJobNotFound,
+    { status: 409, code: "illegal_status_change", when: "The job is not done, so it has no line" },
+  ],
+});
+
+export const createFixRequest = defineRoute({
+  id: "createFixRequest",
+  method: "post",
+  path: "/v1/jobs/{jobId}/fix-requests",
+  tag: "ledger",
+  summary:
+    "Ask the owner to fix the amount of a done job of yours. Changes no money; the owner corrects it",
+  access: "balance.view_own",
+  idempotent: true,
+  params: z.object({ jobId: z.uuid() }),
+  body: z.object({
+    businessId: z.uuid(),
+    reason: z.enum(fixReasons),
+    note: z
+      .string()
+      .trim()
+      .max(MAX_FIX_NOTE_CHARS)
+      .nullable()
+      .default(null)
+      .describe("What's wrong; empty counts as none"),
+  }),
+  response: { status: 201, schema: z.object({ fixRequest: fixRequestSchema }) },
+  errors: [
+    { status: 400, code: "validation_failed", when: "A field is wrong" },
+    ownJobNotFound,
+    { status: 409, code: "illegal_status_change", when: "The job is not done" },
+    { status: 409, code: "fix_already_asked", when: "You already have an open ask on this job" },
+  ],
+});
+
+/** open: not answered yet. all: answered ones too. */
+export const fixRequestStates = ["open", "all"] as const;
+
+export const listFixRequests = defineRoute({
+  id: "listFixRequests",
+  method: "get",
+  path: "/v1/fix-requests",
+  tag: "ledger",
+  summary:
+    "Asks for a fix in one business, newest first: every tech's if you see every balance, else your own",
+  access: "balance.view_own",
+  query: pageQuerySchema.extend({
+    businessId: z.uuid(),
+    state: z.enum(fixRequestStates).default("open"),
+  }),
+  response: { status: 200, schema: pageOf(fixRequestSchema) },
+  errors: [
+    { status: 400, code: "validation_failed", when: "A field is wrong, or the cursor is broken" },
+    notFound,
+  ],
+});
+
 export const ledgerRoutes = [
   listBalances,
   listLedgerEntries,
   closeSettlement,
   listSettlements,
   getSettlement,
+  previewJobClose,
+  getJobLine,
+  createFixRequest,
+  listFixRequests,
 ] as const;

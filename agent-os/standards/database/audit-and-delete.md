@@ -7,5 +7,18 @@
   (API port `AuditLog` in `apps/api/src/platform/audit.ts`)
 - Personal values never enter the log (ADR 0011): every audited column is listed in
   `audit.columns` as personal or not; personal and unlisted ones are logged as `"changed"`
+- Signal tables (like `jobs.board_changes`) hold no personal data, have no audit trigger or soft
+  delete, are written only by a trigger, and are excluded by exact name in `audit_log.sql`
+- `platform.outbox` (B76) is signal-like too: ids only, no audit trigger or soft delete (every
+  claim would write an audit row), written only by definer functions, excluded by name.
+  `platform.queue` (B172, work queue) and `dispatch.offer_measures` (B209, distance count per
+  offer) follow the same rule. `dispatch.offer_measures` also skips the usual columns (no `id`,
+  `created_at`, `updated_at` or `deleted_at`): its key is `(business_id, offer_id)`
+- Derived summaries (`analytics.monthly_stats`, B177: counts and cents, no person) have no audit
+  trigger and no soft delete, are written only by definer functions, are excluded by name, and
+  set a key with nothing left to 0 instead of deleting it
+- Logins go to `audit.login_events` (B229), not `audit.log`: a login has no business. One row
+  per minted session (user id, method, time; no values), written by the API through
+  `audit.record_login` after the mint; no row written means no session handed back
 - Audit log and ledger are append-only, enforced in the DB (grants + trigger), not only in code
 - Business data must never be lost. When in doubt, keep it

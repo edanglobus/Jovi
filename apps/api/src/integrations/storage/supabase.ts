@@ -1,0 +1,85 @@
+// Supabase Storage adapter of the storage port (B170). Signs with the caller's own access token
+// and the publishable key, so Storage RLS checks each link live; the secret key is never used
+// here. Tokens and signed urls never go in a log or error: only the step and status do.
+import { z } from "zod";
+import {
+  type FileStorage,
+  type SignedLink,
+  StorageRefused,
+  StorageUnavailable,
+  UPLOAD_LINK_SECONDS,
+} from "./port";
+
+export interface SupabaseFileStorageDeps {
+  url: string;
+  publishableKey: string;
+  fetch: typeof globalThis.fetch;
+}
+
+const uploadBody = z.object({ url: z.string().min(1) });
+const readBody = z.object({ signedURL: z.string().min(1) });
+const REFUSED = new Set([400, 401, 403, 404]);
+
+/** Each path part is encoded; the slashes between them stay. */
+const objectPath = (bucket: string, path: string) =>
+  [bucket, ...path.split("/")].map(encodeURIComponent).join("/");
+
+export function createSupabaseFileStorage(deps: SupabaseFileStorageDeps): FileStorage {
+  const storageUrl = `${deps.url}/storage/v1`;
+
+  const sign = async <T>(
+    step: string,
+    route: string,
+    accessToken: string,
+    body: unknown,
+    schema: z.ZodType<T>,
+  ): Promise<T> => {
+    let response: Response;
+    try {
+      response = await deps.fetch(`${storageUrl}${route}`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          apikey: deps.publishableKey,
+          authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify(body),
+      });
+    } catch {
+      // The fetch error is left out: it may name the url.
+      throw new StorageUnavailable(step);
+    }
+    if (REFUSED.has(response.status)) throw new StorageRefused(step, response.status);
+    if (!response.ok) throw new StorageUnavailable(step, response.status);
+    const parsed = schema.safeParse(await response.json().catch(() => null));
+    if (!parsed.success) throw new StorageUnavailable(step, response.status);
+    return parsed.data;
+  };
+
+  // Storage answers a path from /object on; the phone needs the whole url.
+  const absolute = (relative: string) => `${storageUrl}${relative}`;
+  const endsIn = (seconds: number) => new Date(Date.now() + seconds * 1000).toISOString();
+
+  return {
+    async signUpload({ bucket, path, accessToken }): Promise<SignedLink> {
+      const answer = await sign(
+        "sign_upload",
+        `/object/upload/sign/${objectPath(bucket, path)}`,
+        accessToken,
+        {},
+        uploadBody,
+      );
+      return { url: absolute(answer.url), expiresAt: endsIn(UPLOAD_LINK_SECONDS) };
+    },
+    async signRead({ bucket, path, accessToken, seconds }): Promise<SignedLink> {
+      const answer = await sign(
+        "sign_read",
+        `/object/sign/${objectPath(bucket, path)}`,
+        accessToken,
+        { expiresIn: seconds },
+        readBody,
+      );
+      return { url: absolute(answer.signedURL), expiresAt: endsIn(seconds) };
+    },
+  };
+}

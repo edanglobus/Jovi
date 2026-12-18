@@ -1,0 +1,330 @@
+// History & Export / Month detail (design owner-companion-history-and-export and its states): the
+// month's tiles, the Filters and Closed chips, the job list, and Export to Excel top-right.
+import { Button, colors, IconButton, radius, space, textStyles } from "@jovi/ui";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useState } from "react";
+import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { type TextKey, t } from "../../../i18n";
+import { useSignedIn } from "../../auth";
+import { monthDetailBackRoute } from "../archive";
+import { FilterSheet } from "../components/FilterSheet";
+import {
+  defaultHistoryFilters,
+  exportButtonOn,
+  type HistoryFilters,
+  historyBusiness,
+  historyHeader,
+  historyRow,
+  historyTiles,
+  monthParam,
+} from "../history";
+import { useExport } from "../hooks/use-export";
+import { useFilterCount } from "../hooks/use-filter-count";
+import { useMonthSubtitle } from "../hooks/use-history-months";
+import { useMonthHistory } from "../hooks/use-month-history";
+
+export function MonthDetailScreen() {
+  const signedIn = useSignedIn();
+  const params = useLocalSearchParams<{ month?: string }>();
+  const businessId = signedIn ? historyBusiness(signedIn.businesses) : null;
+  if (!businessId) return null;
+  return <MonthDetail businessId={businessId} month={monthParam(params.month)} />;
+}
+
+const monthTitle = (month: string) =>
+  new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(
+    new Date(`${month}-01T00:00:00Z`),
+  );
+
+function MonthDetail({ businessId, month }: { businessId: string; month: string | null }) {
+  const router = useRouter();
+  const [filters, setFilters] = useState<HistoryFilters>(defaultHistoryFilters);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [picked, setPicked] = useState<HistoryFilters>(filters);
+  const history = useMonthHistory(businessId, month, filters);
+  const count = useFilterCount(history.ctx, picked, sheetOpen);
+  const exporting = useExport();
+  const { ctx, state } = history;
+  const subtitle = useMonthSubtitle(businessId, ctx?.month);
+
+  // Back to the months list, wherever Month detail was opened from.
+  const back = () => router.dismissTo(monthDetailBackRoute());
+  const startExport = () => {
+    if (ctx) exporting.run.mutate({ ctx, filters });
+  };
+
+  if (exporting.state !== "idle") {
+    const look = exportLooks[exporting.state];
+    return (
+      <StateScreen
+        title={t("history.exportTitle")}
+        look={look}
+        onBack={() => exporting.run.reset()}
+        onAction={exporting.state === "exporting" ? undefined : startExport}
+      />
+    );
+  }
+  if (state !== "ready") {
+    const look = listLooks[state];
+    const onAction =
+      state === "empty"
+        ? back
+        : state === "loading" || state === "gone"
+          ? undefined
+          : history.retry;
+    return (
+      <StateScreen title={t("history.detailTitle")} look={look} onBack={back} onAction={onAction} />
+    );
+  }
+  if (!ctx) return null;
+
+  const tiles = history.numbers ? historyTiles(history.numbers) : [];
+  const rows = history.items.map((item) => historyRow(item, ctx.timeZone));
+  const header = (
+    <View style={styles.top}>
+      <Text style={styles.muted}>{t("history.eyebrow")}</Text>
+      <Text accessibilityRole="header" style={styles.title}>
+        {monthTitle(ctx.month)}
+      </Text>
+      <Text style={styles.muted}>{subtitle}</Text>
+      <View style={styles.tiles}>
+        {tiles.map((tile) => (
+          <View key={tile.key} style={[styles.card, styles.tile]} accessible>
+            <Text style={styles.caption}>{tile.label}</Text>
+            <Text style={styles.number}>{tile.value}</Text>
+          </View>
+        ))}
+      </View>
+      <View style={styles.chips}>
+        <Chip
+          label={t("history.filters")}
+          on={false}
+          onPress={() => {
+            setPicked(filters);
+            setSheetOpen(true);
+          }}
+        />
+        <Chip
+          label={t("history.closed")}
+          on={filters.closed}
+          onPress={() => setFilters({ ...filters, closed: !filters.closed })}
+        />
+      </View>
+      <Text style={styles.headline}>
+        {t(filters.closed ? "history.listTitle" : "history.listTitleAll")}
+      </Text>
+      <Text style={styles.caption}>{historyHeader(history.first?.totals ?? [])}</Text>
+    </View>
+  );
+
+  return (
+    <SafeAreaView style={styles.screen}>
+      <View style={styles.bar}>
+        <IconButton icon="chevron-back" accessibilityLabel={t("history.back")} onPress={back} />
+        <Button
+          variant="tinted"
+          size="small"
+          label={t("history.export")}
+          disabled={!exportButtonOn(history.first)}
+          onPress={startExport}
+        />
+      </View>
+      <FlatList
+        data={rows}
+        keyExtractor={(row) => row.id}
+        ListHeaderComponent={header}
+        contentContainerStyle={styles.content}
+        onEndReached={() => {
+          if (history.list.hasNextPage && !history.list.isFetchingNextPage) {
+            void history.list.fetchNextPage();
+          }
+        }}
+        ListFooterComponent={
+          history.list.isFetchingNextPage ? (
+            <Text style={styles.caption}>{t("history.loadMore")}</Text>
+          ) : undefined
+        }
+        renderItem={({ item }) => (
+          <View style={styles.row} accessible>
+            <View style={styles.rowText}>
+              <Text style={styles.rowTitle} numberOfLines={1}>
+                {item.title}
+              </Text>
+              <Text style={styles.caption} numberOfLines={1}>
+                {item.subtitle}
+              </Text>
+            </View>
+            <Text style={styles.amount}>{item.amount}</Text>
+          </View>
+        )}
+      />
+      <FilterSheet
+        open={sheetOpen}
+        picked={picked}
+        count={count}
+        onChange={setPicked}
+        onClose={() => setSheetOpen(false)}
+        onShow={() => {
+          setFilters(picked);
+          setSheetOpen(false);
+        }}
+      />
+    </SafeAreaView>
+  );
+}
+
+function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+      onPress={onPress}
+      style={[styles.chip, on && styles.chipOn]}
+    >
+      <Text style={[styles.chipText, on && styles.chipTextOn]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+interface StateLook {
+  title: TextKey;
+  body?: TextKey;
+  action?: TextKey;
+  tone: "plain" | "danger" | "warning";
+}
+
+const listLooks: Record<"loading" | "offline" | "failed" | "gone" | "empty", StateLook> = {
+  loading: { title: "history.loading", tone: "plain" },
+  empty: {
+    title: "history.empty",
+    body: "history.emptyBody",
+    action: "history.backToHistory",
+    tone: "plain",
+  },
+  failed: {
+    title: "history.failed",
+    body: "history.failedBody",
+    action: "history.retry",
+    tone: "danger",
+  },
+  offline: {
+    title: "history.offline",
+    body: "history.offlineBody",
+    action: "history.checkConnection",
+    tone: "warning",
+  },
+  gone: { title: "history.gone", tone: "plain" },
+};
+
+const exportLooks: Record<"exporting" | "offline" | "failed", StateLook> = {
+  exporting: { title: "history.exporting", tone: "plain" },
+  failed: {
+    title: "history.exportFailed",
+    body: "history.exportFailedBody",
+    action: "history.retry",
+    tone: "danger",
+  },
+  offline: listLooks.offline,
+};
+
+function StateScreen({
+  title,
+  look,
+  onBack,
+  onAction,
+}: {
+  title: string;
+  look: StateLook;
+  onBack: () => void;
+  onAction: (() => void) | undefined;
+}) {
+  const tone =
+    look.tone === "danger"
+      ? styles.danger
+      : look.tone === "warning"
+        ? styles.warning
+        : styles.surface;
+  return (
+    <SafeAreaView style={styles.screen}>
+      <View style={styles.backRow}>
+        <IconButton icon="chevron-back" accessibilityLabel={t("history.back")} onPress={onBack} />
+        <Text style={styles.muted}>{t("history.back")}</Text>
+      </View>
+      <View style={styles.stateBody}>
+        <Text accessibilityRole="header" style={styles.title}>
+          {title}
+        </Text>
+        <View style={[styles.card, tone]}>
+          <Text style={look.body ? styles.headline : styles.muted}>{t(look.title)}</Text>
+          {look.body ? <Text style={styles.muted}>{t(look.body)}</Text> : null}
+        </View>
+      </View>
+      {look.action && onAction ? (
+        <View style={styles.bottom}>
+          <Button variant="accent" label={t(look.action)} onPress={onAction} />
+        </View>
+      ) : null}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  bar: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: space.lg,
+  },
+  backRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+    paddingHorizontal: space.lg,
+  },
+  content: { gap: space.sm, padding: space.lg },
+  top: { gap: space.md, paddingBottom: space.sm },
+  stateBody: { flex: 1, gap: space.xl, padding: space.lg },
+  bottom: { padding: space.lg },
+  title: { ...textStyles.largeTitle, color: colors.ink },
+  tiles: { flexDirection: "row", gap: space.md },
+  tile: { flex: 1 },
+  card: {
+    gap: space.sm,
+    padding: space.lg,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.separator,
+  },
+  surface: { backgroundColor: colors.surface },
+  danger: { backgroundColor: colors.dangerSoft },
+  warning: { backgroundColor: colors.warningSoft },
+  chips: { flexDirection: "row", gap: space.sm },
+  chip: {
+    paddingHorizontal: space.lg,
+    paddingVertical: space.sm,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.separator,
+    backgroundColor: colors.surface,
+  },
+  chipOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
+  chipText: { ...textStyles.callout, color: colors.ink },
+  chipTextOn: { color: colors.accent },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    padding: space.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+  },
+  rowText: { flex: 1, gap: space.xs },
+  rowTitle: { ...textStyles.headline, color: colors.ink },
+  amount: { ...textStyles.headline, color: colors.ink },
+  headline: { ...textStyles.headline, color: colors.ink },
+  number: { ...textStyles.numberL, color: colors.ink },
+  caption: { ...textStyles.caption, color: colors.inkMuted },
+  muted: { ...textStyles.callout, color: colors.inkMuted },
+});

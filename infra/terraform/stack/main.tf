@@ -8,7 +8,11 @@ locals {
     "database-url-direct", # direct, for pg_dump and migrations
     "sentry-dsn",
     "supabase-service-role-key",
+    "supabase-secret-key", # sb_secret_..., the API mints sessions after an SMS code (B42)
+    "limits-hmac-secret",  # HMAC key of the SMS code limits (B42)
     "twilio-auth-token",
+    "email-api-key",     # re_..., Resend key for customer email (B129 adds the value)
+    "email-link-secret", # keys the email unsubscribe links (B125; B129 adds the value)
   ]
 }
 
@@ -48,7 +52,21 @@ module "api" {
     GCP_PROJECT_ID = var.project_id
     SMS_PROVIDER   = var.api.sms_provider
     PUSH_PROVIDER  = var.api.push_provider
+    EMAIL_PROVIDER = var.api.email_provider
+    EMAIL_FROM     = var.api.email_from
     SUPABASE_URL   = module.supabase.api_url
+    # Public https base of the API: email unsubscribe links point here (B125).
+    PUBLIC_API_URL = var.api.public_api_url
+
+    # Cloud Run alone appends one X-Forwarded-For entry; 2 once a load balancer sits in front.
+    TRUSTED_PROXY_COUNT = tostring(var.api.trusted_proxy_count)
+
+    # Pool size per instance; the API connects through the transaction pooler (port 6543).
+    DB_MAX_CONNECTIONS = tostring(var.api.db_max_connections)
+
+    # Broad caps per minute on every /v1 and /auth call (B178).
+    RATE_LIMIT_USER_PER_MINUTE = tostring(var.api.rate_limit_user_per_minute)
+    RATE_LIMIT_IP_PER_MINUTE   = tostring(var.api.rate_limit_ip_per_minute)
   }
 
   secret_env = { for env_name, secret in var.api.secret_env : env_name => module.secrets.ids[secret] }

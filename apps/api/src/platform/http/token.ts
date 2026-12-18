@@ -10,6 +10,18 @@ import { AppError } from "../errors";
 export interface Caller {
   userId: string;
   businesses: Readonly<Record<string, readonly PermissionKey[]>>;
+  /**
+   * The token hook left out memberships over its cap of 20 (B92); those businesses answer 404.
+   * The verifier always sets it. Optional so hand-made test callers need not; absent means false.
+   */
+  businessesTruncated?: boolean;
+  /** The Supabase session of this token (`session_id` claim); only web session start reads it. */
+  sessionId?: string;
+  /**
+   * The Bearer token itself, set by the auth middleware. Only the files module reads it, to sign
+   * Storage links as the caller (B170). Never logged.
+   */
+  accessToken?: string;
 }
 
 /** Returns the caller, or throws 401 token_invalid (bad token) or 503 auth_unavailable (keys unreachable). */
@@ -33,6 +45,8 @@ const claimsSchema = z.object({
   sub: z.uuid(),
   role: z.literal("authenticated"),
   businesses: z.unknown().optional(),
+  businesses_truncated: z.unknown().optional(),
+  session_id: z.string().optional(),
 });
 
 /**
@@ -54,7 +68,13 @@ export function createSupabaseTokenVerifier(
         algorithms: ["ES256", "RS256"],
       });
       const claims = claimsSchema.parse(payload);
-      return { userId: claims.sub, businesses: readBusinessesClaim(claims.businesses) };
+      return {
+        userId: claims.sub,
+        businesses: readBusinessesClaim(claims.businesses),
+        // Only the JSON value true counts: a bad flag never fails a valid token.
+        businessesTruncated: claims.businesses_truncated === true,
+        ...(claims.session_id ? { sessionId: claims.session_id } : {}),
+      };
     } catch (error) {
       if (isBadToken(error)) throw tokenInvalid(error);
       throw new AppError({

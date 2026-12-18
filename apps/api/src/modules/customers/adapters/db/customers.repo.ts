@@ -1,8 +1,10 @@
-// Postgres side of CustomersRepo: customers.find_by_phone (migration 20261213211500).
-import type { Customer } from "@jovi/shared";
+// Postgres side of CustomersRepo: customers.find_by_phone (migrations 20261213211500, B83),
+// customers.erase (20261215020200, B59), customers.search and customers.by_id (20261215053000,
+// B25; search last address and last job 20261215062000, B105).
+import type { Customer, CustomerLookup } from "@jovi/shared";
 import { z } from "zod";
-import type { Db } from "../../../../platform/db";
-import type { CustomersRepo } from "../../application/ports";
+import { type Db, utcTime } from "../../../../platform/db";
+import type { CustomerSearchRows, CustomersRepo, EraseAnswer } from "../../application/ports";
 
 const customerFields = {
   id: z.uuid(),
@@ -11,6 +13,7 @@ const customerFields = {
   name: z.string().nullable(),
   last_address: z.string().nullable(),
   job_count: z.int(),
+  email: z.string().nullable(),
 };
 
 const toCustomer = (c: z.infer<z.ZodObject<typeof customerFields>>): Customer => ({
@@ -20,12 +23,81 @@ const toCustomer = (c: z.infer<z.ZodObject<typeof customerFields>>): Customer =>
   name: c.name,
   pastJobCount: c.job_count,
   lastAddress: c.last_address,
+  email: c.email,
 });
 
 /** customers.answer() as the API shape. Jobs reads it too (create job answers the customer). */
 export const customerRow = z.object(customerFields).transform(toCustomer);
 
 const findAnswer = z.discriminatedUnion("outcome", [
+  z
+    .object({
+      outcome: z.literal("found"),
+      ...customerFields,
+      last_job_amount_cents: z.int().min(0).nullable(),
+    })
+    .transform(
+      (c): CustomerLookup => ({ ...toCustomer(c), lastJobAmountCents: c.last_job_amount_cents }),
+    ),
+  z.object({ outcome: z.literal("not_found") }).transform(() => null),
+]);
+
+const eraseAnswer = z.discriminatedUnion("outcome", [
+  z
+    .object({
+      outcome: z.literal("erased"),
+      id: z.uuid(),
+      business_id: z.uuid(),
+      erased_at: utcTime,
+    })
+    .transform(
+      (e): EraseAnswer => ({
+        outcome: "erased",
+        customer: {
+          id: e.id,
+          businessId: e.business_id,
+          erasedAt: e.erased_at,
+        },
+      }),
+    ),
+  z.object({ outcome: z.enum(["has_open_job", "not_found"]) }),
+]);
+
+const searchAnswer = z
+  .object({
+    items: z.array(
+      z
+        .object({
+          id: z.uuid(),
+          business_id: z.uuid(),
+          name: z.string().nullable(),
+          phone: z.string(),
+          past_job_count: z.int(),
+          spent_cents: z.int(),
+          last_address: z.string().nullable(),
+          last_job: z.object({ start: utcTime, job_type: z.string() }).nullable(),
+          created_at: z.string(),
+        })
+        .transform((r) => ({
+          // The cursor keeps the database's own text, so microseconds survive.
+          at: r.created_at,
+          item: {
+            id: r.id,
+            businessId: r.business_id,
+            name: r.name,
+            phone: r.phone,
+            pastJobCount: r.past_job_count,
+            spentCents: r.spent_cents,
+            lastAddress: r.last_address,
+            lastJob: r.last_job && { start: r.last_job.start, jobType: r.last_job.job_type },
+          },
+        })),
+    ),
+    total: z.int(),
+  })
+  .transform((a): CustomerSearchRows => a);
+
+const byIdAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("found"), ...customerFields }).transform(toCustomer),
   z.object({ outcome: z.literal("not_found") }).transform(() => null),
 ]);
@@ -39,6 +111,30 @@ export function createCustomersRepo(db: Db): CustomersRepo {
           [businessId, phone],
         );
         return findAnswer.parse(row?.answer);
+      }),
+    erase: (userId, businessId, customerId) =>
+      db.asCaller(userId, async (query) => {
+        const [row] = await query<{ answer: unknown }>("select customers.erase($1, $2) as answer", [
+          businessId,
+          customerId,
+        ]);
+        return eraseAnswer.parse(row?.answer);
+      }),
+    search: (userId, r) =>
+      db.asCaller(userId, async (query) => {
+        const [row] = await query<{ answer: unknown }>(
+          "select customers.search($1, $2, $3, $4, $5, $6) as answer",
+          [r.businessId, r.term, r.digits, r.after?.at ?? null, r.after?.id ?? null, r.rows],
+        );
+        return searchAnswer.parse(row?.answer);
+      }),
+    byId: (userId, businessId, customerId) =>
+      db.asCaller(userId, async (query) => {
+        const [row] = await query<{ answer: unknown }>("select customers.by_id($1, $2) as answer", [
+          businessId,
+          customerId,
+        ]);
+        return byIdAnswer.parse(row?.answer);
       }),
   };
 }

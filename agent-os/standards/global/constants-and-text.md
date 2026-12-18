@@ -26,5 +26,6 @@ One home for every shared value, so nothing is typed twice and nothing drifts.
 - **Server errors** carry a `code` (`standards/global/errors.md`); the app maps each code to an
   i18n key (`errors.<code>`, via `errorMessage`). The API's `message` is only an English fallback
   for a code the app does not know yet
-- **Design values** are tokens in `packages/ui/src/tokens.ts` (colors, space, radius, text
-  styles) synced from Figma; see `mobile/ui-and-design.md`
+- **Design values** are tokens in `packages/shared/src/tokens.ts` (colors, space, radius, text
+  styles) synced from Figma. The phone reads them through `@jovi/ui`, the web as CSS variables;
+  see `mobile/ui-and-design.md` and `web/app.md`

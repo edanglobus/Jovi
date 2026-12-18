@@ -4,6 +4,9 @@
 import type { Board, BoardJob, BusinessActions } from "@jovi/shared";
 import { t } from "../../i18n";
 
+/** Which list a board job is drawn in. */
+export type RowKind = "needsYou" | "inProgress" | "later" | "closed";
+
 /** Businesses whose board shows: where the person sees every job, sorted so boards keep their place. */
 export const boardBusinesses = (businesses: BusinessActions): string[] =>
   Object.entries(businesses)
@@ -67,4 +70,33 @@ export function boardState(query: {
   if (query.hasData) return "ready";
   if (query.isPending) return "loading";
   return query.errorCode === "service_unavailable" ? "offline" : "failed";
+}
+
+// Who is unavailable (B149): a mark on In progress rows, asked with the board.
+// Spec: agent-os/specs/2026-12-15-0800-unavailable-mark
+
+/** No list (failed, offline, not yet read) = no marks; the board never shows its error. */
+export const unavailableIdsOf = (list: { techIds: string[] } | undefined): string[] =>
+  list?.techIds ?? [];
+
+/** The list is asked on the board's schedule and stops with it. */
+export const unavailableRefreshEvery = (view: {
+  appActive: boolean;
+  focused: boolean;
+  boardErrorCode: string | null;
+}): number | false =>
+  refreshEvery({
+    appActive: view.appActive,
+    focused: view.focused,
+    errorCode: view.boardErrorCode,
+  });
+
+/** "Dani · on the way", plus " · Unavailable" when the tech turned new offers off. */
+export function inProgressDetail(job: BoardJob, unavailableIds: readonly string[]): string {
+  const words = {
+    tech: job.techName ?? t("board.someone"),
+    status: t(`board.status.${job.status}`),
+  };
+  const unavailable = job.techId != null && unavailableIds.includes(job.techId);
+  return t(unavailable ? "board.techUnavailable" : "board.techStatus", words);
 }

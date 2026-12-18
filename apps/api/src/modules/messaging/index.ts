@@ -6,40 +6,60 @@ import type { EventBus } from "../../platform/events";
 import type { Logger } from "../../platform/logger";
 import type { ErrorReporter } from "../../platform/monitoring";
 import type { OffersSent } from "../dispatch";
+import { makeUnsubscribeToken, readUnsubscribeToken } from "./adapters/crypto/unsubscribe-token";
+import { createEmailRepo } from "./adapters/db/email.repo";
 import { createNotificationsRepo } from "./adapters/db/notifications.repo";
 import { mountMessagingRoutes } from "./adapters/http/messaging.routes";
-import {
-  alertUnansweredOffers,
-  OFFER_ALERT_SWEEP_MS,
-  startOfferAlerts,
-} from "./application/alerts";
+import { mountMessagingPages } from "./adapters/http/unsubscribe.page";
 import {
   listNotifications,
   notificationSettings,
+  quietHours,
   readNotification,
   setNotificationSetting,
+  setQuietHours,
 } from "./application/center";
-import { notifyOffers } from "./application/send";
+import { prepareCustomerEmail } from "./application/customer-email";
+import { notifyOffers, pushSaved } from "./application/send";
+import { unsubscribe, unsubscribeTarget } from "./application/unsubscribe";
 
-export { mountMessagingRoutes };
+export type { CustomerEmail, PreparedEmail } from "./application/customer-email";
+export { makeUnsubscribeToken, mountMessagingPages, mountMessagingRoutes, readUnsubscribeToken };
+
+/** Key and public https base of the links in customer emails (platform/config emailLinks). */
+export interface EmailLinks {
+  secret: string;
+  publicApiUrl: string;
+}
 
 export function createMessagingModule(deps: {
   db: Db;
   push: PushSender;
   logger: Logger;
   errorReporter: ErrorReporter;
+  /** Built once at startup by platform/config emailLinks (its random-key fallback lives there). */
+  emailLinks: EmailLinks;
 }) {
   const notifications = createNotificationsRepo(deps.db);
-  const sweep = alertUnansweredOffers({ notifications, ...deps });
+  const emails = createEmailRepo(deps.db);
+  const { secret, publicApiUrl } = deps.emailLinks;
+  const readToken = (token: string) => readUnsubscribeToken(secret, token);
   return {
-    alertUnansweredOffers: sweep,
-    /** Starts the offer alert timer. Answers the function that stops it. */
-    startOfferAlerts: (intervalMs = OFFER_ALERT_SWEEP_MS) => startOfferAlerts(sweep, intervalMs),
     listNotifications: listNotifications({ notifications }),
     readNotification: readNotification({ notifications }),
     notificationSettings: notificationSettings({ notifications }),
     setNotificationSetting: setNotificationSetting({ notifications }),
+    quietHours: quietHours({ notifications }),
+    setQuietHours: setQuietHours({ notifications }),
     notifyOffers: notifyOffers({ notifications, ...deps }),
+    pushSaved: pushSaved(deps),
+    prepareCustomerEmail: prepareCustomerEmail({
+      emails,
+      unsubscribeUrl: (businessId, email) =>
+        `${publicApiUrl}/email/unsubscribe/${makeUnsubscribeToken(secret, businessId, email)}`,
+    }),
+    unsubscribeTarget: unsubscribeTarget({ emails, readToken }),
+    unsubscribe: unsubscribe({ emails, readToken }),
   };
 }
 
@@ -49,4 +69,6 @@ export function subscribeMessaging(
   messaging: ReturnType<typeof createMessagingModule>,
 ) {
   events.subscribe<OffersSent>("OffersSent", messaging.notifyOffers);
+  // Written by the pg_cron sweeps (offer alerts, job reminders; B93).
+  events.subscribe("NotificationSaved", messaging.pushSaved);
 }

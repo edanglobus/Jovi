@@ -45,6 +45,10 @@ describe("ledger contract", () => {
       ["post", "/v1/settlements", "settlement.manage"],
       ["get", "/v1/settlements", "balance.view_own"],
       ["get", "/v1/settlements/{settlementId}", "balance.view_own"],
+      ["post", "/v1/jobs/{jobId}/close-preview", "job.close"],
+      ["get", "/v1/jobs/{jobId}/line", "balance.view_own"],
+      ["post", "/v1/jobs/{jobId}/fix-requests", "balance.view_own"],
+      ["get", "/v1/fix-requests", "balance.view_own"],
     ]);
   });
 
@@ -66,7 +70,15 @@ describe("ledger contract", () => {
     expect(getSettlement.params.safeParse({ settlementId: "x" }).success).toBe(false);
   });
 
-  it("given the correction route, when its errors are read, then a settled job is 409 job_settled", () => {
-    expect(correctJobAmount.errors.map((e) => e.code)).toContain("job_settled");
+  it("given the correction route, when its errors are read, then they are 404 not_found and 409 illegal_status_change, with no job_settled", () => {
+    const errors = correctJobAmount.errors.map((e) => `${e.status} ${e.code}`);
+
+    expect(errors).toContain("404 not_found");
+    expect(errors).toContain("409 illegal_status_change");
+    expect(errors.some((e) => e.includes("job_settled"))).toBe(false);
+  });
+
+  it("given the close-week route, when its summary is read, then it does not say the jobs are locked", () => {
+    expect(closeSettlement.summary).not.toMatch(/locked/i);
   });
 });

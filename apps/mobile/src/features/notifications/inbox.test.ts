@@ -1,0 +1,273 @@
+// Spec: agent-os/specs/2026-12-14-2140-notification-center (Inbox)
+import type { ListedNotification } from "@jovi/shared";
+import { describe, expect, it } from "vitest";
+import { t } from "../../i18n";
+import { inboxRows, inboxState, nextCursor, tapAction } from "./inbox";
+
+const A = "0193b6a0-7c00-7000-8000-00000000000a";
+const B = "0193b6a0-7c00-7000-8000-00000000000b";
+const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
+const NOW = new Date("2026-12-14T15:00:00.000Z");
+const ZONE = "UTC";
+
+function note(over: Partial<ListedNotification> = {}): ListedNotification {
+  return {
+    id: "0193b6a0-7c00-7000-8000-0000000000d1",
+    businessId: A,
+    category: "job_offer",
+    jobId: JOB,
+    createdAt: "2026-12-14T10:00:00.000Z",
+    readAt: null,
+    businessName: "Key Pro",
+    jobTitle: "Lockout",
+    jobNumber: null,
+    amountCents: null,
+    ...over,
+  };
+}
+
+describe("inboxRows", () => {
+  it("Given notifications from the API, when the inbox shows them, then they keep the API's order (newest first) across all businesses", () => {
+    const list = [
+      note({ id: "n-3", businessId: B }),
+      note({ id: "n-2", businessId: A }),
+      note({ id: "n-1", businessId: B }),
+    ];
+
+    const { rows } = inboxRows(list, NOW, ZONE);
+
+    expect(rows.map((r) => r.id)).toEqual(["n-3", "n-2", "n-1"]);
+    expect(rows.map((r) => r.businessId)).toEqual([B, A, B]);
+  });
+
+  it("Given unread and read notifications, when the inbox shows them, then unread rows are marked unread and the count says how many are unread", () => {
+    const list = [
+      note({ id: "n-1" }),
+      note({ id: "n-2", readAt: "2026-12-14T11:00:00.000Z" }),
+      note({ id: "n-3" }),
+    ];
+
+    const { rows, unreadCount } = inboxRows(list, NOW, ZONE);
+
+    expect(rows.map((r) => r.unread)).toEqual([true, false, true]);
+    expect(unreadCount).toBe(2);
+  });
+
+  it('Given a notification with a job title, when its row is made, then the title is the category words, " · " and the job title (`notifications.rowTitle`)', () => {
+    const { rows } = inboxRows([note({ jobTitle: "Lockout" })], NOW, ZONE);
+
+    expect(rows[0]?.title).toBe(`${t("notifications.category.job_offer")} · Lockout`);
+  });
+
+  // B218 (spec 2026-12-18-1600-job-closed-notice): the amount only for people with money rights.
+  it('Given a `job_closed` row with a number and an amount, when the inbox builds rows, then the title is "Job #1042 closed · $185.00"', () => {
+    const closed = note({ category: "job_closed", jobNumber: 1042, amountCents: 18500 });
+
+    const { rows } = inboxRows([closed], NOW, ZONE);
+
+    expect(rows[0]?.title).toBe("Job #1042 closed · $185.00");
+  });
+
+  it('Given a `job_closed` row with a number and no amount, when the inbox builds rows, then the title is "Job #1042 closed"', () => {
+    const closed = note({ category: "job_closed", jobNumber: 1042, amountCents: null });
+
+    const { rows } = inboxRows([closed], NOW, ZONE);
+
+    expect(rows[0]?.title).toBe("Job #1042 closed");
+  });
+
+  it('Given a `job_closed` row with no number, when the inbox builds rows, then the title is "Job closed"', () => {
+    const closed = note({ category: "job_closed", jobTitle: null, jobNumber: null });
+
+    const { rows } = inboxRows([closed], NOW, ZONE);
+
+    expect(rows[0]?.title).toBe("Job closed");
+  });
+
+  it("Given a notification with no job title, when its row is made, then the title is the category words only", () => {
+    const { rows } = inboxRows([note({ jobTitle: null })], NOW, ZONE);
+
+    expect(rows[0]?.title).toBe(t("notifications.category.job_offer"));
+  });
+
+  it("Given any notification, when its row is made, then the second line is its business name", () => {
+    const { rows } = inboxRows(
+      [note({ businessName: "Key Pro" }), note({ businessName: "Bob Locks", jobTitle: null })],
+      NOW,
+      ZONE,
+    );
+
+    expect(rows.map((r) => r.subtitle)).toEqual(["Key Pro", "Bob Locks"]);
+  });
+
+  it("Given a notification of each category, when its row is made, then its title is the category's words", () => {
+    const categories = [
+      "job_offer",
+      "job_reminder",
+      "job_changed",
+      "week_closed",
+      "job_taken",
+      "job_not_taken",
+      "job_closed",
+      "job_stuck",
+      "evening_summary",
+    ] as const;
+
+    const { rows } = inboxRows(
+      categories.map((category, i) => note({ id: `n-${i}`, category, jobTitle: null })),
+      NOW,
+      ZONE,
+    );
+
+    expect(rows.map((r) => r.title)).toEqual(
+      categories.map((c) => t(`notifications.category.${c}`)),
+    );
+  });
+
+  it('Given notifications from today, yesterday and earlier, when their time is shown, then today shows the time, yesterday says "Yesterday" and older shows the date', () => {
+    const { rows } = inboxRows(
+      [
+        note({ id: "n-1", createdAt: "2026-12-14T09:05:00.000Z" }),
+        note({ id: "n-2", createdAt: "2026-12-13T20:00:00.000Z" }),
+        note({ id: "n-3", createdAt: "2026-12-01T08:00:00.000Z" }),
+      ],
+      NOW,
+      ZONE,
+    );
+
+    expect(rows[0]?.time).toBe("9:05 AM");
+    expect(rows[1]?.time).toBe("Yesterday");
+    expect(rows[2]?.time).toBe("Dec 1, 2026");
+  });
+});
+
+describe("nextCursor", () => {
+  it("Given a page with a cursor, when the person reaches the end of the list, then the next page is asked with that cursor; no cursor asks no more", () => {
+    expect(nextCursor({ items: [], nextCursor: "abc" })).toBe("abc");
+    expect(nextCursor({ items: [], nextCursor: null })).toBeNull();
+  });
+});
+
+describe("tapAction", () => {
+  it("Given an unread notification, when the person taps it, then it is marked read", () => {
+    expect(tapAction(note()).markRead).toBe(true);
+  });
+
+  it("Given a read notification, when the person taps it, then no second mark is sent", () => {
+    expect(tapAction(note({ readAt: "2026-12-14T11:00:00.000Z" })).markRead).toBe(false);
+  });
+
+  it("Given a job_offer with a job, when the person taps it, then the offer screen of that job and business opens", () => {
+    const { open } = tapAction(note({ category: "job_offer", businessId: B }));
+
+    expect(open).toEqual({ pathname: "/offer/[jobId]", params: { jobId: JOB, businessId: B } });
+  });
+
+  it("Given another tech category with a job, when the person taps it, then the job screen of that job and business opens", () => {
+    for (const category of ["job_reminder", "job_changed", "week_closed"] as const) {
+      const { open } = tapAction(note({ category, businessId: B }));
+
+      expect(open).toEqual({ pathname: "/job/[jobId]", params: { jobId: JOB, businessId: B } });
+    }
+  });
+
+  it("Given an owner category with a job, when the person taps it, then the Today tab opens", () => {
+    for (const category of [
+      "job_taken",
+      "job_not_taken",
+      "job_closed",
+      "job_stuck",
+      "evening_summary",
+    ] as const) {
+      const { open } = tapAction(note({ category }));
+
+      expect(open).toBe("/today");
+    }
+  });
+
+  it("Given a notification with no job, when the person taps it, then it is marked read and nothing opens", () => {
+    const action = tapAction(note({ jobId: null, category: "job_reminder" }));
+
+    expect(action).toEqual({ markRead: true, open: null });
+  });
+});
+
+// B197. Spec: agent-os/specs/2026-12-15-2200-fix-request-notices (Phone)
+describe("fix request notices (B197)", () => {
+  const fixRequested = "fix_requested" as ListedNotification["category"];
+  const fixAnswered = "fix_answered" as ListedNotification["category"];
+
+  it('Given a `fix_requested` row, when it shows, then its title starts with "Fix requested"; a `fix_answered` row starts with "Fix answered"', () => {
+    const list = [
+      note({ id: "n-1", category: fixRequested, jobTitle: "Car lockout" }),
+      note({ id: "n-2", category: fixAnswered, jobTitle: null }),
+    ];
+
+    const { rows } = inboxRows(list, NOW, ZONE);
+
+    expect(rows[0]?.title.startsWith("Fix requested")).toBe(true);
+    expect(rows[1]?.title.startsWith("Fix answered")).toBe(true);
+  });
+
+  it("Given a `fix_answered` notification with a job, when the tech taps it, then it is marked read and opens `/question-line/[jobId]` with the job and business", () => {
+    const tapped = note({ category: fixAnswered, businessId: B });
+
+    const action = tapAction(tapped);
+
+    expect(action).toEqual({
+      markRead: true,
+      open: { pathname: "/question-line/[jobId]", params: { jobId: JOB, businessId: B } },
+    });
+  });
+
+  it("Given a `fix_requested` notification, when the owner taps it, then it is marked read and opens Today", () => {
+    const tapped = note({ category: fixRequested });
+
+    const action = tapAction(tapped);
+
+    expect(action).toEqual({ markRead: true, open: "/today" });
+  });
+});
+
+describe("inboxState", () => {
+  it("Given no notifications, when the inbox loads, then the empty state shows", () => {
+    expect(inboxState({ isPending: false, hasData: true, count: 0, errorCode: null })).toEqual({
+      state: "empty",
+      tryAgain: false,
+    });
+  });
+
+  it("Given the list is loading, failed or offline, when the inbox shows, then the matching state shows, and failed and offline offer Try again", () => {
+    const base = { hasData: false, count: 0 };
+
+    expect(inboxState({ ...base, isPending: true, errorCode: null })).toEqual({
+      state: "loading",
+      tryAgain: false,
+    });
+    expect(inboxState({ ...base, isPending: false, errorCode: "internal_error" })).toEqual({
+      state: "failed",
+      tryAgain: true,
+    });
+    expect(inboxState({ ...base, isPending: false, errorCode: "service_unavailable" })).toEqual({
+      state: "offline",
+      tryAgain: true,
+    });
+  });
+});
+
+// B219. Spec: agent-os/specs/2026-12-18-1900-cancel-tells-offered (App)
+describe("offer canceled notices (B219)", () => {
+  const offerCanceled = "offer_canceled" as ListedNotification["category"];
+
+  it('Given an `offer_canceled` row, when the inbox builds rows, then the title is "Job no longer available"', () => {
+    const { rows } = inboxRows([note({ category: offerCanceled, jobTitle: null })], NOW, ZONE);
+
+    expect(rows[0]?.title).toBe("Job no longer available");
+  });
+
+  it("Given an `offer_canceled` row, when it is tapped, then it opens the offer screen for the job", () => {
+    const { open } = tapAction(note({ category: offerCanceled, businessId: B }));
+
+    expect(open).toEqual({ pathname: "/offer/[jobId]", params: { jobId: JOB, businessId: B } });
+  });
+});

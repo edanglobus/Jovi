@@ -146,7 +146,8 @@ $$;
 create function pg_temp.row_of(n text) returns jsonb language sql security definer as $$
   select to_jsonb(j) - array['id', 'business_id', 'customer_id', 'job_type_id', 'address', 'scheduled_at', 'urgent',
                               'quoted_price_cents', 'lead_source', 'notes', 'custom_fields', 'created_by',
-                              'created_at', 'updated_at', 'deleted_at', 'status_changed_at', 'closed_at', 'accepted_at']
+                              'created_at', 'updated_at', 'deleted_at', 'status_changed_at', 'closed_at', 'accepted_at',
+                              'number', 'job_percent']
     from jobs.jobs j where j.id = pg_temp.job(n)
 $$;
 create function pg_temp.parts_of(n text) returns text[] language sql security definer as $$
@@ -178,7 +179,7 @@ select pg_temp.as_caller('00000000-0000-0000-0000-0000000040a1');
 select is(
   jobs.close_view('00000000-0000-0000-0000-00000000400a', pg_temp.job('c1'), 'done'),
   jsonb_build_object('outcome', 'ready', 'tech_id', '00000000-0000-0000-0000-0000000040a1',
-                     'tech_percent', 30, 'business_percent', 40),
+                     'tech_percent', 30, 'business_percent', 40, 'job_percent', null),
   'Given the tech''s arrived job, when it is read for close, then the answer has the tech and both percents'
 );
 

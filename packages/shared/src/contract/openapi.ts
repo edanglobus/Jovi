@@ -94,6 +94,15 @@ function errorsOf(route: RouteContract): Listed[] {
     );
   }
   list.push(...(route.errors ?? []));
+  // The broad cap on every /v1 and /auth call (B178). A route that lists its own limit keeps it.
+  const capped = route.path.startsWith("/v1/") || route.path.startsWith("/auth/");
+  if (capped && !list.some((error) => error.code === "rate_limited")) {
+    list.push({
+      status: 429,
+      code: "rate_limited",
+      when: "Too many calls from this person or address in a minute. Try again later",
+    });
+  }
   list.push({
     status: 500,
     code: "internal_error",

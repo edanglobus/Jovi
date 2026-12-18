@@ -9,7 +9,7 @@ const shopB = "0193b6a0-7c00-7000-8000-0000000000b2";
 
 describe("myBalance", () => {
   it("Given the business owes the tech, when the Money tab shows, then it reads owed to you", () => {
-    expect(myBalance([{ techId: me, balanceCents: 21000 }], me)).toEqual({
+    expect(myBalance([{ techId: me, techName: null, balanceCents: 21000 }], me)).toEqual({
       kind: "owed_to_you",
       cents: 21000,
     });
@@ -19,8 +19,8 @@ describe("myBalance", () => {
     expect(
       myBalance(
         [
-          { techId: other, balanceCents: 500 },
-          { techId: me, balanceCents: -43000 },
+          { techId: other, techName: null, balanceCents: 500 },
+          { techId: me, techName: null, balanceCents: -43000 },
         ],
         me,
       ),
@@ -28,11 +28,14 @@ describe("myBalance", () => {
   });
 
   it("Given no row or a zero balance, when the Money tab shows, then it reads all settled", () => {
-    expect(myBalance([{ techId: other, balanceCents: 500 }], me)).toEqual({
+    expect(myBalance([{ techId: other, techName: null, balanceCents: 500 }], me)).toEqual({
       kind: "settled",
       cents: 0,
     });
-    expect(myBalance([{ techId: me, balanceCents: 0 }], me)).toEqual({ kind: "settled", cents: 0 });
+    expect(myBalance([{ techId: me, techName: null, balanceCents: 0 }], me)).toEqual({
+      kind: "settled",
+      cents: 0,
+    });
   });
 });
 

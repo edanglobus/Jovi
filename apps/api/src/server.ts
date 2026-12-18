@@ -1,16 +1,22 @@
 import { serve } from "@hono/node-server";
 import { createApp } from "./app";
+import { createSessionMinter } from "./integrations/auth-session";
+import { createMapsProvider } from "./integrations/maps";
 import { createPushSender } from "./integrations/push";
-import { createMessagingModule } from "./modules/messaging";
-import { configSummary, docsEnabled, loadConfig } from "./platform/config";
+import { createSmsProvider } from "./integrations/sms";
+import { createSpreadsheetWriter } from "./integrations/spreadsheet";
+import { createFileStorage } from "./integrations/storage";
+import { configSummary, docsEnabled, emailLinks, loadConfig, warnPooler } from "./platform/config";
 import { createPostgresDb, unavailableDb } from "./platform/db";
 import { createSupabaseTokenVerifier, rejectAllTokens } from "./platform/http";
 import { createLogger } from "./platform/logger";
 import { createNoopErrorReporter } from "./platform/monitoring";
+import { createPostgresRateLimits } from "./platform/rate-limit";
 
 const config = loadConfig();
 const logger = createLogger(config.LOG_LEVEL, { service: "api", env: config.APP_ENV });
 logger.info("config loaded", configSummary(config));
+warnPooler(config, logger);
 const errorReporter = createNoopErrorReporter(); // Sentry adapter replaces this (see ADR 0005)
 
 // Last line of defense: log, report, and exit so Cloud Run starts a clean instance.
@@ -28,9 +34,15 @@ const verifyToken = config.SUPABASE_URL
   : rejectAllTokens;
 
 if (!config.DATABASE_URL) logger.warn("DATABASE_URL is not set: database calls answer 503");
-const db = config.DATABASE_URL ? createPostgresDb(config.DATABASE_URL) : unavailableDb;
+const db = config.DATABASE_URL
+  ? createPostgresDb(config.DATABASE_URL, config.DB_MAX_CONNECTIONS)
+  : unavailableDb;
 
 const push = createPushSender(config);
+const sessionMinter = createSessionMinter(config, { db, logger, errorReporter });
+if (!config.SUPABASE_SECRET_KEY?.startsWith("sb_secret_")) {
+  logger.warn("SUPABASE_SECRET_KEY is not an sb_secret_ key: SMS code login answers 503");
+}
 const app = createApp({
   logger,
   errorReporter,
@@ -39,11 +51,31 @@ const app = createApp({
   docs: docsEnabled(config),
   db,
   push,
+  sms: createSmsProvider(config),
+  spreadsheet: createSpreadsheetWriter(),
+  maps: createMapsProvider(config),
+  storage: createFileStorage(config),
+  sessionMinter,
+  trustedProxyCount: config.TRUSTED_PROXY_COUNT,
+  limitsHmacSecret: config.LIMITS_HMAC_SECRET,
+  emailLinks: emailLinks(config),
+  // Shared by every instance whenever there is a database (B178); else the memory store.
+  ...(config.DATABASE_URL
+    ? { rateLimits: createPostgresRateLimits({ db, hmacSecret: config.LIMITS_HMAC_SECRET }) }
+    : {}),
+  rateLimitUserPerMinute: config.RATE_LIMIT_USER_PER_MINUTE,
+  rateLimitIpPerMinute: config.RATE_LIMIT_IP_PER_MINUTE,
 });
-// F2: alert the owner of an offered job nobody took (B22). Without a database there is nothing to sweep.
-const stopOfferAlerts = config.DATABASE_URL
-  ? createMessagingModule({ db, push, logger, errorReporter }).startOfferAlerts()
-  : () => undefined;
+// The event outbox timer (B76, every 10 s). Offer alerts and job reminders run in pg_cron and
+// reach the API as outbox events (B93). The work queue timer (B172, every 10 s) runs slow work
+// after the request. Without a database there is nothing to deliver or run.
+const stopTimers = (() => {
+  if (!config.DATABASE_URL) return () => undefined;
+  const stops = [app.outbox.start(), app.queue.start()];
+  return () => {
+    for (const stop of stops) stop();
+  };
+})();
 const server = serve({ fetch: app.fetch, port: config.PORT }, (info) => {
   logger.info("api started", { port: info.port });
 });
@@ -51,7 +83,7 @@ const server = serve({ fetch: app.fetch, port: config.PORT }, (info) => {
 // Cloud Run sends SIGTERM before stopping an instance. Finish open requests first.
 process.on("SIGTERM", () => {
   logger.info("api stopping");
-  stopOfferAlerts();
+  stopTimers();
   server.close(() => {
     void db.close().finally(() => process.exit(0));
   });

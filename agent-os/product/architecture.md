@@ -19,7 +19,7 @@ apps/
     src/features/<f>/  Pages, hooks and API calls for one feature. index.ts is the door
 packages/
   shared/              zod schemas, API contract + typed client, money and time helpers,
-                       permissions, constants, design tokens (both apps read them, after B96)
+                       permissions, constants, design tokens (both apps read them)
   ui/                  React Native components (mobile only), names match Figma
 supabase/migrations/   SQL migrations (one schema per module)
 infra/terraform/       All cloud resources as code (Cloud Run, Supabase, secrets, backups)
@@ -29,15 +29,16 @@ agent-os/              Product, standards, specs, decisions, learnings
 
 ## Modules
 
-| Module    | Owns                                           | Publishes                               |
-| --------- | ---------------------------------------------- | --------------------------------------- |
-| identity  | businesses, users, roles, permissions, invites | TechnicianAdded                         |
-| customers | customers, addresses, history                  | CustomerCreated                         |
-| jobs      | job types, create, status, close               | JobCreated, JobStatusChanged, JobClosed |
-| dispatch  | offers to techs, accept, fallback              | OffersSent, JobAccepted, OfferExpired   |
-| ledger    | split, balances, settlements (append-only)     | SettlementClosed                        |
-| messaging | notification center, settings, push, SMS       | MessageDelivered                        |
-| analytics | monthly totals, insights, export               | nothing (listens only)                  |
+| Module    | Owns                                             | Publishes                               |
+| --------- | ------------------------------------------------ | --------------------------------------- |
+| identity  | businesses, users, roles, permissions, invites   | TechnicianAdded                         |
+| customers | customers, addresses, history                    | CustomerCreated                         |
+| jobs      | job types, create, status, close                 | JobCreated, JobStatusChanged, JobClosed |
+| dispatch  | offers to techs, accept, fallback                | OffersSent, JobAccepted, OfferExpired   |
+| ledger    | split, balances, settlements (append-only)       | SettlementClosed                        |
+| messaging | notification center, settings, push, email       | MessageDelivered                        |
+| analytics | monthly totals, insights, export                 | nothing (listens only)                  |
+| files     | job files (photos, receipts): rows, signed links | nothing yet                             |
 
 Later modules, added when their feature starts: `import` (F12, `ImportCompleted`), `billing`
 (F13, `SubscriptionChanged`; its screens only in `apps/web`), `inventory` (F14, `StockLow`), `documents` (F16), `trade-packs`
@@ -49,6 +50,7 @@ Later modules, added when their feature starts: `import` (F12, `ImportCompleted`
 - A module owns its tables (its own Postgres schema). No other module reads them. In the
   database a module's door is its definer functions: another module's function may call them
   (create job calls `customers.save_for_job` in its transaction), never its tables.
+  Analytics reads jobs only through `jobs.closed_in` (B26) and `jobs.closed_rows_in` (B177).
 - Locks on one job go in one order: the job row first (`jobs.dispatch_view`), then its offers,
   so two changes to the same job never deadlock (B13).
 - Modules talk through another module's `index.ts` or through domain events. Nothing else.
@@ -64,14 +66,27 @@ Later modules, added when their feature starts: `import` (F12, `ImportCompleted`
 App -> HTTP /v1/... -> middleware: requestContext -> auth -> requirePermission
     -> adapters/http route (zod) -> application use case -> domain rules
     -> adapters/db repo write + outbox event (same transaction)
-    -> event bus -> listeners in other modules (ledger, messaging, analytics)
+    -> after commit: outbox deliverer (platform/outbox.ts; right away and a 10 s timer,
+       retries with backoff) -> event bus -> listeners in other modules (idempotent)
+
+Slow work (B172, B200, B224, B225): use case -> enqueue(query, kind, ...) in the same transaction
+    (platform/queue.ts; defineQueueKind names the payload schema, the kind's action is a
+    platform.queue_kinds row that platform.enqueue reads and checks live; claim_queue checks the
+    requester again and drops the row if the right is gone) -> queue worker (10 s timer) -> one queueHandler per kind, outside any
+    transaction (idempotent, 5 minute limit with a signal, 5 tries, then parked)
 ```
 
 Errors and logs: every request gets a `requestId` and a request logger; one error handler maps
 errors to `{ error: { code, message, requestId } }`, logs them and reports 5xx to Sentry. See
 `standards/global/errors.md` and `logging.md`.
 
-Example: `JobClosed` makes messaging send the receipt and review request, and analytics update
-the month. A new feature is a new listener, not a change to jobs. Money is the exception: close
-writes the tech's ledger move in its own transaction through the ledger's database door
-(`ledger.record_job_close`, B16), so no money waits between two commits.
+Example: `JobClosed` makes messaging send the receipt and review request. A new feature is a
+new listener, not a change to jobs. Money is the exception: close writes the tech's ledger move
+in its own transaction through the ledger's database door (`ledger.record_job_close`, B16), so
+no money waits between two commits. The month summary `analytics.monthly_stats` (B177) is
+money-like derived data too: triggers on `jobs.jobs`,
+`jobs.job_parts` and `identity.businesses` recount the month in the same transaction (close,
+cancel, correction, soft delete, time zone change), not a `JobClosed` listener.
+Center notifications work the same way: the action's transaction writes them through
+messaging's database doors (`messaging.notify_job_changed`, `notify_job_taken`,
+`notify_job_closed` (B218), `notify_offer_canceled` (B219)), and the push waits as a `NotificationSaved` outbox row.

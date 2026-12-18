@@ -1,5 +1,7 @@
 // Senders: turn other modules' events into center rows and pushes (F17).
 // Spec: agent-os/specs/2026-12-14-0900-notifications
+import { notificationCategorySchema } from "@jovi/shared";
+import { z } from "zod";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import type { NotificationsRepo, PushPort, SavedNotification } from "./ports";
@@ -13,8 +15,9 @@ interface SendDeps {
 
 /**
  * OffersSent: each offered tech gets a job_offer and a push. The database decides who and skips
- * techs notified already, so the same event twice pushes once. Never throws: a failed push must
- * not fail the offer (the center row stays the source of truth).
+ * techs notified already, so the same event twice pushes once. Throws when the center rows were
+ * not saved (nothing saved, safe to run again), so the outbox retries (B76). A failed push is
+ * reported and not retried: the center row stays the source of truth.
  */
 export const notifyOffers =
   ({ notifications, push, logger, errorReporter }: SendDeps) =>
@@ -29,23 +32,44 @@ export const notifyOffers =
       log.error(message, { error, ...fields });
       errorReporter.capture(error, { eventName: event.name, jobId, ...fields });
     };
-    let saved: Awaited<ReturnType<NotificationsRepo["notifyOffers"]>>;
-    try {
-      saved = await notifications.notifyOffers(sentBy, event.businessId, jobId);
-    } catch (error) {
-      fail("notify offers failed", error);
-      return;
-    }
+    const saved = await notifications.notifyOffers(sentBy, event.businessId, jobId);
     await pushAll(push, saved, fail);
   };
 
-/** One push per saved row. A failed push is reported and the rest still go out. */
+/** NotificationSaved payload, written by the pg_cron sweeps (B93): ids and facts only. */
+const notificationSaved = z.object({
+  notificationId: z.uuid(),
+  userId: z.uuid(),
+  jobId: z.uuid().nullable(),
+  category: notificationCategorySchema,
+});
+
+/**
+ * NotificationSaved: one push for a row the database already saved and marked push. A bad payload
+ * throws, so the outbox retries and finally reports it. A failed push is reported and not retried.
+ */
+export const pushSaved =
+  ({ push, logger, errorReporter }: Omit<SendDeps, "notifications">) =>
+  async (event: { name: string; businessId: string; payload: unknown }) => {
+    const { notificationId, userId, jobId, category } = notificationSaved.parse(event.payload);
+    try {
+      await push.send({ userId, notificationId, category, jobId });
+    } catch (error) {
+      logger.error("push failed", { error, eventName: event.name, notificationId });
+      errorReporter.capture(error, { eventName: event.name, notificationId });
+    }
+  };
+
+/**
+ * One push per saved row the database marked push (quiet hours hold the rest in the center).
+ * A failed push is reported and the rest still go out.
+ */
 export async function pushAll(
   push: PushPort,
   saved: SavedNotification[],
   fail: (message: string, error: unknown, fields?: Record<string, unknown>) => void,
 ) {
-  for (const { userId, notification } of saved) {
+  for (const { userId, notification } of saved.filter((row) => row.push)) {
     try {
       await push.send({
         userId,

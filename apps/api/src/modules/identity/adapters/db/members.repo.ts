@@ -1,17 +1,61 @@
-// Postgres side of MembersRepo: identity.disable_member (migration 20261213220500).
-import type { Member } from "@jovi/shared";
+// Postgres side of MembersRepo: identity.disable_member, identity.enable_member and
+// identity.team_members (migrations 20261213220500, 20261215064000, 20261215074000).
+import type { Member, TeamMember } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
-import type { DisableMemberOutcome, MembersRepo } from "../../application/ports";
+import type {
+  DisableMemberOutcome,
+  EnableMemberOutcome,
+  MembersRepo,
+} from "../../application/ports";
 
 const memberRow = z
   .object({ business_id: z.string(), user_id: z.string(), active: z.boolean() })
   .transform((m): Member => ({ businessId: m.business_id, userId: m.user_id, active: m.active }));
 
+const refused = z.object({ outcome: z.enum(["protected_member", "not_found"]) });
+
 const disableAnswer: z.ZodType<DisableMemberOutcome> = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("disabled"), member: memberRow }),
-  z.object({ outcome: z.enum(["not_technician", "not_found"]) }),
+  refused,
 ]);
+
+const enableAnswer: z.ZodType<EnableMemberOutcome> = z.discriminatedUnion("outcome", [
+  z.object({ outcome: z.literal("enabled"), member: memberRow }),
+  refused,
+]);
+
+const teamAnswer = z.array(
+  z
+    .object({
+      user_id: z.string(),
+      name: z.string().nullable(),
+      phone: z.string(),
+      role_key: z.string(),
+      role_name: z.string(),
+      manages: z.boolean(),
+      takes_jobs: z.boolean(),
+      active: z.boolean(),
+      tech_percent: z.int().nullable(),
+      percent_in_use: z.int(),
+      open_jobs: z.int(),
+    })
+    .transform(
+      (m): TeamMember => ({
+        userId: m.user_id,
+        name: m.name,
+        phone: m.phone,
+        roleKey: m.role_key,
+        roleName: m.role_name,
+        manages: m.manages,
+        takesJobs: m.takes_jobs,
+        active: m.active,
+        techPercent: m.tech_percent,
+        percentInUse: m.percent_in_use,
+        openJobs: m.open_jobs,
+      }),
+    ),
+);
 
 export function createMembersRepo(db: Db): MembersRepo {
   return {
@@ -22,6 +66,22 @@ export function createMembersRepo(db: Db): MembersRepo {
           [businessId, memberId],
         );
         return disableAnswer.parse(row?.answer);
+      }),
+    enable: (userId, businessId, memberId) =>
+      db.asCaller(userId, async (query) => {
+        const [row] = await query<{ answer: unknown }>(
+          "select identity.enable_member($1, $2) as answer",
+          [businessId, memberId],
+        );
+        return enableAnswer.parse(row?.answer);
+      }),
+    list: (userId, businessId) =>
+      db.asCaller(userId, async (query) => {
+        const [row] = await query<{ answer: unknown }>(
+          "select identity.team_members($1) as answer",
+          [businessId],
+        );
+        return teamAnswer.parse(row?.answer);
       }),
   };
 }

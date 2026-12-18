@@ -2,7 +2,10 @@
 
 - `migrations/`: SQL, one Postgres schema per API module. Name files
   `<yyyymmddhhmmss>_<name>.sql` (or `supabase migration new <name>`). Never edit a merged migration
-- `tests/`: pgTAP tests for RLS, constraints and triggers. One assertion per acceptance line
+- `tests/`: pgTAP tests for RLS, constraints and triggers. One assertion per acceptance line.
+  `schema_rules.sql` (B176) reads the catalog: index starting with `business_id`, an index per
+  foreign key, caller functions wrapped in `select` in RLS. `hot_query_plans.sql` checks the
+  named hot queries read through their index on seeded data
 - Run them: `scripts/db-test.sh` (plain Postgres + pgTAP, no Docker; CI job `db` runs it). It
   makes a throwaway database, adds `scripts/db/supabase-stub.sql` (roles, `auth.uid()`,
   `auth.jwt()`), applies every migration and runs `pg_prove`. Needs a local Postgres superuser:
@@ -14,14 +17,18 @@
 - RLS helpers live in schema `platform`: `current_user_id()`, `my_business_ids()` (the caller's
   active memberships, read live) and `can(business_id, key)` (the caller's role in that business
   holds the action), plus the `set_updated_at()` trigger. Token claims never decide RLS (ADR 0010)
-- Every business table gets the `audit` trigger (`audit.capture_change()`). `audit.log` is
+- Every business table gets the `audit` trigger (`audit.capture_change()`), bar the named signal
+  table `jobs.board_changes` (B122: no id, no personal data, bumped by the audited job write) and
+  the derived summary `analytics.monthly_stats` (B177: kept by triggers on `jobs.jobs`,
+  `jobs.job_parts` and `identity.businesses`, RLS on, no grant). `audit.log` is
   append-only for every role, the owner too; no one reads it through the app yet. Each new
   column goes into `audit.columns` (personal or not), or the audit test fails
 - The app only reads (`authenticated` gets `select`); `anon` gets nothing
 - The API writes as role `jovi_api` (ADR 0014): it sets `request.jwt.claims` to the caller in each
   transaction and runs `security definer` functions granted only to `jovi_api` (B07:
   `identity.create_business`, `jobs.load_trade_pack`; B08: `identity.create_invite`,
-  `identity.join_invite`; B29: `identity.disable_member`). A table only the API reads (`identity.invites`) gets RLS and no grant
+  `identity.join_invite`; B29: `identity.disable_member`; B113: `identity.business_details`, `identity.update_business`; B82: `jobs.check_job_create`, a live
+  right check before a paid vendor call; B27: `analytics.business_time_zone`, `audit.record_export` (never raw `audit.record`); B164: `identity.member_time_zone`, any active member; B153: `jobs.list_saved_filters`, `jobs.save_filters`, own rows, cap 20 under an advisory lock; B185: `jobs.stored_job_number`, only through the caller's own key; B124: `jobs.save_customer_email`, job.create or the person who closed the job done, through the door `customers.set_email` granted to no one; B125: `messaging.email_context` (any active member), `messaging.unsubscribe_target` and `messaging.unsubscribe_email` (no caller, after the API checked the link token), through the door `identity.business_for_email` granted to no one; B112: `jobs.add_job_type`, `jobs.edit_job_type`, `jobs.archive_job_type` (business.manage; a type jobs use is never changed, an edit archives it and adds a version, `replaced_by`), `jobs.job_type_for_edit`; B157: `jobs.job_detail`, job.view_all, contact only with customer.view). A table only the API reads (`identity.invites`) gets RLS and no grant
   to `authenticated`. Tests act as it with
   `set_config('request.jwt.claims', ...)` + `set local role jovi_api`, and grant it usage on
   `extensions` so pgTAP still resolves
@@ -29,35 +36,120 @@
   that file then checks its RLS, grants and isolation by itself
 - `identity.custom_access_token_hook` puts `businesses` (business id -> permission keys) into each
   access token, one entry per active membership; the API checks actions with it. Only `supabase_auth_admin` may run it. Turn it on in
-  the project's Auth Hooks settings (hosted) or `config.toml` (local)
+  the project's Auth Hooks settings (hosted) or `supabase/config.jsonc` (local, B246)
 - `identity.users.phone` is always the verified `auth.users` phone (B36): saving another one fails
   with 23514, a newly verified auth phone flows in, and removing a person clears the auth phone.
   Test fixtures insert `auth.users` with `phone_confirmed_at` and the same phone
   Its triggers sit on Supabase's own `auth.users` and write `auth.users`/`auth.identities`; the
   stub can't prove the hosted role may do that, so check it on the first hosted project (B31)
-- `identity.disable_member` (B29) deletes the person's `auth.sessions` and `auth.refresh_tokens`
-  (stubbed like Supabase's). Same check on the first hosted project: the function owner may
-  delete there
+- `identity.disable_member` (B29, B117) deletes the person's `auth.sessions` and
+  `auth.refresh_tokens` (stubbed like Supabase's) only when no other active business is left.
+  It locks all the person's memberships first, so two owners at once can't both keep them.
+  Same check on the first hosted project: the function owner may delete there
+- `identity.disable_member` also sends the tech's accepted jobs in that business back to new
+  through `dispatch.unassign_not_started` (B256, door granted to no one, uses `jobs.take_back`);
+  on the way and arrived jobs stay. The tech is not told
+- Web "Stay logged in" (B118): `identity.remember_web_session` sets `auth.sessions.not_after` to
+  log in + `interval '720 hours'` (only earlier, never later; hours, as days follow DST) and
+  `identity.web_session_ends_at(session_id, user_id)` reads that user's; both
+  `plpgsql`, granted only to `jovi_api`. `not_after` is the API's only write into `auth` (log out
+  goes through GoTrue). Undocumented GoTrue column: check it on the first hosted project (B107)
 - Removing a person (`identity.users.deleted_at` set, B46) ends their sessions the same way. The
   access token they already hold stays valid until it expires (at most an hour); live RLS
   (`my_business_ids`, `can`) already blocks it. `identity.users` has no `business_id`, so its
   trigger `identity.audit_user_change` writes one audit row per business the person is on (the
   API must not record them again). A remove flow sets `deleted_at` before removing memberships
+- Realtime (B122): only `jobs.board_changes` is in `supabase_realtime`, one row per business
+  bumped by trigger `signal_board_change` on `jobs.jobs` (soft delete too). Never publish a table
+  with personal columns: Realtime sends whole rows past the Data API (ADR 0011)
 - Job statuses (B14): a trigger on `jobs.jobs` allows only the legal order (`jobs.is_legal_move`,
   23514 otherwise) and writes a `jobs.job_events` row per change (append-only). Test fixtures
   that need a done job walk it there (accepted, on_the_way, arrived, done), never jump
-- Close (B16): `jobs.close_view` locks the job and gives the percents, the API splits, then
+- Close (B16): `jobs.close_view` locks the job and gives the percents (job, tech, business
+  default; B65 `jobs.set_job_percent` also locks the job), the API splits, then
   `jobs.close_job` saves money, part lines (`jobs.job_parts`) and the tech's move through the
-  ledger door `ledger.record_job_close`. `ledger.entries` is append-only (trigger + grants), one
+  ledger door `ledger.record_job_close`. The split preview (B90) runs the same checks through
+  `ledger.close_preview_view` -> `jobs.close_peek`, with no row lock and no write, so a preview
+  never blocks a close. `ledger.entries` is append-only (trigger + grants), one
   `job` move per job. Money routes claim their key with `platform.claim_idempotency_key` in the
   same transaction. Ids in fixtures like `...0040a1` fail the API's zod `z.uuid()`: smoke the
   repo against a local DB with real v4 ids
-- Timers (B22): a function with no caller check, granted only to `jovi_api`, run by the API through
-  `db.asSystem` (empty claims). `messaging.alert_unanswered_offers` is the first; it alerts owners
-  of an offered job nobody took in `OFFER_ALERT_MINUTES`. Test it by running as `jovi_api` with
-  `request.jwt.claims` empty
+- Sweeps (B22, B23): a function with no caller check. `messaging.alert_unanswered_offers` alerts
+  owners of an offered job nobody took in `OFFER_ALERT_MINUTES`; `messaging.remind_scheduled_jobs`
+  reminds a tech `JOB_REMINDER_MINUTES` before a scheduled job. pg_cron runs them every minute
+  through owner wrappers (B93, below); they keep their `jovi_api` grant for the pgTAP tests (run
+  as `jovi_api` with `request.jwt.claims` empty). The sweeps read `jobs.jobs` directly (no person, one query; the
+  B22 pattern) and check techs with `identity.accepter_ids` so a disabled tech gets nothing
+- Quiet hours (B75): senders answer each new row with `push` (`messaging.sent_answer` ->
+  `should_push`: outside the person's `messaging.quiet_hours` in the business time zone, or the
+  job is urgent via the door `jobs.is_urgent`). The row is always written; the API skips the
+  push. A new sender uses `sent_answer`. `dispatch.send_offers` skips techs with
+  `dispatch.availability.available = false` and refuses picked ones (`unavailable`)
+- pg_cron (B68, ADR 0018): `delete-old-idempotency-keys` (`17 * * * *`) runs
+  `platform.delete_old_idempotency_keys()` as the owner, granted to no one.
+  `alert-unanswered-offers` and `remind-scheduled-jobs` (`* * * * *`, B93) run
+  `messaging.sweep_offer_alerts()` / `sweep_job_reminders()`: each new row with `push` gets one
+  `NotificationSaved` outbox row (`messaging.queue_pushes` inserts into `platform.outbox`
+  directly: `platform.add_event` needs a member caller, a cron job has none); the API pushes.
+  `clean-outbox-and-queue` (`41 3 * * *`, B188) runs `platform.clean_outbox_and_queue()`: deletes
+  `delivered` outbox and `done` / `dropped` (B225) queue rows older than 7 days, `failed` /
+  `parked` rows 30 days after their last try (`next_try_at` / `run_at`, B221), and logs the counts
+  of the stuck rows that stay as one warning (counts only). Ops re-runs one stuck row as the owner
+  with `platform.rerun_event(id)` / `platform.rerun_queue_item(id)` (true when re-run; no app
+  role). `check-monthly-stats` (`53 4 * * *`, B177) runs
+  `analytics.check_monthly_stats()`: compares `analytics.monthly_stats` with live sums, rewrites
+  drifted months and logs one counts-only warning. Jobs are made in
+  migrations with `cron.schedule(name, ...)` (replaces by name, safe to repeat). Plain Postgres
+  can't load pg_cron, so `scripts/db/supabase-stub.sql` makes a small `cron` schema and the
+  migration enables the extension only when there is no `cron` schema. Tests can't see the real
+  scheduler: after `db-migrate` reaches dev, check `select * from cron.job` there
+- Job search (B24): `jobs.search_jobs` scopes each business by live actions (`my_business_ids_with`
+  once per call, not `can()` per row). Customer text goes through the door `customers.search_ids`,
+  granted to no one. A new definer function granted to `jovi_api` must join the list in
+  `tests/business_isolation.sql`
+- Cross-module doors (definer, granted to no one; only the named caller runs them). Month
+  breakdowns by job type (B238, plain `sql`): `jobs.latest_job_types` maps each type version to its newest
+  (`replaced_by` walked), so a renamed type is one row under its current name. Customer
+  erase (B59): `jobs.customer_has_open_job`, `jobs.erase_customer_details`,
+  `jobs.customer_job_ids`, `platform.forget_answers` (sets stored answers that hold the ids to
+  null, so a replay gets `reused`). A new table or answer with a customer's details must join it
+- Team list (B114): `identity.team_members` reads open jobs through the door
+  `jobs.open_job_counts` (granted to no one). Resend and cancel mark the old invite `deleted_at`,
+  the same mark as replaced, so `join_invite` answers `expired` for both
+- SMS login (B42): `identity.sms_codes`, `identity.sms_verify_attempts` and
+  `identity.login_emails` have no `business_id` (a login has none): RLS on, no policy, no table
+  grant to anyone: `jovi_api` uses only the `identity.sms_*` and login email definer
+  functions (ADR 0014). `identity.user_id_by_phone` reads
+  `auth.users` (a person who only logged in has no `identity.users` row)
+- Login log (B229, Edan #130): `audit.login_events` (user id, method, time; no business, no
+  values), one row per minted session through `audit.record_login` (definer, only `jovi_api`).
+  RLS on, no policy, no grant; append-only by trigger, the owner too. No device id yet
+- Shared rate limits (B178): `platform.rate_limit_counters` (unlogged, global, keys as HMAC;
+  RLS on, no policy, no grant). `jovi_api` runs only `platform.take_rate_limits_wait` (1 to 4
+  checks, all or nothing, the database clock decides windows; answers the full check and the ms
+  left, B223) and the old `platform.take_rate_limits`, now a security invoker wrapper for rolling deploys. pg_cron `delete-old-rate-limits`
+  (`*/10 * * * *`) runs `platform.delete_old_rate_limits()` as the owner, granted to no one
+- Files (B170): `files.attachments` (RLS on, no policy, no grant; `jovi_api` uses
+  `files.start_upload`, `finish_upload`, `read_target`, `job_attachments`). Who sees a job's files
+  is the door `jobs.file_access` (`all` with `job.view_all`, `own` on the tech's active job).
+  Storage RLS on `storage.objects` (insert, select; no update or delete) runs `files.may_upload`
+  and `files.may_read`, the only definer functions granted to `authenticated` (a boolean about
+  the caller). B202: `start_upload` takes the API's pending caps (per job, per person, hours) and
+  counts under an advisory lock; the same pending id again is never capped. The four buckets are
+  one `insert ... on conflict (id) do update` ending in `;` at a line end (a db test reruns it).
+  `scripts/db/supabase-stub.sql` holds a small `storage` schema. Hosted check after `db-migrate`
+  reaches dev: the migration role may insert `storage.buckets` and create policies on
+  `storage.objects`, the definer owner reads `storage.objects`, and a too-big upload is refused
 - Real databases get migrations only through CI: `.github/workflows/db-migrate.yml` (develop ->
   dev, or by hand), then `scripts/db-smoke.mjs` checks history, `jovi_api`, RLS and the keys
+- Restore test: `restore-test.yml` restores a dump of dev monthly and checks it
+  (`scripts/restore/`, `pnpm test:restore`). A new schema is counted on its own; a new role in a
+  migration must also be made in `scripts/restore/restore.sh` (roles are not in the dump)
+- Exit plan (B181): a new Supabase-only part (`auth.*`, `storage.*`, `cron.*`, `vault.*`,
+  `net.http_*`, a Supabase role, an extension, the `supabase_realtime` publication) needs an entry
+  in `scripts/db/supabase-only.json`, a stub line and a line in `infra/README.md` "Leaving
+  Supabase"; CI job `exit-plan` (`scripts/exit-plan.sh`, `node scripts/exit-plan.mjs`) fails
+  otherwise. A new Supabase role also needs a line in `scripts/restore/restore.sh`, like any role
 - Use the `db-migration` skill. Standards: `@agent-os/standards/database/`
 - The Supabase MCP in `.mcp.json` is read-only and pinned to the dev project
   (`project_ref=ckzgurctcvnydkqgppnw`), so agents can never reach staging or prod

@@ -48,20 +48,53 @@ variable "site_url" {
 variable "api" {
   description = "Cloud Run sizing and settings."
   type = object({
-    min_instances       = optional(number, 0)
-    max_instances       = optional(number, 3)
-    log_level           = optional(string, "info")
-    sms_provider        = optional(string, "fake")
-    push_provider       = optional(string, "fake")
+    min_instances  = optional(number, 0)
+    max_instances  = optional(number, 3)
+    log_level      = optional(string, "info")
+    sms_provider   = optional(string, "fake")
+    push_provider  = optional(string, "fake")
+    email_provider = optional(string, "fake")
+    # Verified sender, a@b.c or Name <a@b.c>. Required with resend (B129).
+    email_from          = optional(string, "")
     deletion_protection = optional(bool, true)
+    # Public https base of the API, no trailing slash. Required with resend (B129).
+    public_api_url = optional(string, "")
+    # Proxies in front of the API that append to X-Forwarded-For (TRUSTED_PROXY_COUNT).
+    trusted_proxy_count = optional(number, 1)
+    # Connections each instance keeps open (DB_MAX_CONNECTIONS). 2 x max_instances x this must
+    # fit the pooler client limit of supabase_instance_size (platform/config.test.ts checks).
+    db_max_connections = optional(number, 5)
+    # Broad caps per minute (RATE_LIMIT_USER_PER_MINUTE, RATE_LIMIT_IP_PER_MINUTE), 1 to 100000.
+    rate_limit_user_per_minute = optional(number, 300)
+    rate_limit_ip_per_minute   = optional(number, 1200)
     # Secret env vars to mount. Add a name only after its secret has a version.
     secret_env = optional(map(string), {})
   })
   default = {}
 
   validation {
+    condition     = var.api.trusted_proxy_count >= 0 && var.api.trusted_proxy_count <= 5 && floor(var.api.trusted_proxy_count) == var.api.trusted_proxy_count
+    error_message = "api.trusted_proxy_count must be a whole number from 0 to 5 (TRUSTED_PROXY_COUNT in the API config)."
+  }
+
+  validation {
+    condition     = var.api.db_max_connections >= 1 && var.api.db_max_connections <= 50 && floor(var.api.db_max_connections) == var.api.db_max_connections
+    error_message = "api.db_max_connections must be a whole number from 1 to 50 (DB_MAX_CONNECTIONS in the API config)."
+  }
+
+  validation {
+    condition     = alltrue([for cap in [var.api.rate_limit_user_per_minute, var.api.rate_limit_ip_per_minute] : cap >= 1 && cap <= 100000 && floor(cap) == cap])
+    error_message = "api.rate_limit_user_per_minute and api.rate_limit_ip_per_minute must be whole numbers from 1 to 100000 (RATE_LIMIT_*_PER_MINUTE in the API config)."
+  }
+
+  validation {
     condition     = contains(["fake", "expo"], var.api.push_provider)
     error_message = "api.push_provider must be fake or expo (same list as PUSH_PROVIDER in the API config)."
+  }
+
+  validation {
+    condition     = contains(["fake", "resend"], var.api.email_provider)
+    error_message = "api.email_provider must be fake or resend (same list as EMAIL_PROVIDER in the API config)."
   }
 }
 

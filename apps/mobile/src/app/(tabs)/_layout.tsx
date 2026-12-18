@@ -6,7 +6,7 @@ import { t } from "../../i18n";
 
 // The same four tabs for owner and tech (standards/mobile/features.md).
 export default function TabsLayout() {
-  // Closes saved offline are sent while the tabs are open (B28).
+  // Moves and closes saved offline are sent while the tabs are open (B28, B94).
   useOutboxRounds();
   return (
     <Tabs

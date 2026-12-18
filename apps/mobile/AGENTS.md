@@ -36,6 +36,8 @@ npx expo-doctor              # diagnose dependency and config issues
 - `ios/` and `android/` are generated. Never edit them. Configure in `app.json` or config plugins
 - Expo Go has only its bundled native modules. A new native library needs a dev build
   (`eas build --profile development`)
+- Builds: `eas.json` profiles (development, preview, production) read the EAS environment of the
+  same name; how to run them and which accounts they need: `infra/README.md` "App builds"
 - Prefer Expo modules over third-party libraries
 - Tokens are stored with `expo-secure-store`, never AsyncStorage (`features/auth/chunked-storage.ts`
   splits the session over several keys)
@@ -45,4 +47,14 @@ npx expo-doctor              # diagnose dependency and config issues
   turn a failed `api.call` into a throw with `valueOrThrow` from `features/auth`
 - Personal data on the device (drafts) goes to `deviceStorage` from `features/auth`, never
   AsyncStorage. Who may do what: `useSignedIn().businesses` (token claim, display only)
-- Login logic sits behind the `AuthClient` port (`features/auth/auth-client.ts`); tests use the fake
+- Login logic (the `AuthClient` port, code steps, session store, token claims) is in `@jovi/shared`
+  (`src/auth/`), shared with the web; `features/auth` keeps the Supabase adapter and screens
+- Photos go through `features/photos` (shrink to 1600 px JPEG, metadata removed, kept by
+  attachment id) and wait in the `tech-job` action list (`savePhoto`). Never upload a raw photo.
+  A file uri read back from storage is PUT or deleted only when `device.isKept(uri)` says so
+- A native module added after the last build loads lazily (`requireOptionalNativeModule`, then
+  `require` inside a function, as `photos/expo-photo-device.ts` and
+  `tech-job/hooks/phone-location.ts`): an older build has none, and a feature door must stay
+  loadable in vitest
+- The app has no `@types/node`: a test that needs `node:` code types it and loads it with
+  `process.getBuiltinModule` (see `photos/fake-photo-device.ts`)

@@ -2,13 +2,14 @@
 // Spec: agent-os/specs/2026-12-14-0900-notifications
 import {
   err,
+  type ListedNotification,
   lockedNotificationCategories,
-  type Notification,
-  type NotificationCategory,
   type NotificationSetting,
+  type NotificationSwitch,
   notificationAudience,
-  notificationCategories,
+  notificationSwitches,
   ok,
+  type QuietHours,
   type Result,
 } from "@jovi/shared";
 import { decodeCursor, pageOfRows } from "../../../platform/cursor";
@@ -20,7 +21,7 @@ export const listNotifications =
     userId: string,
     input: { businessId?: string | undefined; limit: number; cursor?: string | undefined },
   ): Promise<
-    Result<{ items: Notification[]; nextCursor: string | null }, "bad_cursor" | "not_found">
+    Result<{ items: ListedNotification[]; nextCursor: string | null }, "bad_cursor" | "not_found">
   > => {
     const before = input.cursor === undefined ? null : decodeCursor(input.cursor);
     if (input.cursor !== undefined && before === null) return err("bad_cursor");
@@ -40,14 +41,14 @@ export const listNotifications =
   };
 
 /** One category's setting as the app shows it. No saved row = on; locked ones are always on. */
-export function settingOf(category: NotificationCategory, enabled = true): NotificationSetting {
+export function settingOf(category: NotificationSwitch, enabled = true): NotificationSetting {
   const locked = lockedNotificationCategories.includes(category);
   return { category, audience: notificationAudience[category], enabled: locked || enabled, locked };
 }
 
-/** Every category, with the caller's saved choices on top of the defaults. */
+/** Every switch, with the caller's saved choices on top of the defaults (B257: no offer_canceled). */
 export function allSettings(saved: SavedSetting[]): NotificationSetting[] {
-  return notificationCategories.map((category) =>
+  return notificationSwitches.map((category) =>
     settingOf(category, saved.find((s) => s.category === category)?.enabled),
   );
 }
@@ -69,7 +70,7 @@ export const setNotificationSetting =
   ({ notifications }: { notifications: NotificationsRepo }) =>
   async (
     userId: string,
-    input: { businessId: string; category: NotificationCategory; enabled: boolean },
+    input: { businessId: string; category: NotificationSwitch; enabled: boolean },
   ): Promise<Result<NotificationSetting, "locked" | "not_found">> => {
     const saved = await notifications.setSetting(
       userId,
@@ -79,4 +80,23 @@ export const setNotificationSetting =
     );
     if (saved.outcome !== "ok") return err(saved.outcome);
     return ok(settingOf(input.category, saved.enabled));
+  };
+
+/** The caller's quiet hours in one business (B75), null = none. */
+export const quietHours =
+  ({ notifications }: { notifications: NotificationsRepo }) =>
+  async (userId: string, businessId: string): Promise<Result<QuietHours | null, "not_found">> => {
+    const found = await notifications.quietHours(userId, businessId);
+    return found.outcome === "ok" ? ok(found.quietHours) : err(found.outcome);
+  };
+
+/** Sets or clears (null) the caller's quiet hours. */
+export const setQuietHours =
+  ({ notifications }: { notifications: NotificationsRepo }) =>
+  async (
+    userId: string,
+    input: { businessId: string; quietHours: QuietHours | null },
+  ): Promise<Result<QuietHours | null, "not_found">> => {
+    const saved = await notifications.setQuietHours(userId, input.businessId, input.quietHours);
+    return saved.outcome === "ok" ? ok(saved.quietHours) : err(saved.outcome);
   };

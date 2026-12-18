@@ -1,5 +1,17 @@
 // What the identity use cases need from the outside. Adapters implement these.
-import type { Business, Invite, JobType, Member, TradePack } from "@jovi/shared";
+import type {
+  Business,
+  BusinessAddress,
+  BusinessDetails,
+  BusinessSplit,
+  Invite,
+  JobType,
+  Member,
+  MemberPercent,
+  PendingInvite,
+  TeamMember,
+  TradePack,
+} from "@jovi/shared";
 
 export interface NewBusinessRow {
   id: string;
@@ -19,9 +31,46 @@ export type CreateBusinessOutcome =
         | "phone_taken";
     };
 
+/** An address as the owner sends it: unit may be left out. */
+export type BusinessAddressChange = Omit<BusinessAddress, "unit"> & {
+  unit?: string | null | undefined;
+};
+
+/** A change of business details: undefined keeps a field, phone or address null clears it. */
+export interface BusinessDetailsChange {
+  name?: string | undefined;
+  phone?: string | null | undefined;
+  address?: BusinessAddressChange | null | undefined;
+  timeZone?: string | undefined;
+}
+
+export type BusinessDetailsOutcome =
+  | { outcome: "found"; business: BusinessDetails }
+  | { outcome: "not_found" };
+
+export type UpdateBusinessOutcome =
+  | { outcome: "updated"; business: BusinessDetails }
+  | { outcome: "not_found" | "unknown_time_zone" | "invalid_name" | "invalid_address" };
+
 export interface BusinessesRepo {
   /** Creates the business owned by the caller, or answers the one they already made. */
   create(userId: string, business: NewBusinessRow): Promise<CreateBusinessOutcome>;
+}
+
+export interface BusinessDetailsRepo {
+  /** The live business's name, phone, address and time zone (B113). */
+  details(userId: string, businessId: string): Promise<BusinessDetailsOutcome>;
+  /** Saves the fields sent and answers the whole business (B113). */
+  update(
+    userId: string,
+    businessId: string,
+    change: BusinessDetailsChange,
+  ): Promise<UpdateBusinessOutcome>;
+}
+
+export interface BusinessTimeZoneRepo {
+  /** The business time zone for an active member of a live business, else null (B164). */
+  timeZone(userId: string, businessId: string): Promise<string | null>;
 }
 
 /** The jobs module loads job types; identity only asks for it (wired in app.ts). */
@@ -50,13 +99,168 @@ export interface InvitesRepo {
   create(userId: string, invite: NewInviteRow, tokenHash: string): Promise<CreateInviteOutcome>;
   /** Adds the caller to the business of the invite with this token hash (hex). */
   join(userId: string, tokenHash: string): Promise<JoinInviteOutcome>;
+  /** Open invites of the business, newest first; expired ones too. */
+  listPending(userId: string, businessId: string): Promise<PendingInvite[]>;
+  /** Replaces an open invite with a new one for the same phone, with this token hash (hex). */
+  resend(
+    userId: string,
+    businessId: string,
+    inviteId: string,
+    tokenHash: string,
+  ): Promise<ResendInviteOutcome>;
+  cancel(userId: string, businessId: string, inviteId: string): Promise<CancelInviteOutcome>;
 }
+
+export type ResendInviteOutcome =
+  | { outcome: "resent"; invite: Invite }
+  | { outcome: "used" | "already_member" | "not_found" };
+
+export type CancelInviteOutcome = { outcome: "canceled" | "used" | "not_found" };
 
 export type DisableMemberOutcome =
   | { outcome: "disabled"; member: Member }
-  | { outcome: "not_technician" | "not_found" };
+  | { outcome: "protected_member" | "not_found" };
+
+export type EnableMemberOutcome =
+  | { outcome: "enabled"; member: Member }
+  | { outcome: "protected_member" | "not_found" };
 
 export interface MembersRepo {
-  /** Turns off a tech's membership and ends every session of that person. */
+  /** Turns off a member; their sessions end only when no other active business is left. */
   disable(userId: string, businessId: string, memberId: string): Promise<DisableMemberOutcome>;
+  /** Turns a disabled member back on with the role and percent they had. */
+  enable(userId: string, businessId: string, memberId: string): Promise<EnableMemberOutcome>;
+  /** Active and disabled members of the business, in team list order. */
+  list(userId: string, businessId: string): Promise<TeamMember[]>;
+}
+
+export type SetMemberPercentOutcome =
+  | { outcome: "changed"; member: MemberPercent }
+  | { outcome: "not_found" | "invalid_percent" };
+
+export type SetBusinessSplitOutcome =
+  | { outcome: "changed"; split: BusinessSplit }
+  | { outcome: "not_found" | "invalid_percent" };
+
+export interface SplitPercentsRepo {
+  /** Saves a member's own percent; null puts them on the business default. */
+  setMemberPercent(
+    userId: string,
+    businessId: string,
+    memberId: string,
+    techPercent: number | null,
+  ): Promise<SetMemberPercentOutcome>;
+  setBusinessSplit(
+    userId: string,
+    businessId: string,
+    defaultTechPercent: number,
+  ): Promise<SetBusinessSplitOutcome>;
+}
+
+/** One SMS login code as stored: phone, address and code only as HMACs (B42). */
+export interface SmsCodeRow {
+  id: string;
+  phoneHmac: string;
+  ipHmac: string;
+  codeHmac: string;
+  wrongTries: number;
+  createdAt: Date;
+  expiresAt: Date;
+  usedAt: Date | null;
+  replacedAt: Date | null;
+}
+
+export type NewSmsCode = Pick<SmsCodeRow, "phoneHmac" | "ipHmac" | "codeHmac" | "expiresAt"> & {
+  createdAt: Date;
+};
+
+/** Sends to this address and phone in the last hour, and for everyone since the UTC day began. */
+export interface SendCounts {
+  byIp: number;
+  byPhone: number;
+  today: number;
+  /** The phone's newest code, for the resend wait. */
+  lastToPhoneAt: Date | null;
+}
+
+/** Work inside one send: alone across all API instances (Postgres: an advisory lock). */
+export interface SmsSendTx {
+  /** Deletes code and verify rows made before `before` (no scheduled job needed). */
+  deleteOld(before: Date): Promise<void>;
+  counts(input: {
+    phoneHmac: string;
+    ipHmac: string;
+    hourAgo: Date;
+    dayStart: Date;
+  }): Promise<SendCounts>;
+  /** Saves the code and marks the phone's earlier unused codes replaced. */
+  add(code: NewSmsCode): Promise<void>;
+}
+
+/** Work on one phone's newest code, locked until the work ends. Throwing undoes every change.
+ * Keep it short: no outside calls inside it. */
+export interface SmsVerifyTx {
+  newest(): Promise<SmsCodeRow | null>;
+  addWrongTry(id: string): Promise<void>;
+  /** Spends the code; a right code is claimed this way before the session is minted. */
+  markUsed(id: string, at: Date): Promise<void>;
+}
+
+export interface SmsCodeStore {
+  send<T>(work: (tx: SmsSendTx) => Promise<T>): Promise<T>;
+  verify<T>(phoneHmac: string, work: (tx: SmsVerifyTx) => Promise<T>): Promise<T>;
+  /** Makes a claimed code unspent again (minting failed), only if it is still that claim. */
+  release(id: string, usedAt: Date): Promise<void>;
+  /** Counts the address's verify calls since `since`; under `limit`, records this one too. */
+  tryVerifyCall(ipHmac: string, now: Date, since: Date, limit: number): Promise<boolean>;
+  /** One login row per minted session, not tied to a business (B229): user id and method only. */
+  recordLogin(userId: string, method: LoginMethod): Promise<void>;
+}
+
+/** How a person proved who they are, as the login log names it. */
+export type LoginMethod = "sms_code";
+
+/** The SMS port, as identity uses it (wired in index.ts). */
+export interface SmsSender {
+  send(message: { to: string; body: string }): Promise<unknown>;
+}
+
+/** A Supabase token pair as the session port answers it. */
+export interface TokenPair {
+  accessToken: string;
+  refreshToken: string;
+  expiresAt: string;
+}
+
+/** The session port (integrations/auth-session), as identity uses it. */
+export interface LoginSessions {
+  ensurePhoneUser(phone: string): Promise<string | null>;
+  /** Its error may be a `MintFailure`: once marked, Supabase may have issued the session. */
+  mint(userId: string): Promise<TokenPair>;
+  /** Rotates a refresh token (B118); "ended" when Supabase refuses it, throws when Auth is down. */
+  refresh(
+    refreshToken: string,
+  ): Promise<{ session: TokenPair; userId: string; sessionId: string } | "ended">;
+  /** Ends this access token's session only. Throws when Auth is down. */
+  logOut(accessToken: string): Promise<void>;
+}
+
+/** A failed mint's error, as identity reads it: set once the session issue request was sent. */
+export interface MintFailure {
+  readonly sessionMayExist?: true;
+}
+
+/** The two definer functions on `auth.sessions.not_after` (B118). */
+export interface WebSessionStore {
+  /** Caps the user's session at log in + 30 days and answers the cap; null when no such session. */
+  remember(sessionId: string, userId: string): Promise<Date | null>;
+  /** The user's session's cap; null when it is gone, not this user's or never remembered. */
+  endsAt(sessionId: string, userId: string): Promise<Date | null>;
+}
+
+/** Keyed HMACs of phones, addresses and codes (adapters/crypto/limits-hmac.ts). */
+export interface LimitsHmac {
+  (kind: "phone" | "ip" | "code", value: string): string;
+  /** Two hex HMACs, compared in constant time. */
+  same(a: string, b: string): boolean;
 }

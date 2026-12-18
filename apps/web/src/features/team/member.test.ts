@@ -1,0 +1,139 @@
+// Spec: agent-os/specs/2026-12-18-1645-web-member-actions (Drawer, Save share, Turn off, Errors).
+// Design: design/web/new-team-actions-job-money-insights-and-log-in-web (Member drawer, Turn off
+// tech Confirm). The drawer's words and rules in plain .ts, tested in node.
+// Assumed shape of `member.ts`:
+// - shareChoiceOf(member) -> { kind: "default" } | { kind: "custom", percent }
+// - stepPercent(percent, delta) -> the percent moved by delta, kept in 0..100
+// - pickCustom(member) -> the custom choice at the member's percent in use
+// - businessDefault(members) -> the percent in use of a member who follows the default, or null
+// - shareChanged(member, choice) -> true when Save would change something
+// - percentBody(choice) -> the techPercent to send: a number, or null for the default
+// - openJobLine(job, timeZone) -> "#10047 · AC service call · Dec 18, 4:30 PM"
+// - memberErrorText(code) -> the short reason of a failed action
+import type { JobListItem, TeamMember } from "@jovi/shared";
+import { describe, expect, it } from "vitest";
+import {
+  businessDefault,
+  memberErrorText,
+  OPEN_JOB_STATUSES,
+  openJobLine,
+  percentBody,
+  pickCustom,
+  shareChanged,
+  shareChoiceOf,
+  stepPercent,
+} from "./member";
+
+const member = (parts: Partial<TeamMember> = {}): TeamMember => ({
+  userId: "0193b6a0-7c00-7000-8000-000000000001",
+  name: "Dani Levi",
+  phone: "+13475550101",
+  roleKey: "technician",
+  roleName: "Technician",
+  manages: false,
+  takesJobs: true,
+  active: true,
+  techPercent: 40,
+  percentInUse: 40,
+  openJobs: 0,
+  ...parts,
+});
+
+const job = (parts: Partial<JobListItem> = {}): JobListItem => ({
+  id: "0193b6a0-7c00-7000-8000-0000000000f1",
+  businessId: "0193b6a0-7c00-7000-8000-00000000000a",
+  number: 10047,
+  status: "accepted",
+  urgent: false,
+  jobType: { name: "AC service call", icon: "wrench" },
+  customerId: "0193b6a0-7c00-7000-8000-0000000000c1",
+  customerName: "Ana Diaz",
+  address: null,
+  techId: "0193b6a0-7c00-7000-8000-000000000001",
+  techName: "Dani Levi",
+  // 4:30 PM in Chicago (UTC-6 in December).
+  start: "2026-12-18T22:30:00.000Z",
+  closedAt: null,
+  amountCents: null,
+  paymentMethod: null,
+  ...parts,
+});
+
+describe("member drawer share", () => {
+  it('Given a tech at 40% and a member who follows a 35% default, when the drawer opens, then "Custom for Dani" is picked at "40%" and "Business default" reads "35%"', () => {
+    const dani = member();
+    const mike = member({ name: "Mike Ortiz", techPercent: null, percentInUse: 35 });
+
+    expect(shareChoiceOf(dani)).toEqual({ kind: "custom", percent: 40 });
+    expect(businessDefault([dani, mike])).toBe(35);
+  });
+
+  it('Given a tech who follows the default, when the drawer opens, then "Business default" is picked', () => {
+    expect(shareChoiceOf(member({ techPercent: null, percentInUse: 35 }))).toEqual({
+      kind: "default",
+    });
+  });
+
+  it("Given no member follows the default, when the drawer opens, then the default has no number", () => {
+    expect(businessDefault([member()])).toBeNull();
+  });
+
+  it("Given the custom percent, when the owner presses plus at 100 or minus at 0, then it stays at 100 or 0, and each other press moves it by 1", () => {
+    expect(stepPercent(100, 1)).toBe(100);
+    expect(stepPercent(0, -1)).toBe(0);
+    expect(stepPercent(40, 1)).toBe(41);
+    expect(stepPercent(40, -1)).toBe(39);
+  });
+
+  it("Given the owner picks Custom from the default, when it shows, then it starts at the percent in use", () => {
+    expect(pickCustom(member({ techPercent: null, percentInUse: 35 }))).toEqual({
+      kind: "custom",
+      percent: 35,
+    });
+  });
+});
+
+describe("member drawer save", () => {
+  it("Given nothing changed, when the drawer shows, then Save is off", () => {
+    const dani = member();
+
+    expect(shareChanged(dani, { kind: "custom", percent: 40 })).toBe(false);
+    expect(shareChanged(member({ techPercent: null }), { kind: "default" })).toBe(false);
+    expect(shareChanged(dani, { kind: "custom", percent: 41 })).toBe(true);
+    expect(shareChanged(dani, { kind: "default" })).toBe(true);
+  });
+
+  it("Given the owner sets 41% and presses Save, then `techPercent` 41 is sent; given Business default, then `techPercent` null is sent", () => {
+    expect(percentBody({ kind: "custom", percent: 41 })).toBe(41);
+    expect(percentBody({ kind: "default" })).toBeNull();
+  });
+});
+
+describe("turn off confirm", () => {
+  it('Given Dani holds 2 open jobs, when the confirm opens, then the box lists each as "#10047 · AC service call · Dec 18, 4:30 PM" in the business time zone', () => {
+    expect(openJobLine(job(), "America/Chicago")).toBe(
+      "#10047 · AC service call · Dec 18, 4:30 PM",
+    );
+    expect(openJobLine(job(), "America/New_York")).toBe(
+      "#10047 · AC service call · Dec 18, 5:30 PM",
+    );
+  });
+
+  it("Given Dani holds open jobs, when the search is built, then it asks accepted, on the way and arrived", () => {
+    expect([...OPEN_JOB_STATUSES]).toEqual(["accepted", "on_the_way", "arrived"]);
+  });
+});
+
+describe("member action errors", () => {
+  it('Given turn off answers 409 `protected_member`, when it lands, then it reads "This person can\'t be turned off."', () => {
+    expect(memberErrorText("protected_member")).toBe("This person can't be turned off.");
+  });
+
+  it('Given an action gets no answer, when it lands, then it reads "Check your connection and try again."', () => {
+    expect(memberErrorText("service_unavailable")).toBe("Check your connection and try again.");
+  });
+
+  it("Given any other failure, when it lands, then it reads that it didn't save", () => {
+    expect(memberErrorText("internal_error")).toBe("That didn't save. Try again.");
+  });
+});

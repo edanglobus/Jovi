@@ -1,7 +1,24 @@
 // Customers routes. Spec: agent-os/specs/2026-12-13-2115-customers-lookup
 import { z } from "zod";
 import { phoneSchema } from "../phone";
-import { defineRoute } from "./route";
+import { defineRoute, pageOf, pageQuerySchema } from "./route";
+
+/**
+ * A customer's email as typed (B124): trimmed and saved lower case, so one address is one key.
+ * ASCII only, like the database check (lower() there and toLowerCase() here agree only on ASCII),
+ * so an address the contract takes is never refused by the database.
+ */
+export const customerEmailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(
+    z
+      .email()
+      .max(254)
+      .regex(/^[\x21-\x7e]+$/, "Use only ASCII letters, digits and symbols"),
+  )
+  .describe("The customer's email; saved lower case");
 
 export const customerSchema = z.object({
   id: z.uuid(),
@@ -10,9 +27,21 @@ export const customerSchema = z.object({
   name: z.string().nullable(),
   pastJobCount: z.int().min(0),
   lastAddress: z.string().nullable(),
+  email: z.string().nullable().describe("null when the customer gave none"),
 });
 
 export type Customer = z.infer<typeof customerSchema>;
+
+/** The customer as lookup answers it: plus the amount of their last done job (F1 chip). */
+export const customerLookupSchema = customerSchema.extend({
+  lastJobAmountCents: z
+    .int()
+    .min(0)
+    .nullable()
+    .describe("Cents of the last done job in this business; null when none"),
+});
+
+export type CustomerLookup = z.infer<typeof customerLookupSchema>;
 
 /** The customer as the job's own tech sees them: only who to call (8.6). */
 export const jobContactSchema = z.object({
@@ -35,8 +64,135 @@ export const lookupCustomer = defineRoute({
     businessId: z.uuid(),
     phone: phoneSchema.describe("Typed any way; matched as E.164"),
   }),
-  response: { status: 200, schema: z.object({ customer: customerSchema.nullable() }) },
+  response: { status: 200, schema: z.object({ customer: customerLookupSchema.nullable() }) },
   errors: [{ status: 404, code: "not_found", when: "The caller is not in the business" }],
 });
 
-export const customerRoutes = [lookupCustomer] as const;
+/** What an erase answers: the personal values are gone, so only ids and when. */
+export const erasedCustomerSchema = z.object({
+  id: z.uuid(),
+  businessId: z.uuid(),
+  erasedAt: z.iso.datetime(),
+});
+
+export type ErasedCustomer = z.infer<typeof erasedCustomerSchema>;
+
+// Spec: agent-os/specs/2026-12-15-0059-customer-erase. POST, not DELETE: an erase is final, a
+// DELETE is a soft delete with a restore window.
+export const eraseCustomer = defineRoute({
+  id: "eraseCustomer",
+  method: "post",
+  path: "/v1/customers/{customerId}/erase",
+  tag: "customers",
+  summary:
+    "Erase a customer's phone, name and last address on request (CCPA), and their jobs' address, notes and custom fields, saved answers included. Jobs, amounts and ledger lines stay. Sending it again answers the first erase",
+  access: "customer.erase",
+  params: z.object({ customerId: z.uuid() }),
+  body: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: z.object({ customer: erasedCustomerSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or no such customer",
+    },
+    {
+      status: 409,
+      code: "customer_has_open_job",
+      when: "The customer has a job that is not done or canceled; close or cancel it first",
+    },
+  ],
+});
+
+// Spec: agent-os/specs/2026-12-15-0157-customer-history. Customer history (F8, B25).
+/** One row of the customers list: who, how many jobs, and what they paid in that business. */
+export const customerListItemSchema = z.object({
+  id: z.uuid(),
+  businessId: z.uuid(),
+  name: z.string().nullable(),
+  phone: z.string().describe("E.164"),
+  pastJobCount: z.int().min(0),
+  spentCents: z.int().min(0).describe("Sum of the customer's done jobs in this business"),
+  // Spec: agent-os/specs/2026-12-15-0555-web-customers (B105). Additive, both nullable.
+  lastAddress: z.string().nullable().describe("The customer's saved last address"),
+  lastJob: z
+    .object({ start: z.iso.datetime(), jobType: z.string() })
+    .nullable()
+    .describe(
+      "The customer's newest live job in this business by start, any status; null when none",
+    ),
+});
+
+export type CustomerListItem = z.infer<typeof customerListItemSchema>;
+
+// POST, not GET: the search text can be a phone or a name, which must stay out of URLs and logs.
+export const searchCustomers = defineRoute({
+  id: "searchCustomers",
+  method: "post",
+  path: "/v1/customers/search",
+  tag: "customers",
+  summary:
+    "The customers list, newest first, across your businesses where you see customers, or one. Search by part of the name, the last address, or 4 or more phone digits",
+  access: "signed_in",
+  noBusinessCheck:
+    "Reads across the caller's businesses; a businessId filter is checked, and the database keeps only businesses where the caller has customer.view, live",
+  body: pageQuerySchema.extend({
+    businessId: z.uuid().optional().describe("Leave out for every business you are in (ADR 0010)"),
+    q: z
+      .string()
+      .trim()
+      .min(2)
+      .max(100)
+      .optional()
+      .describe("Part of the name, the last address, or phone digits"),
+  }),
+  response: {
+    status: 200,
+    schema: pageOf(customerListItemSchema).extend({
+      total: z.int().min(0).describe("Customers matching the search, every page"),
+    }),
+  },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "q is under 2 or over 100 characters, or the cursor is broken",
+    },
+    {
+      status: 403,
+      code: "permission_denied",
+      when: "The caller has no customer.view in businessId, or access was turned off after the token was issued",
+    },
+    { status: 404, code: "not_found", when: "The caller is not in the businessId business" },
+  ],
+});
+
+export type CustomerSearch = z.infer<typeof searchCustomers.body>;
+export type CustomerSearchPage = z.infer<typeof searchCustomers.response.schema>;
+
+export const getCustomer = defineRoute({
+  id: "getCustomer",
+  method: "get",
+  path: "/v1/customers/{customerId}",
+  tag: "customers",
+  summary:
+    "One customer for the customer card: name, phone, last address and past job count. Their jobs come from searchJobs with customerId",
+  access: "customer.view",
+  params: z.object({ customerId: z.uuid() }),
+  query: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: z.object({ customer: customerSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or no such customer (or it was erased)",
+    },
+  ],
+});
+
+export const customerRoutes = [
+  lookupCustomer,
+  eraseCustomer,
+  searchCustomers,
+  getCustomer,
+] as const;

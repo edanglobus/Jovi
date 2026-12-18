@@ -12,23 +12,43 @@ import {
 } from "@jovi/shared";
 import { z } from "zod";
 
+/** Who gets it: Send to all, Pick techs, Assign directly (a kept tech) or I'll take it. */
+export const whoChoices = ["all", "pick", "assign", "self"] as const;
+export type Who = (typeof whoChoices)[number];
+
 /** What the owner typed, as typed. Saved on the device until the job is created. */
-export const draftSchema = z.object({
-  /** Made once per draft, so a retry or "Create anyway" never makes a second job. */
-  id: z.uuid(),
-  phone: z.string(),
-  customerName: z.string(),
-  street: z.string(),
-  aptNote: z.string(),
-  jobTypeId: z.uuid().nullable(),
-  /** Text and number fields as typed; yes/no fields as booleans. */
-  customFields: z.record(z.string(), z.union([z.string(), z.boolean()])),
-  urgent: z.boolean(),
-  /** Dollars as typed, like "150" or "$150.50". */
-  price: z.string(),
-  leadSource: z.enum(leadSources).nullable(),
-  notes: z.string(),
-});
+export const draftSchema = z
+  .object({
+    /** Made once per draft, so a retry or "Create anyway" never makes a second job. */
+    id: z.uuid(),
+    phone: z.string(),
+    customerName: z.string(),
+    street: z.string(),
+    aptNote: z.string(),
+    jobTypeId: z.uuid().nullable(),
+    /** Text and number fields as typed; yes/no fields as booleans. */
+    customFields: z.record(z.string(), z.union([z.string(), z.boolean()])),
+    urgent: z.boolean(),
+    /** Dollars as typed, like "150" or "$150.50". */
+    price: z.string(),
+    leadSource: z.enum(leadSources).nullable(),
+    notes: z.string(),
+    /** "now", or a time picked in the business time zone. Defaults keep drafts saved before B81. */
+    when: z.enum(["now", "scheduled"]).default("now"),
+    /** The picked time in UTC; null until one is picked, and cleared by "Now". */
+    scheduledAt: z.iso.datetime().nullable().default(null),
+    /** "Assign directly" to this tech after Create job (B137); null keeps drafts saved before. */
+    assignTo: z.object({ id: z.uuid(), name: z.string() }).nullable().default(null),
+    /** The suggestion the street came from (B207); sent only while the street is unchanged. */
+    picked: z.object({ placeId: z.string(), street: z.string() }).nullable().default(null),
+    /** Who gets it (B79). Left out by drafts saved before: filled in below. */
+    who: z.enum(whoChoices).optional(),
+  })
+  // An older draft comes back as Assign directly when it has a tech, else Send to all.
+  .transform((draft) => {
+    const who: Who = draft.who ?? (draft.assignTo ? "assign" : "all");
+    return { ...draft, who };
+  });
 
 export type NewJobDraft = z.infer<typeof draftSchema>;
 
@@ -41,7 +61,8 @@ export type FormProblem =
   | "phoneInvalid"
   | "priceInvalid"
   | "numberInvalid"
-  | "jobTypeMissing";
+  | "jobTypeMissing"
+  | "scheduledPast";
 
 export const emptyDraft = (id: string): NewJobDraft => ({
   id,
@@ -55,6 +76,11 @@ export const emptyDraft = (id: string): NewJobDraft => ({
   price: "",
   leadSource: null,
   notes: "",
+  when: "now",
+  scheduledAt: null,
+  assignTo: null,
+  picked: null,
+  who: "all",
 });
 
 const blank = (value: string | boolean | undefined) =>
@@ -102,6 +128,7 @@ function customFieldProblems(draft: NewJobDraft, jobType: JobType | undefined) {
 export function formProblems(
   draft: NewJobDraft,
   jobType: JobType | undefined,
+  now: Date = new Date(),
 ): Record<string, FormProblem> {
   const problems: Record<string, FormProblem> = {};
   if (blank(draft.phone)) problems.phone = "required";
@@ -112,15 +139,36 @@ export function formProblems(
   else if (jobType === undefined) problems.jobTypeId = "jobTypeMissing";
   Object.assign(problems, customFieldProblems(draft, jobType));
   if (priceCents(draft.price) === undefined) problems.quotedPriceCents = "priceInvalid";
+  if (draft.when === "scheduled") {
+    if (draft.scheduledAt === null) problems.scheduledAt = "required";
+    // Picked earlier, or an old draft: a job can't be booked in the past.
+    else if (Date.parse(draft.scheduledAt) <= now.getTime()) problems.scheduledAt = "scheduledPast";
+  }
   return problems;
 }
+
+/** A new street keeps the pick only when it is the picked street. */
+export const withStreet = (draft: NewJobDraft, street: string): NewJobDraft => ({
+  ...draft,
+  street,
+  picked: street === draft.street ? draft.picked : null,
+});
+
+/** Fills the street from an address row; placeId null (the past address row) sends no place. */
+export const fillFromPick = (
+  draft: NewJobDraft,
+  pick: { street: string; placeId: string | null },
+): NewJobDraft => ({
+  ...draft,
+  street: pick.street,
+  picked: pick.placeId ? { placeId: pick.placeId, street: pick.street } : null,
+});
 
 /** Fills name and address from a known customer, only where nothing was typed. */
 export function fillFromCustomer(draft: NewJobDraft, customer: Customer): NewJobDraft {
   return {
-    ...draft,
+    ...withStreet(draft, blank(draft.street) ? (customer.lastAddress ?? "") : draft.street),
     customerName: blank(draft.customerName) ? (customer.name ?? "") : draft.customerName,
-    street: blank(draft.street) ? (customer.lastAddress ?? "") : draft.street,
   };
 }
 
@@ -156,11 +204,15 @@ export function toCreateBody(
     address: apt ? `${street} · ${apt}` : street,
     jobTypeId: options.jobType.id,
     urgent: draft.urgent,
+    // "Now" sends no time, even if one was picked before.
+    scheduledAt: draft.when === "scheduled" ? (draft.scheduledAt ?? undefined) : undefined,
     quotedPriceCents: cents ?? undefined,
     leadSource: draft.leadSource ?? undefined,
     notes: optional(draft.notes),
     customFields: customFieldValues(draft, options.jobType),
     allowOpenJob: options.allowOpenJob ?? false,
+    // Only while the street is the picked one; the API looks the place up (B207).
+    placeId: draft.picked?.street.trim() === street ? draft.picked.placeId : undefined,
   };
   // Leave out what was not typed, so the body is what the owner gave.
   return Object.fromEntries(

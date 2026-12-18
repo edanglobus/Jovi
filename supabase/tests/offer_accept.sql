@@ -162,8 +162,9 @@ select results_eq(
            a #>> '{offer,state}',
            (select array_agg(k order by k) from jsonb_object_keys(a -> 'offer') k)
       from (select dispatch.offer_view('00000000-0000-0000-0000-00000000200a', pg_temp.job(1)) a) s$$,
+  -- B62 adds area (city, else ZIP), never the street.
   $$values ('found', 'Car lockout', true, 'open',
-            array['business_id', 'job_id', 'job_type', 'scheduled_at', 'sent_at', 'state', 'urgent'])$$,
+            array['area', 'business_id', 'job_id', 'job_type', 'scheduled_at', 'sent_at', 'state', 'urgent'])$$,
   'Given an open offer, when the tech reads it, then they get job type, urgency, time and state, and no address, notes, custom fields or customer'
 );
 
@@ -256,12 +257,14 @@ select results_eq(
   'Given a disabled tech, when the owner assigns a job to them, then the answer is a bad tech and nothing changes'
 );
 
+-- All fixture jobs are "now" jobs made at the same moment, so a3 already holds c5 at this time:
+-- the owner assigns anyway (B23 overlap rule, tested in calendar.sql).
 select results_eq(
   $$select a ->> 'outcome',
            pg_temp.answer_of(pg_temp.job(3), '00000000-0000-0000-0000-0000000020a3'),
            pg_temp.answer_of(pg_temp.job(3), '00000000-0000-0000-0000-0000000020a1')
       from (select dispatch.assign_job('00000000-0000-0000-0000-00000000200a', pg_temp.job(3),
-              '00000000-0000-0000-0000-0000000020a3') a) s$$,
+              '00000000-0000-0000-0000-0000000020a3', true) a) s$$,
   $$values ('assigned', 'accepted', 'taken')$$,
   'Given a tech with an open offer, when the owner assigns the job to them, then their offer is accepted and the others are taken'
 );
@@ -307,7 +310,7 @@ select is(
 
 select is(
   (select coalesce(array_agg(format('%s %s', f, r) order by 1), '{}')
-     from unnest(array['dispatch.send_offers(uuid,uuid,uuid[])', 'dispatch.assign_job(uuid,uuid,uuid)',
+     from unnest(array['dispatch.send_offers(uuid,uuid,uuid[])', 'dispatch.assign_job(uuid,uuid,uuid,boolean)',
                        'dispatch.offer_view(uuid,uuid)', 'dispatch.accept_offer(uuid,uuid)',
                        'dispatch.decline_offer(uuid,uuid)', 'jobs.dispatch_view(uuid,uuid)',
                        'jobs.mark_offered(uuid)', 'jobs.give_to(uuid,uuid,text[])',

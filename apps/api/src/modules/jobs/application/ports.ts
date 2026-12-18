@@ -1,21 +1,33 @@
 // What the jobs use cases need from the outside. Adapters implement these.
 import type {
+  AddressPlace,
+  AddressSuggestion,
   Board,
+  Calendar,
   Cents,
   CloseResult,
   Customer,
   CustomFields,
   FieldDefinition,
+  FreeTechs,
   Job,
   JobClose,
+  JobDetail,
+  JobListItem,
+  JobPercent,
+  JobSearchPage,
   JobType,
   JobWork,
   LeadSource,
   MoneyParty,
   MovableStatus,
+  MySchedule,
   PartLine,
   PaymentMethod,
   PhoneE164,
+  ResolvedAddress,
+  SavedFilter,
+  SavedJobFilters,
   StatusPoint,
 } from "@jovi/shared";
 
@@ -33,18 +45,29 @@ export interface NewJobRow {
   notes?: string | undefined;
   customFields: CustomFields;
   allowOpenJob: boolean;
+  /** Saved with the job in the same transaction; left out: no place. */
+  place?: AddressPlace | undefined;
+  /** Saved on the customer after the job (B124); left out: the saved one stays. */
+  customerEmail?: string | undefined;
 }
 
 export type CreateJobOutcome =
   | { outcome: "created" | "existing"; job: Job; customer: Customer | null }
   | { outcome: "open_job_exists"; openJobIds: string[] }
-  | { outcome: "id_taken" | "unknown_job_type" };
+  | { outcome: "id_taken" | "unknown_job_type" | "scheduled_in_past" };
 
 export interface JobsRepo {
   /** The live job type's fields in the business, or null. Runs as the caller. */
   jobTypeFields(
     userId: string,
     businessId: string,
+    jobTypeId: string,
+  ): Promise<FieldDefinition[] | null>;
+  /** Like jobTypeFields, plus the job's own type when archived (renamed since, B112). */
+  jobTypeFieldsForEdit(
+    userId: string,
+    businessId: string,
+    jobId: string,
     jobTypeId: string,
   ): Promise<FieldDefinition[] | null>;
   /** Creates the job and saves its customer in one transaction, or answers the saved job. */
@@ -54,12 +77,41 @@ export interface JobsRepo {
 export type MoveOutcome = { outcome: "moved"; job: Job } | { outcome: "illegal" | "not_found" };
 
 export type CancelOutcome =
-  | { outcome: "canceled"; job: Job }
+  /** offersNotified: techs with an open offer told the job is gone (B219). */
+  | { outcome: "canceled"; job: Job; techNotified: boolean; offersNotified: number }
   | { outcome: "illegal" | "not_found" };
 
 export interface JobCancelRepo {
-  /** Cancels a new or offered job with a reason and closes its open offers. Needs job.cancel. */
+  /** Cancels a job not yet done with a reason, closes its offers, tells a tech who held it or had an open offer. Needs job.cancel. */
   cancel(userId: string, businessId: string, jobId: string, reason: string): Promise<CancelOutcome>;
+}
+
+/** The fields an edit changes; a key left out stays as it is, null clears it. */
+export interface JobChanges {
+  address?: string | undefined;
+  jobTypeId?: string | undefined;
+  customFields?: CustomFields | undefined;
+  scheduledAt?: string | null | undefined;
+  urgent?: boolean | undefined;
+  quotedPriceCents?: number | null | undefined;
+  leadSource?: LeadSource | null | undefined;
+  notes?: string | null | undefined;
+  /** Only with a new address: that address's place. A new address without it clears the place. */
+  place?: AddressPlace | null | undefined;
+}
+
+export type EditOutcome =
+  | { outcome: "edited"; job: Job; techNotified: boolean }
+  | { outcome: "illegal" | "not_found" | "unknown_job_type" | "scheduled_in_past" };
+
+export interface JobEditRepo {
+  /** Saves the changes of a job not yet closed; tells its tech after accept. Needs job.create and job.view_all. */
+  edit(
+    userId: string,
+    businessId: string,
+    jobId: string,
+    changes: JobChanges,
+  ): Promise<EditOutcome>;
 }
 
 export type WorkOutcome = { outcome: "found"; work: JobWork } | { outcome: "not_found" };
@@ -69,9 +121,31 @@ export interface JobWorkRepo {
   view(userId: string, businessId: string, jobId: string): Promise<WorkOutcome>;
 }
 
+export type JobDetailOutcome = { outcome: "found"; job: JobDetail } | { outcome: "not_found" };
+
+export interface JobDetailRepo {
+  /** One job as the owner sees it. Needs job.view_all; the contact also customer.view. */
+  view(userId: string, businessId: string, jobId: string): Promise<JobDetailOutcome>;
+}
+
 export interface BoardRepo {
   /** The owner's board for one business, by its time zone. Needs job.view_all. */
   read(userId: string, businessId: string): Promise<Board>;
+}
+
+export interface CalendarRepo {
+  /** Jobs and tech columns of `days` business days from `from`. Needs job.view_all. */
+  read(userId: string, businessId: string, from: string, days: number): Promise<Calendar>;
+}
+
+export interface FreeTechsRepo {
+  /** Who is free for the job's time, free first; null = no such job. Needs job.assign. */
+  read(userId: string, businessId: string, jobId: string): Promise<FreeTechs | null>;
+}
+
+export interface MyScheduleRepo {
+  /** The caller's own taken jobs of `days` days from `from` (each business's today if left out). */
+  read(userId: string, from: string | undefined, days: number): Promise<MySchedule>;
 }
 
 export interface JobStatusRepo {
@@ -85,11 +159,13 @@ export interface JobStatusRepo {
   ): Promise<MoveOutcome>;
 }
 
-/** What the split needs, read with the job locked: the tech and both percents (null = unset). */
+/** What the split needs, read with the job locked: the tech and the percents (null = unset). */
 export interface CloseView {
   techId: string;
   techPercent: number | null;
   businessPercent: number | null;
+  /** The owner's percent for this one job (B65); beats the other two. */
+  jobPercent: number | null;
 }
 
 export interface CloseMoney {
@@ -114,6 +190,8 @@ export interface CloseRequest {
   /** The Idempotency-Key and its request's hash. */
   key: string;
   requestHash: string;
+  /** A done close only: saved on the job's customer in the same transaction (B124). */
+  customerEmail?: string | undefined;
 }
 
 export type CloseOutcome =
@@ -161,7 +239,7 @@ export interface CorrectAnswer {
 
 export type CorrectOutcome =
   | { outcome: "corrected" | "repeat"; answer: CorrectAnswer }
-  | { outcome: "not_found" | "illegal" | "settled" | "reused" };
+  | { outcome: "not_found" | "illegal" | "reused" };
 
 export interface JobCorrectRepo {
   /**
@@ -175,7 +253,156 @@ export interface JobCorrectRepo {
   ): Promise<CorrectOutcome>;
 }
 
+/** A done job's saved money and what a correction splits again, read with no lock (B240). */
+export interface CorrectionPeek extends CorrectView {
+  amountCents: Cents;
+  techShareCents: Cents;
+  businessShareCents: Cents;
+}
+
+export type CorrectionPeekOutcome =
+  | { outcome: "ready"; peek: CorrectionPeek }
+  | { outcome: "not_found" | "illegal" };
+
+export interface CorrectionPreviewRepo {
+  /** Needs job.change_amount_after_close; the database refuses (42501) without it. */
+  peek(userId: string, businessId: string, jobId: string): Promise<CorrectionPeekOutcome>;
+}
+
 /** Reads a business's job types (B12). Not a member: the database refuses (42501). */
 export interface JobTypesReader {
   list(userId: string, businessId: string): Promise<JobType[]>;
+}
+
+/** A new job type (B112); prices in cents, null: no price. */
+export interface NewJobType {
+  businessId: string;
+  name: string;
+  icon: string;
+  durationMinutes: number;
+  priceMinCents: number | null;
+  priceMaxCents: number | null;
+}
+
+/** The fields an edit changes; a key left out stays as it is, null clears a price. */
+export interface JobTypeChanges {
+  name?: string | undefined;
+  priceMinCents?: number | null | undefined;
+  priceMaxCents?: number | null | undefined;
+}
+
+export type AddJobTypeOutcome =
+  | { outcome: "added"; jobType: JobType }
+  | { outcome: "reused" | "name_taken" | "full" };
+
+export type EditJobTypeOutcome =
+  | { outcome: "edited"; jobType: JobType }
+  | { outcome: "not_found" | "name_taken" | "price_range_invalid" };
+
+export type ArchiveJobTypeOutcome =
+  | { outcome: "archived"; archivedAt: string }
+  | { outcome: "not_found" };
+
+export interface JobTypesWriter {
+  /** Adds a job type once per Idempotency-Key (a retry answers the first type). Needs business.manage. */
+  add(
+    userId: string,
+    jobType: NewJobType,
+    once: { key: string; requestHash: string },
+  ): Promise<AddJobTypeOutcome>;
+  /** Renames or reprices; a type jobs use comes back as a new version (new id). */
+  edit(
+    userId: string,
+    businessId: string,
+    jobTypeId: string,
+    changes: JobTypeChanges,
+  ): Promise<EditJobTypeOutcome>;
+  archive(userId: string, businessId: string, jobTypeId: string): Promise<ArchiveJobTypeOutcome>;
+}
+
+/** Filters of one job search page, as the database takes them (spec 2026-12-14-2130-search-filters). */
+export interface JobSearchRequest {
+  businessId: string | null;
+  term: string | null;
+  statuses: string[] | null;
+  techIds: string[] | null;
+  jobTypeIds: string[] | null;
+  customerId: string | null;
+  paymentMethods: string[] | null;
+  minAmountCents: number | null;
+  maxAmountCents: number | null;
+  from: string | null;
+  to: string | null;
+  /** The last job shown, by (start, id); null for the first page. */
+  after: { at: string; id: string } | null;
+  rows: number;
+}
+
+export interface JobSearchRows {
+  /** Each item with its start as the database wrote it, for the cursor. */
+  items: { at: string; item: JobListItem }[];
+  totals: JobSearchPage["totals"];
+}
+
+export interface JobSearchRepo {
+  /** Jobs the caller sees in their businesses (or one), newest start first, and totals. */
+  search(userId: string, request: JobSearchRequest): Promise<JobSearchRows>;
+}
+
+/** Why an address lookup failed; the vendor's words never leave the adapter (ADR 0019). */
+export type AddressLookupFailure = "not_allowed" | "unavailable";
+
+export type AddressLookup<T> = { ok: true; value: T } | { ok: false; error: AddressLookupFailure };
+
+/** Address search for a new job (spec 2026-12-15-0156-address-autocomplete), the maps port as jobs uses it. */
+export interface AddressFinder {
+  suggest(input: {
+    text: string;
+    sessionToken: string;
+  }): Promise<AddressLookup<AddressSuggestion[]>>;
+  /** value null: the place is unknown. */
+  resolve(input: {
+    placeId: string;
+    sessionToken: string;
+  }): Promise<AddressLookup<ResolvedAddress | null>>;
+}
+
+/** The caller's live job.create right (B29: the token may be an hour old). No right: 42501. */
+export interface JobCreateCheck {
+  check(userId: string, businessId: string): Promise<void>;
+}
+
+/** jobs.set_job_percent's answer (B65). */
+export type JobPercentOutcome =
+  | { outcome: "changed"; percent: JobPercent }
+  | { outcome: "not_found" | "illegal" | "invalid_percent" };
+
+export interface JobPercentRepo {
+  /** Sets (or clears with null) the owner's split percent on one open job. Needs team.manage. */
+  set(
+    userId: string,
+    businessId: string,
+    jobId: string,
+    jobPercent: number | null,
+  ): Promise<JobPercentOutcome>;
+}
+
+/** jobs.list_saved_filters and jobs.save_filters answers (B153). */
+export type SavedFiltersList =
+  | { outcome: "ok"; savedFilters: SavedFilter[] }
+  | { outcome: "not_found" };
+export type SaveFiltersOutcome =
+  | { outcome: "ok"; savedFilter: SavedFilter }
+  | { outcome: "not_found" | "too_many" };
+
+export interface SavedFiltersRepo {
+  /** The caller's own live sets in one business, last changed first. */
+  list(userId: string, businessId: string): Promise<SavedFiltersList>;
+  /** Saves under a name; the caller's set with the same name (any case) is replaced. */
+  save(
+    userId: string,
+    businessId: string,
+    name: string,
+    filters: SavedJobFilters,
+  ): Promise<SaveFiltersOutcome>;
 }

@@ -13,6 +13,7 @@ const SENT = "2026-12-14T00:20:00.123456+00:00";
 
 const savedJob = {
   id: JOB,
+  number: 1042,
   business_id: BUSINESS,
   customer_id: CARLA,
   job_type_id: TYPE,
@@ -35,6 +36,24 @@ const repoAnswering = (answer: unknown) => {
 };
 
 describe("offers repo", () => {
+  it("given a send that answers sent, when it runs, then OffersSent is written with add_event as the caller, after send_offers; a refused send writes nothing (B76)", async () => {
+    const sent = repoAnswering({
+      outcome: "sent",
+      job: { ...savedJob, status: "offered", tech_id: null },
+      offers: [],
+    });
+    const refused = repoAnswering({ outcome: "not_open" });
+
+    await sent.repo.send(OLIVE, BUSINESS, JOB, null);
+    await refused.repo.send(OLIVE, BUSINESS, JOB, null);
+
+    expect(sent.db.calls.map((call) => call.userId)).toEqual([OLIVE, OLIVE]);
+    expect(sent.db.calls[1]?.text).toContain("add_event");
+    expect(sent.db.calls[1]?.params.slice(0, 2)).toEqual([BUSINESS, "OffersSent"]);
+    expect(String(JSON.stringify(sent.db.calls[1]?.params[3]))).toContain(JOB);
+    expect(refused.db.calls.some((call) => call.text.includes("add_event"))).toBe(false);
+  });
+
   it("given a send to all, when it runs, then send_offers gets a null list as the caller and offers map to ISO times", async () => {
     const { repo, db } = repoAnswering({
       outcome: "sent",
@@ -70,6 +89,7 @@ describe("offers repo", () => {
         scheduled_at: SENT,
         sent_at: SENT,
         state: "open",
+        area: "Brooklyn",
       },
     });
     expect(await repo.view(ANN, BUSINESS, JOB)).toEqual({
@@ -82,6 +102,7 @@ describe("offers repo", () => {
         scheduledAt: "2026-12-14T00:20:00.123Z",
         sentAt: "2026-12-14T00:20:00.123Z",
         state: "open",
+        area: "Brooklyn",
       },
     });
     expect(db.calls[0]?.text).toContain("dispatch.offer_view($1, $2)");
@@ -98,6 +119,7 @@ describe("offers repo", () => {
         scheduled_at: null,
         sent_at: SENT,
         state: "canceled",
+        area: null,
       },
     });
     expect(await repo.view(ANN, BUSINESS, JOB)).toMatchObject({
@@ -119,11 +141,18 @@ describe("offers repo", () => {
     });
     expect(accepted.db.calls[0]?.text).toContain("dispatch.accept_offer($1, $2)");
 
-    const assigned = repoAnswering({ outcome: "assigned", job: savedJob });
-    expect(await assigned.repo.assign(OLIVE, BUSINESS, JOB, ANN)).toMatchObject({
+    const assigned = repoAnswering({ outcome: "assigned", job: savedJob, tech_notified: true });
+    expect(await assigned.repo.assign(OLIVE, BUSINESS, JOB, ANN, false)).toMatchObject({
       outcome: "assigned",
     });
-    expect(assigned.db.calls[0]?.params).toEqual([BUSINESS, JOB, ANN]);
+    expect(assigned.db.calls[0]?.text).toContain("dispatch.assign_job($1, $2, $3, $4)");
+    expect(assigned.db.calls[0]?.params).toEqual([BUSINESS, JOB, ANN, false]);
+
+    const busy = repoAnswering({ outcome: "tech_busy", busy_job_ids: [JOB] });
+    expect(await busy.repo.assign(OLIVE, BUSINESS, JOB, ANN, false)).toEqual({
+      outcome: "tech_busy",
+      busyJobIds: [JOB],
+    });
 
     const declined = repoAnswering({ outcome: "answered" });
     expect(await declined.repo.decline(ANN, BUSINESS, JOB)).toEqual({ outcome: "answered" });

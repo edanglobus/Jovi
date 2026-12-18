@@ -1,5 +1,6 @@
-// Postgres side of BoardRepo: jobs.board (migration 20261214172000).
-import { type Board, type BoardJob, jobStatuses } from "@jovi/shared";
+// Postgres side of BoardRepo: jobs.board (migration 20261214172000, number 20261215062200,
+// tech id 20261215084000, customer name 20261215160000).
+import { type Board, type BoardJob, jobNumberSchema, jobStatuses } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
 import type { BoardRepo } from "../../application/ports";
@@ -7,10 +8,13 @@ import type { BoardRepo } from "../../application/ports";
 const boardRow = z
   .object({
     id: z.uuid(),
+    number: jobNumberSchema,
+    customer_name: z.string().nullable(),
     status: z.enum(jobStatuses),
     urgent: z.boolean(),
     scheduled_at: utc.nullable(),
     job_type: z.object({ name: z.string(), icon: z.string() }),
+    tech_id: z.uuid().nullable(),
     tech_name: z.string().nullable(),
     since: utc,
     offered_to: z.int(),
@@ -19,10 +23,13 @@ const boardRow = z
   .transform(
     (r): BoardJob => ({
       id: r.id,
+      number: r.number,
+      customerName: r.customer_name,
       status: r.status,
       urgent: r.urgent,
       scheduledAt: r.scheduled_at,
       jobType: r.job_type,
+      techId: r.tech_id,
       techName: r.tech_name,
       since: r.since,
       offeredTo: r.offered_to,

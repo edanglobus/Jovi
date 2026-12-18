@@ -1,9 +1,15 @@
 // Postgres side of InvitesRepo: identity.create_invite and identity.join_invite
-// (migration 20261213200500). Hashes go as hex text and decode in SQL, so no driver bytea mapping.
-import type { Invite } from "@jovi/shared";
+// (migration 20261213200500); pending_invites, resend_invite, cancel_invite (20261215074000). Hashes go as hex text and decode in SQL, so no driver bytea mapping.
+import type { Invite, PendingInvite } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
-import type { CreateInviteOutcome, InvitesRepo, JoinInviteOutcome } from "../../application/ports";
+import type {
+  CancelInviteOutcome,
+  CreateInviteOutcome,
+  InvitesRepo,
+  JoinInviteOutcome,
+  ResendInviteOutcome,
+} from "../../application/ports";
 import { businessRow } from "./businesses.repo";
 
 const inviteRow = z
@@ -37,6 +43,39 @@ const joinAnswer: z.ZodType<JoinInviteOutcome> = z.discriminatedUnion("outcome",
   z.object({ outcome: z.enum(["expired", "not_found"]) }),
 ]);
 
+const pendingRow = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    phone: z.string(),
+    tech_percent: z.int(),
+    sent_at: z.string(),
+    expires_at: z.string(),
+    expired: z.boolean(),
+  })
+  .transform(
+    (i): PendingInvite => ({
+      id: i.id,
+      name: i.name,
+      phone: i.phone,
+      techPercent: i.tech_percent,
+      sentAt: new Date(i.sent_at).toISOString(),
+      expiresAt: new Date(i.expires_at).toISOString(),
+      expired: i.expired,
+    }),
+  );
+
+const pendingAnswer = z.array(pendingRow);
+
+const resendAnswer: z.ZodType<ResendInviteOutcome> = z.discriminatedUnion("outcome", [
+  z.object({ outcome: z.literal("resent"), invite: inviteRow }),
+  z.object({ outcome: z.enum(["used", "already_member", "not_found"]) }),
+]);
+
+const cancelAnswer: z.ZodType<CancelInviteOutcome> = z.object({
+  outcome: z.enum(["canceled", "used", "not_found"]),
+});
+
 export function createInvitesRepo(db: Db): InvitesRepo {
   return {
     create: (userId, invite, tokenHash) =>
@@ -54,6 +93,30 @@ export function createInvitesRepo(db: Db): InvitesRepo {
           [tokenHash],
         );
         return joinAnswer.parse(row?.answer);
+      }),
+    listPending: (userId, businessId) =>
+      db.asCaller(userId, async (query) => {
+        const [row] = await query<{ answer: unknown }>(
+          "select identity.pending_invites($1) as answer",
+          [businessId],
+        );
+        return pendingAnswer.parse(row?.answer);
+      }),
+    resend: (userId, businessId, inviteId, tokenHash) =>
+      db.asCaller(userId, async (query) => {
+        const [row] = await query<{ answer: unknown }>(
+          "select identity.resend_invite($1, $2, decode($3, 'hex')) as answer",
+          [businessId, inviteId, tokenHash],
+        );
+        return resendAnswer.parse(row?.answer);
+      }),
+    cancel: (userId, businessId, inviteId) =>
+      db.asCaller(userId, async (query) => {
+        const [row] = await query<{ answer: unknown }>(
+          "select identity.cancel_invite($1, $2) as answer",
+          [businessId, inviteId],
+        );
+        return cancelAnswer.parse(row?.answer);
       }),
   };
 }

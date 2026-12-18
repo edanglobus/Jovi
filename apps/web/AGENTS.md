@@ -9,7 +9,105 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   from a feature, nothing more
 - `src/features/<f>/`: pages, components, hooks, API calls of one feature. `index.ts` is the door
 - `src/config.ts`: reads `/config.json` at startup (never `import.meta.env` for settings)
+- `src/api.ts`: `getApi()`, the typed API client (`createApiClient` from `@jovi/shared`). It sends
+  the tab's token; a 401 for that token signs out
+- `src/features/auth/`: log in by phone code, the session (tab `sessionStorage` only, or with
+  "Stay logged in for 30 days" an HttpOnly cookie through `/auth/web-session/*`, `web-session.ts`,
+  B118; the Vite dev server forwards that path to the API) and
+  `AuthGate`, the root guard (signed out: `/log-in`; no `job.view_all`: "use the phone app").
+  Its `supabase-auth-client.ts` is the only supabase-js importer, so the `LiveJobs` port lives here for now
+- `src/features/shell/`: `AppShell` (sidebar + content), `NAV_SECTIONS` (one line per section),
+  `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
+- `src/features/dashboard/`: `/`, the owner's today board (B100): stat cards, Needs attention,
+  Team jobs today from `/v1/board` (+ `/v1/balances` with `balance.view_all`), asked again on
+  each job change through Supabase Realtime (B122, `live.ts`, `use-live-board.ts`), else every
+  4 s (60 s while live) while the tab is visible. Logic in `dashboard.ts`; `DashboardPanel` is the page without hooks
+- `src/features/calendar/`: `/calendar`, one business day by technician (B104): Unassigned plus a
+  column per tech from `/v1/calendar` (`days` 1), or the week Monday to Sunday (B146, `days` 7,
+  a column per day, "All techs" filter), asked every 15 s while the tab is visible. View, day and
+  filter are page state, not the URL. Time
+  code (`placeBlock`, `lanes`, `nowLine`, `shiftDay`) comes from `@jovi/shared`, shared with the
+  phone. Logic in `calendar.ts`; `CalendarPanel` is the page without hooks. A block of a
+  `new`/`offered` job opens the Assign tech drawer, `accepted`/`on_the_way` the Move drawer (B147,
+  only with `job.assign`): techs from `/v1/jobs/{id}/free-techs`, a dashed preview in the Day
+  grid, `assignJob` or `takeBackJob`, a 409 `tech_busy` opens the Tech busy `Dialog` (anyway sends
+  `allowOverlap`). Logic in `assign.ts`, state in `hooks/use-assign.ts`
+- `src/features/jobs/`: `/jobs`, every job of the business (B101): quick views, search (250 ms
+  debounce, `q` only from 2 characters, in the POST body, never the URL), Filter jobs drawer
+  (Date, Status, Technician, Payment), 25 a page by cursor, and a job drawer from the row. One
+  `POST /v1/jobs/search` per change; `/v1/calendar` (`days` 1) once for time zone and tech names.
+  Filters are page state. The drawer adds Customer and Timeline cards from `GET /v1/jobs/{id}`
+  (B157, `getJobDetail`, `gcTime` 0; the row's customer part while it loads or failed). A done
+  job, for an owner with `job.change_amount_after_close`, shows a Money card and "Correct the
+  amount" instead of Payment (B240, `hooks/use-correction.ts`): `/v1/jobs/{id}/correction-preview`
+  gives the saved money and the API's split for the typed amount (250 ms debounce), Save sends
+  `correctJobAmount` with one Idempotency-Key per amount, then every `["jobs"]` query reads
+  again. Logic in `jobs.ts`, `detail.ts` and `correction.ts`; `JobsPanel` is the page without hooks
+- `src/features/customers/`: `/customers`, the business's customers (B105): search (same rules
+  as jobs), 25 a page by cursor from `POST /v1/customers/search` (`lastAddress`, `lastJob`), and
+  a customer drawer with Total spent and every job from `POST /v1/jobs/search` (`customerId`,
+  "Show more jobs"). Needs `customer.view` and `job.view_all`. Logic in `customers.ts`;
+  `CustomersPanel` is the page without hooks
+- `src/features/insights/`: `/insights`, This month (B106): five tiles against last month from
+  `/v1/insights/month` (first business with `analytics.view_all`), a month menu (`monthChoices`
+  from `@jovi/shared`, as the phone) and Export to Excel (`/v1/exports/jobs`, the month's done and
+  canceled jobs by `monthBounds`, downloaded by `download.ts`; `hooks/use-export.ts`, shared
+  with History, runs one at a time per business: runs live in the mutation cache keyed
+  `["insights", "export", businessId]`, so a business change or remount keeps them running and
+  shows none of A's state on B, B217; a month pick or year chip keeps a running export, and its
+  banner shows only on the month or year it asked for, B213). Logic in `insights.ts`;
+  `InsightsPanel` is the page without hooks. `/insights/compare` (B190): Compare periods, two
+  months in the URL search (`month`, `with`, read by `compareMonths`, changed by navigating), one
+  `/v1/insights/month` call per month plus the no-month call (menus' anchor, 24 months); tiles
+  and Difference share `difference`. Logic in `compare.ts`; `ComparePanel` is the page without hooks.
+  This month's month is the URL search `month` (`insightsSearch`; the menu navigates; a business
+  change replaces it with `/insights`, B212; the first id and none then the same id are not a
+  change, B216).
+  `/insights/history` (B189): Monthly archive from `/v1/history/months`, year chips from the URL
+  search `year` (`archiveYear`), a row per month linking to `/insights?month=…`, vs prev. by
+  `difference`. No month with a job (`archiveEmpty`, B215): design 07 Empty, no chips or table.
+  No entry link yet (#262). Logic in `archive.ts`; `ArchivePanel` is the page without hooks
+- `src/features/money/`: `/money`, balances and settle-ups (B102): Owed to you / You owe cards,
+  a row per tech from `/v1/balances` (first business with `balance.view_all`), a tech drawer
+  with open lines (`/v1/ledger-entries`, 20 a page) and Close week (`settlement.manage`, one
+  Idempotency-Key per confirm step, `settle.ts`), Settle up menu, and the history from one
+  `/v1/settlements` per tech (10 newest) opening a read-only settlement. Every query sits under
+  `moneyKey(businessId)`, so a settle-up reads all again. Open fix requests (B196,
+  `/v1/fix-requests` `state` open, 20 a page): a questions line under the header opens a read-only
+  questions drawer, a tech with an ask reads "(disputed)"; logic in `questions.ts`. The open drawer
+  is never empty (B214, `questionsDrawerState`): asks, loading, error with Try again, or none open. Word-free balance logic
+  (`balanceTotals`, `compareBalances`, `settleSide`) is in `@jovi/shared`, shared with the phone
+- `src/features/new-job/`: the New job drawer (B156, Edan #183: a drawer, not a page; design
+  `212:10536`), opened by the sidebar's New job button (`AppShell` mounts it only while open) in
+  the first business with `job.create`. Cards: Customer (Name + Phone with lookup under
+  `customer.view`, Email, Address with suggestions from 3 characters and `placeId`), Job (Job type
+  `<select>` + Price with the type's range as placeholder, custom fields, When read in the business
+  zone), Who gets it (`job.assign`: Send to free techs = `sendOffers` with no `techIds`, or Leave
+  unassigned). `dispatch.ts` keeps the created job for Try again (no second job). The draft lives
+  in the tab's `sessionStorage` per business (`draft-store.ts`); Cancel and X keep it. Logic in
+  `form.ts`, `when.ts`, `dispatch.ts`; state in `hooks/use-new-job.ts`
+- `src/features/team/`: `/team`, members then pending invites (B103) from `/v1/members` and
+  `/v1/invites` (first business with `team.manage`), both under `teamKey(businessId)`. A tech's
+  row opens the member drawer (B245, `hooks/use-member.ts`, logic in `member.ts`): tech share
+  (business default, read from a member who follows it, or a custom whole percent with − and +;
+  Save sends `setMemberPercent`), turn off with a confirm listing the tech's open jobs
+  (`searchJobs` + `useBusinessDay` for the zone; accepted jobs go back to Unassigned, started
+  ones stay, B256), turn back on. Rows of
+  those who manage and invite rows stay read only (`Table` `canSelect`). Invite a tech (`Dialog`
+  `role="dialog"`, `TextField`s) sends `POST /v1/invites`, then shows the join link once
+  (`inviteLink` from `@jovi/shared`, Copy link); no SMS in V0. A 403/404, of a read or the invite,
+  hides every row until Try again. Logic in `team.ts`; `TeamPanel` is the page without hooks
+- `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `StatusPill`, `Pill`, `StatCard`, states, banners,
+  `SearchBox`, `PagingFooter`), `pageState`, `phoneText`, `useOnline`, `useVisible`, `useNow`,
+  `useDebouncedSearch`, `centsOfText` (typed money to cents), `useBusinessDay` (time zone from one calendar day) and
+  `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows; an optional action,
+  default `job.view_all`). Look here before writing a component or a page hook
+- `src/api-failure.ts`: `valueOrThrow` / `codeOf`, so a failed call throws its code for TanStack
+  Query. Apart from `api.ts` so tests can fake `getApi` and keep these
+- `src/styles/tokens.css`: CSS variables from the shared tokens. Written, never edited
 - `src/i18n/`: every word on screen, `t("key")`
+- `test/`: test helpers that use vitest (`auth.fake.ts`, `board.fake.ts`, `react-tree.ts` for pages in node). Outside `src/`, since shipped code may
+  not import dev dependencies (`pnpm boundaries`)
 - Standard: `@agent-os/standards/web/app.md`
 
 ## Commands
@@ -18,5 +116,6 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 pnpm --filter @jovi/web dev        # http://localhost:5173, reads public/config.json
 pnpm --filter @jovi/web build      # static files in dist/, config.json included
 pnpm --filter @jovi/web typecheck
-pnpm --filter @jovi/web test       # vitest in node
+pnpm --filter @jovi/web test       # vitest: node project + dom project (*.dom.test.tsx, happy-dom)
+pnpm --filter @jovi/web tokens     # rewrite src/styles/tokens.css after a token change
 ```

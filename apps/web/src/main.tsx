@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { loadConfig } from "./config";
 import { StartErrorPage } from "./features/start";
 import { router } from "./router";
+import "./styles/tokens.css";
 import { start } from "./start";
 
 const root = createRoot(document.getElementById("root") as HTMLElement);

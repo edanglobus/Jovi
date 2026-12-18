@@ -1,9 +1,9 @@
 import { createRoute } from "@tanstack/react-router";
-import { HomePage } from "../features/start";
-import { rootRoute } from "./root";
+import { DashboardPage } from "../features/dashboard";
+import { shellRoute } from "./shell";
 
 export const indexRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => shellRoute,
   path: "/",
-  component: HomePage,
+  component: DashboardPage,
 });

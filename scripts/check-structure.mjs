@@ -65,8 +65,8 @@ for (const file of files) {
     errors.push(`${file}: put tests next to the code as *.test.ts, not in __tests__/.`);
   }
 
-  // A test needs its code file (or a door) in the same folder.
-  const tested = file.match(/^(.+)\.test\.(tsx?)$/);
+  // A test needs its code file (or a door) in the same folder. x.db.test.ts and x.dom.test.tsx test x.ts(x) too.
+  const tested = file.match(/^(.+?)(?:\.(?:db|dom))?\.test\.(tsx?)$/);
   if (tested && !existsSync(`${tested[1]}.ts`) && !existsSync(`${tested[1]}.tsx`)) {
     if (!existsSync(`${dirname(file)}/index.ts`)) {
       errors.push(`${file}: no matching source file next to it.`);

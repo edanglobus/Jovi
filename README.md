@@ -1,7 +1,7 @@
 # Jovi
 
 Field service app for locksmith businesses. Owner and technicians in one app: create jobs,
-dispatch, close with price and parts, automatic money split and balances, customer SMS.
+dispatch, close with price and parts, automatic money split and balances, customer email.
 
 ## Quick start
 
@@ -10,10 +10,13 @@ nvm use               # Node 22
 corepack enable       # pnpm
 pnpm install
 cp .env.example .env
+pnpm local:db         # local Supabase in Docker, then: pnpm local:seed (demo owner and tech)
 pnpm dev              # API on :8080 and the Expo app
 pnpm verify           # lint, boundaries, types, tests
 pnpm db:admin         # pgAdmin on :5050 for the local DB (supabase/pgadmin/README.md)
 ```
+
+Run it on your computer and log in with a test phone: [agent-os/product/local-run.md](agent-os/product/local-run.md).
 
 ## Repo
 

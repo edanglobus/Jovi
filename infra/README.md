@@ -72,6 +72,7 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    minute and run it again (Google creates the Cloud Run agent shortly after the API is on).
 
    Keep `terraform.tfstate` from this folder in your password manager. It is git-ignored.
+
 2. **Fill the env files** from the outputs: project ids and `github_wif_pool` in
    `envs/<env>.tfvars`, bucket names in `envs/<env>.gcs.tfbackend`, your Supabase org slug.
    Commit through a PR.
@@ -98,6 +99,13 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    ```
 
    Then list it under `api.secret_env` in that env's tfvars, so Cloud Run mounts it.
+   `limits-hmac-secret` (32+ random characters, e.g. `openssl rand -hex 32`) is required: the API
+   does not start without it, and in staging and prod so is `google-maps-api-key` (B82).
+   `supabase-secret-key` is the project's `sb_secret_...` key; without
+   it SMS code login answers 503.
+   Rotating either: add a new version, then redeploy. Rotating `limits-hmac-secret` resets the
+   live SMS limits (at most one day of counters) and voids codes sent in the last 10 minutes, so
+   rotate off-hours.
    Never put a secret value (for example the Twilio auth token) in `supabase_settings` or any
    tfvars: those go to git. Set it in the Supabase dashboard or Secret Manager.
 
@@ -112,14 +120,91 @@ branches), so no other branch's workflow can read its secrets. The environment h
 | Name                       | Kind     | Value                                                                           |
 | -------------------------- | -------- | ------------------------------------------------------------------------------- |
 | `DATABASE_URL`             | secret   | Session pooler url (port 5432) of the `postgres` owner                          |
-| `SUPABASE_SECRET_KEY`      | secret   | `sb_secret_...` (smoke check only; the API does not use it)                     |
+| `SUPABASE_SECRET_KEY`      | secret   | `sb_secret_...` (smoke check; the API reads its own copy from Secret Manager)   |
 | `SUPABASE_ACCESS_TOKEN`    | secret   | Personal access token (checks the Auth hook setting)                            |
 | `SUPABASE_URL`             | variable | `https://<ref>.supabase.co`                                                     |
 | `SUPABASE_PUBLISHABLE_KEY` | variable | `sb_publishable_...`; the app gets it as `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` |
 
 The API's own `DATABASE_URL` is a different url with the same name: role `jovi_api` through the
-transaction pooler (ADR 0014), in Secret Manager. The dev project was made by hand (eu-west-1,
+transaction pooler (port 6543, ADR 0014), in Secret Manager; migrations and dumps stay on 5432.
+The API logs its pooler mode at start and warns outside local if it is not `transaction`. Pool
+budget (B175): `2 x api.max_instances x api.db_max_connections` (2 for the rollout overlap) must fit
+the Supavisor client limit of `supabase_instance_size` (Micro 200); `platform/config.test.ts`
+checks every `envs/*.tfvars`. The dev project was made by hand (eu-west-1,
 not Terraform's us-east-1); move it under Terraform before the pilot.
+
+## Restore test (`restore-test.yml`)
+
+Monthly (1st, 06:17 UTC) the `start` job dispatches the workflow on `develop`; the `restore` job
+dumps dev read-only with the `dev` environment's `DATABASE_URL` (`scripts/restore/dump.sh`),
+restores it into a throwaway `postgres:17` service (`restore.sh`) and checks migrations, row
+counts, ledger sums and settlements against the manifest (`scripts/restore-check.mjs`). The dump
+is deleted at the end and never uploaded. Run it by hand: Actions > Restore test > Run workflow,
+branch `develop`. If dev moves to a new Postgres major, change `PG_MAJOR` and the service image
+together. Locally: `pnpm test:restore` (seeded data, needs Postgres 16 + pgTAP like `test:db`).
+After B182 the dump step reads the newest bucket backup instead.
+
+## Leaving Supabase (exit plan)
+
+If price or limits force a move to plain Postgres (`scale-1000.md`, B181), these are the
+Supabase-only parts our migrations use (`scripts/db/supabase-only.json`) and what each needs.
+Options only: which replacement to use is decided when a move is on the table.
+
+- `auth`: phone code login and the `users`, `identities`, `sessions`, `refresh_tokens` tables;
+  `auth.uid()` and `auth.jwt()` must read our own token (the API's Supabase Auth port has a fake)
+- `storage`: the buckets, their files and the `storage.objects` access checks (API Storage port)
+- `pg_cron`: the timer jobs of ADR 0018 (`cron.schedule`); load `pg_cron` or run them elsewhere
+- `realtime`: the board change feed (`supabase_realtime` publication on `jobs.board_changes`)
+- `roles`: create `anon`, `authenticated`, `service_role`, `supabase_auth_admin` and their grants
+
+CI job `exit-plan` (stock `postgres:17`, no secret) runs `scripts/exit-plan.sh` (the stub
+`scripts/db/supabase-stub.sql` without pgTAP, then every migration) and `node scripts/exit-plan.mjs`
+(fails on a part not on the list, a stale entry, an entry the stub does not make, or a part
+without a line here). Locally: `scripts/exit-plan.sh && node scripts/exit-plan.mjs` with the
+usual `PG*` variables. A new Supabase-only part needs, in the same PR: an entry in
+`supabase-only.json`, a stub line in `supabase-stub.sql` (not for an extension or publication)
+and a line here.
+
+## App builds (`eas-build.yml`)
+
+The app is linked to the Expo project `jovi` (account `jovi-app`, project id in `apps/mobile/app.json`,
+not a secret). `apps/mobile/eas.json` has three profiles, each reading the EAS environment of the
+same name for its `EXPO_PUBLIC_*` values (EAS builds on Expo's servers, so GitHub variables never
+reach the app):
+
+| Profile       | EAS environment | What it makes                                                  |
+| ------------- | --------------- | -------------------------------------------------------------- |
+| `development` | development     | Dev build with `expo-dev-client`, installed from a link        |
+| `preview`     | preview         | Testers' build: Android APK, iOS ad hoc, installed from a link |
+| `production`  | production      | Store build (AAB, IPA), build number counted on EAS (`remote`) |
+
+Run it by hand: Actions > EAS build > Run workflow, branch `develop`, pick profile and platform. It
+only queues the build (`--no-wait`); watch it on expo.dev. GitHub env `dev` holds the secret
+`EXPO_TOKEN` (an Expo access token). `production` joins the workflow with the `prod` environment.
+
+Set the app values once per EAS environment (same names as `.env.example`, all public):
+`eas env:create --environment preview --name EXPO_PUBLIC_APP_ENV --value dev --visibility plaintext`,
+then `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_EMAIL_LOGIN`
+(`on` or `off`) and, once the API is
+deployed, `EXPO_PUBLIC_API_URL` (https only outside local; the app fails fast otherwise).
+
+What each kind of build needs:
+
+- **Android development or preview**: no paid account. The signing key is made once, from a
+  computer (`eas build -p android --profile preview`, answer yes to "generate a new keystore"),
+  because CI runs `--non-interactive` and can't create it. EAS keeps the key; after that CI builds
+  work and anyone with the link installs the APK
+- **iOS development or preview (on a phone)**: a paid Apple Developer Program account ($99 a year).
+  Each test iPhone is registered first (`eas device:create`), and the first iOS build runs once
+  from a computer (`eas build -p ios --profile preview`) so EAS can make the certificate and
+  profile with the Apple login. After that CI builds work; a newly added iPhone needs
+  `--refresh-ad-hoc-provisioning-profile` or one more local build
+- **iOS simulator**: no Apple account, but only on a Mac (not used yet)
+- **Store (production)**: Apple as above plus the app record in App Store Connect (TestFlight);
+  Google Play Console account ($25 once, identity check can take days) with the app created
+  there; the first Android upload to Play is done by hand once, then `eas submit` works
+- **Push (B73)** needs the same accounts: an APNs key from Apple and FCM credentials from a
+  Firebase project, both uploaded to EAS
 
 ## Local checks
 
@@ -137,7 +222,15 @@ After a provider upgrade run, in both folders,
 ## Not yet in code (next steps)
 
 - Backup job image (pg_dump + upload) and nightly photo sync; then set `backup.image`
-- Custom domain and Cloudflare DNS, Sentry project, Twilio number (A2P 10DLC), EAS projects
+- Custom domain and Cloudflare DNS, Sentry project, Twilio number (A2P 10DLC)
 - Migrations CI for staging and prod (dev is done: `db-migrate.yml`)
 - Backups in a separate GCP project, so losing a project can't take its backups with it
 - Helm chart: only when we move to GKE (stage 3). Cloud Run does not use Helm
+- Web hosting (B107), for "Stay logged in" (B118): forward `/auth/web-session/*` to the API on the
+  web's own origin, then set `EXPO_PUBLIC_WEB_STAY_LOGGED_IN=on` and `TRUSTED_PROXY_COUNT=2`; first
+  check `auth.sessions.not_after` on the hosted project. GoTrue's per-IP refresh limit is now
+  shared by all web users (refresh comes from the API): watch it. Until then the committed
+  `apps/web/public/config.json` ships the flag `off`. With `TRUSTED_PROXY_COUNT` left at its
+  default behind the web host, the API's own per-IP limit (30 per 10 min) sees one address for
+  every web user: set it to the real hop count before turning the flag on. Run the GoTrue hand
+  check in `agent-os/specs/2026-12-15-0555-web-session-hardening/shape.md` (B163) first

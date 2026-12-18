@@ -2,7 +2,7 @@
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(15);
+select plan(20);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro, Ann is its tech, Bob owns Bob Locks.
 insert into auth.users (id, phone, phone_confirmed_at) values
@@ -221,6 +221,61 @@ select is(
   '{}'::text[],
   'Given the job functions, when their grants are checked, then the API role runs create job and job type read only'
 );
+
+-- Scheduled time. Spec: agent-os/specs/2026-12-15-0724-past-schedule-refused (B160). The grace is 5 minutes.
+create function pg_temp.olive_job_at(job uuid, phone text, at timestamptz, who uuid default null,
+    business uuid default '00000000-0000-0000-0000-00000000100a') returns jsonb
+language sql as $$
+  select jobs.create_job(job, business, phone, 'Carla', '1 Main St, Austin',
+    '00000000-0000-0000-0000-0000000010e1', at, true, 15000, 'google', 'Gate 42',
+    '{"car_make": "Honda"}', true)
+$$;
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000010a0');
+create temp table past_job as
+  select pg_temp.olive_job_at('00000000-0000-0000-0000-0000000010d1', '+15550004001', now() - interval '6 minutes') as answer;
+reset role;
+select results_eq(
+  $$select answer, (select count(*)::int from jobs.jobs where id = '00000000-0000-0000-0000-0000000010d1') from past_job$$,
+  $$values ('{"outcome": "scheduled_in_past"}'::jsonb, 0)$$,
+  'Given a new job id with scheduledAt 6 minutes ago, when jobs.create_job runs, then it answers outcome scheduled_in_past and no job is saved'
+);
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000010a0');
+create temp table grace_at as select now() - interval '4 minutes' as at;
+create temp table grace_job as
+  select pg_temp.olive_job_at('00000000-0000-0000-0000-0000000010d2', '+15550004002', (select at from grace_at)) as answer;
+reset role;
+select results_eq(
+  $$select g.answer ->> 'outcome', (g.answer #>> '{job,scheduled_at}')::timestamptz = a.at from grace_job g, grace_at a$$,
+  $$values ('created', true)$$,
+  'Given a new job id with scheduledAt 4 minutes ago, when jobs.create_job runs, then the job is created with that time (inside the grace)'
+);
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000010a0');
+select results_eq(
+  $$values (pg_temp.olive_job_at('00000000-0000-0000-0000-0000000010d3', '+15550004003', now() + interval '1 day') ->> 'outcome'),
+           (pg_temp.olive_job_at('00000000-0000-0000-0000-0000000010d4', '+15550004004', null) ->> 'outcome')$$,
+  $$values ('created'), ('created')$$,
+  'Given a new job id with scheduledAt tomorrow, or none (Now), when jobs.create_job runs, then the job is created'
+);
+
+select results_eq(
+  $$select answer ->> 'outcome', answer #>> '{job,id}'
+      from (select pg_temp.olive_job_at('00000000-0000-0000-0000-0000000010d2', '+15550004002', now() - interval '6 minutes') as answer) a$$,
+  $$values ('existing', '00000000-0000-0000-0000-0000000010d2')$$,
+  'Given a job already saved by the caller with id X, when the same id X is sent again with scheduledAt 6 minutes ago, then it answers existing with the saved job, not scheduled_in_past'
+);
+reset role;
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000010b0');
+select is(
+  pg_temp.olive_job_at('00000000-0000-0000-0000-0000000010d2', '+15550004002', now() - interval '6 minutes',
+    null, '00000000-0000-0000-0000-00000000100b'),
+  '{"outcome": "id_taken"}'::jsonb,
+  'Given a job id saved by someone else, when it is sent with scheduledAt 6 minutes ago, then it still answers id_taken'
+);
+reset role;
 
 select * from finish();
 rollback;

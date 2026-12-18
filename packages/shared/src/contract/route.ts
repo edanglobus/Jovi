@@ -9,7 +9,8 @@ export type HttpMethod = "get" | "post" | "put" | "patch" | "delete";
 export type RouteAccess = "public" | "signed_in" | PermissionKey;
 
 export interface RouteError {
-  status: 400 | 404 | 409 | 422 | 429;
+  /** 403 here only for a `"signed_in"` route whose database check can refuse (permission routes get it from `errorsOf`). */
+  status: 400 | 403 | 404 | 409 | 422 | 429 | 503;
   code: string;
   /** When the caller gets it, in plain words. */
   when: string;

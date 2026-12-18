@@ -14,12 +14,15 @@ export function ChoiceChips<T extends string>({
   picked,
   onPick,
   error,
+  disabled = false,
 }: {
   label: string;
   choices: readonly Choice<T>[];
   picked: T | null;
   onPick: (value: T | null) => void;
   error?: string | undefined;
+  /** Read-only: the pick shows but taps do nothing (e.g. after it was sent). */
+  disabled?: boolean;
 }) {
   return (
     <View style={styles.wrap} accessibilityRole="radiogroup" accessibilityLabel={label}>
@@ -31,7 +34,8 @@ export function ChoiceChips<T extends string>({
             <Pressable
               key={choice.value}
               accessibilityRole="radio"
-              accessibilityState={{ checked: on }}
+              accessibilityState={{ checked: on, disabled }}
+              disabled={disabled}
               onPress={() => onPick(on ? null : choice.value)}
               style={[styles.chip, on && styles.chipOn]}
             >

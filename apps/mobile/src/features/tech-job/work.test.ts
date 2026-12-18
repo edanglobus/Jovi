@@ -3,7 +3,7 @@
 import type { Job } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { afterAccept, offerRows } from "./offer";
-import { closeRoute, jobRoute, offerRoute } from "./routes";
+import { closeRoute, handBackRoute, jobRoute, offerRoute } from "./routes";
 import {
   afterMove,
   callUrl,
@@ -32,6 +32,7 @@ const job: Job = {
   notes: null,
   customFields: {},
   createdAt: "2026-12-14T03:00:00.000Z",
+  number: 1001,
   stuck: false,
 };
 
@@ -180,22 +181,61 @@ describe("jobButtons", () => {
   // Spec: agent-os/specs/2026-12-14-2020-tech-offline (no second close while one waits)
   it("Given a close saved offline for the job, when the job screen shows, then no step, Close job or Customer canceled shows", () => {
     for (const status of ["accepted", "on_the_way", "arrived"] as const) {
-      expect(jobButtons(status, true, true)).toEqual({ step: null, customerCanceled: false });
+      expect(jobButtons(status, true, true)).toEqual({
+        step: null,
+        customerCanceled: false,
+        handBack: false,
+      });
     }
   });
 
   it("Given an arrived job and someone without job.close, when the job screen shows, then neither Close job nor Customer canceled shows", () => {
-    expect(jobButtons("arrived", false)).toEqual({ step: null, customerCanceled: false });
+    expect(jobButtons("arrived", false)).toEqual({
+      step: null,
+      customerCanceled: false,
+      handBack: false,
+    });
   });
 
   it("Given an arrived job and someone with job.close, when the job screen shows, then both show", () => {
     expect(jobButtons("arrived", true)).toEqual({
       step: { label: "techJob.closeJob", to: "close" },
       customerCanceled: true,
+      handBack: false,
     });
   });
 
   it("Given an accepted job without job.close, when the job screen shows, then I'm on my way still shows", () => {
     expect(jobButtons("accepted", false).step?.to).toBe("on_the_way");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-1025-hand-back (B115, "Phone (tech)")
+describe("Give job back on the job screen", () => {
+  it.each(["accepted", "on_the_way"] as const)(
+    'Given a job `%s`, when the job screen shows, then it offers "Give job back"',
+    (status) => {
+      const withClose = jobButtons(status, true);
+      const withoutClose = jobButtons(status, false);
+
+      expect([withClose.handBack, withoutClose.handBack]).toEqual([true, true]);
+    },
+  );
+
+  it('Given `arrived`, or a close or a move waiting offline, when the job screen shows, then it does not offer "Give job back"', () => {
+    const arrived = jobButtons("arrived", true);
+    const waiting = [jobButtons("accepted", true, true), jobButtons("on_the_way", true, true)];
+
+    expect(arrived.handBack).toBe(false);
+    expect(waiting.map((buttons) => buttons.handBack)).toEqual([false, false]);
+  });
+
+  it('Given "Give job back", when the tech presses it, then the hand-back screen opens for that job', () => {
+    const route = handBackRoute(BUSINESS, JOB);
+
+    expect(route).toEqual({
+      pathname: "/hand-back/[jobId]",
+      params: { jobId: JOB, businessId: BUSINESS },
+    });
   });
 });

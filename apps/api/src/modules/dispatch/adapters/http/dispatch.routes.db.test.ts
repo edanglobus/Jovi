@@ -1,0 +1,688 @@
+// Spec: agent-os/specs/2026-12-14-2130-two-connection-accept (acceptance "Two accepts", "Assign against accept").
+import { randomUUID } from "node:crypto";
+import type { ApiError } from "@jovi/shared";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createFakePushSender, type PushSender } from "../../../../integrations/push";
+import { createLogger, type LogFields, type Logger } from "../../../../platform/logger";
+import {
+  expectNoCrash,
+  inOrderAtJobRow as inOrderAt,
+  startTestDb,
+  type TestDb,
+  untilWaiting,
+  waitingBehind,
+} from "../../../../platform/testing";
+
+let db: TestDb;
+
+beforeAll(async () => {
+  db = await startTestDb();
+}, 60_000);
+
+afterAll(async () => {
+  await db?.stop();
+});
+
+let phoneCount = 0;
+const nextPhone = () => `+1512555${String(7000 + phoneCount++).padStart(4, "0")}`;
+
+const post = (app: ReturnType<TestDb["app"]>, bearer: string, path: string, body: unknown) =>
+  app.request(path, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${bearer}` },
+    body: JSON.stringify(body),
+  });
+
+interface Person {
+  userId: string;
+  bearer: string;
+  // Its own pool: every caller is its own connection.
+  app: ReturnType<TestDb["app"]>;
+}
+
+async function person(): Promise<Person> {
+  const userId = await db.signUp(nextPhone());
+  const { bearer } = await db.tokenFor(userId);
+  return { userId, bearer, app: db.app({ db: db.openDb(2) }) };
+}
+
+/** An owner with a business, and techs who joined it by invite, as in the pilot. */
+async function shop(techCount: number) {
+  const owner = await person();
+  const businessId = randomUUID();
+  const created = await post(owner.app, owner.bearer, "/v1/businesses", {
+    id: businessId,
+    name: "Lone Star Locks",
+    timeZone: "America/Chicago",
+    tradePack: "locksmith",
+  });
+  expect(created.status).toBe(201);
+  const ownerToken = await db.tokenFor(owner.userId);
+  const ownerCaller: Person = { ...owner, bearer: ownerToken.bearer };
+
+  const techs: Person[] = [];
+  for (let i = 0; i < techCount; i++) {
+    const tech = await person();
+    const phone = await db.admin`select phone from auth.users where id = ${tech.userId}`;
+    const invite = await post(ownerCaller.app, ownerCaller.bearer, "/v1/invites", {
+      businessId,
+      phone: `+${phone[0]?.phone}`,
+      name: `Tech ${i}`,
+    });
+    expect(invite.status).toBe(201);
+    const { token } = (await invite.json()) as { token: string };
+    const joined = await post(tech.app, tech.bearer, "/v1/invites/join", { token });
+    expect(joined.status).toBe(200);
+    techs.push({ ...tech, bearer: (await db.tokenFor(tech.userId)).bearer });
+  }
+  return { businessId, owner: ownerCaller, techs };
+}
+
+type Shop = Awaited<ReturnType<typeof shop>>;
+
+/** A job offered to the given techs. */
+async function offeredJob(s: Shop, offeredTo: Person[]) {
+  const [type] = await db.admin`
+    select id, fields from jobs.job_types where business_id = ${s.businessId} order by sort limit 1`;
+  const customFields = Object.fromEntries(
+    ((type?.fields ?? []) as { key: string; type: string; required: boolean }[])
+      .filter((field) => field.required)
+      .map((field) => [field.key, field.type === "number" ? 1 : "x"]),
+  );
+  const jobId = randomUUID();
+  const created = await post(s.owner.app, s.owner.bearer, "/v1/jobs", {
+    id: jobId,
+    businessId: s.businessId,
+    phone: nextPhone(),
+    customerName: "Carla",
+    address: "1 Main St, Austin",
+    jobTypeId: type?.id,
+    urgent: true,
+    customFields,
+  });
+  expect(created.status, await created.clone().text()).toBe(201);
+  const sent = await post(s.owner.app, s.owner.bearer, `/v1/jobs/${jobId}/offers`, {
+    businessId: s.businessId,
+    techIds: offeredTo.map((tech) => tech.userId),
+  });
+  expect(sent.status).toBe(201);
+  return jobId;
+}
+
+const accept = (s: Shop, tech: Person, jobId: string) =>
+  post(tech.app, tech.bearer, `/v1/jobs/${jobId}/accept`, { businessId: s.businessId });
+
+const assign = (s: Shop, jobId: string, techId: string) =>
+  post(s.owner.app, s.owner.bearer, `/v1/jobs/${jobId}/assign`, {
+    businessId: s.businessId,
+    techId,
+    allowOverlap: true,
+  });
+
+const codeOf = async (response: Response) =>
+  ((await response.clone().json()) as ApiError).error.code;
+
+const inOrderAtJobRow = (jobId: string, calls: (() => Response | Promise<Response>)[]) =>
+  inOrderAt(db.admin, jobId, calls);
+
+const statusesOf = (answers: Response[]) => answers.map((a) => a.status).sort();
+
+describe("two accepts against the real database", () => {
+  it("given a job offered to two techs and both accepts held at the job row, when the row is let go, then one tech gets 200 with the job and the other gets 409 job_taken, and neither gets 500", async () => {
+    const s = await shop(2);
+    const [ann, dan] = s.techs as [Person, Person];
+    const jobId = await offeredJob(s, [ann, dan]);
+
+    const [annAnswer, danAnswer] = (await inOrderAtJobRow(jobId, [
+      () => accept(s, ann, jobId),
+      () => accept(s, dan, jobId),
+    ])) as [Response, Response];
+
+    await expectNoCrash([annAnswer, danAnswer]);
+    expect(annAnswer.status).toBe(200);
+    expect(((await annAnswer.json()) as { job: { id: string } }).job.id).toBe(jobId);
+    expect(danAnswer.status).toBe(409);
+    expect(await codeOf(danAnswer)).toBe("job_taken");
+  });
+
+  it("given that race, when it is over, then the job is accepted with the winner as its tech, the winner's offer is accepted and the other offer is taken", async () => {
+    const s = await shop(2);
+    const [ann, dan] = s.techs as [Person, Person];
+    const jobId = await offeredJob(s, [ann, dan]);
+    const answers = await inOrderAtJobRow(jobId, [
+      () => accept(s, ann, jobId),
+      () => accept(s, dan, jobId),
+    ]);
+    await expectNoCrash(answers);
+
+    const [job] = await db.admin`select status, tech_id from jobs.jobs where id = ${jobId}`;
+    const offers = await db.admin`
+      select tech_id, answer from dispatch.job_offers where job_id = ${jobId}`;
+
+    expect(job).toEqual({ status: "accepted", tech_id: ann.userId });
+    expect(offers.find((o) => o.tech_id === ann.userId)?.answer).toBe("accepted");
+    expect(offers.find((o) => o.tech_id === dan.userId)?.answer).toBe("taken");
+  });
+
+  it("given a job offered to two techs, when both accept at the same time in 20 rounds, then every round has exactly one 200 and one 409 job_taken, and no 500", async () => {
+    const s = await shop(2);
+    const [ann, dan] = s.techs as [Person, Person];
+    const rounds: Response[][] = [];
+
+    for (let round = 0; round < 20; round++) {
+      const jobId = await offeredJob(s, [ann, dan]);
+      rounds.push(await Promise.all([accept(s, ann, jobId), accept(s, dan, jobId)]));
+    }
+
+    for (const answers of rounds) {
+      await expectNoCrash(answers);
+      expect(statusesOf(answers)).toEqual([200, 409]);
+      const loser = answers.find((a) => a.status === 409) as Response;
+      expect(await codeOf(loser)).toBe("job_taken");
+    }
+  }, 60_000);
+});
+
+describe("assign against accept against the real database", () => {
+  async function noOpenOffer(jobId: string) {
+    return db.admin`select id from dispatch.job_offers where job_id = ${jobId} and answer is null`;
+  }
+
+  it("given a job offered to tech A, when A's accept gets the job row first and the owner's assign to tech B waits behind it, then accept gets 200, assign gets 409 job_not_open, A is the job's tech, no offer is left open and no 500", async () => {
+    const s = await shop(2);
+    const [ann, dan] = s.techs as [Person, Person];
+    const jobId = await offeredJob(s, [ann]);
+
+    const [annAccept, danAssign] = (await inOrderAtJobRow(jobId, [
+      () => accept(s, ann, jobId),
+      () => assign(s, jobId, dan.userId),
+    ])) as [Response, Response];
+
+    await expectNoCrash([annAccept, danAssign]);
+    expect(annAccept.status).toBe(200);
+    expect(danAssign.status).toBe(409);
+    expect(await codeOf(danAssign)).toBe("job_not_open");
+    const [job] = await db.admin`select status, tech_id from jobs.jobs where id = ${jobId}`;
+    expect(job).toEqual({ status: "accepted", tech_id: ann.userId });
+    expect(await noOpenOffer(jobId)).toEqual([]);
+  });
+
+  it("given a job offered to tech A, when the owner's assign to tech B gets the job row first and A's accept waits behind it, then assign gets 200, accept gets 409 job_taken, B is the job's tech, no offer is left open and no 500", async () => {
+    const s = await shop(2);
+    const [ann, dan] = s.techs as [Person, Person];
+    const jobId = await offeredJob(s, [ann]);
+
+    const [danAssign, annAccept] = (await inOrderAtJobRow(jobId, [
+      () => assign(s, jobId, dan.userId),
+      () => accept(s, ann, jobId),
+    ])) as [Response, Response];
+
+    await expectNoCrash([danAssign, annAccept]);
+    expect(danAssign.status).toBe(200);
+    expect(annAccept.status).toBe(409);
+    expect(await codeOf(annAccept)).toBe("job_taken");
+    const [job] = await db.admin`select status, tech_id from jobs.jobs where id = ${jobId}`;
+    expect(job).toEqual({ status: "accepted", tech_id: dan.userId });
+    expect(await noOpenOffer(jobId)).toEqual([]);
+  });
+
+  it("given a job offered to tech A, when the owner assigns it to tech B and A accepts at the same time in 20 rounds, then every round has exactly one winner and no 500", async () => {
+    const s = await shop(2);
+    const [ann, dan] = s.techs as [Person, Person];
+    const rounds: [Response, Response][] = [];
+
+    for (let round = 0; round < 20; round++) {
+      const jobId = await offeredJob(s, [ann]);
+      rounds.push(await Promise.all([accept(s, ann, jobId), assign(s, jobId, dan.userId)]));
+    }
+
+    for (const [annAccept, danAssign] of rounds) {
+      await expectNoCrash([annAccept, danAssign]);
+      const assignWon = danAssign.status === 200 && annAccept.status === 409;
+      const acceptWon = annAccept.status === 200 && danAssign.status === 409;
+      expect(assignWon || acceptWon).toBe(true);
+      expect(await codeOf(assignWon ? annAccept : danAssign)).toBe(
+        assignWon ? "job_taken" : "job_not_open",
+      );
+    }
+  }, 60_000);
+});
+
+// B75 availability. Spec: agent-os/specs/2026-12-14-2350-quiet-hours (acceptance "API", "Permissions").
+const call = (person: Person, method: string, path: string, body?: unknown) =>
+  person.app.request(path, {
+    method,
+    headers: { "content-type": "application/json", authorization: `Bearer ${person.bearer}` },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+
+/** A new job in the shop, not offered yet. */
+async function newJob(s: Shop) {
+  const [type] = await db.admin`
+    select id, fields from jobs.job_types where business_id = ${s.businessId} order by sort limit 1`;
+  const customFields = Object.fromEntries(
+    ((type?.fields ?? []) as { key: string; type: string; required: boolean }[])
+      .filter((field) => field.required)
+      .map((field) => [field.key, field.type === "number" ? 1 : "x"]),
+  );
+  const jobId = randomUUID();
+  const created = await call(s.owner, "POST", "/v1/jobs", {
+    id: jobId,
+    businessId: s.businessId,
+    phone: nextPhone(),
+    customerName: "Carla",
+    address: "1 Main St, Austin",
+    jobTypeId: type?.id,
+    urgent: false,
+    customFields,
+  });
+  expect(created.status, await created.clone().text()).toBe(201);
+  return jobId;
+}
+
+const setAvailable = (s: Shop, tech: Person, available: boolean) =>
+  call(tech, "PUT", "/v1/availability", { businessId: s.businessId, available });
+
+const sendOffersTo = (s: Shop, jobId: string, techIds?: string[]) =>
+  call(s.owner, "POST", `/v1/jobs/${jobId}/offers`, {
+    businessId: s.businessId,
+    ...(techIds ? { techIds } : {}),
+  });
+
+const errorOf = async (response: Response) => ((await response.clone().json()) as ApiError).error;
+
+describe("availability against the real database", () => {
+  it("given a tech, when they get availability, then 200 with available true; putting false answers false", async () => {
+    const s = await shop(1);
+    const [ann] = s.techs as [Person];
+
+    const read = await call(ann, "GET", `/v1/availability?businessId=${s.businessId}`);
+    const off = await setAvailable(s, ann, false);
+
+    expect(read.status).toBe(200);
+    expect(await read.json()).toEqual({ availability: { available: true } });
+    expect(off.status).toBe(200);
+    expect(await off.json()).toEqual({ availability: { available: false } });
+  });
+
+  it("given a picked tech who is unavailable, when the owner sends offers, then 400 validation_failed with path techIds.<n>", async () => {
+    const s = await shop(2);
+    const [ann, dan] = s.techs as [Person, Person];
+    const jobId = await newJob(s);
+    expect((await setAvailable(s, dan, false)).status).toBe(200);
+
+    const response = await sendOffersTo(s, jobId, [ann.userId, dan.userId]);
+
+    expect(response.status).toBe(400);
+    const error = await errorOf(response);
+    expect(error.code).toBe("validation_failed");
+    expect(error.details).toEqual([{ path: "techIds.1", message: "Not available for offers" }]);
+  });
+
+  it("given everyone else unavailable, when the owner sends offers to everyone, then 409 no_techs", async () => {
+    const s = await shop(2);
+    const [ann, dan] = s.techs as [Person, Person];
+    const jobId = await newJob(s);
+    expect((await setAvailable(s, ann, false)).status).toBe(200);
+    expect((await setAvailable(s, dan, false)).status).toBe(200);
+
+    const response = await sendOffersTo(s, jobId);
+
+    expect(response.status).toBe(409);
+    expect((await errorOf(response)).code).toBe("no_techs");
+  });
+
+  it("given a person of business A, when they set availability, then nothing changes for business B", async () => {
+    const a = await shop(1);
+    const b = await shop(0);
+    const [ann] = a.techs as [Person];
+
+    const read = await call(ann, "GET", `/v1/availability?businessId=${b.businessId}`);
+    const change = await call(ann, "PUT", "/v1/availability", {
+      businessId: b.businessId,
+      available: false,
+    });
+
+    expect([read.status, change.status]).toEqual([404, 404]);
+    for (const answer of [read, change]) {
+      expect(await errorOf(answer)).toMatchObject({ code: "not_found", message: "Not found" });
+    }
+    const saved = await db.admin`
+      select count(*)::int as n from dispatch.availability where business_id = ${b.businessId}`;
+    expect(saved[0]?.n).toBe(0);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-0450-event-outbox
+describe("offer send writes the event against the real database (B76)", () => {
+  /** A new job, not yet sent to anyone. */
+  async function newJob(s: Shop) {
+    const [type] = await db.admin`
+      select id, fields from jobs.job_types where business_id = ${s.businessId} order by sort limit 1`;
+    const customFields = Object.fromEntries(
+      ((type?.fields ?? []) as { key: string; type: string; required: boolean }[])
+        .filter((field) => field.required)
+        .map((field) => [field.key, field.type === "number" ? 1 : "x"]),
+    );
+    const jobId = randomUUID();
+    const created = await post(s.owner.app, s.owner.bearer, "/v1/jobs", {
+      id: jobId,
+      businessId: s.businessId,
+      phone: nextPhone(),
+      customerName: "Carla",
+      address: "1 Main St, Austin",
+      jobTypeId: type?.id,
+      urgent: true,
+      customFields,
+    });
+    expect(created.status, await created.clone().text()).toBe(201);
+    return jobId;
+  }
+
+  const send = (s: Shop, jobId: string, techIds?: string[]) =>
+    post(s.owner.app, s.owner.bearer, `/v1/jobs/${jobId}/offers`, {
+      businessId: s.businessId,
+      ...(techIds ? { techIds } : {}),
+    });
+
+  const outboxRows = (jobId: string) =>
+    db.admin`select business_id, name, payload from platform.outbox where payload->>'jobId' = ${jobId}`;
+
+  it("given an owner sends offers, when the send commits, then one `OffersSent` row for that job and business is in the outbox", async () => {
+    const s = await shop(1);
+    const jobId = await newJob(s);
+
+    const sent = await send(s, jobId, [(s.techs[0] as Person).userId]);
+
+    expect(sent.status).toBe(201);
+    const rows = await outboxRows(jobId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ business_id: s.businessId, name: "OffersSent" });
+  });
+
+  it("given an owner sends offers and the event write fails, when the send runs, then no offer is saved (one transaction)", async () => {
+    const s = await shop(1);
+    const jobId = await newJob(s);
+    // Makes this business's event write fail, to prove the send and the event commit together.
+    const trigger = `fail_outbox_${s.businessId.replaceAll("-", "")}`;
+    await db.admin.unsafe(`
+      create function platform.${trigger}() returns trigger language plpgsql as $$
+      begin raise exception 'outbox write refused'; end $$;
+      create trigger ${trigger} before insert on platform.outbox for each row
+        when (new.business_id = '${s.businessId}') execute function platform.${trigger}()`);
+
+    try {
+      const sent = await send(s, jobId, [(s.techs[0] as Person).userId]);
+
+      expect(sent.status).toBeGreaterThanOrEqual(500);
+      const offers = await db.admin`select 1 from dispatch.job_offers where job_id = ${jobId}`;
+      const [job] = await db.admin`select status from jobs.jobs where id = ${jobId}`;
+      expect(offers).toHaveLength(0);
+      expect(job?.status).toBe("new");
+    } finally {
+      await db.admin.unsafe(`
+        drop trigger ${trigger} on platform.outbox;
+        drop function platform.${trigger}()`);
+    }
+  });
+
+  it("given a send refused (job not open, bad techs, no techs), when it runs, then no outbox row is written", async () => {
+    const s = await shop(1);
+    const tech = s.techs[0] as Person;
+    const closed = await newJob(s);
+    const assigned = await assign(s, closed, tech.userId);
+    expect(assigned.status).toBe(200);
+    const badTechs = await newJob(s);
+    // Everyone who could take it is out of the business's reach: only the owner is left.
+    const alone = await shop(0);
+    const aloneJob = await newJob(alone);
+    // B234: the direct assign told the tech (one NotificationSaved row); the send adds none.
+    const before = await Promise.all([closed, badTechs, aloneJob].map(outboxRows));
+
+    const answers = [
+      await send(s, closed),
+      await send(s, badTechs, [randomUUID()]),
+      await send(alone, aloneJob),
+    ];
+
+    expect(answers.map((a) => a.status)).toEqual([409, 400, 409]);
+    expect(before.map((rows) => rows.map((row) => row.name))).toEqual([
+      ["NotificationSaved"],
+      [],
+      [],
+    ]);
+    const after = await Promise.all([closed, badTechs, aloneJob].map(outboxRows));
+    expect(after).toEqual(before);
+  });
+
+  it("given an owner of business A, when they send offers for a job of business B, then they get 404 and no outbox row is written", async () => {
+    const a = await shop(1);
+    const b = await shop(1);
+    const jobOfB = await newJob(b);
+
+    const answer = await post(a.owner.app, a.owner.bearer, `/v1/jobs/${jobOfB}/offers`, {
+      businessId: a.businessId,
+    });
+
+    expect(answer.status).toBe(404);
+    expect(await outboxRows(jobOfB)).toHaveLength(0);
+  });
+});
+
+// B140. Spec: agent-os/specs/2026-12-15-0724-accept-overlap-lock (acceptance "Accept against assign").
+const assignNoOverlap = (s: Shop, jobId: string, techId: string) =>
+  post(s.owner.app, s.owner.bearer, `/v1/jobs/${jobId}/assign`, {
+    businessId: s.businessId,
+    techId,
+    allowOverlap: false,
+  });
+
+// Every job type of the shop takes 60 minutes, so 16:30 and 17:00 overlap.
+const hourLong = (s: Shop) =>
+  db.admin`update jobs.job_types set duration_minutes = 60 where business_id = ${s.businessId}`;
+
+const startsAt = (jobId: string, iso: string) =>
+  db.admin`update jobs.jobs set scheduled_at = ${iso} where id = ${jobId}`;
+
+/**
+ * Holds the tech's advisory lock (same key as assign), starts the calls one by one, waits until
+ * each one waits on it, then lets go. Throws when a call does not wait. Returns what was seen.
+ */
+async function inOrderAtTechLock(
+  s: Shop,
+  techId: string,
+  calls: (() => Response | Promise<Response>)[],
+) {
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let held: (pid: number) => void = () => undefined;
+  let failed: (error: unknown) => void = () => undefined;
+  const isHeld = new Promise<number>((resolve, reject) => {
+    held = resolve;
+    failed = reject;
+  });
+  const holder = db.admin.begin(async (tx) => {
+    const [me] = await tx`select pg_backend_pid() as pid`;
+    await tx`select pg_advisory_xact_lock(hashtextextended(${`jobs.tech_time:${s.businessId}:${techId}`}, 0))`;
+    held(me?.pid as number);
+    await gate;
+  });
+  holder.catch(failed);
+  const started: Promise<Response>[] = [];
+  const waiting: number[] = [];
+  try {
+    const holderPid = await isHeld;
+    for (const call of calls) {
+      started.push(Promise.resolve(call()));
+      await untilWaiting(db.admin, holderPid, started.length);
+      waiting.push(await waitingBehind(db.admin, holderPid));
+    }
+  } finally {
+    release();
+    await holder;
+  }
+  return { answers: await Promise.all(started), waiting };
+}
+
+describe("accept against assign at the tech's lock against the real database (B140)", () => {
+  /** Mike is offered X (16:30) and Y (17:00, new) is waiting for an assign. */
+  async function mikeOfferedX() {
+    const s = await shop(1);
+    await hourLong(s);
+    const [mike] = s.techs as [Person];
+    const x = await offeredJob(s, [mike]);
+    const y = await newJob(s);
+    await startsAt(x, "2031-02-03T21:30:00Z");
+    await startsAt(y, "2031-02-03T22:00:00Z");
+    return { s, mike, x, y };
+  }
+
+  it("given Mike is offered job X at 16:30 for 60 min and the owner assigns him job Y at 17:00 without allowOverlap, when Mike's accept and the assign are held at Mike's lock with the accept first, then accept gets 200, assign gets 409 tech_busy with X in details (path busyJobIds), Y stays unassigned and no 500", async () => {
+    const { s, mike, x, y } = await mikeOfferedX();
+
+    const { answers } = await inOrderAtTechLock(s, mike.userId, [
+      () => accept(s, mike, x),
+      () => assignNoOverlap(s, y, mike.userId),
+    ]);
+    const [mikeAccept, ownerAssign] = answers as [Response, Response];
+
+    await expectNoCrash(answers);
+    expect(mikeAccept.status).toBe(200);
+    expect(ownerAssign.status).toBe(409);
+    const error = ((await ownerAssign.json()) as ApiError).error;
+    expect(error.code).toBe("tech_busy");
+    expect(error.details).toContainEqual({ path: "busyJobIds", message: x });
+    const [job] = await db.admin`select status, tech_id from jobs.jobs where id = ${y}`;
+    expect(job).toEqual({ status: "new", tech_id: null });
+  });
+
+  it("given the same two calls held at Mike's lock, when the gate is let go, then both were seen waiting on the lock (accept takes Mike's lock)", async () => {
+    const { s, mike, x, y } = await mikeOfferedX();
+
+    const { answers, waiting } = await inOrderAtTechLock(s, mike.userId, [
+      () => accept(s, mike, x),
+      () => assignNoOverlap(s, y, mike.userId),
+    ]);
+
+    await expectNoCrash(answers);
+    expect(waiting).toEqual([1, 2]);
+  });
+
+  it("given Mike is offered X and the owner assigns him overlapping Y, when both run at the same time in 20 rounds, then every answer is 200 or 409 tech_busy, and no 500", async () => {
+    const s = await shop(1);
+    await hourLong(s);
+    const [mike] = s.techs as [Person];
+    const rounds: Response[][] = [];
+
+    for (let round = 0; round < 20; round++) {
+      const x = await offeredJob(s, [mike]);
+      const y = await newJob(s);
+      const day = String(round + 1).padStart(2, "0");
+      await startsAt(x, `2031-03-${day}T21:30:00Z`);
+      await startsAt(y, `2031-03-${day}T22:00:00Z`);
+      rounds.push(await Promise.all([accept(s, mike, x), assignNoOverlap(s, y, mike.userId)]));
+    }
+
+    for (const answers of rounds) {
+      await expectNoCrash(answers);
+      for (const answer of answers) {
+        if (answer.status !== 200) {
+          expect(answer.status).toBe(409);
+          expect(await codeOf(answer)).toBe("tech_busy");
+        }
+      }
+    }
+  }, 60_000);
+
+  it("given the owner assigns Mike two overlapping jobs from two connections at once (allowOverlap false), when both are held at Mike's lock, then one gets 200 and the other 409 tech_busy, and no 500", async () => {
+    const s = await shop(1);
+    await hourLong(s);
+    const [mike] = s.techs as [Person];
+    const first = await newJob(s);
+    const second = await newJob(s);
+    await startsAt(first, "2031-02-03T21:30:00Z");
+    await startsAt(second, "2031-02-03T22:00:00Z");
+    const otherOwner: Shop = { ...s, owner: { ...s.owner, app: db.app({ db: db.openDb(2) }) } };
+
+    const { answers } = await inOrderAtTechLock(s, mike.userId, [
+      () => assignNoOverlap(s, first, mike.userId),
+      () => assignNoOverlap(otherOwner, second, mike.userId),
+    ]);
+
+    await expectNoCrash(answers);
+    expect(statusesOf(answers)).toEqual([200, 409]);
+    const loser = answers.find((a) => a.status === 409) as Response;
+    expect(await codeOf(loser)).toBe("tech_busy");
+  });
+});
+
+// B72 job taken. Spec: agent-os/specs/2026-12-15-1600-more-notifications (acceptance "API").
+describe("job taken push against the real database (B72)", () => {
+  /** An app for the tech with its own pool, push sender and error log. */
+  function techApp(push: PushSender) {
+    const errors: { message: string; fields: LogFields | undefined }[] = [];
+    const quiet = createLogger("fatal");
+    const spy: Logger = {
+      ...quiet,
+      error: (message, fields) => errors.push({ message, fields }),
+      child: () => spy,
+    };
+    return { app: db.app({ db: db.openDb(2), push, logger: spy }), errors };
+  }
+
+  const takenNoticeIds = async (jobId: string) =>
+    (
+      await db.admin<{ id: string }[]>`
+        select id from messaging.notifications where job_id = ${jobId} and category = 'job_taken'`
+    ).map((row) => row.id);
+
+  it("given a tech who accepts an offer, when the route answers 200, then the owner got one push with the job id and category `job_taken`, and the answer is the same as before", async () => {
+    const s = await shop(1);
+    const [ann] = s.techs as [Person];
+    const jobId = await offeredJob(s, [ann]);
+    const push = createFakePushSender();
+    const { app } = techApp(push);
+
+    const answer = await post(app, ann.bearer, `/v1/jobs/${jobId}/accept`, {
+      businessId: s.businessId,
+    });
+
+    expect(answer.status, await answer.clone().text()).toBe(200);
+    const body = (await answer.json()) as {
+      job: { id: string; status: string };
+      customer: unknown;
+    };
+    expect(Object.keys(body).sort()).toEqual(["customer", "job"]);
+    expect(body.job).toMatchObject({ id: jobId, status: "accepted" });
+    const taken = push.sent.filter((m) => m.jobId === jobId && m.category === "job_taken");
+    expect(taken).toEqual([
+      expect.objectContaining({ userId: s.owner.userId, jobId, category: "job_taken" }),
+    ]);
+  }, 60_000);
+
+  it("given the push adapter fails, when a tech accepts, then the accept still answers 200 and the failure is logged", async () => {
+    const s = await shop(1);
+    const [ann] = s.techs as [Person];
+    const jobId = await offeredJob(s, [ann]);
+    const failing: PushSender = {
+      send: async () => {
+        throw new Error("push down");
+      },
+    };
+    const { app, errors } = techApp(failing);
+
+    const answer = await post(app, ann.bearer, `/v1/jobs/${jobId}/accept`, {
+      businessId: s.businessId,
+    });
+
+    expect(answer.status, await answer.clone().text()).toBe(200);
+    const noticeIds = await takenNoticeIds(jobId);
+    expect(noticeIds).toHaveLength(1);
+    const logged = errors.filter(
+      (e) => e.message === "push failed" && noticeIds.includes(String(e.fields?.notificationId)),
+    );
+    expect(logged).toHaveLength(1);
+  }, 60_000);
+});

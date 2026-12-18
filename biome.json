@@ -15,7 +15,8 @@
       "!supabase/.temp",
       "!**/storybook-static",
       "!**/test-results",
-      "!**/playwright-report"
+      "!**/playwright-report",
+      "!apps/web/src/styles/tokens.css"
     ]
   },
   "formatter": {
@@ -93,7 +94,8 @@
         "apps/mobile/src/app/**",
         "**/.dependency-cruiser.cjs",
         "**/*.stories.tsx",
-        "**/.storybook/**"
+        "**/.storybook/**",
+        "scripts/load/*.k6.js"
       ],
       "linter": {
         "rules": {
@@ -118,7 +120,14 @@
       }
     },
     {
-      "includes": ["apps/api/src/platform/config.ts", "apps/mobile/src/config.ts"],
+      "includes": [
+        "apps/api/src/platform/config.ts",
+        "apps/mobile/src/config.ts",
+        "apps/api/src/platform/testing/**",
+        "apps/api/vitest.db.config.ts",
+        "apps/api/scripts/seed-local.ts",
+        "apps/api/scripts/local-token.ts"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -128,7 +137,7 @@
       }
     },
     {
-      "includes": ["apps/mobile/**", "packages/ui/**"],
+      "includes": ["apps/mobile/**", "apps/web/**", "packages/ui/**"],
       "plugins": ["./scripts/lint/rtl-start-end.grit"]
     }
   ]

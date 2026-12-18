@@ -4,10 +4,28 @@ import type { Hono } from "hono";
 import { conflict, validationFailed } from "../../../../platform/errors";
 import { type AppEnv, mountRoute } from "../../../../platform/http";
 import type { CreateBusinessError, createBusiness } from "../../application/create-business";
+import {
+  type BusinessDetailsRouteDeps,
+  mountBusinessDetailsRoutes,
+} from "./business-details.routes";
+import {
+  type BusinessTimeZoneRouteDeps,
+  mountBusinessTimeZoneRoutes,
+} from "./business-time-zone.routes";
 import { type InviteRouteDeps, mountInviteRoutes } from "./invites.routes";
 import { type MemberRouteDeps, mountMemberRoutes } from "./members.routes";
+import { mountSmsCodeRoutes, type SmsCodeRouteDeps } from "./sms-codes.routes";
+import { mountSplitPercentRoutes, type SplitPercentRouteDeps } from "./split-percents.routes";
+import { mountWebSessionRoutes, type WebSessionRouteDeps } from "./web-sessions.routes";
 
-export interface IdentityRouteDeps extends InviteRouteDeps, MemberRouteDeps {
+export interface IdentityRouteDeps
+  extends BusinessDetailsRouteDeps,
+    BusinessTimeZoneRouteDeps,
+    InviteRouteDeps,
+    MemberRouteDeps,
+    SmsCodeRouteDeps,
+    SplitPercentRouteDeps,
+    WebSessionRouteDeps {
   createBusiness: ReturnType<typeof createBusiness>;
 }
 
@@ -30,6 +48,12 @@ export function mountIdentityRoutes(app: Hono<AppEnv>, deps: IdentityRouteDeps) 
     throw conflict(result.error, messages[result.error]);
   });
 
+  mountBusinessDetailsRoutes(app, deps);
+  mountBusinessTimeZoneRoutes(app, deps);
   mountInviteRoutes(app, deps);
   mountMemberRoutes(app, deps);
+  mountSplitPercentRoutes(app, deps);
+  // Public, outside /v1 (app.ts limits their body on /auth/*).
+  mountSmsCodeRoutes(app, deps);
+  mountWebSessionRoutes(app, deps);
 }

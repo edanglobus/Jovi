@@ -210,8 +210,8 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
   may be called that way. Make its limit count rows to write, not jobs, or jobs whose owners
   turned the category off fill every batch forever
 - 2026-12-14 [api] Cloud Run may throttle CPU between requests, so an in-process `setInterval` can
-  run late. Fine while the database holds the truth and a sweep is safe to repeat; a real
-  scheduler route is B93
+  run late. Fine while the database holds the truth and a sweep is safe to repeat; timer jobs
+  move to pg_cron (ADR 0018, B93)
 - 2026-12-14 [api] A rate limit by IP must read the LAST `X-Forwarded-For` entry (Cloud Run's front
   end appends the real peer); earlier entries are the caller's own and can be forged. `clientIp`
   in `platform/http` does this. The limiter (`platform/rate-limit.ts`) is per instance, so N
@@ -244,3 +244,338 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-14 [docs] Biome formats Markdown tables: a wider cell re-pads every row, and open PRs
   that touch the backlog then conflict on every line. Ids B100+ are 4 wide, so rows from B95 on
   sit in a second table at the bottom of `backlog.md` (ADR 0016 PR)
+- 2026-12-14 [web] Biome's CSS formatter lowercases hex colors and broke an exact-match drift test
+  on generated `tokens.css` -> keep byte-for-byte generated files out of the formatter (B96)
+- 2026-12-14 [shared] A `@jovi/shared` test using `node:fs` needs `@types/node` as a dev dependency
+  or typecheck fails with TS2688 (B96)
+- 2026-12-14 [ui] Local visual tests need `pnpm exec playwright install chromium-headless-shell`
+  and `pnpm build-storybook` inside `packages/ui` first; /opt/pw-browsers is an older build (B96, B97)
+- 2026-12-14 [web] A test helper in `src/` that imports vitest fails `pnpm boundaries`
+  (no-dev-deps-in-prod-code) -> put such helpers in `apps/web/test/` (B97)
+- 2026-12-14 [tooling] `check-structure` rejects a `*.test.ts` with no same-named source and no
+  `index.ts` in its folder -> name tests after the real (kebab-case) file, or put guard tests next to
+  a feature's `index.ts` (B97, B98, B100)
+- 2026-12-14 [deps] `pnpm add pkg@x.y.z` re-resolved unrelated lockfile snapshots -> write the range
+  in `package.json` and run plain `pnpm install` for a minimal diff (B97)
+- 2026-12-14 [web] TanStack Router shows the root's bare "Not Found" for unmatched URLs even with a
+  pathless layout `notFoundComponent` -> add a `$` catch-all route under the layout (B99)
+- 2026-12-14 [web] Components with hooks can't be walked by the test `expand()` helper -> keep markup
+  in a hook-free `XPanel` and hooks in a thin wrapper; fire the panel's handlers in tests (B99)
+- 2026-12-14 [web] `createRouter({ routeTree, history: createMemoryHistory() })` + `await load()`
+  works in node for route matching tests (B99)
+- 2026-12-14 [web] A still-loading second query read as "no data" let the Empty frame show too early
+  -> combine a page's queries in one plain `.ts` function; "loading" differs from "hidden"; a held
+  view after a failed reload needs its own "stale" state, not the offline banner (B100)
+- 2026-12-14 [shared] `formatDate` of a business `day` ("2026-12-15") in the business time zone shows
+  the day before -> format `${day}T12:00:00Z` in UTC, since `day` is already the business day (B100)
+- 2026-12-14 [web] vitest `projects` split by file name (`*.dom.test.*` -> happy-dom, rest node)
+  needs no per-file env comments; `createRoot` + React `act` is enough for focus and keyboard tests
+  -> name a test `.dom.test.tsx` when it needs a DOM (B120)
+- 2026-12-14 [agents] An item branch cut before a bookkeeping merge can fail `pnpm verify` on
+  `backlog.md` format -> merge `origin/pre-develop` before verifying, never edit backlog.md there (B120)
+- 2026-12-14 [agents] red tests can't be committed or pushed (pre-commit typecheck, pre-push
+  verify) -> test-writer leaves them uncommitted in the item clone; item-builder commits them with
+  the code in the build phase (B23, B26, B83, B90, B91)
+- 2026-12-14 [contract] a new route in `apiRoutes` (or its module's routes array) with no handler
+  fails the drift test -> write the `defineRoute` file in the spec phase, register it with the handler
+- 2026-12-14 [api] a contract change to an existing route's answer fails typecheck until the handler
+  returns the field -> put it in the first build commit, with the handler (B83)
+- 2026-12-14 [db] pgTAP as root has no role -> `su postgres -c "cd <clone> && scripts/db-test.sh <files>"`
+- 2026-12-14 [testing] `check-structure` refuses a test with no source of the same name -> name
+  route tests after the routes file (B23)
+- 2026-12-14 [database] all "now" jobs made in one transaction share `created_at`; with the overlap
+  rule a tech holding one is busy for the next -> fixtures pass `allow_overlap` or distinct times (B23)
+- 2026-12-14 [mobile] Biome's RTL rule refuses `left`/`right` even for absolute grid placement ->
+  use `start`/`end` from the first draft (B23)
+- 2026-12-14 [mobile] pure view functions over `useInfiniteQuery` pages (`linesView`) let vitest
+  cover paged lists with no component runner -> reuse for B89 (B91)
+- 2026-12-14 [mobile] `formatMoney` prints a hyphen for negatives -> signed money lines use
+  `ledgerLine` (U+2212), and "sees own only" is `seesOwnOnly` in `balance.ts` (B91)
+- 2026-12-14 [api] `mapDbError` turns 42501 into 403 -> a route whose contract answers 404 for a
+  non-member catches it and throws `notFound` itself (B26)
+- 2026-12-14 [mobile] a new signed-in stack screen needs its own `<Stack.Screen>` inside
+  `Stack.Protected` in `app/_layout.tsx` (B26)
+- 2026-12-14 [db] `if not x = any(...)` is null for a null x and skips the raise -> wrap membership
+  checks in `coalesce(..., false)` (B26)
+- 2026-12-14 [db] a preview read must not go through `for update` doors (`close_check`) -> give it
+  a lock-free door (`jobs.close_peek`) with the same checks (B90)
+- 2026-12-14 [ci] A staged red test left unformatted fails `pnpm verify` at Biome -> test-writer runs
+  `biome format` on its new files before handing off (B136)
+- 2026-12-14 [testing] Design frames show 2025 sample dates ("Thursday, Dec 11"); copied as 2026-12-11
+  they name the wrong weekday -> check a pinned date's real weekday (B104)
+- 2026-12-14 [web] `vi.mock("../../api")` replaces the whole module, so helpers next to `getApi`
+  vanish in tests -> result helpers live in `apps/web/src/api-failure.ts` (B104)
+- 2026-12-14 [web] Newer Intl time formats put a narrow no-break space in "2:40 PM", so word checks
+  miss it -> build clock text with `t()` keys (B104)
+- 2026-12-14 [shared] a route added to a module's routes array breaks that module's route-list test
+  in `packages/shared/src/contract/<module>.test.ts` -> add its line in the same commit (B90)
+- 2026-12-14 [db] a new definer function granted to `jovi_api` fails `business_isolation.sql`
+  (definer allow list) only in the full pgTAP run -> add it there and run all of `scripts/db-test.sh` (B90)
+- 2026-12-14 [mobile] a plain `.ts` logic file can't import a feature door that also exports
+  screens (vitest can't load React Native) -> copy the small route shape or share a logic-only file (B74)
+- 2026-12-14 [mobile] `formatDate(..., show: "time")` gives `9:05 AM` (narrow space) on current
+  ICU -> replace ` ` when a test or layout expects a plain space (B74)
+- 2026-12-14 [testing] the red migration check expected every created function to still exist, but `many_businesses` drops two -> a migration check must replay creates and drops in file order (test fixed to do so, assertion kept)
+- 2026-12-14 [db] roles are per cluster, so parallel test databases race on the migrations that create roles -> `startTestDb` holds an advisory lock on the maintenance db while it migrates
+- 2026-12-14 [testing] commitlint caps the header at 72 chars and the hook fails quietly in a chained command -> check `git log -1` after every commit before pushing
+- 2026-12-14 [testing] a superuser test harness must refuse non-local hosts before it connects -> `startTestDb` allows only a socket path, localhost, 127.0.0.1 or ::1; dependency-cruiser keeps `platform/testing` out of shipped code
+- 2026-12-14 [ci] making an API env var required breaks the docker smoke runs in ci.yml and deploy.yml -> add fake values to both in the same PR
+- 2026-12-14 [api] The pre-push hook runs the app drift test (served routes = contract), so a spec phase cannot push a route in `apiRoutes` before its handler -> define and export the route in the spec phase, add it to the module's routes list and commit `openapi.yaml` in the build phase
+- 2026-12-14 [db] A spec asked for direct `jovi_api` table grants, which `business_isolation.sql` (ADR 0014) forbids -> spec new tables as "RLS on, no policy, no grant, definer functions only" (like `identity.invites`) from the start
+- 2026-12-14 [db] In one pgTAP statement a `stable` function does not see rows a volatile function wrote earlier in the same statement, and `and` order is not fixed -> one statement per step (one `as_role` call each); a `void` result is `''`, not null, so test it with `select count(*) = 1 from f(...)`
+- 2026-12-14 [api] Public pre-login routes trip the record-check scan -> mark them `noBusinessCheck` with a reason and add them to the pinned list in `record-checks.test.ts`
+- 2026-12-14 [api] B52's join-invite per-address limit is skipped when `TRUSTED_PROXY_COUNT` >= 1 and there is no `X-Forwarded-For` (the address is `unknown`); only its per-user limit applies -> the SMS limits count `unknown` instead; revisit join if abuse shows
+- 2026-12-14 [api] Minting a Supabase session inside the code's `for update` transaction held a pooled connection and a row lock across several HTTP calls -> claim the code in a short transaction, call the vendor outside it, release the claim on failure
+- 2026-12-14 [api] Address-keyed limits can be dodged by rotating IPv6 addresses inside one /64 -> key IPv6 by /64 (`addressForLimits` in `platform/http`)
+- 2026-12-14 [db] Migrations merged into pre-develop while this branch was open had later timestamps; `supabase db push` refuses an older unapplied one -> after merging pre-develop, rename an unmerged migration so it is the newest
+- 2026-12-14 [db] `scripts/db/supabase-stub.sql` lacked `auth.users.created_at` (real Supabase has it) -> add stub columns when a function reads them
+- 2026-12-14 [db-tests] a row-lock race gate that waits for N backends with the holder's pid in `pg_blocking_pids()` never reaches N=2: Postgres queues the 2nd waiter behind the 1st (tuple lock), not the holder -> walk the chain (recursive CTE over `pg_blocking_pids`) from the holder's `pg_backend_pid()`, and keep the gate wait (1 s) below the API `lock_timeout` (3 s)
+- 2026-12-14 [db-tests] to prove both branches of a race, start the calls one by one behind a held row and wait until each is seen waiting; Postgres hands the row out in queue order -> the order is forced, no flaky "either one wins" asserts
+- 2026-12-14 [db] a definer function with per-row calls to `set search_path` functions (not inlinable) priced the plan over `jit_above_cost`; JIT took ~4 s on a cold CI runner for a few-ms query -> `set jit = off` on such functions, or keep per-row function calls out of hot queries
+- 2026-12-14 [agents] item-builder spec phase says commit `openapi.yaml`, but `app.test.ts` refuses a contract route the app does not serve, so verify fails -> define the route in the spec phase, add it to `jobRoutes` and run `pnpm contract` with the red tests (fix item-builder.md wording)
+- 2026-12-14 [db] a new `jovi_api` definer function fails `business_isolation.sql` test 9 (allowed list) until added there -> add it to that list in the same migration PR
+- 2026-12-14 [db] `create index concurrently` can't run through `supabase db push` (each file is one implicit transaction), though `scripts/db-test.sh` (psql autocommit) would accept it -> own migration with plain `create index if not exists`, per migrations.md
+- 2026-12-14 [db] a definer list for "own" rows must still check a live action (`my_business_ids_with`), not just `tech_id = me` -> pair every own-row path with the action the role model uses (`job.update_status` for working jobs)
+- 2026-12-14 [api] a `signed_in` route can't list 403 (`RouteError` union) and `errorsOf` adds 403 only for permission routes -> 403 is now allowed in `errors` for definer-checked `signed_in` routes
+- 2026-12-14 [repo] a test file must sit next to a same-named source (`check-structure`), so `job-search.sql.test.ts` was refused -> name SQL guard tests after the repo that calls the function
+- 2026-12-14 [api] mapping 11 optional filters with `x ?? null` in one use case trips Biome cognitive complexity (16 > 15) -> use a tiny `orNull` helper
+- 2026-12-14 [api] a zod `superRefine` on the config schema hides `.shape`, which `apiConfigKeys` and the drift tests read -> keep the plain `z.object` as `configFields` and refine a second const
+- 2026-12-14 [agents] `gh pr view` fails in Claude Code sessions (GraphQL blocked) -> use `gh api repos/<owner>/<repo>/pulls/<n>` for PR body reads and edits
+- 2026-12-14 [api] message fields that end up in mail headers (replyTo, unsubscribe URL) went to the vendor unchecked -> validate header-bound fields once at the port (`checkMessage`) and call it from every adapter, fake included
+- 2026-12-14 [testing] red tests that add a field to Caller broke older toEqual tests -> test-writer updates existing exact-shape assertions in the same red commit
+- 2026-12-15 [db] Realtime postgres_changes sends whole rows past the Data API -> never publish a table with personal columns; publish a signal table (business id + time) and let the client ask the API
+- 2026-12-14 [web] a throttle that counts every board ask (also the one for coming back live) delays the first real event by 1 s -> count only event asks in `lastAskAt`
+- 2026-12-14 [db] `su postgres -c scripts/db-test.sh` on a clone under /tmp fails to read files when the clone is not world-readable -> `chmod -R o+rX <clone>/supabase <clone>/scripts` first
+- 2026-12-15 [db] every job gets a job_events row and job_events is append-only, so a job can't be hard-deleted today -> the future scheduled hard-delete job needs a plan for job_events
+- 2026-12-15 [specs] acceptance dates copied from design frames keep the frame's year (2025); in 2026 Dec 8 is a Tuesday -> check the weekday of every spec date against the year the test pins
+- 2026-12-15 [web] a local `LoadError` copied the shared `ErrorState` only to change its body and add a card -> `ErrorState` now takes optional `body` and `minBlockSize` (surface card); extend the `ui` component, never copy it
+- 2026-12-15 [web] Biome caps cognitive complexity at 15; a page panel with many states hits it fast -> keep the panel to state switches and move banner and grid into components
+- 2026-12-15 [agents] the `item-builder` and `db-reviewer` agent types can be missing from the session's agent list -> run general-purpose (opus for item-builder, sonnet for db-reviewer) told to read `.claude/agents/<name>.md` as its role
+- 2026-12-15 [web] a cursor-paged list needs "back" to ask page one again, but the held rows should stay while it loads -> TanStack `placeholderData` (only when the business is the same) with `gcTime: 0`: no stale page served from cache, no blank flash, personal rows leave memory
+- 2026-12-15 [web] clearing the search must not wait for the debounce, or the next ask still carries the old `q` -> the debounce hook returns a setter that sets the asked text at once
+- 2026-12-15 [web] a page that falls back to the browser time zone while the business one loads builds wrong date ranges silently -> don't ask a time-based search until the business time zone is known
+- 2026-12-14 [git] commitlint caps the commit header at 72 characters, and the `[bNNN]` tag counts toward it -> keep the `type(scope): words [bNNN]` header under 72.
+- 2026-12-14 [api-test] restoring a mock entry from a `Record<string, fn>` in a test fails typecheck because the value can be undefined -> guard it (`if (original) …`) inside a `finally`.
+- 2026-12-14 [mobile] `npx expo install` of a package with a config plugin (datetimepicker, expo-location) also writes the plugin into app.json -> review the app.json diff after an expo install.
+- 2026-12-14 [mobile] the expo-location config plugin turns the always, motion and background permissions on by default -> set each to `false` in app.json when only "while using" is needed.
+- 2026-12-14 [mobile] Biome's noEmptyBlockStatements fails a never-answering `new Promise(() => {})` in tests -> put a short comment inside the block.
+- 2026-12-15 [mobile] a new native module imported at the top of a file crashes older dev clients on load -> check with `requireOptionalNativeModule` from `expo`, load it lazily with a fallback; the app has no logger yet, so say why a catch logs nothing.
+- 2026-12-15 [design] design sample numbers can disagree with their own math ($3,960 / 41 shown as $96) -> test the API field, not the design sample.
+- 2026-12-15 [mobile] Biome's complexity limit of 15 trips on one function that builds a text line with optional parts -> move each optional part into its own small helper.
+- 2026-12-15 [db] a pgTAP test that reads `page -> 'entries' -> 0` breaks when the newest entry is a different kind -> pick the entry with `jsonb_array_elements` and a filter on `job_id`/`kind`.
+- 2026-12-15 [api] `record-checks.test.ts` finds a handler's end by the text `\n  });`, so a one-line arrow handler fails it -> write `mountRoute` handlers with braces; a new `noBusinessCheck` route must also be added to its allow list (do it with the red tests).
+- 2026-12-15 [db] two runs picked the same migration timestamp (`20261215020000`) on different branches; Supabase keeps one row per version -> before marking a PR ready, check its migration versions against `origin/pre-develop` and rename to a later one
+- 2026-12-15 [agents] the pre-push hook runs `verify:changed`, so `test-writer`'s red commit can't be pushed on its own -> keep the red commit local and let the build phase push red + green together (same clone); say so in the build prompt so `item-builder` doesn't reset it away
+- 2026-12-15 [agents] `item-builder` and `db-reviewer` were not offered as subagent types in a cloud run -> run them as a general agent told to read and follow `.claude/agents/<name>.md` (opus for item-builder, sonnet for db-reviewer)
+- 2026-12-15 [api] (#162) a GET route needs a security definer read function too: `jovi_api` has no table grant -> name the read function in `shape.md` and add it to the `business_isolation.sql` allowlist
+- 2026-12-15 [api] (#162) widening a shared repo port breaks every fake typed against it -> give a new use case its own port
+- 2026-12-15 [api] (#163) adding a field to a DB answer (`push`) breaks every fake row of it -> add the field to all fixtures in the same commit
+- 2026-12-15 [db] (#163) a new own-rows-only table changes `business_isolation.sql`'s "Dan sees what the owner sees" checks -> add it to the owner-only exclusion list with fixtures for every membership
+- 2026-12-15 [db] (#187) erase tests that seed different values per table hide copies (job address = customer last address; stored idempotency answers) -> seed the same personal value everywhere it can live, including `platform.idempotency_keys.answer`; clear answers (409 on replay), never delete keys
+- 2026-12-15 [db] (#188) a statement that calls a deleting function and reads the table still sees the old rows (one snapshot) -> run the action in its own statement, then assert
+- 2026-12-15 [db] (#207) pgTAP helper `array_agg(... order by 1)` sorts by the constant 1, not the text, so the list keeps row order (same pattern in 9 other test files) -> order by the expression itself
+- 2026-12-15 [shared] (#202) `RouteError` has no 401 and the shared client signs out on any 401 -> a public route's "log in again" answer uses 422 (like `code_invalid`)
+- 2026-12-15 [git] (#202) the lefthook typecheck runs on the working tree, not the staged files -> confirm red with the build stashed (`git stash --keep-index -u`), then commit the tests with the build back in place
+- 2026-12-15 [db] (#202) `sh scripts/db-test.sh` fails on `set -o pipefail` (dash) -> run it with `bash`
+- 2026-12-15 [web] (#202) supabase-js reads the session from its storage on every `getSession` -> to keep a log in out of the tab, hold the storage in memory during `verifyOtp` and drop it; never `signOut` (that ends the session on the server)
+- 2026-12-15 [api] (#202) GoTrue answers 429 for its per-IP limit, a 4xx that is not a dead session -> treat 429 as unavailable (503), never as `ended`, so no cookie is cleared
+- 2026-12-15 [mobile/tests] (#200) test-writer guessed weekday names and a job status that does not exist -> check weekday names with `Intl`, typecheck red tests before handing off
+- 2026-12-15 [supabase] (#197) `analytics` schema was granted only to `jovi_api` -> the first table there the app reads needs `grant usage on schema analytics to authenticated, service_role`
+- 2026-12-15 [database] (#197) schema-level `alter default privileges in schema X revoke execute ... from public` saves nothing -> revoke each function, or add one global revoke
+- 2026-12-15 [api] (#204) a test that calls `response.json()` then `response.clone()` fails: the body is already read -> read the body once into a variable and check it
+- 2026-12-15 [shared] (#204) `scripts/check-structure.mjs` refuses a test with no same-named source next to it -> put contract tests in the test file of the contract file that holds the routes
+- 2026-12-15 [mobile] (#204) `ReturnType<typeof vi.fn>` mocks do not typecheck as typed deps -> use `Mock<Deps["fn"]>` and `vi.fn<Deps["fn"]>(...)`
+- 2026-12-15 [api] (#204) a route that only ran `assertCan` before a paid vendor call was a B29 blocker; `jovi_api` cannot run `platform.can` directly -> add a small definer check (`jobs.check_job_create`, raises 42501) granted to `jovi_api` and call it before the vendor
+- 2026-12-15 [config] (#204) docker smoke in ci.yml/deploy.yml leaves APP_ENV unset (= local), so a var required only in staging/prod (superRefine on APP_ENV) does not break it -> prefer env-scoped requirements over plain required
+- 2026-12-15 [db] (#205) in the agent sandbox `scripts/db-test.sh` works only as `sudo -u postgres`, while `pnpm test:db` works as root with `TEST_DATABASE_URL=postgres:///postgres?host=/var/run/postgresql`
+- 2026-12-15 [api] (#205, #196) a contract route with `noBusinessCheck` also needs its id in the allow-list of `platform/http/record-checks.test.ts` -> `test-writer` adds it in the red step with the contract route
+- 2026-12-15 [mobile] (#205) `formatUsPhone` gives "+1 (555) 123-4567"; list designs show "(555) 123-4567" -> strip "+1 " in the feature until a second screen needs it, then add an option to the shared formatter
+- 2026-12-15 [api-tests] (#196) `jobs.search_jobs` always returns `customer_id` (only name and address are hidden for techs) -> copy hidden-field shapes from `job-search.repo.ts` in fixtures
+- 2026-12-15 [db] (#196) `audit.record` is a raw definer with no checks -> give the API a narrow definer per action (`audit.record_export`: actor from `auth.uid()`, member check, fixed action, counts only), never the raw one; add new `jovi_api` definers to `supabase/tests/business_isolation.sql`
+- 2026-12-15 [api] (#196) ExcelJS `xlsx.load` types want its own `Buffer` -> pass `bytes.slice().buffer as ExcelJS.Buffer` in tests
+- 2026-12-15 [api] (#196) the API is one tsup ESM bundle with every dep inlined, so a CJS dep calling `require("crypto")` (exceljs) crashed only in the Docker smoke -> `tsup.config.ts` has a `createRequire` banner; after adding a dep run `pnpm --filter @jovi/api build && node apps/api/dist/server.js` and curl /health
+- 2026-12-15 [autopilot] (mobile run 591bbebf) the hooks refuse a red commit and a red push -> keep the red tests local (staged or committed) and tell `item-builder` to build on top without resetting
+- 2026-12-15 [autopilot] (#204, #205, #196) migrations named when a spec started sorted before one merged later (`20261215045000_settled_fix`), the AI review blocked it -> right before marking ready, rename the item's migration to sort after the newest on `origin/pre-develop`
+- 2026-12-15 [mobile] (#218) test-writer passed a placeholder `{ jobType: "..." } as never` to a flow that reads `jobType.fields` -> red tests for New job flows should reuse the `JobType` fixture shape from `assign.test.ts`
+- 2026-12-15 [mobile] (#218) a zod `.transform` on `draftSchema` fills fields for drafts saved before a change when the default depends on another field (`who` from `assignTo`) -> use it instead of `.default()` in that case
+- 2026-12-15 [db] (#213) a definer function that looks a row up before `platform.can` tells a refused caller which ids exist -> call `can()` first, keep a `not_found` guard for a removal racing in between
+- 2026-12-15 [db-tests] (#213) an acceptance line about a close is only proven by running close_view then close_job in pgTAP, not by reading the percents -> add a `pg_temp.close(n)` helper that follows the API's order
+- 2026-12-15 [testing] (#221, #223) `pnpm structure` rejects a test file with no source file of the same name (e.g. `job-number.routes.test.ts`) -> put tests for a route in its routes file's own test file
+- 2026-12-15 [db] (#221) bulk loads with `session_replication_role = replica` skip the numbering trigger -> give `number` in the insert
+- 2026-12-15 [db] (#221, #226) pgTAP tests that list `jobs.jobs` columns or close-view answers (`close_job.sql`, `close_preview.sql`) break when the table gains a column -> update them and `audit.columns` in the same PR
+- 2026-12-15 [agents] (#221) a contract field turned required broke two other lanes' fixtures that merged the same hour (pre-develop red until #229) -> after a field turns required, grep every app's fixtures for the schema, and re-check pre-develop CI after merging
+- 2026-12-15 [db] (#222) the audit row lists only columns whose value changed, so a fixture already at the erased value never appears in it -> give every column an audit test checks a non-erased starting value
+- 2026-12-15 [db] (#208) a status-changing SQL function with no `and state=...` guard undoes another worker's result once a lease runs out -> add a state guard to every function that changes outbox or lease state
+- 2026-12-15 [api] (#208) the in-memory bus stops at the first listener that throws, so outbox retries cover all of an event's listeners at once -> add per-listener delivery tracking when an event gets a second listener
+- 2026-12-15 [git] (#226) merging a red pre-develop blocks the pre-commit typecheck hook, not just verify -> merge pre-develop only when it is green, or land the fixture fix first
+- 2026-12-15 [agents] (#226) two lanes picked the same migration version (`20261215070000`) again -> before pushing a migration, list migration files in every open PR, not only pre-develop; and a branch's older version than pre-develop's newest must be renamed later (#208)
+- 2026-12-15 [api] (#230) an http route test can't import `adapters/crypto` (hex adapters don't cross) -> hash in the test with `node:crypto`, or export the helper through `application`
+- 2026-12-15 [db] (#242) a pg_cron job runs as the job owner with no API caller, so it can't use `platform.add_event` paths that check `can()` -> queue pushes from cron through `messaging.queue_pushes`, not the event outbox helpers
+- 2026-12-15 [test] (#242) a red count test written before fixtures existed assumed 2 rows, the fixture only makes 1 -> read the fixture setup before fixing an expected count, and say why in the commit
+- 2026-12-15 [agents] (#240, #241) a doc commit pushed after the AI review leaves the review older than the head -> push docs before marking ready, or re-add `ai-review` before merging
+- 2026-12-15 [web] the shared API client already turns a thrown fetch into a failed result, so 429 and network on web session refresh needed no code, only tests -> check `createApiClient` before adding try/catch around `client.call`
+- 2026-12-15 [web] a dom test that fires `offline` leaves TanStack Query's `onlineManager` offline after unmount, so later tests ask nothing -> call `onlineManager.setOnline(true)` in `afterEach` of any dom test that goes offline
+- 2026-12-15 [web] US phone without "+1" is copied in mobile and web customers -> move a `formatUsPhoneLocal` into `@jovi/shared` next time either changes
+- 2026-12-15 [shared] `monthBounds` is `businessTimeToUtc(day 1, minute 0)`; the phone's own offset loop was a second copy of zone math -> build month or day bounds on `businessTimeToUtc`, never a new offset helper
+- 2026-12-15 [web, mobile] Biome's cognitive complexity limit (15) trips pages and screens with many state branches -> put each state in a small subcomponent and words in pure functions from the start
+- 2026-12-15 [db] two lanes merged migrations with the same version (`20261215062000`) a minute apart, and a db test inserting with triggers off missed the newly required job `number` (#229) -> compare migration versions with `origin/pre-develop` right before merging, not only before ready; set every not-null column in bulk test inserts
+- 2026-12-15 [web] staged red tests plus `git merge` of a moved base: stash, merge, `git stash pop --index` keeps them staged -> do that instead of resetting when red tests are uncommitted
+- 2026-12-15 [web] the shared `Button` had no `disabled` and `StatusPill` only took job statuses -> added `disabled` and a toned `Pill` in `features/ui`; use them for any off-while-offline send or non-job status
+- 2026-12-15 [ui] a StateCard baseline made locally passed locally but failed CI `visual` on text anti-aliasing (#256) -> use the CI run's `visual-report` `*-actual.png` as the baseline; it passes locally too (within 1%)
+- 2026-12-15 [mobile] A pure feature file can't import `ApiFailure` from another feature's door (the door pulls Expo modules into vitest) -> throw a local error with the code in the pure file and turn it into `ApiFailure` in the hook
+- 2026-12-15 [mobile] "Sending the same status again is safe" missed the case where a later move also landed: a resend then gets 409 `illegal_status_change` -> on a 409 for a queued move, read the job and count it sent when it is at or past that status
+- 2026-12-15 [mobile] A wipe tied to "this process saw the user change" misses kills, crashes and module load after sign-in -> keep an index of whose data is on the phone and sweep it once the session loads; await the wipe inside sign out
+- 2026-12-15 [mobile] A phone copy of customer data needs an age limit from the visibility rule (product-spec 8.6: 24 h after close) -> store `savedAt`; a copy made while the job is active can use 24 h from saving
+- 2026-12-15 [mobile] The shell can't import a feature that imports the shell (tech-job -> my-schedule -> shell would loop) -> the feature pushes what the shell shows into a small shell store (`setWaitingCount`)
+- 2026-12-15 [mobile tests] a shared fixture object holding a queued-answer array (`noneUnavailable`) is emptied by the first test's `shift()`, so later tests see no answer -> build fake answers per test with a function, not a shared const
+- 2026-12-15 [db] (#249) in Postgres `-` binds tighter than `#>`/`->`, so `j #> '{a}' - 'k'` fails with "operator is not unique: unknown - unknown" -> wrap the path read in parentheses before removing a key
+- 2026-12-15 [api] (#249) `createPostgresAuditLog` accepts only `export.run` with `after: { jobs }` (strict) -> any new export must record just its job count, or the real audit door refuses it while the in-memory fake passes
+- 2026-12-15 [db] (#249) a read that must agree with an existing view (`getSettlement`) can call that view's definer (`ledger.settlement_view`) from the new definer -> same caller check and same object for free
+- 2026-12-15 [db] (#249) `analytics.history_months` scans up to 120 months, and the owner view of `ledger.unsettled_in` can't use an index on `(business_id, created_at)` -> cost to watch as ledgers grow; add or reshape the index if the months read slows
+- 2026-12-15 [db] a new business table gets the audit trigger, so a pgTAP "no audit row changed" check must leave out the new table's own rows -> compare `audit.log` filtered by `table_name`
+- 2026-12-15 [db] pgTAP `format('%s', bool)` gives `t`/`f`, not `true`/`false` -> cast booleans to text in expected strings
+- 2026-12-15 [mobile] a tech can't read the business name (`getBusinessDetails` needs `business.manage`) -> a tech screen that shows it gets it from its own route's answer until B80 (`GET /v1/me`)
+- 2026-12-15 [ui] On web (Storybook) a multiline TextInput shows two rows and does not grow; native does -> give multiline fields a min height so the visual baseline shows the full text (B115)
+- 2026-12-15 [api] (#253) a fake DB that answers every call as `{ answer }` breaks `onceOnly`, which reads the key claim as `claim` (500 in the route test) -> in route tests of once-only routes, answer `claim_idempotency_key` with `[{ claim }]`
+- 2026-12-15 [db] (#253) `sent_at default now()` is the transaction start, so a reopen and a notify in one pgTAP transaction see the old time -> stamp a reopen with `clock_timestamp()` when a later check compares against it
+- 2026-12-15 [db] (#253) a move outside `jobs.is_legal_move` (here back to `new`) can pass `check_status_move` through a transaction-local setting holding the job id, set only by the one door function, and a guard trigger that checks `current_user` is the door's owner (a definer trigger can't see the updater) -> keeps F3's legal order unchanged for every other writer, service_role included
+- 2026-12-15 [db] `platform.set_updated_at` overwrites any `updated_at` the test or function sets -> tables whose list order matters inside one transaction set `updated_at = clock_timestamp()` in their function instead
+- 2026-12-15 [tests] test-writer fakes that build Postgres timestamps by string edits got the ms wrong -> build them with `new Date(ms).toISOString()` and only swap `Z` for `+00:00`
+- 2026-12-15 [db] a migration renamed during review to dodge one open PR's version still hit a third PR's version merged minutes earlier (#269) -> right before the merge call, list `origin/pre-develop` migrations and compare versions
+- 2026-12-15 [docs] Prettier and Biome indent wrapped list lines in .md differently; only Biome passes verify-changed -> run biome format on spec markdown
+- 2026-12-15 [database] the red pgTAP fixture gave arrived job c5 to Dan, who has job_changed off, while expecting him to be notified -> when a test needs a notification to land, give the job to a tech with default settings; fixture fixed (c5 -> Ann), assertions unchanged
+- 2026-12-15 [db] "Is anything else still active?" checks after a row lock race across rows: two calls each lock their own row and see the other's row as unchanged -> lock every row the check reads (in id order) before changing anything
+- 2026-12-15 [db] gen_random_uuid() in an uncorrelated lateral runs once -> put it in the select list of a subquery
+- 2026-12-15 [api] contract bodies can be unions (closeJob) -> don't assume ZodObject
+- 2026-12-15 [db] a pgTAP helper statement that prints a bare "ok" row is read by pg_prove as a test line -> helper statements must never answer the word ok
+- 2026-12-15 [db] A plan test that only asks for "an index, no Seq Scan" on `jobs.jobs` or `ledger.entries` cannot fail. Both tables have several indexes that start with `business_id`, so the planner falls back to one of them -> name the index the hot query must read through, and drop it once to see the test fail
+- 2026-12-15 [db] A foreign key index that is partial on `<key> is not null` serves foreign key lookups, but the B176 rule only counts `deleted_at is null` -> make foreign key indexes plain (not partial), or change the rule in a spec first
+- 2026-12-15 [db] `create index if not exists` skips quietly when an index of that name already exists, even if its columns differ -> before writing an index migration, look up its names in `pg_class`
+- 2026-12-15 [db] `schema_rules.sql` checks the whole schema, so a table another PR merged (B153 `jobs.saved_filters`, user_id key with no index) turned this branch red only after merging pre-develop -> merge `origin/pre-develop` and rerun `scripts/db-test.sh` before merging any PR that adds tables (now in the `db-migration` skill)
+- 2026-12-15 [db] `create_job` refuses a past `scheduledAt`, so seeding last month's history through it is impossible -> seed past jobs with plain inserts and make ledger rows with `ledger.record_job_close` (the function `close_job` calls), so triggers and sums stay real
+- 2026-12-15 [api] The tech work view answers 404 for any job not in accepted, on the way or arrived -> load and smoke tests pick a tech's job ids from their active jobs only
+- 2026-12-15 [ci] k6 keeps a tagged submetric (`http_req_duration{step:75}`) in the summary only when a threshold names it, and a submetric's rate is over the whole run -> add an always-true threshold per tag and compute per-step rate from the count
+- 2026-12-15 [agents] The autopilot container may not run a downloaded k6 binary -> check the stack with a Node dry run of the same call mix and let the PR's workflow run be the first k6 run
+- 2026-12-15 [ci] A script that reads its own env name (`LOAD_MODE`) while the workflow exports another (`MODE`) passed every unit test and gave 3x wrong numbers -> test CLI scripts by running them with only the env the workflow step has
+- 2026-12-15 [infra] A "local only" Postgres guard that checks host names misses `hostaddr=`, `service=`, `PGHOSTADDR` and `PGSERVICE` -> treat any of them as remote
+- 2026-12-15 [db] two lanes reserved the same migration version at the same minute (103000) -> a test now fails on repeated versions; reserve versions with lane-specific seconds
+- 2026-12-15 [ci] check-pr.mjs counted only .test.ts as tests, so a fix tested by scripts/*.test.mjs failed spec-and-tests -> it now counts .test.mjs too (#274)
+- 2026-12-15 [agents] after an API cutoff the container restarts and local Postgres is down -> run `pg_ctlcluster 16 main start` before DB tests
+- 2026-12-15 [scripts] a `node --test` started from inside another test reports to the parent's runner and its output is lost -> remove `NODE_TEST_CONTEXT` from the child's env
+- 2026-12-15 [ci] `pg_dump -n <schema>` leaves out roles, extensions and triggers on tables outside those schemas (e.g. our trigger on `auth.users`) -> the restore makes roles itself; the check covers data, not those objects
+- 2026-12-15 [ci] Postgres errors quote row values in DETAIL/CONTEXT/LINE, `Key (x)=(value)` and "..."/'...' -> scripts that may print restore errors keep only ERROR lines and blank `=(...)` and quoted text
+- 2026-12-15 [ci] `eval "$(cmd)"` hides a failure of `cmd` from `set -e` -> assign to a variable first, then eval
+- 2026-12-15 [ci] a connection pooler may drop startup options like `PGOPTIONS` -> after connecting, check the setting (`show transaction_read_only`) instead of trusting it
+- 2026-12-15 [scripts] shell scripts that talk to Postgres can be unit-tested with fake `psql`/`pg_dump` on PATH (see `restore-check.test.mjs`) -> no database needed in `pnpm verify`
+- 2026-12-15 [specs] (#261) Biome formats markdown tables in spec files during the commit hook -> run `pnpm exec biome format --write` on the spec folder before committing
+- 2026-12-15 [web] (#261) a page mounted by a TanStack `RouterProvider` does not render again when the test calls `root.render` again (matches are memoized), so a plain-function auth fake never shows a business change -> in router dom tests remount (`key`) on each open, or give the fake a store (`useSyncExternalStore`) like the real `useBusinesses`
+- 2026-12-15 [web] (#261) `queryClient.clear()` does not wake mounted `useQuery` observers -> remount the page after `clear()` in dom tests, or use `resetQueries`
+- 2026-12-15 [agents] (#263) B106 thought B27's export had no per tech data -> read the export code before writing a follow-up row
+- 2026-12-15 [api] (#263) a group-sort-lay-out sheet builder in one function hit Biome's cognitive complexity limit (15) -> split grouping, order and row into small helpers from the start
+- 2026-12-15 [testing] (#268) `pnpm structure` refuses a test with no source file of the same name -> test-writer names page tests after a real or planned source file
+- 2026-12-15 [web] (#268) a second query on a page made older page dom tests fail: their fake API answers unknown routes `internal`, and a never-resolving fake hung `invalidateQueries` under fake timers -> give old fakes a valid answer for the new route
+- 2026-12-15 [db] (#268) the red tests did not add the new `jovi_api` definer function to `tests/business_isolation.sql` -> test-writer adds it with the pgTAP file
+- 2026-12-15 [web] (#280) the raw hex color check in `css-variables.test.ts` scans test files too, so job numbers like "#1842" fail it -> build them in tests with a helper (`jobNumber(1842)`) instead of writing the literal
+- 2026-12-15 [testing] (#278) a red SQL "counts nowhere" check scanned the whole breakdowns answer, where `revenue_by_month` rightly holds the previous month's job -> test only the lists under test
+- 2026-12-15 [db] (#278) changing the columns a SQL function returns needs `drop function` then `create` in a new migration; SQL-language callers are not tracked as dependents, so recreate them in the same file
+- 2026-12-15 [web] (#289) moving page state (This month's month) into the URL search loses the "current month" anchor -> keep the no-month query as the menu's anchor and ask the picked month beside it
+- 2026-12-15 [web] (#289) a test cast `as ComponentType` for a route component fails typecheck -> cast to the function type of the fallback component
+- 2026-12-15 [agents] `item-builder` was not a registered agent type in the run's session (agents load at session start) -> run it as a general-purpose agent on Opus that first reads `.claude/agents/item-builder.md`
+- 2026-12-15 [db] (#273) A new business table without an `id` column fails `audit.capture_change` (row_id not null, 23502) -> every audited table keeps `id uuid` PK, even a one-row-per-job table
+- 2026-12-15 [db] (#273) A new business table must get fixture rows in `business_isolation.sql` for both businesses, or its first test fails -> add the insert with the table
+- 2026-12-15 [security] (#273) An API that answers a distance to a hidden point from a caller-given point leaks the point by trilateration -> coarse steps, a per-user-per-record rate limit, and answer only while the caller still needs it (open offer)
+- 2026-12-15 [api] (#273) Saving a side row after an idempotent create on `created` or `existing` lets a replay overwrite later edits -> write side rows only on `created`
+- 2026-12-15 [mobile] (#287) the app has no `@types/node`, so `import { createHash } from "node:crypto"` in a test fails typecheck -> type the call and load it with `process.getBuiltinModule("node:crypto")`
+- 2026-12-15 [mobile] (#287) `"\0" + digit` in a TS string is an octal escape and fails typecheck (TS1487) -> write `"\x00"` before a digit in byte fixtures
+- 2026-12-15 [mobile] (#287) a feature door that reaches native code breaks vitest for every importer -> put the `require` of the expo adapter inside a function (`photos/device.ts`), never at the top of a door file
+- 2026-12-15 [mobile] (#287) a JPEG metadata drop-list missed APP3-15, MPF in APP2, APPn between progressive scans and bytes after EOI -> clean with a keep-list and walk every segment to EOI
+- 2026-12-15 [mobile] (#287) a file uri read back from the action list is untrusted -> save only the kept file's name and build the uri with `device.keptUri(name)` (null for any other name) before PUT or delete
+- 2026-12-15 [mobile] (#287) the iOS documents path can change after an app update or restore -> never save an absolute file uri; save the name and build the uri from the folder at use time
+- 2026-12-15 [mobile] (#287) an outbox item that answers "wait" forever holds its job's close -> cap it with a saved try count (`MAX_PHOTO_WAITS`), then mark it not sent
+- 2026-12-15 [mobile] (#287) Storage answers 400/403 to an expired signed PUT link -> treat as `unreachable` (fresh link next round), not a refusal
+- 2026-12-15 [agents] (#287) an item-builder fix phase tried `git commit --no-verify` to commit red tests alone (auto mode blocked it) -> red tests go in with the green code in one commit; tell every subagent never to use --no-verify
+- 2026-12-15 [web] (#291) Moving page state into the URL search silently drops "reset on business change" rules that lived in `useState` -> when state moves to the URL, carry its reset rules too (render-time "counts as none" plus a `replace: true` navigate in an effect)
+- 2026-12-15 [web] (#291) Page tests that change the business with `open()` remount the page and cannot catch a missing reset -> fake `useBusinesses` as a small `useSyncExternalStore` store and change it on the mounted page
+- 2026-12-15 [git] (#298) `git merge origin/pre-develop` refuses while the red tests sit uncommitted and touch a file pre-develop also changed (`openapi.yaml`) -> commit the red tests with the code first, then merge
+- 2026-12-15 [web] (#301) `t()` prints `{count}` as a raw number (`1204`) because `count` also picks the plural form -> to show "1,204", put the formatted number in its own slot (`{jobs}`) and still pass `count` as a number
+- 2026-12-15 [api] (#299) the request log (`platform/http/context.ts`) writes every 5xx at `error`, so a 5xx already logged in the application showed twice -> throw `AppError({ reported: true })` (no `cause`); handler and request log then write one warn line, no second error or report
+- 2026-12-15 [testing] (#299) comparing two 5xx error bodies with `toEqual` fails on the per-request `requestId` -> compare with `requestId: expect.any(String)`
+- 2026-12-15 [db] (#300) `scripts/db-test.sh` needs pgTAP in the local Postgres (`pnpm test:db` runs only the API db tests) -> install `postgresql-16-pgtap`, `pg_ctlcluster 16 main start`, run `PGHOST=/var/run/postgresql bash scripts/db-test.sh`
+- 2026-12-15 [db] (#300) `jovi.skip_pgtap=on` on the database applies all migrations without the tests -> use it to inspect the catalog (indexes) before writing a spec
+- 2026-12-15 [db] (#300) migration versions must be unique and sort after every open PR's migrations -> list them with `gh api repos/<owner>/<repo>/pulls/<n>/files` per open PR
+- 2026-12-15 [api] (#302) Supabase issues the session inside `POST /verify`, so a failed verify may still have made one -> mark errors from the issue step on (`sessionMayExist`) and never undo a claim after it
+- 2026-12-15 [web] (#306) TanStack `useMutation().reset()` clears `isPending` while the request still runs, so a reset used to drop a banner can unlock a second run -> guard `reset()` with `isPending` and match a mutation's `variables` to the view before showing its result
+- 2026-12-15 [web] (#307) an `import type` from `hooks/use-x.ts` into the feature's plain `.ts` made a depcruise `no-circular` (api -> logic -> hook -> api) -> give pure logic its own small input type, never import hook types into it
+- 2026-12-15 [web] (#307) TanStack keeps `status: "error"` while a refetch after an error runs, so `isLoadingError || isRefetchError` still hides held data during Try again -> use `failed && !isFetching` for the error view and show loading meanwhile
+- 2026-12-15 [web] (#311) `insightsState` returns `offline`/`stale` before `empty`, so a held empty answer loses the empty flag -> pass a separate `empty` prop (from the answer) to the panel, as `ArchivePanel` does
+- 2026-12-15 [web] (#312) one more branch in `useInsights` hit Biome's cognitive complexity max (15) -> move a hook's reset/state block into a small local hook in the same file (`useBusinessReset`) instead of growing the main hook
+- 2026-12-15 [web] (#313) the raw hex color check (`css-variables.test.ts`) also flags `#150` or `#1043` in comments of web source, so job numbers and issue refs in web comments trip it -> write "issue 150" and build numbers with `t("...", { number })` or a test helper, never a literal
+- 2026-12-15 [tooling] (#313) `prettier --write` on spec markdown fights Biome's list indent and the pre-push `verify:changed` refuses it -> format markdown with `pnpm exec biome check --write`, not prettier
+- 2026-12-15 [api] (#277) a DB-only test named after a migration (outbox-cleanup.db.test.ts) failed `pnpm structure`: x.db.test.ts needs x.ts next to it -> name SQL-only DB tests after the platform file they belong to (outbox.db.test.ts)
+- 2026-12-15 [api] (#296) making a field required on jobSchema breaks job fixtures in every module that reads jobs through jobRow (dispatch, ledger, messaging) -> grep job fixtures in all modules before scoping
+- 2026-12-15 [ci] (#297) PR CI tests the merge with pre-develop, so "passes locally" can mean pre-develop moved -> merge origin/pre-develop before hunting a CI-only failure
+- 2026-12-15 [git] (#292) commitlint has no `files` scope -> use `api` for files module commits
+- 2026-12-15 [contract] (#308) a required field added to an existing route's answer fails typecheck at the spec step -> add it with the red tests
+- 2026-12-15 [database] (#292, #296) another lane merged a later migration version while our PR waited, so ours sorted before it -> list pre-develop migrations right before merging and rename unmerged ones to sort last
+- 2026-12-15 [database] (#309) an audit.log insert row lists every column in changed_columns, nulls too -> a test that counts writes of one column filters on action `<table>.update`
+- 2026-12-15 [contract] (#309) `z.email().trim()` checks before it trims -> trim and lower case first, then `.pipe(z.email().max(254))`
+- 2026-12-15 [database] (#309) a definer save function answered the whole customer to a tech without customer.view -> a writer's answer is gated by the read permission, like the readers
+- 2026-12-15 [api] (#320) the spec said `defineQueueKind({ name, action, payload })` but the red tests use `defineQueueKind(name, { action, schema })` -> build to the tests and fix shape.md in the same PR
+- 2026-12-15 [api] (#320) an optional dep forwarded from a test helper (`handlerLimitMs: options.handlerLimitMs`) fails typecheck under exactOptionalPropertyTypes -> type such deps `x?: T | undefined`
+- 2026-12-15 [git] (#319) commitlint header max is 72 chars, the `[bNNN]` tag counts -> keep the subject short before the tag
+- 2026-12-15 [web] (#315) `useMutationState` with `select: (m) => m` never renders again: the mutation object is the same reference, so its deep-equal check sees no change -> select a copy (`{ id: m.mutationId, state: m.state }`), and read runs for the current key from `getMutationCache().findAll` in render so a key change is never one render late
+- 2026-12-15 [api] (#321) Biome's cognitive complexity limit (15) trips when one more `if`/`&&` lands in an application function that already has a closure and an outcome switch -> move the new step into a small module-level helper (`placeOf` in edit-job.ts) instead of nesting it
+- 2026-12-15 [api] (#321) a rate limiter shared by several route files must be made once in `jobs.routes.ts` and passed to each mount; a limiter made inside a mount function is per route -> pass the `RateLimiter` as a mount parameter (`createAddressLimiter`)
+- 2026-12-15 [api] (#321) adding a required dep to an application factory breaks its existing unit tests at typecheck -> add a tiny stub (`noPlace`) to those tests in the same change; the route tests cover the real behavior
+- 2026-12-15 [mobile] (#326) a TanStack mutation keeps its variables in the cache after the sheet closes -> for personal input (cancel reason) use a plain flow object in a ref, dropped on close
+- 2026-12-15 [mobile] (#326) adding sheet state to BusinessBoard pushed it over Biome cognitive complexity 15 -> put the sheets and their hooks in a small sibling component (BoardJobActions) that takes the picked job
+- 2026-12-15 [mobile] (#326) iOS drops a Modal opened in the same tick another closes -> open the second sheet from the first Modal's `onDismiss` (iOS only; Android opens it right away), and disable close and Keep while a send is in flight
+- 2026-12-15 [mobile] (#336) a pure helper a second feature needs (reread-on-front rule) cannot come through the shell door under vitest: the door pulls in expo (`__DEV__ is not defined`) -> keep the tiny rule self-contained in the feature's pure file, or move it down to a level with no expo imports
+- 2026-12-15 [web] (#341) `scripts/check-structure.mjs` refuses `x.dom.test.tsx` unless `x.ts(x)` sits in the same folder -> name the dom test after the hook or component it drives (e.g. `hooks/use-assign.dom.test.tsx`)
+- 2026-12-15 [web] (#341) the raw hex color test fails on `#333` in a comment (an issue number) -> write "issue 333" in web `src/` comments
+- 2026-12-15 [web] (#341) TanStack keeps old `data` after a failed refetch -> show list rows only when `isSuccess`, so a 403 or 404 shows no old names
+- 2026-12-15 [web] (#341) a `change.isPending` guard reads the last render, so two presses in one tick both send -> guard one-call mutations with a ref set before `mutate` and cleared in `onSettled`
+- 2026-12-15 [web] (#341) hiding business-tied state while the business differs brings it back on A→B→A -> clear it when the business changes
+- 2026-12-15 [db] (#346) a plpgsql parameter named like a column (`month`) is ambiguous inside `insert ... on conflict` -> add `#variable_conflict use_column` and qualify the parameter
+- 2026-12-15 [db] (#346) drift between a summary table and live sums: `union all` the summary rows with the negated live rows, `group by` the key, `having` sums `<> 0` -> no full join, null keys compare equal
+- 2026-12-15 [db] (#346) triggers that take several advisory locks must take them in a fixed (business, month) order, or two opposite moves deadlock
+- 2026-12-15 [agents] (#346) `check-structure` refuses `x.db.test.ts` with no `x.ts` next to it, and Biome checks markdown tables in new spec files at pre-push -> name db tests after an existing source file and run biome format on new spec .md before committing
+- 2026-12-15 [web] (B103) B103's last blocker B119 (invite SMS) is V1 by ADR 0020 and B112 is merged -> B103 is ready; web invites give the link to copy, SMS waits for V1
+- 2026-12-18 [design] `scripts/design-export.py` deletes and rebuilds `design/components/` every run -> when you export only a few sections, also export the design system sections, or `git checkout design/components` and copy `components` back into `manifest.json` from the old one
+- 2026-12-18 [design] the sync reads a section's intro from the second text node's _layer name_, not its characters -> name Figma text layers after their full text
+- 2026-12-18 [agents] long notes in `backlog.md` cells re-pad the whole table (hundreds of changed lines, merge conflicts with lane books PRs) -> keep cell text within the current column width
+- 2026-12-18 [database] (B246) on a real local Supabase the `postgres` user is not a superuser, so the API's `set local role jovi_api` failed ("permission denied to set role") while the plain-Postgres test harness passed -> `pnpm local:db` grants `jovi_api` to `postgres` after start
+- 2026-12-18 [web] (B246) the API sends no CORS headers, so the web on :5173 could not call it (OPTIONS 401) -> the Vite dev server forwards `/v1`; hosting (B107) must serve the API on the web's origin or add CORS
+- 2026-12-18 [database] (B246) Supabase CLI 3.x writes `supabase/config.jsonc`, and GoTrue answers `phone_provider_disabled` to test phone codes unless an SMS provider is enabled -> placeholder Twilio values; test numbers never reach it
+- 2026-12-18 [db] (B221, #348) two open PRs each did `create or replace` of `platform.clean_outbox_and_queue()` (#347 added `dropped`, #348 the 30-day deletes); the later-sorting migration silently drops the other side -> on merge, rename the PR's migrations past the newest on pre-develop and carry every merged behaviour into the new body, with a test for each
+- 2026-12-15 [db] (#347) `claim_queue` answers `setof platform.queue`, so adding a column changes its row shape; the worker's zod parse drops unknown keys, so no TS change was needed -> check `claimedRow` when altering `platform.queue`
+- 2026-12-15 [db] (#347) a new final queue state is missed by `clean_outbox_and_queue()` (it deletes `done` only) -> extend the cleanup when adding a final state
+- 2026-12-15 [test] (#347) B140 lock-timing db tests time out when several clones share one Postgres -> rerun the file alone before calling it a regression
+- 2026-12-18 [test] (#347) in pgTAP, `f() || (select col ...)` in one statement reads the row from the statement's snapshot, before `f()`'s update -> run the call in its own statement (temp table) before reading the row
+- 2026-12-18 [db] (#347) a new FK column or swapped check on an existing table must still follow `not valid` + own validate migration, and its index goes in its own migration -> reviewers flagged both
+- 2026-12-15 [db] (#348) `pnpm test:db` failed 2 tests in `dispatch.routes.db.test.ts` once while other clones shared the same Postgres; alone and on rerun it passed -> rerun the file alone before chasing a red db test on a shared Postgres
+- 2026-12-18 [git] (#350) commitlint `header-max-length` is 72 and the `[bNNN]` tag counts -> count the whole header before committing
+- 2026-12-18 [db] (#361) a pgTAP helper that reads a table by name fails under `set local role jovi_api` (no table grant) -> resolve ids as the owner (`reset role`) before switching to the caller
+- 2026-12-18 [db] (#363) A job moves back to `new` only inside `jobs.take_back` (the `jobs.taking_back` flag in `jobs.check_status_move`); a new backwards move (offered -> new) widens that check and reuses the door, not `is_legal_move` -> keep every backwards move behind the one door
+- 2026-12-18 [db] (#363) pgTAP ids built from `pg_temp.id(s)` must be hex; job names like `p1` fail as uuid -> name test jobs `c1`, `d1`
+- 2026-12-18 [db] (#363) a new security definer function granted to `jovi_api` must be added to the allowlist in `supabase/tests/business_isolation.sql`, which `pnpm verify` does not run -> run `scripts/db-test.sh` before pushing SQL
+- 2026-12-18 [db] (#364) a pgTAP test that changes a closed job's amount hits `jobs.lock_closed_money` -> set `jobs.correcting` to `on` locally (the test runs as `correct_amount`'s owner) instead of calling the full correction
+- 2026-12-18 [api] (#364) `REQUEST_DELIVER_MAX = 5` is now copied in seven use cases -> move it to `platform/outbox` as one constant in a small refactor
+- 2026-12-18 [db] a pgTAP check that reads a table not yet made aborts the whole file at parse time -> read it through a `pg_temp` helper with `execute` so a red run fails each test instead
+- 2026-12-18 [api] the minted `TokenPair` has no user id -> keep the user id from `ensurePhoneUser` next to the session when a later step needs it (login log)
+- 2026-12-18 [db] Two parallel items picked the same migration timestamp (`20261218190000`, #369) -> list open PRs' migration files right before the first push of a migration, not only at claim time
+- 2026-12-18 [db] a new function granted to `jovi_api` fails `business_isolation.sql` test 9 (the full list of granted functions) until it is added there -> add the function to that list in the same commit as the migration
+- 2026-12-18 [web] TanStack Query keeps a query that is still fetching even with `gcTime` 0, so a DOM test whose fake never resolves stays loading after close and reopen -> in tests, resolve a held promise by hand instead of reopening the drawer
+- 2026-12-18 [mobile] The centered warning dialog now has three copies (OverlapDialog, SettleDialog, SignOutDialog) -> next dialog: add a `Dialog` to `@jovi/ui` (needs Figma node, story, baseline) and switch all three
+- 2026-12-18 [web] the no-raw-hex test in `css-variables.test.ts` flags job numbers like "#1047" in any web file (comments and tests too) -> use 5-digit job numbers ("#10047") in web code and tests
+- 2026-12-18 [web] `check-structure` needs a test file next to a source of the same name -> put a page-level dom test of a new component next to that component (`components/MemberDrawer.dom.test.tsx`)
+- 2026-12-18 [web] no route reads the business default percent; the member drawer reads it from a member with `techPercent` null -> add `defaultTechPercent` to a read route when Settings on web is built
+- 2026-12-18 [db] a plpgsql loop variable named like a column (`job_id`) makes `o.job_id = job_id` ambiguous and the whole call errors -> name loop variables `one_<thing>`
+- 2026-12-18 [db] pgTAP fixture ids built from text must stay hex (`'o1'` is not a uuid digit) -> use `c1`, `d1`, `e1`...
+- 2026-12-18 [git] a title of exactly the backlog wording plus `[bNNN]` went over commitlint's 72 chars (74) -> count the header before the first commit, the hook rejects it locally
+- 2026-12-18 [db] pgTAP ids built by string concat must stay hex (`'0000' || 'k1'` is not a uuid) -> use job keys like `c1`, `d1`
+- 2026-12-18 [web] A source comment like "Edan #237" fails the raw hex color check (`styles/css-variables.test.ts`) -> write "issue 237" in comments under `apps/web/src`
+- 2026-12-18 [web] TanStack Query `invalidateQueries` does not refetch a query that is still fetching with no data (it dedupes) -> in DOM tests that count reloads after a save, answer the query instead of leaving it pending
+- 2026-12-18 [web] `pnpm structure` needs a source file next to each test, so a page-level DOM test of a hook goes beside the hook (`hooks/use-x.dom.test.tsx`), not in `pages/`
+- TanStack `useMutation` callbacks run with the state of the render that called `mutate`; read anything that can change before the answer (which drawer is open) from a ref.
+- 2026-12-18 [mobile] a feature door that exports components can't load in vitest (react-native parse error) -> keep query-key helpers in the feature's pure `.ts` file, test them there, and wire the cross-feature reread in the component

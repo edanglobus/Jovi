@@ -49,7 +49,15 @@ export function createErrorHandler(reporter: ErrorReporter): ErrorHandler<AppEnv
     const route = routePath(c, -1);
 
     if (error.isExpected) {
-      logger.warn("expected error", { code: error.code, route });
+      logger.warn("expected error", {
+        code: error.code,
+        route,
+        ...(error.limit ? { limit: error.limit } : {}),
+      });
+    } else if (error.reported) {
+      // Logged as an error where it happened; one constant line here so every 5xx leaves a trace.
+      logger.warn("reported error", { code: error.code, route });
+      c.set("errorReported", true);
     } else {
       const original = error.cause instanceof Error ? error.cause : error;
       logger.error("unexpected error", {
@@ -60,6 +68,9 @@ export function createErrorHandler(reporter: ErrorReporter): ErrorHandler<AppEnv
       reporter.capture(error.cause ?? error, { requestId, route });
     }
 
+    if (error.retryAfterSeconds !== undefined) {
+      c.header("Retry-After", String(error.retryAfterSeconds));
+    }
     return c.json(toBody(error, requestId), error.status);
   };
 }

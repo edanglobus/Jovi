@@ -200,7 +200,7 @@ select is(
         ledger.balances(pg_temp.key_pro())::text,
         ledger.entries_page(pg_temp.key_pro(), pg_temp.ann(), null, null, 25) ->> 'entries'],
   array['closed', '-8900', '3', 'true',
-        '[{"tech_id": "00000000-0000-0000-0000-0000000042a1", "balance_cents": 0}, {"tech_id": "00000000-0000-0000-0000-0000000042a3", "balance_cents": -3000}]',
+        '[{"tech_id": "00000000-0000-0000-0000-0000000042a1", "tech_name": "Ann", "balance_cents": 0}, {"tech_id": "00000000-0000-0000-0000-0000000042a3", "tech_name": "Dan", "balance_cents": -3000}]',
         '[]'],
   'Given a tech with unsettled entries, when the owner closes their week, then one settlement holds exactly those entries with their sum, the tech''s balance is 0 and their lines are empty; other techs keep theirs'
 );
@@ -235,16 +235,16 @@ select ok(
 );
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000042a0');
+-- B70: c1 ($200 cash to Ann, settled at move -12200) becomes $300: move -19200, correction -7000.
 create temp table settled_fix as select
-  pg_temp.correct('c1', 30000, 10800, 19200, -19200) ->> 'outcome' as corrected,
-  jobs.correct_view(pg_temp.key_pro(), pg_temp.job('c1')) ->> 'outcome' as viewed;
+  pg_temp.correct('c1', 30000, 10800, 19200, -19200) as answer;
 select pg_temp.as_owner();
 select is(
-  array[(select corrected from settled_fix), (select viewed from settled_fix),
-        (select amount_cents::text from jobs.jobs where id = pg_temp.job('c1')),
+  array[(select answer ->> 'outcome' from settled_fix), (select answer ->> 'correction_cents' from settled_fix),
+        (select format('%s %s %s', amount_cents, tech_share_cents, business_share_cents) from jobs.jobs where id = pg_temp.job('c1')),
         array_to_string(pg_temp.moves('c1'), ', ')],
-  array['settled', 'settled', '20000', 'job -12200'],
-  'Given a job with a settled entry, when the owner corrects its amount, then the answer is settled and nothing changes'
+  array['corrected', '-7000', '30000 10800 19200', 'job -12200, correction -7000'],
+  'Given a job with a settled entry, when the owner corrects its amount, then the job has the new amount and shares and the answer is corrected with the correction cents'
 );
 
 -- Read-only
@@ -316,10 +316,10 @@ select is(
 select is(
   (select coalesce(array_agg(format('%s %s', f, r) order by 1), '{}')
      from unnest(array['ledger.close_settlement(uuid,uuid)', 'ledger.settlements_page(uuid,uuid,timestamptz,uuid,integer)',
-                       'ledger.settlement_view(uuid,uuid)', 'ledger.lock_tech_week(uuid,uuid)', 'ledger.job_is_settled(uuid)']) f
+                       'ledger.settlement_view(uuid,uuid)', 'ledger.lock_tech_week(uuid,uuid)']) f
     cross join (values ('anon'), ('authenticated'), ('service_role'), ('public'), ('jovi_api')) roles(r)
     where has_function_privilege(r, f::regprocedure, 'EXECUTE')
-          <> (r = 'jovi_api' and f not like '%settled%' and f not like '%lock%')),
+          <> (r = 'jovi_api' and f not like '%lock%')),
   '{}'::text[],
   'Given the new functions, when their grants are checked, then only the API role runs the API''s ones'
 );

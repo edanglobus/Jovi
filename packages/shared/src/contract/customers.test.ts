@@ -1,7 +1,16 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { apiRoutes, lookupCustomer } from "../index";
+import {
+  apiRoutes,
+  customerListItemSchema,
+  customerLookupSchema,
+  customerSchema,
+  lookupCustomer,
+  searchCustomers,
+} from "../index";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+const CARLA = "0193b6a0-7c00-7000-8000-0000000000e1";
 
 describe("lookupCustomer contract", () => {
   it('given phones typed as "(555) 123-4567" and "5551234567", when the body is parsed, then both are the same E.164 phone', () => {
@@ -21,9 +30,117 @@ describe("lookupCustomer contract", () => {
     expect(lookupCustomer.response.schema.parse({ customer: null })).toEqual({ customer: null });
   });
 
+  it("given a found customer with lastJobAmountCents 18000, when the answer is parsed, then the amount is kept next to the past job count", () => {
+    const answer = {
+      customer: {
+        id: CARLA,
+        businessId: BUSINESS,
+        phone: "+15551234567",
+        name: "Carla",
+        pastJobCount: 3,
+        lastAddress: null,
+        email: null,
+        lastJobAmountCents: 18000,
+      },
+    };
+
+    const parsed = lookupCustomer.response.schema.parse(answer);
+
+    expect(parsed).toEqual(answer);
+  });
+
+  it("given a customer with no done job, when the lookup answer is parsed, then lastJobAmountCents null is allowed and a negative amount is not", () => {
+    const carla = {
+      id: CARLA,
+      businessId: BUSINESS,
+      phone: "+15551234567",
+      name: "Carla",
+      pastJobCount: 2,
+      lastAddress: null,
+      email: null,
+    };
+
+    const noDoneJob = customerLookupSchema.safeParse({ ...carla, lastJobAmountCents: null });
+    const negative = customerLookupSchema.safeParse({ ...carla, lastJobAmountCents: -1 });
+
+    expect(noDoneJob.success).toBe(true);
+    expect(negative.success).toBe(false);
+    expect(Object.keys(customerSchema.shape)).not.toContain("lastJobAmountCents");
+  });
+
   it("given the API routes, when they are listed, then the lookup is a POST so the phone stays out of URLs", () => {
     expect(apiRoutes).toContain(lookupCustomer);
     expect(lookupCustomer.method).toBe("post");
     expect(lookupCustomer.access).toBe("customer.view");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-0555-web-customers (B105). Two nullable list fields, nothing else.
+describe("searchCustomers contract (B105)", () => {
+  it("Given the change, when the contract is read, then `searchCustomers` path, access, body and errors are unchanged and `openapi.yaml` matches it", () => {
+    const openapi = readFileSync(
+      new URL("../../../../apps/api/openapi.yaml", import.meta.url),
+      "utf8",
+    );
+    const item = {
+      id: CARLA,
+      businessId: BUSINESS,
+      name: null,
+      phone: "+15551234567",
+      pastJobCount: 0,
+      spentCents: 0,
+    };
+
+    const empty = customerListItemSchema.safeParse({ ...item, lastAddress: null, lastJob: null });
+    const full = customerListItemSchema.safeParse({
+      ...item,
+      lastAddress: "2100 Ross Ave",
+      lastJob: { start: "2026-12-15T16:00:00.000Z", jobType: "Rekey" },
+    });
+    const without = customerListItemSchema.safeParse(item);
+
+    expect(apiRoutes).toContain(searchCustomers);
+    expect([searchCustomers.method, searchCustomers.path, searchCustomers.access]).toEqual([
+      "post",
+      "/v1/customers/search",
+      "signed_in",
+    ]);
+    expect(Object.keys(searchCustomers.body.shape).sort()).toEqual(
+      ["businessId", "cursor", "limit", "q"].sort(),
+    );
+    expect(searchCustomers.errors.map((e) => `${e.status} ${e.code}`)).toEqual([
+      "400 validation_failed",
+      "403 permission_denied",
+      "404 not_found",
+    ]);
+    expect(empty.success).toBe(true);
+    expect(full.success).toBe(true);
+    expect(without.success).toBe(false);
+    expect(openapi).toContain("lastAddress");
+    expect(openapi).toContain("lastJob");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-1700-customer-email (B124). Email on the customer card.
+describe("customer email in customerSchema (B124)", () => {
+  const carla = {
+    id: CARLA,
+    businessId: BUSINESS,
+    phone: "+15551234567",
+    name: "Carla",
+    pastJobCount: 2,
+    lastAddress: null,
+  };
+
+  it("Given a customer answer without email, when it is checked against customerSchema, then it is refused (email is required, may be null)", () => {
+    const withoutEmail = carla;
+
+    const missing = customerSchema.safeParse(withoutEmail);
+    const nullEmail = customerSchema.safeParse({ ...carla, email: null });
+    const saved = customerSchema.safeParse({ ...carla, email: "carla@example.com" });
+
+    expect(missing.error?.issues.map((issue) => issue.path.join("."))).toEqual(["email"]);
+    expect(nullEmail.data).toMatchObject({ email: null });
+    expect(saved.data).toMatchObject({ email: "carla@example.com" });
   });
 });

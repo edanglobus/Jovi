@@ -1,17 +1,29 @@
 import { describe, expect, it } from "vitest";
 import {
   activeJobStatuses,
+  addJobType,
   apiRoutes,
+  archiveJobType,
   cancelJob,
   closeJob,
   correctJobAmount,
   createJob,
   defaultPaidTo,
+  editJob,
+  editJobType,
   getBoard,
+  getFreeTechs,
   getJobWork,
+  JOB_NUMBER_START,
+  jobSchema,
   listJobTypes,
+  MAX_QUOTED_PRICE_CENTS,
   moveJobStatus,
   paymentMethods,
+  previewJobCorrection,
+  resolveAddress,
+  searchJobs,
+  suggestAddresses,
 } from "../index";
 import { buildOpenApi } from "./openapi";
 
@@ -194,6 +206,36 @@ describe("correctJobAmount contract", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-18-2300-web-owner-correction (B240)
+describe("previewJobCorrection contract", () => {
+  it("given a query amount as text, when parsed, then it is whole cents; with none it is left out", () => {
+    expect(
+      previewJobCorrection.query.parse({ businessId: BUSINESS, amountCents: "38000" }),
+    ).toEqual({ businessId: BUSINESS, amountCents: 38000 });
+    expect(previewJobCorrection.query.parse({ businessId: BUSINESS })).toEqual({
+      businessId: BUSINESS,
+    });
+  });
+
+  it("given an amount that is not whole cents, below zero or too big, when parsed, then it fails", () => {
+    for (const amountCents of ["10.5", "-1", "10000001", "ten"]) {
+      expect(
+        previewJobCorrection.query.safeParse({ businessId: BUSINESS, amountCents }).success,
+      ).toBe(false);
+    }
+  });
+
+  it("given the route list, when it is read, then the preview is a GET for job.change_amount_after_close that is not idempotent", () => {
+    expect(apiRoutes).toContain(previewJobCorrection);
+    expect([
+      previewJobCorrection.method,
+      previewJobCorrection.path,
+      previewJobCorrection.access,
+    ]).toEqual(["get", "/v1/jobs/{jobId}/correction-preview", "job.change_amount_after_close"]);
+    expect("idempotent" in previewJobCorrection).toBe(false);
+  });
+});
+
 describe("listJobTypes contract", () => {
   it("given a business id, when the query is parsed, then it is kept; a bad id is refused", () => {
     expect(listJobTypes.query.parse({ businessId: BUSINESS })).toEqual({ businessId: BUSINESS });
@@ -232,6 +274,64 @@ describe("cancelJob contract", () => {
       "409 illegal_status_change",
     ]);
   });
+
+  // Spec: agent-os/specs/2026-12-15-1700-cancel-taken-job (B108)
+  it("given a cancel answer, when it is read, then it carries techNotified (true when the job's tech got a job_changed notification)", () => {
+    const shape = cancelJob.response.schema.shape as Record<string, unknown>;
+
+    const techNotified = shape.techNotified as
+      | { safeParse: (value: unknown) => { success: boolean } }
+      | undefined;
+
+    expect(Object.keys(shape).sort()).toEqual(["job", "techNotified"]);
+    expect(techNotified?.safeParse(true).success).toBe(true);
+    expect(techNotified?.safeParse(undefined).success).toBe(false);
+  });
+});
+
+describe("editJob contract", () => {
+  it("given the route list, when it is read, then edit is a PATCH of the job for job.create with 400, 404 and 409", () => {
+    expect(apiRoutes).toContain(editJob);
+    expect([editJob.method, editJob.path, editJob.access]).toEqual([
+      "patch",
+      "/v1/jobs/{jobId}",
+      "job.create",
+    ]);
+    expect(editJob.errors.map((e) => `${e.status} ${e.code}`)).toEqual([
+      "400 validation_failed",
+      "404 not_found",
+      "409 illegal_status_change",
+    ]);
+  });
+
+  it("given a body with only businessId, or jobTypeId without customFields (or the other way), when parsed, then it fails", () => {
+    for (const body of [
+      { businessId: BUSINESS },
+      { businessId: BUSINESS, jobTypeId: TYPE },
+      { businessId: BUSINESS, customFields: { car_make: "Ford" } },
+    ]) {
+      expect(editJob.body.safeParse(body).success).toBe(false);
+    }
+  });
+
+  it("given quoted price, lead source and notes as null, when parsed, then the nulls stay so they clear", () => {
+    const body = { businessId: BUSINESS, quotedPriceCents: null, leadSource: null, notes: null };
+
+    expect(editJob.body.parse(body)).toEqual(body);
+  });
+
+  it("given a quoted price at MAX_QUOTED_PRICE_CENTS and one above it, when create and edit parse it, then both take the cap and refuse above it", () => {
+    for (const parse of [
+      (quotedPriceCents: number) => createJob.body.safeParse({ ...body, quotedPriceCents }),
+      (quotedPriceCents: number) =>
+        editJob.body.safeParse({ businessId: BUSINESS, quotedPriceCents }),
+    ]) {
+      expect(parse(MAX_QUOTED_PRICE_CENTS).success).toBe(true);
+      expect(parse(MAX_QUOTED_PRICE_CENTS + 1).error?.issues.map((i) => i.path.join("."))).toEqual([
+        "quotedPriceCents",
+      ]);
+    }
+  });
 });
 
 describe("getJobWork contract", () => {
@@ -261,10 +361,13 @@ describe("getJobWork contract", () => {
 describe("getBoard contract", () => {
   const row = {
     id: JOB,
+    number: 1001,
+    customerName: null,
     status: "offered",
     urgent: false,
     scheduledAt: null,
     jobType: { name: "Lockout", icon: "key" },
+    techId: null,
     techName: null,
     since: "2026-12-14T10:00:00.000Z",
     offeredTo: 3,
@@ -288,6 +391,29 @@ describe("getBoard contract", () => {
     expect(parsed).toEqual(row);
   });
 
+  // Spec: agent-os/specs/2026-12-15-0800-unavailable-mark
+  it("given an In progress board row, when it is parsed, then it keeps its techId; a job no one took has techId null", () => {
+    const shape = getBoard.response.schema.shape.openNow.element;
+    const taken = { ...row, status: "on_the_way", techId: JOB, techName: "Dani", offeredTo: 0 };
+    expect(shape.parse(taken).techId).toBe(JOB);
+    expect(shape.parse(row).techId).toBeNull();
+    expect(shape.safeParse({ ...row, techId: undefined }).success).toBe(false);
+  });
+
+  // Spec: agent-os/specs/2026-12-15-1150-board-row-details
+  it("given the contract, when getBoard is read, then BoardJob has customerName as a string or null", () => {
+    const shape = getBoard.response.schema.shape.openNow.element;
+
+    const named = shape.parse({ ...row, customerName: "Derrick Cho" });
+    const missing = shape.safeParse({ ...row, customerName: undefined });
+    const notText = shape.safeParse({ ...row, customerName: 42 });
+
+    expect(named.customerName).toBe("Derrick Cho");
+    expect(shape.parse(row).customerName).toBeNull();
+    expect(missing.success).toBe(false);
+    expect(notText.success).toBe(false);
+  });
+
   it("given a board, when it is parsed, then it keeps the business day, zone and revenue", () => {
     const board = getBoard.response.schema.parse({
       timeZone: "America/New_York",
@@ -299,5 +425,235 @@ describe("getBoard contract", () => {
     });
     expect(board.day).toBe("2026-12-14");
     expect(board.revenueCents).toBe(18000);
+  });
+});
+
+describe("searchJobs contract", () => {
+  it("given the contract, when its errors are read, then a person turned off after their token was issued gets 403 permission_denied", () => {
+    expect(searchJobs.errors).toContainEqual(
+      expect.objectContaining({ status: 403, code: "permission_denied" }),
+    );
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-0107-free-techs
+describe("getFreeTechs contract", () => {
+  const MIKE = "0193b6a0-7c00-7000-8000-0000000000a1";
+
+  it("given the route list, when it is read, then who is free is a GET under the job for job.assign, with 404 as its own error", () => {
+    const route = getFreeTechs;
+
+    const codes = route.errors.map((e) => e.code);
+
+    expect(route.method).toBe("get");
+    expect(route.path).toBe("/v1/jobs/{jobId}/free-techs");
+    expect(route.access).toBe("job.assign");
+    expect(codes).toContain("not_found");
+    expect(apiRoutes).toContain(getFreeTechs);
+  });
+
+  it("given any tech in the answer, when it is read, then it has only id, name, current, overlap minutes, free times and clash job ids and times: no customer, address, phone, money or job type", () => {
+    const tech = {
+      id: MIKE,
+      name: "Mike",
+      current: false,
+      overlapMinutes: 30,
+      freeFrom: null,
+      freeUntil: null,
+      clashes: [
+        { jobId: JOB, start: "2026-12-15T21:30:00.000Z", minutes: 60, address: "1 Main St" },
+      ],
+    };
+
+    const parsed = getFreeTechs.response.schema.shape.techs.element.parse({
+      ...tech,
+      phone: "+15551234567",
+      customerName: "Carla",
+      amountCents: 18000,
+      jobType: { name: "Rekey", icon: "key" },
+    });
+
+    expect(parsed).toEqual({
+      ...tech,
+      clashes: [{ jobId: JOB, start: "2026-12-15T21:30:00.000Z", minutes: 60 }],
+    });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-0156-address-autocomplete (Routes: the contract)
+describe("address contract", () => {
+  it.each([suggestAddresses, resolveAddress])(
+    "Given the contract, when suggestAddresses and resolveAddress are read, then they are POST, access job.create, and list 404 not_found, 429 rate_limited and 503 maps_unavailable ($id)",
+    (route) => {
+      expect(apiRoutes).toContain(route);
+      expect(route.method).toBe("post");
+      expect(route.access).toBe("job.create");
+      expect(route.errors?.map((e) => `${e.status} ${e.code}`)).toEqual(
+        expect.arrayContaining(["404 not_found", "429 rate_limited", "503 maps_unavailable"]),
+      );
+    },
+  );
+});
+
+// Spec: agent-os/specs/2026-12-15-1630-job-number-everywhere (B185)
+describe("jobSchema contract", () => {
+  const job = {
+    id: JOB,
+    businessId: BUSINESS,
+    customerId: "0193b6a0-7c00-7000-8000-0000000000f1",
+    jobTypeId: TYPE,
+    status: "new",
+    techId: null,
+    address: "1 Main St",
+    scheduledAt: null,
+    urgent: false,
+    quotedPriceCents: null,
+    leadSource: null,
+    notes: null,
+    customFields: {},
+    createdAt: "2026-12-14T03:00:00.000Z",
+    stuck: false,
+  };
+
+  it("given a job answer without `number`, when it is checked against `jobSchema`, then it is refused", () => {
+    const answer = job;
+
+    const checked = jobSchema.safeParse(answer);
+
+    expect(checked.error?.issues.map((i) => i.path.join("."))).toEqual(["number"]);
+  });
+
+  it("given a job answer with `number` 1000, when it is checked against `jobSchema`, then it is refused (numbers start at 1001)", () => {
+    const below = { ...job, number: JOB_NUMBER_START - 1 };
+    const first = { ...job, number: JOB_NUMBER_START };
+
+    const checkedBelow = jobSchema.safeParse(below);
+    const checkedFirst = jobSchema.safeParse(first);
+
+    expect(checkedBelow.error?.issues.map((i) => i.path.join("."))).toEqual(["number"]);
+    expect(checkedFirst.data).toMatchObject({ number: 1001 });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-1700-customer-email (B124). Optional customer email.
+describe("customer email in createJob and closeJob (B124)", () => {
+  const done = {
+    businessId: BUSINESS,
+    result: "done",
+    amountCents: 20000,
+    paymentMethod: "cash",
+  };
+
+  it('Given a createJob body with customerEmail " Dana@Example.COM ", when it is parsed, then customerEmail is "dana@example.com"', () => {
+    const typed = { ...body, customerEmail: " Dana@Example.COM " };
+
+    const parsed = createJob.body.parse(typed);
+
+    expect(parsed).toMatchObject({ customerEmail: "dana@example.com" });
+  });
+
+  it('Given a createJob body with customerEmail "dana@", when it is parsed, then it is refused at path customerEmail', () => {
+    const typed = { ...body, customerEmail: "dana@" };
+
+    const result = createJob.body.safeParse(typed);
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.path.join("."))).toEqual(["customerEmail"]);
+  });
+
+  it("Given a createJob body with a customerEmail over 254 characters, when it is parsed, then it is refused", () => {
+    const long = `${"a".repeat(64)}@${"b".repeat(63)}.${"c".repeat(63)}.${"d".repeat(63)}.com`;
+
+    const result = createJob.body.safeParse({ ...body, customerEmail: long });
+
+    expect(long.length).toBeGreaterThan(254);
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.path.join("."))).toEqual(["customerEmail"]);
+  });
+
+  it.each(["dána@example.com", "dana@exämple.com", "дана@example.com"])(
+    "Given a createJob body with the non-ASCII customerEmail %s, when it is parsed, then it is refused (the database check takes ASCII only)",
+    (email) => {
+      const result = createJob.body.safeParse({ ...body, customerEmail: email });
+
+      expect(result.success).toBe(false);
+      expect(result.error?.issues.map((issue) => issue.path.join("."))).toContain("customerEmail");
+    },
+  );
+
+  it("Given a createJob body without customerEmail, when it is parsed, then it is accepted", () => {
+    const typed = body;
+
+    const result = createJob.body.safeParse(typed);
+
+    expect(result.success).toBe(true);
+    expect(result.data).not.toHaveProperty("customerEmail");
+    expect(createJob.body.shape).toHaveProperty("customerEmail");
+  });
+
+  it("Given a done closeJob body with customerEmail, when it is parsed, then it is accepted; a bad one is refused at path customerEmail", () => {
+    const good = { ...done, customerEmail: "Dana@Example.com" };
+    const bad = { ...done, customerEmail: "dana@" };
+
+    const parsedGood = closeJob.body.safeParse(good);
+    const parsedBad = closeJob.body.safeParse(bad);
+
+    expect(parsedGood.data).toMatchObject({ customerEmail: "dana@example.com" });
+    expect(parsedBad.success).toBe(false);
+    expect(parsedBad.error?.issues.map((issue) => issue.path.join("."))).toEqual(["customerEmail"]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-2100-edit-job-types (B112)
+describe("job type contracts", () => {
+  const added = {
+    businessId: BUSINESS,
+    name: "  Garage door ",
+    icon: "wrench",
+    durationMinutes: 45,
+    priceMinCents: 5000,
+    priceMaxCents: 9000,
+  };
+  const pathsOf = (result: { error?: { issues: { path: PropertyKey[] }[] } }) =>
+    result.error?.issues.map((issue) => issue.path.join(".")) ?? [];
+
+  it("given the route list, when it is read, then add, edit and archive job type are served for business.manage", () => {
+    const served = [addJobType, editJobType, archiveJobType].map((route) => [
+      route.method,
+      route.path,
+      route.access,
+    ]);
+
+    expect(apiRoutes).toEqual(expect.arrayContaining([addJobType, editJobType, archiveJobType]));
+    expect(served).toEqual([
+      ["post", "/v1/job-types", "business.manage"],
+      ["patch", "/v1/job-types/{jobTypeId}", "business.manage"],
+      ["post", "/v1/job-types/{jobTypeId}/archive", "business.manage"],
+    ]);
+    expect(addJobType.idempotent).toBe(true);
+  });
+
+  it("given a blank or over 60 character name, an icon not in jobTypeIcons, a duration outside 5-1440, a negative price, a price above MAX_QUOTED_PRICE_CENTS, or min above max, when it is sent, then it fails at that field's path", () => {
+    const cases: [Record<string, unknown>, string][] = [
+      [{ name: "   " }, "name"],
+      [{ name: "x".repeat(61) }, "name"],
+      [{ icon: "rocket" }, "icon"],
+      [{ durationMinutes: 4 }, "durationMinutes"],
+      [{ durationMinutes: 1441 }, "durationMinutes"],
+      [{ priceMinCents: -1 }, "priceMinCents"],
+      [{ priceMaxCents: MAX_QUOTED_PRICE_CENTS + 1 }, "priceMaxCents"],
+      [{ priceMinCents: 9001 }, "priceMinCents"],
+    ];
+
+    for (const [change, path] of cases) {
+      expect(pathsOf(addJobType.body.safeParse({ ...added, ...change }))).toEqual([path]);
+    }
+    expect(addJobType.body.parse(added).name).toBe("Garage door");
+  });
+
+  it("given a PATCH with only businessId, when it is parsed, then it fails", () => {
+    const parsed = editJobType.body.safeParse({ businessId: BUSINESS });
+
+    expect(parsed.success).toBe(false);
   });
 });

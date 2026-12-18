@@ -15,5 +15,23 @@ export const SMS_CODE_LENGTH = 6;
 /** Seconds before another sign-in code may be asked for (login spec; the API enforces it, B42). */
 export const SMS_RESEND_SECONDS = 30;
 
-/** Minutes an offered job may wait before the owner is alerted (product-spec F2 "X minutes"). */
-export const OFFER_ALERT_MINUTES = 10;
+/**
+ * Minutes an offered job may wait before the owner is alerted (product-spec F2, ADR 0018). The
+ * pg_cron wrapper messaging.sweep_offer_alerts holds the same number (B93).
+ */
+export const OFFER_ALERT_MINUTES = 5;
+
+/** Minutes before a scheduled job its tech gets a reminder (product-spec F11, v0-acceptance). */
+export const JOB_REMINDER_MINUTES = 30;
+
+/** Most days one calendar read covers: a week (product-spec F11 week view). */
+export const MAX_CALENDAR_DAYS = 7;
+
+/** Digits of a phone a job search needs before it matches phones (v0-acceptance F10: 4 digits). */
+export const PHONE_SEARCH_MIN_DIGITS = 4;
+
+/** Hours after close a tech still sees their job's customer name, phone and address (8.6). */
+export const TECH_CONTACT_HOURS = 24;
+
+/** Upper limit for a tech's monthly goal: $1,000,000. A typo, not a real month, above it (B159). */
+export const MAX_MONTHLY_GOAL_CENTS = 100_000_000;

@@ -1,0 +1,181 @@
+-- B176 acceptance: hot queries read their table through an index on seeded data.
+-- Spec: agent-os/specs/2026-12-15-1110-db-ci-check
+-- 20 businesses, each with 5 techs and 500 jobs, 500 ledger entries and 500 notifications.
+-- Plans are read as the table owner (the shape a security definer function runs). All rolls back.
+begin;
+create extension if not exists pgtap with schema extensions;
+set local search_path = public, extensions;
+select plan(6);
+
+create schema hot_test;
+
+-- How the plan reads `schema.table`: the name of each index of that table it uses, plus the
+-- node type of any read not through an index (`Seq Scan`). Sorted, no repeats; empty when the
+-- plan never reads the table. Each query below must read only through the one index named for
+-- it: other indexes that start with business_id would also avoid a Seq Scan, so "any index"
+-- would pass even with the query's own index dropped.
+-- The checks name exact indexes, so a planner change can move a plan: if these fail after a
+-- Postgres major upgrade on the CI runner (or locally), recheck each plan with EXPLAIN before
+-- changing an expected index name or adding one.
+create function hot_test.reads(query text, schema_name text, table_name text) returns text[]
+language plpgsql as $$
+declare
+  plan json;
+begin
+  execute 'explain (format json, verbose) ' || query into plan;
+  return (
+    with recursive nodes(node) as (
+      select plan -> 0 -> 'Plan'
+      union all
+      select child from nodes, json_array_elements(coalesce(node -> 'Plans', '[]')) child
+    )
+    select coalesce(array_agg(distinct r order by r), '{}') from (
+      select node ->> 'Node Type' as r from nodes
+       where node ->> 'Schema' = schema_name and node ->> 'Relation Name' = table_name
+         and node ->> 'Node Type' not in ('Index Scan', 'Index Only Scan', 'Bitmap Heap Scan')
+      union all
+      select i.relname::text from nodes
+        join pg_class i on i.relname = node ->> 'Index Name'
+        join pg_index x on x.indexrelid = i.oid
+       where x.indrelid = format('%I.%I', schema_name, table_name)::regclass
+    ) reads);
+end
+$$;
+
+-- Seed without triggers and key checks, so it is fast (precedent: business_isolation.sql).
+set local session_replication_role = replica;
+
+create temp table seed_people as
+  select b, t,
+         md5('business ' || b)::uuid as business_id,
+         md5('tech ' || b || ' ' || t)::uuid as tech_id
+    from generate_series(1, 20) b, generate_series(1, 5) t;
+
+insert into identity.businesses (id, name, time_zone)
+  select distinct business_id, 'Business ' || b, 'America/New_York' from seed_people;
+
+insert into identity.users (id, phone)
+  select tech_id, '+1555' || lpad((b * 10 + t)::text, 7, '0') from seed_people;
+
+-- About 1.5 years of one business: most jobs done, one in ten still open.
+insert into jobs.jobs (id, business_id, customer_id, job_type_id, status, address, scheduled_at,
+                       created_by, created_at, tech_id, number)
+  select md5('job ' || p.b || ' ' || p.t || ' ' || n)::uuid, p.business_id,
+         md5('customer ' || p.b || ' ' || n)::uuid, md5('job type ' || p.b)::uuid,
+         case when n % 10 = 0 then 'accepted' when n % 10 = 1 then 'new' else 'done' end,
+         n || ' Main St', now() - (n || ' days')::interval,
+         p.tech_id, now() - (n || ' days')::interval, p.tech_id, 1000 + (p.t - 1) * 100 + n
+    from seed_people p, generate_series(1, 100) n;
+
+insert into ledger.entries (business_id, tech_id, job_id, kind, cents, created_at)
+  select p.business_id, p.tech_id, md5('job ' || p.b || ' ' || p.t || ' ' || n)::uuid, 'job',
+         n * 100, now() - (n || ' days')::interval
+    from seed_people p, generate_series(1, 100) n;
+
+insert into messaging.notifications (business_id, user_id, category, job_id, created_at)
+  select p.business_id, p.tech_id, 'job_changed', md5('job ' || p.b || ' ' || p.t || ' ' || n)::uuid,
+         now() - (n || ' hours')::interval
+    from seed_people p, generate_series(1, 100) n;
+
+-- B206: one fix request per job, one in five answered, for the two foreign key reads below.
+insert into ledger.fix_requests (business_id, job_id, tech_id, reason, created_at, answered_at,
+                                 answered_entry_id)
+  select p.business_id, md5('job ' || p.b || ' ' || p.t || ' ' || n)::uuid, p.tech_id,
+         'wrong_price', now() - (n || ' days')::interval,
+         case when n % 5 = 0 then now() end,
+         case when n % 5 = 0 then md5('entry ' || p.b || ' ' || p.t || ' ' || n)::uuid end
+    from seed_people p, generate_series(1, 100) n;
+
+-- B177: one summary row per business, month, tech and job type, 18 months. Dynamic, so a
+-- missing table fails its own check below, not the whole file.
+do $$
+begin
+  if to_regclass('analytics.monthly_stats') is not null then
+    execute $q$insert into analytics.monthly_stats (business_id, month, tech_id, job_type_id, jobs_done,
+                 jobs_canceled, revenue_cents, tech_share_cents, business_share_cents,
+                 parts_business_cents, parts_tech_cents)
+               select p.business_id, (date '2025-07-01' + make_interval(months => m))::date, p.tech_id,
+                      md5('job type ' || p.b)::uuid, 9, 1, 90000, 36000, 54000, 500, 200
+                 from seed_people p, generate_series(0, 17) m$q$;
+  end if;
+end
+$$;
+
+set local session_replication_role = origin;
+do $$
+begin
+  if to_regclass('analytics.monthly_stats') is not null then
+    execute 'analyze analytics.monthly_stats';
+  end if;
+end
+$$;
+analyze jobs.jobs;
+analyze ledger.entries;
+analyze messaging.notifications;
+analyze ledger.fix_requests;
+
+-- Business 7 and its tech 3 stand for one owner and one tech.
+select is(
+  hot_test.reads(format(
+    $q$select * from jobs.jobs
+        where business_id = %L and deleted_at is null and status not in ('done', 'canceled')$q$,
+    md5('business 7')::uuid), 'jobs', 'jobs'),
+  '{jobs_business_open}'::text[],
+  'Given seeded jobs, when the owner board query is planned, then it reads `jobs.jobs` through an index, with no Seq Scan'
+);
+
+select is(
+  hot_test.reads(format(
+    $q$select * from jobs.jobs
+        where business_id = %L and tech_id = %L and deleted_at is null
+        order by jobs.job_start(scheduled_at, created_at) desc limit 50$q$,
+    md5('business 7')::uuid, md5('tech 7 3')::uuid), 'jobs', 'jobs'),
+  '{jobs_business_tech_start}'::text[],
+  'Given seeded jobs, when the tech jobs query is planned, then it reads `jobs.jobs` through an index, with no Seq Scan'
+);
+
+select is(
+  hot_test.reads(format(
+    $q$select * from ledger.entries where business_id = %L and tech_id = %L$q$,
+    md5('business 7')::uuid, md5('tech 7 3')::uuid), 'ledger', 'entries'),
+  '{entries_business_tech}'::text[],
+  'Given seeded ledger entries, when the tech balance query is planned, then it reads `ledger.entries` through an index, with no Seq Scan'
+);
+
+select is(
+  hot_test.reads(format(
+    $q$select * from messaging.notifications where user_id = %L
+        order by created_at desc, id desc limit 50$q$,
+    md5('tech 7 3')::uuid), 'messaging', 'notifications'),
+  '{notifications_user_newest}'::text[],
+  'Given seeded notifications, when the inbox query is planned, then it reads `messaging.notifications` through an index, with no Seq Scan'
+);
+
+-- B206: the foreign key reads on `ledger.fix_requests` (a job's or an entry's delete or check)
+-- read through the B176 indexes now that their older copies are dropped.
+select is(
+  hot_test.reads(format(
+    $q$select * from ledger.fix_requests where business_id = %L and job_id = %L$q$,
+    md5('business 7')::uuid, md5('job 7 3 10')::uuid), 'ledger', 'fix_requests')
+  || hot_test.reads(format(
+    $q$select * from ledger.fix_requests where answered_entry_id = %L$q$,
+    md5('entry 7 3 10')::uuid), 'ledger', 'fix_requests'),
+  '{fix_requests_business_job,fix_requests_answered_entry_all}'::text[],
+  'Given the drops, when the hot query plans run, then each still reads through its named index'
+);
+
+-- B177: the month read of analytics.stats_numbers, for the business (tech null) and one tech.
+select is(
+  case when to_regclass('analytics.monthly_stats') is null then '{analytics.monthly_stats missing}'::text[]
+  else hot_test.reads(format(
+    $q$select * from analytics.monthly_stats where business_id = %L and month = %L$q$,
+    md5('business 7')::uuid, '2026-08-01'), 'analytics', 'monthly_stats')
+  || hot_test.reads(format(
+    $q$select * from analytics.monthly_stats where business_id = %L and month = %L and tech_id = %L$q$,
+    md5('business 7')::uuid, '2026-08-01', md5('tech 7 3')::uuid), 'analytics', 'monthly_stats') end,
+  '{monthly_stats_key,monthly_stats_key}'::text[],
+  'Given seeded data, when the month read of `analytics.stats_numbers` is planned, then it reads `analytics.monthly_stats` only through `monthly_stats_key`'
+);
+
+select * from finish();
+rollback;

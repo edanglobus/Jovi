@@ -1,0 +1,84 @@
+// The Per tech sheet of the job list export (F12, B193): built from the same rows as the Jobs
+// sheet, so its lines add up to the business totals. Money stays in cents until the cell.
+// Spec: agent-os/specs/2026-12-15-1130-export-tech-summary
+import type { Cents, JobListItem, JobSearchPage } from "@jovi/shared";
+import type { SheetCell } from "./ports";
+import { dollars, MONEY_FORMAT } from "./sheet-cells";
+
+interface TechLine {
+  techId: string | null;
+  name: string;
+  jobs: number;
+  done: number;
+  canceled: number;
+  cents: Cents;
+}
+
+/** Whole cents, half up (cents and done are never negative). */
+const averageCents = (cents: Cents, done: number) =>
+  Math.floor((2 * cents + done) / (2 * done)) as Cents;
+
+/** One line per tech id (two techs may share a name); jobs with no tech share one line. */
+function linesOf(jobs: JobListItem[]): TechLine[] {
+  const lines = new Map<string | null, TechLine>();
+  for (const job of jobs) {
+    const line = lines.get(job.techId) ?? {
+      techId: job.techId,
+      name: job.techId === null ? "Unassigned" : (job.techName ?? ""),
+      jobs: 0,
+      done: 0,
+      canceled: 0,
+      cents: 0 as Cents,
+    };
+    line.jobs += 1;
+    if (job.status === "done") {
+      line.done += 1;
+      line.cents = (line.cents + (job.amountCents ?? 0)) as Cents;
+    }
+    if (job.status === "canceled") line.canceled += 1;
+    lines.set(job.techId, line);
+  }
+  return [...lines.values()];
+}
+
+/** By name, then tech id; Unassigned last. */
+const byNameThenId = (a: TechLine, b: TechLine) =>
+  Number(a.techId === null) - Number(b.techId === null) ||
+  a.name.localeCompare(b.name) ||
+  (a.techId ?? "").localeCompare(b.techId ?? "");
+
+const rowOf = (line: TechLine): SheetCell[] => [
+  line.name,
+  line.jobs,
+  line.done,
+  line.canceled,
+  dollars(line.cents),
+  line.done === 0 ? null : dollars(averageCents(line.cents, line.done)),
+];
+
+/** Per business its tech lines, never added across businesses (ADR 0010). */
+export function techSheet(
+  items: JobListItem[],
+  totals: JobSearchPage["totals"],
+  manyBusinesses: boolean,
+) {
+  const rows = totals.flatMap(({ businessId }) =>
+    linesOf(items.filter((job) => job.businessId === businessId))
+      .sort(byNameThenId)
+      .map((line) => [...rowOf(line), ...(manyBusinesses ? [businessId] : [])]),
+  );
+  return {
+    name: "Per tech",
+    columns: [
+      "Technician",
+      "Jobs",
+      "Done",
+      "Canceled",
+      "Amount",
+      "Average",
+      ...(manyBusinesses ? ["Business"] : []),
+    ],
+    rows,
+    formats: { Amount: MONEY_FORMAT, Average: MONEY_FORMAT },
+  };
+}

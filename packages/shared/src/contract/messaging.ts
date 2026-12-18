@@ -1,6 +1,7 @@
 // Messaging routes and shapes: the notification center and category settings (F17).
-// Spec: agent-os/specs/2026-12-14-0900-notifications
+// Spec: agent-os/specs/2026-12-14-0900-notifications, quiet hours: 2026-12-14-2350-quiet-hours
 import { z } from "zod";
+import { definePage, pageTokenSchema } from "./page";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
 
 /** Product spec F17. Who a category is for; the app shows those of the person's role. */
@@ -9,8 +10,13 @@ export const notificationAudience = {
   job_reminder: "tech",
   job_changed: "tech",
   week_closed: "tech",
+  fix_answered: "tech",
+  // B219: the owner canceled a job the tech had an open offer on ("Job no longer available").
+  offer_canceled: "tech",
   job_taken: "owner",
   job_not_taken: "owner",
+  job_handed_back: "owner",
+  fix_requested: "owner",
   job_closed: "owner",
   job_stuck: "owner",
   evening_summary: "owner",
@@ -28,6 +34,20 @@ export const lockedNotificationCategories: readonly NotificationCategory[] = ["j
 
 export const notificationCategorySchema = z.enum(notificationCategories);
 
+/** B257 (Edan): these categories have no switch of their own; the named one decides them. */
+export const notificationSwitchOf = { offer_canceled: "job_changed" } as const satisfies Partial<
+  Record<NotificationCategory, NotificationCategory>
+>;
+
+/** A category with its own on/off switch in the settings list. */
+export type NotificationSwitch = Exclude<NotificationCategory, keyof typeof notificationSwitchOf>;
+
+export const notificationSwitches = notificationCategories.filter(
+  (c): c is NotificationSwitch => !(c in notificationSwitchOf),
+) as [NotificationSwitch, ...NotificationSwitch[]];
+
+export const notificationSwitchSchema = z.enum(notificationSwitches);
+
 export const notificationSchema = z.object({
   id: z.uuid(),
   businessId: z.uuid(),
@@ -38,8 +58,28 @@ export const notificationSchema = z.object({
 });
 export type Notification = z.infer<typeof notificationSchema>;
 
+/** A notification as the center lists it: with the words its row shows (B141, B218). */
+export const listedNotificationSchema = notificationSchema.extend({
+  businessName: z.string().describe("The name of the business it came from"),
+  jobTitle: z
+    .string()
+    .nullable()
+    .describe("The job's type name; null with no job, or when the caller may not see the job now"),
+  jobNumber: z
+    .int()
+    .nullable()
+    .describe("The job's number on a job_closed row the caller sees all jobs of; null otherwise"),
+  amountCents: z
+    .int()
+    .nullable()
+    .describe(
+      "The closed job's amount on a job_closed row, only for a caller with balance.view_all; null otherwise (B218)",
+    ),
+});
+export type ListedNotification = z.infer<typeof listedNotificationSchema>;
+
 export const notificationSettingSchema = z.object({
-  category: notificationCategorySchema,
+  category: notificationSwitchSchema,
   audience: z.enum(["tech", "owner"]),
   enabled: z.boolean(),
   locked: z.boolean().describe("true: always on, the switch can't change it"),
@@ -62,7 +102,7 @@ export const listNotifications = defineRoute({
   noBusinessCheck:
     "Reads the caller's own notifications across all their businesses; a filter is checked",
   query: pageQuerySchema.extend({ businessId: z.uuid().optional() }),
-  response: { status: 200, schema: pageOf(notificationSchema) },
+  response: { status: 200, schema: pageOf(listedNotificationSchema) },
   errors: [
     { status: 400, code: "validation_failed", when: "A field is wrong, or the cursor is broken" },
     notFound,
@@ -101,10 +141,53 @@ export const setNotificationSetting = defineRoute({
   tag: "messaging",
   summary: "Turn one notification category on or off in one business. Off stops it at once",
   access: "signed_in",
-  params: z.object({ category: notificationCategorySchema }),
+  params: z.object({ category: notificationSwitchSchema }),
   body: z.object({ businessId: z.uuid(), enabled: z.boolean() }),
   response: { status: 200, schema: z.object({ setting: notificationSettingSchema }) },
   errors: [notFound, { status: 409, code: "category_locked", when: "Job offers are always on" }],
+});
+
+/** "HH:MM", 24 hours, in the business time zone. */
+const clockTime = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM, 24 hours")
+  .describe("HH:MM, 24 hours, in the business time zone");
+
+/** F17 quiet hours: only urgent notifications push. end before start = the window crosses midnight. */
+export const quietHoursSchema = z
+  .object({ start: clockTime, end: clockTime })
+  .refine((q) => q.start !== q.end, { path: ["end"], message: "End must differ from start" });
+export type QuietHours = z.infer<typeof quietHoursSchema>;
+
+const quietHoursAnswer = z.object({
+  quietHours: quietHoursSchema.nullable().describe("null = no quiet hours"),
+});
+
+export const getQuietHours = defineRoute({
+  id: "getQuietHours",
+  method: "get",
+  path: "/v1/quiet-hours",
+  tag: "messaging",
+  summary: "Your quiet hours in one business: only urgent notifications push then",
+  access: "signed_in",
+  query: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: quietHoursAnswer },
+  errors: [{ status: 400, code: "validation_failed", when: "businessId is not a UUID" }, notFound],
+});
+
+export const setQuietHours = defineRoute({
+  id: "setQuietHours",
+  method: "put",
+  path: "/v1/quiet-hours",
+  tag: "messaging",
+  summary: "Set or clear (null) your quiet hours in one business. Applies to the next notification",
+  access: "signed_in",
+  body: z.object({ businessId: z.uuid(), quietHours: quietHoursSchema.nullable() }),
+  response: { status: 200, schema: quietHoursAnswer },
+  errors: [
+    { status: 400, code: "validation_failed", when: "A time is not HH:MM, or end equals start" },
+    notFound,
+  ],
 });
 
 export const messagingRoutes = [
@@ -112,4 +195,32 @@ export const messagingRoutes = [
   readNotification,
   listNotificationSettings,
   setNotificationSetting,
+  getQuietHours,
+  setQuietHours,
 ] as const;
+
+// Email unsubscribe pages (B125, ADR 0020 point 4, CAN-SPAM). No login: the token is the proof.
+// Spec: agent-os/specs/2026-12-15-1950-email-unsubscribe
+const unsubscribeParams = z.object({ token: pageTokenSchema });
+
+export const showUnsubscribe = definePage({
+  id: "showUnsubscribe",
+  method: "get",
+  path: "/email/unsubscribe/{token}",
+  tag: "messaging",
+  summary:
+    "The footer link: a page with the business name and one Unsubscribe button. Changes nothing (mail scanners open links)",
+  params: unsubscribeParams,
+});
+
+export const confirmUnsubscribe = definePage({
+  id: "confirmUnsubscribe",
+  method: "post",
+  path: "/email/unsubscribe/{token}",
+  tag: "messaging",
+  summary:
+    "The button, and the mail app's one-click unsubscribe (List-Unsubscribe-Post): adds the address to the business's suppression list",
+  params: unsubscribeParams,
+});
+
+export const messagingPages = [showUnsubscribe, confirmUnsubscribe] as const;

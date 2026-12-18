@@ -1,0 +1,60 @@
+# Starts an EAS build of apps/mobile, by hand from the Actions tab. The build runs on Expo's
+# servers (--no-wait), so this job only queues it; follow it on expo.dev.
+# App settings (EXPO_PUBLIC_*) live in the EAS environment named by the profile in
+# apps/mobile/eas.json, never here. EXPO_TOKEN comes from the GitHub environment and is never
+# printed: no echo, no set -x. Steps for accounts and credentials: infra/README.md "App builds".
+# Only development and preview for now; production joins with the prod environment.
+name: EAS build
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Build profile (apps/mobile/eas.json)
+        type: choice
+        options: [preview, development]
+      platform:
+        description: Platform
+        type: choice
+        options: [android, ios, all]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build
+    # Only merged code is built, even when started by hand from another branch.
+    # The `dev` environment's deployment branch rule (develop only) is the second lock.
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    environment: dev
+    concurrency:
+      group: eas-build-${{ inputs.profile }}-${{ inputs.platform }}
+      cancel-in-progress: false
+    steps:
+      - name: Settings are in place
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::Set EXPO_TOKEN in GitHub environment 'dev'"
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: ">= 16.0.0"
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Queue build
+        working-directory: apps/mobile
+        env:
+          PROFILE: ${{ inputs.profile }}
+          PLATFORM: ${{ inputs.platform }}
+        run: eas build --profile "$PROFILE" --platform "$PLATFORM" --non-interactive --no-wait
