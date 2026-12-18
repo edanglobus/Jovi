@@ -6958,12 +6958,44 @@ paths:
                         - freeUntil
                         - clashes
                       additionalProperties: false
+                  job:
+                    type: object
+                    properties:
+                      number:
+                        type: integer
+                        minimum: 1001
+                        maximum: 9007199254740991
+                        description: "Running number per business, shown as #1042; not the job id"
+                      customerName:
+                        description: Null without customer.view, with no saved name, or once the customer is erased
+                        type:
+                          - string
+                          - "null"
+                      quotedPriceCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description: Cents; null when not set
+                      offeredTo:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                        description: Techs who hold an open offer; 0 unless offered
+                    required:
+                      - number
+                      - customerName
+                      - quotedPriceCents
+                      - offeredTo
+                    additionalProperties: false
                 required:
                   - jobId
                   - timeZone
                   - start
                   - minutes
                   - techs
+                  - job
                 additionalProperties: false
         "400":
           description: "validation_failed: A field is missing or wrong; details names each one"
