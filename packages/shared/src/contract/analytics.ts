@@ -430,6 +430,90 @@ export const exportSettlement = defineRoute({
 
 export type SettlementExport = z.infer<typeof exportSettlement.response.schema>;
 
+// Tech pay for one month (F5 split, F9, F12, B235): each tech's share from the percent split, as
+// the payroll table on web Insights and its Excel file. No hours x rate (Edan, issue #220).
+// Spec: agent-os/specs/2026-12-18-1931-web-reports-tech-pay
+
+/** Tech pay of done jobs closed in the month; same rows as getMonthInsights' business profit. */
+export const techPayNumbersSchema = z.object({
+  jobsDone: z.int().min(0),
+  /** Sum of amounts of the done jobs. */
+  revenueCents: z.int(),
+  /** Parts the tech paid, paid back to them before the split. */
+  partsPaidBackCents: z.int(),
+  /** The tech's percent share of (amount minus parts): their pay. Can be below 0 (shared loss). */
+  shareCents: z.int(),
+});
+export type TechPayNumbers = z.infer<typeof techPayNumbersSchema>;
+
+export const techPayLineSchema = techPayNumbersSchema.extend({
+  techId: z.uuid(),
+  /** null: no name to show (a former tech with no name). */
+  name: z.string().nullable(),
+  jobsDone: z.int().min(1),
+});
+export type TechPayLine = z.infer<typeof techPayLineSchema>;
+
+export const getTechPay = defineRoute({
+  id: "getTechPay",
+  method: "get",
+  path: "/v1/insights/tech-pay",
+  tag: "analytics",
+  summary:
+    "Each tech's pay for one month of one business: jobs done, revenue, parts paid back and their share from the percent split, with the total",
+  access: "analytics.view_all",
+  query: z.object({ businessId: z.uuid(), month: monthSchema.optional() }),
+  response: {
+    status: 200,
+    schema: z.object({
+      /** IANA zone of the business; months follow it. */
+      timeZone: z.string(),
+      /** The month asked, or the business's current month. */
+      month: monthSchema,
+      /** One line per tech with a done job in the month: share most first, then name, then id. */
+      techs: z.array(techPayLineSchema),
+      /** Sums of the lines (one business, never added across businesses). */
+      total: techPayNumbersSchema,
+    }),
+  },
+  errors: [
+    { status: 400, code: "validation_failed", when: "businessId or month is wrong" },
+    { status: 404, code: "not_found", when: "The caller is not in the business" },
+  ],
+});
+
+export type TechPay = z.infer<typeof getTechPay.response.schema>;
+
+// POST: each export writes an audit row (8.6 "export" is a sensitive action).
+export const exportTechPay = defineRoute({
+  id: "exportTechPay",
+  method: "post",
+  path: "/v1/exports/tech-pay",
+  tag: "analytics",
+  summary:
+    "An Excel file of one month's tech pay, the same lines and total getTechPay answers. Needs every analytics too",
+  access: "export.run",
+  body: z.object({ businessId: z.uuid(), month: monthSchema }),
+  response: {
+    status: 200,
+    schema: z.object({
+      /** The .xlsx file, base64. One sheet, Tech pay: the lines, then a Total row. */
+      fileBase64: z.base64(),
+      mimeType: z.literal(XLSX_MIME_TYPE),
+      month: monthSchema,
+      /** Tech lines in the file. */
+      techs: z.int().min(0),
+      total: techPayNumbersSchema,
+    }),
+  },
+  errors: [
+    { status: 400, code: "validation_failed", when: "businessId or month is wrong" },
+    { status: 404, code: "not_found", when: "The caller is not in the business" },
+  ],
+});
+
+export type TechPayExport = z.infer<typeof exportTechPay.response.schema>;
+
 export const analyticsRoutes = [
   getMonthInsights,
   getMonthBreakdowns,
