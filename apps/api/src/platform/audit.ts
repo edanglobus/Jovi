@@ -64,17 +64,12 @@ export function createInMemoryAuditLog(now: () => Date = () => new Date()) {
   } satisfies AuditLog & { entries(): RecordedAuditEntry[] };
 }
 
-const count = z.number().int().nonnegative();
-
-/**
- * The only entry the API may write itself: an export, by a person, with one count: its jobs, or
- * its tech lines (tech pay). Both go through the same door; the database keeps no value of it.
- */
+/** The only entry the API may write itself: an export, by a person, with its job count. */
 const exportEntrySchema = z.object({
   businessId: z.guid(),
   actorUserId: z.guid(),
   action: z.literal("export.run"),
-  after: z.union([z.strictObject({ jobs: count }), z.strictObject({ techs: count })]),
+  after: z.strictObject({ jobs: z.number().int().nonnegative() }),
 });
 
 /**
@@ -90,15 +85,12 @@ export function createPostgresAuditLog(db: Db): AuditLog {
         throw new AppError({
           kind: "internal",
           code: "audit_entry_not_allowed",
-          message: "The API may only record an export with its count",
+          message: "The API may only record an export with its job count",
         });
       }
       const e = parsed.data;
       await db.asCaller(e.actorUserId, (query) =>
-        query("select audit.record_export($1, $2)", [
-          e.businessId,
-          "jobs" in e.after ? e.after.jobs : e.after.techs,
-        ]),
+        query("select audit.record_export($1, $2)", [e.businessId, e.after.jobs]),
       );
     },
   };

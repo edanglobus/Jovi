@@ -67,12 +67,14 @@ month on screen. Both routes are exported from `@jovi/shared`, not yet in `analy
   reading `analytics.monthly_stats` grouped by tech where `jobs_done > 0`, names from
   `identity.member_name`; a door function checks membership and
   `platform.can(business, 'analytics.view_all')` live (42501 otherwise), granted to `jovi_api`
-  only. **No table change**
+  only. The export's audit door `audit.record_tech_pay_export(business, techs)` checks membership
+  and `export.run` live (42501), keeps `{"techs": n}` on `analytics.monthly_stats`, and runs
+  before the file is built. **No table change**
 - `apps/api/src/modules/analytics`: `TechPayRepo` port, `adapters/db/tech-pay.repo.ts`,
   `application/get-tech-pay.ts`, `application/export-tech-pay.ts` (one sheet "Tech pay":
   Technician, Jobs, Revenue, Parts paid back, Tech share, then a Total row; money through
   `dollars` and `MONEY_FORMAT` in `sheet-cells.ts`; one `export.run` audit row with the tech
-  count, no personal value), routes in `tech-pay.routes.ts`. Handlers use
+  count, no personal value, through `TechPayRepo.recordExport` before the file is built), routes in `tech-pay.routes.ts`. Handlers use
   `assertCan` (export: both `export.run` and `analytics.view_all`); the database's live "no
   longer allowed" is 403, "not a member" is 404
 

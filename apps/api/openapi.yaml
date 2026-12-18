@@ -13699,10 +13699,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "403":
-          description: |-
+          description: >-
             no_business: The caller belongs to no business
 
+
             permission_denied: The caller lacks analytics.view_all
+
+
+            permission_denied: The caller may not see every analytics (no analytics.view_all),
+            checked live
           content:
             application/json:
               schema:
@@ -13840,6 +13845,8 @@ paths:
             no_business: The caller belongs to no business
 
             permission_denied: The caller lacks export.run
+
+            permission_denied: The caller lacks analytics.view_all or export.run, checked live
           content:
             application/json:
               schema:

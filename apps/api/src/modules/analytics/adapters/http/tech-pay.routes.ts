@@ -24,7 +24,9 @@ export function mountTechPayRoutes(app: Hono<AppEnv>, deps: TechPayRouteDeps) {
   });
 
   mountRoute(app, exportTechPayRoute, async ({ caller, body }) => {
-    // The file is the payroll table, so it needs what the table needs too (live in the database).
+    // The file is the payroll table, so it needs what the table needs too. Both are checked live
+    // in the database too: analytics.view_all by the read, export.run by the audit door before
+    // the file is built (42501: 403).
     assertCan(caller, body.businessId, "export.run");
     assertCan(caller, body.businessId, "analytics.view_all");
     const file = await deps.exportTechPay(caller.userId, body.businessId, body.month);

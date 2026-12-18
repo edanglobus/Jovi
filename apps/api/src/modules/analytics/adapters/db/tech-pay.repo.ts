@@ -1,4 +1,5 @@
-// Postgres side of TechPayRepo: analytics.tech_pay_of (migration 20261218235000).
+// Postgres side of TechPayRepo: analytics.tech_pay_of and audit.record_tech_pay_export
+// (migration 20261218235000).
 import type { TechPay, TechPayNumbers } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
@@ -45,6 +46,10 @@ export function createTechPayRepo(db: Db): TechPayRepo {
           techs: answer.techs.map((t) => ({ techId: t.tech_id, name: t.name, ...toNumbers(t) })),
           total: toNumbers(answer.total),
         } satisfies TechPay;
+      }),
+    recordExport: (userId, businessId, techs) =>
+      db.asCaller(userId, async (query) => {
+        await query("select audit.record_tech_pay_export($1, $2)", [businessId, techs]);
       }),
   };
 }

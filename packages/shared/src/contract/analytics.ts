@@ -478,6 +478,11 @@ export const getTechPay = defineRoute({
   },
   errors: [
     { status: 400, code: "validation_failed", when: "businessId or month is wrong" },
+    {
+      status: 403,
+      code: "permission_denied",
+      when: "The caller may not see every analytics (no analytics.view_all), checked live",
+    },
     { status: 404, code: "not_found", when: "The caller is not in the business" },
   ],
 });
@@ -508,6 +513,11 @@ export const exportTechPay = defineRoute({
   },
   errors: [
     { status: 400, code: "validation_failed", when: "businessId or month is wrong" },
+    {
+      status: 403,
+      code: "permission_denied",
+      when: "The caller lacks analytics.view_all or export.run, checked live",
+    },
     { status: 404, code: "not_found", when: "The caller is not in the business" },
   ],
 });

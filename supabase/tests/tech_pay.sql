@@ -8,9 +8,11 @@
 --                     "total": {"jobs_done", "revenue_cents", "parts_paid_back_cents", "share_cents"}}
 --   not a member:    {"outcome": "not_found"} (API: 404), checked live
 --   no analytics.view_all, live, or no caller: raises 42501 (API: 403); bad month: 22023
+-- The export records itself through audit.record_tech_pay_export(business, techs) before the file
+-- is built: not a member or no export.run, live, raises 42501 (API: 403).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(25);
+select plan(33);
 
 select has_function('analytics', 'tech_pay_of', array['uuid', 'text'],
   'analytics.tech_pay_of(business, month) exists');
@@ -296,6 +298,38 @@ update identity.role_permissions set deleted_at = null
 select pg_temp.as_caller('a0');
 select ok(pg_temp.fails_with($$select analytics.tech_pay_of('00000000-0000-0000-0000-00000000950a', '2026-13')$$, '22023'),
   'month 13 is refused (22023)');
+
+-- The export's audit door: export.run checked live, before the file is built, and only the count.
+select has_function('audit', 'record_tech_pay_export', array['uuid', 'integer'],
+  'audit.record_tech_pay_export(business, techs) exists');
+select lives_ok($$select audit.record_tech_pay_export('00000000-0000-0000-0000-00000000950a', 4)$$,
+  'Given an owner with export.run, when the export is recorded, then it is kept');
+select ok(pg_temp.fails_with($$select audit.record_tech_pay_export('00000000-0000-0000-0000-00000000950a', -1)$$, '22023'),
+  'the tech count is never negative (22023)');
+select pg_temp.as_caller('b0');
+select ok(pg_temp.fails_with($$select audit.record_tech_pay_export('00000000-0000-0000-0000-00000000950a', 1)$$, '42501'),
+  'Given an owner of business B, when they record a tech pay export for business A, then the database refuses (42501)');
+select pg_temp.as_caller('a1');
+select ok(pg_temp.fails_with($$select audit.record_tech_pay_export('00000000-0000-0000-0000-00000000950a', 1)$$, '42501'),
+  'Given a tech (no export.run), when they record a tech pay export, then the database refuses (42501)');
+reset role;
+update identity.role_permissions set deleted_at = now()
+ where role_id = pg_temp.id('ad') and permission_key = 'export.run';
+select pg_temp.as_caller('a0');
+select ok(pg_temp.fails_with($$select audit.record_tech_pay_export('00000000-0000-0000-0000-00000000950a', 1)$$, '42501'),
+  'Given an owner whose export.run was removed after the token was issued, when they record the export, then the database refuses (42501), checked live');
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.id('a0'), 'role', 'authenticated')::text, true);
+set local role authenticated;
+select ok(pg_temp.fails_with($$select audit.record_tech_pay_export('00000000-0000-0000-0000-00000000950a', 1)$$, '42501'),
+  'the app may not call the export door, only jovi_api');
+reset role;
+select results_eq(
+  $$ select actor_user_id, action, table_name, after from audit.log
+      where business_id = '00000000-0000-0000-0000-00000000950a' and action = 'export.run' $$,
+  $$ values ('00000000-0000-0000-0000-0000000095a0'::uuid, 'export.run', 'analytics.monthly_stats',
+             '{"techs": "changed"}'::jsonb) $$,
+  'one entry: the caller as actor, on analytics.monthly_stats, holding the tech count key and no value');
 
 select * from finish();
 rollback;

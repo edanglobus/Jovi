@@ -2,17 +2,14 @@
 // payroll. Shares come from the percent split (Edan, issue 220), never hours x rate.
 import type { CSSProperties } from "react";
 import { t } from "../../../i18n";
-import { Button, type Column, cardStyle, Icon, Table, text } from "../../ui";
+import { Button, type Column, cardStyle, Icon, oneLine, Table, text } from "../../ui";
 import type { ExportBanner } from "../insights";
 import { type TechPayRow, techPaySubtitle } from "../tech-pay";
-import { oneLine } from "./BreakdownCard";
 import { ExportResult } from "./ExportResult";
 
-// Long names and amounts stay on one line, cut with "…" (07 Long content).
-const cut: CSSProperties = { ...oneLine, display: "block", maxInlineSize: 240 };
-
 const cell = (value: (row: TechPayRow) => string) => (row: TechPayRow) => (
-  <span style={{ ...cut, fontWeight: row.total ? 600 : undefined }}>{value(row)}</span>
+  // Long names and amounts stay on one line, cut with "…" (07 Long content).
+  <span style={{ ...oneLine, fontWeight: row.total ? 600 : undefined }}>{value(row)}</span>
 );
 
 const columns = (): Column<TechPayRow>[] => [

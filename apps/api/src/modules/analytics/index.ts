@@ -48,6 +48,6 @@ export function createAnalyticsModule(deps: {
       audit: deps.audit,
     }),
     getTechPay: getTechPay({ techPay }),
-    exportTechPay: exportTechPay({ techPay, sheets: deps.spreadsheet, audit: deps.audit }),
+    exportTechPay: exportTechPay({ techPay, sheets: deps.spreadsheet }),
   };
 }

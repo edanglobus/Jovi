@@ -42,6 +42,7 @@ decides every number; the web only shows it.
 - [ ] Given an owner of business A, when they ask `getTechPay` or `exportTechPay` for business B, then they get 404 and nothing of B
 - [ ] Given business A and B with done jobs, when A's tech pay is asked, then no line or total holds B's jobs
 - [ ] Given an owner whose `analytics.view_all` was removed after the token was issued, when they ask either route, then they get 403 `permission_denied` (checked live in the database)
+- [ ] Given an owner whose `export.run` was removed after the token was issued, when they ask `exportTechPay`, then they get 403 `permission_denied` and no file (checked live in the database before the file is built)
 - [ ] Given a person with `export.run` but not `analytics.view_all`, when they ask `exportTechPay`, then they get 403 and no file
 - [ ] Given a person with `analytics.view_all` but not `export.run`, when the card shows, then Export payroll does not show
 - [ ] Given A's tech pay is shown, when the business in view changes to B, then A's lines and A's export banner are gone
