@@ -2,7 +2,14 @@
 // Spec: agent-os/specs/2026-12-14-2035-monthly-insights
 import { z } from "zod";
 import { MAX_MONTHLY_GOAL_CENTS } from "../constants/limits";
-import { checkJobFilters, jobFiltersSchema, leadSources, paymentMethods } from "./jobs";
+import {
+  checkJobFilters,
+  DAY_HOURS,
+  jobFiltersSchema,
+  leadSources,
+  paymentMethods,
+  WEEKDAYS,
+} from "./jobs";
 import { settlementSchema } from "./ledger";
 import { defineRoute } from "./route";
 
@@ -84,11 +91,8 @@ export const BREAKDOWN_TREND_MONTHS = 6;
 /** Most highlight cards one month answers. */
 export const MAX_HIGHLIGHTS = 3;
 
-/** Days in byWeekday: 0 (Sunday) to 6 (B192). */
-export const WEEKDAYS = 7;
-
-/** Hours in byHour: 0 to 23 (B192). */
-export const DAY_HOURS = 24;
+// B266: in jobs.ts since the job search filters by them too; named here as before.
+export { DAY_HOURS, WEEKDAYS };
 
 /** Rule-based highlights (no AI in V0), in this order when more than one applies. */
 export const highlightKinds = [
