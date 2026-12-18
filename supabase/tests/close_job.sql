@@ -325,7 +325,7 @@ select is(
     where c.personal
       and c.table_name in ('jobs.jobs', 'jobs.job_parts', 'ledger.entries', 'platform.idempotency_keys')),
   array['jobs.jobs.address', 'jobs.jobs.cancel_reason', 'jobs.jobs.custom_fields', 'jobs.jobs.notes',
-        'platform.idempotency_keys.answer'],
+        'ledger.entries.reason', 'platform.idempotency_keys.answer'],
   'Given the new tables and columns, when their audit is checked, then amounts are not personal; the cancel reason and the stored answer are'
 );
 

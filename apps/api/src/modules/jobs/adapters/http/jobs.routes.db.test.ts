@@ -241,7 +241,7 @@ describe("job percent through the real routes", () => {
       s.ownerBearer,
       "POST",
       `/v1/jobs/${s.jobId}/correct-amount`,
-      { businessId: s.businessId, amountCents: 30_000 },
+      { businessId: s.businessId, amountCents: 30_000, reason: "Price fixed" },
       randomUUID(),
     );
 

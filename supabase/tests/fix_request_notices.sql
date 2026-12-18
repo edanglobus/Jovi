@@ -149,7 +149,8 @@ create function pg_temp.correct(n text, amount bigint) returns jsonb language sq
   select jobs.correct_amount(pg_temp.key_pro(), pg_temp.job(n),
     jsonb_build_object('amount_cents', amount, 'tech_share_cents', amount * 30 / 100,
                        'business_share_cents', amount - amount * 30 / 100,
-                       'balance_change_cents', amount * 30 / 100))
+                       'balance_change_cents', amount * 30 / 100,
+                       'reason', 'Price fixed'))
 $$;
 
 -- The caller's ask; answers the outcome or 'error <sqlstate>'.

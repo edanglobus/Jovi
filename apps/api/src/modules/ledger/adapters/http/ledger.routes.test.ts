@@ -40,6 +40,8 @@ const annLines = [3, 2, 1].map((n) => ({
   created_at: `2026-12-14T05:00:0${n}.123456+00:00`,
   // The page's own words (B142): the type name of the line's job, null with no job.
   job_type_name: n === 1 ? null : "Repair",
+  // Why the owner corrected (B259): only a correction line has one.
+  reason: n === 3 ? "Customer paid for a second lock" : null,
 }));
 
 /** Answers like ledger.balances and ledger.entries_page for the caller in the claims. */
@@ -176,6 +178,7 @@ describe("GET /v1/ledger-entries", () => {
         createdBy: OLIVE,
         createdAt: "2026-12-14T05:00:03.123Z",
         jobTypeName: "Repair",
+        reason: "Customer paid for a second lock",
       },
       expect.objectContaining({ id: annLines[1]?.id, kind: "job", cents: 2000 }),
     ]);
@@ -207,7 +210,17 @@ describe("GET /v1/ledger-entries", () => {
 
     for (const item of page.items) {
       expect(Object.keys(item).sort()).toEqual(
-        ["cents", "createdAt", "createdBy", "id", "jobId", "jobTypeName", "kind", "techId"].sort(),
+        [
+          "cents",
+          "createdAt",
+          "createdBy",
+          "id",
+          "jobId",
+          "jobTypeName",
+          "kind",
+          "reason",
+          "techId",
+        ].sort(),
       );
     }
   });
@@ -275,5 +288,25 @@ describe("GET /v1/ledger-entries", () => {
     expect(outside.status).toBe(404);
     expect(helper.status).toBe(403);
     expect(db.calls).toHaveLength(0);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-0026-correction-reason (B259)
+describe("GET /v1/ledger-entries reasons", () => {
+  it("Given a tech, when they read their own lines, then they see the reason; a tech without `balance.view_all` asking for another tech's lines gets 404", async () => {
+    const { get } = setup();
+
+    const own = await get(`/v1/ledger-entries?businessId=${BUSINESS}&techId=${ANN}`);
+    const other = await get(`/v1/ledger-entries?businessId=${BUSINESS}&techId=${DAN}`);
+
+    expect(own.status).toBe(200);
+    const page = (await own.json()) as { items: { kind: string; reason: unknown }[] };
+    expect(page.items.map((item) => [item.kind, item.reason])).toEqual([
+      ["correction", "Customer paid for a second lock"],
+      ["job", null],
+      ["job", null],
+    ]);
+    expect(other.status).toBe(404);
+    expect((await errorOf(other)).code).toBe("not_found");
   });
 });

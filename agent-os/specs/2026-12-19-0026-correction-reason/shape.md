@@ -28,7 +28,7 @@ Contract pieces are written now (`MAX_CORRECTION_REASON`, `correctionReasonSchem
   null on a job line"), so every answer with entries carries it (`listLedgerEntries`, a
   settlement's entries)
 
-## Database (migration `20261219090000_correction_reason.sql`)
+## Database (migration `20261219094000_correction_reason.sql`)
 
 - `ledger.entries.reason text` (null). Check: null, or `kind = 'correction'` and 1 to 300
   characters with no outer spaces. The table stays append-only (adding a column changes no row)
@@ -72,5 +72,5 @@ Contract pieces are written now (`MAX_CORRECTION_REASON`, `correctionReasonSchem
 
 `packages/shared/src/contract` (jobs, ledger), `apps/api/src/modules/jobs` (correct amount),
 `apps/api/src/modules/ledger` (entry rows), `apps/web/src/features/jobs` (correction cards),
-`apps/web/src/i18n`, `supabase/migrations` (20261219090000), `supabase/tests`. Tables:
+`apps/web/src/i18n`, `supabase/migrations` (20261219094000), `supabase/tests`. Tables:
 `ledger.entries` (new column `reason`), `audit.columns` (one row).

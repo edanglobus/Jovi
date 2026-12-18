@@ -365,6 +365,7 @@ export const correctJobAmount = defineRoute({
       .boolean()
       .default(false)
       .describe("The person confirmed parts that cost more than the new amount (B78)"),
+    reason: correctionReasonSchema,
   }),
   response: {
     status: 200,
@@ -377,6 +378,11 @@ export const correctJobAmount = defineRoute({
     }),
   },
   errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "The reason is missing, blank or longer than 300 characters (B259)",
+    },
     {
       status: 404,
       code: "not_found",

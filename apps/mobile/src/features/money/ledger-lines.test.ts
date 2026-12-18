@@ -25,6 +25,7 @@ const entry = (n: number, createdAt: string): ListedLedgerEntry => ({
   cents: 1000 * n,
   createdBy: null,
   createdAt,
+  reason: null,
   jobTypeName: null,
 });
 

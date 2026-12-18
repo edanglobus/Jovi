@@ -217,7 +217,7 @@ const correct = (s: Shop, jobId: string, key: string, amountCents: number) =>
     s.owner.app,
     s.owner.bearer,
     `/v1/jobs/${jobId}/correct-amount`,
-    { businessId: s.businessId, amountCents },
+    { businessId: s.businessId, amountCents, reason: "Price fixed" },
     key,
   );
 
