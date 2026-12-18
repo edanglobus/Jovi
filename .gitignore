@@ -43,3 +43,5 @@ playwright-report/
 .claude/worktrees/
 # Supabase CLI working files
 supabase/.temp/
+supabase/.branches/
+supabase/signing_keys.json

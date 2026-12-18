@@ -53,7 +53,7 @@ designs in `shape.md`. The app has no component test runner: lines test the feat
 ## Out of scope
 
 - Assign directly without a calendar slot tech: no approved screen picks one tech (needs Edan)
-- Undo on the Job sent toast: what it does is a product call, cancel needs a reason (needs Edan)
+- Undo on the Job sent toast: Edan #219, Undo pulls offers or assignment back to Unassigned, no reason (row B233)
 - Distance and "Off today" on Pick techs rows (no location or availability in `getFreeTechs`)
 - Today card Choose a tech and Resend; business picker (B80); edit and cancel (B85)
 - Any API, contract or table change
