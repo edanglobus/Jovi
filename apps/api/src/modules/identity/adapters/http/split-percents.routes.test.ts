@@ -2,7 +2,7 @@
 import type { ApiError } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
-import { createFakeDb } from "../../../../platform/db";
+import { createFakeDb, dbRefused } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
@@ -20,7 +20,7 @@ const callers: Record<string, Caller> = {
   ann: { userId: ANN, businesses: { [BUSINESS]: ["job.accept"] } },
   cal: { userId: CAL, businesses: {} },
   // Owner of a business that was removed: a token issued after the removal no longer lists it.
-  rosa: { userId: ROSA, businesses: { [OTHER_BUSINESS]: ["business.manage"] } },
+  rosa: { userId: ROSA, businesses: { [OTHER_BUSINESS]: ["business.manage", "team.manage"] } },
 };
 
 type Outcome = "changed" | "not_found" | "invalid_percent";
@@ -294,6 +294,160 @@ describe("PUT /v1/businesses/{businessId}/split", () => {
 
     expect(response.status).toBe(403);
     expect((await errorOf(response)).code).toBe("no_business");
+    expect(db.calls).toEqual([]);
+  });
+});
+
+// B254 acceptance. Spec: agent-os/specs/2026-12-18-2010-default-share-read
+type ReadOutcome = "found" | "not_found" | "refused";
+
+/**
+ * A database that answers like identity.business_split(business) for the read and
+ * identity.set_business_split(business, percent) for the change, sharing one saved default.
+ */
+function setupRead(businessDefault = 40, readOutcome: ReadOutcome = "found") {
+  let defaultPercent = businessDefault;
+  const db = createFakeDb((text, params) => {
+    const [business_id, percent] = params;
+    if (text.includes("set_business_split")) {
+      defaultPercent = Number(percent);
+      return [
+        {
+          answer: {
+            outcome: "changed",
+            split: { business_id, default_tech_percent: defaultPercent },
+          },
+        },
+      ];
+    }
+    if (readOutcome === "refused") throw dbRefused("only someone who manages the team can read");
+    if (readOutcome === "not_found") return [{ answer: { outcome: "not_found" } }];
+    return [
+      {
+        answer: { outcome: "found", split: { business_id, default_tech_percent: defaultPercent } },
+      },
+    ];
+  });
+  const verifyToken = async (token: string): Promise<Caller> => {
+    const caller = callers[token];
+    if (!caller) throw new Error("unknown test token");
+    return caller;
+  };
+  const app = createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken,
+    db,
+  });
+  const readSplit = (token = "olive", businessId = BUSINESS) =>
+    app.request(`/v1/businesses/${businessId}/split`, {
+      method: "GET",
+      headers: { authorization: `Bearer ${token}` },
+    });
+  const setSplit = (defaultTechPercent: number, token = "olive", businessId = BUSINESS) =>
+    app.request(`/v1/businesses/${businessId}/split`, {
+      method: "PUT",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify({ defaultTechPercent }),
+    });
+  return { readSplit, setSplit, db };
+}
+
+describe("GET /v1/businesses/{businessId}/split", () => {
+  it("given business A with default percent 40, when its owner reads GET /v1/businesses/{A}/split, then the answer is 200 { split: { businessId: A, defaultTechPercent: 40 } }", async () => {
+    const { readSplit, db } = setupRead(40);
+
+    const response = await readSplit();
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      split: { businessId: BUSINESS, defaultTechPercent: 40 },
+    });
+    expect(db.calls).toEqual([
+      { userId: OLIVE, text: "select identity.business_split($1) as answer", params: [BUSINESS] },
+    ]);
+  });
+
+  it("given the owner set A's default to 45 with PUT /v1/businesses/{A}/split, when they read it again, then it reads 45", async () => {
+    const { readSplit, setSplit } = setupRead(40);
+    await setSplit(45);
+
+    const response = await readSplit();
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      split: { businessId: BUSINESS, defaultTechPercent: 45 },
+    });
+  });
+
+  it("given a business id that is not a uuid, when it is read, then the answer is 400 validation_failed", async () => {
+    const { readSplit, db } = setupRead();
+
+    const response = await readSplit("olive", "key-pro");
+
+    expect(response.status).toBe(400);
+    expect((await errorOf(response)).code).toBe("validation_failed");
+    expect(db.calls).toEqual([]);
+  });
+
+  it("given business A was removed and a token issued after the removal, when its owner reads its split, then the answer is 404 not_found and the database is not called", async () => {
+    const { readSplit, db } = setupRead();
+
+    const response = await readSplit("rosa", REMOVED_BUSINESS);
+
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+    expect(db.calls).toEqual([]);
+  });
+
+  it("given a token that still lists team.manage but the database refuses (42501), when the owner reads the split, then the answer is 403 permission_denied with no database words", async () => {
+    const { readSplit, db } = setupRead(40, "refused");
+
+    const response = await readSplit();
+
+    expect(db.calls).toHaveLength(1);
+    expect(response.status).toBe(403);
+    const text = await response.text();
+    expect(JSON.parse(text).error.code).toBe("permission_denied");
+    expect(text).not.toMatch(/manages the team/);
+  });
+
+  it("given the database answers not_found (a removal racing the read), when the owner reads the split, then the answer is 404 not_found", async () => {
+    const { readSplit, db } = setupRead(40, "not_found");
+
+    const response = await readSplit();
+
+    expect(db.calls).toHaveLength(1);
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+  });
+
+  it("given the read, when it runs, then no audit row is written", async () => {
+    const { readSplit, db } = setupRead(40);
+
+    const response = await readSplit();
+
+    expect(response.status).toBe(200);
+    expect(db.calls.map((c) => c.text)).toEqual(["select identity.business_split($1) as answer"]);
+  });
+
+  it("given a tech of A (no team.manage), when they read A's split, then the answer is 403 permission_denied", async () => {
+    const { readSplit, db } = setupRead();
+
+    const response = await readSplit("ann");
+
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("permission_denied");
+    expect(db.calls).toEqual([]);
+  });
+
+  it("given the owner of A, when they read business B's split, then the answer is 404 not_found", async () => {
+    const { readSplit, db } = setupRead();
+
+    const response = await readSplit("olive", OTHER_BUSINESS);
+
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
     expect(db.calls).toEqual([]);
   });
 });

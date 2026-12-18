@@ -1,9 +1,10 @@
 // Postgres side of SplitPercentsRepo: identity.set_member_percent and identity.set_business_split
-// (migration 20261215060000).
+// (migration 20261215060000), identity.business_split (migration 20261219000500).
 import type { BusinessSplit, MemberPercent } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import type {
+  ReadBusinessSplitOutcome,
   SetBusinessSplitOutcome,
   SetMemberPercentOutcome,
   SplitPercentsRepo,
@@ -46,6 +47,11 @@ const splitAnswer: z.ZodType<SetBusinessSplitOutcome> = z.discriminatedUnion("ou
   refused,
 ]);
 
+const readAnswer: z.ZodType<ReadBusinessSplitOutcome> = z.discriminatedUnion("outcome", [
+  z.object({ outcome: z.literal("found"), split: splitRow }),
+  z.object({ outcome: z.literal("not_found") }),
+]);
+
 export function createSplitPercentsRepo(db: Db): SplitPercentsRepo {
   return {
     setMemberPercent: (userId, businessId, memberId, techPercent) =>
@@ -63,6 +69,14 @@ export function createSplitPercentsRepo(db: Db): SplitPercentsRepo {
           [businessId, defaultTechPercent],
         );
         return splitAnswer.parse(row?.answer);
+      }),
+    readBusinessSplit: (userId, businessId) =>
+      db.asCaller(userId, async (query) => {
+        const [row] = await query<{ answer: unknown }>(
+          "select identity.business_split($1) as answer",
+          [businessId],
+        );
+        return readAnswer.parse(row?.answer);
       }),
   };
 }

@@ -6,9 +6,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { codeOf } from "../../../api-failure";
 import { useBusinessDay, type ZoneState } from "../../ui";
-import { readOpenJobs, setPercent, teamKey, turnOff, turnOn } from "../api";
+import { readOpenJobs, readSplit, setPercent, teamKey, turnOff, turnOn } from "../api";
 import {
-  businessDefault,
   memberErrorText,
   percentBody,
   pickCustom,
@@ -100,6 +99,12 @@ export function useMember(
     enabled: asksJobs !== null,
     gcTime: 0,
   });
+  // The business default (B254). Pending or failed: no number; the team list's errors decide.
+  const split = useQuery({
+    queryKey: [...teamKey(businessId), "split"],
+    queryFn: () => readSplit(businessId as string),
+    enabled: businessId !== null,
+  });
 
   function open(userId: string | null) {
     openNow.current = userId;
@@ -152,7 +157,7 @@ export function useMember(
 
   return {
     member,
-    defaultPercent: members ? businessDefault(members) : null,
+    defaultPercent: split.data?.split.defaultTechPercent ?? null,
     choice,
     canSave:
       editable &&
