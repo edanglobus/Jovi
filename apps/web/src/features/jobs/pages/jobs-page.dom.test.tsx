@@ -90,8 +90,15 @@ vi.mock("../../../api", () => ({
     },
   }),
 }));
-const auth = vi.hoisted(() => ({ businesses: {} as Record<string, string[]> }));
-vi.mock("../../auth", () => ({ useBusinesses: () => auth.businesses }));
+const auth = vi.hoisted(() => ({
+  businesses: {} as Record<string, string[]>,
+  /** B227: the signed-in person's id, from the auth door. */
+  userId: null as string | null,
+}));
+vi.mock("../../auth", () => ({
+  useBusinesses: () => auth.businesses,
+  useUserId: () => auth.userId,
+}));
 
 let next = 0;
 const job = (parts: Partial<JobListItem> = {}): JobListItem => {
@@ -233,6 +240,7 @@ beforeEach(() => {
   api.sent.length = 0;
   // Two businesses giving `job.view_all`; the page shows the first by id (A).
   auth.businesses = { [B]: ["job.view_all"], [A]: ["job.view_all"] };
+  auth.userId = null;
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -1235,6 +1243,447 @@ describe("jobs page job drawer extras (B255)", () => {
       expect(techButton("Dani")).toBeUndefined();
       expect(sentTo("assignJob")).toEqual([]);
       expect(sentTo("sendOffers")).toEqual([]);
+    });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-18-2041-web-cancel-reason (B227). Design jobs-cancel-job-reason.
+// Assumed markup: the drawer footer has a "Cancel job" button; it opens the shared Dialog (role
+// "alertdialog" or "dialog") titled "Cancel this job?" with four radios (input type="radio" in a
+// label, or role="radio"), an Other text field (label or placeholder "Type a short reason",
+// maxlength 300), the line under the title, and buttons "Keep job" then "Cancel job"; failures
+// show in the dialog, Try again is a button there. The auth door's useUserId() gives the
+// signed-in person's id.
+describe("jobs page cancel reason (B227)", () => {
+  const ME = "0193b6a0-7c00-7000-8000-0000000000a9";
+  const OWNER = ["job.view_all", "customer.view", "job.cancel"];
+  const TAKEN_LINE =
+    "Dani is on this job and gets a notice with the reason. No money moves. The customer gets no message.";
+  const PLAIN_LINE = "No money moves. The customer gets no message.";
+  const rekey = (parts: Partial<JobListItem> = {}) =>
+    job({
+      status: "accepted",
+      techId: DANI,
+      techName: "Dani",
+      jobType: { name: "Rekey front door", icon: "key" },
+      ...parts,
+    });
+  const detailOf = (status: string, techId: string | null, techName: string | null) => () => ({
+    ok: true,
+    value: {
+      job: {
+        status,
+        techId,
+        techName,
+        leadSource: null,
+        customer: {
+          id: CUSTOMER,
+          name: "John Reed",
+          phone: "+13475550190",
+          address: "7101 Shore Rd, Bay Ridge 11209",
+          notes: null,
+        },
+        timeline: [
+          { fromStatus: null, toStatus: "new", byName: "Avi", at: "2026-12-15T17:49:00.000Z" },
+        ],
+        openOffers: [],
+      },
+    },
+  });
+  const failed = (code: string) => ({ ok: false, error: { code } });
+  const canceled = (techNotified: boolean) => () => ({
+    ok: true,
+    value: { job: {}, techNotified },
+  });
+  const sentTo = (id: string) => api.sent.filter((one) => one.id === id);
+  const drawer = () => document.querySelector<HTMLElement>('[role="dialog"]');
+  const drawerText = () => words(drawer() as HTMLElement);
+  const cancelDialog = () =>
+    [...document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]')]
+      .filter((one) => words(one).includes("Cancel this job?"))
+      .at(-1);
+  const inCancel = (name: string) => {
+    const panel = cancelDialog();
+    return panel ? named(panel, name) : undefined;
+  };
+  const radios = () =>
+    [
+      ...(cancelDialog()?.querySelectorAll<HTMLElement>('input[type="radio"], [role="radio"]') ??
+        []),
+    ].map((one) => ({
+      element: one,
+      name: words(one.closest("label") ?? one) || (one.getAttribute("aria-label") ?? ""),
+      picked:
+        (one as HTMLInputElement).checked === true || one.getAttribute("aria-checked") === "true",
+    }));
+  const radio = (name: string) => radios().find((one) => one.name === name)?.element;
+  const otherField = () =>
+    [
+      ...(cancelDialog()?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+        "input:not([type='radio']), textarea",
+      ) ?? []),
+    ].find(
+      (one) =>
+        one.placeholder === "Type a short reason" ||
+        words(one.closest("label") ?? one).includes("Type a short reason"),
+    );
+
+  function typeOther(text: string) {
+    const field = otherField();
+    if (!field) throw new Error("no Other field");
+    const proto =
+      field instanceof HTMLTextAreaElement
+        ? HTMLTextAreaElement.prototype
+        : HTMLInputElement.prototype;
+    const setValue = Object.getOwnPropertyDescriptor(proto, "value")?.set;
+    act(() => {
+      setValue?.call(field, text);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+
+  async function openRekey(row = rekey(), detail = detailOf(row.status, row.techId, row.techName)) {
+    api.search = () => pageOf([row]);
+    api.detail = detail;
+    await open();
+    await press(rowOf("Rekey front door"));
+    return row;
+  }
+
+  async function openCancel(row = rekey()) {
+    const opened = await openRekey(row);
+    await press(drawer() ? named(drawer() as HTMLElement, "Cancel job") : undefined);
+    return opened;
+  }
+
+  beforeEach(() => {
+    auth.businesses = { [A]: OWNER };
+    auth.userId = ME;
+    api.answers.cancelJob = canceled(true);
+  });
+
+  describe("button", () => {
+    const shownFor = async (status: JobListItem["status"], permissions = OWNER) => {
+      auth.businesses = { [A]: permissions };
+      await openRekey(rekey({ status }));
+      if (!words(drawer() as HTMLElement).includes("Rekey front door"))
+        throw new Error("no drawer");
+      const there = named(drawer() as HTMLElement, "Cancel job") !== undefined;
+      act(() => root.unmount());
+      root = createRoot(host);
+      return there;
+    };
+
+    it("Given a new, offered, accepted, on the way or arrived job and job.cancel, when the drawer shows, then its footer has Cancel job", async () => {
+      const seen = [];
+
+      for (const status of ["new", "offered", "accepted", "on_the_way", "arrived"] as const) {
+        seen.push(await shownFor(status));
+      }
+
+      expect(seen).toEqual([true, true, true, true, true]);
+    });
+
+    it("Given a done or canceled job, when the drawer shows, then its footer has no Cancel job", async () => {
+      const seen = [];
+
+      for (const status of ["done", "canceled"] as const) {
+        seen.push(await shownFor(status));
+      }
+
+      expect(seen).toEqual([false, false]);
+    });
+
+    it("Given no job.cancel in that business, when the drawer shows, then its footer has no Cancel job", async () => {
+      const there = await shownFor("accepted", ["job.view_all", "customer.view"]);
+
+      expect(there).toBe(false);
+    });
+
+    it("Given a new or offered job with job.assign and job.cancel, when the drawer shows, then the footer has Cancel job then Choose a tech", async () => {
+      auth.businesses = { [A]: [...OWNER, "job.assign"] };
+      await openRekey(rekey({ status: "new", techId: null, techName: null }));
+
+      const cancel = named(drawer() as HTMLElement, "Cancel job");
+      const choose = named(drawer() as HTMLElement, "Choose a tech");
+
+      expect(cancel).toBeDefined();
+      expect(choose).toBeDefined();
+      expect(
+        (cancel as HTMLElement).compareDocumentPosition(choose as HTMLElement) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+  });
+
+  describe("dialog", () => {
+    it('Given Cancel job is pressed, when the dialog opens, then it reads "Cancel this job?", Customer canceled is picked and the Other text is empty', async () => {
+      await openCancel();
+
+      const picked = radios()
+        .filter((one) => one.picked)
+        .map((one) => one.name);
+
+      expect(cancelDialog()).toBeDefined();
+      expect(picked).toEqual(["Customer canceled"]);
+      expect(otherField()?.value ?? "").toBe("");
+    });
+
+    it("Given the dialog, when it shows, then the choices are Customer canceled, Customer found someone else, Made by mistake and Other, and the buttons are Keep job then Cancel job", async () => {
+      await openCancel();
+
+      const names = radios().map((one) => one.name);
+      const labels = buttonsIn(cancelDialog() as HTMLElement)
+        .map(words)
+        .filter((one) => one === "Keep job" || one === "Cancel job");
+
+      expect(names).toEqual([
+        "Customer canceled",
+        "Customer found someone else",
+        "Made by mistake",
+        "Other",
+      ]);
+      expect(labels).toEqual(["Keep job", "Cancel job"]);
+    });
+
+    it('Given a job taken by Dani (accepted, on the way or arrived) and a signed-in owner who is not Dani, when the dialog opens, then it reads "Dani is on this job and gets a notice with the reason. No money moves. The customer gets no message."', async () => {
+      await openCancel(rekey({ status: "on_the_way" }));
+
+      const text = words(cancelDialog() as HTMLElement);
+
+      expect(text).toContain(TAKEN_LINE);
+    });
+
+    it("Given the row still says Dani but the detail says Mike holds the job, when the dialog opens, then it names Mike, the tech the detail reads", async () => {
+      const MIKE_ID = "0193b6a0-7c00-7000-8000-0000000000b3";
+      const row = rekey({ status: "on_the_way" });
+      await openRekey(row, detailOf("on_the_way", MIKE_ID, "Mike"));
+      await press(drawer() ? named(drawer() as HTMLElement, "Cancel job") : undefined);
+
+      const text = words(cancelDialog() as HTMLElement);
+
+      expect(text).toContain("Mike is on this job");
+      expect(text).not.toContain("Dani is on this job");
+    });
+
+    it('Given a new or offered job, or a job held by the signed-in owner, when the dialog opens, then it reads "No money moves. The customer gets no message." and names no tech', async () => {
+      await openCancel(rekey({ techId: ME, techName: "Avi" }));
+
+      const text = words(cancelDialog() as HTMLElement);
+
+      expect(text).toContain(PLAIN_LINE);
+      expect(text).not.toContain("is on this job");
+      expect(text).not.toContain("Avi");
+    });
+
+    it('Given Other is picked, when the dialog shows, then a text field "Type a short reason" shows and takes at most 300 characters', async () => {
+      await openCancel();
+
+      await press(radio("Other"));
+      const field = otherField();
+
+      expect(field).toBeDefined();
+      expect(field?.maxLength).toBe(300);
+    });
+
+    it("Given Other is picked and its text is empty or only spaces, when the dialog shows, then Cancel job is off", async () => {
+      await openCancel();
+      await press(radio("Other"));
+
+      const empty = inCancel("Cancel job")?.disabled;
+      typeOther("   ");
+      await settle();
+      const spaces = inCancel("Cancel job")?.disabled;
+      typeOther("Door was open");
+      await settle();
+      const typed = inCancel("Cancel job")?.disabled;
+
+      expect([empty, spaces, typed]).toEqual([true, true, false]);
+    });
+  });
+
+  describe("reason sent", () => {
+    it("Given Customer canceled, Customer found someone else or Made by mistake is picked, when the call is built, then the reason is that choice's words", async () => {
+      await openCancel();
+
+      await press(radio("Made by mistake"));
+      await press(inCancel("Cancel job"));
+
+      expect(sentTo("cancelJob").map((one) => (one.body as { reason: string }).reason)).toEqual([
+        "Made by mistake",
+      ]);
+    });
+
+    it("Given Other with text that has spaces around it, when the call is built, then the reason is the trimmed text", async () => {
+      await openCancel();
+      await press(radio("Other"));
+
+      typeOther("  Door was already open  ");
+      await settle();
+      await press(inCancel("Cancel job"));
+
+      expect(sentTo("cancelJob").map((one) => (one.body as { reason: string }).reason)).toEqual([
+        "Door was already open",
+      ]);
+    });
+
+    it("Given business A's jobs page, when the owner cancels a job, then cancelJob is sent with A's businessId, the job's id and the reason, and nothing else", async () => {
+      const row = await openCancel();
+
+      await press(inCancel("Cancel job"));
+
+      expect(sentTo("cancelJob")).toEqual([
+        {
+          id: "cancelJob",
+          params: { jobId: row.id },
+          query: undefined,
+          body: { businessId: A, reason: "Customer canceled" },
+        },
+      ]);
+    });
+  });
+
+  describe("answers", () => {
+    it('Given the API answers 200 with techNotified true, when the cancel ends, then the dialog closes, the jobs list and detail read again and the drawer banner says "Job canceled. Dani was told."', async () => {
+      await openCancel();
+      const details = api.detailAsked.length;
+      const searches = api.searched.length;
+
+      await press(inCancel("Cancel job"));
+
+      expect(cancelDialog()).toBeUndefined();
+      expect(api.detailAsked.length).toBeGreaterThan(details);
+      expect(api.searched.length).toBeGreaterThan(searches);
+      expect(drawerText()).toContain("Job canceled. Dani was told.");
+    });
+
+    it('Given the API answers 200 with techNotified false, when the cancel ends, then the dialog closes, the jobs read again and the banner says "Job canceled."', async () => {
+      api.answers.cancelJob = canceled(false);
+      await openCancel();
+      const searches = api.searched.length;
+
+      await press(inCancel("Cancel job"));
+
+      expect(cancelDialog()).toBeUndefined();
+      expect(api.searched.length).toBeGreaterThan(searches);
+      expect(drawerText()).toContain("Job canceled.");
+      expect(drawerText()).not.toContain("was told");
+    });
+
+    it('Given 409 illegal_status_change, when the cancel ends, then the dialog says "This job is already done, so it can\'t be canceled." and the jobs read again', async () => {
+      api.answers.cancelJob = () => failed("illegal_status_change");
+      await openCancel();
+      const searches = api.searched.length;
+
+      await press(inCancel("Cancel job"));
+
+      expect(words(cancelDialog() as HTMLElement)).toContain(
+        "This job is already done, so it can't be canceled.",
+      );
+      expect(api.searched.length).toBeGreaterThan(searches);
+    });
+
+    it('Given 404 not_found, when the cancel ends, then the dialog closes, the jobs read again and the drawer says "This job is no longer available."', async () => {
+      api.answers.cancelJob = () => failed("not_found");
+      await openCancel();
+      const searches = api.searched.length;
+
+      await press(inCancel("Cancel job"));
+
+      expect(cancelDialog()).toBeUndefined();
+      expect(api.searched.length).toBeGreaterThan(searches);
+      expect(drawerText()).toContain("This job is no longer available.");
+    });
+
+    it('Given no answer or any other failure, when the cancel ends, then the dialog says "Couldn\'t cancel the job" with Try again, and Try again sends the same call', async () => {
+      api.answers.cancelJob = () => failed("service_unavailable");
+      await openCancel();
+
+      await press(inCancel("Cancel job"));
+      const text = words(cancelDialog() as HTMLElement);
+      await press(inCancel("Try again"));
+
+      expect(text).toContain("Couldn't cancel the job");
+      expect(sentTo("cancelJob")).toHaveLength(2);
+      expect(sentTo("cancelJob")[1]).toEqual(sentTo("cancelJob")[0]);
+    });
+
+    it("Given a cancel being sent, when Cancel job is pressed again, then no second call is sent and the button is off", async () => {
+      api.answers.cancelJob = () => new Promise(() => undefined);
+      await openCancel();
+      const send = inCancel("Cancel job");
+
+      act(() => {
+        send?.click();
+        send?.click();
+      });
+      await settle();
+
+      expect(sentTo("cancelJob")).toHaveLength(1);
+      expect(inCancel("Cancel job")?.disabled).toBe(true);
+    });
+
+    it("Given the dialog, when Keep job or Escape is pressed, then it closes and nothing is sent", async () => {
+      await openCancel();
+
+      await press(inCancel("Keep job"));
+      const afterKeep = cancelDialog();
+      await press(named(drawer() as HTMLElement, "Cancel job"));
+      key(cancelDialog() as HTMLElement, "Escape");
+      await settle();
+
+      expect(afterKeep).toBeUndefined();
+      expect(cancelDialog()).toBeUndefined();
+      expect(sentTo("cancelJob")).toEqual([]);
+    });
+  });
+
+  describe("permissions", () => {
+    it('Given the API refuses (403 permission_denied), when the cancel ends, then the dialog says "You can\'t cancel jobs in this business." and the jobs read again', async () => {
+      api.answers.cancelJob = () => failed("permission_denied");
+      await openCancel();
+      const searches = api.searched.length;
+
+      await press(inCancel("Cancel job"));
+
+      expect(words(cancelDialog() as HTMLElement)).toContain(
+        "You can't cancel jobs in this business.",
+      );
+      expect(api.searched.length).toBeGreaterThan(searches);
+    });
+
+    it("Given the web, when Cancel job is shown or hidden, then it follows job.cancel for display only; the API checks job.cancel and job.view_all on every call", async () => {
+      auth.businesses = { [A]: ["job.view_all", "job.cancel"] };
+      await openCancel();
+
+      await press(inCancel("Cancel job"));
+
+      expect(sentTo("cancelJob")).toHaveLength(1);
+    });
+
+    it("Given a cancel's reason, when it is sent or fails, then it is not logged and the dialog opens empty again next time", async () => {
+      const logged = (["log", "info", "warn", "error", "debug"] as const).map((name) =>
+        vi.spyOn(console, name).mockImplementation(() => undefined),
+      );
+      api.answers.cancelJob = () => failed("internal_error");
+      await openCancel();
+      await press(radio("Other"));
+      typeOther("Gate code is 4471");
+      await settle();
+
+      await press(inCancel("Cancel job"));
+      await press(inCancel("Keep job"));
+      await press(named(drawer() as HTMLElement, "Cancel job"));
+      const picked = radios()
+        .filter((one) => one.picked)
+        .map((one) => one.name);
+      const calls = logged.flatMap((spy) => spy.mock.calls.map((args) => JSON.stringify(args)));
+      for (const spy of logged) spy.mockRestore();
+
+      expect(sentTo("cancelJob")).toHaveLength(1);
+      expect(calls.some((one) => one.includes("Gate code is 4471"))).toBe(false);
+      expect(picked).toEqual(["Customer canceled"]);
+      expect(otherField()?.value ?? "").toBe("");
     });
   });
 });

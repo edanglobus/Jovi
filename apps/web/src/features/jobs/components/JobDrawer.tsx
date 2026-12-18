@@ -1,4 +1,4 @@
-import type { JobDetail, JobListItem } from "@jovi/shared";
+import type { JobDetail, JobListItem, JobStatus } from "@jovi/shared";
 import type { ReactNode } from "react";
 import { t } from "../../../i18n";
 import {
@@ -14,13 +14,16 @@ import {
   useNow,
 } from "../../ui";
 import { chooseTechShown } from "../assign";
+import { cancelLine, cancelShown } from "../cancel";
 import { contactLine, timelineLines } from "../detail";
+import type { CancelView } from "../hooks/use-cancel";
 import type { ChooseTechView } from "../hooks/use-choose-tech";
 import type { CorrectionView } from "../hooks/use-correction";
 import type { JobDetailView } from "../hooks/use-job-detail";
 import type { ResendView } from "../hooks/use-resend";
 import { jobTitle, shortDateTime, totalText } from "../jobs";
 import { offerBanner } from "../offers";
+import { CancelDialog } from "./CancelDialog";
 import { ChooseTechBody, ChooseTechFooter, TechBusyCheck } from "./ChooseTech";
 import { CorrectionCards, CorrectionFooter } from "./CorrectionCards";
 import { card, cardTitle, line } from "./cards";
@@ -179,6 +182,52 @@ function Detail({
   );
 }
 
+/** After a cancel: "Job canceled.", or "This job is no longer available." (B227). */
+function CancelBanner({ cancel }: { cancel: CancelView | undefined }) {
+  const banner = cancel?.banner;
+  if (!banner) return null;
+  return <Banner type={banner.done ? "success" : "warning"} title={banner.text} body="" />;
+}
+
+/** The footer's actions (design): Cancel job, then Choose a tech; none when neither shows. */
+function actionsFooter({
+  status,
+  canAssign,
+  choose,
+  canCancel,
+  cancel,
+}: {
+  status: JobStatus;
+  canAssign: boolean;
+  choose: ChooseTechView | undefined;
+  canCancel: boolean;
+  cancel: CancelView | undefined;
+}): ReactNode {
+  const cancelButton =
+    cancel && cancelShown(status, canCancel) ? (
+      <Button variant="ghost" onPress={cancel.onOpen}>
+        {t("jobs.cancel.open")}
+      </Button>
+    ) : null;
+  const chooseButton =
+    choose && chooseTechShown(status, canAssign) ? (
+      <Button onPress={choose.onOpen}>{t("jobs.assign.choose")}</Button>
+    ) : null;
+  if (!cancelButton && !chooseButton) return undefined;
+  return (
+    <>
+      {cancelButton}
+      {chooseButton}
+    </>
+  );
+}
+
+/** The tech id and name from one source, so the name always matches the id. */
+const techOf = (source: { techId: string | null; techName: string | null }) => ({
+  techId: source.techId,
+  techName: source.techName,
+});
+
 /** The job beside the table (design jobs-and-customers, details open): the search row's
  * status, time, tech and payment, then the detail's customer and timeline (B157). An owner who
  * may correct a done job sees its Money card and the correction in place of the payment (B240). */
@@ -189,6 +238,9 @@ export function JobDrawer({
   canAssign = false,
   resend,
   choose,
+  canCancel = false,
+  cancel,
+  userId = null,
   timeZone,
   onClose,
 }: {
@@ -200,6 +252,11 @@ export function JobDrawer({
   canAssign?: boolean;
   resend?: ResendView;
   choose?: ChooseTechView;
+  /** B227: Cancel job shows only with `job.cancel` (display only; the API decides). */
+  canCancel?: boolean;
+  cancel?: CancelView;
+  /** The signed-in person: the dialog names no tech when they hold the job themselves. */
+  userId?: string | null;
   timeZone: string;
   onClose: () => void;
 }) {
@@ -222,28 +279,40 @@ export function JobDrawer({
   }
   const footer = correction.shown ? (
     <CorrectionFooter correction={correction} onCancel={onClose} />
-  ) : choose && chooseTechShown(status, canAssign) ? (
-    <Button onPress={choose.onOpen}>{t("jobs.assign.choose")}</Button>
-  ) : undefined;
+  ) : (
+    actionsFooter({ status, canAssign, choose, canCancel, cancel })
+  );
   return (
-    <Drawer open title={jobTitle(job)} onClose={onClose} footer={footer}>
-      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
-        {detail.state === "ready" ? (
-          <OfferBannerCard job={detail.job} canAssign={canAssign} resend={resend} />
-        ) : null}
-        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-sm)" }}>
-          <StatusPill status={job.status} />
-          {job.urgent ? <UrgentMark /> : null}
+    <>
+      <Drawer open title={jobTitle(job)} onClose={onClose} footer={footer}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
+          <CancelBanner cancel={cancel} />
+          {detail.state === "ready" ? (
+            <OfferBannerCard job={detail.job} canAssign={canAssign} resend={resend} />
+          ) : null}
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--space-sm)" }}>
+            <StatusPill status={job.status} />
+            {job.urgent ? <UrgentMark /> : null}
+          </div>
+          <Part name={t("jobs.drawer.when")}>{shortDateTime(job.start, timeZone)}</Part>
+          <Part name={t("jobs.drawer.tech")}>{job.techName ?? t("jobs.noTech")}</Part>
+          {correction.shown ? (
+            <CorrectionCards job={job} correction={correction} timeZone={timeZone} />
+          ) : (
+            <Payment job={job} timeZone={timeZone} />
+          )}
+          <Detail job={job} detail={detail} timeZone={timeZone} />
         </div>
-        <Part name={t("jobs.drawer.when")}>{shortDateTime(job.start, timeZone)}</Part>
-        <Part name={t("jobs.drawer.tech")}>{job.techName ?? t("jobs.noTech")}</Part>
-        {correction.shown ? (
-          <CorrectionCards job={job} correction={correction} timeZone={timeZone} />
-        ) : (
-          <Payment job={job} timeZone={timeZone} />
-        )}
-        <Detail job={job} detail={detail} timeZone={timeZone} />
-      </div>
-    </Drawer>
+      </Drawer>
+      {cancel ? (
+        <CancelDialog
+          cancel={cancel}
+          line={cancelLine(
+            { status, ...techOf(detail.state === "ready" ? detail.job : job) },
+            userId,
+          )}
+        />
+      ) : null}
+    </>
   );
 }

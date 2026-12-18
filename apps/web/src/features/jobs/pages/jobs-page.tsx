@@ -16,6 +16,7 @@ import { JobDrawer } from "../components/JobDrawer";
 import { JobsTable } from "../components/JobsTable";
 import { QuickViews } from "../components/QuickViews";
 import { StateBanner } from "../components/StateBanner";
+import type { CancelView } from "../hooks/use-cancel";
 import type { ChooseTechView } from "../hooks/use-choose-tech";
 import type { CorrectionView } from "../hooks/use-correction";
 import type { JobDetailView } from "../hooks/use-job-detail";
@@ -48,6 +49,10 @@ type PanelProps = {
   canAssign?: boolean;
   resend?: ResendView;
   choose?: ChooseTechView;
+  /** B227: Cancel job shows only with `job.cancel` (display only). */
+  canCancel?: boolean;
+  cancel?: CancelView;
+  userId?: string | null;
   filtersOpen: boolean;
   onSearch: (text: string) => void;
   onFilters: (next: JobFilters) => void;
@@ -174,6 +179,9 @@ export function JobsPanel(props: PanelProps) {
         canAssign={props.canAssign ?? false}
         resend={props.resend}
         choose={props.choose}
+        canCancel={props.canCancel ?? false}
+        cancel={props.cancel}
+        userId={props.userId ?? null}
         timeZone={props.timeZone}
         onClose={props.onCloseJob}
       />
