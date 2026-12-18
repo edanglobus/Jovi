@@ -6,7 +6,7 @@
 // Assumed shape of `assign.ts`:
 // - drawerKind(status) -> "assign" | "move" | null
 // - techRow(tech, { timeZone, jobs }) -> { name, detail, pill, pickable }
-// - drawerNote({ kind, status, holder }) -> string | null
+// - drawerNote({ kind, status, holder, picked }) -> string | null
 // - mainButton(kind, pickedName | null) -> { label, disabled }
 // - whenLine(job, now, timeZone) -> "Today, 5:00–6:00 PM · about 1 hour"
 // - previewBlock(job, tech, calendar) -> { techId, startMinute, minutes, title, detail }
@@ -98,8 +98,12 @@ describe("assign which block opens what", () => {
     expect(drawerKind("on_the_way")).toBe("move");
   });
 
-  it("Given an `arrived` or `done` job block, when the owner clicks it, then no drawer opens", () => {
-    expect(drawerKind("arrived")).toBeNull();
+  // B234 (Edan, issue 333): an arrived job can be taken back or moved too.
+  it("Given an `arrived` job block, when the owner with `job.assign` clicks it, then the Move drawer opens", () => {
+    expect(drawerKind("arrived")).toBe("move");
+  });
+
+  it("Given a `done` or `canceled` job block, when the owner clicks it, then no drawer opens", () => {
     expect(drawerKind("done")).toBeNull();
     expect(drawerKind("canceled")).toBeNull();
   });
@@ -169,17 +173,40 @@ describe("assign tech list rows", () => {
 
 describe("assign drawer notes", () => {
   it('Given the assign drawer of an `offered` job, when it shows, then the note under the list reads "Assigning ends the open offer."', () => {
-    const offered = drawerNote({ kind: "assign", status: "offered", holder: null });
-    const fresh = drawerNote({ kind: "assign", status: "new", holder: null });
+    const offered = drawerNote({ kind: "assign", status: "offered", holder: null, picked: null });
+    const fresh = drawerNote({ kind: "assign", status: "new", holder: null, picked: null });
 
     expect(offered).toBe("Assigning ends the open offer.");
     expect(fresh).toBeNull();
   });
 
   it('Given the move drawer of a job held by Dani, when it shows, then the note reads "Dani gets a push. The customer is not messaged."', () => {
-    const note = drawerNote({ kind: "move", status: "accepted", holder: "Dani" });
+    const note = drawerNote({ kind: "move", status: "accepted", holder: "Dani", picked: null });
 
     expect(note).toBe("Dani gets a push. The customer is not messaged.");
+  });
+
+  // Spec: agent-os/specs/2026-12-18-1800-take-back-any-status (B234, "Web notes")
+  it('Given the assign drawer of a `new` job and Dani picked, when the note shows, then it reads "Dani gets a push right away."', () => {
+    const note = drawerNote({ kind: "assign", status: "new", holder: null, picked: "Dani" });
+
+    expect(note).toBe("Dani gets a push right away.");
+  });
+
+  it('Given the assign drawer of an `offered` job and Dani picked, when the note shows, then it reads "Assigning ends the open offer. Dani gets a push right away."; with no tech picked, "Assigning ends the open offer."', () => {
+    const picked = drawerNote({ kind: "assign", status: "offered", holder: null, picked: "Dani" });
+    const none = drawerNote({ kind: "assign", status: "offered", holder: null, picked: null });
+
+    expect(picked).toBe("Assigning ends the open offer. Dani gets a push right away.");
+    expect(none).toBe("Assigning ends the open offer.");
+  });
+
+  it('Given the move drawer of a job held by Dani and Mike picked, when the note shows, then it reads "Dani and Mike both get a push. The customer is not messaged."; with no tech picked, "Dani gets a push. The customer is not messaged."', () => {
+    const picked = drawerNote({ kind: "move", status: "arrived", holder: "Dani", picked: "Mike" });
+    const none = drawerNote({ kind: "move", status: "arrived", holder: "Dani", picked: null });
+
+    expect(picked).toBe("Dani and Mike both get a push. The customer is not messaged.");
+    expect(none).toBe("Dani gets a push. The customer is not messaged.");
   });
 });
 

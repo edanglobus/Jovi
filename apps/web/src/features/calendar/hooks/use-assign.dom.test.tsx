@@ -376,15 +376,26 @@ describe("calendar assign open the drawer", () => {
     );
   });
 
-  it("Given an `arrived` or `done` job block, when the owner clicks it, then no drawer opens and nothing is asked", async () => {
+  it("Given a `done` job block, when the owner clicks it, then no drawer opens and nothing is asked", async () => {
     await open();
 
-    await openJob(ARRIVED);
     await openJob(DONE);
 
     expect(drawer()).toBeNull();
     expect(callsOf("getFreeTechs")).toEqual([]);
     expect(changes()).toEqual([]);
+  });
+
+  // Spec: agent-os/specs/2026-12-18-1800-take-back-any-status (B234, Edan on issue 333)
+  it("Given an `arrived` job block, when the owner with `job.assign` clicks it, then the Move drawer opens", async () => {
+    await open();
+
+    await openJob(ARRIVED);
+
+    expect(clean(drawer())).toContain("Move to another tech");
+    expect(callsOf("getFreeTechs")).toEqual([
+      { params: { jobId: ARRIVED }, query: { businessId: A } },
+    ]);
   });
 
   it("Given a job block in the Week view, when the owner clicks it, then the same drawer opens for that job", async () => {

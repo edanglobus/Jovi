@@ -89,7 +89,7 @@ insert into customers.customers (id, business_id, phone, name, last_address, job
 -- c4 accepted (Ann) 2027-01-06 10:00, to Olive | c5 accepted (Tia) | c6 urgent, accepted (Tia) | c7 accepted (Sam)
 -- | c8 accepted by Olive ("I'll take it") | c9 accepted (Ann) 15:00, to Dan | ca accepted (Dan)
 -- 15:15 | cb accepted (Ann), to a bad tech | cc accepted (Ann), asked again for Ann | cd new |
--- ce offered (Dan open) | cf arrived (Ann) | d0 done (Ann) | d1 canceled | d2 new, a tech asked |
+-- ce offered (Dan open) | cf arrived (Ann), unused since B234 | d0 done (Ann) | d1 canceled | d2 new, a tech asked |
 -- d3 accepted (Ann), nobody may take it back
 insert into jobs.jobs (id, business_id, customer_id, job_type_id, status, tech_id, address, urgent,
                        scheduled_at, accepted_at, cancel_reason, closed_at, closed_by, created_by)
@@ -242,8 +242,6 @@ insert into answers values
   ('cc', pg_temp.take_back(pg_temp.olive(), pg_temp.key_pro(), 'cc', pg_temp.ann())),
   ('cd', pg_temp.take_back(pg_temp.olive(), pg_temp.key_pro(), 'cd')),
   ('ce', pg_temp.take_back(pg_temp.olive(), pg_temp.key_pro(), 'ce')),
-  ('cf', pg_temp.take_back(pg_temp.olive(), pg_temp.key_pro(), 'cf')),
-  ('cf ann', pg_temp.take_back(pg_temp.olive(), pg_temp.key_pro(), 'cf', pg_temp.ann())),
   ('d0 ann', pg_temp.take_back(pg_temp.olive(), pg_temp.key_pro(), 'd0', pg_temp.ann())),
   ('d0', pg_temp.take_back(pg_temp.olive(), pg_temp.key_pro(), 'd0')),
   ('d1', pg_temp.take_back(pg_temp.olive(), pg_temp.key_pro(), 'd1')),
@@ -323,8 +321,8 @@ select results_eq(
   $$select n, pg_temp.answer(n) ->> 'outcome', (pg_temp.answer(n) ->> 'tech_notified')::boolean,
            pg_temp.notes_for(n, pg_temp.ann()), pg_temp.notes(n) - pg_temp.notes_for(n, pg_temp.ann())
       from unnest(array['c1', 'c3']) n order by n$$,
-  $$values ('c1', 'taken_back', true, 1, 0), ('c3', 'taken_back', true, 1, 0)$$,
-  'Given a taken job, when the owner takes it back or reassigns it, then the old tech gets one `job_changed` notification for the job and no one else gets one'
+  $$values ('c1', 'taken_back', true, 1, 0), ('c3', 'taken_back', true, 1, 1)$$,
+  'Given a taken job, when the owner takes it back or reassigns it, then the old tech gets one `job_changed` notification for the job, and only the new tech (B234) gets another'
 );
 
 select is(
@@ -388,22 +386,20 @@ select results_eq(
 
 select results_eq(
   $$select n, pg_temp.answer(n) ->> 'outcome', pg_temp.state(n), pg_temp.owner_events(n), pg_temp.notes(n)
-      from unnest(array['ce', 'cf', 'd0', 'd1', 'd2']) n order by n$$,
+      from unnest(array['ce', 'd0', 'd1', 'd2']) n order by n$$,
   $$values ('ce', 'illegal', 'offered no tech', 0, 0),
-           ('cf', 'illegal', 'arrived ' || pg_temp.ann(), 0, 0),
            ('d0', 'illegal', 'done ' || pg_temp.ann(), 0, 0),
            ('d1', 'illegal', 'canceled no tech', 0, 0),
            ('d2', 'illegal', 'new no tech', 0, 0)$$,
-  'Given an offered, arrived, done or canceled job, or a `new` job with a tech asked, when the owner takes it back, then the answer is illegal and nothing changed'
+  'Given an offered, done or canceled job, or a `new` job with a tech asked, when the owner takes it back, then the answer is illegal and nothing changed (arrived: B234, take_back_any_status.sql)'
 );
 
 select results_eq(
   $$select n, pg_temp.answer(n) ->> 'outcome', pg_temp.state(split_part(n, ' ', 1)),
            pg_temp.owner_events(split_part(n, ' ', 1)), pg_temp.notes(split_part(n, ' ', 1))
-      from unnest(array['cf ann', 'd0 ann']) n order by n$$,
-  $$values ('cf ann', 'illegal', 'arrived ' || pg_temp.ann(), 0, 0),
-           ('d0 ann', 'illegal', 'done ' || pg_temp.ann(), 0, 0)$$,
-  'Given an arrived or done job, when the owner asks for the tech who already holds it, then the answer is illegal, not unchanged, and nothing changed'
+      from unnest(array['d0 ann']) n order by n$$,
+  $$values ('d0 ann', 'illegal', 'done ' || pg_temp.ann(), 0, 0)$$,
+  'Given a done job, when the owner asks for the tech who already holds it, then the answer is illegal, not unchanged, and nothing changed (arrived: B234, unchanged)'
 );
 
 select results_eq(

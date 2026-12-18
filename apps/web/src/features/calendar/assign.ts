@@ -17,10 +17,10 @@ import { placeBlock, timeLabel } from "./calendar";
 
 export type DrawerKind = "assign" | "move";
 
-/** new, offered: assign. accepted, on_the_way: move. Later statuses open nothing (GitHub issue 333). */
+/** new, offered: assign. accepted, on_the_way, arrived: move (B234, GitHub issue 333). Closed: nothing. */
 export function drawerKind(status: JobStatus): DrawerKind | null {
   if (status === "new" || status === "offered") return "assign";
-  if (status === "accepted" || status === "on_the_way") return "move";
+  if (status === "accepted" || status === "on_the_way" || status === "arrived") return "move";
   return null;
 }
 
@@ -140,16 +140,28 @@ function clashText(
   return shown ? t("calendar.assign.clash", { job: shown.jobType.name, range }) : range;
 }
 
-/** Under the list: assigning ends the open offer; a move tells the old tech, not the customer. */
+/**
+ * Under the list, what the API does (B234): assigning ends the open offer; the picked tech gets
+ * a push; a move tells the tech who holds the job and the picked one, never the customer.
+ */
 export function drawerNote(input: {
   kind: DrawerKind;
   status: JobStatus;
   holder: string | null;
+  picked: string | null;
 }): string | null {
+  const { holder, picked } = input;
   if (input.kind === "assign") {
-    return input.status === "offered" ? t("calendar.assign.endsOffer") : null;
+    const offered = input.status === "offered";
+    if (picked === null) return offered ? t("calendar.assign.endsOffer") : null;
+    return t(offered ? "calendar.assign.endsOfferPush" : "calendar.assign.assignPush", {
+      name: picked,
+    });
   }
-  return input.holder ? t("calendar.assign.movePush", { name: input.holder }) : null;
+  if (holder === null) return null;
+  return picked === null
+    ? t("calendar.assign.movePush", { name: holder })
+    : t("calendar.assign.moveBothPush", { holder, name: picked });
 }
 
 /** "Pick a tech" (off) until a tech is picked, then "Assign to Dani" or "Move to Dani". */

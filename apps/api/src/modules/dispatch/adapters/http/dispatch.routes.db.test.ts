@@ -436,6 +436,8 @@ describe("offer send writes the event against the real database (B76)", () => {
     // Everyone who could take it is out of the business's reach: only the owner is left.
     const alone = await shop(0);
     const aloneJob = await newJob(alone);
+    // B234: the direct assign told the tech (one NotificationSaved row); the send adds none.
+    const before = await Promise.all([closed, badTechs, aloneJob].map(outboxRows));
 
     const answers = [
       await send(s, closed),
@@ -444,9 +446,13 @@ describe("offer send writes the event against the real database (B76)", () => {
     ];
 
     expect(answers.map((a) => a.status)).toEqual([409, 400, 409]);
-    for (const jobId of [closed, badTechs, aloneJob]) {
-      expect(await outboxRows(jobId)).toHaveLength(0);
-    }
+    expect(before.map((rows) => rows.map((row) => row.name))).toEqual([
+      ["NotificationSaved"],
+      [],
+      [],
+    ]);
+    const after = await Promise.all([closed, badTechs, aloneJob].map(outboxRows));
+    expect(after).toEqual(before);
   });
 
   it("given an owner of business A, when they send offers for a job of business B, then they get 404 and no outbox row is written", async () => {

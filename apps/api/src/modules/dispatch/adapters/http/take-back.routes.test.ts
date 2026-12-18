@@ -1,4 +1,5 @@
-// Spec: agent-os/specs/2026-12-15-1947-take-back-job (B109, acceptance "API" and "Permissions").
+// Spec: agent-os/specs/2026-12-15-1947-take-back-job (B109, acceptance "API" and "Permissions"),
+// agent-os/specs/2026-12-18-1800-take-back-any-status (B234, acceptance "API").
 // The route over a fake database that answers like dispatch.take_back_job(business, job, tech,
 // allow_overlap). The function itself is in supabase/tests/take_back_job.sql.
 import type { ApiError } from "@jovi/shared";
@@ -22,6 +23,7 @@ const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const MIKES_OTHER_JOB = "0193b6a0-7c00-7000-8000-0000000000c2";
 const ILLEGAL_JOB = "0193b6a0-7c00-7000-8000-0000000000c3";
+const ARRIVED_JOB = "0193b6a0-7c00-7000-8000-0000000000c4";
 const MISSING_JOB = "0193b6a0-7c00-7000-8000-0000000000c9";
 const NOTIFICATION = "0193b6a0-7c00-7000-8000-0000000000d1";
 const EVENT_ID = "0193b6a0-7c00-7000-8000-0000000000e8";
@@ -56,8 +58,8 @@ const jobRow = (status: string, techId: string | null) => ({
 
 /**
  * Answers like dispatch.take_back_job. JOB is Ann's, accepted; Mike is busy unless the owner
- * allows overlap; Eve and Bea can't accept in Key Pro; ILLEGAL_JOB is arrived; Bob's business has
- * none of these jobs.
+ * allows overlap; Eve and Bea can't accept in Key Pro; ILLEGAL_JOB is done; ARRIVED_JOB is Ann's,
+ * arrived (B234); Bob's business has none of these jobs. A new tech other than the caller is told.
  */
 function takeBackAnswer(params: readonly unknown[]) {
   const [business, job, tech, allowOverlap] = params;
@@ -67,10 +69,22 @@ function takeBackAnswer(params: readonly unknown[]) {
   if (tech === MIKE && allowOverlap !== true) {
     return { outcome: "tech_busy", busy_job_ids: [MIKES_OTHER_JOB] };
   }
-  if (tech === ANN)
-    return { outcome: "unchanged", job: jobRow("accepted", ANN), tech_notified: false };
+  if (tech === ANN) {
+    return {
+      outcome: "unchanged",
+      job: jobRow("accepted", ANN),
+      tech_notified: false,
+      new_tech_notified: false,
+    };
+  }
   const moved = tech ? jobRow("accepted", tech as string) : jobRow("new", null);
-  return { outcome: "taken_back", job: moved, tech_notified: true };
+  const newTechNotified = typeof tech === "string" && tech !== OLIVE;
+  return {
+    outcome: "taken_back",
+    job: moved,
+    tech_notified: true,
+    new_tech_notified: newTechNotified,
+  };
 }
 
 /** The NotificationSaved row the take-back writes for Ann when it tells her. */
@@ -127,6 +141,7 @@ const inBusiness = { businessId: BUSINESS };
 interface TakeBackBody {
   job: { id: string; status: string; techId: string | null };
   techNotified: boolean;
+  newTechNotified: boolean;
 }
 
 describe("POST /v1/jobs/{jobId}/take-back", () => {
@@ -199,7 +214,7 @@ describe("POST /v1/jobs/{jobId}/take-back", () => {
     expect(takeBackCalls().map((call) => call.params)).toEqual([[BUSINESS, JOB, MIKE, false]]);
   });
 
-  it("given an offered, arrived, done or canceled job, when it is sent, then the answer is 409 `illegal_status_change`; given no such job, 404 `not_found`", async () => {
+  it("given an offered, done or canceled job, when it is sent, then the answer is 409 `illegal_status_change`; given no such job, 404 `not_found`", async () => {
     const { post } = setup();
 
     const illegal = await post(ILLEGAL_JOB, inBusiness);
@@ -208,6 +223,38 @@ describe("POST /v1/jobs/{jobId}/take-back", () => {
     expect([illegal.status, missing.status]).toEqual([409, 404]);
     expect((await errorOf(illegal)).code).toBe("illegal_status_change");
     expect(await errorOf(missing)).toMatchObject({ code: "not_found", message: "Not found" });
+  });
+});
+
+describe("POST /v1/jobs/{jobId}/take-back at any open status (B234)", () => {
+  it("given an arrived job, when `POST /v1/jobs/{jobId}/take-back` is sent with no `techId`, then the answer is 200 with the `new` job, `techNotified` true and `newTechNotified` false", async () => {
+    const { post, takeBackCalls } = setup();
+
+    const response = await post(ARRIVED_JOB, inBusiness);
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as TakeBackBody;
+    expect(body).toMatchObject({
+      job: { status: "new", techId: null },
+      techNotified: true,
+      newTechNotified: false,
+    });
+    expect(takeBackCalls().map((call) => call.params)).toEqual([
+      [BUSINESS, ARRIVED_JOB, null, false],
+    ]);
+  });
+
+  it("given a reassign, when the database says both techs were told, then the answer is 200 with `techNotified` and `newTechNotified` true", async () => {
+    const { post } = setup();
+
+    const response = await post(ARRIVED_JOB, { ...inBusiness, techId: DAN });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      job: { status: "accepted", techId: DAN },
+      techNotified: true,
+      newTechNotified: true,
+    });
   });
 });
 

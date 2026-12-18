@@ -60,11 +60,11 @@ export const sendOffers =
   };
 
 export const assignJob =
-  ({ offers }: { offers: OffersRepo }) =>
+  ({ offers, outbox }: { offers: OffersRepo; outbox: Pick<OutboxDeliverer, "deliverDue"> }) =>
   async (
     userId: string,
     input: { businessId: string; jobId: string; techId: string; allowOverlap?: boolean },
-  ): Promise<Result<{ job: Job }>> => {
+  ): Promise<Result<{ job: Job; techNotified: boolean }>> => {
     const saved = await offers.assign(
       userId,
       input.businessId,
@@ -74,7 +74,9 @@ export const assignJob =
     );
     switch (saved.outcome) {
       case "assigned":
-        return { ok: true, value: { job: saved.job } };
+        // B234: the tech's job_changed push waits in the outbox; send it now (never throws).
+        if (saved.techNotified) await outbox.deliverDue(REQUEST_DELIVER_MAX);
+        return { ok: true, value: { job: saved.job, techNotified: saved.techNotified } };
       case "tech_busy":
         return { ok: false, error: { code: "tech_busy", busyJobIds: saved.busyJobIds } };
       case "bad_tech":

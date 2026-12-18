@@ -117,8 +117,11 @@ describe("dispatch use cases", () => {
 
   it("given each assign outcome, when a job is assigned, then it maps to a result", async () => {
     const input = { businessId: BUSINESS, jobId: JOB, techId: ANN };
-    const assign = (outcome: unknown) => assignJob({ offers: repo(outcome) })(OLIVE, input);
-    expect(await assign({ outcome: "assigned", job })).toEqual({ ok: true, value: { job } });
+    const assign = (outcome: unknown) => assignJob({ offers: repo(outcome), outbox })(OLIVE, input);
+    expect(await assign({ outcome: "assigned", job, techNotified: false })).toEqual({
+      ok: true,
+      value: { job, techNotified: false },
+    });
     expect(await assign({ outcome: "bad_tech" })).toMatchObject({
       error: { code: "invalid", problems: [{ path: "techId" }] },
     });
@@ -130,6 +133,34 @@ describe("dispatch use cases", () => {
     expect(await assign({ outcome: "not_open" })).toMatchObject({
       error: { code: "job_not_open" },
     });
+  });
+
+  // Spec: agent-os/specs/2026-12-18-1800-take-back-any-status (B234)
+  it("given a direct assign, when the database says the tech was told, then the answer has `techNotified` true and the outbox is asked to deliver once", async () => {
+    const { asked, outbox: counting } = outboxCounting();
+    const input = { businessId: BUSINESS, jobId: JOB, techId: ANN };
+
+    const result = await assignJob({
+      offers: repo({ outcome: "assigned", job, techNotified: true }),
+      outbox: counting,
+    })(OLIVE, input);
+
+    expect(result).toEqual({ ok: true, value: { job, techNotified: true } });
+    expect(asked.limits).toEqual([5]);
+  });
+
+  it("given a direct assign where no tech was told, or a refused assign, when the use case runs, then it does not ask the outbox to deliver", async () => {
+    const { asked, outbox: counting } = outboxCounting();
+    const input = { businessId: BUSINESS, jobId: JOB, techId: OLIVE };
+    const run = (outcome: unknown) =>
+      assignJob({ offers: repo(outcome), outbox: counting })(OLIVE, input);
+
+    await run({ outcome: "assigned", job, techNotified: false });
+    await run({ outcome: "tech_busy", busyJobIds: [JOB] });
+    await run({ outcome: "bad_tech" });
+    await run({ outcome: "not_open" });
+
+    expect(asked.count).toBe(0);
   });
 
   it("given each tech outcome, when they view, accept or decline, then it maps to a result", async () => {

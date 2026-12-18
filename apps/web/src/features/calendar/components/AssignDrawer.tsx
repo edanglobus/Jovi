@@ -149,7 +149,7 @@ export function AssignDrawer(props: AssignDrawerProps) {
   const pickedTech =
     list.state === "ready" ? list.techs.find((tech) => tech.id === props.picked) : undefined;
   const button = mainButton(kind, pickedTech?.name ?? null);
-  const note = drawerNote({ kind, status: job.status, holder });
+  const note = drawerNote({ kind, status: job.status, holder, picked: pickedTech?.name ?? null });
   return (
     <Drawer
       open

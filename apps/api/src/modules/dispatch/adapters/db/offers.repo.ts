@@ -24,7 +24,9 @@ const sendAnswer = z.discriminatedUnion("outcome", [
 ]);
 
 const assignAnswer = z.discriminatedUnion("outcome", [
-  z.object({ outcome: z.literal("assigned"), job: jobRow }),
+  z
+    .object({ outcome: z.literal("assigned"), job: jobRow, tech_notified: z.boolean() })
+    .transform((a) => ({ outcome: a.outcome, job: a.job, techNotified: a.tech_notified })),
   z
     .object({ outcome: z.literal("tech_busy"), busy_job_ids: z.array(z.uuid()) })
     .transform((a) => ({ outcome: a.outcome, busyJobIds: a.busy_job_ids })),

@@ -28,7 +28,8 @@ Web only. No API, contract or database change: every call already exists.
 | ------------------------ | ------------------------------------------------------------- | ---------------- | ------------- |
 | `new`, `offered`         | Assign tech drawer ("Assign to")                              | Assign to {name} | `assignJob`   |
 | `accepted`, `on_the_way` | Move drawer ("Move to another tech"), current tech marked Now | Move to {name}   | `takeBackJob` |
-| `arrived`, `done`        | Nothing (issue #333 default: no take-back after Arrived)      | -                | -             |
+| `arrived` (since B234)   | Move drawer, as `accepted` (Edan on issue 333)                | Move to {name}   | `takeBackJob` |
+| `done`, `canceled`       | Nothing                                                       | -                | -             |
 
 Only when the shown business grants `job.assign` (actions from `useBusinesses`, as `viewAllBusiness`).
 
