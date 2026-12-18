@@ -80,8 +80,10 @@ export {
 export {
   analyticsRoutes,
   BREAKDOWN_TREND_MONTHS,
+  type CompareExport,
   DAY_HOURS,
   EXPORT_MAX_JOBS,
+  exportCompare,
   exportJobs,
   exportSettlement,
   exportTechPay,
