@@ -1,8 +1,10 @@
 // The notification center (F17, B74): rows, time words, what a tap opens, the screen state.
 // The API decides who gets what; this only shows it. Spec: agent-os/specs/2026-12-14-2140-notification-center
 import {
+  type Cents,
   DEFAULT_LOCALE,
   formatDate,
+  formatMoney,
   type ListedNotification,
   type Notification,
   notificationAudience,
@@ -12,7 +14,8 @@ import { t } from "../../i18n";
 export interface InboxRow {
   id: string;
   businessId: string;
-  /** Category words, plus the job title when the caller may see the job (`notifications.rowTitle`). */
+  /** Category words, plus the job title when the caller may see the job (`notifications.rowTitle`);
+   * a closed job's number and, for money rights, its amount (B218). */
   title: string;
   /** The business it came from (B141). */
   subtitle: string;
@@ -46,7 +49,16 @@ function timeWords(createdAt: string, now: Date, timeZone: string): string {
   return formatDate(createdAt, { locale: DEFAULT_LOCALE, timeZone, show: "date" });
 }
 
+/** B218: "Job #1042 closed", plus the amount for people with money rights (the API decides). */
+function closedTitle(number: number, amountCents: number | null): string {
+  if (amountCents === null) return t("notifications.jobClosed", { number });
+  return t("notifications.jobClosedAmount", { number, amount: formatMoney(amountCents as Cents) });
+}
+
 function rowTitle(n: ListedNotification): string {
+  if (n.category === "job_closed" && n.jobNumber !== null) {
+    return closedTitle(n.jobNumber, n.amountCents);
+  }
   const category = t(`notifications.category.${n.category}`);
   return n.jobTitle ? t("notifications.rowTitle", { category, job: n.jobTitle }) : category;
 }

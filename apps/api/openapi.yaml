@@ -10977,6 +10977,22 @@ paths:
                           type:
                             - string
                             - "null"
+                        jobNumber:
+                          anyOf:
+                            - type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: The job's number on a job_closed row the caller sees all jobs of; null otherwise
+                        amountCents:
+                          anyOf:
+                            - type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description:
+                            The closed job's amount on a job_closed row, only for a caller with balance.view_all;
+                            null otherwise (B218)
                       required:
                         - id
                         - businessId
@@ -10986,6 +11002,8 @@ paths:
                         - readAt
                         - businessName
                         - jobTitle
+                        - jobNumber
+                        - amountCents
                       additionalProperties: false
                   nextCursor:
                     type:
