@@ -61,10 +61,10 @@ read-only", "its totals match the screen") and "Security and permissions". Scree
 
 ## One settle-up screen (phone)
 
-- [ ] Given Dani's settle-up closed Fri, Dec 12 by Avi, when opened, then the header reads "Closed Fri, Dec 12 by Avi", "Dani · Dec 7–13" and "Dani paid you $416.50"
+- [ ] Given Dani's settle-up closed Sat, Dec 12 by Avi, when opened, then the header reads "Closed Sat, Dec 12 by Avi", "Dani · Dec 7–12" and "Dani paid you $416.50"
 - [ ] Given its totals, when opened, then the card shows Jobs closed, Collected, Parts paid back, "Dani's share" and "Dani paid you" with the answer's numbers
 - [ ] Given 9 jobs, when opened, then "9 jobs", the first 2 job rows and "7 more jobs" show; tapping it shows all 9
-- [ ] Given a job row "#1043 · Water heater repair", "Fri, Dec 12 · cash", "$420.00", when tapped, then the job's read-only screen opens
+- [ ] Given a job row "#1043 · Water heater repair", "Sat, Dec 12 · cash", "$420.00", when tapped, then the job's read-only screen opens
 - [ ] Given the owner taps "Export this settle-up", when the export answers, then the file is written and the share sheet opens with the Excel mime type
 - [ ] Given the export fails or the phone is offline, when tapped, then the existing export error words show and the button can be tapped again
 - [ ] Given the screen, then nothing on it can change the settle-up (read-only)

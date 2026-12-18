@@ -13,6 +13,7 @@ import type {
 } from "@jovi/shared";
 import { monthBounds } from "@jovi/shared";
 import { t } from "../../i18n";
+import type { ShareDevice } from "../shell";
 
 // One locale for money and dates until the app picks one per user (as insights).
 const LOCALE = "en-US";
@@ -155,12 +156,7 @@ export function exportFileName(month: string, jobs: number): string {
   return t("history.fileName", { month: label, count: jobs });
 }
 
-export interface ShareDevice {
-  /** Writes base64 bytes to the cache; answers the file URI. */
-  writeFile(name: string, base64: string): Promise<string>;
-  /** Opens the system share sheet. */
-  share(uri: string, mimeType: string): Promise<void>;
-}
+export type { ShareDevice };
 
 export async function shareExport(answer: JobsExport, month: string, device: ShareDevice) {
   const uri = await device.writeFile(exportFileName(month, answer.jobs), answer.fileBase64);

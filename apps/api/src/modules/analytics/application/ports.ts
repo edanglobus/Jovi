@@ -9,6 +9,8 @@ import type {
   MonthInsights,
   Result,
   Settlement,
+  SettleUp,
+  SettleUpJob,
   TechPay,
 } from "@jovi/shared";
 
@@ -108,4 +110,49 @@ export interface SheetPort {
       formats?: Record<string, string>;
     }[];
   }): Promise<Uint8Array>;
+}
+
+/** A settle-up row and its closed time as the database wrote it (the cursor keeps it exact). */
+export interface SettleUpRow {
+  at: string;
+  settleUp: SettleUp;
+}
+
+/** One job of a settle-up with what the totals add up. */
+export interface SettleUpJobRow extends SettleUpJob {
+  status: string;
+  partsPaidCents: number;
+  techShareCents: number | null;
+}
+
+export interface SettleUpsRepo {
+  /** Newest first after `before`; not_found: not a member now, or another tech's without view_all. */
+  page(
+    userId: string,
+    request: {
+      businessId: string;
+      techId: string | null;
+      before: { at: string; id: string } | null;
+      rows: number;
+    },
+  ): Promise<
+    | { outcome: "not_found" }
+    | {
+        outcome: "ok";
+        timeZone: string;
+        techs: { techId: string; name: string | null }[];
+        rows: SettleUpRow[];
+      }
+  >;
+  /** null when the caller may not see the settlement (or it is not in the business). */
+  one(
+    userId: string,
+    businessId: string,
+    settlementId: string,
+  ): Promise<{
+    timeZone: string;
+    closedByName: string | null;
+    settleUp: SettleUp;
+    jobs: SettleUpJobRow[];
+  } | null>;
 }

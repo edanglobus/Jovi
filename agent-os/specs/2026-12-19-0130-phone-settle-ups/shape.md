@@ -88,7 +88,7 @@ Feature folder `apps/mobile/src/features/settle-ups` (new; Money tab links to it
   - name null: "Former tech" (existing `money.owner.formerTech`), initial "?"
   - chips: "All techs" then `techs`; picking one asks with `techId`
 - **One settle-up screen** (`app/settle-ups/[settlementId].tsx`): eyebrow "Closed <Ddd, Mmm
-  d> by <name>" ("Closed Fri, Dec 12" when `closedByName` is null), title "<Name> · <period>",
+  d> by <name>" ("Closed Sat, Dec 12" when `closedByName` is null; the design's "Fri" was drawn for 2025, Dec 12, 2026 is a Saturday), title "<Name> · <period>",
   subtitle "<direction> <amount>", totals card rows as the design, "{n} jobs" header, first 2
   job rows then "{n} more jobs" that shows the rest, a job row opens `app/job/[jobId]` (the
   existing read-only past job with its money lines)
@@ -96,7 +96,7 @@ Feature folder `apps/mobile/src/features/settle-ups` (new; Money tab links to it
   the share sheet. Move the history feature's `ShareDevice` and file writer down to a shared
   place (`apps/mobile/src/platform` or `@jovi/ui`-free helper) and use it from both, no copy.
   While running the button shows the busy state; 403 shows the existing export error words
-- Money with `formatCents` from `@jovi/shared`, dates with the existing date helpers, text via
+- Money with `formatMoney` from `@jovi/shared`, dates with the existing date helpers, text via
   `t()` keys `settleUps.*` in `apps/mobile/src/i18n/en.ts`
 
 ## Out of scope
@@ -107,3 +107,17 @@ Feature folder `apps/mobile/src/features/settle-ups` (new; Money tab links to it
 - Settle-up weekday and the calendar-week label (B195); the period here is first move day to
   close day
 - Web settle-ups; changing `listSettlements` / `getSettlement`
+
+## Decisions (autopilot run 24884515, build)
+
+- Period label: first settled move's day to the close day in the business time zone ("Dec 7–12"
+  for a close on Dec 12). The acceptance line that read "Dani · Dec 7–13" now reads "Dec 7–12"
+- Weekdays follow the real calendar: Dec 12, 2026 is a Saturday, so "Closed Sat, Dec 12" and
+  "Sat, Dec 12 · cash" (the design's "Fri" was drawn for 2025)
+- "in cash" after "Dani paid you $416.50" stays out of scope (needs-edan)
+- Settle-ups link on the Money tab, owner only (`balance.view_all`), as specced
+- "7 more jobs" after the first 2 job rows, as specced
+- Jobs door: a new `jobs.settle_up_rows` (number, payment method, status, tech-paid parts, tech
+  share; no customer field) instead of widening `jobs.settled_rows`, which the export still uses
+- A member without `balance.view_own` live (or removed) gets not_found from both doors (the API
+  answers 404), never 42501
