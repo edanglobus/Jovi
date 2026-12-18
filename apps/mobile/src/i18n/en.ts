@@ -174,6 +174,8 @@ export const en = {
   "newJob.pick.emptyBody": "No technicians can take this job now.",
   "newJob.sent.toast": "Job sent · Offered to {count} · waiting",
   "newJob.sent.icon": "✓",
+  // Undo on the toast pulls the offers back (B233)
+  "newJob.sent.undo": "Undo",
   "newJob.length.hours": "{hours} hour",
   "newJob.length.hoursMany": "{hours} hours",
   "newJob.length.minutes": "{minutes} min",
@@ -681,6 +683,8 @@ export const en = {
   "notifications.back": "Back",
   "notifications.unread": "{count} unread",
   "notifications.rowTitle": "{category} · {job}",
+  "notifications.jobClosed": "Job #{number} closed",
+  "notifications.jobClosedAmount": "Job #{number} closed · {amount}",
   "notifications.category.job_offer": "Job offer",
   "notifications.category.job_reminder": "Job reminder",
   "notifications.category.job_changed": "Job changed or canceled",

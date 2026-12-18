@@ -9,4 +9,8 @@ regexes = [
   '''America/[A-Za-z_]+''',
   # Fake Supabase admin keys in auth-session tests (the first one is in B42's history).
   '''sb_secret_(test0123456789|fake_test_key)''',
+  # Fake invite tokens in the invite link test (B103).
+  '''k7Qx9_abc-123''',
+  # The fixed public publishable key every local Supabase uses (CLI default, B246); not a secret.
+  '''sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH''',
 ]

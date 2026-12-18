@@ -283,7 +283,7 @@ export const disableMember = defineRoute({
   ],
 });
 
-/** Turn a disabled member back on (B111): same role and percent, no new invite. Not served yet. */
+/** Turn a disabled member back on (B111): same role and percent, no new invite. */
 export const enableMember = defineRoute({
   id: "enableMember",
   method: "post",
@@ -368,8 +368,7 @@ export const setBusinessSplit = defineRoute({
   errors: [businessNotFound],
 });
 
-// Team list (B114, spec 2026-12-15-0635-team-list). Not served yet: the routes join
-// identityRoutes with their handlers (drift test).
+// Team list (B114, spec 2026-12-15-0635-team-list).
 
 /** One person on the team list: active or disabled, never a removed one. */
 export const teamMemberSchema = z.object({

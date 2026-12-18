@@ -3,7 +3,7 @@
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(36);
+select plan(37);
 
 -- Fixtures, written as the database owner (same people as settlement.sql). Olive owns Key Pro;
 -- Ann and Dan are its techs. Bob owns Bob Locks; Dan is a tech there too.
@@ -451,8 +451,18 @@ select is(
   (select array_agg(distinct k order by k)
      from answers, jsonb_array_elements(answer -> 'notifications') n, jsonb_object_keys(n) k
     where name in ('t_eve', 't_olive')),
-  array['business_id', 'business_name', 'category', 'created_at', 'id', 'job_id', 'job_title', 'read_at', 'user_id'],
-  'Given a row, when the page is read, then it carries no customer name, phone, address, notes or amount'
+  array['amount_cents', 'business_id', 'business_name', 'category', 'created_at', 'id', 'job_id', 'job_number', 'job_title', 'read_at', 'user_id'],
+  'Given a row, when the page is read, then it carries no customer name, phone, address or notes'
+);
+
+-- B218 (spec 2026-12-18-1600-job-closed-notice): only a job_closed row may carry an amount.
+select is(
+  (select count(*)::integer
+     from answers, jsonb_array_elements(answer -> 'notifications') n
+    where name in ('t_eve', 't_olive') and n ->> 'category' <> 'job_closed'
+      and (n -> 'amount_cents' <> 'null'::jsonb or n -> 'job_number' <> 'null'::jsonb)),
+  0,
+  'Given a row that is not job_closed, when the page is read, then it carries no amount and no job number'
 );
 
 select ok(

@@ -1,8 +1,8 @@
 import type { CustomerListItem } from "@jovi/shared";
 import type { CSSProperties } from "react";
 import { t } from "../../../i18n";
-import { type Column, oneLine, Table } from "../../ui";
-import { lastJobText, moneyText, nameText, phoneText } from "../customers";
+import { type Column, oneLine, phoneText, Table } from "../../ui";
+import { lastJobText, moneyText, nameText } from "../customers";
 
 const right: CSSProperties = { display: "block", textAlign: "end", whiteSpace: "nowrap" };
 

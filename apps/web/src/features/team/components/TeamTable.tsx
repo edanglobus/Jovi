@@ -1,0 +1,61 @@
+import type { CSSProperties } from "react";
+import { t } from "../../../i18n";
+import { type Column, muted, Pill, Table, tableCard, text } from "../../ui";
+import type { TeamRow } from "../team";
+
+const nowrap: CSSProperties = { whiteSpace: "nowrap" };
+
+const columns: Column<TeamRow & { id: string }>[] = [
+  {
+    key: "person",
+    header: t("team.column.person"),
+    cell: (row) => (
+      <>
+        <span style={{ display: "block" }}>{row.name}</span>
+        {/* A nameless member shows by phone once, in the name's place. */}
+        {row.name === row.phone ? null : (
+          <>
+            {" "}
+            <span style={{ ...muted, ...nowrap, display: "block" }}>{row.phone}</span>
+          </>
+        )}
+      </>
+    ),
+  },
+  { key: "role", header: t("team.column.role"), cell: (row) => row.role },
+  { key: "takesJobs", header: t("team.column.takesJobs"), cell: (row) => row.takesJobs },
+  {
+    key: "share",
+    header: t("team.column.share"),
+    cell: (row) => <span style={nowrap}>{row.share}</span>,
+  },
+  {
+    key: "status",
+    header: t("team.column.status"),
+    cell: (row) => <Pill label={row.status} tone={row.tone} />,
+  },
+  {
+    key: "sent",
+    header: t("team.column.sent"),
+    cell: (row) => <span style={nowrap}>{row.sent ?? ""}</span>,
+  },
+];
+
+/** Members, then pending invites (design Team & roles). Rows are read only (issue 351). */
+export function TeamTable({ rows, firstTech }: { rows: TeamRow[]; firstTech: boolean }) {
+  return (
+    <section style={tableCard}>
+      <Table columns={columns} rows={rows.map((row) => ({ ...row, id: row.key }))} />
+      <p
+        style={{
+          ...text("footnote"),
+          margin: 0,
+          padding: "var(--space-md) var(--space-lg)",
+          color: "var(--color-ink-muted)",
+        }}
+      >
+        {firstTech ? t("team.firstTech") : t("team.note")}
+      </p>
+    </section>
+  );
+}

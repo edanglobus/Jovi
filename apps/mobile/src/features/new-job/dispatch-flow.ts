@@ -18,8 +18,8 @@ import { whoOf } from "./who";
 
 export type DispatchOutcome =
   | AssignOutcome
-  /** Offers went out: New job closes to Today with the toast. */
-  | { kind: "offers_sent"; count: number }
+  /** Offers went out: New job closes to Today with the toast (its Undo pulls this job back). */
+  | { kind: "offers_sent"; count: number; jobId: string }
   /** 409 no_techs: the job exists, no one can take it now. */
   | { kind: "no_techs" }
   /** Pick techs: the sheet shows the Pick techs step for the created job. */
@@ -54,8 +54,8 @@ export type DispatchCall = (
 
 function offersOutcomeOf(result: ApiResult<unknown>): DispatchOutcome {
   if (result.ok) {
-    const { offers } = result.value as { offers: unknown[] };
-    return { kind: "offers_sent", count: offers.length };
+    const { job, offers } = result.value as { job: { id: string }; offers: unknown[] };
+    return { kind: "offers_sent", count: offers.length, jobId: job.id };
   }
   const { code, message, details } = result.error;
   if (code === "no_techs") return { kind: "no_techs" };
