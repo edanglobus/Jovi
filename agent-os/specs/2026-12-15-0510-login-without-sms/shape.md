@@ -1,6 +1,7 @@
 # Shape: Log in without SMS (B130, ADR 0020)
 
-Spec approval: waiting for Edan (security)
+Spec approval: Edan OK'd all six choices on 2026-12-18 (issue #210), with one addition to choice 1:
+one login can be the owner of its own business and a tech in other businesses (ADR 0010)
 
 ## Security choices Edan must OK
 
@@ -10,7 +11,11 @@ Each has the default this spec is written with. Change one and the matching line
    days, one use) is the proof. Joining needs a signed-in account with a proven email, the
    invite is bound to the first account that uses it, and the team list shows each tech's
    login email so the owner can spot a wrong person and disable them (B29). Other option:
-   the owner approves every join (safer if a link leaks, slower to start)
+   the owner approves every join (safer if a link leaks, slower to start).
+   **Edan, 2026-12-18:** one person, one login, many roles. An invite adds an existing account
+   (also an owner of another business) as a tech, with no second account, and a tech can
+   still create their own business. `join_invite` and `create_business` already allow both;
+   the acceptance lines below keep it that way
 2. **Emailed code limits**: 6 digits, valid 10 minutes, at most 5 wrong tries, resend after
    30 s; 5 codes per email address per hour, 20 per IP per hour, **50 per UTC day for all
    addresses** with an alert. The Resend free plan sends 100 a day, shared with customer

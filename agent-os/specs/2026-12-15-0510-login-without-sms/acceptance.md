@@ -87,6 +87,8 @@ Each line becomes one test with the same words. Tests are written before code. L
 - [ ] Given a person with no contact phone, when they join, then the invite's phone becomes their contact phone
 - [ ] Given a person already an active member, when they join the same business again by a new invite, then no second membership is added
 - [ ] Given the Join sheet, when the person taps Not now, then no membership is added and the invite stays open
+- [ ] Given the owner of business A, when they join business B by an invite while logged in, then they get a technician membership in B with the invite's percent, stay owner of A, and no second account is made (Edan, #210)
+- [ ] Given a tech of business B, when they create business A with the same login, then they own A and stay a tech in B (Edan, #210)
 - [ ] Given an owner, when the team list shows a tech, then it shows the tech's login email; a tech never sees another tech's login email (choice 1)
 - [ ] Given a join, when the audit log is read, then it has a join row with no email, phone or token
 
