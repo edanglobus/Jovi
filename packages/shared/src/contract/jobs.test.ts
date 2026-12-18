@@ -206,6 +206,25 @@ describe("correctJobAmount contract", () => {
     ]);
     expect(correctJobAmount.idempotent).toBe(true);
   });
+
+  // Spec: agent-os/specs/2026-12-18-2310-correction-parts-confirm (B78)
+  it("Given the correct-amount body, when `confirmPartsAboveAmount` is left out, then it parses as `false`", () => {
+    const parsed = correctJobAmount.body.parse({ businessId: BUSINESS, amountCents: 3000 });
+
+    expect(parsed.confirmPartsAboveAmount).toBe(false);
+  });
+
+  it("Given the correct-amount route, when the OpenAPI is built, then it lists the confirm flag and 409 `parts_above_amount_not_confirmed`", () => {
+    const path = "/v1/jobs/{jobId}/correct-amount";
+
+    const correct = JSON.stringify(buildOpenApi([correctJobAmount]).paths[path]);
+
+    expect(correctJobAmount.errors).toContainEqual(
+      expect.objectContaining({ status: 409, code: "parts_above_amount_not_confirmed" }),
+    );
+    expect(correct).toContain("confirmPartsAboveAmount");
+    expect(correct).toContain("parts_above_amount_not_confirmed");
+  });
 });
 
 // Spec: agent-os/specs/2026-12-18-2300-web-owner-correction (B240)

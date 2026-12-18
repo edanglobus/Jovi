@@ -3,10 +3,12 @@
 // agent-os/specs/2026-12-14-0600-ledger-balance
 import { type Cents, type CorrectionPreview, err, ok, type Result } from "@jovi/shared";
 import { balanceChange, splitPartLines } from "../../ledger";
+import { partsAboveAmount } from "../domain/close-rules";
 import type {
   CorrectAnswer,
   CorrectionPreviewRepo,
   CorrectMoney,
+  CorrectRefusal,
   CorrectView,
   JobCorrectRepo,
 } from "./ports";
@@ -15,9 +17,15 @@ export interface CorrectAmountInput {
   businessId: string;
   jobId: string;
   amountCents: number;
+  /** The person confirmed parts that cost more than the new amount (B78). */
+  confirmPartsAboveAmount?: boolean | undefined;
 }
 
-export type CorrectAmountError = "not_found" | "illegal_status_change" | "idempotency_key_reused";
+export type CorrectAmountError =
+  | "not_found"
+  | "illegal_status_change"
+  | "idempotency_key_reused"
+  | "parts_above_amount_not_confirmed";
 
 function decide(amountCents: number, view: CorrectView): CorrectMoney {
   const split = splitPartLines({
@@ -35,6 +43,14 @@ function decide(amountCents: number, view: CorrectView): CorrectMoney {
   };
 }
 
+/** Same confirm as at close (B35): parts above the new amount need the person's yes. */
+const decideConfirmed =
+  (input: CorrectAmountInput) =>
+  (view: CorrectView): CorrectMoney | CorrectRefusal =>
+    !input.confirmPartsAboveAmount && partsAboveAmount(input.amountCents as Cents, view.parts)
+      ? { refused: "parts_above_amount_not_confirmed" }
+      : decide(input.amountCents, view);
+
 export const correctJobAmount =
   ({ corrections }: { corrections: JobCorrectRepo }) =>
   async (
@@ -45,7 +61,7 @@ export const correctJobAmount =
     const corrected = await corrections.correct(
       userId,
       { businessId: input.businessId, jobId: input.jobId, ...once },
-      (view) => decide(input.amountCents, view),
+      decideConfirmed(input),
     );
     switch (corrected.outcome) {
       case "corrected":
@@ -57,6 +73,8 @@ export const correctJobAmount =
         return err("illegal_status_change");
       case "reused":
         return err("idempotency_key_reused");
+      case "parts_above_amount_not_confirmed":
+        return err("parts_above_amount_not_confirmed");
     }
   };
 

@@ -54,7 +54,7 @@ const moneyJson = (money: CorrectMoney) =>
 
 /** Thrown inside the transaction to roll it back (the key claim too) with an outcome. */
 class Refused extends Error {
-  constructor(readonly outcome: "not_found" | "illegal") {
+  constructor(readonly outcome: "not_found" | "illegal" | "parts_above_amount_not_confirmed") {
     super(outcome);
   }
 }
@@ -74,9 +74,11 @@ export function createJobCorrectRepo(db: Db, logger: Pick<Logger, "warn">): JobC
               );
               const view = viewAnswer.parse(read?.answer);
               if (view.outcome !== "ready") throw new Refused(view.outcome);
+              const money = decide(view.view);
+              if ("refused" in money) throw new Refused(money.refused);
               const [saved] = await query<{ answer: unknown }>(
                 "select jobs.correct_amount($1, $2, $3::text::jsonb) as answer",
-                [request.businessId, request.jobId, moneyJson(decide(view.view))],
+                [request.businessId, request.jobId, moneyJson(money)],
               );
               const corrected = correctedAnswer.parse(saved?.answer);
               if (corrected.outcome !== "corrected") throw new Refused(corrected.outcome);
