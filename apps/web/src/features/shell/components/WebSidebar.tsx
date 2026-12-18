@@ -1,7 +1,15 @@
 import type { BusinessActions } from "@jovi/shared";
 import type { CSSProperties } from "react";
 import { t } from "../../../i18n";
-import { AppLink, Icon, SIDEBAR_COLLAPSED_WIDTH, SIDEBAR_WIDTH, text } from "../../ui";
+import {
+  AppLink,
+  buttonStyle,
+  firstBusinessWith,
+  Icon,
+  SIDEBAR_COLLAPSED_WIDTH,
+  SIDEBAR_WIDTH,
+  text,
+} from "../../ui";
 import { activeSection, NAV_SECTIONS, type NavSection, visibleSections } from "../nav";
 
 const itemStyle = (active: boolean, collapsed: boolean): CSSProperties => ({
@@ -17,22 +25,29 @@ const itemStyle = (active: boolean, collapsed: boolean): CSSProperties => ({
   color: active ? "var(--color-accent)" : "var(--color-ink)",
 });
 
-/** Figma WebSidebar: the sections in groups; collapsed shows icons only. */
+/**
+ * Figma WebSidebar: the sections in groups; collapsed shows icons only. New job (B156, design
+ * web new-job) sits on top when `onNewJob` is given and a business gives `job.create`.
+ */
 export function WebSidebar({
   pathname,
   businesses,
   collapsed,
   onToggle,
+  onNewJob,
   sections = NAV_SECTIONS,
 }: {
   pathname: string;
   businesses: BusinessActions;
   collapsed: boolean;
   onToggle: () => void;
+  onNewJob?: () => void;
   sections?: readonly NavSection[];
 }) {
   const active = activeSection(pathname, sections);
   const shown = visibleSections(businesses, sections);
+  const canCreate =
+    onNewJob !== undefined && firstBusinessWith(businesses, ["job.create"]) !== null;
   return (
     <nav
       aria-label={t("nav.label")}
@@ -77,6 +92,20 @@ export function WebSidebar({
           <Icon name={collapsed ? "chevron-right" : "chevron-left"} flip />
         </button>
       </div>
+      {canCreate ? (
+        <button
+          type="button"
+          onClick={onNewJob}
+          style={{
+            ...buttonStyle("ghost"),
+            justifyContent: "center",
+            marginBlockEnd: "var(--space-md)",
+            ...(collapsed ? { paddingInline: "var(--space-xs)" } : {}),
+          }}
+        >
+          {t("newJob.open")}
+        </button>
+      ) : null}
       {shown.map((section, index) => {
         const label = t(section.labelKey);
         const newGroup = index > 0 && shown[index - 1]?.group !== section.group;
