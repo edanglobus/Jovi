@@ -63,17 +63,22 @@ export function TableRow<Row extends { id: string }>({
   );
 }
 
-/** A header row and one row per item; with onSelect, a click or Enter on a row selects it. */
+/**
+ * A header row and one row per item; with onSelect, a click or Enter on a row selects it.
+ * `canSelect` leaves some rows read only (Team: those who manage and invites).
+ */
 export function Table<Row extends { id: string }>({
   columns,
   rows,
   selectedId,
   onSelect,
+  canSelect,
 }: {
   columns: Column<Row>[];
   rows: Row[];
   selectedId?: string;
   onSelect?: (id: string) => void;
+  canSelect?: (row: Row) => boolean;
 }) {
   return (
     <table
@@ -101,7 +106,7 @@ export function Table<Row extends { id: string }>({
             row={row}
             columns={columns}
             selected={row.id === selectedId}
-            onSelect={onSelect}
+            onSelect={canSelect && !canSelect(row) ? undefined : onSelect}
           />
         ))}
       </tbody>

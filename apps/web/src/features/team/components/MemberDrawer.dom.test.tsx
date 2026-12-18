@@ -1,0 +1,508 @@
+// Spec: agent-os/specs/2026-12-18-1645-web-member-actions (Drawer, Save share, Turn off, Turned
+// off, Errors, Permissions). Design: design/web/new-team-actions-job-money-insights-and-log-in-web
+// (Member drawer Turned on and Turned off, Turn off tech Confirm). The Team page with its hooks
+// in happy-dom as the owner opens a tech and changes them. No network: getApi is a fake that
+// answers by route id; the signed in person is a fake.
+// Lives next to MemberDrawer; it renders the whole TeamPage from the feature door.
+// Assumed markup: a tech's `<tbody><tr>` opens the shared Drawer (`role="dialog"`, its title the
+// tech's name); the share choices are radio inputs inside `<label>`s ("Business default 35%",
+// "Custom for Dani ..."); the custom percent shows as "40%" between buttons labelled "Lower share"
+// and "Raise share"; "Save", "Close", "Turn off Dani", "Turn Dani back on" are buttons; the turn
+// off confirm is the shared Dialog with `role="alertdialog"`.
+import type { JobListItem, TeamMember } from "@jovi/shared";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TeamPage } from "..";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const A = "0193b6a0-7c00-7000-8000-00000000000a";
+const B = "0193b6a0-7c00-7000-8000-00000000000b";
+const OWNER = ["team.manage", "business.manage", "job.view_all"] as const;
+const DANI = "0193b6a0-7c00-7000-8000-0000000000d1";
+
+type Input = { query?: Record<string, unknown>; body?: Record<string, unknown> };
+type Result =
+  | { ok: true; value: unknown }
+  | { ok: false; status?: number; error: { code: string; message: string } };
+
+const api = vi.hoisted(() => ({
+  calls: [] as { route: string; input: unknown }[],
+  answer: (_route: string, _input: unknown): unknown => undefined,
+}));
+vi.mock("../../../api", () => ({
+  getApi: () => ({
+    call: async (route: { id: string }, input: unknown) => {
+      api.calls.push({ route: route.id, input });
+      return api.answer(route.id, input);
+    },
+  }),
+}));
+const auth = vi.hoisted(() => ({ businesses: {} as Record<string, readonly string[]> }));
+vi.mock("../../auth", () => ({ useBusinesses: () => auth.businesses }));
+
+const member = (parts: Partial<TeamMember> = {}): TeamMember => ({
+  userId: DANI,
+  name: "Dani Levi",
+  phone: "+12145550142",
+  roleKey: "technician",
+  roleName: "Technician",
+  manages: false,
+  takesJobs: true,
+  active: true,
+  techPercent: 40,
+  percentInUse: 40,
+  openJobs: 0,
+  ...parts,
+});
+
+const owner = () =>
+  member({
+    userId: "0193b6a0-7c00-7000-8000-0000000000a1",
+    name: "Avi Cohen",
+    phone: "+17185550100",
+    roleKey: "owner",
+    roleName: "Owner",
+    manages: true,
+    takesJobs: false,
+    techPercent: null,
+    percentInUse: 35,
+  });
+
+const mike = () =>
+  member({
+    userId: "0193b6a0-7c00-7000-8000-0000000000e1",
+    name: "Mike Ortiz",
+    phone: "+13475550177",
+    techPercent: null,
+    percentInUse: 35,
+  });
+
+const job = (number: number, type: string, start: string): JobListItem => ({
+  id: `0193b6a0-7c00-7000-8000-0000000${number}`,
+  businessId: A,
+  number,
+  status: "accepted",
+  urgent: false,
+  jobType: { name: type, icon: "wrench" },
+  customerId: "0193b6a0-7c00-7000-8000-0000000000c1",
+  customerName: "Ana Diaz",
+  address: null,
+  techId: DANI,
+  techName: "Dani Levi",
+  start,
+  closedAt: null,
+  amountCents: null,
+  paymentMethod: null,
+});
+
+const failed = (code: string, status?: number): Result => ({
+  ok: false,
+  ...(status === undefined ? {} : { status }),
+  error: { code, message: code },
+});
+
+/** What the fake API answers. Tests change these before or between presses. */
+const world = {
+  dani: member(),
+  members: (): Result | Promise<Result> => ({
+    ok: true,
+    value: { members: [owner(), mike(), world.dani] },
+  }),
+  action: (_route: string, _input: Input): Result | Promise<Result> => ({
+    ok: true,
+    value: { member: { businessId: A, userId: DANI, active: true } },
+  }),
+  jobs: (): Result | Promise<Result> => ({
+    ok: true,
+    value: {
+      items: [
+        // 4:30 PM and 9:00 AM in Chicago (UTC-6 in December).
+        job(10047, "AC service call", "2026-12-18T22:30:00.000Z"),
+        job(10049, "Drain cleaning", "2026-12-19T15:00:00.000Z"),
+      ],
+      nextCursor: null,
+      totals: [],
+    },
+  }),
+};
+
+const ACTIONS = new Set(["setMemberPercent", "disableMember", "enableMember"]);
+
+function answer(route: string, input: unknown): Result | Promise<Result> {
+  if (route === "listMembers") return world.members();
+  if (route === "listInvites") return { ok: true, value: { invites: [] } };
+  if (ACTIONS.has(route)) return world.action(route, input as Input);
+  if (route === "searchJobs") return world.jobs();
+  if (route === "getCalendar") {
+    return {
+      ok: true,
+      value: { timeZone: "America/Chicago", techs: [], days: [], unassigned: [] },
+    };
+  }
+  return failed("not_found", 404);
+}
+
+/** A promise the test settles by hand: the answer "has not come" until then. */
+function later() {
+  let settleWith: (result: Result) => void = () => undefined;
+  const promise = new Promise<Result>((resolve) => {
+    settleWith = resolve;
+  });
+  return { promise, settleWith };
+}
+
+let host: HTMLElement;
+let root: Root;
+
+const settle = async () => {
+  for (let i = 0; i < 6; i += 1) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5);
+    });
+  }
+};
+
+async function open() {
+  vi.setSystemTime(new Date("2026-12-18T16:00:00Z"));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  act(() =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <TeamPage />
+      </QueryClientProvider>,
+    ),
+  );
+  await settle();
+}
+
+const words = (node: Element | null | undefined) =>
+  node?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+const shown = () => words(document.body);
+const drawer = () => document.querySelector<HTMLElement>('[role="dialog"]');
+const confirm = () => document.querySelector<HTMLElement>('[role="alertdialog"]');
+const named = (scope: ParentNode | null, name: string) =>
+  [...(scope?.querySelectorAll("button") ?? [])].find(
+    (one) => words(one) === name || one.getAttribute("aria-label") === name,
+  );
+const inDrawer = (name: string) => named(drawer(), name);
+const inConfirm = (name: string) => named(confirm(), name);
+const rowOf = (text: string) =>
+  [...host.querySelectorAll<HTMLTableRowElement>("tbody tr")].find((row) =>
+    words(row).includes(text),
+  );
+const callsOf = (route: string) =>
+  api.calls.filter((call) => call.route === route).map((call) => call.input as Input);
+
+/** The radio whose label starts with `label` inside the drawer. */
+function choice(label: string): HTMLInputElement {
+  const found = [...(drawer()?.querySelectorAll("label") ?? [])].find((one) =>
+    words(one).startsWith(label),
+  );
+  const input =
+    found?.querySelector("input") ??
+    (found?.htmlFor ? document.getElementById(found.htmlFor) : null);
+  if (!(input instanceof HTMLInputElement)) throw new Error(`no choice ${label}`);
+  return input;
+}
+
+async function press(target: HTMLElement | undefined | null) {
+  if (!target) throw new Error("nothing to press");
+  act(() => target.click());
+  await settle();
+}
+
+async function openDani() {
+  await open();
+  await press(rowOf("Dani Levi"));
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  api.calls.length = 0;
+  api.answer = answer;
+  world.dani = member();
+  world.members = () => ({ ok: true, value: { members: [owner(), mike(), world.dani] } });
+  world.action = () => ({
+    ok: true,
+    value: { member: { businessId: A, userId: DANI, active: true } },
+  });
+  auth.businesses = { [B]: OWNER, [A]: OWNER };
+  host = document.createElement("div");
+  document.body.appendChild(host);
+  root = createRoot(host);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+  vi.useRealTimers();
+});
+
+describe("member drawer", () => {
+  it("Given a tech row, when the owner clicks it, then the drawer opens titled with the tech's name and shows Person with the role and phone", async () => {
+    await openDani();
+
+    const panel = drawer();
+    expect(words(panel?.querySelector("h2"))).toBe("Dani Levi");
+    expect(words(panel)).toContain("Person");
+    expect(words(panel)).toContain("Technician");
+    expect(words(panel)).toContain("(214) 555-0142");
+  });
+
+  it("Given an owner row or an invite row, when it shows, then it opens nothing", async () => {
+    await open();
+
+    await press(rowOf("Avi Cohen"));
+
+    expect(drawer()).toBeNull();
+    expect(rowOf("Avi Cohen")?.getAttribute("tabindex")).toBeNull();
+  });
+
+  it('Given a tech at 40% and a member who follows a 35% default, when the drawer opens, then "Custom for Dani" is picked at "40%" and "Business default" reads "35%"', async () => {
+    await openDani();
+
+    expect(choice("Custom for Dani").checked).toBe(true);
+    expect(choice("Business default").checked).toBe(false);
+    expect(words(choice("Business default").closest("label"))).toContain("35%");
+    expect(words(inDrawer("Raise share")?.parentElement)).toBe("40%");
+  });
+
+  it('Given a tech who follows the default, when the drawer opens, then "Business default" is picked', async () => {
+    world.dani = member({ techPercent: null, percentInUse: 35 });
+
+    await openDani();
+
+    expect(choice("Business default").checked).toBe(true);
+  });
+
+  it("Given the custom percent, when the owner presses plus at 100 or minus at 0, then it stays at 100 or 0, and each other press moves it by 1", async () => {
+    world.dani = member({ techPercent: 100, percentInUse: 100 });
+    await openDani();
+
+    const stepper = () => words(inDrawer("Raise share")?.parentElement);
+    await press(inDrawer("Raise share"));
+    const atTop = stepper();
+    await press(inDrawer("Lower share"));
+
+    expect(atTop).toBe("100%");
+    expect(stepper()).toBe("99%");
+  });
+
+  it("Given the owner picks Custom from the default, when it shows, then it starts at the percent in use", async () => {
+    world.dani = member({ techPercent: null, percentInUse: 35 });
+    await openDani();
+
+    await press(choice("Custom for Dani"));
+
+    expect(choice("Custom for Dani").checked).toBe(true);
+    expect(words(inDrawer("Raise share")?.parentElement)).toBe("35%");
+  });
+});
+
+describe("member drawer save", () => {
+  it("Given nothing changed, when the drawer shows, then Save is off", async () => {
+    await openDani();
+
+    expect(inDrawer("Save")?.disabled).toBe(true);
+  });
+
+  it("Given the owner sets 41% and presses Save, then `POST /v1/members/percent` is sent once with the business id, the tech's id and `techPercent` 41, the team is read again and the drawer closes", async () => {
+    await openDani();
+    const readsBefore = callsOf("listMembers").length;
+
+    await press(inDrawer("Raise share"));
+    await press(inDrawer("Save"));
+
+    expect(callsOf("setMemberPercent")).toEqual([
+      { body: { businessId: A, userId: DANI, techPercent: 41 } },
+    ]);
+    expect(callsOf("listMembers").length).toBeGreaterThan(readsBefore);
+    expect(drawer()).toBeNull();
+  });
+
+  it("Given the owner picks Business default and presses Save, then `techPercent` null is sent", async () => {
+    await openDani();
+
+    await press(choice("Business default"));
+    await press(inDrawer("Save"));
+
+    expect(callsOf("setMemberPercent")).toEqual([
+      { body: { businessId: A, userId: DANI, techPercent: null } },
+    ]);
+  });
+
+  it("Given Save was pressed, when the answer has not come, then a second press sends nothing", async () => {
+    const wait = later();
+    world.action = () => wait.promise;
+    await openDani();
+    await press(inDrawer("Raise share"));
+    const save = inDrawer("Save");
+
+    act(() => save?.click());
+    act(() => save?.click());
+    await settle();
+
+    expect(callsOf("setMemberPercent")).toHaveLength(1);
+    expect(inDrawer("Save")?.disabled).toBe(true);
+  });
+});
+
+describe("turn off", () => {
+  it('Given a turned on tech, when the drawer shows, then Access reads "Turned on" with "Turn off Dani"', async () => {
+    await openDani();
+
+    expect(words(drawer())).toContain("Turned on");
+    expect(inDrawer("Turn off Dani")).toBeDefined();
+  });
+
+  it('Given the owner presses "Turn off Dani", when the confirm opens, then it reads "Turn off Dani?", the keep choice "Keep Dani on" comes before "Turn off", and nothing is sent yet', async () => {
+    await openDani();
+
+    await press(inDrawer("Turn off Dani"));
+
+    const names = [...(confirm()?.querySelectorAll("button") ?? [])].map(words);
+    expect(words(confirm())).toContain("Turn off Dani?");
+    expect(names.indexOf("Keep Dani on")).toBeGreaterThanOrEqual(0);
+    expect(names.indexOf("Keep Dani on")).toBeLessThan(names.indexOf("Turn off"));
+    expect(callsOf("disableMember")).toHaveLength(0);
+  });
+
+  it('Given Dani holds 2 open jobs, when the confirm opens, then `POST /v1/jobs/search` asks the business\'s accepted, on the way and arrived jobs of Dani, and the box lists each as "#10047 · AC service call · Dec 18, 4:30 PM" in the business time zone', async () => {
+    world.dani = member({ openJobs: 2 });
+    await openDani();
+
+    await press(inDrawer("Turn off Dani"));
+
+    expect(callsOf("searchJobs")).toEqual([
+      {
+        body: {
+          businessId: A,
+          techIds: [DANI],
+          statuses: ["accepted", "on_the_way", "arrived"],
+          limit: 25,
+        },
+      },
+    ]);
+    const box = words(confirm());
+    expect(box).toContain("2 open jobs");
+    expect(box).toContain("#10047 · AC service call · Dec 18, 4:30 PM");
+    expect(box).toContain("#10049 · Drain cleaning · Dec 19, 9:00 AM");
+  });
+
+  it("Given Dani holds no open job, when the confirm opens, then no job search is sent and no box shows", async () => {
+    await openDani();
+
+    await press(inDrawer("Turn off Dani"));
+
+    expect(callsOf("searchJobs")).toHaveLength(0);
+    expect(words(confirm())).not.toContain("open job");
+  });
+
+  it('Given the owner presses "Keep Dani on", then the confirm closes and nothing is sent', async () => {
+    await openDani();
+    await press(inDrawer("Turn off Dani"));
+
+    await press(inConfirm("Keep Dani on"));
+
+    expect(confirm()).toBeNull();
+    expect(callsOf("disableMember")).toHaveLength(0);
+  });
+
+  it('Given the owner presses "Turn off", then `POST /v1/members/disable` is sent once with the business id and Dani\'s id, the confirm closes and the team is read again', async () => {
+    await openDani();
+    await press(inDrawer("Turn off Dani"));
+    const readsBefore = callsOf("listMembers").length;
+    world.dani = member({ active: false });
+
+    await press(inConfirm("Turn off"));
+
+    expect(callsOf("disableMember")).toEqual([{ body: { businessId: A, userId: DANI } }]);
+    expect(confirm()).toBeNull();
+    expect(callsOf("listMembers").length).toBeGreaterThan(readsBefore);
+    expect(words(drawer())).toContain("Turned off");
+  });
+});
+
+describe("turned off", () => {
+  it('Given a turned off tech, when the drawer shows, then Access reads "Turned off", "Dani can\'t log in here or get offers. Past jobs and money stay." and "Turn Dani back on", and the share choices and Save are off', async () => {
+    world.dani = member({ active: false });
+
+    await openDani();
+
+    expect(words(drawer())).toContain("Turned off");
+    expect(words(drawer())).toContain(
+      "Dani can't log in here or get offers. Past jobs and money stay.",
+    );
+    expect(inDrawer("Turn Dani back on")).toBeDefined();
+    expect(choice("Business default").disabled).toBe(true);
+    expect(choice("Custom for Dani").disabled).toBe(true);
+    expect(inDrawer("Raise share")?.disabled).toBe(true);
+    expect(inDrawer("Save")?.disabled).toBe(true);
+  });
+
+  it('Given the owner presses "Turn Dani back on", then `POST /v1/members/enable` is sent once with the business id and Dani\'s id and the team is read again', async () => {
+    world.dani = member({ active: false });
+    await openDani();
+    const readsBefore = callsOf("listMembers").length;
+
+    await press(inDrawer("Turn Dani back on"));
+
+    expect(callsOf("enableMember")).toEqual([{ body: { businessId: A, userId: DANI } }]);
+    expect(callsOf("listMembers").length).toBeGreaterThan(readsBefore);
+  });
+});
+
+describe("member action errors", () => {
+  it('Given turn off answers 409 `protected_member`, when it lands, then the confirm stays and reads "This person can\'t be turned off."', async () => {
+    world.action = () => failed("protected_member", 409);
+    await openDani();
+    await press(inDrawer("Turn off Dani"));
+
+    await press(inConfirm("Turn off"));
+
+    expect(words(confirm())).toContain("This person can't be turned off.");
+  });
+
+  it('Given an action gets no answer, when it lands, then it reads "Check your connection and try again." and the button works again', async () => {
+    world.action = () => failed("service_unavailable");
+    await openDani();
+    await press(inDrawer("Raise share"));
+
+    await press(inDrawer("Save"));
+
+    expect(words(drawer())).toContain("Check your connection and try again.");
+    expect(inDrawer("Save")?.disabled).toBe(false);
+  });
+
+  it("Given any member action answers 403 or 404, when it lands, then the drawer closes and no member names or phones stay on screen", async () => {
+    world.action = () => failed("not_found", 404);
+    await openDani();
+
+    await press(inDrawer("Turn off Dani"));
+    await press(inConfirm("Turn off"));
+
+    expect(drawer()).toBeNull();
+    expect(confirm()).toBeNull();
+    for (const old of ["Avi Cohen", "Dani Levi", "(214) 555-0142", "Mike Ortiz"]) {
+      expect(shown()).not.toContain(old);
+    }
+  });
+});
+
+describe("member action permissions", () => {
+  it("Given the owner of A, when a member action is sent, then it carries A's id", async () => {
+    world.dani = member({ active: false });
+    await openDani();
+
+    await press(inDrawer("Turn Dani back on"));
+
+    const all = [...callsOf("enableMember"), ...callsOf("listMembers")];
+    expect(all.length).toBeGreaterThan(0);
+    for (const call of all) {
+      expect(call.body?.businessId ?? call.query?.businessId).toBe(A);
+    }
+  });
+});

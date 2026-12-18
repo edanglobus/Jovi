@@ -10,9 +10,9 @@ issue #351 (Edan's answers 2026-12-18) and the approved design
 the API does) are out of scope. No API, contract or database change.
 
 - [x] 1. Spec: shape, acceptance, standards, references
-- [ ] 2. Red: `member.test.ts` (view, share steps, save body, default percent, job lines, error
-      text), `api.test.ts` (new calls), `pages/team-page.dom.test.tsx` (drawer, save, confirm,
+- [x] 2. Red: `member.test.ts` (view, share steps, save body, default percent, job lines, error
+      text), `api.test.ts` (new calls), `components/MemberDrawer.dom.test.tsx` (drawer, save, confirm,
       turned off, errors, permissions)
-- [ ] 3. Green: `member.ts`, `api.ts`, `hooks/use-member.ts`, `MemberDrawer`, `TurnOffDialog`,
+- [x] 3. Green: `member.ts`, `api.ts`, `hooks/use-member.ts`, `MemberDrawer`, `TurnOffDialog`,
       `TeamTable` select, `Button` danger, i18n keys
 - [ ] 4. Update `apps/web/AGENTS.md` (team line); `pnpm verify` green, reviews, PR ready

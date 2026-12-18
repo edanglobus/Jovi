@@ -81,12 +81,16 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   in the tab's `sessionStorage` per business (`draft-store.ts`); Cancel and X keep it. Logic in
   `form.ts`, `when.ts`, `dispatch.ts`; state in `hooks/use-new-job.ts`
 - `src/features/team/`: `/team`, members then pending invites (B103) from `/v1/members` and
-  `/v1/invites` (first business with `team.manage`), both under `teamKey(businessId)`. Rows are
-  read only (member and invite actions wait for a design, issue #351). Invite a tech (`Dialog`
+  `/v1/invites` (first business with `team.manage`), both under `teamKey(businessId)`. A tech's
+  row opens the member drawer (B245, `hooks/use-member.ts`, logic in `member.ts`): tech share
+  (business default, read from a member who follows it, or a custom whole percent with − and +;
+  Save sends `setMemberPercent`), turn off with a confirm listing the tech's open jobs
+  (`searchJobs` + `useBusinessDay` for the zone; turning off keeps the jobs), turn back on. Rows of
+  those who manage and invite rows stay read only (`Table` `canSelect`). Invite a tech (`Dialog`
   `role="dialog"`, `TextField`s) sends `POST /v1/invites`, then shows the join link once
   (`inviteLink` from `@jovi/shared`, Copy link); no SMS in V0. A 403/404, of a read or the invite,
   hides every row until Try again. Logic in `team.ts`; `TeamPanel` is the page without hooks
-- `src/features/ui/`: web components (`PageHeader`, `Table`, `Drawer` (optional `eyebrow`), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `StatusPill`, `Pill`, `StatCard`, states, banners,
+- `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `StatusPill`, `Pill`, `StatCard`, states, banners,
   `SearchBox`, `PagingFooter`), `pageState`, `phoneText`, `useOnline`, `useVisible`, `useNow`,
   `useDebouncedSearch`, `useBusinessDay` (time zone from one calendar day) and
   `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows; an optional action,

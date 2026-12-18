@@ -50,7 +50,7 @@ Web only. No API, contract or database change: every call below is served.
 - "Turn off <name>?", "<name> can't log in to this business or get offers. Past jobs and money
   stay. You can turn <name> back on later."
 - With `openJobs` above 0: a box headed "<name> still holds <n> open jobs" and one line per job,
-  "#1047 · AC service call · Dec 18, 4:30 PM" (business time zone). The design's "go back to
+  "#10047 · AC service call · Dec 18, 4:30 PM" (business time zone). The design's "go back to
   Unassigned" is not what the API does (disable keeps jobs, B29): a question for Edan
 - Buttons: "Keep <name> on" first (safe), "Turn off" (danger)
 - Turn off sends once; while sending both are off. Done: the confirm closes, the team is read

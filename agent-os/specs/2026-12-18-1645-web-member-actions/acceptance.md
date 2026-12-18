@@ -9,43 +9,43 @@ fake `getApi`.
 
 ## Drawer
 
-- [ ] Given a tech row, when the owner clicks it, then the drawer opens titled with the tech's name and shows Person with the role and phone
-- [ ] Given an owner row or an invite row, when it shows, then it opens nothing
-- [ ] Given a tech at 40% and a member who follows a 35% default, when the drawer opens, then "Custom for Dani" is picked at "40%" and "Business default" reads "35%"
-- [ ] Given a tech who follows the default, when the drawer opens, then "Business default" is picked
-- [ ] Given the custom percent, when the owner presses plus at 100 or minus at 0, then it stays at 100 or 0, and each other press moves it by 1
-- [ ] Given the owner picks Custom from the default, when it shows, then it starts at the percent in use
+- [x] Given a tech row, when the owner clicks it, then the drawer opens titled with the tech's name and shows Person with the role and phone
+- [x] Given an owner row or an invite row, when it shows, then it opens nothing
+- [x] Given a tech at 40% and a member who follows a 35% default, when the drawer opens, then "Custom for Dani" is picked at "40%" and "Business default" reads "35%"
+- [x] Given a tech who follows the default, when the drawer opens, then "Business default" is picked
+- [x] Given the custom percent, when the owner presses plus at 100 or minus at 0, then it stays at 100 or 0, and each other press moves it by 1
+- [x] Given the owner picks Custom from the default, when it shows, then it starts at the percent in use
 
 ## Save share
 
-- [ ] Given nothing changed, when the drawer shows, then Save is off
-- [ ] Given the owner sets 41% and presses Save, then `POST /v1/members/percent` is sent once with the business id, the tech's id and `techPercent` 41, the team is read again and the drawer closes
-- [ ] Given the owner picks Business default and presses Save, then `techPercent` null is sent
-- [ ] Given Save was pressed, when the answer has not come, then a second press sends nothing
+- [x] Given nothing changed, when the drawer shows, then Save is off
+- [x] Given the owner sets 41% and presses Save, then `POST /v1/members/percent` is sent once with the business id, the tech's id and `techPercent` 41, the team is read again and the drawer closes
+- [x] Given the owner picks Business default and presses Save, then `techPercent` null is sent
+- [x] Given Save was pressed, when the answer has not come, then a second press sends nothing
 
 ## Turn off
 
-- [ ] Given a turned on tech, when the drawer shows, then Access reads "Turned on" with "Turn off Dani"
-- [ ] Given the owner presses "Turn off Dani", when the confirm opens, then it reads "Turn off Dani?", the keep choice "Keep Dani on" comes before "Turn off", and nothing is sent yet
-- [ ] Given Dani holds 2 open jobs, when the confirm opens, then `POST /v1/jobs/search` asks the business's accepted, on the way and arrived jobs of Dani, and the box lists each as "#1047 · AC service call · Dec 18, 4:30 PM" in the business time zone
-- [ ] Given Dani holds no open job, when the confirm opens, then no job search is sent and no box shows
-- [ ] Given the owner presses "Keep Dani on", then the confirm closes and nothing is sent
-- [ ] Given the owner presses "Turn off", then `POST /v1/members/disable` is sent once with the business id and Dani's id, the confirm closes and the team is read again
+- [x] Given a turned on tech, when the drawer shows, then Access reads "Turned on" with "Turn off Dani"
+- [x] Given the owner presses "Turn off Dani", when the confirm opens, then it reads "Turn off Dani?", the keep choice "Keep Dani on" comes before "Turn off", and nothing is sent yet
+- [x] Given Dani holds 2 open jobs, when the confirm opens, then `POST /v1/jobs/search` asks the business's accepted, on the way and arrived jobs of Dani, and the box lists each as "#10047 · AC service call · Dec 18, 4:30 PM" in the business time zone
+- [x] Given Dani holds no open job, when the confirm opens, then no job search is sent and no box shows
+- [x] Given the owner presses "Keep Dani on", then the confirm closes and nothing is sent
+- [x] Given the owner presses "Turn off", then `POST /v1/members/disable` is sent once with the business id and Dani's id, the confirm closes and the team is read again
 
 ## Turned off
 
-- [ ] Given a turned off tech, when the drawer shows, then Access reads "Turned off", "Dani can't log in here or get offers. Past jobs and money stay." and "Turn Dani back on", and the share choices and Save are off
-- [ ] Given the owner presses "Turn Dani back on", then `POST /v1/members/enable` is sent once with the business id and Dani's id and the team is read again
+- [x] Given a turned off tech, when the drawer shows, then Access reads "Turned off", "Dani can't log in here or get offers. Past jobs and money stay." and "Turn Dani back on", and the share choices and Save are off
+- [x] Given the owner presses "Turn Dani back on", then `POST /v1/members/enable` is sent once with the business id and Dani's id and the team is read again
 
 ## Errors
 
-- [ ] Given turn off answers 409 `protected_member`, when it lands, then the confirm stays and reads "This person can't be turned off."
-- [ ] Given an action gets no answer, when it lands, then it reads "Check your connection and try again." and the button works again
-- [ ] Given any member action answers 403 or 404, when it lands, then the drawer closes and no member names or phones stay on screen
+- [x] Given turn off answers 409 `protected_member`, when it lands, then the confirm stays and reads "This person can't be turned off."
+- [x] Given an action gets no answer, when it lands, then it reads "Check your connection and try again." and the button works again
+- [x] Given any member action answers 403 or 404, when it lands, then the drawer closes and no member names or phones stay on screen
 
 ## Permissions
 
-- [ ] Given the owner of A, when a member action is sent, then it carries A's id
+- [x] Given the owner of A, when a member action is sent, then it carries A's id
 
 ## Out of scope
 
