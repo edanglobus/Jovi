@@ -922,6 +922,23 @@ export const freeTechSchema = z.object({
 
 export type FreeTech = z.infer<typeof freeTechSchema>;
 
+// Spec: agent-os/specs/2026-12-18-1930-calendar-assign-header (B228)
+/**
+ * The assign drawer's header: same rules as the board row (B121), so the two never disagree.
+ * The B228 red step adds it to the getFreeTechs answer as `job`.
+ */
+export const freeTechsJobSchema = z.object({
+  number: jobNumberSchema,
+  customerName: z
+    .string()
+    .nullable()
+    .describe("Null without customer.view, with no saved name, or once the customer is erased"),
+  quotedPriceCents: z.int().nullable().describe("Cents; null when not set"),
+  offeredTo: z.int().min(0).describe("Techs who hold an open offer; 0 unless offered"),
+});
+
+export type FreeTechsJob = z.infer<typeof freeTechsJobSchema>;
+
 export const getFreeTechs = defineRoute({
   id: "getFreeTechs",
   method: "get",
