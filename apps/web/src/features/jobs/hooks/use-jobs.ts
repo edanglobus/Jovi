@@ -4,10 +4,11 @@ import type { JobSearch } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { codeOf } from "../../../api-failure";
-import { useBusinesses } from "../../auth";
+import { useBusinesses, useUserId } from "../../auth";
 import { useBusinessDay, useDebouncedSearch, useOnline, viewAllBusiness } from "../../ui";
 import { readJobs } from "../api";
 import { type JobFilters, type JobsPageState, jobsState, NO_FILTERS, searchBody } from "../jobs";
+import { useCancel } from "./use-cancel";
 import { useChooseTech } from "./use-choose-tech";
 import { useCorrection } from "./use-correction";
 import { useJobDetail } from "./use-job-detail";
@@ -75,16 +76,18 @@ export function useJobs() {
 
   const detail = useJobDetail(businessId, selectedId);
   const selected = query.data?.items.find((job) => job.id === selectedId);
-  const correction = useCorrection(
-    businessId,
-    selected,
-    businessId === null ? [] : (businesses[businessId] ?? []),
-  );
+  // The open business's actions, for display only; the API checks each call.
+  const actions = businessId === null ? [] : (businesses[businessId] ?? []);
+  const correction = useCorrection(businessId, selected, actions);
 
   // B255: Resend and Choose a tech; `job.assign` is for display only, the API checks each call.
-  const canAssign = businessId !== null && (businesses[businessId] ?? []).includes("job.assign");
+  const canAssign = actions.includes("job.assign");
   const resend = useResend(businessId, selectedId);
   const choose = useChooseTech(businessId, selectedId);
+  // B227: Cancel job; `job.cancel` is for display only, the API decides.
+  const canCancel = actions.includes("job.cancel");
+  const cancel = useCancel(businessId, selectedId, selected?.techName ?? null);
+  const userId = useUserId();
 
   const changeFilters = (next: JobFilters) => {
     setFilters(next);
@@ -105,6 +108,9 @@ export function useJobs() {
     canAssign,
     resend,
     choose,
+    canCancel,
+    cancel,
+    userId,
     onSearch: setSearch,
     onFilters: changeFilters,
     onReset: () => changeFilters(NO_FILTERS),

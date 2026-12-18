@@ -1,6 +1,7 @@
 // The jobs table's API calls through the web's typed client. A failure throws its error code.
 import {
   assignJob,
+  cancelJob,
   correctJobAmount,
   getFreeTechs,
   getJobDetail,
@@ -11,6 +12,7 @@ import {
 } from "@jovi/shared";
 import { getApi } from "../../api";
 import { valueOrThrow } from "../../api-failure";
+import { cancelInput } from "./cancel";
 
 /** One page of the search (POST, so the search text stays out of URLs and logs). */
 export const readJobs = async (body: JobSearch) =>
@@ -69,3 +71,7 @@ export const assignTech = async (
       body: allowOverlap ? { businessId, techId, allowOverlap } : { businessId, techId },
     }),
   );
+
+/** Cancels a job with its reason (B227); the API decides if it may and who is told. */
+export const cancelTheJob = async (businessId: string, jobId: string, reason: string) =>
+  valueOrThrow(await getApi().call(cancelJob, cancelInput(businessId, jobId, reason)));
