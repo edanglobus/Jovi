@@ -25,7 +25,8 @@
     "contract": "pnpm --filter @jovi/api contract && biome format --write apps/api/openapi.yaml",
     "local:db": "node scripts/local-db.mjs",
     "local:db:stop": "node scripts/local-db.mjs stop",
-    "local:seed": "pnpm --filter @jovi/api seed:local"
+    "local:seed": "pnpm --filter @jovi/api seed:local",
+    "local:token": "pnpm --silent --filter @jovi/api token:local"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
