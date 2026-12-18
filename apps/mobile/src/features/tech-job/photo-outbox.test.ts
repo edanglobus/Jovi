@@ -9,6 +9,7 @@ import {
   createActionQueue,
   createActionRounds,
   dismissAction,
+  dropUnsent,
   MAX_PHOTO_WAITS,
   QUEUE_KEY_PREFIX,
   queueSummary,
@@ -854,6 +855,20 @@ describe("upload and retry", () => {
     expect((await queue.list()).map((s) => s.key)).toEqual([PHOTO_2]);
     expect(phone.files.has(fileUri)).toBe(false);
     expect(phone.files.has(`file:///document/photos/${ANN}/${PHOTO_2}.jpg`)).toBe(true);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-18-2000-sign-out-warning (B243)
+describe("dropped at sign out", () => {
+  it('Given a photo waiting, when the person taps "Sign out and drop them", then it and its kept file leave the phone', async () => {
+    const { queue, phone, device } = setup();
+    const { fileUri } = await keptPhoto(queue, phone);
+
+    await dropUnsent(queue, device);
+
+    expect(await queue.list()).toEqual([]);
+    expect(phone.removed).toEqual([fileUri]);
+    expect(phone.files.has(fileUri)).toBe(false);
   });
 });
 

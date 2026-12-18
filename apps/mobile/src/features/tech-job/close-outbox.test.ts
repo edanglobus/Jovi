@@ -10,9 +10,11 @@ import {
   closeOrSave,
   createActionQueue,
   createActionRounds,
+  dropUnsent,
   jobCloseState,
   QUEUE_KEY_PREFIX,
   queueSummary,
+  readUnsent,
   type SavedClose,
   savedMoney,
   waitingFor,
@@ -379,5 +381,102 @@ describe("what the screens show", () => {
     ).toBeNull();
     expect(summary.waiting).toBe(2);
     expect(summary.notSent.map((s) => [s.key, s.notSent])).toEqual([["key-3", error]]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-18-2000-sign-out-warning (B243: sign out warns with the count of
+// changes still waiting, and "Sign out and drop them" removes them)
+describe("unsent changes at sign out", () => {
+  const move = (key: string, savedAt: number) => ({
+    kind: "move" as const,
+    key,
+    businessId: BUSINESS,
+    jobId: JOB,
+    body: { businessId: BUSINESS, status: "on_the_way" as const },
+    savedAt,
+  });
+  const saveClose = (key: string, savedAt: number) => ({
+    kind: "close" as const,
+    key,
+    businessId: BUSINESS,
+    jobId: JOB_2,
+    body,
+    savedAt,
+  });
+
+  it("Given 2 status moves and 1 close waiting, when the person taps Sign out, then they are counted by kind", async () => {
+    const queue = createActionQueue(memoryStorage(), ANN);
+    await queue.save(move("m-1", 1));
+    await queue.save(move("m-2", 2));
+    await queue.save(saveClose("c-1", 3));
+
+    const unsent = await readUnsent(queue);
+
+    expect(unsent).toEqual({ moves: 2, closes: 1, photos: 0 });
+  });
+
+  it('Given only refused ("not sent") rows, when the person taps Sign out, then no warning shows and those rows stay', async () => {
+    const queue = createActionQueue(memoryStorage(), ANN);
+    await queue.save(saveClose("c-1", 1));
+    await queue.markNotSent("c-1", { code: "illegal_status_change", message: "no" });
+
+    const unsent = await readUnsent(queue);
+    await dropUnsent(queue, null);
+
+    expect(unsent).toEqual({ moves: 0, closes: 0, photos: 0 });
+    expect((await queue.list()).map((s) => s.key)).toEqual(["c-1"]);
+  });
+
+  it("Given a saved list not loaded yet, when the person taps Sign out, then the list is read first and its waiting changes are counted", async () => {
+    const storage = memoryStorage();
+    await createActionQueue(storage, ANN).save(saveClose("c-1", 1));
+    const fresh = createActionQueue(storage, ANN);
+
+    const unsent = await readUnsent(fresh);
+
+    expect(fresh.snapshot()).toHaveLength(1);
+    expect(unsent).toEqual({ moves: 0, closes: 1, photos: 0 });
+  });
+
+  it("Given the saved list cannot be read, when the person taps Sign out, then the list as last loaded is counted", async () => {
+    const queue = createActionQueue(memoryStorage(), ANN);
+    await queue.save(move("m-1", 1));
+    const locked = {
+      list: async () => {
+        throw new Error("keychain locked");
+      },
+      snapshot: queue.snapshot,
+    };
+
+    const unsent = await readUnsent(locked);
+
+    expect(unsent).toEqual({ moves: 1, closes: 0, photos: 0 });
+  });
+
+  it('Given the warning, when the person taps "Sign out and drop them", then the waiting changes leave the phone and refused rows stay', async () => {
+    const storage = memoryStorage();
+    const queue = createActionQueue(storage, ANN);
+    await queue.save(move("m-1", 1));
+    await queue.save(saveClose("c-1", 2));
+    await queue.save(saveClose("c-2", 3));
+    await queue.markNotSent("c-2", { code: "not_found", message: "gone" });
+
+    await dropUnsent(queue, null);
+
+    expect((await queue.list()).map((s) => s.key)).toEqual(["c-2"]);
+    expect(await createActionQueue(storage, ANN).list()).toHaveLength(1);
+  });
+
+  it("Given Ann's and Olive's saved lists on one phone, when Ann signs out and drops hers, then Olive's list stays", async () => {
+    const storage = memoryStorage();
+    const ann = createActionQueue(storage, ANN);
+    const olive = createActionQueue(storage, OLIVE);
+    await ann.save(saveClose("ann-1", 1));
+    await olive.save(saveClose("olive-1", 2));
+
+    await dropUnsent(ann, null);
+
+    expect(await createActionQueue(storage, ANN).list()).toEqual([]);
+    expect((await createActionQueue(storage, OLIVE).list()).map((s) => s.key)).toEqual(["olive-1"]);
   });
 });

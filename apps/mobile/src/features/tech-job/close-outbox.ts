@@ -21,6 +21,7 @@ import {
   type PhotoSenders,
   sendPhoto,
 } from "../photos";
+import type { UnsentChanges } from "../shell";
 import type { CloseBody } from "./close-form";
 import { type CloseOutcome, closeOutcome } from "./close-send";
 import { type MoveOutcome, moveOutcome } from "./work";
@@ -242,6 +243,15 @@ export function createActionQueue(
           s.key === key && s.kind === "photo" ? { ...s, waits: (s.waits ?? 0) + 1 } : s,
         ),
       ),
+    /** Sign out and drop them (B243): the waiting entries leave; refused rows stay. Answers them. */
+    async dropWaiting(): Promise<SavedAction[]> {
+      let dropped: SavedAction[] = [];
+      await change((list) => {
+        dropped = list.filter((s) => s.notSent === null);
+        return list.filter((s) => s.notSent !== null);
+      });
+      return dropped;
+    },
     markNotSent: (key: string, error: NotSentReason) =>
       change((list) =>
         list.map((s) =>
@@ -525,4 +535,28 @@ export function queueSummary(items: readonly SavedAction[]) {
     waiting: items.filter((s) => s.notSent === null).length,
     notSent: items.filter((s) => s.notSent !== null),
   };
+}
+
+/** What waits to be sent, by kind, for the sign-out warning (B243). */
+export function unsentChanges(items: readonly SavedAction[]): UnsentChanges {
+  const waiting = items.filter((s) => s.notSent === null);
+  const count = (kind: SavedAction["kind"]) => waiting.filter((s) => s.kind === kind).length;
+  return { moves: count("move"), closes: count("close"), photos: count("photo") };
+}
+
+/** Reads the saved list first; a read that fails (locked keychain) counts the list as last loaded. */
+export async function readUnsent(
+  queue: Pick<ActionQueue, "list" | "snapshot">,
+): Promise<UnsentChanges> {
+  const items = await queue.list().catch(() => queue.snapshot());
+  return unsentChanges(items);
+}
+
+/** "Sign out and drop them": the waiting entries leave the phone, a photo's kept file too. */
+export async function dropUnsent(
+  queue: Pick<ActionQueue, "dropWaiting">,
+  device: FileRemover | null,
+): Promise<void> {
+  const dropped = await queue.dropWaiting();
+  await Promise.all(dropped.map((saved) => removeFile(device, saved)));
 }

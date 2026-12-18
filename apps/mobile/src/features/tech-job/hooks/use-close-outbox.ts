@@ -14,12 +14,14 @@ import { useEffect, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { api, deviceStorage, sessionStore, useSignedIn } from "../../auth";
 import { type PhotoDevice, photoDeviceFor } from "../../photos";
-import { setWaitingCount } from "../../shell";
+import { setUnsentSource, setWaitingCount } from "../../shell";
 import {
   type ActionQueue,
   createActionQueue,
   createActionRounds,
+  dropUnsent,
   queueSummary,
+  readUnsent,
   type SavedAction,
 } from "../close-outbox";
 
@@ -117,6 +119,11 @@ export function useOutboxRounds() {
     const count = (items: SavedAction[]) => setWaitingCount(queueSummary(items).waiting);
     count(queue.snapshot());
     const stopCount = queue.subscribe(count);
+    // Sign out warns while changes wait, and may drop them (B243).
+    setUnsentSource({
+      read: () => readUnsent(queue),
+      drop: () => dropUnsent(queue, queue.device),
+    });
     const run = () => sendRound(queue, queryClient);
     run();
     const onState = AppState.addEventListener("change", (state) => {
@@ -129,6 +136,7 @@ export function useOutboxRounds() {
     return () => {
       stopCount();
       setWaitingCount(0);
+      setUnsentSource(null);
       onState.remove();
       clearInterval(timer);
     };
