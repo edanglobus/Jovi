@@ -23,7 +23,7 @@ lines in `packages/shared/src/contract/identity.test.ts` and `messaging.test.ts`
 - [x] Given a person who logged in from device A, when they log in from device B, then one new_device_login notice is made for that person, in their first business, with no job, and one NotificationSaved outbox row with no personal data
 - [x] Given that person is inside quiet hours, when they log in from a new device, then the notice still queues a push
 - [x] Given new_device_login has no switch, when a login from a new device is recorded, then the notice is always made
-- [x] Given a login with no device, when it is recorded, then no notice is made
+- [x] Given a login with no device, when it is recorded, then no notice is made (V0, until B152; see shape.md "Decisions for B152")
 - [x] Given a person in no business, when they log in from a new device, then the login row is written and no notice is made
 - [x] Given another person used device B, when this person logs in from device B for the first time after device A, then the notice is still made (devices are per person)
 
