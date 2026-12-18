@@ -110,9 +110,23 @@ export type UnsubscribeOutcome =
   | { outcome: "found" | "unsubscribed"; name: string }
   | { outcome: "not_found" };
 
+/** What the "on the way" email is made from (B128); techName null when the tech saved none. */
+export type OnTheWayFacts =
+  | {
+      outcome: "send";
+      to: string;
+      techName: string | null;
+      name: string;
+      address: PostalAddress | null;
+      suppressed: boolean;
+    }
+  | { outcome: "skipped"; reason: "not_found" | "not_on_the_way" | "no_email" };
+
 export interface EmailRepo {
   /** As the caller: refused unless they are an active member of the business. */
   context(userId: string, businessId: string, email: string): Promise<EmailContext>;
+  /** With no caller (an outbox listener): the job's on_the_way event of this business. */
+  onTheWayFacts(businessId: string, jobId: string, eventId: string): Promise<OnTheWayFacts>;
   /** The name of a live business, for the unsubscribe page. */
   unsubscribeTarget(businessId: string): Promise<UnsubscribeOutcome>;
   /** Adds the address to the business's list (once). */
@@ -132,4 +146,9 @@ export interface CustomerEmailMessage {
   replyTo?: string;
   unsubscribeUrl?: string;
   idempotencyKey?: string;
+}
+
+/** Sends one email. Same shape as the email integration's EmailSender (boundaries, as above). */
+export interface EmailPort {
+  send(message: CustomerEmailMessage): Promise<unknown>;
 }
