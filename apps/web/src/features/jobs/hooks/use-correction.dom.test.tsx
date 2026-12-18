@@ -183,6 +183,25 @@ async function press(target: HTMLElement | undefined | null) {
   await settle();
 }
 
+const reasonBox = () =>
+  [...document.querySelectorAll("label")]
+    .find((label) => words(label).startsWith("Reason"))
+    ?.querySelector("input, textarea") ?? null;
+
+async function typeReason(text: string) {
+  const input = reasonBox();
+  if (!input) throw new Error("no reason box");
+  const proto = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement;
+  const setValue = Object.getOwnPropertyDescriptor(proto.prototype, "value")?.set;
+  act(() => {
+    setValue?.call(input, text);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await settle();
+}
+
+const REASON = "Customer paid for a second lock";
+
 async function typeAmount(text: string) {
   const input = amountBox();
   if (!input) throw new Error("no amount box");
@@ -285,12 +304,14 @@ describe("job drawer correction", () => {
     expect(button("Save correction")?.hasAttribute("disabled")).toBe(true);
 
     await typeAmount("380");
+    await typeReason(REASON);
     expect(button("Save correction")?.hasAttribute("disabled")).toBe(false);
   });
 
   it("Given a valid new amount, when the owner presses Save correction, then correctJobAmount is sent once with the business, the cents and an Idempotency-Key, and on success the jobs list and the drawer read again and the amount box clears", async () => {
     await openJob();
     await typeAmount("380");
+    await typeReason(REASON);
     const searches = api.searches;
     const details = api.details;
     const previews = api.previews.length;
@@ -313,6 +334,7 @@ describe("job drawer correction", () => {
     api.save = () => ({ ok: false, error: { code: "internal_error" } });
     await openJob();
     await typeAmount("380");
+    await typeReason(REASON);
 
     await press(button("Save correction"));
     expect(shown()).toContain("The correction didn't save. Try again.");
@@ -331,6 +353,7 @@ describe("job drawer correction", () => {
     api.save = () => ({ ok: false, error: { code: "illegal_status_change" } });
     await openJob();
     await typeAmount("380");
+    await typeReason(REASON);
 
     await press(button("Save correction"));
 
@@ -363,5 +386,74 @@ describe("job drawer correction", () => {
 
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(api.saves).toHaveLength(0);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-0026-correction-reason (B259, Web)
+describe("job drawer correction reason", () => {
+  it('Given the correction card, when it shows, then there is a "Reason" box under New amount with the hint "<tech> sees this reason." and it takes at most 300 characters', async () => {
+    await openJob();
+
+    const reason = reasonBox();
+    const amount = amountBox();
+
+    expect(reason).not.toBeNull();
+    expect(reason?.getAttribute("maxlength")).toBe("300");
+    expect(shown()).toContain("Dani sees this reason.");
+    expect(
+      amount && reason
+        ? amount.compareDocumentPosition(reason) & Node.DOCUMENT_POSITION_FOLLOWING
+        : 0,
+    ).toBeTruthy();
+  });
+
+  it("Given a valid new amount and a blank reason, when the card shows, then Save correction is off; with a reason typed it is on", async () => {
+    await openJob();
+    await typeAmount("380");
+
+    await typeReason("   ");
+    const blank = button("Save correction")?.hasAttribute("disabled");
+    await typeReason(REASON);
+    const typed = button("Save correction")?.hasAttribute("disabled");
+
+    expect(blank).toBe(true);
+    expect(typed).toBe(false);
+  });
+
+  it("Given Save correction, when pressed, then `correctJobAmount` is sent with the cents, the trimmed reason and an `Idempotency-Key`, and on success the amount and reason boxes clear", async () => {
+    await openJob();
+    await typeAmount("380");
+    await typeReason(`  ${REASON}  `);
+
+    await press(button("Save correction"));
+
+    expect(api.saves).toHaveLength(1);
+    expect(api.saves[0]).toMatchObject({
+      params: { jobId: JOB },
+      body: { businessId: A, amountCents: 38000, reason: REASON },
+    });
+    expect(String(api.saves[0]?.idempotencyKey)).toMatch(/^[0-9a-f-]{36}$/);
+    expect(amountBox()?.value).toBe("");
+    expect((reasonBox() as HTMLInputElement | null)?.value).toBe("");
+  });
+
+  it("Given a failed save, when Save is pressed again with the same amount and reason, then the same key is sent; a changed amount or a changed reason gets a new key", async () => {
+    api.save = () => ({ ok: false, error: { code: "internal_error" } });
+    await openJob();
+    await typeAmount("380");
+    await typeReason(REASON);
+
+    await press(button("Save correction"));
+    await press(button("Save correction"));
+    await typeReason("Typo in the amount");
+    await press(button("Save correction"));
+    await typeAmount("390");
+    await press(button("Save correction"));
+
+    const keys = api.saves.map((one) => one.idempotencyKey);
+    expect(keys).toHaveLength(4);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[1]);
+    expect(keys[3]).not.toBe(keys[2]);
   });
 });

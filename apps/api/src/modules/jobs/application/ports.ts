@@ -227,6 +227,8 @@ export interface CorrectMoney {
 export interface CorrectRequest {
   businessId: string;
   jobId: string;
+  /** Why the owner corrected the amount, trimmed (B259). Kept on the correction entry. */
+  reason: string;
   key: string;
   requestHash: string;
 }

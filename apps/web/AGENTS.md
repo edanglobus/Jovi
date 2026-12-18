@@ -41,8 +41,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (B157, `getJobDetail`, `gcTime` 0; the row's customer part while it loads or failed). A done
   job, for an owner with `job.change_amount_after_close`, shows a Money card and "Correct the
   amount" instead of Payment (B240, `hooks/use-correction.ts`): `/v1/jobs/{id}/correction-preview`
-  gives the saved money and the API's split for the typed amount (250 ms debounce), Save sends
-  `correctJobAmount` with one Idempotency-Key per amount, then every `["jobs"]` query reads
+  gives the saved money and the API's split for the typed amount (250 ms debounce), a Reason
+  box (B259, must, 300 max), Save sends `correctJobAmount` with one Idempotency-Key per amount
+  and reason, then every `["jobs"]` query reads
   again. An offered job shows the "No tech has accepted yet" banner with Resend (`sendOffers`, no
   `techIds`, `hooks/use-resend.ts`) and names its `openOffers` in the Timeline; the Customer card
   links Open to `/customers?customer=<id>`; a new or offered job has Choose a tech (`job.assign`

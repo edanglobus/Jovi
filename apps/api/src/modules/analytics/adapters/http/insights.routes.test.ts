@@ -1108,3 +1108,202 @@ describe("GET /v1/insights/breakdowns, more breakdowns (B192)", () => {
     expect(sizes).toEqual([7, 24]);
   });
 });
+
+// B242 acceptance, API side: GET /v1/insights/areas through the app, with a fake database.
+// The lines, their order and the scope are decided by analytics.month_by_area
+// (supabase/tests/month_by_area.sql); the API checks the answer's shape and passes it on.
+// Spec: agent-os/specs/2026-12-19-0105-month-by-area
+const areasAnswer = {
+  time_zone: "America/Chicago",
+  month: "2026-11",
+  scope: "business",
+  by_area: [
+    { area: "Austin", jobs_done: 2, revenue_cents: 55000 },
+    { area: "Round Rock", jobs_done: 2, revenue_cents: 29000 },
+    { area: "78701", jobs_done: 1, revenue_cents: 10000 },
+    { area: null, jobs_done: 2, revenue_cents: 20000 },
+  ],
+};
+
+function areasSetup(answer: unknown = areasAnswer, refuse = false) {
+  const db = createFakeDb(() => {
+    if (refuse) throw dbRefused("only a member of the business reads its areas");
+    return [{ answer }];
+  });
+  const app = createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken: async (token) => {
+      const found = callers[token];
+      if (!found) throw new Error("unknown test token");
+      return found;
+    },
+    db,
+  });
+  const get = (query: string, token = "olive") =>
+    app.request(`/v1/insights/areas?${query}`, { headers: { authorization: `Bearer ${token}` } });
+  return { get, db };
+}
+
+describe("GET /v1/insights/areas", () => {
+  it("given done jobs in November 2026 picked in Austin, Round Rock and Austin, when the owner asks 2026-11, then byArea has one line per city with its jobs done and revenue, most revenue first", async () => {
+    const { get, db } = areasSetup();
+
+    const response = await get(`businessId=${BUSINESS}&month=2026-11`);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      timeZone: "America/Chicago",
+      month: "2026-11",
+      scope: "business",
+      byArea: [
+        { area: "Austin", jobsDone: 2, revenueCents: 55000 },
+        { area: "Round Rock", jobsDone: 2, revenueCents: 29000 },
+        { area: "78701", jobsDone: 1, revenueCents: 10000 },
+        { area: null, jobsDone: 2, revenueCents: 20000 },
+      ],
+    });
+    expect(db.calls[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS, "2026-11"] });
+    expect(db.calls[0]?.text).toContain("analytics.month_by_area($1, $2)");
+  });
+
+  it("given an area with no done job that month, when the month is read, then it has no line; a month with no done jobs answers byArea empty", async () => {
+    const { get } = areasSetup({ ...areasAnswer, month: "2025-05", by_area: [] });
+
+    const response = await get(`businessId=${BUSINESS}&month=2025-05`);
+
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { byArea: unknown }).byArea).toEqual([]);
+  });
+
+  it("given no month, when the owner asks, then the answer is the business's current month with its timeZone", async () => {
+    const { get, db } = areasSetup({ ...areasAnswer, month: "2026-12" });
+
+    const response = await get(`businessId=${BUSINESS}`);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ month: "2026-12", timeZone: "America/Chicago" });
+    expect(db.calls[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS, null] });
+  });
+
+  it("given done jobs with a street address and a saved point, when the month is read, then the answer holds only timeZone, month, scope and byArea lines of area, jobsDone, revenueCents (no street, point, customer or phone)", async () => {
+    const leaky = {
+      ...areasAnswer,
+      address: "1 Main St",
+      by_area: [
+        {
+          area: "Austin",
+          jobs_done: 2,
+          revenue_cents: 55000,
+          lat: 30.2672,
+          lng: -97.7431,
+          customer_name: "Carla",
+          phone: "+15551242001",
+        },
+      ],
+    };
+    const { get } = areasSetup(leaky);
+
+    const response = await get(`businessId=${BUSINESS}&month=2026-11`);
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { byArea: Record<string, unknown>[] };
+    expect(Object.keys(body).sort()).toEqual(["byArea", "month", "scope", "timeZone"]);
+    expect(Object.keys(body.byArea[0] ?? {}).sort()).toEqual(["area", "jobsDone", "revenueCents"]);
+  });
+
+  it("given the owner, when they ask a month, then scope is business and every tech's jobs count", async () => {
+    const { get } = areasSetup();
+
+    const response = await get(`businessId=${BUSINESS}&month=2026-11`);
+
+    expect(await response.json()).toMatchObject({ scope: "business" });
+  });
+
+  it("given a tech and another tech's jobs in another city, when the first asks a month, then scope is own and only the caller's jobs count (no line for the other city)", async () => {
+    const own = {
+      ...areasAnswer,
+      scope: "own",
+      by_area: [
+        { area: "Austin", jobs_done: 2, revenue_cents: 55000 },
+        { area: null, jobs_done: 1, revenue_cents: 12000 },
+      ],
+    };
+    const { get, db } = areasSetup(own);
+
+    const response = await get(`businessId=${BUSINESS}&month=2026-11`, "ann");
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      scope: "own",
+      byArea: [
+        { area: "Austin", jobsDone: 2, revenueCents: 55000 },
+        { area: null, jobsDone: 1, revenueCents: 12000 },
+      ],
+    });
+    expect(db.calls[0]).toMatchObject({ userId: ANN, params: [BUSINESS, "2026-11"] });
+  });
+
+  it("given two businesses, when the owner of one asks, then no job of the other counts (the database is asked for the caller's business only)", async () => {
+    const { get, db } = areasSetup();
+
+    await get(`businessId=${BUSINESS}&month=2026-11`);
+
+    expect(db.calls).toHaveLength(1);
+    expect(db.calls[0]?.params[0]).toBe(BUSINESS);
+  });
+
+  it("given someone not in the business, when they ask, then the answer is 404 not_found", async () => {
+    const { get, db } = areasSetup();
+
+    const response = await get(`businessId=${OTHER_BUSINESS}&month=2026-11`);
+
+    expect(response.status).toBe(404);
+    const error = await errorOf(response);
+    expect(error.code).toBe("not_found");
+    expect(error.message).not.toBe("No such route");
+    expect(db.calls).toHaveLength(0);
+  });
+
+  it("given someone removed since the token was issued (the database refuses, 42501), when they ask, then the answer is 404 not_found with no database words", async () => {
+    const { get } = areasSetup(areasAnswer, true);
+
+    const response = await get(`businessId=${BUSINESS}&month=2026-11`);
+
+    expect(response.status).toBe(404);
+    const text = await response.text();
+    expect(JSON.parse(text).error.code).toBe("not_found");
+    expect(JSON.parse(text).error.message).not.toBe("No such route");
+    expect(text).not.toMatch(/reads its areas/);
+  });
+
+  it.each([
+    ["a businessId that is not a uuid", "businessId=nope&month=2026-11"],
+    ["a month 2026-13", `businessId=${BUSINESS}&month=2026-13`],
+  ])("given %s, when someone asks, then the answer is 400 validation_failed", async (_, query) => {
+    const { get, db } = areasSetup();
+
+    const response = await get(query);
+
+    expect(response.status).toBe(400);
+    const error = await errorOf(response);
+    expect(error.code).toBe("validation_failed");
+    expect(error.message).not.toBe("No such route");
+    expect(db.calls).toHaveLength(0);
+  });
+
+  it.each([
+    ["a line with 0 jobs", { by_area: [{ area: "Austin", jobs_done: 0, revenue_cents: 0 }] }],
+    ["no by_area", { by_area: undefined }],
+    ["a scope the contract does not know", { scope: "team" }],
+  ])(
+    "given a database answer with %s, when it is read, then the API does not pass it on",
+    async (_, broken) => {
+      const { get } = areasSetup({ ...areasAnswer, ...broken });
+
+      const response = await get(`businessId=${BUSINESS}&month=2026-11`);
+
+      expect(response.status).toBe(500);
+    },
+  );
+});

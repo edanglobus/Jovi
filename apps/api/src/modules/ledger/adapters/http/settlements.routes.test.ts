@@ -42,6 +42,18 @@ const entry = {
   cents: -1000,
   created_by: ANN,
   created_at: "2026-12-11T04:00:00.5+00:00",
+  reason: null,
+};
+
+/** The owner's correction of that job, settled with it (B259). */
+const correctionEntry = {
+  ...entry,
+  id: "0193b6a0-7c00-7000-8000-0000000000e2",
+  kind: "correction",
+  cents: -500,
+  created_by: OLIVE,
+  created_at: "2026-12-11T05:00:00.5+00:00",
+  reason: "Customer paid for a second lock",
 };
 
 function fakeKeys() {
@@ -78,7 +90,7 @@ function answerFor(text: string, params: readonly unknown[]) {
   }
   if (text.includes("settlement_view")) {
     if (params[1] === UNKNOWN) return { outcome: "not_found" };
-    return { outcome: "ok", settlement: annSettlements[1], entries: [entry] };
+    return { outcome: "ok", settlement: annSettlements[1], entries: [entry, correctionEntry] };
   }
   return undefined;
 }
@@ -206,7 +218,10 @@ describe("GET /v1/settlements/{settlementId}", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       settlement: expect.objectContaining({ id: annSettlements[1]?.id, entryCount: 1 }),
-      entries: [expect.objectContaining({ id: entry.id, cents: -1000 })],
+      entries: [
+        expect.objectContaining({ id: entry.id, cents: -1000 }),
+        expect.objectContaining({ id: correctionEntry.id, cents: -500 }),
+      ],
     });
   });
 
@@ -216,5 +231,21 @@ describe("GET /v1/settlements/{settlementId}", () => {
     const outside = await get(`/v1/settlements/${UNKNOWN}?businessId=${OTHER_BUSINESS}`);
 
     expect([unknown.status, outside.status]).toEqual([404, 404]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-0026-correction-reason (B259)
+describe("GET /v1/settlements/{settlementId} reasons", () => {
+  it("Given a settlement that holds a correction line, when it is read, then that entry answers its reason", async () => {
+    const { get } = setup();
+
+    const response = await get(`/v1/settlements/${annSettlements[1]?.id}?businessId=${BUSINESS}`);
+
+    expect(response.status).toBe(200);
+    const opened = (await response.json()) as { entries: { kind: string; reason: unknown }[] };
+    expect(opened.entries.map((e) => [e.kind, e.reason])).toEqual([
+      ["job", null],
+      ["correction", "Customer paid for a second lock"],
+    ]);
   });
 });

@@ -76,11 +76,26 @@ export function changeLines(
   ];
 }
 
-/** Save is on for a valid amount that differs from the saved one. */
-export function canSaveCorrection(text: string, preview: CorrectionPreview | undefined): boolean {
+/** Save is on for a valid amount that differs from the saved one, with a reason (B259). */
+export function canSaveCorrection(
+  text: string,
+  preview: CorrectionPreview | undefined,
+  reason: string,
+): boolean {
   const cents = correctionCents(text);
-  return preview !== undefined && cents !== null && cents !== preview.now.amountCents;
+  return (
+    preview !== undefined &&
+    cents !== null &&
+    cents !== preview.now.amountCents &&
+    reason.trim() !== ""
+  );
 }
+
+/** "Dani sees this reason." under the Reason box (B259). */
+export const reasonHint = (job: JobListItem): string =>
+  job.techName
+    ? t("jobs.correct.reasonHint", { name: job.techName })
+    : t("jobs.correct.reasonHintNoName");
 
 /** "Adds a correction line to Dani's balance." */
 export const correctionInfo = (job: JobListItem): string =>

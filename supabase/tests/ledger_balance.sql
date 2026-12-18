@@ -132,7 +132,8 @@ create function pg_temp.correct(n text, amount bigint, tech_share bigint, busine
                                 move bigint) returns jsonb language sql as $$
   select jobs.correct_amount(pg_temp.key_pro(), pg_temp.job(n),
     jsonb_build_object('amount_cents', amount, 'tech_share_cents', tech_share,
-                       'business_share_cents', business_share, 'balance_change_cents', move))
+                       'business_share_cents', business_share, 'balance_change_cents', move,
+                       'reason', 'Price fixed'))
 $$;
 
 -- Reads as the database owner, for checks while running as the API.
@@ -383,7 +384,7 @@ select is(
   (select coalesce(array_agg(format('%s %s', f, r) order by 1), '{}')
      from unnest(array['ledger.balances(uuid)', 'ledger.entries_page(uuid,uuid,timestamptz,uuid,integer)',
                        'jobs.correct_view(uuid,uuid)', 'jobs.correct_amount(uuid,uuid,jsonb)',
-                       'jobs.correct_check(uuid,uuid)', 'ledger.record_job_correction(uuid,uuid,uuid,bigint)',
+                       'jobs.correct_check(uuid,uuid)', 'ledger.record_job_correction(uuid,uuid,uuid,bigint,text)',
                        'ledger.job_move_cents(uuid)']) f
     cross join (values ('anon'), ('authenticated'), ('service_role'), ('public'), ('jovi_api')) roles(r)
     where has_function_privilege(r, f::regprocedure, 'EXECUTE')

@@ -444,7 +444,7 @@ select is(
       and has_function_privilege('jovi_api', p.oid, 'EXECUTE')
       and p.prosecdef),
   array['analytics.business_time_zone(uuid)', 'analytics.history_months(uuid)',
-        'analytics.month_breakdowns(uuid,text)',
+        'analytics.month_breakdowns(uuid,text)', 'analytics.month_by_area(uuid,text)',
         'analytics.month_numbers(uuid,text)', 'analytics.set_monthly_goal(uuid,bigint)',
         'analytics.settlement_export(uuid,uuid)', 'analytics.tech_pay_of(uuid,text)',
         'audit.record_export(uuid,integer)', 'audit.record_login(uuid,text)',

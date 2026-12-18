@@ -225,7 +225,7 @@ function setup(asks: AskRow[] = []) {
         authorization: `Bearer ${token}`,
         "idempotency-key": OTHER_KEY,
       },
-      body: JSON.stringify({ businessId: BUSINESS, amountCents: 30000 }),
+      body: JSON.stringify({ businessId: BUSINESS, amountCents: 30000, reason: "Price fixed" }),
     });
   const askCalls = () => db.calls.filter((call) => call.text.includes("ledger.ask_fix"));
   return { get, ask, correct, db, asks, askCalls };

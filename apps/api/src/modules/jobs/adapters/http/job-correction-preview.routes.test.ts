@@ -81,7 +81,7 @@ function setup(view = saved) {
         authorization: "Bearer olive",
         "idempotency-key": KEY,
       },
-      body: JSON.stringify({ businessId: BUSINESS, amountCents }),
+      body: JSON.stringify({ businessId: BUSINESS, amountCents, reason: "Price fixed" }),
     });
   return { get, correct, db, writes };
 }
@@ -135,6 +135,7 @@ describe("GET /v1/jobs/{jobId}/correction-preview", () => {
         tech_share_cents: 11200,
         business_share_cents: 26800,
         balance_change_cents: -26800,
+        reason: "Price fixed",
       },
     ]);
   });

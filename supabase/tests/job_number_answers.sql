@@ -107,7 +107,7 @@ select pg_temp.as_caller('1');
 select pg_temp.keep('jobs.correct_amount', '1',
   jobs.correct_amount(pg_temp.u('b', '1'), pg_temp.u('e', '1'), jsonb_build_object(
     'amount_cents', 25000, 'tech_share_cents', 7500, 'business_share_cents', 17500,
-    'balance_change_cents', -17500)));
+    'balance_change_cents', -17500, 'reason', 'Price fixed')));
 
 -- Bea (business B) tries A's job e2 with her own business id.
 select pg_temp.as_caller('2');
@@ -117,7 +117,7 @@ create temp table outsider as select array[
   jobs.close_job(pg_temp.u('b', '2'), pg_temp.u('e', '2'), 'done', pg_temp.money(20000), null),
   jobs.correct_amount(pg_temp.u('b', '2'), pg_temp.u('e', '1'), jsonb_build_object(
     'amount_cents', 1000, 'tech_share_cents', 300, 'business_share_cents', 700,
-    'balance_change_cents', -700))
+    'balance_change_cents', -700, 'reason', 'Price fixed'))
 ] as tries;
 reset role;
 

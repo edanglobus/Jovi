@@ -40,17 +40,21 @@ export const readCorrectionPreview = async (
     }),
   ).preview;
 
-/** The owner's correction (B240): one Idempotency-Key per typed amount, so Try again is safe. */
+/**
+ * The owner's correction (B240) with its reason (B259): one Idempotency-Key per typed amount and
+ * reason, so Try again is safe.
+ */
 export const saveCorrection = async (
   businessId: string,
   jobId: string,
   amountCents: number,
+  reason: string,
   idempotencyKey: string,
 ) =>
   valueOrThrow(
     await getApi().call(correctJobAmount, {
       params: { jobId },
-      body: { businessId, amountCents },
+      body: { businessId, amountCents, reason },
       idempotencyKey,
     }),
   );

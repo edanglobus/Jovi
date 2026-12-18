@@ -132,7 +132,8 @@ create function pg_temp.correct(n text, amount bigint, tech_share bigint, busine
                                 move bigint) returns jsonb language sql as $$
   select jobs.correct_amount(pg_temp.key_pro(), pg_temp.job(n),
     jsonb_build_object('amount_cents', amount, 'tech_share_cents', tech_share,
-                       'business_share_cents', business_share, 'balance_change_cents', move))
+                       'business_share_cents', business_share, 'balance_change_cents', move,
+                       'reason', 'Price fixed'))
 $$;
 
 
@@ -147,7 +148,8 @@ select jobs.close_job(pg_temp.key_pro(), pg_temp.job('c1'), 'done', pg_temp.mone
 select jobs.close_job(pg_temp.key_pro(), pg_temp.job('c2'), 'done', pg_temp.money(10000, '[]', 'card', 'business', 30, 3000, 7000), null);
 select jobs.close_job(pg_temp.key_pro(), pg_temp.job('c3'), 'done', pg_temp.money(5000, '[]', 'cash', 'tech', 40, 2000, 3000), null);
 select jobs.correct_amount(pg_temp.key_pro(), pg_temp.job('c1'),
-  jsonb_build_object('amount_cents', 30000, 'tech_share_cents', 9000, 'business_share_cents', 21000, 'balance_change_cents', -21000));
+  jsonb_build_object('amount_cents', 30000, 'tech_share_cents', 9000, 'business_share_cents', 21000, 'balance_change_cents', -21000,
+                     'reason', 'Price fixed'));
 select pg_temp.as_owner();
 update jobs.job_types set deleted_at = now() where id = '00000000-0000-0000-0000-0000000041e2';
 
@@ -179,7 +181,7 @@ select is(
 );
 select is(
   (select array_agg(distinct k order by k) from ann_lines, jsonb_array_elements(page -> 'entries') e, jsonb_object_keys(e) k),
-  array['cents', 'created_at', 'created_by', 'id', 'job_id', 'job_type_name', 'kind', 'tech_id'],
+  array['cents', 'created_at', 'created_by', 'id', 'job_id', 'job_type_name', 'kind', 'reason', 'tech_id'],
   'Given a listed entry, when it answers, then it holds no customer name, phone or address'
 );
 
