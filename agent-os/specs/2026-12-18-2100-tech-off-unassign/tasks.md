@@ -1,6 +1,6 @@
 # Tasks: Turning a tech off unassigns open jobs (B256)
 
-Status: in progress
+Status: done
 Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-18
 
 Approval note: every line traces to Edan's decision of 2026-12-18 (backlog B256), the approved
@@ -12,5 +12,5 @@ read from the job statuses: only `accepted` comes before On the way.
       `components/MemberDrawer.dom.test.tsx`
 - [x] 3. Green: migration (`dispatch.unassign_not_started`, `identity.disable_member`),
       `TurnOffDialog`, i18n keys
-- [ ] 4. Docs: `supabase/AGENTS.md`, `apps/web/AGENTS.md`, B245 out of scope note; `pnpm verify`
+- [x] 4. Docs: `supabase/AGENTS.md`, `apps/web/AGENTS.md`, B245 out of scope note; `pnpm verify`
       green, reviews, PR ready
