@@ -37,8 +37,12 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (Date, Status, Technician, Payment), 25 a page by cursor, and a job drawer from the row. One
   `POST /v1/jobs/search` per change; `/v1/calendar` (`days` 1) once for time zone and tech names.
   Filters are page state. The drawer adds Customer and Timeline cards from `GET /v1/jobs/{id}`
-  (B157, `getJobDetail`, `gcTime` 0; the row's customer part while it loads or failed). Logic in
-  `jobs.ts` and `detail.ts`; `JobsPanel` is the page without hooks
+  (B157, `getJobDetail`, `gcTime` 0; the row's customer part while it loads or failed). A done
+  job, for an owner with `job.change_amount_after_close`, shows a Money card and "Correct the
+  amount" instead of Payment (B240, `hooks/use-correction.ts`): `/v1/jobs/{id}/correction-preview`
+  gives the saved money and the API's split for the typed amount (250 ms debounce), Save sends
+  `correctJobAmount` with one Idempotency-Key per amount, then every `["jobs"]` query reads
+  again. Logic in `jobs.ts`, `detail.ts` and `correction.ts`; `JobsPanel` is the page without hooks
 - `src/features/customers/`: `/customers`, the business's customers (B105): search (same rules
   as jobs), 25 a page by cursor from `POST /v1/customers/search` (`lastAddress`, `lastJob`), and
   a customer drawer with Total spent and every job from `POST /v1/jobs/search` (`customerId`,
@@ -94,7 +98,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   hides every row until Try again. Logic in `team.ts`; `TeamPanel` is the page without hooks
 - `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `StatusPill`, `Pill`, `StatCard`, states, banners,
   `SearchBox`, `PagingFooter`), `pageState`, `phoneText`, `useOnline`, `useVisible`, `useNow`,
-  `useDebouncedSearch`, `useBusinessDay` (time zone from one calendar day) and
+  `useDebouncedSearch`, `centsOfText` (typed money to cents), `useBusinessDay` (time zone from one calendar day) and
   `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows; an optional action,
   default `job.view_all`). Look here before writing a component or a page hook
 - `src/api-failure.ts`: `valueOrThrow` / `codeOf`, so a failed call throws its code for TanStack

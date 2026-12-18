@@ -9,10 +9,10 @@ import {
   type FieldProblem,
   formatMoney,
   type JobType,
-  toCents,
   toE164,
 } from "@jovi/shared";
 import { t } from "../../i18n";
+import { centsOfText } from "../ui";
 
 /**
  * Who gets it on web (design 212:10536): Send to free techs (offer, the API picks who is free) or
@@ -105,12 +105,7 @@ const isNumber = (value: string | boolean) =>
   typeof value === "string" && /^-?\d+(\.\d+)?$/.test(value.trim());
 
 /** "$1,250.50" -> 125050 cents; blank -> null; not money -> undefined. */
-function priceCents(price: string): number | null | undefined {
-  const compact = price.replace(/[$,\s]/g, "");
-  if (compact === "") return null;
-  if (!/^\d+(\.\d{1,2})?$/.test(compact)) return undefined;
-  return toCents(Number(compact));
-}
+const priceCents = (price: string): number | null | undefined => centsOfText(price);
 
 function customFieldProblems(draft: NewJobDraft, jobType: JobType | undefined) {
   const problems: Record<string, FormProblem> = {};

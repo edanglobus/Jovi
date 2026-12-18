@@ -77,6 +77,7 @@ const props = (overrides: Partial<PanelProps> = {}): PanelProps =>
     pageNumber: 1,
     selectedId: null,
     detail: { state: "loading" } as JobDetailView,
+    correction: { shown: false },
     filtersOpen: false,
     onSearch: noop,
     onFilters: noop,

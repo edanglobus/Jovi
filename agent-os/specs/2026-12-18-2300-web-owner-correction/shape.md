@@ -18,8 +18,10 @@ tech and the business, an info line), and Cancel / Save correction in the drawer
 
 - Query `businessId`, `amountCents?` (0 to `MAX_CLOSE_CENTS`, whole cents). Reads only
 - Answer 200 `{ preview }`: `techPercent`, `partsCents`, `paidTo`, `now` (`amountCents`,
-  `techShareCents`, `businessShareCents`, as saved) and `after` (the same three for
-  `amountCents`, split like the correction would; null without `amountCents`)
+  `techShareCents`, `businessShareCents`, `businessKeepsCents`, as saved) and `after` (the same
+  four for `amountCents`, split like the correction would; null without `amountCents`).
+  `businessKeepsCents` is the business share less the parts it paid (the design's "Business
+  keeps"), given by the API so the app does no money math
 - Errors: 400 `validation_failed`, 403 `permission_denied`, 404 `not_found` (not in the business,
   no such job, deleted), 409 `illegal_status_change` (not done)
 - Saving stays `correctJobAmount` (POST, `Idempotency-Key`), unchanged

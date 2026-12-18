@@ -372,6 +372,61 @@ export const correctJobAmount = defineRoute({
   ],
 });
 
+// Spec: agent-os/specs/2026-12-18-2300-web-owner-correction (B240). Reads only, writes nothing.
+const correctionSplitSchema = z.object({
+  amountCents: z.int(),
+  techShareCents: z.int().describe("What the tech keeps: their parts back plus their cut"),
+  businessShareCents: z.int().describe("The business's share: its parts back plus its cut"),
+  businessKeepsCents: z
+    .int()
+    .describe("The business's cut: its share less the parts it paid, below zero on a loss"),
+});
+
+export const correctionPreviewSchema = z.object({
+  techPercent: z.int(),
+  partsCents: z.int().describe("Every part line"),
+  paidTo: z.enum(moneyParties),
+  now: correctionSplitSchema.describe("The job's amount and shares as saved"),
+  after: correctionSplitSchema
+    .nullable()
+    .describe("The split correctJobAmount would save for amountCents; null without it"),
+});
+export type CorrectionPreview = z.infer<typeof correctionPreviewSchema>;
+
+export const previewJobCorrection = defineRoute({
+  id: "previewJobCorrection",
+  method: "get",
+  path: "/v1/jobs/{jobId}/correction-preview",
+  tag: "jobs",
+  summary:
+    "A done job's saved money, and the split a correction to amountCents would save, with the job's percent, parts and payer. Writes nothing",
+  access: "job.change_amount_after_close",
+  params: z.object({ jobId: z.uuid() }),
+  query: z.object({
+    businessId: z.uuid(),
+    amountCents: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(MAX_CLOSE_CENTS)
+      .optional()
+      .describe("The new amount the customer paid, in cents"),
+  }),
+  response: { status: 200, schema: z.object({ preview: correctionPreviewSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or no such job",
+    },
+    {
+      status: 409,
+      code: "illegal_status_change",
+      when: "Only a done job has an amount to correct",
+    },
+  ],
+});
+
 // Spec: agent-os/specs/2026-12-14-1420-owner-cancel-job, taken jobs: 2026-12-15-1700-cancel-taken-job
 export const cancelJob = defineRoute({
   id: "cancelJob",
@@ -1260,6 +1315,7 @@ export const jobRoutes = [
   moveJobStatus,
   closeJob,
   correctJobAmount,
+  previewJobCorrection,
   setJobPercent,
   cancelJob,
   editJob,
