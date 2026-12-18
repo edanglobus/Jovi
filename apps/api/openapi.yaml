@@ -4703,9 +4703,15 @@ paths:
                   default: false
                   description: The person confirmed parts that cost more than the new amount (B78)
                   type: boolean
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 300
+                  description: Why the amount changed, in the owner's words. The tech sees it on the correction line
               required:
                 - businessId
                 - amountCents
+                - reason
       responses:
         "200":
           description: Done
@@ -4947,6 +4953,8 @@ paths:
             validation_failed: A field is missing or wrong; details names each one
 
             idempotency_key_required: The Idempotency-Key header is missing or not a UUID
+
+            validation_failed: The reason is missing, blank or longer than 300 characters (B259)
           content:
             application/json:
               schema:
@@ -10385,6 +10393,11 @@ paths:
                           type: string
                           format: date-time
                           pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        reason:
+                          description: Why the owner corrected the amount; null on a job line
+                          type:
+                            - string
+                            - "null"
                         jobTypeName:
                           description: The job's type name, e.g. Repair; null when the entry has no job
                           type:
@@ -10398,6 +10411,7 @@ paths:
                         - cents
                         - createdBy
                         - createdAt
+                        - reason
                         - jobTypeName
                       additionalProperties: false
                   nextCursor:
@@ -10902,6 +10916,11 @@ paths:
                           type: string
                           format: date-time
                           pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        reason:
+                          description: Why the owner corrected the amount; null on a job line
+                          type:
+                            - string
+                            - "null"
                       required:
                         - id
                         - techId
@@ -10910,6 +10929,7 @@ paths:
                         - cents
                         - createdBy
                         - createdAt
+                        - reason
                       additionalProperties: false
                 required:
                   - settlement

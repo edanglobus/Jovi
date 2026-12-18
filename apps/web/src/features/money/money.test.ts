@@ -116,6 +116,7 @@ describe("tech lines", () => {
     kind: "job",
     cents: -12000,
     createdBy: null,
+    reason: null,
     createdAt: "2026-12-05T18:00:00.000Z",
     jobTypeName: "Repair",
     ...parts,

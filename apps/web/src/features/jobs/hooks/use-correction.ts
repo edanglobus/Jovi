@@ -1,6 +1,7 @@
 // The open job's correction (B240): the preview (saved money, then the split for the typed
-// amount, asked 250 ms after the last key), the typed amount and Save. One Idempotency-Key per
-// typed amount, so Try again never corrects twice. A save reads every jobs query again.
+// amount, asked 250 ms after the last key), the typed amount, the reason (B259) and Save. One
+// Idempotency-Key per typed amount and reason, so Try again never corrects twice. A save reads
+// every jobs query again.
 import type { CorrectionPreview, JobListItem } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -26,10 +27,12 @@ export type CorrectionView =
       preview: CorrectionPreviewView;
       amount: string;
       amountInvalid: boolean;
+      reason: string;
       canSave: boolean;
       saving: boolean;
       failed: string | null;
       onAmount: (text: string) => void;
+      onReason: (text: string) => void;
       onSave: () => void;
     };
 
@@ -53,14 +56,16 @@ export function useCorrection(
   const shown = businessId !== null && job !== undefined && showsCorrection(job, actions);
   const jobId = job?.id ?? null;
   const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState("");
   const [failed, setFailed] = useState<string | null>(null);
-  // The key of the last save and the cents it sent: the same amount again reuses it.
-  const sent = useRef<{ cents: number; key: string } | null>(null);
+  // The key of the last save and what it sent: the same amount and reason again reuse it.
+  const sent = useRef<{ cents: number; reason: string; key: string } | null>(null);
   // Another job starts clean, set during render so its drawer never shows A's amount.
   const [shownJob, setShownJob] = useState(jobId);
   if (shownJob !== jobId) {
     setShownJob(jobId);
     setAmount("");
+    setReason("");
     setFailed(null);
     sent.current = null;
   }
@@ -80,11 +85,12 @@ export function useCorrection(
   });
 
   const mutation = useMutation({
-    mutationFn: (save: { cents: number; key: string }) =>
-      saveCorrection(businessId as string, jobId as string, save.cents, save.key),
+    mutationFn: (save: { cents: number; reason: string; key: string }) =>
+      saveCorrection(businessId as string, jobId as string, save.cents, save.reason, save.key),
     onSuccess: () => {
       sent.current = null;
       setAmount("");
+      setReason("");
       setFailed(null);
       void queryClient.invalidateQueries({ queryKey: ["jobs"] });
     },
@@ -95,12 +101,13 @@ export function useCorrection(
   let preview: CorrectionPreviewView = { state: "loading" };
   if (query.data) preview = { state: "ready", preview: query.data };
   else if (query.isError) preview = { state: "error", onRetry: () => void query.refetch() };
-  const canSave = canSaveCorrection(amount, query.data) && !mutation.isPending;
+  const canSave = canSaveCorrection(amount, query.data, reason) && !mutation.isPending;
   return {
     shown: true,
     preview,
     amount,
     amountInvalid: amount.trim() !== "" && correctionCents(amount) === null,
+    reason,
     canSave,
     saving: mutation.isPending,
     failed,
@@ -108,10 +115,17 @@ export function useCorrection(
       setAmount(text);
       setFailed(null);
     },
+    onReason: (text) => {
+      setReason(text);
+      setFailed(null);
+    },
     onSave: () => {
       const cents = correctionCents(amount);
       if (!canSave || cents === null) return;
-      if (sent.current?.cents !== cents) sent.current = { cents, key: crypto.randomUUID() };
+      const trimmed = reason.trim();
+      if (sent.current?.cents !== cents || sent.current.reason !== trimmed) {
+        sent.current = { cents, reason: trimmed, key: crypto.randomUUID() };
+      }
       mutation.mutate(sent.current);
     },
   };

@@ -94,6 +94,7 @@ function fakeKeys() {
 function setup() {
   const keys = fakeKeys();
   let corrections = 0;
+  let lastMoney: Record<string, unknown> | undefined;
   const db = createFakeDb((text, params) => {
     if (text.includes("claim_idempotency_key")) return [{ claim: keys.claim(params) }];
     if (text.includes("save_idempotency_answer")) keys.save(params);
@@ -107,6 +108,7 @@ function setup() {
     }
     if (text.includes("correct_amount")) {
       corrections += 1;
+      lastMoney = JSON.parse(String(params[2]));
       return [{ answer: correctedAnswer(params) }];
     }
     return [{}];
@@ -131,11 +133,17 @@ function setup() {
       },
       body: JSON.stringify(body),
     });
-  return { post, db, corrections: () => corrections };
+  return { post, db, corrections: () => corrections, lastMoney: () => lastMoney };
 }
 
 const errorOf = async (response: Response) => ((await response.json()) as ApiError).error;
-const body = (amountCents = 20000, businessId = BUSINESS) => ({ businessId, amountCents });
+const REASON = "Customer paid for a second lock";
+/** A correction body; a null reason leaves the field out. */
+const body = (amountCents = 20000, businessId = BUSINESS, reason: string | null = REASON) => ({
+  businessId,
+  amountCents,
+  ...(reason === null ? {} : { reason }),
+});
 
 describe("POST /v1/jobs/{jobId}/correct-amount", () => {
   it("given the owner and a done job, when they post a new amount, then they get 200 with the new amount, shares, close move and the correction cents", async () => {
@@ -301,6 +309,69 @@ describe("POST /v1/jobs/{jobId}/correct-amount below the parts cost", () => {
 
     expect(response.status).toBe(403);
     expect((await errorOf(response)).code).toBe("permission_denied");
+    expect(db.calls).toHaveLength(0);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-0026-correction-reason (B259)
+describe("POST /v1/jobs/{jobId}/correct-amount with a reason", () => {
+  it("Given the owner and a done job, when they send `correctJobAmount` with an amount and a reason, then 200 and the reason goes to the database with the money", async () => {
+    const { post, lastMoney } = setup();
+
+    const response = await post(JOB, body(20000, BUSINESS, REASON));
+
+    expect(response.status).toBe(200);
+    expect(lastMoney()?.reason).toBe(REASON);
+  });
+
+  it("Given a reason with spaces around it, when saved, then the line keeps it without them", async () => {
+    const { post, lastMoney } = setup();
+
+    const response = await post(JOB, body(20000, BUSINESS, `   ${REASON}  `));
+
+    expect(response.status).toBe(200);
+    expect(lastMoney()?.reason).toBe(REASON);
+  });
+
+  it.each([
+    ["no reason", null],
+    ["a blank reason", "   "],
+    ["301 characters", "a".repeat(301)],
+  ])(
+    "Given %s, when sent, then 400 `validation_failed` and nothing is saved",
+    async (_case, reason) => {
+      const { post, corrections } = setup();
+
+      const response = await post(JOB, body(20000, BUSINESS, reason));
+
+      expect(response.status).toBe(400);
+      expect((await errorOf(response)).code).toBe("validation_failed");
+      expect(corrections()).toBe(0);
+    },
+  );
+
+  it("Given a save, when the same `Idempotency-Key` comes again with the same body, then the same answer and one entry; with another reason, 409 `idempotency_key_reused`", async () => {
+    const { post, corrections } = setup();
+    const first = await post(JOB, body());
+
+    const again = await post(JOB, body());
+    const otherReason = await post(JOB, body(20000, BUSINESS, "Typo in the amount"));
+
+    expect(again.status).toBe(200);
+    expect(await again.json()).toEqual(await first.json());
+    expect(corrections()).toBe(1);
+    expect(otherReason.status).toBe(409);
+    expect((await errorOf(otherReason)).code).toBe("idempotency_key_reused");
+  });
+
+  it("Given a tech, when they send `correctJobAmount` with a reason, then 403; the owner of business A on a job of business B gets 404", async () => {
+    const { post, db } = setup();
+
+    const tech = await post(JOB, body(), { token: "ann" });
+    const outside = await post(JOB, body(20000, OTHER_BUSINESS));
+
+    expect(tech.status).toBe(403);
+    expect(outside.status).toBe(404);
     expect(db.calls).toHaveLength(0);
   });
 });

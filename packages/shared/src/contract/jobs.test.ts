@@ -181,19 +181,25 @@ describe("closeJob contract", () => {
 });
 
 describe("correctJobAmount contract", () => {
+  const REASON = "Customer paid for a second lock";
+
   it("given a new amount, when the body is parsed, then it passes", () => {
-    expect(correctJobAmount.body.parse({ businessId: BUSINESS, amountCents: 20000 })).toEqual({
+    expect(
+      correctJobAmount.body.parse({ businessId: BUSINESS, amountCents: 20000, reason: REASON }),
+    ).toEqual({
       businessId: BUSINESS,
       amountCents: 20000,
       confirmPartsAboveAmount: false,
+      reason: REASON,
     });
   });
 
   it("given an amount that is not whole cents, below zero or too big, when parsed, then it fails", () => {
     for (const amountCents of [10.5, -1, 10_000_001]) {
-      expect(correctJobAmount.body.safeParse({ businessId: BUSINESS, amountCents }).success).toBe(
-        false,
-      );
+      expect(
+        correctJobAmount.body.safeParse({ businessId: BUSINESS, amountCents, reason: REASON })
+          .success,
+      ).toBe(false);
     }
   });
 
@@ -209,7 +215,11 @@ describe("correctJobAmount contract", () => {
 
   // Spec: agent-os/specs/2026-12-18-2310-correction-parts-confirm (B78)
   it("Given the correct-amount body, when `confirmPartsAboveAmount` is left out, then it parses as `false`", () => {
-    const parsed = correctJobAmount.body.parse({ businessId: BUSINESS, amountCents: 3000 });
+    const parsed = correctJobAmount.body.parse({
+      businessId: BUSINESS,
+      amountCents: 3000,
+      reason: REASON,
+    });
 
     expect(parsed.confirmPartsAboveAmount).toBe(false);
   });

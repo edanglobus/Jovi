@@ -45,6 +45,7 @@ const preview = (after: CorrectionPreview["after"] = null): CorrectionPreview =>
   },
   after,
 });
+const REASON = "Customer paid for a second lock";
 const AFTER = {
   amountCents: 38000,
   techShareCents: 11200,
@@ -99,11 +100,18 @@ describe("job drawer correction", () => {
   });
 
   it("Given no amount, an invalid amount, or the saved amount, when the drawer shows, then Save correction is off", () => {
-    expect(canSaveCorrection("", preview())).toBe(false);
-    expect(canSaveCorrection("ten", preview())).toBe(false);
-    expect(canSaveCorrection("420", preview())).toBe(false);
-    expect(canSaveCorrection("380", undefined)).toBe(false);
-    expect(canSaveCorrection("380", preview(AFTER))).toBe(true);
+    expect(canSaveCorrection("", preview(), REASON)).toBe(false);
+    expect(canSaveCorrection("ten", preview(), REASON)).toBe(false);
+    expect(canSaveCorrection("420", preview(), REASON)).toBe(false);
+    expect(canSaveCorrection("380", undefined, REASON)).toBe(false);
+    expect(canSaveCorrection("380", preview(AFTER), REASON)).toBe(true);
+  });
+
+  // Spec: agent-os/specs/2026-12-19-0026-correction-reason (B259)
+  it("Given a valid new amount and a blank reason, when the card shows, then Save correction is off; with a reason typed it is on", () => {
+    expect(canSaveCorrection("380", preview(AFTER), "")).toBe(false);
+    expect(canSaveCorrection("380", preview(AFTER), "   ")).toBe(false);
+    expect(canSaveCorrection("380", preview(AFTER), REASON)).toBe(true);
   });
 
   it("Given a save answered 409 illegal_status_change or 404, when shown, then the drawer says the job can't be corrected now", () => {

@@ -288,7 +288,7 @@ select pg_temp.done('c07', 'a03', 10000, 4000, '2026-09-10 15:00Z');
 select pg_temp.as_caller('a00');
 insert into answers
   select 'correction', jobs.correct_amount(pg_temp.id('0a0'), pg_temp.id('c07'),
-    '{"amount_cents": 15000, "tech_share_cents": 6000, "business_share_cents": 9000, "balance_change_cents": -9000}');
+    '{"amount_cents": 15000, "tech_share_cents": 6000, "business_share_cents": 9000, "balance_change_cents": -9000, "reason": "Price fixed"}');
 reset role;
 select is(pg_temp.row_of('2026-09-01', 'a03', 'e01'),
   pg_temp.zero_row() || '{"jobs_done": 1, "revenue_cents": 15000, "tech_share_cents": 6000, "business_share_cents": 9000}',
