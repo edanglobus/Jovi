@@ -1,5 +1,6 @@
-// `/team`: the owner's members and pending invites, and Invite a tech with the join link
-// (designs Team & roles, Invite person modal). The API decides who is on the team.
+// `/team`: the owner's members and pending invites, Invite a tech with the join link, and a
+// tech's drawer: share, turn off, turn back on (designs Team & roles, Invite person modal,
+// Member drawer). The API decides who is on the team.
 import type { PendingInvite, TeamMember } from "@jovi/shared";
 import { t } from "../../../i18n";
 import {
@@ -12,7 +13,9 @@ import {
   PageHeader,
 } from "../../ui";
 import { InviteDialog } from "../components/InviteDialog";
+import { MemberDrawer } from "../components/MemberDrawer";
 import { TeamTable } from "../components/TeamTable";
+import { type MemberView, useMember } from "../hooks/use-member";
 import { useTeam } from "../hooks/use-team";
 import { type InviteView, useInvite } from "../hooks/use-team-actions";
 import { needsFirstTech, type TeamPageState, teamHeader, teamRows } from "../team";
@@ -23,10 +26,11 @@ type PanelProps = {
   members: TeamMember[] | undefined;
   invites: PendingInvite[] | undefined;
   invite: InviteView;
+  member: MemberView;
   onRetry: () => void;
 };
 
-function Body({ state, members, invites, onRetry }: Omit<PanelProps, "invite">) {
+function Body({ state, members, invites, member, onRetry }: Omit<PanelProps, "invite">) {
   if (state === "loading") return <LoadingState label={t("team.loading")} />;
   if (!members || !invites) {
     if (state === "offline") return <OfflineBanner onRetry={onRetry} />;
@@ -35,7 +39,13 @@ function Body({ state, members, invites, onRetry }: Omit<PanelProps, "invite">) 
   return (
     <>
       {state === "offline" ? <OfflineBanner onRetry={onRetry} /> : null}
-      <TeamTable rows={teamRows(members, invites)} firstTech={needsFirstTech(members, invites)} />
+      <TeamTable
+        rows={teamRows(members, invites)}
+        firstTech={needsFirstTech(members, invites)}
+        openId={member.member?.userId}
+        onOpen={member.onOpen}
+      />
+      <MemberDrawer view={member} />
     </>
   );
 }
@@ -69,16 +79,18 @@ export function TeamPanel(props: PanelProps) {
   );
 }
 
-/** `/team`: members first, then pending invites; invite a tech by phone (F18). */
+/** `/team`: members first, then pending invites; invite a tech by phone; change a tech (F18). */
 export function TeamPage() {
   const team = useTeam();
   const invite = useInvite(team.businessId, team.onLost);
+  const member = useMember(team.businessId, team.members, team.onLost);
   return (
     <TeamPanel
       state={team.state}
       members={team.members}
       invites={team.invites}
       invite={invite}
+      member={member}
       onRetry={team.onRetry}
     />
   );

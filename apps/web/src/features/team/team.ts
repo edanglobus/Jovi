@@ -29,6 +29,8 @@ export type TeamRow = {
   tone: PillTone;
   /** "Invite sent Dec 15" for invites, null for members. */
   sent: string | null;
+  /** A tech's row opens the member drawer; those who manage and invites have no action. */
+  opens: boolean;
 };
 
 const percentText = (percent: number): string => t("team.share", { percent });
@@ -55,6 +57,7 @@ function memberRow(member: TeamMember): TeamRow {
     status: member.active ? t("team.status.active") : t("team.status.disabled"),
     tone: member.active ? "accent" : "muted",
     sent: null,
+    opens: !member.manages,
   };
 }
 
@@ -71,6 +74,7 @@ function inviteRow(invite: PendingInvite): TeamRow {
     status: invite.expired ? t("team.status.expired") : t("team.status.invited"),
     tone: invite.expired ? "muted" : "warning",
     sent: t("team.sent", { date: sentDate(invite.sentAt) }),
+    opens: false,
   };
 }
 

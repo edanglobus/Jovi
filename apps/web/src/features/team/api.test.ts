@@ -2,7 +2,15 @@
 // team calls carry the shown business and the invite's fields. No network: getApi is a fake.
 // Assumed shape of `api.ts`: readMembers(businessId), readInvites(businessId),
 // sendInvite(businessId, { phone, name, techPercent? }), each through `valueOrThrow`.
-import { createInvite, listInvites, listMembers } from "@jovi/shared";
+import {
+  createInvite,
+  disableMember,
+  enableMember,
+  listInvites,
+  listMembers,
+  searchJobs,
+  setMemberPercent,
+} from "@jovi/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const calls = vi.hoisted(() => [] as { route: unknown; input: unknown }[]);
@@ -54,5 +62,67 @@ describe("team api", () => {
     const body = (calls[0]?.input as { body?: Record<string, unknown> } | undefined)?.body ?? {};
     expect(body).toEqual({ businessId: A, phone: "+19295550133", name: "Carlos Ruiz" });
     expect("techPercent" in body).toBe(false);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-18-1645-web-member-actions (Save share, Turn off, Turned off).
+// Assumed shape: setPercent(businessId, userId, techPercent | null), turnOff(businessId, userId),
+// turnOn(businessId, userId), readOpenJobs(businessId, userId).
+describe("member actions api", () => {
+  const DANI = "0193b6a0-7c00-7000-8000-0000000000d1";
+
+  it("Given the owner sets 41% and presses Save, then `POST /v1/members/percent` is sent once with the business id, the tech's id and `techPercent` 41", async () => {
+    const { setPercent } = await import("./api");
+
+    await setPercent(A, DANI, 41);
+    await setPercent(A, DANI, null);
+
+    expect(calls).toEqual([
+      {
+        route: setMemberPercent,
+        input: { body: { businessId: A, userId: DANI, techPercent: 41 } },
+      },
+      {
+        route: setMemberPercent,
+        input: { body: { businessId: A, userId: DANI, techPercent: null } },
+      },
+    ]);
+  });
+
+  it('Given the owner presses "Turn off", then `POST /v1/members/disable` is sent once with the business id and Dani\'s id', async () => {
+    const { turnOff } = await import("./api");
+
+    await turnOff(A, DANI);
+
+    expect(calls).toEqual([
+      { route: disableMember, input: { body: { businessId: A, userId: DANI } } },
+    ]);
+  });
+
+  it('Given the owner presses "Turn Dani back on", then `POST /v1/members/enable` is sent once with the business id and Dani\'s id', async () => {
+    const { turnOn } = await import("./api");
+
+    await turnOn(A, DANI);
+
+    expect(calls).toEqual([
+      { route: enableMember, input: { body: { businessId: A, userId: DANI } } },
+    ]);
+  });
+
+  it("Given Dani holds 2 open jobs, when the confirm opens, then `POST /v1/jobs/search` asks the business's accepted, on the way and arrived jobs of Dani", async () => {
+    const { readOpenJobs } = await import("./api");
+
+    await readOpenJobs(A, DANI);
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.route).toBe(searchJobs);
+    expect(calls[0]?.input).toEqual({
+      body: {
+        businessId: A,
+        techIds: [DANI],
+        statuses: ["accepted", "on_the_way", "arrived"],
+        limit: 25,
+      },
+    });
   });
 });

@@ -41,11 +41,30 @@ const columns: Column<TeamRow & { id: string }>[] = [
   },
 ];
 
-/** Members, then pending invites (design Team & roles). Rows are read only (issue 351). */
-export function TeamTable({ rows, firstTech }: { rows: TeamRow[]; firstTech: boolean }) {
+/**
+ * Members, then pending invites (design Team & roles). A tech's row opens the member drawer
+ * (B245); rows of those who manage and invites are read only.
+ */
+export function TeamTable({
+  rows,
+  firstTech,
+  openId,
+  onOpen,
+}: {
+  rows: TeamRow[];
+  firstTech: boolean;
+  openId?: string;
+  onOpen: (userId: string) => void;
+}) {
   return (
     <section style={tableCard}>
-      <Table columns={columns} rows={rows.map((row) => ({ ...row, id: row.key }))} />
+      <Table
+        columns={columns}
+        rows={rows.map((row) => ({ ...row, id: row.key }))}
+        selectedId={openId}
+        onSelect={onOpen}
+        canSelect={(row) => row.opens}
+      />
       <p
         style={{
           ...text("footnote"),
