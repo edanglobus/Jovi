@@ -339,6 +339,13 @@ export interface JobSearchRequest {
   maxAmountCents: number | null;
   from: string | null;
   to: string | null;
+  /** B266 drill-down: weekday (0 Sunday) and hour of the job start in the business time zone. */
+  leadSources: string[] | null;
+  weekdays: number[] | null;
+  hours: number[] | null;
+  /** Done jobs closed in [doneFrom, doneTo). */
+  doneFrom: string | null;
+  doneTo: string | null;
   /** The last job shown, by (start, id); null for the first page. */
   after: { at: string; id: string } | null;
   rows: number;

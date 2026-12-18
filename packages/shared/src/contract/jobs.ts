@@ -1080,6 +1080,12 @@ export type MySchedule = z.infer<typeof getMySchedule.response.schema>;
 /** Most ids one search filter takes (techs, job types). */
 export const MAX_SEARCH_IDS = 50;
 
+/** Days in a week: 0 (Sunday) to 6 (B192 byWeekday, B266 search). */
+export const WEEKDAYS = 7;
+
+/** Hours in a day: 0 to 23 (B192 byHour, B266 search). */
+export const DAY_HOURS = 24;
+
 /**
  * One row of the job list and search (F10). customerName and address are null when the caller
  * may not see them: no customer.view, and not their own job from taken to 24 h after close (8.6).
@@ -1132,6 +1138,32 @@ export const jobFiltersSchema = z.object({
   maxAmountCents: filterCents.optional().describe("Done jobs of at most this amount"),
   from: z.iso.datetime().optional().describe("UTC; jobs that start at or after it"),
   to: z.iso.datetime().optional().describe("UTC; jobs that start before it"),
+  // B266: the This month drill-down. Spec: agent-os/specs/2026-12-18-2201-month-drilldown
+  leadSources: z.array(z.enum(leadSources)).min(1).max(leadSources.length).optional(),
+  weekdays: z
+    .array(
+      z
+        .int()
+        .min(0)
+        .max(WEEKDAYS - 1),
+    )
+    .min(1)
+    .max(WEEKDAYS)
+    .optional()
+    .describe("0 (Sunday) to 6, of the job start in each business's time zone"),
+  hours: z
+    .array(
+      z
+        .int()
+        .min(0)
+        .max(DAY_HOURS - 1),
+    )
+    .min(1)
+    .max(DAY_HOURS)
+    .optional()
+    .describe("0 to 23, of the job start in each business's time zone"),
+  doneFrom: z.iso.datetime().optional().describe("UTC; done jobs closed at or after it"),
+  doneTo: z.iso.datetime().optional().describe("UTC; done jobs closed before it"),
 });
 
 export type JobFilters = z.infer<typeof jobFiltersSchema>;
@@ -1149,6 +1181,13 @@ export const checkJobFilters = <S extends z.ZodType<JobFilters>>(schema: S): S =
     .refine(
       (f) => f.from === undefined || f.to === undefined || Date.parse(f.from) < Date.parse(f.to),
       { path: ["to"], message: "Must be after from" },
+    )
+    .refine(
+      (f) =>
+        f.doneFrom === undefined ||
+        f.doneTo === undefined ||
+        Date.parse(f.doneFrom) < Date.parse(f.doneTo),
+      { path: ["doneTo"], message: "Must be after doneFrom" },
     );
 
 const jobSearchSchema = checkJobFilters(pageQuerySchema.extend(jobFiltersSchema.shape));
@@ -1185,7 +1224,7 @@ export const searchJobs = defineRoute({
     {
       status: 400,
       code: "validation_failed",
-      when: "A field is wrong, minAmountCents is above maxAmountCents, from is not before to, or the cursor is broken",
+      when: "A field is wrong, minAmountCents is above maxAmountCents, from is not before to, doneFrom is not before doneTo, or the cursor is broken",
     },
     {
       status: 403,

@@ -556,3 +556,27 @@ describe("POST /v1/exports/jobs permissions", () => {
     );
   });
 });
+
+// Spec: agent-os/specs/2026-12-18-2201-month-drilldown (B266)
+describe("POST /v1/exports/jobs drill-down filters (B266)", () => {
+  it("[R3] given the same new filters, when POST /v1/exports/jobs, then the export asks searchJobs with them", async () => {
+    const { exportJobs, searchCalls } = setup([row(1)]);
+
+    const response = await exportJobs({
+      leadSources: ["yelp"],
+      weekdays: [0, 6],
+      hours: [23],
+      doneFrom: "2026-11-01T05:00:00.000Z",
+      doneTo: "2026-12-01T06:00:00.000Z",
+    });
+
+    expect(response.status).toBe(200);
+    const p = searchCalls()[0]?.params ?? [];
+    expect(p).toHaveLength(19);
+    expect(p[14]).toEqual(["yelp"]);
+    expect(p[15]).toEqual([0, 6]);
+    expect(p[16]).toEqual([23]);
+    expect(new Date(String(p[17])).toISOString()).toBe("2026-11-01T05:00:00.000Z");
+    expect(new Date(String(p[18])).toISOString()).toBe("2026-12-01T06:00:00.000Z");
+  });
+});

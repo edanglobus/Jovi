@@ -13,6 +13,14 @@
 // are focusable `<tr>` with `aria-selected`.
 import { getCalendar, type JobListItem, type JobSearch, searchJobs } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -84,6 +92,8 @@ vi.mock("../../../api", () => ({
       api.inputs.push(input);
       if (route.id === "getCalendar") return calendarAnswer(input);
       if (route.id === "getJobDetail") return detailAnswer(input);
+      // B266: the chip names a job type from the business's own list.
+      if (route.id === "listJobTypes") return { ok: true, value: { jobTypes: [] } };
       if (route.id && route.id in api.answers) return actionAnswer(route.id, input);
       api.searched.push(input.body ?? {});
       return api.search(input.body ?? {});
@@ -1685,5 +1695,90 @@ describe("jobs page cancel reason (B227)", () => {
       expect(picked).toEqual(["Customer canceled"]);
       expect(otherField()?.value ?? "").toBe("");
     });
+  });
+});
+
+// B266 (spec agent-os/specs/2026-12-18-2201-month-drilldown): This month links open /jobs with the
+// drill in the URL search. The page sits on a small test router at `/jobs`; it reads the search
+// itself (the test route has no validateSearch). Chicago, so November runs from
+// 2026-11-01T05:00:00.000Z to 2026-12-01T06:00:00.000Z.
+describe("jobs page drill (B266)", () => {
+  const NOVEMBER = { doneFrom: "2026-11-01T05:00:00.000Z", doneTo: "2026-12-01T06:00:00.000Z" };
+  let router: ReturnType<typeof makeRouter>;
+
+  function makeRouter(url: string) {
+    const top = createRootRoute({ component: Outlet });
+    const jobs = createRoute({ getParentRoute: () => top, path: "/jobs", component: JobsPage });
+    return createRouter({
+      routeTree: top.addChildren([jobs]),
+      history: createMemoryHistory({ initialEntries: [url] }),
+    });
+  }
+
+  async function openAt(url: string) {
+    vi.setSystemTime(new Date(TUESDAY));
+    router = makeRouter(url);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={client}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>,
+      );
+    });
+    await settle();
+  }
+
+  it("[J6] Given /jobs?month=2026-11&payment=cash, when the jobs page opens, then the chip shows and the list asks with the drill", async () => {
+    await openAt("/jobs?month=2026-11&payment=cash");
+
+    const asked = lastSearch();
+    expect(shown()).toContain("Cash · November 2026");
+    expect(asked.paymentMethods).toEqual(["cash"]);
+    expect(asked).toMatchObject(NOVEMBER);
+    expect("from" in asked || "to" in asked).toBe(false);
+    // No search ever went out without the drill, so no unfiltered list flashes first.
+    expect(api.searched.every((body) => "doneFrom" in body)).toBe(true);
+  });
+
+  it("[J6] Given /jobs?month=2026-11&weekday=6, when the jobs page opens, then the list asks for weekday 6", async () => {
+    await openAt("/jobs?month=2026-11&weekday=6");
+
+    expect(shown()).toContain("Saturday · November 2026");
+    expect(lastSearch().weekdays).toEqual([6]);
+  });
+
+  it("[J7] Given the chip, when × is pressed, then the page goes to /jobs and asks without the drill", async () => {
+    await openAt("/jobs?month=2026-11&payment=cash");
+
+    await press(button("Remove Cash · November 2026"));
+
+    expect(router.state.location.pathname).toBe("/jobs");
+    expect(router.state.location.search).toEqual({});
+    expect(shown()).not.toContain("November 2026");
+    expect("doneFrom" in lastSearch()).toBe(false);
+    expect("paymentMethods" in lastSearch()).toBe(false);
+  });
+
+  it("[J7] Given the chip and no jobs, when Clear filters is pressed, then the page goes to /jobs and asks without the drill", async () => {
+    api.search = (body) => (body.doneFrom ? pageOf([]) : pageOf([job()]));
+    await openAt("/jobs?month=2026-11&source=google");
+
+    await press(button("Clear filters"));
+
+    expect(router.state.location.search).toEqual({});
+    expect(shown()).not.toContain("November 2026");
+    expect("doneFrom" in lastSearch()).toBe(false);
+    expect("leadSources" in lastSearch()).toBe(false);
+  });
+
+  it("[J8] Given /jobs with a bad drill search, when the page opens, then it shows the plain list", async () => {
+    await openAt("/jobs?month=2026-13&payment=cash");
+
+    expect(shown()).not.toContain("Cash ·");
+    expect(api.searched.length).toBeGreaterThan(0);
+    expect(api.searched.every((body) => !("doneFrom" in body) && !("paymentMethods" in body))).toBe(
+      true,
+    );
   });
 });

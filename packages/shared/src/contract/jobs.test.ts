@@ -700,3 +700,44 @@ describe("job type contracts", () => {
     expect(parsed.success).toBe(false);
   });
 });
+
+// Spec: agent-os/specs/2026-12-18-2201-month-drilldown (B266)
+describe("searchJobs drill-down filters (B266)", () => {
+  const ok = {
+    leadSources: ["google"],
+    weekdays: [6],
+    hours: [9],
+    doneFrom: "2026-11-01T05:00:00.000Z",
+    doneTo: "2026-12-01T06:00:00.000Z",
+  };
+
+  it('[A1] given a search body with leadSources ["google"], weekdays [6], hours [9] and doneFrom before doneTo, when it is parsed, then it passes', () => {
+    expect(searchJobs.body.safeParse(ok).success).toBe(true);
+  });
+
+  it.each([
+    ["weekdays [7]", { weekdays: [7] }],
+    ["hours [24]", { hours: [24] }],
+    ["hours [-1]", { hours: [-1] }],
+    ['leadSources ["tv"]', { leadSources: ["tv"] }],
+  ])("[A2] given %s, when the body is parsed, then it fails", (_, bad) => {
+    expect(searchJobs.body.safeParse({ ...ok, ...bad }).success).toBe(false);
+  });
+
+  it.each([
+    ["equal", "2026-11-01T05:00:00.000Z"],
+    ["after", "2026-10-01T05:00:00.000Z"],
+  ])("[A3] given doneFrom %s doneTo, when the body is parsed, then it fails on doneTo", (_, to) => {
+    const result = searchJobs.body.safeParse({ doneFrom: "2026-11-01T05:00:00.000Z", doneTo: to });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((i) => i.path.join("."))).toContain("doneTo");
+  });
+
+  it.each([["leadSources"], ["weekdays"], ["hours"]])(
+    "[A4] given empty %s, when the body is parsed, then it fails",
+    (key) => {
+      expect(searchJobs.body.safeParse({ [key]: [] }).success).toBe(false);
+    },
+  );
+});

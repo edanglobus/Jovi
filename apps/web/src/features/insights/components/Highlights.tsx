@@ -2,15 +2,17 @@
 import { t } from "../../../i18n";
 import { cardStyle, Icon, text } from "../../ui";
 import type { HighlightCard } from "../breakdowns";
-import { cardsRow, oneLine } from "./BreakdownCard";
+import { cardsRow, DrillBox, type Drills, oneLine } from "./BreakdownCard";
 
-export function Highlights({ cards }: { cards: HighlightCard[] }) {
+/** B266: every highlight card opens its value's jobs (`drills` by kind). */
+export function Highlights({ cards, drills = {} }: { cards: HighlightCard[]; drills?: Drills }) {
   if (cards.length === 0) return null;
   return (
     <section aria-label={t("insights.highlights")} style={cardsRow}>
       {cards.map((card) => (
-        <div
+        <DrillBox
           key={card.kind}
+          drill={drills[card.kind]}
           style={{
             ...cardStyle,
             flex: "1 1 0",
@@ -24,7 +26,7 @@ export function Highlights({ cards }: { cards: HighlightCard[] }) {
           <span style={{ color: "var(--color-accent)", display: "flex" }}>
             <Icon name="sparkle" />
           </span>
-          <div style={{ minInlineSize: 0, display: "flex", flexDirection: "column" }}>
+          <div style={{ flex: 1, minInlineSize: 0, display: "flex", flexDirection: "column" }}>
             <span style={{ ...text("headline"), ...oneLine, color: "var(--color-ink)" }}>
               {card.title}
             </span>
@@ -32,7 +34,13 @@ export function Highlights({ cards }: { cards: HighlightCard[] }) {
               {card.subtitle}
             </span>
           </div>
-        </div>
+          {/* The design's chevron: the card opens its jobs (B266). */}
+          {drills[card.kind] ? (
+            <span style={{ color: "var(--color-ink-muted)", display: "flex" }}>
+              <Icon name="chevron-right" size={16} flip />
+            </span>
+          ) : null}
+        </DrillBox>
       ))}
     </section>
   );

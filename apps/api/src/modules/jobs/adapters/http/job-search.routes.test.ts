@@ -3,7 +3,7 @@
 // job-search.routes.db.test.ts). These tests check the route: input, paging, the call to the
 // database, and the answer.
 //
-// Database door the builder must match (positional, called as `select jobs.search_jobs($1..$14)`):
+// Database door the builder must match (positional, called as `select jobs.search_jobs($1..$19)`):
 //   $1 business uuid|null, $2 term text|null, $3 statuses text[]|null, $4 tech_ids uuid[]|null,
 //   $5 job_type_ids uuid[]|null, $6 customer uuid|null, $7 methods text[]|null,
 //   $8 min_cents int|null, $9 max_cents int|null, $10 from_at ts|null, $11 to_at ts|null,
@@ -328,5 +328,60 @@ describe("POST /v1/jobs/search", () => {
 
     expect(response.status).toBe(401);
     expect((await errorOf(response)).code).toBe("not_signed_in");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-18-2201-month-drilldown (B266). Database door grows to 19 args:
+// $15 lead_sources text[], $16 weekdays int[], $17 hours int[], $18 done_from ts, $19 done_to ts.
+describe("POST /v1/jobs/search drill-down filters (B266)", () => {
+  it("[R1] given doneFrom after doneTo, when POST /v1/jobs/search, then 400 validation_failed", async () => {
+    const { search, db } = setup();
+
+    const response = await search({
+      doneFrom: "2026-12-01T00:00:00.000Z",
+      doneTo: "2026-11-01T00:00:00.000Z",
+    });
+
+    expect(response.status).toBe(400);
+    const error = await errorOf(response);
+    expect(error.code).toBe("validation_failed");
+    expect(error.details?.map((d) => d.path)).toContain("doneTo");
+    expect(db.calls).toHaveLength(0);
+  });
+
+  it("[R2] given leadSources, weekdays, hours, doneFrom and doneTo, when the search runs, then the repo gets each one, and null for each left out", async () => {
+    const { search, db } = setup();
+
+    await search({
+      leadSources: ["google"],
+      weekdays: [6],
+      hours: [9],
+      doneFrom: "2026-11-01T05:00:00.000Z",
+      doneTo: "2026-12-01T06:00:00.000Z",
+    });
+    await search({});
+
+    const p = db.calls[0]?.params ?? [];
+    expect(p).toHaveLength(19);
+    expect(p[14]).toEqual(["google"]);
+    expect(p[15]).toEqual([6]);
+    expect(p[16]).toEqual([9]);
+    expect(new Date(String(p[17])).toISOString()).toBe("2026-11-01T05:00:00.000Z");
+    expect(new Date(String(p[18])).toISOString()).toBe("2026-12-01T06:00:00.000Z");
+    expect(db.calls[1]?.params.slice(14)).toEqual([null, null, null, null, null]);
+    expect(db.calls[0]?.text).toContain("$19");
+  });
+
+  it("[P2] given an owner of A only, when they search with the new filters and businessId B, then 404 not_found", async () => {
+    const { search, db } = setup();
+
+    const response = await search(
+      { businessId: BUSINESS, weekdays: [6], hours: [9], leadSources: ["google"] },
+      "bob",
+    );
+
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+    expect(db.calls).toHaveLength(0);
   });
 });
