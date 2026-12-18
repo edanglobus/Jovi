@@ -13,7 +13,17 @@
 // The breakdowns are asked with `insightsQuery`, the tiles' own ask (see the page's DOM tests).
 import { DAY_HOURS, type MonthBreakdowns, WEEKDAYS } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { breakdownsView, highlightCards, jobTypeRows, techRows, trendCard } from "./breakdowns";
+import {
+  breakdownsView,
+  highlightCards,
+  hourCard,
+  jobTypeRows,
+  leadSourceCard,
+  paymentCard,
+  techRows,
+  trendCard,
+  weekdayCard,
+} from "./breakdowns";
 import { insightsQuery } from "./insights";
 
 const DANI = "0193b6a0-7c00-7000-8000-0000000000a3";
@@ -321,5 +331,293 @@ describe("breakdowns state", () => {
       { businessId: "0193b6a0-7c00-7000-8000-00000000000a", month: "2026-10" },
       { businessId: "0193b6a0-7c00-7000-8000-00000000000b", month: "2026-10" },
     ]);
+  });
+});
+
+// B247 (spec agent-os/specs/2026-12-18-2040-web-breakdown-cards): the four new This month cards.
+// Assumed shape (breakdowns.ts):
+// - `paymentCard(byPaymentMethod)` and `leadSourceCard(byLeadSource)`:
+//   `{ subtitle: string | null, rows: { key, name, amount, size }[] }`, rows in API order
+// - `weekdayCard(byWeekday)` and `hourCard(byHour)`:
+//   `{ subtitle: string | null, columns: { key, label, size, top, title }[] }`
+
+type PaymentLine = MonthBreakdowns["byPaymentMethod"][number];
+type SourceLine = MonthBreakdowns["byLeadSource"][number];
+
+const pay = (method: PaymentLine["method"], revenueCents: number): PaymentLine => ({
+  method,
+  jobsDone: 3,
+  revenueCents,
+  collectedByTechsCents: 0,
+});
+
+const source = (leadSource: SourceLine["leadSource"], revenueCents: number): SourceLine => ({
+  leadSource,
+  jobsDone: 3,
+  revenueCents,
+});
+
+/** Revenue per weekday, 0 = Sunday, as the API sends it. */
+const weekdays = (revenue: number[], jobs: number[] = revenue.map(() => 1)) =>
+  Array.from({ length: WEEKDAYS }, (_, weekday) => ({
+    weekday,
+    jobsDone: jobs[weekday] ?? 0,
+    revenueCents: revenue[weekday] ?? 0,
+  }));
+
+/** Jobs per hour, 0 to 23; the rest 0. */
+const hours = (jobs: Record<number, number>) =>
+  Array.from({ length: DAY_HOURS }, (_, hour) => ({
+    hour,
+    jobsDone: jobs[hour] ?? 0,
+    revenueCents: (jobs[hour] ?? 0) * 10000,
+  }));
+
+const designPayments = [
+  pay("cash", 1124000),
+  pay("card", 442000),
+  pay("check", 166000),
+  pay("zelle", 110000),
+];
+
+describe("by payment method card", () => {
+  it('Given lines cash $11,240, card $4,420, check $1,660, zelle $1,100, when the card is worded, then the rows read "Cash · 61%" "$11,240", "Card · 24%" "$4,420", "Check · 9%" "$1,660", "Zelle · 6%" "$1,100" in that order and the subtitle reads "Cash was 61% of payments"', () => {
+    const lines = designPayments;
+
+    const card = paymentCard(lines);
+
+    expect(card.rows.map(({ name, amount }) => [name, amount])).toEqual([
+      ["Cash · 61%", "$11,240"],
+      ["Card · 24%", "$4,420"],
+      ["Check · 9%", "$1,660"],
+      ["Zelle · 6%", "$1,100"],
+    ]);
+    expect(card.subtitle).toBe("Cash was 61% of payments");
+  });
+
+  it("Given those lines, when the bars are sized, then cash is 1 and each other bar is its revenue over $11,240", () => {
+    const lines = designPayments;
+
+    const card = paymentCard(lines);
+
+    expect(card.rows[0]?.size).toBe(1);
+    expect(card.rows[1]?.size).toBeCloseTo(442000 / 1124000);
+    expect(card.rows[2]?.size).toBeCloseTo(166000 / 1124000);
+    expect(card.rows[3]?.size).toBeCloseTo(110000 / 1124000);
+  });
+
+  it("Given a share that is 60.496% (6050 basis points half up), when the row is worded, then it reads 61%, the same as the `top_payment_method` highlight", () => {
+    const lines = [pay("cash", 60496), pay("card", 39504)];
+
+    const card = paymentCard(lines);
+
+    expect(card.rows[0]?.name).toBe("Cash · 61%");
+    expect(card.subtitle).toBe("Cash was 61% of payments");
+  });
+
+  it('Given a line with method null, when the card is worded, then its row reads "Not set" and stays last', () => {
+    const lines = [pay("cash", 50000), pay("card", 30000), pay(null, 20000)];
+
+    const card = paymentCard(lines);
+
+    expect(card.rows.at(-1)?.name).toMatch(/^Not set/);
+    expect(card.rows.map((row) => row.name)).toEqual(["Cash · 50%", "Card · 30%", "Not set · 20%"]);
+  });
+
+  it("Given every line has revenue 0, when the card is worded, then rows read 0% and there is no subtitle", () => {
+    const lines = [pay("cash", 0), pay("card", 0)];
+
+    const card = paymentCard(lines);
+
+    expect(card.rows.map((row) => row.name)).toEqual(["Cash · 0%", "Card · 0%"]);
+    expect(card.rows.map((row) => row.size)).toEqual([0, 0]);
+    expect(card.subtitle).toBeNull();
+  });
+});
+
+describe("by lead source card", () => {
+  it('Given lines Google $6,980, repeat $4,870, referral $3,310, Yelp $1,840, other $1,420, when the card is worded, then the rows read "Google", "Repeat", "Referral", "Yelp", "Other" with their amounts in that order and the subtitle reads "Google brought the most money"', () => {
+    const lines = [
+      source("google", 698000),
+      source("repeat", 487000),
+      source("referral", 331000),
+      source("yelp", 184000),
+      source("other", 142000),
+    ];
+
+    const card = leadSourceCard(lines);
+
+    expect(card.rows.map(({ name, amount }) => [name, amount])).toEqual([
+      ["Google", "$6,980"],
+      ["Repeat", "$4,870"],
+      ["Referral", "$3,310"],
+      ["Yelp", "$1,840"],
+      ["Other", "$1,420"],
+    ]);
+    expect(card.rows[0]?.size).toBe(1);
+    expect(card.rows[1]?.size).toBeCloseTo(487000 / 698000);
+    expect(card.subtitle).toBe("Google brought the most money");
+  });
+
+  it('Given a line with lead source null, when the card is worded, then its row reads "Not set" and stays last', () => {
+    const lines = [source("google", 50000), source("yelp", 20000), source(null, 10000)];
+
+    const card = leadSourceCard(lines);
+
+    expect(card.rows.map((row) => row.name)).toEqual(["Google", "Yelp", "Not set"]);
+  });
+
+  it("Given every line has revenue 0, when the card is worded, then there is no subtitle", () => {
+    const lines = [source("google", 0), source("yelp", 0)];
+
+    const card = leadSourceCard(lines);
+
+    expect(card.rows.map((row) => row.name)).toEqual(["Google", "Yelp"]);
+    expect(card.subtitle).toBeNull();
+  });
+});
+
+// Sun, Mon, Tue, Wed, Thu, Fri, Sat
+const week = [100000, 200000, 150000, 180000, 250000, 360000, 421000];
+
+describe("by weekday card", () => {
+  it("Given the 7 API weekdays (0 = Sunday), when the card is built, then the columns read Mon, Tue, Wed, Thu, Fri, Sat, Sun in that order", () => {
+    const lines = weekdays(week);
+
+    const card = weekdayCard(lines);
+
+    expect(card.columns.map((column) => column.label)).toEqual([
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri",
+      "Sat",
+      "Sun",
+    ]);
+  });
+
+  it("Given Saturday has the most revenue, when the card is built, then Saturday's bar is 1 and marked top, the others are their revenue over Saturday's, and the subtitle reads \"Saturday paid the most\"", () => {
+    const lines = weekdays(week);
+
+    const card = weekdayCard(lines);
+
+    const saturday = card.columns[5];
+    expect(saturday).toMatchObject({ label: "Sat", size: 1, top: true });
+    expect(card.columns.filter((column) => column.top)).toHaveLength(1);
+    expect(card.columns[0]?.size).toBeCloseTo(200000 / 421000);
+    expect(card.columns[6]?.size).toBeCloseTo(100000 / 421000);
+    expect(card.subtitle).toBe("Saturday paid the most");
+  });
+
+  it("Given Friday and Saturday tie on the most revenue, when the card is built, then Friday is marked top", () => {
+    const lines = weekdays([0, 100, 100, 100, 100, 500, 500]);
+
+    const card = weekdayCard(lines);
+
+    expect(card.columns.filter((column) => column.top).map((column) => column.label)).toEqual([
+      "Fri",
+    ]);
+    expect(card.subtitle).toBe("Friday paid the most");
+  });
+
+  it("Given no weekday has revenue, when the card is built, then no bar is marked top and there is no subtitle", () => {
+    const lines = weekdays([0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0]);
+
+    const card = weekdayCard(lines);
+
+    expect(card.columns).toHaveLength(7);
+    expect(card.columns.some((column) => column.top)).toBe(false);
+    expect(card.columns.map((column) => column.size)).toEqual([0, 0, 0, 0, 0, 0, 0]);
+    expect(card.subtitle).toBeNull();
+  });
+
+  it('Given Saturday $4,210 from 12 jobs, when its bar shows, then its hover title reads "Sat · $4,210 · 12 jobs"', () => {
+    const lines = weekdays(week, [1, 1, 1, 1, 1, 1, 12]);
+
+    const card = weekdayCard(lines);
+
+    expect(card.columns[5]?.title).toBe("Sat · $4,210 · 12 jobs");
+  });
+});
+
+describe("by hour card", () => {
+  it("Given jobs only between 8 AM and 7 PM, when the card is built, then it shows 12 columns labeled 8a, 9a, 10a, 11a, 12p, 1p, 2p, 3p, 4p, 5p, 6p, 7p", () => {
+    const lines = hours({ 9: 3, 13: 2, 17: 1 });
+
+    const card = hourCard(lines);
+
+    expect(card.columns.map((column) => column.label)).toEqual([
+      "8a",
+      "9a",
+      "10a",
+      "11a",
+      "12p",
+      "1p",
+      "2p",
+      "3p",
+      "4p",
+      "5p",
+      "6p",
+      "7p",
+    ]);
+  });
+
+  it("Given a job at hour 6 and one at hour 22, when the card is built, then the columns run 6a to 10p", () => {
+    const lines = hours({ 6: 1, 12: 4, 22: 1 });
+
+    const card = hourCard(lines);
+
+    const labels = card.columns.map((column) => column.label);
+    expect(labels).toHaveLength(17);
+    expect(labels[0]).toBe("6a");
+    expect(labels.at(-1)).toBe("10p");
+  });
+
+  it("Given 10 AM has the most jobs, when the card is built, then 10a's bar is 1 and marked top and the others are their jobs over 10a's", () => {
+    const lines = hours({ 8: 2, 9: 5, 10: 8, 11: 4, 15: 1 });
+
+    const card = hourCard(lines);
+
+    const at = (label: string) => card.columns.find((column) => column.label === label);
+    expect(at("10a")).toMatchObject({ size: 1, top: true });
+    expect(card.columns.filter((column) => column.top)).toHaveLength(1);
+    expect(at("9a")?.size).toBeCloseTo(5 / 8);
+    expect(at("3p")?.size).toBeCloseTo(1 / 8);
+    expect(at("12p")?.size).toBe(0);
+  });
+
+  it('Given 9 AM and 10 AM together have the most jobs of any two hours side by side, when the card is built, then the subtitle reads "Most jobs start 9 to 11 AM"', () => {
+    const lines = hours({ 8: 2, 9: 5, 10: 6, 11: 3 });
+
+    const card = hourCard(lines);
+
+    expect(card.subtitle).toBe("Most jobs start 9 to 11 AM");
+  });
+
+  it('Given the busiest two hours are 11 AM and 12 PM, when the card is built, then the subtitle reads "Most jobs start 11 AM to 1 PM"', () => {
+    const lines = hours({ 9: 1, 11: 5, 12: 6, 13: 2 });
+
+    const card = hourCard(lines);
+
+    expect(card.subtitle).toBe("Most jobs start 11 AM to 1 PM");
+  });
+
+  it("Given two windows tie, when the card is built, then the subtitle names the earlier one", () => {
+    const lines = hours({ 9: 4, 10: 4, 14: 4, 15: 4 });
+
+    const card = hourCard(lines);
+
+    expect(card.subtitle).toBe("Most jobs start 9 to 11 AM");
+  });
+
+  it("Given no jobs in any hour, when the card is built, then no bar is marked top and there is no subtitle", () => {
+    const lines = hours({});
+
+    const card = hourCard(lines);
+
+    expect(card.columns).toHaveLength(12);
+    expect(card.columns.some((column) => column.top)).toBe(false);
+    expect(card.subtitle).toBeNull();
   });
 });

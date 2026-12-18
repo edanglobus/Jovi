@@ -308,3 +308,63 @@ describe("insights page breakdowns", () => {
     expect(shown()).not.toContain("Dani");
   });
 });
+
+// B247 (spec agent-os/specs/2026-12-18-2040-web-breakdown-cards): the four new cards on the whole
+// page, with the answer as the API sent it.
+describe("insights page breakdown cards (B247)", () => {
+  const ownAnswer = (query: Record<string, unknown>): Answer => {
+    const answer = breakdownsAnswer(query);
+    if (!answer.ok) return answer;
+    const value: MonthBreakdowns = {
+      ...(answer.value as MonthBreakdowns),
+      scope: "own",
+      highlights: [],
+      byPaymentMethod: [
+        { method: "zelle", jobsDone: 2, revenueCents: 30000, collectedByTechsCents: 30000 },
+      ],
+      byLeadSource: [{ leadSource: "yelp", jobsDone: 2, revenueCents: 30000 }],
+      byWeekday: Array.from({ length: WEEKDAYS }, (_, weekday) => ({
+        weekday,
+        jobsDone: weekday === 2 ? 2 : 0,
+        revenueCents: weekday === 2 ? 30000 : 0,
+      })),
+      byHour: Array.from({ length: DAY_HOURS }, (_, hour) => ({
+        hour,
+        jobsDone: hour === 14 ? 2 : 0,
+        revenueCents: hour === 14 ? 30000 : 0,
+      })),
+    };
+    return { ok: true, value };
+  };
+
+  it("Given a tech's own-scope answer (only their jobs, no highlights), when This month shows, then the four cards show the caller's lines only, as the API sent them", async () => {
+    api.breakdowns = ownAnswer;
+
+    await open();
+
+    const titles = [...document.querySelectorAll("h2")].map(words);
+    const after = titles.indexOf("By technician") + 1;
+    expect(titles.slice(after, after + 4)).toEqual([
+      "By payment method",
+      "By lead source",
+      "By weekday",
+      "By hour",
+    ]);
+    expect(shown()).toContain("Zelle · 100%");
+    expect(shown()).toContain("Yelp");
+    expect(shown()).toContain("Tuesday paid the most");
+    expect(shown()).not.toContain("Cash ·");
+    expect(shown()).not.toContain("Google");
+  });
+
+  it("Given the breakdowns are loading, fail, or the month is empty, when This month shows, then none of the four cards shows (B191 skeletons, failed line or nothing)", async () => {
+    api.breakdowns = failed("internal");
+
+    await open();
+
+    expect(shown()).toContain("Breakdowns couldn't load");
+    for (const title of ["By payment method", "By lead source", "By weekday", "By hour"]) {
+      expect(shown()).not.toContain(title);
+    }
+  });
+});
