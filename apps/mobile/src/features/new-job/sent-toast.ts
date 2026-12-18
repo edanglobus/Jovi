@@ -1,6 +1,6 @@
 // The "Job sent" toast New job leaves for Today (B79): one at a time, gone after 4 s. Its Undo
 // (B233) pulls the offers back with `pullBackJob`; the API decides what that means.
-// Spec: agent-os/specs/2026-12-18-1600-undo-job-sent
+// Spec: agent-os/specs/2026-12-18-1600-undo-job-sent, agent-os/specs/2026-12-18-2100-undo-toast-fixes
 import { type ApiResult, pullBackJob } from "@jovi/shared";
 import { errorMessage, t } from "../../i18n";
 import { sentToastText } from "./dispatch-flow";
@@ -22,8 +22,8 @@ export type UndoCall = (
 
 export interface UndoDeps {
   call: UndoCall;
-  /** Reads the business's board again, so the job shows under Unassigned. */
-  reread: (businessId: string) => Promise<void>;
+  /** Read Today's views (board, calendar) again, so the job shows under Unassigned (B250). */
+  rereads: readonly ((businessId: string) => Promise<unknown>)[];
 }
 
 export function createSentToast() {
@@ -61,8 +61,8 @@ export function createSentToast() {
         listeners.delete(listener);
       };
     },
-    /** Undo: sent once; 200 hides the toast and reads the board again, a failure shows why. */
-    async undo({ call, reread }: UndoDeps): Promise<void> {
+    /** Undo: sent once; 200 hides the toast and reads Today again, a failure shows why. */
+    async undo({ call, rereads }: UndoDeps): Promise<void> {
       const mine = job;
       if (!mine || view?.undo !== "ready") return;
       set({ ...view, undo: "sending" });
@@ -70,7 +70,9 @@ export function createSentToast() {
         params: { jobId: mine.jobId },
         body: { businessId: mine.businessId },
       });
-      if (result.ok) await reread(mine.businessId);
+      // The job is already pulled back: a failed reread must not keep the toast (B252). The
+      // views read again on their own refresh.
+      if (result.ok) await Promise.allSettled(rereads.map((reread) => reread(mine.businessId)));
       if (job !== mine) return;
       if (result.ok) {
         if (timer) clearTimeout(timer);
