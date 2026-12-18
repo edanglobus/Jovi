@@ -4699,6 +4699,10 @@ paths:
                   minimum: 0
                   maximum: 10000000
                   description: The new amount the customer paid, in cents
+                confirmPartsAboveAmount:
+                  default: false
+                  description: The person confirmed parts that cost more than the new amount (B78)
+                  type: boolean
               required:
                 - businessId
                 - amountCents
@@ -4978,6 +4982,10 @@ paths:
 
 
             illegal_status_change: Only a done job has an amount to correct
+
+
+            parts_above_amount_not_confirmed: The parts cost more than the new amount and
+            confirmPartsAboveAmount is not true
           content:
             application/json:
               schema:

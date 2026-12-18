@@ -237,19 +237,25 @@ export interface CorrectAnswer {
   correctionCents: Cents;
 }
 
+/** `decide` refuses a correction instead of answering money (B78). */
+export interface CorrectRefusal {
+  refused: "parts_above_amount_not_confirmed";
+}
+
 export type CorrectOutcome =
   | { outcome: "corrected" | "repeat"; answer: CorrectAnswer }
-  | { outcome: "not_found" | "illegal" | "reused" };
+  | { outcome: "not_found" | "illegal" | "reused" | "parts_above_amount_not_confirmed" };
 
 export interface JobCorrectRepo {
   /**
    * In one transaction: claims the key, locks the done job and reads it, asks `decide` for the
-   * new split, then saves it and writes a correction entry for the difference.
+   * new split, then saves it and writes a correction entry for the difference. A refusal from
+   * `decide` rolls it all back, the key claim too.
    */
   correct(
     userId: string,
     request: CorrectRequest,
-    decide: (view: CorrectView) => CorrectMoney,
+    decide: (view: CorrectView) => CorrectMoney | CorrectRefusal,
   ): Promise<CorrectOutcome>;
 }
 

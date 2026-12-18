@@ -13,6 +13,8 @@ const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const ARRIVED_JOB = "0193b6a0-7c00-7000-8000-0000000000c2";
+/** A done job with $40 of parts the tech paid (B78). */
+const PARTS_JOB = "0193b6a0-7c00-7000-8000-0000000000c3";
 const KEY = "0193b6a0-7c00-7000-8000-0000000000f9";
 
 const callers: Record<string, Caller> = {
@@ -97,6 +99,10 @@ function setup() {
     if (text.includes("save_idempotency_answer")) keys.save(params);
     if (text.includes("correct_view")) {
       if (params[1] === ARRIVED_JOB) return [{ answer: { outcome: "illegal" } }];
+      if (params[1] === PARTS_JOB) {
+        const parts = [{ cost_cents: 4000, paid_by: "tech" }];
+        return [{ answer: { outcome: "ready", tech_percent: 30, paid_to: "business", parts } }];
+      }
       return [{ answer: { outcome: "ready", tech_percent: 30, paid_to: "business", parts: [] } }];
     }
     if (text.includes("correct_amount")) {
@@ -211,5 +217,90 @@ describe("POST /v1/jobs/{jobId}/correct-amount", () => {
     expect(response.status).toBe(200);
     const answer = (await response.json()) as { job: { number?: number } };
     expect(answer.job.number).toBe(1042);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-18-2310-correction-parts-confirm (B78)
+describe("POST /v1/jobs/{jobId}/correct-amount below the parts cost", () => {
+  const below = (amountCents: number, more: Record<string, unknown> = {}) => ({
+    ...body(amountCents),
+    ...more,
+  });
+
+  it("Given a done job whose parts cost more than the new amount and no confirm, when the owner corrects the amount, then it is refused with 409 `parts_above_amount_not_confirmed` and nothing is written", async () => {
+    const { post, corrections } = setup();
+
+    const response = await post(PARTS_JOB, below(3000));
+
+    expect(response.status).toBe(409);
+    expect((await errorOf(response)).code).toBe("parts_above_amount_not_confirmed");
+    expect(corrections()).toBe(0);
+  });
+
+  it("Given a done job whose parts cost more than the new amount and `confirmPartsAboveAmount: true`, when the owner corrects the amount, then it is saved, the loss is shared by percent and a correction entry is written", async () => {
+    const { post, corrections } = setup();
+
+    const response = await post(PARTS_JOB, below(3000, { confirmPartsAboveAmount: true }));
+
+    expect(response.status).toBe(200);
+    // 3000 - 4000 = -1000; tech 30% = -300 + 4000 parts back.
+    expect(await response.json()).toMatchObject({
+      close: { money: { amountCents: 3000, techShareCents: 3700, businessShareCents: -700 } },
+    });
+    expect(corrections()).toBe(1);
+  });
+
+  it("Given parts that cost exactly the new amount, when the owner corrects without a confirm, then it is saved", async () => {
+    const { post, corrections } = setup();
+
+    const response = await post(PARTS_JOB, below(4000));
+
+    expect(response.status).toBe(200);
+    expect(corrections()).toBe(1);
+  });
+
+  it("Given a refused correction for missing confirm, when the same Idempotency-Key is sent again with the confirm, then the job is corrected once (one correction entry)", async () => {
+    const { post, corrections } = setup();
+    const refused = await post(PARTS_JOB, below(3000));
+
+    const confirmed = await post(PARTS_JOB, below(3000, { confirmPartsAboveAmount: true }));
+    const again = await post(PARTS_JOB, below(3000, { confirmPartsAboveAmount: true }));
+
+    expect(refused.status).toBe(409);
+    expect(confirmed.status).toBe(200);
+    expect(again.status).toBe(200);
+    expect(corrections()).toBe(1);
+  });
+
+  it('Given a refusal, when its message is read, then it has the close\'s words: "The parts cost more than the job. Ask the person to confirm, then send again"', async () => {
+    const { post } = setup();
+
+    const response = await post(PARTS_JOB, below(3000));
+
+    expect((await errorOf(response)).message).toBe(
+      "The parts cost more than the job. Ask the person to confirm, then send again",
+    );
+  });
+
+  it("Given a job that is not done, when the owner corrects below the parts without a confirm, then it is 409 `illegal_status_change` (status first)", async () => {
+    const { post, corrections } = setup();
+
+    const response = await post(ARRIVED_JOB, below(0));
+
+    expect(response.status).toBe(409);
+    expect((await errorOf(response)).code).toBe("illegal_status_change");
+    expect(corrections()).toBe(0);
+  });
+
+  it("Given a tech (no `job.change_amount_after_close`), when they send a correction with the confirm, then it is 403 `permission_denied`", async () => {
+    const { post, db } = setup();
+
+    const response = await post(PARTS_JOB, below(3000, { confirmPartsAboveAmount: true }), {
+      token: "ann",
+    });
+
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("permission_denied");
+    expect(db.calls).toHaveLength(0);
   });
 });
