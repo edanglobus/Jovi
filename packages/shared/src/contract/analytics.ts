@@ -521,4 +521,6 @@ export const analyticsRoutes = [
   exportJobs,
   listHistoryMonths,
   exportSettlement,
+  getTechPay,
+  exportTechPay,
 ] as const;

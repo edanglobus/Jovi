@@ -72,7 +72,7 @@ month on screen. Both routes are exported from `@jovi/shared`, not yet in `analy
   `application/get-tech-pay.ts`, `application/export-tech-pay.ts` (one sheet "Tech pay":
   Technician, Jobs, Revenue, Parts paid back, Tech share, then a Total row; money through
   `dollars` and `MONEY_FORMAT` in `sheet-cells.ts`; one `export.run` audit row with the tech
-  count, no personal value), routes in `insights.routes.ts` and `export.routes.ts`. Handlers use
+  count, no personal value), routes in `tech-pay.routes.ts`. Handlers use
   `assertCan` (export: both `export.run` and `analytics.view_all`); the database's live "no
   longer allowed" is 403, "not a member" is 404
 

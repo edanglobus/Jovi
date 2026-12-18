@@ -18,6 +18,7 @@ import { Highlights } from "../components/Highlights";
 import { InsightTiles, InsightTilesLoading } from "../components/InsightTiles";
 import { MonthMenu } from "../components/MonthMenu";
 import { useInsights } from "../hooks/use-insights";
+import type { TechPayProps } from "../hooks/use-tech-pay";
 import {
   type ExportBanner,
   type InsightsState,
@@ -26,6 +27,7 @@ import {
   monthName,
 } from "../insights";
 import { BreakdownCards, type BreakdownsProps } from "./insights-breakdowns";
+import { TechPayCards } from "./insights-tech-pay";
 
 /** The month chip, then "vs {last month}" and "Compare…" (design This month). */
 function MonthChips({
@@ -48,7 +50,9 @@ function MonthChips({
   );
 }
 
-type BodyProps = BreakdownsProps & {
+type CardsProps = BreakdownsProps & TechPayProps;
+
+type BodyProps = CardsProps & {
   month: MonthInsights | undefined;
   state: InsightsState;
   choices: string[];
@@ -110,6 +114,7 @@ function InsightsBody({
       {shown ? <Highlights cards={highlights} /> : null}
       {shown ? <InsightTiles tiles={insightTiles(shown)} /> : null}
       {shown ? <BreakdownCards {...cards} /> : null}
+      {shown ? <TechPayCards month={shown.month} {...cards} /> : null}
     </>
   );
 }
@@ -130,7 +135,7 @@ export function InsightsPanel({
   onRetryExport,
   onRetry,
   ...cards
-}: BreakdownsProps & {
+}: CardsProps & {
   month: MonthInsights | undefined;
   state: InsightsState;
   choices: string[];

@@ -1,8 +1,10 @@
 // The insights feature's API calls through the web's typed client. A failure throws its code.
 import {
   exportJobs,
+  exportTechPay,
   getMonthBreakdowns,
   getMonthInsights,
+  getTechPay,
   type JobFilters,
   listHistoryMonths,
 } from "@jovi/shared";
@@ -20,3 +22,9 @@ export const readExport = async (body: JobFilters) =>
 
 export const readHistoryMonths = async (query: { businessId: string }) =>
   valueOrThrow(await getApi().call(listHistoryMonths, { query }));
+
+export const readTechPay = async (query: { businessId: string; month?: string }) =>
+  valueOrThrow(await getApi().call(getTechPay, { query }));
+
+export const readTechPayExport = async (body: { businessId: string; month: string }) =>
+  valueOrThrow(await getApi().call(exportTechPay, { body }));

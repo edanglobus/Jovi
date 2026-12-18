@@ -96,8 +96,19 @@ describe("postgres audit log", () => {
     expect(db.calls[0]?.params).toEqual([entry().businessId, 12]);
   });
 
+  it("Given a tech pay export entry with its tech count, when it is recorded, then audit.record_export runs with only the business and the count", async () => {
+    const db = createFakeDb(() => [{}]);
+
+    await createPostgresAuditLog(db).record({ ...entry(), after: { techs: 4 } });
+
+    expect(db.calls).toHaveLength(1);
+    expect(db.calls[0]?.text).toContain("audit.record_export(");
+    expect(db.calls[0]?.params).toEqual([entry().businessId, 4]);
+  });
+
   it.each([
     ["no actor", { actorUserId: null }],
+    ["both counts", { after: { jobs: 12, techs: 4 } }],
     ["another action", { action: "job.erase" }],
     ["a value other than the count", { after: { jobs: 12, name: "Olive" } }],
   ])(

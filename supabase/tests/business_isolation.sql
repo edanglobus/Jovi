@@ -434,7 +434,7 @@ select is(
   array['analytics.business_time_zone(uuid)', 'analytics.history_months(uuid)',
         'analytics.month_breakdowns(uuid,text)',
         'analytics.month_numbers(uuid,text)', 'analytics.set_monthly_goal(uuid,bigint)',
-        'analytics.settlement_export(uuid,uuid)',
+        'analytics.settlement_export(uuid,uuid)', 'analytics.tech_pay_of(uuid,text)',
         'audit.record_export(uuid,integer)', 'audit.record_login(uuid,text)',
         'audit.record_login(uuid,text,text)',
         'customers.by_id(uuid,uuid)', 'customers.erase(uuid,uuid)',
