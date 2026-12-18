@@ -259,6 +259,48 @@ export const getMonthBreakdowns = defineRoute({
 
 export type MonthBreakdowns = z.infer<typeof getMonthBreakdowns.response.schema>;
 
+// Monthly breakdown by city or area (F9, B242): the job's picked place, city else ZIP, never the
+// street or point. Its own route so the B191 answer (and its web fakes) stays as it is.
+// Spec: agent-os/specs/2026-12-19-0105-month-by-area
+
+export const getMonthByArea = defineRoute({
+  id: "getMonthByArea",
+  method: "get",
+  path: "/v1/insights/areas",
+  tag: "analytics",
+  summary:
+    "One month's done jobs and revenue by area (city, else ZIP) for one business. Every job if you see all analytics, else only your own",
+  access: "signed_in",
+  query: z.object({ businessId: z.uuid(), month: monthSchema.optional() }),
+  response: {
+    status: 200,
+    schema: z.object({
+      /** IANA zone of the business; months follow it. */
+      timeZone: z.string(),
+      /** The month asked, or the business's current month. */
+      month: monthSchema,
+      scope: z.enum(monthScopes),
+      /**
+       * Revenue of done jobs per area, most first, then area A to Z; no row for 0 jobs. area null:
+       * one "no area" line, last (typed address, no city or ZIP, or customer erased).
+       */
+      byArea: z.array(
+        z.object({
+          area: z.string().nullable().describe("The job's city, else ZIP; null when none"),
+          jobsDone: z.int().min(1),
+          revenueCents: z.int(),
+        }),
+      ),
+    }),
+  },
+  errors: [
+    { status: 400, code: "validation_failed", when: "businessId or month is wrong" },
+    { status: 404, code: "not_found", when: "The caller is not in the business" },
+  ],
+});
+
+export type MonthByArea = z.infer<typeof getMonthByArea.response.schema>;
+
 // Excel export of the filtered job list (F12, B27).
 // Spec: agent-os/specs/2026-12-15-0200-history-export
 
@@ -583,6 +625,7 @@ export type CompareExport = z.infer<typeof exportCompare.response.schema>;
 export const analyticsRoutes = [
   getMonthInsights,
   getMonthBreakdowns,
+  getMonthByArea,
   setMonthlyGoal,
   exportJobs,
   listHistoryMonths,

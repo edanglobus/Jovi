@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   apiRoutes,
   exportCompare,
+  getMonthByArea,
   MAX_MONTHLY_GOAL_CENTS,
   myMonthSchema,
   setMonthlyGoal,
@@ -131,5 +132,31 @@ describe("analytics contract: compare export", () => {
       [404, "not_found"],
       [422, "export_too_large"],
     ]);
+  });
+});
+
+// B242 acceptance, contract side: the month by area route.
+// Spec: agent-os/specs/2026-12-19-0105-month-by-area
+describe("analytics contract: month by area", () => {
+  it("given the route list, when it is read, then getMonthByArea is served as GET /v1/insights/areas, signed-in only, with 400 and 404", () => {
+    const codes = getMonthByArea.errors.map((error) => [error.status, error.code]);
+
+    expect(apiRoutes).toContain(getMonthByArea);
+    expect([getMonthByArea.method, getMonthByArea.path, getMonthByArea.access]).toEqual([
+      "get",
+      "/v1/insights/areas",
+      "signed_in",
+    ]);
+    expect(codes).toEqual([
+      [400, "validation_failed"],
+      [404, "not_found"],
+    ]);
+  });
+
+  it("given a businessId that is not a uuid, or a month 2026-13, when the query is parsed, then it fails", () => {
+    const badBusiness = getMonthByArea.query.safeParse({ businessId: "nope", month: "2026-11" });
+    const badMonth = getMonthByArea.query.safeParse({ businessId: BUSINESS, month: "2026-13" });
+
+    expect([badBusiness.success, badMonth.success]).toEqual([false, false]);
   });
 });
