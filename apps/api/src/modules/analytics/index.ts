@@ -54,7 +54,6 @@ export function createAnalyticsModule(deps: {
     exportSettlement: exportSettlement({
       settlements: createSettlementExportRepo(deps.db),
       sheets: deps.spreadsheet,
-      audit: deps.audit,
     }),
     getTechPay: getTechPay({ techPay }),
     exportTechPay: exportTechPay({ techPay, sheets: deps.spreadsheet }),

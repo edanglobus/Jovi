@@ -49,7 +49,12 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   only): the free techs list in the drawer, `assignJob`, Tech busy `Dialog` (B255,
   `hooks/use-choose-tech.ts`; nothing from `features/calendar`, the assign helpers come from
   `features/ui`, B263). Logic in `jobs.ts`, `detail.ts`,
-  `correction.ts`, `offers.ts` and `assign.ts`; `JobsPanel` is the page without hooks
+  `correction.ts`, `offers.ts` and `assign.ts`; `JobsPanel` is the page without hooks.
+  A This month drill (B266) comes in the URL search (`/jobs?month=2026-11&payment=cash`, route
+  `validateSearch` `jobsSearch`; outside a router there is none): `drill.ts` adds its value and
+  the month's `doneFrom`/`doneTo` (business zone) to the body, the drill's value winning over a
+  drawer pick of the same filter, and words one accent chip; ×, Clear filters or a business
+  change go to `/jobs`
 - `src/features/customers/`: `/customers`, the business's customers (B105): search (same rules
   as jobs), 25 a page by cursor from `POST /v1/customers/search` (`lastAddress`, `lastJob`), and
   a customer drawer with Total spent and every job from `POST /v1/jobs/search` (`customerId`,
@@ -65,7 +70,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `["insights", "export", businessId]`, so a business change or remount keeps them running and
   shows none of A's state on B, B217; a month pick or year chip keeps a running export, and its
   banner shows only on the month or year it asked for, B213). Logic in `insights.ts`;
-  `InsightsPanel` is the page without hooks. `/insights/compare` (B190): Compare periods, two
+  `InsightsPanel` is the page without hooks. Every breakdown bar, row, column and highlight with
+  a value is an `AppLink` to the jobs list filtered to it (B266, `drill-links.ts`; the URL shape
+  is `features/ui/jobs-drill.ts`, shared with jobs); "Not set" and no tech lines stay plain. `/insights/compare` (B190): Compare periods, two
   months in the URL search (`month`, `with`, read by `compareMonths`, changed by navigating), one
   `/v1/insights/month` call per month plus the no-month call (menus' anchor, 24 months); tiles
   and Difference share `difference`. Logic in `compare.ts`; `ComparePanel` is the page without hooks.

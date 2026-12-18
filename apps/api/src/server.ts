@@ -1,6 +1,7 @@
 import { serve } from "@hono/node-server";
 import { createApp } from "./app";
 import { createSessionMinter } from "./integrations/auth-session";
+import { createEmailSender } from "./integrations/email";
 import { createMapsProvider } from "./integrations/maps";
 import { createPushSender } from "./integrations/push";
 import { createSmsProvider } from "./integrations/sms";
@@ -51,6 +52,7 @@ const app = createApp({
   docs: docsEnabled(config),
   db,
   push,
+  email: createEmailSender(config),
   sms: createSmsProvider(config),
   spreadsheet: createSpreadsheetWriter(),
   maps: createMapsProvider(config),

@@ -1,23 +1,30 @@
 // Postgres side of EmailRepo: messaging.email_context, unsubscribe_target and unsubscribe_email
-// (migration 20261215213000, B125).
+// (migration 20261215213000, B125), on_the_way_email (20261219091000, B128).
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
-import type { EmailContext, EmailRepo, UnsubscribeOutcome } from "../../application/ports";
+import type {
+  EmailContext,
+  EmailRepo,
+  OnTheWayFacts,
+  UnsubscribeOutcome,
+} from "../../application/ports";
+
+const postalAddress = z
+  .object({
+    street: z.string(),
+    unit: z.string().nullish(),
+    city: z.string(),
+    region: z.string(),
+    postal_code: z.string(),
+    country: z.string(),
+  })
+  .nullable();
 
 const contextAnswer: z.ZodType<EmailContext> = z.discriminatedUnion("outcome", [
   z.object({
     outcome: z.literal("found"),
     name: z.string(),
-    address: z
-      .object({
-        street: z.string(),
-        unit: z.string().nullish(),
-        city: z.string(),
-        region: z.string(),
-        postal_code: z.string(),
-        country: z.string(),
-      })
-      .nullable(),
+    address: postalAddress,
     suppressed: z.boolean(),
   }),
   z.object({ outcome: z.literal("not_found") }),
@@ -26,6 +33,21 @@ const contextAnswer: z.ZodType<EmailContext> = z.discriminatedUnion("outcome", [
 const unsubscribeAnswer: z.ZodType<UnsubscribeOutcome> = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.enum(["found", "unsubscribed"]), name: z.string() }),
   z.object({ outcome: z.literal("not_found") }),
+]);
+
+const onTheWayAnswer: z.ZodType<OnTheWayFacts> = z.discriminatedUnion("outcome", [
+  z.object({
+    outcome: z.literal("send"),
+    to: z.string(),
+    techName: z.string().nullable(),
+    name: z.string(),
+    address: postalAddress,
+    suppressed: z.boolean(),
+  }),
+  z.object({
+    outcome: z.literal("skipped"),
+    reason: z.enum(["not_found", "not_on_the_way", "no_email"]),
+  }),
 ]);
 
 export function createEmailRepo(db: Db): EmailRepo {
@@ -37,6 +59,14 @@ export function createEmailRepo(db: Db): EmailRepo {
           [businessId, email],
         );
         return contextAnswer.parse(row?.answer);
+      }),
+    onTheWayFacts: (businessId, jobId, eventId) =>
+      db.asSystem(async (query) => {
+        const [row] = await query<{ answer: unknown }>(
+          "select messaging.on_the_way_email($1, $2, $3) as answer",
+          [businessId, jobId, eventId],
+        );
+        return onTheWayAnswer.parse(row?.answer);
       }),
     unsubscribeTarget: (businessId) =>
       db.asSystem(async (query) => {

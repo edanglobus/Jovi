@@ -2,13 +2,19 @@
 import type { MonthBreakdowns } from "@jovi/shared";
 import { t } from "../../../i18n";
 import { hourCard } from "../breakdowns";
-import { BreakdownCard, ColumnChart } from "./BreakdownCard";
+import { BreakdownCard, ColumnChart, type Drills } from "./BreakdownCard";
 
-export function HourCard({ lines }: { lines: MonthBreakdowns["byHour"] }) {
+export function HourCard({
+  lines,
+  drills = {},
+}: {
+  lines: MonthBreakdowns["byHour"];
+  drills?: Drills;
+}) {
   const card = hourCard(lines);
   return (
     <BreakdownCard title={t("insights.byHour")} subtitle={card.subtitle}>
-      <ColumnChart columns={card.columns} />
+      <ColumnChart columns={card.columns} drills={drills} />
     </BreakdownCard>
   );
 }

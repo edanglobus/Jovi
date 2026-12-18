@@ -11,6 +11,7 @@ import { PaymentMethodCard } from "../components/PaymentMethodCard";
 import { RevenueTrendCard } from "../components/RevenueTrendCard";
 import { TechRevenueCard } from "../components/TechRevenueCard";
 import { WeekdayCard } from "../components/WeekdayCard";
+import { drillTargets } from "../drill-links";
 
 export type BreakdownsProps = {
   /** The month's breakdowns (B191); none while they load, fail or the month is empty. */
@@ -28,22 +29,24 @@ export function BreakdownCards({
   if (breakdownsView === "loading") return <BreakdownsLoading />;
   if (breakdownsView === "error") return <BreakdownsError onRetry={onRetryBreakdowns} />;
   if (breakdownsView !== "ready" || !breakdowns) return null;
+  // B266: each bar, row and column with a value opens the jobs list filtered to it.
+  const drills = drillTargets(breakdowns);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
       <div style={cardsRow}>
-        <RevenueTrendCard breakdowns={breakdowns} />
+        <RevenueTrendCard breakdowns={breakdowns} drills={drills.trend} />
         {breakdowns.profitByJobType ? (
-          <JobTypeProfitCard lines={breakdowns.profitByJobType} />
+          <JobTypeProfitCard lines={breakdowns.profitByJobType} drills={drills.jobTypes} />
         ) : null}
-        <TechRevenueCard lines={breakdowns.byTech} />
+        <TechRevenueCard lines={breakdowns.byTech} drills={drills.techs} />
       </div>
       <div style={cardsRow}>
-        <PaymentMethodCard lines={breakdowns.byPaymentMethod} />
-        <LeadSourceCard lines={breakdowns.byLeadSource} />
+        <PaymentMethodCard lines={breakdowns.byPaymentMethod} drills={drills.payments} />
+        <LeadSourceCard lines={breakdowns.byLeadSource} drills={drills.sources} />
       </div>
       <div style={cardsRow}>
-        <WeekdayCard lines={breakdowns.byWeekday} />
-        <HourCard lines={breakdowns.byHour} />
+        <WeekdayCard lines={breakdowns.byWeekday} drills={drills.weekdays} />
+        <HourCard lines={breakdowns.byHour} drills={drills.hours} />
       </div>
     </div>
   );

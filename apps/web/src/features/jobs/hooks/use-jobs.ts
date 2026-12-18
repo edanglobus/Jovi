@@ -2,11 +2,19 @@
 // search, asked again on each change, and the calendar day, read once for time zone and techs.
 import type { JobSearch } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { codeOf } from "../../../api-failure";
 import { useBusinesses, useUserId } from "../../auth";
-import { useBusinessDay, useDebouncedSearch, useOnline, viewAllBusiness } from "../../ui";
-import { readJobs } from "../api";
+import {
+  type JobsDrill,
+  jobsDrillHref,
+  useBusinessDay,
+  useDebouncedSearch,
+  useOnline,
+  viewAllBusiness,
+} from "../../ui";
+import { readJobs, readJobTypes } from "../api";
+import { drillChip } from "../drill";
 import { type JobFilters, type JobsPageState, jobsState, NO_FILTERS, searchBody } from "../jobs";
 import { useCancel } from "./use-cancel";
 import { useChooseTech } from "./use-choose-tech";
@@ -14,7 +22,55 @@ import { useCorrection } from "./use-correction";
 import { useJobDetail } from "./use-job-detail";
 import { useResend } from "./use-resend";
 
-export function useJobs() {
+/** The chip of a This month drill (B266): its words, from the page's techs and job types. */
+function useDrillChip(
+  businessId: string | null,
+  drill: JobsDrill | null,
+  techs: { id: string; name: string }[],
+): string | null {
+  // Job type names only when the drill names a job type.
+  const types = useQuery({
+    queryKey: ["jobs", "types", businessId],
+    queryFn: () => readJobTypes(businessId as string),
+    enabled: businessId !== null && drill?.jobType !== undefined,
+  });
+  return drill === null ? null : drillChip(drill, { techs, jobTypes: types.data ?? [] });
+}
+
+/**
+ * The drill to ask with. It names no business: a business change drops it (and B never asks with
+ * it). Another drill in the URL starts at page one.
+ */
+function useAskedDrill(
+  businessId: string | null,
+  drill: JobsDrill | null,
+  onDropDrill: () => void,
+  toPageOne: () => void,
+): JobsDrill | null {
+  const [drillBusiness, setDrillBusiness] = useState(businessId);
+  const [dropDrill, setDropDrill] = useState(false);
+  if (drillBusiness !== businessId) {
+    setDrillBusiness(businessId);
+    if (drill !== null) setDropDrill(true);
+  }
+  const drillHref = drill === null ? null : jobsDrillHref(drill);
+  const [shownDrill, setShownDrill] = useState(drillHref);
+  if (shownDrill !== drillHref) {
+    setShownDrill(drillHref);
+    toPageOne();
+    if (drillHref === null) setDropDrill(false);
+  }
+  useEffect(() => {
+    if (dropDrill) onDropDrill();
+  }, [dropDrill, onDropDrill]);
+  return dropDrill ? null : drill;
+}
+
+/**
+ * The jobs page's state. `drill` comes from the URL (B266); `onDropDrill` leaves it (goes to
+ * /jobs), on ×, Clear filters or a business change.
+ */
+export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void = () => undefined) {
   const businesses = useBusinesses();
   const businessId = viewAllBusiness(businesses);
   const online = useOnline();
@@ -40,11 +96,21 @@ export function useJobs() {
     setAsked(undefined);
     toPageOne();
   }
+  const askedDrill = useAskedDrill(businessId, drill, onDropDrill, toPageOne);
   const cursor = cursors.at(-1);
   const body =
     businessId === null || timeZone === null
       ? null
-      : searchBody({ businessId, filters, q, cursor, now: new Date(), timeZone });
+      : searchBody({
+          businessId,
+          filters,
+          q,
+          cursor,
+          now: new Date(),
+          timeZone,
+          drill: askedDrill,
+        });
+  const drillName = useDrillChip(businessId, askedDrill, techs);
 
   const query = useQuery({
     queryKey: ["jobs", "search", body],
@@ -101,6 +167,7 @@ export function useJobs() {
     techs,
     filters,
     search,
+    drillChip: drillName,
     pageNumber: cursors.length,
     selectedId,
     detail,
@@ -118,7 +185,9 @@ export function useJobs() {
       changeFilters(NO_FILTERS);
       setSearch("");
       setAsked(undefined);
+      if (askedDrill) onDropDrill();
     },
+    onDropDrill,
     onSelect: setSelectedId,
     onCloseJob: () => setSelectedId(null),
     onBack: () => {

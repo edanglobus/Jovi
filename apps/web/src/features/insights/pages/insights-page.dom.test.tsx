@@ -823,3 +823,32 @@ describe("insights page business change while exporting", () => {
     expect(api.exported.map((one) => one.businessId)).toEqual([A]);
   });
 });
+
+// B266 (spec agent-os/specs/2026-12-18-2201-month-drilldown): the page's bars link to the jobs list
+// for the month on screen.
+describe("insights page drill links (B266)", () => {
+  const hrefs = () =>
+    [...document.querySelectorAll<HTMLAnchorElement>("a[href^='/jobs?']")].map((one) =>
+      one.getAttribute("href"),
+    );
+
+  it("[M1] Given the page shows November 2026, when the revenue trend shows, then each of its six bars links to its own month", async () => {
+    await open();
+
+    expect(hrefs()).toEqual(
+      expect.arrayContaining(["/jobs?month=2026-06", "/jobs?month=2026-10", "/jobs?month=2026-11"]),
+    );
+  });
+
+  it("[M1] Given the owner picks October 2026, when the breakdowns show, then the weekday columns link to October", async () => {
+    await open();
+    await press(chip());
+
+    await press(menuItem("October 2026"));
+
+    expect(hrefs()).toEqual(
+      expect.arrayContaining(["/jobs?month=2026-10&weekday=6", "/jobs?month=2026-10&hour=9"]),
+    );
+    expect(hrefs().some((href) => href?.includes("month=2026-11&weekday"))).toBe(false);
+  });
+});

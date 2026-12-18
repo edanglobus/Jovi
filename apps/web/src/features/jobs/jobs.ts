@@ -17,7 +17,15 @@ import {
   weekStart,
 } from "@jovi/shared";
 import { t } from "../../i18n";
-import { type PageState, pageState, type QueryView, searchText, type ZoneState } from "../ui";
+import {
+  type JobsDrill,
+  type PageState,
+  pageState,
+  type QueryView,
+  searchText,
+  type ZoneState,
+} from "../ui";
+import { drillBody } from "./drill";
 
 /** Jobs per page (spec: 25, server paging). */
 export const JOBS_PAGE_SIZE = 25;
@@ -139,6 +147,8 @@ export function searchBody(ask: {
   cursor: string | undefined;
   now: Date;
   timeZone: string;
+  /** B266: a This month drill from the URL. Its one value wins over a pick of the same filter. */
+  drill?: JobsDrill | null;
 }): JobSearch {
   const { filters } = ask;
   const statuses = statusesOf(filters);
@@ -151,6 +161,7 @@ export function searchBody(ask: {
     ...(filters.techIds.length > 0 && { techIds: filters.techIds }),
     ...(filters.payments.length > 0 && { paymentMethods: filters.payments }),
     ...(filters.date && dateRange(filters.date, ask.now, ask.timeZone)),
+    ...(ask.drill && drillBody(ask.drill, ask.timeZone)),
   };
 }
 

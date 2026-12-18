@@ -2,13 +2,19 @@
 import type { MonthBreakdowns } from "@jovi/shared";
 import { t } from "../../../i18n";
 import { paymentCard } from "../breakdowns";
-import { BarRows, BreakdownCard } from "./BreakdownCard";
+import { BarRows, BreakdownCard, type Drills } from "./BreakdownCard";
 
-export function PaymentMethodCard({ lines }: { lines: MonthBreakdowns["byPaymentMethod"] }) {
+export function PaymentMethodCard({
+  lines,
+  drills = {},
+}: {
+  lines: MonthBreakdowns["byPaymentMethod"];
+  drills?: Drills;
+}) {
   const card = paymentCard(lines);
   return (
     <BreakdownCard title={t("insights.byPaymentMethod")} subtitle={card.subtitle}>
-      <BarRows rows={card.rows} />
+      <BarRows rows={card.rows} drills={drills} />
     </BreakdownCard>
   );
 }

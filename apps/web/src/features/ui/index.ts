@@ -30,6 +30,17 @@ export { drawerKeyDown } from "./drawer";
 export { EmptyState } from "./EmptyState";
 export { ErrorState } from "./ErrorState";
 export { Icon, type IconName } from "./Icon";
+// This month drill (B266): the /jobs URL shape This month makes and the jobs page reads.
+export {
+  type DrillNames,
+  drillKey,
+  drillMonthName,
+  drillValueName,
+  hourName,
+  type JobsDrill,
+  jobsDrillHref,
+  jobsDrillSearch,
+} from "./jobs-drill";
 export { LoadingState } from "./LoadingState";
 export * from "./layout";
 export { AppLink, type LinkComponent, type LinkProps, LinkProvider } from "./link";

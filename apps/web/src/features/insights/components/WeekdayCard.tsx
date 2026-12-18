@@ -2,13 +2,19 @@
 import type { MonthBreakdowns } from "@jovi/shared";
 import { t } from "../../../i18n";
 import { weekdayCard } from "../breakdowns";
-import { BreakdownCard, ColumnChart } from "./BreakdownCard";
+import { BreakdownCard, ColumnChart, type Drills } from "./BreakdownCard";
 
-export function WeekdayCard({ lines }: { lines: MonthBreakdowns["byWeekday"] }) {
+export function WeekdayCard({
+  lines,
+  drills = {},
+}: {
+  lines: MonthBreakdowns["byWeekday"];
+  drills?: Drills;
+}) {
   const card = weekdayCard(lines);
   return (
     <BreakdownCard title={t("insights.byWeekday")} subtitle={card.subtitle}>
-      <ColumnChart columns={card.columns} />
+      <ColumnChart columns={card.columns} drills={drills} />
     </BreakdownCard>
   );
 }
