@@ -46,6 +46,9 @@
   `auth.refresh_tokens` (stubbed like Supabase's) only when no other active business is left.
   It locks all the person's memberships first, so two owners at once can't both keep them.
   Same check on the first hosted project: the function owner may delete there
+- `identity.disable_member` also sends the tech's accepted jobs in that business back to new
+  through `dispatch.unassign_not_started` (B256, door granted to no one, uses `jobs.take_back`);
+  on the way and arrived jobs stay. The tech is not told
 - Web "Stay logged in" (B118): `identity.remember_web_session` sets `auth.sessions.not_after` to
   log in + `interval '720 hours'` (only earlier, never later; hours, as days follow DST) and
   `identity.web_session_ends_at(session_id, user_id)` reads that user's; both
