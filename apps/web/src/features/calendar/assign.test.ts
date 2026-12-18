@@ -52,6 +52,8 @@ const job = (parts: Partial<CalendarJob> = {}): CalendarJob => ({
   address: "Bay Ridge · 82nd St",
   start: "2025-12-11T22:00:00.000Z", // 5:00 PM in New York
   minutes: 60,
+  quotedPriceCents: null,
+  offeredTo: 0,
   ...parts,
 });
 

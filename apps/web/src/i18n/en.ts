@@ -117,6 +117,7 @@ export const en = {
   "calendar.allTechs": "All techs",
   "calendar.weekRange": "{from} – {to}",
   "calendar.blockLine": "{who} · {time}",
+  "calendar.dayBlockLine": "{place} · {what}",
   "calendar.timeShort": "{hour}:{minute}",
   "calendar.emptyWeek": "No jobs this week",
   "calendar.emptyWeekBody": "Jobs you create or schedule for {range} show up here.",
