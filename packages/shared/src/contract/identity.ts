@@ -368,8 +368,7 @@ export const setBusinessSplit = defineRoute({
   errors: [businessNotFound],
 });
 
-// Spec: agent-os/specs/2026-12-18-2010-default-share-read (B254). Not in identityRoutes until
-// the API serves it (contract drift test).
+// Spec: agent-os/specs/2026-12-18-2010-default-share-read (B254).
 export const getBusinessSplit = defineRoute({
   id: "getBusinessSplit",
   method: "get",
@@ -716,6 +715,7 @@ export const identityRoutes = [
   cancelInvite,
   setMemberPercent,
   setBusinessSplit,
+  getBusinessSplit,
   sendSmsCode,
   verifySmsCode,
   startWebSession,

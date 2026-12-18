@@ -32,7 +32,7 @@ import {
 import { disableMember, enableMember, listMembers } from "./application/members";
 import type { JobTypesLoader, LoginSessions, SmsCodeStore, SmsSender } from "./application/ports";
 import { sendSmsCode, verifySmsCode } from "./application/sms-codes";
-import { setBusinessSplit, setMemberPercent } from "./application/split-percents";
+import { getBusinessSplit, setBusinessSplit, setMemberPercent } from "./application/split-percents";
 import { createWebSessions } from "./application/web-sessions";
 
 export type { JobTypesLoader, SmsCodeStore };
@@ -86,6 +86,7 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     listMembers: listMembers({ members: createMembersRepo(deps.db) }),
     setMemberPercent: setMemberPercent(percents),
     setBusinessSplit: setBusinessSplit(percents),
+    getBusinessSplit: getBusinessSplit(percents),
     createBusiness: createBusiness({
       businesses: createBusinessesRepo(deps.db),
       jobTypes: deps.jobTypes,

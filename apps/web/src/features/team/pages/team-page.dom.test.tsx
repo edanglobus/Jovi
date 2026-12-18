@@ -26,7 +26,11 @@ const OWNER = ["team.manage", "business.manage", "job.view_all"] as const;
 const TOKEN = "k7Qx9-invite-token";
 const LINK = `jovi://join?token=${TOKEN}`;
 
-type Input = { query?: { businessId: string }; body?: Record<string, unknown> };
+type Input = {
+  query?: { businessId: string };
+  params?: { businessId: string };
+  body?: Record<string, unknown>;
+};
 type Result =
   | { ok: true; value: unknown }
   | { ok: false; status?: number; error: { code: string; message: string } };
@@ -564,7 +568,10 @@ describe("team page permissions", () => {
     await press(sendButton());
 
     const ids = api.calls.map(
-      (call) => (call.input as Input).query?.businessId ?? (call.input as Input).body?.businessId,
+      (call) =>
+        (call.input as Input).query?.businessId ??
+        (call.input as Input).params?.businessId ??
+        (call.input as Input).body?.businessId,
     );
     expect(callsOf("listMembers").length).toBeGreaterThan(0);
     expect(callsOf("createInvite")).toHaveLength(1);
