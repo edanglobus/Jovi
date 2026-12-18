@@ -18,13 +18,13 @@ Test files (named after the source files they test):
 - `apps/web/src/features/insights/pages/compare-page.dom.test.tsx` (CE11, CE13 to CE15, CE17)
 
 - [x] 1. Save spec documentation; contract `exportCompare` in
-     `packages/shared/src/contract/analytics.ts`, exported from `@jovi/shared`
+      `packages/shared/src/contract/analytics.ts`, exported from `@jovi/shared`
 - [ ] 2. Failing tests (red): add `exportCompare` to `analyticsRoutes`, `pnpm contract`
-     (`openapi.yaml`); the test files above
+      (`openapi.yaml`); the test files above
 - [ ] 3. API: export `readList` and `jobsSheet` from `export-jobs.ts`; `export-compare.ts`;
-     `adapters/http/export-compare.routes.ts`; wired in the module door and `app.ts`
+      `adapters/http/export-compare.routes.ts`; wired in the module door and `app.ts`
 - [ ] 4. Web: `compare.ts`, `api.ts`, `hooks/use-export.ts`, `hooks/use-compare.ts`,
-     `pages/compare-page.tsx`, words in `src/i18n/en.ts`
+      `pages/compare-page.tsx`, words in `src/i18n/en.ts`
 - [ ] 5. Docs: `apps/web/AGENTS.md` / `apps/api` notes if a pattern changes
 - [ ] 6. `pnpm verify` green, reviewers (code-reviewer, spec-verifier, security-reviewer),
-     retro, PR ready
+      retro, PR ready
