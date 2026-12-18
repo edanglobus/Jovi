@@ -17,6 +17,7 @@ Tests: `features/new-job/*.test.ts` (logic) and `*.dom.test.tsx` (drawer with ho
 - [x] Given the phone of a known customer, when it is typed in full, then name and last address fill in (only empty fields), "Found: <name> · <n> jobs" shows and the address reads "Last used address"
 - [x] Given "(718) 555-0142" or "7185550142", when it is looked up or sent, then both go as +17185550142
 - [x] Given the phone already has an open job (409 `open_job_exists`), when Send job is pressed, then a warning shows and "Create anyway" sends again with `allowOpenJob` and the same job id
+- [x] Given the open job warning, when the phone is changed, then the warning goes and Send job sends without allowOpenJob
 - [x] Given job types loaded, when a type is picked, then its custom fields show; a required one left empty blocks sending with "Required"
 - [x] Given a type with a price range, when it is picked, then "Usual $95–$185" shows under Price quoted; "$150" is sent as 15000 cents and "abc" shows "Enter an amount like 150 or 150.50."
 - [x] Given a typed draft, when the drawer is closed (Save draft or X) and opened again, or the page reloads in the same tab, then the draft shows as it was
@@ -40,6 +41,7 @@ Tests: `features/new-job/*.test.ts` (logic) and `*.dom.test.tsx` (drawer with ho
 - [x] Given Send to all, when Send job is pressed, then the job is created and then offered to everyone (`sendOffers` with no `techIds`)
 - [x] Given I'll take it, when Send job is pressed, then the job is created and then assigned to the signed-in person
 - [x] Given no tech can take it (409 `no_techs`), when the offer answer comes back, then "The job was created, but no tech is available to take it now." shows with Done, and no second job is made
+- [x] Given the job was created but no tech can take it, when the drawer is closed with its X, then the lists are asked again and the next drawer starts empty
 - [x] Given the offer or assign did not reach the API, when Try again is pressed, then only the offer or assign is sent again
 - [x] Given I'll take it and the person has another job then (409 `tech_busy`), when "Assign anyway" is pressed, then the assign is sent again with `allowOverlap`
 

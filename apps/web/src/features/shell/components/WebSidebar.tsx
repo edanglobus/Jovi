@@ -96,6 +96,8 @@ export function WebSidebar({
         <button
           type="button"
           onClick={onNewJob}
+          aria-label={collapsed ? t("newJob.open") : undefined}
+          title={collapsed ? t("newJob.open") : undefined}
           style={{
             ...buttonStyle("ghost"),
             justifyContent: "center",
@@ -103,7 +105,7 @@ export function WebSidebar({
             ...(collapsed ? { paddingInline: "var(--space-xs)" } : {}),
           }}
         >
-          {t("newJob.open")}
+          {collapsed ? t("newJob.open.short") : t("newJob.open")}
         </button>
       ) : null}
       {shown.map((section, index) => {

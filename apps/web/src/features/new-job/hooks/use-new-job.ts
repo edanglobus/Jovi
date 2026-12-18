@@ -84,6 +84,8 @@ export function useNewJob({
   );
 
   const update = (next: NewJobDraft) => {
+    // The open job warning was for the old phone.
+    if (next.phone !== draft.phone && outcome?.kind === "open_job") setOutcome(null);
     setDraft(next);
     setSaveFailed(!saveDraft(tab(), businessId, next));
   };
@@ -183,6 +185,8 @@ export function useNewJob({
     assignAnyway: () => void run(dispatch.assignAnyway),
     /** Done after a dispatch note: the job exists, the draft goes. */
     done: finish,
+    /** The X: once the job exists it closes like Done, else the draft stays in the tab. */
+    close: () => (outcome && JOB_EXISTS.has(outcome.kind) ? finish() : onClose()),
   };
 }
 

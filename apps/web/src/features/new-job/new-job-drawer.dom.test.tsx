@@ -324,6 +324,37 @@ describe("F1 Create a job", () => {
     });
   });
 
+  it("Given the open job warning, when the phone is changed, then the warning goes and Send job sends without allowOpenJob", async () => {
+    let first = true;
+    world.create = () => {
+      if (!first) return { ok: true, value: { job: {}, customer: null } };
+      first = false;
+      return failed("open_job_exists");
+    };
+    await openDrawer();
+    await fillJob();
+    await press(buttonIn(drawer(), "Send job"));
+
+    await type("phone", "(718) 555-0199");
+    await press(buttonIn(drawer(), "Send job"));
+
+    expect(bodyOf("createJob", 1)).toMatchObject({ phone: "+17185550199", allowOpenJob: false });
+  });
+
+  it("Given the job was created but no tech can take it, when the drawer is closed with its X, then the lists are asked again and the next drawer starts empty", async () => {
+    world.offers = () => failed("no_techs");
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    await openDrawer();
+    await fillJob();
+    await press(buttonIn(drawer(), "Send job"));
+
+    await press(buttonIn(drawer(), "Close"));
+    await press(buttonIn(host, "New job"));
+
+    expect(invalidate).toHaveBeenCalled();
+    expect((input("phone") as HTMLInputElement).value).toBe("");
+  });
+
   it("Given job types loaded, when a type is picked, then its custom fields show; a required one left empty blocks sending", async () => {
     await openDrawer();
     await type("phone", "7185550142");

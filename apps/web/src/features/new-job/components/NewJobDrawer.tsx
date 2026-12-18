@@ -194,8 +194,6 @@ function outcomeNote(form: NewJobForm): string | null {
       return t("newJob.offline");
     case "failed":
       return t("newJob.failed", { message: outcome.message });
-    case "invalid":
-      return Object.keys(errors).length > 0 ? t("newJob.check") : null;
     case "no_techs":
       return t("newJob.offers.noTechs");
     case "dispatch_offline":
@@ -285,7 +283,7 @@ export function NewJobDrawer({
     <Drawer
       open
       title={t("newJob.title")}
-      onClose={onClose}
+      onClose={form.close}
       footer={<Footer form={form} onClose={onClose} />}
     >
       <FormFields form={form} />

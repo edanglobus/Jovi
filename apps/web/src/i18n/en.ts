@@ -484,6 +484,7 @@ export const en = {
 
   // New job drawer (B156): same words as the phone's New job sheet where they match.
   "newJob.open": "New job",
+  "newJob.open.short": "+",
   "newJob.title": "New job",
   "newJob.phone": "Phone",
   "newJob.name": "Name",
