@@ -1,4 +1,4 @@
-// Module: jobs. Create jobs, address search for a new job, the owner's board and calendar, who is free for a job, the tech's own schedule, the job list and search, saved filter sets, change status, the tech's work view, edit, close and cancel jobs, correct amounts, the owner's percent on one job, job types (list, add, edit, archive). Publishes: JobCreated, JobStatusChanged, JobClosed.
+// Module: jobs. Create jobs, address search for a new job, the owner's board and calendar, who is free for a job, the tech's own schedule, the job list and search, saved filter sets, change status, the tech's work view, the owner's job detail, edit, close and cancel jobs, correct amounts, the owner's percent on one job, job types (list, add, edit, archive). Publishes: JobCreated, JobStatusChanged, JobClosed.
 // This file is the only public door into the module. Other modules import from here only.
 import type { MapsProvider } from "../../integrations/maps";
 import type { Db } from "../../platform/db";
@@ -12,6 +12,7 @@ import { createJobCancelRepo } from "./adapters/db/job-cancel.repo";
 import { createJobCloseRepo } from "./adapters/db/job-close.repo";
 import { createJobCorrectRepo } from "./adapters/db/job-correct.repo";
 import { createJobCreateCheck } from "./adapters/db/job-create-check.repo";
+import { createJobDetailRepo } from "./adapters/db/job-detail.repo";
 import { createJobEditRepo } from "./adapters/db/job-edit.repo";
 import { createJobPercentRepo } from "./adapters/db/job-percent.repo";
 import { createJobSearchRepo } from "./adapters/db/job-search.repo";
@@ -34,6 +35,7 @@ import { editJobType } from "./application/edit-job-type";
 import { getBoard } from "./application/get-board";
 import { getCalendar } from "./application/get-calendar";
 import { getFreeTechs } from "./application/get-free-techs";
+import { getJobDetail } from "./application/get-job-detail";
 import { getMySchedule } from "./application/get-my-schedule";
 import { getWork } from "./application/get-work";
 import { moveStatus } from "./application/move-status";
@@ -74,6 +76,7 @@ export function createJobsModule(deps: {
     cancelJob: cancelJob({ cancels: createJobCancelRepo(deps.db), outbox: deps.outbox }),
     setJobPercent: setJobPercent({ percents: createJobPercentRepo(deps.db) }),
     getWork: getWork({ works: createJobWorkRepo(deps.db) }),
+    getJobDetail: getJobDetail({ details: createJobDetailRepo(deps.db) }),
     getBoard: getBoard({ boards: createBoardRepo(deps.db) }),
     getCalendar: getCalendar({ calendars: createCalendarRepo(deps.db) }),
     getFreeTechs: getFreeTechs({ freeTechs: createFreeTechsRepo(deps.db) }),

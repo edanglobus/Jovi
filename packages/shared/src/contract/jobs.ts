@@ -667,6 +667,67 @@ export const getJobWork = defineRoute({
 
 export type JobWork = z.infer<typeof getJobWork.response.schema>;
 
+// Spec: agent-os/specs/2026-12-18-2000-web-job-detail (B157)
+/** One status change of a job, oldest first. Never the GPS point (ADR 0011). */
+export const jobTimelineEntrySchema = z.object({
+  fromStatus: z.enum(jobStatuses).nullable().describe("null = the job was created"),
+  toStatus: z.enum(jobStatuses),
+  byName: z
+    .string()
+    .nullable()
+    .describe("Who made the change; null when no person or not a member now"),
+  at: z.iso.datetime(),
+});
+
+export type JobTimelineEntry = z.infer<typeof jobTimelineEntrySchema>;
+
+/** The owner's view of one job: contact (with customer.view) and timeline. */
+export const jobDetailSchema = z.object({
+  id: z.uuid(),
+  number: jobNumberSchema,
+  businessId: z.uuid(),
+  status: z.enum(jobStatuses),
+  urgent: z.boolean(),
+  scheduledAt: z.iso.datetime().nullable().describe("UTC; null = now"),
+  createdAt: z.iso.datetime(),
+  leadSource: z.enum(leadSources).nullable(),
+  jobType: z.object({ name: z.string(), icon: z.string() }),
+  techId: z.uuid().nullable(),
+  techName: z.string().nullable(),
+  customer: z
+    .object({
+      name: z.string().nullable(),
+      phone: z.string().describe("E.164"),
+      address: z.string(),
+      notes: z.string().nullable(),
+    })
+    .nullable()
+    .describe("null without customer.view, or once the customer is erased"),
+  timeline: z.array(jobTimelineEntrySchema),
+});
+
+export type JobDetail = z.infer<typeof jobDetailSchema>;
+
+export const getJobDetail = defineRoute({
+  id: "getJobDetail",
+  method: "get",
+  path: "/v1/jobs/{jobId}",
+  tag: "jobs",
+  summary:
+    "One job as the owner sees it: job type, tech, customer contact (with customer.view) and every status change, oldest first",
+  access: "job.view_all",
+  params: z.object({ jobId: z.uuid() }),
+  query: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: z.object({ job: jobDetailSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or no such job",
+    },
+  ],
+});
+
 // Spec: agent-os/specs/2026-12-14-1720-owner-board
 /** One job on the owner's board: no address or phone; the customer name only with `customer.view`. */
 export const boardJobSchema = z.object({
@@ -1203,6 +1264,7 @@ export const jobRoutes = [
   cancelJob,
   editJob,
   getJobWork,
+  getJobDetail,
   getBoard,
   getCalendar,
   getFreeTechs,

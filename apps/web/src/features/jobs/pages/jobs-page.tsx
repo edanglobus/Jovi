@@ -16,6 +16,7 @@ import { JobDrawer } from "../components/JobDrawer";
 import { JobsTable } from "../components/JobsTable";
 import { QuickViews } from "../components/QuickViews";
 import { StateBanner } from "../components/StateBanner";
+import type { JobDetailView } from "../hooks/use-job-detail";
 import { useJobs } from "../hooks/use-jobs";
 import {
   countText,
@@ -36,6 +37,8 @@ type PanelProps = {
   /** 1 based. */
   pageNumber: number;
   selectedId: string | null;
+  /** The open job's contact and timeline (B157). */
+  detail: JobDetailView;
   filtersOpen: boolean;
   onSearch: (text: string) => void;
   onFilters: (next: JobFilters) => void;
@@ -157,6 +160,7 @@ export function JobsPanel(props: PanelProps) {
       />
       <JobDrawer
         job={shown?.items.find((job) => job.id === props.selectedId)}
+        detail={props.detail}
         timeZone={props.timeZone}
         onClose={props.onCloseJob}
       />

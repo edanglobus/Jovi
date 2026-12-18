@@ -42,7 +42,15 @@ const api = vi.hoisted(() => ({
   search: (_body: Record<string, unknown>): unknown => undefined,
   /** Replaces the calendar's answer (a slow or failed calendar); null answers Chicago. */
   calendar: null as null | (() => unknown),
+  detailAsked: [] as Record<string, unknown>[],
+  /** The job detail's answer (B157); null keeps it loading, so the row's part shows. */
+  detail: null as null | (() => unknown),
 }));
+/** The job detail's fake answer (B157), apart so the fake call stays simple. */
+function detailAnswer(input: Record<string, Record<string, unknown>>) {
+  api.detailAsked.push({ ...input.params, ...input.query });
+  return api.detail ? api.detail() : new Promise(() => undefined);
+}
 vi.mock("../../../api", () => ({
   getApi: () => ({
     call: async (route: { id?: string }, input: Record<string, Record<string, unknown>>) => {
@@ -65,6 +73,7 @@ vi.mock("../../../api", () => ({
           },
         };
       }
+      if (route.id === "getJobDetail") return detailAnswer(input);
       api.searched.push(input.body ?? {});
       return api.search(input.body ?? {});
     },
@@ -207,6 +216,8 @@ beforeEach(() => {
   api.inputs.length = 0;
   api.search = () => pageOf([job()]);
   api.calendar = null;
+  api.detailAsked.length = 0;
+  api.detail = null;
   // Two businesses giving `job.view_all`; the page shows the first by id (A).
   auth.businesses = { [B]: ["job.view_all"], [A]: ["job.view_all"] };
   host = document.createElement("div");
@@ -747,5 +758,100 @@ describe("jobs page resets (B158)", () => {
     expect(lastSearch().statuses).toEqual(["new", "offered"]);
     expect(dialog()).toBeNull();
     expect(host.querySelector('tr[aria-selected="true"]')).toBeNull();
+  });
+});
+
+// Spec: agent-os/specs/2026-12-18-2000-web-job-detail (B157, Web job drawer).
+describe("jobs page job detail (B157)", () => {
+  const heater = () =>
+    job({ jobType: { name: "Water heater repair", icon: "wrench" }, techName: "Dani" });
+  const detailOf = (parts: Record<string, unknown>) => () => ({
+    ok: true,
+    value: {
+      job: {
+        leadSource: "google",
+        customer: {
+          name: "John Reed",
+          phone: "+13475550190",
+          address: "7101 Shore Rd, Bay Ridge 11209",
+          notes: "No hot water since last night. Has a dog.",
+        },
+        timeline: [
+          { fromStatus: null, toStatus: "new", byName: "Avi", at: "2026-12-15T20:36:00.000Z" },
+          {
+            fromStatus: "offered",
+            toStatus: "accepted",
+            byName: "Dani",
+            at: "2026-12-15T20:40:00.000Z",
+          },
+        ],
+        ...parts,
+      },
+    },
+  });
+
+  it("Given a job row is opened, when the detail loads, then the Customer card shows name · phone, address and notes, and the Timeline card shows a line per change with its time in the business zone", async () => {
+    const row = heater();
+    api.search = () => pageOf([row]);
+    api.detail = detailOf({});
+    await open();
+
+    await press(rowOf("Water heater repair"));
+
+    const text = words(dialog() as HTMLElement);
+    expect(api.detailAsked).toEqual([{ jobId: row.id, businessId: A }]);
+    for (const part of [
+      "John Reed · (347) 555-0190",
+      "7101 Shore Rd, Bay Ridge 11209",
+      "No hot water since last night. Has a dog.",
+      "Timeline",
+      "Everything that happened on this job",
+      "Created by Avi · source Google",
+      "2:36 PM",
+      "Accepted · Dani",
+      "2:40 PM",
+    ]) {
+      expect(text).toContain(part);
+    }
+  });
+
+  it('Given no customer.view (customer null), when the drawer shows, then the Customer card reads "No access to customer details"', async () => {
+    api.search = () => pageOf([heater()]);
+    api.detail = detailOf({ customer: null });
+    await open();
+
+    await press(rowOf("Water heater repair"));
+
+    const text = words(dialog() as HTMLElement);
+    expect(text).toContain("No access to customer details");
+    expect(text).not.toContain("Jordan Lee");
+  });
+
+  it('Given the detail is loading or failed, when the drawer shows, then "Loading details…" or "Details couldn\'t load" with Try again shows, and the row\'s status, When and Technician still show', async () => {
+    api.search = () => pageOf([heater()]);
+    let fail: (answer: unknown) => void = () => undefined;
+    api.detail = () =>
+      new Promise((resolve) => {
+        fail = resolve;
+      });
+    await open();
+
+    await press(rowOf("Water heater repair"));
+    const loading = words(dialog() as HTMLElement);
+    fail({ ok: false, error: { code: "internal" } });
+    await settle();
+    const failed = words(dialog() as HTMLElement);
+    const asked = api.detailAsked.length;
+    api.detail = detailOf({});
+    await press(inDialog("Try again"));
+
+    expect(loading).toContain("Loading details…");
+    expect(failed).toContain("Details couldn't load");
+    for (const part of ["Accepted", "Dec 15, 10:00 AM", "Dani"]) {
+      expect(loading).toContain(part);
+      expect(failed).toContain(part);
+    }
+    expect(api.detailAsked.length).toBe(asked + 1);
+    expect(words(dialog() as HTMLElement)).toContain("John Reed · (347) 555-0190");
   });
 });

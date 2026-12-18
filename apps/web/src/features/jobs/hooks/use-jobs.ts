@@ -8,6 +8,7 @@ import { useBusinesses } from "../../auth";
 import { useBusinessDay, useDebouncedSearch, useOnline, viewAllBusiness } from "../../ui";
 import { readJobs } from "../api";
 import { type JobFilters, type JobsPageState, jobsState, NO_FILTERS, searchBody } from "../jobs";
+import { useJobDetail } from "./use-job-detail";
 
 export function useJobs() {
   const businessId = viewAllBusiness(useBusinesses());
@@ -68,6 +69,8 @@ export function useJobs() {
           day.zone,
         );
 
+  const detail = useJobDetail(businessId, selectedId);
+
   const changeFilters = (next: JobFilters) => {
     setFilters(next);
     toPageOne();
@@ -82,6 +85,7 @@ export function useJobs() {
     search,
     pageNumber: cursors.length,
     selectedId,
+    detail,
     onSearch: setSearch,
     onFilters: changeFilters,
     onReset: () => changeFilters(NO_FILTERS),
