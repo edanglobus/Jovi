@@ -7,8 +7,8 @@ drawer or shows its error there). Tests: `components/MemberDrawer.dom.test.tsx`.
 
 ## Action in flight
 
-- [ ] Given Dani's Save has not answered and the owner closes her drawer and opens Mike's, when Dani's save lands, then Mike's drawer stays open
-- [ ] Given Dani's Save has not answered and the owner closes her drawer and opens Mike's, when Dani's save fails, then Mike's drawer shows no error
+- [x] Given Dani's Save has not answered and the owner closes her drawer and opens Mike's, when Dani's save lands, then Mike's drawer stays open
+- [x] Given Dani's Save has not answered and the owner closes her drawer and opens Mike's, when Dani's save fails, then Mike's drawer shows no error
 
 ## Permissions
 

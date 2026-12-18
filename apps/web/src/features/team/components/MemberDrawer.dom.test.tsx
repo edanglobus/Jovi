@@ -509,6 +509,40 @@ describe("member action errors", () => {
   });
 });
 
+describe("member action in flight", () => {
+  /** Dani's Save is sent and waits; the owner closes her drawer and opens Mike's. */
+  async function saveThenOpenMike() {
+    const wait = later();
+    world.action = () => wait.promise;
+    await openDani();
+    await press(inDrawer("Raise share"));
+    await press(inDrawer("Save"));
+    await press(inDrawer("Close"));
+    await press(rowOf("Mike Ortiz"));
+    expect(words(drawer()?.querySelector("h2"))).toBe("Mike Ortiz");
+    return wait;
+  }
+
+  it("Given Dani's Save has not answered and the owner closes her drawer and opens Mike's, when Dani's save lands, then Mike's drawer stays open", async () => {
+    const wait = await saveThenOpenMike();
+
+    act(() => wait.settleWith({ ok: true, value: { member: { businessId: A, userId: DANI } } }));
+    await settle();
+
+    expect(words(drawer()?.querySelector("h2"))).toBe("Mike Ortiz");
+  });
+
+  it("Given Dani's Save has not answered and the owner closes her drawer and opens Mike's, when Dani's save fails, then Mike's drawer shows no error", async () => {
+    const wait = await saveThenOpenMike();
+
+    act(() => wait.settleWith(failed("service_unavailable")));
+    await settle();
+
+    expect(words(drawer()?.querySelector("h2"))).toBe("Mike Ortiz");
+    expect(words(drawer())).not.toContain("Check your connection and try again.");
+  });
+});
+
 describe("member action permissions", () => {
   it("Given the owner of A, when a member action is sent, then it carries A's id", async () => {
     world.dani = member({ active: false });
