@@ -83,6 +83,7 @@ function setup({ saveFails = false, pushFails = false, claims = 1, quiet = [] as
   const reporter = createFakeErrorReporter();
   const messaging = createMessagingModule({
     db,
+    email: { send: async () => ({}) },
     emailLinks: {
       secret: "test-email-link-secret-0123456789abcdef",
       publicApiUrl: "https://api.jovi.invalid",
@@ -218,6 +219,7 @@ function savedSetup({ pushFails = false } = {}) {
   const reporter = createFakeErrorReporter();
   const messaging = createMessagingModule({
     db,
+    email: { send: async () => ({}) },
     emailLinks: {
       secret: "test-email-link-secret-0123456789abcdef",
       publicApiUrl: "https://api.jovi.invalid",

@@ -60,6 +60,7 @@ function setup(
   const messaging = createMessagingModule({
     db,
     push: { send: async () => undefined },
+    email: { send: async () => ({}) },
     logger: createLogger("fatal"),
     errorReporter: createFakeErrorReporter(),
     emailLinks: links,
@@ -251,6 +252,24 @@ describe("prepareCustomerEmail: footer", () => {
     const answer = await messaging.prepareCustomerEmail(OLIVE, { ...receipt, businessId: GONE });
 
     expect(answer).toEqual({ outcome: "skipped", reason: "not_found" });
+  });
+});
+
+// B128: every kind but the receipt is skipped for an unsubscribed address (ADR 0020 point 4).
+// Spec: agent-os/specs/2026-12-19-0026-on-the-way-email
+describe("prepareCustomerEmail: kind on_the_way (B128)", () => {
+  it("Given an address on the business's unsubscribe list, when an on_the_way email is prepared, then it is skipped with reason suppressed", async () => {
+    const { messaging } = setup(keyPro({ list: ["dana@example.com"] }));
+
+    const answer = await messaging.prepareCustomerEmail(OLIVE, {
+      ...receipt,
+      kind: "on_the_way" as never,
+      subject: "Dani from Key Pro is on the way",
+      text: "Dani from Key Pro is on the way.",
+      idempotencyKey: "on-the-way-0193b6a0-7c00-7000-8000-0000000000e1",
+    });
+
+    expect(answer).toEqual({ outcome: "skipped", reason: "suppressed" });
   });
 });
 

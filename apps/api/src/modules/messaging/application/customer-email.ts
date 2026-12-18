@@ -1,13 +1,13 @@
 // Every customer email goes out in the business's name with its postal address and an
-// unsubscribe link (ADR 0020 point 4, CAN-SPAM). Unsubscribed addresses get no review request;
-// a receipt still goes. Spec: agent-os/specs/2026-12-15-1950-email-unsubscribe
+// unsubscribe link (ADR 0020 point 4, CAN-SPAM). Unsubscribed addresses get only the receipt.
+// Spec: agent-os/specs/2026-12-15-1950-email-unsubscribe (B125), 2026-12-19-0026-on-the-way-email
 import { escapeHtml } from "./html";
 import type { CustomerEmailMessage, EmailRepo, PostalAddress } from "./ports";
 
 export interface CustomerEmail {
   businessId: string;
   to: string;
-  kind: "receipt" | "review_request";
+  kind: "receipt" | "review_request" | "on_the_way";
   subject: string;
   text: string;
   html?: string | undefined;
@@ -42,29 +42,46 @@ function htmlFooter(name: string, address: PostalAddress, url: string) {
   return `<hr><p>${lines}</p><p>${escapeHtml(why(name))}<br><a href="${escapeHtml(url)}">Unsubscribe</a></p>`;
 }
 
+/** The business facts a customer email needs (from the caller's context or a listener's read). */
+export interface EmailBusiness {
+  name: string;
+  address: PostalAddress | null;
+  suppressed: boolean;
+}
+
+/** Adds the footer and the sender, or skips (no postal address, or unsubscribed). */
+export function composeCustomerEmail(
+  sender: EmailBusiness,
+  email: CustomerEmail,
+  unsubscribeUrl: Deps["unsubscribeUrl"],
+): PreparedEmail {
+  const to = email.to.trim().toLowerCase();
+  // CAN-SPAM needs the postal address in every customer email: none, no email (fail closed).
+  if (!sender.address) return { outcome: "skipped", reason: "no_address" };
+  if (sender.suppressed && email.kind !== "receipt")
+    return { outcome: "skipped", reason: "suppressed" };
+  const url = unsubscribeUrl(email.businessId, to);
+  return {
+    outcome: "ready",
+    message: {
+      to,
+      subject: email.subject,
+      text: `${email.text}\n\n${textFooter(sender.name, sender.address, url)}`,
+      ...(email.html === undefined
+        ? {}
+        : { html: email.html + htmlFooter(sender.name, sender.address, url) }),
+      senderName: sender.name,
+      unsubscribeUrl: url,
+      ...(email.idempotencyKey === undefined ? {} : { idempotencyKey: email.idempotencyKey }),
+    },
+  };
+}
+
 export const prepareCustomerEmail =
   ({ emails, unsubscribeUrl }: Deps) =>
   async (userId: string, email: CustomerEmail): Promise<PreparedEmail> => {
     const to = email.to.trim().toLowerCase();
     const context = await emails.context(userId, email.businessId, to);
     if (context.outcome === "not_found") return { outcome: "skipped", reason: "not_found" };
-    // CAN-SPAM needs the postal address in every customer email: none, no email (fail closed).
-    if (!context.address) return { outcome: "skipped", reason: "no_address" };
-    if (context.suppressed && email.kind === "review_request")
-      return { outcome: "skipped", reason: "suppressed" };
-    const url = unsubscribeUrl(email.businessId, to);
-    return {
-      outcome: "ready",
-      message: {
-        to,
-        subject: email.subject,
-        text: `${email.text}\n\n${textFooter(context.name, context.address, url)}`,
-        ...(email.html === undefined
-          ? {}
-          : { html: email.html + htmlFooter(context.name, context.address, url) }),
-        senderName: context.name,
-        unsubscribeUrl: url,
-        ...(email.idempotencyKey === undefined ? {} : { idempotencyKey: email.idempotencyKey }),
-      },
-    };
+    return composeCustomerEmail(context, email, unsubscribeUrl);
   };
