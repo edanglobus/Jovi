@@ -1,7 +1,7 @@
 // Real log in on the LOCAL Supabase with a test phone code (supabase/config.jsonc), the same way
 // the apps do. Used by `pnpm local:seed` and `pnpm local:token`. No bypass: the API still checks
 // a real signed token.
-import { demo } from "./seed-local-plan";
+import { checkLocalSupabase, demo } from "./seed-local-plan";
 
 export interface LocalSession {
   userId: string;
@@ -13,6 +13,9 @@ export async function logIn(
   key: string,
   phone: string,
 ): Promise<LocalSession> {
+  // Checked here too, so no future caller can send the demo phone and code to a hosted project
+  const problem = checkLocalSupabase({ supabaseUrl, key });
+  if (problem) throw new Error(problem);
   const call = async (path: string, body: object) => {
     const response = await fetch(`${supabaseUrl}/auth/v1/${path}`, {
       method: "POST",

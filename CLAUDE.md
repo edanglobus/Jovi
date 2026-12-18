@@ -8,7 +8,8 @@
 - **Agent OS commands**: `/agent-os:plan-product`, `/agent-os:shape-spec` (plan mode),
   `/agent-os:inject-standards`, `/agent-os:discover-standards`, `/agent-os:index-standards`
 - **Skills**: `spec-first`, `tdd`, `implement-spec`, `retro`, `ship-pr`, `new-api-module`,
-  `new-integration`, `db-migration`, `new-screen`, `local-run` (demo log in, local token), `autopilot` (scheduled runs),
+  `new-integration`, `db-migration`, `new-screen`, `autopilot` (scheduled runs),
+  `local-run` (run the app here, demo log in, local API token),
   `token-audit` (run by hand with `/token-audit` when sessions use too many tokens)
 - **Subagents**: `code-reviewer`, `security-reviewer`, `spec-verifier` and `db-reviewer` (read-only, run
   before every PR; `db-reviewer` when SQL changes), `test-writer` (red step), `test-runner` (short test
