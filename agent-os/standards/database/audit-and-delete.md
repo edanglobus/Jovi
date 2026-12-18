@@ -14,6 +14,9 @@
   `platform.queue` (B172, work queue) and `dispatch.offer_measures` (B209, distance count per
   offer) follow the same rule. `dispatch.offer_measures` also skips the usual columns (no `id`,
   `created_at`, `updated_at` or `deleted_at`): its key is `(business_id, offer_id)`
+- `platform.erased_customers` (B230, ids and the erase time of every erased customer) is
+  signal-like too, keyed `(business_id, customer_id)`, and append-only for every role (a trigger
+  refuses update, delete and truncate); never trimmed, so a restored copy can be erased again
 - Derived summaries (`analytics.monthly_stats`, B177: counts and cents, no person) have no audit
   trigger and no soft delete, are written only by definer functions, are excluded by name, and
   set a key with nothing left to 0 instead of deleting it
