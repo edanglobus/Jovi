@@ -599,8 +599,12 @@ const ZIP_JOB = "0193b6a0-7c00-7000-8000-0000000000c6";
 // The token still lists the business, but the person was removed: the database refuses.
 const REFUSED_JOB = "0193b6a0-7c00-7000-8000-0000000000c7";
 
+// B209: Ann used all 10 measures of her offer for CAPPED_JOB (counted in the database).
+const CAPPED_JOB = "0193b6a0-7c00-7000-8000-0000000000c8";
+
 function offerPointAnswer(params: Params) {
   if (params[1] === REFUSED_JOB) throw dbRefused();
+  if (params[1] === CAPPED_JOB) return { outcome: "rate_limited" };
   if (params[1] === NO_OFFER_JOB) return { outcome: "not_found" };
   if (caller(params) === DAN || caller(params) === EVE) return { outcome: "not_found" };
   if (params[1] === ACCEPTED_JOB) return { outcome: "found", point: null };
@@ -868,5 +872,29 @@ describe("POST /v1/jobs/{jobId}/offer/distance rate limit", () => {
 
     expect(otherJob.status).toBe(200);
     expect(otherTech.status).toBe(404);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-15-2210-offer-place-hardening ("Distance cap (API)").
+describe("POST /v1/jobs/{jobId}/offer/distance cap per offer life (B209)", () => {
+  it("Given `dispatch.offer_point` answers `rate_limited`, when the tech measures, then the answer is 429 `rate_limited` and the body has no `miles`", async () => {
+    const { measure } = measureSetup();
+
+    const response = await measure(CAPPED_JOB, NEAR);
+
+    expect(response.status).toBe(429);
+    const text = await response.text();
+    expect((JSON.parse(text) as ApiError).error.code).toBe("rate_limited");
+    expect(text).not.toMatch(/miles|40\.66|73\.98|"lat"|"lng"/);
+  });
+
+  it("Given a capped measure, when it is logged, then the log has no lat or lng", async () => {
+    const { measure, lines } = measureSetup();
+
+    const response = await measure(CAPPED_JOB, NEAR);
+
+    expect(response.status).toBe(429);
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.join("\n")).not.toMatch(/40\.69|40\.66|73\.98|"lat"|"lng"|"from"/);
   });
 });

@@ -197,6 +197,11 @@ insert into dispatch.job_offers (business_id, job_id, tech_id, sent_by)
     from jobs.jobs j
     join identity.memberships m on m.business_id = j.business_id
    where m.user_id in ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1');
+-- dispatch.offer_measures (B209): one distance count per offer above; no role reads it, only
+-- dispatch.offer_point (definer) writes it.
+insert into dispatch.offer_measures (business_id, offer_id, sent_at, hits)
+  select o.business_id, o.id, o.sent_at, 1 from dispatch.job_offers o
+   where o.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
 -- dispatch.hand_backs (B115): one hand-back per tech's job, written as the owner (append-only).
 insert into dispatch.hand_backs (business_id, job_id, tech_id, reason, from_status)
   select j.business_id, j.id, m.user_id, 'Flat tire', 'accepted'

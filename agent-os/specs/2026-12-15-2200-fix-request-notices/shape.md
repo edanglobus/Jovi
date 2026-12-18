@@ -19,7 +19,7 @@ already sends.
 Recipients of `fix_requested` use the same key as B69's `ownerName` ("Send to <owner>"): the
 people who can correct the amount (8.6 "Edit amount after close": owner yes).
 
-## Database (one new migration, `20261215220000_fix_request_notices.sql` or later)
+## Database (one new migration, `20261215230500_fix_request_notices.sql` or later)
 
 - `messaging.is_category` replaced (`create or replace`, copy of `20261215102500_hand_back.sql`)
   with `fix_requested` and `fix_answered` added
