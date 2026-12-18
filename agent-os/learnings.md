@@ -588,3 +588,7 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-18 [repo] (#388) `check-structure` needs a source file with the same name next to every test -> test-writer names tests after the file the builder will add, and specs list that file
 - 2026-12-18 [db] (#390) an open PR took a migration version after the first check missed it in mixed output -> list each open PR's migration files on their own line before picking a version, and check again just before the commit
 - 2026-12-18 [ci] (run d5ad5a4c) CI jobs and local pushes failed on github.com network errors (exit 128, RPC failed, 503) -> rerun failed jobs / retry the push; it is not the code
+- 2026-12-18 [git] (#393) commitlint `header-max-length` is 72 and the ` [bNNN]` tag counts -> keep the subject before the tag under ~64 characters
+- 2026-12-18 [restore] (#394) re-erase after a restore writes audit rows, so `audit.log` in the copy outgrows the manifest -> any step that writes after restore must name its tables in `MAY_GROW` in `restore-check.mjs`
+- 2026-12-18 [tests] (#394) `concat_ws` turns a boolean into `t`, not `true` -> cast with `::text` when a test compares the text
+- 2026-12-18 [api] (#395) adding a required field to `PushMessage` breaks exact `push.sent` toEqual checks in other modules' route tests (jobs, dispatch) -> grep `sent).toEqual` across modules when changing a port's message shape
