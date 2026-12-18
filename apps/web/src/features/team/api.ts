@@ -3,6 +3,7 @@ import {
   createInvite,
   disableMember,
   enableMember,
+  getBusinessSplit,
   listInvites,
   listMembers,
   searchJobs,
@@ -21,6 +22,10 @@ export const readMembers = async (businessId: string) =>
 
 export const readInvites = async (businessId: string) =>
   valueOrThrow(await getApi().call(listInvites, { query: { businessId } }));
+
+/** The business default tech percent (B254). */
+export const readSplit = async (businessId: string) =>
+  valueOrThrow(await getApi().call(getBusinessSplit, { params: { businessId } }));
 
 /** The token comes back once, here; it is never asked again. */
 export const sendInvite = async (businessId: string, invite: InviteBody) =>

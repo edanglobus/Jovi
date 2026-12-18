@@ -6,6 +6,7 @@ import {
   createInvite,
   disableMember,
   enableMember,
+  getBusinessSplit,
   listInvites,
   listMembers,
   searchJobs,
@@ -124,5 +125,16 @@ describe("member actions api", () => {
         limit: 25,
       },
     });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-18-2010-default-share-read (Web member drawer).
+describe("business split api", () => {
+  it("Given the owner of A opens the Team page, when the split is read, then `GET /v1/businesses/{A}/split` is sent with A's id", async () => {
+    const { readSplit } = await import("./api");
+
+    await readSplit(A);
+
+    expect(calls).toEqual([{ route: getBusinessSplit, input: { params: { businessId: A } } }]);
   });
 });
