@@ -561,3 +561,12 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-18 [db] (#363) a new security definer function granted to `jovi_api` must be added to the allowlist in `supabase/tests/business_isolation.sql`, which `pnpm verify` does not run -> run `scripts/db-test.sh` before pushing SQL
 - 2026-12-18 [db] (#364) a pgTAP test that changes a closed job's amount hits `jobs.lock_closed_money` -> set `jobs.correcting` to `on` locally (the test runs as `correct_amount`'s owner) instead of calling the full correction
 - 2026-12-18 [api] (#364) `REQUEST_DELIVER_MAX = 5` is now copied in seven use cases -> move it to `platform/outbox` as one constant in a small refactor
+- 2026-12-18 [db] a pgTAP check that reads a table not yet made aborts the whole file at parse time -> read it through a `pg_temp` helper with `execute` so a red run fails each test instead
+- 2026-12-18 [api] the minted `TokenPair` has no user id -> keep the user id from `ensurePhoneUser` next to the session when a later step needs it (login log)
+- 2026-12-18 [db] Two parallel items picked the same migration timestamp (`20261218190000`, #369) -> list open PRs' migration files right before the first push of a migration, not only at claim time
+- 2026-12-18 [db] a new function granted to `jovi_api` fails `business_isolation.sql` test 9 (the full list of granted functions) until it is added there -> add the function to that list in the same commit as the migration
+- 2026-12-18 [web] TanStack Query keeps a query that is still fetching even with `gcTime` 0, so a DOM test whose fake never resolves stays loading after close and reopen -> in tests, resolve a held promise by hand instead of reopening the drawer
+- 2026-12-18 [mobile] The centered warning dialog now has three copies (OverlapDialog, SettleDialog, SignOutDialog) -> next dialog: add a `Dialog` to `@jovi/ui` (needs Figma node, story, baseline) and switch all three
+- 2026-12-18 [web] the no-raw-hex test in `css-variables.test.ts` flags job numbers like "#1047" in any web file (comments and tests too) -> use 5-digit job numbers ("#10047") in web code and tests
+- 2026-12-18 [web] `check-structure` needs a test file next to a source of the same name -> put a page-level dom test of a new component next to that component (`components/MemberDrawer.dom.test.tsx`)
+- 2026-12-18 [web] no route reads the business default percent; the member drawer reads it from a member with `techPercent` null -> add `defaultTechPercent` to a read route when Settings on web is built
