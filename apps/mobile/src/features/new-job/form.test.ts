@@ -1,6 +1,7 @@
 // Spec: agent-os/specs/2026-12-14-1150-create-job-screen (F1 lines)
 import type { Customer, JobType } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
+import { t } from "../../i18n";
 import { createDraftStore, type DraftStorage } from "./draft-store";
 import {
   emptyDraft,
@@ -406,5 +407,46 @@ describe("New job sends the picked place", () => {
 
     expect(next.street).toBe(PICKED_STREET);
     expect(next.picked).toEqual({ placeId: PLACE, street: PICKED_STREET });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-0425-customer-email-field (B133, New job on the phone)
+describe("New job customer email", () => {
+  it("Given a new draft, when it is made, then customerEmail is empty", () => {
+    const draft = emptyDraft(JOB);
+
+    expect(draft.customerEmail).toBe("");
+  });
+
+  it('Given a draft with customerEmail " Dana@Example.com ", when the body is built, then customerEmail is "dana@example.com"', () => {
+    const draft = { ...filled, customerEmail: " Dana@Example.com " };
+
+    const body = toCreateBody(draft, { businessId: BUSINESS, jobType: carLockout });
+
+    expect(body.customerEmail).toBe("dana@example.com");
+  });
+
+  it("Given a draft with customerEmail empty, when the body is built, then it has no customerEmail", () => {
+    const draft = { ...filled, customerEmail: "" };
+
+    const body = toCreateBody(draft, { businessId: BUSINESS, jobType: carLockout });
+
+    expect(body).not.toHaveProperty("customerEmail");
+  });
+
+  it('Given a draft with customerEmail "dana@", when the form is checked, then it shows problem emailInvalid at customerEmail and nothing is sent', () => {
+    const draft = { ...filled, customerEmail: "dana@" };
+
+    const problems = formProblems(draft, carLockout);
+
+    expect(problems).toEqual({ customerEmail: "emailInvalid" });
+  });
+
+  it('Given the New job screen text, when it is read, then the email label is "Customer email (optional)" and the hint is "For the receipt and the review request."', () => {
+    const label = t("newJob.email.label");
+    const hint = t("newJob.email.hint");
+
+    expect(label).toBe("Customer email (optional)");
+    expect(hint).toBe("For the receipt and the review request.");
   });
 });

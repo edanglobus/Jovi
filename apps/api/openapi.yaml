@@ -6686,9 +6686,15 @@ paths:
                       phone:
                         type: string
                         description: E.164
+                      email:
+                        description: "The saved email only on a job the caller created; else null (write-only, #310)"
+                        type:
+                          - string
+                          - "null"
                     required:
                       - name
                       - phone
+                      - email
                     additionalProperties: false
                 required:
                   - job

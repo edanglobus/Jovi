@@ -27,7 +27,7 @@ const work: JobWork = {
     stuck: false,
   },
   jobType: { name: "Car lockout", icon: "car" },
-  customer: { name: "Carla", phone: "+15551112222" },
+  customer: { name: "Carla", phone: "+15551112222", email: null },
 };
 
 const repo = (answer: WorkOutcome): JobWorkRepo => ({ view: async () => answer });
