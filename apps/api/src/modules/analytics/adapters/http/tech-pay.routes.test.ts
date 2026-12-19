@@ -63,7 +63,7 @@ const line = (
   share_cents: shareCents,
 });
 
-/** October: Dan (two done jobs, one corrected), Ann ($200, $40 parts, 35%), a former tech, Eve (a loss). */
+/** October: Dan (two done jobs, one corrected), Ann ($200, $40 parts, 35%), a removed person, Eve (a loss). */
 const octoberAnswer = {
   outcome: "ok",
   time_zone: "America/New_York",
@@ -287,6 +287,15 @@ describe("POST /v1/exports/tech-pay", () => {
     expect(sheet().rows[4]).toEqual(["Total", 5, 610, 90, 182]);
     expect(db.calls[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS, "2026-10"] });
     expect(db.calls[0]?.text).toContain("analytics.tech_pay_of($1, $2)");
+  });
+
+  it('Given a tech line with a null name (a removed person, B283), when the export is asked, then its Technician cell reads "Removed person" and its numbers stay the same', async () => {
+    const { exportTechPay, sheet } = setup();
+
+    const response = await exportTechPay({ businessId: BUSINESS, month: "2026-10" });
+
+    expect(response.status).toBe(200);
+    expect(sheet().rows[2]).toEqual(["Removed person", 1, 20, 0, 7]);
   });
 
   it("Given an export, when it is answered, then techs and total equal getTechPay for the same month, money cells are dollars with the money format, and one export.run audit row is written with the tech count and no names or amounts", async () => {

@@ -4,8 +4,8 @@ import { type TechPay, type TechPayExport, XLSX_MIME_TYPE } from "@jovi/shared";
 import type { SheetCell, SheetPort, TechPayRepo } from "./ports";
 import { dollars, MONEY_FORMAT } from "./sheet-cells";
 
-/** The name cell of a tech the business no longer knows by name. */
-const FORMER_TECH = "Former tech";
+/** The name cell of a person erased from the business (B232); same word as the screens (B283). */
+const REMOVED_PERSON = "Removed person";
 
 const numberCells = (n: TechPay["total"]): SheetCell[] => [
   n.jobsDone,
@@ -19,7 +19,7 @@ function sheetOf(pay: TechPay) {
     name: "Tech pay",
     columns: ["Technician", "Jobs", "Revenue", "Parts paid back", "Tech share"],
     rows: [
-      ...pay.techs.map((t): SheetCell[] => [t.name ?? FORMER_TECH, ...numberCells(t)]),
+      ...pay.techs.map((t): SheetCell[] => [t.name ?? REMOVED_PERSON, ...numberCells(t)]),
       ["Total", ...numberCells(pay.total)],
     ],
     formats: { Revenue: MONEY_FORMAT, "Parts paid back": MONEY_FORMAT, "Tech share": MONEY_FORMAT },

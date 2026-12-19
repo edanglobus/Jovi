@@ -43,6 +43,7 @@ where null can mean either are left alone (see Out of scope).
 | Web   | Money cards, tech rows, drawer, history, settle (`money/money.ts`, `settle.ts`, `TechDrawer`, `money-page`)  | `Balance.techName`, settlement rows (`techId`) | "Former tech"             |
 | Web   | Questions line and drawer (`money/questions.ts`)                                                             | `FixRequest.techName` (`techId`)               | "Former tech"             |
 | Web   | Insights tech pay (`insights/tech-pay.ts`)                                                                   | `TechPayLine.name` (`techId`)                  | "Former tech"             |
+| API   | Tech pay sheet (`analytics/application/export-tech-pay.ts`)                                                  | `TechPayLine.name` (`techId`)                  | "Former tech"             |
 | Web   | Insights top tech, by tech rows, drill links (`breakdowns.ts`, `drill-links.ts`)                             | `name` (`techId` set)                          | "Former tech"             |
 | Web   | Jobs table and job drawer Tech (`jobs/JobsTable`, `JobDrawer`)                                               | `JobListItem.techName` (`techId`)              | "No technician assigned"  |
 | Web   | Job drawer Money card "{name} gets", "Closed ... by {name}" (`jobs/correction.ts`)                           | `JobListItem.techName` (`techId`)              | "Tech gets", "Closed ..." |
@@ -52,7 +53,8 @@ where null can mean either are left alone (see Out of scope).
 Avatar initials keep today's fallback (phone settle-ups "?"; web insights takes the first
 letter of the shown name). No new design: the words replace the old fallback in place.
 
-No API, contract, database or design change.
+API: one word in the downloaded tech pay sheet (`analytics/application/export-tech-pay.ts`,
+"Former tech" to "Removed person"). No contract, database or design change.
 
 ## Out of scope
 

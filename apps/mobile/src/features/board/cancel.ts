@@ -9,6 +9,7 @@ import type { RowKind } from "./board";
 export const opensJobActions = (kind: RowKind): boolean =>
   kind === "inProgress" || kind === "later";
 
+// Not "Removed person": an erased person's open jobs go back to new (B232, B283 out of scope).
 const techWords = (job: BoardJob) => job.techName ?? t("board.someone");
 
 /** Job actions: "{job type} · {tech}", the status, and Cancel job when the person may (display only). */

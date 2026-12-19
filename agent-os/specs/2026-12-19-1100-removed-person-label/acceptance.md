@@ -33,6 +33,7 @@ Olivia is Key Pro's owner. Words come from `t("person.removed")` ("Removed perso
 - [x] Given Dani's tech pay line with a null name, when Olivia opens Tech pay, then the line reads "Removed person"
 - [x] Given Dani as top tech or a by-tech line with a null name, when Olivia opens This month, then the highlight, the row (initial "R") and its drill link name "Removed person"
 - [x] Given done jobs with no tech, when Olivia opens This month, then the by-tech line still reads "Unassigned"
+- [x] Given Dani's tech pay line with a null name, when Olivia downloads the tech pay sheet, then its Technician cell reads "Removed person" and its numbers stay the same (API)
 
 ## Web job rows
 
@@ -44,8 +45,8 @@ Olivia is Key Pro's owner. Words come from `t("person.removed")` ("Removed perso
 
 ## Permissions
 
-- No change: no route, access or data change. Each screen keeps its own action check
-  (`balance.view_all`, `analytics.view_all`, `job.view_all`); business A's rows never show on B
+- No change: no route, access or data change (the API sheet changes one word). Each screen
+  keeps its own action check (`balance.view_all`, `analytics.view_all`, `job.view_all`); business A's rows never show on B
 
 ## Money edge cases
 

@@ -12,4 +12,6 @@ Source: B232 Out of scope (`2026-12-19-2300-tech-deletion-request`), glossary "R
       `techName` helpers and the `formerTech` keys; each place in shape.md uses `personName`
       when its id is set
 - [x] 4. `apps/mobile/AGENTS.md`, `apps/web/AGENTS.md`: name `personName` in the i18n line
-- [ ] 5. `pnpm verify` green, reviewers (code, spec-verifier), retro, PR ready
+- [x] 5. API tech pay sheet (`analytics/application/export-tech-pay.ts`): "Removed person" for a
+      null name, test in `tech-pay.routes.test.ts` (AI review)
+- [ ] 6. `pnpm verify` green, reviewers (code, spec-verifier), retro, PR ready
