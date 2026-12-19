@@ -1,22 +1,29 @@
 -- B226 acceptance: one paid Places lookup per picked job. The API remembers the caller's resolved
 -- pick in jobs.picked_places and reads it back at create and edit.
 -- Spec: agent-os/specs/2026-12-19-0310-places-one-lookup (Database, Permissions)
+-- B270 adds: picks stay with their person, and the foreign key on user_id.
+-- Spec: agent-os/specs/2026-12-19-0615-picked-places-hardening
 -- jobs.remember_pick(business, place_id, place jsonb {city, postal_code, lat, lng}) and
 -- jobs.picked_place(business, place_id) -> {city, postal_code, lat, lng} | null need job.create.
 -- jobs.delete_old_picks() is the daily pg_cron cleanup (rows older than 24 hours).
 -- Every call goes through pg_temp helpers that catch errors, so each test fails on its own.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(7);
+select plan(12);
 
--- Fixtures, written as the database owner. Olive owns Key Pro, Ann is its tech; Bob owns Bob Locks.
+-- Fixtures, written as the database owner. Olive and Opal own Key Pro, Ann is its tech; Bob owns
+-- Bob Locks. Pete has a user row and nothing else.
 insert into auth.users (id, phone, phone_confirmed_at) values
   ('00000000-0000-0000-0000-0000002260a0', '+15552260010', now()),
   ('00000000-0000-0000-0000-0000002260a1', '+15552260011', now()),
+  ('00000000-0000-0000-0000-0000002260a2', '+15552260012', now()),
+  ('00000000-0000-0000-0000-0000002260a3', '+15552260013', now()),
   ('00000000-0000-0000-0000-0000002260b0', '+15552260020', now());
 insert into identity.users (id, phone, name) values
   ('00000000-0000-0000-0000-0000002260a0', '+15552260010', 'Olive'),
   ('00000000-0000-0000-0000-0000002260a1', '+15552260011', 'Ann'),
+  ('00000000-0000-0000-0000-0000002260a2', '+15552260012', 'Opal'),
+  ('00000000-0000-0000-0000-0000002260a3', '+15552260013', 'Pete'),
   ('00000000-0000-0000-0000-0000002260b0', '+15552260020', 'Bob');
 insert into identity.businesses (id, name, time_zone) values
   ('00000000-0000-0000-0000-00000022600a', 'Key Pro', 'America/New_York'),
@@ -37,6 +44,7 @@ insert into identity.role_permissions (business_id, role_id, permission_key)
 insert into identity.memberships (business_id, user_id, role_id, active) values
   ('00000000-0000-0000-0000-00000022600a', '00000000-0000-0000-0000-0000002260a0', '00000000-0000-0000-0000-0000002260ad', true),
   ('00000000-0000-0000-0000-00000022600a', '00000000-0000-0000-0000-0000002260a1', '00000000-0000-0000-0000-0000002260ae', true),
+  ('00000000-0000-0000-0000-00000022600a', '00000000-0000-0000-0000-0000002260a2', '00000000-0000-0000-0000-0000002260ad', true),
   ('00000000-0000-0000-0000-00000022600b', '00000000-0000-0000-0000-0000002260b0', '00000000-0000-0000-0000-0000002260bd', true);
 
 grant usage on schema extensions to jovi_api;
@@ -220,6 +228,75 @@ select is(
          or pg_temp.picked('00000000-0000-0000-0000-0000002260b0', '00000000-0000-0000-0000-00000022600a', 'place-shared') ->> 'error' = '42501')::text],
   array['Brooklyn', 'null', 'true'],
   'Given business A''s owner remembered a pick, when business B''s owner reads `jobs.picked_place` for that `placeId`, then the answer is none'
+);
+
+-- Picks stay with their person ---------------------------------------------------------------------
+
+select is(
+  pg_temp.picked('00000000-0000-0000-0000-0000002260a2', '00000000-0000-0000-0000-00000022600a', 'place-shared')::text,
+  'null',
+  'Given business A''s owner remembered a pick, when a second person of business A with `job.create` reads `jobs.picked_place` for that `placeId`, then the answer is none'
+);
+
+do $$ begin perform pg_temp.remember('00000000-0000-0000-0000-0000002260a0', '00000000-0000-0000-0000-00000022600a',
+  'place-both', '{"city": "Brooklyn", "postal_code": "11215", "lat": 40.6635, "lng": -73.9826}'); end $$;
+do $$ begin perform pg_temp.remember('00000000-0000-0000-0000-0000002260a2', '00000000-0000-0000-0000-00000022600a',
+  'place-both', '{"city": "Austin", "postal_code": "78701", "lat": 30.2672, "lng": -97.7431}'); end $$;
+
+select is(
+  array[pg_temp.picked('00000000-0000-0000-0000-0000002260a0', '00000000-0000-0000-0000-00000022600a', 'place-both') ->> 'city',
+        pg_temp.picked('00000000-0000-0000-0000-0000002260a2', '00000000-0000-0000-0000-00000022600a', 'place-both') ->> 'city',
+        (select count(*)::text from unnest(pg_temp.rows_of('00000000-0000-0000-0000-00000022600a')) r
+          where r like '%place-both%')],
+  array['Brooklyn', 'Austin', '2'],
+  'Given two people of business A remember the same `placeId`, when each reads `jobs.picked_place`, then each gets their own place and there are two rows'
+);
+
+-- Foreign key on user_id ---------------------------------------------------------------------------
+
+select is(
+  (select concat_ws(' ', c.contype, c.convalidated::text, c.confrelid::regclass,
+                    (select string_agg(a.attname, ',') from pg_attribute a
+                      where a.attrelid = c.conrelid and a.attnum = any (c.conkey)))
+     from pg_constraint c
+    where c.conrelid = 'jobs.picked_places'::regclass and c.conname = 'picked_places_user'),
+  'f true identity.users user_id',
+  'Given the migrations ran, when the catalog is read, then `jobs.picked_places` has a validated foreign key `picked_places_user` from `user_id` to `identity.users`'
+);
+
+-- Writes a pick straight into the table as the owner; answers ok or the sqlstate.
+create function pg_temp.write_pick(person uuid, place_id text) returns text language plpgsql as $$
+begin
+  reset role;
+  insert into jobs.picked_places (business_id, user_id, place_id, city, postal_code, lat, lng)
+  values ('00000000-0000-0000-0000-00000022600a', person, place_id, 'Brooklyn', '11215', 40.6635, -73.9826);
+  return 'ok';
+exception when others then
+  return sqlstate;
+end
+$$;
+
+select is(
+  array[pg_temp.write_pick('00000000-0000-0000-0000-0000002260ff', 'place-nobody'),
+        (select count(*)::text from unnest(pg_temp.rows_of('00000000-0000-0000-0000-00000022600a')) r
+          where r like '%place-nobody%')],
+  array['23503', '0'],
+  'Given a `user_id` with no `identity.users` row, when a pick is written, then it is refused with 23503 and nothing is saved'
+);
+
+-- Pete's pick, then his user row goes; each in its own statement, so the count sees the delete.
+create temp table pete_pick as
+  select pg_temp.write_pick('00000000-0000-0000-0000-0000002260a3', 'place-pete') as written;
+create temp table pete_gone as
+  with gone as (delete from identity.users where id = '00000000-0000-0000-0000-0000002260a3' returning id)
+  select count(*)::text as deleted from gone;
+
+select is(
+  array[(select written from pete_pick), (select deleted from pete_gone),
+        (select count(*)::text from unnest(pg_temp.rows_of('00000000-0000-0000-0000-00000022600a')) r
+          where r like '60a3%')],
+  array['ok', '1', '0'],
+  'Given a person with a remembered pick and no other rows, when their `identity.users` row is deleted, then their pick is deleted too'
 );
 
 -- The cron job and the window ----------------------------------------------------------------------
