@@ -813,7 +813,7 @@ describe("POST /v1/exports/jobs removed person (B288)", () => {
 
     expect(response.status).toBe(200);
     const jobs = sheet("Jobs");
-    expect([null, ""]).toContain(jobs.rows[0]?.[jobs.columns.indexOf("Technician")]);
+    expect(jobs.rows[0]?.[jobs.columns.indexOf("Technician")]).toBeNull();
   });
 
   it('Given done jobs of Dani with a null tech name, when Olivia exports the list, then the Per tech sheet has a "Removed person" line with her jobs, done, canceled, amount and average', async () => {
