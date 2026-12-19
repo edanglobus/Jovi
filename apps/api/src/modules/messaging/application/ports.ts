@@ -158,6 +158,24 @@ export type ReceiptPageFacts =
   | { outcome: "expired"; business: { name: string; phone: string | null } }
   | { outcome: "not_found" };
 
+/** What the review request email is made from (B127); address null and suppressed are skipped. */
+export type ReviewRequestFacts =
+  | {
+      outcome: "send";
+      to: string;
+      name: string;
+      address: PostalAddress | null;
+      suppressed: boolean;
+      placeId: string;
+    }
+  | { outcome: "skipped"; reason: "not_found" | "no_email" | "no_place_id" | "too_late" };
+
+/** The review request's read (B127), with no caller. */
+export interface ReviewRequestRepo {
+  /** For the ReviewRequestDue listener: a done job of this business, closed 24 hours ago at most. */
+  facts(businessId: string, jobId: string): Promise<ReviewRequestFacts>;
+}
+
 export interface EmailRepo {
   /** As the caller: refused unless they are an active member of the business. */
   context(userId: string, businessId: string, email: string): Promise<EmailContext>;

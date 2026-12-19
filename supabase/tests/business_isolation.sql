@@ -5,7 +5,7 @@
 -- business_id (a person can be in many businesses); identity_rls.sql covers it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(23);
 
 -- Helpers, gone at rollback. Security invoker: they run as the role that calls them.
 create schema isolation_test;
@@ -294,6 +294,19 @@ begin
   end if;
 end
 $$;
+-- messaging.review_requests (B127): one planned review request per job; no role reads it, only
+-- the cron sweep and definer functions. Dynamic so a missing table fails its named check below.
+do $$
+begin
+  if to_regclass('messaging.review_requests') is not null then
+    execute $q$insert into messaging.review_requests (business_id, job_id, closed_at)
+               select j.business_id, j.id, now() from jobs.jobs j
+                where j.business_id in ('00000000-0000-0000-0000-00000000000a',
+                                        '00000000-0000-0000-0000-00000000000b')
+               on conflict do nothing$q$;
+  end if;
+end
+$$;
 -- files.attachments (B170): one finished photo per job, uploaded by the business's tech. No role
 -- reads it; the API uses definer functions.
 insert into files.attachments (id, business_id, job_id, kind, bucket, storage_path, mime_type,
@@ -520,6 +533,7 @@ select is(
         'messaging.quiet_hours_of(uuid)',
         'messaging.receipt_email(uuid,uuid,uuid)', 'messaging.receipt_page(uuid,uuid)',
         'messaging.remind_scheduled_jobs(integer,integer)',
+        'messaging.review_request_email(uuid,uuid)',
         'messaging.set_quiet_hours(uuid,time without time zone,time without time zone)',
         'messaging.set_setting(uuid,text,boolean)',
         'messaging.settings_of(uuid)',
@@ -566,6 +580,13 @@ select is(
   (select array_agg(s.n is null) from isolation_test.rows_seen() s where s.tbl = 'analytics.monthly_stats'),
   array[true],
   'Given `monthly_stats` rows of business A and B, when an owner of A reads `analytics.monthly_stats`, then they see none'
+);
+-- B127: planned review requests are checked by name too (one null row: refused).
+select is(
+  (select array_agg(s.n is null) from isolation_test.rows_seen() s
+    where s.tbl = 'messaging.review_requests'),
+  array[true],
+  'Given `review_requests` rows of business A and B, when an owner of A reads `messaging.review_requests`, then they see none'
 );
 -- B230: the list of erased customers is checked by name too (one null row: refused, no B row).
 select is(

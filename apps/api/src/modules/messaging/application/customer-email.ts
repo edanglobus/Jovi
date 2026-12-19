@@ -42,6 +42,15 @@ function htmlFooter(name: string, address: PostalAddress, url: string) {
   return `<hr><p>${lines}</p><p>${escapeHtml(why(name))}<br><a href="${escapeHtml(url)}">Unsubscribe</a></p>`;
 }
 
+/**
+ * The provider's answer when a retry can't fix it (EmailSendFailed reasons rejected and
+ * not_allowed, checked by shape), else undefined: the listener rethrows so the outbox retries.
+ */
+export function notRetriedReason(error: unknown): string | undefined {
+  const reason = (error as { reason?: unknown } | null)?.reason;
+  return reason === "rejected" || reason === "not_allowed" ? reason : undefined;
+}
+
 /** The business facts a customer email needs (from the caller's context or a listener's read). */
 export interface EmailBusiness {
   name: string;

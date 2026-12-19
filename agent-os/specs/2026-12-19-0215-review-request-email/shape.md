@@ -39,7 +39,7 @@ jobs schema through a new migration, like B126's `queue_receipt`. All wiring is 
 
 No route changes: no new JSON route, no page, no `openapi.yaml` change.
 
-## Database (`supabase/migrations/20261219096000_review_request_email.sql`)
+## Database (`supabase/migrations/20261219101000_review_request_email.sql`)
 
 pgTAP: `supabase/tests/review_request_email.sql`; fixture rows in `business_isolation.sql`.
 

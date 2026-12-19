@@ -7,7 +7,7 @@ import { formatMoney } from "@jovi/shared";
 import { z } from "zod";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
-import { composeCustomerEmail } from "./customer-email";
+import { composeCustomerEmail, notRetriedReason } from "./customer-email";
 import { escapeHtml } from "./html";
 import type { EmailPort, ReceiptPageFacts, ReceiptRepo } from "./ports";
 
@@ -30,9 +30,6 @@ interface Deps {
   logger: Logger;
   errorReporter: ErrorReporter;
 }
-
-/** Provider answers that a retry can't fix (EmailSendFailed reasons; checked by shape). */
-const notRetried = new Set(["rejected", "not_allowed"]);
 
 /** "Dec 17, 2026" in the business's time zone. */
 export const receiptDate = (at: string, timeZone: string) =>
@@ -86,8 +83,8 @@ export const sendReceipt =
     try {
       await email.send(prepared.message);
     } catch (error) {
-      const reason = (error as { reason?: unknown } | null)?.reason;
-      if (typeof reason !== "string" || !notRetried.has(reason)) throw error;
+      const reason = notRetriedReason(error);
+      if (reason === undefined) throw error;
       log.error("receipt email failed", { error, reason });
       errorReporter.capture(error, { eventName: event.name, jobId, eventId, reason });
       return;
