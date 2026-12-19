@@ -20,18 +20,22 @@ $$;
 -- into platform.queue directly: system work has no requester, and the kind has no
 -- platform.queue_kinds row, so no caller can add it (B174). Granted to no one: only the jobs
 -- trigger calls it. A job that goes on the way again while its item still waits gets no second
--- item: the waiting one runs, and alert_stuck_job reads the job's state then.
+-- item: the waiting one moves to the new time, so a job handed back and sent again still alerts
+-- 60 minutes after its last move (one waiting item per job).
 create function messaging.plan_stuck_alert(business uuid, job uuid, since timestamptz)
 returns void
-language sql security definer set search_path = '' as $$
-  insert into platform.queue (business_id, kind, payload, run_at)
-  select plan_stuck_alert.business, 'messaging.stuck_job_alert',
-         jsonb_build_object('jobId', plan_stuck_alert.job),
-         plan_stuck_alert.since + interval '60 minutes'
-   where not exists (
-     select 1 from platform.queue q
-      where q.business_id = plan_stuck_alert.business and q.kind = 'messaging.stuck_job_alert'
-        and q.state = 'waiting' and q.payload ->> 'jobId' = plan_stuck_alert.job::text)
+language plpgsql security definer set search_path = '' as $$
+begin
+  update platform.queue q set run_at = plan_stuck_alert.since + interval '60 minutes'
+   where q.business_id = plan_stuck_alert.business and q.kind = 'messaging.stuck_job_alert'
+     and q.state = 'waiting' and q.payload ->> 'jobId' = plan_stuck_alert.job::text;
+  if not found then
+    insert into platform.queue (business_id, kind, payload, run_at)
+    values (plan_stuck_alert.business, 'messaging.stuck_job_alert',
+            jsonb_build_object('jobId', plan_stuck_alert.job),
+            plan_stuck_alert.since + interval '60 minutes');
+  end if;
+end
 $$;
 
 -- On the on_the_way event, in the move's transaction. The job's status_changed_at is already
@@ -54,8 +58,8 @@ create trigger plan_stuck_alert after insert on jobs.job_events
 
 -- Run by the queue worker with no caller: jovi_api calls it from db.asSystem only (rls.md). A
 -- job still on the way for 60 minutes alerts each active member who may assign jobs (by action,
--- not role) with job_stuck on, once per job and person (notifications_one_stuck), and writes a NotificationSaved outbox
--- row for each that pushes now (quiet hours hold the push, B75). Safe to repeat. Answers
+-- not role) with job_stuck on, once per job and person (notifications_one_stuck), and writes a
+-- NotificationSaved outbox row for each that pushes now (quiet hours hold the push, B75). Safe to repeat. Answers
 -- {outcome: ok, notifications: n} with n new rows, or {outcome: skipped, reason: not_stuck}.
 create function messaging.alert_stuck_job(business uuid, job uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$

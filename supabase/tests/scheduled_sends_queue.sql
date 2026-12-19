@@ -10,7 +10,7 @@
 -- pg_temp.answer or pg_temp.run, so one red line does not stop the rest of the plan.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(22);
 
 create function pg_temp.id(s text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-0000002010' || s)::uuid
@@ -381,6 +381,24 @@ select is(
                       and q.payload ->> 'jobId' = pg_temp.id('51')::text)),
   '{"while_waiting": ["waiting"], "after_done": ["done", "waiting"]}'::jsonb,
   'Given a job whose stuck item still waits, when it goes on the way again, then no second item is written; once that item is done, a new one is'
+);
+
+-- 51 went on the way 50 minutes ago (its item due in 10 minutes), was handed back, and went on
+-- the way again 5 minutes ago: the waiting item moves to 60 minutes after the second move.
+update platform.queue set run_at = now() + interval '10 minutes'
+ where kind = 'messaging.stuck_job_alert' and state = 'waiting'
+   and payload ->> 'jobId' = pg_temp.id('51')::text;
+update jobs.jobs set status_changed_at = now() - interval '5 minutes' where id = pg_temp.id('51');
+insert into jobs.job_events (business_id, job_id, from_status, to_status)
+  values (pg_temp.id('0a'), pg_temp.id('51'), 'on_the_way', 'taken'),
+         (pg_temp.id('0a'), pg_temp.id('51'), 'taken', 'on_the_way');
+select is(
+  (select jsonb_agg(q.run_at - j.status_changed_at)
+     from platform.queue q join jobs.jobs j on j.id = pg_temp.id('51')
+    where q.kind = 'messaging.stuck_job_alert' and q.state = 'waiting'
+      and q.payload ->> 'jobId' = pg_temp.id('51')::text),
+  '["01:00:00"]'::jsonb,
+  'Given a job on the way whose stuck item waits, when it goes back to taken and on the way again, then exactly one waiting item is left, with run_at 60 minutes after the second move'
 );
 
 -- Permissions

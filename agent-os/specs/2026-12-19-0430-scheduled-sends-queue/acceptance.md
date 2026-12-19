@@ -37,6 +37,7 @@ ADR 0018. pgTAP lines go in `supabase/tests/scheduled_sends_queue.sql`.
 - [ ] Given a holder in quiet hours, when messaging.alert_stuck_job runs, then the center row is saved and no NotificationSaved outbox row is written for it
 - [ ] Given messaging.alert_stuck_job already ran for a job, when it runs again, then no second notification and no second outbox row is written
 - [ ] Given a job moved on the way before this migration, when the migration runs, then no stuck item is written for it
+- [ ] Given a job on the way whose stuck item waits, when it goes back to taken and on the way again, then exactly one waiting item is left, with run_at 60 minutes after the second move
 
 ## Stuck job alert handler (API, with fakes)
 
