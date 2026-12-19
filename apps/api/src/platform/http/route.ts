@@ -143,7 +143,8 @@ export function mountRoute<const R extends RouteContract>(
     }
     const { status, schema } = route.response;
     // no-store unless the contract marks a rarely changing read (never money or permissions);
-    // a marked read with people's details still says no-store, it only gets the ETag and 304.
+    // a marked read with people's details still says no-store: the browser then sends no ETag
+    // back, only a client that keeps the tag itself gets the 304.
     if (!route.revalidate) c.header("Cache-Control", "no-store");
     if (!schema) return c.body(null, status);
     // Parsing drops fields the contract doesn't name, so nothing leaks by accident.

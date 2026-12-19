@@ -21,7 +21,8 @@ No new route. No database change.
 
 ## Contract change (no new route)
 
-- `RouteContract` gets `revalidate?: boolean` ("rarely changes: weak ETag, 304 on a match").
+- `RouteContract` gets `revalidate?: "private, no-cache" | "no-store"` ("rarely changes: weak
+  ETag, 304 on a match"; the value is the `Cache-Control` sent).
   Set on `listJobTypes`, `getBusinessDetails`, `listMembers` only
 - OpenAPI: those three list header `If-None-Match` and answer `304` (no body); `pnpm contract`
   regenerates `apps/api/openapi.yaml`
@@ -35,7 +36,9 @@ No new route. No database change.
   `Cache-Control` the contract's `revalidate` value names. Job types: `private, no-cache` (store,
   but ask again each time). Team and business details: `no-store`, because they hold names,
   phones and an address a shared computer's browser would keep on disk after log out (security
-  review, Edan's call on PR 435). Error answers: no ETag
+  review, Edan's call on PR 435). With `no-store` the browser keeps no ETag and sends no
+  `If-None-Match`, so the web app gets no 304 on these two; the ETag stays for clients that keep
+  the tag themselves (a later phone client). Intended, no behavior change. Error answers: no ETag
 - Every other answer under `/v1` and `/auth`: `Cache-Control: no-store`, no ETag
 - Gzip: one middleware in `createApp` (Hono `compress`, gzip, threshold 1024 bytes) on `/v1/*`
   and `/auth/*`, outside the ETag step. Weak ETags because the bytes on the wire differ
