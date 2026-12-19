@@ -2,7 +2,7 @@
 // straight to another person. The database tells the old and the new tech in the same transaction.
 // Spec: agent-os/specs/2026-12-15-1947-take-back-job, agent-os/specs/2026-12-18-1800-take-back-any-status
 import type { FieldProblem, Job } from "@jovi/shared";
-import type { OutboxDeliverer } from "../../../platform/outbox";
+import { type OutboxDeliverer, REQUEST_DELIVER_MAX } from "../../../platform/outbox";
 import type { TakeBackRepo } from "./ports";
 
 export type TakeBackError =
@@ -11,9 +11,6 @@ export type TakeBackError =
   | { code: "not_found" | "illegal_status_change" };
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: TakeBackError };
-
-/** Rows one take-back delivers; the timer takes the rest. Technical default, as for offers. */
-const REQUEST_DELIVER_MAX = 5;
 
 export const takeBackJob =
   ({

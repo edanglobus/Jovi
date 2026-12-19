@@ -1,7 +1,7 @@
 // Dispatch use cases (F2): send offers, direct assign, the tech's view, accept, decline.
 import type { FieldProblem, Job, JobContact, OfferView } from "@jovi/shared";
 import type { DomainEvent } from "../../../platform/events";
-import type { OutboxDeliverer } from "../../../platform/outbox";
+import { type OutboxDeliverer, REQUEST_DELIVER_MAX } from "../../../platform/outbox";
 import type { Offer, OffersRepo } from "./ports";
 
 /** Written to the outbox with the saved offers (B76). Listeners: messaging (job_offer push). */
@@ -14,8 +14,6 @@ export type DispatchError =
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: DispatchError };
 
-/** Rows one offer send or accept delivers; the timer takes the rest. Technical default. */
-const REQUEST_DELIVER_MAX = 5;
 const NOT_A_TECH = "Not an active member who can accept jobs";
 const NOT_AVAILABLE = "Not available for offers";
 const fail = (code: Exclude<DispatchError["code"], "invalid" | "tech_busy">) =>
