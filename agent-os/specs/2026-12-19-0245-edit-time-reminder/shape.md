@@ -12,8 +12,8 @@ left out (B23 rules): the reminder and the overlap check. Today:
 
 ## Route (changed, no new route)
 
-| Method | Path               | Access       | Errors                                                                                       |
-| ------ | ------------------ | ------------ | -------------------------------------------------------------------------------------------- |
+| Method | Path               | Access       | Errors                                                                                      |
+| ------ | ------------------ | ------------ | ------------------------------------------------------------------------------------------- |
 | PATCH  | `/v1/jobs/{jobId}` | `job.create` | 400 `validation_failed`, 403, 404 `not_found`, 409 `illegal_status_change`, 409 `tech_busy` |
 
 - **Contract** `editJob` (`packages/shared/src/contract/jobs.ts`, already served): body gains
