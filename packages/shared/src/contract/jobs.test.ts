@@ -322,7 +322,7 @@ describe("cancelJob contract", () => {
 });
 
 describe("editJob contract", () => {
-  it("given the route list, when it is read, then edit is a PATCH of the job for job.create with 400, 404 and 409", () => {
+  it("given the route list, when it is read, then edit is a PATCH of the job for job.create with 400, 404, 409 and 409 tech_busy", () => {
     expect(apiRoutes).toContain(editJob);
     expect([editJob.method, editJob.path, editJob.access]).toEqual([
       "patch",
@@ -333,7 +333,21 @@ describe("editJob contract", () => {
       "400 validation_failed",
       "404 not_found",
       "409 illegal_status_change",
+      "409 tech_busy",
     ]);
+  });
+
+  // Spec: agent-os/specs/2026-12-19-0245-edit-time-reminder (B204)
+  it("given the editJob contract, when it is read, then it lists 400 validation_failed, 404 not_found, 409 illegal_status_change and 409 tech_busy, and allowOverlap defaults to false", () => {
+    const parsed = editJob.body.parse({ businessId: BUSINESS, notes: "Gate 42" });
+
+    expect(editJob.errors.map((e) => `${e.status} ${e.code}`)).toEqual([
+      "400 validation_failed",
+      "404 not_found",
+      "409 illegal_status_change",
+      "409 tech_busy",
+    ]);
+    expect(parsed.allowOverlap).toBe(false);
   });
 
   it("given a body with only businessId, or jobTypeId without customFields (or the other way), when parsed, then it fails", () => {
@@ -349,7 +363,7 @@ describe("editJob contract", () => {
   it("given quoted price, lead source and notes as null, when parsed, then the nulls stay so they clear", () => {
     const body = { businessId: BUSINESS, quotedPriceCents: null, leadSource: null, notes: null };
 
-    expect(editJob.body.parse(body)).toEqual(body);
+    expect(editJob.body.parse(body)).toEqual({ ...body, allowOverlap: false });
   });
 
   it("given a quoted price at MAX_QUOTED_PRICE_CENTS and one above it, when create and edit parse it, then both take the cap and refuse above it", () => {

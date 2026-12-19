@@ -103,15 +103,21 @@ export interface JobChanges {
 
 export type EditOutcome =
   | { outcome: "edited"; job: Job; techNotified: boolean }
-  | { outcome: "illegal" | "not_found" | "unknown_job_type" | "scheduled_in_past" };
+  | { outcome: "illegal" | "not_found" | "unknown_job_type" | "scheduled_in_past" }
+  | { outcome: "tech_busy"; busyJobIds: string[] };
 
 export interface JobEditRepo {
-  /** Saves the changes of a job not yet closed; tells its tech after accept. Needs job.create and job.view_all. */
+  /**
+   * Saves the changes of a job not yet closed; tells its tech after accept. Needs job.create and
+   * job.view_all. A taken job's new time over another of its tech's jobs is tech_busy unless
+   * allowOverlap (B204).
+   */
   edit(
     userId: string,
     businessId: string,
     jobId: string,
     changes: JobChanges,
+    allowOverlap: boolean,
   ): Promise<EditOutcome>;
 }
 

@@ -400,9 +400,11 @@ select results_eq(
 
 -- Grants
 
+-- B204: a 4th argument, allow_overlap (default false), so the signature changed.
 select ok(
-  has_function_privilege('jovi_api', 'jobs.edit_job(uuid,uuid,jsonb)', 'execute')
-    and not has_function_privilege('authenticated', 'jobs.edit_job(uuid,uuid,jsonb)', 'execute'),
+  case when to_regprocedure('jobs.edit_job(uuid,uuid,jsonb,boolean)') is null then false
+       else has_function_privilege('jovi_api', 'jobs.edit_job(uuid,uuid,jsonb,boolean)', 'execute')
+            and not has_function_privilege('authenticated', 'jobs.edit_job(uuid,uuid,jsonb,boolean)', 'execute') end,
   'Given jobs.edit_job, when its grants are read, then only the API role runs it'
 );
 select is(
