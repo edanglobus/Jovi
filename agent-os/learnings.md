@@ -650,3 +650,8 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-19 [api] (#435) Hono `compress` reads the size from `Content-Length`, which `c.json` does not set, so its `threshold` did nothing -> `gzipJson` measures JSON first; any size rule on a Hono response needs `Content-Length` set
 - 2026-12-19 [api] (#435) a revalidate read holding people's details used `private, no-cache`, so the browser kept it on disk -> use `revalidate: "no-store"` for those reads (no browser 304 there, by choice)
 - 2026-12-19 [testing] (#436) a red test that makes an input field required broke older tests' input helpers -> test-writer updates shared fixtures when adding a required field
+- 2026-12-19 [db] (#438) audit.record masks every `after` key with no audit.columns row (an export's count is stored as "changed") -> test export doors on the keys or `"changed"`, never the count's value
+- 2026-12-19 [db] (#439) a new column on an audited table fails audit_log.sql until it is listed in audit.columns -> add the audit.columns insert in the same migration
+- 2026-12-19 [db] (#439) a new check on messaging.notifications makes older tests that insert raw rows fail with 23514 before 23505 -> update those inserts to fill the new column
+- 2026-12-19 [database] (#440) a plpgsql parameter named like a column makes `on conflict (cols)` ambiguous (42702) -> name the unique constraint and use `on conflict on constraint <name>`
+- 2026-12-19 [testing] (#440) a db test named after a route file that doesn't exist fails `pnpm structure`, and `application/` tests can't import integrations -> name route db tests after an existing `*.routes.ts`
