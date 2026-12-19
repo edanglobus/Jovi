@@ -377,3 +377,45 @@ describe("cheap reads in the app (B179)", () => {
     expect(res.headers.get("cache-control")).toBe("no-store");
   });
 });
+
+// B201 acceptance "Wiring": the worker createApp builds runs both messaging kinds.
+// Spec: agent-os/specs/2026-12-19-0430-scheduled-sends-queue
+describe("queue worker handlers", () => {
+  it("Given the app is built, when the queue worker's handlers are listed, then 'messaging.review_request' and 'messaging.stuck_job_alert' each have one handler", async () => {
+    const business = "0193b6a0-7c00-7000-8000-00000000000a";
+    const job = "0193b6a0-7c00-7000-8000-0000000000c1";
+    const due = ["messaging.review_request", "messaging.stuck_job_alert"].map((kind, n) => ({
+      id: `0193b6a0-7c00-7000-8000-0000000000f${n + 1}`,
+      business_id: business,
+      kind,
+      payload: { jobId: job },
+      tries: 1,
+      state: "waiting",
+      requested_by: null,
+      run_at: "2026-12-19T06:00:00.000Z",
+    }));
+    const db = createFakeDb((text) => {
+      if (text.includes("claim_queue")) return due.splice(0, 1);
+      if (text.includes("queue_failed")) return [{ state: "waiting" }];
+      if (text.includes("review_request_email"))
+        return [{ answer: { outcome: "skipped", reason: "not_found" } }];
+      if (text.includes("alert_stuck_job"))
+        return [{ answer: { outcome: "skipped", reason: "not_stuck" } }];
+      return [];
+    });
+    const built = createApp({
+      logger: createLogger("fatal"),
+      errorReporter: createFakeErrorReporter(),
+      verifyToken: rejectAllTokens,
+      db,
+    });
+
+    await built.queue.runDue();
+
+    const marks = db.calls.filter((call) => /queue_done|queue_failed/.test(call.text));
+    expect(marks.map((call) => [call.text.includes("queue_done"), call.params])).toEqual([
+      [true, ["0193b6a0-7c00-7000-8000-0000000000f1"]],
+      [true, ["0193b6a0-7c00-7000-8000-0000000000f2"]],
+    ]);
+  });
+});

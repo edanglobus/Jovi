@@ -35,4 +35,7 @@
   for Auth admin calls by the session minter, never for tables
   ([ADR 0015](../../decisions/0015-session-after-api-check.md))
 - Service role only in named background jobs. Never in the app
+- No-caller definer functions (no person, empty claims): `jovi_api` runs them from `db.asSystem`
+  only, never `asCaller` (B22 `messaging.alert_unanswered_offers`; B201
+  `messaging.alert_stuck_job`, from the stuck alert queue item)
 - Every RLS or permission change needs the `security-reviewer` agent and the owner's review

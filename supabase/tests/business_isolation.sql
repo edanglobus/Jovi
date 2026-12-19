@@ -558,6 +558,7 @@ select is(
         'ledger.job_line(uuid,uuid)',
         'ledger.settlement_view(uuid,uuid)',
         'ledger.settlements_page(uuid,uuid,timestamp with time zone,uuid,integer)',
+        'messaging.alert_stuck_job(uuid,uuid)',
         'messaging.alert_unanswered_offers(integer,integer)',
         'messaging.email_context(uuid,text)', 'messaging.mark_read(uuid)',
         'messaging.notifications_page(uuid,timestamp with time zone,uuid,integer)',
