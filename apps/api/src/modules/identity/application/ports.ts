@@ -254,6 +254,8 @@ export interface LoginSessions {
   ensureEmailUser(): Promise<string>;
   /** Its error may be a `MintFailure`: once marked, Supabase may have issued the session. */
   mint(userId: string): Promise<TokenPair>;
+  /** Deletes a Supabase user a sign up made but saved no account for (B132). Throws when Auth is down. */
+  removeUser(userId: string): Promise<void>;
   /** Rotates a refresh token (B118); "ended" when Supabase refuses it, throws when Auth is down. */
   refresh(
     refreshToken: string,

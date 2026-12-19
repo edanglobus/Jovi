@@ -73,6 +73,14 @@ export function createFakeSessionMinter(
       if (options.logger) logMinted(options.logger, userId);
       return issue({ userId, sessionId: randomUUID(), ended: false });
     },
+    async removeUser(userId) {
+      const index = users.findIndex((user) => user.id === userId);
+      if (index >= 0) users.splice(index, 1);
+      // Its sessions end with it, like GoTrue's admin delete.
+      for (const session of byAccess.values()) {
+        if (session.userId === userId) session.ended = true;
+      }
+    },
     async refresh(refreshToken): Promise<RefreshedSession | "ended"> {
       const reused = used.get(refreshToken);
       // A token used twice ends the whole session, like GoTrue past its reuse window.

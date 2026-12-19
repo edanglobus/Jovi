@@ -74,6 +74,27 @@ describe("Pwned Passwords adapter (B132)", () => {
   });
 });
 
+describe("Leaked passwords lookup error (B132 review)", () => {
+  it("Given the range call times out, when the error is read, then it names TimeoutError and holds no hash", async () => {
+    const hash = sha1("blue-van-keys-42");
+    const slow = fakeRange(() => {
+      throw new DOMException("The operation timed out.", "TimeoutError");
+    });
+
+    const error = await createPwnedPasswords({ fetch: slow.fetch })
+      .isLeaked("blue-van-keys-42")
+      .then(
+        () => null,
+        (failed: unknown) => failed,
+      );
+
+    expect(error).toBeInstanceOf(LeakedPasswordLookupFailed);
+    expect((error as LeakedPasswordLookupFailed).reason).toBe("TimeoutError");
+    expect((error as Error).message).toContain("TimeoutError");
+    expect((error as Error).message).not.toContain(hash.slice(0, 5));
+  });
+});
+
 describe("Leaked passwords fake and config (B132)", () => {
   it("Given the fake, when a known leaked and a strong password are checked, then only the leaked one is refused", async () => {
     const fake = createFakeLeakedPasswords();

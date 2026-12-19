@@ -22,6 +22,15 @@ import { createFakeDb } from "../../../../platform/db";
 import type { LogFields, Logger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
 import {
+  createSendPadding,
+  EMAIL_SEND_GUESS_MS,
+  requestPasswordReset,
+  requestSignUpCode,
+  signUp as signUpUseCase,
+} from "../../application/email-codes";
+import type { LimitsHmac } from "../../application/ports";
+import { LoginUnavailable } from "../../application/sms-codes";
+import {
   createMemoryEmailCodeStore,
   createMemoryUserLoginStore,
   createPasswordHasher,
@@ -666,6 +675,70 @@ describe("Sign up (B132)", () => {
   });
 });
 
+describe("Sign up leaves no orphan Supabase user (B132 review)", () => {
+  it("Given the account is saved by someone else after the code check, when sign up saves, then the answer is `code_invalid`, the new Supabase user is deleted with its session and a warn line holds its id", async () => {
+    const { askSignUpCode, signUp, lastCode, minter, logins, lines } = setup();
+    await askSignUpCode();
+    logins.createAccount = async () => "taken";
+
+    const response = await signUp(lastCode());
+
+    const removed = lines.find((line) => line.message === "email_sign_up_user_removed");
+    expect(response.status).toBe(422);
+    expect((await errorOf(response)).code).toBe("code_invalid");
+    expect(minter.users).toEqual([]);
+    expect(removed?.level).toBe("warn");
+    expect(removed?.fields?.userId).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("Given saving the account throws, when sign up runs, then the new Supabase user is deleted", async () => {
+    const { askSignUpCode, signUp, lastCode, minter, logins } = setup();
+    await askSignUpCode();
+    logins.createAccount = async () => {
+      throw new Error("database down");
+    };
+
+    const response = await signUp(lastCode());
+
+    expect(response.status).toBe(500);
+    expect(minter.users).toEqual([]);
+  });
+
+  it("Given the session minter fails after the user is made, when sign up runs, then that user is deleted and the retry makes exactly one", async () => {
+    const minter = createFakeSessionMinter({ users: [] });
+    const { askSignUpCode, signUp, lastCode } = setup({ minter });
+    await askSignUpCode();
+    minter.failMint("before_issue");
+
+    await signUp(lastCode());
+    const afterFail = minter.users.length;
+    minter.failMint(null);
+    await signUp(lastCode());
+
+    expect(afterFail).toBe(0);
+    expect(minter.users).toHaveLength(1);
+  });
+
+  it("Given the delete fails too, when sign up answers, then the user id is reported to clean by hand", async () => {
+    const minter = createFakeSessionMinter({ users: [] });
+    minter.removeUser = async () => {
+      throw new Error("auth down");
+    };
+    const { askSignUpCode, signUp, lastCode, logins, errorReporter } = setup({ minter });
+    await askSignUpCode();
+    logins.createAccount = async () => "taken";
+
+    await signUp(lastCode());
+
+    const [userId] = minter.users.map((user) => user.id);
+    expect(errorReporter.captured).toContainEqual(
+      expect.objectContaining({
+        context: expect.objectContaining({ alert: "email_sign_up_user_not_removed", userId }),
+      }),
+    );
+  });
+});
+
 describe("Forgot password (B132)", () => {
   const account = { userId: USER_ID, email: EMAIL };
 
@@ -755,5 +828,129 @@ describe("Forgot password (B132)", () => {
     expect(codes.codes).toHaveLength(1);
     expect(again.status).toBe(429);
     expect((await errorOf(again)).code).toBe("resend_too_soon");
+  });
+});
+
+// B132 review fix: a reset for an unknown name must not answer faster than one for a known name
+// (choice 3). The use cases run straight, with a clock the fake email sender moves.
+const silent: Logger = {
+  debug: () => undefined,
+  info: () => undefined,
+  warn: () => undefined,
+  error: () => undefined,
+  fatal: () => undefined,
+  child: () => silent,
+};
+
+/** A clock the fake email sender moves forward by `sendMs` on each send, and recorded sleeps. */
+function timingSetup(sendMs: number) {
+  let now = 0;
+  const slept: number[] = [];
+  const padding = createSendPadding({
+    clock: () => now,
+    sleep: async (ms) => {
+      slept.push(ms);
+    },
+  });
+  const email = createFakeEmailSender();
+  const realSend = email.send.bind(email);
+  email.send = async (message) => {
+    now += sendMs;
+    return realSend(message);
+  };
+  const deps = {
+    store: createMemoryEmailCodeStore(),
+    logins: createMemoryUserLoginStore([{ userId: USER_ID, email: EMAIL }]),
+    email,
+    sessions: createFakeSessionMinter(),
+    hasher: createPasswordHasher(),
+    leakedPasswords: { isLeaked: async () => false },
+    // Plain stand-ins: these tests time the sends, not the HMACs.
+    hmac: Object.assign((kind: string, value: string) => `${kind}:${value}`, {
+      same: (a: string, b: string) => a === b,
+    }) as LimitsHmac,
+    newCode: () => "123456",
+    padding,
+    logger: silent,
+    errorReporter: createFakeErrorReporter(),
+  };
+  return { deps, slept, email };
+}
+
+describe("Send padding (B132, choice 3)", () => {
+  it("Given no send was timed yet, when an unknown name asks for a reset, then it waits the guess", async () => {
+    const { deps, slept, email } = timingSetup(250);
+
+    const result = await requestPasswordReset(deps)("nobody@example.com", "1.2.3.4");
+
+    expect(result.ok).toBe(true);
+    expect(email.sent).toEqual([]);
+    expect(slept).toEqual([EMAIL_SEND_GUESS_MS]);
+  });
+
+  it("Given a known name's reset took 250 ms to send, when an unknown name asks, then it waits about as long and a known name does not wait", async () => {
+    const { deps, slept } = timingSetup(250);
+
+    await requestPasswordReset(deps)(EMAIL, "1.2.3.4");
+    const afterKnown = [...slept];
+    await requestPasswordReset(deps)("nobody@example.com", "1.2.3.5");
+
+    expect(afterKnown).toEqual([]);
+    expect(slept).toEqual([250]);
+  });
+
+  it("Given a free and a taken address, when each asks for a sign up code, then both send one email and neither waits", async () => {
+    const { deps, slept, email } = timingSetup(250);
+
+    await requestSignUpCode(deps)(EMAIL, "1.2.3.4");
+    await requestSignUpCode(deps)("new@example.com", "1.2.3.5");
+
+    expect(email.sent.map((m) => m.to)).toEqual([EMAIL, "new@example.com"]);
+    expect(slept).toEqual([]);
+  });
+
+  it("Given sends of 100 ms then 400 ms, when the padding waits, then it waits their running average", async () => {
+    let now = 0;
+    const slept: number[] = [];
+    const padding = createSendPadding({
+      clock: () => now,
+      sleep: async (ms) => {
+        slept.push(ms);
+      },
+    });
+
+    await padding.timed(async () => {
+      now += 100;
+    });
+    await padding
+      .timed(async () => {
+        now += 400;
+        throw new Error("vendor down");
+      })
+      .catch(() => undefined);
+    await padding.wait();
+
+    expect(slept).toEqual([190]);
+  });
+});
+
+describe("Leaked-password lookup fails (B132 review)", () => {
+  it("Given the lookup throws, when sign up runs, then the try-again error keeps the lookup error as its cause", async () => {
+    const { deps } = timingSetup(0);
+    const lookupError = new Error("Leaked-password lookup failed (TimeoutError)");
+    deps.leakedPasswords.isLeaked = async () => {
+      throw lookupError;
+    };
+
+    const error = await signUpUseCase(deps)(
+      { email: "new@example.com", code: "123456", password: "blue-van-keys-42", name: "Sam" },
+      "1.2.3.4",
+    ).then(
+      () => null,
+      (failed: unknown) => failed,
+    );
+
+    expect(error).toBeInstanceOf(LoginUnavailable);
+    expect((error as Error).cause).toBe(lookupError);
   });
 });

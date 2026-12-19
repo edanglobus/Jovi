@@ -33,6 +33,11 @@ export interface SessionMinter {
    */
   mint(userId: string): Promise<MintedSession>;
   /**
+   * Deletes a Supabase user and with it every session (B132): a sign up that made the user but
+   * saved no account. Already gone is done too.
+   */
+  removeUser(userId: string): Promise<void>;
+  /**
    * Rotates a refresh token (B118): the sent one is used up. "ended" when Supabase refuses it
    * (unknown, used, revoked, past `not_after`); throws unavailable when Auth can't be reached.
    */

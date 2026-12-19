@@ -45,13 +45,49 @@ export interface EmailCodeDeps {
   store: EmailCodeStore;
   logins: UserLoginStore;
   email: CodeEmailSender;
-  sessions: Pick<LoginSessions, "ensureEmailUser" | "mint">;
+  sessions: Pick<LoginSessions, "ensureEmailUser" | "mint" | "removeUser">;
   hasher: PasswordHasher;
   leakedPasswords: LeakedPasswordCheck;
   hmac: LimitsHmac;
   newCode: () => string;
+  padding: SendPadding;
   logger: Logger;
   errorReporter: ErrorReporter;
+}
+
+/** Until the first real send is timed: about what one email API call takes. */
+export const EMAIL_SEND_GUESS_MS = 300;
+
+/**
+ * Makes a request that sends nothing take about as long as one that sends (choice 3): an unknown
+ * name must not answer faster than a known one. Keeps a running average of real send times.
+ */
+export interface SendPadding {
+  /** Runs one real send and counts how long it took, failed or not. */
+  timed<T>(send: () => Promise<T>): Promise<T>;
+  /** Waits about as long as a real send takes. */
+  wait(): Promise<void>;
+}
+
+export function createSendPadding(
+  options: { sleep?: (ms: number) => Promise<void>; clock?: () => number } = {},
+): SendPadding {
+  const sleep =
+    options.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
+  const clock = options.clock ?? (() => performance.now());
+  let average: number | null = null;
+  return {
+    async timed(send) {
+      const start = clock();
+      try {
+        return await send();
+      } finally {
+        const took = Math.max(0, clock() - start);
+        average = average === null ? took : average * 0.7 + took * 0.3;
+      }
+    },
+    wait: () => sleep(Math.round(average ?? EMAIL_SEND_GUESS_MS)),
+  };
 }
 
 /** Trimmed and lower case, nothing else folded (no dots, no "+"). */
@@ -149,14 +185,19 @@ async function sendUnderLimits(
       ...where,
     });
   }
-  if (outgoing.kind === "nothing") return ok(undefined);
+  if (outgoing.kind === "nothing") {
+    await deps.padding.wait();
+    return ok(undefined);
+  }
   const content =
     outgoing.kind === "code" && outcome.code !== null
       ? emails[outgoing.purpose === "password_reset" ? "password_reset" : "sign_up"](outcome.code)
       : emails.alreadyAnAccount();
   // Only the email port sees the raw address and the code.
   try {
-    await deps.email.send({ to: outgoing.to, senderName: SENDER_NAME, ...content });
+    await deps.padding.timed(() =>
+      deps.email.send({ to: outgoing.to, senderName: SENDER_NAME, ...content }),
+    );
   } catch (error) {
     if (error instanceof VendorCallInTransaction) throw error;
     // The vendor error may hold the address: log and report a constant, never the error.
@@ -173,7 +214,10 @@ async function sendUnderLimits(
   return ok(undefined);
 }
 
-/** A sign up code to a free address; an address that already logs in gets a notice instead. */
+/**
+ * A sign up code to a free address; an address that already logs in gets a notice instead. Both
+ * send one email, so the time taken says nothing about accounts (choice 3).
+ */
 export const requestSignUpCode =
   (deps: EmailCodeDeps) =>
   async (
@@ -262,8 +306,10 @@ async function checkAndClaim(
     leaked = await deps.leakedPasswords.isLeaked(input.password);
   } catch (error) {
     if (error instanceof VendorCallInTransaction) throw error;
-    // Fail closed: no check, no new password. Nothing personal in the cause.
-    throw new LoginUnavailable("The leaked-password check could not be reached", false);
+    // Fail closed: no check, no new password. The port's error holds no password or hash.
+    throw new LoginUnavailable("The leaked-password check could not be reached", false, {
+      cause: error,
+    });
   }
   if (leaked) return err("password_leaked");
 
@@ -296,6 +342,7 @@ async function checkAndClaim(
  */
 async function mintAfterClaim(
   deps: EmailCodeDeps,
+  logger: Logger,
   claim: Claim,
   userId: () => Promise<string>,
 ): Promise<{ userId: string; session: LoginSession }> {
@@ -315,7 +362,7 @@ async function mintAfterClaim(
     }
   } catch (error) {
     if (error instanceof LoginUnavailable && error.sessionMayExist) {
-      deps.logger.warn("email_code_kept_spent", { code: "auth_unavailable" });
+      logger.warn("email_code_kept_spent", { code: "auth_unavailable" });
     } else {
       await deps.store.release(claim.id, claim.at);
     }
@@ -333,6 +380,23 @@ export interface SignUpInput {
 }
 
 /**
+ * A Supabase user that sign up made but saved no account for is deleted, with its session: else
+ * it stays in auth.users with no person. A failed delete is reported with the id to clean by hand.
+ */
+async function removeOrphan(deps: EmailCodeDeps, logger: Logger, userId: string) {
+  try {
+    await deps.sessions.removeUser(userId);
+    logger.warn("email_sign_up_user_removed", { userId });
+  } catch {
+    logger.error("email_sign_up_user_not_removed", { userId, code: "auth_unavailable" });
+    deps.errorReporter.capture(new Error("email_sign_up_user_not_removed"), {
+      alert: "email_sign_up_user_not_removed",
+      userId,
+    });
+  }
+}
+
+/**
  * Makes the account: password rules, the `sign_up` code, then a Supabase user with only a
  * placeholder email, a session, and last the person and their login in one transaction.
  */
@@ -341,7 +405,9 @@ export const signUp =
   async (
     input: SignUpInput,
     ip: string,
+    scope?: RequestScope,
   ): Promise<Result<{ session: LoginSession }, EmailCodeVerifyError>> => {
+    const logger = scope?.logger ?? deps.logger;
     const email = normalEmail(input.email);
     const claim = await checkAndClaim(
       deps,
@@ -352,17 +418,29 @@ export const signUp =
     // The address got an account after its code was sent: nothing is made, the code stays spent.
     if ((await deps.logins.userIdByEmail(email)) !== null) return err("code_invalid");
     const passwordHash = await deps.hasher.hash(input.password);
-    const minted = await mintAfterClaim(deps, claim.value, () => deps.sessions.ensureEmailUser());
-    // No person and login rows, no session (B229): a throw keeps the code spent.
-    const saved = await deps.logins.createAccount({
-      userId: minted.userId,
-      email,
-      passwordHash,
-      name: input.name.trim(),
-      phone: input.phone ?? null,
-    });
-    if (saved === "taken") return err("code_invalid");
-    return ok({ session: minted.session });
+    let made: string | null = null;
+    try {
+      const minted = await mintAfterClaim(deps, logger, claim.value, async () => {
+        made = await deps.sessions.ensureEmailUser();
+        return made;
+      });
+      // No person and login rows, no session (B229): a throw keeps the code spent.
+      const saved = await deps.logins.createAccount({
+        userId: minted.userId,
+        email,
+        passwordHash,
+        name: input.name.trim(),
+        phone: input.phone ?? null,
+      });
+      if (saved === "taken") {
+        await removeOrphan(deps, logger, minted.userId);
+        return err("code_invalid");
+      }
+      return ok({ session: minted.session });
+    } catch (error) {
+      if (made !== null) await removeOrphan(deps, logger, made);
+      throw error;
+    }
   };
 
 export interface ConfirmResetInput {
@@ -377,7 +455,9 @@ export const confirmPasswordReset =
   async (
     input: ConfirmResetInput,
     ip: string,
+    scope?: RequestScope,
   ): Promise<Result<{ session: LoginSession }, EmailCodeVerifyError>> => {
+    const logger = scope?.logger ?? deps.logger;
     const account = await accountOf(deps, input.name);
     const claim = await checkAndClaim(
       deps,
@@ -394,7 +474,7 @@ export const confirmPasswordReset =
     const userId = await deps.logins.userIdByEmail(account.key);
     if (!userId) return err("code_invalid");
     const passwordHash = await deps.hasher.hash(input.password);
-    const minted = await mintAfterClaim(deps, claim.value, async () => userId);
+    const minted = await mintAfterClaim(deps, logger, claim.value, async () => userId);
     if (!(await deps.logins.savePassword(userId, passwordHash))) return err("code_invalid");
     return ok({ session: minted.session });
   };

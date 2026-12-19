@@ -114,7 +114,7 @@ export function mountEmailCodeRoutes(app: Hono<AppEnv>, deps: EmailCodeRouteDeps
   });
 
   mountRoute(app, signUpRoute, async ({ body, c }) => {
-    const result = await orUnavailable(() => deps.signUp(body, limitAddress(c)));
+    const result = await orUnavailable(() => deps.signUp(body, limitAddress(c), scopeOf(c)));
     if (!result.ok) throw verifyError(result.error);
     return result.value;
   });
@@ -126,7 +126,9 @@ export function mountEmailCodeRoutes(app: Hono<AppEnv>, deps: EmailCodeRouteDeps
   });
 
   mountRoute(app, confirmPasswordResetRoute, async ({ body, c }) => {
-    const result = await orUnavailable(() => deps.confirmPasswordReset(body, limitAddress(c)));
+    const result = await orUnavailable(() =>
+      deps.confirmPasswordReset(body, limitAddress(c), scopeOf(c)),
+    );
     if (!result.ok) throw verifyError(result.error);
     return result.value;
   });

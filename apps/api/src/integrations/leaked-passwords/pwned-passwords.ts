@@ -20,9 +20,12 @@ export function createPwnedPasswords(deps: { fetch: typeof globalThis.fetch }): 
           headers: { "Add-Padding": "true", "user-agent": "jovi-api" },
           signal: AbortSignal.timeout(TIMEOUT_MS),
         });
-      } catch {
-        // Our own short error, never the fetch error.
-        throw new LeakedPasswordLookupFailed(undefined);
+      } catch (error) {
+        // Our own short error with only the error's name (TimeoutError, TypeError), never its text.
+        throw new LeakedPasswordLookupFailed(
+          undefined,
+          error instanceof Error ? error.name : "unknown",
+        );
       }
       if (!response.ok) throw new LeakedPasswordLookupFailed(response.status);
       const body = await response.text().catch(() => {

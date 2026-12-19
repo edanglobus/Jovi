@@ -30,6 +30,7 @@ import {
 import { createBusiness } from "./application/create-business";
 import {
   confirmPasswordReset,
+  createSendPadding,
   requestPasswordReset,
   requestSignUpCode,
   signUp,
@@ -107,6 +108,7 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     leakedPasswords: deps.leakedPasswords,
     hmac: smsCodes.hmac,
     newCode: newEmailCode,
+    padding: createSendPadding(),
     logger: deps.logger,
     errorReporter: deps.errorReporter,
   };

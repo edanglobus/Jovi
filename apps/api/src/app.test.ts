@@ -116,6 +116,9 @@ describe("vendor ports outside transactions (B175)", () => {
         calls.push("mint");
         throw new Error("not in this test");
       },
+      removeUser: async () => {
+        calls.push("removeUser");
+      },
       refresh: async () => {
         calls.push("refresh");
         return "ended";

@@ -29,6 +29,9 @@ export const unavailableSessionMinter: SessionMinter = {
   mint: async () => {
     throw authUnavailable();
   },
+  removeUser: async () => {
+    throw authUnavailable();
+  },
   refresh: async () => {
     throw authUnavailable();
   },

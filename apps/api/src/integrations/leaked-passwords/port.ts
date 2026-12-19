@@ -4,13 +4,19 @@ export interface LeakedPasswords {
   isLeaked(password: string): Promise<boolean>;
 }
 
-/** The lookup could not answer. Only the status, never the password or any part of its hash. */
+/**
+ * The lookup could not answer. Only the status or the failed call's error name (like
+ * `TimeoutError`), never the password, any part of its hash or the fetch error itself.
+ */
 export class LeakedPasswordLookupFailed extends Error {
   override readonly name = "LeakedPasswordLookupFailed";
-  constructor(readonly status: number | undefined) {
+  constructor(
+    readonly status: number | undefined,
+    readonly reason?: string,
+  ) {
     super(
       status === undefined
-        ? "Leaked-password lookup failed"
+        ? `Leaked-password lookup failed${reason ? ` (${reason})` : ""}`
         : `Leaked-password lookup answered ${status}`,
     );
   }

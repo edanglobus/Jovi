@@ -211,6 +211,14 @@ export function createSupabaseSessionMinter(deps: SupabaseSessionMinterDeps): Se
       }
     },
 
+    removeUser: (userId) =>
+      wrap(async () => {
+        const answer = await call("delete_user", "DELETE", `/admin/users/${userId}`);
+        // 404: already gone, which is what remove wants.
+        if (answer.ok || answer.status === 404) return;
+        throw new AuthCallFailed("delete_user", answer.status);
+      }),
+
     refresh: (refreshToken) =>
       wrap(async (): Promise<RefreshedSession | "ended"> => {
         const answer = await call("refresh", "POST", "/token?grant_type=refresh_token", {

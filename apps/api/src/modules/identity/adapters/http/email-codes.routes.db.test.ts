@@ -2,12 +2,14 @@
 // stores, the new migrations), as a login copy of jovi_api. Vendors stay fakes.
 // Spec: agent-os/specs/2026-12-15-0510-login-without-sms (acceptance.md, shape.md "B132 build")
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createFakeSessionMinter, type SessionMinter } from "../../../../integrations/auth-session";
 import { createFakeEmailSender } from "../../../../integrations/email";
 import { startTestDb, type TestDb } from "../../../../platform/testing";
+import { createPasswordHasher } from "../../index";
 
 const PASSWORD = "blue-van-keys-42";
+const NEW_PASSWORD = "red-truck-locks-77";
 
 let db: TestDb;
 let ipNo = 0;
@@ -15,6 +17,10 @@ let ipNo = 0;
 beforeAll(async () => {
   db = await startTestDb();
 }, 60_000);
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 afterAll(async () => {
   await db?.stop();
@@ -30,6 +36,10 @@ function minterOnDb() {
       await db.admin`insert into auth.users (id) values (${id})`;
       fake.users.push({ id, phone: "", email: `${randomUUID()}@login.invalid` });
       return id;
+    },
+    removeUser: async (id) => {
+      await db.admin`delete from auth.users where id = ${id}`;
+      await fake.removeUser(id);
     },
   };
   return { fake, minter };
@@ -141,5 +151,57 @@ describe("Phone rules on the real database (B132)", () => {
     expect(await byPhone.json()).toEqual(await unknown.json());
     expect(byTypedPhone.status).toBe(202);
     expect(email.sent).toHaveLength(sentBefore);
+  });
+});
+
+describe("Forgot password on the real database (B132 review)", () => {
+  it("Given the right reset code, when the reset is confirmed, then identity.password_reset_save stores the new hash and writes one password_reset login row", async () => {
+    const { signUp, post, lastCode, minter } = setup();
+    const to = "reset@example.com";
+    await signUp(to);
+    const userId = minter.minted.at(-1) ?? "";
+    // Past the 30 s resend wait, which counts every code to this address.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 31_000);
+
+    const asked = await post("/auth/password-resets", { name: to });
+    const response = await post("/auth/password-resets/confirm", {
+      name: to,
+      code: lastCode(to),
+      password: NEW_PASSWORD,
+    });
+
+    const [login] = await db.admin`
+      select password_hash from identity.user_logins where user_id = ${userId}`;
+    const events = await db.admin`
+      select method from audit.login_events where user_id = ${userId} order by occurred_at`;
+    const hasher = createPasswordHasher();
+    expect(asked.status).toBe(202);
+    expect(response.status).toBe(200);
+    expect(await hasher.verify(String(login?.password_hash), NEW_PASSWORD)).toBe(true);
+    expect(await hasher.verify(String(login?.password_hash), PASSWORD)).toBe(false);
+    expect(events.map((row) => row.method)).toEqual(["sign_up", "password_reset"]);
+  });
+});
+
+describe("Code sends on the real database (B132 review)", () => {
+  it("Given two code requests for one address at once, when both finish, then the advisory lock lets only one pass: one code row, one email, one resend_too_soon", async () => {
+    const { post, email } = setup();
+    const to = "racing@example.com";
+
+    const answers = await Promise.all([
+      post("/auth/sign-up/codes", { email: to }),
+      post("/auth/sign-up/codes", { email: to }),
+    ]);
+
+    const statuses = answers.map((r) => r.status).sort();
+    const codes = [];
+    for (const answer of answers) {
+      if (answer.status === 429)
+        codes.push(((await answer.json()) as { error: { code: string } }).error.code);
+    }
+    expect(statuses).toEqual([202, 429]);
+    expect(codes).toEqual(["resend_too_soon"]);
+    expect(email.sent.filter((m) => m.to === to)).toHaveLength(1);
   });
 });

@@ -205,7 +205,11 @@ username, lockout and Me > Login & security):
 Built (2026-12-19): migrations `20261219180500_email_codes` and `20261219181000_contact_phone_only`.
 Every request that passes the caps is one `email_codes` row, sent or not (unknown name, or the
 "you already have an account" notice: no `code_hmac`), so the per-address, per-IP and day caps
-count it the same. Order on confirm: IP verify limit, password rules and leaked check (no code
+count it the same. So the daily cap counts requests that pass the limits, not only sent emails:
+stricter than Resend's 100 a day on purpose. A reset for an unknown name waits about as long as
+a real send (running average, `createSendPadding`), so time says nothing about accounts. A sign up
+that made a Supabase user but saved no account (taken, or the save or mint failed) deletes that
+user through `SessionMinter.removeUser` and logs its id at warn. Order on confirm: IP verify limit, password rules and leaked check (no code
 try spent), claim the code, then Supabase user (sign up) and mint, then one transaction that saves
 the person, login and `sign_up` / `password_reset` login row. The phone app keeps the password
 between Create account and Email code in memory only (`features/auth/email-login-draft.ts`).
@@ -214,7 +218,12 @@ between Create account and Email code in memory only (`features/auth/email-login
 Left to later rows (B132 builds the reset routes, code and new password only):
 
 - Reset ends other sessions and refresh tokens, clears the lockout (B37, tasks.md task 3). The
-  lockout does not exist before B37
+  lockout does not exist before B37. **MUST land before password login or reset is reachable**
+  (B44 shows Log in): until then a reset leaves the old sessions alive
+- `identity.phone_is_removed` reads the self-declared `identity.users.phone` (a contact phone
+  since this build). **MUST key on `auth.users` and `deleted_at`, not `identity.users.phone`,
+  before SMS login goes live (V1, B31)**: else anyone who types a removed person's phone as their
+  contact phone blocks that number's SMS login
 - Log in screen and the Welcome "Log in" button: B44 (needs B37). Until then Welcome shows
   "Create account" only behind `passwordLogin` off; the Forgot password screens are reached
   from Log in, so they ship wired but unreachable until B44
