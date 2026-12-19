@@ -287,6 +287,31 @@ describe("web Supabase auth client: one owner of the refresh token (B277)", () =
     expect(runsAgain(byPassword)).toBe(true);
   });
 
+  it("Given a remembered log in (box ticked), when the person logs out and logs in again with the box off on the same tab, then supabase-js auto refresh runs again and refreshes the tab session", async () => {
+    fakeClock();
+    const { supabaseCalls } = stubBrowser({ webSession: { start: 200 } });
+    const web = webWithSpies();
+    await web.authClient.verifyCode(PHONE, CODE, { remember: true });
+    await web.authClient.signOut();
+
+    await web.authClient.verifyCode(PHONE, CODE);
+    await vi.advanceTimersByTimeAsync(HOUR - 30 * 1000);
+
+    expect(runsAgain(web)).toBe(true);
+    expect(supabaseCalls(SUPABASE_REFRESH).length).toBeGreaterThan(0);
+  });
+
+  it("Given the box is ticked and stopping auto refresh throws, when the person then logs in with the box off, then the session is saved in the tab (no session left held in memory)", async () => {
+    const { tab } = stubBrowser({ webSession: { start: 200 } });
+    const web = webWithSpies();
+    web.stopAutoRefresh.mockRejectedValueOnce(new Error("stop failed"));
+    await expect(web.authClient.verifyCode(PHONE, CODE, { remember: true })).rejects.toThrow();
+
+    await web.authClient.verifyCode(PHONE, CODE);
+
+    expect(tab.length).toBeGreaterThan(0);
+  });
+
   it("Given the box is off, when the code is accepted, then supabase-js auto refresh runs and refreshes the tab session (B97 unchanged)", async () => {
     fakeClock();
     const { supabaseCalls } = stubBrowser();

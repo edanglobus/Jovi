@@ -4,7 +4,8 @@
 // web file that imports supabase-js. Same calls as the phone adapter; the session lives in the tab
 // only, or with "Stay logged in" (B118) in the API's HttpOnly cookie and an access token in memory.
 // One owner of the refresh token (B277): with the box ticked supabase-js auto refresh is stopped
-// before it takes the session, so only the API's cookie refreshes; it starts again on tab-only.
+// before it takes the session, so only the API's cookie refreshes; it starts again on tab-only
+// and on any later box-off log in.
 // The publishable key is public by design; RLS and the API protect data.
 import { type AuthClient, type AuthSession, err, ok, type WebAccess } from "@jovi/shared";
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
@@ -69,6 +70,14 @@ function userIdOf(accessToken: string): string {
  */
 function holdableTabStorage(authOf: () => SupabaseClient["auth"]) {
   let held: Map<string, string> | null = null;
+  /** Auto refresh was stopped by a ticked log in and not started again yet. */
+  let stopped = false;
+  /** Tab-only: supabase-js owns the refresh token again (B97). */
+  const resume = async () => {
+    if (!stopped) return;
+    stopped = false;
+    await authOf().startAutoRefresh();
+  };
   return {
     storage: {
       getItem: (key: string) => (held ? (held.get(key) ?? null) : tabStorage.getItem(key)),
@@ -78,22 +87,28 @@ function holdableTabStorage(authOf: () => SupabaseClient["auth"]) {
     },
     async hold() {
       held = new Map();
-      // B277: the cookie, not supabase-js, will own this refresh token (rotation reuse ends it).
-      // After start up, which adds the tab's "visible again" refresh this would miss.
-      await authOf().initialize();
-      await authOf().stopAutoRefresh();
+      try {
+        // B277: the cookie, not supabase-js, will own this refresh token (rotation reuse ends it).
+        // Wait for start up first: it adds the visible-again refresh that stop must remove.
+        await authOf().initialize();
+        stopped = true;
+        await authOf().stopAutoRefresh();
+      } catch (error) {
+        held = null;
+        throw error;
+      }
     },
     /** Forgets the held session without signing out (that would end it on the server). */
     forget() {
       held = null;
     },
-    moveToTab() {
-      const wasHeld = held !== null;
+    /** A box-off log in: refresh runs even after an earlier remembered log in on this tab. */
+    resume,
+    async moveToTab() {
       const items = held ?? new Map<string, string>();
       held = null;
       for (const [key, value] of items) tabStorage.setItem(key, value);
-      // Tab-only after all: supabase-js owns the refresh token again (B97).
-      if (wasHeld) void authOf().startAutoRefresh();
+      await resume();
     },
   };
 }
@@ -129,12 +144,13 @@ export function createSupabaseWeb(
     adopter: {
       async adoptSession(tokens, adoptOptions) {
         if (adoptOptions?.remember) await holdable.hold();
+        else await holdable.resume();
         const { data, error } = await supabase.auth.setSession({
           access_token: tokens.accessToken,
           refresh_token: tokens.refreshToken,
         });
         if (error || !data.session) {
-          holdable.moveToTab();
+          await holdable.moveToTab();
           return false;
         }
         await keepSession(data.session, adoptOptions?.remember === true);
@@ -283,7 +299,7 @@ function sessionKeeper(
     if (!remember) return tabSession;
     const started = await remembered.start(session.access_token, session.refresh_token);
     if (!started) {
-      holdable.moveToTab();
+      await holdable.moveToTab();
       return tabSession;
     }
     holdable.forget();
@@ -304,10 +320,11 @@ function authClientOn(
     },
     async verifyCode(phone, code, options) {
       if (options?.remember) await holdable.hold();
+      else await holdable.resume();
       const { data, error } = await supabase.auth.verifyOtp({ phone, token: code, type: "sms" });
       const session = toSession(data.session);
       if (!session || error || !data.session) {
-        holdable.moveToTab();
+        await holdable.moveToTab();
         // 4xx is a wrong or expired code; anything else (network, 5xx, 429) is "try again".
         const status = error?.status ?? 0;
         return status >= 400 && status < 500 && status !== 429

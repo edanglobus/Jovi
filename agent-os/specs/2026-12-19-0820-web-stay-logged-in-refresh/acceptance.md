@@ -15,6 +15,8 @@ Supabase session with a rotating refresh token). Each line is one `supabase-auth
 - [x] Given the box is ticked, when the cookie takes the session, then supabase-js `signOut` is never called (no `/auth/v1/logout` call)
 - [x] Given the box is ticked and `startWebSession` fails, when the log in finishes tab-only, then supabase-js auto refresh runs again and refreshes the tab session before it expires
 - [x] Given the box is ticked and supabase-js refuses the session (`verifyOtp` or `setSession` error), when the log in fails, then supabase-js auto refresh runs again
+- [x] Given a remembered log in (box ticked), when the person logs out and logs in again with the box off on the same tab, then supabase-js auto refresh runs again and refreshes the tab session
+- [x] Given the box is ticked and stopping auto refresh throws, when the person then logs in with the box off, then the session is saved in the tab (no session left held in memory)
 - [x] Given the box is off, when the code is accepted, then supabase-js auto refresh runs and refreshes the tab session (B97 unchanged)
 
 ## Permissions
