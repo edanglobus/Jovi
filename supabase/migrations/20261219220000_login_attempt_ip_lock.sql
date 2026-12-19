@@ -1,12 +1,9 @@
 -- Login lockout hardening (B274): the per-IP cap is now hard.
 -- Spec: agent-os/specs/2026-12-19-0829-login-lockout-hardening (shape.md "Database")
 
--- Counts and takes one try before the password is checked, so parallel tries can't pass the
--- lockout. 'ip_limited' or 'locked' takes nothing; else one row per key, which the API forgets
--- when the password is right. A key is a lock key: an account's HMAC or an unknown name's HMAC.
--- The IP is locked first (advisory lock), so parallel tries for different names from one IP
--- can't each see the same count: the IP cap is hard. Then the keys, in sorted order. Every
--- caller locks IP then keys, so no deadlock. Same signature: the grants stay.
+-- The IP is locked first, so parallel tries for different names from one IP can't each see the
+-- same count: the IP cap is hard. Then the keys, in sorted order. Every caller locks IP then
+-- keys, so no deadlock. Same signature: the grants stay.
 create or replace function identity.login_attempt_take(
   name_hmacs text[], ip_hmac text, at timestamptz, since timestamptz, name_limit integer,
   ip_limit integer
@@ -16,6 +13,10 @@ declare
   name text;
   this_try uuid := gen_random_uuid();
 begin
+  -- A null IP would skip the IP lock (null key); the insert refuses it anyway, so refuse first.
+  if login_attempt_take.ip_hmac is null then
+    raise exception 'ip_hmac is required' using errcode = '23502';
+  end if;
   perform pg_catalog.pg_advisory_xact_lock(
     pg_catalog.hashtextextended('identity.login_attempts:ip:' || login_attempt_take.ip_hmac, 0));
   foreach name in array (select array_agg(n order by n) from unnest(login_attempt_take.name_hmacs) n)

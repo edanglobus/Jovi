@@ -52,6 +52,9 @@ No table change: `identity.login_attempts.name_hmac` now holds a lock key (a typ
 or an account's HMAC). Still an HMAC under `LIMITS_HMAC_SECRET`, never a raw value. Old rows end
 in 15 minutes and the hourly cleanup removes them.
 
+Failures stored under a known person's old name keys before deploy stop counting: up to 15 minutes
+of fresh tries once, accepted.
+
 ## Tests
 
 - API (memory and real database `password-logins.routes.db.test.ts`): per-account lines below
@@ -63,7 +66,7 @@ in 15 minutes and the hourly cleanup removes them.
 ## Touches
 
 `apps/api/src/modules/identity` (application/password-logins.ts, application/email-codes.ts,
-application/ports.ts, adapters/crypto/limits-hmac.ts, adapters/db/login-attempts.*,
-adapters/http/password-logins.routes.ts and tests), `supabase/migrations`
-(20261219220000_login_attempt_ip_lock), `supabase/tests/password_login.sql`; tables
-`identity.login_attempts` (function `identity.login_attempt_take`, no schema change).
+application/ports.ts, adapters/http/password-logins.routes.ts, its tests and
+password-logins.routes.db.test.ts), `supabase/migrations` (20261219220000_login_attempt_ip_lock),
+`supabase/tests/password_login.sql`; tables `identity.login_attempts` (function
+`identity.login_attempt_take`, no schema change).

@@ -13,4 +13,8 @@ Traces to: product-spec Auth ("Lockout after 5 wrong passwords"), login spec
       the limit names; pgTAP and a parallel test for the IP cap
 - [x] 3. Green: `account` lock key in log in, Me checks and reset; separate username limit error;
       replace `identity.login_attempt_take` with the IP advisory lock first
-- [ ] 4. `pnpm verify` and `scripts/db-test.sh` green, reviews, retro, PR ready
+- [ ] 4. Ship
+  - [x] `pnpm verify` green
+  - [ ] `scripts/db-test.sh` green (CI)
+  - [x] Reviews (code, security, spec), findings fixed
+  - [ ] Retro, PR ready

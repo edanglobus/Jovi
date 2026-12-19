@@ -288,8 +288,9 @@ export const loginOfName = async (logins: UserLoginStore, userId: string | null)
 };
 
 /**
- * Every lockout key of a person: the account key (B274) and their names' keys (B37, rows from
- * before B274 and tries on a name before it was theirs).
+ * Every lockout key a reset clears: the account key (B274), which log in and the Me checks count,
+ * and the names' keys (B37), which nothing counts for a known person now; cleared so they leave no
+ * stale rows.
  */
 export const lockKeysOf = (
   hmac: LimitsHmac,
