@@ -11,6 +11,8 @@ export interface UuidV7Deps {
   randomBytes?: RandomBytes;
 }
 
+const MAX_MS = 2 ** 48 - 1;
+
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 // The lib is ES only (no DOM or Node types), so the global crypto is read by shape.
@@ -27,7 +29,12 @@ const globalRandomBytes: RandomBytes = (n) => {
 export function uuidv7(deps: UuidV7Deps = {}): string {
   const now = deps.now ?? Date.now;
   const bytes = (deps.randomBytes ?? globalRandomBytes)(16).slice(0, 16);
-  let ms = Math.trunc(now());
+  // A short read or a bad clock would give a wrong id with no sign of it, so stop here.
+  if (bytes.length < 16) throw new Error("uuidv7 needs 16 random bytes");
+  let ms = now();
+  if (!Number.isSafeInteger(ms) || ms < 0 || ms > MAX_MS) {
+    throw new Error("uuidv7 needs a whole number of ms in 0..2^48-1");
+  }
   for (let i = 5; i >= 0; i--) {
     bytes[i] = ms % 256;
     ms = Math.floor(ms / 256);

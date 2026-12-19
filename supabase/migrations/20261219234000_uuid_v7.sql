@@ -3,6 +3,9 @@
 -- key index. Old ids stay as they are. Postgres 15/16 has no native uuidv7().
 -- Spec: agent-os/specs/2026-12-19-1030-uuidv7-ids
 
+-- Altering busy tables' defaults takes a short lock: give up rather than queue behind a long query.
+set local lock_timeout = '5s';
+
 -- gen_random_uuid() bytes (version 4, variant 10) with the first 6 bytes replaced by the ms and
 -- version bits 0100 turned into 0111 (bits 52 and 53). Reads no table.
 create function platform.uuid_v7() returns uuid

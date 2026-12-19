@@ -13,14 +13,12 @@ export interface PhotoToSave {
   height: number;
 }
 
-/** The id is a UUIDv7 made from these random bytes (B184); tests may pass a fixed `newId`. */
-type PhotoId = { randomBytes: RandomBytes } | { newId: () => string };
-
 export async function savePhoto(
   input: PhotoToSave,
-  deps: { queue: Pick<ActionQueue, "save">; device: PhotoDevice } & PhotoId,
+  // The id is a UUIDv7 made from these random bytes (B184): expo-crypto in the app.
+  deps: { queue: Pick<ActionQueue, "save">; device: PhotoDevice; randomBytes: RandomBytes },
 ): Promise<PhotoResult<SavedPhoto["body"]>> {
-  const attachmentId = "newId" in deps ? deps.newId() : uuidv7({ randomBytes: deps.randomBytes });
+  const attachmentId = uuidv7({ randomBytes: deps.randomBytes });
   const prepared = await preparePhoto(
     {
       attachmentId,

@@ -4,7 +4,7 @@
 -- so each line fails on its own instead of the first call stopping the file.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(9);
+select plan(10);
 
 create function pg_temp.id(tag text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-000000184' || tag)::uuid
@@ -108,6 +108,19 @@ select ok(
   pg_temp.is_v7((select id from jobs.job_types
                   where business_id = pg_temp.id('00a') and key = 'rekey')),
   'Given a new job type inserted with no id, when it is read back, then its id is a UUIDv7'
+);
+
+-- No table takes a direct insert from authenticated or jovi_api (they write through functions),
+-- so service_role (not a superuser, the same as the stub's) proves the default runs without
+-- owner rights: schema usage and execute on the function.
+set local role service_role;
+insert into jobs.job_types (business_id, key, name, icon, duration_minutes) values
+  (pg_temp.id('00a'), 'lockout', 'Lockout', 'key', 30);
+reset role;
+select ok(
+  pg_temp.is_v7((select id from jobs.job_types
+                  where business_id = pg_temp.id('00a') and key = 'lockout')),
+  'Given a job type inserted with no id as service_role (not a superuser), when it is read back, then its id is a UUIDv7'
 );
 
 insert into customers.customers (id, business_id, phone, name, last_address, job_count) values

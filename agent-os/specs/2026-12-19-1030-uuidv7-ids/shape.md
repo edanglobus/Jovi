@@ -60,8 +60,9 @@ not record ids and stay `randomUUID`.
 ## Database
 
 - **`20261219234000_uuid_v7.sql`**: `platform.uuid_v7()`, its grants, and the 34
-  `alter column id set default platform.uuid_v7()` lines. Sorts after open PR #475's
-  `20261219233100`. Setting a default rewrites no row and takes only a short lock
+  `alter column id set default platform.uuid_v7()` lines. Sorts after the newest migration on
+  pre-develop at merge (rename it if one lands later). Setting a default rewrites no row and
+  takes only a short lock (`lock_timeout = '5s'`)
 - Not touched: `files.attachments` (id has no default, the phone makes it; open PR #403 changes
   that table) and `identity.erased_members` (no id column; open PR #475 changes its key)
 

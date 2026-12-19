@@ -79,6 +79,22 @@ describe("uuidv7", () => {
     expect(make).toThrow();
     expect(random).not.toHaveBeenCalled();
   });
+  it("Given random bytes that return fewer than 16 bytes, when an id is made, then it throws instead of making a bad id", () => {
+    const short = (n: number) => new Uint8Array(Math.max(0, n - 1));
+
+    const make = () => uuidv7({ now: () => 1000, randomBytes: short });
+
+    expect(make).toThrow();
+  });
+
+  it("Given a clock that is not a whole number of ms in 0..2^48-1, when an id is made, then it throws", () => {
+    const bad = [-1, 2 ** 48, 1.5, Number.NaN, Number.POSITIVE_INFINITY];
+
+    for (const ms of bad) {
+      const make = () => uuidv7({ now: () => ms, randomBytes: filled(0x00) });
+      expect(make).toThrow();
+    }
+  });
 });
 
 describe("isUuidV7", () => {
