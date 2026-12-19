@@ -2,6 +2,7 @@ import { type ApiError, defineRoute, type PermissionKey } from "@jovi/shared";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { AppError } from "../errors";
 import { createLogger } from "../logger";
 import { createFakeErrorReporter } from "../monitoring";
 import {
@@ -189,5 +190,139 @@ describe("mounting a route", () => {
     expect([created.status, deleted.status]).toEqual([201, 204]);
     expect(await deleted.text()).toBe("");
     expect(ran).toContain("deleted");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-0200-cheap-reads (B179).
+describe("revalidating reads (B179)", () => {
+  const listThings = defineRoute({
+    id: "listThings",
+    method: "get",
+    path: "/v1/things",
+    tag: "jobs",
+    summary: "Things that rarely change",
+    access: "signed_in",
+    revalidate: true,
+    response: { status: 200, schema: z.object({ things: z.array(z.string()) }) },
+    errors: [{ status: 404, code: "not_found", when: "No such business" }],
+  });
+  const listMoney = defineRoute({
+    id: "listMoney",
+    method: "get",
+    path: "/v1/money",
+    tag: "ledger",
+    summary: "A read that is not marked revalidate",
+    access: "signed_in",
+    response: { status: 200, schema: z.object({ cents: z.int() }) },
+  });
+
+  function setupReads() {
+    const state = { things: ["a"], fail: false };
+    const app = new Hono<AppEnv>();
+    app.use(requestContext(createLogger("fatal")));
+    app.onError(createErrorHandler(createFakeErrorReporter()));
+    app.use("/v1/*", auth(verify));
+    mountRoute(app, listThings, ({ caller }) => {
+      assertMember(caller, BUSINESS);
+      if (state.fail) throw new AppError({ kind: "not_found", code: "not_found", message: "No" });
+      return { things: state.things };
+    });
+    mountRoute(app, listMoney, ({ caller }) => {
+      assertMember(caller, BUSINESS);
+      return { cents: 100 };
+    });
+    const read = (path: string, headers: Record<string, string> = {}, token = "job.close") =>
+      app.request(path, { headers: { authorization: `Bearer ${token}`, ...headers } });
+    return { state, read };
+  }
+
+  it("Given a revalidate route, when it is answered, then the answer is 200 with a weak ETag and `Cache-Control: private, no-cache`", async () => {
+    const { read } = setupReads();
+
+    const response = await read("/v1/things");
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("etag")).toMatch(/^W\/"[A-Za-z0-9_-]+"$/);
+    expect(response.headers.get("cache-control")).toBe("private, no-cache");
+    expect(await response.json()).toEqual({ things: ["a"] });
+  });
+
+  it("Given a caller who read it, when they read again with that ETag and nothing changed, then the answer is 304 with the same ETag and no body", async () => {
+    const { read } = setupReads();
+    const first = await read("/v1/things");
+    const etag = first.headers.get("etag") ?? "";
+
+    const again = await read("/v1/things", { "if-none-match": etag });
+
+    expect(again.status).toBe(304);
+    expect(again.headers.get("etag")).toBe(etag);
+    expect(await again.text()).toBe("");
+  });
+
+  it("Given a caller who read it, when the data changes and they read with the old ETag, then the answer is 200 with the new body and a new ETag", async () => {
+    const { read, state } = setupReads();
+    const old = (await read("/v1/things")).headers.get("etag") ?? "";
+    state.things = ["a", "b"];
+
+    const again = await read("/v1/things", { "if-none-match": old });
+
+    expect(again.status).toBe(200);
+    expect(await again.json()).toEqual({ things: ["a", "b"] });
+    expect(old).toMatch(/^W\//);
+    expect(again.headers.get("etag")).toMatch(/^W\//);
+    expect(again.headers.get("etag")).not.toBe(old);
+  });
+
+  it("Given an If-None-Match with several values, when one matches, then the answer is 304", async () => {
+    const { read } = setupReads();
+    const etag = (await read("/v1/things")).headers.get("etag") ?? "";
+
+    const again = await read("/v1/things", { "if-none-match": `W/"other", ${etag}` });
+
+    expect(again.status).toBe(304);
+  });
+
+  it("Given an `If-None-Match` that does not match (another ETag, or junk), when a caller reads, then the answer is 200 with the full body", async () => {
+    const { read } = setupReads();
+
+    const other = await read("/v1/things", { "if-none-match": 'W/"someone-else"' });
+    const junk = await read("/v1/things", { "if-none-match": "%%not an etag%%" });
+
+    expect([other.status, junk.status]).toEqual([200, 200]);
+    expect(other.headers.get("etag")).toMatch(/^W\//);
+    expect(await other.json()).toEqual({ things: ["a"] });
+    expect(await junk.json()).toEqual({ things: ["a"] });
+  });
+
+  it("Given `If-None-Match: *`, when a caller reads a revalidate route, then the answer is 304", async () => {
+    const { read } = setupReads();
+
+    const response = await read("/v1/things", { "if-none-match": "*" });
+
+    expect(response.status).toBe(304);
+  });
+
+  it("Given a read that fails (404, 403), when it is answered, then it has no `ETag` and is never 304", async () => {
+    const { read, state } = setupReads();
+    const etag = (await read("/v1/things")).headers.get("etag") ?? "";
+    state.fail = true;
+
+    const notFound = await read("/v1/things", { "if-none-match": etag });
+    const noToken = await read("/v1/things", { "if-none-match": "*" }, "");
+
+    expect(notFound.status).toBe(404);
+    expect(notFound.headers.get("etag")).toBeNull();
+    expect([401, 403]).toContain(noToken.status);
+    expect(noToken.headers.get("etag")).toBeNull();
+  });
+
+  it("Given a read not marked `revalidate`, when it is answered, then it has `Cache-Control: no-store` and no `ETag`, and an `If-None-Match` still gets 200", async () => {
+    const { read } = setupReads();
+
+    const response = await read("/v1/money", { "if-none-match": "*" });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("etag")).toBeNull();
   });
 });

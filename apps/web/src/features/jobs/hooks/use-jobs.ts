@@ -13,7 +13,7 @@ import {
   useOnline,
   viewAllBusiness,
 } from "../../ui";
-import { readJobs, readJobTypes } from "../api";
+import { jobTypesQuery, readJobs } from "../api";
 import { drillChip } from "../drill";
 import { type JobFilters, type JobsPageState, jobsState, NO_FILTERS, searchBody } from "../jobs";
 import { useCancel } from "./use-cancel";
@@ -30,8 +30,7 @@ function useDrillChip(
 ): string | null {
   // Job type names only when the drill names a job type.
   const types = useQuery({
-    queryKey: ["jobs", "types", businessId],
-    queryFn: () => readJobTypes(businessId as string),
+    ...jobTypesQuery(businessId as string),
     enabled: businessId !== null && drill?.jobType !== undefined,
   });
   return drill === null ? null : drillChip(drill, { techs, jobTypes: types.data ?? [] });

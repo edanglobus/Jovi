@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { createBusiness } from "../contract/identity";
 import { partLineSchema } from "../contract/jobs";
-import { DEFAULT_TECH_PERCENT, INVITE_DAYS, MAX_CLOSE_CENTS, OFFER_ALERT_MINUTES } from "./limits";
+import {
+  DEFAULT_TECH_PERCENT,
+  HELD_READ_MS,
+  INVITE_DAYS,
+  MAX_CLOSE_CENTS,
+  OFFER_ALERT_MINUTES,
+} from "./limits";
 
 describe("limits", () => {
   it("given the shared limits, when read, then they match the spec and the contract uses them", () => {
@@ -21,5 +27,12 @@ describe("limits", () => {
       partLineSchema.safeParse({ name: "Key", quantity: 1, costCents, paidBy: "tech" }).success;
     expect(close(MAX_CLOSE_CENTS)).toBe(true);
     expect(close(MAX_CLOSE_CENTS + 1)).toBe(false);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-0200-cheap-reads (B179).
+describe("held reads", () => {
+  it("Given rarely changing reads, when the apps hold them, then they hold them 5 minutes", () => {
+    expect(HELD_READ_MS).toBe(5 * 60_000);
   });
 });

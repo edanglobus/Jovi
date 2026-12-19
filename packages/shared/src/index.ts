@@ -58,6 +58,7 @@ export {
 } from "./config/app-config";
 export {
   DEFAULT_TECH_PERCENT,
+  HELD_READ_MS,
   INVITE_DAYS,
   JOB_REMINDER_MINUTES,
   MAX_CALENDAR_DAYS,

@@ -457,3 +457,88 @@ describe("POST /v1/members/leave", () => {
     expect(db.calls.flatMap((c) => c.params)).not.toContain(OLIVE);
   });
 });
+
+// Spec: agent-os/specs/2026-12-19-0200-cheap-reads (B179). The team is read from the database
+// on every call; a 304 saves bytes only, and access is checked first.
+function setupTeamReads() {
+  const state = { rows: [...teamRows] };
+  const db = createFakeDb((text) => {
+    if (text.includes("disable_member")) {
+      state.rows = state.rows.map((row) => (row.user_id === ANN ? { ...row, active: false } : row));
+      return [
+        {
+          answer: {
+            outcome: "disabled",
+            member: { business_id: BUSINESS, user_id: ANN, active: false },
+          },
+        },
+      ];
+    }
+    return [{ answer: state.rows }];
+  });
+  const app = createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken: async (token) => {
+      const caller = callers[token];
+      if (!caller) throw new Error("unknown test token");
+      return caller;
+    },
+    db,
+  });
+  const read = (token: string, headers: Record<string, string> = {}) =>
+    app.request(`/v1/members?businessId=${BUSINESS}`, {
+      headers: { authorization: `Bearer ${token}`, ...headers },
+    });
+  const turnOff = () =>
+    app.request("/v1/members/disable", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer olive" },
+      body: JSON.stringify({ businessId: BUSINESS, userId: ANN }),
+    });
+  return { read, turnOff, db };
+}
+
+describe("GET /v1/members revalidates (B179)", () => {
+  it("Given an owner who read the team, when they read again with that `ETag`, then the answer is 304; after a tech is turned off it is 200 with a new `ETag`", async () => {
+    const { read, turnOff } = setupTeamReads();
+    const first = await read("olive");
+    const etag = first.headers.get("etag") ?? "";
+
+    const same = await read("olive", { "if-none-match": etag });
+    await turnOff();
+    const changed = await read("olive", { "if-none-match": etag });
+
+    expect(first.status).toBe(200);
+    expect(etag).toMatch(/^W\/"/);
+    expect(first.headers.get("cache-control")).toBe("private, no-cache");
+    expect(same.status).toBe(304);
+    expect(same.headers.get("etag")).toBe(etag);
+    expect(await same.text()).toBe("");
+    expect(changed.status).toBe(200);
+    expect(changed.headers.get("etag")).toMatch(/^W\/"/);
+    expect(changed.headers.get("etag")).not.toBe(etag);
+  });
+
+  it("Given `If-None-Match: *`, when an owner reads the team, then the answer is 304", async () => {
+    const { read } = setupTeamReads();
+
+    const res = await read("olive", { "if-none-match": "*" });
+
+    expect(res.status).toBe(304);
+  });
+
+  it("Given a tech (no `team.manage`), when they read the team with an owner's `ETag`, then they get the same refusal as without it", async () => {
+    const { read, db } = setupTeamReads();
+    const etag = (await read("olive")).headers.get("etag") ?? "";
+    db.calls.length = 0;
+
+    const res = await read("ann", { "if-none-match": etag });
+
+    expect(etag).toMatch(/^W\//);
+    expect(res.status).toBe(403);
+    expect(res.headers.get("etag")).toBeNull();
+    expect((await errorOf(res)).code).toBe("permission_denied");
+    expect(db.calls).toEqual([]);
+  });
+});

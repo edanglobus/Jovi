@@ -20,6 +20,18 @@ export const teamKey = (businessId: string | null) => ["team", businessId] as co
 export const readMembers = async (businessId: string) =>
   valueOrThrow(await getApi().call(listMembers, { query: { businessId } }));
 
+/**
+ * Memberships are never held (scale-1000.md): read on every open. The API's ETag saves the
+ * bytes, and the browser sends it back by itself (B179).
+ */
+export const membersQuery = (businessId: string) => ({
+  queryKey: [...teamKey(businessId), "members"] as const,
+  queryFn: () => readMembers(businessId),
+  staleTime: 0,
+  // Names and phones leave memory with the page.
+  gcTime: 0,
+});
+
 export const readInvites = async (businessId: string) =>
   valueOrThrow(await getApi().call(listInvites, { query: { businessId } }));
 

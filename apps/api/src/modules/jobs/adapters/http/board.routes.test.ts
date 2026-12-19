@@ -128,3 +128,16 @@ describe("GET /v1/board", () => {
     expect(row).not.toHaveProperty("address");
   });
 });
+
+// Spec: agent-os/specs/2026-12-19-0200-cheap-reads (B179).
+describe("GET /v1/board is never cached (B179)", () => {
+  it("Given a read not marked `revalidate` (the board), when it is answered, then it has `Cache-Control: no-store` and no `ETag`", async () => {
+    const { get } = setup();
+
+    const res = await get();
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(res.headers.get("etag")).toBeNull();
+  });
+});

@@ -33,6 +33,8 @@ export interface RouteContract {
   noBusinessCheck?: string;
   /** Money and other once-only actions: the caller sends an Idempotency-Key UUID. */
   idempotent?: boolean;
+  /** Rarely changes: weak ETag, 304 on a match (get routes only, never money or permissions). */
+  revalidate?: boolean;
   params?: z.ZodObject;
   query?: z.ZodObject;
   body?: z.ZodType;
@@ -107,6 +109,9 @@ export function contractProblems(routes: readonly RouteContract[]): string[] {
     ids.add(route.id);
     keys.add(key);
     problems.push(...pathProblems(route), ...paramProblems(route));
+    if (route.revalidate && route.method !== "get") {
+      problems.push(`${route.id}: revalidate is only for get routes`);
+    }
   }
   return problems;
 }

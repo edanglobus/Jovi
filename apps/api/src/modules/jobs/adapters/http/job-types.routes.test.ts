@@ -447,3 +447,120 @@ describe("job type permissions", () => {
     expect(writes()).toEqual([]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-19-0200-cheap-reads (B179). The list is read from the database on
+// every call; only the bytes are saved.
+function setupRevalidate() {
+  const state = { live: [carLockout] as TypeRow[], stale: false };
+  const db = createFakeDb(() => {
+    if (state.stale) throw dbRefused("only a member of the business can list its job types");
+    return [{ answer: state.live }];
+  });
+  const app = createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken: async (token) => {
+      const caller = managers[token];
+      if (!caller) throw new Error("unknown test token");
+      return caller;
+    },
+    db,
+  });
+  const read = (token: string, headers: Record<string, string> = {}, business = BUSINESS) =>
+    app.request(`/v1/job-types?businessId=${business}`, {
+      headers: { authorization: `Bearer ${token}`, ...headers },
+    });
+  return { state, db, read };
+}
+
+describe("GET /v1/job-types revalidates (B179)", () => {
+  it("Given an owner, when they read job types, then the answer is 200 with a weak `ETag` and `Cache-Control: private, no-cache`", async () => {
+    const { read } = setupRevalidate();
+
+    const res = await read("olive");
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("etag")).toMatch(/^W\/"/);
+    expect(res.headers.get("cache-control")).toBe("private, no-cache");
+  });
+
+  it("Given an owner who read job types, when they read again with that `ETag` in `If-None-Match` and nothing changed, then the answer is 304 with the same `ETag` and no body", async () => {
+    const { read } = setupRevalidate();
+    const etag = (await read("olive")).headers.get("etag") ?? "";
+
+    const again = await read("olive", { "if-none-match": etag });
+
+    expect(again.status).toBe(304);
+    expect(again.headers.get("etag")).toBe(etag);
+    expect(await again.text()).toBe("");
+  });
+
+  it("Given an owner who read job types, when a job type changes and they read again with the old `ETag`, then the answer is 200 with the new list and a new `ETag`", async () => {
+    const { read, state } = setupRevalidate();
+    const old = (await read("olive")).headers.get("etag") ?? "";
+    state.live = [carLockout, { ...carLockout, id: ADDED_TYPE, key: "safe", name: "Safe" }];
+
+    const again = await read("olive", { "if-none-match": old });
+    const body = (await again.json()) as { jobTypes: unknown[] };
+
+    expect(again.status).toBe(200);
+    expect(body.jobTypes).toHaveLength(2);
+    expect(again.headers.get("etag")).toMatch(/^W\/"/);
+    expect(again.headers.get("etag")).not.toBe(old);
+  });
+
+  it("Given an `If-None-Match` that does not match (another ETag, or junk), when a caller reads, then the answer is 200 with the full body", async () => {
+    const { read } = setupRevalidate();
+
+    const other = await read("olive", { "if-none-match": 'W/"nope"' });
+    const junk = await read("olive", { "if-none-match": "junk" });
+
+    expect([other.status, junk.status]).toEqual([200, 200]);
+    expect(other.headers.get("etag")).toMatch(/^W\/"/);
+    expect(((await junk.json()) as { jobTypes: unknown[] }).jobTypes).toHaveLength(1);
+  });
+
+  it("Given `If-None-Match: *`, when a caller reads job types, then the answer is 304", async () => {
+    const { read } = setupRevalidate();
+
+    const res = await read("olive", { "if-none-match": "*" });
+
+    expect(res.status).toBe(304);
+  });
+
+  it("Given a read that fails (404, 403), when it is answered, then it has no `ETag` and is never 304", async () => {
+    const { read } = setupRevalidate();
+
+    const notFound = await read("bob", { "if-none-match": "*" });
+
+    expect(notFound.status).toBe(404);
+    expect(notFound.headers.get("etag")).toBeNull();
+    expect(notFound.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("Given a tech turned off after reading job types, when they send the old `ETag`, then they are refused as without it (never 304)", async () => {
+    const { read, state } = setupRevalidate();
+    const etag = (await read("ann")).headers.get("etag") ?? "";
+    state.stale = true;
+
+    const again = await read("ann", { "if-none-match": etag });
+
+    expect(etag).toMatch(/^W\//);
+    expect(again.status).toBe(403);
+    expect(again.headers.get("etag")).toBeNull();
+    expect(((await again.json()) as ApiError).error.code).toBe("permission_denied");
+  });
+
+  it("Given a member of business B, when they read business A's job types with an `ETag` from A, then they get 404 (never 304)", async () => {
+    const { read, db } = setupRevalidate();
+    const etag = (await read("olive")).headers.get("etag") ?? "";
+    db.calls.length = 0;
+
+    const res = await read("bob", { "if-none-match": etag });
+
+    expect(etag).toMatch(/^W\//);
+    expect(res.status).toBe(404);
+    expect(res.headers.get("etag")).toBeNull();
+    expect(db.calls).toHaveLength(0);
+  });
+});

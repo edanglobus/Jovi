@@ -91,6 +91,17 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
   request (`requestHash` of route, params and body) is 409 `idempotency_key_reused`. To refuse,
   throw inside the work: the rollback drops the key too, so the caller can fix and retry (B16)
 
+## Caching (B179)
+
+- Every `/v1` and `/auth` answer, errors too, is `Cache-Control: no-store`, unless the route sets
+  `revalidate: true`: then `mountRoute` sends a weak `ETag` (hash of the JSON) with
+  `private, no-cache` and answers 304 on a match, only after access and the handler ran
+- Mark `revalidate` only on `get` reads that rarely change (job types, business details, team).
+  Never on money, ledger, balances or permission reads (`contractProblems` refuses non `get`)
+- The apps hold a read (`staleTime: HELD_READ_MS`) only if it holds no memberships, permissions
+  or money: job types yes, team no
+- JSON of 1 KiB or more is gzipped (`gzipJson` in `createApp`); files and streams are not
+
 ## Pages (HTML, no login)
 
 - For people with no app and no login (email unsubscribe, B125). `definePage` in

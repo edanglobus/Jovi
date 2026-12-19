@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { RouteContract } from "@jovi/shared";
 import type { Context, Handler, Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
@@ -78,6 +79,30 @@ async function runHandler<T>(routeId: string, work: () => T | Promise<T>): Promi
   }
 }
 
+/** Weak, because gzip changes the bytes on the wire but not the meaning (B179). */
+const weakEtag = (json: string) => `W/"${createHash("sha256").update(json).digest("base64url")}"`;
+
+/** Weak comparison: any listed tag equal to ours, or `*`. */
+function matches(ifNoneMatch: string | undefined, etag: string): boolean {
+  if (!ifNoneMatch) return false;
+  const bare = (tag: string) => tag.trim().replace(/^W\//, "");
+  return ifNoneMatch.split(",").some((tag) => tag.trim() === "*" || bare(tag) === bare(etag));
+}
+
+/**
+ * A rarely changing read answers an ETag and a 304 on a match. Runs only after the access check,
+ * the handler and the contract parse, so a 304 never skips access (B179).
+ */
+function revalidated(c: Context<AppEnv>, data: unknown, status: ContentfulStatusCode) {
+  const json = JSON.stringify(data);
+  const etag = weakEtag(json);
+  c.header("ETag", etag);
+  c.header("Cache-Control", "private, no-cache");
+  if (matches(c.req.header("if-none-match"), etag)) return c.body(null, 304);
+  c.header("Content-Type", "application/json");
+  return c.body(json, status);
+}
+
 /**
  * The only way to add a route: path, permission, input and answer all come from its contract
  * in @jovi/shared, so the code can't drift from apps/api/openapi.yaml.
@@ -111,6 +136,8 @@ export function mountRoute<const R extends RouteContract>(
       });
     }
     const { status, schema } = route.response;
+    // Never cached unless the contract says the read rarely changes (no money or permissions).
+    if (!route.revalidate) c.header("Cache-Control", "no-store");
     if (!schema) return c.body(null, status);
     // Parsing drops fields the contract doesn't name, so nothing leaks by accident.
     const parsed = schema.safeParse(answer);
@@ -122,6 +149,7 @@ export function mountRoute<const R extends RouteContract>(
         cause: parsed.error,
       });
     }
+    if (route.revalidate) return revalidated(c, parsed.data, status as ContentfulStatusCode);
     return c.json(parsed.data, status as ContentfulStatusCode);
   };
 

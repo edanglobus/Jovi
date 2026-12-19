@@ -83,8 +83,8 @@ function setup({ balancesAsTech = false } = {}) {
     },
     db,
   });
-  const get = (path: string, token = "ann") =>
-    app.request(path, { headers: { authorization: `Bearer ${token}` } });
+  const get = (path: string, token = "ann", headers: Record<string, string> = {}) =>
+    app.request(path, { headers: { authorization: `Bearer ${token}`, ...headers } });
   return { get, db };
 }
 
@@ -308,5 +308,23 @@ describe("GET /v1/ledger-entries reasons", () => {
     ]);
     expect(other.status).toBe(404);
     expect((await errorOf(other)).code).toBe("not_found");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-0200-cheap-reads (B179).
+describe("GET /v1/balances is never cached (B179)", () => {
+  it("Given a money read (balances), when it is answered, then it has `Cache-Control: no-store` and no `ETag`, and an `If-None-Match` still gets 200", async () => {
+    const { get } = setup();
+
+    const response = await get(`/v1/balances?businessId=${BUSINESS}`, "olive");
+    const again = await get(`/v1/balances?businessId=${BUSINESS}`, "olive", {
+      "if-none-match": "*",
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("etag")).toBeNull();
+    expect(again.status).toBe(200);
+    expect(again.headers.get("etag")).toBeNull();
   });
 });

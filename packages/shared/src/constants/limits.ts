@@ -32,3 +32,9 @@ export const PHONE_SEARCH_MIN_DIGITS = 4;
 
 /** Hours after close a tech still sees their job's customer name, phone and address (8.6). */
 export const TECH_CONTACT_HOURS = 24;
+
+/**
+ * How long the apps hold a rarely changing read (job types) before asking again (B179). Never
+ * for memberships, permissions or money (scale-1000.md).
+ */
+export const HELD_READ_MS = 5 * 60_000;

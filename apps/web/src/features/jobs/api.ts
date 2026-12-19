@@ -5,6 +5,7 @@ import {
   correctJobAmount,
   getFreeTechs,
   getJobDetail,
+  HELD_READ_MS,
   type JobSearch,
   listJobTypes,
   previewJobCorrection,
@@ -22,6 +23,13 @@ export const readJobs = async (body: JobSearch) =>
 /** The business's live job types: the drill chip names its job type (B266). */
 export const readJobTypes = async (businessId: string) =>
   valueOrThrow(await getApi().call(listJobTypes, { query: { businessId } })).jobTypes;
+
+/** Job types rarely change, so they are held 5 minutes (B179). */
+export const jobTypesQuery = (businessId: string) => ({
+  queryKey: ["jobs", "types", businessId] as const,
+  queryFn: () => readJobTypes(businessId),
+  staleTime: HELD_READ_MS,
+});
 
 /** One job as the owner sees it: contact (with customer.view) and timeline (B157). */
 export const readJobDetail = async (businessId: string, jobId: string) =>

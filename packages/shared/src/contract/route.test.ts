@@ -148,3 +148,27 @@ describe("contract rules", () => {
     });
   });
 });
+
+// Spec: agent-os/specs/2026-12-19-0200-cheap-reads (B179).
+describe("revalidate in the contract (B179)", () => {
+  it("Given the contract, when routes are listed, then only `listJobTypes`, `getBusinessDetails` and `listMembers` are `revalidate`, and a non `get` route marked `revalidate` is refused", () => {
+    const marked = apiRoutes.filter((route) => "revalidate" in route && route.revalidate === true);
+    const post = defineRoute({
+      ...base,
+      id: "closeJob",
+      method: "post",
+      path: "/v1/jobs/{jobId}/close",
+      access: "job.close",
+      params: z.object({ jobId: z.uuid() }),
+      revalidate: true,
+    });
+
+    expect(marked.map((route) => route.id).sort()).toEqual([
+      "getBusinessDetails",
+      "listJobTypes",
+      "listMembers",
+    ]);
+    expect(contractProblems(apiRoutes)).toEqual([]);
+    expect(contractProblems([post])).toEqual(["closeJob: revalidate is only for get routes"]);
+  });
+});

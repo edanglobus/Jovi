@@ -5,7 +5,7 @@ import type { BusinessActions, JobType } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { firstBusinessWith, SEARCH_DEBOUNCE_MS, useBusinessDay } from "../../ui";
-import { dispatchCall, readCustomer, readJobTypes, readSuggestions } from "../api";
+import { dispatchCall, jobTypesQuery, readCustomer, readSuggestions } from "../api";
 import { createDispatch, type SendOutcome } from "../dispatch";
 import { clearDraft, readDraft, saveDraft } from "../draft-store";
 import {
@@ -82,8 +82,7 @@ export function useNewJob({
   };
 
   const jobTypes = useQuery({
-    queryKey: ["newJob", "jobTypes", businessId],
-    queryFn: () => readJobTypes(businessId),
+    ...jobTypesQuery(businessId),
     enabled: businessId !== "",
   });
   const jobType: JobType | undefined = jobTypes.data?.find((one) => one.id === draft.jobTypeId);
