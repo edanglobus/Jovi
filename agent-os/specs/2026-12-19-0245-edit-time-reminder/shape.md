@@ -32,8 +32,8 @@ Migration `supabase/migrations/20261219140000_edit_time_reminder.sql` (after eve
 
 - **Reminder keyed on the time**: `messaging.notifications` gains `remind_for timestamptz`
   (null), check `(category = 'job_reminder') = (remind_for is not null)` added after a
-  backfill: each existing `job_reminder` row gets its job's current `scheduled_at` (or its own
-  `created_at` when the job has none). Drop `notifications_one_reminder`; new unique index
+  backfill: each existing `job_reminder` row gets its job's start, `coalesce(scheduled_at, job
+  created_at)` (the notification's own `created_at` only when the job row is gone). Drop `notifications_one_reminder`; new unique index
   `(job_id, user_id, remind_for) where category = 'job_reminder'`. The sweep writes the row with
   `remind_for = j.scheduled_at` in one insert (same settings check as `messaging.record`,
   `on conflict do nothing`) and its `not exists` matches `n.remind_for = j.scheduled_at`. The
