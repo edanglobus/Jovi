@@ -2,7 +2,6 @@
 // the rows, order and what the caller may see; this only pages through it and lays it out.
 // Spec: agent-os/specs/2026-12-15-0200-history-export,
 // agent-os/specs/2026-12-15-1130-export-tech-summary
-import { randomUUID } from "node:crypto";
 import {
   EXPORT_MAX_JOBS,
   err,
@@ -16,9 +15,8 @@ import {
   type Result,
   XLSX_MIME_TYPE,
 } from "@jovi/shared";
-import type { AuditLog } from "../../../platform/audit";
 import { AppError } from "../../../platform/errors";
-import type { JobListPort, SheetCell, SheetPort, TimeZoneRepo } from "./ports";
+import type { ExportAuditRepo, JobListPort, SheetCell, SheetPort, TimeZoneRepo } from "./ports";
 import { dollars, localTime, MONEY_FORMAT } from "./sheet-cells";
 import { techSheet } from "./tech-summary";
 
@@ -87,7 +85,7 @@ export interface ExportJobsDeps {
   searchJobs: JobListPort;
   timeZones: TimeZoneRepo;
   sheets: SheetPort;
-  audit: AuditLog;
+  exportAudit: ExportAuditRepo;
 }
 
 /** Every page of the list for these filters; null when it holds more than `max` jobs. */
@@ -144,6 +142,13 @@ export const exportJobs =
       zones.set(businessId, zone);
     }
 
+    // Before the file: the database checks the right live (42501: 403, no file) and keeps one
+    // row per business, only the count (ADR 0011).
+    await deps.exportAudit.recordJobsExport(
+      userId,
+      totals.map((t) => ({ businessId: t.businessId, jobs: t.jobs })),
+    );
+
     const manyBusinesses = totals.length > 1;
     const file = await deps.sheets.write({
       sheets: [
@@ -152,21 +157,6 @@ export const exportJobs =
         techSheet(items, totals, manyBusinesses),
       ],
     });
-
-    // One entry per business in the file; only the count, no personal value.
-    const exportId = randomUUID();
-    for (const total of totals) {
-      await deps.audit.record({
-        businessId: total.businessId,
-        actorUserId: userId,
-        action: "export.run",
-        tableName: "jobs.jobs",
-        rowId: exportId,
-        before: null,
-        after: { jobs: total.jobs },
-        device: null,
-      });
-    }
 
     return ok({
       fileBase64: Buffer.from(file).toString("base64"),

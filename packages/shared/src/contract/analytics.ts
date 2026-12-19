@@ -343,7 +343,7 @@ export const exportJobs = defineRoute({
     {
       status: 403,
       code: "permission_denied",
-      when: "The caller was turned off in the businessId business after the token was issued",
+      when: "The caller was turned off in the businessId business after the token was issued, or sees every job of a business in the file but lacks export.run there (checked live)",
     },
     { status: 404, code: "not_found", when: "The caller is not in the businessId business" },
     {
@@ -692,7 +692,7 @@ export const exportCompare = defineRoute({
     {
       status: 403,
       code: "permission_denied",
-      when: "The caller lacks export.run or job.view_all, or analytics.view_all (checked live)",
+      when: "The caller lacks export.run, job.view_all or analytics.view_all (all checked live)",
     },
     { status: 404, code: "not_found", when: "The caller is not in the business" },
     {

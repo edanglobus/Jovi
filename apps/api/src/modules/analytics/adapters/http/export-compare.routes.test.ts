@@ -9,14 +9,18 @@
 //   answering [{ answer }] as getMonthInsights; an answer with scope `own` is 403, no file
 // - each month's jobs through `jobs.search_jobs(` ($1 business, $3 statuses, $10 from, $11 to,
 //   $13 after id, $14 page size), as the jobs export reads them
-// - the audit row goes through the app's `audit` (AuditLog.record, table jobs.jobs), as the
-//   spec says (no live export.run check in the database: out of scope in shape.md)
+// - B268: the audit row goes through the export's own database door, before the file is built:
+//   one statement holding `audit.record_compare_export($1, $2)`, $1 = businessId, $2 = both
+//   months' job count, as the caller. It raises 42501 when the caller lost export.run,
+//   job.view_all or analytics.view_all live (API: 403 permission_denied, no file). The platform
+//   AuditLog (`audit.record_export`) is not used.
+//   Spec: agent-os/specs/2026-12-19-0230-export-audit-doors
 import { type ApiError, type CompareExport, EXPORT_MAX_JOBS } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeSpreadsheetWriter } from "../../../../integrations/spreadsheet";
 import { createInMemoryAuditLog } from "../../../../platform/audit";
-import { createFakeDb } from "../../../../platform/db";
+import { createFakeDb, dbRefused } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
@@ -92,6 +96,8 @@ type Options = {
   scope?: "business" | "own";
   /** Job count the list's totals claim, by the year of the read's `from`. */
   claimed?: Record<string, number>;
+  /** The door refuses (42501), as when a right was removed after the token was issued. */
+  refuseDoor?: boolean;
 };
 
 /** jobs.search_jobs: $1 business, $3 statuses, $10 from, $11 to, $13 after id, $14 page size. */
@@ -119,7 +125,14 @@ function searchAnswer(rows: Row[], params: readonly unknown[], claimed?: number)
 
 function setup(options: Options = {}) {
   const rows = options.rows ?? designRows();
+  // How many files were built when the audit door ran, one number per call.
+  const builtAtDoor: number[] = [];
   const db = createFakeDb((text, params) => {
+    if (text.includes("record_compare_export")) {
+      builtAtDoor.push(spreadsheet.built.length);
+      if (options.refuseDoor) throw dbRefused("only someone who may export a compare records it");
+      return [{ record_compare_export: "0193b6a0-7c00-7000-8000-0000000000f1" }];
+    }
     if (text.includes("analytics.month_numbers")) {
       const month = String(params[1]);
       return [
@@ -154,7 +167,6 @@ function setup(options: Options = {}) {
     },
     db,
     spreadsheet,
-    audit,
   });
   const exportCompare = (body: Record<string, unknown>, token = "olive") =>
     app.request("/v1/exports/compare", {
@@ -162,8 +174,10 @@ function setup(options: Options = {}) {
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
       body: JSON.stringify(body),
     });
-  const exports = () => audit.entries().filter((entry) => entry.action === "export.run");
-  return { exportCompare, db, spreadsheet, exports };
+  // Door rows kept: a refused door call keeps none.
+  const doorCalls = () => db.calls.filter((c) => c.text.includes("audit.record_compare_export"));
+  const exports = () => (options.refuseDoor ? [] : doorCalls());
+  return { exportCompare, db, spreadsheet, audit, exports, doorCalls, builtAtDoor };
 }
 
 const body = (more: Record<string, unknown> = {}) => ({
@@ -191,12 +205,7 @@ describe("POST /v1/exports/compare", () => {
       "Jobs Nov 2025",
     ]);
     expect(exports()).toHaveLength(1);
-    expect(exports()[0]).toMatchObject({
-      businessId: BUSINESS,
-      actorUserId: OLIVE,
-      tableName: "jobs.jobs",
-      changedColumns: ["jobs"],
-    });
+    expect(exports()[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS, 3] });
   });
 
   it("CE9. given the two months hold more than EXPORT_MAX_JOBS jobs together, when the export is asked, then the answer is 422 export_too_large and no file and no audit row", async () => {
@@ -282,5 +291,102 @@ describe("POST /v1/exports/compare permissions", () => {
     expect((await errorOf(response)).code).toBe("permission_denied");
     expect(spreadsheet.built).toHaveLength(0);
     expect(exports()).toHaveLength(0);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-0230-export-audit-doors (B268)
+describe("POST /v1/exports/compare audit door (B268)", () => {
+  it("Given two months with 3 and 2 jobs, when the owner exports the compare, then audit.record_compare_export runs as the caller with the business id and 5, once", async () => {
+    const rows = [
+      row(1),
+      row(2),
+      row(3, { status: "canceled", amount_cents: null, payment_method: null }),
+      row(4, { start: "2025-11-20T18:00:00.000Z" }),
+      row(5, { start: "2025-11-21T18:00:00.000Z" }),
+    ];
+    const { exportCompare, doorCalls } = setup({ rows });
+
+    const response = await exportCompare(body());
+
+    expect(response.status).toBe(200);
+    expect(doorCalls()).toHaveLength(1);
+    expect(doorCalls()[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS, 5] });
+    expect(doorCalls()[0]?.text).toContain("audit.record_compare_export($1, $2)");
+  });
+
+  it("Given an export, when it runs, then the audit door is called before the file is built, and audit.record_export is not called", async () => {
+    const { exportCompare, builtAtDoor, spreadsheet, audit, db } = setup();
+
+    await exportCompare(body());
+
+    expect(builtAtDoor).toEqual([0]);
+    expect(spreadsheet.built).toHaveLength(1);
+    expect(audit.entries()).toHaveLength(0);
+    expect(db.calls.some((c) => c.text.includes("audit.record_export("))).toBe(false);
+  });
+
+  it("Given an owner whose export.run was removed after the token was issued, when they export, then 403 permission_denied and no file is built", async () => {
+    const { exportCompare, spreadsheet, doorCalls } = setup({ refuseDoor: true });
+
+    const response = await exportCompare(body());
+
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("permission_denied");
+    expect(doorCalls()).toHaveLength(1);
+    expect(spreadsheet.built).toHaveLength(0);
+  });
+
+  it("Given both months over EXPORT_MAX_JOBS, when exported, then 422 export_too_large and the door is not called", async () => {
+    const { exportCompare, spreadsheet, doorCalls } = setup({
+      claimed: { "2026": EXPORT_MAX_JOBS, "2025": 1 },
+    });
+
+    const response = await exportCompare(body());
+
+    expect(response.status).toBe(422);
+    expect((await errorOf(response)).code).toBe("export_too_large");
+    expect(doorCalls()).toHaveLength(0);
+    expect(spreadsheet.built).toHaveLength(0);
+  });
+
+  it("Given an export, when it is answered, then the file, its sheets and the answer are the same as before (B239 tests unchanged)", async () => {
+    const { exportCompare, spreadsheet, doorCalls } = setup();
+
+    const response = await exportCompare(body());
+
+    const answer = (await response.json()) as CompareExport;
+    expect(doorCalls()).toHaveLength(1);
+    expect(answer).toMatchObject({ month: "2026-11", with: "2025-11", jobs: 3 });
+    expect(answer.totals).toEqual([{ businessId: BUSINESS, jobs: 3, amountCents: 12000 }]);
+    expect(spreadsheet.built.at(-1)?.sheets.map((one) => one.name)).toEqual([
+      "Summary",
+      "Jobs Nov 2026",
+      "Jobs Nov 2025",
+    ]);
+  });
+});
+
+describe("POST /v1/exports/compare audit door permissions (B268)", () => {
+  it("Given a user of business A, when they export a compare with businessId of business B, then 404 not_found and no audit row", async () => {
+    const { exportCompare, doorCalls } = setup();
+
+    const response = await exportCompare(body({ businessId: OTHER_BUSINESS }));
+
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+    expect(doorCalls()).toHaveLength(0);
+  });
+
+  it("Given a person with analytics.view_all removed live, when they export a compare, then 403 permission_denied and no audit row", async () => {
+    // The month read still answers business scope; the door checks the three rights live.
+    const { exportCompare, spreadsheet, doorCalls, exports } = setup({ refuseDoor: true });
+
+    const response = await exportCompare(body());
+
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("permission_denied");
+    expect(doorCalls()).toHaveLength(1);
+    expect(exports()).toHaveLength(0);
+    expect(spreadsheet.built).toHaveLength(0);
   });
 });

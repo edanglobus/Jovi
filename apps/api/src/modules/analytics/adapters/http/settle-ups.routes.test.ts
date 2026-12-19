@@ -202,7 +202,6 @@ function setup(options: Options = {}) {
     },
     db,
     spreadsheet: createFakeSpreadsheetWriter(),
-    audit,
   });
   const get = (path: string, token: string | null = "avi") =>
     app.request(path, { headers: token ? { authorization: `Bearer ${token}` } : {} });
