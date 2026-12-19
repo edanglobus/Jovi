@@ -702,3 +702,6 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-19 [web] (#470) a hex-looking issue ref like `(#472)` in a comment fails the raw hex color test -> write "issue 472" in web `src`
 - 2026-12-19 [db] (#477) A column default runs as the inserting role, so a function used as a default needs execute granted to every inserting role (platform revokes it from public) -> grant authenticated, service_role, jovi_api with the function
 - 2026-12-19 [shared] (#477) `@jovi/shared` builds with lib ES2023 only (no DOM/Node types), so `globalThis.crypto` must be read by shape, and React Native has no global crypto -> pass expo-crypto `getRandomBytes` from the phone hook
+- 2026-12-19 [docs] (#479) `npx prettier` reformats spec lists against biome -> format spec markdown with `pnpm exec biome format --write` only
+- 2026-12-19 [tests] (#479) old fixtures gave a "no tech" row a tech id with a null name -> once "id set + null name" means a removed person, a "no tech" fixture sets `techId: null` too, and a named row carries its id
+- 2026-12-19 [tests] (#479) red tests only covered new files; older tests still asserted "Former tech" -> when a spec renames a word, grep the old word across all tests (incl. `*.dom.test.tsx`) and API exports before the build
