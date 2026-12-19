@@ -11,7 +11,7 @@ import {
   type JobSearchPage,
   type PhoneE164,
 } from "@jovi/shared";
-import { t } from "../../i18n";
+import { personName, t } from "../../i18n";
 
 /** The Jobs tab shows "Customers" to someone with customer.view in any business (display only). */
 export const showCustomersButton = (businesses: Record<string, readonly string[]>): boolean =>
@@ -65,8 +65,8 @@ export function cardJobRow(job: JobListItem, timeZone: string) {
   const date = formatDate(job.start, { locale: DEFAULT_LOCALE, timeZone, show: "date" });
   return {
     title: job.jobType.name,
-    subtitle: job.techName
-      ? t("customers.jobLineTech", { number: job.number, date, tech: job.techName })
+    subtitle: job.techId
+      ? t("customers.jobLineTech", { number: job.number, date, tech: personName(job.techName) })
       : t("customers.jobLine", { number: job.number, date }),
     status: t(`customers.status.${cardStatus(job.status)}`),
   };

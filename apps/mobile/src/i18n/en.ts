@@ -9,6 +9,9 @@ export const en = {
   "app.crash.body": "Your data is safe. Try again.",
   "app.crash.retry": "Try again",
 
+  // A row with the person's id but no name: erased in the business (B232, B283).
+  "person.removed": "Removed person",
+
   "common.back": "Back",
 
   // Sign in (B11). Design: design/mobile/onboarding-and-login
@@ -502,7 +505,6 @@ export const en = {
   "money.owner.byTechHint": "Tap a name to see every job behind the number",
   "money.owner.owesYou": "Owes you",
   "money.owner.youOweThem": "You owe them",
-  "money.owner.formerTech": "Former tech",
   "money.owner.empty": "No balances to settle",
   "money.owner.loading": "Loading…",
   "money.owner.failed": "We couldn't load balances.",

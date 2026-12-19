@@ -136,7 +136,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `ApiFailure` / `valueOrThrow` / `codeOf` come from `@jovi/shared` (`contract/api-failure.ts`),
   so a failed call throws its code for TanStack Query. No web copy (B279)
 - `src/styles/tokens.css`: CSS variables from the shared tokens. Written, never edited
-- `src/i18n/`: every word on screen, `t("key")`
+- `src/i18n/`: every word on screen, `t("key")`; `personName(name)` for a row with a person id
+  and a null name ("Removed person", B283)
 - `test/`: test helpers that use vitest (`auth.fake.ts`, `board.fake.ts`, `react-tree.ts` for pages in node). Outside `src/`, since shipped code may
   not import dev dependencies (`pnpm boundaries`)
 - Standard: `@agent-os/standards/web/app.md`

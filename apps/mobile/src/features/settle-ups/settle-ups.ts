@@ -14,7 +14,7 @@ import {
   type SettleUpJob,
   type SettleUpsPage,
 } from "@jovi/shared";
-import { t } from "../../i18n";
+import { personName, t } from "../../i18n";
 import type { ShareDevice } from "../shell";
 
 // One locale for money and dates until the app picks one per user (as history).
@@ -101,8 +101,6 @@ export function settleUpPeriod(
 
 // --- Settle-ups list ---
 
-const techName = (name: string | null) => name ?? t("money.owner.formerTech");
-
 /** "Dani paid you" (the tech owed the business), "You paid Carlos", or "All settled". */
 export function settleDirection(amountCents: number, name: string): string {
   if (amountCents < 0) return t("settleUps.techPaidYou", { name });
@@ -121,7 +119,7 @@ export interface SettleUpRow {
 }
 
 export function settleUpRow(item: SettleUp, timeZone: string, now: Date): SettleUpRow {
-  const name = techName(item.techName);
+  const name = personName(item.techName);
   return {
     id: item.id,
     name,
@@ -181,7 +179,7 @@ export function settleUpChips(
     { techId: null, label: t("settleUps.allTechs"), selected: selected === null },
     ...techs.map((tech) => ({
       techId: tech.techId,
-      label: techName(tech.name),
+      label: personName(tech.name),
       selected: tech.techId === selected,
     })),
   ];
@@ -230,14 +228,14 @@ const closeDay = (closedAt: string, timeZone: string, now: Date) => {
 
 export function settleUpHeader(detail: SettleUpDetail, now: Date) {
   const { settleUp, timeZone } = detail;
-  const name = techName(settleUp.techName);
+  const name = personName(settleUp.techName);
   const day = closeDay(settleUp.closedAt, timeZone, now);
   const direction = settleDirection(settleUp.amountCents, name);
   return {
     eyebrow:
-      detail.closedByName === null
+      settleUp.closedBy === null
         ? t("settleUps.closed", { day })
-        : t("settleUps.closedBy", { day, name: detail.closedByName }),
+        : t("settleUps.closedBy", { day, name: personName(detail.closedByName) }),
     title: t("settleUps.headerTitle", {
       name,
       period: settleUpPeriod(settleUp.firstMoveAt, settleUp.closedAt, timeZone, now),
@@ -258,7 +256,7 @@ export interface SettleUpTotalRow {
 /** The totals card; the last row is the settled amount, never a sum made here. */
 export function settleUpTotalRows(detail: SettleUpDetail): SettleUpTotalRow[] {
   const { totals, settleUp } = detail;
-  const name = techName(settleUp.techName);
+  const name = personName(settleUp.techName);
   return [
     { key: "jobsClosed", label: t("settleUps.jobsClosed"), value: String(totals.jobsClosed) },
     { key: "collected", label: t("settleUps.collected"), value: money(totals.collectedCents) },
@@ -347,7 +345,7 @@ export async function runSettleUpExport(
   });
   const day = dayOf(detail.settleUp.closedAt, detail.timeZone);
   const name = t("settleUps.fileName", {
-    name: techName(detail.settleUp.techName),
+    name: personName(detail.settleUp.techName),
     day: `${day.month} ${day.day}, ${day.year}`,
   });
   const uri = await device.writeFile(name, answer.fileBase64);

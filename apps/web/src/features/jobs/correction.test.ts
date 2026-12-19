@@ -96,7 +96,9 @@ describe("job drawer correction", () => {
       { label: "Business keeps", change: "$234.00 → $208.00" },
     ]);
     expect(changeLines(job(), preview())).toEqual([]);
-    expect(changeLines(job({ techName: null }), preview(AFTER))[0]?.label).toBe("Tech gets");
+    expect(changeLines(job({ techId: null, techName: null }), preview(AFTER))[0]?.label).toBe(
+      "Tech gets",
+    );
   });
 
   it("Given no amount, an invalid amount, or the saved amount, when the drawer shows, then Save correction is off", () => {

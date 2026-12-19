@@ -9,3 +9,6 @@ export const t = createTranslator<TextKey>({ locale: DEFAULT_LOCALE, texts: en }
 /** Words for a failed API call (errors.md): the app's text for the code, else the API message. */
 export const errorMessage = (error: Pick<ApiError["error"], "code" | "message">): string =>
   errorText(t, error);
+
+/** A person's name, or "Removed person" when the row has their id but the API answers no name. */
+export const personName = (name: string | null): string => name ?? t("person.removed");

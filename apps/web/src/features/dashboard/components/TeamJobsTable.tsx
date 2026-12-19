@@ -6,7 +6,7 @@ import {
   formatDate,
   formatMoney,
 } from "@jovi/shared";
-import { t } from "../../../i18n";
+import { personName, t } from "../../../i18n";
 import { type Column, cardStyle as card, StatusPill, Table, text } from "../../ui";
 import { elapsedText, jobTitle } from "../dashboard";
 
@@ -38,7 +38,7 @@ const columns = (board: Board, now: Date): Column<BoardJob>[] => [
   {
     key: "tech",
     header: t("dashboard.column.tech"),
-    cell: (job) => job.techName ?? t("dashboard.noTech"),
+    cell: (job) => (job.techId ? personName(job.techName) : t("dashboard.noTech")),
   },
   {
     key: "status",

@@ -9,7 +9,7 @@ import {
   type TechPayExport,
   type TechPayNumbers,
 } from "@jovi/shared";
-import { t } from "../../i18n";
+import { personName, t } from "../../i18n";
 import { type ExportBanner, jobCount, monthName } from "./insights";
 
 const LOCALE = "en-US";
@@ -41,7 +41,7 @@ const numbersRow = (n: TechPayNumbers) => ({
 export const techPayRows = (pay: TechPay): TechPayRow[] => [
   ...pay.techs.map((line) => ({
     id: line.techId,
-    name: line.name ?? t("insights.formerTech"),
+    name: personName(line.name),
     ...numbersRow(line),
     total: false,
   })),

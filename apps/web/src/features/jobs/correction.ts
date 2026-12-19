@@ -10,7 +10,7 @@ import {
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import { centsOfText } from "../ui";
-import { shortDateTime } from "./jobs";
+import { jobTechName, shortDateTime } from "./jobs";
 
 const money = (cents: number) => formatMoney(cents as Cents);
 
@@ -25,8 +25,10 @@ export function correctionCents(text: string): number | null {
 }
 
 /** "Dani gets", or "Tech gets" when the job has no tech name. */
-const techGets = (job: JobListItem) =>
-  job.techName ? t("jobs.money.gets", { name: job.techName }) : t("jobs.money.techGets");
+const techGets = (job: JobListItem) => {
+  const name = jobTechName(job);
+  return name ? t("jobs.money.gets", { name }) : t("jobs.money.techGets");
+};
 
 /** kind names the row, so the drawer finds the Tech share row without matching its label. */
 export type MoneyLine = {
@@ -44,9 +46,10 @@ export function moneyCard(
   const method = job.paymentMethod ? t(`jobs.payment.${job.paymentMethod}`) : t("jobs.none");
   const time = job.closedAt ? shortDateTime(job.closedAt, timeZone) : null;
   let closed: string | null = null;
+  const name = jobTechName(job);
   if (time) {
-    closed = job.techName
-      ? t("jobs.money.closedBy", { time, name: job.techName, method })
+    closed = name
+      ? t("jobs.money.closedBy", { time, name, method })
       : t("jobs.money.closed", { time, method });
   }
   return {

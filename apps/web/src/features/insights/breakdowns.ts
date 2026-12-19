@@ -8,7 +8,7 @@ import {
   type Highlight,
   type MonthBreakdowns,
 } from "@jovi/shared";
-import { t } from "../../i18n";
+import { personName, t } from "../../i18n";
 import { monthName, showNumber } from "./insights";
 
 /** Profit by job type shows at most this many rows; past it, the last one is "Other". */
@@ -60,7 +60,7 @@ function highlightCard(highlight: Highlight): HighlightCard {
     return {
       kind,
       title: t("insights.topTech", {
-        name: highlight.name ?? t("insights.formerTech"),
+        name: personName(highlight.name),
         percent: percent(highlight.shareBasisPoints),
       }),
       subtitle: jobsLine(highlight.revenueCents, highlight.jobsDone),
@@ -137,11 +137,10 @@ export function jobTypeRows(lines: NonNullable<MonthBreakdowns["profitByJobType"
 
 export type TechRow = { initial: string; name: string; jobs: string; amount: string };
 
-/** By technician: one row per line; no tech is "Unassigned", a gone name "Former tech". */
+/** By technician: one row per line; no tech is "Unassigned", a gone name "Removed person". */
 export const techRows = (lines: MonthBreakdowns["byTech"]): TechRow[] =>
   lines.map((line) => {
-    const name =
-      line.techId === null ? t("insights.unassigned") : (line.name ?? t("insights.formerTech"));
+    const name = line.techId === null ? t("insights.unassigned") : personName(line.name);
     return {
       initial: name.charAt(0).toUpperCase(),
       name,

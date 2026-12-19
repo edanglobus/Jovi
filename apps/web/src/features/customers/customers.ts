@@ -14,7 +14,7 @@ import {
   type JobSearch,
   type JobSearchPage,
 } from "@jovi/shared";
-import { t } from "../../i18n";
+import { personName, t } from "../../i18n";
 import {
   firstBusinessWith,
   type PageState,
@@ -115,7 +115,7 @@ export const jobTitle = (job: Pick<JobListItem, "number" | "jobType">): string =
 /** "Dec 17 · Dani · $971.50"; open jobs have no amount, a job with no tech says so. */
 export function jobLine(job: JobListItem, timeZone: string): string {
   const date = shortDate(job.start, timeZone);
-  const tech = job.techName ?? t("customers.drawer.noTech");
+  const tech = job.techId ? personName(job.techName) : t("customers.drawer.noTech");
   return job.status === "done" && job.amountCents !== null
     ? t("customers.drawer.jobLineDone", { date, tech, amount: moneyText(job.amountCents) })
     : t("customers.drawer.jobLine", { date, tech });
