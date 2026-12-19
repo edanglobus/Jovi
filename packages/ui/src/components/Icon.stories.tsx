@@ -16,6 +16,8 @@ export const Names: StoryObj = {
       <Icon name="chevron-back" />
       <Icon name="chevron-forward" color={colors.inkMuted} />
       <Icon name="bookmark" color={colors.accent} />
+      <Icon name="info" color={colors.inkMuted} />
+      <Icon name="undo" color={colors.warning} />
     </View>
   ),
 };

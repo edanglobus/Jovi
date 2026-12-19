@@ -7,9 +7,9 @@ Every line traces to the approved designs: Owner job / Given back (S.4, `208:846
 Components · Icons `Icon/undo` (`41:415`).
 
 - [x] 1. Save spec documentation
-- [ ] 2. Red (test-writer): on-disk test in `apps/mobile/src/features/owner-job` that the banner
+- [x] 2. Red (test-writer): on-disk test in `apps/mobile/src/features/owner-job` that the banner
       uses `Icon name="undo"` and not `chevron-back`; `undo` in the Icon `Names` story
-- [ ] 3. Green: `undo` in `IconName` and drawn in `Icon.tsx` (mirrors in RTL); banner uses it
-- [ ] 4. Visual baseline `components-icon--names.png` updated on purpose (CI `visual-report`
+- [x] 3. Green: `undo` in `IconName` and drawn in `Icon.tsx` (mirrors in RTL); banner uses it
+- [x] 4. Visual baseline `components-icon--names.png` updated on purpose (CI `visual-report`
       actual if local anti-aliasing differs)
 - [ ] 5. `pnpm verify` green, reviewers, retro, PR ready

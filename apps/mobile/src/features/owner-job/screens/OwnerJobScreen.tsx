@@ -61,7 +61,7 @@ export function OwnerJobScreen({ businessId, jobId }: { businessId: string; jobI
         </View>
         {view.givenBack ? (
           <View style={styles.banner}>
-            <Icon name="chevron-back" color={colors.warning} />
+            <Icon name="undo" color={colors.warning} />
             <View style={styles.grow}>
               <Text style={styles.headline}>{view.givenBack.title}</Text>
               <Text style={styles.bannerLine}>{view.givenBack.line}</Text>

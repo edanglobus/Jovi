@@ -3,7 +3,7 @@ import { I18nManager, StyleSheet, View } from "react-native";
 import { colors } from "../tokens";
 
 /** Icons drawn so far; more come with the screens that need them. */
-export type IconName = "chevron-back" | "chevron-forward" | "bookmark" | "info";
+export type IconName = "chevron-back" | "chevron-forward" | "bookmark" | "info" | "undo";
 
 export interface IconProps {
   name: IconName;
@@ -13,6 +13,7 @@ export interface IconProps {
 export function Icon({ name, color = colors.ink }: IconProps) {
   if (name === "bookmark") return <Bookmark color={color} />;
   if (name === "info") return <Info color={color} />;
+  if (name === "undo") return <Undo color={color} />;
   return <Chevron color={color} back={name === "chevron-back"} />;
 }
 
@@ -67,6 +68,19 @@ function Info({ color }: { color: string }) {
   );
 }
 
+// A curved return arrow: an arc (top and end borders, rounded) whose lower start end carries a
+// small chevron head pointing to the start side. It means "back", so it mirrors in right-to-left
+// (start and end swap on their own; only the head's turn flips).
+function Undo({ color }: { color: string }) {
+  const turn = I18nManager.isRTL ? "225deg" : "45deg";
+  return (
+    <View style={styles.undo}>
+      <View style={[styles.undoArc, { borderColor: color }]} />
+      <View style={[styles.undoHead, { borderColor: color, transform: [{ rotate: turn }] }]} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   chevronBack: {
     width: 11,
@@ -106,6 +120,28 @@ const styles = StyleSheet.create({
   },
   infoDot: { width: 2.5, height: 2.5, borderRadius: 1.25 },
   infoBar: { width: 2, height: 7, borderRadius: 1 },
+  undo: { width: 20, height: 20 },
+  undoArc: {
+    position: "absolute",
+    top: 3,
+    start: 4,
+    end: 1,
+    height: 12,
+    borderTopWidth: 2,
+    borderEndWidth: 2,
+    borderBottomWidth: 2,
+    borderTopEndRadius: 6,
+    borderBottomEndRadius: 6,
+  },
+  undoHead: {
+    position: "absolute",
+    top: 10.5,
+    start: 2,
+    width: 7,
+    height: 7,
+    borderStartWidth: 2,
+    borderBottomWidth: 2,
+  },
   bar: { position: "absolute", top: 13.5, width: 9.5, height: 2, borderRadius: 1 },
   barStart: { start: -1.25 },
   barEnd: { end: -1.25 },
