@@ -259,18 +259,45 @@ export function saveToggle(
   return { label: t("search.saveAs", { name: saveName(picks) }), on: saved, saved };
 }
 
+export type SaveSet = (body: {
+  businessId: string;
+  name: string;
+  filters: SavedJobFilters;
+}) => Promise<ApiResult<{ savedFilter: SavedFilter }>>;
+
 export interface PressShowInput {
   ctx: SearchContext;
   picks: SearchPicks;
   /** The toggle as the person left it. */
   saveOn: boolean;
   savedSets: readonly SavedFilter[];
-  save(body: {
-    businessId: string;
-    name: string;
-    filters: SavedJobFilters;
-  }): Promise<ApiResult<{ savedFilter: SavedFilter }>>;
+  save: SaveSet;
   apply(picks: SearchPicks): void;
+}
+
+/** Saves the picks as a set (auto name, relative date). null when saved, else the message. */
+async function savePicks(
+  ctx: SearchContext,
+  picks: SearchPicks,
+  save: SaveSet,
+  failed: string,
+): Promise<string | null> {
+  try {
+    const saved = await save({
+      businessId: ctx.businessId,
+      name: saveName(picks),
+      filters: savedFiltersOf(picks),
+    });
+    if (saved.ok) return null;
+    return saved.error.code === "too_many_saved_filters"
+      ? t("search.tooMany", { count: MAX_SAVED_FILTERS })
+      : failed;
+  } catch (error) {
+    // A throw outside the API answer. Logged with a constant text and the error's name only (no
+    // filter data); Sentry waits on ADR 0005, as use-close-preview.
+    console.error("saved filter save failed", error instanceof Error ? error.name : "unknown");
+    return failed;
+  }
 }
 
 /**
@@ -279,29 +306,117 @@ export interface PressShowInput {
  */
 export async function pressShow(input: PressShowInput): Promise<{ message: string | null }> {
   const { ctx, picks } = input;
-  let message: string | null = null;
-  if (input.saveOn && pickedCount(picks) > 0 && !isSaved(picks, input.savedSets)) {
-    try {
-      const saved = await input.save({
-        businessId: ctx.businessId,
-        name: saveName(picks),
-        filters: savedFiltersOf(picks),
-      });
-      if (!saved.ok) {
-        message =
-          saved.error.code === "too_many_saved_filters"
-            ? t("search.tooMany", { count: MAX_SAVED_FILTERS })
-            : t("search.saveFailed");
-      }
-    } catch (error) {
-      // A throw outside the API answer: the filters still apply. Logged with a constant text and
-      // the error's name only (no filter data); Sentry waits on ADR 0005, as use-close-preview.
-      console.error("saved filter save failed", error instanceof Error ? error.name : "unknown");
-      message = t("search.saveFailed");
-    }
-  }
+  const message =
+    input.saveOn && pickedCount(picks) > 0 && !isSaved(picks, input.savedSets)
+      ? await savePicks(ctx, picks, input.save, t("search.saveFailed"))
+      : null;
   input.apply(picks);
   return { message };
+}
+
+// Saved sets sheet (B199, design N.6): the bookmark on the Jobs title row opens it.
+
+/** Every member may pick and save sets (B153), so every member gets the bookmark. */
+export const bookmarkButton = () => ({
+  icon: "bookmark" as const,
+  label: t("search.savedSets.title"),
+});
+
+/** listSavedFilters query: the shown business only. */
+export const savedSetsQuery = (ctx: SearchContext) => ({ businessId: ctx.businessId });
+
+const statusPickOf = (statuses: readonly JobStatus[] | undefined): StatusPick | null =>
+  statuses?.length
+    ? (statusChoices.find((pick) => sameList(statusesOf[pick], statuses)) ?? null)
+    : null;
+
+/**
+ * A set's filters as list picks (the reverse of savedFiltersOf). A tech id not among the known
+ * techs keeps its id and reads "Technician"; searchJobs re-checks access. One pick per group, as
+ * the filter sheet: only that sheet saves sets, so a set holds one tech, one payment and one
+ * status chip's list (shape.md "Pick a set").
+ */
+export function picksOf(set: SavedFilter, techs: readonly TechPick[] | null): SearchPicks {
+  const { techIds, paymentMethods, statuses, date } = set.filters;
+  const techId = techIds?.[0];
+  return {
+    date: date ?? null,
+    status: statusPickOf(statuses),
+    tech:
+      techId === undefined
+        ? null
+        : (techs?.find((tech) => tech.id === techId) ?? {
+            id: techId,
+            name: t("search.technician"),
+          }),
+    payment: paymentMethods?.[0] ?? null,
+  };
+}
+
+/** Picking a set: its picks, the typed text stays (the screen closes the sheet). */
+export const pickSet = (set: SavedFilter, techs: readonly TechPick[] | null, q: string) => ({
+  picks: picksOf(set, techs),
+  q,
+});
+
+const summaryDate: Record<SavedDateRange, () => string> = {
+  this_week: () => t("search.thisWeek"),
+  this_month: () => t("search.savedSets.thisMonth"),
+  last_month: () => t("search.lastMonth"),
+};
+
+/** "Tech: Mike · This week": tech, status, payment, then the date or "Any time". */
+export function savedSetSummary(set: SavedFilter, techs: readonly TechPick[] | null): string {
+  const picks = picksOf(set, techs);
+  return [
+    picks.tech ? t("search.savedSets.tech", { name: picks.tech.name }) : null,
+    picks.status ? t("search.savedSets.status", { status: statusLabel(picks.status) }) : null,
+    picks.payment ? t("search.savedSets.payment", { method: paymentLabel(picks.payment) }) : null,
+    picks.date ? summaryDate[picks.date]() : t("search.savedSets.anyTime"),
+  ]
+    .filter((part): part is string => part !== null)
+    .join(" · ");
+}
+
+export interface SavedSetsView {
+  title: string;
+  subtitle: string;
+  /** In the API order (last changed first). */
+  rows: { id: string; name: string; summary: string }[];
+  /** null with nothing picked: a save needs one filter. */
+  save: string | null;
+  /** A save is running: the button waits, so a double tap sends one save. */
+  saving: boolean;
+}
+
+export function savedSetsView(
+  sets: readonly SavedFilter[],
+  picks: SearchPicks,
+  techs: readonly TechPick[] | null,
+  saving = false,
+): SavedSetsView {
+  return {
+    title: t("search.savedSets.title"),
+    subtitle: t("search.savedSets.subtitle"),
+    rows: sets.map((set) => ({ id: set.id, name: set.name, summary: savedSetSummary(set, techs) })),
+    save: pickedCount(picks) === 0 ? null : t("search.savedSets.save"),
+    saving,
+  };
+}
+
+/** Save current filters: the sheet stays open, to list the new set or say why it failed. */
+export async function pressSaveCurrent(input: {
+  ctx: SearchContext;
+  picks: SearchPicks;
+  save: SaveSet;
+}): Promise<{ message: string | null; sheetOpen: true }> {
+  const message = await savePicks(
+    input.ctx,
+    input.picks,
+    input.save,
+    t("search.savedSets.saveFailed"),
+  );
+  return { message, sheetOpen: true };
 }
 
 export type JobsListState = "loading" | "offline" | "failed" | "empty" | "ready";

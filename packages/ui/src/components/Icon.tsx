@@ -1,0 +1,90 @@
+// Figma "Icon/*" glyphs, drawn with borders (no icon font or SVG yet). Used by IconButton and rows.
+import { I18nManager, StyleSheet, View } from "react-native";
+import { colors } from "../tokens";
+
+/** Icons drawn so far; more come with the screens that need them. */
+export type IconName = "chevron-back" | "chevron-forward" | "bookmark";
+
+export interface IconProps {
+  name: IconName;
+  color?: string;
+}
+
+export function Icon({ name, color = colors.ink }: IconProps) {
+  if (name === "bookmark") return <Bookmark color={color} />;
+  return <Chevron color={color} back={name === "chevron-back"} />;
+}
+
+// A chevron from the start and bottom borders of a square, turned 45 degrees so its corner points
+// to the start side (back) or, turned the other way, to the end side (forward). In right-to-left
+// the start border is on the right, so each turns the other way.
+function Chevron({ color, back }: { color: string; back: boolean }) {
+  // Boolean(): react-native-web leaves isRTL undefined.
+  const toStart = back !== Boolean(I18nManager.isRTL);
+  return (
+    <View
+      style={[
+        back ? styles.chevronBack : styles.chevronForward,
+        { borderColor: color, transform: [{ rotate: toStart ? "45deg" : "225deg" }] },
+      ]}
+    />
+  );
+}
+
+// An outlined ribbon: three sides of a box, and two slanted bars meeting in the notch. Each bar
+// rises toward the middle, so in right-to-left (start on the right) the turns swap.
+function Bookmark({ color }: { color: string }) {
+  const turn = I18nManager.isRTL ? -1 : 1;
+  return (
+    <View style={styles.bookmark}>
+      <View style={[styles.ribbon, { borderColor: color }]} />
+      <View
+        style={[
+          styles.bar,
+          styles.barStart,
+          { backgroundColor: color, transform: [{ rotate: `${-40 * turn}deg` }] },
+        ]}
+      />
+      <View
+        style={[
+          styles.bar,
+          styles.barEnd,
+          { backgroundColor: color, transform: [{ rotate: `${40 * turn}deg` }] },
+        ]}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  chevronBack: {
+    width: 11,
+    height: 11,
+    borderStartWidth: 2,
+    borderBottomWidth: 2,
+    marginStart: 4,
+  },
+  chevronForward: {
+    width: 9,
+    height: 9,
+    borderStartWidth: 2,
+    borderBottomWidth: 2,
+    marginEnd: 4,
+  },
+  bookmark: { width: 14, height: 18 },
+  ribbon: {
+    position: "absolute",
+    top: 0,
+    start: 0,
+    end: 0,
+    bottom: 0,
+    borderTopWidth: 2,
+    borderStartWidth: 2,
+    borderEndWidth: 2,
+    borderTopStartRadius: 2,
+    borderTopEndRadius: 2,
+  },
+  bar: { position: "absolute", top: 13.5, width: 9.5, height: 2, borderRadius: 1 },
+  barStart: { start: -1.25 },
+  barEnd: { end: -1.25 },
+});
