@@ -93,11 +93,17 @@ function matches(ifNoneMatch: string | undefined, etag: string): boolean {
  * A rarely changing read answers an ETag and a 304 on a match. Runs only after the access check,
  * the handler and the contract parse, so a 304 never skips access (B179).
  */
-function revalidated(c: Context<AppEnv>, data: unknown, status: ContentfulStatusCode) {
+function revalidated(
+  c: Context<AppEnv>,
+  data: unknown,
+  status: ContentfulStatusCode,
+  cacheControl: NonNullable<RouteContract["revalidate"]>,
+) {
+  // Stringify once and send those bytes, so the ETag hashes exactly what goes out.
   const json = JSON.stringify(data);
   const etag = weakEtag(json);
   c.header("ETag", etag);
-  c.header("Cache-Control", "private, no-cache");
+  c.header("Cache-Control", cacheControl);
   if (matches(c.req.header("if-none-match"), etag)) return c.body(null, 304);
   c.header("Content-Type", "application/json");
   return c.body(json, status);
@@ -136,7 +142,8 @@ export function mountRoute<const R extends RouteContract>(
       });
     }
     const { status, schema } = route.response;
-    // Never cached unless the contract says the read rarely changes (no money or permissions).
+    // no-store unless the contract marks a rarely changing read (never money or permissions);
+    // a marked read with people's details still says no-store, it only gets the ETag and 304.
     if (!route.revalidate) c.header("Cache-Control", "no-store");
     if (!schema) return c.body(null, status);
     // Parsing drops fields the contract doesn't name, so nothing leaks by accident.
@@ -149,7 +156,9 @@ export function mountRoute<const R extends RouteContract>(
         cause: parsed.error,
       });
     }
-    if (route.revalidate) return revalidated(c, parsed.data, status as ContentfulStatusCode);
+    if (route.revalidate) {
+      return revalidated(c, parsed.data, status as ContentfulStatusCode, route.revalidate);
+    }
     return c.json(parsed.data, status as ContentfulStatusCode);
   };
 

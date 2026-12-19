@@ -121,7 +121,7 @@ export const getBusinessDetails = defineRoute({
   summary:
     "The business's name, phone, address and time zone, as customer messages and receipts show them",
   access: "business.manage",
-  revalidate: true,
+  revalidate: "no-store",
   params: businessParams,
   response: { status: 200, schema: z.object({ business: businessDetailsSchema }) },
   errors: [businessNotFound],
@@ -449,7 +449,7 @@ export const listMembers = defineRoute({
   summary:
     "The business's team, unpaged: those who manage it first, then active members, then disabled ones, each by name. Removed people are left out",
   access: "team.manage",
-  revalidate: true,
+  revalidate: "no-store",
   query: z.object({ businessId: z.uuid() }),
   response: { status: 200, schema: z.object({ members: z.array(teamMemberSchema) }) },
   errors: [teamNotFound],

@@ -500,7 +500,7 @@ function setupTeamReads() {
 }
 
 describe("GET /v1/members revalidates (B179)", () => {
-  it("Given an owner who read the team, when they read again with that `ETag`, then the answer is 304; after a tech is turned off it is 200 with a new `ETag`", async () => {
+  it("Given an owner who read the team, when they read again with that `ETag`, then the answer is `Cache-Control: no-store` and 304; after a tech is turned off it is 200 with a new `ETag`", async () => {
     const { read, turnOff } = setupTeamReads();
     const first = await read("olive");
     const etag = first.headers.get("etag") ?? "";
@@ -511,7 +511,7 @@ describe("GET /v1/members revalidates (B179)", () => {
 
     expect(first.status).toBe(200);
     expect(etag).toMatch(/^W\/"/);
-    expect(first.headers.get("cache-control")).toBe("private, no-cache");
+    expect(first.headers.get("cache-control")).toBe("no-store");
     expect(same.status).toBe(304);
     expect(same.headers.get("etag")).toBe(etag);
     expect(await same.text()).toBe("");

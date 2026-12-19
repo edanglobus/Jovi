@@ -32,7 +32,7 @@ export const listJobTypes = defineRoute({
   summary:
     "A business's live job types in pack order, with their custom fields. Any member may read them",
   access: "signed_in",
-  revalidate: true,
+  revalidate: "private, no-cache",
   query: z.object({ businessId: z.uuid() }),
   response: {
     status: 200,

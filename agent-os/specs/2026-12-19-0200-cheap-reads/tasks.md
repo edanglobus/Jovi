@@ -16,5 +16,5 @@ that rule, so team gets ETag and 304 only (see `shape.md` Decisions).
 - [x] 3. Green: `revalidate` in `RouteContract` and OpenAPI builder; ETag and `Cache-Control`
       in `mountRoute`; `compress` in `createApp`; `HELD_READ_MS` in `@jovi/shared`;
       `staleTime` on the three job type queries
-- [ ] 4. Docs: `standards/api/http-contract.md` (when to mark `revalidate`, never on money or
+- [x] 4. Docs: `standards/api/http-contract.md` (when to mark `revalidate`, never on money or
       permission reads); `pnpm verify` green, reviews, retro, PR ready

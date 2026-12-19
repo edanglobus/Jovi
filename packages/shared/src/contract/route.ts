@@ -33,8 +33,12 @@ export interface RouteContract {
   noBusinessCheck?: string;
   /** Money and other once-only actions: the caller sends an Idempotency-Key UUID. */
   idempotent?: boolean;
-  /** Rarely changes: weak ETag, 304 on a match (get routes only, never money or permissions). */
-  revalidate?: boolean;
+  /**
+   * Rarely changes: weak ETag, 304 on a match (get routes only, never money or permissions). The
+   * value is the Cache-Control sent: `no-store` when the answer holds people's names, phones or
+   * an address, so a shared computer's browser keeps none of it on disk after log out (B179).
+   */
+  revalidate?: "private, no-cache" | "no-store";
   params?: z.ZodObject;
   query?: z.ZodObject;
   body?: z.ZodType;

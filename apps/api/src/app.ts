@@ -131,6 +131,7 @@ export function createApp(deps: AppDeps) {
   app.notFound(notFoundHandler);
 
   // Routes come from the contract in @jovi/shared (agent-os/standards/api/http-contract.md).
+  // /health sits outside the /v1 and /auth middleware below on purpose (spec covers only those).
   mountRoute(app, getHealth, () => ({ status: "ok" as const }));
   if (deps.docs) mountDocs(app);
   // Cheap reads (B179): gzip outside everything else, so ETags hash the plain JSON; every answer

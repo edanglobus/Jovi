@@ -34,7 +34,7 @@ export const PHONE_SEARCH_MIN_DIGITS = 4;
 export const TECH_CONTACT_HOURS = 24;
 
 /**
- * How long the apps hold a rarely changing read (job types) before asking again (B179). Never
- * for memberships, permissions or money (scale-1000.md).
+ * How long the apps hold a rarely changing read (job types) before asking again (B179). Not for
+ * team, permission or money reads (scale-1000.md): those are read again each time.
  */
 export const HELD_READ_MS = 5 * 60_000;

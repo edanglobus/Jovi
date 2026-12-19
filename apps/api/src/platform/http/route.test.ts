@@ -202,9 +202,19 @@ describe("revalidating reads (B179)", () => {
     tag: "jobs",
     summary: "Things that rarely change",
     access: "signed_in",
-    revalidate: true,
+    revalidate: "private, no-cache",
     response: { status: 200, schema: z.object({ things: z.array(z.string()) }) },
     errors: [{ status: 404, code: "not_found", when: "No such business" }],
+  });
+  const listPeople = defineRoute({
+    id: "listPeople",
+    method: "get",
+    path: "/v1/people",
+    tag: "identity",
+    summary: "Names and phones that rarely change",
+    access: "signed_in",
+    revalidate: "no-store",
+    response: { status: 200, schema: z.object({ names: z.array(z.string()) }) },
   });
   const listMoney = defineRoute({
     id: "listMoney",
@@ -227,6 +237,10 @@ describe("revalidating reads (B179)", () => {
       if (state.fail) throw new AppError({ kind: "not_found", code: "not_found", message: "No" });
       return { things: state.things };
     });
+    mountRoute(app, listPeople, ({ caller }) => {
+      assertMember(caller, BUSINESS);
+      return { names: ["Olive"] };
+    });
     mountRoute(app, listMoney, ({ caller }) => {
       assertMember(caller, BUSINESS);
       return { cents: 100 };
@@ -245,6 +259,20 @@ describe("revalidating reads (B179)", () => {
     expect(response.headers.get("etag")).toMatch(/^W\/"[A-Za-z0-9_-]+"$/);
     expect(response.headers.get("cache-control")).toBe("private, no-cache");
     expect(await response.json()).toEqual({ things: ["a"] });
+  });
+
+  it("Given a revalidate route with people's details (`no-store`), when it is read and read again with its ETag, then it has `Cache-Control: no-store` with a weak ETag, then 304", async () => {
+    const { read } = setupReads();
+
+    const first = await read("/v1/people");
+    const etag = first.headers.get("etag") ?? "";
+    const again = await read("/v1/people", { "if-none-match": etag });
+
+    expect(first.status).toBe(200);
+    expect(first.headers.get("cache-control")).toBe("no-store");
+    expect(etag).toMatch(/^W\/"[A-Za-z0-9_-]+"$/);
+    expect(again.status).toBe(304);
+    expect(again.headers.get("cache-control")).toBe("no-store");
   });
 
   it("Given a caller who read it, when they read again with that ETag and nothing changed, then the answer is 304 with the same ETag and no body", async () => {

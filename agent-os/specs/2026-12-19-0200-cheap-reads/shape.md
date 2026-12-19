@@ -31,8 +31,11 @@ No new route. No database change.
 
 - `platform/http` `mountRoute`: for a `revalidate` route, after the handler, the access check and
   the contract parse, the ETag is `W/"<sha-256 of the JSON body, base64url>"`; equal to any value
-  in `If-None-Match` (or `*`) -> 304, same `ETag`, no body. Headers: `ETag`,
-  `Cache-Control: private, no-cache` (store, but ask again each time). Error answers: no ETag
+  in `If-None-Match` (or `*`) -> 304, same `ETag`, no body. Headers: `ETag` and the
+  `Cache-Control` the contract's `revalidate` value names. Job types: `private, no-cache` (store,
+  but ask again each time). Team and business details: `no-store`, because they hold names,
+  phones and an address a shared computer's browser would keep on disk after log out (security
+  review, Edan's call on PR 435). Error answers: no ETag
 - Every other answer under `/v1` and `/auth`: `Cache-Control: no-store`, no ETag
 - Gzip: one middleware in `createApp` (Hono `compress`, gzip, threshold 1024 bytes) on `/v1/*`
   and `/auth/*`, outside the ETag step. Weak ETags because the bytes on the wire differ
@@ -46,8 +49,9 @@ No new route. No database change.
   a plain `.ts` function so it is unit tested, like `zone-read.ts`). The sign-out clear in
   `QueryProvider` already drops it for the next person
 - Web `features/jobs` (drill chip) and `features/new-job` job type queries: same `staleTime`
-- The web browser sends `If-None-Match` by itself (`no-cache` + `ETag`), so web reads of the
-  three get 304s with no client code. The phone's shared client does not keep ETags (below)
+- The web browser sends `If-None-Match` by itself (`no-cache` + `ETag`), so web reads of job
+  types get 304s with no client code (team and business details are `no-store`, so the browser
+  keeps no copy and sends no ETag). The phone's shared client does not keep ETags (below)
 
 ## Decisions (derived, no new product call)
 
