@@ -287,9 +287,19 @@ export const loginOfName = async (logins: UserLoginStore, userId: string | null)
   return userId ? login : null;
 };
 
-/** The lockout keys of a person's names: login email and username (B37). */
-export const nameHmacsOf = (hmac: LimitsHmac, login: { email: string; username: string | null }) =>
-  [login.email, login.username].flatMap((name) => (name ? [hmac("name", name)] : []));
+/**
+ * Every lockout key a reset clears: the account key (B274), which log in and the Me checks count,
+ * and the names' keys (B37), which nothing counts for a known person now; cleared so they leave no
+ * stale rows.
+ */
+export const lockKeysOf = (
+  hmac: LimitsHmac,
+  userId: string,
+  login: { email: string; username: string | null },
+) => [
+  hmac("account", userId),
+  ...[login.email, login.username].flatMap((name) => (name ? [hmac("name", name)] : [])),
+];
 
 /** A reset code to the account's login email for a known name; nothing for an unknown one. */
 export const requestPasswordReset =
@@ -556,8 +566,8 @@ export const confirmPasswordReset =
     const login = userId ? await deps.logins.loginOf(userId) : null;
     if (!userId || !login) return err("code_invalid");
     const passwordHash = await deps.hasher.hash(input.password);
-    // Ends every session and clears the lockout of the account's names (B37, choice 4).
-    const names = nameHmacsOf(deps.hmac, login);
+    // Ends every session and clears the account's lockout (B37 choice 4, B274).
+    const names = lockKeysOf(deps.hmac, userId, login);
     if (!(await deps.logins.savePassword(userId, passwordHash, names))) return err("code_invalid");
     // The Postgres save cleared them in its transaction; a store apart from it (memory) here.
     await deps.attempts.clear(names);

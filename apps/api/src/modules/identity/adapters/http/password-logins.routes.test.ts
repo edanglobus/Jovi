@@ -12,6 +12,7 @@
 // - the routes logInWithPassword, getMyLogin, changePassword, requestEmailChange,
 //   confirmEmailChange and setUsername (packages/shared/src/contract/identity.ts)
 
+import { createHmac } from "node:crypto";
 import type { ApiError } from "@jovi/shared";
 import * as argon2 from "@node-rs/argon2";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -24,7 +25,7 @@ import {
 } from "../../../../integrations/leaked-passwords";
 import { createFakeDb } from "../../../../platform/db";
 import { rejectAllTokens } from "../../../../platform/http";
-import { createLogger } from "../../../../platform/logger";
+import type { LogFields, Logger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
 import {
   createMemoryEmailCodeStore,
@@ -70,7 +71,27 @@ interface Person {
   token: string;
 }
 
+/** A logger that keeps every line, to read the `limit` a refusal names (B274). */
+function captureLogger() {
+  const lines: { message: string; fields: LogFields | undefined }[] = [];
+  const make = (bound: LogFields): Logger => {
+    const write = (message: string, fields?: LogFields): void => {
+      lines.push({ message, fields: { ...bound, ...fields } });
+    };
+    return {
+      debug: write,
+      info: write,
+      warn: write,
+      error: write,
+      fatal: write,
+      child: (fields) => make({ ...bound, ...fields }),
+    };
+  };
+  return { logger: make({}), lines };
+}
+
 function setup(options: { leakedPasswords?: LeakedPasswords } = {}) {
+  const captured = captureLogger();
   const email = createFakeEmailSender();
   const minter = createFakeSessionMinter({ users: [] });
   const codes = createMemoryEmailCodeStore();
@@ -78,7 +99,7 @@ function setup(options: { leakedPasswords?: LeakedPasswords } = {}) {
   const attempts = createMemoryLoginAttemptStore();
   const leaked = fakeLeakedPasswords();
   const app = createApp({
-    logger: createLogger("fatal"),
+    logger: captured.logger,
     errorReporter: createFakeErrorReporter(),
     // A bearer is one of the fake minter's access tokens, with its session id (the JWT claim).
     verifyToken: async (token) => {
@@ -172,13 +193,16 @@ function setup(options: { leakedPasswords?: LeakedPasswords } = {}) {
     codes,
     logins,
     leaked,
+    attempts,
+    lines: captured.lines,
   };
 }
 
 const errorOf = async (response: Response) => ((await response.json()) as ApiError).error;
 /** An error answer without its own requestId, to compare two answers. */
 const sameShape = async (response: Response) => {
-  const { requestId: _requestId, ...rest } = await errorOf(response);
+  // A 200 has no error: its status alone, so a wrong success fails on the compare.
+  const { requestId: _requestId, ...rest } = (await errorOf(response)) ?? {};
   return { status: response.status, ...rest };
 };
 const hashCalls = () => vi.mocked(argon2.hash).mock.calls.length;
@@ -888,5 +912,202 @@ describe("Emailed codes and phone rules (B37)", () => {
     expect(byTyped).toEqual(byPhone);
     expect(byDigits).toEqual(byPhone);
     expect(byEmail.status).toBe(200);
+  });
+});
+
+// B274 acceptance: login lockout hardening (spec agent-os/specs/2026-12-19-0829-login-lockout-
+// hardening, acceptance.md). The lock key is the account, `hmac("account", userId)`, for log in,
+// the Me checks and reset; an unknown name keeps its typed-name key. Lines that need the real
+// database (parallel tries, stored rows) are in password-logins.routes.db.test.ts and
+// supabase/tests/password_login.sql.
+describe("Login lockout hardening (B274)", () => {
+  /** The account's lock key, as the limits HMAC makes it (kind "account", LIMITS_HMAC_SECRET). */
+  const accountKey = (userId: string) =>
+    createHmac("sha256", LIMITS_SECRET).update(`account:${userId}`).digest("hex");
+  const nameKey = (name: string) =>
+    createHmac("sha256", LIMITS_SECRET).update(`name:${name}`).digest("hex");
+  const askReset = (send: ReturnType<typeof setup>["send"], name: string) =>
+    send("POST", "/auth/password-resets", { name }, { ip: "7.4.0.1" });
+  const confirmReset = (send: ReturnType<typeof setup>["send"], name: string, code: string) =>
+    send(
+      "POST",
+      "/auth/password-resets/confirm",
+      { name, code, password: NEW_PASSWORD },
+      { ip: "7.4.0.1" },
+    );
+  /** 3 wrong passwords by email and 2 by username, each from its own IP: 5 for the account. */
+  const lockAcrossNames = async (logIn: ReturnType<typeof setup>["logIn"], email: string) => {
+    for (let i = 0; i < 3; i++) await logIn(email, WRONG, `20.7.4.${i + 1}`);
+    for (let i = 0; i < 2; i++) await logIn("sam_keys", WRONG, `20.7.5.${i + 1}`);
+  };
+
+  // Lock per account
+
+  it("Given a person with an email and a username, when 3 wrong passwords come by email and 2 by username within 15 minutes, then the 6th try by either name is refused with the neutral `login_failed`", async () => {
+    const { person, setUsername, logIn } = setup();
+    const sam = await person("sam@example.com");
+    await setUsername(sam, "sam_keys");
+    await lockAcrossNames(logIn, sam.email);
+
+    at(NOW + 14 * MINUTE);
+    const byEmail = await sameShape(await logIn(sam.email, PASSWORD, "20.7.6.1"));
+    const byName = await sameShape(await logIn("sam_keys", PASSWORD, "20.7.6.2"));
+    const unknown = await sameShape(await logIn("nobody@example.com", WRONG, "20.7.6.3"));
+
+    expect(byEmail).toMatchObject({ status: 422, code: "login_failed" });
+    expect(byName).toEqual(unknown);
+    expect(byEmail).toEqual(unknown);
+  });
+
+  it("Given a person locked by 5 wrong passwords on their username, when the right password comes by email within 15 minutes, then it is refused with the neutral `login_failed`", async () => {
+    const { person, setUsername, lock, logIn } = setup();
+    const sam = await person("sam@example.com");
+    await setUsername(sam, "sam_keys");
+    await lock("sam_keys");
+
+    at(NOW + 14 * MINUTE);
+    const response = await sameShape(await logIn(sam.email, PASSWORD, "20.7.7.1"));
+    const unknown = await sameShape(await logIn("nobody@example.com", WRONG, "20.7.7.2"));
+
+    expect(response).toMatchObject({ status: 422, code: "login_failed" });
+    expect(response).toEqual(unknown);
+  });
+
+  it("Given a person with 4 wrong passwords in the Me current-password check, when a wrong login by email comes, then the account is locked (one counter for log in and Me checks)", async () => {
+    const { person, setUsername, changePassword, logIn } = setup();
+    const sam = await person("sam@example.com");
+    await setUsername(sam, "sam_keys");
+    for (let i = 0; i < 4; i++) await changePassword(sam, WRONG, NEW_PASSWORD);
+
+    const wrong = await logIn(sam.email, WRONG, "20.7.8.1");
+    const byName = await logIn("sam_keys", PASSWORD, "20.7.8.2");
+    const meCheck = await changePassword(sam, PASSWORD, NEW_PASSWORD);
+
+    expect(wrong.status).toBe(422);
+    expect(byName.status).toBe(422);
+    expect((await errorOf(byName)).code).toBe("login_failed");
+    expect(meCheck.status).toBe(422);
+    expect((await errorOf(meCheck)).code).toBe("login_failed");
+  });
+
+  it("Given a failed login for a known name and for an unknown name, when the rows are counted, then each took exactly one row and the dummy compare ran for the unknown one", async () => {
+    const { person, setUsername, logIn, attempts } = setup();
+    const sam = await person("sam@example.com");
+    await setUsername(sam, "sam_keys");
+    attempts.attempts.length = 0;
+
+    const rowsBefore = attempts.attempts.length;
+    await logIn("sam_keys", WRONG, "20.7.9.1");
+    const knownRows = attempts.attempts.slice(rowsBefore).map((row) => row.nameHmac);
+    const verifiesBefore = verifyCalls();
+    await logIn("nobody_here", WRONG, "20.7.9.2");
+    const unknownVerifies = verifyCalls() - verifiesBefore;
+    const unknownRows = attempts.attempts.slice(rowsBefore + 1).map((row) => row.nameHmac);
+
+    expect(knownRows).toEqual([accountKey(sam.userId)]);
+    expect(unknownRows).toEqual([nameKey("nobody_here")]);
+    expect(unknownVerifies).toBe(1);
+  });
+
+  it("Given 5 wrong tries on an unknown name, when a 6th comes within 15 minutes, then it is refused with the same neutral message", async () => {
+    const { person, setUsername, lock, logIn } = setup();
+    const sam = await person("sam@example.com");
+    await setUsername(sam, "sam_keys");
+    await lock("ghost_name");
+    await lock("sam_keys");
+
+    at(NOW + 14 * MINUTE);
+    const ghost = await sameShape(await logIn("ghost_name", PASSWORD, "20.7.10.1"));
+    // The known account, locked on its username, tried by its email: the same answer.
+    const known = await sameShape(await logIn(sam.email, PASSWORD, "20.7.10.2"));
+
+    expect(ghost).toMatchObject({ status: 422, code: "login_failed" });
+    expect(known).toEqual(ghost);
+  });
+
+  it("Given a locked account, when its owner resets the password by emailed code, then the new password logs in at once by email and by username", async () => {
+    const { person, setUsername, logIn, send, lastCode, minter } = setup();
+    const sam = await person("sam@example.com");
+    await setUsername(sam, "sam_keys");
+    await lockAcrossNames(logIn, sam.email);
+    const lockedBefore = await logIn(sam.email, PASSWORD, "20.7.11.1");
+
+    await askReset(send, sam.email);
+    const reset = await confirmReset(send, sam.email, lastCode(sam.email));
+    const byEmail = await logIn(sam.email, NEW_PASSWORD, "20.7.11.2");
+    const byName = await logIn("sam_keys", NEW_PASSWORD, "20.7.11.3");
+
+    expect(lockedBefore.status).toBe(422);
+    expect(reset.status).toBe(200);
+    expect(await loggedInAs(byEmail, minter.minted)).toEqual({ status: 200, user: sam.userId });
+    expect(await loggedInAs(byName, minter.minted)).toEqual({ status: 200, user: sam.userId });
+  });
+
+  it("Given a locked account, when the owner's username is changed, then the lock still holds for the new username until 15 minutes after the 5th failure", async () => {
+    const { person, setUsername, lock, logIn, logins } = setup();
+    const sam = await person("sam@example.com");
+    await setUsername(sam, "sam_old");
+    await lock("sam_old");
+    // Changed in the store: the Me route itself needs the current password, which is locked.
+    const renamed = await logins.saveUsername(
+      sam.userId,
+      "sam_new",
+      createHmac("sha256", RESERVED_SECRET).update("username:sam_new").digest("hex"),
+      null,
+    );
+
+    at(NOW + 14 * MINUTE);
+    const stillLocked = await logIn("sam_new", PASSWORD, "20.7.12.1");
+    at(NOW + 15 * MINUTE);
+    const afterWindow = await logIn("sam_new", PASSWORD, "20.7.12.2");
+
+    expect(renamed).toBe("saved");
+    expect(stillLocked.status).toBe(422);
+    expect((await errorOf(stillLocked)).code).toBe("login_failed");
+    expect(afterWindow.status).toBe(200);
+  });
+
+  // Limit names in the log
+
+  it("Given the per-IP cap is full, when `PUT /v1/me/username` is called, then it answers 429 `rate_limited` and the log names the limit `login_per_ip`", async () => {
+    const { person, logIn, setUsername, lines } = setup();
+    const sam = await person("sam@example.com");
+    for (let i = 0; i < 30; i++) await logIn(`nobody${i}@example.com`, WRONG, "1.2.3.4");
+
+    const response = await setUsername(sam, "sam_keys");
+
+    const limits = lines.map((line) => line.fields?.limit).filter(Boolean);
+    expect(response.status).toBe(429);
+    expect((await errorOf(response)).code).toBe("rate_limited");
+    expect(limits.at(-1)).toBe("login_per_ip");
+  });
+
+  it("Given 20 username tries by one person in a minute, when a 21st comes, then it answers 429 `rate_limited` and the log names the limit `username_per_user`", async () => {
+    const { person, setUsername, lines } = setup();
+    const sam = await person("sam@example.com");
+    for (let i = 0; i < 20; i++) await setUsername(sam, `sam_try_${i}`);
+
+    const response = await setUsername(sam, "sam_try_21");
+
+    const limits = lines.map((line) => line.fields?.limit).filter(Boolean);
+    expect(response.status).toBe(429);
+    expect((await errorOf(response)).code).toBe("rate_limited");
+    expect(limits.at(-1)).toBe("username_per_user");
+  });
+
+  // Permissions
+
+  it("Given person A locked, when person B logs in with the right password from another IP, then B is logged in (one account's lock never touches another)", async () => {
+    const { person, setUsername, logIn, minter } = setup();
+    const sam = await person("sam@example.com");
+    const lee = await person("lee@example.com");
+    await setUsername(sam, "sam_keys");
+    await lockAcrossNames(logIn, sam.email);
+
+    const samTry = await logIn(sam.email, PASSWORD, "20.7.13.1");
+    const leeTry = await logIn(lee.email, PASSWORD, "20.7.13.2");
+
+    expect(samTry.status).toBe(422);
+    expect(await loggedInAs(leeTry, minter.minted)).toEqual({ status: 200, user: lee.userId });
   });
 });

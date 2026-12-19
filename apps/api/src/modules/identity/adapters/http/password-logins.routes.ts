@@ -102,7 +102,7 @@ export function mountPasswordLoginRoutes(app: Hono<AppEnv>, deps: PasswordLoginR
     if (result.error === "username_taken") {
       throw conflict("username_taken", "Someone has or had this username. Pick another");
     }
-    if (result.error === "rate_limited") throw rateLimited("username_per_user");
+    if (result.error === "username_rate_limited") throw rateLimited("username_per_user");
     throw loginError(result.error);
   });
 }

@@ -6,7 +6,7 @@
 -- keeps going and each test fails on its own.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(13);
 
 grant usage on schema extensions to jovi_api, anon, authenticated;
 
@@ -230,6 +230,64 @@ select is(
         'login_attempts_clear false', 'password_reset_save false', 'save_username false',
         'user_login_by_username false', 'user_login_of false'],
   'Given the `anon` or `authenticated` role, when it calls the new definer functions, then it is refused'
+);
+
+-- B274: login lockout hardening (spec agent-os/specs/2026-12-19-0829-login-lockout-hardening).
+-- The IP cap is hard: login_attempt_take locks the IP before any name, so parallel tries for
+-- different names from one IP can't each see the same count.
+
+select ok(
+  coalesce((
+    select substring(pg_get_functiondef(p.oid) from 'hashtextextended\(([^,]*),') ~ ':ip:'
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'identity' and p.proname = 'login_attempt_take'), false),
+  'Given `identity.login_attempt_take`, when it runs, then it takes the IP advisory lock before any name lock'
+);
+
+-- 30 tries from one IP, each for another name, then a 31st for a new name, as jovi_api.
+create function pg_temp.thirty_first() returns text[]
+language plpgsql as $$
+declare
+  outcome text;
+  before bigint;
+begin
+  delete from identity.login_attempts;
+  insert into identity.login_attempts (name_hmac, ip_hmac, at)
+    select lpad(to_hex(i), 64, 'c'), repeat('e', 64), now() - interval '5 minutes'
+      from generate_series(1, 30) i;
+  select count(*) into before from identity.login_attempts;
+  outcome := pg_temp.as_role('jovi_api', null, $q$
+    select outcome from identity.login_attempt_take(array[repeat('f', 64)], repeat('e', 64),
+      now(), now() - interval '15 minutes', 5, 30)$q$);
+  return array[outcome, ((select count(*) from identity.login_attempts) - before)::text];
+end
+$$;
+
+select is(
+  pg_temp.thirty_first(),
+  array['ip_limited', '0'],
+  'Given 30 wrong tries from one IP within 15 minutes, when a try for a new name comes, then it answers 429 `rate_limited` and takes no row'
+);
+
+select is(
+  array[
+    (select count(*)::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'identity' and p.proname = 'login_attempt_take'),
+    (select bool_or(has_function_privilege(r.who, p.oid, 'EXECUTE'))::text
+       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      cross join (values ('anon'), ('authenticated')) r(who)
+      where n.nspname = 'identity' and p.proname = 'login_attempt_take'),
+    (select bool_or(a.grantee = 0)::text
+       from pg_proc p join pg_namespace n on n.oid = p.pronamespace,
+            aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+      where n.nspname = 'identity' and p.proname = 'login_attempt_take'),
+    pg_temp.as_role('anon', null, $$select count(*)::text from identity.login_attempt_take(array[repeat('1', 64)], repeat('2', 64), now(), now() - interval '15 minutes', 5, 30)$$),
+    pg_temp.as_role('authenticated', '00000000-0000-0000-0000-0000000037a1', $$select count(*)::text from identity.login_attempt_take(array[repeat('1', 64)], repeat('2', 64), now(), now() - interval '15 minutes', 5, 30)$$),
+    pg_temp.as_role('anon', null, $$select count(*)::text from identity.login_attempts$$),
+    pg_temp.as_role('authenticated', '00000000-0000-0000-0000-0000000037a1', $$select count(*)::text from identity.login_attempts$$)
+  ],
+  array['1', 'false', 'false', 'error 42501', 'error 42501', 'error 42501', 'error 42501'],
+  'Given any client role, when it calls `identity.login_attempt_take` or reads `identity.login_attempts`, then it is refused (unchanged after the replace)'
 );
 
 select * from finish();
