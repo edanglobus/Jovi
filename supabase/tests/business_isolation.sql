@@ -5,7 +5,7 @@
 -- business_id (a person can be in many businesses); identity_rls.sql covers it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(23);
+select plan(24);
 
 -- Helpers, gone at rollback. Security invoker: they run as the role that calls them.
 create schema isolation_test;
@@ -211,6 +211,20 @@ insert into dispatch.hand_backs (business_id, job_id, tech_id, reason, from_stat
 -- jobs.job_places (B62): a picked place for every job.
 insert into jobs.job_places (business_id, job_id, city, postal_code, lat, lng)
   select j.business_id, j.id, 'Brooklyn', '11215', 40.6635, -73.9826 from jobs.jobs j;
+-- jobs.picked_places (B226): one remembered pick per owner; no role reads it, only definer
+-- functions. Dynamic so a missing table fails its named check below.
+do $$
+begin
+  if to_regclass('jobs.picked_places') is not null then
+    execute $q$insert into jobs.picked_places (business_id, user_id, place_id, city, postal_code, lat, lng)
+               select m.business_id, m.user_id, 'fake-412-7th-ave', 'Brooklyn', '11215', 40.6635, -73.9826
+                 from identity.memberships m
+                where m.business_id in ('00000000-0000-0000-0000-00000000000a',
+                                        '00000000-0000-0000-0000-00000000000b')
+                  and m.tech_percent is null$q$;
+  end if;
+end
+$$;
 insert into jobs.job_parts (business_id, job_id, line, name, quantity, cost_cents, paid_by)
   select j.business_id, j.id, 1, 'Cylinder', 1, 3000, 'tech' from jobs.jobs j
    where j.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
@@ -512,12 +526,13 @@ select is(
         'jobs.correction_peek(uuid,uuid)',
         'jobs.create_job(uuid,uuid,text,text,text,uuid,timestamp with time zone,boolean,integer,text,text,jsonb,boolean)',
         'jobs.edit_job(uuid,uuid,jsonb,boolean)', 'jobs.edit_job_type(uuid,uuid,jsonb)',
-        'jobs.free_techs(uuid,uuid)', 'jobs.job_detail(uuid,uuid)',
+        'jobs.free_techs(uuid,uuid)', 'jobs.job_detail(uuid,uuid)', 'jobs.job_id_state(uuid,uuid)',
         'jobs.job_type_for_edit(uuid,uuid,uuid)',
         'jobs.job_type_for_job(uuid,uuid)', 'jobs.list_job_types(uuid)',
         'jobs.list_saved_filters(uuid)', 'jobs.load_trade_pack(uuid,text,jsonb)',
         'jobs.move_status(uuid,uuid,text,double precision,double precision,double precision)',
-        'jobs.my_schedule(date,integer)', 'jobs.save_customer_email(uuid,uuid,text)',
+        'jobs.my_schedule(date,integer)', 'jobs.picked_place(uuid,text)',
+        'jobs.remember_pick(uuid,text,jsonb)', 'jobs.save_customer_email(uuid,uuid,text)',
         'jobs.save_filters(uuid,text,jsonb)', 'jobs.save_place(uuid,uuid,jsonb)',
         'jobs.search_jobs(uuid,text,text[],uuid[],uuid[],uuid,text[],integer,integer,timestamp with time zone,timestamp with time zone,timestamp with time zone,uuid,integer,text[],integer[],integer[],timestamp with time zone,timestamp with time zone)',
         'jobs.set_job_percent(uuid,uuid,smallint)',
@@ -591,6 +606,12 @@ select is(
     where s.tbl = 'messaging.review_requests'),
   array[true],
   'Given `review_requests` rows of business A and B, when an owner of A reads `messaging.review_requests`, then they see none'
+);
+-- B226: remembered picks are checked by name too (one null row: refused).
+select is(
+  (select array_agg(s.n is null) from isolation_test.rows_seen() s where s.tbl = 'jobs.picked_places'),
+  array[true],
+  'Given `picked_places` rows of business A and B, when an owner of A reads `jobs.picked_places`, then they see none'
 );
 -- B230: the list of erased customers is checked by name too (one null row: refused, no B row).
 select is(

@@ -1,15 +1,38 @@
 // The full address and lat, lng of a picked suggestion (B82). value null: unknown place.
-// Checks the caller's live right before the paid vendor call (B29).
+// Checks the caller's live right before the paid vendor call (B29). Remembers the caller's pick,
+// so the job made from it pays no second lookup (B226).
 import type { ResolvedAddress } from "@jovi/shared";
-import type { AddressFinder, AddressLookup, JobCreateCheck } from "./ports";
+import type { Logger } from "../../../platform/logger";
+import { failureReason } from "./place-lookup";
+import type { AddressFinder, AddressLookup, JobCreateCheck, PickedPlaces } from "./ports";
 
 export const resolveAddress =
-  ({ addresses, rights }: { addresses: AddressFinder; rights: JobCreateCheck }) =>
+  ({
+    addresses,
+    rights,
+    picks,
+    logger,
+  }: {
+    addresses: AddressFinder;
+    rights: JobCreateCheck;
+    picks: PickedPlaces;
+    logger: Pick<Logger, "warn">;
+  }) =>
   async (
     userId: string,
     businessId: string,
     input: { placeId: string; sessionToken: string },
   ): Promise<AddressLookup<ResolvedAddress | null>> => {
     await rights.check(userId, businessId);
-    return addresses.resolve(input);
+    const found = await addresses.resolve(input);
+    if (found.ok && found.value) {
+      const { lat, lng, city, postalCode } = found.value;
+      try {
+        await picks.remember(userId, businessId, input.placeId, { lat, lng, city, postalCode });
+      } catch (error) {
+        // The address is still answered; the job then pays one lookup. Reason only.
+        logger.warn("job place pick not remembered", { reason: failureReason(error) });
+      }
+    }
+    return found;
   };

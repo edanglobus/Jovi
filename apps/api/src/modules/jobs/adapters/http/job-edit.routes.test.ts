@@ -118,6 +118,9 @@ function setup(options: { maps?: MapsProvider } = {}) {
     // B62: jobs.save_place answers {outcome: saved | not_found}.
     if (text.includes("save_place")) return [{ answer: { outcome: "saved" } }];
     if (text.includes("job_type_for_edit")) return [{ answer: typeAnswer(params[2]) }];
+    // B226: before a paid lookup, the job is found here and no pick is remembered.
+    if (text.includes("job_id_state")) return [{ state: "here" }];
+    if (text.includes("picked_place")) return [{ pick: null }];
     if (text.includes("claim_events")) return waiting.splice(0);
     if (!text.includes("edit_job")) return [];
     const answer = editAnswer(
