@@ -741,6 +741,7 @@ select set_eq(
       ('Export to Excel', 'export.run'),
       ('Import from Excel', 'import.run'),
       ('Manage techs and split percents', 'team.manage'),
+      ('Erase a team member''s data on request', 'team.erase'),
       ('Business settings, permissions', 'business.manage')) matrix(action, key)$$,
   'Given the permission matrix, when the permission catalog is read, then every action row has its keys and the catalog has no other key'
 );

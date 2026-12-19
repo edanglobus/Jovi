@@ -43,12 +43,16 @@ the definer checks `platform.can` live again (token claims can be an hour old).
 
 ## Database
 
-Migration `20261219230000_erase_member.sql` (after pre-develop's newest `20261219220300` and
-open PR #403's `20261219050000`-`050200`). One file: no index or check on an existing table.
+Two migrations after pre-develop's newest `20261219220300` (open PR #403 holds
+`20261219050000`-`050200`, earlier). No index or check on an existing table.
 
-- **Action** `team.erase` ("Erase a team member's personal data on their request") in
-  `identity.permissions`; every live `owner` role gets it (as `customer.erase`); new businesses
-  get it through `create_business` (every catalog key)
+- **`20261219230000_team_erase_action.sql` (in the spec commit)**: action `team.erase` ("Erase a
+  team member's personal data on their request") in `identity.permissions`; every live `owner`
+  role gets it (as `customer.erase`); new businesses get it through `create_business` (every
+  catalog key). It lands with the shared key because the contract's `access` needs the key and
+  `permission-keys.test.ts` compares the key list with the catalog (pre-push runs it); the two
+  catalog pgTAP lists (`identity_schema.sql`, `business_isolation.sql`) gained the key with it
+- **`20261219230100_erase_member.sql` (build)**: everything below
 - **Table** `identity.erased_members (business_id, user_id, erased_at)`, key
   `(business_id, user_id)`: signal-like like `platform.erased_customers` (ids and a time, no
   personal value), RLS on, no policy, no grant, append-only for every role (trigger refuses
@@ -123,8 +127,9 @@ follow-up (Out of scope).
 
 - Folders: `packages/shared/src/contract` (identity), `packages/shared/src/permissions.ts`,
   `apps/api/openapi.yaml`, `apps/api/src/modules/identity` (application, adapters/db,
-  adapters/http), `supabase/migrations` (new `20261219230000`), `supabase/tests`
-  (`erase_member.sql`, `identity_schema.sql` catalog line, `audit_log.sql` exclusion),
+  adapters/http), `supabase/migrations` (new `20261219230000`, `20261219230100`),
+  `supabase/tests` (`erase_member.sql`, catalog lines in `identity_schema.sql` and
+  `business_isolation.sql`, `audit_log.sql` exclusion),
   `supabase/AGENTS.md`, `agent-os/product/glossary.md`
 - Tables written: `identity.permissions`, `identity.role_permissions`, `identity.erased_members`
   (new), `identity.memberships`, `identity.users`, `identity.user_logins`, `identity.invites`,
