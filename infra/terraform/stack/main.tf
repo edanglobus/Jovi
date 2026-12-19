@@ -52,13 +52,14 @@ module "api" {
     GCP_PROJECT_ID = var.project_id
     SMS_PROVIDER   = var.api.sms_provider
     PUSH_PROVIDER  = var.api.push_provider
-    # Leaked-password check for new passwords (B132): free, no key, every cloud env.
-    LEAKED_PASSWORDS_PROVIDER = "pwnedpasswords"
     EMAIL_PROVIDER = var.api.email_provider
     EMAIL_FROM     = var.api.email_from
     SUPABASE_URL   = module.supabase.api_url
     # Public https base of the API: email unsubscribe links point here (B125).
     PUBLIC_API_URL = var.api.public_api_url
+
+    # Leaked-password check for new passwords (B132): free, no key, every cloud env.
+    LEAKED_PASSWORDS_PROVIDER = "pwnedpasswords"
 
     # Cloud Run alone appends one X-Forwarded-For entry; 2 once a load balancer sits in front.
     TRUSTED_PROXY_COUNT = tostring(var.api.trusted_proxy_count)
