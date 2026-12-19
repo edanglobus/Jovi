@@ -403,6 +403,7 @@ export {
   readNotification,
   setNotificationSetting,
   setQuietHours,
+  showReceipt,
   showUnsubscribe,
 } from "./contract/messaging";
 export { buildOpenApi } from "./contract/openapi";

@@ -237,4 +237,17 @@ export const confirmUnsubscribe = definePage({
   params: unsubscribeParams,
 });
 
-export const messagingPages = [showUnsubscribe, confirmUnsubscribe] as const;
+// The receipt page (B126, product spec F6 "Receipt is a web page with a unique link", ADR 0020).
+// No login: the sealed token names the business and the job. Read only.
+// Spec: agent-os/specs/2026-12-19-0135-receipt-email
+export const showReceipt = definePage({
+  id: "showReceipt",
+  method: "get",
+  path: "/r/{token}",
+  tag: "messaging",
+  summary:
+    "The receipt link in the receipt email: the done job's receipt in the business's name. Changes nothing; 7 days after the close it shows only how to reach the business",
+  params: z.object({ token: pageTokenSchema }),
+});
+
+export const messagingPages = [showUnsubscribe, confirmUnsubscribe, showReceipt] as const;

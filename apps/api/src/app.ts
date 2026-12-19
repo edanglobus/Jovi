@@ -133,8 +133,8 @@ export function createApp(deps: AppDeps) {
   // Before auth, so a junk body costs no token check (spec 2026-12-14-1030-body-limit).
   app.use("/v1/*", limitBody());
   app.use("/auth/*", limitBody());
-  // The broad cap (B178): per address on /auth, per address and user on /v1 after auth, so a
-  // call with no or a bad token counts nothing. /health and /docs are never capped.
+  // The broad cap (B178): per address on /auth and the public pages, per address and user on /v1
+  // after auth, so a call with no or a bad token counts nothing. /health and /docs are never capped.
   const rateLimits = deps.rateLimits ?? createMemoryRateLimits();
   const trustedProxyCount = deps.trustedProxyCount ?? 1;
   const cap = rateCap({
@@ -144,6 +144,9 @@ export function createApp(deps: AppDeps) {
     trustedProxyCount,
   });
   app.use("/auth/*", cap);
+  // The public pages with no login (B125 unsubscribe, B126 receipt): per address only.
+  app.use("/email/*", cap);
+  app.use("/r/*", cap);
   // Every /v1 route needs a signed-in caller; each route then declares its permission.
   app.use("/v1/*", auth(deps.verifyToken));
   app.use("/v1/*", cap);

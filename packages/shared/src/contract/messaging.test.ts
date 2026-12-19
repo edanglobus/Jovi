@@ -134,7 +134,11 @@ describe("page contract (B125)", () => {
       ...(apiKeys.has(`${page.method} ${page.path}`) ? [`${page.id} route clash`] : []),
     ]);
 
-    expect(pageRoutes.map((page) => page.id)).toEqual(["showUnsubscribe", "confirmUnsubscribe"]);
+    expect(pageRoutes.map((page) => page.id)).toEqual([
+      "showUnsubscribe",
+      "confirmUnsubscribe",
+      "showReceipt",
+    ]);
     expect(problems).toEqual([]);
   });
 });
