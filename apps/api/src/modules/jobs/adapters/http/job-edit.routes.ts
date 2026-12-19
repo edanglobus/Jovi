@@ -1,7 +1,7 @@
 // HTTP side of edit a job (spec 2026-12-15-1030-edit-job).
 import { editJob as editJobRoute } from "@jovi/shared";
 import type { Hono } from "hono";
-import { conflict, notFound, validationFailed } from "../../../../platform/errors";
+import { AppError, conflict, notFound, validationFailed } from "../../../../platform/errors";
 import { type AppEnv, assertCan, mountRoute } from "../../../../platform/http";
 import type { Limiter } from "../../../../platform/rate-limit";
 import type { editJob } from "../../application/edit-job";
@@ -22,9 +22,7 @@ export function mountJobEditRoutes(
     // Over the address limit: no lookup, so a new address clears the place.
     const placeId =
       body.placeId && (await addressLimit.hit(caller.userId)) ? body.placeId : undefined;
-    // B204 contract first: allowOverlap reaches the use case in the build phase.
-    const { allowOverlap: _allowOverlap, ...edit } = body;
-    const result = await deps.editJob(caller.userId, { ...edit, placeId, jobId: params.jobId });
+    const result = await deps.editJob(caller.userId, { ...body, placeId, jobId: params.jobId });
     if (result.ok) return result.value;
     switch (result.error.code) {
       case "invalid":
@@ -36,6 +34,14 @@ export function mountJobEditRoutes(
         );
       case "not_found":
         throw notFound("not_found", "Not found");
+      case "tech_busy":
+        // Same as assign: the app shows the overlap warning, then sends again with allowOverlap.
+        throw new AppError({
+          kind: "conflict",
+          code: "tech_busy",
+          message: "This tech has another job at that time. Send again to save anyway",
+          details: result.error.busyJobIds.map((id) => ({ path: "busyJobIds", message: id })),
+        });
     }
   });
 }

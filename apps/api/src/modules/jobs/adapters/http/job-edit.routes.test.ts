@@ -28,6 +28,9 @@ const DELETED_TYPE = "0193b6a0-7c00-7000-8000-0000000000e3";
 const UNKNOWN_TYPE = "0193b6a0-7c00-7000-8000-0000000000e9";
 const NOTIFICATION = "0193b6a0-7c00-7000-8000-0000000000d1";
 const EVENT_ID = "0193b6a0-7c00-7000-8000-0000000000e8";
+// B204: Ann's other job, and a time for the accepted job that overlaps it.
+const ANNS_OTHER_JOB = "0193b6a0-7c00-7000-8000-0000000000c7";
+const BUSY_TIME = "2099-03-01T16:30:00.000Z";
 
 const callers: Record<string, Caller> = {
   olive: { userId: OLIVE, businesses: { [BUSINESS]: ["job.create", "job.view_all"] } },
@@ -75,12 +78,23 @@ function typeAnswer(type: unknown) {
 
 const isPast = (at: unknown) => typeof at === "string" && Date.parse(at) < Date.now() - 5 * 60_000;
 
-/** Answers like jobs.edit_job: c1 is new, c3 accepted by Ann, c5 done, c6 canceled. */
-function editAnswer(job: unknown, changes: Record<string, unknown>, business: unknown = BUSINESS) {
+/**
+ * Answers like jobs.edit_job: c1 is new, c3 accepted by Ann, c5 done, c6 canceled. Moving c3 to
+ * BUSY_TIME overlaps Ann's other job unless allow_overlap (4th argument) is true (B204).
+ */
+function editAnswer(
+  job: unknown,
+  changes: Record<string, unknown>,
+  business: unknown = BUSINESS,
+  allowOverlap: unknown = false,
+) {
   // Every job here is business A's: business B sees none of them.
   if (business !== BUSINESS) return { outcome: "not_found" };
   if (job === DONE_JOB || job === CANCELED_JOB) return { outcome: "illegal" };
   if (job !== NEW_JOB && job !== ACCEPTED_JOB) return { outcome: "not_found" };
+  if (job === ACCEPTED_JOB && changes.scheduled_at === BUSY_TIME && allowOverlap !== true) {
+    return { outcome: "tech_busy", busy_job_ids: [ANNS_OTHER_JOB] };
+  }
   if (changes.job_type_id === DELETED_TYPE) return { outcome: "unknown_job_type" };
   if (isPast(changes.scheduled_at)) return { outcome: "scheduled_in_past" };
   const edited = jobRowOf(String(job), changes);
@@ -106,8 +120,13 @@ function setup(options: { maps?: MapsProvider } = {}) {
     if (text.includes("job_type_for_edit")) return [{ answer: typeAnswer(params[2]) }];
     if (text.includes("claim_events")) return waiting.splice(0);
     if (!text.includes("edit_job")) return [];
-    const answer = editAnswer(params[1], changesOf({ userId: "", text, params }), params[0]);
-    if (answer.tech_notified) waiting.push(savedFor(params[1]));
+    const answer = editAnswer(
+      params[1],
+      changesOf({ userId: "", text, params }),
+      params[0],
+      params[3],
+    );
+    if ("tech_notified" in answer && answer.tech_notified) waiting.push(savedFor(params[1]));
     return [{ answer }];
   });
   const push = createFakePushSender();
@@ -549,5 +568,47 @@ describe("PATCH /v1/jobs/{jobId} with a placeId, permissions", () => {
     expect(response.status).toBe(404);
     expect((await errorOf(response)).code).toBe("not_found");
     expect(saveCalls()).toEqual([]);
+  });
+
+  // Spec: agent-os/specs/2026-12-19-0245-edit-time-reminder (B204)
+  it("given an accepted job and a new scheduledAt that overlaps another job of its tech, when PATCH /v1/jobs/{jobId} is sent without allowOverlap, then the answer is 409 tech_busy with each clashing job in details (path busyJobIds, message = job id)", async () => {
+    const { patch, editCalls, push } = setup();
+
+    const response = await patch(ACCEPTED_JOB, { businessId: BUSINESS, scheduledAt: BUSY_TIME });
+
+    expect(response.status).toBe(409);
+    const error = await errorOf(response);
+    expect(error.code).toBe("tech_busy");
+    expect(error.details).toEqual([{ path: "busyJobIds", message: ANNS_OTHER_JOB }]);
+    expect(editCalls()[0]?.params[3]).toBe(false);
+    expect(push.sent).toEqual([]);
+  });
+
+  it("given the same edit with allowOverlap: true, when it is sent, then the answer is 200 with the new time and techNotified true", async () => {
+    const { patch, editCalls } = setup();
+
+    const response = await patch(ACCEPTED_JOB, {
+      businessId: BUSINESS,
+      scheduledAt: BUSY_TIME,
+      allowOverlap: true,
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      job: { id: ACCEPTED_JOB, scheduledAt: BUSY_TIME },
+      techNotified: true,
+    });
+    expect(editCalls()[0]?.params[3]).toBe(true);
+    expect(changesOf(editCalls()[0])).toEqual({ scheduled_at: BUSY_TIME });
+  });
+
+  it("given a body with only businessId and allowOverlap, when it is sent, then the answer is 400 validation_failed (allowOverlap is not a field to change)", async () => {
+    const { patch, db } = setup();
+
+    const response = await patch(ACCEPTED_JOB, { businessId: BUSINESS, allowOverlap: true });
+
+    expect(response.status).toBe(400);
+    expect((await errorOf(response)).code).toBe("validation_failed");
+    expect(db.calls).toEqual([]);
   });
 });

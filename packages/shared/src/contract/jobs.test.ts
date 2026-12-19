@@ -337,6 +337,19 @@ describe("editJob contract", () => {
     ]);
   });
 
+  // Spec: agent-os/specs/2026-12-19-0245-edit-time-reminder (B204)
+  it("given the editJob contract, when it is read, then it lists 400 validation_failed, 404 not_found, 409 illegal_status_change and 409 tech_busy, and allowOverlap defaults to false", () => {
+    const parsed = editJob.body.parse({ businessId: BUSINESS, notes: "Gate 42" });
+
+    expect(editJob.errors.map((e) => `${e.status} ${e.code}`)).toEqual([
+      "400 validation_failed",
+      "404 not_found",
+      "409 illegal_status_change",
+      "409 tech_busy",
+    ]);
+    expect(parsed.allowOverlap).toBe(false);
+  });
+
   it("given a body with only businessId, or jobTypeId without customFields (or the other way), when parsed, then it fails", () => {
     for (const body of [
       { businessId: BUSINESS },

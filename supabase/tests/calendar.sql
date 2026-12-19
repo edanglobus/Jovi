@@ -364,9 +364,10 @@ select is(
   'Given the sweep runs again, when the reminder was already made, then no second one is made'
 );
 select ok(
-  pg_temp.fails_with($$insert into messaging.notifications (business_id, user_id, category, job_id)
-    values ('00000000-0000-0000-0000-00000000470a', '00000000-0000-0000-0000-0000000047a1', 'job_reminder',
-            '00000000-0000-0000-0000-000000004711')$$, '23505'),
+  -- B204: a reminder holds the job time it reminds of; one per job, tech and time.
+  pg_temp.fails_with($$insert into messaging.notifications (business_id, user_id, category, job_id, remind_for)
+    select '00000000-0000-0000-0000-00000000470a', '00000000-0000-0000-0000-0000000047a1', 'job_reminder',
+           j.id, j.scheduled_at from jobs.jobs j where j.id = '00000000-0000-0000-0000-000000004711'$$, '23505'),
   'Given two sweeps run at once, when the reminder was already made, then no second one is made (one per job and tech)'
 );
 select is(
