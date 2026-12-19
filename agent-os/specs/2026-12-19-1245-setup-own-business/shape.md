@@ -21,7 +21,7 @@ types or invite into A.
    - `wanted` given: it, if the token holds it with the action; else null
    - `wanted` missing: the only business in the token with the action; none or several: null
    - null: the page goes to `/` with no call (as today when no business has the action)
-   Step 2 needs `business.manage`, step 3 `team.manage`, as today
+     Step 2 needs `business.manage`, step 3 `team.manage`, as today
 4. **Hooks** read the search (`useSearch({ strict: false })`) and replace `firstBusinessWith`
    with `setupBusiness`. Pages, words and styles stay the same
 
