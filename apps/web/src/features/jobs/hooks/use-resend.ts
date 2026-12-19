@@ -1,6 +1,5 @@
 // Resend from the job drawer's banner (B255): sendOffers with no techIds, one call at a time.
 // Sent: every ["jobs"] query reads again. A failure's words come from offers.ts.
-
 import { codeOf } from "@jovi/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";

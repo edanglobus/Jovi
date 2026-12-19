@@ -1,7 +1,6 @@
 // Spec: agent-os/specs/2026-12-15-1726-export-business-change (B217). The shared export hook on
 // its own, one mount, every render kept: the page tests wait for the screen to settle, so a wrong
 // first render on a new business would be hidden there.
-
 import { ApiFailure } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";

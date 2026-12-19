@@ -1,7 +1,6 @@
 // The Team page's reads: members and pending invites of the shown business, both under
 // `teamKey`, so an invite reads both again. A 403 or 404 (a read's or the invite's) hides all.
-import type { PendingInvite, TeamMember } from "@jovi/shared";
-import { codeOf } from "@jovi/shared";
+import { codeOf, type PendingInvite, type TeamMember } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useBusinesses } from "../../auth";

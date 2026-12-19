@@ -1,7 +1,6 @@
 // Export to Excel, shared by This month (B106), History (B211) and Compare (B239): ask, download,
 // then the banner.
-import type { JobFilters } from "@jovi/shared";
-import { codeOf } from "@jovi/shared";
+import { codeOf, type JobFilters } from "@jovi/shared";
 import {
   type Mutation,
   type MutationState,

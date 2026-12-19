@@ -1,7 +1,6 @@
 // Assign or move a job from the calendar (B147): the open drawer, the picked tech, the free
 // techs query and the assign or move call. Words and choices come from assign.ts.
-import type { Calendar, CalendarJob, FreeTechs } from "@jovi/shared";
-import { codeOf } from "@jovi/shared";
+import { type Calendar, type CalendarJob, codeOf, type FreeTechs } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useBusinesses } from "../../auth";

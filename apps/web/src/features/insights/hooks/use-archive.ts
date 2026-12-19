@@ -1,6 +1,5 @@
 // The months of the business since it started. Asked again on window focus and on Try again
 // (TanStack Query); no polling. The year lives in the URL search; pressing a chip navigates.
-
 import { codeOf } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";

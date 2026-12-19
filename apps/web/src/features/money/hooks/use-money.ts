@@ -2,8 +2,7 @@
 // settlements for the history, the open tech's lines a page at a time, the open settlement and
 // the open fix requests (B196).
 // Asked again on window focus and on Try again (TanStack Query); no polling.
-import type { Balance, ListedLedgerEntry, Settlement } from "@jovi/shared";
-import { codeOf } from "@jovi/shared";
+import { type Balance, codeOf, type ListedLedgerEntry, type Settlement } from "@jovi/shared";
 import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useBusinesses } from "../../auth";

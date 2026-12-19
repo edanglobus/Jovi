@@ -2,8 +2,12 @@
 // asked again on each change; the business day, read once for the time zone; and the open
 // customer's jobs, a page at a time. B255: `?customer=<id>` (the job drawer's Open) opens that
 // customer's drawer, from the shown page or from getCustomer; closing drops it from the URL.
-import type { CustomerSearch, CustomerSearchPage, JobSearchPage } from "@jovi/shared";
-import { codeOf } from "@jovi/shared";
+import {
+  type CustomerSearch,
+  type CustomerSearchPage,
+  codeOf,
+  type JobSearchPage,
+} from "@jovi/shared";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
