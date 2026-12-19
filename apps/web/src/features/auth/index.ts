@@ -1,4 +1,4 @@
-// Auth feature: owner web log in by phone code, the tab's session and the root guard.
+// Auth feature: owner web log in by email or username and password, the tab's session and the root guard.
 export { LOG_IN_PATH } from "./auth-gate";
 export { AuthGate } from "./components/AuthGate";
 export { useBusinesses, useUserId } from "./hooks/use-session";

@@ -1,4 +1,5 @@
-// AuthClient on Supabase phone OTP for the owner web (login spec, B11), and LiveJobs on Supabase
+// AuthClient on Supabase for the owner web (login spec, B11), adopting the session the API's
+// password log in answers (B134), and LiveJobs on Supabase
 // Realtime on the same client (B122), so the channel carries the tab's session token. The only
 // web file that imports supabase-js. Same calls as the phone adapter; the session lives in the tab
 // only, or with "Stay logged in" (B118) in the API's HttpOnly cookie and an access token in memory.
@@ -11,6 +12,23 @@ import { createWebSessionApi, type WebRefresh } from "./web-session";
 
 const toSession = (session: Session | null): AuthSession | null =>
   session ? { accessToken: session.access_token, userId: session.user.id } : null;
+
+/** Tokens the API's password routes answer (B134). */
+export interface SessionTokens {
+  accessToken: string;
+  refreshToken: string;
+}
+
+/**
+ * Keeps a session the API minted: false when it can't be kept. `remember` is the "Stay logged
+ * in" box (B118). Same shape as the shared `SessionAdopter`, so the shared reset steps use it.
+ */
+export interface WebSessionAdopter {
+  adoptSession(tokens: SessionTokens, options?: { remember?: boolean }): Promise<boolean>;
+}
+
+/** No Supabase in config: nothing is kept, log in fails closed. */
+export const noSessionAdopter: WebSessionAdopter = { adoptSession: async () => false };
 
 /** The remembered session (B118), for the API client's one refresh after a 401. */
 export interface RememberedSession {
@@ -76,7 +94,12 @@ export function createSupabaseWeb(
   url: string,
   publishableKey: string,
   options: { stayLoggedIn?: boolean } = {},
-): { authClient: AuthClient; liveJobs: LiveJobs; remembered: RememberedSession } {
+): {
+  authClient: AuthClient;
+  adopter: WebSessionAdopter;
+  liveJobs: LiveJobs;
+  remembered: RememberedSession;
+} {
   const holdable = holdableTabStorage();
   const supabase = createClient(url, publishableKey, {
     auth: {
@@ -90,8 +113,24 @@ export function createSupabaseWeb(
   });
 
   const remembered = rememberedOn(supabase, options.stayLoggedIn === true);
+  const keepSession = sessionKeeper(holdable, remembered);
   return {
-    authClient: authClientOn(supabase, holdable, remembered),
+    authClient: authClientOn(supabase, holdable, remembered, keepSession),
+    adopter: {
+      async adoptSession(tokens, adoptOptions) {
+        if (adoptOptions?.remember) holdable.hold();
+        const { data, error } = await supabase.auth.setSession({
+          access_token: tokens.accessToken,
+          refresh_token: tokens.refreshToken,
+        });
+        if (error || !data.session) {
+          holdable.moveToTab();
+          return false;
+        }
+        await keepSession(data.session, adoptOptions?.remember === true);
+        return true;
+      },
+    },
     liveJobs: liveJobsOn(supabase),
     remembered,
   };
@@ -220,10 +259,33 @@ function liveJobsOn(supabase: SupabaseClient): LiveJobs {
   };
 }
 
+/**
+ * After supabase-js took a new session (held in memory when `remember`): unticked it stays in
+ * the tab; ticked it goes to the API's cookie, or to the tab if that fails (never more
+ * persistence than asked).
+ */
+function sessionKeeper(
+  holdable: ReturnType<typeof holdableTabStorage>,
+  remembered: ReturnType<typeof rememberedOn>,
+) {
+  return async (session: Session, remember: boolean): Promise<AuthSession> => {
+    const tabSession = { accessToken: session.access_token, userId: session.user.id };
+    if (!remember) return tabSession;
+    const started = await remembered.start(session.access_token, session.refresh_token);
+    if (!started) {
+      holdable.moveToTab();
+      return tabSession;
+    }
+    holdable.forget();
+    return remembered.keep(started);
+  };
+}
+
 function authClientOn(
   supabase: SupabaseClient,
   holdable: ReturnType<typeof holdableTabStorage>,
   remembered: ReturnType<typeof rememberedOn>,
+  keepSession: ReturnType<typeof sessionKeeper>,
 ): AuthClient {
   return {
     async sendCode(phone) {
@@ -242,15 +304,7 @@ function authClientOn(
           ? err("wrong_code")
           : err("verify_failed");
       }
-      if (!options?.remember) return ok(session);
-      const started = await remembered.start(data.session.access_token, data.session.refresh_token);
-      // Start failed: the log in stays tab-only (never more persistence than asked).
-      if (!started) {
-        holdable.moveToTab();
-        return ok(session);
-      }
-      holdable.forget();
-      return ok(remembered.keep(started));
+      return ok(await keepSession(data.session, options?.remember === true));
     },
     async getSession() {
       const kept = remembered.current();

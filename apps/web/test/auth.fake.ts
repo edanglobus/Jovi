@@ -3,6 +3,7 @@
 // - createFakeAuthClient: the AuthClient port in memory (same as the shared one)
 // - stubBrowser: the tab's sessionStorage and localStorage in memory, and a fetch that answers
 //   like Supabase Auth (phone OTP) and the Jovi API, so the real adapter runs with no network
+// - the API's password log in and reset routes (B134): `authAnswers`, `passwordCalls`
 import {
   type AuthClient,
   type AuthSession,
@@ -32,6 +33,21 @@ export const tokenWith = (businesses: BusinessActions, jti = 0) =>
   `${base64Url({ alg: "ES256", typ: "JWT" })}.${base64Url({
     sub: "user-1",
     jti,
+    businesses,
+  })}.sig`;
+
+/** The password the stub's `POST /auth/password-logins` takes (B134). */
+export const PASSWORD = "right-password-1";
+
+/**
+ * A token the API's password routes answer (B134), with an `exp` far ahead, so supabase-js
+ * `setSession` keeps it instead of refreshing. n is the nth session those routes handed out.
+ */
+export const sessionTokenWith = (businesses: BusinessActions, n: number) =>
+  `${base64Url({ alg: "ES256", typ: "JWT" })}.${base64Url({
+    sub: "user-1",
+    jti: `pw-${n}`,
+    exp: 4102444800,
     businesses,
   })}.sig`;
 
@@ -110,7 +126,22 @@ const networkDown = (): never => {
 /** The access token the stub's web session routes hand out: start is 100, the nth refresh that answers 200 is 200 + n. */
 export const webTokenWith = (businesses: BusinessActions, n: number) => tokenWith(businesses, n);
 
+/** One API answer: an HTTP status with its error code, or "network" (fetch throws). */
+export type ApiAnswer = "network" | { status: number; code?: string };
+
+/** Answers of the public password routes (B134). Defaults act like the real API. */
+export interface AuthAnswers {
+  /** POST /auth/password-logins. Default: 200 with a session for PASSWORD, else 422 login_failed. */
+  logIn?: ApiAnswer;
+  /** POST /auth/password-resets. Default 202, for a known and an unknown name alike. */
+  reset?: ApiAnswer;
+  /** POST /auth/password-resets/confirm. Default: 200 with a session for CODE, else 422 code_invalid. */
+  confirm?: ApiAnswer;
+}
+
 interface BrowserOptions {
+  /** The password log in and reset routes (B134). */
+  auth?: AuthAnswers;
   businesses?: BusinessActions;
   tab?: ReturnType<typeof memoryStorage>;
   apiStatus?: number;
@@ -120,6 +151,16 @@ interface BrowserOptions {
   /** Runs while the API call is in flight, before it answers. */
   duringApiCall?: () => Promise<void>;
 }
+
+const SUPABASE_USER = {
+  id: "user-1",
+  aud: "authenticated",
+  role: "authenticated",
+  phone: "15552140198",
+  app_metadata: {},
+  user_metadata: {},
+  created_at: "2026-12-14T10:00:00Z",
+};
 
 /** Supabase Auth's answer to a code: a session for the right code, 403 for a wrong one. */
 function verifyAnswer(init: RequestInit | undefined, businesses: BusinessActions, issued: number) {
@@ -137,20 +178,55 @@ function verifyAnswer(init: RequestInit | undefined, businesses: BusinessActions
     expires_in: 3600,
     expires_at: Math.floor(Date.now() / 1000) + 3600,
     refresh_token: `refresh-${issued}`,
-    user: {
-      id: "user-1",
-      aud: "authenticated",
-      role: "authenticated",
-      phone: "15552140198",
-      app_metadata: {},
-      user_metadata: {},
-      created_at: "2026-12-14T10:00:00Z",
-    },
+    user: SUPABASE_USER,
   });
 }
 
-async function apiAnswer(options: BrowserOptions, init: RequestInit | undefined) {
+const PASSWORD_PATHS = [
+  "/auth/password-logins",
+  "/auth/password-resets",
+  "/auth/password-resets/confirm",
+];
+
+/** The API's password routes (B134): a session, or the contract's error codes. */
+function passwordAnswer(
+  path: string,
+  init: RequestInit | undefined,
+  answers: AuthAnswers,
+  session: () => Response,
+) {
+  const body = JSON.parse(String(init?.body ?? "{}")) as { password?: string; code?: string };
+  const given =
+    path === "/auth/password-logins"
+      ? answers.logIn
+      : path === "/auth/password-resets"
+        ? answers.reset
+        : answers.confirm;
+  if (given === "network") return networkDown();
+  if (given && given.status >= 300) {
+    return json(given.status, { error: { code: given.code ?? "failed", message: "No" } });
+  }
+  if (path === "/auth/password-resets") {
+    return json(202, { resendAfterSeconds: 30, expiresInSeconds: 600 });
+  }
+  if (!given && path === "/auth/password-logins" && body.password !== PASSWORD) {
+    return json(422, { error: { code: "login_failed", message: "No" } });
+  }
+  if (!given && path === "/auth/password-resets/confirm" && body.code !== CODE) {
+    return json(422, { error: { code: "code_invalid", message: "No" } });
+  }
+  return session();
+}
+
+async function apiAnswer(
+  options: BrowserOptions,
+  url: string,
+  init: RequestInit | undefined,
+  session: () => Response,
+) {
   await options.duringApiCall?.();
+  const path = new URL(url).pathname;
+  if (PASSWORD_PATHS.includes(path)) return passwordAnswer(path, init, options.auth ?? {}, session);
   const bearer = new Headers(init?.headers).get("authorization");
   const token = bearer?.startsWith("Bearer ") ? bearer.slice(7) : null;
   const status = options.apiStatusFor?.(token) ?? options.apiStatus ?? 200;
@@ -218,9 +294,21 @@ export function stubBrowser(options: BrowserOptions = {}) {
   const local = memoryStorage();
   const webSession = webSessionRoutes(options.webSession ?? {}, options.businesses ?? OWNER);
   let issued = 0;
+  let sessions = 0;
+  /** A session from the API's password routes (B134), as the contract shapes it. */
+  const passwordSession = () => {
+    sessions += 1;
+    return json(200, {
+      session: {
+        accessToken: sessionTokenWith(options.businesses ?? OWNER, sessions),
+        refreshToken: `refresh-pw-${sessions}`,
+        expiresAt: "2100-01-01T00:00:00.000Z",
+      },
+    });
+  };
   /** The Jovi API, or its /auth/web-session routes on the web's own origin. */
   const otherAnswer = (url: string, init: RequestInit | undefined) => {
-    if (url.startsWith(API_URL)) return apiAnswer(options, init);
+    if (url.startsWith(API_URL)) return apiAnswer(options, url, init, passwordSession);
     const path = new URL(url, WEB_ORIGIN).pathname;
     if (path.startsWith(WEB_SESSION_PATH)) return webSession(path);
     throw new Error(`No network in tests: ${url}`);
@@ -230,6 +318,8 @@ export function stubBrowser(options: BrowserOptions = {}) {
     if (url.startsWith(`${SUPABASE_URL}/auth/v1/otp`)) return json(200, {});
     if (url.startsWith(`${SUPABASE_URL}/auth/v1/logout`))
       return new Response(null, { status: 204 });
+    // supabase-js setSession reads the user of a token it is handed (B134 adoptSession).
+    if (url.startsWith(`${SUPABASE_URL}/auth/v1/user`)) return json(200, SUPABASE_USER);
     if (url.startsWith(`${SUPABASE_URL}/auth/v1/verify`)) {
       const answer = verifyAnswer(init, options.businesses ?? OWNER, issued + 1);
       if (answer.ok) issued += 1;
@@ -265,7 +355,15 @@ export function stubBrowser(options: BrowserOptions = {}) {
     fetch.mock.calls.filter(([input]) =>
       String(input instanceof Request ? input.url : input).startsWith(`${SUPABASE_URL}${path}`),
     );
-  return { tab, local, fetch, apiCalls, webSessionCalls, supabaseCalls };
+  /** Bodies sent to one of the API's password routes (B134), such as "/auth/password-logins". */
+  const passwordCalls = (path: string) =>
+    fetch.mock.calls
+      .filter(([input]) => {
+        const url = String(input instanceof Request ? input.url : input);
+        return url.startsWith(API_URL) && new URL(url).pathname === path;
+      })
+      .map(([, init]) => JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
+  return { tab, local, fetch, apiCalls, webSessionCalls, supabaseCalls, passwordCalls };
 }
 
 /** Fresh modules with config from a fake /config.json, like a page (re)load. */
