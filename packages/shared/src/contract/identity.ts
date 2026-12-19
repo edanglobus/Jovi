@@ -339,11 +339,11 @@ export const leaveBusiness = defineRoute({
   ],
 });
 
-/** An erased member (B232): ids and the first erase time only, never the person's other businesses. */
+/** An erased member (B232): ids and the newest erase time only, never the person's other businesses. */
 export const erasedMemberSchema = z.object({
   businessId: z.uuid(),
   userId: z.uuid(),
-  erasedAt: z.iso.datetime().describe("The first erase; sending it again answers the same time"),
+  erasedAt: z.iso.datetime().describe("The newest erase; sending it again answers the same time"),
 });
 
 export type ErasedMember = z.infer<typeof erasedMemberSchema>;
@@ -356,7 +356,7 @@ export const eraseMember = defineRoute({
   path: "/v1/members/erase",
   tag: "identity",
   summary:
-    "Erase a person's data in a business on their deletion request: their GPS points and personal fields there are erased and their membership ends. Money, jobs and ledger lines stay and read as a removed person (no name). Sending it again answers the first erase",
+    "Erase a person's data in a business on their deletion request: their GPS points and personal fields there are erased and their membership ends. Money, jobs and ledger lines stay and read as a removed person (no name). Sending it again answers the newest erase",
   access: "team.erase",
   body: z.object({ businessId: z.uuid(), userId: z.uuid() }),
   response: { status: 200, schema: z.object({ member: erasedMemberSchema }) },
