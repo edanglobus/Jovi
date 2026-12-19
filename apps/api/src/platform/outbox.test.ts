@@ -1,5 +1,6 @@
 // Spec: agent-os/specs/2026-12-15-0450-event-outbox
 import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createFakeDb } from "./db";
@@ -223,7 +224,7 @@ describe("REQUEST_DELIVER_MAX", () => {
     const src = fileURLToPath(new URL("..", import.meta.url));
     const owners = readdirSync(src, { recursive: true, encoding: "utf8" })
       .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts"))
-      .filter((file) => /const REQUEST_DELIVER_MAX\b/.test(readFileSync(`${src}/${file}`, "utf8")));
+      .filter((file) => /const REQUEST_DELIVER_MAX\b/.test(readFileSync(join(src, file), "utf8")));
     expect(owners).toEqual(["platform/outbox.ts"]);
   });
 });
