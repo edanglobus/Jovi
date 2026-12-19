@@ -1,17 +1,8 @@
-// A failed API call as a thrown error, because TanStack Query reads failures from throws.
-import type { ApiResult } from "@jovi/shared";
+// A failed API call as a thrown error (ApiFailure and valueOrThrow live in @jovi/shared, so a
+// plain .ts query in any feature can throw the same class), and whether it found no network.
+import { ApiFailure } from "@jovi/shared";
 
-export class ApiFailure extends Error {
-  constructor(readonly code: string) {
-    super(code);
-  }
-}
-
-/** The answer's value, or throws ApiFailure with the error code. */
-export function valueOrThrow<T>(result: ApiResult<T>): T {
-  if (!result.ok) throw new ApiFailure(result.error.code);
-  return result.value;
-}
+export { ApiFailure, valueOrThrow } from "@jovi/shared";
 
 /** service_unavailable means nothing reached the API: the phone is offline or the API is down. */
 export const isOffline = (error: unknown) =>

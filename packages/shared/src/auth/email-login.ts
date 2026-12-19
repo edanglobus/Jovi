@@ -1,10 +1,12 @@
-// Sign up and forgot password by emailed code (B132, spec 2026-12-15-0510-login-without-sms).
+// Sign up and forgot password by emailed code (B132, spec 2026-12-15-0510-login-without-sms),
+// and log in with a password (B44, spec 2026-12-19-0731-phone-password-login).
 // Pure steps the screens call: the API decides, these only check the form, call the contract
 // routes and hand the minted session to the app's Supabase client.
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "../constants/limits";
 import type { ApiClient, ApiResult } from "../contract/client";
 import {
   confirmPasswordReset,
+  logInWithPassword,
   loginEmailSchema,
   requestPasswordReset,
   sendSignUpCode,
@@ -171,4 +173,49 @@ export async function finishPasswordReset(
     body: { name: input.name.trim(), code: input.code, password: input.password },
   });
   return finish(adopter, answer);
+}
+
+export interface LogInInput {
+  /** Email or username, as typed. */
+  name: string;
+  password: string;
+  /** This install's id (B262); null when the phone can't keep one. */
+  deviceId: string | null;
+}
+
+export type LogInResult =
+  | { kind: "signed_in" }
+  /** Wrong password, unknown name or locked name: one answer, never which (ADR 0020). */
+  | { kind: "wrong" }
+  | { kind: "limited" }
+  | { kind: "offline" }
+  | { kind: "failed" }
+  | { kind: "invalid"; empty: ("name" | "password")[] };
+
+/** Logs in with an email or username and the password; the session is handed to Supabase. */
+export async function logIn(
+  api: Api,
+  adopter: SessionAdopter,
+  input: LogInInput,
+): Promise<LogInResult> {
+  const name = input.name.trim();
+  const empty: ("name" | "password")[] = [];
+  if (name === "") empty.push("name");
+  if (input.password === "") empty.push("password");
+  if (empty.length > 0) return { kind: "invalid", empty };
+  const answer = await api.call(logInWithPassword, {
+    body: {
+      name,
+      password: input.password,
+      ...(input.deviceId ? { deviceId: input.deviceId } : {}),
+    },
+  });
+  if (answer.ok) {
+    const result = await finish(adopter, answer);
+    return result.kind === "signed_in" ? result : { kind: "failed" };
+  }
+  if (answer.error.code === "login_failed") return { kind: "wrong" };
+  if (answer.error.code === "rate_limited") return { kind: "limited" };
+  if (answer.error.code === "service_unavailable") return { kind: "offline" };
+  return { kind: "failed" };
 }

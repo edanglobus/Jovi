@@ -16,6 +16,9 @@ export {
   finishPasswordReset,
   finishSignUp,
   formatUsPhone,
+  type LogInInput,
+  type LogInResult,
+  logIn,
   passwordProblem,
   type RequestCodeResult,
   requestCode,
@@ -146,6 +149,7 @@ export {
   WEEKDAYS,
   XLSX_MIME_TYPE,
 } from "./contract/analytics";
+export { ApiFailure, valueOrThrow } from "./contract/api-failure";
 export {
   type ApiClient,
   type ApiClientOptions,

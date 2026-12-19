@@ -32,8 +32,9 @@ builds the screens on it and turns `passwordLogin` on in the phone app. No API c
   only in screen memory, never in route params, storage or logs (like B132's
   `email-login-draft.ts`)
 - Login logic is a shared step in `@jovi/shared` (`src/auth/email-login.ts`, next to
-  `finishSignUp`): `logInWithPassword(api, adopter, { name, password, deviceId })` answers
-  `signed_in`, `wrong`, `limited`, `failed`, `offline`. The web (B134) can reuse it
+  `finishSignUp`): `logIn(api, adopter, { name, password, deviceId })` (the contract route is
+  already `logInWithPassword`) answers `signed_in`, `wrong`, `limited`, `failed`, `offline`,
+  `invalid`. The web (B134) can reuse it
 - Login & security shows only what `myLoginSchema` holds: email and username. The Password row
   says "Set" (every V0 account has one; the API keeps no change date). No phone row (phone is
   contact only in V0, choice 6), no pending email, no Resend

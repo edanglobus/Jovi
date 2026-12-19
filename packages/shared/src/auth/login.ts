@@ -9,7 +9,7 @@ export type WelcomeWay = "log_in" | "create_account";
 
 /**
  * Ways in on Welcome (B132, ADR 0020): no phone code in V0. "Log in" (email or username and
- * password) only with the `passwordLogin` flag until its screen ships (B44).
+ * password) only with the `passwordLogin` flag (on in the phone app since B44).
  */
 export const welcomeWays = (config: AppConfig): WelcomeWay[] =>
   passwordLogin(config) ? ["log_in", "create_account"] : ["create_account"];

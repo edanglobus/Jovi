@@ -8,6 +8,7 @@ export { signOut, useOffline, useShellScreen, useSignedIn } from "./hooks/use-se
 export { CreateAccountScreen } from "./screens/CreateAccountScreen";
 export { EmailCodeScreen } from "./screens/EmailCodeScreen";
 export { ForgotPasswordScreen } from "./screens/ForgotPasswordScreen";
+export { LogInScreen } from "./screens/LogInScreen";
 export { NewPasswordScreen } from "./screens/NewPasswordScreen";
 export { PhoneNumberScreen } from "./screens/PhoneNumberScreen";
 export { SmsCodeScreen } from "./screens/SmsCodeScreen";

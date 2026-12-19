@@ -39,6 +39,7 @@ export default function RootLayout() {
           <Stack.Screen name="notifications" />
           <Stack.Screen name="customers/index" />
           <Stack.Screen name="customers/[customerId]" />
+          <Stack.Screen name="login-security" />
         </Stack.Protected>
       </Stack>
     </QueryProvider>
