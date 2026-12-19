@@ -3,7 +3,7 @@
 // receipt page. The close never waits for it: a jobs trigger writes JobDone to the outbox and
 // this listener sends after the commit. An unsubscribed address still gets its receipt.
 // Spec: agent-os/specs/2026-12-19-0135-receipt-email
-import { type Cents, formatMoney } from "@jovi/shared";
+import { formatMoney } from "@jovi/shared";
 import { z } from "zod";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
@@ -43,8 +43,6 @@ export const receiptDate = (at: string, timeZone: string) =>
     year: "numeric",
   }).format(new Date(at));
 
-const money = (cents: number) => formatMoney(cents as Cents);
-
 /**
  * JobDone: one receipt email when the customer gave an email. Throws on a database error or an
  * unavailable provider, so the outbox retries; the same event twice carries one idempotency key
@@ -66,7 +64,7 @@ export const sendReceipt =
       return;
     }
     const thanks = `Thanks for choosing ${facts.name}.`;
-    const line = `${facts.title} · ${receiptDate(facts.closedAt, facts.timeZone)} · ${money(facts.amountCents)} paid`;
+    const line = `${facts.title} · ${receiptDate(facts.closedAt, facts.timeZone)} · ${formatMoney(facts.amountCents)} paid`;
     const link = receiptUrl(event.businessId, jobId);
     const prepared = composeCustomerEmail(
       facts,
@@ -94,7 +92,7 @@ export const sendReceipt =
       errorReporter.capture(error, { eventName: event.name, jobId, eventId, reason });
       return;
     }
-    log.info("receipt email sent");
+    log.info("receipt email sent", { reason: "sent" });
   };
 
 /** The receipt page's facts for a token that checked out (the page reads them with no caller). */

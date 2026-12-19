@@ -43,6 +43,8 @@ B125 (footer, suppression); B128 (outbox trigger, stable links, key per event); 
 - [ ] Given an owner corrected the amount after the close, when the page is shown, then it shows the new amount
 - [ ] Given names or an address with < > & ", when the page is shown, then they are escaped
 - [ ] Given a close more than 7 days ago, when the page is opened, then it answers 410 with "This link has expired" and only the business name and phone (no address, no tech, no amount)
+- [ ] Given a done job with no close time, when messaging.receipt_page is called, then it answers expired (fails closed; expiry lives in that function only)
+- [ ] Given RATE_LIMIT_IP_PER_MINUTE opens of /r/{token} or /email/* from one address, when one more comes, then 429 rate_limited; from another address it is not capped
 - [ ] Given a token we did not make, a changed token, an unsubscribe token, or a malformed one, when the page is opened, then it answers 404 "This link does not work"
 - [ ] Given a token of a canceled, deleted or not yet done job, or of a removed business, when the page is opened, then it answers 404 "This link does not work"
 - [ ] Given the database is down, when the page is opened, then it answers 503 "Try again in a minute"

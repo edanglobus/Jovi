@@ -1,8 +1,10 @@
 // What the messaging use cases need from the outside. Adapters implement these.
 import type {
+  Cents,
   ListedNotification,
   Notification,
   NotificationCategory,
+  PaymentMethod,
   QuietHours,
 } from "@jovi/shared";
 
@@ -132,7 +134,7 @@ export type ReceiptFacts =
       suppressed: boolean;
       number: number;
       title: string;
-      amountCents: number;
+      amountCents: Cents;
       closedAt: string;
       timeZone: string;
     }
@@ -149,8 +151,8 @@ export type ReceiptPageFacts =
       customerName: string | null;
       address: string | null;
       title: string;
-      amountCents: number;
-      paymentMethod: string;
+      amountCents: Cents;
+      paymentMethod: PaymentMethod;
       techName: string | null;
     }
   | { outcome: "expired"; business: { name: string; phone: string | null } }

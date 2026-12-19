@@ -100,7 +100,7 @@ $$;
 -- {outcome: found, business: {name, phone}, number, closedAt, timeZone, customerName, address,
 -- title, amountCents, paymentMethod, techName} (full names: the API shortens them), {outcome:
 -- expired, business: {name, phone}} more than 7 days after the close (design README: no address,
--- no tech), or {outcome: not_found}.
+-- no tech; also when the close time is missing), or {outcome: not_found}.
 create function messaging.receipt_page(business uuid, job uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -114,7 +114,9 @@ begin
   if facts is null then
     return jsonb_build_object('outcome', 'not_found');
   end if;
-  if now() > (facts ->> 'closedAt')::timestamptz + interval '7 days' then
+  -- Fails closed: a done job with no close time counts as expired. The only expiry check.
+  if facts ->> 'closedAt' is null
+     or now() > (facts ->> 'closedAt')::timestamptz + interval '7 days' then
     return jsonb_build_object('outcome', 'expired',
                               'business', jsonb_build_object('name', shown ->> 'name',
                                                              'phone', shown ->> 'phone'));

@@ -7,7 +7,7 @@
 -- stop the rest of the plan.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(23);
 
 create function pg_temp.id(s text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-0000001260' || s)::uuid
@@ -80,7 +80,7 @@ insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, creat
          pg_temp.id('e1'), '1 Main St', pg_temp.id('a0'), 'arrived',
          case n when 'c3' then pg_temp.id('a2') else pg_temp.id('a1') end
     from unnest(array['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9', 'd2', 'd3', 'd4',
-                      'd5', 'd6', 'd7']) n;
+                      'd5', 'd6', 'd7', 'd8']) n;
 insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, status, tech_id) values
   (pg_temp.id('d1'), pg_temp.id('0a'), pg_temp.id('f1'), pg_temp.id('e1'), '1 Main St',
    pg_temp.id('a0'), 'new', null),
@@ -252,6 +252,7 @@ insert into closes select pg_temp.done(n) ->> 'outcome'
 insert into closes select pg_temp.done('c9', 'card') ->> 'outcome';
 insert into closes select pg_temp.done(n, m) ->> 'outcome'
   from (values ('d5', 'check'), ('d6', 'zelle'), ('d7', 'venmo')) v(n, m);
+select pg_temp.done('d8') ->> 'outcome' as d8_closed;
 select pg_temp.as_api(pg_temp.id('b0'));
 insert into closes select pg_temp.done('b1', 'cash', '0b') ->> 'outcome';
 select pg_temp.as_api(pg_temp.id('c0'));
@@ -272,6 +273,8 @@ update identity.businesses set deleted_at = now() where id = pg_temp.id('0c');
 set local session_replication_role = replica;
 update jobs.jobs set closed_at = now() - interval '8 days' where id = pg_temp.id('d2');
 update jobs.jobs set closed_at = now() - interval '6 days' where id = pg_temp.id('d3');
+-- A done job with no close time (only by hand): the page fails closed.
+update jobs.jobs set closed_at = null where id = pg_temp.id('d8');
 set local session_replication_role = origin;
 
 select is(
@@ -382,6 +385,13 @@ select is(
 );
 
 select is(
+  pg_temp.page('0a', 'd8'),
+  jsonb_build_object('outcome', 'expired',
+                     'business', jsonb_build_object('name', 'Lock Pros', 'phone', '+15125550100')),
+  'Given a done job with no close time, when messaging.receipt_page is called, then it answers expired (fails closed; expiry lives in that function only)'
+);
+
+select is(
   jsonb_build_array(pg_temp.page('0a', 'c5'), pg_temp.page('0a', 'c7'), pg_temp.page('0a', 'c6'),
                     pg_temp.page('0c', '91')),
   '[{"outcome": "not_found"}, {"outcome": "not_found"}, {"outcome": "not_found"},
@@ -419,9 +429,10 @@ select is(
     'receipt_page', pg_temp.runners('messaging.receipt_page(uuid,uuid)'),
     'receipt_job', pg_temp.runners('jobs.receipt_job(uuid,uuid)'),
     'name_of', pg_temp.runners('customers.name_of(uuid,uuid)'),
+    'business_for_receipt', pg_temp.runners('identity.business_for_receipt(uuid)'),
     'queue_receipt', pg_temp.runners('jobs.queue_receipt()')),
   '{"receipt_email": ["jovi_api"], "receipt_page": ["jovi_api"], "receipt_job": [],
-    "name_of": [], "queue_receipt": []}'::jsonb,
+    "name_of": [], "business_for_receipt": [], "queue_receipt": []}'::jsonb,
   'Given roles authenticated, anon and service_role, when they call messaging.receipt_email, messaging.receipt_page or the door functions, then they are refused; only jovi_api may call the two messaging functions'
 );
 

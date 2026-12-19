@@ -380,8 +380,8 @@ describe("receipt email", () => {
   );
 
   it.each([
-    ["send", sendFacts(), undefined],
-    ["suppressed, still sent", sendFacts({ suppressed: true }), undefined],
+    ["send", sendFacts(), "sent"],
+    ["suppressed, still sent", sendFacts({ suppressed: true }), "sent"],
     ["no_email", skipped("no_email"), "no_email"],
     ["no_address", sendFacts({ address: null }), "no_address"],
     ["not_found", skipped("not_found"), "not_found"],
@@ -396,8 +396,7 @@ describe("receipt email", () => {
         (line) => line.fields.jobId === JOB && line.fields.eventId === EVENT,
       );
       expect(own.length).toBeGreaterThan(0);
-      if (reason !== undefined)
-        expect(own.some((line) => line.fields.reason === reason)).toBe(true);
+      expect(own.some((line) => line.fields.reason === reason)).toBe(true);
       const written = JSON.stringify([lines, reporter.captured]);
       const link = receiptLinkOf(String(sent[0]?.text ?? ""));
       const tokens = [

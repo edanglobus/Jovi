@@ -1,6 +1,7 @@
 // Postgres side of ReceiptRepo: messaging.receipt_email and receipt_page (migration
 // 20261219095000, B126). Both run with no caller: the outbox listener, and the page after the
 // link token checked out.
+import { centsSchema, paymentMethods } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import type { ReceiptFacts, ReceiptPageFacts, ReceiptRepo } from "../../application/ports";
@@ -15,7 +16,7 @@ const receiptAnswer: z.ZodType<ReceiptFacts> = z.discriminatedUnion("outcome", [
     suppressed: z.boolean(),
     number: z.number().int(),
     title: z.string(),
-    amountCents: z.number().int(),
+    amountCents: centsSchema,
     closedAt: z.string(),
     timeZone: z.string(),
   }),
@@ -35,8 +36,8 @@ const receiptPageAnswer: z.ZodType<ReceiptPageFacts> = z.discriminatedUnion("out
     customerName: z.string().nullable(),
     address: z.string().nullable(),
     title: z.string(),
-    amountCents: z.number().int(),
-    paymentMethod: z.string(),
+    amountCents: centsSchema,
+    paymentMethod: z.enum(paymentMethods),
     techName: z.string().nullable(),
   }),
   z.object({ outcome: z.literal("expired"), business: pageBusiness }),

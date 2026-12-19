@@ -1,7 +1,8 @@
 // The token in receipt links (B126): a sealed token (sealed-token.ts) of
 // {k: "receipt", b: businessId, j: jobId}, with its own key, so it never opens as an unsubscribe
 // token or the other way round. Always the same for one job: a retried email sends the same
-// body. No table: the page reads live rows. The page, not the token, decides expiry.
+// body. No table: the page reads live rows. Expiry lives in the DB function only
+// (messaging.receipt_page, 7 days, fails closed): the token has no time in it.
 // Spec: agent-os/specs/2026-12-19-0135-receipt-email
 import { z } from "zod";
 import { openSealed, seal, stableIv } from "./sealed-token";

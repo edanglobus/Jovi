@@ -3,7 +3,7 @@
 // (design/mobile/new-customer-pages-sms-mobile-web/customer-receipt-page-paid.png). The token is
 // never logged: the access log keeps the route pattern only.
 // Spec: agent-os/specs/2026-12-19-0135-receipt-email
-import { type Cents, formatMoney, pageTokenSchema, showReceipt } from "@jovi/shared";
+import { formatMoney, type PaymentMethod, pageTokenSchema, showReceipt } from "@jovi/shared";
 import type { Context, Hono } from "hono";
 import { type AppEnv, toAppError, toHonoPath } from "../../../../platform/http";
 import { escapeHtml } from "../../application/html";
@@ -26,7 +26,7 @@ const text = {
     check: "Paid by check",
     zelle: "Paid by Zelle",
     venmo: "Paid by Venmo",
-  } as Record<string, string>,
+  } satisfies Record<PaymentMethod, string>,
   expiredTitle: "This link has expired",
   expired: "Call the business for a copy of your receipt.",
   badTitle: "This link does not work",
@@ -92,9 +92,7 @@ const paidAt = (at: string, timeZone: string) =>
     .format(new Date(at))
     .replace(/\s/g, " ");
 
-const money = (cents: number) => formatMoney(cents as Cents);
-
-function document(title: string, body: string) {
+function htmlPage(title: string, body: string) {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title>
@@ -117,14 +115,14 @@ function receiptHtml(facts: Extract<ReceiptPageFacts, { outcome: "found" }>) {
     `<div class="paid">&#10003; ${escapeHtml(text.paid(paidAt(facts.closedAt, facts.timeZone)))}</div>`,
     `<h1>${escapeHtml(text.title(facts.number))}</h1>`,
     customer ? `<p class="muted">${customer}</p>` : "",
-    `<div class="card"><div class="row"><span>${escapeHtml(facts.title)}</span><span>${money(facts.amountCents)}</span></div>`,
-    `<div class="row total"><span>${text.total}</span><span>${money(facts.amountCents)}</span></div>`,
-    method ? `<div class="row muted"><span>${method}</span></div>` : "",
+    `<div class="card"><div class="row"><span>${escapeHtml(facts.title)}</span><span>${formatMoney(facts.amountCents)}</span></div>`,
+    `<div class="row total"><span>${text.total}</span><span>${formatMoney(facts.amountCents)}</span></div>`,
+    `<div class="row muted"><span>${method}</span></div>`,
     "</div>",
     tech ? `<p class="muted">${escapeHtml(text.technician(tech))}</p>` : "",
     `<footer class="muted">${text.poweredBy}</footer>`,
   ].join("");
-  return document(text.title(facts.number), body);
+  return htmlPage(text.title(facts.number), body);
 }
 
 function messagePage(
@@ -132,7 +130,7 @@ function messagePage(
   body: string,
   business?: { name: string; phone: string | null },
 ) {
-  return document(
+  return htmlPage(
     title,
     `${business ? businessHeader(business) : ""}<h1>${escapeHtml(title)}</h1><p>${escapeHtml(body)}</p><footer class="muted">${text.poweredBy}</footer>`,
   );
