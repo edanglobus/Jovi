@@ -52,6 +52,9 @@ const configFields = z.object({
   RATE_LIMIT_IP_PER_MINUTE: z.coerce.number().int().min(1).max(100_000).default(1200),
   // Keys the HMAC of phones, addresses and codes kept for limits (B42). Secret store.
   LIMITS_HMAC_SECRET: z.string().min(32, "At least 32 characters"),
+  // Keys the HMAC of every username ever saved (B37), so an old or removed person's name is
+  // never given again. Secret store. Never rotate it: old names would become free.
+  RESERVED_NAMES_HMAC_SECRET: z.string().min(32, "At least 32 characters"),
   // Supabase Auth admin key (sb_secret_...), mints the session after an SMS code (ADR 0015).
   // Not set, or not an sb_secret_ key: code login answers 503 (integrations/auth-session).
   SUPABASE_SECRET_KEY: optionalEnv(z.string()),

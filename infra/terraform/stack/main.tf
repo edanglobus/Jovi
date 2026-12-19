@@ -8,8 +8,9 @@ locals {
     "database-url-direct", # direct, for pg_dump and migrations
     "sentry-dsn",
     "supabase-service-role-key",
-    "supabase-secret-key", # sb_secret_..., the API mints sessions after an SMS code (B42)
-    "limits-hmac-secret",  # HMAC key of the SMS code limits (B42)
+    "supabase-secret-key",        # sb_secret_..., the API mints sessions after an SMS code (B42)
+    "limits-hmac-secret",         # HMAC key of the SMS code limits (B42)
+    "reserved-names-hmac-secret", # HMAC key of used usernames (B37), never rotated
     "twilio-auth-token",
     "email-api-key",     # re_..., Resend key for customer email (B129 adds the value)
     "email-link-secret", # keys the email unsubscribe links (B125; B129 adds the value)

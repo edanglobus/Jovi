@@ -1,7 +1,14 @@
 // Sign up and forgot password by emailed code (B132, spec 2026-12-15-0510-login-without-sms,
 // ADR 0020). The API owns the code and every counter, like the SMS code (B42): only HMACs are
 // stored, every answer is the same for a known and an unknown address or name.
-import { err, ok, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, type Result } from "@jovi/shared";
+import {
+  err,
+  ok,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  type Result,
+  usernameSchema,
+} from "@jovi/shared";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import { VendorCallInTransaction } from "../../../platform/outside-transaction";
@@ -13,6 +20,7 @@ import type {
   EmailSendCounts,
   LeakedPasswordCheck,
   LimitsHmac,
+  LoginAttemptStore,
   LoginSessions,
   MintFailure,
   PasswordHasher,
@@ -49,6 +57,8 @@ export interface EmailCodeDeps {
   hasher: PasswordHasher;
   leakedPasswords: LeakedPasswordCheck;
   hmac: LimitsHmac;
+  /** The password lockout (B37): a reset clears it for the account's names. */
+  attempts: LoginAttemptStore;
   newCode: () => string;
   padding: SendPadding;
   logger: Logger;
@@ -116,6 +126,10 @@ const emails = {
     subject: "Your Jovi code",
     text: `Your Jovi code is ${code}. It expires in ${minutes} minutes.\n\nIf you did not ask for it, you can ignore this email.`,
   }),
+  email_change: (code: string) => ({
+    subject: "Your Jovi code",
+    text: `Your Jovi code to make this your login email is ${code}. It expires in ${minutes} minutes.\n\nIf you did not ask for it, you can ignore this email.`,
+  }),
   password_reset: (code: string) => ({
     subject: "Your Jovi code",
     text: `Your Jovi code to reset your password is ${code}. It expires in ${minutes} minutes.\n\nIf you did not ask for it, you can ignore this email: your password stays the same.`,
@@ -126,18 +140,25 @@ const emails = {
   }),
 };
 
-/** What one request sends: a code for this purpose, a fixed notice, or nothing. */
-type Outgoing =
+/**
+ * What one request sends: a code for this purpose, a fixed notice, or nothing. `userId` binds an
+ * email change code to the person who asked (B37).
+ */
+export type Outgoing = (
   | { kind: "code"; purpose: EmailCodePurpose; to: string }
   | { kind: "notice"; purpose: EmailCodePurpose; to: string }
-  | { kind: "nothing"; purpose: EmailCodePurpose };
+  | { kind: "nothing"; purpose: EmailCodePurpose }
+) & { userId?: string };
 
 /**
  * Counts and stores one request under the limits, then sends. The address key counts every
  * request for it, known or not, so a 429 says nothing about accounts (choice 3).
  */
-async function sendUnderLimits(
-  deps: EmailCodeDeps,
+export async function sendUnderLimits(
+  deps: Pick<
+    EmailCodeDeps,
+    "store" | "email" | "hmac" | "newCode" | "padding" | "logger" | "errorReporter"
+  >,
   addressKey: string,
   outgoing: Outgoing,
   ip: string,
@@ -168,6 +189,7 @@ async function sendUnderLimits(
       codeHmac: code === null ? null : deps.hmac("code", code),
       createdAt: now,
       expiresAt: new Date(now.getTime() + EMAIL_CODE_TTL_SECONDS * 1000),
+      ...(outgoing.userId ? { userId: outgoing.userId } : {}),
     });
     return { limit: null, today: counts.today + 1, code };
   });
@@ -191,7 +213,7 @@ async function sendUnderLimits(
   }
   const content =
     outgoing.kind === "code" && outcome.code !== null
-      ? emails[outgoing.purpose === "password_reset" ? "password_reset" : "sign_up"](outcome.code)
+      ? emails[outgoing.purpose](outcome.code)
       : emails.alreadyAnAccount();
   // Only the email port sees the raw address and the code.
   try {
@@ -237,13 +259,37 @@ export const requestSignUpCode =
     );
   };
 
-/** The login email a typed name points to, or null. Usernames come with B37; a phone never. */
-async function accountOf(deps: EmailCodeDeps, name: string) {
-  const typed = name.trim();
-  if (!typed.includes("@")) return { key: typed.toLowerCase(), userId: null };
-  const email = normalEmail(typed);
-  return { key: email, userId: await deps.logins.userIdByEmail(email) };
+/**
+ * The live person a typed login name points to: an email (has "@") or a username (B37), trimmed
+ * and lower case. A phone never logs in. `key` is the name as typed, for limits and the lockout.
+ */
+export async function userOfName(logins: UserLoginStore, name: string) {
+  const key = name.trim().toLowerCase();
+  if (key.includes("@")) return { key, userId: await logins.userIdByEmail(key) };
+  // Only a name the contract allows as a username: a phone number never matches one (choice 6).
+  if (!usernameSchema.safeParse(key).success) return { key, userId: null };
+  return { key, userId: await logins.userIdByUsername(key) };
 }
+
+/** The account a reset is for: the typed name's key, and the login email the code goes to. */
+async function accountOf(deps: EmailCodeDeps, name: string) {
+  const { key, userId } = await userOfName(deps.logins, name);
+  const login = await loginOfName(deps.logins, userId);
+  return { key, userId: login ? userId : null, email: login?.email ?? null };
+}
+
+/** Nobody's id: an unknown name still runs the login lookup, so it takes as long as a known one. */
+const NOBODY = "00000000-0000-0000-0000-000000000000";
+
+/** The live login of a looked-up name, with the same database work for an unknown one. */
+export const loginOfName = async (logins: UserLoginStore, userId: string | null) => {
+  const login = await logins.loginOf(userId ?? NOBODY);
+  return userId ? login : null;
+};
+
+/** The lockout keys of a person's names: login email and username (B37). */
+export const nameHmacsOf = (hmac: LimitsHmac, login: { email: string; username: string | null }) =>
+  [login.email, login.username].flatMap((name) => (name ? [hmac("name", name)] : []));
 
 /** A reset code to the account's login email for a known name; nothing for an unknown one. */
 export const requestPasswordReset =
@@ -254,14 +300,14 @@ export const requestPasswordReset =
     scope?: RequestScope,
   ): Promise<Result<void, RequestEmailCodeError>> => {
     const account = await accountOf(deps, name);
-    const outgoing: Outgoing = account.userId
-      ? { kind: "code", purpose: "password_reset", to: account.key }
+    const outgoing: Outgoing = account.email
+      ? { kind: "code", purpose: "password_reset", to: account.email }
       : { kind: "nothing", purpose: "password_reset" };
     return sendUnderLimits(deps, account.key, outgoing, ip, scope);
   };
 
 /** Length counts characters (code points), not UTF-16 units. */
-function passwordRuleBroken(password: string): PasswordRejection | null {
+export function passwordRuleBroken(password: string): PasswordRejection | null {
   const length = [...password].length;
   if (length < PASSWORD_MIN_LENGTH) return "password_too_short";
   if (length > PASSWORD_MAX_LENGTH) return "password_too_long";
@@ -280,40 +326,53 @@ const isLive = (row: EmailCodeRow, now: Date): row is EmailCodeRow & { codeHmac:
   row.expiresAt.getTime() > now.getTime() &&
   row.wrongTries < EMAIL_CODE_MAX_WRONG_TRIES;
 
-interface Claim {
+export interface Claim {
   id: string;
   at: Date;
 }
 
 /**
- * The checks every confirm shares, in the spec's order: the IP's verify limit, then the password
- * rules (leaked lookup fails closed), with no code try spent; then the code is claimed.
+ * A new password's rules, then the leaked lookup, which fails closed: no check, no new password.
+ * Hashes nothing.
  */
-async function checkAndClaim(
-  deps: EmailCodeDeps,
-  input: { purpose: EmailCodePurpose; addressKey: string; code: string; password: string },
-  ip: string,
-): Promise<Result<Claim, EmailCodeVerifyError>> {
-  const now = new Date();
-  const ipHmac = deps.hmac("ip", ip);
-  const since = new Date(now.getTime() - EMAIL_VERIFY_WINDOW_MS);
-  if (!(await deps.store.tryVerifyCall(ipHmac, now, since, EMAIL_VERIFY_CALLS_PER_IP))) {
-    return err("rate_limited");
-  }
-  const broken = passwordRuleBroken(input.password);
-  if (broken) return err(broken);
+export async function checkNewPassword(
+  leakedPasswords: LeakedPasswordCheck,
+  password: string,
+): Promise<PasswordRejection | null> {
+  const broken = passwordRuleBroken(password);
+  if (broken) return broken;
   let leaked: boolean;
   try {
-    leaked = await deps.leakedPasswords.isLeaked(input.password);
+    leaked = await leakedPasswords.isLeaked(password);
   } catch (error) {
     if (error instanceof VendorCallInTransaction) throw error;
-    // Fail closed: no check, no new password. The port's error holds no password or hash.
+    // The port's error holds no password or hash.
     throw new LoginUnavailable("The leaked-password check could not be reached", false, {
       cause: error,
     });
   }
-  if (leaked) return err("password_leaked");
+  return leaked ? "password_leaked" : null;
+}
 
+/** The IP's verify limit (every confirm counts toward it). */
+export async function underVerifyLimit(
+  deps: Pick<EmailCodeDeps, "store" | "hmac">,
+  ip: string,
+  now: Date,
+): Promise<boolean> {
+  const since = new Date(now.getTime() - EMAIL_VERIFY_WINDOW_MS);
+  return deps.store.tryVerifyCall(deps.hmac("ip", ip), now, since, EMAIL_VERIFY_CALLS_PER_IP);
+}
+
+/**
+ * Claims the newest live code of the purpose for the address (and the person, for an email
+ * change). A wrong or missing code spends a try; a right one is marked used.
+ */
+export async function claimCode(
+  deps: Pick<EmailCodeDeps, "store" | "hmac">,
+  input: { purpose: EmailCodePurpose; addressKey: string; code: string; userId?: string },
+  now: Date,
+): Promise<Claim | null> {
   const codeHmac = deps.hmac("code", input.code);
   const claimed = await deps.store.verify(
     input.purpose,
@@ -333,8 +392,26 @@ async function checkAndClaim(
       await tx.markUsed(row.id, now);
       return row.id;
     },
+    input.userId,
   );
-  return claimed ? ok({ id: claimed, at: now }) : err("code_invalid");
+  return claimed ? { id: claimed, at: now } : null;
+}
+
+/**
+ * The checks every sign up and reset confirm shares, in the spec's order: the IP's verify limit,
+ * then the password rules (leaked lookup fails closed), with no code try spent; then the claim.
+ */
+async function checkAndClaim(
+  deps: EmailCodeDeps,
+  input: { purpose: EmailCodePurpose; addressKey: string; code: string; password: string },
+  ip: string,
+): Promise<Result<Claim, EmailCodeVerifyError>> {
+  const now = new Date();
+  if (!(await underVerifyLimit(deps, ip, now))) return err("rate_limited");
+  const rejected = await checkNewPassword(deps.leakedPasswords, input.password);
+  if (rejected) return err(rejected);
+  const claim = await claimCode(deps, input, now);
+  return claim ? ok(claim) : err("code_invalid");
 }
 
 /**
@@ -475,10 +552,15 @@ export const confirmPasswordReset =
     );
     if (!claim.ok) return claim;
     // Looked up again after the claim: the person may have been removed meanwhile.
-    const userId = await deps.logins.userIdByEmail(account.key);
-    if (!userId) return err("code_invalid");
+    const { userId } = await userOfName(deps.logins, input.name);
+    const login = userId ? await deps.logins.loginOf(userId) : null;
+    if (!userId || !login) return err("code_invalid");
     const passwordHash = await deps.hasher.hash(input.password);
-    if (!(await deps.logins.savePassword(userId, passwordHash))) return err("code_invalid");
+    // Ends every session and clears the lockout of the account's names (B37, choice 4).
+    const names = nameHmacsOf(deps.hmac, login);
+    if (!(await deps.logins.savePassword(userId, passwordHash, names))) return err("code_invalid");
+    // The Postgres save cleared them in its transaction; a store apart from it (memory) here.
+    await deps.attempts.clear(names);
     const minted = await mintAfterClaim(deps, logger, claim.value, async () => userId);
     return ok({ session: minted.session });
   };

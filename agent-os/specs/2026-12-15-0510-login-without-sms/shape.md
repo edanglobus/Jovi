@@ -109,7 +109,7 @@ spec and ADR 0015 stand unless a line here changes them.
 ### Log in (B37, changes to the login spec)
 
 - Same as the login spec: `POST /auth/password-logins { name, password }` -> 200 `{ session }`,
-  one neutral 401 `login_failed` for wrong, unknown and locked. The message offers "Forgot
+  one neutral 422 `login_failed` (was 401, B37 build) for wrong, unknown and locked. The message offers "Forgot
   password" instead of "log in with a code"
 - "Fresh SMS code" before a change becomes choice 5. Adding a username needs the current
   password too
@@ -166,9 +166,11 @@ spec and ADR 0015 stand unless a line here changes them.
 | POST   | `/auth/sign-up`                                           | public    | B132 | 400 `validation_failed`, 422 `password_rejected`, 422 `code_invalid`, 429 `rate_limited`, 503 `auth_unavailable` |
 | POST   | `/auth/password-resets`                                   | public    | B132 | 400, 429 `resend_too_soon`, 429 `rate_limited`, 503 `email_unavailable`                                          |
 | POST   | `/auth/password-resets/confirm`                           | public    | B132 | 400, 422 `password_rejected`, 422 `code_invalid`, 429, 503 `auth_unavailable`                                    |
-| POST   | `/auth/password-logins`                                   | public    | B37  | 400, 401 `login_failed`, 429 `rate_limited`, 503 `auth_unavailable`                                              |
+| POST   | `/auth/password-logins`                                   | public    | B37  | 400, 422 `login_failed`, 429 `rate_limited`, 503 `auth_unavailable`                                              |
 | POST   | `/auth/invites/preview`                                   | public    | B38  | 400, 404 `invite_not_found`, 429 `rate_limited`                                                                  |
-| POST   | `/v1/me/password`, `/v1/me/email`, `/v1/me/email/confirm` | signed_in | B37  | 400, 401 `login_failed` (wrong current password), 422 `password_rejected`, 422 `code_invalid`, 429               |
+| POST   | `/v1/me/password`, `/v1/me/email`, `/v1/me/email/confirm` | signed_in | B37  | 400, 422 `login_failed` (wrong current password), 422 `password_rejected`, 422 `code_invalid`, 429               |
+| GET    | `/v1/me/login`                                            | signed_in | B37  | 503 `database_busy`                                                                                              |
+| PUT    | `/v1/me/username`                                         | signed_in | B37  | 400, 422 `login_failed`, 409 `username_taken`, 429 `rate_limited`                                                |
 
 `password_rejected` covers too short, too long and leaked, with a reason field the app shows.
 The resend wait and the per-address limit count every request for an address or name, known
@@ -232,6 +234,114 @@ Left to later rows (B132 builds the reset routes, code and new password only):
   "Create account" only behind `passwordLogin` off; the Forgot password screens are reached
   from Log in, so they ship wired but unreachable until B44
 - Contact phone refused as a login name (B37) or join proof (B38)
+
+## B37 build (2026-12-19, autopilot run f574dc7e)
+
+Approval: every line below traces to Edan-approved specs (#210 for this spec, #26 for the login
+spec). No new product choice.
+
+Contract (written first, not yet in `identityRoutes`) in `packages/shared/src/contract/identity.ts`:
+`logInWithPassword` (`POST /auth/password-logins`, `deviceId` as B262), `getMyLogin`
+(`GET /v1/me/login`: login email and username, never a pending email), `changePassword`
+(`POST /v1/me/password`), `requestEmailChange` (`POST /v1/me/email`), `confirmEmailChange`
+(`POST /v1/me/email/confirm`), `setUsername` (`PUT /v1/me/username`), and `usernameSchema`,
+`myLoginSchema`. Named `logInWithPassword`, not `passwordLogin`: that is the app config flag.
+
+Decisions made while writing the contract (all inside the approved choices):
+
+- **422 `login_failed`, not 401**: the app client signs the caller out on any 401
+  (`onUnauthorized`), so a wrong current password on `/v1/me/*` would log the person out. Wrong,
+  unknown and locked names answer the same 422. The per-IP cap (30 wrong logins per 15 minutes)
+  is 429 `rate_limited`: it is about the IP, so it says nothing about the name
+- **Username needs one letter** (3 to 30 of letters, digits, "." and "\_"): a phone number typed
+  as a login name never matches a username, so a contact phone is never a login name (choice 6,
+  Phone rules line 3). No "@", so a name is never mistaken for an email
+- **Reserved usernames**: every username saved also stores its HMAC under
+  `RESERVED_NAMES_HMAC_SECRET` (new config, refused at start if unset, never rotated) in
+  `identity.reserved_usernames`. Taken = a live `identity.users.username` or a reserved HMAC, so
+  old names and removed people's names are never given to anyone else (login spec lines 15, 16
+  say "another person"); the row keeps the saver's id, so a person may take back their own. Erase (B232) then only clears the
+  readable column. The lockout HMAC is `LIMITS_HMAC_SECRET` (already required at start)
+- **Lockout**: `identity.login_attempts` (name HMAC, IP HMAC, time, no client grant, no business:
+  login has none). 5 wrong for one typed name (trimmed, lower case) in 15 minutes locks it for 15
+  minutes from the 5th; the API records each failure once. Unknown and locked names still run
+  the dummy Argon2 compare. Over 128 characters is a wrong password with no hashing. pg_cron
+  deletes rows older than 1 hour, hourly
+- **A wrong current password** on `/v1/me/*` counts as a wrong login for the caller's names, so
+  a stolen session can't guess the password faster than the lockout allows
+- **Ending sessions**: reset ends every session and refresh token of the person (there is no
+  current one), then mints. Change password, email or username keeps the caller's session (the
+  JWT `session_id`) and ends the others. All in the same transaction as the save, plus an audit
+  row with no values (`audit.log`, ADR 0011). Ending a session deletes its `auth.sessions` and
+  refresh token rows: no new token is ever minted for it, but an access token already issued
+  stays valid until it expires (at most 1 hour, the Supabase JWT expiry)
+- **Reset (B132 MUST)**: a new migration replaces `identity.password_reset_save` (never the
+  merged one): save the hash, end all sessions and refresh tokens, delete `login_attempts` rows
+  for the account's names (email and username HMACs from the API), `password_reset` login row.
+  Code send and try counts stay
+- **Email change**: the code is bound to the person and the new address (the address key holds
+  both; the per-address caps count the plain address). An address another person uses gets the
+  same 202 and no code, and the request still counts. On confirm the address is checked free
+  again in the same transaction (else `code_invalid`), the old address gets a "your login email
+  changed" notice through the email port (a failed notice is logged, not an error)
+- **Supabase direct path**: a trigger on `auth.users` refuses a non-empty `encrypted_password`
+- Login events: method `password` in `audit.login_events`, with the device HMAC (B262)
+
+Built (2026-12-19): migrations `20261219210000_password_login`,
+`20261219210100_users_username_index`, `20261219210200_validate_password_login_checks`,
+`20261219210300_login_attempts_cleanup` (job `delete-old-login-attempts`, `41 * * * *`) and
+`20261219210400_refuse_auth_password`. Choices made while building, inside the approved lines:
+
+- **Audit row without a business**: `audit.log.business_id` is nullable now; only a person's own
+  login change is written without one (`identity.audit_login_change`, before and after null).
+  The check `log_business_or_own_login` refuses any other row without a business: only the four
+  login-change actions, by the person on their own row, with no values
+  Per-business rows were not possible: a new account has no business yet
+- **Email change binding**: `identity.email_codes.user_id` (email change only). The row keeps the
+  plain address HMAC, so the per-address caps and the resend wait count the plain address, and
+  only the asking person's code is found or replaced
+- **Lockout race**: `identity.login_attempt_take` counts and takes one row per name under an
+  advisory lock before the hash compare; a right password forgets it. A locked try takes no row,
+  so the lock ends 15 minutes after the 5th failure. The per-IP cap (30) counts tries, not rows:
+  a wrong current password takes one row for each of the caller's names under one `try_id`
+- `identity.users.username` is hidden from client roles by column grants (Permissions line 4)
+- `GET /v1/me/login` answers 404 `login_not_found` for an account with no login email (none in V0)
+- New config `RESERVED_NAMES_HMAC_SECRET`: Terraform secret `reserved-names-hmac-secret`, CI
+  smoke dummies, `.env.example`. Must be set before a hosted deploy (the API refuses to start)
+
+Touches: `packages/shared/src/contract`, `apps/api/src/modules/identity`,
+`apps/api/src/platform/config.ts`, `supabase/migrations`, `supabase/tests`; tables
+`identity.users` (new `username`), `identity.reserved_usernames` (new),
+`identity.login_attempts` (new), `identity.user_logins`, `identity.email_codes`,
+`audit.login_events`, `audit.log`, `auth.sessions`, `auth.refresh_tokens`, `auth.users` (trigger).
+Planned migrations: `20261219210000_password_login`, `20261219210100_users_username_index`,
+`20261219210200_validate_password_login_checks`, `20261219210300_login_attempts_cleanup`,
+`20261219210400_refuse_auth_password`.
+
+B37 builds these lines:
+
+- This spec: all of Log in (6); Forgot password lines 8 to 11; Emailed codes, the
+  `email_change` confirm line; Phone rules line 3 for log in; Permissions line 4 for the new
+  definer functions
+- Login spec (`2026-12-13-0840-login`, "Email or username and password API"): lines 1 to 14,
+  16, 17, 21, 24 to 30, 33 to 37, 39, 41 to 44, 48, 49, 51 to 55, 57. Lines 18 to 20, 22, 23
+  and 38 are built as the emailed-code version (choice 5): the new email logs in only after its
+  code, an `email_change` code older than 10 minutes or already used fails, the code works only
+  for the person who asked, the first to confirm owns the address, a pending email is never
+  shown or a login name. Line 46 (forgot password for an unknown name) is covered by B132's
+  Forgot password lines 2 and 3. Lines 7, 9, 10, 29, 30 are B132's rules,
+  tested again for change password
+
+Not in B37:
+
+- Login spec line 15 (erase clears the readable username): B232, which erases a person
+- Lines 31, 32, 40, 45, 58, 59 (SMS codes) and 47 (fresh SMS code): replaced by this spec's
+  emailed codes (B132) and choice 5. Line 56 (first password set): no V0 account lacks one;
+  back with SMS accounts (V1, B31)
+- Line 50 (Supabase email code, magic link, recovery refused): needs real GoTrue, B57
+- `identity.phone_is_removed` keyed on `auth.users` and `deleted_at`: stays a MUST for B31
+  (SMS login, V1); B37 does not touch SMS
+- Screens (Log in, Me > Login & security): B44. Web: B134
 
 ## Out of scope
 

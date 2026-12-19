@@ -19,7 +19,11 @@ const UPLOAD_TOKEN = "signed-upload-token-1";
 const READ_TOKEN = "signed-read-token-1";
 
 // Required since B42.
-const required = { TRUSTED_PROXY_COUNT: "1", LIMITS_HMAC_SECRET: "l".repeat(32) };
+const required = {
+  TRUSTED_PROXY_COUNT: "1",
+  LIMITS_HMAC_SECRET: "l".repeat(32),
+  RESERVED_NAMES_HMAC_SECRET: "r".repeat(32),
+};
 
 interface FakeCall {
   method: string;

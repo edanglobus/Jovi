@@ -233,7 +233,7 @@ export interface SmsCodeStore {
 }
 
 /** How a person proved who they are, as the login log names it. */
-export type LoginMethod = "sms_code" | "sign_up" | "password_reset";
+export type LoginMethod = "sms_code" | "sign_up" | "password_reset" | "password";
 
 /** The SMS port, as identity uses it (wired in index.ts). */
 export interface SmsSender {
@@ -279,7 +279,8 @@ export interface WebSessionStore {
 
 /** Keyed HMACs of phones, addresses and codes (adapters/crypto/limits-hmac.ts). */
 export interface LimitsHmac {
-  (kind: "phone" | "email" | "ip" | "code" | "device", value: string): string;
+  /** "name": a typed login name, trimmed and lower case, for the password lockout (B37). */
+  (kind: "phone" | "email" | "ip" | "code" | "device" | "name", value: string): string;
   /** Two hex HMACs, compared in constant time. */
   same(a: string, b: string): boolean;
 }
@@ -302,11 +303,13 @@ export interface EmailCodeRow {
   expiresAt: Date;
   usedAt: Date | null;
   replacedAt: Date | null;
+  /** An email change code's person (B37): only they can confirm it. Unset for other purposes. */
+  userId?: string | null;
 }
 
 export type NewEmailCode = Pick<
   EmailCodeRow,
-  "purpose" | "addressHmac" | "ipHmac" | "codeHmac" | "createdAt" | "expiresAt"
+  "purpose" | "addressHmac" | "ipHmac" | "codeHmac" | "createdAt" | "expiresAt" | "userId"
 >;
 
 /** Requests from this IP and for this address in the last hour, and for everyone today (UTC). */
@@ -340,10 +343,12 @@ export interface EmailVerifyTx {
 
 export interface EmailCodeStore {
   send<T>(work: (tx: EmailSendTx) => Promise<T>): Promise<T>;
+  /** The newest row of the purpose for the address and person (`userId`, email change only). */
   verify<T>(
     purpose: EmailCodePurpose,
     addressHmac: string,
     work: (tx: EmailVerifyTx) => Promise<T>,
+    userId?: string,
   ): Promise<T>;
   /** Makes a claimed code unspent again (minting failed), only if it is still that claim. */
   release(id: string, usedAt: Date): Promise<void>;
@@ -368,8 +373,72 @@ export interface UserLoginStore {
   emailTaken(email: string): Promise<boolean>;
   /** Saves the person, their login and the `sign_up` login row; "taken" saves nothing. */
   createAccount(account: NewAccount): Promise<"created" | "taken">;
-  /** Saves the new hash and the `password_reset` login row; false when the login is gone. */
-  savePassword(userId: string, passwordHash: string): Promise<boolean>;
+  /**
+   * Saves the new hash and the `password_reset` login row, ends every session of the person and
+   * clears the lockout of these name HMACs (B37); false when the login is gone.
+   */
+  savePassword(userId: string, passwordHash: string, nameHmacs: string[]): Promise<boolean>;
+  /** The live person with this (lower case) username, or null (B37). */
+  userIdByUsername(username: string): Promise<string | null>;
+  /** The live person's login, or null. */
+  loginOf(userId: string): Promise<UserLogin | null>;
+  /**
+   * Saves a username with its reserved HMAC, ends the person's other sessions (all but
+   * `keepSession`) and writes an audit row with no values. "taken": someone else has or had it
+   * (the person may take back their own old name).
+   */
+  saveUsername(
+    userId: string,
+    username: string,
+    reservedHmac: string,
+    keepSession: string | null,
+  ): Promise<"saved" | "taken" | "gone">;
+  /** Saves a new hash, ends the other sessions, audit row with no values; false when gone. */
+  changePassword(
+    userId: string,
+    passwordHash: string,
+    keepSession: string | null,
+  ): Promise<boolean>;
+  /** Saves a proven new login email, checked free again; same session and audit rules. */
+  changeEmail(
+    userId: string,
+    email: string,
+    keepSession: string | null,
+  ): Promise<{ outcome: "saved"; oldEmail: string } | { outcome: "taken" | "gone" }>;
+  /** The `password` login row, with the device HMAC when the app sent one (B262). */
+  recordLogin(userId: string, deviceHmac: string | null): Promise<void>;
+}
+
+/** One person's login as Me > Login & security and log in read it (B37). */
+export interface UserLogin {
+  email: string;
+  username: string | null;
+  passwordHash: string | null;
+}
+
+/** What taking a login try answers: refused, or the rows taken (forgotten when it succeeds). */
+export type LoginAttemptTake =
+  | { outcome: "ip_limited" | "locked" }
+  | { outcome: "taken"; ids: string[] };
+
+/** The password lockout (identity.login_attempts, B37): typed names and IPs only as HMACs. */
+export interface LoginAttemptStore {
+  /**
+   * Refuses when the IP has `ipLimit` failures since `since`, or any name has `nameLimit`; else
+   * takes one failure row per name before the password is checked, so parallel tries can't pass.
+   */
+  take(input: {
+    nameHmacs: string[];
+    ipHmac: string;
+    at: Date;
+    since: Date;
+    nameLimit: number;
+    ipLimit: number;
+  }): Promise<LoginAttemptTake>;
+  /** The password was right: these rows were not failures. */
+  forget(ids: string[]): Promise<void>;
+  /** Clears the lockout of these names (a reset proved the owner). */
+  clear(nameHmacs: string[]): Promise<void>;
 }
 
 /** Argon2id (adapters/crypto/password-hasher.ts). */

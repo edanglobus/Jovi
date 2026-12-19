@@ -30,6 +30,9 @@ Build rows take their acceptance sections. Each row writes its own contract rout
       lockout with "Forgot password", reset clears lock and sessions, Me > Login & security
       changes by current password and new-email code. Acceptance: Log in, Forgot password (lock and
       sessions), plus the login spec B37 lines that do not mention SMS
+  - B37 builds and defers the lines listed in `shape.md`, "B37 build"
+  - [x] 3a. contract routes (done 2026-12-19, not yet in `identityRoutes`)
+  - [ ] 3b. red tests (`test-writer`), API, migrations
 - [ ] 4. **B38** invite by share sheet and join: share text and `#` link in the phone app,
       `/auth/invites/preview`, `join_invite` without the phone match (new migration), team list
       login email, Invitation screen and Join sheet. Acceptance: Invite by share sheet and join

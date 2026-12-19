@@ -1,5 +1,6 @@
 // Module: identity. Businesses, users, roles and permissions. Publishes: TechnicianAdded.
 // This file is the only public door into the module. Other modules import from here only.
+import { randomBytes } from "node:crypto";
 import type { Db } from "../../platform/db";
 import type { TokenVerifier } from "../../platform/http";
 import type { Logger } from "../../platform/logger";
@@ -14,6 +15,8 @@ import { createBusinessesRepo } from "./adapters/db/businesses.repo";
 import { createMemoryEmailCodeStore } from "./adapters/db/email-codes.memory";
 import { createEmailCodesRepo } from "./adapters/db/email-codes.repo";
 import { createInvitesRepo } from "./adapters/db/invites.repo";
+import { createMemoryLoginAttemptStore } from "./adapters/db/login-attempts.memory";
+import { createLoginAttemptsRepo } from "./adapters/db/login-attempts.repo";
 import { createMembersRepo } from "./adapters/db/members.repo";
 import { createMemorySmsCodeStore } from "./adapters/db/sms-codes.memory";
 import { createSmsCodesRepo } from "./adapters/db/sms-codes.repo";
@@ -43,11 +46,21 @@ import {
   resendInvite,
 } from "./application/invites";
 import { disableMember, enableMember, leaveBusiness, listMembers } from "./application/members";
+import {
+  changePassword,
+  confirmEmailChange,
+  createReservedHmac,
+  getMyLogin,
+  logInWithPassword,
+  requestEmailChange,
+  setUsername,
+} from "./application/password-logins";
 import type {
   CodeEmailSender,
   EmailCodeStore,
   JobTypesLoader,
   LeakedPasswordCheck,
+  LoginAttemptStore,
   LoginSessions,
   SmsCodeStore,
   SmsSender,
@@ -57,9 +70,17 @@ import { sendSmsCode, verifySmsCode } from "./application/sms-codes";
 import { getBusinessSplit, setBusinessSplit, setMemberPercent } from "./application/split-percents";
 import { createWebSessions } from "./application/web-sessions";
 
-export type { EmailCodeStore, JobTypesLoader, LeakedPasswordCheck, SmsCodeStore, UserLoginStore };
+export type {
+  EmailCodeStore,
+  JobTypesLoader,
+  LeakedPasswordCheck,
+  LoginAttemptStore,
+  SmsCodeStore,
+  UserLoginStore,
+};
 export {
   createMemoryEmailCodeStore,
+  createMemoryLoginAttemptStore,
   createMemorySmsCodeStore,
   createMemoryUserLoginStore,
   createPasswordHasher,
@@ -78,11 +99,15 @@ export interface IdentityModuleDeps {
   /** Not set: the Postgres stores on `db`. */
   emailCodes?: EmailCodeStore | undefined;
   userLogins?: UserLoginStore | undefined;
+  /** The password lockout (B37). Not set: the Postgres store on `db`. */
+  loginAttempts?: LoginAttemptStore | undefined;
   leakedPasswords: LeakedPasswordCheck;
   /** Not set: the Postgres store on `db`. */
   smsCodes?: SmsCodeStore | undefined;
   trustedProxyCount: number;
   limitsHmacSecret: string;
+  /** RESERVED_NAMES_HMAC_SECRET (B37): keys the HMAC of every username ever saved. */
+  reservedNamesHmacSecret: string;
   /** Web session start checks the bearer with the app's verifier (B118). */
   verifyToken: TokenVerifier;
   /** Join and web session limits, shared by every API instance (B178). */
@@ -107,10 +132,18 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     hasher: createPasswordHasher(),
     leakedPasswords: deps.leakedPasswords,
     hmac: smsCodes.hmac,
+    attempts: deps.loginAttempts ?? createLoginAttemptsRepo(deps.db),
     newCode: newEmailCode,
     padding: createSendPadding(),
     logger: deps.logger,
     errorReporter: deps.errorReporter,
+  };
+  const passwordLogins = {
+    ...emailCodes,
+    reservedHmac: createReservedHmac(deps.reservedNamesHmacSecret),
+    rateLimits: deps.rateLimits,
+    // Unknown and locked names are compared against it, so they take as long as a known one.
+    dummyHash: emailCodes.hasher.hash(randomBytes(32).toString("hex")),
   };
   const invites = {
     invites: createInvitesRepo(deps.db),
@@ -145,6 +178,12 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     signUp: signUp(emailCodes),
     requestPasswordReset: requestPasswordReset(emailCodes),
     confirmPasswordReset: confirmPasswordReset(emailCodes),
+    logInWithPassword: logInWithPassword(passwordLogins),
+    getMyLogin: getMyLogin(passwordLogins),
+    changePassword: changePassword(passwordLogins),
+    requestEmailChange: requestEmailChange(passwordLogins),
+    confirmEmailChange: confirmEmailChange(passwordLogins),
+    setUsername: setUsername(passwordLogins),
     webSessions: createWebSessions({
       sessions: deps.sessions,
       store: createWebSessionsRepo(deps.db),

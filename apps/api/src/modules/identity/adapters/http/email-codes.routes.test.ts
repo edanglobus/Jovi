@@ -32,6 +32,7 @@ import type { LimitsHmac } from "../../application/ports";
 import { LoginUnavailable } from "../../application/sms-codes";
 import {
   createMemoryEmailCodeStore,
+  createMemoryLoginAttemptStore,
   createMemoryUserLoginStore,
   createPasswordHasher,
 } from "../../index";
@@ -917,6 +918,7 @@ function timingSetup(sendMs: number) {
     hmac: Object.assign((kind: string, value: string) => `${kind}:${value}`, {
       same: (a: string, b: string) => a === b,
     }) as LimitsHmac,
+    attempts: createMemoryLoginAttemptStore(),
     newCode: () => "123456",
     padding,
     logger: silent,

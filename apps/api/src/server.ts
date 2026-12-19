@@ -62,6 +62,7 @@ const app = createApp({
   leakedPasswords: createLeakedPasswords(config),
   trustedProxyCount: config.TRUSTED_PROXY_COUNT,
   limitsHmacSecret: config.LIMITS_HMAC_SECRET,
+  reservedNamesHmacSecret: config.RESERVED_NAMES_HMAC_SECRET,
   emailLinks: emailLinks(config),
   // Shared by every instance whenever there is a database (B178); else the memory store.
   ...(config.DATABASE_URL

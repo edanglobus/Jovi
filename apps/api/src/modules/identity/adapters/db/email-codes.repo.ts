@@ -17,6 +17,7 @@ const codeRow = z
   .object({
     id: z.string(),
     purpose: z.enum(["sign_up", "password_reset", "email_change"]),
+    user_id: z.string().nullable(),
     address_hmac: z.string(),
     ip_hmac: z.string(),
     code_hmac: z.string().nullable(),
@@ -38,6 +39,7 @@ const codeRow = z
       expiresAt: r.expires_at,
       usedAt: r.used_at,
       replacedAt: r.replaced_at,
+      userId: r.user_id,
     }),
   );
 
@@ -74,7 +76,7 @@ function sendTx(query: Query): EmailSendTx {
     },
     add: async (code) => {
       await query(
-        `select identity.email_add_code($1, $2, $3, $4, $5::timestamptz, $6::timestamptz)`,
+        `select identity.email_add_code($1, $2, $3, $4, $5::timestamptz, $6::timestamptz, $7::uuid)`,
         [
           code.purpose,
           code.addressHmac,
@@ -82,21 +84,27 @@ function sendTx(query: Query): EmailSendTx {
           code.codeHmac,
           iso(code.createdAt),
           iso(code.expiresAt),
+          code.userId ?? null,
         ],
       );
     },
   };
 }
 
-function verifyTx(query: Query, purpose: string, addressHmac: string): EmailVerifyTx {
+function verifyTx(
+  query: Query,
+  purpose: string,
+  addressHmac: string,
+  userId: string | null,
+): EmailVerifyTx {
   return {
     newest: async () => {
       // Locked until the transaction ends, so two right tries can't both claim the code.
       const [row] = await query(
         `select id, purpose, address_hmac, ip_hmac, code_hmac, wrong_tries, created_at,
-                expires_at, used_at, replaced_at
-           from identity.email_newest_code($1, $2)`,
-        [purpose, addressHmac],
+                expires_at, used_at, replaced_at, user_id
+           from identity.email_newest_code($1, $2, $3::uuid)`,
+        [purpose, addressHmac, userId],
       );
       return row ? codeRow.parse(row) : null;
     },
@@ -112,8 +120,8 @@ function verifyTx(query: Query, purpose: string, addressHmac: string): EmailVeri
 export function createEmailCodesRepo(db: Db): EmailCodeStore {
   return {
     send: (work) => db.asSystem((query) => work(sendTx(query))),
-    verify: (purpose, addressHmac, work) =>
-      db.asSystem((query) => work(verifyTx(query, purpose, addressHmac))),
+    verify: (purpose, addressHmac, work, userId) =>
+      db.asSystem((query) => work(verifyTx(query, purpose, addressHmac, userId ?? null))),
     release: async (id, usedAt) => {
       await db.asSystem((query) =>
         query("select identity.email_release_code($1, $2::timestamptz)", [id, iso(usedAt)]),

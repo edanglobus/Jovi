@@ -15,6 +15,7 @@ import {
 import { type EmailCodeRouteDeps, mountEmailCodeRoutes } from "./email-codes.routes";
 import { type InviteRouteDeps, mountInviteRoutes } from "./invites.routes";
 import { type MemberRouteDeps, mountMemberRoutes } from "./members.routes";
+import { mountPasswordLoginRoutes, type PasswordLoginRouteDeps } from "./password-logins.routes";
 import { mountSmsCodeRoutes, type SmsCodeRouteDeps } from "./sms-codes.routes";
 import { mountSplitPercentRoutes, type SplitPercentRouteDeps } from "./split-percents.routes";
 import { mountWebSessionRoutes, type WebSessionRouteDeps } from "./web-sessions.routes";
@@ -25,6 +26,7 @@ export interface IdentityRouteDeps
     EmailCodeRouteDeps,
     InviteRouteDeps,
     MemberRouteDeps,
+    PasswordLoginRouteDeps,
     SmsCodeRouteDeps,
     SplitPercentRouteDeps,
     WebSessionRouteDeps {
@@ -55,6 +57,8 @@ export function mountIdentityRoutes(app: Hono<AppEnv>, deps: IdentityRouteDeps) 
   mountInviteRoutes(app, deps);
   mountMemberRoutes(app, deps);
   mountSplitPercentRoutes(app, deps);
+  // Me > Login & security (B37): signed in, the caller's own login.
+  mountPasswordLoginRoutes(app, deps);
   // Public, outside /v1 (app.ts limits their body on /auth/*).
   mountSmsCodeRoutes(app, deps);
   mountEmailCodeRoutes(app, deps);

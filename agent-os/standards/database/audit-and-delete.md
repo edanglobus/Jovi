@@ -23,5 +23,10 @@
 - Logins go to `audit.login_events` (B229), not `audit.log`: a login has no business. One row
   per minted session (user id, method, time; no values), written by the API through
   `audit.record_login` after the mint; no row written means no session handed back
+- A person's own login change (password, email, username; B37) is in `audit.log` with
+  `business_id` null (the only rows without one; check `log_business_or_own_login` refuses any
+  other), table `identity.user_logins` or
+  `identity.users`, row the person, before and after null. Written by the identity definer that
+  saves the change (`identity.audit_login_change`), never through a client
 - Audit log and ledger are append-only, enforced in the DB (grants + trigger), not only in code
 - Business data must never be lost. When in doubt, keep it

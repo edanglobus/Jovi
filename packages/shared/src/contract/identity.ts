@@ -1,7 +1,7 @@
 // Identity routes: businesses, people, roles, invites.
 // Specs: agent-os/specs/2026-12-13-1900-owner-onboarding, 2026-12-13-2005-tech-invites,
 // 2026-12-13-2205-disable-tech, 2026-12-14-2030-sms-code-limits, 2026-12-14-2350-business-details,
-// 2026-12-15-0510-login-without-sms
+// 2026-12-15-0510-login-without-sms, 2026-12-13-0840-login (B37)
 import { z } from "zod";
 import { DEFAULT_TECH_PERCENT } from "../constants/limits";
 import { phoneSchema } from "../phone";
@@ -792,6 +792,204 @@ export const confirmPasswordReset = defineRoute({
   ],
 });
 
+// Password login and Me > Login & security (B37, specs 2026-12-13-0840-login and
+// 2026-12-15-0510-login-without-sms, choices 4 and 5). Wrong, unknown and locked all answer one
+// 422 `login_failed`: 401 would make the app client sign the caller out (`onUnauthorized`).
+
+/**
+ * A username: 3 to 30 of letters, digits, "." and "_", saved lower case. At least one letter, so
+ * a phone number typed as a login name never matches one (choice 6).
+ */
+export const usernameSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(
+    z
+      .string()
+      .regex(
+        /^(?=[a-z0-9._]*[a-z])[a-z0-9._]{3,30}$/,
+        "Use 3 to 30 letters, digits, '.' or '_', with at least one letter",
+      ),
+  );
+
+/** A login name as typed: email or username, has "@" means email. Trimmed and lower cased by the API. */
+const loginNameSchema = z.string().trim().min(1).max(254);
+
+/** A password as sent to log in or prove the current one. Over 128 is refused before hashing. */
+const currentPasswordSchema = z.string().min(1).max(1024);
+
+const loginFailed = {
+  status: 422,
+  code: "login_failed",
+  when: "Wrong name or password, an unknown name, or a locked name: always the same answer, offering Forgot password",
+} as const;
+
+const currentPasswordWrong = {
+  status: 422,
+  code: "login_failed",
+  when: "The current password is wrong (it counts toward the lockout of the person's names). Nothing changed",
+} as const;
+
+export const logInWithPassword = defineRoute({
+  id: "logInWithPassword",
+  method: "post",
+  path: "/auth/password-logins",
+  tag: "identity",
+  summary:
+    "Log in with an email or username and the password: answers a Supabase session. 5 wrong tries for one typed name in 15 minutes lock it for 15 minutes, with the same answer as a wrong password",
+  access: "public",
+  noBusinessCheck: "Before login: no caller and no business yet, the password and limits guard it",
+  body: z.object({
+    name: loginNameSchema.describe("Email or username; has '@' means email. A phone never logs in"),
+    password: currentPasswordSchema,
+    deviceId: z
+      .uuid()
+      .optional()
+      .describe(
+        "A random id this install made once and keeps (no hardware id). A login from an id the person has not used before sends them a notice (B262)",
+      ),
+  }),
+  response: { status: 200, schema: z.object({ session: loginSessionSchema }) },
+  errors: [
+    loginFailed,
+    {
+      status: 429,
+      code: "rate_limited",
+      when: "30 wrong logins from this IP in 15 minutes",
+    },
+    {
+      status: 503,
+      code: "auth_unavailable",
+      when: "The password was right but sign-in could not finish. Retry",
+    },
+    databaseBusy,
+  ],
+});
+
+/** What Me > Login & security shows. Never a pending email. */
+export const myLoginSchema = z.object({
+  email: z.string(),
+  username: z.string().nullable(),
+});
+
+export type MyLogin = z.infer<typeof myLoginSchema>;
+
+export const getMyLogin = defineRoute({
+  id: "getMyLogin",
+  method: "get",
+  path: "/v1/me/login",
+  tag: "identity",
+  summary: "The caller's login email and username for Me > Login & security",
+  access: "signed_in",
+  noBusinessCheck: "The caller's own login, not tied to a business",
+  response: { status: 200, schema: myLoginSchema },
+  errors: [
+    {
+      status: 404,
+      code: "login_not_found",
+      when: "The caller has no login email (an account from before email login)",
+    },
+    databaseBusy,
+  ],
+});
+
+export const changePassword = defineRoute({
+  id: "changePassword",
+  method: "post",
+  path: "/v1/me/password",
+  tag: "identity",
+  summary:
+    "Change the password with the current one. Ends every other session and refresh token of the caller and writes an audit row with no values",
+  access: "signed_in",
+  noBusinessCheck: "The caller's own login, not tied to a business",
+  body: z.object({ currentPassword: currentPasswordSchema, newPassword: newPasswordSchema }),
+  response: { status: 204 },
+  errors: [
+    currentPasswordWrong,
+    { ...passwordRejected, when: "The new password is under 10 or over 128 characters, or leaked" },
+    { status: 429, code: "rate_limited", when: "Too many tries from this IP" },
+    {
+      status: 503,
+      code: "auth_unavailable",
+      when: "The leaked-password check could not be reached. Nothing changed; retry",
+    },
+    databaseBusy,
+  ],
+});
+
+export const requestEmailChange = defineRoute({
+  id: "requestEmailChange",
+  method: "post",
+  path: "/v1/me/email",
+  tag: "identity",
+  summary:
+    "Start a login email change with the current password: emails a 6-digit code to the new address (valid 10 minutes). An address another person uses gets the same answer and no code. The login email stays until the code is confirmed",
+  access: "signed_in",
+  noBusinessCheck: "The caller's own login, not tied to a business",
+  body: z.object({ newEmail: loginEmailSchema, currentPassword: currentPasswordSchema }),
+  response: { status: 202, schema: codeSentSchema },
+  errors: [
+    currentPasswordWrong,
+    resendTooSoon,
+    {
+      status: 429,
+      code: "rate_limited",
+      when: "5 codes to this address or 20 from this IP in the last hour, or the daily cap for everyone",
+    },
+    emailUnavailable,
+    databaseBusy,
+  ],
+});
+
+export const confirmEmailChange = defineRoute({
+  id: "confirmEmailChange",
+  method: "post",
+  path: "/v1/me/email/confirm",
+  tag: "identity",
+  summary:
+    "Finish a login email change with the code sent to the new address. The old address gets a notice email; every other session and refresh token of the caller ends; audit row with no values",
+  access: "signed_in",
+  noBusinessCheck: "The caller's own login, not tied to a business",
+  body: z.object({ newEmail: loginEmailSchema, code: emailCodeSchema }),
+  response: { status: 200, schema: myLoginSchema },
+  errors: [
+    {
+      ...emailCodeInvalid,
+      when: "The code is wrong, expired, used, replaced, out of tries, for another purpose, address or person, or the address now belongs to another person. Ask for a new code",
+    },
+    verifyRateLimited,
+    databaseBusy,
+  ],
+});
+
+export const setUsername = defineRoute({
+  id: "setUsername",
+  method: "put",
+  path: "/v1/me/username",
+  tag: "identity",
+  summary:
+    "Add or change the username with the current password. A name once used by anyone, removed people too, is never given again. Ends every other session and refresh token of the caller; audit row with no values",
+  access: "signed_in",
+  noBusinessCheck: "The caller's own login, not tied to a business",
+  body: z.object({ username: usernameSchema, currentPassword: currentPasswordSchema }),
+  response: { status: 200, schema: myLoginSchema },
+  errors: [
+    currentPasswordWrong,
+    {
+      status: 409,
+      code: "username_taken",
+      when: "Someone has or had this username. Pick another",
+    },
+    {
+      status: 429,
+      code: "rate_limited",
+      when: "20 username tries by this person in a minute",
+    },
+    databaseBusy,
+  ],
+});
+
 // Remembered web session (B118, spec 2026-12-15-0135-web-stay-logged-in). The refresh token
 // lives only in an HttpOnly `__Host-` cookie the API sets; the web reaches these routes on its
 // own origin. Once a call has rotated the token it sets the new cookie or ends the session.
@@ -918,6 +1116,12 @@ export const identityRoutes = [
   signUp,
   requestPasswordReset,
   confirmPasswordReset,
+  logInWithPassword,
+  getMyLogin,
+  changePassword,
+  requestEmailChange,
+  confirmEmailChange,
+  setUsername,
   startWebSession,
   refreshWebSession,
   endWebSession,

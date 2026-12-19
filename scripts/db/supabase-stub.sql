@@ -40,6 +40,10 @@ create table if not exists auth.users (
   created_at timestamptz default now()
 );
 
+-- GoTrue's login email and password hash columns (B37: a trigger refuses any password there).
+alter table auth.users add column if not exists email varchar(255);
+alter table auth.users add column if not exists encrypted_password varchar(255);
+
 -- Supabase Auth keeps one identity per login method; phone sign-ups get provider 'phone'.
 create table if not exists auth.identities (
   id uuid primary key default gen_random_uuid(),

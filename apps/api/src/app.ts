@@ -31,6 +31,7 @@ import { createFilesModule, mountFileRoutes } from "./modules/files";
 import {
   createIdentityModule,
   type EmailCodeStore,
+  type LoginAttemptStore,
   mountIdentityRoutes,
   type SmsCodeStore,
   type UserLoginStore,
@@ -98,12 +99,16 @@ export interface AppDeps {
   emailCodes?: EmailCodeStore;
   /** Not set: login emails and password hashes live in Postgres (`db`, B132). */
   userLogins?: UserLoginStore;
+  /** Not set: the password lockout lives in Postgres (`db`, B37). */
+  loginAttempts?: LoginAttemptStore;
   /** Not set: the fake knows a few leaked passwords (server.ts picks the adapter from config). */
   leakedPasswords?: LeakedPasswords;
   /** TRUSTED_PROXY_COUNT. Not set: 1 (Cloud Run alone). */
   trustedProxyCount?: number;
   /** LIMITS_HMAC_SECRET. Not set (tests only): a random one, so counters last one process. */
   limitsHmacSecret?: string;
+  /** RESERVED_NAMES_HMAC_SECRET (B37). Not set (tests only): a random one for this process. */
+  reservedNamesHmacSecret?: string;
   /** Unsubscribe link key and public base (platform/config emailLinks). Not set (tests): emailLinks({}). */
   emailLinks?: EmailLinks;
   /** Not set: counts in this process only (server.ts passes the Postgres store with a database). */
@@ -204,9 +209,11 @@ export function createApp(deps: AppDeps) {
     smsCodes: deps.smsCodes,
     emailCodes: deps.emailCodes,
     userLogins: deps.userLogins,
+    loginAttempts: deps.loginAttempts,
     leakedPasswords,
     trustedProxyCount,
     limitsHmacSecret: deps.limitsHmacSecret ?? randomBytes(32).toString("hex"),
+    reservedNamesHmacSecret: deps.reservedNamesHmacSecret ?? randomBytes(32).toString("hex"),
     verifyToken: deps.verifyToken,
     rateLimits,
   });

@@ -66,6 +66,7 @@ SQL
       SUPABASE_URL=http://127.0.0.1:54321 \
       DATABASE_URL="$(cat "$out/api-database-url")" \
       TRUSTED_PROXY_COUNT=0 LIMITS_HMAC_SECRET="$(openssl rand -hex 32)" \
+      RESERVED_NAMES_HMAC_SECRET="$(openssl rand -hex 32)" \
       RATE_LIMIT_IP_PER_MINUTE=100000 \
       nohup node "$root/apps/api/dist/server.js" >"$out/api.log" 2>&1 &
     echo $! >"$out/api.pid"
