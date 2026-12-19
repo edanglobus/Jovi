@@ -3,8 +3,6 @@
 // The database writes most rows itself through triggers; record() is for actions that change no
 // row, such as an export. Spec: agent-os/specs/2026-12-12-2315-audit-log
 import { z } from "zod";
-import type { Db } from "./db";
-import { AppError } from "./errors";
 
 // Column name to value, like a table row: the database masks it key by key (ADR 0011).
 const row = z.record(z.string(), z.json());
@@ -26,7 +24,7 @@ export type RecordedAuditEntry = AuditEntry & { changedColumns: string[]; occurr
 
 /**
  * Append-only. The database keeps values only for columns of `tableName` listed as not personal in
- * `audit.columns`. The real adapter only writes exports (see createPostgresAuditLog).
+ * `audit.columns`. Exports record through their own database doors (B268), so only the fake is left.
  */
 export interface AuditLog {
   record(entry: AuditEntry): Promise<void>;
@@ -62,36 +60,4 @@ export function createInMemoryAuditLog(now: () => Date = () => new Date()) {
       return structuredClone(kept);
     },
   } satisfies AuditLog & { entries(): RecordedAuditEntry[] };
-}
-
-/** The only entry the API may write itself: an export, by a person, with its job count. */
-const exportEntrySchema = z.object({
-  businessId: z.guid(),
-  actorUserId: z.guid(),
-  action: z.literal("export.run"),
-  after: z.strictObject({ jobs: z.number().int().nonnegative() }),
-});
-
-/**
- * Postgres side: `audit.record_export()` (migration 20261215053200), the only audit door granted
- * to jovi_api. The database takes the actor from the caller and checks the business is theirs,
- * so any other entry is refused here before it reaches the database.
- */
-export function createPostgresAuditLog(db: Db): AuditLog {
-  return {
-    async record(entry) {
-      const parsed = exportEntrySchema.safeParse(auditEntrySchema.parse(entry));
-      if (!parsed.success) {
-        throw new AppError({
-          kind: "internal",
-          code: "audit_entry_not_allowed",
-          message: "The API may only record an export with its job count",
-        });
-      }
-      const e = parsed.data;
-      await db.asCaller(e.actorUserId, (query) =>
-        query("select audit.record_export($1, $2)", [e.businessId, e.after.jobs]),
-      );
-    },
-  };
 }

@@ -206,7 +206,6 @@ function setup(options: Options = {}) {
     },
     db,
     spreadsheet,
-    audit,
   });
   const get = (path: string, token: string | null = "olive") =>
     app.request(path, { headers: token ? { authorization: `Bearer ${token}` } : {} });

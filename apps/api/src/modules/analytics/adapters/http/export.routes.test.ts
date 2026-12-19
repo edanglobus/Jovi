@@ -23,12 +23,18 @@
 //   "Unassigned" row per business, last. Order per business: tech name, then tech id
 // - the time zone is read with a statement that holds `business_time_zone`, $1 = business id,
 //   answering [{ time_zone }]
+// B268: the audit row goes through the export's own database door, before the file is built:
+// one statement per business in `totals` holding `audit.record_jobs_export($1, $2)`, $1 = the
+// business id, $2 = that business's job count, all in one `db.asCaller` (one transaction) as the
+// caller. It raises 42501 when the caller lost the right live (API: 403 permission_denied, no
+// file). The platform AuditLog (`audit.record_export`) is not used.
+// Spec: agent-os/specs/2026-12-19-0230-export-audit-doors
 import { type ApiError, EXPORT_MAX_JOBS, type JobsExport } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeSpreadsheetWriter } from "../../../../integrations/spreadsheet";
 import { createInMemoryAuditLog } from "../../../../platform/audit";
-import { createFakeDb } from "../../../../platform/db";
+import { createFakeDb, type Db, dbRefused, type FakeDbCall } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
@@ -84,8 +90,27 @@ function totalsOf(rows: Row[]) {
   return [...byBusiness].map(([business_id, line]) => ({ business_id, ...line }));
 }
 
-function setup(rows: Row[] = [row(1)], options: { totalJobs?: number; zone?: string } = {}) {
-  const db = createFakeDb((text, params) => {
+type Options = {
+  totalJobs?: number;
+  zone?: string;
+  /** The door refuses (42501) the caller in this business, as when a right was removed live. */
+  refuseDoorIn?: string;
+};
+
+/** One audit row the door kept: only rows of transactions that finished are kept. */
+type DoorRow = { userId: string; businessId: unknown; jobs: unknown };
+
+function setup(rows: Row[] = [row(1)], options: Options = {}) {
+  // How many files were built when the audit door ran, one number per call.
+  const builtAtDoor: number[] = [];
+  const inner = createFakeDb((text, params) => {
+    if (text.includes("record_jobs_export")) {
+      builtAtDoor.push(spreadsheet.built.length);
+      if (params[0] === options.refuseDoorIn) {
+        throw dbRefused("only someone who may export these jobs records the export");
+      }
+      return [{ record_jobs_export: "0193b6a0-7c00-7000-8000-0000000000f1" }];
+    }
     if (text.includes("business_time_zone")) {
       return [{ time_zone: options.zone ?? "America/Chicago" }];
     }
@@ -96,6 +121,31 @@ function setup(rows: Row[] = [row(1)], options: { totalJobs?: number; zone?: str
     if (options.totalJobs !== undefined && totals[0]) totals[0].jobs = options.totalJobs;
     return [{ answer: { items, totals } }];
   });
+  // Each asCaller is one transaction: door rows are kept only when it finishes.
+  let transactions = 0;
+  const transactionOf: { text: string; transaction: number }[] = [];
+  const kept: DoorRow[] = [];
+  const db: Db & { calls: FakeDbCall[] } = {
+    ...inner,
+    calls: inner.calls,
+    asCaller: async (userId, work) => {
+      transactions += 1;
+      const transaction = transactions;
+      const staged: DoorRow[] = [];
+      const answer = await inner.asCaller(userId, (query) =>
+        work(async (text, params = []) => {
+          transactionOf.push({ text, transaction });
+          const result = await query(text, params);
+          if (text.includes("record_jobs_export")) {
+            staged.push({ userId, businessId: params[0], jobs: params[1] });
+          }
+          return result as never;
+        }),
+      );
+      kept.push(...staged);
+      return answer;
+    },
+  };
   const spreadsheet = createFakeSpreadsheetWriter();
   const audit = createInMemoryAuditLog();
   const app = createApp({
@@ -108,7 +158,6 @@ function setup(rows: Row[] = [row(1)], options: { totalJobs?: number; zone?: str
     },
     db,
     spreadsheet,
-    audit,
   });
   const exportJobs = (body: unknown, token: string | null = "olive") =>
     app.request("/v1/exports/jobs", {
@@ -125,7 +174,23 @@ function setup(rows: Row[] = [row(1)], options: { totalJobs?: number; zone?: str
     if (!found) throw new Error(`no ${name} sheet was built`);
     return found;
   };
-  return { exportJobs, db, spreadsheet, audit, searchCalls, sheet };
+  const doorCalls = () => db.calls.filter((c) => c.text.includes("audit.record_jobs_export"));
+  const doorTransactions = () =>
+    transactionOf
+      .filter((c) => c.text.includes("audit.record_jobs_export"))
+      .map((c) => c.transaction);
+  return {
+    exportJobs,
+    db,
+    spreadsheet,
+    audit,
+    searchCalls,
+    sheet,
+    doorCalls,
+    doorTransactions,
+    builtAtDoor,
+    kept,
+  };
 }
 
 const errorOf = async (response: Response) => ((await response.json()) as ApiError).error;
@@ -220,16 +285,15 @@ describe("POST /v1/exports/jobs", () => {
     expect(searchCalls()).toHaveLength(1);
   });
 
-  it("given an export, when it is done, then one export.run audit entry per business in the file is recorded with the caller, and no personal value", async () => {
+  it("given an export, when it is done, then one export.run audit row per business in the file is recorded through the door with the caller, and no personal value", async () => {
     const rows = [row(1), row(2, { business_id: SECOND_BUSINESS })];
-    const { exportJobs, audit } = setup(rows);
+    const { exportJobs, doorCalls, kept } = setup(rows);
 
     await exportJobs({});
 
-    const entries = audit.entries().filter((e) => e.action === "export.run");
-    expect(entries.map((e) => e.businessId).sort()).toEqual([BUSINESS, SECOND_BUSINESS].sort());
-    expect(entries.every((e) => e.actorUserId === OLIVE)).toBe(true);
-    expect(JSON.stringify(entries)).not.toMatch(/Customer 1|Ross Ave|Mike/);
+    expect(kept.map((r) => r.businessId).sort()).toEqual([BUSINESS, SECOND_BUSINESS].sort());
+    expect(kept.every((r) => r.userId === OLIVE)).toBe(true);
+    expect(JSON.stringify(doorCalls())).not.toMatch(/Customer 1|Ross Ave|Mike/);
   });
 });
 
@@ -578,5 +642,128 @@ describe("POST /v1/exports/jobs drill-down filters (B266)", () => {
     expect(p[16]).toEqual([23]);
     expect(new Date(String(p[17])).toISOString()).toBe("2026-11-01T05:00:00.000Z");
     expect(new Date(String(p[18])).toISOString()).toBe("2026-12-01T06:00:00.000Z");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-0230-export-audit-doors (B268)
+describe("POST /v1/exports/jobs audit door (B268)", () => {
+  it("Given jobs in two businesses, when the person exports with no businessId, then audit.record_jobs_export runs as the caller once per business with that business's job count, in one transaction", async () => {
+    const rows = [row(1), row(2), row(3, { business_id: SECOND_BUSINESS })];
+    const { exportJobs, doorCalls, doorTransactions } = setup(rows);
+
+    const response = await exportJobs({});
+
+    expect(response.status).toBe(200);
+    expect(doorCalls()).toHaveLength(2);
+    expect(doorCalls().every((c) => c.userId === OLIVE)).toBe(true);
+    expect(doorCalls()[0]?.text).toContain("audit.record_jobs_export($1, $2)");
+    expect(doorCalls().map((c) => c.params)).toEqual(
+      expect.arrayContaining([
+        [BUSINESS, 2],
+        [SECOND_BUSINESS, 1],
+      ]),
+    );
+    expect(new Set(doorTransactions()).size).toBe(1);
+  });
+
+  it("Given an export, when it runs, then the audit door is called before the file is built, and audit.record_export is not called", async () => {
+    const { exportJobs, builtAtDoor, spreadsheet, audit, db } = setup([row(1)]);
+
+    await exportJobs({});
+
+    expect(builtAtDoor).toEqual([0]);
+    expect(spreadsheet.built).toHaveLength(1);
+    expect(audit.entries()).toHaveLength(0);
+    expect(db.calls.some((c) => c.text.includes("audit.record_export("))).toBe(false);
+  });
+
+  it("Given an owner whose export.run was removed after the token was issued, when they export, then 403 permission_denied and no file is built", async () => {
+    const { exportJobs, spreadsheet, doorCalls } = setup([row(1)], { refuseDoorIn: BUSINESS });
+
+    const response = await exportJobs({}, "oliveSolo");
+
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("permission_denied");
+    expect(doorCalls()).toHaveLength(1);
+    expect(spreadsheet.built).toHaveLength(0);
+  });
+
+  it("Given a person in two businesses refused by the door in the second, when they export, then 403 permission_denied, no file and no audit row in either business", async () => {
+    const rows = [row(1), row(2, { business_id: SECOND_BUSINESS })];
+    const { exportJobs, spreadsheet, doorCalls, kept } = setup(rows, {
+      refuseDoorIn: SECOND_BUSINESS,
+    });
+
+    const response = await exportJobs({});
+
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("permission_denied");
+    expect(doorCalls().length).toBeGreaterThan(0);
+    expect(spreadsheet.built).toHaveLength(0);
+    expect(kept).toEqual([]);
+  });
+
+  it("Given a tech, when they export their own jobs, then they still get the file and one audit row", async () => {
+    const { exportJobs, spreadsheet, kept } = setup([row(1), row(2)]);
+
+    const response = await exportJobs({}, "mike");
+
+    expect(response.status).toBe(200);
+    expect(spreadsheet.built).toHaveLength(1);
+    expect(kept).toEqual([{ userId: MIKE, businessId: BUSINESS, jobs: 2 }]);
+  });
+
+  it("Given more than EXPORT_MAX_JOBS jobs, when exported, then 422 export_too_large and the door is not called", async () => {
+    const rows = Array.from({ length: 1000 }, (_, i) => row(i + 1));
+    const { exportJobs, doorCalls, spreadsheet } = setup(rows, { totalJobs: EXPORT_MAX_JOBS + 1 });
+
+    const response = await exportJobs({});
+
+    expect(response.status).toBe(422);
+    expect((await errorOf(response)).code).toBe("export_too_large");
+    expect(doorCalls()).toHaveLength(0);
+    expect(spreadsheet.built).toHaveLength(0);
+  });
+
+  it("Given an export, when it is answered, then the file, its sheets and the answer are the same as before (B27 tests unchanged)", async () => {
+    const rows = [row(1, { amount_cents: 5000 }), row(2, { amount_cents: 30025 })];
+    const { exportJobs, spreadsheet, sheet, doorCalls } = setup(rows);
+
+    const response = await exportJobs({});
+
+    const answer = (await response.json()) as JobsExport;
+    expect(doorCalls()).toHaveLength(1);
+    expect(answer.jobs).toBe(2);
+    expect(answer.totals).toEqual([{ businessId: BUSINESS, jobs: 2, amountCents: 35025 }]);
+    expect(spreadsheet.built.at(-1)?.sheets.map((s) => s.name)).toEqual([
+      "Jobs",
+      "Summary",
+      "Per tech",
+    ]);
+    expect(sheet("Summary").rows).toEqual([[BUSINESS, 2, 350.25]]);
+  });
+});
+
+describe("POST /v1/exports/jobs audit door permissions (B268)", () => {
+  it("Given a user of business A, when they export jobs with businessId of business B, then 404 not_found and no audit row", async () => {
+    const { exportJobs, doorCalls, kept } = setup();
+
+    const response = await exportJobs({ businessId: OTHER_BUSINESS }, "oliveSolo");
+
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+    expect(doorCalls()).toHaveLength(0);
+    expect(kept).toEqual([]);
+  });
+
+  it("Given a tech, when they export jobs with no filters, then the file holds only their own jobs and the audit row is in their business", async () => {
+    // The database lists only the tech's own jobs for a caller without job.view_all.
+    const { exportJobs, sheet, kept } = setup([row(1)]);
+
+    const response = await exportJobs({}, "mike");
+
+    expect(response.status).toBe(200);
+    expect(sheet("Jobs").rows.map((r) => r[4])).toEqual(["Mike"]);
+    expect(kept).toEqual([{ userId: MIKE, businessId: BUSINESS, jobs: 1 }]);
   });
 });
