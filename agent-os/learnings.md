@@ -706,3 +706,4 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-19 [tests] (#479) old fixtures gave a "no tech" row a tech id with a null name -> once "id set + null name" means a removed person, a "no tech" fixture sets `techId: null` too, and a named row carries its id
 - 2026-12-19 [tests] (#479) red tests only covered new files; older tests still asserted "Former tech" -> when a spec renames a word, grep the old word across all tests (incl. `*.dom.test.tsx`) and API exports before the build
 - 2026-12-19 [mobile] (#484) `listBalances` returns only techs with ledger entries, so "no row" does not mean a removed person -> derive names from a loaded row only, never from a missing one
+- 2026-12-19 [web] (#482) setup step 1 renders outside a router in its own test, so it can't call `useNavigate` -> the root route passes `onDone` (navigate) to `SetUpBusinessPage`; the hook awaits it before releasing the setup hold, so no home flash
