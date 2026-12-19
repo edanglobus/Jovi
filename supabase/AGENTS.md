@@ -52,6 +52,11 @@
 - It first closes the tech's offers still waiting in that business as `taken` through
   `dispatch.close_open_offers` (B261, door granted to no one); `send_offers` reopens only
   `taken` offers, so a re-enabled tech can be offered the job again. Nobody is told
+- The B117 session rule lives in the door `identity.end_sessions_if_no_business(person)` (B116,
+  granted to no one); lock the person's memberships before calling it. A person leaving
+  (`identity.leave_business`, B116, `jovi_api`, person = `auth.uid()`) soft deletes their own
+  membership, then runs the same three doors as turn off. It holds an advisory lock on the
+  business so two co-managers can't both pass the `last_manager` check
 - Web "Stay logged in" (B118): `identity.remember_web_session` sets `auth.sessions.not_after` to
   log in + `interval '720 hours'` (only earlier, never later; hours, as days follow DST) and
   `identity.web_session_ends_at(session_id, user_id)` reads that user's; both
