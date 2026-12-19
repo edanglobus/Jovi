@@ -2,13 +2,13 @@
 // The dashboard hook with a fake LiveJobs (from getWebAuth) and fake board calls; fake timers
 // stand in for time. "Asked" counts calls to /v1/board (readBoard) and /v1/balances.
 import type { BusinessActions } from "@jovi/shared";
+import { ApiFailure } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { balance, busyBoard } from "../../../../test/board.fake";
 import { createFakeLiveJobs } from "../../../../test/live-jobs.fake";
-import { ApiFailure } from "../../../api-failure";
 import { readBalances, readBoard } from "../api";
 import { useDashboard } from "./use-dashboard";
 

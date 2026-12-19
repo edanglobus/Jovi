@@ -1,9 +1,10 @@
 // Cancel job from the drawer (B227): the reason dialog, one cancelJob call at a time, then every
 // ["jobs"] query reads again. Words and answer meanings come from cancel.ts. The reason stays in
 // memory only while the dialog is open; it is never logged.
+
+import { codeOf } from "@jovi/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { codeOf } from "../../../api-failure";
 import { cancelTheJob } from "../api";
 import {
   type CancelChoice,

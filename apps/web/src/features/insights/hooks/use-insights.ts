@@ -1,10 +1,9 @@
 // One month of the business in numbers and its Excel export. Asked again on window focus and on
 // Try again (TanStack Query); no polling.
-import { type MonthInsights, monthChoices } from "@jovi/shared";
+import { codeOf, type MonthInsights, monthChoices } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { codeOf } from "../../../api-failure";
 import { useBusinesses } from "../../auth";
 import { useOnline, viewAllBusiness } from "../../ui";
 import { readMonth } from "../api";

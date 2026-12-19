@@ -8,9 +8,9 @@ import {
   listMembers,
   searchJobs,
   setMemberPercent,
+  valueOrThrow,
 } from "@jovi/shared";
 import { getApi } from "../../api";
-import { valueOrThrow } from "../../api-failure";
 import { OPEN_JOB_STATUSES } from "./member";
 import type { InviteBody } from "./team";
 

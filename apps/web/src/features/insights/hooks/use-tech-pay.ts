@@ -1,9 +1,9 @@
 // The month's tech pay and its Excel file (B235), asked beside the month's numbers with the same
 // business and month. A new business or month is a new ask, so the old lines are never kept.
 import type { BusinessActions } from "@jovi/shared";
+import { codeOf } from "@jovi/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { codeOf } from "../../../api-failure";
 import { readTechPay, readTechPayExport } from "../api";
 import { breakdownsView } from "../breakdowns";
 import { downloadFile } from "../download";

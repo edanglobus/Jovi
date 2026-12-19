@@ -1,9 +1,9 @@
 // The jobs table's page state (filters, search text, page, open job) and its two queries: the
 // search, asked again on each change, and the calendar day, read once for time zone and techs.
 import type { JobSearch } from "@jovi/shared";
+import { codeOf } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
-import { codeOf } from "../../../api-failure";
 import { useBusinesses, useUserId } from "../../auth";
 import {
   type JobsDrill,

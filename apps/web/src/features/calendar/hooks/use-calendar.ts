@@ -1,7 +1,8 @@
 // The asked day (or the week that holds it) of the calendar, asked again every 15 s while the
 // page shows and the tab is visible. Leaving the page stops the query.
+
+import { codeOf } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
-import { codeOf } from "../../../api-failure";
 import { useBusinesses } from "../../auth";
 import { useOnline, useVisible, viewAllBusiness } from "../../ui";
 import { readCalendar } from "../api";
