@@ -172,6 +172,11 @@ function verifyAnswer(init: RequestInit | undefined, businesses: BusinessActions
       msg: "Token has expired or is invalid",
     });
   }
+  return sessionAnswer(businesses, issued);
+}
+
+/** A Supabase Auth session for the nth token handed out (a code or a refresh). */
+function sessionAnswer(businesses: BusinessActions, issued: number) {
   return json(200, {
     access_token: tokenWith(businesses, issued),
     token_type: "bearer",
@@ -306,8 +311,13 @@ export function stubBrowser(options: BrowserOptions = {}) {
       },
     });
   };
-  /** The Jovi API, or its /auth/web-session routes on the web's own origin. */
+  /** Supabase refresh, the Jovi API, or its /auth/web-session routes on the web's own origin. */
   const otherAnswer = (url: string, init: RequestInit | undefined) => {
+    // supabase-js auto refresh (B97 tab session; never with "Stay logged in", B277).
+    if (url.startsWith(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`)) {
+      issued += 1;
+      return sessionAnswer(options.businesses ?? OWNER, issued);
+    }
     if (url.startsWith(API_URL)) return apiAnswer(options, url, init, passwordSession);
     const path = new URL(url, WEB_ORIGIN).pathname;
     if (path.startsWith(WEB_SESSION_PATH)) return webSession(path);

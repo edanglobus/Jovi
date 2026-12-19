@@ -161,7 +161,9 @@ live token nobody holds:
      `signOut` on it, which would end the session). From then on a small `web-session.ts` keeps
      the access token in memory, asks `refreshWebSession` 60 s before `expiresAt`, and hands the
      token to Realtime (`realtime.setAuth`). If start fails the log in finishes tab-only (never
-     more persistence than asked); thanks to the start order the tab's token still works
+     more persistence than asked); thanks to the start order the tab's token still works.
+     How `autoRefreshToken` is stopped before supabase-js takes the session and started again
+     on tab-only: B277 `2026-12-19-0820-web-stay-logged-in-refresh`
    - Opening the web with no tab session (and the flag on): one `refreshWebSession` call; 200
      signs in (remembered), 422 shows log in. Log out in remembered mode calls `endWebSession`,
      then clears memory; a 503 keeps the person signed in and shows the retry error

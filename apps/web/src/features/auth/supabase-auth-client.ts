@@ -3,6 +3,8 @@
 // Realtime on the same client (B122), so the channel carries the tab's session token. The only
 // web file that imports supabase-js. Same calls as the phone adapter; the session lives in the tab
 // only, or with "Stay logged in" (B118) in the API's HttpOnly cookie and an access token in memory.
+// One owner of the refresh token (B277): with the box ticked supabase-js auto refresh is stopped
+// before it takes the session, so only the API's cookie refreshes; it starts again on tab-only.
 // The publishable key is public by design; RLS and the API protect data.
 import { type AuthClient, type AuthSession, err, ok, type WebAccess } from "@jovi/shared";
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
@@ -65,7 +67,7 @@ function userIdOf(accessToken: string): string {
  * supabase-js storage that can hold a new log in in memory: with the box ticked the session is
  * never written to the tab, and is either forgotten (handed to the API) or moved to the tab.
  */
-function holdableTabStorage() {
+function holdableTabStorage(authOf: () => SupabaseClient["auth"]) {
   let held: Map<string, string> | null = null;
   return {
     storage: {
@@ -74,17 +76,24 @@ function holdableTabStorage() {
         held ? void held.set(key, value) : tabStorage.setItem(key, value),
       removeItem: (key: string) => (held ? void held.delete(key) : tabStorage.removeItem(key)),
     },
-    hold() {
+    async hold() {
       held = new Map();
+      // B277: the cookie, not supabase-js, will own this refresh token (rotation reuse ends it).
+      // After start up, which adds the tab's "visible again" refresh this would miss.
+      await authOf().initialize();
+      await authOf().stopAutoRefresh();
     },
     /** Forgets the held session without signing out (that would end it on the server). */
     forget() {
       held = null;
     },
     moveToTab() {
+      const wasHeld = held !== null;
       const items = held ?? new Map<string, string>();
       held = null;
       for (const [key, value] of items) tabStorage.setItem(key, value);
+      // Tab-only after all: supabase-js owns the refresh token again (B97).
+      if (wasHeld) void authOf().startAutoRefresh();
     },
   };
 }
@@ -100,7 +109,8 @@ export function createSupabaseWeb(
   liveJobs: LiveJobs;
   remembered: RememberedSession;
 } {
-  const holdable = holdableTabStorage();
+  // The storage is made before the client it serves: it reaches the client when used.
+  const holdable = holdableTabStorage(() => supabase.auth);
   const supabase = createClient(url, publishableKey, {
     auth: {
       storage: holdable.storage,
@@ -118,7 +128,7 @@ export function createSupabaseWeb(
     authClient: authClientOn(supabase, holdable, remembered, keepSession),
     adopter: {
       async adoptSession(tokens, adoptOptions) {
-        if (adoptOptions?.remember) holdable.hold();
+        if (adoptOptions?.remember) await holdable.hold();
         const { data, error } = await supabase.auth.setSession({
           access_token: tokens.accessToken,
           refresh_token: tokens.refreshToken,
@@ -293,7 +303,7 @@ function authClientOn(
       return error ? err("send_failed") : ok(null);
     },
     async verifyCode(phone, code, options) {
-      if (options?.remember) holdable.hold();
+      if (options?.remember) await holdable.hold();
       const { data, error } = await supabase.auth.verifyOtp({ phone, token: code, type: "sms" });
       const session = toSession(data.session);
       if (!session || error || !data.session) {
