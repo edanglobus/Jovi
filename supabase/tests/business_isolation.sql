@@ -459,6 +459,8 @@ select is(
   array['analytics.business_time_zone(uuid)', 'analytics.history_months(uuid)',
         'analytics.month_breakdowns(uuid,text)', 'analytics.month_by_area(uuid,text)',
         'analytics.month_numbers(uuid,text)', 'analytics.set_monthly_goal(uuid,bigint)',
+        'analytics.settle_up(uuid,uuid)',
+        'analytics.settle_ups(uuid,uuid,timestamp with time zone,uuid,integer)',
         'analytics.settlement_export(uuid,uuid)', 'analytics.tech_pay_of(uuid,text)',
         'audit.record_export(uuid,integer)', 'audit.record_login(uuid,text)',
         'audit.record_login(uuid,text,text)', 'audit.record_settlement_export(uuid,uuid,integer)',
