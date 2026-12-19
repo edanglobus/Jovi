@@ -1,11 +1,13 @@
-// Postgres side of MembersRepo: identity.disable_member, identity.enable_member and
-// identity.team_members (migrations 20261213220500, 20261215064000, 20261215074000).
+// Postgres side of MembersRepo: identity.disable_member, identity.enable_member,
+// identity.leave_business and identity.team_members (migrations 20261213220500, 20261215064000,
+// 20261219102000, 20261215074000).
 import type { Member, TeamMember } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import type {
   DisableMemberOutcome,
   EnableMemberOutcome,
+  LeaveBusinessOutcome,
   MembersRepo,
 } from "../../application/ports";
 
@@ -23,6 +25,11 @@ const disableAnswer: z.ZodType<DisableMemberOutcome> = z.discriminatedUnion("out
 const enableAnswer: z.ZodType<EnableMemberOutcome> = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("enabled"), member: memberRow }),
   refused,
+]);
+
+const leaveAnswer: z.ZodType<LeaveBusinessOutcome> = z.discriminatedUnion("outcome", [
+  z.object({ outcome: z.literal("left"), member: memberRow }),
+  z.object({ outcome: z.enum(["last_manager", "not_found"]) }),
 ]);
 
 const teamAnswer = z.array(
@@ -74,6 +81,15 @@ export function createMembersRepo(db: Db): MembersRepo {
           [businessId, memberId],
         );
         return enableAnswer.parse(row?.answer);
+      }),
+    // The person is the caller (auth.uid()), so only the business goes to the database.
+    leave: (userId, businessId) =>
+      db.asCaller(userId, async (query) => {
+        const [row] = await query<{ answer: unknown }>(
+          "select identity.leave_business($1) as answer",
+          [businessId],
+        );
+        return leaveAnswer.parse(row?.answer);
       }),
     list: (userId, businessId) =>
       db.asCaller(userId, async (query) => {
