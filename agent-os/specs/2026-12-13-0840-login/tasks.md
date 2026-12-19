@@ -17,6 +17,6 @@ Spec approved by: Edan on 2026-12-13 (issue #26, project thread)
       username rules, lockout, audit, TDD
       Built with the changes of spec `2026-12-15-0510-login-without-sms` (no SMS); which lines
       it builds and defers: that spec's `shape.md`, "B37 build"
-- [ ] 5b. B44 (after B37): screens Email or username, Wrong password and Me > Login & security, turn on `passwordLogin`,
+- [x] 5b. B44 (after B37): screens Email or username, Wrong password and Me > Login & security, turn on `passwordLogin`,
       TDD
 - [ ] 6. B38: invite screen Invitation (Join sheet), TDD
