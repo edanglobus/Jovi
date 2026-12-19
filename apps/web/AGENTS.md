@@ -27,7 +27,13 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/setup/`: business setup step 1 (B275, design 154:9129): name and phone, then
   `createBusiness` (id made once per page visit, browser zone, `locksmith`), session refresh,
   then `updateBusinessDetails` with the phone. No service area (issue 472). Logic in
-  `setup-steps.ts`, state in `hooks/use-set-up.ts`; the card and fields come from auth's door
+  `setup-steps.ts`, state in `hooks/use-set-up.ts`; the card and fields come from auth's door. Once done, the root
+  route's `onDone` goes to step 2 before the hold is released. Step 2 (B285, design 154:9180):
+  `/setup/job-types` on the shell, a table of the pack's job types (name, min and max price in
+  dollars), "+ Add a job type" (icon `wrench`, 60 minutes), Continue checks all rows, then sends
+  changed rows one at a time (`editJobType`, then `addJobType` with one key per row); saved rows
+  keep their answer so a retry sends the rest. Logic in `job-types-steps.ts`, state in
+  `hooks/use-setup-job-types.ts"
 - `src/features/shell/`: `AppShell` (sidebar + content), `NAV_SECTIONS` (one line per section),
   `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
 - `src/features/dashboard/`: `/`, the owner's today board (B100): stat cards, Needs attention,

@@ -4,8 +4,11 @@ import type { TextKey } from "../../../i18n";
 import { getWebAuth, holdSetUpPage, useOnce } from "../../auth";
 import { browserTimeZone, type SetUpForm, type SetUpLines, saveSetUp } from "../setup-steps";
 
-/** The setup page's state (B275). Done: the gate moves to the web home. */
-export function useSetUp() {
+/**
+ * The setup page's state (B275). Done: `onDone` runs (the root route goes to step 2, B285) while
+ * the page is still held, then the gate shows the owner pages.
+ */
+export function useSetUp(onDone?: () => Promise<void>) {
   const [form, setForm] = useState<SetUpForm>({ name: "", phone: "" });
   const [lines, setLines] = useState<SetUpLines>({});
   const [error, setError] = useState<TextKey | null>(null);
@@ -40,7 +43,9 @@ export function useSetUp() {
       });
       setLines(result.kind === "lines" ? result.lines : {});
       setError(result.kind === "error" ? result.error : null);
-      if (result.kind === "done") release();
+      if (result.kind !== "done") return;
+      await onDone?.();
+      release();
     });
 
   return { form, lines, error, busy, setName: change("name"), setPhone: change("phone"), save };

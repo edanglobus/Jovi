@@ -1,0 +1,87 @@
+// Setup step 2's state (B285): the job types read, the typed rows, and Continue (one at a time).
+// The business is the first in the token with `business.manage`: display only, the API checks.
+import { listJobTypes, valueOrThrow } from "@jovi/shared";
+import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
+import { getApi } from "../../../api";
+import type { TextKey } from "../../../i18n";
+import { useBusinesses, useOnce } from "../../auth";
+import { firstBusinessWith } from "../../ui";
+import {
+  type JobTypeRow,
+  type Lines,
+  newRow,
+  type RowText,
+  rowsOf,
+  saveJobTypes,
+} from "../job-types-steps";
+
+const newId = () => crypto.randomUUID();
+
+export function useSetupJobTypes() {
+  const businessId = firstBusinessWith(useBusinesses(), ["business.manage"]);
+  const navigate = useNavigate();
+  const read = useQuery({
+    queryKey: ["setup", "job-types", businessId],
+    queryFn: async () =>
+      valueOrThrow(
+        await getApi().call(listJobTypes, { query: { businessId: businessId as string } }),
+      ),
+    enabled: businessId !== null,
+    staleTime: 0,
+    gcTime: 0,
+  });
+  const [rows, setRows] = useState<JobTypeRow[] | null>(null);
+  // Rows start from the first answer, set during render so no empty table flashes.
+  if (rows === null && read.data) setRows(rowsOf(read.data.jobTypes));
+  const [lines, setLines] = useState<Lines>({});
+  const [error, setError] = useState<TextKey | null>(null);
+  const [focusKey, setFocusKey] = useState<string | null>(null);
+  const { busy, once } = useOnce();
+
+  const change = (key: string, field: keyof RowText, value: string) =>
+    setRows((current) =>
+      (current ?? []).map((row) =>
+        row.key === key ? { ...row, typed: { ...row.typed, [field]: value } } : row,
+      ),
+    );
+
+  const add = () => {
+    const row = newRow(newId);
+    setRows((current) => [...(current ?? []), row]);
+    setFocusKey(row.key);
+  };
+
+  const save = () =>
+    once(async () => {
+      if (rows === null || businessId === null) return;
+      const result = await saveJobTypes(getApi(), businessId, rows);
+      // Saved rows keep their answer (maybe a new id), so a retry sends only the rest.
+      setRows((current) =>
+        (current ?? []).map((row) => {
+          const saved = result.saved[row.key];
+          return saved ? { ...row, saved } : row;
+        }),
+      );
+      const { outcome } = result;
+      setLines(outcome.kind === "lines" ? outcome.lines : {});
+      setError(outcome.kind === "error" ? outcome.error : null);
+      if (outcome.kind === "done") await navigate({ to: "/" });
+    });
+
+  return {
+    businessId,
+    loading: read.isPending && businessId !== null,
+    failed: read.isError,
+    retry: () => void read.refetch(),
+    rows: rows ?? [],
+    lines,
+    error,
+    busy,
+    focusKey,
+    change,
+    add,
+    save,
+  };
+}
