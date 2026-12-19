@@ -670,3 +670,6 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-19 [db] (#451) a new not null column filled by a trigger breaks every seed that turns triggers off (`session_replication_role = replica`, `disable trigger user`) -> grep for those and set the column in each seed, in the same PR
 - 2026-12-19 [db] (#451) `pnpm test:db` as root fails on peer auth; `su postgres` fails writing `node_modules/.vite-temp` -> `chmod 777` that folder and run `./node_modules/.bin/vitest run --config vitest.db.config.ts` as postgres with `TEST_DATABASE_URL=postgres:///postgres?host=/var/run/postgresql`
 - 2026-12-19 [api] (#451) adding a required field to `jobSchema` touches every fake job row in ~25 test files -> add it with a short script that inserts after each `stuck:` line
+- 2026-12-19 [web] (#455) Length chips copied from the phone keep local "Other open" state -> key the component by the job type id so a stale typed length never shows over a reset draft
+- 2026-12-19 [web] (#455) adding a field to a draft kept in sessionStorage -> default it in `asDraft` (`?? null`) so drafts saved before the change still load
+- 2026-12-19 [db-tests] (#456) `concat_ws`, `format` and `||` print a boolean as `t`/`f`, but `bool::text` gives `true`/`false` -> cast with `::text` (or expect `t`) when a pgTAP text compare holds a boolean
