@@ -10,6 +10,7 @@ import {
   type CustomerSearchPage,
   DEFAULT_LOCALE,
   formatMoney,
+  isUuid,
   type JobListItem,
   type JobSearch,
   type JobSearchPage,
@@ -147,10 +148,8 @@ export type DrawerCustomer = Pick<
   "id" | "businessId" | "name" | "phone" | "lastAddress"
 >;
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /** The page's URL search: `customer`, the customer whose drawer opens (the job drawer's Open). */
 export const customersSearch = (search: Record<string, unknown>): { customer?: string } =>
-  typeof search.customer === "string" && UUID.test(search.customer)
+  typeof search.customer === "string" && isUuid(search.customer)
     ? { customer: search.customer }
     : {};

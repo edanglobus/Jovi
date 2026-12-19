@@ -7,6 +7,7 @@ import {
   createBusiness,
   DEFAULT_TECH_PERCENT,
   isTimeZone,
+  isUuid,
   type PermissionKey,
   toUsPhone,
   updateBusinessDetails,
@@ -94,8 +95,6 @@ export const SETUP_JOB_TYPES_PATH = "/setup/job-types";
 /** Setup step 3 (B290): invite the first technician, a bare page after step 2. */
 export const SETUP_INVITE_PATH = "/setup/invite";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /** Steps 2 and 3's search: the business they act on (B291). */
 export interface SetupSearch {
   businessId?: string;
@@ -104,7 +103,7 @@ export interface SetupSearch {
 /** Keeps `businessId` only when it is a uuid; anything else is treated as missing. */
 export function setupSearch(search: Record<string, unknown>): SetupSearch {
   const { businessId } = search;
-  return typeof businessId === "string" && UUID.test(businessId) ? { businessId } : {};
+  return typeof businessId === "string" && isUuid(businessId) ? { businessId } : {};
 }
 
 /**

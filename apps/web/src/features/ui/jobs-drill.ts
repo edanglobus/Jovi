@@ -4,6 +4,7 @@
 // Spec: agent-os/specs/2026-12-18-2201-month-drilldown
 import {
   DAY_HOURS,
+  isUuid,
   type LeadSource,
   leadSources,
   type PaymentMethod,
@@ -30,7 +31,6 @@ const VALUE_KEYS = ["payment", "source", "weekday", "hour", "tech", "jobType"] a
 type ValueKey = (typeof VALUE_KEYS)[number];
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** A whole number in [0, below), as the router gives it (number) or as text. */
 const wholeBelow = (value: unknown, below: number): number | undefined => {
@@ -43,8 +43,7 @@ const wholeBelow = (value: unknown, below: number): number | undefined => {
 const oneOf = <T extends string>(list: readonly T[], value: unknown): T | undefined =>
   list.find((one) => one === value);
 
-const uuid = (value: unknown) =>
-  typeof value === "string" && UUID.test(value) ? value : undefined;
+const uuid = (value: unknown) => (typeof value === "string" && isUuid(value) ? value : undefined);
 
 const READ: Record<ValueKey, (value: unknown) => string | number | undefined> = {
   payment: (value) => oneOf(paymentMethods, value),

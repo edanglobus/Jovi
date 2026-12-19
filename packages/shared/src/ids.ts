@@ -13,6 +13,7 @@ export interface UuidV7Deps {
 
 const MAX_MS = 2 ** 48 - 1;
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 // The lib is ES only (no DOM or Node types), so the global crypto is read by shape.
@@ -43,6 +44,11 @@ export function uuidv7(deps: UuidV7Deps = {}): string {
   bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
   const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/** True for any 8-4-4-4-12 hex uuid, any version, any case (B292). */
+export function isUuid(value: string): boolean {
+  return UUID.test(value);
 }
 
 /** True only for an 8-4-4-4-12 uuid (any case) with version 7 and variant 10. */

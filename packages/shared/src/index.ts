@@ -509,7 +509,7 @@ export {
   type Translator,
 } from "./i18n/translator";
 // New record ids (B184).
-export { isUuidV7, type RandomBytes, type UuidV7Deps, uuidv7 } from "./ids";
+export { isUuid, isUuidV7, type RandomBytes, type UuidV7Deps, uuidv7 } from "./ids";
 // Join link for an invite (B103 web, B38 phone).
 export { inviteLink } from "./invite-link";
 export { type Cents, centsSchema, formatMoney, toCents } from "./money";
