@@ -3,7 +3,7 @@
 -- The API calls them as the role jovi_api with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(23);
 
 select has_function('analytics', 'settle_ups',
   array['uuid', 'uuid', 'timestamp with time zone', 'uuid', 'integer'],
@@ -179,6 +179,12 @@ select is(
           with ordinality t(i, o)),
   array[pg_temp.id('53')::text],
   'given a cursor at Ann''s Dec 12, when listed, then the page starts after it');
+select throws_ok(
+  format('select analytics.settle_ups(%L, null, %L, null, 26)', pg_temp.id('0a'), '2026-12-12 20:00Z'),
+  '22023', null, 'given before_at without before_id, when listed, then invalid_parameter_value');
+select throws_ok(
+  format('select analytics.settle_ups(%L, null, null, %L, 26)', pg_temp.id('0a'), pg_temp.id('51')),
+  '22023', null, 'given before_id without before_at, when listed, then invalid_parameter_value');
 select is(jsonb_array_length(analytics.settle_ups(pg_temp.id('0a'), null, null, null, 2) -> 'items'), 2,
   'given max_rows 2, when listed, then 2 rows come');
 select is(analytics.settle_up(pg_temp.id('0a'), pg_temp.id('51')) -> 'jobs',

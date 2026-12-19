@@ -21,7 +21,9 @@ export const getSettleUp =
       settleUp: read.settleUp,
       closedByName: read.closedByName,
       totals: {
-        jobsClosed: read.jobs.filter((j) => j.status === "done").length,
+        // Only closing (done) and correcting a done job write a job move, so every settled job
+        // was closed: the count matches the list's `jobs`.
+        jobsClosed: jobs.length,
         collectedCents: sum((j) => j.amountCents),
         partsPaidBackCents: sum((j) => j.partsPaidCents),
         techShareCents: sum((j) => j.techShareCents),

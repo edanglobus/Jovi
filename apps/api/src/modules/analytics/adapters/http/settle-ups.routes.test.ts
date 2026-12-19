@@ -17,7 +17,7 @@
 //   above>, jobs: [{ job_id, number, job_type, closed_at, payment_method, amount_cents, status,
 //   parts_paid_cents, tech_share_cents }] } one row per job (moves already merged, close values
 //   after any correction), closed newest first. The API sums `totals` from these rows
-//   (jobsClosed counts status "done"). The door may hold customer fields; the API never passes them
+//   (jobsClosed counts every job row: only done jobs carry moves). The door may hold customer fields; the API never passes them
 import type { ApiError, SettleUpDetail, SettleUpsPage } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
@@ -351,6 +351,19 @@ describe("GET /v1/settle-ups/{settlementId}", () => {
       partsPaidBackCents: 24000,
       techShareCents: 67900,
     });
+  });
+
+  it("Given a settlement over three jobs, when opened, then `totals.jobsClosed` is 3, the same as the list's `jobs`", async () => {
+    const third = job({ job_id: uuid(0xc3), number: 1041 });
+    const { open } = setup({
+      jobs: [cashJob, cardJob, third],
+      rows: [{ ...danisDec12, jobs: 3 }],
+    });
+
+    const body = await detailOf(await open(danisDec12.id));
+
+    expect(body.totals.jobsClosed).toBe(3);
+    expect(body.totals.jobsClosed).toBe(body.settleUp.jobs);
   });
 
   it("Given a settlement that settled a job move and a later correction move of the same job, when opened, then the job shows once with its corrected amount", async () => {

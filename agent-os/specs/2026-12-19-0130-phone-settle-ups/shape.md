@@ -43,13 +43,14 @@ in `analyticsRoutes`: `test-writer` adds them with the red tests and runs `pnpm 
   a settlement the caller may see, name A to Z (the chips), not paged
 - **Who**: with `balance.view_all` (live) every tech's; else only the caller's own. `techId` of
   another tech without `balance.view_all`: 404 (same words as `listSettlements`). Business B: 404
-- Cursor paging as `listSettlements` (`pageQuerySchema`, default 25, at most 100)
+- Cursor paging as `listSettlements` (`pageQuerySchema`, default 25, at most 100). The DB door
+  takes the cursor's time and id together or not at all (a half cursor raises)
 
 ### `getSettleUp` (params `settlementId`, query `businessId`)
 
 - **Answer 200**: `{ timeZone, settleUp, closedByName, totals, jobs }`. `jobs`: one per distinct
   job of the settled moves, closed date newest first: `jobId`, `number`, `jobType`, `closedAt`,
-  `paymentMethod`, `amountCents`. `totals` over those jobs: `jobsClosed` (done, not canceled),
+  `paymentMethod`, `amountCents`. `totals` over those jobs: `jobsClosed` (count of those jobs, same as the list's `jobs`: only closing or correcting a done job writes a job move),
   `collectedCents` (sum of amounts), `partsPaidBackCents` (part costs the tech paid),
   `techShareCents` (sum of tech shares). The amount the screen calls "paid" is
   `settleUp.amountCents` (the settled moves), never a sum made on the phone
@@ -60,7 +61,9 @@ in `analyticsRoutes`: `test-writer` adds them with the red tests and runs `pnpm 
 
 ### DB
 
-New migration, read only, no table change: `analytics.settle_ups(business, tech, cursor at,
+New migration, read only, no table or index change (pilot scale; `settlements_business_tech`
+serves the per-tech list; an index on `(business_id, closed_at desc, id desc)` for the
+whole-business list is a later scale step, `scale-1000.md`): `analytics.settle_ups(business, tech, cursor at,
 cursor id, limit)` and `analytics.settle_up(business, settlement)`, security definer, caller
 checked live as `analytics.settlement_export` does, job fields through the jobs door
 `analytics.settlement_export` already uses (granted to no one). Add both to

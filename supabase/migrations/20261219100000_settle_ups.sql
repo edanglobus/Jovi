@@ -1,10 +1,12 @@
 -- B194: settle-ups on the phone. Closed settlements with tech name, job count and first move
--- (list), and one settlement with its jobs (number, type, close values). Read only, no table change.
+-- (list), and one settlement with its jobs (number, type, close values). Read only: functions only,
+-- no table or index change.
 -- Spec: agent-os/specs/2026-12-19-0130-phone-settle-ups
 
 -- The jobs door for a settle-up: the named jobs of a business with their saved close values
 -- (after any correction) and the parts the tech paid. No customer field. Granted to no one; only
--- definer functions call it.
+-- definer functions call it. A soft-deleted job is kept, as jobs.settled_rows (Excel export) does:
+-- its money was settled, so the settle-up must still show it.
 create function jobs.settle_up_rows(business uuid, ids uuid[])
 returns table (id uuid, number integer, job_type text, closed_at timestamptz, payment_method text,
                amount_cents bigint, status text, parts_paid_cents bigint, tech_share_cents bigint)
@@ -34,14 +36,12 @@ $$;
 revoke execute on function ledger.settle_up_answer(ledger.settlements)
   from public, anon, authenticated, service_role;
 
--- An owner's list reads every tech's settlements of the business newest first.
-create index if not exists settlements_business_closed
-  on ledger.settlements (business_id, closed_at desc, id desc);
-
 -- Settlements of a business newest first (closed_at, id), before (before_at, before_id) when given,
--- at most 101. Every tech's with balance.view_all (live), else the caller's own. Answers
--- {outcome}: ok {time_zone, techs [{tech_id, name}] by name, items [settle-up + tech_name]} |
--- not_found (not a member now, no balance.view_own, or another tech's tech without view_all).
+-- at most 101. before_at and before_id come together or not at all (else invalid_parameter_value,
+-- so a half cursor never answers an empty page). Every tech's with balance.view_all (live), else
+-- the caller's own. Answers {outcome}: ok {time_zone, techs [{tech_id, name}] by name, items
+-- [settle-up + tech_name]} | not_found (not a member now, no balance.view_own, or another tech's
+-- tech without view_all).
 create function analytics.settle_ups(business uuid, tech uuid, before_at timestamptz,
                                      before_id uuid, max_rows integer) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
@@ -49,6 +49,9 @@ declare
   me uuid := auth.uid();
   see_all boolean;
 begin
+  if (settle_ups.before_at is null) <> (settle_ups.before_id is null) then
+    raise exception 'before_at and before_id come together' using errcode = 'invalid_parameter_value';
+  end if;
   if me is null or not platform.can(settle_ups.business, 'balance.view_own') then
     return jsonb_build_object('outcome', 'not_found');
   end if;
