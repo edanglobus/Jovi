@@ -202,7 +202,7 @@ username, lockout and Me > Login & security):
   `check_user_phone`, `clear_auth_phone` and `follow_auth_phone` triggers; `create_business`
   needs a live `identity.users` row, not a verified phone
 
-Built (2026-12-19): migrations `20261219180500_email_codes` and `20261219181000_contact_phone_only`.
+Built (2026-12-19): migrations `20261219183000_email_codes` and `20261219183100_contact_phone_only`.
 Every request that passes the caps is one `email_codes` row, sent or not (unknown name, or the
 "you already have an account" notice: no `code_hmac`), so the per-address, per-IP and day caps
 count it the same. So the daily cap counts requests that pass the limits, not only sent emails:

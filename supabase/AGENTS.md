@@ -39,7 +39,7 @@
   the project's Auth Hooks settings (hosted) or `supabase/config.jsonc` (local, B246)
 - `identity.users.phone` is a contact phone in V0 (B132, ADR 0020 choice 6): optional, E.164
   when set, not unique, never a login or proof. The B33 unique index and B36 triggers (match,
-  follow and clear the verified auth phone) were dropped by `20261219181000_contact_phone_only`;
+  follow and clear the verified auth phone) were dropped by `20261219183100_contact_phone_only`;
   they come back for verified phones with SMS login (V1). Fixtures may insert any phone or none
 - `identity.disable_member` (B29, B117) deletes the person's `auth.sessions` and
   `auth.refresh_tokens` (stubbed like Supabase's) only when no other active business is left.

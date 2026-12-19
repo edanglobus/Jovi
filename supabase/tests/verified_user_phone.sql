@@ -1,6 +1,6 @@
 -- B36 acceptance: user phone = verified auth phone. Spec: agent-os/specs/2026-12-13-1700-verified-user-phone
 -- Relaxed by B132 (spec 2026-12-15-0510-login-without-sms, choice 6, migration
--- 20261219181000_contact_phone_only): in V0 the phone is a contact phone the person types, never
+-- 20261219183100_contact_phone_only): in V0 the phone is a contact phone the person types, never
 -- verified, so it no longer has to match, follow or clear the auth phone. Each B36 line below
 -- states the V0 rule instead; the B36 rules come back for verified phones with SMS login (V1).
 begin;
