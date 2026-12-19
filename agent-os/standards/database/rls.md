@@ -22,7 +22,7 @@
   `identity.email_codes`, `identity.email_verify_attempts`, `identity.user_logins` (B132: login
   email, password hash and codes before any business; same rules, definer functions only)
 - Business tables no one reads, not even `service_role`: `platform.erased_customers` (B230, ids
-  of erased customers): RLS on, no policy, no table grant to any role; only the database owner
+  of erased customers) and `identity.erased_members` (B232, techs an owner erased): RLS on, no policy, no table grant to any role; only the database owner
   (restore runbook) and definer functions granted to no one touch it
 - Hide soft-deleted rows in policies (`deleted_at is null`)
 - Wrap `auth.uid()`, `auth.jwt()`, `platform.current_user_id()`, `my_business_ids()` and
