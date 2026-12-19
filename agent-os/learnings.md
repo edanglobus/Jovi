@@ -678,3 +678,10 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-19 [db] (#453) Two migrations on different branches got the same version `20261219190000` (#455 merged first) -> before pushing, compare the full version prefix with `origin/pre-develop`, not just the order, and bump yours
 - 2026-12-19 [db] (#453) Hiding one column of a client-readable table (`identity.users.username`) needs the table grant replaced by column grants; a column `revoke` under a table grant does nothing
 - 2026-12-19 [api] (#453) A lockout that counts first and records after the slow hash lets parallel tries pass the limit -> take the try row under an advisory lock before the compare and forget it when the password is right
+- 2026-12-19 [web] (#459) a feature calling `getApi()` from `features/auth` loops through `api.ts` (no-circular) -> auth uses `createWebApi` from `src/web-api.ts` (no auth import) for public routes
+- 2026-12-19 [web] (#459) `"error" in step` is true for any step type with an `error: null` field -> tell step results apart by a field only one side has (`"step" in next`)
+- 2026-12-19 [web] (#459) happy-dom's `element.style` is not iterable -> read it with `style.length` and `style.item(i)`
+- 2026-12-19 [web] (#459) with `webStayLoggedIn` on, page open already calls the cookie refresh -> tests for "no remembered session" filter `webSessionCalls()` to the `/auth/web-session` start call
+- 2026-12-19 [design] (#460) the Login & security designs are SMS era and don't fit ADR 0020 -> check a design's date against ADR 0020 before building login screens
+- 2026-12-19 [mobile] (#460) a plain .ts TanStack query in a feature couldn't throw `ApiFailure` without importing the auth door (which loads expo modules in vitest) -> `ApiFailure`/`valueOrThrow` now live in `@jovi/shared` (web copy folds in with B279)
+- 2026-12-19 [ui] (#460) `TextField` had no way to show a red border without a note (one message for two fields) -> use its new `invalid` prop
