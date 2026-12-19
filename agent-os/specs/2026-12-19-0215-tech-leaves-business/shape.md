@@ -34,7 +34,7 @@ only when no other active business is left (B117). The last person who can manag
 - 409 `last_manager`: the caller can manage the business and no other active member can
 - Sending it again while the token still lists the business answers the same
 
-## Database (one migration `20261219097000_tech_leaves_business.sql`)
+## Database (one migration `20261219102000_tech_leaves_business.sql`)
 
 - Door `identity.end_sessions_if_no_business(person uuid)`, granted to no one: the B117 block
   moved out of `identity.disable_member` (delete the person's `auth.sessions` and
@@ -77,7 +77,7 @@ only when no other active business is left (B117). The last person who can manag
 
 - Folders: `packages/shared/src/contract` (identity), `apps/api/openapi.yaml`,
   `apps/api/src/modules/identity` (application, adapters/db, adapters/http),
-  `supabase/migrations` (new `20261219097000`), `supabase/tests` (`tech_leaves_business.sql`),
+  `supabase/migrations` (new `20261219102000`), `supabase/tests` (`tech_leaves_business.sql`),
   `supabase/AGENTS.md`, `agent-os/product/glossary.md`
 - Tables written: `identity.memberships`, `identity.invites`, `auth.sessions`,
   `auth.refresh_tokens`; through the doors `jobs.jobs`, `dispatch.job_offers`

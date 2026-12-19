@@ -12,7 +12,7 @@ existing turn off behavior (see `shape.md` Decisions); telling the owner is out 
 - [x] 2. Red (`test-writer`): `supabase/tests/tech_leaves_business.sql`, route tests in
       `members.routes.test.ts` and `identity.routes.db.test.ts`; add `leaveBusiness` to
       `identityRoutes`, `pnpm contract`, stage `apps/api/openapi.yaml`
-- [x] 3. Green: migration `20261219097000_tech_leaves_business.sql`
+- [x] 3. Green: migration `20261219102000_tech_leaves_business.sql`
       (`identity.end_sessions_if_no_business`, `identity.disable_member` calling it,
       `identity.leave_business`), `leaveBusiness` in `application/members.ts`, repo and route
 - [ ] 4. Docs: `supabase/AGENTS.md` (new doors), glossary "Leave"; `pnpm verify` green,

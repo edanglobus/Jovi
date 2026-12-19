@@ -1,6 +1,6 @@
 // Postgres side of MembersRepo: identity.disable_member, identity.enable_member,
 // identity.leave_business and identity.team_members (migrations 20261213220500, 20261215064000,
-// 20261219097000, 20261215074000).
+// 20261219102000, 20261215074000).
 import type { Member, TeamMember } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
