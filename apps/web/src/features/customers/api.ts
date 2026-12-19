@@ -5,9 +5,9 @@ import {
   type JobSearch,
   searchCustomers,
   searchJobs,
+  valueOrThrow,
 } from "@jovi/shared";
 import { getApi } from "../../api";
-import { valueOrThrow } from "../../api-failure";
 
 /** One page of customers (POST, so the search text stays out of URLs and logs). */
 export const readCustomers = async (body: CustomerSearch) =>

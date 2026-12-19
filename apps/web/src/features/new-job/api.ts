@@ -7,9 +7,9 @@ import {
   listJobTypes,
   lookupCustomer,
   suggestAddresses,
+  valueOrThrow,
 } from "@jovi/shared";
 import { getApi } from "../../api";
-import { valueOrThrow } from "../../api-failure";
 import type { DispatchCall } from "./dispatch";
 
 /** The business's live job types in pack order, with their custom fields. */

@@ -2,10 +2,9 @@
 // amount and the picked percent (B260), asked 250 ms after the last change), the typed amount,
 // the reason (B259) and Save. One Idempotency-Key per amount, percent and reason, so Try again
 // never corrects twice. A save reads every jobs query again.
-import type { CorrectionPreview, JobListItem } from "@jovi/shared";
+import { type CorrectionPreview, codeOf, type JobListItem } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { codeOf } from "../../../api-failure";
 import { SEARCH_DEBOUNCE_MS, stepPercent } from "../../ui";
 import { readCorrectionPreview, saveCorrection } from "../api";
 import {

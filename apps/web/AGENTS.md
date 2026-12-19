@@ -123,8 +123,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows; an optional action,
   default `job.view_all`), and the assign helpers the calendar and job drawer share (`assign.ts`:
   `rangeText`, `techRow(s)`, `mainButton`, `busyText`, `failureView`, B263). Look here before writing a component or a page hook
-- `src/api-failure.ts`: `valueOrThrow` / `codeOf`, so a failed call throws its code for TanStack
-  Query. Apart from `api.ts` so tests can fake `getApi` and keep these
+- `ApiFailure` / `valueOrThrow` / `codeOf` come from `@jovi/shared` (`contract/api-failure.ts`),
+  so a failed call throws its code for TanStack Query. No web copy (B279)
 - `src/styles/tokens.css`: CSS variables from the shared tokens. Written, never edited
 - `src/i18n/`: every word on screen, `t("key")`
 - `test/`: test helpers that use vitest (`auth.fake.ts`, `board.fake.ts`, `react-tree.ts` for pages in node). Outside `src/`, since shipped code may

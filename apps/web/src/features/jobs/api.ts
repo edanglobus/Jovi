@@ -11,9 +11,9 @@ import {
   previewJobCorrection,
   searchJobs,
   sendOffers,
+  valueOrThrow,
 } from "@jovi/shared";
 import { getApi } from "../../api";
-import { valueOrThrow } from "../../api-failure";
 import { cancelInput } from "./cancel";
 
 /** One page of the search (POST, so the search text stays out of URLs and logs). */

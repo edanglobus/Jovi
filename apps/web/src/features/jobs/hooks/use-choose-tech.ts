@@ -1,10 +1,9 @@
 // Choose a tech in the job drawer (B255): the tech list in place of the job, the picked tech,
 // the free techs query and the assign call. A 409 tech_busy opens the Tech busy check; other
 // failures show the Assign error banner and read the list again. Words come from assign.ts.
-import type { FreeTech, FreeTechs } from "@jovi/shared";
+import { codeOf, type FreeTech, type FreeTechs } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { codeOf } from "../../../api-failure";
 import { assignTech, readFreeTechs } from "../api";
 import { failureView } from "../assign";
 

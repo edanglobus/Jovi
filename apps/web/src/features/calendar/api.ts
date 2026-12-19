@@ -6,9 +6,9 @@ import {
   getCalendar,
   getFreeTechs,
   takeBackJob,
+  valueOrThrow,
 } from "@jovi/shared";
 import { getApi } from "../../api";
-import { valueOrThrow } from "../../api-failure";
 
 /** The day (`days` 1) or the Monday-to-Sunday week that holds `day` (`days` 7). */
 export const readCalendar = async (businessId: string, view: CalendarView, day: string) =>

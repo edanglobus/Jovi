@@ -1,6 +1,6 @@
 // Export to Excel, shared by This month (B106), History (B211) and Compare (B239): ask, download,
 // then the banner.
-import type { JobFilters } from "@jovi/shared";
+import { codeOf, type JobFilters } from "@jovi/shared";
 import {
   type Mutation,
   type MutationState,
@@ -9,7 +9,6 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useState } from "react";
-import { codeOf } from "../../../api-failure";
 import { readCompareExport, readExport } from "../api";
 import { downloadFile } from "../download";
 import { exportBanner } from "../insights";

@@ -1,9 +1,8 @@
 // The invite dialog: its fields, the send (one at a time), the join link shown once after a 201,
 // and Copy link. A sent invite reads the team again. The words and checks live in ../team.ts.
-import { inviteLink } from "@jovi/shared";
+import { codeOf, inviteLink } from "@jovi/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { codeOf } from "../../../api-failure";
 import { sendInvite, teamKey } from "../api";
 import {
   canSendInvite,

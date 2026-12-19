@@ -8,9 +8,9 @@ import {
   getTechPay,
   type JobFilters,
   listHistoryMonths,
+  valueOrThrow,
 } from "@jovi/shared";
 import { getApi } from "../../api";
-import { valueOrThrow } from "../../api-failure";
 
 export const readMonth = async (query: { businessId: string; month?: string }) =>
   valueOrThrow(await getApi().call(getMonthInsights, { query }));
