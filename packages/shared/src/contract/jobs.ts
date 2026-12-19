@@ -752,6 +752,67 @@ export const setJobPercent = defineRoute({
   ],
 });
 
+// Spec: agent-os/specs/2026-12-19-0335-job-percent-screens (B187). Reads only, writes nothing.
+export const jobPercentPreviewSchema = z.object({
+  jobId: z.uuid(),
+  jobPercent: jobPercentSchema.shape.jobPercent.describe("As saved"),
+  followPercent: z
+    .int()
+    .describe("What the close uses without a job percent: the tech's percent, else the default"),
+  techName: z.string().nullable().describe("null: no tech yet"),
+  percent: z.int().describe("The asked percent, else the saved job percent, else followPercent"),
+  quotedPriceCents: z.int().nullable(),
+  partsCents: z.int().describe("Part lines saved on the job; 0 when none"),
+  split: z
+    .object({
+      netCents: z.int().describe("Quoted price less parts"),
+      techCutCents: z.int().describe("percent of netCents, rounded as the close rounds"),
+      businessKeepsCents: z.int().describe("netCents less techCutCents"),
+    })
+    .nullable()
+    .describe("null without a quoted price"),
+});
+export type JobPercentPreview = z.infer<typeof jobPercentPreviewSchema>;
+
+export const previewJobPercent = defineRoute({
+  id: "previewJobPercent",
+  method: "get",
+  path: "/v1/jobs/{jobId}/percent-preview",
+  tag: "jobs",
+  summary:
+    "One open job's tech share for the owner: the saved job percent, what it follows without one, and the split of the quoted price at a percent. Writes nothing",
+  access: "team.manage",
+  params: z.object({ jobId: z.uuid() }),
+  query: z.object({
+    businessId: z.uuid(),
+    // An empty "?jobPercent=" means not sent; z.coerce alone would read it as 0%.
+    jobPercent: z
+      .preprocess(
+        (value) => (value === "" ? undefined : value),
+        z.coerce.number().int().min(0).max(100).optional(),
+      )
+      .describe("The percent to split with; default: the saved one, else followPercent"),
+  }),
+  response: { status: 200, schema: z.object({ preview: jobPercentPreviewSchema }) },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "jobPercent is not a whole percent 0 to 100",
+    },
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or no such job",
+    },
+    {
+      status: 409,
+      code: "illegal_status_change",
+      when: "The job is closed (done or canceled); the amount correction shows its split",
+    },
+  ],
+});
+
 /** Job statuses a tech works in: the job is theirs and not closed. */
 export const activeJobStatuses = ["accepted", "on_the_way", "arrived"] as const;
 
