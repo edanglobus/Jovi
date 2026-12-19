@@ -2,6 +2,7 @@
 // splits the money; this only collects what the tech typed. Spec: 2026-12-14-1620-close-job-screens
 import {
   type closeJob,
+  customerEmailSchema,
   defaultPaidTo,
   MAX_CLOSE_CENTS,
   type MoneyParty,
@@ -49,6 +50,8 @@ export interface CloseForm {
   /** The tech switched paid to themselves: a new method no longer changes it. */
   paidToByHand: boolean;
   parts: PartDraft[];
+  /** Customer email as typed (B133); prefilled only on a job the tech created. */
+  email: string;
 }
 
 export const emptyCloseForm = (): CloseForm => ({
@@ -57,7 +60,18 @@ export const emptyCloseForm = (): CloseForm => ({
   paidTo: "tech",
   paidToByHand: false,
   parts: [],
+  email: "",
 });
+
+/** The saved email the work view gives (null unless the tech created the job), as field text. */
+export const emailFrom = (work: { customer: { email: string | null } }): string =>
+  work.customer.email ?? "";
+
+/** emailInvalid when typed text is not an email; empty is fine (the field is optional). */
+export function emailProblem(text: string): "emailInvalid" | null {
+  if (text.trim() === "") return null;
+  return customerEmailSchema.safeParse(text).success ? null : "emailInvalid";
+}
 
 export function pickMethod(form: CloseForm, method: PaymentMethod): CloseForm {
   return {
@@ -149,7 +163,8 @@ export function closeBody(
     return cancelReason ? { businessId, result: "customer_canceled", cancelReason } : null;
   }
   const { form } = choice;
-  if (!form.paymentMethod) return null;
+  if (!form.paymentMethod || emailProblem(form.email)) return null;
+  const email = customerEmailSchema.safeParse(form.email);
   return {
     businessId,
     result: "done",
@@ -163,6 +178,7 @@ export function closeBody(
     paymentMethod: form.paymentMethod,
     paidTo: form.paidTo,
     confirmPartsAboveAmount,
+    ...(email.success ? { customerEmail: email.data } : {}),
   };
 }
 

@@ -390,14 +390,16 @@ describe("getJobWork contract", () => {
     expect(apiRoutes).toContain(getJobWork);
   });
 
-  it("given an answer with the customer's address and notes on the contact, when it is parsed, then only name and phone stay", () => {
+  // B133 added email (null unless the caller created the job, #310).
+  it("given an answer with the customer's address and notes on the contact, when it is parsed, then only name, phone and email stay", () => {
     const contact = getJobWork.response.schema.shape.customer.parse({
       name: "Maria",
       phone: "+15551234567",
+      email: null,
       address: "1 Main St",
       notes: "x",
     });
-    expect(contact).toEqual({ name: "Maria", phone: "+15551234567" });
+    expect(contact).toEqual({ name: "Maria", phone: "+15551234567", email: null });
   });
 
   it("given the active statuses, when they are read, then they are accepted, on the way and arrived", () => {

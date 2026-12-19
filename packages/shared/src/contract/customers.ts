@@ -51,6 +51,17 @@ export const jobContactSchema = z.object({
 
 export type JobContact = z.infer<typeof jobContactSchema>;
 
+// Spec: agent-os/specs/2026-12-19-0425-customer-email-field (B133, #310)
+/** The customer on the tech's work view: plus the saved email, only on a job the tech created. */
+export const workContactSchema = jobContactSchema.extend({
+  email: z
+    .string()
+    .nullable()
+    .describe("The saved email only on a job the caller created; else null (write-only, #310)"),
+});
+
+export type WorkContact = z.infer<typeof workContactSchema>;
+
 // POST, not GET: the phone is personal data and must stay out of URLs and access logs.
 export const lookupCustomer = defineRoute({
   id: "lookupCustomer",

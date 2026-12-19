@@ -3,19 +3,24 @@
 // is B90; photo B67; receipt SMS B30. With no network the close is saved and sent later (B28).
 // Specs: agent-os/specs/2026-12-14-1620-close-job-screens, 2026-12-14-2020-tech-offline,
 // 2026-12-14-2105-close-split-preview
-import { type Cents, formatMoney } from "@jovi/shared";
+import { type Cents, formatMoney, type JobWork } from "@jovi/shared";
 import { Button, ChoiceChips, colors, radius, space, TextField, textStyles } from "@jovi/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { errorMessage, t } from "../../../i18n";
+import { useSignedIn } from "../../auth";
+import type { Read } from "../../my-schedule";
 import {
   amountCents,
   type CloseBody,
   type CloseChoice,
   type CloseForm,
   closeBody,
+  emailFrom,
+  emailProblem,
   emptyCloseForm,
   groupOf,
   nextAction,
@@ -33,6 +38,7 @@ import { PartsEditor } from "../components/PartsEditor";
 import { SplitPreview } from "../components/SplitPreview";
 import { useCloseJob } from "../hooks/use-close-job";
 import { useClosePreview } from "../hooks/use-close-preview";
+import { workKeyFor } from "../hooks/use-job-work";
 import type { CloseMode } from "../routes";
 
 // Built on each render, so the words follow the locale (constants-and-text.md).
@@ -61,7 +67,7 @@ export function CloseJobScreen({
   const router = useRouter();
   const { send, outcome, savedBody, clearOutcome } = useCloseJob(businessId, jobId);
   const [step, setStep] = useState(1);
-  const [form, setForm] = useState(emptyCloseForm);
+  const [form, setForm] = useState(useStartForm(businessId, jobId));
   const [reason, setReason] = useState("");
   const [triedReason, setTriedReason] = useState(false);
   const [askConfirm, setAskConfirm] = useState(false);
@@ -105,7 +111,12 @@ export function CloseJobScreen({
             <SplitPreview view={preview.view} onRetry={preview.retry} />
           </>
         ) : null}
-        {mode === "done" && step === 3 ? <Check form={form} preview={preview.view} /> : null}
+        {mode === "done" && step === 3 ? (
+          <>
+            <Check form={form} preview={preview.view} />
+            <EmailField email={form.email} onChange={(email) => setForm({ ...form, email })} />
+          </>
+        ) : null}
         <Answer outcome={outcome} onBack={() => router.back()} />
         {showConfirm ? (
           <ConfirmParts
@@ -203,6 +214,34 @@ function ConfirmParts({
       />
       <Button variant="ghost" label={t("close.cancel")} onPress={() => onAnswer(false)} />
     </View>
+  );
+}
+
+/** A new close form, the email filled from the work view the job screen under this one holds. */
+function useStartForm(businessId: string, jobId: string): CloseForm {
+  const queryClient = useQueryClient();
+  const userId = useSignedIn()?.userId;
+  const work = queryClient.getQueryData<Read<JobWork>>(workKeyFor(userId, businessId, jobId));
+  // Set only on the tech's own job; a copy saved before B133 has no email key.
+  return { ...emptyCloseForm(), email: work?.value.customer.email ? emailFrom(work.value) : "" };
+}
+
+/** N.3: optional customer email for the receipt and review request (B133). */
+function EmailField({ email, onChange }: { email: string; onChange: (email: string) => void }) {
+  return (
+    <TextField
+      label={t("close.email.label")}
+      helper={t("close.email.hint")}
+      value={email}
+      onChangeText={onChange}
+      error={emailProblem(email) ? t("close.email.invalid") : undefined}
+      keyboardType="email-address"
+      textContentType="emailAddress"
+      autoComplete="email"
+      autoCorrect={false}
+      maxLength={254}
+      ltr
+    />
   );
 }
 

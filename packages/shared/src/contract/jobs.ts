@@ -4,7 +4,7 @@ import { z } from "zod";
 import { MAX_CALENDAR_DAYS, MAX_CLOSE_CENTS } from "../constants/limits";
 import { phoneSchema } from "../phone";
 import { fieldDefinitionSchema, jobTypeIcons } from "../trade-packs";
-import { customerEmailSchema, customerSchema, jobContactSchema } from "./customers";
+import { customerEmailSchema, customerSchema, workContactSchema } from "./customers";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
 
 export const jobTypeSchema = z.object({
@@ -832,7 +832,7 @@ export const getJobWork = defineRoute({
     schema: z.object({
       job: jobSchema,
       jobType: z.object({ name: z.string(), icon: z.string() }),
-      customer: jobContactSchema,
+      customer: workContactSchema,
     }),
   },
   errors: [
