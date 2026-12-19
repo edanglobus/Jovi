@@ -1015,6 +1015,7 @@ describe("UUIDv7 job ids (B287)", () => {
     const jobId = bodyOf("createJob")?.id;
     expect(typeof token).toBe("string");
     expect(isUuidV7(String(jobId))).toBe(true);
+    expect(isUuidV7(String(token))).toBe(false);
     expect(token).not.toBe(jobId);
   });
 });

@@ -1,3 +1,4 @@
+// Spec: agent-os/specs/2026-12-19-1200-web-uuidv7-ids (business id from uuidv7)
 import { uuidv7 } from "@jovi/shared";
 import { useEffect, useRef, useState } from "react";
 import { getApi } from "../../../api";
