@@ -31,6 +31,8 @@ design Setup / Job types & prices / Step 2 (154:9180).
 - [x] Given a new row named "Rekey" priced "$80" to "$120", when "Continue" is pressed, then `POST /v1/job-types` gets the business id, the name, icon `wrench`, 60 minutes, 8000 and 12000 cents and an Idempotency-Key, after the edits, then the web home shows
 - [x] Given `PATCH` answers 409 `job_type_name_taken` for a row, when it shows, then that row says "Another job type has this name.", the page stays and every typed value is kept
 - [x] Given `PATCH` answers 400 with path `priceMinCents`, when it shows, then that row shows the min above max line
+- [x] Given a write answers 400 with path `name` or `priceMaxCents`, when it shows, then that row shows the name too long or price too high line, not the retry line
+- [x] Given a name of 60 UTF-16 units (as the API counts, emoji count 2), when "Continue" is pressed, then it passes; 61 shows the too long line
 - [x] Given `POST` answers 409 `job_types_full`, when it shows, then a page line says the business has the most job types it can have
 - [x] Given a write answers 403, 404, 503 or the network fails, when "Continue" is pressed, then the retry line shows and the page stays with every typed value
 - [x] Given the first row saved and the second failed, when "Continue" is pressed again, then only the second row (and later ones) is sent, a new row again with the same Idempotency-Key
@@ -53,7 +55,9 @@ design Setup / Job types & prices / Step 2 (154:9180).
 ## Out of scope
 
 - Tech share per job type (no API; product-spec 10 open question "percent per tech or per job
-  type?"): product question for Edan
-- Show to techs per job type (no API; no rule for what hiding means): product question for Edan
+  type?"): product question for Edan, [#485](https://github.com/edanglobus/jovi/issues/485)
+- Show to techs per job type (no API; no rule for what hiding means): product question for Edan,
+  [#485](https://github.com/edanglobus/jovi/issues/485)
+- The design's breadcrumb "Workspace / Job types & prices": the web shell has no breadcrumbs yet
 - Step 3, invite first technician; archive, icon, length or custom fields of a job type here
 - Any API, contract or DB change; the sidebar marking Settings for this path

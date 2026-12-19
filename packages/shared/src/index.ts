@@ -338,6 +338,7 @@ export {
   getJobWork,
   getMySchedule,
   JOB_NUMBER_START,
+  JOB_TYPE_NAME_MAX,
   type Job,
   type JobClose,
   type JobDetail,

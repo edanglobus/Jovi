@@ -33,7 +33,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   dollars), "+ Add a job type" (icon `wrench`, 60 minutes), Continue checks all rows, then sends
   changed rows one at a time (`editJobType`, then `addJobType` with one key per row); saved rows
   keep their answer so a retry sends the rest. Logic in `job-types-steps.ts`, state in
-  `hooks/use-setup-job-types.ts"
+  `hooks/use-setup-job-types.ts`
 - `src/features/shell/`: `AppShell` (sidebar + content), `NAV_SECTIONS` (one line per section),
   `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
 - `src/features/dashboard/`: `/`, the owner's today board (B100): stat cards, Needs attention,

@@ -7,6 +7,7 @@ import {
   type Cents,
   editJobType,
   formatMoney,
+  JOB_TYPE_NAME_MAX,
   type JobType,
   MAX_QUOTED_PRICE_CENTS,
 } from "@jovi/shared";
@@ -18,7 +19,6 @@ type Api = Pick<ApiClient, "call">;
 /** Step 2's page; step 1 goes here once done. */
 export const SETUP_JOB_TYPES_PATH = "/setup/job-types";
 
-const NAME_MAX = 60;
 /** A job type added here gets the pack's "Other" look and length: this page picks neither. */
 const ADDED_ICON = "wrench";
 const ADDED_MINUTES = 60;
@@ -103,7 +103,8 @@ function rowLines(row: JobTypeRow): RowLines {
   const lines: RowLines = {};
   const name = row.typed.name.trim();
   if (name === "") lines.name = "setUpJobTypes.nameMissing";
-  else if ([...name].length > NAME_MAX) lines.name = "setUpJobTypes.nameTooLong";
+  // UTF-16 length, as the API counts it.
+  else if (name.length > JOB_TYPE_NAME_MAX) lines.name = "setUpJobTypes.nameTooLong";
   const price = priceLine(row.typed);
   if (price) lines.price = price;
   return lines;
@@ -164,15 +165,33 @@ export interface SaveResult {
   saved: Record<string, SavedJobType>;
 }
 
+/** A 400's field, as a line on the row; the API's checks match the page's, so this is rare. */
+const FIELD_LINES: Record<string, RowLines> = {
+  name: { name: "setUpJobTypes.nameTooLong" },
+  priceMinCents: { price: "setUpJobTypes.minAboveMax" },
+  priceMaxCents: { price: "setUpJobTypes.priceTooHigh" },
+};
+
+/** A 400's details as one row's lines; the first line per field wins. */
+function fieldLines(details: readonly { path: string }[]): RowLines {
+  const lines = details.map((detail) => FIELD_LINES[detail.path] ?? {});
+  return {
+    ...lines.find((line) => line.name),
+    ...lines.find((line) => line.price),
+  };
+}
+
 /** On purpose every other failure is the retry line: never show the server's reason. */
-function failureOf(answer: Extract<ApiResult<unknown>, { ok: false }>, key: string): SaveOutcome {
+export function failureOf(
+  answer: Extract<ApiResult<unknown>, { ok: false }>,
+  key: string,
+): SaveOutcome {
   const { code, details } = answer.error;
   if (code === "job_type_name_taken") {
     return { kind: "lines", lines: { [key]: { name: "setUpJobTypes.nameTaken" } } };
   }
-  if (answer.status === 400 && details?.some((detail) => detail.path === "priceMinCents")) {
-    return { kind: "lines", lines: { [key]: { price: "setUpJobTypes.minAboveMax" } } };
-  }
+  const row = answer.status === 400 ? fieldLines(details ?? []) : {};
+  if (row.name || row.price) return { kind: "lines", lines: { [key]: row } };
   if (code === "job_types_full") return { kind: "error", error: "setUpJobTypes.full" };
   return { kind: "error", error: "setUpJobTypes.failed" };
 }

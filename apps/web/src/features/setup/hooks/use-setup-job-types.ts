@@ -24,10 +24,11 @@ export function useSetupJobTypes() {
   const navigate = useNavigate();
   const read = useQuery({
     queryKey: ["setup", "job-types", businessId],
-    queryFn: async () =>
-      valueOrThrow(
-        await getApi().call(listJobTypes, { query: { businessId: businessId as string } }),
-      ),
+    queryFn: async () => {
+      // `enabled` keeps this from running without a business; the guard tells the types.
+      if (businessId === null) throw new Error("No business to read job types for");
+      return valueOrThrow(await getApi().call(listJobTypes, { query: { businessId } }));
+    },
     enabled: businessId !== null,
     staleTime: 0,
     gcTime: 0,
