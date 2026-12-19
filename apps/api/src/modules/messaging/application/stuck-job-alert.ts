@@ -19,8 +19,8 @@ export const alertStuckJob =
   ({ stuckJobs, logger }: Deps) =>
   async (item: QueueItem<{ jobId: string }>) => {
     const { jobId } = item.payload;
-    const answer = await stuckJobs.alert(item.businessId, jobId);
     const log = logger.child({ queueItemId: item.id, businessId: item.businessId, jobId });
+    const answer = await stuckJobs.alert(item.businessId, jobId);
     if (answer.outcome === "skipped") {
       log.info("stuck job alert skipped", {
         outcome: answer.outcome,

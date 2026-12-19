@@ -196,3 +196,106 @@ describe("review request email on the queue, on a real database (B201)", () => {
     expect(reviewEmails(email.sent)).toHaveLength(0);
   });
 });
+
+// The backfill step of 20261219182100 runs once and is dropped, so this database stops before
+// it, writes what the B127 sweep left behind, then runs the rest.
+describe("review request backfill when the queue migration runs (B201)", () => {
+  const BACKFILL_MIGRATION = "20261219182100";
+  let old: TestDb;
+  const businessId = randomUUID();
+  const job = {
+    closed3h: randomUUID(),
+    closed1h: randomUUID(),
+    closed25h: randomUUID(),
+    waiting: randomUUID(),
+    failed: randomUUID(),
+    delivered: randomUUID(),
+  };
+  let seededAt: Date;
+
+  const queued = (jobId: string) => old.admin<{ runAt: Date; requestedBy: string | null }[]>`
+    select run_at as "runAt", requested_by as "requestedBy" from platform.queue
+     where kind = 'messaging.review_request' and payload ->> 'jobId' = ${jobId}
+       and business_id = ${businessId} and state = 'waiting'`;
+  const outbox = () => old.admin<{ jobId: string; state: string }[]>`
+    select payload ->> 'jobId' as "jobId", state from platform.outbox
+     where name = 'ReviewRequestDue' order by state`;
+
+  beforeAll(async () => {
+    old = await startTestDb({ stopBefore: BACKFILL_MIGRATION });
+    await old.admin`
+      insert into identity.businesses (id, name, time_zone)
+      values (${businessId}, 'Lock Pros', 'America/Chicago')`;
+    // Rows only: no jobs behind them (foreign key triggers off), as the backfill reads ids only.
+    await old.admin.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`
+        insert into messaging.review_requests (business_id, job_id, closed_at) values
+          (${businessId}, ${job.closed3h}, now() - interval '3 hours'),
+          (${businessId}, ${job.closed1h}, now() - interval '1 hour'),
+          (${businessId}, ${job.closed25h}, now() - interval '25 hours')`;
+      await tx`
+        insert into platform.outbox (business_id, name, payload, occurred_at, state) values
+          (${businessId}, 'ReviewRequestDue', ${tx.json({ jobId: job.waiting })}, now(), 'waiting'),
+          (${businessId}, 'ReviewRequestDue', ${tx.json({ jobId: "not-a-uuid" })}, now(), 'waiting'),
+          (${businessId}, 'ReviewRequestDue', ${tx.json({ jobId: job.failed })}, now(), 'failed'),
+          (${businessId}, 'ReviewRequestDue', ${tx.json({ jobId: job.delivered })}, now(), 'delivered')`;
+    });
+    const [seed] = await old.admin<{ now: Date }[]>`select now()`;
+    if (!seed) throw new Error("no now() from the test database");
+    seededAt = seed.now;
+    await old.migrateRest();
+  }, 120_000);
+
+  afterAll(async () => {
+    await old?.stop();
+  });
+
+  it("Given a review_requests row never queued and closed 3 hours ago, when the migration runs, then it gets one queue item due now with no requester and queued_at is set", async () => {
+    const [item, ...more] = await queued(job.closed3h);
+    const [row] = await old.admin<{ queued: boolean }[]>`
+      select queued_at is not null as queued from messaging.review_requests
+       where job_id = ${job.closed3h}`;
+    expect(more).toHaveLength(0);
+    expect(item?.requestedBy).toBeNull();
+    expect(item?.runAt.getTime()).toBeGreaterThanOrEqual(seededAt.getTime());
+    expect(item?.runAt.getTime()).toBeLessThanOrEqual(Date.now());
+    expect(row?.queued).toBe(true);
+  });
+
+  it("Given a review_requests row never queued and closed 1 hour ago, when the migration runs, then it gets one queue item due at the close time plus 2 hours", async () => {
+    const [diff] = await old.admin<{ minutes: number }[]>`
+      select extract(epoch from q.run_at - r.closed_at)::int / 60 as minutes
+        from platform.queue q
+        join messaging.review_requests r on r.job_id::text = q.payload ->> 'jobId'
+       where q.kind = 'messaging.review_request' and r.job_id = ${job.closed1h}`;
+    expect(await queued(job.closed1h)).toHaveLength(1);
+    expect(diff?.minutes).toBe(120);
+  });
+
+  it("Given a review_requests row never queued and closed more than 24 hours ago, when the migration runs, then no queue item is written and the row is not marked queued", async () => {
+    const [row] = await old.admin<{ queued: boolean }[]>`
+      select queued_at is not null as queued from messaging.review_requests
+       where job_id = ${job.closed25h}`;
+    expect(await queued(job.closed25h)).toHaveLength(0);
+    expect(row?.queued).toBe(false);
+  });
+
+  it("Given ReviewRequestDue outbox rows, when the migration runs, then only the waiting one with a UUID jobId becomes a queue item due now; waiting and failed rows leave the outbox, delivered ones stay", async () => {
+    const [item, ...more] = await queued(job.waiting);
+    const [bad] = await old.admin<{ count: number }[]>`
+      select count(*)::int as count from platform.queue
+       where kind = 'messaging.review_request' and payload ->> 'jobId' = 'not-a-uuid'`;
+    expect(more).toHaveLength(0);
+    expect(item?.runAt.getTime()).toBeLessThanOrEqual(Date.now());
+    expect(await queued(job.failed)).toHaveLength(0);
+    expect(bad?.count).toBe(0);
+    expect(await outbox()).toEqual([{ jobId: job.delivered, state: "delivered" }]);
+  });
+
+  it("Given the migrations ran, when the backfill step is looked up, then it is gone", async () => {
+    const [found] = await old.admin<{ gone: boolean }[]>`
+      select to_regprocedure('messaging.backfill_review_request_queue()') is null as gone`;
+    expect(found?.gone).toBe(true);
+  });
+});

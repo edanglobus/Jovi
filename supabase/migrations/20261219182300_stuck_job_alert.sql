@@ -6,7 +6,7 @@
 -- Spec: agent-os/specs/2026-12-19-0430-scheduled-sends-queue
 
 -- Door of jobs: when a live job of the business went on the way, if it is still on the way and
--- that was 60 minutes ago or more (the B14 stuck rule; the API's STUCK_ALERT_DELAY_MINUTES).
+-- that was 60 minutes ago or more (the B14 stuck rule).
 -- Null otherwise: moved on, deleted, of another business or not yet stuck. Granted to no one.
 create function jobs.stuck_since(business uuid, job uuid) returns timestamptz
 language sql stable security definer set search_path = '' as $$
@@ -19,14 +19,19 @@ $$;
 -- Door of messaging: plans the job's stuck alert 60 minutes after it went on the way. Inserts
 -- into platform.queue directly: system work has no requester, and the kind has no
 -- platform.queue_kinds row, so no caller can add it (B174). Granted to no one: only the jobs
--- trigger calls it.
+-- trigger calls it. A job that goes on the way again while its item still waits gets no second
+-- item: the waiting one runs, and alert_stuck_job reads the job's state then.
 create function messaging.plan_stuck_alert(business uuid, job uuid, since timestamptz)
 returns void
 language sql security definer set search_path = '' as $$
   insert into platform.queue (business_id, kind, payload, run_at)
-  values (plan_stuck_alert.business, 'messaging.stuck_job_alert',
-          jsonb_build_object('jobId', plan_stuck_alert.job),
-          plan_stuck_alert.since + interval '60 minutes')
+  select plan_stuck_alert.business, 'messaging.stuck_job_alert',
+         jsonb_build_object('jobId', plan_stuck_alert.job),
+         plan_stuck_alert.since + interval '60 minutes'
+   where not exists (
+     select 1 from platform.queue q
+      where q.business_id = plan_stuck_alert.business and q.kind = 'messaging.stuck_job_alert'
+        and q.state = 'waiting' and q.payload ->> 'jobId' = plan_stuck_alert.job::text)
 $$;
 
 -- On the on_the_way event, in the move's transaction. The job's status_changed_at is already
@@ -47,9 +52,9 @@ $$;
 create trigger plan_stuck_alert after insert on jobs.job_events
   for each row when (new.to_status = 'on_the_way') execute function jobs.plan_stuck_alert();
 
--- Run by the queue worker with no caller (only jovi_api may run it). A job still on the way for
--- 60 minutes alerts each active member who may assign jobs (by action, not role) with job_stuck
--- on, once per job and person (notifications_one_stuck), and writes a NotificationSaved outbox
+-- Run by the queue worker with no caller: jovi_api calls it from db.asSystem only (rls.md). A
+-- job still on the way for 60 minutes alerts each active member who may assign jobs (by action,
+-- not role) with job_stuck on, once per job and person (notifications_one_stuck), and writes a NotificationSaved outbox
 -- row for each that pushes now (quiet hours hold the push, B75). Safe to repeat. Answers
 -- {outcome: ok, notifications: n} with n new rows, or {outcome: skipped, reason: not_stuck}.
 create function messaging.alert_stuck_job(business uuid, job uuid) returns jsonb

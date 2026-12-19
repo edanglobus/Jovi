@@ -4,12 +4,13 @@
 -- Spec: agent-os/specs/2026-12-19-0430-scheduled-sends-queue
 -- The API moves and closes jobs under the role jovi_api with the caller's claims, and runs
 -- messaging.alert_stuck_job with no caller (asSystem). Rows are read as the database owner. The
--- migration's backfill step is run again here (edit_time_reminder.sql precedent): rows planned
--- before this change are written by hand. Every statement that touches a new object goes through
+-- migration's backfill step is dropped after its one run, so its effects are tested in
+-- apps/api/src/modules/messaging/adapters/db/review-request.repo.db.test.ts, which migrates up
+-- to it with rows planned before. Every statement that touches a new object goes through
 -- pg_temp.answer or pg_temp.run, so one red line does not stop the rest of the plan.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(21);
 
 create function pg_temp.id(s text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-0000002010' || s)::uuid
@@ -106,15 +107,13 @@ insert into customers.customers (id, business_id, phone, name, last_address, job
   (pg_temp.id('f2'), pg_temp.id('0b'), '+15552010002', 'Ella', '9 Elm St', 1, 'ella@example.com'),
   (pg_temp.id('f3'), pg_temp.id('0c'), '+15552010003', 'Gus', '1 Old Rd', 1, 'gus@example.com');
 
--- Lock Pros jobs, Dani's for Maria: d1 and d2 arrived (closed below), d3-d6 for the backfill,
--- 51 taken (moved on the way below). 52-57 are set to their status by hand further down, with
+-- Lock Pros jobs, Dani's for Maria: d1 and d2 arrived (closed below), 51 taken (moved on the way below). 52-57 are set to their status by hand further down, with
 -- no event (as before this migration).
 insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, status, tech_id)
   select pg_temp.id(n), pg_temp.id('0a'), pg_temp.id('f1'), pg_temp.id('e1'), '1 Main St',
          pg_temp.id('a0'),
          case when n in ('d1', 'd2') then 'arrived' else 'accepted' end, pg_temp.id('a1')
-    from unnest(array['d1', 'd2', 'd3', 'd4', 'd5', 'd6', '51', '52', '53', '54', '55', '56',
-                      '57']) n;
+    from unnest(array['d1', 'd2', '51', '52', '53', '54', '55', '56', '57']) n;
 insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, status, tech_id) values
   (pg_temp.id('b1'), pg_temp.id('0b'), pg_temp.id('f2'), pg_temp.id('e2'), '9 Elm St',
    pg_temp.id('b0'), 'accepted', pg_temp.id('b0')),
@@ -211,14 +210,6 @@ begin
 end
 $$;
 
--- The migration's backfill step, run again as the database owner: 'ok' or its SQLSTATE.
-create function pg_temp.backfill() returns text language plpgsql as $$
-begin
-  reset role;
-  return pg_temp.run('select messaging.backfill_review_request_queue()');
-end
-$$;
-
 -- Review request on the queue
 
 select pg_temp.as_api(pg_temp.id('a1'));
@@ -265,74 +256,6 @@ select is(
                      'items', jsonb_array_length(pg_temp.items('d1', 'messaging.review_request'))),
   '{"state": "ok", "items": 1}'::jsonb,
   'Given a job whose review request is already planned, when messaging.plan_review_request runs again, then no second queue row is written'
-);
-
--- Rows planned before this change (never queued): d3 closed 3 hours ago, d4 1 hour ago, d5 25
--- hours ago. d6 has a waiting ReviewRequestDue outbox row the sweep wrote.
-insert into messaging.review_requests (business_id, job_id, closed_at) values
-  (pg_temp.id('0a'), pg_temp.id('d3'), now() - interval '3 hours'),
-  (pg_temp.id('0a'), pg_temp.id('d4'), now() - interval '1 hour'),
-  (pg_temp.id('0a'), pg_temp.id('d5'), now() - interval '25 hours'),
-  (pg_temp.id('0a'), pg_temp.id('d6'), now() - interval '2 hours 10 minutes');
-update messaging.review_requests set queued_at = now() - interval '5 minutes'
- where job_id = pg_temp.id('d6');
-insert into platform.outbox (business_id, name, payload, occurred_at) values
-  (pg_temp.id('0a'), 'ReviewRequestDue', jsonb_build_object('jobId', pg_temp.id('d6')),
-   now() - interval '5 minutes');
-create temp table r5_before on commit drop as
-  select to_jsonb(r) as row from messaging.review_requests r where r.job_id = pg_temp.id('d5');
-create temp table backfill on commit drop as select pg_temp.backfill() as state;
-
-select is(
-  jsonb_build_object('backfill', (select state from backfill),
-                     'items', pg_temp.items('d3', 'messaging.review_request'),
-                     'planned', pg_temp.planned('d3') -> 0 -> 'queued'),
-  jsonb_build_object('backfill', 'ok',
-                     'items', jsonb_build_array(jsonb_build_object(
-                       'business', pg_temp.id('0a'),
-                       'payload', jsonb_build_object('jobId', pg_temp.id('d3')),
-                       'state', 'waiting', 'requested_by', null, 'run_at_after', '00:00:00')),
-                     'planned', true),
-  'Given a review_requests row never queued and closed 3 hours ago, when the migration runs, then it gets one queue item due now and queued_at is set'
-);
-
-select is(
-  jsonb_build_object('backfill', (select state from backfill),
-                     'items', pg_temp.items('d4', 'messaging.review_request',
-                                            now() - interval '1 hour'),
-                     'planned', pg_temp.planned('d4') -> 0 -> 'queued'),
-  jsonb_build_object('backfill', 'ok',
-                     'items', jsonb_build_array(jsonb_build_object(
-                       'business', pg_temp.id('0a'),
-                       'payload', jsonb_build_object('jobId', pg_temp.id('d4')),
-                       'state', 'waiting', 'requested_by', null, 'run_at_after', '02:00:00')),
-                     'planned', true),
-  'Given a review_requests row never queued and closed 1 hour ago, when the migration runs, then it gets one queue item due at the close time plus 2 hours'
-);
-
-select is(
-  jsonb_build_object(
-    'backfill', (select state from backfill),
-    'items', pg_temp.items('d5', 'messaging.review_request'),
-    'row', (select to_jsonb(r) from messaging.review_requests r where r.job_id = pg_temp.id('d5'))),
-  jsonb_build_object('backfill', 'ok', 'items', '[]'::jsonb,
-                     'row', (select row from r5_before)),
-  'Given a review_requests row never queued and closed more than 24 hours ago, when the migration runs, then no queue item is written and the row stays as it was'
-);
-
-select is(
-  jsonb_build_object(
-    'backfill', (select state from backfill),
-    'items', pg_temp.items('d6', 'messaging.review_request'),
-    'outbox', (select count(*) from platform.outbox o
-                where o.name = 'ReviewRequestDue' and o.payload ->> 'jobId' = pg_temp.id('d6')::text)),
-  jsonb_build_object('backfill', 'ok',
-                     'items', jsonb_build_array(jsonb_build_object(
-                       'business', pg_temp.id('0a'),
-                       'payload', jsonb_build_object('jobId', pg_temp.id('d6')),
-                       'state', 'waiting', 'requested_by', null, 'run_at_after', '00:00:00')),
-                     'outbox', 0),
-  'Given a waiting ReviewRequestDue outbox row, when the migration runs, then it becomes one ''messaging.review_request'' queue item due now and the outbox row is gone'
 );
 
 select is(
@@ -427,13 +350,37 @@ select is(
   'Given messaging.alert_stuck_job already ran for a job, when it runs again, then no second notification and no second outbox row is written'
 );
 
--- 52 was on the way before this change (no event); 51 moved after it.
+-- 52 was set on the way with no job_events row, as jobs on the way before this migration were;
+-- 51 moved through jobs.move_status. Only the event plans an item: the migration adds none.
 select is(
   jsonb_build_object(
     'before', pg_temp.items('52', 'messaging.stuck_job_alert'),
     'after', jsonb_array_length(pg_temp.items('51', 'messaging.stuck_job_alert'))),
   '{"before": [], "after": 1}'::jsonb,
-  'Given a job moved on the way before this migration, when the migration runs, then no stuck item is written for it'
+  'Given a job on the way with no on_the_way event (as before this migration), when the queue is read, then it has no stuck item; a job moved on the way through an event has one'
+);
+
+-- 51 goes on the way again (an event written by hand) while its item still waits, then again
+-- after that item is done.
+insert into jobs.job_events (business_id, job_id, from_status, to_status)
+  values (pg_temp.id('0a'), pg_temp.id('51'), 'on_the_way', 'on_the_way');
+create temp table s1_again on commit drop as
+  select jsonb_agg(q.state order by q.created_at) as states
+    from platform.queue q
+   where q.kind = 'messaging.stuck_job_alert' and q.payload ->> 'jobId' = pg_temp.id('51')::text;
+update platform.queue set state = 'done', done_at = now()
+ where kind = 'messaging.stuck_job_alert' and payload ->> 'jobId' = pg_temp.id('51')::text;
+insert into jobs.job_events (business_id, job_id, from_status, to_status)
+  values (pg_temp.id('0a'), pg_temp.id('51'), 'on_the_way', 'on_the_way');
+select is(
+  jsonb_build_object(
+    'while_waiting', (select states from s1_again),
+    'after_done', (select jsonb_agg(q.state order by q.state)
+                     from platform.queue q
+                    where q.kind = 'messaging.stuck_job_alert'
+                      and q.payload ->> 'jobId' = pg_temp.id('51')::text)),
+  '{"while_waiting": ["waiting"], "after_done": ["done", "waiting"]}'::jsonb,
+  'Given a job whose stuck item still waits, when it goes on the way again, then no second item is written; once that item is done, a new one is'
 );
 
 -- Permissions
@@ -502,7 +449,7 @@ select is(
   'Given roles authenticated, anon and service_role, when they call messaging.alert_stuck_job, then they are refused; only jovi_api may call it'
 );
 
--- Wiring in the database: the on-the-way trigger, the backfill step granted to no one, and the
+-- Wiring in the database: the on-the-way trigger, the backfill step dropped, and the
 -- one-per-person index.
 select is(
   (select jsonb_agg(jsonb_build_object('name', t.tgname,
@@ -514,9 +461,9 @@ select is(
 );
 
 select is(
-  pg_temp.runners('messaging.backfill_review_request_queue()'),
-  '{}'::text[],
-  'and the review request backfill step is granted to no one'
+  to_regprocedure('messaging.backfill_review_request_queue()'),
+  null,
+  'and the review request backfill step is gone after its one run'
 );
 
 select is(

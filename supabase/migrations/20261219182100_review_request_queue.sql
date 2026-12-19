@@ -6,9 +6,8 @@
 -- Same signature as 20261219101000. queued_at now means planned on the queue. The queue row is
 -- written only when the review_requests row is new, so a second call writes nothing. Inserts
 -- into platform.queue directly: system work has no requester, and the kind has no
--- platform.queue_kinds row, so no caller can add it (B174). 2 hours: the API's
--- REVIEW_REQUEST_DELAY_MINUTES (messaging queue-kinds.ts). Granted to no one: only the jobs
--- trigger calls it.
+-- platform.queue_kinds row, so no caller can add it (B174). 2 hours: product spec F6. Granted
+-- to no one: only the jobs trigger calls it.
 create or replace function messaging.plan_review_request(business uuid, job uuid, closed timestamptz)
 returns void
 language sql security definer set search_path = '' as $$
@@ -26,8 +25,11 @@ $$;
 
 -- Moves the work the sweep left onto the queue. Rows never queued and closed in the last 24
 -- hours get an item at close plus 2 hours, or now when that is past; older ones were never
--- sendable and stay as they are. Waiting ReviewRequestDue outbox rows become items due now and
--- leave the outbox, as no listener reads them any more. Run once below; granted to no one.
+-- sendable and stay as they are. Waiting ReviewRequestDue outbox rows whose jobId is a UUID
+-- become items due now. Waiting and failed ReviewRequestDue rows then leave the outbox, as no
+-- listener reads them any more: a failed one (the B127 listener gave up after its retries) and
+-- one with a bad jobId are not sent again. Delivered ones stay as history. Run once below, then
+-- dropped.
 create function messaging.backfill_review_request_queue() returns void
 language plpgsql set search_path = '' as $$
 begin
@@ -43,13 +45,15 @@ begin
 
   with due as (
     delete from platform.outbox o
-     where o.name = 'ReviewRequestDue' and o.state = 'waiting'
-    returning o.business_id, o.payload
+     where o.name = 'ReviewRequestDue' and o.state in ('waiting', 'failed')
+    returning o.business_id, o.payload, o.state
   )
   insert into platform.queue (business_id, kind, payload, run_at)
   select d.business_id, 'messaging.review_request',
          jsonb_build_object('jobId', d.payload ->> 'jobId'), now()
-    from due d;
+    from due d
+   where d.state = 'waiting'
+     and d.payload ->> 'jobId' ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
 end
 $$;
 
@@ -68,3 +72,4 @@ $$;
 drop function messaging.sweep_review_requests();
 
 select messaging.backfill_review_request_queue();
+drop function messaging.backfill_review_request_queue();

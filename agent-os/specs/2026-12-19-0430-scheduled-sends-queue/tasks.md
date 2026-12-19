@@ -16,4 +16,4 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-19
       `ReviewRequestDue` listener
 - [x] 6. Refactor; docs: `supabase/AGENTS.md` cron and definer lines, `architecture.md` messaging
       row and review request line, ADR 0018 note (stuck alert on the queue)
-- [ ] 7. `pnpm verify` green, retro done, PR ready
+- [x] 7. `pnpm verify` green, retro done, PR ready
