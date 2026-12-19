@@ -2,8 +2,16 @@
 // no other active business is left.
 // Re-enable (B111): the same membership turns back on. Neither touches a business manager.
 // Leave (B116): the caller's own membership ends; the last manager can't leave.
+// Erase (B232): on the person's request the owner erases their data in the business.
 // Team list (B114): everyone not removed, with role, percent and open jobs.
-import { err, type Member, ok, type Result, type TeamMember } from "@jovi/shared";
+import {
+  type ErasedMember,
+  err,
+  type Member,
+  ok,
+  type Result,
+  type TeamMember,
+} from "@jovi/shared";
 import type { MembersRepo } from "./ports";
 
 export type MemberChangeError = "protected_member" | "not_found";
@@ -42,6 +50,20 @@ export const leaveBusiness =
   ): Promise<Result<{ member: Member }, LeaveBusinessError>> => {
     const answer = await members.leave(userId, businessId);
     if (answer.outcome === "left") return ok({ member: answer.member });
+    return err(answer.outcome);
+  };
+
+export type EraseMemberError = "protected_member" | "member_has_started_job" | "not_found";
+
+export const eraseMember =
+  ({ members }: { members: MembersRepo }) =>
+  async (
+    userId: string,
+    businessId: string,
+    memberId: string,
+  ): Promise<Result<{ member: ErasedMember }, EraseMemberError>> => {
+    const answer = await members.erase(userId, businessId, memberId);
+    if (answer.outcome === "erased") return ok({ member: answer.member });
     return err(answer.outcome);
   };
 

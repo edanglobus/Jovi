@@ -1,12 +1,13 @@
 // Postgres side of MembersRepo: identity.disable_member, identity.enable_member,
-// identity.leave_business and identity.team_members (migrations 20261213220500, 20261215064000,
-// 20261219102000, 20261215074000).
-import type { Member, TeamMember } from "@jovi/shared";
+// identity.leave_business, identity.erase_member and identity.team_members (migrations
+// 20261213220500, 20261215064000, 20261219102000, 20261219230100, 20261215074000).
+import type { ErasedMember, Member, TeamMember } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import type {
   DisableMemberOutcome,
   EnableMemberOutcome,
+  EraseMemberOutcome,
   LeaveBusinessOutcome,
   MembersRepo,
 } from "../../application/ports";
@@ -30,6 +31,21 @@ const enableAnswer: z.ZodType<EnableMemberOutcome> = z.discriminatedUnion("outco
 const leaveAnswer: z.ZodType<LeaveBusinessOutcome> = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("left"), member: memberRow }),
   z.object({ outcome: z.enum(["last_manager", "not_found"]) }),
+]);
+
+const erasedRow = z
+  .object({ business_id: z.string(), user_id: z.string(), erased_at: z.string() })
+  .transform(
+    (m): ErasedMember => ({
+      businessId: m.business_id,
+      userId: m.user_id,
+      erasedAt: new Date(m.erased_at).toISOString(),
+    }),
+  );
+
+const eraseAnswer: z.ZodType<EraseMemberOutcome> = z.discriminatedUnion("outcome", [
+  z.object({ outcome: z.literal("erased"), member: erasedRow }),
+  z.object({ outcome: z.enum(["protected_member", "member_has_started_job", "not_found"]) }),
 ]);
 
 const teamAnswer = z.array(
@@ -90,6 +106,14 @@ export function createMembersRepo(db: Db): MembersRepo {
           [businessId],
         );
         return leaveAnswer.parse(row?.answer);
+      }),
+    erase: (userId, businessId, memberId) =>
+      db.asCaller(userId, async (query) => {
+        const [row] = await query<{ answer: unknown }>(
+          "select identity.erase_member($1, $2) as answer",
+          [businessId, memberId],
+        );
+        return eraseAnswer.parse(row?.answer);
       }),
     list: (userId, businessId) =>
       db.asCaller(userId, async (query) => {

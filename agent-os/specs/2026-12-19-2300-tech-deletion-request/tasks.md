@@ -15,11 +15,11 @@ of scope.
       catalog migration `20261219230000_team_erase_action.sql` and the catalog lines in
       `identity_schema.sql` and `business_isolation.sql` (the route's access type needs the
       key, and `permission-keys.test.ts` keeps key list and catalog equal on pre-push)
-- [ ] 2. Red (`test-writer`): `supabase/tests/erase_member.sql`; `identity.erased_members` in
+- [x] 2. Red (`test-writer`): `supabase/tests/erase_member.sql`; `identity.erased_members` in
       the exclusions of
       `audit_log.sql`; route tests in `members.routes.test.ts` and `identity.routes.db.test.ts`;
       add `eraseMember` to `identityRoutes`, `pnpm contract`, stage `apps/api/openapi.yaml`
-- [ ] 3. Green: migration `20261219230100_erase_member.sql` (`identity.erased_members`,
+- [x] 3. Green: migration `20261219230100_erase_member.sql` (`identity.erased_members`,
       `jobs.erase_member_points`, `identity.member_name` and
       `ledger.fix_request_answer` replaced from their newest copies, `identity.erase_member`);
       check `identity.check_user_phone` lets a removed row's phone go null; `eraseMember` in

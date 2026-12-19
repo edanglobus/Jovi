@@ -1143,6 +1143,7 @@ export const identityRoutes = [
   disableMember,
   enableMember,
   leaveBusiness,
+  eraseMember,
   listMembers,
   listInvites,
   resendInvite,

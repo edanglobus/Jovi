@@ -45,7 +45,13 @@ import {
   listInvites,
   resendInvite,
 } from "./application/invites";
-import { disableMember, enableMember, leaveBusiness, listMembers } from "./application/members";
+import {
+  disableMember,
+  enableMember,
+  eraseMember,
+  leaveBusiness,
+  listMembers,
+} from "./application/members";
 import {
   changePassword,
   confirmEmailChange,
@@ -164,6 +170,7 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     disableMember: disableMember({ members: createMembersRepo(deps.db) }),
     enableMember: enableMember({ members: createMembersRepo(deps.db) }),
     leaveBusiness: leaveBusiness({ members: createMembersRepo(deps.db) }),
+    eraseMember: eraseMember({ members: createMembersRepo(deps.db) }),
     listMembers: listMembers({ members: createMembersRepo(deps.db) }),
     setMemberPercent: setMemberPercent(percents),
     setBusinessSplit: setBusinessSplit(percents),

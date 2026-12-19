@@ -668,3 +668,38 @@ describe("POST /v1/members/leave against the real database", () => {
     ).toEqual([{ active: false, removed: true }]);
   });
 });
+
+// B232: a tech's deletion request goes through the owner.
+// Spec: agent-os/specs/2026-12-19-2300-tech-deletion-request (acceptance, route lines).
+
+describe("POST /v1/members/erase against the real database", () => {
+  it("Given the owner of the business, when they post erase for a tech, then the answer is 200 with the tech's business id, user id and erased time", async () => {
+    const s = await shop();
+    const tech = await joinedTech(s);
+
+    const response = await send(s.app, s.owner, "POST", "/v1/members/erase", {
+      businessId: s.businessId,
+      userId: tech.userId,
+    });
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    const answer = (await response.json()) as {
+      member: { businessId: string; userId: string; erasedAt: string };
+    };
+    expect(answer.member).toEqual({
+      businessId: s.businessId,
+      userId: tech.userId,
+      erasedAt: expect.any(String),
+    });
+    expect(
+      await db.admin`
+        select active, deleted_at is not null as removed from identity.memberships
+         where business_id = ${s.businessId} and user_id = ${tech.userId}`,
+    ).toEqual([{ active: false, removed: true }]);
+    expect(
+      await db.admin`
+        select name, phone, deleted_at is not null as removed from identity.users
+         where id = ${tech.userId}`,
+    ).toEqual([{ name: null, phone: null, removed: true }]);
+  });
+});
