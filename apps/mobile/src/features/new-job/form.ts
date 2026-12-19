@@ -3,6 +3,7 @@
 import {
   type Customer,
   type createJob,
+  customerEmailSchema,
   type FieldProblem,
   type JobType,
   type LeadSource,
@@ -23,6 +24,8 @@ export const draftSchema = z
     id: z.uuid(),
     phone: z.string(),
     customerName: z.string(),
+    /** Optional (B133); default keeps drafts saved before. */
+    customerEmail: z.string().default(""),
     street: z.string(),
     aptNote: z.string(),
     jobTypeId: z.uuid().nullable(),
@@ -62,12 +65,14 @@ export type FormProblem =
   | "priceInvalid"
   | "numberInvalid"
   | "jobTypeMissing"
-  | "scheduledPast";
+  | "scheduledPast"
+  | "emailInvalid";
 
 export const emptyDraft = (id: string): NewJobDraft => ({
   id,
   phone: "",
   customerName: "",
+  customerEmail: "",
   street: "",
   aptNote: "",
   jobTypeId: null,
@@ -133,6 +138,8 @@ export function formProblems(
   const problems: Record<string, FormProblem> = {};
   if (blank(draft.phone)) problems.phone = "required";
   else if (lookupPhone(draft.phone) === null) problems.phone = "phoneInvalid";
+  if (!blank(draft.customerEmail) && !customerEmailSchema.safeParse(draft.customerEmail).success)
+    problems.customerEmail = "emailInvalid";
   if (blank(draft.street)) problems.address = "required";
   if (draft.jobTypeId === null) problems.jobTypeId = "required";
   // Picked, but not in the loaded list (still loading, failed, or deleted since the draft).
@@ -200,6 +207,9 @@ export function toCreateBody(
     // Sent as E.164, so "(555) 123-4567" and "5551234567" are one customer (F1).
     phone: lookupPhone(draft.phone) ?? draft.phone,
     customerName: optional(draft.customerName),
+    customerEmail: blank(draft.customerEmail)
+      ? undefined
+      : customerEmailSchema.parse(draft.customerEmail),
     // The API has one address field; the apt or gate note goes after the street.
     address: apt ? `${street} · ${apt}` : street,
     jobTypeId: options.jobType.id,

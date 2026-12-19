@@ -36,7 +36,7 @@ const savedJob = {
   stuck: false,
 };
 
-function setup() {
+function setup(email: string | null = null) {
   const db = createFakeDb((_text, params) => [
     {
       answer:
@@ -45,7 +45,7 @@ function setup() {
               outcome: "found",
               job: savedJob,
               job_type: { name: "Car lockout", icon: "car" },
-              customer: { name: "Carla", phone: "+15551112222" },
+              customer: { name: "Carla", phone: "+15551112222", email },
             }
           : { outcome: "not_found" },
     },
@@ -77,7 +77,7 @@ describe("GET /v1/jobs/{jobId}/work", () => {
     expect(await response.json()).toEqual({
       job: expect.objectContaining({ id: JOB, status: "on_the_way", address: "1 Main St" }),
       jobType: { name: "Car lockout", icon: "car" },
-      customer: { name: "Carla", phone: "+15551112222" },
+      customer: { name: "Carla", phone: "+15551112222", email: null },
     });
     expect(db.calls[0]).toMatchObject({ userId: ANN, params: [BUSINESS, JOB] });
   });
@@ -131,5 +131,26 @@ describe("GET /v1/jobs/{jobId}/work", () => {
     expect(response.status).toBe(404);
     const text = await response.text();
     expect(text).not.toMatch(/number|1042/);
+  });
+
+  // Spec: agent-os/specs/2026-12-19-0425-customer-email-field (B133, #310)
+  it("given a tech who created their own job and its customer has a saved email, when they open the work view, then customer.email is that email", async () => {
+    const { get } = setup("dana@example.com");
+
+    const response = await get(JOB);
+
+    expect(response.status).toBe(200);
+    const answer = (await response.json()) as { customer: { email?: string | null } };
+    expect(answer.customer.email).toBe("dana@example.com");
+  });
+
+  it("given a tech working a job the owner created, when they open the work view, then customer.email is null", async () => {
+    const { get } = setup(null);
+
+    const response = await get(JOB);
+
+    expect(response.status).toBe(200);
+    const answer = (await response.json()) as { customer: Record<string, unknown> };
+    expect(answer.customer).toHaveProperty("email", null);
   });
 });

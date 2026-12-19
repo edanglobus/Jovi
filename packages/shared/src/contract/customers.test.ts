@@ -5,6 +5,7 @@ import {
   customerListItemSchema,
   customerLookupSchema,
   customerSchema,
+  getJobWork,
   lookupCustomer,
   searchCustomers,
 } from "../index";
@@ -142,5 +143,25 @@ describe("customer email in customerSchema (B124)", () => {
     expect(missing.error?.issues.map((issue) => issue.path.join("."))).toEqual(["email"]);
     expect(nullEmail.data).toMatchObject({ email: null });
     expect(saved.data).toMatchObject({ email: "carla@example.com" });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-0425-customer-email-field (B133, #310)
+describe("getJobWork customer email contract", () => {
+  it("Given a getJobWork answer whose customer has email null, when it is checked, then it is accepted", () => {
+    const customer = { name: "Dana", phone: "+15551234567", email: null };
+
+    const parsed = getJobWork.response.schema.shape.customer.safeParse(customer);
+
+    expect(parsed.success).toBe(true);
+    expect(parsed.data).toEqual(customer);
+  });
+
+  it("Given a getJobWork answer whose customer has no email key, when it is checked, then it is refused", () => {
+    const customer = { name: "Dana", phone: "+15551234567" };
+
+    const parsed = getJobWork.response.schema.shape.customer.safeParse(customer);
+
+    expect(parsed.success).toBe(false);
   });
 });

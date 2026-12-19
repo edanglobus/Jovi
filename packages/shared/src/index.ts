@@ -157,6 +157,8 @@ export {
   jobContactSchema,
   lookupCustomer,
   searchCustomers,
+  type WorkContact,
+  workContactSchema,
 } from "./contract/customers";
 export {
   type Availability,

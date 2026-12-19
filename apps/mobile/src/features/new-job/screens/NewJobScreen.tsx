@@ -158,6 +158,20 @@ function NewJobSheet(props: {
               error={errors.customerName ?? null}
               textContentType="name"
             />
+            <TextField
+              label={t("newJob.email.label")}
+              helper={t("newJob.email.hint")}
+              placeholder={t("newJob.email.placeholder")}
+              value={draft.customerEmail}
+              onChangeText={(value) => form.update("customerEmail", value)}
+              error={errors.customerEmail ?? null}
+              keyboardType="email-address"
+              textContentType="emailAddress"
+              autoComplete="email"
+              autoCorrect={false}
+              maxLength={254}
+              ltr
+            />
             <Section title={t("newJob.address")} tag={t("newJob.requiredTag")} />
             <TextField
               label={t("newJob.street")}

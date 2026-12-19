@@ -655,3 +655,6 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-19 [db] (#439) a new check on messaging.notifications makes older tests that insert raw rows fail with 23514 before 23505 -> update those inserts to fill the new column
 - 2026-12-19 [database] (#440) a plpgsql parameter named like a column makes `on conflict (cols)` ambiguous (42702) -> name the unique constraint and use `on conflict on constraint <name>`
 - 2026-12-19 [testing] (#440) a db test named after a route file that doesn't exist fails `pnpm structure`, and `application/` tests can't import integrations -> name route db tests after an existing `*.routes.ts`
+- 2026-12-19 [db] (#442) adding fields to a read backed by a definer function (e.g. `jobs.job_detail`) always needs a `create or replace` migration -> plan that migration in the spec, copy the newest definition and keep its grants
+- 2026-12-19 [db] (#442) a new `jovi_api` definer function fails `business_isolation.sql` (the API role's function list) until it is listed there -> add it in the same commit
+- 2026-12-19 [testing] (#446) widening a contract read (a new `email` key on the work view contact) breaks older db tests that assert exact keys -> grep `Object.keys(` in `*.db.test.ts` for that read and assert the new key's value instead
