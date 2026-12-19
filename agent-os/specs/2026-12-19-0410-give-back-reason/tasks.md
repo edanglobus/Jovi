@@ -7,10 +7,10 @@ Every line traces to the approved design `design/mobile/new-settle-ups-job-share
 (Owner job / Given back, `208:8468`) and B115's stored hand-backs.
 
 - [x] 1. Save spec documentation; `jobGivenBackSchema` in `packages/shared/src/contract/jobs.ts`,
-     exported from `packages/shared/src/index.ts`
+      exported from `packages/shared/src/index.ts`
 - [ ] 2. Red (test-writer): add `givenBack: jobGivenBackSchema.nullable()` to `jobDetailSchema`,
-     `pnpm contract`, stage `apps/api/openapi.yaml`, fix `JobDetail` fixtures with
-     `givenBack: null`; write the tests from `acceptance.md`
+      `pnpm contract`, stage `apps/api/openapi.yaml`, fix `JobDetail` fixtures with
+      `givenBack: null`; write the tests from `acceptance.md`
 - [ ] 3. Database: migration with `dispatch.last_hand_back` and `jobs.job_detail` replaced
 - [ ] 4. API: `job-detail.repo.ts` reads `given_back`
 - [ ] 5. Phone: `owner-job.ts` banner and "Unassigned again", `OwnerJobScreen` banner, `t()` keys
