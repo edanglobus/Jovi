@@ -1,0 +1,93 @@
+// Spec: agent-os/specs/2026-12-19-1245-setup-own-business (B291). Which business setup steps 2
+// and 3 act on: the `businessId` search kept only as a uuid, then picked from the token.
+import type { BusinessActions } from "@jovi/shared";
+import { describe, expect, it } from "vitest";
+import { setupBusiness, setupSearch } from "./setup-steps";
+
+const A = "0193b6a0-7c00-7000-8000-00000000000a";
+const B = "0193b6a0-7c00-7000-8000-00000000000b";
+const C = "0193b6a0-7c00-7000-8000-00000000000c";
+const OWNER: BusinessActions[string] = [
+  "business.manage",
+  "job.create",
+  "job.view_all",
+  "team.manage",
+];
+const TECH: BusinessActions[string] = ["job.create"];
+
+describe("setupSearch (B291)", () => {
+  it("Given `businessId` is a uuid, when the search is read, then it is kept", () => {
+    const search = { businessId: B };
+
+    const read = setupSearch(search);
+
+    expect(read).toEqual({ businessId: B });
+  });
+
+  it.each([
+    ["not a uuid", { businessId: "not-a-uuid" }],
+    ["a number", { businessId: 7 }],
+    ["missing", {}],
+  ] as [string, Record<string, unknown>][])(
+    "Given `businessId` is %s, when the search is read, then it is treated as missing",
+    (_case, search) => {
+      const read = setupSearch(search);
+
+      expect(read).toEqual({});
+    },
+  );
+});
+
+describe("setupBusiness (B291)", () => {
+  it("Given a token with `business.manage` in A and B (A's id lower) and B wanted, when the business is picked, then it is B, never A", () => {
+    const businesses = { [A]: OWNER, [B]: OWNER };
+
+    const picked = setupBusiness(businesses, B, "business.manage");
+
+    expect(picked).toBe(B);
+  });
+
+  it("Given a token with `team.manage` in A and B (A's id lower) and B wanted, when the business is picked, then it is B, never A", () => {
+    const businesses = { [A]: OWNER, [B]: OWNER };
+
+    const picked = setupBusiness(businesses, B, "team.manage");
+
+    expect(picked).toBe(B);
+  });
+
+  it.each([
+    ["not in the token", { [A]: OWNER }, C],
+    ["in the token without the action", { [A]: OWNER, [B]: TECH }, B],
+  ] as [string, BusinessActions, string][])(
+    "Given `businessId` names a business %s, when the business is picked, then it is none (no fallback to another business)",
+    (_case, businesses, wanted) => {
+      const picked = setupBusiness(businesses, wanted, "business.manage");
+
+      expect(picked).toBeNull();
+    },
+  );
+
+  it("Given no `businessId` and exactly one business with the action, when the business is picked, then it is that business", () => {
+    const businesses = { [A]: TECH, [B]: OWNER };
+
+    const picked = setupBusiness(businesses, undefined, "team.manage");
+
+    expect(picked).toBe(B);
+  });
+
+  it("Given no `businessId` and two businesses with the action, when the business is picked, then it is none", () => {
+    const businesses = { [A]: OWNER, [B]: OWNER };
+
+    const picked = setupBusiness(businesses, undefined, "business.manage");
+
+    expect(picked).toBeNull();
+  });
+
+  it("Given no `businessId` and no business with the action, when the business is picked, then it is none", () => {
+    const businesses = { [A]: TECH };
+
+    const picked = setupBusiness(businesses, undefined, "business.manage");
+
+    expect(picked).toBeNull();
+  });
+});

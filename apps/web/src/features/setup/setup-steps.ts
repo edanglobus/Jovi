@@ -1,10 +1,13 @@
 // Business setup step 1 as plain steps (B275): check the form, then make the business, refresh
 // the session so the token holds it, then save its phone. The API decides every answer.
+// B291: steps 2 and 3 act on the business named in the `businessId` search (setupBusiness).
 import {
   type ApiClient,
+  type BusinessActions,
   createBusiness,
   DEFAULT_TECH_PERCENT,
   isTimeZone,
+  type PermissionKey,
   toUsPhone,
   updateBusinessDetails,
 } from "@jovi/shared";
@@ -90,3 +93,30 @@ export const SETUP_JOB_TYPES_PATH = "/setup/job-types";
 
 /** Setup step 3 (B290): invite the first technician, a bare page after step 2. */
 export const SETUP_INVITE_PATH = "/setup/invite";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Steps 2 and 3's search: the business they act on (B291). */
+export interface SetupSearch {
+  businessId?: string;
+}
+
+/** Keeps `businessId` only when it is a uuid; anything else is treated as missing. */
+export function setupSearch(search: Record<string, unknown>): SetupSearch {
+  const { businessId } = search;
+  return typeof businessId === "string" && UUID.test(businessId) ? { businessId } : {};
+}
+
+/**
+ * The business a setup step acts on: `wanted` if the token holds it with `action`, never another
+ * (a stale link must not land in the wrong business). No `wanted`: the only one with `action`.
+ */
+export function setupBusiness(
+  businesses: BusinessActions,
+  wanted: string | undefined,
+  action: PermissionKey,
+): string | null {
+  if (wanted !== undefined) return businesses[wanted]?.includes(action) ? wanted : null;
+  const held = Object.keys(businesses).filter((id) => businesses[id]?.includes(action));
+  return held.length === 1 ? (held[0] ?? null) : null;
+}

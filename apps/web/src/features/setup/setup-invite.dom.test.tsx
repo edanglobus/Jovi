@@ -154,6 +154,8 @@ interface OpenOptions {
   /** The token's businesses. Default: business A with the owner's actions. */
   businesses?: Record<string, readonly string[]>;
   invite?: InviteAnswer;
+  /** Where the router starts. Default the step 3 path. */
+  at?: string;
 }
 
 /** Signed in, on the real router at the step 3 path. */
@@ -177,7 +179,7 @@ async function open(options: OpenOptions = {}) {
   const { routeTree } = (await import(/* @vite-ignore */ door)) as typeof import("../../router");
   const router = createRouter({
     routeTree,
-    history: createMemoryHistory({ initialEntries: [PATH] }),
+    history: createMemoryHistory({ initialEntries: [options.at ?? PATH] }),
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   await act(async () =>
@@ -423,6 +425,70 @@ describe("team keeps working (B290)", () => {
     expect(read("../team/api.ts")).not.toMatch(/export const sendInvite\b/);
     expect(read("../team/team.ts")).not.toMatch(/export function checkInvite\b/);
     expect(teamFiles.some((source) => /checkInvite|sendInvite|InviteLink/.test(source))).toBe(true);
+  });
+});
+
+describe("own business (B291)", () => {
+  // Spec: agent-os/specs/2026-12-19-1245-setup-own-business
+  const B = "0193b6a0-7c00-7000-8000-00000000000b";
+  const C = "0193b6a0-7c00-7000-8000-00000000000c";
+  const BOTH = { [A]: OWNER_ACTIONS, [B]: OWNER_ACTIONS };
+
+  it('Given a token with `team.manage` in A and B (A\'s id lower), when "Send invite" is pressed on `/setup/invite?businessId=B`, then `POST /v1/invites` gets business B', async () => {
+    const page = await openLoaded({ businesses: BOTH, at: `${PATH}?businessId=${B}` });
+    await fill();
+
+    await press("Send invite");
+
+    await vi.waitFor(() => expect(page.invites()).toHaveLength(1));
+    expect(page.invites()[0]?.body.businessId).toBe(B);
+  });
+
+  it.each([
+    ["not in the token", { [A]: OWNER_ACTIONS }, C],
+    ["in the token without it", { [A]: OWNER_ACTIONS, [B]: ["job.create"] }, B],
+  ] as [string, Record<string, readonly string[]>, string][])(
+    "Given `businessId` names a business the token does not hold with `team.manage` (%s), when step 3 opens, then the web home shows and no invite call is made",
+    async (_case, businesses, wanted) => {
+      const page = await open({ businesses, at: `${PATH}?businessId=${wanted}` });
+
+      await atHome(page);
+
+      expect(page.invites()).toEqual([]);
+    },
+  );
+
+  it('Given no `businessId` and exactly one business with `team.manage`, when "Send invite" is pressed, then the invite goes to that business', async () => {
+    const page = await openLoaded({ businesses: { [A]: ["job.create"], [B]: OWNER_ACTIONS } });
+    await fill();
+
+    await press("Send invite");
+
+    await vi.waitFor(() => expect(page.invites()).toHaveLength(1));
+    expect(page.invites()[0]?.body.businessId).toBe(B);
+  });
+
+  it("Given no `businessId` and two businesses with `team.manage`, when step 3 opens, then the web home shows and no call is made", async () => {
+    const page = await open({ businesses: BOTH });
+
+    await atHome(page);
+
+    expect(page.invites()).toEqual([]);
+  });
+
+  it("Given `/setup/invite?businessId=B` is reloaded, when it shows, then it still invites into B", async () => {
+    const at = `${PATH}?businessId=${B}`;
+    await openLoaded({ businesses: BOTH, at });
+    act(() => root.unmount());
+    root = createRoot(host);
+    const reloaded = await openLoaded({ businesses: BOTH, at });
+    await fill();
+
+    await press("Send invite");
+
+    await vi.waitFor(() => expect(reloaded.invites()).toHaveLength(1));
+    expect(reloaded.invites()[0]?.body.businessId).toBe(B);
+    expect(reloaded.router.state.location.search).toEqual({ businessId: B });
   });
 });
 
