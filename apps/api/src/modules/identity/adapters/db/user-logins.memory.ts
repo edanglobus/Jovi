@@ -12,6 +12,13 @@ export interface UserLoginRow {
   removed?: boolean;
 }
 
+/** A login row; the device HMAC only when the log in sent a device id (B281). */
+export interface MethodRow {
+  userId: string;
+  method: Exclude<LoginMethod, "sms_code">;
+  deviceHmac?: string;
+}
+
 export interface MemoryAccount extends Omit<NewAccount, "passwordHash" | "email"> {
   email: string;
 }
@@ -26,12 +33,12 @@ export function createMemoryUserLoginStore(
   logins: UserLoginRow[];
   accounts: MemoryAccount[];
   reserved: { nameHmac: string; userId: string }[];
-  methods: { userId: string; method: Exclude<LoginMethod, "sms_code"> }[];
+  methods: MethodRow[];
 } {
   const logins: UserLoginRow[] = start.map((row) => ({ ...row, passwordHash: null }));
   const accounts: MemoryAccount[] = [];
   const reserved: { nameHmac: string; userId: string }[] = [];
-  const methods: { userId: string; method: Exclude<LoginMethod, "sms_code"> }[] = [];
+  const methods: MethodRow[] = [];
   const live = (userId: string) => logins.find((row) => row.userId === userId && !row.removed);
   return {
     logins,
@@ -50,11 +57,15 @@ export function createMemoryUserLoginStore(
       methods.push({ userId: account.userId, method: "sign_up" });
       return "created";
     },
-    savePassword: async (userId, passwordHash) => {
+    savePassword: async (userId, passwordHash, _nameHmacs, deviceHmac) => {
       const row = logins.find((login) => login.userId === userId);
       if (!row) return false;
       row.passwordHash = passwordHash;
-      methods.push({ userId, method: "password_reset" });
+      methods.push(
+        deviceHmac === null
+          ? { userId, method: "password_reset" }
+          : { userId, method: "password_reset", deviceHmac },
+      );
       return true;
     },
     userIdByUsername: async (username) =>

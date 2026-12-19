@@ -481,11 +481,12 @@ describe("forgot password (B134)", () => {
     await saveNewPassword(CODE, NEW_PASSWORD);
 
     await vi.waitFor(() => expect(page()).toBe("owner"));
+    // B281: the browser's kept device id goes too, the one value in localStorage.
     expect(passwordCalls(CONFIRM)).toEqual([
-      { name: USERNAME, code: CODE, password: NEW_PASSWORD },
+      { name: USERNAME, code: CODE, password: NEW_PASSWORD, deviceId: DEVICE_ID },
     ]);
     expect(tab.length).toBeGreaterThan(0);
-    expect(local.length).toBe(0);
+    expect(localKeys(local)).toEqual(["jovi.device-id"]);
     // Only the start call: the cookie refresh on page open is B118's own rule.
     expect(webSessionCalls().filter((call) => call.path === "/auth/web-session")).toEqual([]);
   });

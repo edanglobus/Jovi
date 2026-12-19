@@ -534,6 +534,7 @@ select is(
         'identity.login_attempts_clear(text[])', 'identity.login_email_of(uuid)',
         'identity.member_time_zone(uuid)', 'identity.password_reset_save(uuid,text)',
         'identity.password_reset_save(uuid,text,text[])',
+        'identity.password_reset_save(uuid,text,text[],text)',
         'identity.pending_invites(uuid)', 'identity.phone_is_removed(text)',
         'identity.remember_web_session(uuid,uuid)', 'identity.resend_invite(uuid,uuid,bytea)',
         'identity.save_login_email(uuid,text)', 'identity.save_username(uuid,text,text,uuid)',

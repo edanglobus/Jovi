@@ -6,6 +6,7 @@ import { createHmac } from "node:crypto";
 import { err, ok, PASSWORD_MAX_LENGTH, type Result } from "@jovi/shared";
 import type { Logger } from "../../../platform/logger";
 import type { RateLimits } from "../../../platform/rate-limit";
+import { deviceHmacOf } from "./device-hmac";
 import {
   checkNewPassword,
   claimCode,
@@ -129,8 +130,7 @@ export const logInWithPassword =
       });
     }
     // No login row, no session (B229): a failed write throws and nobody gets the tokens.
-    const deviceHmac = input.deviceId === undefined ? null : deps.hmac("device", input.deviceId);
-    await deps.logins.recordLogin(userId, deviceHmac);
+    await deps.logins.recordLogin(userId, deviceHmacOf(deps.hmac, input.deviceId));
     return ok({ session });
   };
 

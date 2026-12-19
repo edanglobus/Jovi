@@ -6,7 +6,7 @@
 -- keeps going and each test fails on its own.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(15);
 
 grant usage on schema extensions to jovi_api, anon, authenticated;
 
@@ -288,6 +288,45 @@ select is(
   ],
   array['1', 'false', 'false', 'error 42501', 'error 42501', 'error 42501', 'error 42501'],
   'Given any client role, when it calls `identity.login_attempt_take` or reads `identity.login_attempts`, then it is refused (unchanged after the replace)'
+);
+
+-- B281: the reset log in sends the device id (spec agent-os/specs/2026-12-19-1145-reset-device-id).
+-- identity.password_reset_save gains a four-argument overload that passes the device HMAC to
+-- audit.record_login; the three-argument door stays and passes null. Each call runs in its own
+-- statement first, so the checks after it see what it wrote.
+
+create temp table b281_four as select array[
+  pg_temp.as_role('anon', null,
+    $$select identity.password_reset_save('00000000-0000-0000-0000-0000000037a2'::uuid, '$argon2id$b281-anon', '{}'::text[], repeat('a', 64))::text$$),
+  pg_temp.as_role('authenticated', '00000000-0000-0000-0000-0000000037a2',
+    $$select identity.password_reset_save('00000000-0000-0000-0000-0000000037a2'::uuid, '$argon2id$b281-auth', '{}'::text[], repeat('a', 64))::text$$),
+  pg_temp.as_role('jovi_api', null,
+    $$select identity.password_reset_save('00000000-0000-0000-0000-0000000037a2'::uuid, '$argon2id$b281-api', '{}'::text[], repeat('b', 64))::text$$)
+] as answers;
+
+select is(
+  (select answers from b281_four) || array[
+    (select password_hash from identity.user_logins where user_id = '00000000-0000-0000-0000-0000000037a2'),
+    (select string_agg(method || ' ' || coalesce(device_hmac, 'none'), ',') from audit.login_events
+      where user_id = '00000000-0000-0000-0000-0000000037a2')
+  ],
+  array['error 42501', 'error 42501', 'true', '$argon2id$b281-api', 'password_reset ' || repeat('b', 64)],
+  'Given anon or authenticated, when they run identity.password_reset_save with a device hmac, then they are refused; jovi_api may run it'
+);
+
+create temp table b281_three as select
+  pg_temp.as_role('jovi_api', null,
+    $$select identity.password_reset_save('00000000-0000-0000-0000-0000000037a1'::uuid, '$argon2id$b281-three', '{}'::text[])::text$$) as answer;
+
+select is(
+  array[
+    (select answer from b281_three),
+    (select password_hash from identity.user_logins where user_id = '00000000-0000-0000-0000-0000000037a1'),
+    (select string_agg(method || ' ' || coalesce(device_hmac, 'none'), ',') from audit.login_events
+      where user_id = '00000000-0000-0000-0000-0000000037a1')
+  ],
+  array['true', '$argon2id$b281-three', 'password_reset none'],
+  'Given the three-argument identity.password_reset_save, when it runs, then the password is saved and the login row has no device'
 );
 
 select * from finish();

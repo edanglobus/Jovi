@@ -12,6 +12,7 @@ import {
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import { VendorCallInTransaction } from "../../../platform/outside-transaction";
+import { deviceHmacOf } from "./device-hmac";
 import type {
   CodeEmailSender,
   EmailCodePurpose,
@@ -535,6 +536,8 @@ export interface ConfirmResetInput {
   name: string;
   code: string;
   password: string;
+  /** The install's id (B281): only its HMAC is kept on the login row. */
+  deviceId?: string | undefined;
 }
 
 /**
@@ -568,7 +571,10 @@ export const confirmPasswordReset =
     const passwordHash = await deps.hasher.hash(input.password);
     // Ends every session and clears the account's lockout (B37 choice 4, B274).
     const names = lockKeysOf(deps.hmac, userId, login);
-    if (!(await deps.logins.savePassword(userId, passwordHash, names))) return err("code_invalid");
+    const deviceHmac = deviceHmacOf(deps.hmac, input.deviceId);
+    if (!(await deps.logins.savePassword(userId, passwordHash, names, deviceHmac))) {
+      return err("code_invalid");
+    }
     // The Postgres save cleared them in its transaction; a store apart from it (memory) here.
     await deps.attempts.clear(names);
     const minted = await mintAfterClaim(deps, logger, claim.value, async () => userId);

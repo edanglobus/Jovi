@@ -192,6 +192,7 @@ describe("Forgot password and New password (B132)", () => {
       name: "dani@example.com",
       code: "482917",
       password: "red-truck-locks-77",
+      deviceId: null,
     });
 
     expect(result).toEqual({ kind: "signed_in" });
@@ -211,9 +212,57 @@ describe("Forgot password and New password (B132)", () => {
       name: "dani@example.com",
       code: "482917",
       password: "short",
+      deviceId: null,
     });
 
     expect(result).toEqual({ kind: "password", problem: "too_short" });
     expect(calls).toEqual([]);
+  });
+});
+
+// B281 (spec 2026-12-19-1145-reset-device-id): the reset's log in sends the install's id like
+// logIn does; null leaves the key out.
+describe("Reset log in device id (B281)", () => {
+  const DEVICE = "0193b6a0-7c00-7000-8000-000000000281";
+
+  it("Given finishPasswordReset with a deviceId, when it is sent, then the confirmPasswordReset body carries it", async () => {
+    const { api, calls } = fakeApi({});
+
+    const result = await finishPasswordReset(api, fakeAdopter(), {
+      name: "dani@example.com",
+      code: "482917",
+      password: "red-truck-locks-77",
+      deviceId: DEVICE,
+    });
+
+    expect(result).toEqual({ kind: "signed_in" });
+    expect(calls).toEqual([
+      {
+        id: "confirmPasswordReset",
+        body: {
+          name: "dani@example.com",
+          code: "482917",
+          password: "red-truck-locks-77",
+          deviceId: DEVICE,
+        },
+      },
+    ]);
+  });
+
+  it("Given finishPasswordReset with a null deviceId, when it is sent, then the body has no deviceId key and the reset still signs in", async () => {
+    const { api, calls } = fakeApi({});
+    const adopter = fakeAdopter();
+
+    const result = await finishPasswordReset(api, adopter, {
+      name: "dani@example.com",
+      code: "482917",
+      password: "red-truck-locks-77",
+      deviceId: null,
+    });
+
+    expect(result).toEqual({ kind: "signed_in" });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.body).not.toHaveProperty("deviceId");
+    expect(adopter.adopted).toHaveLength(1);
   });
 });
