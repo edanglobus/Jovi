@@ -21,6 +21,7 @@ import {
   type Who,
   withJobType,
 } from "../form";
+import { freeTechsKey } from "../free-techs-read";
 import { type PickLoad, type PickRow, tapRow } from "../pick-techs";
 import { sentToast } from "../sent-toast";
 import { chooseNow, scheduledAtFromPick } from "../when";
@@ -390,7 +391,7 @@ export function useNewJob({
 
   // Pick techs: the created job's free techs (B145), loaded once the step shows.
   const freeTechs = useQuery({
-    queryKey: ["newJob.freeTechs", businessId, draft?.id],
+    queryKey: freeTechsKey(businessId, draft?.id),
     queryFn: async (): Promise<PickLoad> => {
       const load = await flow.loadFreeTechs();
       return load.kind === "loaded"
