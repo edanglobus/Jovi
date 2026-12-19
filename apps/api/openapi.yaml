@@ -268,6 +268,11 @@ paths:
             type: string
             format: uuid
             pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: If-None-Match
+          in: header
+          required: false
+          schema:
+            type: string
       responses:
         "200":
           description: Done
@@ -335,6 +340,8 @@ paths:
                 required:
                   - business
                 additionalProperties: false
+        "304":
+          description: Not changed since the ETag sent in If-None-Match, no body
         "400":
           description: "validation_failed: A field is missing or wrong; details names each one"
           content:
@@ -1413,6 +1420,11 @@ paths:
             type: string
             format: uuid
             pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: If-None-Match
+          in: header
+          required: false
+          schema:
+            type: string
       responses:
         "200":
           description: Done
@@ -1487,6 +1499,8 @@ paths:
                 required:
                   - members
                 additionalProperties: false
+        "304":
+          description: Not changed since the ETag sent in If-None-Match, no body
         "400":
           description: "validation_failed: A field is missing or wrong; details names each one"
           content:
@@ -3110,6 +3124,11 @@ paths:
             type: string
             format: uuid
             pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: If-None-Match
+          in: header
+          required: false
+          schema:
+            type: string
       responses:
         "200":
           description: Done
@@ -3196,6 +3215,8 @@ paths:
                 required:
                   - jobTypes
                 additionalProperties: false
+        "304":
+          description: Not changed since the ETag sent in If-None-Match, no body
         "400":
           description: "validation_failed: A field is missing or wrong; details names each one"
           content:

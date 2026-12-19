@@ -45,9 +45,11 @@ import {
   type AppEnv,
   auth,
   createErrorHandler,
+  gzipJson,
   limitBody,
   mountDocs,
   mountRoute,
+  noStore,
   notFoundHandler,
   rateCap,
   requestContext,
@@ -129,8 +131,15 @@ export function createApp(deps: AppDeps) {
   app.notFound(notFoundHandler);
 
   // Routes come from the contract in @jovi/shared (agent-os/standards/api/http-contract.md).
+  // /health sits outside the /v1 and /auth middleware below on purpose (spec covers only those).
   mountRoute(app, getHealth, () => ({ status: "ok" as const }));
   if (deps.docs) mountDocs(app);
+  // Cheap reads (B179): gzip outside everything else, so ETags hash the plain JSON; every answer
+  // (errors too) is no-store unless the route says it rarely changes.
+  for (const path of ["/v1/*", "/auth/*"]) {
+    app.use(path, gzipJson());
+    app.use(path, noStore());
+  }
   // Before auth, so a junk body costs no token check (spec 2026-12-14-1030-body-limit).
   app.use("/v1/*", limitBody());
   app.use("/auth/*", limitBody());

@@ -138,3 +138,19 @@ describe("business split api", () => {
     expect(calls).toEqual([{ route: getBusinessSplit, input: { params: { businessId: A } } }]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-19-0200-cheap-reads (B179). Assumed shape of `api.ts`:
+// membersQuery(businessId) returns query options with no `staleTime` hold (memberships are never held).
+describe("team members read", () => {
+  it("Given the web team page, when it opens again, then members are read again (memberships are never held)", async () => {
+    const { membersQuery } = await import("./api");
+    const { QueryClient } = await import("@tanstack/react-query");
+    const client = new QueryClient();
+    await client.fetchQuery(membersQuery(A));
+
+    await client.fetchQuery(membersQuery(A));
+
+    expect(membersQuery(A).staleTime ?? 0).toBe(0);
+    expect(calls.filter((call) => call.route === listMembers)).toHaveLength(2);
+  });
+});

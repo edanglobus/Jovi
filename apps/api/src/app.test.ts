@@ -1,3 +1,4 @@
+import { gunzipSync } from "node:zlib";
 import { type ApiError, apiRoutes, MAX_BODY_BYTES, pageRoutes } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app";
@@ -274,5 +275,98 @@ describe("vendor ports outside transactions (B175)", () => {
       { port: "storage", outside: 1, inside: 0, refused: true },
       { port: "session minter", outside: 1, inside: 0, refused: true },
     ]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-0200-cheap-reads (B179): gzip and /auth answers.
+describe("cheap reads in the app (B179)", () => {
+  const OLIVE_ID = "0193b6a0-7c00-7000-8000-0000000000a0";
+  const BIZ = "0193b6a0-7c00-7000-8000-00000000000a";
+  const jobType = (n: number) => ({
+    id: `0193b6a0-7c00-7000-8000-0000000000${String(n).padStart(2, "0")}`,
+    key: `type_${n}`,
+    name: `Job type number ${n}`,
+    icon: "car",
+    duration_minutes: 30,
+    price_min_cents: 9500,
+    price_max_cents: 18500,
+    fields: [{ key: "vehicle_make", label: "Vehicle make", type: "text", required: true }],
+  });
+
+  function setupGzip(count: number) {
+    const db = createFakeDb(() => [
+      { answer: Array.from({ length: count }, (_, i) => jobType(i + 10)) },
+    ]);
+    const gzipApp = createApp({
+      logger: createLogger("fatal"),
+      errorReporter: createFakeErrorReporter(),
+      verifyToken: async () => ({ userId: OLIVE_ID, businesses: { [BIZ]: ["job.create"] } }),
+      db,
+      smsCodes: createMemorySmsCodeStore(),
+    });
+    const read = (headers: Record<string, string> = {}) =>
+      gzipApp.request(`/v1/job-types?businessId=${BIZ}`, {
+        headers: { authorization: "Bearer t", ...headers },
+      });
+    return { read, gzipApp };
+  }
+
+  it("Given `Accept-Encoding: gzip` and a JSON answer of 1 KiB or more, when it is sent, then it has `Content-Encoding: gzip` and unzips to the same JSON", async () => {
+    const { read } = setupGzip(12);
+    const plain = await (await read()).text();
+
+    const zipped = await read({ "accept-encoding": "gzip" });
+    const bytes = Buffer.from(await zipped.arrayBuffer());
+
+    expect(plain.length).toBeGreaterThanOrEqual(1024);
+    expect(zipped.headers.get("content-encoding")).toBe("gzip");
+    expect(gunzipSync(bytes).toString("utf8")).toBe(plain);
+  });
+
+  it("Given no `Accept-Encoding`, when a JSON answer is sent, then it is not compressed", async () => {
+    const { read } = setupGzip(12);
+
+    const res = await read();
+
+    expect(res.headers.get("content-encoding")).toBeNull();
+    expect((await res.text()).length).toBeGreaterThanOrEqual(1024);
+  });
+
+  it("Given a JSON answer under 1 KiB, when it is sent, then it is not compressed", async () => {
+    const { read } = setupGzip(1);
+
+    const res = await read({ "accept-encoding": "gzip" });
+    const text = await res.text();
+
+    expect(text.length).toBeLessThan(1024);
+    expect(res.headers.get("content-encoding")).toBeNull();
+    expect(res.headers.get("etag")).toMatch(/^W\//);
+  });
+
+  it("Given a gzipped read of job types, when the caller sends its `ETag` back, then the answer is 304 (the ETag does not depend on gzip)", async () => {
+    const { read } = setupGzip(12);
+    const plain = await read();
+    const zipped = await read({ "accept-encoding": "gzip" });
+    const etag = zipped.headers.get("etag") ?? "";
+
+    const again = await read({ "accept-encoding": "gzip", "if-none-match": etag });
+
+    expect(zipped.headers.get("content-encoding")).toBe("gzip");
+    expect(etag).toMatch(/^W\//);
+    expect(etag).toBe(plain.headers.get("etag"));
+    expect(again.status).toBe(304);
+  });
+
+  it("Given an `/auth` answer, when it is sent, then it has `Cache-Control: no-store`", async () => {
+    const { gzipApp } = setupGzip(1);
+
+    const res = await gzipApp.request("/auth/sms-codes", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-for": "10.0.0.9" },
+      body: JSON.stringify({ phone: "+15125550171" }),
+    });
+
+    expect(res.status).toBeLessThan(500);
+    expect(res.headers.get("cache-control")).toBe("no-store");
   });
 });

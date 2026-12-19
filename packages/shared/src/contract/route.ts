@@ -33,6 +33,13 @@ export interface RouteContract {
   noBusinessCheck?: string;
   /** Money and other once-only actions: the caller sends an Idempotency-Key UUID. */
   idempotent?: boolean;
+  /**
+   * Rarely changes: weak ETag, 304 on a match (get routes only, never money or permissions). The
+   * value is the Cache-Control sent: `no-store` when the answer holds people's names, phones or
+   * an address, so a shared computer's browser keeps none of it on disk after log out. Then the
+   * browser keeps no ETag either: only a client that keeps the tag itself gets the 304 (B179).
+   */
+  revalidate?: "private, no-cache" | "no-store";
   params?: z.ZodObject;
   query?: z.ZodObject;
   body?: z.ZodType;
@@ -107,6 +114,9 @@ export function contractProblems(routes: readonly RouteContract[]): string[] {
     ids.add(route.id);
     keys.add(key);
     problems.push(...pathProblems(route), ...paramProblems(route));
+    if (route.revalidate && route.method !== "get") {
+      problems.push(`${route.id}: revalidate is only for get routes`);
+    }
   }
   return problems;
 }

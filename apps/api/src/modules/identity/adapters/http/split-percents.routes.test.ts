@@ -451,3 +451,16 @@ describe("GET /v1/businesses/{businessId}/split", () => {
     expect(db.calls).toEqual([]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-19-0200-cheap-reads (B179).
+describe("GET /v1/businesses/{businessId}/split is never cached (B179)", () => {
+  it("Given a read not marked `revalidate` (business split), when it is answered, then it has `Cache-Control: no-store` and no `ETag`", async () => {
+    const { readSplit } = setupRead(40);
+
+    const response = await readSplit();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("etag")).toBeNull();
+  });
+});

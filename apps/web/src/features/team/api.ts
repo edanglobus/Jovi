@@ -20,6 +20,19 @@ export const teamKey = (businessId: string | null) => ["team", businessId] as co
 export const readMembers = async (businessId: string) =>
   valueOrThrow(await getApi().call(listMembers, { query: { businessId } }));
 
+/**
+ * Memberships are never held (scale-1000.md): read on every open. The API answers `no-store`
+ * (people's details stay off the browser disk), so the browser keeps no ETag and this read never
+ * gets a 304; the ETag is for clients that keep the tag themselves (B179).
+ */
+export const membersQuery = (businessId: string) => ({
+  queryKey: [...teamKey(businessId), "members"] as const,
+  queryFn: () => readMembers(businessId),
+  staleTime: 0,
+  // Names and phones leave memory with the page.
+  gcTime: 0,
+});
+
 export const readInvites = async (businessId: string) =>
   valueOrThrow(await getApi().call(listInvites, { query: { businessId } }));
 
