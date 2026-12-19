@@ -1,15 +1,15 @@
 // Setup step 3's state (B290): the invite form, its lines, the send (one at a time), the join link
 // shown once, Copy link, Skip and Done. Checks, words and the call are features/ui's (invite.ts).
-// The business is the first in the token with `team.manage`: display only, the API checks.
+// The business is the search's `businessId` (or the only one) with `team.manage` (B291):
+// display only, the API checks.
 import { codeOf, inviteLink } from "@jovi/shared";
 import { useMutation } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useBusinesses, useOnce } from "../../auth";
 import {
   checkInvite,
   EMPTY_INVITE,
-  firstBusinessWith,
   type InviteBody,
   type InviteErrors,
   type InviteForm,
@@ -17,9 +17,11 @@ import {
   type SentInvite,
   sendInvite,
 } from "../../ui";
+import { type SetupSearch, setupBusiness } from "../setup-steps";
 
 export function useSetupInvite() {
-  const businessId = firstBusinessWith(useBusinesses(), ["team.manage"]);
+  const wanted = (useSearch({ strict: false }) as SetupSearch).businessId;
+  const businessId = setupBusiness(useBusinesses(), wanted, "team.manage");
   const navigate = useNavigate();
   const toHome = () => void navigate({ to: "/" });
   const [form, setForm] = useState<InviteForm>(EMPTY_INVITE);

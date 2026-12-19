@@ -1,13 +1,13 @@
 // Setup step 2's state (B285): the job types read, the typed rows, and Continue (one at a time).
-// The business is the first in the token with `business.manage`: display only, the API checks.
+// The business is the search's `businessId` (or the only one) with `business.manage` (B291):
+// display only, the API checks.
 import { listJobTypes, valueOrThrow } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { getApi } from "../../../api";
 import type { TextKey } from "../../../i18n";
 import { useBusinesses, useOnce } from "../../auth";
-import { firstBusinessWith } from "../../ui";
 import {
   type JobTypeRow,
   type Lines,
@@ -16,12 +16,13 @@ import {
   rowsOf,
   saveJobTypes,
 } from "../job-types-steps";
-import { SETUP_INVITE_PATH } from "../setup-steps";
+import { SETUP_INVITE_PATH, type SetupSearch, setupBusiness } from "../setup-steps";
 
 const newId = () => crypto.randomUUID();
 
 export function useSetupJobTypes() {
-  const businessId = firstBusinessWith(useBusinesses(), ["business.manage"]);
+  const wanted = (useSearch({ strict: false }) as SetupSearch).businessId;
+  const businessId = setupBusiness(useBusinesses(), wanted, "business.manage");
   const navigate = useNavigate();
   const read = useQuery({
     queryKey: ["setup", "job-types", businessId],
@@ -69,7 +70,8 @@ export function useSetupJobTypes() {
       const { outcome } = result;
       setLines(outcome.kind === "lines" ? outcome.lines : {});
       setError(outcome.kind === "error" ? outcome.error : null);
-      if (outcome.kind === "done") await navigate({ to: SETUP_INVITE_PATH });
+      if (outcome.kind === "done")
+        await navigate({ to: SETUP_INVITE_PATH, search: { businessId } });
     });
 
   return {

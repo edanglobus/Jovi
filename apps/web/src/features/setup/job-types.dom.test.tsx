@@ -740,6 +740,107 @@ describe("from step 2 (B290)", () => {
   });
 });
 
+describe("own business (B291)", () => {
+  // Spec: agent-os/specs/2026-12-19-1245-setup-own-business
+  const B = "0193b6a0-7c00-7000-8000-00000000000b";
+  const C = "0193b6a0-7c00-7000-8000-00000000000c";
+  const BOTH = { [A]: OWNER_ACTIONS, [B]: OWNER_ACTIONS };
+  const searchOf = (page: { router: { state: { location: { search: unknown } } } }) =>
+    page.router.state.location.search;
+
+  it("Given setup step 1 makes business B, when it is done, then `/setup/job-types?businessId=B` shows", async () => {
+    const page = await open({ businesses: {}, at: "/" });
+    await vi.waitFor(() => expect(button("Continue")).toBeDefined());
+    const field = (label: string) =>
+      [...host.querySelectorAll("label")]
+        .map((each) => {
+          const id = each.getAttribute("for");
+          return words(each) === label
+            ? id
+              ? host.querySelector<HTMLInputElement>(`#${CSS.escape(id)}`)
+              : each.querySelector("input")
+            : null;
+        })
+        .find(Boolean);
+    const name = field("Business name");
+    const phone = field("Business phone");
+    if (!name || !phone) throw new Error("No step 1 fields");
+    await act(async () => type(name, "Lopez Lock & Key"));
+    await act(async () => type(phone, "(555) 300-1234"));
+
+    await pressContinue();
+
+    await vi.waitFor(() => expect(page.pathname()).toBe(PATH));
+    const made = page.apiCallsTo("POST", "/v1/businesses")[0]?.body.id;
+    expect(made).toMatch(UUID);
+    await vi.waitFor(() => expect(searchOf(page)).toEqual({ businessId: made }));
+  });
+
+  it('Given step 2 opened with `businessId=B`, when "Continue" is done, then `/setup/invite?businessId=B` shows', async () => {
+    const page = await openLoaded({ businesses: BOTH, at: `${PATH}?businessId=${B}` });
+
+    await pressContinue();
+
+    await atStep3(page);
+    expect(searchOf(page)).toEqual({ businessId: B });
+  });
+
+  it("Given a token with `business.manage` in A and B (A's id lower), when `/setup/job-types?businessId=B` opens, then job types are read and saved for B, never A", async () => {
+    const page = await openLoaded({ businesses: BOTH, at: `${PATH}?businessId=${B}` });
+    await fillRow(0, 0, "Home lockout");
+    await pressAdd();
+    await fillRow(3, 0, "Rekey");
+
+    await pressContinue();
+
+    await atStep3(page);
+    expect(page.lists().map((call) => call.query.businessId)).toEqual([B]);
+    expect(page.writes().map((call) => call.body.businessId)).toEqual([B, B]);
+  });
+
+  it.each([
+    ["not in the token", { [A]: OWNER_ACTIONS }, C],
+    ["in the token without it", { [A]: OWNER_ACTIONS, [B]: ["job.create"] }, B],
+  ] as [string, Record<string, readonly string[]>, string][])(
+    "Given `businessId` names a business the token does not hold with `business.manage` (%s), when step 2 opens, then the web home shows and no job types call is made",
+    async (_case, businesses, wanted) => {
+      const page = await open({ businesses, at: `${PATH}?businessId=${wanted}` });
+
+      await atHome(page);
+
+      expect(page.lists()).toEqual([]);
+      expect(page.writes()).toEqual([]);
+    },
+  );
+
+  it("Given `businessId` is not a uuid, when step 2 opens, then it is treated as missing", async () => {
+    const page = await open({ businesses: BOTH, at: `${PATH}?businessId=${B.slice(0, -1)}x` });
+
+    await atHome(page);
+
+    expect(page.lists()).toEqual([]);
+    expect(page.writes()).toEqual([]);
+  });
+
+  it("Given no `businessId` and exactly one business with `business.manage`, when step 2 opens, then it uses that business", async () => {
+    const page = await openLoaded({ businesses: { [A]: ["job.create"], [B]: OWNER_ACTIONS } });
+
+    await pressContinue();
+
+    await atStep3(page);
+    expect(page.lists().map((call) => call.query.businessId)).toEqual([B]);
+  });
+
+  it("Given no `businessId` and two businesses with `business.manage`, when step 2 opens, then the web home shows and no call is made", async () => {
+    const page = await open({ businesses: BOTH });
+
+    await atHome(page);
+
+    expect(page.lists()).toEqual([]);
+    expect(page.writes()).toEqual([]);
+  });
+});
+
 describe("text and styles (B285)", () => {
   const known = Object.values(en)
     .filter((entry): entry is string => typeof entry === "string")

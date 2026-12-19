@@ -37,6 +37,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (`/setup/invite`), a bare card under the root: phone, name, share, then the join link once
   (`InviteLink`); Skip and Done go to `/`. State in `hooks/use-setup-invite.ts`; the checks and
   send are `features/ui`'s (`invite.ts`). Setup never imports team
+  Steps 2 and 3 act on `?businessId=` (B291): step 1's `onDone(id)` and step 2's Continue pass it,
+  `validateSearch: setupSearch` keeps only a uuid, `setupBusiness` picks it if the token holds it
+  with the step's action (else home, never another business); no id: the only such business
 - `src/features/shell/`: `AppShell` (sidebar + content), `NAV_SECTIONS` (one line per section),
   `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
 - `src/features/dashboard/`: `/`, the owner's today board (B100): stat cards, Needs attention,

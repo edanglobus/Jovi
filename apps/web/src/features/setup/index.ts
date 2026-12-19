@@ -3,4 +3,4 @@
 export { SetUpBusinessPage } from "./pages/set-up-page";
 export { SetupInvitePage } from "./pages/setup-invite-page";
 export { SetupJobTypesPage } from "./pages/setup-job-types-page";
-export { SETUP_INVITE_PATH, SETUP_JOB_TYPES_PATH } from "./setup-steps";
+export { SETUP_INVITE_PATH, SETUP_JOB_TYPES_PATH, setupSearch } from "./setup-steps";

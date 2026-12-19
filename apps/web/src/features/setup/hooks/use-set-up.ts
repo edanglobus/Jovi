@@ -7,10 +7,10 @@ import { getWebAuth, holdSetUpPage, useOnce } from "../../auth";
 import { browserTimeZone, type SetUpForm, type SetUpLines, saveSetUp } from "../setup-steps";
 
 /**
- * The setup page's state (B275). Done: `onDone` runs (the root route goes to step 2, B285) while
- * the page is still held, then the gate shows the owner pages.
+ * The setup page's state (B275). Done: `onDone(id)` runs with the made business (the root route
+ * goes to step 2 with it, B285, B291) while the page is still held, then the gate shows the owner pages.
  */
-export function useSetUp(onDone?: () => Promise<void>) {
+export function useSetUp(onDone?: (businessId: string) => Promise<void>) {
   const [form, setForm] = useState<SetUpForm>({ name: "", phone: "" });
   const [lines, setLines] = useState<SetUpLines>({});
   const [error, setError] = useState<TextKey | null>(null);
@@ -46,7 +46,7 @@ export function useSetUp(onDone?: () => Promise<void>) {
       setLines(result.kind === "lines" ? result.lines : {});
       setError(result.kind === "error" ? result.error : null);
       if (result.kind !== "done") return;
-      await onDone?.();
+      await onDone?.(id);
       release();
     });
 
