@@ -23,16 +23,15 @@ describe("techBalanceHead", () => {
     const head = techBalanceHead(balances, MIKE);
 
     expect(head).toBeNull();
-    expect(JSON.stringify(head ?? {})).not.toContain("Removed person");
   });
 
   it('Given balances failed or offline with nothing read, when Olivia opens Mike\'s balance, then there is no title and nothing says "Removed person"', () => {
+    // The view-model sees only the data: failed and offline with nothing read look like loading.
     const nothingRead: readonly Balance[] | undefined = undefined;
 
     const head = techBalanceHead(nothingRead, MIKE);
 
     expect(head).toBeNull();
-    expect(JSON.stringify(head ?? {})).not.toContain("Removed person");
   });
 
   it("Given balances loaded with Mike's row at -$180.00, when Olivia opens Mike's balance, then the title reads \"Mike owes you\"", () => {
