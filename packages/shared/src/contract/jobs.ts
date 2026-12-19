@@ -346,6 +346,16 @@ export const correctionReasonSchema = z
     "Why the amount changed, in the owner's words. The tech sees it on the correction line",
   );
 
+// Spec: agent-os/specs/2026-12-19-0130-job-tech-share-change (B260)
+/** A done job's new tech share: whole percent 0-100 (F4), split again like an amount fix. */
+export const correctionTechPercentSchema = z
+  .int()
+  .min(0)
+  .max(100)
+  .describe(
+    "The tech's new whole percent for this done job; leave out to keep the percent it closed with",
+  );
+
 // Spec: agent-os/specs/2026-12-14-0600-ledger-balance
 // Confirm below the parts (B78): agent-os/specs/2026-12-18-2310-correction-parts-confirm
 export const correctJobAmount = defineRoute({
