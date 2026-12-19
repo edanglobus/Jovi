@@ -30,11 +30,11 @@ export function createUserLoginsRepo(db: Db): UserLoginStore {
         );
         return row?.outcome === "created" ? "created" : "taken";
       }),
-    savePassword: (userId, passwordHash, nameHmacs) =>
+    savePassword: (userId, passwordHash, nameHmacs, deviceHmac) =>
       db.asSystem(async (query) => {
         const [row] = await query<{ saved: boolean }>(
-          "select identity.password_reset_save($1, $2, $3::text[]) as saved",
-          [userId, passwordHash, nameHmacs],
+          "select identity.password_reset_save($1, $2, $3::text[], $4::text) as saved",
+          [userId, passwordHash, nameHmacs, deviceHmac],
         );
         return row?.saved === true;
       }),

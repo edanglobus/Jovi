@@ -8,6 +8,8 @@ import {
 } from "@jovi/shared";
 import { randomUUID } from "expo-crypto";
 import { config } from "../../config";
+import { createDeviceId } from "./device-id";
+import { deviceStorage } from "./device-storage";
 import { createOfflineSignal } from "./offline-signal";
 import { createSignOut } from "./sign-out";
 import { createSupabaseAuthClient } from "./supabase-auth-client";
@@ -20,6 +22,9 @@ const supabaseClient = url && publishableKey ? createSupabaseAuthClient(url, pub
 export const authClient = supabaseClient ?? unconfiguredAuthClient;
 /** Keeps a session the API minted at sign up or reset (B132); never without Supabase. */
 export const sessionAdopter: SessionAdopter = supabaseClient ?? { adoptSession: async () => false };
+
+/** This install's one id (B262), sent by Log in and New password (B281). */
+export const deviceId = createDeviceId(deviceStorage, randomUUID);
 
 export const sessionStore = createSessionStore(authClient);
 

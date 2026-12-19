@@ -2,12 +2,12 @@
 // browser's kept device id (B262) so the API can tell a new device. Fake API client and adopter.
 // Assumed shape: `logIn(api, adopter, form, { remember?, deviceId? })` where `deviceId` is the
 // `DeviceId` from `createDeviceId` (asked once per log in); null id means no `deviceId` key.
-import { logInWithPassword } from "@jovi/shared";
+import { confirmPasswordReset, logInWithPassword } from "@jovi/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { memoryStorage } from "../../../test/auth.fake";
 import { createDeviceId } from "./device-id";
 import { deviceStorage } from "./device-storage";
-import { logIn } from "./password-steps";
+import { logIn, type ResetCodeStep, saveNewPassword } from "./password-steps";
 import type { WebSessionAdopter } from "./supabase-auth-client";
 
 const FORM = { name: "owner@example.com", password: "a-good-password-1" };
@@ -97,5 +97,63 @@ describe("password log in with the web device id", () => {
     expect(next).toEqual({ step: "signed_in" });
     expect(globalThis.sessionStorage.getItem("sb-test-auth-token")).toBe("session");
     expect(bodies.map((body) => body.deviceId)).toEqual([KEPT, KEPT]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-1145-reset-device-id (B281). "Save and log in" sends the same
+// kept id as the password log in. Assumed shape: `saveNewPassword(api, adopter, step, password,
+// { deviceId })`, like `logIn` but required; null id means no `deviceId` key.
+describe("reset log in with the web device id (B281)", () => {
+  const CODE_STEP: ResetCodeStep = {
+    step: "reset_code",
+    name: FORM.name,
+    sentAt: new Date("2026-12-19T15:00:00Z"),
+    digits: "482917",
+    codeError: false,
+    error: null,
+  };
+
+  /** Like fakeApi, keeping the confirmPasswordReset bodies too. */
+  function fakeResetApi() {
+    const logIns: Record<string, unknown>[] = [];
+    const resets: Record<string, unknown>[] = [];
+    const api = {
+      call: vi.fn(async (route: unknown, input: { body: Record<string, unknown> }) => {
+        if (route === logInWithPassword) logIns.push(input.body);
+        if (route === confirmPasswordReset) resets.push(input.body);
+        return { ok: true as const, value: { session: SESSION } };
+      }),
+    };
+    return { api: api as unknown as Parameters<typeof logIn>[0], logIns, resets };
+  }
+
+  it("Given the web browser's kept id, when the person saves a new password, then the body carries the same deviceId its password log in sends", async () => {
+    const { api, logIns, resets } = fakeResetApi();
+    const { adopter } = fakeAdopter();
+    const deviceId = browserDeviceId();
+    await logIn(api, adopter, FORM, { deviceId });
+
+    const next = await saveNewPassword(api, adopter, CODE_STEP, "red-truck-locks-77", {
+      deviceId,
+    });
+
+    expect(next).toEqual({ step: "signed_in" });
+    expect(logIns[0]?.deviceId).toBe(KEPT);
+    expect(resets).toHaveLength(1);
+    expect(resets[0]?.deviceId).toBe(KEPT);
+  });
+
+  it("Given the web device id is null, when the person saves a new password, then the body has no deviceId key", async () => {
+    const { api, resets } = fakeResetApi();
+    const { adopter } = fakeAdopter();
+    const noId = { get: () => null };
+
+    const next = await saveNewPassword(api, adopter, CODE_STEP, "red-truck-locks-77", {
+      deviceId: noId,
+    });
+
+    expect(next).toEqual({ step: "signed_in" });
+    expect(resets).toHaveLength(1);
+    expect(resets[0]).not.toHaveProperty("deviceId");
   });
 });

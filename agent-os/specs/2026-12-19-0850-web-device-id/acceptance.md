@@ -29,6 +29,7 @@ makes once and keeps, web in local storage; no id, no alert), B44 phone device i
 
 ## Out of scope
 
-- Log in after forgot password (`confirmPasswordReset` has no `deviceId`; needs an API change)
+- Log in after forgot password (`confirmPasswordReset` has no `deviceId`; B281,
+  `../2026-12-19-1145-reset-device-id/`)
 - A "forget this browser" button or clearing the id on log out (answered: keep it, as the phone)
 - Device names, device list, log out of other devices; a missing id counting as new (B152)

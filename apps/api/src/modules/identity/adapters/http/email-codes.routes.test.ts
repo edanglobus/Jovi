@@ -8,6 +8,7 @@
 //   `createMemoryUserLoginStore(accounts)` with `logins`, and `createPasswordHasher()` with
 //   `verify(hash, password)`
 // - `SessionMinter.ensureEmailUser()` on the fake session minter
+import { createHmac } from "node:crypto";
 import type { ApiError } from "@jovi/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../../../app";
@@ -130,7 +131,11 @@ function setup(
     ip = IP,
   ) => post("/auth/sign-up", { email: EMAIL, password: PASSWORD, name: NAME, ...more, code }, ip);
   const askReset = (name = EMAIL, ip = IP) => post("/auth/password-resets", { name }, ip);
-  const confirmReset = (code: string, more: { name?: string; password?: string } = {}, ip = IP) =>
+  const confirmReset = (
+    code: string,
+    more: { name?: string; password?: string; deviceId?: string } = {},
+    ip = IP,
+  ) =>
     post(
       "/auth/password-resets/confirm",
       { name: EMAIL, password: NEW_PASSWORD, ...more, code },
@@ -877,6 +882,78 @@ describe("Forgot password (B132)", () => {
     expect(codes.codes).toHaveLength(1);
     expect(again.status).toBe(429);
     expect((await errorOf(again)).code).toBe("resend_too_soon");
+  });
+});
+
+// B281: the log in at the end of forgot password takes the install's device id like password
+// log in; the password_reset login row keeps only its HMAC.
+// Spec: agent-os/specs/2026-12-19-1145-reset-device-id
+describe("POST /auth/password-resets/confirm: device id (B281)", () => {
+  const account = { userId: USER_ID, email: EMAIL };
+  const DEVICE = "0193b6a0-7c00-7000-8000-000000000281";
+  const deviceHmac = (id: string) =>
+    createHmac("sha256", SECRET).update(`device:${id}`).digest("hex");
+  const resetRows = (logins: ReturnType<typeof createMemoryUserLoginStore>) =>
+    logins.methods.filter((row) => row.method === "password_reset");
+
+  it("Given a right code and an allowed password with a deviceId, when it is posted, then 200 and the password_reset login row keeps the device's hmac, never the raw id", async () => {
+    const { askReset, confirmReset, lastCode, logins } = setup({ accounts: [account] });
+    await askReset();
+
+    const response = await confirmReset(lastCode(), { deviceId: DEVICE });
+
+    expect(response.status).toBe(200);
+    expect(resetRows(logins)).toEqual([
+      { userId: USER_ID, method: "password_reset", deviceHmac: deviceHmac(DEVICE) },
+    ]);
+    expect(JSON.stringify(logins.methods)).not.toContain(DEVICE);
+  });
+
+  it("Given a right code with no deviceId, when it is posted, then 200 and the login row has no device", async () => {
+    const { askReset, confirmReset, lastCode, logins } = setup({ accounts: [account] });
+    await askReset();
+
+    const response = await confirmReset(lastCode());
+
+    expect(response.status).toBe(200);
+    expect(resetRows(logins)).toHaveLength(1);
+    expect(resetRows(logins)[0]).not.toHaveProperty("deviceHmac");
+  });
+
+  it("Given a deviceId that is not a UUID, when it is posted, then 400 validation_failed, no code try is spent and the password is not changed", async () => {
+    const { askReset, confirmReset, lastCode, logins, codes } = setup({ accounts: [account] });
+    await askReset();
+
+    const response = await confirmReset(lastCode(), { deviceId: "iphone-of-sam" });
+
+    expect(response.status).toBe(400);
+    expect((await errorOf(response)).code).toBe("validation_failed");
+    expect(codes.verifyAttempts).toEqual([]);
+    expect(newestRow(codes)?.usedAt).toBeNull();
+    expect(logins.logins.find((row) => row.userId === USER_ID)?.passwordHash).toBeNull();
+    expect(resetRows(logins)).toEqual([]);
+  });
+
+  it("Given a wrong code with a deviceId, when it is posted, then 422 code_invalid and no login row is written", async () => {
+    const { askReset, confirmReset, lastCode, logins } = setup({ accounts: [account] });
+    await askReset();
+
+    const response = await confirmReset(wrong(lastCode()), { deviceId: DEVICE });
+
+    expect(response.status).toBe(422);
+    expect((await errorOf(response)).code).toBe("code_invalid");
+    expect(resetRows(logins)).toEqual([]);
+  });
+
+  it("Given a refused password with a deviceId, when it is posted, then 422 password_rejected and no login row is written", async () => {
+    const { askReset, confirmReset, lastCode, logins } = setup({ accounts: [account] });
+    await askReset();
+
+    const response = await confirmReset(lastCode(), { password: LEAKED, deviceId: DEVICE });
+
+    expect(response.status).toBe(422);
+    expect((await errorOf(response)).code).toBe("password_rejected");
+    expect(resetRows(logins)).toEqual([]);
   });
 });
 

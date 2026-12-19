@@ -4,6 +4,7 @@ import { err, ok, type Result } from "@jovi/shared";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import { VendorCallInTransaction } from "../../../platform/outside-transaction";
+import { deviceHmacOf } from "./device-hmac";
 import type {
   LimitsHmac,
   LoginSessions,
@@ -220,8 +221,7 @@ export const verifySmsCode =
     if (!minted) return err("code_invalid");
     // No login row, no session (B229). A failed write throws: the code stays spent and nobody
     // gets the tokens of the session Supabase made.
-    const deviceHmac = deviceId === undefined ? null : deps.hmac("device", deviceId);
-    await deps.store.recordLogin(minted.userId, "sms_code", deviceHmac);
+    await deps.store.recordLogin(minted.userId, "sms_code", deviceHmacOf(deps.hmac, deviceId));
     return ok({ session: minted.session });
   };
 

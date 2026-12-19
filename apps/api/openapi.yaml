@@ -2771,6 +2771,13 @@ paths:
                   type: string
                   minLength: 1
                   maxLength: 1024
+                deviceId:
+                  description:
+                    A random id this install made once and keeps (no hardware id). A login from an id the
+                    person has not used before sends them a notice (B262)
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
               required:
                 - name
                 - code

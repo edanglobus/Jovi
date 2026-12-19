@@ -385,9 +385,15 @@ export interface UserLoginStore {
   createAccount(account: NewAccount): Promise<"created" | "taken">;
   /**
    * Saves the new hash and the `password_reset` login row, ends every session of the person and
-   * clears the lockout of these lock keys (B37, B274); false when the login is gone.
+   * clears the lockout of these lock keys (B37, B274); false when the login is gone. The login
+   * row keeps the device HMAC (B281), null when the reset sent no device id.
    */
-  savePassword(userId: string, passwordHash: string, nameHmacs: string[]): Promise<boolean>;
+  savePassword(
+    userId: string,
+    passwordHash: string,
+    nameHmacs: string[],
+    deviceHmac: string | null,
+  ): Promise<boolean>;
   /** The live person with this (lower case) username, or null (B37). */
   userIdByUsername(username: string): Promise<string | null>;
   /** The live person's login, or null. */
