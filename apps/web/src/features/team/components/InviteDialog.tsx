@@ -1,7 +1,6 @@
 import { t } from "../../../i18n";
-import { Button, Dialog, muted, TextField, text } from "../../ui";
+import { Button, Dialog, InviteLink, muted, TextField, text } from "../../ui";
 import type { InviteView } from "../hooks/use-team-actions";
-import { InviteLink } from "./InviteLink";
 
 /** API limit for an invite's name. */
 const NAME_MAX = 80;

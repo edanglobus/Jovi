@@ -30,6 +30,20 @@ export { drawerKeyDown } from "./drawer";
 export { EmptyState } from "./EmptyState";
 export { ErrorState } from "./ErrorState";
 export { Icon, type IconName } from "./Icon";
+export { InviteLink } from "./InviteLink";
+// Setup step 3 (B290): the invite form, checks, send and join link moved down from team.
+export {
+  canSendInvite,
+  checkInvite,
+  EMPTY_INVITE,
+  type InviteBody,
+  type InviteCheck,
+  type InviteErrors,
+  type InviteForm,
+  inviteErrorText,
+  type SentInvite,
+  sendInvite,
+} from "./invite";
 // This month drill (B266): the /jobs URL shape This month makes and the jobs page reads.
 export {
   type DrillNames,

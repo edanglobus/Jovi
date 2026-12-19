@@ -13,6 +13,10 @@ const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 
 vi.mock("../api", () => ({
   teamKey: (businessId: string | null) => ["team", businessId],
+}));
+// sendInvite moved down to features/ui (B290).
+vi.mock("../../ui", async (real) => ({
+  ...(await real<typeof import("../../ui")>()),
   sendInvite: async (_businessId: string, invite: { phone: string; name: string }) => ({
     invite: { ...invite },
     token: TOKEN,

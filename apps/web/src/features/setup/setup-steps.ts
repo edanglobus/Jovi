@@ -84,3 +84,6 @@ export async function saveSetUp(
   });
   return saved.ok ? { kind: "done" } : failed;
 }
+
+/** Setup step 3 (B290): invite the first technician, a bare page after step 2. */
+export const SETUP_INVITE_PATH = "/setup/invite";

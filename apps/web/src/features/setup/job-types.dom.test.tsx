@@ -212,7 +212,6 @@ function type(input: HTMLInputElement, value: string) {
 
 const words = (one: Element | null | undefined) =>
   one?.textContent?.replace(/\s+/g, " ").trim() ?? "";
-const text = () => words(host);
 const buttons = () => [...host.querySelectorAll<HTMLButtonElement>("button")];
 const button = (label: string) => buttons().find((each) => words(each) === label);
 const addButton = () => buttons().find((each) => words(each).includes("Add a job type"));
@@ -332,6 +331,10 @@ async function openLoaded(options: OpenOptions = {}) {
 const atHome = (page: { pathname: () => string }) =>
   vi.waitFor(() => expect(page.pathname()).toBe("/"));
 
+/** B290: once step 2 is done, step 3 (invite the first technician) shows, not the web home. */
+const atStep3 = (page: { pathname: () => string }) =>
+  vi.waitFor(() => expect(page.pathname()).toBe("/setup/invite"));
+
 describe("from step 1 (B285)", () => {
   it('Given setup step 1 with good fields, when "Continue" saves the business and its phone, then `/setup/job-types` shows, not the web home', async () => {
     const page = await open({ businesses: {}, at: "/" });
@@ -361,17 +364,23 @@ describe("from step 1 (B285)", () => {
     );
   });
 
-  it('Given setup step 1, when it shows, then its subtitle is "Step 1 of 2 · Used on emails and receipts your customers get."', async () => {
+  it('Given setup step 1 and step 2, when they show, then their subtitles start "Step 1 of 3 ·" and "Step 2 of 3 ·"', async () => {
     await open({ businesses: {}, at: "/" });
-
     await vi.waitFor(() => expect(button("Continue")).toBeDefined());
+    const step1 = words(host.querySelector("main"));
+    act(() => root.unmount());
+    root = createRoot(host);
 
-    expect(text()).toContain("Step 1 of 2 · Used on emails and receipts your customers get.");
+    await openLoaded();
+
+    const step2 = words(host.querySelector("main"));
+    expect(step1).toContain("Step 1 of 3 · Used on emails and receipts your customers get.");
+    expect(step2).toContain("Step 2 of 3 · Ready from your trade pack. Edit any line.");
   });
 });
 
 describe("page (B285)", () => {
-  it('Given an owner on `/setup/job-types`, when the page shows, then it has "Job types & prices", "Step 2 of 2 · Ready from your trade pack. Edit any line.", the columns "Job type" and "Typical price", "+ Add a job type" and "Continue", inside the workspace sidebar', async () => {
+  it('Given an owner on `/setup/job-types`, when the page shows, then it has "Job types & prices", "Step 2 of 3 · Ready from your trade pack. Edit any line.", the columns "Job type" and "Typical price", "+ Add a job type" and "Continue", inside the workspace sidebar', async () => {
     const page = await openLoaded();
 
     const main = host.querySelector("main");
@@ -380,7 +389,7 @@ describe("page (B285)", () => {
     expect(page.pathname()).toBe(PATH);
     expect(host.querySelector("nav")).not.toBeNull();
     expect(main?.querySelector("h1")?.textContent).toBe("Job types & prices");
-    expect(words(main)).toContain("Step 2 of 2 · Ready from your trade pack. Edit any line.");
+    expect(words(main)).toContain("Step 2 of 3 · Ready from your trade pack. Edit any line.");
     expect(headers).toEqual(expect.arrayContaining(["Job type", "Typical price"]));
     expect(words(addButton())).toBe("+ Add a job type");
     expect(button("Continue")).toBeDefined();
@@ -496,23 +505,23 @@ describe("edit and add (B285)", () => {
 
     await pressContinue();
 
-    await atHome(page);
+    await atStep3(page);
     expect(page.adds()).toEqual([]);
     expect(page.writes()).toEqual([]);
   });
 });
 
 describe("continue (B285)", () => {
-  it('Given nothing was changed, when "Continue" is pressed, then the web home shows and no write call is made', async () => {
+  it('Given setup step 2 with nothing changed, when "Continue" is pressed, then `/setup/invite` shows and no write call is made', async () => {
     const page = await openLoaded();
 
     await pressContinue();
 
-    await atHome(page);
+    await atStep3(page);
     expect(page.writes()).toEqual([]);
   });
 
-  it('Given a renamed row and a changed price on another row, when "Continue" is pressed, then `PATCH /v1/job-types/{jobTypeId}` is sent once per changed row, in table order, with the business id and only the changed fields (prices in cents, blank as null), then the web home shows', async () => {
+  it('Given a renamed row and a changed price on another row, when "Continue" is pressed, then `PATCH /v1/job-types/{jobTypeId}` is sent once per changed row, in table order, with the business id and only the changed fields (prices in cents, blank as null), then `/setup/invite` shows', async () => {
     const page = await openLoaded();
     await fillRow(0, 0, "Home lockout");
     await fillRow(1, 1, "$95");
@@ -520,7 +529,7 @@ describe("continue (B285)", () => {
 
     await pressContinue();
 
-    await atHome(page);
+    await atStep3(page);
     expect(page.edits().map(({ path, body }) => ({ path, body }))).toEqual([
       { path: `/v1/job-types/${LOCKOUT}`, body: { businessId: A, name: "Home lockout" } },
       { path: `/v1/job-types/${CAR}`, body: { businessId: A, priceMinCents: 9500 } },
@@ -529,7 +538,7 @@ describe("continue (B285)", () => {
     expect(page.adds()).toEqual([]);
   });
 
-  it('Given a new row named "Rekey" priced "$80" to "$120", when "Continue" is pressed, then `POST /v1/job-types` gets the business id, the name, icon `wrench`, 60 minutes, 8000 and 12000 cents and an Idempotency-Key, after the edits, then the web home shows', async () => {
+  it('Given a new row named "Rekey" priced "$80" to "$120", when "Continue" is pressed, then `POST /v1/job-types` gets the business id, the name, icon `wrench`, 60 minutes, 8000 and 12000 cents and an Idempotency-Key, after the edits, then `/setup/invite` shows', async () => {
     const page = await openLoaded();
     await pressAdd();
     await fillRow(3, 0, "Rekey");
@@ -539,7 +548,7 @@ describe("continue (B285)", () => {
 
     await pressContinue();
 
-    await atHome(page);
+    await atStep3(page);
     expect(page.adds()).toHaveLength(1);
     expect(page.adds()[0]?.body).toEqual({
       businessId: A,
@@ -660,7 +669,7 @@ describe("continue (B285)", () => {
 
       await pressContinue();
 
-      await atHome(page);
+      await atStep3(page);
       expect(page.edits().map((call) => call.path)).toEqual(
         expected.edits.map((id) => `/v1/job-types/${id}`),
       );
@@ -685,7 +694,7 @@ describe("continue (B285)", () => {
     await fillRow(0, 0, "Home lockout 24/7");
     await pressContinue();
 
-    await atHome(page);
+    await atStep3(page);
     const sent = page.edits().map(({ path, body }) => ({ path, body }));
     expect(sent[0]?.path).toBe(`/v1/job-types/${LOCKOUT}`);
     expect(sent).toContainEqual({
@@ -708,8 +717,26 @@ describe("continue (B285)", () => {
     await act(async () => button("Continue")?.click());
     release();
 
-    await atHome(page);
+    await atStep3(page);
     expect(page.edits()).toHaveLength(1);
+  });
+});
+
+describe("from step 2 (B290)", () => {
+  it('Given setup step 2 with changed rows, when "Continue" saves them all, then `/setup/invite` shows, not the web home', async () => {
+    const page = await openLoaded();
+    await fillRow(0, 0, "Home lockout");
+    await pressAdd();
+    await fillRow(3, 0, "Rekey");
+
+    await pressContinue();
+
+    await atStep3(page);
+    expect(page.edits()).toHaveLength(1);
+    expect(page.adds()).toHaveLength(1);
+    await vi.waitFor(() =>
+      expect(host.querySelector("main h1")?.textContent).toBe("Invite your first technician"),
+    );
   });
 });
 
