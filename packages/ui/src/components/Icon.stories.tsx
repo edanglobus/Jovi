@@ -9,7 +9,7 @@ export default meta;
 
 export const Names: StoryObj = {
   parameters: {
-    design: "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=209-8942",
+    design: "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=41-415",
   },
   render: () => (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space.xl, padding: space.lg }}>

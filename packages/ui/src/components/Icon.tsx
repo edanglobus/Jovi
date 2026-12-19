@@ -68,15 +68,23 @@ function Info({ color }: { color: string }) {
   );
 }
 
-// A curved return arrow: an arc (top and end borders, rounded) whose lower start end carries a
-// small chevron head pointing to the start side. It means "back", so it mirrors in right-to-left
-// (start and end swap on their own; only the head's turn flips).
+// Figma "Icon/undo": an open arc like a rainbow that rises from the lower start, goes over the top
+// and comes down a little lower on the end side, plus a corner head (start and bottom borders) at
+// the start end pointing down and to the start side. The arc is a ring with only its top and end
+// borders drawn (half a ring), tipped toward the start. It means "back", so it mirrors in
+// right-to-left: start and end swap on their own; only the tip's turn flips.
 function Undo({ color }: { color: string }) {
-  const turn = I18nManager.isRTL ? "225deg" : "45deg";
+  // Boolean(): react-native-web leaves isRTL undefined.
+  const tip = I18nManager.isRTL ? "30deg" : "-30deg";
   return (
     <View style={styles.undo}>
-      <View style={[styles.undoArc, { borderColor: color }]} />
-      <View style={[styles.undoHead, { borderColor: color, transform: [{ rotate: turn }] }]} />
+      <View
+        style={[
+          styles.undoArc,
+          { borderTopColor: color, borderEndColor: color, transform: [{ rotate: tip }] },
+        ]}
+      />
+      <View style={[styles.undoHead, { borderColor: color }]} />
     </View>
   );
 }
@@ -123,22 +131,20 @@ const styles = StyleSheet.create({
   undo: { width: 20, height: 20 },
   undoArc: {
     position: "absolute",
-    top: 3,
-    start: 4,
-    end: 1,
-    height: 12,
-    borderTopWidth: 2,
-    borderEndWidth: 2,
-    borderBottomWidth: 2,
-    borderTopEndRadius: 6,
-    borderBottomEndRadius: 6,
+    top: 4.5,
+    start: 1,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 2,
+    borderColor: "transparent",
   },
   undoHead: {
     position: "absolute",
-    top: 10.5,
-    start: 2,
-    width: 7,
-    height: 7,
+    top: 6,
+    start: 1.3,
+    width: 6.4,
+    height: 6.4,
     borderStartWidth: 2,
     borderBottomWidth: 2,
   },
