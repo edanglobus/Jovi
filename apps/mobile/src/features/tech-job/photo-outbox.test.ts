@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-15-1510-photo-shrink (B171: a job photo is shrunk, kept on the
 // phone and waits in the one action list until B170's routes take it, exactly once)
-import type { ApiResult, Attachment, JobClose } from "@jovi/shared";
+import { type ApiResult, type Attachment, isUuidV7, type JobClose } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { keptPhotoUri, type PhotoDevice, type PutAnswer } from "../photos";
 import type { CloseBody } from "./close-form";
@@ -364,6 +364,38 @@ describe("shrink and save", () => {
       expect(phone.kept).toEqual([]);
     },
   );
+});
+
+// Spec: agent-os/specs/2026-12-19-1030-uuidv7-ids (B184): the phone makes the photo's id itself
+// (offline create), as a UUIDv7 from the random bytes it is given (expo-crypto in the hook).
+describe("photo attachment id", () => {
+  const nodeCrypto = (
+    globalThis as unknown as { crypto: { getRandomValues<T extends Uint8Array>(array: T): T } }
+  ).crypto;
+  const randomBytes = (n: number) => nodeCrypto.getRandomValues(new Uint8Array(n));
+
+  it("Given a tech saves a job photo, when the save is queued, then its attachment id is a UUIDv7", async () => {
+    const queue = createActionQueue(memoryStorage(), ANN);
+    const { phone, device } = fakePhone();
+    phone.files.set("file:///picker/job.jpg", plainJpeg());
+
+    const answer = await savePhoto(
+      {
+        businessId: BUSINESS,
+        jobId: JOB,
+        sourceUri: "file:///picker/job.jpg",
+        width: 4032,
+        height: 3024,
+      },
+      { queue, device, randomBytes },
+    );
+
+    const queued = await queue.list();
+    expect(answer.ok).toBe(true);
+    expect(queued).toHaveLength(1);
+    expect(isUuidV7(queued[0]?.key ?? "")).toBe(true);
+    expect(answer.ok && answer.value.attachmentId).toBe(queued[0]?.key);
+  });
 });
 
 describe("not saved", () => {

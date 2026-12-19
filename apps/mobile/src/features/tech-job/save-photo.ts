@@ -1,6 +1,7 @@
 // Saves a picked job photo (B171): a new id made on the phone, shrunk and cleaned, kept, then
 // put in the one action list behind what was saved before. A round sends it.
 // Spec: agent-os/specs/2026-12-15-1510-photo-shrink
+import { type RandomBytes, uuidv7 } from "@jovi/shared";
 import { keptPhotoName, type PhotoDevice, type PhotoResult, preparePhoto } from "../photos";
 import type { ActionQueue, SavedPhoto } from "./close-outbox";
 
@@ -12,11 +13,14 @@ export interface PhotoToSave {
   height: number;
 }
 
+/** The id is a UUIDv7 made from these random bytes (B184); tests may pass a fixed `newId`. */
+type PhotoId = { randomBytes: RandomBytes } | { newId: () => string };
+
 export async function savePhoto(
   input: PhotoToSave,
-  deps: { queue: Pick<ActionQueue, "save">; device: PhotoDevice; newId: () => string },
+  deps: { queue: Pick<ActionQueue, "save">; device: PhotoDevice } & PhotoId,
 ): Promise<PhotoResult<SavedPhoto["body"]>> {
-  const attachmentId = deps.newId();
+  const attachmentId = "newId" in deps ? deps.newId() : uuidv7({ randomBytes: deps.randomBytes });
   const prepared = await preparePhoto(
     {
       attachmentId,
