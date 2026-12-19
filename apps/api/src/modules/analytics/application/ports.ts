@@ -1,4 +1,4 @@
-// What the analytics module needs from outside: month numbers, goals, the job list, time zones, files.
+// What the analytics module needs from outside: month numbers, the job list, time zones, files.
 import type {
   HistoryMonths,
   JobSearch,

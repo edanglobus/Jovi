@@ -8,4 +8,4 @@ Spec approved by: Edan (issue #199 decision, derived by autopilot) on 2026-12-19
 - [x] 3. Contract: drop `setMonthlyGoal`, `goalCents`, `MAX_MONTHLY_GOAL_CENTS`; `pnpm contract`
 - [x] 4. API: drop use case, port, repo and route; `month.repo.ts` stops reading `goal_cents`
 - [x] 5. App: drop `goalProgress`, `goalCard`, `GoalRing`, styles, i18n keys
-- [ ] 6. `pnpm verify`, reviewers, retro, PR ready
+- [x] 6. `pnpm verify` green, code-reviewer and spec-verifier ran with no blockers, retro = PR `## Learnings`, PR ready
