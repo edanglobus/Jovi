@@ -25,6 +25,8 @@ const messageKeys: Partial<Record<LogInResult["kind"], TextKey>> = {
   offline: "auth.logIn.offline",
 };
 
+const keepsPassword: LogInResult["kind"][] = ["failed", "offline", "invalid"];
+
 const emptyKeys: Record<FieldKey, TextKey> = {
   name: "auth.forgot.nameRequired",
   password: "auth.logIn.passwordRequired",
@@ -84,12 +86,22 @@ export function createLogInForm(deps: {
       sending = true;
       message = null;
       changed();
-      const result = await logIn(deps.api, deps.adopter, {
-        name: values.name,
-        password: values.password,
-        deviceId: await deps.deviceId.get(),
-      });
-      sending = false;
+      let result: LogInResult;
+      try {
+        result = await logIn(deps.api, deps.adopter, {
+          name: values.name,
+          password: values.password,
+          deviceId: await deps.deviceId.get(),
+        });
+      } catch (error) {
+        console.warn("log in failed", error instanceof Error ? error.name : "unknown");
+        result = { kind: "failed" };
+      } finally {
+        sending = false;
+      }
+      // Keep the password only where the spec keeps what was typed (try again, no connection)
+      // or a field was empty; otherwise it leaves memory as soon as an answer is in.
+      if (!keepsPassword.includes(result.kind)) values.password = "";
       empty = result.kind === "invalid" ? result.empty : [];
       wrong = result.kind === "wrong";
       const key = messageKeys[result.kind];

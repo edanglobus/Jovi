@@ -10,7 +10,7 @@ import {
 } from "@jovi/shared";
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
-import { loginSecurityView, myLoginQuery } from "./login-security";
+import { errorCodeOf, loginSecurityView, myLoginQuery } from "./login-security";
 import { meLinks } from "./me-links";
 
 // The app has no @types/node, so type just the fs calls we use.
@@ -103,7 +103,7 @@ describe("Me > Login & security (B44)", () => {
     const { footer } = readyView(DANI);
 
     expect(footer).toMatch(/log out/i);
-    expect(footer).toContain("Forgot password");
+    expect(footer).toContain('"Forgot password?"');
     expect(footer).toMatch(/email/i);
     expect(footer).toMatch(/code/i);
     expect(footer).not.toMatch(/text|phone|SMS/i);
@@ -121,9 +121,14 @@ describe("Me > Login & security (B44)", () => {
     const firstTry = await client.fetchQuery(myLoginQuery(api)).catch((error: unknown) => error);
     const tryAgain = await client.fetchQuery({ ...myLoginQuery(api), staleTime: 0 });
 
+    const notApi = loginSecurityView({ isPending: false, errorCode: errorCodeOf(new Error("x")) });
+
     expect(failed).toMatchObject({ state: "failed", tryAgain: "Try again" });
+    expect(notApi).toMatchObject({ state: "failed", tryAgain: "Try again" });
     expect(offline).toMatchObject({ state: "offline", tryAgain: "Try again" });
     expect(firstTry).toBeInstanceOf(ApiFailure);
+    expect(errorCodeOf(firstTry)).toBe("service_unavailable");
+    expect(errorCodeOf(null)).toBeNull();
     expect(tryAgain).toEqual(DANI);
     expect(calls).toHaveLength(2);
   });

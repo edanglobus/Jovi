@@ -140,6 +140,14 @@ describe("Welcome and the flag (B44)", () => {
     expect(passwordLogin(config)).toBe(true);
   });
 
+  it("Given `EXPO_PUBLIC_EMAIL_LOGIN` is empty (as in .env.example), when the phone app reads its config, then `passwordLogin` is on", async () => {
+    vi.stubEnv("EXPO_PUBLIC_EMAIL_LOGIN", "");
+
+    const { config } = await import("../../config");
+
+    expect(passwordLogin(config)).toBe(true);
+  });
+
   it('Given `EXPO_PUBLIC_EMAIL_LOGIN` is "off", when Welcome shows, then only "Create account" is shown', () => {
     const config = parseAppConfig({ EXPO_PUBLIC_EMAIL_LOGIN: "off" });
 
@@ -320,6 +328,38 @@ describe("Log in (B44)", () => {
     expect(sendingWhileInFlight).toBe(true);
   });
 
+  it("Given the log in call throws, when it ends, then the button stops sending and the try-again message shows", async () => {
+    const api = {
+      call: (async () => {
+        throw new Error("boom");
+      }) as ApiClient["call"],
+    };
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const form = createLogInForm({
+      api,
+      adopter: fakeAuth().adopter,
+      deviceId: createDeviceId(fakeStorage().storage, randomUUID),
+    });
+    form.change("name", "dani@example.com");
+    form.change("password", PASSWORD);
+
+    await form.submit();
+
+    expect(form.view().button.sending).toBe(false);
+    expect(form.view().message ?? "").toMatch(/try again/i);
+  });
+
+  it("Given a log in that succeeds, is refused or is rate limited, when the answer comes back, then the typed password is cleared from the form", async () => {
+    for (const answer of [signedIn, fail(422, "login_failed"), fail(429, "rate_limited")]) {
+      const { form } = setUp([answer]);
+
+      await typeAndLogIn(form, "dani@example.com");
+
+      expect(field(form, "password")?.value).toBe("");
+      expect(field(form, "name")?.value).toBe("dani@example.com");
+    }
+  });
+
   it('Given the Log in screen, when "Forgot password?" is tapped, then the Forgot password screen opens', () => {
     const { form } = setUp();
 
@@ -379,11 +419,14 @@ describe("Device id (B262)", () => {
   });
 
   it("Given device storage fails, when the person logs in, then the log in is sent without a `deviceId` and still works", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const { form, calls, store } = setUp([signedIn], fakeStorage(true));
     await store.start();
 
     await typeAndLogIn(form, "dani@example.com");
 
+    expect(warn).toHaveBeenCalledWith("device id storage failed", "Error");
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(UUID);
     expect(calls).toHaveLength(1);
     expect(calls[0]?.body).not.toHaveProperty("deviceId");
     expect(screenFor(store.state())).toBe("tabs");

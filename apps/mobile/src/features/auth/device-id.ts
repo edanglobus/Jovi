@@ -18,7 +18,9 @@ export function createDeviceId(storage: DeviceStorage, newId: () => string): Dev
         const id = newId();
         await storage.setItem(KEY, id);
         return id;
-      } catch {
+      } catch (error) {
+        // No logger in the app yet: a fixed line and the error's name, never the id.
+        console.warn("device id storage failed", error instanceof Error ? error.name : "unknown");
         return null;
       }
     },

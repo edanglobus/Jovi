@@ -99,7 +99,7 @@ export const en = {
   "me.login.passwordSet": "Set",
   "me.login.notSet": "Not set",
   "me.login.footer":
-    'Forgot your password? Log out, then tap "Forgot password" on the log in screen. We email you a code.',
+    'Forgot your password? Log out, then tap "Forgot password?" on the log in screen. We email you a code.',
   "me.login.loading": "Loading…",
   "me.login.failed": "We couldn't load your login.",
   "me.login.offline": "No connection. Your login shows when you're back online.",
