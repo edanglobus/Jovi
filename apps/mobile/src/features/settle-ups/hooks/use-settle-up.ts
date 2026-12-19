@@ -1,11 +1,9 @@
 // One settle-up and its Export button.
+import { codeOf } from "@jovi/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ApiFailure, api, isOffline, valueOrThrow } from "../../auth";
+import { api, isOffline, valueOrThrow } from "../../auth";
 import { shareDevice } from "../../shell";
 import { askSettleUp, runSettleUpExport, settleUpExportState, settleUpsState } from "../settle-ups";
-
-const codeOf = (error: unknown) =>
-  error ? (error instanceof ApiFailure ? error.code : "internal_error") : null;
 
 export function useSettleUp(businessId: string, settlementId: string) {
   const one = useQuery({
@@ -28,13 +26,14 @@ export function useSettleUp(businessId: string, settlementId: string) {
     state: settleUpsState({
       items: one.data ? [one.data] : undefined,
       isPending: one.isPending,
-      errorCode: one.error instanceof ApiFailure ? one.error.code : null,
+      errorCode: codeOf(one.error),
       offline: isOffline(one.error),
     }),
     retry: () => void one.refetch(),
     exportState: settleUpExportState({
       isPending: run.isPending,
-      errorCode: codeOf(run.error),
+      // A non-ApiFailure throw (file write, share sheet) still shows "failed", not idle.
+      errorCode: run.error ? (codeOf(run.error) ?? "internal_error") : null,
       offline: isOffline(run.error),
     }),
     runExport: () => run.mutate(),

@@ -44,8 +44,9 @@ npx expo-doctor              # diagnose dependency and config issues
 - Signed out, only `app/(auth)` exists; signed in, only `app/(tabs)` (`Stack.Protected` in the root
   layout). Call the API with `api.call(route, input)` from `features/auth` (typed by the contract)
 - Server data through TanStack Query hooks (`QueryProvider` from `features/shell` wraps the app);
-  turn a failed `api.call` into a throw with `valueOrThrow` (from `@jovi/shared`, so a plain .ts
-  query like `me/login-security.ts` takes `api` as an argument and stays testable in node)
+  turn a failed `api.call` into a throw with `valueOrThrow` and read its code with `codeOf` (both
+  from `@jovi/shared`, so a plain .ts query like `me/login-security.ts` takes `api` as an argument
+  and stays testable in node)
 - Personal data on the device (drafts) goes to `deviceStorage` from `features/auth`, never
   AsyncStorage. Who may do what: `useSignedIn().businesses` (token claim, display only)
 - Login logic (the `AuthClient` port, code steps, session store, token claims) is in `@jovi/shared`
