@@ -696,3 +696,7 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-19 [db] (#468) `clear_auth_phone` was dropped in B132, so nothing clears the auth phone or phone login when a person is removed -> any flow that removes a person must clear them itself
 - 2026-12-19 [db] (#468) a new definer granted to `jovi_api` goes into the API-callable list in `business_isolation.sql`, a new identity table into `tables_are` in `identity_schema.sql` -> name both in the spec's Touches
 - 2026-12-19 [testing] (#468) "nothing else changes" checks broke on side effects of other steps (take back writes a job event, B117 ends sessions) -> think through side effects before writing such checks
+- 2026-12-19 [web] (#470) `createBusiness` takes the business from the token's claims, not the DB -> refresh the session before PATCH business phone, and hold the setup page until it finishes
+- 2026-12-19 [web] (#470) `businessesFromToken` answers `{}` for a new owner and for an unreadable token alike -> use shared `isReadableToken` to tell setup from "use the phone app" (fail closed)
+- 2026-12-19 [web] (#470) auth importing `features/ui` (e.g. `AppLink`) makes a cycle (`ui/business-day` -> `api.ts` -> auth) -> bare auth pages use a plain `<a>`
+- 2026-12-19 [web] (#470) a hex-looking issue ref like `(#472)` in a comment fails the raw hex color test -> write "issue 472" in web `src`
