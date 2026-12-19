@@ -10,8 +10,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/<f>/`: pages, components, hooks, API calls of one feature. `index.ts` is the door
 - `src/config.ts`: reads `/config.json` at startup (never `import.meta.env` for settings)
 - `src/api.ts`: `getApi()`, the typed API client (`createApiClient` from `@jovi/shared`). It sends
-  the tab's token; a 401 for that token signs out
-- `src/features/auth/`: log in by phone code, the session (tab `sessionStorage` only, or with
+  the tab's token; a 401 for that token signs out. `src/web-api.ts`: `createWebApi`, with no auth import (the auth feature uses it for public routes)
+- `src/features/auth/`: log in by email or username and password and forgot password by emailed
+  code (B134, `password-steps.ts`; the API session is kept by `adoptSession`), the session (tab `sessionStorage` only, or with
   "Stay logged in for 30 days" an HttpOnly cookie through `/auth/web-session/*`, `web-session.ts`,
   B118; the Vite dev server forwards that path to the API) and
   `AuthGate`, the root guard (signed out: `/log-in`; no `job.view_all`: "use the phone app").

@@ -3,7 +3,6 @@
 import type { PhoneE164 } from "@jovi/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  API_URL,
   CODE,
   CONFIGURED,
   loadPage,
@@ -21,17 +20,6 @@ afterEach(() => {
 });
 
 describe("web auth", () => {
-  it("Given no Supabase url or key in /config.json, when the person asks for a code, then it fails closed with the retry message", async () => {
-    const { fetch } = stubBrowser();
-    const { auth } = await loadPage({ EXPO_PUBLIC_API_URL: API_URL });
-    const { askForCode } = await import("./log-in-steps");
-
-    const next = await askForCode(auth.getWebAuth().authClient, "5552140198", new Date());
-
-    expect(next).toEqual({ step: "phone", error: "logIn.phone.failed" });
-    expect(fetch).not.toHaveBeenCalled();
-  });
-
   it("Given no one signed in, when any web page opens, then the log in page shows", async () => {
     stubBrowser();
     const { auth } = await loadPage(CONFIGURED);
