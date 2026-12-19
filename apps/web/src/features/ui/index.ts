@@ -49,7 +49,10 @@ export { centsOfText } from "./money-text";
 export { listenOnline, useOnline } from "./online";
 export { PageHeader } from "./PageHeader";
 export { PagingFooter } from "./PagingFooter";
+// Job drawer tech share (B260): the stepper moved down from team.
+export { PercentStepper } from "./PercentStepper";
 export { type PageState, pageState, type QueryView, showsData } from "./page-state";
+export { stepPercent } from "./percent-step";
 // Team (B103): moved down from customers.
 export { phoneText } from "./phone";
 export { SearchBox } from "./SearchBox";

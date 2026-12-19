@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { t } from "../../../i18n";
-import { Button, cardStyle, Drawer, Icon, muted, phoneText, text } from "../../ui";
+import { Button, cardStyle, Drawer, muted, PercentStepper, phoneText, text } from "../../ui";
 import type { MemberView } from "../hooks/use-member";
 import { firstName } from "../member";
 import { TurnOffDialog } from "./TurnOffDialog";
@@ -28,15 +28,6 @@ const choiceStyle = (picked: boolean): CSSProperties => ({
   border: `1px solid ${picked ? "var(--color-accent)" : "var(--color-separator)"}`,
   background: picked ? "var(--color-accent-soft)" : "var(--color-background)",
 });
-
-const stepStyle: CSSProperties = {
-  display: "flex",
-  padding: "var(--space-xs)",
-  border: "none",
-  background: "none",
-  color: "var(--color-accent)",
-  cursor: "pointer",
-};
 
 /** Business default or a custom whole percent with − and + (design Tech share card). */
 function ShareCard({ view, name }: { view: MemberView; name: string }) {
@@ -73,33 +64,11 @@ function ShareCard({ view, name }: { view: MemberView; name: string }) {
           />
           <span style={column}>
             <span style={text("headline")}>{t("team.member.custom", { name })}</span>
-            <span style={muted}>{t("team.member.customHint")}</span>
+            <span style={muted}>{t("ui.percent.hint")}</span>
           </span>
         </label>
         {custom === null ? null : (
-          <span style={{ display: "flex", alignItems: "center", gap: "var(--space-sm)" }}>
-            <button
-              type="button"
-              aria-label={t("team.member.lower")}
-              disabled={off}
-              onClick={() => view.onStep(-1)}
-              style={stepStyle}
-            >
-              <Icon name="minus" size={18} />
-            </button>
-            <span style={{ ...text("headline"), minInlineSize: "3em", textAlign: "center" }}>
-              {t("team.share", { percent: custom })}
-            </span>
-            <button
-              type="button"
-              aria-label={t("team.member.raise")}
-              disabled={off}
-              onClick={() => view.onStep(1)}
-              style={stepStyle}
-            >
-              <Icon name="plus" size={18} />
-            </button>
-          </span>
+          <PercentStepper percent={custom} onStep={view.onStep} disabled={off} />
         )}
       </div>
     </Card>

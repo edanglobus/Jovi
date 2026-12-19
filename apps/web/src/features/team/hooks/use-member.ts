@@ -5,7 +5,7 @@ import type { JobListItem, TeamMember } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { codeOf } from "../../../api-failure";
-import { useBusinessDay, type ZoneState } from "../../ui";
+import { stepPercent, useBusinessDay, type ZoneState } from "../../ui";
 import { readOpenJobs, readSplit, setPercent, teamKey, turnOff, turnOn } from "../api";
 import {
   memberErrorText,
@@ -14,7 +14,6 @@ import {
   type ShareChoice,
   shareChanged,
   shareChoiceOf,
-  stepPercent,
 } from "../member";
 import { isGone } from "../team";
 

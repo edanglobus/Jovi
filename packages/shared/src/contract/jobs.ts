@@ -376,6 +376,7 @@ export const correctJobAmount = defineRoute({
       .default(false)
       .describe("The person confirmed parts that cost more than the new amount (B78)"),
     reason: correctionReasonSchema,
+    techPercent: correctionTechPercentSchema.optional(),
   }),
   response: {
     status: 200,
@@ -391,7 +392,7 @@ export const correctJobAmount = defineRoute({
     {
       status: 400,
       code: "validation_failed",
-      when: "The reason is missing, blank or longer than 300 characters (B259)",
+      when: "The reason is missing, blank or longer than 300 characters (B259), or techPercent is not a whole percent 0 to 100 (B260)",
     },
     {
       status: 404,
@@ -450,9 +451,19 @@ export const previewJobCorrection = defineRoute({
       .max(MAX_CLOSE_CENTS)
       .optional()
       .describe("The new amount the customer paid, in cents"),
+    techPercent: z.coerce
+      .number()
+      .pipe(correctionTechPercentSchema)
+      .optional()
+      .describe("The tech's new whole percent; after is split with it (B260)"),
   }),
   response: { status: 200, schema: z.object({ preview: correctionPreviewSchema }) },
   errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "amountCents is not whole cents 0 to the most, or techPercent is not a whole percent 0 to 100",
+    },
     {
       status: 404,
       code: "not_found",

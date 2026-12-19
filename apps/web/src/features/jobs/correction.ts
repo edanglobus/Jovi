@@ -76,20 +76,39 @@ export function changeLines(
   ];
 }
 
-/** Save is on for a valid amount that differs from the saved one, with a reason (B259). */
-export function canSaveCorrection(
+/** The picked percent when it differs from the saved one, else null (nothing to send, B260). */
+export const changedPercent = (
+  percent: number | null,
+  preview: CorrectionPreview | undefined,
+): number | null =>
+  percent === null || preview === undefined || percent === preview.techPercent ? null : percent;
+
+/**
+ * The amount and percent Save sends, or null when Save is off: a reason (B259), and a valid new
+ * amount or a changed percent (B260). An empty amount box sends the saved amount.
+ */
+export function correctionToSave(
+  text: string,
+  percent: number | null,
+  preview: CorrectionPreview | undefined,
+  reason: string,
+): { cents: number; techPercent: number | null } | null {
+  if (preview === undefined || reason.trim() === "") return null;
+  const blank = text.trim() === "";
+  const cents = blank ? preview.now.amountCents : correctionCents(text);
+  if (cents === null) return null;
+  const techPercent = changedPercent(percent, preview);
+  if (cents === preview.now.amountCents && techPercent === null) return null;
+  return { cents, techPercent };
+}
+
+/** Save is on for a valid amount or percent that differs from the saved one, with a reason. */
+export const canSaveCorrection = (
   text: string,
   preview: CorrectionPreview | undefined,
   reason: string,
-): boolean {
-  const cents = correctionCents(text);
-  return (
-    preview !== undefined &&
-    cents !== null &&
-    cents !== preview.now.amountCents &&
-    reason.trim() !== ""
-  );
-}
+  percent: number | null = null,
+): boolean => correctionToSave(text, percent, preview, reason) !== null;
 
 /** "Dani sees this reason." under the Reason box (B259). */
 export const reasonHint = (job: JobListItem): string =>
