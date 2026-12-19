@@ -1,7 +1,8 @@
 // Spec: agent-os/specs/2026-12-19-1030-uuidv7-ids (B184): new record ids are UUIDv7 (RFC 9562
 // 5.7), made on the device or the API with one maker, so ids sort by the time they were made.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isUuidV7, uuidv7 } from "./index";
+import * as ids from "./ids";
+import { isUuid, isUuidV7, uuidv7 } from "./index";
 
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -113,5 +114,51 @@ describe("isUuidV7", () => {
     const answers = [v4, "", variant11].map(isUuidV7);
 
     expect(answers).toEqual([false, false, false]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-1330-shared-is-uuid (B292): one `isUuid`, any version, any case.
+describe("isUuid", () => {
+  it("Given a lowercase v7 uuid, a v4 uuid and an uppercase uuid, when `isUuid` checks each, then it is true", () => {
+    const good = [
+      "0193b6a0-7c00-7000-8000-0000000000a1",
+      "3f2b8c4e-9a1d-4e6f-8b2a-5c7d9e0f1a2b",
+      "3F2B8C4E-9A1D-4E6F-8B2A-5C7D9E0F1A2B",
+    ];
+
+    const answers = good.map((value) => isUuid(value));
+
+    expect(answers).toEqual([true, true, true]);
+  });
+
+  it("Given an empty string, a uuid with no dashes, one with a non-hex letter, one with an extra character, or one with spaces around it, when `isUuid` checks each, then it is false", () => {
+    const bad = [
+      "",
+      "3f2b8c4e9a1d4e6f8b2a5c7d9e0f1a2b",
+      "3f2b8c4e-9a1d-4e6f-8b2a-5c7d9e0f1a2g",
+      "3f2b8c4e-9a1d-4e6f-8b2a-5c7d9e0f1a2b0",
+      " 3f2b8c4e-9a1d-4e6f-8b2a-5c7d9e0f1a2b ",
+    ];
+
+    const answers = bad.map((value) => isUuid(value));
+
+    expect(answers).toEqual([false, false, false, false, false]);
+  });
+
+  it("Given a v4 uuid, when `isUuid` and `isUuidV7` check it, then `isUuid` is true and `isUuidV7` stays false", () => {
+    const v4 = "3f2b8c4e-9a1d-4e6f-8b2a-5c7d9e0f1a2b";
+
+    const answers = { any: isUuid(v4), v7: isUuidV7(v4) };
+
+    expect(answers).toEqual({ any: true, v7: false });
+  });
+
+  it("Given the shared door, when `isUuid` is imported from `@jovi/shared`, then it is the function from `ids.ts`", () => {
+    const fromIds = (ids as Record<string, unknown>).isUuid;
+
+    const fromDoor = isUuid;
+
+    expect(fromDoor).toBeTypeOf("function");
+    expect(fromDoor).toBe(fromIds);
   });
 });

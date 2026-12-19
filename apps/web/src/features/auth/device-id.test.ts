@@ -114,3 +114,25 @@ describe("web device id", () => {
     expect(local.getItem("sb-test-auth-token")).toBe("session");
   });
 });
+
+// Spec: agent-os/specs/2026-12-19-1330-shared-is-uuid (B292): same behaviour with the shared `isUuid`.
+describe("device id uuid (B292)", () => {
+  it('Given a kept device id that is an uppercase v4 uuid, when the device id is asked for, then the kept id comes back and no new one is made; given a kept value "edited", then a new id is made and kept', async () => {
+    const upper = "3F2B8C4E-9A1D-4E6F-8B2A-5C7D9E0F1A2B";
+    const keptStorage = memoryStorage();
+    keptStorage.setItem(KEY, upper);
+    const editedStorage = memoryStorage();
+    editedStorage.setItem(KEY, "edited");
+    const keptMaker = idMaker();
+    const editedMaker = idMaker();
+
+    const kept = await createDeviceId(keptStorage, keptMaker).get();
+    const remade = await createDeviceId(editedStorage, editedMaker).get();
+
+    expect(kept).toBe(upper);
+    expect(keptMaker).not.toHaveBeenCalled();
+    expect(remade).toBe(FIRST);
+    expect(editedMaker).toHaveBeenCalledTimes(1);
+    expect(editedStorage.getItem(KEY)).toBe(FIRST);
+  });
+});

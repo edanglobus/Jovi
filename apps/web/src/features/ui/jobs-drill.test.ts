@@ -83,3 +83,16 @@ describe("jobs drill link", () => {
     expect(jobsDrillSearch(search)).toBeNull();
   });
 });
+
+// Spec: agent-os/specs/2026-12-19-1330-shared-is-uuid (B292): same behaviour with the shared `isUuid`.
+describe("jobs drill uuid (B292)", () => {
+  it('Given a jobs drill search with an uppercase v4 uuid as `tech`, when `jobsDrillSearch` reads it, then the drill keeps it; given `tech` "not-a-uuid", then the drill is null', () => {
+    const upper = "3F2B8C4E-9A1D-4E6F-8B2A-5C7D9E0F1A2B";
+
+    const kept = jobsDrillSearch({ month: "2026-11", tech: upper });
+    const bad = jobsDrillSearch({ month: "2026-11", tech: "not-a-uuid" });
+
+    expect(kept).toEqual({ month: "2026-11", tech: upper });
+    expect(bad).toBeNull();
+  });
+});

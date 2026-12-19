@@ -1,9 +1,9 @@
 // This browser's random id (B262): made once, kept in device storage, sent with each log in so
 // the API can tell a new device. Never a fingerprint. Storage failing never blocks a log in.
+import { isUuid } from "@jovi/shared";
 import type { DeviceStorage } from "./device-storage";
 
 const KEY = "jovi.device-id";
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface DeviceId {
   /** The kept id, made now on the first ask; null when storage can't keep one. */
@@ -16,7 +16,7 @@ export function createDeviceId(storage: DeviceStorage, newId: () => string): Dev
       try {
         const kept = storage.getItem(KEY);
         // A value someone changed by hand would fail the API's UUID check: make a new one.
-        if (kept !== null && UUID.test(kept)) return kept;
+        if (kept !== null && isUuid(kept)) return kept;
         const id = newId();
         storage.setItem(KEY, id);
         return id;
