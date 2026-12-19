@@ -688,3 +688,11 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-19 [web] (#462) supabase-js `stopAutoRefresh()` called right after `createClient` is undone: its async start up adds the `visibilitychange` refresh later -> `await auth.initialize()` before `stopAutoRefresh()`
 - 2026-12-19 [web] (#465) adding a `localStorage` value broke B134's "never localStorage" DOM asserts (`local.length` 0) -> assert the exact allowed keys (`["jovi.device-id"]`), not an empty store
 - 2026-12-19 [structure] (#466) a repo-wide source-scan test like `apps/web/src/shared-api-failure.test.ts` fails `pnpm structure` (no source file next to it) -> put it in an existing `x.test.ts` next to `x.ts` (here `apps/web/src/api.test.ts`)
+- 2026-12-19 [api] (#463) the B37 lockout took a row per typed name, so email and username each got 5 tries -> use one lock key per account (`hmac("account", userId)`), so each try still adds one row
+- 2026-12-19 [api] (#463) `vitest run <file>.db.test.ts` says "No test files found" because the default config skips db tests -> run it with `--config vitest.db.config.ts`
+- 2026-12-19 [db] (#463) `create or replace function` with the same signature keeps its grants -> a hardened function needs no new grant lines or `business_isolation.sql` edit
+- 2026-12-19 [db] (#464) root has no Postgres role in the cloud image -> run DB tests as `su postgres -c "PGHOST=/var/run/postgresql scripts/db-test.sh <files>"` (throwaway DB, safe beside other runs); never `chmod -R` the clone for it (#468 flipped 3470 file modes)
+- 2026-12-19 [tooling] (#464) `gh pr list` / `gh pr diff` fail here (GraphQL blocked) -> check open PRs for migration clashes with `gh api repos/<o>/<r>/pulls` and `pulls/<n>/files`
+- 2026-12-19 [db] (#468) `clear_auth_phone` was dropped in B132, so nothing clears the auth phone or phone login when a person is removed -> any flow that removes a person must clear them itself
+- 2026-12-19 [db] (#468) a new definer granted to `jovi_api` goes into the API-callable list in `business_isolation.sql`, a new identity table into `tables_are` in `identity_schema.sql` -> name both in the spec's Touches
+- 2026-12-19 [testing] (#468) "nothing else changes" checks broke on side effects of other steps (take back writes a job event, B117 ends sessions) -> think through side effects before writing such checks
