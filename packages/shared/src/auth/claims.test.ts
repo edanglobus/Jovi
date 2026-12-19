@@ -1,7 +1,7 @@
 // Spec: agent-os/specs/2026-12-14-1150-create-job-screen ("Which business" decision)
 // Spec: agent-os/specs/2026-12-19-0215-businesses-left-out (reading the claim)
 import { describe, expect, it } from "vitest";
-import { businessesFromToken, businessesTruncatedFromToken } from "./claims";
+import { businessesFromToken, businessesTruncatedFromToken, isReadableToken } from "./claims";
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
 // UTF-8 bytes to base64url, like a real token (btoa alone takes only Latin-1).
@@ -84,5 +84,19 @@ describe("businessesTruncatedFromToken", () => {
 
     expect(read).toEqual(businessesFromToken(plain));
     expect(read).toEqual({ [A]: ["job.create", "job.view_all"] });
+  });
+
+  // B275 (spec 2026-12-19-0905-web-create-account, Setup page): no business vs unreadable.
+  it("Given a readable token with no business and tokens that can't be read, when the web asks if the token is readable, then only the first is", () => {
+    const tokens = [
+      tokenWith({ sub: "x", businesses: {} }),
+      "not-a-token",
+      "",
+      `a.${base64Url(null)}.c`,
+    ];
+
+    const read = tokens.map(isReadableToken);
+
+    expect(read).toEqual([true, false, false, false]);
   });
 });

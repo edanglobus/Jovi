@@ -1,14 +1,23 @@
 import type { WebPage } from "./web-auth";
 
 export const LOG_IN_PATH = "/log-in";
+export const CREATE_ACCOUNT_PATH = "/create-account";
 
-export type Gate = "wait" | "use_phone_app" | "to_log_in" | "to_home" | "show";
+/** Pages anyone may open signed out (B275 adds create account). */
+const PUBLIC_PATHS = [LOG_IN_PATH, CREATE_ACCOUNT_PATH];
 
-/** What the root guard does for a page at a path: signed out goes to log in, an owner leaves it. */
+export type Gate = "wait" | "use_phone_app" | "set_up" | "to_log_in" | "to_home" | "show";
+
+/**
+ * What the root guard does for a page at a path: signed out goes to log in, an owner leaves the
+ * public pages, no business yet gets setup at any path (B275).
+ */
 export function gateFor(page: WebPage, path: string): Gate {
   if (page === "loading") return "wait";
+  if (page === "set_up") return "set_up";
   if (page === "use_phone_app") return "use_phone_app";
-  if (page === "log_in" && path !== LOG_IN_PATH) return "to_log_in";
-  if (page === "owner" && path === LOG_IN_PATH) return "to_home";
+  const isPublic = PUBLIC_PATHS.includes(path);
+  if (page === "log_in" && !isPublic) return "to_log_in";
+  if (page === "owner" && isPublic) return "to_home";
   return "show";
 }

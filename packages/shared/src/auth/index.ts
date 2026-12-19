@@ -5,7 +5,12 @@ export {
   unconfiguredAuthClient,
   type VerifyOptions,
 } from "./auth-client";
-export { businessesFromToken, businessesTruncatedFromToken, canUseOwnerWeb } from "./claims";
+export {
+  businessesFromToken,
+  businessesTruncatedFromToken,
+  canUseOwnerWeb,
+  isReadableToken,
+} from "./claims";
 export {
   type AskCodeResult,
   askPasswordReset,

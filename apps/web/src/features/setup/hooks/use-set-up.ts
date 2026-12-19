@@ -1,0 +1,47 @@
+import { useEffect, useRef, useState } from "react";
+import { getApi } from "../../../api";
+import type { TextKey } from "../../../i18n";
+import { getWebAuth, holdSetUpPage, useOnce } from "../../auth";
+import { browserTimeZone, type SetUpForm, type SetUpLines, saveSetUp } from "../setup-steps";
+
+/** The setup page's state (B275). Done: the gate moves to the web home. */
+export function useSetUp() {
+  const [form, setForm] = useState<SetUpForm>({ name: "", phone: "" });
+  const [lines, setLines] = useState<SetUpLines>({});
+  const [error, setError] = useState<TextKey | null>(null);
+  // One business id per page visit: Continue again re-sends the same one.
+  const [id] = useState(() => crypto.randomUUID());
+  const { busy, once } = useOnce();
+  // Once POST may have made the business, a refreshed token (now or later) holds it before its
+  // phone is saved: keep this page up until done or the page closes, through every failed try.
+  const hold = useRef<(() => void) | null>(null);
+  const release = () => {
+    hold.current?.();
+    hold.current = null;
+  };
+  useEffect(
+    () => () => {
+      hold.current?.();
+      hold.current = null;
+    },
+    [],
+  );
+
+  const change = (key: keyof SetUpForm) => (value: string) =>
+    setForm((current) => ({ ...current, [key]: value }));
+
+  const save = () =>
+    once(async () => {
+      hold.current ??= holdSetUpPage();
+      const result = await saveSetUp(getApi(), getWebAuth().refresher, {
+        form,
+        id,
+        timeZone: browserTimeZone(),
+      });
+      setLines(result.kind === "lines" ? result.lines : {});
+      setError(result.kind === "error" ? result.error : null);
+      if (result.kind === "done") release();
+    });
+
+  return { form, lines, error, busy, setName: change("name"), setPhone: change("phone"), save };
+}

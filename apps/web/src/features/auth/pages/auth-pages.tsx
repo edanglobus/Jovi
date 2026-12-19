@@ -1,7 +1,9 @@
 // The bare auth pages (no sidebar): log in by email or username and password with forgot
-// password (B134), and "use the phone app" for techs.
-import { type TextKey, t } from "../../../i18n";
+// password (B134), its "Create an account" link (B275), and "use the phone app" for techs.
+import { t } from "../../../i18n";
+import { CREATE_ACCOUNT_PATH } from "../auth-gate";
 import { AuthCard } from "../components/AuthCard";
+import { AuthField, ErrorLine } from "../components/AuthField";
 import { CodeBoxes } from "../components/CodeBoxes";
 import { authStyles } from "../components/styles";
 import { useLogIn, useNow } from "../hooks/use-log-in";
@@ -41,46 +43,17 @@ export function LogInPage() {
     <AuthCard title={t("logIn.title")}>
       <p style={authStyles.subtitle}>{t("logIn.subtitle")}</p>
       {step.step === "password" ? <PasswordForm step={step} logIn={logIn} /> : null}
+      <p style={authStyles.switchLine}>
+        {t("logIn.newHere")}{" "}
+        <a href={CREATE_ACCOUNT_PATH} style={authStyles.switchLink}>
+          {t("logIn.createAccount")}
+        </a>
+      </p>
     </AuthCard>
   );
 }
 
 type LogIn = ReturnType<typeof useLogIn>;
-
-function TextField(props: {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  type: "text" | "password";
-  autoComplete: string;
-}) {
-  return (
-    <>
-      <label htmlFor={props.id} style={authStyles.label}>
-        {props.label}
-      </label>
-      <div style={authStyles.field}>
-        <input
-          id={props.id}
-          type={props.type}
-          autoComplete={props.autoComplete}
-          value={props.value}
-          onChange={(event) => props.onChange(event.target.value)}
-          style={authStyles.input}
-        />
-      </div>
-    </>
-  );
-}
-
-function ErrorLine({ error }: { error: TextKey | null }) {
-  return error ? (
-    <p role="alert" style={authStyles.error}>
-      {t(error)}
-    </p>
-  ) : null;
-}
 
 function PasswordForm({ step, logIn }: { step: PasswordStep; logIn: LogIn }) {
   return (
@@ -91,7 +64,7 @@ function PasswordForm({ step, logIn }: { step: PasswordStep; logIn: LogIn }) {
         void logIn.submitLogIn();
       }}
     >
-      <TextField
+      <AuthField
         id="log-in-name"
         label={t("logIn.password.name")}
         value={logIn.name}
@@ -99,7 +72,7 @@ function PasswordForm({ step, logIn }: { step: PasswordStep; logIn: LogIn }) {
         type="text"
         autoComplete="username"
       />
-      <TextField
+      <AuthField
         id="log-in-password"
         label={t("logIn.password.label")}
         value={logIn.password}
@@ -138,7 +111,7 @@ function ResetForm({ step, logIn }: { step: ResetStep; logIn: LogIn }) {
         void logIn.askCode();
       }}
     >
-      <TextField
+      <AuthField
         id="reset-name"
         label={t("logIn.password.name")}
         value={logIn.name}
@@ -181,7 +154,7 @@ function ResetCodeForm({ step, logIn }: { step: ResetCodeStep; logIn: LogIn }) {
           {t("logIn.reset.resend")}
         </button>
       )}
-      <TextField
+      <AuthField
         id="reset-new-password"
         label={t("logIn.newPassword.label")}
         value={logIn.newPassword}

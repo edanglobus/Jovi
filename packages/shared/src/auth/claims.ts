@@ -33,6 +33,9 @@ export function businessesFromToken(accessToken: string): BusinessActions {
   return claims ? readBusinessesClaim(claims.businesses) : {};
 }
 
+/** True when the token's claims can be read (a readable token with no business is a new owner, B275). */
+export const isReadableToken = (accessToken: string): boolean => readClaims(accessToken) !== null;
+
 /**
  * True when the token left some of the person's businesses out (over the cap, B92). Same rule as
  * the API: only the JSON value true counts, so the notice never shows by mistake. Display only.
