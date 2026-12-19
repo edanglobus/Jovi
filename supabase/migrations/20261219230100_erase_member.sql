@@ -87,19 +87,25 @@ begin
       using errcode = 'insufficient_privilege';
   end if;
 
-  -- Same lock order as disable_member and leave_business: two owners erasing the same person in
-  -- two businesses at once see each other's change (the last business rule).
+  -- Someone not of this business is not_found before any lock, so the caller holds nothing of
+  -- other businesses for them.
+  if not exists (select 1 from identity.memberships m
+                  where m.business_id = erase_member.business
+                    and m.user_id = erase_member.member) then
+    return jsonb_build_object('outcome', 'not_found');
+  end if;
+
+  -- Same lock order as disable_member and leave_business (all of the person's memberships, by
+  -- id): two owners erasing the same person in two businesses at once see each other's change
+  -- (the last business rule needs the other memberships to hold still).
   perform 1 from identity.memberships m where m.user_id = erase_member.member
     order by m.id for update;
 
-  -- The newest membership of the person here, live or ended.
+  -- The newest membership of the person here, live or ended (read after the lock).
   select m.* into membership from identity.memberships m
    where m.business_id = erase_member.business and m.user_id = erase_member.member
    order by m.deleted_at is null desc, m.created_at desc, m.id desc
    limit 1;
-  if not found then
-    return jsonb_build_object('outcome', 'not_found');
-  end if;
 
   -- A retry answers the first erase and writes nothing.
   select x.erased_at into erased_at from identity.erased_members x

@@ -75,9 +75,11 @@ Two migrations after pre-develop's newest `20261219220300` (open PR #403 holds
   member (`business_id`, `user_id`, `erased_at`)
   1. `platform.can(business, 'team.erase')` else raise `insufficient_privilege` (same answer for
      another business)
-  2. Lock all the person's memberships in id order (as `disable_member`), so two owners erasing
-     the same person in two businesses at once see each other's change
-  3. No membership row of the person in the business, live or ended: `not_found`
+  2. No membership row of the person in the business, live or ended: `not_found`, before any
+     lock (the caller locks nothing for someone outside their business)
+  3. Lock all the person's memberships in id order (as `disable_member`), so two owners erasing
+     the same person in two businesses at once see each other's change; then read the newest
+     membership here
   4. A row in `identity.erased_members`: `erased` with its `erased_at`, nothing written
   5. The person is the caller, or their newest membership's role holds `business.manage`:
      `protected_member`
@@ -86,10 +88,12 @@ Two migrations after pre-develop's newest `20261219220300` (open PR #403 holds
   7. Keep the person's phone, then decide **last business**: no other membership with
      `deleted_at is null` (active or turned off) in a live business. If last:
      `identity.users` set `deleted_at = coalesce(deleted_at, now())`, `name`, `phone`,
-     `username` null; delete their `identity.user_logins` row (email and password hash). This
-     runs before the membership ends, so the B46 trigger writes this business's audit row too
-     and ends sessions and the auth phone. If not last, `identity.users` is not touched: the
-     other business still knows the person
+     `username` null; delete their `identity.user_logins` row (email and password hash). The
+     erase itself also sets `auth.users.phone` (and `phone_confirmed_at`) null and deletes the
+     person's `auth.identities` rows with provider `phone` (the B36 trigger that did this was
+     dropped in `20261219183100`). This runs before the membership ends, so the B46 trigger
+     writes this business's audit row too. If not last, `identity.users`, the login and the
+     auth phone are not touched: the other business still knows the person
   8. The membership, if live: `active = false, deleted_at = now()`; open invites for the kept
      phone in the business stop (`deleted_at`); `dispatch.close_open_offers`, then
      `dispatch.unassign_not_started` (B261 order); then `identity.end_sessions_if_no_business`
@@ -115,6 +119,9 @@ follow-up (Out of scope).
 
 - **New action `team.erase`**, not `team.manage`: an erase is final, as `customer.erase` is
   split from `customer.view`. Owners only (8.6 gives techs no team rights)
+- **Only `business.manage` is protected**: a manager whose role holds `team.manage` but not
+  `business.manage` can be erased. Protecting owners only is deliberate (the spec's
+  `protected_member` rule, as B117)
 - **Business scoped**: points, notes, picks and the name label are erased in the pressing
   business only. Identity fields are erased only when no other live membership is left;
   otherwise the other business still sees its member as before
@@ -134,7 +141,8 @@ follow-up (Out of scope).
 - Tables written: `identity.permissions`, `identity.role_permissions`, `identity.erased_members`
   (new), `identity.memberships`, `identity.users`, `identity.user_logins`, `identity.invites`,
   `jobs.job_events`, `ledger.fix_requests`, `jobs.picked_places`, `messaging.quiet_hours`,
-  `audit.log`, `auth.sessions`, `auth.refresh_tokens`; through doors `jobs.jobs`,
+  `audit.log`, `auth.users` (`phone`, `phone_confirmed_at`), `auth.identities` (phone rows
+  deleted), `auth.sessions`, `auth.refresh_tokens`; through doors `jobs.jobs`,
   `dispatch.job_offers`. Functions replaced: `identity.member_name`,
   `ledger.fix_request_answer`
 - App and web: none

@@ -330,6 +330,15 @@ create function pg_temp.readers(tbl text) returns text[] language sql as $$
   end
 $$;
 
+-- Tess's identity fields, login (with password hash presence) and auth phone in one line.
+create function pg_temp.tess_identity() returns text language sql as $$
+  select concat_ws(' ', u.name, u.phone, u.username, u.deleted_at is null,
+                   (select l.email || ' ' || (l.password_hash is not null)
+                      from identity.user_logins l where l.user_id = u.id),
+                   coalesce((select a.phone from auth.users a where a.id = u.id), 'no auth phone'))
+    from identity.users u where u.id = pg_temp.tess()
+$$;
+
 -- Every call is kept by name, with what the database held right after it.
 create temp table answers (name text primary key, answer jsonb, world text, key_pro text,
                            lock_co text, invite_open boolean, audit_count integer);
@@ -347,10 +356,9 @@ create temp table before_erase as select
   pg_temp.points(pg_temp.dani(), pg_temp.lock_co()) as dani_lc_points,
   pg_temp.points(pg_temp.otto(), pg_temp.key_pro()) as otto_points,
   pg_temp.identity(pg_temp.dani()) as dani,
-  -- Identity fields and login only: Tess's sessions end with her last active business (B117).
-  (select concat_ws(' ', u.name, u.phone, u.username, u.deleted_at is null,
-                    (select l.email from identity.user_logins l where l.user_id = u.id))
-     from identity.users u where u.id = pg_temp.tess()) as tess,
+  -- Identity fields, login and auth phone only: Tess's sessions end with her last active
+  -- business (B117), checked on their own.
+  pg_temp.tess_identity() as tess,
   pg_temp.money(pg_temp.key_pro()) as money,
   pg_temp.reads(pg_temp.dani(), pg_temp.lock_co()) as dani_lc_reads;
 
@@ -409,7 +417,7 @@ select results_eq(
              where e.business_id = pg_temp.key_pro() and e.id <> all (kp_event_ids))
       from before_erase$$,
   $$values ('erased', true, pg_temp.job('c1') || ' accepted new')$$,
-  'Given that erase, when the events are read with the service role, then each event''s job, statuses, user and time are the same and no event was added or removed'
+  'Given that erase, when the events are read with the service role, then each event''s job, statuses, user and time are the same and the only new event is the accepted job going back to new'
 );
 
 select results_eq(
@@ -454,12 +462,13 @@ select results_eq(
 );
 
 select results_eq(
-  $$select (pg_temp.kept('tess')).answer ->> 'outcome',
-           (select concat_ws(' ', u.name, u.phone, u.username, u.deleted_at is null,
-                             (select l.email from identity.user_logins l where l.user_id = u.id))
-              from identity.users u where u.id = pg_temp.tess()) = tess from before_erase$$,
-  $$values ('erased', true)$$,
-  'Given Dani is turned off (not removed) in Lock Co, when Olivia erases Dani in Key Pro, then Dani''s identity fields are unchanged'
+  $$select (pg_temp.kept('tess')).answer ->> 'outcome', pg_temp.tess_identity() = tess,
+           tess like '% +15552320013',
+           (select count(*)::int from auth.sessions where user_id = pg_temp.tess()),
+           (select count(*)::int from auth.refresh_tokens where user_id = pg_temp.tess()::text)
+      from before_erase$$,
+  $$values ('erased', true, true, 0, 0)$$,
+  'Given Dani is turned off (not removed) in Lock Co, when Olivia erases Dani in Key Pro, then Dani''s identity fields, login and auth phone are unchanged and her sessions end (B117)'
 );
 
 select results_eq(
@@ -638,7 +647,7 @@ select results_eq(
                and not exists (select 1 from identity.role_permissions rp
                                 where rp.role_id = r.id and rp.permission_key = 'team.erase'))$$,
   $$values (1, 0)$$,
-  'Given the permission catalog, when the keys are compared, then `permissionKeys` in `@jovi/shared` and `identity.permissions` both have `team.erase`, and every live owner role holds it'
+  'Given the permission catalog, when the keys are compared, then `identity.permissions` has `team.erase` (`permissionKeys` in `@jovi/shared` is checked by `permission-keys.test.ts`), and every live owner role holds it'
 );
 
 select results_eq(

@@ -10,7 +10,7 @@ some lines of Lock Co too).
 ## GPS points
 
 - [ ] Given Dani moved Key Pro jobs to on the way and arrived with GPS points, when Olivia erases Dani, then every Key Pro event by Dani has a null lat, lng and accuracy
-- [ ] Given that erase, when the events are read with the service role, then each event's job, statuses, user and time are the same and no event was added or removed
+- [ ] Given that erase, when the events are read with the service role, then each event's job, statuses, user and time are the same and the only new event is the accepted job going back to new
 - [ ] Given Dani also has points on a Lock Co job, when Olivia erases Dani in Key Pro, then the Lock Co points are unchanged
 - [ ] Given another tech's points on the same Key Pro job, when Olivia erases Dani, then the other tech's points are unchanged
 
@@ -19,7 +19,7 @@ some lines of Lock Co too).
 - [ ] Given Key Pro is Dani's only business, when Olivia erases Dani, then Dani's name, phone and username are null, her login email and password are gone and she is a removed person
 - [ ] Given Key Pro is Dani's only business, when Olivia erases Dani, then every session and refresh token of Dani is gone and her auth phone is cleared
 - [ ] Given Dani is also active in Lock Co, when Olivia erases Dani in Key Pro, then Dani's name, phone, username, login and sessions are unchanged and she still reads Lock Co's rows
-- [ ] Given Dani is turned off (not removed) in Lock Co, when Olivia erases Dani in Key Pro, then Dani's identity fields are unchanged
+- [ ] Given Dani is turned off (not removed) in Lock Co, when Olivia erases Dani in Key Pro, then Dani's identity fields, login and auth phone are unchanged and her sessions end (B117)
 - [ ] Given Dani left Lock Co earlier, when Olivia erases Dani in Key Pro, then her identity fields are erased as for her only business
 - [ ] Given Dani has a fix request note, picked places and quiet hours in Key Pro and in Lock Co, when Olivia erases Dani in Key Pro, then the Key Pro note is null and the Key Pro picks and quiet hours are gone, and the Lock Co ones are unchanged
 
@@ -66,7 +66,7 @@ some lines of Lock Co too).
 
 ## Permissions
 
-- [ ] Given the permission catalog, when the keys are compared, then `permissionKeys` in `@jovi/shared` and `identity.permissions` both have `team.erase`, and every live owner role holds it
+- [ ] Given the permission catalog, when the keys are compared, then `identity.permissions` has `team.erase` (`permissionKeys` in `@jovi/shared` is checked by `permission-keys.test.ts`), and every live owner role holds it
 - [ ] Given a tech of Key Pro, when they call identity.erase_member for another tech, then it is refused and nothing changes
 - [ ] Given the owner of Lock Co, when they erase a person of Key Pro who is not in Lock Co, then it is refused or not_found and nothing in Key Pro changes
 - [ ] Given a signed in person or the service role, when they call identity.erase_member or jobs.erase_member_points directly, then they may not; only the API role runs identity.erase_member
