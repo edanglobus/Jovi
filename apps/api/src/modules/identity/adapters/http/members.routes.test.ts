@@ -347,3 +347,113 @@ describe("GET /v1/members", () => {
     expect(db.calls).toEqual([]);
   });
 });
+
+// B116: a person leaves a business. Spec: agent-os/specs/2026-12-19-0215-tech-leaves-business
+
+type LeaveOutcome = "left" | "last_manager" | "not_found";
+
+/** A database that answers like identity.leave_business; the person is the caller (auth.uid()). */
+function setupLeave(outcome: LeaveOutcome = "left") {
+  const db = createFakeDb((_text, params) => {
+    const [business_id] = params;
+    if (outcome !== "left") return [{ answer: { outcome } }];
+    return [{ answer: { outcome, member: { business_id, user_id: ANN, active: false } } }];
+  });
+  const verifyToken = async (token: string): Promise<Caller> => {
+    const caller = callers[token];
+    if (!caller) throw new Error("unknown test token");
+    return caller;
+  };
+  const app = createApp({
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    verifyToken,
+    db,
+  });
+  const leave = (payload: unknown, token?: string) =>
+    app.request("/v1/members/leave", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(payload),
+    });
+  return { leave, db };
+}
+
+describe("POST /v1/members/leave", () => {
+  it("given a tech of the business, when they post leave, then the answer is 200 with their member not active", async () => {
+    const { leave, db } = setupLeave();
+
+    const response = await leave({ businessId: BUSINESS }, "ann");
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      member: { businessId: BUSINESS, userId: ANN, active: false },
+    });
+    expect(db.calls.map((c) => c.params)).toEqual([[BUSINESS]]);
+  });
+
+  it("given the database answers last_manager, when the owner posts leave, then the answer is 409 last_manager", async () => {
+    const { leave } = setupLeave("last_manager");
+
+    const response = await leave({ businessId: BUSINESS }, "olive");
+
+    expect(response.status).toBe(409);
+    expect((await errorOf(response)).code).toBe("last_manager");
+  });
+
+  it("given the caller's token does not list the business, when they post leave, then the answer is 404 not_found and the database is not called", async () => {
+    const { leave, db } = setupLeave();
+    expect((await leave({ businessId: BUSINESS }, "ann")).status).toBe(200);
+    db.calls.length = 0;
+
+    const response = await leave({ businessId: OTHER_BUSINESS }, "ann");
+
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+    expect(db.calls).toEqual([]);
+  });
+
+  it("given the database answers not_found, when they post leave, then the answer is 404 not_found", async () => {
+    const { leave, db } = setupLeave("not_found");
+
+    const response = await leave({ businessId: BUSINESS }, "ann");
+
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+    expect(db.calls.map((c) => c.params)).toEqual([[BUSINESS]]);
+  });
+
+  it("given no sign in, when someone posts leave, then the answer is 401", async () => {
+    const { leave, db } = setupLeave();
+
+    const response = await leave({ businessId: BUSINESS });
+    const signedIn = await leave({ businessId: BUSINESS }, "ann");
+
+    expect(response.status).toBe(401);
+    expect(signedIn.status).toBe(200);
+    expect(db.calls).toHaveLength(1);
+  });
+
+  it("given a body with no business id, when they post leave, then the answer is 400 validation_failed", async () => {
+    const { leave, db } = setupLeave();
+
+    const response = await leave({}, "ann");
+
+    expect(response.status).toBe(400);
+    expect((await errorOf(response)).code).toBe("validation_failed");
+    expect(db.calls).toEqual([]);
+  });
+
+  it("given a tech of Key Pro, when they leave, then only their own membership changes (the body names no other person)", async () => {
+    const { leave, db } = setupLeave();
+
+    const response = await leave({ businessId: BUSINESS, userId: OLIVE }, "ann");
+
+    expect(response.status).toBe(200);
+    expect(db.calls.map((c) => c.params)).toEqual([[BUSINESS]]);
+    expect(db.calls.flatMap((c) => c.params)).not.toContain(OLIVE);
+  });
+});

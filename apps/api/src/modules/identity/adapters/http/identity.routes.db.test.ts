@@ -644,3 +644,27 @@ describe("GET /v1/businesses/{businessId}/time-zone permissions", () => {
     expect([await codeOf(owner), await codeOf(member)]).toEqual(["not_found", "not_found"]);
   });
 });
+
+// B116: a person leaves a business.
+// Spec: agent-os/specs/2026-12-19-0215-tech-leaves-business (acceptance, route lines).
+
+describe("POST /v1/members/leave against the real database", () => {
+  it("given a tech of the business, when they post leave, then the answer is 200 with their member not active", async () => {
+    const s = await shop();
+    const tech = await joinedTech(s);
+
+    const response = await send(s.app, tech.bearer, "POST", "/v1/members/leave", {
+      businessId: s.businessId,
+    });
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toEqual({
+      member: { businessId: s.businessId, userId: tech.userId, active: false },
+    });
+    expect(
+      await db.admin`
+        select active, deleted_at is not null as removed from identity.memberships
+         where business_id = ${s.businessId} and user_id = ${tech.userId}`,
+    ).toEqual([{ active: false, removed: true }]);
+  });
+});

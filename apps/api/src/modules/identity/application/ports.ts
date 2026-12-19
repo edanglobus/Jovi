@@ -125,11 +125,17 @@ export type EnableMemberOutcome =
   | { outcome: "enabled"; member: Member }
   | { outcome: "protected_member" | "not_found" };
 
+export type LeaveBusinessOutcome =
+  | { outcome: "left"; member: Member }
+  | { outcome: "last_manager" | "not_found" };
+
 export interface MembersRepo {
   /** Turns off a member; their sessions end only when no other active business is left. */
   disable(userId: string, businessId: string, memberId: string): Promise<DisableMemberOutcome>;
   /** Turns a disabled member back on with the role and percent they had. */
   enable(userId: string, businessId: string, memberId: string): Promise<EnableMemberOutcome>;
+  /** Ends the caller's own membership; refused for the last person who can manage it. */
+  leave(userId: string, businessId: string): Promise<LeaveBusinessOutcome>;
   /** Active and disabled members of the business, in team list order. */
   list(userId: string, businessId: string): Promise<TeamMember[]>;
 }

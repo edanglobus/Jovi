@@ -29,7 +29,7 @@ import {
   listInvites,
   resendInvite,
 } from "./application/invites";
-import { disableMember, enableMember, listMembers } from "./application/members";
+import { disableMember, enableMember, leaveBusiness, listMembers } from "./application/members";
 import type { JobTypesLoader, LoginSessions, SmsCodeStore, SmsSender } from "./application/ports";
 import { sendSmsCode, verifySmsCode } from "./application/sms-codes";
 import { getBusinessSplit, setBusinessSplit, setMemberPercent } from "./application/split-percents";
@@ -83,6 +83,7 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     cancelInvite: cancelInvite(invites),
     disableMember: disableMember({ members: createMembersRepo(deps.db) }),
     enableMember: enableMember({ members: createMembersRepo(deps.db) }),
+    leaveBusiness: leaveBusiness({ members: createMembersRepo(deps.db) }),
     listMembers: listMembers({ members: createMembersRepo(deps.db) }),
     setMemberPercent: setMemberPercent(percents),
     setBusinessSplit: setBusinessSplit(percents),
