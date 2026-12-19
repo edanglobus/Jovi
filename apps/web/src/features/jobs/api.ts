@@ -32,17 +32,22 @@ export const readCorrectionPreview = async (
   businessId: string,
   jobId: string,
   amountCents: number | null,
+  techPercent: number | null = null,
 ) =>
   valueOrThrow(
     await getApi().call(previewJobCorrection, {
       params: { jobId },
-      query: amountCents === null ? { businessId } : { businessId, amountCents },
+      query: {
+        businessId,
+        ...(amountCents === null ? {} : { amountCents }),
+        ...(techPercent === null ? {} : { techPercent }),
+      },
     }),
   ).preview;
 
 /**
- * The owner's correction (B240) with its reason (B259): one Idempotency-Key per typed amount and
- * reason, so Try again is safe.
+ * The owner's correction (B240) with its reason (B259) and new tech percent (B260, null keeps
+ * the saved one): one Idempotency-Key per amount, percent and reason, so Try again is safe.
  */
 export const saveCorrection = async (
   businessId: string,
@@ -50,11 +55,12 @@ export const saveCorrection = async (
   amountCents: number,
   reason: string,
   idempotencyKey: string,
+  techPercent: number | null = null,
 ) =>
   valueOrThrow(
     await getApi().call(correctJobAmount, {
       params: { jobId },
-      body: { businessId, amountCents, reason },
+      body: { businessId, amountCents, reason, ...(techPercent === null ? {} : { techPercent }) },
       idempotencyKey,
     }),
   );

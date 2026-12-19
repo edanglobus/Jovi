@@ -346,6 +346,16 @@ export const correctionReasonSchema = z
     "Why the amount changed, in the owner's words. The tech sees it on the correction line",
   );
 
+// Spec: agent-os/specs/2026-12-19-0130-job-tech-share-change (B260)
+/** A done job's new tech share: whole percent 0-100 (F4), split again like an amount fix. */
+export const correctionTechPercentSchema = z
+  .int()
+  .min(0)
+  .max(100)
+  .describe(
+    "The tech's new whole percent for this done job; leave out to keep the percent it closed with",
+  );
+
 // Spec: agent-os/specs/2026-12-14-0600-ledger-balance
 // Confirm below the parts (B78): agent-os/specs/2026-12-18-2310-correction-parts-confirm
 export const correctJobAmount = defineRoute({
@@ -366,6 +376,7 @@ export const correctJobAmount = defineRoute({
       .default(false)
       .describe("The person confirmed parts that cost more than the new amount (B78)"),
     reason: correctionReasonSchema,
+    techPercent: correctionTechPercentSchema.optional(),
   }),
   response: {
     status: 200,
@@ -381,7 +392,7 @@ export const correctJobAmount = defineRoute({
     {
       status: 400,
       code: "validation_failed",
-      when: "The reason is missing, blank or longer than 300 characters (B259)",
+      when: "The reason is missing, blank or longer than 300 characters (B259), or techPercent is not a whole percent 0 to 100 (B260)",
     },
     {
       status: 404,
@@ -440,9 +451,21 @@ export const previewJobCorrection = defineRoute({
       .max(MAX_CLOSE_CENTS)
       .optional()
       .describe("The new amount the customer paid, in cents"),
+    // An empty "?techPercent=" means not sent; z.coerce alone would read it as 0%.
+    techPercent: z
+      .preprocess(
+        (value) => (value === "" ? undefined : value),
+        z.coerce.number().int().min(0).max(100).optional(),
+      )
+      .describe("The tech's new whole percent; after is split with it (B260)"),
   }),
   response: { status: 200, schema: z.object({ preview: correctionPreviewSchema }) },
   errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "amountCents is not whole cents 0 to the most, or techPercent is not a whole percent 0 to 100",
+    },
     {
       status: 404,
       code: "not_found",

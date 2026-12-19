@@ -273,6 +273,7 @@ export {
   closeSchema,
   correctionPreviewSchema,
   correctionReasonSchema,
+  correctionTechPercentSchema,
   correctJobAmount,
   createJob,
   customFieldsSchema,

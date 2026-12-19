@@ -2,8 +2,17 @@
 // jobs-job-drawer-correct-amount, Figma 212:10152), and the drawer's Cancel / Save correction.
 import { type JobListItem, MAX_CORRECTION_REASON } from "@jovi/shared";
 import { t } from "../../../i18n";
-import { Button, ErrorState, Icon, LoadingState, muted, TextField, text } from "../../ui";
-import { changeLines, correctionInfo, moneyCard, reasonHint } from "../correction";
+import {
+  Button,
+  ErrorState,
+  Icon,
+  LoadingState,
+  muted,
+  PercentStepper,
+  TextField,
+  text,
+} from "../../ui";
+import { changeLines, correctionInfo, type MoneyLine, moneyCard, reasonHint } from "../correction";
 import type { CorrectionView } from "../hooks/use-correction";
 import { card, cardTitle, line, pairLine } from "./cards";
 
@@ -42,12 +51,16 @@ export function CorrectionCards({
             <p style={{ ...line, ...muted, ...text("caption") }}>{money.closed}</p>
           ) : null}
         </div>
-        {money.lines.map((one) => (
-          <p key={one.label} style={pairLine}>
-            <span style={muted}>{one.label}</span>
-            <span style={strong}>{one.value}</span>
-          </p>
-        ))}
+        {money.lines.map((one) =>
+          one.kind === "share" ? (
+            <ShareLine key={one.kind} line={one} correction={correction} />
+          ) : (
+            <p key={one.kind} style={pairLine}>
+              <span style={muted}>{one.label}</span>
+              <span style={strong}>{one.value}</span>
+            </p>
+          ),
+        )}
       </section>
       <section style={card}>
         <div>
@@ -112,6 +125,45 @@ export function CorrectionCards({
         ) : null}
       </section>
     </>
+  );
+}
+
+const linkStyle = {
+  border: "none",
+  background: "none",
+  padding: 0,
+  color: "var(--color-accent)",
+  cursor: "pointer",
+  ...text("subhead"),
+} as const;
+
+/** Tech share: "<percent>%" and Change, or the whole-percent stepper once Change is pressed (B260). */
+function ShareLine({ line: one, correction }: { line: MoneyLine; correction: Shown }) {
+  if (correction.percent === null) {
+    return (
+      <p style={pairLine}>
+        <span style={muted}>{one.label}</span>
+        <span style={{ display: "flex", gap: "var(--space-sm)", alignItems: "baseline" }}>
+          <span style={strong}>{one.value}</span>
+          <button type="button" onClick={correction.onChangePercent} style={linkStyle}>
+            {t("jobs.money.change")}
+          </button>
+        </span>
+      </p>
+    );
+  }
+  return (
+    <div style={pairLine}>
+      <span style={{ display: "grid" }}>
+        <span style={muted}>{one.label}</span>
+        <span style={{ ...muted, ...text("caption") }}>{t("ui.percent.hint")}</span>
+      </span>
+      <PercentStepper
+        percent={correction.percent}
+        onStep={correction.onStepPercent}
+        disabled={correction.saving}
+      />
+    </div>
   );
 }
 

@@ -59,10 +59,10 @@ describe("job drawer correction", () => {
     expect(moneyCard(job(), preview(), CHICAGO)).toEqual({
       closed: "Closed Dec 12, 12:30 PM by Dani · Cash",
       lines: [
-        { label: "Customer paid", value: "$420.00" },
-        { label: "Parts", value: "$60.00" },
-        { label: "Tech share", value: "35%" },
-        { label: "Dani gets", value: "$126.00" },
+        { kind: "paid", label: "Customer paid", value: "$420.00" },
+        { kind: "parts", label: "Parts", value: "$60.00" },
+        { kind: "share", label: "Tech share", value: "35%" },
+        { kind: "techGets", label: "Dani gets", value: "$126.00" },
       ],
     });
   });

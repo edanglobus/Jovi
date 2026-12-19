@@ -229,6 +229,8 @@ export interface CorrectView {
 
 export interface CorrectMoney {
   amountCents: Cents;
+  /** The new percent; undefined keeps the saved one (B260). */
+  techPercent?: number | undefined;
   techShareCents: Cents;
   businessShareCents: Cents;
   balanceChangeCents: Cents;

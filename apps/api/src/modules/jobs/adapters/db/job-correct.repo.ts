@@ -48,6 +48,7 @@ const moneyJson = (money: CorrectMoney, reason: string) =>
   JSON.stringify({
     reason,
     amount_cents: money.amountCents,
+    tech_percent: money.techPercent,
     tech_share_cents: money.techShareCents,
     business_share_cents: money.businessShareCents,
     balance_change_cents: money.balanceChangeCents,

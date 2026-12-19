@@ -4819,6 +4819,13 @@ paths:
                   minLength: 1
                   maxLength: 300
                   description: Why the amount changed, in the owner's words. The tech sees it on the correction line
+                techPercent:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+                  description:
+                    The tech's new whole percent for this done job; leave out to keep the percent it closed
+                    with
               required:
                 - businessId
                 - amountCents
@@ -5060,12 +5067,15 @@ paths:
                   - correctionCents
                 additionalProperties: false
         "400":
-          description: |-
+          description: >-
             validation_failed: A field is missing or wrong; details names each one
+
 
             idempotency_key_required: The Idempotency-Key header is missing or not a UUID
 
-            validation_failed: The reason is missing, blank or longer than 300 characters (B259)
+
+            validation_failed: The reason is missing, blank or longer than 300 characters (B259), or
+            techPercent is not a whole percent 0 to 100 (B260)
           content:
             application/json:
               schema:
@@ -5170,6 +5180,14 @@ paths:
             type: integer
             minimum: 0
             maximum: 10000000
+        - name: techPercent
+          in: query
+          required: false
+          schema:
+            description: The tech's new whole percent; after is split with it (B260)
+            type: integer
+            minimum: 0
+            maximum: 100
       responses:
         "200":
           description: Done
@@ -5266,7 +5284,12 @@ paths:
                   - preview
                 additionalProperties: false
         "400":
-          description: "validation_failed: A field is missing or wrong; details names each one"
+          description: >-
+            validation_failed: A field is missing or wrong; details names each one
+
+
+            validation_failed: amountCents is not whole cents 0 to the most, or techPercent is not a
+            whole percent 0 to 100
           content:
             application/json:
               schema:

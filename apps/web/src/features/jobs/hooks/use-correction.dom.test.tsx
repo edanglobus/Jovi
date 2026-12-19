@@ -457,3 +457,160 @@ describe("job drawer correction reason", () => {
     expect(keys[3]).not.toBe(keys[2]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-19-0130-job-tech-share-change (B260, Web). Assumed markup: the
+// Tech share row has a "Change" button; the stepper is the member drawer's, moved to features/ui
+// ("Lower share" and "Raise share" around "<percent>%", hint "Whole percents, 0 to 100").
+describe("job drawer tech share change", () => {
+  /** The saved percent; a save that worked moves it, like the API. */
+  let savedPercent = 35;
+  /** The design's job: $420, $60 parts of the business; the split is parts first, then the percent. */
+  const splitAt = (amount: number, percent: number) => {
+    const cut = Math.trunc(((amount - 6000) * percent) / 100);
+    return split(amount, cut, amount - cut, amount - 6000 - cut);
+  };
+  const percentPreview = (query: Record<string, unknown>): Answer => {
+    const asked = query.amountCents !== undefined || query.techPercent !== undefined;
+    const amount = query.amountCents === undefined ? 42000 : Number(query.amountCents);
+    const percent = query.techPercent === undefined ? savedPercent : Number(query.techPercent);
+    return {
+      ok: true,
+      value: {
+        preview: {
+          techPercent: savedPercent,
+          partsCents: 6000,
+          paidTo: "tech",
+          now: splitAt(42000, savedPercent),
+          after: asked ? splitAt(amount, percent) : null,
+        },
+      },
+    };
+  };
+  const stepper = () =>
+    button("Raise share")?.parentElement
+      ? words(button("Raise share")?.parentElement as Element)
+      : null;
+
+  async function openChange() {
+    await openJob();
+    await press(button("Change"));
+  }
+
+  /** Presses a stepper button, then waits out the preview's debounce. */
+  async function step(name: "Raise share" | "Lower share", times = 1) {
+    for (let i = 0; i < times; i += 1) {
+      const target = button(name);
+      if (!target) throw new Error(`no ${name}`);
+      act(() => target.click());
+    }
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    await settle();
+  }
+
+  beforeEach(() => {
+    savedPercent = 35;
+    api.preview = percentPreview;
+    api.save = () => {
+      const body = api.saves.at(-1)?.body as { techPercent?: number } | undefined;
+      savedPercent = body?.techPercent ?? savedPercent;
+      return { ok: true, value: {} };
+    };
+  });
+
+  it('Given a done job and the owner with `job.change_amount_after_close`, when the drawer opens, then the Tech share row shows "<percent>%" and a "Change" link', async () => {
+    await openJob();
+
+    expect(shown()).toContain("Tech share35%");
+    expect(button("Change")).toBeDefined();
+  });
+
+  it('Given Change, when pressed, then the row shows the whole-percent stepper (− and +, "Whole percents, 0 to 100") starting at the saved percent; it never goes below 0 or above 100', async () => {
+    await openChange();
+    const start = stepper();
+
+    await step("Raise share", 70);
+    const top = stepper();
+    await step("Lower share", 110);
+    const bottom = stepper();
+
+    expect(start).toBe("35%");
+    expect(button("Lower share")).toBeDefined();
+    expect(shown()).toContain("Whole percents, 0 to 100");
+    expect(top).toBe("100%");
+    expect(bottom).toBe("0%");
+  });
+
+  it('Given a changed percent, when the preview answers, then the lines read "<tech> gets <before> → <after>" and "Business keeps <before> → <after>"', async () => {
+    await openChange();
+
+    await step("Raise share", 5);
+
+    // 36000 at 40% = 14400 to Dani; the business keeps 21600.
+    expect(api.previews.at(-1)).toEqual({ jobId: JOB, businessId: A, techPercent: 40 });
+    expect(shown()).toContain("Dani gets$126.00 → $144.00");
+    expect(shown()).toContain("Business keeps$234.00 → $216.00");
+  });
+
+  it("Given a changed percent, a reason and an empty amount box, when the owner presses Save correction, then `correctJobAmount` is sent once with the saved amount, the `techPercent` and the reason", async () => {
+    await openChange();
+    await step("Raise share", 5);
+    await typeReason(REASON);
+
+    await press(button("Save correction"));
+
+    expect(amountBox()?.value).toBe("");
+    expect(api.saves).toHaveLength(1);
+    expect(api.saves[0]).toMatchObject({
+      params: { jobId: JOB },
+      body: { businessId: A, amountCents: 42000, techPercent: 40, reason: REASON },
+    });
+  });
+
+  it("Given the percent back at the saved value and no new amount, when the card shows, then Save correction is off", async () => {
+    await openChange();
+    await typeReason(REASON);
+    await step("Raise share", 2);
+    const changed = button("Save correction")?.hasAttribute("disabled");
+
+    await step("Lower share", 2);
+
+    expect(changed).toBe(false);
+    expect(stepper()).toBe("35%");
+    expect(button("Save correction")?.hasAttribute("disabled")).toBe(true);
+  });
+
+  it("Given a failed save, when Save is pressed again with the same amount, percent and reason, then the same `Idempotency-Key` is sent; a changed percent gets a new key", async () => {
+    api.save = () => ({ ok: false, error: { code: "internal_error" } });
+    await openChange();
+    await step("Raise share", 5);
+    await typeReason(REASON);
+
+    await press(button("Save correction"));
+    await press(button("Save correction"));
+    await step("Raise share");
+    await press(button("Save correction"));
+
+    const keys = api.saves.map((one) => one.idempotencyKey);
+    expect(keys).toHaveLength(3);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[1]);
+    expect(api.saves.map((one) => (one.body as { techPercent?: number }).techPercent)).toEqual([
+      40, 40, 41,
+    ]);
+  });
+
+  it("Given a save that worked, when the drawer reads again, then the stepper closes and the row shows the new percent", async () => {
+    await openChange();
+    await step("Raise share", 5);
+    await typeReason(REASON);
+
+    await press(button("Save correction"));
+
+    expect(api.saves).toHaveLength(1);
+    expect(button("Raise share")).toBeUndefined();
+    expect(shown()).toContain("Tech share40%");
+    expect(button("Change")).toBeDefined();
+  });
+});
