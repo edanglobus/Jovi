@@ -31,8 +31,10 @@ So: `GET /v1/me/businesses` (`listMyBusinesses`, identity), contract in
 
 Only live memberships: active, not deleted, live business, live role, live user (the
 `platform.my_business_ids()` rule). `owner` is true when the membership's role key is `owner`.
-Read with the caller's token under RLS (businesses, roles and memberships already let a member
-read their own); no new table, no migration. No ETag: the answer says who owns what.
+Read as the caller (`db.asCaller`, `auth.uid()`) through `identity.my_businesses()`, a definer
+function granted only to `jovi_api`: the API role has no table grants (ADR 0014), so the RLS
+policies alone can't serve it. No new table; one migration for the function. No ETag: the answer
+says who owns what.
 
 ## Phone
 

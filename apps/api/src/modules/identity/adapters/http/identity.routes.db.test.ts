@@ -703,3 +703,154 @@ describe("POST /v1/members/erase against the real database", () => {
     ).toEqual([{ name: null, phone: null, removed: true }]);
   });
 });
+
+// B80: the caller's businesses, for the New job business picker.
+// Spec: agent-os/specs/2026-12-19-1430-new-job-business-picker (acceptance, API and permission lines).
+
+interface MyBusinessLine {
+  id: string;
+  name: string;
+  owner: boolean;
+}
+
+const myBusinesses = (app: App, bearer: string) => send(app, bearer, "GET", "/v1/me/businesses");
+
+const listOf = async (response: Response) =>
+  ((await response.clone().json()) as { businesses: MyBusinessLine[] }).businesses;
+
+const rename = (businessId: string, name: string) =>
+  db.admin`update identity.businesses set name = ${name} where id = ${businessId}`;
+
+/** A person who joined the shop as a tech by invite, by their phone (they may own another shop). */
+async function joinAs(s: Shop, userId: string, phone: string) {
+  const invite = await send(s.app, s.owner, "POST", "/v1/invites", {
+    businessId: s.businessId,
+    phone,
+    name: "Ann",
+  });
+  expect(invite.status, await invite.clone().text()).toBe(201);
+  const { token } = (await invite.json()) as { token: string };
+  const joined = await send(s.app, (await db.tokenFor(userId)).bearer, "POST", "/v1/invites/join", {
+    token,
+  });
+  expect(joined.status, await joined.clone().text()).toBe(200);
+}
+
+/** The person's login phone in E.164 (Supabase keeps it without the plus). */
+async function phoneOf(userId: string) {
+  const [row] = await db.admin`select phone from auth.users where id = ${userId}`;
+  return `+${row?.phone as string}`;
+}
+
+/** A person who owns business A and is a tech in business B, with a fresh token. */
+async function ownerOfATechInB() {
+  const a = await shop();
+  const b = await shop();
+  await joinAs(b, a.ownerId, await phoneOf(a.ownerId));
+  await rename(a.businessId, "Alpha Locks");
+  await rename(b.businessId, "Beta Keys");
+  const { bearer } = await db.tokenFor(a.ownerId);
+  return { a, b, userId: a.ownerId, bearer };
+}
+
+describe("GET /v1/me/businesses", () => {
+  it("Given a person who owns business A and is a technician in business B, when they call GET /v1/me/businesses, then they get A with owner: true and B with owner: false, each with its name", async () => {
+    const { a, b, bearer } = await ownerOfATechInB();
+
+    const response = await myBusinesses(a.app, bearer);
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toEqual({
+      businesses: [
+        { id: a.businessId, name: "Alpha Locks", owner: true },
+        { id: b.businessId, name: "Beta Keys", owner: false },
+      ],
+    });
+  });
+
+  it('Given businesses named "Rapid Fix Co." and "Bright Home Services", when the list is read, then it is ordered by name, then id', async () => {
+    const { a, b, bearer } = await ownerOfATechInB();
+    await rename(a.businessId, "Rapid Fix Co.");
+    await rename(b.businessId, "Bright Home Services");
+    const c = await shop();
+    await joinAs(c, a.ownerId, await phoneOf(a.ownerId));
+    await rename(c.businessId, "Bright Home Services");
+    const sameName = [b.businessId, c.businessId].sort();
+
+    const response = await myBusinesses(a.app, bearer);
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect((await listOf(response)).map((line) => line.id)).toEqual([...sameName, a.businessId]);
+  });
+
+  it("Given a person whose membership in B is turned off, left or deleted, when they call it, then B is not listed", async () => {
+    const off = await ownerOfATechInB();
+    const left = await ownerOfATechInB();
+    const deleted = await ownerOfATechInB();
+    const disabled = await send(off.b.app, off.b.owner, "POST", "/v1/members/disable", {
+      businessId: off.b.businessId,
+      userId: off.userId,
+    });
+    expect(disabled.status, await disabled.clone().text()).toBe(200);
+    const leaving = await send(left.b.app, left.bearer, "POST", "/v1/members/leave", {
+      businessId: left.b.businessId,
+    });
+    expect(leaving.status, await leaving.clone().text()).toBe(200);
+    await db.admin`
+      update identity.memberships set deleted_at = now()
+       where business_id = ${deleted.b.businessId} and user_id = ${deleted.userId}`;
+
+    const answers = await Promise.all(
+      [off, left, deleted].map((p) => myBusinesses(p.a.app, p.bearer)),
+    );
+
+    for (const [n, p] of [off, left, deleted].entries()) {
+      const response = answers[n] as Response;
+      expect(response.status, await response.clone().text()).toBe(200);
+      expect((await listOf(response)).map((line) => line.id)).toEqual([p.a.businessId]);
+    }
+  });
+
+  it("Given a business that was removed, or a membership whose role was removed, when the member calls it, then that business is not listed", async () => {
+    const removed = await ownerOfATechInB();
+    const roleGone = await ownerOfATechInB();
+    await db.admin`update identity.businesses set deleted_at = now() where id = ${removed.b.businessId}`;
+    await db.admin`
+      update identity.roles set deleted_at = now()
+       where id = (select role_id from identity.memberships
+                    where business_id = ${roleGone.b.businessId} and user_id = ${roleGone.userId})`;
+
+    const businessAnswer = await myBusinesses(removed.a.app, removed.bearer);
+    const roleAnswer = await myBusinesses(roleGone.a.app, roleGone.bearer);
+
+    expect(businessAnswer.status, await businessAnswer.clone().text()).toBe(200);
+    expect((await listOf(businessAnswer)).map((line) => line.id)).toEqual([removed.a.businessId]);
+    expect(roleAnswer.status, await roleAnswer.clone().text()).toBe(200);
+    expect((await listOf(roleAnswer)).map((line) => line.id)).toEqual([roleGone.a.businessId]);
+  });
+
+  it("Given a signed-in person with no business, when they call it, then they get 200 with an empty list", async () => {
+    const userId = await db.signUp(nextPhone());
+    const { bearer } = await db.tokenFor(userId);
+
+    const response = await myBusinesses(db.app(), bearer);
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toEqual({ businesses: [] });
+  });
+});
+
+describe("GET /v1/me/businesses permissions", () => {
+  it("Given a person, when they call GET /v1/me/businesses, then they never see a business where they have no live membership (business A vs B)", async () => {
+    const a = await shop();
+    const b = await shop();
+
+    const ownerA = await myBusinesses(a.app, a.owner);
+    const ownerB = await myBusinesses(b.app, b.owner);
+
+    expect(ownerA.status, await ownerA.clone().text()).toBe(200);
+    expect((await listOf(ownerA)).map((line) => line.id)).toEqual([a.businessId]);
+    expect(ownerB.status, await ownerB.clone().text()).toBe(200);
+    expect((await listOf(ownerB)).map((line) => line.id)).toEqual([b.businessId]);
+  });
+});

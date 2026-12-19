@@ -1189,6 +1189,7 @@ export const identityRoutes = [
   confirmPasswordReset,
   logInWithPassword,
   getMyLogin,
+  listMyBusinesses,
   changePassword,
   requestEmailChange,
   confirmEmailChange,
