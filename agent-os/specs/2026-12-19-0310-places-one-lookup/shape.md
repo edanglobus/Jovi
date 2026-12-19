@@ -52,6 +52,14 @@ one more Place Details call per job"; this item removes that extra call), PR #32
 
 - 24 hour window: long enough for a New job draft finished the same day, short for keeping a
   Places point outside a job (Google allows lat, lng up to 30 days). One constant to change
+- **Google Maps Platform terms.** Places content may not be cached in general; place IDs may be
+  kept any time and lat, lng up to 30 days. The pick keeps the place id, the point and the city
+  and ZIP the job saves anyway, only to finish the same pick within 24 hours (read only inside
+  the window, swept daily), never as a store to search or reuse. If the city and ZIP ever count
+  as cached content, narrow the row to place id and point and save the city and ZIP from the
+  paid call only
+- **Job id check** (`jobs.job_id_state`, job.create): free, here or taken, so create pays only
+  for a free id and edit only for a live job of the business. Says no more than `id_taken`
 - The pick is per caller: another owner of the same business picking the same place pays once
   more. Simpler and keeps the row tied to who asked
 

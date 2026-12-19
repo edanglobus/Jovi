@@ -13,7 +13,7 @@ import { createFreeTechsRepo } from "./adapters/db/free-techs.repo";
 import { createJobCancelRepo } from "./adapters/db/job-cancel.repo";
 import { createJobCloseRepo } from "./adapters/db/job-close.repo";
 import { createJobCorrectRepo } from "./adapters/db/job-correct.repo";
-import { createJobCreateCheck } from "./adapters/db/job-create-check.repo";
+import { createJobCreateCheck, createJobIdCheck } from "./adapters/db/job-create-check.repo";
 import { createJobDetailRepo } from "./adapters/db/job-detail.repo";
 import { createJobEditRepo } from "./adapters/db/job-edit.repo";
 import { createJobPercentRepo } from "./adapters/db/job-percent.repo";
@@ -23,6 +23,7 @@ import { createJobTypesRepo, type JobTypesRepo } from "./adapters/db/job-types.r
 import { createJobWorkRepo } from "./adapters/db/job-work.repo";
 import { createJobsRepo, jobRow } from "./adapters/db/jobs.repo";
 import { createMyScheduleRepo } from "./adapters/db/my-schedule.repo";
+import { createPickedPlaces } from "./adapters/db/picked-places.repo";
 import { createSavedFiltersRepo } from "./adapters/db/saved-filters.repo";
 import { mountJobRoutes } from "./adapters/http/jobs.routes";
 import { createAddressFinder } from "./adapters/maps/address-finder";
@@ -64,7 +65,14 @@ export function createJobsModule(deps: {
   const rights = createJobCreateCheck(deps.db);
   const savedFilters = createSavedFiltersRepo(deps.db);
   const jobs = createJobsRepo(deps.db, deps.logger);
-  const places = placeLookup({ addresses, rights, logger: deps.logger });
+  const picks = createPickedPlaces(deps.db);
+  const places = placeLookup({
+    addresses,
+    rights,
+    jobIds: createJobIdCheck(deps.db),
+    picks,
+    logger: deps.logger,
+  });
   const jobTypes = createJobTypesRepo(deps.db);
   return {
     jobTypes,
@@ -90,7 +98,7 @@ export function createJobsModule(deps: {
     listSavedFilters: listSavedFilters({ savedFilters }),
     saveFilters: saveFilters({ savedFilters }),
     suggestAddresses: suggestAddresses({ addresses, rights }),
-    resolveAddress: resolveAddress({ addresses, rights }),
+    resolveAddress: resolveAddress({ addresses, rights, picks, logger: deps.logger }),
     rateLimits: deps.rateLimits,
   };
 }

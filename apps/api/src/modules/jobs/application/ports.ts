@@ -405,6 +405,23 @@ export interface JobCreateCheck {
   check(userId: string, businessId: string): Promise<void>;
 }
 
+/** Who holds a job id (B226): no job, a live job of this business, or any other job. */
+export type JobIdState = "free" | "here" | "taken";
+
+/** Asked before a paid place lookup, so a lookup that would save nothing is never paid (B226). */
+export interface JobIdCheck {
+  /** Needs job.create, else 42501. */
+  state(userId: string, businessId: string, jobId: string): Promise<JobIdState>;
+}
+
+/** The caller's resolved picks, kept 24 hours so a job saves its place without a second paid call (B226). */
+export interface PickedPlaces {
+  /** A second resolve of the same place replaces it. Needs job.create. */
+  remember(userId: string, businessId: string, placeId: string, place: AddressPlace): Promise<void>;
+  /** The caller's own pick of that place inside 24 hours, else null. Needs job.create. */
+  find(userId: string, businessId: string, placeId: string): Promise<AddressPlace | null>;
+}
+
 /** jobs.set_job_percent's answer (B65). */
 export type JobPercentOutcome =
   | { outcome: "changed"; percent: JobPercent }

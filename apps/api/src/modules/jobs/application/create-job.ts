@@ -30,7 +30,9 @@ export const createJob =
     const problems = customFieldProblems(fields, customFields);
     if (problems.length > 0) return { ok: false, error: { code: "invalid", problems } };
 
-    const place = placeId ? await places(userId, input.businessId, placeId) : null;
+    const place = placeId
+      ? await places(userId, input.businessId, placeId, { jobId: input.id, action: "create" })
+      : null;
     const saved = await jobs.create(userId, {
       ...input,
       customFields,

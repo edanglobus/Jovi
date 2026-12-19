@@ -105,12 +105,19 @@ function liveCheck(refused: boolean | undefined) {
   return [{ check_job_create: null }];
 }
 
+/** B226: before a paid lookup, the job id is free (TAKEN is used) and no pick is remembered. */
+function placeChecks(text: string, params: readonly unknown[]) {
+  if (text.includes("job_id_state")) return [{ state: params[1] === TAKEN ? "taken" : "free" }];
+  if (text.includes("picked_place")) return [{ pick: null }];
+  return undefined;
+}
+
 /** A database that answers like jobs.job_type_for_job and jobs.create_job. */
 function setup(options: SetupOptions = {}) {
   const db = createFakeDb((text, params) =>
     text.includes("check_job_create")
       ? liveCheck(options.liveCheckRefused)
-      : answerJobs(text, params),
+      : (placeChecks(text, params) ?? answerJobs(text, params)),
   );
   // Which asCaller transaction each call ran in, so a test can see two calls share one.
   const transactionOf: { text: string; transaction: number }[] = [];

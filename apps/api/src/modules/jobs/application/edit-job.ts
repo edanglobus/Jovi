@@ -24,12 +24,13 @@ const placeOf = async (
   edit: {
     userId: string;
     businessId: string;
+    jobId: string;
     placeId?: string | undefined;
     address?: string | undefined;
   },
 ) =>
   edit.address !== undefined && edit.placeId
-    ? places(edit.userId, edit.businessId, edit.placeId)
+    ? places(edit.userId, edit.businessId, edit.placeId, { jobId: edit.jobId, action: "edit" })
     : undefined;
 
 export const editJob =
@@ -81,6 +82,7 @@ export const editJob =
     changes.place = await placeOf(places, {
       userId,
       businessId,
+      jobId,
       placeId,
       address: changes.address,
     });
