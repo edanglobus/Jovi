@@ -8,7 +8,7 @@
 // address, jobTypeId (a `<select>`), price, scheduledAt, customFields.<key>); Who gets it is
 // `<input type="radio" name="who">`; When is `<button aria-pressed>` chips; a field's problem
 // is `[data-error="<path>"]`; a suggestion is a `<button data-place="<placeId>">`.
-import type { CustomerLookup, JobType } from "@jovi/shared";
+import { type CustomerLookup, isUuidV7, type JobType } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -957,5 +957,65 @@ describe("Length chips (B272)", () => {
 
       expect(bodyOf("createJob")).toMatchObject({ businessId: B, durationMinutes: 120 });
     });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-1200-web-uuidv7-ids (New job drawer)
+describe("UUIDv7 job ids (B287)", () => {
+  const V4 = "3b241101-e2bb-4255-8caf-4136c566a962";
+
+  it("Given no saved draft, when the drawer opens and Create job is pressed, then `createJob` gets a job id that is a UUIDv7", async () => {
+    await openDrawer();
+    await fillJob();
+
+    await press(buttonIn(drawer(), "Create job"));
+
+    const id = String(bodyOf("createJob")?.id);
+    expect(isUuidV7(id)).toBe(true);
+  });
+
+  it("Given a draft saved in the tab with a v4 job id, when the drawer opens and Create job is pressed, then `createJob` gets that same v4 id", async () => {
+    sessionStorage.setItem(
+      `jovi.newJob.${A}`,
+      JSON.stringify({
+        id: V4,
+        phone: "(718) 555-0142",
+        customerName: "",
+        email: "",
+        address: "412 7th Ave",
+        jobTypeId: DRAIN,
+        customFields: {},
+        price: "",
+        when: "now",
+        scheduledAt: null,
+        picked: null,
+        who: "free",
+      }),
+    );
+    await openDrawer();
+
+    await press(buttonIn(drawer(), "Create job"));
+
+    expect(bodyOf("createJob")).toMatchObject({ id: V4 });
+  });
+
+  it("Given the drawer is open, when address suggestions are asked, then the session token is not the job id", async () => {
+    await openDrawer();
+    await type("phone", "7185550142");
+
+    await type("address", "5200 McK");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    await settle();
+    await choose("jobTypeId", DRAIN);
+    await press(buttonIn(drawer(), "Create job"));
+
+    const token = (asked("suggestAddresses")[0]?.input as Input | undefined)?.body?.sessionToken;
+    const jobId = bodyOf("createJob")?.id;
+    expect(typeof token).toBe("string");
+    expect(isUuidV7(String(jobId))).toBe(true);
+    expect(isUuidV7(String(token))).toBe(false);
+    expect(token).not.toBe(jobId);
   });
 });

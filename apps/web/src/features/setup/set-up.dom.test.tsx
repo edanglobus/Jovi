@@ -2,7 +2,7 @@
 // with the real Supabase adapter and the web API client on a stubbed fetch (no network).
 // Spec: agent-os/specs/2026-12-19-0905-web-create-account (Setup page, Text and styles)
 // Design: design/web/new-business-setup-team-and-roles/setup-business-details-step-1.png
-import type { PhoneE164 } from "@jovi/shared";
+import { isUuidV7, type PhoneE164 } from "@jovi/shared";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -501,5 +501,35 @@ describe("text and styles (B275)", () => {
     expect(emptyWords).toContain("Tell us about your business");
     expect(leftovers).toEqual([]);
     expect(colors).toEqual([]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-1200-web-uuidv7-ids (Setup)
+describe("UUIDv7 business id (B287)", () => {
+  it('Given good fields, when "Continue" is pressed, then `POST /v1/businesses` gets an id that is a UUIDv7', async () => {
+    const { creates, updates } = await openSetUp();
+    await fillGood();
+
+    await pressContinue();
+
+    await vi.waitFor(() => expect(updates()).toHaveLength(1));
+    const id = String(creates()[0]?.body.id);
+    expect(isUuidV7(id)).toBe(true);
+  });
+
+  it('Given the business was made but `PATCH` failed, when "Continue" is pressed again, then the same UUIDv7 id is sent', async () => {
+    const { creates, updates } = await openSetUp({
+      setup: { update: [{ status: 503, code: "database_busy" }, { status: 200 }] },
+    });
+    await fillGood();
+    await pressContinue();
+    await vi.waitFor(() => expect(alertText()).toMatch(RETRY));
+
+    await pressContinue();
+
+    await vi.waitFor(() => expect(updates()).toHaveLength(2));
+    const ids = creates().map((call) => String(call.body.id));
+    expect(ids[1]).toBe(ids[0]);
+    expect(isUuidV7(ids[0] ?? "")).toBe(true);
   });
 });
