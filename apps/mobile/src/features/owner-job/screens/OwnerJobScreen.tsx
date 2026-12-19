@@ -1,6 +1,6 @@
 // Owner job (design S.4 owner-job-given-back-default): one open job's header, and the Status,
 // Price and Tech share rows; the Tech share row opens the sheet (S.5). What shows is decided in
-// ../owner-job.ts. The given-back banner and the dispatch buttons are other items (B198).
+// ../owner-job.ts. B198 adds the given-back banner; the dispatch buttons are another item.
 import { colors, Icon, IconButton, radius, StateCard, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
@@ -59,6 +59,15 @@ export function OwnerJobScreen({ businessId, jobId }: { businessId: string; jobI
           </Text>
           {view.customerLine ? <Text style={styles.muted}>{view.customerLine}</Text> : null}
         </View>
+        {view.givenBack ? (
+          <View style={styles.banner}>
+            <Icon name="chevron-back" color={colors.warning} />
+            <View style={styles.grow}>
+              <Text style={styles.headline}>{view.givenBack.title}</Text>
+              <Text style={styles.bannerLine}>{view.givenBack.line}</Text>
+            </View>
+          </View>
+        ) : null}
         <View style={styles.card}>
           {view.rows.map((row, index) => (
             <Row
@@ -126,4 +135,13 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.lg },
   separated: { borderTopWidth: 1, borderTopColor: colors.separator },
   grow: { flex: 1, gap: space.xs },
+  banner: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: space.md,
+    padding: space.lg,
+    borderRadius: radius.xl,
+    backgroundColor: colors.warningSoft,
+  },
+  bannerLine: { ...textStyles.callout, color: colors.ink },
 });

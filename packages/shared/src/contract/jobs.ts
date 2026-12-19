@@ -907,6 +907,16 @@ export const jobOpenOfferSchema = z.object({
 
 export type JobOpenOffer = z.infer<typeof jobOpenOfferSchema>;
 
+// Spec: agent-os/specs/2026-12-19-0410-give-back-reason (B198)
+/** Why a tech gave the job back (B115): the latest hand-back, while the job waits for a tech again. */
+export const jobGivenBackSchema = z.object({
+  techName: z.string().nullable().describe("null when the tech is not a member now"),
+  reason: z.string().describe("Word for word, as the tech typed it"),
+  at: z.iso.datetime(),
+});
+
+export type JobGivenBack = z.infer<typeof jobGivenBackSchema>;
+
 /** The owner's view of one job: contact (with customer.view) and timeline. */
 export const jobDetailSchema = z.object({
   id: z.uuid(),
@@ -941,6 +951,10 @@ export const jobDetailSchema = z.object({
     .describe(
       "Offers still waiting for an answer, of techs who can still accept, oldest first; [] unless offered",
     ),
+  // Spec: agent-os/specs/2026-12-19-0410-give-back-reason (B198)
+  givenBack: jobGivenBackSchema
+    .nullable()
+    .describe("The latest hand-back while the job waits for a tech again; else null"),
 });
 
 export type JobDetail = z.infer<typeof jobDetailSchema>;

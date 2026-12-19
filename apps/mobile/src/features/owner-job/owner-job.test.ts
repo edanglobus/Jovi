@@ -6,6 +6,8 @@
 //     ({ key: "status" | "price" | "techShare", label, value, hint? }), in screen order
 //   techShareLine(jobPercent, followPercent): the Tech share row's words
 //   ownerJobState({ isPending, data, offline }) and ownerJobStateCard(state)
+// Spec: agent-os/specs/2026-12-19-0410-give-back-reason (B198): ownerJobView(...).givenBack is
+//   { title, line } | null, the banner's words; the screen shows the line in full (it wraps).
 import type { JobDetail } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { ownerJobState, ownerJobStateCard, ownerJobView, techShareLine } from "./owner-job";
@@ -41,6 +43,7 @@ const job = (parts: Partial<JobDetail> = {}): JobDetail => ({
   },
   timeline: [],
   openOffers: [],
+  givenBack: null,
   ...parts,
 });
 
@@ -109,5 +112,64 @@ describe("Owner job", () => {
     expect(cards.map((card) => card.title.length > 0)).toEqual([true, true, true]);
     expect(new Set(cards.map((card) => card.title)).size).toBe(3);
     expect(cards.map((card) => card.action?.kind ?? null)).toEqual([null, "retry", "retry"]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-0410-give-back-reason (B198)
+describe("Owner job, given back", () => {
+  const REASON = "Customer asked to move it to next week.";
+  // Thursday 2026-12-17, noon in Dallas; Dani gave the job back at 10:12 AM the same day.
+  const noon = { timeZone: "America/Chicago", now: new Date("2026-12-17T18:00:00.000Z") };
+  const givenBack = (parts: Partial<NonNullable<JobDetail["givenBack"]>> = {}) =>
+    job({
+      status: "new",
+      techId: null,
+      techName: null,
+      givenBack: { techName: "Dani", reason: REASON, at: "2026-12-17T16:12:00.000Z", ...parts },
+    });
+
+  it('Given a given-back job, when Owner job shows, then a banner reads "Dani gave this job back" and "10:12 AM · “Customer asked to move it to next week.”"', () => {
+    const view = ownerJobView(givenBack(), 35, noon);
+
+    expect(view.givenBack).toEqual({
+      title: "Dani gave this job back",
+      line: "10:12 AM · “Customer asked to move it to next week.”",
+    });
+  });
+
+  it('Given a given-back job that is `new`, when Owner job shows, then the Status row reads "Unassigned again"', () => {
+    const view = ownerJobView(givenBack(), 35, noon);
+
+    expect(rowOf(view, "status")?.value).toBe("Unassigned again");
+  });
+
+  it("Given a hand-back on another day, when Owner job shows, then the banner's time reads `Mon D time`", () => {
+    const view = ownerJobView(givenBack({ at: "2026-12-15T16:12:00.000Z" }), 35, noon);
+
+    expect(view.givenBack?.line).toBe(
+      "Dec 15 10:12 AM · “Customer asked to move it to next week.”",
+    );
+  });
+
+  it('Given a tech with no name now, when Owner job shows, then the banner reads "A tech gave this job back"', () => {
+    const view = ownerJobView(givenBack({ techName: null }), 35, noon);
+
+    expect(view.givenBack?.title).toBe("A tech gave this job back");
+  });
+
+  it("Given a job with no `givenBack`, when Owner job shows, then there is no banner and the Status row reads as before", () => {
+    const view = ownerJobView(job({ status: "new", techId: null, techName: null }), 35, noon);
+
+    expect(view).toHaveProperty("givenBack", null);
+    expect(rowOf(view, "status")?.value).toBe("Unassigned");
+  });
+
+  it("Given a 300-character reason, when Owner job shows, then the banner shows it in full (it wraps)", () => {
+    const long = "Back gate is locked and the customer is away. ".repeat(7).slice(0, 300);
+
+    const view = ownerJobView(givenBack({ reason: long }), 35, noon);
+
+    expect(long).toHaveLength(300);
+    expect(view.givenBack?.line).toBe(`10:12 AM · “${long}”`);
   });
 });

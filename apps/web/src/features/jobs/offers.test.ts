@@ -46,6 +46,7 @@ const detail = (parts: Partial<JobDetail> = {}): JobDetail => ({
     { fromStatus: "new", toStatus: "offered", byName: "Avi", at: "2026-12-18T20:30:00.000Z" },
   ],
   openOffers: threeOffers,
+  givenBack: null,
   ...parts,
 });
 

@@ -1,9 +1,10 @@
 -- B157 acceptance: the owner's job detail (contact and timeline). Spec: agent-os/specs/2026-12-18-2000-web-job-detail
 -- B255 acceptance: open offers and customer id. Spec: agent-os/specs/2026-12-18-1932-web-job-drawer-extras
+-- B198 acceptance: why a tech gave the job back. Spec: agent-os/specs/2026-12-19-0410-give-back-reason
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(29);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro; Ann is its tech; Vic sees every
 -- job but no customer. Bob owns Bob Locks.
@@ -116,6 +117,61 @@ insert into dispatch.job_offers (business_id, job_id, tech_id, sent_by) values
   ('00000000-0000-0000-0000-00000000400b', '00000000-0000-0000-0000-0000000040c9', '00000000-0000-0000-0000-0000000040b0',
    '00000000-0000-0000-0000-0000000040b0');
 grant usage on schema extensions to jovi_api;
+
+-- Given back (B198). Hand-backs go through jobs.take_back, as dispatch.hand_back does. Events of
+-- this transaction are all at now(); a hand-back row's own time is clock time, after now(), unless
+-- set. Lou gave a job back and is no longer a member (no membership in Key Pro).
+reset role;
+insert into auth.users (id, phone, phone_confirmed_at) values
+  ('00000000-0000-0000-0000-0000000040a7', '+15550004017', now());
+insert into identity.users (id, phone, name) values
+  ('00000000-0000-0000-0000-0000000040a7', '+15550004017', 'Lou');
+create function pg_temp.accept_then_give_back(job uuid, tech uuid, reason text, at timestamptz)
+returns void language plpgsql as $$
+begin
+  perform pg_temp.as_person('00000000-0000-0000-0000-0000000040a0');
+  update jobs.jobs set status = 'offered' where id = job and status = 'new';
+  perform pg_temp.as_person(tech);
+  update jobs.jobs set status = 'accepted', tech_id = tech where id = job;
+  perform jobs.take_back(job, tech, array['accepted', 'on_the_way']);
+  insert into dispatch.hand_backs (business_id, job_id, tech_id, reason, from_status, created_at)
+    values ('00000000-0000-0000-0000-00000000400a', job, tech, reason, 'accepted', coalesce(at, clock_timestamp()));
+end
+$$;
+select pg_temp.as_person('00000000-0000-0000-0000-0000000040a0');
+insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by)
+  select ('00000000-0000-0000-0000-0000000041c' || n)::uuid, '00000000-0000-0000-0000-00000000400a',
+         '00000000-0000-0000-0000-0000000040f1', '00000000-0000-0000-0000-0000000040e1', n || ' Oak St',
+         '00000000-0000-0000-0000-0000000040a0'
+    from generate_series(1, 6) n;
+-- 41c1: Dani gave it back. 41c2: Dani gave it back, Mike took it again and gave it back too.
+-- 41c3: Dani gave it back, then it was sent to techs again. 41c4: Dani gave it back, Mike accepted
+-- it since. 41c5: Dani gave it back, then it was canceled. 41c6: Lou gave it back.
+select pg_temp.accept_then_give_back('00000000-0000-0000-0000-0000000041c1', '00000000-0000-0000-0000-0000000040a2',
+  'Customer asked to move it to next week.', null);
+select pg_temp.accept_then_give_back('00000000-0000-0000-0000-0000000041c2', '00000000-0000-0000-0000-0000000040a2',
+  'Car broke down.', now() - interval '1 hour');
+select pg_temp.accept_then_give_back('00000000-0000-0000-0000-0000000041c2', '00000000-0000-0000-0000-0000000040a3',
+  'Wrong lock brand, need parts.', null);
+select pg_temp.accept_then_give_back('00000000-0000-0000-0000-0000000041c3', '00000000-0000-0000-0000-0000000040a2',
+  'Too far for me today.', null);
+select pg_temp.as_person('00000000-0000-0000-0000-0000000040a0');
+update jobs.jobs set status = 'offered' where id = '00000000-0000-0000-0000-0000000041c3';
+select pg_temp.accept_then_give_back('00000000-0000-0000-0000-0000000041c4', '00000000-0000-0000-0000-0000000040a2',
+  'Too far for me today.', null);
+select pg_temp.as_person('00000000-0000-0000-0000-0000000040a3');
+update jobs.jobs set status = 'accepted', tech_id = '00000000-0000-0000-0000-0000000040a3'
+ where id = '00000000-0000-0000-0000-0000000041c4';
+select pg_temp.accept_then_give_back('00000000-0000-0000-0000-0000000041c5', '00000000-0000-0000-0000-0000000040a2',
+  'Too far for me today.', null);
+select pg_temp.as_person('00000000-0000-0000-0000-0000000040a0');
+update jobs.jobs set status = 'canceled', cancel_reason = 'Customer found someone else'
+ where id = '00000000-0000-0000-0000-0000000041c5';
+select pg_temp.as_person('00000000-0000-0000-0000-0000000040a0');
+update jobs.jobs set status = 'offered' where id = '00000000-0000-0000-0000-0000000041c6';
+insert into dispatch.hand_backs (business_id, job_id, tech_id, reason, from_status) values
+  ('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000041c6',
+   '00000000-0000-0000-0000-0000000040a7', 'Moving away.', 'accepted');
 
 -- Runs as the API for one caller, like the API's transaction does.
 create function pg_temp.as_caller(person uuid) returns void language plpgsql as $$
@@ -261,6 +317,87 @@ select is(
        or has_function_privilege(r, to_regprocedure('dispatch.open_offers_of(uuid, uuid)'), 'EXECUTE')),
   '',
   'Given dispatch.open_offers_of, when jovi_api, authenticated or anon calls it, then it is refused (granted to no one)'
+);
+
+-- Given back (B198)
+
+select h.created_at as dani_gave_back_at from dispatch.hand_backs h
+ where h.job_id = '00000000-0000-0000-0000-0000000041c1' \gset
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000040a0');
+select results_eq(
+  $$select d -> 'job' -> 'given_back' ->> 'tech_name', d -> 'job' -> 'given_back' ->> 'reason',
+           (d -> 'job' -> 'given_back' ->> 'at')::timestamptz
+      from jobs.job_detail('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000041c1') d$$,
+  format($$values ('Dani', 'Customer asked to move it to next week.', %L::timestamptz)$$, :'dani_gave_back_at'),
+  'Given a job a tech gave back, when the owner reads the job detail, then givenBack has the tech''s name, the reason word for word and the hand-back time'
+);
+select is(
+  jobs.job_detail('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000041c2') -> 'job' -> 'given_back' ->> 'reason',
+  'Wrong lock brand, need parts.',
+  'Given a job given back twice (taken again in between), when the owner reads the job detail, then givenBack has the newest reason'
+);
+select is(
+  jobs.job_detail('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000041c3') -> 'job' -> 'given_back' ->> 'reason',
+  'Too far for me today.',
+  'Given a given-back job that was sent to techs again, when the owner reads the job detail, then givenBack is still there'
+);
+select is(
+  jobs.job_detail('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000041c4') -> 'job' -> 'given_back',
+  'null'::jsonb,
+  'Given a given-back job that a tech accepted since, when the owner reads the job detail, then givenBack is null'
+);
+select is(
+  jobs.job_detail('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000041c5') -> 'job' -> 'given_back',
+  'null'::jsonb,
+  'Given a given-back job that was canceled since, when the owner reads the job detail, then givenBack is null'
+);
+select is(
+  jobs.job_detail('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040c4') -> 'job' -> 'given_back',
+  'null'::jsonb,
+  'Given a job never given back, when the owner reads the job detail, then givenBack is null'
+);
+select results_eq(
+  $$select d -> 'job' -> 'given_back' -> 'tech_name', d -> 'job' -> 'given_back' ->> 'reason'
+      from jobs.job_detail('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000041c6') d$$,
+  $$values ('null'::jsonb, 'Moving away.')$$,
+  'Given a tech who gave a job back and is no longer a member, when the owner reads the job detail, then givenBack.techName is null and the reason still shows'
+);
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000040a5');
+select is(
+  jobs.job_detail('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000041c1') -> 'job' -> 'given_back' ->> 'reason',
+  'Customer asked to move it to next week.',
+  'Given an office user with job.view_all but no customer.view, when they read the job detail, then givenBack shows the reason'
+);
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000040a2');
+select ok(
+  pg_temp.fails_with($$select jobs.job_detail('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000041c1')$$, '42501'),
+  'Given a tech, when they read a given-back job''s detail, then they get 403 permission_denied and no reason'
+);
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000040b0');
+select is(
+  jobs.job_detail('00000000-0000-0000-0000-00000000400b', '00000000-0000-0000-0000-0000000041c1'),
+  '{"outcome": "not_found"}'::jsonb,
+  'Given an owner of business B, when they read business A''s given-back job, then they get 404'
+);
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000040a0');
+select ok(
+  pg_temp.fails_with($$select dispatch.last_hand_back('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000041c1')$$, '42501'),
+  'Given a direct call to dispatch.last_hand_back by jovi_api, when it runs, then the database refuses (42501)'
+);
+
+reset role;
+select is(
+  (select case when to_regprocedure('dispatch.last_hand_back(uuid, uuid)') is null then 'missing'
+               else coalesce(string_agg(r, ',' order by r), '') end
+     from unnest(array['anon', 'authenticated', 'jovi_api']) r
+    where to_regprocedure('dispatch.last_hand_back(uuid, uuid)') is null
+       or has_function_privilege(r, to_regprocedure('dispatch.last_hand_back(uuid, uuid)'), 'EXECUTE')),
+  '',
+  'Given a direct call to dispatch.last_hand_back by authenticated or jovi_api, when it runs, then the database refuses (42501)'
 );
 
 select * from finish();
