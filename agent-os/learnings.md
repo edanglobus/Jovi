@@ -705,3 +705,4 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-19 [docs] (#479) `npx prettier` reformats spec lists against biome -> format spec markdown with `pnpm exec biome format --write` only
 - 2026-12-19 [tests] (#479) old fixtures gave a "no tech" row a tech id with a null name -> once "id set + null name" means a removed person, a "no tech" fixture sets `techId: null` too, and a named row carries its id
 - 2026-12-19 [tests] (#479) red tests only covered new files; older tests still asserted "Former tech" -> when a spec renames a word, grep the old word across all tests (incl. `*.dom.test.tsx`) and API exports before the build
+- 2026-12-19 [mobile] (#484) `listBalances` returns only techs with ledger entries, so "no row" does not mean a removed person -> derive names from a loaded row only, never from a missing one
