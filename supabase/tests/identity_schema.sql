@@ -7,8 +7,8 @@ select tables_are(
   'identity',
   array['businesses', 'users', 'memberships', 'roles', 'permissions', 'role_permissions', 'invites',
         'sms_codes', 'sms_verify_attempts', 'login_emails', 'email_codes', 'email_verify_attempts',
-        'user_logins', 'reserved_usernames', 'login_attempts'],
-  'Given the identity schema, when it is listed, then it has businesses, users, memberships, roles, permissions, role_permissions, invites, sms_codes, sms_verify_attempts, login_emails, email_codes, email_verify_attempts, user_logins, reserved_usernames and login_attempts'
+        'user_logins', 'reserved_usernames', 'login_attempts', 'erased_members'],
+  'Given the identity schema, when it is listed, then it has businesses, users, memberships, roles, permissions, role_permissions, invites, sms_codes, sms_verify_attempts, login_emails, email_codes, email_verify_attempts, user_logins, reserved_usernames, login_attempts and erased_members'
 );
 
 select is(
@@ -105,7 +105,7 @@ select set_eq(
     'job.create', 'job.assign', 'job.view_all', 'job.accept', 'job.update_status', 'job.close',
     'job.change_amount_after_close', 'job.cancel', 'customer.view', 'customer.erase', 'balance.view_all',
     'balance.view_own', 'settlement.manage', 'analytics.view_all', 'export.run', 'import.run', 'team.manage',
-    'business.manage'
+    'team.erase', 'business.manage'
   ],
   'Given the permission catalog, when it is read, then it holds every V0 action of the permission matrix'
 );

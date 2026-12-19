@@ -128,6 +128,13 @@
   owner runs `platform.re_erase()` (via `scripts/restore/erased.sh apply`), which calls the door
   `customers.re_erase`; all three granted to no one. A new personal column must join both
   `customers.erase` and `customers.re_erase`
+- Member erase (B232): `identity.erase_member` (`jovi_api`, `team.erase` checked live) erases one
+  person in one business: points through the door `jobs.erase_member_points(business, person)`
+  (granted to no one), the fix request note, picks and quiet hours there, then lists them in
+  `identity.erased_members` (ids and time, append-only, RLS on, no grant, no audit trigger).
+  `identity.member_name` answers null for a listed person, so every name reader shows no name.
+  Identity fields, login and auth phone go only when no other live membership is left. A new
+  personal column of a person must join `identity.erase_member`
 - Team list (B114): `identity.team_members` reads open jobs through the door
   `jobs.open_job_counts` (granted to no one). Resend and cancel mark the old invite `deleted_at`,
   the same mark as replaced, so `join_invite` answers `expired` for both

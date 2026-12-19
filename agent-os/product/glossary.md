@@ -10,6 +10,8 @@ first. Source of truth for behavior: `reference/product-spec.md`.
 | Phone             | A phone number, always stored and compared as E.164 ("+15551234567"). Normalize with `toE164`                                               | `phone`, type `PhoneE164`                      |
 | Membership        | A user's role in one business, with split percent and active flag. A tech can have several                                                  | `membership`                                   |
 | Leave business    | A person ends their own membership in one business. Not "turn off", which the owner does                                                    | `leaveBusiness`                                |
+| Erase (member)    | The owner erases a person's GPS points and personal fields in one business on their request. Money and ledger lines stay                    | `eraseMember`, `team.erase`                    |
+| Removed person    | A tech with no name any more (erased or deleted). Money rows keep the tech id; apps show "Removed person"                                   | `techName: null`                               |
 | Username          | Optional login name a person picks, saved lowercase, never reused. Lives on the person, not a business                                      | `username`                                     |
 | Owner             | Runs the business. Full access                                                                                                              | role `owner`                                   |
 | Partner           | Second owner-like role (V1), no tech or settings management                                                                                 | role `partner`                                 |

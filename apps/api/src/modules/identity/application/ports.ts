@@ -4,6 +4,7 @@ import type {
   BusinessAddress,
   BusinessDetails,
   BusinessSplit,
+  ErasedMember,
   Invite,
   JobType,
   Member,
@@ -129,6 +130,10 @@ export type LeaveBusinessOutcome =
   | { outcome: "left"; member: Member }
   | { outcome: "last_manager" | "not_found" };
 
+export type EraseMemberOutcome =
+  | { outcome: "erased"; member: ErasedMember }
+  | { outcome: "protected_member" | "member_has_started_job" | "not_found" };
+
 export interface MembersRepo {
   /** Turns off a member; their sessions end only when no other active business is left. */
   disable(userId: string, businessId: string, memberId: string): Promise<DisableMemberOutcome>;
@@ -136,6 +141,8 @@ export interface MembersRepo {
   enable(userId: string, businessId: string, memberId: string): Promise<EnableMemberOutcome>;
   /** Ends the caller's own membership; refused for the last person who can manage it. */
   leave(userId: string, businessId: string): Promise<LeaveBusinessOutcome>;
+  /** Erases a person's points and personal fields in the business; a retry answers the first. */
+  erase(userId: string, businessId: string, memberId: string): Promise<EraseMemberOutcome>;
   /** Active and disabled members of the business, in team list order. */
   list(userId: string, businessId: string): Promise<TeamMember[]>;
 }

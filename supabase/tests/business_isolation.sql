@@ -5,7 +5,7 @@
 -- business_id (a person can be in many businesses); identity_rls.sql covers it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(25);
 
 -- Helpers, gone at rollback. Security invoker: they run as the role that calls them.
 create schema isolation_test;
@@ -308,6 +308,20 @@ begin
   end if;
 end
 $$;
+-- identity.erased_members (B232): one erased member per business (ids and a time only); no
+-- role reads it, only the database owner. Dynamic so a missing table fails its named check below.
+do $$
+begin
+  if to_regclass('identity.erased_members') is not null then
+    execute $q$insert into identity.erased_members (business_id, user_id, erased_at)
+               select m.business_id, m.user_id, now() from identity.memberships m
+                where m.business_id in ('00000000-0000-0000-0000-00000000000a',
+                                        '00000000-0000-0000-0000-00000000000b')
+                  and m.user_id in ('00000000-0000-0000-0000-0000000000a1',
+                                    '00000000-0000-0000-0000-0000000000b1')$q$;
+  end if;
+end
+$$;
 -- messaging.review_requests (B127): one planned review request per job; no role reads it, only
 -- the cron sweep and definer functions. Dynamic so a missing table fails its named check below.
 do $$
@@ -513,7 +527,7 @@ select is(
         'identity.email_release_code(uuid,timestamp with time zone)',
         'identity.email_send_counts(text,text,timestamp with time zone,timestamp with time zone)',
         'identity.email_try_verify_call(text,timestamp with time zone,timestamp with time zone,integer)',
-        'identity.enable_member(uuid,uuid)',
+        'identity.enable_member(uuid,uuid)', 'identity.erase_member(uuid,uuid)',
         'identity.join_invite(bytea)', 'identity.leave_business(uuid)',
         'identity.login_attempt_forget(uuid[])',
         'identity.login_attempt_take(text[],text,timestamp with time zone,timestamp with time zone,integer,integer)',
@@ -644,6 +658,13 @@ select is(
   array[true],
   'Given businesses A and B each with an erased customer, when the isolation test reads the list as A, then no row of B is seen'
 );
+-- B232: the list of erased members is checked by name too (one null row: refused, no B row).
+select is(
+  (select array_agg(s.n is null order by 1)
+     from isolation_test.rows_seen() s where s.tbl = 'identity.erased_members'),
+  array[true],
+  'Given businesses A and B each with an erased member, when the isolation test reads the list as A, then it is refused and no row of B is seen'
+);
 reset role;
 
 select set_config('request.jwt.claims',
@@ -741,6 +762,7 @@ select set_eq(
       ('Export to Excel', 'export.run'),
       ('Import from Excel', 'import.run'),
       ('Manage techs and split percents', 'team.manage'),
+      ('Erase a team member''s data on request', 'team.erase'),
       ('Business settings, permissions', 'business.manage')) matrix(action, key)$$,
   'Given the permission matrix, when the permission catalog is read, then every action row has its keys and the catalog has no other key'
 );
