@@ -174,6 +174,43 @@ spec and ADR 0015 stand unless a line here changes them.
 The resend wait and the per-address limit count every request for an address or name, known
 or not, even when nothing is sent, so a 429 says nothing about accounts.
 
+## B132 build (2026-12-19, autopilot run f574dc7e)
+
+Contract (written first, not yet in `identityRoutes`): `sendSignUpCode`, `signUp`,
+`requestPasswordReset`, `confirmPasswordReset` in `packages/shared/src/contract/identity.ts`,
+with `loginEmailSchema`, `emailCodeSchema`, `newPasswordSchema`. The password body field takes
+1 to 1024 characters so the 10 to 128 rule and the leaked check answer 422 `password_rejected`
+(not 400) before a code try is spent. A failed leaked-password lookup answers 503
+`auth_unavailable` (fail closed, "try again").
+
+B37 is not built yet, so B132 lays the password base it needs (B37 reuses it, then adds
+username, lockout and Me > Login & security):
+
+- `identity.user_logins`: one row per person, the proven login email (unique, lower case) and
+  the Argon2id hash (19 MiB, 2 passes). RLS on, no client grant, definer functions only.
+  `auth.users` keeps only the placeholder email (ADR 0015)
+- Argon2id through a `PasswordHasher` in the identity module (`@node-rs/argon2`, prebuilt, no
+  build step); leaked check through a new port `integrations/leaked-passwords` (k-anonymity
+  range lookup, first 5 SHA-1 hex characters only) with a fake
+- `SessionMinter.ensureEmailUser()` makes the Supabase user with a placeholder email only
+- `identity.email_codes` (purpose, address HMAC, IP HMAC, code HMAC, tries, used, replaced) and
+  `identity.email_verify_attempts`, same shape and advisory lock as B42's tables; the limit
+  logic shared with `sms-codes.ts` where it fits
+- Login events: `sign_up` and `password_reset` methods in `audit.login_events`; audit rows with
+  no values
+- Phone rules migration: `identity.users.phone` nullable; drop `users_phone_live`, the
+  `check_user_phone`, `clear_auth_phone` and `follow_auth_phone` triggers; `create_business`
+  needs a live `identity.users` row, not a verified phone
+
+Left to later rows (B132 builds the reset routes, code and new password only):
+
+- Reset ends other sessions and refresh tokens, clears the lockout (B37, tasks.md task 3). The
+  lockout does not exist before B37
+- Log in screen and the Welcome "Log in" button: B44 (needs B37). Until then Welcome shows
+  "Create account" only behind `passwordLogin` off; the Forgot password screens are reached
+  from Log in, so they ship wired but unreachable until B44
+- Contact phone refused as a login name (B37) or join proof (B38)
+
 ## Out of scope
 
 - SMS of any kind, phone code login (V1, B31, B152), owner second factor (V1)
