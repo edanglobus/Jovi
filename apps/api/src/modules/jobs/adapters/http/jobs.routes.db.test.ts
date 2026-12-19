@@ -377,3 +377,93 @@ describe("customer email through POST /v1/jobs on a real database", () => {
     expect(saved?.n).toBe(0);
   });
 });
+
+// Spec: agent-os/specs/2026-12-19-0335-job-percent-screens (B187). The percent preview reads on a
+// real database as jovi_api, and writes nothing.
+describe("job percent preview through the real routes", () => {
+  const counts = async () => {
+    const [row] = await db.admin<{ audit: number; ledger: number }[]>`
+      select (select count(*)::int from audit.log) as audit,
+             (select count(*)::int from ledger.entries) as ledger`;
+    return row;
+  };
+
+  it("Given the preview, when it is asked, then nothing is written (no audit row, no ledger line)", async () => {
+    const s = await ownerAnnAndArrivedJob("+15125553131", "+15125553132");
+    await db.admin`update jobs.jobs set quoted_price_cents = 18000 where id = ${s.jobId}`;
+    const set = await send(db.app(), s.ownerBearer, "PUT", `/v1/jobs/${s.jobId}/percent`, {
+      businessId: s.businessId,
+      jobPercent: 40,
+    });
+    const before = await counts();
+    const [jobBefore] =
+      await db.admin`select to_jsonb(j) as row from jobs.jobs j where id = ${s.jobId}`;
+
+    const response = await db
+      .app()
+      .request(`/v1/jobs/${s.jobId}/percent-preview?businessId=${s.businessId}`, {
+        headers: { authorization: `Bearer ${s.ownerBearer}` },
+      });
+
+    expect(set.status).toBe(200);
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(((await response.json()) as { preview: unknown }).preview).toEqual({
+      jobId: s.jobId,
+      jobPercent: 40,
+      followPercent: 35,
+      techName: "Ann",
+      percent: 40,
+      quotedPriceCents: 18000,
+      partsCents: 0,
+      split: { netCents: 18000, techCutCents: 7200, businessKeepsCents: 10800 },
+    });
+    expect(await counts()).toEqual(before);
+    const [jobAfter] =
+      await db.admin`select to_jsonb(j) as row from jobs.jobs j where id = ${s.jobId}`;
+    expect(jobAfter?.row).toEqual(jobBefore?.row);
+  });
+
+  it("Given a done job, when the owner asks the preview, then 409 illegal_status_change", async () => {
+    const s = await ownerAnnAndArrivedJob("+15125553141", "+15125553142");
+    await send(
+      db.app(),
+      s.annToken,
+      "POST",
+      `/v1/jobs/${s.jobId}/close`,
+      {
+        businessId: s.businessId,
+        result: "done",
+        amountCents: 20_000,
+        parts: [],
+        paymentMethod: "card",
+      },
+      randomUUID(),
+    );
+
+    const response = await db
+      .app()
+      .request(`/v1/jobs/${s.jobId}/percent-preview?businessId=${s.businessId}`, {
+        headers: { authorization: `Bearer ${s.ownerBearer}` },
+      });
+
+    expect(response.status).toBe(409);
+    expect(((await response.json()) as { error: { code: string } }).error.code).toBe(
+      "illegal_status_change",
+    );
+  });
+
+  it("Given a tech of the business, when they ask the percent preview of any job, then 403 permission_denied", async () => {
+    const s = await ownerAnnAndArrivedJob("+15125553151", "+15125553152");
+
+    const response = await db
+      .app()
+      .request(`/v1/jobs/${s.jobId}/percent-preview?businessId=${s.businessId}`, {
+        headers: { authorization: `Bearer ${s.annToken}` },
+      });
+
+    expect(response.status).toBe(403);
+    expect(((await response.json()) as { error: { code: string } }).error.code).toBe(
+      "permission_denied",
+    );
+  });
+});

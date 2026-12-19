@@ -164,6 +164,16 @@ export function jobRow(item: JobListItem, timeZone: string): JobRow {
   };
 }
 
+/**
+ * Whether a tap on a row opens Owner job (B187): an open job, for someone who sees every job and
+ * manages the team. Done and canceled rows open nothing, as before. The screen takes the route
+ * from features/owner-job (`ownerJobRoute`), so its path is written once.
+ */
+export function jobRowOpens(item: JobListItem, actions: readonly string[]): boolean {
+  const open = statusesOf.open.includes(item.status);
+  return open && actions.includes("job.view_all") && actions.includes("team.manage");
+}
+
 /** The owner's Technician group reads today's calendar; a tech sees only own jobs, so none. */
 const seesAll = (actions: readonly string[]) => actions.includes("job.view_all");
 

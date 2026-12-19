@@ -2,6 +2,7 @@
 // (TanStack Query); Create job goes through `dispatchCall` and sorts the answers itself.
 import {
   type AddressSuggestion,
+  getBusinessSplit,
   HELD_READ_MS,
   listJobTypes,
   lookupCustomer,
@@ -19,6 +20,14 @@ export const readJobTypes = async (businessId: string) =>
 export const jobTypesQuery = (businessId: string) => ({
   queryKey: ["newJob", "jobTypes", businessId] as const,
   queryFn: () => readJobTypes(businessId),
+  staleTime: HELD_READ_MS,
+});
+
+/** The business default percent for the Who gets it line (B187); held like the job types. */
+export const splitQuery = (businessId: string) => ({
+  queryKey: ["newJob", "split", businessId] as const,
+  queryFn: async () =>
+    valueOrThrow(await getApi().call(getBusinessSplit, { params: { businessId } })).split,
   staleTime: HELD_READ_MS,
 });
 

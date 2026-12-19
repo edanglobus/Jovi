@@ -5,7 +5,7 @@ import type { BusinessActions, JobType } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { firstBusinessWith, SEARCH_DEBOUNCE_MS, useBusinessDay } from "../../ui";
-import { dispatchCall, jobTypesQuery, readCustomer, readSuggestions } from "../api";
+import { dispatchCall, jobTypesQuery, readCustomer, readSuggestions, splitQuery } from "../api";
 import { createDispatch, type SendOutcome } from "../dispatch";
 import { clearDraft, readDraft, saveDraft } from "../draft-store";
 import {
@@ -17,6 +17,7 @@ import {
   lookupPhone,
   type NewJobDraft,
   problemText,
+  whoLine,
   whoOf,
   withAddress,
 } from "../form";
@@ -61,6 +62,8 @@ export function useNewJob({
   const held = businesses[businessId] ?? [];
   const can = { canAssign: held.includes("job.assign") };
   const canLookup = held.includes("customer.view");
+  // getBusinessSplit is team.manage: without it the Who gets it line shows the time only.
+  const canSeeSplit = held.includes("team.manage");
   const client = useQueryClient();
 
   const [draft, setDraft] = useState<NewJobDraft>(
@@ -114,6 +117,7 @@ export function useNewJob({
   });
 
   const zone = useBusinessDay(businessId === "" ? null : businessId);
+  const split = useQuery({ ...splitQuery(businessId), enabled: canSeeSplit && businessId !== "" });
 
   const finish = () => {
     clearDraft(tab(), businessId);
@@ -163,6 +167,11 @@ export function useNewJob({
     customer,
     suggestions: suggestText === null ? [] : (suggestions.data ?? []),
     zone,
+    whoLine: whoLine({
+      draft,
+      timeZone: zone.timeZone,
+      defaultTechPercent: split.data?.defaultTechPercent ?? null,
+    }),
     update,
     setField: <K extends keyof NewJobDraft>(key: K, value: NewJobDraft[K]) =>
       update({ ...draft, [key]: value }),
