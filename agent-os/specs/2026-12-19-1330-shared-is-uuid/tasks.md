@@ -7,4 +7,4 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-19 (trac
 - [x] 2. Write failing tests: `isUuid` cases in `packages/shared/src/ids.test.ts`, the four call sites with uppercase v4 and bad values, no uuid regex left in `apps/web/src` non-test files (red)
 - [x] 3. `ids.ts`: `isUuid`; export it from the shared door next to `isUuidV7`
 - [x] 4. Four web files use `isUuid` and drop their local `UUID`
-- [ ] 5. `pnpm verify` green, reviewers, retro, PR ready
+- [x] 5. `pnpm verify` green, reviewers, retro, PR ready
