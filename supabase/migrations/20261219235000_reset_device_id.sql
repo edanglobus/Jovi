@@ -37,5 +37,5 @@ language sql security definer set search_path = '' as $$
 $$;
 
 revoke execute on function identity.password_reset_save(uuid, text, text[], text)
-  from public, anon, authenticated;
+  from public, anon, authenticated, service_role;
 grant execute on function identity.password_reset_save(uuid, text, text[], text) to jovi_api;

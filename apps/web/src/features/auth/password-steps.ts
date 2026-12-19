@@ -104,7 +104,8 @@ export async function saveNewPassword(
   adopter: WebSessionAdopter,
   current: ResetCodeStep,
   password: string,
-  options: { deviceId?: DeviceId } = {},
+  // Required so a new caller can't drop the device id by mistake.
+  options: { deviceId: DeviceId },
 ): Promise<ResetCodeStep | { step: "signed_in" }> {
   if (current.digits.length !== SMS_CODE_LENGTH) {
     return { ...current, codeError: true, error: "logIn.reset.codeMissing" };
@@ -114,7 +115,7 @@ export async function saveNewPassword(
     code: current.digits,
     password,
     // Same kept id as "Log in" (B281); none means no deviceId key.
-    deviceId: (await options.deviceId?.get()) ?? null,
+    deviceId: (await options.deviceId.get()) ?? null,
   });
   const cleared = { ...current, codeError: false };
   switch (result.kind) {

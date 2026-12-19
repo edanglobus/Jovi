@@ -102,7 +102,7 @@ describe("password log in with the web device id", () => {
 
 // Spec: agent-os/specs/2026-12-19-1145-reset-device-id (B281). "Save and log in" sends the same
 // kept id as the password log in. Assumed shape: `saveNewPassword(api, adopter, step, password,
-// { deviceId? })`, like `logIn`; null id means no `deviceId` key.
+// { deviceId })`, like `logIn` but required; null id means no `deviceId` key.
 describe("reset log in with the web device id (B281)", () => {
   const CODE_STEP: ResetCodeStep = {
     step: "reset_code",

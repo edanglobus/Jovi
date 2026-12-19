@@ -180,7 +180,7 @@ export async function finishPasswordReset(
       name: input.name.trim(),
       code: input.code,
       password: input.password,
-      ...(input.deviceId ? { deviceId: input.deviceId } : {}),
+      ...(input.deviceId !== null ? { deviceId: input.deviceId } : {}),
     },
   });
   return finish(adopter, answer);
@@ -218,7 +218,7 @@ export async function logIn(
     body: {
       name,
       password: input.password,
-      ...(input.deviceId ? { deviceId: input.deviceId } : {}),
+      ...(input.deviceId !== null ? { deviceId: input.deviceId } : {}),
     },
   });
   if (answer.ok) {

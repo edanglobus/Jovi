@@ -308,10 +308,11 @@ select is(
   (select answers from b281_four) || array[
     (select password_hash from identity.user_logins where user_id = '00000000-0000-0000-0000-0000000037a2'),
     (select string_agg(method || ' ' || coalesce(device_hmac, 'none'), ',') from audit.login_events
-      where user_id = '00000000-0000-0000-0000-0000000037a2')
+      where user_id = '00000000-0000-0000-0000-0000000037a2'),
+    has_function_privilege('service_role', 'identity.password_reset_save(uuid, text, text[], text)', 'EXECUTE')::text
   ],
-  array['error 42501', 'error 42501', 'true', '$argon2id$b281-api', 'password_reset ' || repeat('b', 64)],
-  'Given anon or authenticated, when they run identity.password_reset_save with a device hmac, then they are refused; jovi_api may run it'
+  array['error 42501', 'error 42501', 'true', '$argon2id$b281-api', 'password_reset ' || repeat('b', 64), 'false'],
+  'Given anon, authenticated or service_role, when they run identity.password_reset_save with a device hmac, then they are refused; jovi_api may run it'
 );
 
 create temp table b281_three as select
