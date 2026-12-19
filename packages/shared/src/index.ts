@@ -4,6 +4,7 @@ export {
   type AuthClient,
   type AuthSession,
   businessesFromToken,
+  businessesTruncatedFromToken,
   canUseOwnerWeb,
   codeDigits,
   createSessionStore,

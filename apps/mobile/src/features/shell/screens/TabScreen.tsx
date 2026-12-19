@@ -8,19 +8,21 @@ import { useSignOut } from "../hooks/use-sign-out";
 import type { AppTab } from "../tabs";
 
 /**
- * A tab: title, with a feature's button on its row (`titleAction`, Jobs: Saved sets, B199), the
- * offline bar (F15), then a feature's button (`action`, Today: New job, B12), then its content
+ * A tab: title, with a feature's button on its row (`titleAction`, Jobs: Saved sets, B199), a
+ * notice (`notice`, Today: businesses left out, B154), the offline bar (F15), then a feature's button (`action`, Today: New job, B12), then its content
  * (`children`, Today: a tech's job offers, B15). With no content, the "coming soon" state shows
  * until the tab's feature lands (B19, B20). Me signs out, with a warning while changes wait (B243).
  */
 export function TabScreen({
   tab,
   titleAction,
+  notice,
   action,
   children,
 }: {
   tab: AppTab;
   titleAction?: ReactNode;
+  notice?: ReactNode;
   action?: ReactNode;
   children?: ReactNode;
 }) {
@@ -32,6 +34,7 @@ export function TabScreen({
         </Text>
         {titleAction}
       </View>
+      {notice}
       <OfflineBar />
       {action}
       {children ?? (

@@ -3,7 +3,7 @@ import { I18nManager, StyleSheet, View } from "react-native";
 import { colors } from "../tokens";
 
 /** Icons drawn so far; more come with the screens that need them. */
-export type IconName = "chevron-back" | "chevron-forward" | "bookmark";
+export type IconName = "chevron-back" | "chevron-forward" | "bookmark" | "info";
 
 export interface IconProps {
   name: IconName;
@@ -12,6 +12,7 @@ export interface IconProps {
 
 export function Icon({ name, color = colors.ink }: IconProps) {
   if (name === "bookmark") return <Bookmark color={color} />;
+  if (name === "info") return <Info color={color} />;
   return <Chevron color={color} back={name === "chevron-back"} />;
 }
 
@@ -56,6 +57,16 @@ function Bookmark({ color }: { color: string }) {
   );
 }
 
+// An outlined circle with an "i": a dot over a short bar. The same both ways, so no RTL turn.
+function Info({ color }: { color: string }) {
+  return (
+    <View style={[styles.info, { borderColor: color }]}>
+      <View style={[styles.infoDot, { backgroundColor: color }]} />
+      <View style={[styles.infoBar, { backgroundColor: color }]} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   chevronBack: {
     width: 11,
@@ -84,6 +95,17 @@ const styles = StyleSheet.create({
     borderTopStartRadius: 2,
     borderTopEndRadius: 2,
   },
+  info: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 2,
+  },
+  infoDot: { width: 2.5, height: 2.5, borderRadius: 1.25 },
+  infoBar: { width: 2, height: 7, borderRadius: 1 },
   bar: { position: "absolute", top: 13.5, width: 9.5, height: 2, borderRadius: 1 },
   barStart: { start: -1.25 },
   barEnd: { end: -1.25 },
