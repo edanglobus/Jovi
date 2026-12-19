@@ -24,6 +24,9 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   token lives only in the API's HttpOnly `__Host-` cookie (`/auth/web-session/*` on the web's own
   origin) and the access token only in memory; the box shows only with `EXPO_PUBLIC_WEB_STAY_LOGGED_IN=on`. Sign-in logic comes from `@jovi/shared` (`packages/shared/src/auth/`);
   only `features/auth/supabase-auth-client.ts` imports supabase-js
+- **The one `localStorage` value** (B276): this browser's random device id, `jovi.device-id`
+  (`device-storage.ts`, `device-id.ts`), sent with each log in (B262). No secret, no personal
+  data, never logged. Sessions, tokens and drafts never go to `localStorage`
 - **Live data** (B122): `getWebAuth().liveJobs` (`LiveJobs` port, Supabase Realtime on the same
   client, so it carries the session) tells a page a job changed; the page only asks the API
   again (TanStack `invalidateQueries`), never reads the row. Never publish a table with personal

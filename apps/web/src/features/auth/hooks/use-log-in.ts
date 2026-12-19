@@ -1,5 +1,7 @@
 import { codeDigits } from "@jovi/shared";
 import { useEffect, useRef, useState } from "react";
+import { createDeviceId } from "../device-id";
+import { deviceStorage } from "../device-storage";
 import {
   askResetCode,
   firstStep,
@@ -37,7 +39,13 @@ export function useLogIn() {
 
   const submitLogIn = () =>
     once(async () => {
-      const next = await logIn(publicApi(), getWebAuth().adopter, { name, password }, { remember });
+      const deviceId = createDeviceId(deviceStorage, () => crypto.randomUUID());
+      const next = await logIn(
+        publicApi(),
+        getWebAuth().adopter,
+        { name, password },
+        { remember, deviceId },
+      );
       // The password goes after a failed try; the name stays.
       if (triedAndFailed(next)) setPassword("");
       setStep(next);

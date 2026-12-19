@@ -32,6 +32,10 @@ const NEW_PASSWORD = "a-new-password-22";
 const LOG_IN = "/auth/password-logins";
 const RESET = "/auth/password-resets";
 const CONFIRM = "/auth/password-resets/confirm";
+// The log in sends this browser's device id (B276), the one value kept in localStorage.
+const DEVICE_ID = expect.stringMatching(/^[0-9a-f-]{36}$/);
+const localKeys = (local: Storage | { length: number; key(i: number): string | null }) =>
+  Array.from({ length: local.length }, (_, index) => local.key(index));
 
 let host: HTMLElement;
 let root: Root;
@@ -173,7 +177,9 @@ describe("log in answers (B134)", () => {
     await logInWith(EMAIL, PASSWORD);
 
     await vi.waitFor(() => expect(page()).toBe("owner"));
-    expect(passwordCalls(LOG_IN)).toEqual([{ name: EMAIL, password: PASSWORD }]);
+    expect(passwordCalls(LOG_IN)).toEqual([
+      { name: EMAIL, password: PASSWORD, deviceId: DEVICE_ID },
+    ]);
     expect(await auth.getWebAuth().authClient.getSession()).toEqual({
       accessToken: sessionTokenWith(OWNER, 1),
       userId: "user-1",
@@ -186,7 +192,9 @@ describe("log in answers (B134)", () => {
     await logInWith(USERNAME, PASSWORD);
 
     await vi.waitFor(() => expect(page()).toBe("owner"));
-    expect(passwordCalls(LOG_IN)).toEqual([{ name: USERNAME, password: PASSWORD }]);
+    expect(passwordCalls(LOG_IN)).toEqual([
+      { name: USERNAME, password: PASSWORD, deviceId: DEVICE_ID },
+    ]);
   });
 
   it('Given the API answers 422 login_failed, when the page shows it, then one line says the details didn\'t work without saying which part, offers "Forgot password?", clears the password and keeps the name', async () => {
@@ -275,7 +283,7 @@ describe("log in answers (B134)", () => {
 });
 
 describe("session (B134, same rules as B97 and B118)", () => {
-  it("Given a session from the password log in and the box unticked, when it is kept, then it is written only to the tab's sessionStorage, never to localStorage", async () => {
+  it("Given a session from the password log in and the box unticked, when it is kept, then it is written only to the tab's sessionStorage, never to localStorage (only the device id)", async () => {
     const { tab, local, page, webSessionCalls } = await openLogIn({ config: STAY_LOGGED_IN });
 
     await logInWith(EMAIL, PASSWORD);
@@ -283,8 +291,8 @@ describe("session (B134, same rules as B97 and B118)", () => {
     await vi.waitFor(() => expect(page()).toBe("owner"));
     expect(tab.setItem).toHaveBeenCalled();
     expect(tab.length).toBeGreaterThan(0);
-    expect(local.setItem).not.toHaveBeenCalled();
-    expect(local.length).toBe(0);
+    expect(local.setItem.mock.calls.map(([key]) => key)).toEqual(["jovi.device-id"]);
+    expect(localKeys(local)).toEqual(["jovi.device-id"]);
     // Only the start call: the cookie refresh on page open is B118's own rule.
     expect(webSessionCalls().filter((call) => call.path === "/auth/web-session")).toEqual([]);
   });
@@ -302,7 +310,7 @@ describe("session (B134, same rules as B97 and B118)", () => {
     expect(starts[0]?.body).toEqual({ refreshToken: "refresh-pw-1" });
     expect(starts[0]?.headers.get("authorization")).toBe(`Bearer ${sessionTokenWith(OWNER, 1)}`);
     expect(tab.length).toBe(0);
-    expect(local.length).toBe(0);
+    expect(localKeys(local)).toEqual(["jovi.device-id"]);
   });
 
   it("Given the box ticked and POST /auth/web-session fails, when the log in finishes, then the person is signed in for this tab only", async () => {
@@ -316,7 +324,7 @@ describe("session (B134, same rules as B97 and B118)", () => {
 
     await vi.waitFor(() => expect(page()).toBe("owner"));
     expect(tab.length).toBeGreaterThan(0);
-    expect(local.length).toBe(0);
+    expect(localKeys(local)).toEqual(["jovi.device-id"]);
   });
 
   it("Given no Supabase url or key in config, when a session is answered, then it is not kept and the retry line shows (fail closed)", async () => {
