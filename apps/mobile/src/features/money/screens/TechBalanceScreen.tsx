@@ -2,18 +2,17 @@
 // screen", B89): the B19 card words, B91 LedgerLines for that tech, and Close week for someone
 // who settles. Spec: agent-os/specs/2026-12-15-0630-owner-balances
 import { type Cents, formatMoney } from "@jovi/shared";
-import { Button, colors, IconButton, radius, space, textStyles } from "@jovi/ui";
+import { Button, colors, Dialog, IconButton, radius, space, textStyles } from "@jovi/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { LedgerLines } from "../components/LedgerLines";
-import { SettleDialog } from "../components/SettleDialog";
 import { useOwnerBalances } from "../hooks/use-owner-balances";
 import { useSettle } from "../hooks/use-settle";
 import { canCloseWeek, techBalanceLabel, techName, techScreenAsk } from "../owner-balances";
-import { settleDialog } from "../settle";
+import { type SettleDialog as SettleWords, settleDialog } from "../settle";
 
 export function TechBalanceScreen() {
   const signedIn = useSignedIn();
@@ -71,14 +70,35 @@ function TechBalance({
           <LedgerLines businessId={businessId} techId={techId} />
         </View>
       </ScrollView>
-      <SettleDialog
-        words={words}
-        failed={failed}
-        sending={settle.sending}
-        onConfirm={() => void settle.confirm()}
-        onCancel={settle.cancel}
-      />
+      <SettleConfirm words={words} failed={failed} settle={settle} />
     </SafeAreaView>
+  );
+}
+
+/** Confirm settlement (design owner-companion-balances): failed, Confirm becomes Try again. */
+function SettleConfirm({
+  words,
+  failed,
+  settle,
+}: {
+  words: SettleWords | null;
+  failed: string | null;
+  settle: ReturnType<typeof useSettle>;
+}) {
+  return (
+    <Dialog
+      visible={words !== null}
+      title={words?.title ?? ""}
+      body={words?.body ?? ""}
+      failed={failed}
+      main={{
+        label: failed ? t("money.retry") : (words?.confirm ?? ""),
+        loading: settle.sending,
+        onPress: () => void settle.confirm(),
+      }}
+      second={{ label: words?.cancel ?? "", onPress: settle.cancel }}
+      onClose={settle.cancel}
+    />
   );
 }
 

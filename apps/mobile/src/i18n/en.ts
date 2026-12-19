@@ -43,7 +43,6 @@ export const en = {
   "tabs.soonBody": "This part of Jovi is being built.",
   "me.signOut": "Sign out",
   // Sign out with changes still waiting (B243, design me-sign-out-unsent-changes)
-  "me.signOutUnsent.icon": "!",
   "me.signOutUnsent.title": { one: "1 change not sent yet", other: "{count} changes not sent yet" },
   "me.signOutUnsent.body": {
     one: "{things} is still on this phone. If you sign out now, it is dropped.",
@@ -151,7 +150,6 @@ export const en = {
   "newJob.overlap.short": "{name} has another job then.",
   "newJob.overlap.pickAnother": "Pick another tech",
   "newJob.overlap.anyway": "Assign to {name} anyway",
-  "newJob.overlap.icon": "!",
   // Who gets it options, Send job, Pick techs and the Job sent toast (B79)
   "newJob.send": "Send job",
   "newJob.who.all": "Send to all",
@@ -460,7 +458,6 @@ export const en = {
   "money.question.failed": "We couldn't load this line.",
   "money.question.offline": "No connection. This line shows when you're back online.",
   "money.question.back": "Back",
-  "money.settle.icon": "!",
   "money.settle.failed": "Couldn't complete settlement",
   "money.settle.already": "Already settled",
   // Owner board on Today (B20)
