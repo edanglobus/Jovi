@@ -339,6 +339,46 @@ export const leaveBusiness = defineRoute({
   ],
 });
 
+/** An erased member (B232): ids and the first erase time only, never the person's other businesses. */
+export const erasedMemberSchema = z.object({
+  businessId: z.uuid(),
+  userId: z.uuid(),
+  erasedAt: z.iso.datetime().describe("The first erase; sending it again answers the same time"),
+});
+
+export type ErasedMember = z.infer<typeof erasedMemberSchema>;
+
+// Spec: agent-os/specs/2026-12-19-2300-tech-deletion-request (B232, issue #228). POST, not
+// DELETE: an erase is final, a DELETE is a soft delete with a restore window.
+export const eraseMember = defineRoute({
+  id: "eraseMember",
+  method: "post",
+  path: "/v1/members/erase",
+  tag: "identity",
+  summary:
+    "Erase a person's data in a business on their deletion request: their GPS points and personal fields there are erased and their membership ends. Money, jobs and ledger lines stay and read as a removed person (no name). Sending it again answers the first erase",
+  access: "team.erase",
+  body: z.object({ businessId: z.uuid(), userId: z.uuid() }),
+  response: { status: 200, schema: z.object({ member: erasedMemberSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or the person was never a member of it",
+    },
+    {
+      status: 409,
+      code: "protected_member",
+      when: "The person can manage the business (business.manage) or is the caller",
+    },
+    {
+      status: 409,
+      code: "member_has_started_job",
+      when: "The person holds a job on the way or arrived in the business; take it back first",
+    },
+  ],
+});
+
 /** A whole split percent, 0-100 (F4: 37.5 is refused). */
 const splitPercent = z.int().min(0).max(100);
 
