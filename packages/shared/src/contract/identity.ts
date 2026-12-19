@@ -577,6 +577,17 @@ export const cancelInvite = defineRoute({
 /** A one-time SMS login code: exactly 6 digits. */
 export const smsCodeSchema = z.string().regex(/^[0-9]{6}$/, "Enter the 6-digit code");
 
+/**
+ * The install's random id on every login route (B262, B281). A hint for the new-device notice,
+ * never a secret or a credential: the API keeps only its HMAC.
+ */
+const deviceIdSchema = z
+  .uuid()
+  .optional()
+  .describe(
+    "A random id this install made once and keeps (no hardware id). A login from an id the person has not used before sends them a notice (B262)",
+  );
+
 /** A normal Supabase session the API made after its own check (ADR 0015). */
 export const loginSessionSchema = z.object({
   accessToken: z.string().min(1),
@@ -641,12 +652,7 @@ export const verifySmsCode = defineRoute({
   body: z.object({
     phone: phoneSchema,
     code: smsCodeSchema,
-    deviceId: z
-      .uuid()
-      .optional()
-      .describe(
-        "A random id this install made once and keeps (no hardware id). A login from an id the person has not used before sends them a notice (B262)",
-      ),
+    deviceId: deviceIdSchema,
   }),
   response: { status: 200, schema: z.object({ session: loginSessionSchema }) },
   errors: [
@@ -817,6 +823,7 @@ export const confirmPasswordReset = defineRoute({
       .describe("The same email or username the code was asked for"),
     code: emailCodeSchema,
     password: newPasswordSchema,
+    deviceId: deviceIdSchema,
   }),
   response: { status: 200, schema: z.object({ session: loginSessionSchema }) },
   errors: [
@@ -883,12 +890,7 @@ export const logInWithPassword = defineRoute({
   body: z.object({
     name: loginNameSchema.describe("Email or username; has '@' means email. A phone never logs in"),
     password: currentPasswordSchema,
-    deviceId: z
-      .uuid()
-      .optional()
-      .describe(
-        "A random id this install made once and keeps (no hardware id). A login from an id the person has not used before sends them a notice (B262)",
-      ),
+    deviceId: deviceIdSchema,
   }),
   response: { status: 200, schema: z.object({ session: loginSessionSchema }) },
   errors: [
