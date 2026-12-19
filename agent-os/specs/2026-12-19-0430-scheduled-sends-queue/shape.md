@@ -43,12 +43,12 @@ migrations, like B126 and B127. API wiring: messaging exports its queue handlers
 `index.ts`; `app.ts` adds them to the worker's `handlers` list (#403 adds its own entry to the
 same list: keep both on merge).
 
-## Database (new migrations, after 20261219170000)
+## Database (new migrations, after 20261219181000)
 
-1. `20261219180000_notifications_one_stuck.sql` (index on an existing table, own file):
+1. `20261219182000_notifications_one_stuck.sql` (index on an existing table, own file):
    `create unique index if not exists notifications_one_stuck on messaging.notifications
 (job_id, user_id) where category = 'job_stuck'` (as `notifications_one_not_taken`)
-2. `20261219180100_review_request_queue.sql`:
+2. `20261219182100_review_request_queue.sql`:
    - `messaging.plan_review_request(business, job, closed)` replaced (same signature, definer,
      granted to no one): inserts the review_requests row with `queued_at = now()` and, only when
      the row is new (`on conflict do nothing ... returning`), one `platform.queue` row
@@ -61,10 +61,10 @@ same list: keep both on merge).
    - Waiting `ReviewRequestDue` outbox rows become queue items (`run_at = now()`) and are deleted
      from the outbox, so none is left without a listener
    - `cron.unschedule('queue-review-requests')`; `drop function messaging.sweep_review_requests()`
-3. `20261219180200_drop_review_requests_due.sql` (index change on an existing table, own file;
+3. `20261219182200_drop_review_requests_due.sql` (index change on an existing table, own file;
    DROP noted in the PR): `drop index if exists messaging.review_requests_due`. Nothing reads by
    it any more
-4. `20261219180300_stuck_job_alert.sql`:
+4. `20261219182300_stuck_job_alert.sql`:
    - Door of jobs `jobs.stuck_since(business, job) returns timestamptz` (definer, stable,
      granted to no one): the job's `status_changed_at` when it is live, `on_the_way` and changed
      at least 60 minutes ago (the B14 `stuck` rule), else null
