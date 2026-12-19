@@ -47,7 +47,7 @@ set local role jovi_api;
 
 select lives_ok(
   $$ select audit.record_jobs_export('00000000-0000-0000-0000-00000026900a', 3) $$,
-  'Given an owner of a business, when the API records a jobs export through audit.record_jobs_export, then it is kept');
+  'Given an owner of a business, when the API records a jobs export through audit.record_jobs_export, then it lives');
 
 select throws_ok(
   $$ select audit.record('00000000-0000-0000-0000-00000026900a', '00000000-0000-0000-0000-0000002690a0',

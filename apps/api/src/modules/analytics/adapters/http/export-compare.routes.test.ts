@@ -209,7 +209,7 @@ describe("POST /v1/exports/compare", () => {
   });
 
   it("CE9. given the two months hold more than EXPORT_MAX_JOBS jobs together, when the export is asked, then the answer is 422 export_too_large and no file and no audit row", async () => {
-    const { exportCompare, spreadsheet, exports } = setup({
+    const { exportCompare, spreadsheet, exports, auditCalls } = setup({
       claimed: { "2026": EXPORT_MAX_JOBS, "2025": 1 },
     });
 
@@ -219,6 +219,7 @@ describe("POST /v1/exports/compare", () => {
     expect((await errorOf(response)).code).toBe("export_too_large");
     expect(spreadsheet.built).toHaveLength(0);
     expect(exports()).toHaveLength(0);
+    expect(auditCalls()).toHaveLength(0);
   });
 
   it.each([
@@ -337,7 +338,7 @@ describe("POST /v1/exports/compare audit door (B268)", () => {
   });
 
   it("Given both months over EXPORT_MAX_JOBS, when exported, then 422 export_too_large and the door is not called", async () => {
-    const { exportCompare, spreadsheet, doorCalls } = setup({
+    const { exportCompare, spreadsheet, doorCalls, auditCalls } = setup({
       claimed: { "2026": EXPORT_MAX_JOBS, "2025": 1 },
     });
 
@@ -346,6 +347,7 @@ describe("POST /v1/exports/compare audit door (B268)", () => {
     expect(response.status).toBe(422);
     expect((await errorOf(response)).code).toBe("export_too_large");
     expect(doorCalls()).toHaveLength(0);
+    expect(auditCalls()).toHaveLength(0);
     expect(spreadsheet.built).toHaveLength(0);
   });
 
@@ -368,13 +370,14 @@ describe("POST /v1/exports/compare audit door (B268)", () => {
 
 describe("POST /v1/exports/compare audit door permissions (B268)", () => {
   it("Given a user of business A, when they export a compare with businessId of business B, then 404 not_found and no audit row", async () => {
-    const { exportCompare, doorCalls } = setup();
+    const { exportCompare, doorCalls, auditCalls } = setup();
 
     const response = await exportCompare(body({ businessId: OTHER_BUSINESS }));
 
     expect(response.status).toBe(404);
     expect((await errorOf(response)).code).toBe("not_found");
     expect(doorCalls()).toHaveLength(0);
+    expect(auditCalls()).toHaveLength(0);
   });
 
   it("Given a person with analytics.view_all removed live, when they export a compare, then 403 permission_denied and no audit row", async () => {

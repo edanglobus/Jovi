@@ -54,6 +54,8 @@ const callers: Record<string, Caller> = {
   },
   oliveSolo: { userId: OLIVE, businesses: { [BUSINESS]: ["job.view_all"] } },
   mike: { userId: MIKE, businesses: { [BUSINESS]: ["job.accept"] } },
+  // Sees every job but has no export.run.
+  dispatcher: { userId: ANN, businesses: { [BUSINESS]: ["job.view_all"] } },
 };
 
 type Row = Record<string, unknown> & { id: string; business_id: string; status: string };
@@ -703,6 +705,21 @@ describe("POST /v1/exports/jobs audit door (B268)", () => {
     expect(kept).toEqual([]);
   });
 
+  it("Given a member without export.run who sees every job, when they export jobs, then they get 403 and no audit row (B268 behavior, unchanged)", async () => {
+    // The database door checks export.run live and refuses with 42501.
+    const { exportJobs, spreadsheet, doorCalls, kept } = setup([row(1)], {
+      refuseDoorIn: BUSINESS,
+    });
+
+    const response = await exportJobs({}, "dispatcher");
+
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("permission_denied");
+    expect(doorCalls()).toHaveLength(1);
+    expect(kept).toEqual([]);
+    expect(spreadsheet.built).toHaveLength(0);
+  });
+
   it("Given a tech, when they export their own jobs, then they still get the file and one audit row", async () => {
     const { exportJobs, spreadsheet, kept } = setup([row(1), row(2)]);
 
@@ -715,13 +732,16 @@ describe("POST /v1/exports/jobs audit door (B268)", () => {
 
   it("Given more than EXPORT_MAX_JOBS jobs, when exported, then 422 export_too_large and the door is not called", async () => {
     const rows = Array.from({ length: 1000 }, (_, i) => row(i + 1));
-    const { exportJobs, doorCalls, spreadsheet } = setup(rows, { totalJobs: EXPORT_MAX_JOBS + 1 });
+    const { exportJobs, doorCalls, auditCalls, spreadsheet } = setup(rows, {
+      totalJobs: EXPORT_MAX_JOBS + 1,
+    });
 
     const response = await exportJobs({});
 
     expect(response.status).toBe(422);
     expect((await errorOf(response)).code).toBe("export_too_large");
     expect(doorCalls()).toHaveLength(0);
+    expect(auditCalls()).toHaveLength(0);
     expect(spreadsheet.built).toHaveLength(0);
   });
 
@@ -746,13 +766,14 @@ describe("POST /v1/exports/jobs audit door (B268)", () => {
 
 describe("POST /v1/exports/jobs audit door permissions (B268)", () => {
   it("Given a user of business A, when they export jobs with businessId of business B, then 404 not_found and no audit row", async () => {
-    const { exportJobs, doorCalls, kept } = setup();
+    const { exportJobs, doorCalls, auditCalls, kept } = setup();
 
     const response = await exportJobs({ businessId: OTHER_BUSINESS }, "oliveSolo");
 
     expect(response.status).toBe(404);
     expect((await errorOf(response)).code).toBe("not_found");
     expect(doorCalls()).toHaveLength(0);
+    expect(auditCalls()).toHaveLength(0);
     expect(kept).toEqual([]);
   });
 
