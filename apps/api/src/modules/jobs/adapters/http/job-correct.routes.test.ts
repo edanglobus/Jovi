@@ -678,5 +678,14 @@ describe("correct-amount and its preview with techPercent (B260)", () => {
       expect(tooBig.status).toBe(400);
       expect((await errorOf(tooBig)).code).toBe("validation_failed");
     });
+
+    it("Given an empty `?techPercent=`, when previewed, then it counts as not sent (not 0%): 200 with `after` null", async () => {
+      const { preview } = setup();
+
+      const response = await preview(JOB, "&techPercent=");
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ preview: { techPercent: 35, after: null } });
+    });
   });
 });

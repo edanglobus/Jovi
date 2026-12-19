@@ -5185,7 +5185,9 @@ paths:
           required: false
           schema:
             description: The tech's new whole percent; after is split with it (B260)
-            type: number
+            type: integer
+            minimum: 0
+            maximum: 100
       responses:
         "200":
           description: Done

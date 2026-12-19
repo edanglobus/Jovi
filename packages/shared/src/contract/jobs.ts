@@ -451,10 +451,12 @@ export const previewJobCorrection = defineRoute({
       .max(MAX_CLOSE_CENTS)
       .optional()
       .describe("The new amount the customer paid, in cents"),
-    techPercent: z.coerce
-      .number()
-      .pipe(correctionTechPercentSchema)
-      .optional()
+    // An empty "?techPercent=" means not sent; z.coerce alone would read it as 0%.
+    techPercent: z
+      .preprocess(
+        (value) => (value === "" ? undefined : value),
+        z.coerce.number().int().min(0).max(100).optional(),
+      )
       .describe("The tech's new whole percent; after is split with it (B260)"),
   }),
   response: { status: 200, schema: z.object({ preview: correctionPreviewSchema }) },

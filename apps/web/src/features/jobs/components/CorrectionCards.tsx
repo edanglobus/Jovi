@@ -52,10 +52,10 @@ export function CorrectionCards({
           ) : null}
         </div>
         {money.lines.map((one) =>
-          one.label === t("jobs.money.share") ? (
-            <ShareLine key={one.label} line={one} correction={correction} />
+          one.kind === "share" ? (
+            <ShareLine key={one.kind} line={one} correction={correction} />
           ) : (
-            <p key={one.label} style={pairLine}>
+            <p key={one.kind} style={pairLine}>
               <span style={muted}>{one.label}</span>
               <span style={strong}>{one.value}</span>
             </p>

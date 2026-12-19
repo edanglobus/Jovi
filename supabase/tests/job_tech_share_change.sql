@@ -159,8 +159,8 @@ select pg_temp.as_owner();
 create temp table before_refused as select pg_temp.footprint() as print;
 select pg_temp.as_caller(pg_temp.olive());
 create temp table refused as select array[
-  pg_temp.fails_with($$select pg_temp.correct('c3', 20000, 20000, 0, '{"tech_percent": 101}')$$, null),
-  pg_temp.fails_with($$select pg_temp.correct('c3', 20000, 3840, 16160, '{"tech_percent": -1}')$$, null)] as tries;
+  pg_temp.fails_with($$select pg_temp.correct('c3', 20000, 20000, 0, '{"tech_percent": 101}')$$, '22023'),
+  pg_temp.fails_with($$select pg_temp.correct('c3', 20000, 3840, 16160, '{"tech_percent": -1}')$$, '22023')] as tries;
 select pg_temp.as_owner();
 select is(
   (select tries from refused) || array[pg_temp.footprint() = (select print from before_refused)],

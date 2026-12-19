@@ -28,7 +28,12 @@ export function correctionCents(text: string): number | null {
 const techGets = (job: JobListItem) =>
   job.techName ? t("jobs.money.gets", { name: job.techName }) : t("jobs.money.techGets");
 
-export type MoneyLine = { label: string; value: string };
+/** kind names the row, so the drawer finds the Tech share row without matching its label. */
+export type MoneyLine = {
+  kind: "paid" | "parts" | "share" | "techGets";
+  label: string;
+  value: string;
+};
 
 /** The Money card: "Closed <time> by <tech> · <method>", then the saved money. */
 export function moneyCard(
@@ -47,13 +52,14 @@ export function moneyCard(
   return {
     closed,
     lines: [
-      { label: t("jobs.money.paid"), value: money(preview.now.amountCents) },
-      { label: t("jobs.money.parts"), value: money(preview.partsCents) },
+      { kind: "paid", label: t("jobs.money.paid"), value: money(preview.now.amountCents) },
+      { kind: "parts", label: t("jobs.money.parts"), value: money(preview.partsCents) },
       {
+        kind: "share",
         label: t("jobs.money.share"),
         value: t("jobs.money.percent", { percent: preview.techPercent }),
       },
-      { label: techGets(job), value: money(preview.now.techShareCents) },
+      { kind: "techGets", label: techGets(job), value: money(preview.now.techShareCents) },
     ],
   };
 }
