@@ -360,7 +360,7 @@ select is(
      from pg_trigger t
     where t.tgrelid = 'jobs.job_events'::regclass and not t.tgisinternal
       and t.tgname not in ('refuse_update_delete', 'refuse_truncate', 'audit',
-                           'queue_receipt', 'plan_review_request')),
+                           'queue_receipt', 'plan_review_request', 'plan_stuck_alert')),
   '[{"runners": []}]'::jsonb,
   'Given the JobMovedOnTheWay trigger on jobs.job_events, when its function''s grants are checked, then no role may call it'
 );

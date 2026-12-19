@@ -1,5 +1,5 @@
 // Postgres side of ReviewRequestRepo: messaging.review_request_email (migration 20261219101000,
-// B127). Runs with no caller: the outbox listener.
+// B127). Runs with no caller: the review request queue item (B201).
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import type { ReviewRequestFacts, ReviewRequestRepo } from "../../application/ports";

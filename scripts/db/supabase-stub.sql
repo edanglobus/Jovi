@@ -87,7 +87,7 @@ language sql stable as $$
 $$;
 
 -- pg_cron needs shared_preload_libraries and one fixed database, so plain Postgres can't load it.
--- A small copy of its job table and cron.schedule, which replaces a job of the same name.
+-- A small copy of its job table, cron.schedule (replaces a job of the same name) and cron.unschedule.
 create schema if not exists cron;
 
 create table if not exists cron.job (
@@ -104,6 +104,12 @@ language sql as $$
   values (job_name, schedule, command)
   on conflict (jobname) do update set schedule = excluded.schedule, command = excluded.command
   returning jobid
+$$;
+
+-- pg_cron's unschedule by name (B201). The real one fails when no job has the name.
+create or replace function cron.unschedule(job_name text) returns boolean
+language sql as $$
+  delete from cron.job where jobname = job_name returning true
 $$;
 
 -- Supabase Storage (B170): the bucket and object tables, only the columns our migrations and
