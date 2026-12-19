@@ -5,11 +5,11 @@ node test of the money view-model (`owner-balances.ts`).
 
 ## Title
 
-- [ ] Given balances still loading, when Olivia opens Mike's balance, then there is no title (the loading state card shows) and nothing says "Removed person"
-- [ ] Given balances failed or offline with nothing read, when Olivia opens Mike's balance, then there is no title and nothing says "Removed person"
-- [ ] Given balances loaded with Mike's row at -$180.00, when Olivia opens Mike's balance, then the title reads "Mike owes you"
-- [ ] Given balances loaded with Dani's row (null name) at -$416.50, when Olivia opens Dani's balance, then the title reads "Removed person owes you"
-- [ ] Given balances loaded with no row for Mike, when Olivia opens Mike's balance, then the title is empty, not "All settled with Removed person"
+- [x] Given balances still loading, when Olivia opens Mike's balance, then there is no title (the loading state card shows) and nothing says "Removed person"
+- [x] Given balances failed or offline with nothing read, when Olivia opens Mike's balance, then there is no title and nothing says "Removed person"
+- [x] Given balances loaded with Mike's row at -$180.00, when Olivia opens Mike's balance, then the title reads "Mike owes you"
+- [x] Given balances loaded with Dani's row (null name) at -$416.50, when Olivia opens Dani's balance, then the title reads "Removed person owes you"
+- [x] Given balances loaded with no row for Mike, when Olivia opens Mike's balance, then the title is empty, not "All settled with Removed person"
 
 ## Permissions
 
@@ -18,7 +18,7 @@ node test of the money view-model (`owner-balances.ts`).
 
 ## Money edge cases
 
-- [ ] Given balances loaded with no row for Mike, when Olivia opens Mike's balance, then the amount is $0 and Close week does not show
+- [x] Given balances loaded with no row for Mike, when Olivia opens Mike's balance, then the amount is $0 and Close week does not show
 - Loaded rows keep their cents and sign; Close week still shows only for `settlement.manage` and a balance not 0
 
 ## Out of scope
