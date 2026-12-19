@@ -626,19 +626,20 @@ describe("Who gets it (B79)", () => {
 describe("Who gets it tech share line (B187)", () => {
   const OWNER_WITH_TEAM = { [A]: [...OWNER[A], "team.manage"] } as const;
   /** The Who gets it card's words, title first. */
-  const whoCard = () =>
+  /** The read-only line under the "Who gets it" title. */
+  const whoLine = () =>
     clean(
-      [...(drawer()?.querySelectorAll("section") ?? [])].find(
-        (card) => clean(card.querySelector("h3")) === "Who gets it",
-      ),
+      [...(drawer()?.querySelectorAll("section") ?? [])]
+        .find((card) => clean(card.querySelector("h3")) === "Who gets it")
+        ?.querySelector("h3 + p"),
     );
 
   it('Given a business default of 35%, when the owner opens New job, then "Who gets it" reads `{when} · tech share 35% (business default)`', async () => {
     await openDrawer(OWNER_WITH_TEAM);
 
-    const card = whoCard();
+    const line = whoLine();
 
-    expect(card).toMatch(/^Who gets it Now · tech share 35% \(business default\)/);
+    expect(line).toBe("Now · tech share 35% (business default)");
     expect(
       (asked("getBusinessSplit")[0]?.input as { params?: unknown } | undefined)?.params,
     ).toEqual({
@@ -656,11 +657,10 @@ describe("Who gets it tech share line (B187)", () => {
       await openDrawer(OWNER_WITH_TEAM);
       await fillJob();
 
-      const card = whoCard();
+      const line = whoLine();
       await press(buttonIn(drawer(), "Create job"));
 
-      expect(card).toMatch(/^Who gets it Now/);
-      expect(card).not.toContain("tech share");
+      expect(line).toBe("Now");
       expect(asked("createJob")).toHaveLength(1);
     },
   );

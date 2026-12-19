@@ -165,14 +165,13 @@ export function jobRow(item: JobListItem, timeZone: string): JobRow {
 }
 
 /**
- * Where a tap on a row goes (B187): an open job opens Owner job for someone who sees every job
- * and manages the team. Done and canceled rows open nothing, as before. The path is Owner job's
- * route (features/owner-job), written here so this file stays plain TS for its tests.
+ * Whether a tap on a row opens Owner job (B187): an open job, for someone who sees every job and
+ * manages the team. Done and canceled rows open nothing, as before. The screen takes the route
+ * from features/owner-job (`ownerJobRoute`), so its path is written once.
  */
-export function jobRowOpens(item: JobListItem, businessId: string, actions: readonly string[]) {
+export function jobRowOpens(item: JobListItem, actions: readonly string[]): boolean {
   const open = statusesOf.open.includes(item.status);
-  if (!open || !actions.includes("job.view_all") || !actions.includes("team.manage")) return null;
-  return { pathname: "/owner-job/[jobId]", params: { jobId: item.id, businessId } } as const;
+  return open && actions.includes("job.view_all") && actions.includes("team.manage");
 }
 
 /** The owner's Technician group reads today's calendar; a tech sees only own jobs, so none. */

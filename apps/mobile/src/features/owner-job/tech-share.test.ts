@@ -4,7 +4,8 @@
 //   startPick(preview): the pick the sheet opens on ({ kind: "default" } | { kind: "custom", percent })
 //   stepPick(pick, 1 | -1): the stepper
 //   techShareSheet(preview, pick): title, body, defaultChoice, customChoice, money, save
-//   saveShare({ call, businessId, jobId, pick, followPercent, reload }): sends setJobPercent
+//   saveShare({ call, businessId, jobId, pick, followPercent, reload }): sends setJobPercent,
+//     then reloads Owner job and the Jobs list when saved or closed
 import type {
   ApiResult,
   CallInput,
@@ -157,7 +158,7 @@ describe("Tech share sheet", () => {
   });
 
   it("Given Custom at 40%, when the owner taps Save share, then setJobPercent is sent with jobPercent 40, the sheet closes and the row reads `40% · this job only`", async () => {
-    const { save, sent } = setup(saved(40));
+    const { save, sent, reloads } = setup(saved(40));
 
     const outcome = await save({ kind: "custom", percent: 40 });
 
@@ -168,6 +169,7 @@ describe("Tech share sheet", () => {
       },
     ]);
     expect(outcome).toMatchObject({ kind: "saved", closes: true, row: "40% · this job only" });
+    expect(reloads()).toBe(1);
   });
 
   it("Given a job at 40%, when the owner picks Business default and saves, then setJobPercent is sent with jobPercent null", async () => {
@@ -179,12 +181,12 @@ describe("Tech share sheet", () => {
     expect(outcome).toMatchObject({ kind: "saved", closes: true, row: "35% · business default" });
   });
 
-  it("Given the job closed meanwhile, when Save share answers 409, then the sheet says the job is closed and Owner job reloads", async () => {
+  it("Given the job closed meanwhile, when Save share answers 409, then it says the job is closed, the reads reload and the owner goes back to the Jobs list", async () => {
     const { save, reloads } = setup(failure("illegal_status_change", 409));
 
     const outcome = await save({ kind: "custom", percent: 40 });
 
-    expect(outcome).toMatchObject({ kind: "closed", closes: false });
+    expect(outcome).toMatchObject({ kind: "closed", closes: true, leaves: true });
     expect("text" in outcome ? outcome.text : "").toMatch(/closed/i);
     expect(reloads()).toBe(1);
   });

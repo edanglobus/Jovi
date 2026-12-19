@@ -13,18 +13,22 @@ export function TechShareSheet({
   jobId,
   saved,
   onClose,
+  onLeave,
 }: {
   businessId: string;
   jobId: string;
   saved: JobPercentPreview;
   onClose: () => void;
+  /** The job closed meanwhile: Owner job goes back to the Jobs list with this text. */
+  onLeave: (text: string) => void;
 }) {
   const share = useTechShare(businessId, jobId, saved);
   const sheet = techShareSheet(share.preview, share.pick);
   const { outcome } = share;
   const save = async () => {
     const done = await share.save();
-    if (done?.closes) onClose();
+    if (done?.kind === "closed") onLeave(done.text);
+    else if (done?.closes) onClose();
   };
 
   return (
@@ -91,7 +95,7 @@ export function TechShareSheet({
           <Button
             variant="accent"
             label={sheet.save.label}
-            disabled={!sheet.save.on || outcome?.kind === "closed"}
+            disabled={!sheet.save.on}
             loading={share.saving}
             onPress={() => void save()}
           />

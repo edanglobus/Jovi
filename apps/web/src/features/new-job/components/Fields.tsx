@@ -132,8 +132,10 @@ export function ChipGroup({
   );
 }
 
-/** One of the drawer's cards (design: Customer, Job, Who gets it). */
-/** `line`: a read-only line under the title (B187), apart from it for a screen reader too. */
+/**
+ * One of the drawer's cards (design: Customer, Job, Who gets it). `line`: a read-only line under
+ * the title (B187).
+ */
 export function Card({
   title,
   line,
@@ -146,12 +148,7 @@ export function Card({
   return (
     <section style={card}>
       <h3 style={cardTitle}>{title}</h3>
-      {line ? (
-        <>
-          {" "}
-          <p style={note}>{line}</p>
-        </>
-      ) : null}
+      {line ? <p style={note}>{line}</p> : null}
       {children}
     </section>
   );

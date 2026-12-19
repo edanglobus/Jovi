@@ -828,6 +828,7 @@ export const en = {
   "ownerJob.header": "#{number} · {when}",
   "ownerJob.headerNoTime": "#{number}",
   "ownerJob.today": "Today {time}",
+  "ownerJob.onDay": "{day} {time}",
   "ownerJob.status": "Status",
   "ownerJob.status.new": "Unassigned",
   "ownerJob.status.offered": "Sent to techs",

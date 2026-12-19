@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-19-0335-job-percent-screens (B187), "Phone: Owner job". Design S.4
 // (owner-job-given-back-default, Figma 208:8468). The screen is thin; what it shows is decided in
-// owner-job.ts (plain TS). Assumed door of that file:
+// owner-job.ts (plain TS). Assumed door of that file (ownerJobRoute is in routes.ts):
 //   ownerJobRoute(jobId, businessId): the Owner job route, for router.push
 //   ownerJobView(job, followPercent, { timeZone, now }): header, jobType, customerLine and rows
 //     ({ key: "status" | "price" | "techShare", label, value, hint? }), in screen order
@@ -8,13 +8,8 @@
 //   ownerJobState({ isPending, data, offline }) and ownerJobStateCard(state)
 import type { JobDetail } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import {
-  ownerJobRoute,
-  ownerJobState,
-  ownerJobStateCard,
-  ownerJobView,
-  techShareLine,
-} from "./owner-job";
+import { ownerJobState, ownerJobStateCard, ownerJobView, techShareLine } from "./owner-job";
+import { ownerJobRoute } from "./routes";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
@@ -71,6 +66,12 @@ describe("Owner job", () => {
     expect(view.rows.map((row) => row.key)).toEqual(["status", "price", "techShare"]);
     expect(view.rows.map((row) => row.label)).toEqual(["Status", "Price", "Tech share"]);
     expect(rowOf(view, "price")).toMatchObject({ value: "$180.00", hint: "Quoted on the phone" });
+  });
+
+  it("Given a job on another day, when Owner job shows, then the header reads `#number · Mon D time`", () => {
+    const view = ownerJobView(job({ scheduledAt: "2026-12-19T20:00:00.000Z" }), 35, ctx);
+
+    expect(view.header).toBe("#1042 · Dec 19 2:00 PM");
   });
 
   it("Given a job at 40%, when Owner job shows, then the Tech share row reads `40% · this job only`", () => {

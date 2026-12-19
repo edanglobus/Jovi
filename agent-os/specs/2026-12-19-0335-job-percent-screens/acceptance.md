@@ -9,6 +9,7 @@ designs S.4 and S.5 (`mobile/new-settle-ups-job-share-and-give-backs`) and the w
 
 - [ ] Given an open job with a quoted price of $180 and a job percent of 40, when the owner reads its detail, then it shows quotedPriceCents 18000 and jobPercent 40
 - [ ] Given a job with no job percent and no price, when the owner reads its detail, then jobPercent and quotedPriceCents are null
+- [ ] Given someone who sees every job but does not manage the team, when they read a job at 40% in its detail, then jobPercent is null (split percents are owner-only, product-spec 8.6)
 - [ ] Given a tech at 40%, a default of 35% and a job with no percent, when the owner asks the percent preview, then followPercent is 40, jobPercent null and percent 40
 - [ ] Given a tech with no own percent and a default of 35%, when the owner asks the preview, then followPercent is 35
 - [ ] Given a job with no tech, when the owner asks the preview, then followPercent is the default and techName is null
@@ -27,6 +28,7 @@ designs S.4 and S.5 (`mobile/new-settle-ups-job-share-and-give-backs`) and the w
 - [ ] Given the owner's Jobs list, when they tap an open job, then the Owner job screen opens for that job
 - [ ] Given the owner's Jobs list, when they tap a done or canceled job, then nothing opens, as before
 - [ ] Given an open job, when Owner job shows, then it has `#number · time`, the job type, `customer · address`, and the Status, Price ("Quoted on the phone") and Tech share rows
+- [ ] Given a job on another day, when Owner job shows, then the header reads `#number · Mon D time`
 - [ ] Given a job at 40%, when Owner job shows, then the Tech share row reads `40% · this job only`
 - [ ] Given a job with no percent and a follow percent of 35, when Owner job shows, then the Tech share row reads `35% · business default`
 - [ ] Given a job with no quoted price, when Owner job shows, then the Price row is not shown
@@ -44,7 +46,7 @@ designs S.4 and S.5 (`mobile/new-settle-ups-job-share-and-give-backs`) and the w
 - [ ] Given the pick equals the saved value, when the sheet shows, then Save share is off
 - [ ] Given Custom at 40%, when the owner taps Save share, then setJobPercent is sent with jobPercent 40, the sheet closes and the row reads `40% · this job only`
 - [ ] Given a job at 40%, when the owner picks Business default and saves, then setJobPercent is sent with jobPercent null
-- [ ] Given the job closed meanwhile, when Save share answers 409, then the sheet says the job is closed and Owner job reloads
+- [ ] Given the job closed meanwhile, when Save share answers 409, then it says the job is closed, the reads reload and the owner goes back to the Jobs list
 - [ ] Given no connection, when the owner saves, then the pick stays and the sheet says to try again
 
 ## Web: New job drawer

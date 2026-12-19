@@ -3,17 +3,19 @@
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(11);
 
--- Fixtures, written as the database owner. Olive owns Key Pro; Ann is its tech. Bob owns Bob
--- Locks.
+-- Fixtures, written as the database owner. Olive owns Key Pro; Ann is its tech; Dee dispatches
+-- (sees every job, does not manage the team). Bob owns Bob Locks.
 insert into auth.users (id, phone, phone_confirmed_at) values
   ('00000000-0000-0000-0000-0000000187a0', '+15550187210', now()),
   ('00000000-0000-0000-0000-0000000187a1', '+15550187211', now()),
+  ('00000000-0000-0000-0000-0000000187a2', '+15550187212', now()),
   ('00000000-0000-0000-0000-0000000187b0', '+15550187220', now());
 insert into identity.users (id, phone, name) values
   ('00000000-0000-0000-0000-0000000187a0', '+15550187210', 'Olive'),
   ('00000000-0000-0000-0000-0000000187a1', '+15550187211', 'Ann'),
+  ('00000000-0000-0000-0000-0000000187a2', '+15550187212', 'Dee'),
   ('00000000-0000-0000-0000-0000000187b0', '+15550187220', 'Bob');
 insert into identity.businesses (id, name, time_zone, default_tech_percent) values
   ('00000000-0000-0000-0000-00000001870a', 'Key Pro', 'America/New_York', 40),
@@ -21,6 +23,7 @@ insert into identity.businesses (id, name, time_zone, default_tech_percent) valu
 insert into identity.roles (id, business_id, key, name) values
   ('00000000-0000-0000-0000-0000000187ad', '00000000-0000-0000-0000-00000001870a', 'owner', 'Owner'),
   ('00000000-0000-0000-0000-0000000187ae', '00000000-0000-0000-0000-00000001870a', 'technician', 'Technician'),
+  ('00000000-0000-0000-0000-0000000187af', '00000000-0000-0000-0000-00000001870a', 'dispatcher', 'Dispatcher'),
   ('00000000-0000-0000-0000-0000000187bd', '00000000-0000-0000-0000-00000001870b', 'owner', 'Owner');
 insert into identity.role_permissions (business_id, role_id, permission_key)
   select '00000000-0000-0000-0000-00000001870a'::uuid, '00000000-0000-0000-0000-0000000187ad'::uuid, key
@@ -30,10 +33,14 @@ insert into identity.role_permissions (business_id, role_id, permission_key)
     from identity.permissions
   union all
   select '00000000-0000-0000-0000-00000001870a', '00000000-0000-0000-0000-0000000187ae', k
-    from unnest(array['job.accept', 'job.update_status', 'job.close', 'balance.view_own']) k;
+    from unnest(array['job.accept', 'job.update_status', 'job.close', 'balance.view_own']) k
+  union all
+  select '00000000-0000-0000-0000-00000001870a', '00000000-0000-0000-0000-0000000187af', k
+    from unnest(array['job.view_all', 'customer.view']) k;
 insert into identity.memberships (business_id, user_id, role_id, tech_percent) values
   ('00000000-0000-0000-0000-00000001870a', '00000000-0000-0000-0000-0000000187a0', '00000000-0000-0000-0000-0000000187ad', null),
   ('00000000-0000-0000-0000-00000001870a', '00000000-0000-0000-0000-0000000187a1', '00000000-0000-0000-0000-0000000187ae', 35),
+  ('00000000-0000-0000-0000-00000001870a', '00000000-0000-0000-0000-0000000187a2', '00000000-0000-0000-0000-0000000187af', null),
   ('00000000-0000-0000-0000-00000001870b', '00000000-0000-0000-0000-0000000187b0', '00000000-0000-0000-0000-0000000187bd', null);
 insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes) values
   ('00000000-0000-0000-0000-0000000187e1', '00000000-0000-0000-0000-00000001870a', 'rekey', 'Rekey', 'key', 60),
@@ -162,6 +169,14 @@ select is(
         jobs.job_detail(pg_temp.key_pro(), pg_temp.job('c2')) #>> '{job,job_percent}'],
   array['18000', '40', null],
   'Given an open job with a quoted price of $180 and a job percent of 40, when the owner reads its detail, then it shows quoted_price_cents 18000 and job_percent 40; a job with none shows null'
+);
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000187a2');
+select is(
+  array[jobs.job_detail(pg_temp.key_pro(), pg_temp.job('c1')) #>> '{job,quoted_price_cents}',
+        jobs.job_detail(pg_temp.key_pro(), pg_temp.job('c1')) #>> '{job,job_percent}'],
+  array['18000', null],
+  'Given someone who sees every job but does not manage the team, when they read a job at 40% in its detail, then job_percent is null (split percents are owner-only, product-spec 8.6)'
 );
 
 -- No writes, no lock, only the API

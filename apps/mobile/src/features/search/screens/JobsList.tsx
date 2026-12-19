@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { type TextKey, t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
+import { ownerJobRoute } from "../../owner-job";
 import { FilterSheet } from "../components/FilterSheet";
 import { SavedSetsSheet } from "../components/SavedSetsSheet";
 import { SearchBox } from "../components/SearchBox";
@@ -227,7 +228,7 @@ function Jobs({
   const rows = ctx
     ? jobs.items.map((item) => ({
         ...jobRow(item, ctx.timeZone),
-        opens: jobRowOpens(item, businessId, actions),
+        opens: jobRowOpens(item, actions) ? ownerJobRoute(item.id, businessId) : null,
       }))
     : [];
   return (

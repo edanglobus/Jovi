@@ -128,12 +128,14 @@ type Call = (
 
 export type SaveOutcome =
   | { kind: "saved"; closes: true; row: string }
-  | { kind: "closed"; closes: false; text: string }
+  /** leaves: Owner job goes back to the Jobs list; a closed job has nothing left to change. */
+  | { kind: "closed"; closes: true; leaves: true; text: string }
   | { kind: "offline" | "failed"; closes: false; pick: SharePick; text: string };
 
 /**
- * Sends the pick. Saved: the sheet closes with the new row. 409: the job closed meanwhile, so
- * Owner job reads it again. Offline or another failure: the pick stays to send again.
+ * Sends the pick. Saved: the reads reload and the sheet closes with the new row. 409: the job
+ * closed meanwhile, so the reads reload and the owner goes back to the Jobs list. Offline or
+ * another failure: the pick stays to send again. `reload` reads Owner job and the Jobs list again.
  */
 export async function saveShare(deps: {
   call: Call;
@@ -148,6 +150,7 @@ export async function saveShare(deps: {
     body: { businessId: deps.businessId, jobPercent: savedValue(deps.pick) },
   });
   if (answer.ok) {
+    await deps.reload();
     return {
       kind: "saved",
       closes: true,
@@ -156,7 +159,7 @@ export async function saveShare(deps: {
   }
   if (answer.error.code === "illegal_status_change") {
     await deps.reload();
-    return { kind: "closed", closes: false, text: t("ownerJob.share.closed") };
+    return { kind: "closed", closes: true, leaves: true, text: t("ownerJob.share.closed") };
   }
   const offline = answer.error.code === "service_unavailable";
   return {

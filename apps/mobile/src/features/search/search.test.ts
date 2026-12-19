@@ -381,12 +381,9 @@ describe("Jobs list row tap (B187)", () => {
     (status) => {
       const row = item({ status, closedAt: null, amountCents: null, paymentMethod: null });
 
-      const opens = jobRowOpens(row, BUSINESS, owner);
+      const opens = jobRowOpens(row, owner);
 
-      expect(opens).toEqual({
-        pathname: "/owner-job/[jobId]",
-        params: { jobId: row.id, businessId: BUSINESS },
-      });
+      expect(opens).toBe(true);
     },
   );
 
@@ -395,9 +392,9 @@ describe("Jobs list row tap (B187)", () => {
     (status) => {
       const row = item({ status });
 
-      const opens = jobRowOpens(row, BUSINESS, owner);
+      const opens = jobRowOpens(row, owner);
 
-      expect(opens).toBeNull();
+      expect(opens).toBe(false);
     },
   );
 });

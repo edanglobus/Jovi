@@ -12,9 +12,6 @@ export interface OwnerJobContext {
   now: Date;
 }
 
-export const ownerJobRoute = (jobId: string, businessId: string) =>
-  ({ pathname: "/owner-job/[jobId]", params: { jobId, businessId } }) as const;
-
 /** The Tech share row: the job's own percent, else what the close follows without one. */
 export const techShareLine = (jobPercent: number | null, followPercent: number): string =>
   jobPercent === null
@@ -52,7 +49,7 @@ function whenOf(at: string, ctx: OwnerJobContext): string {
     day: "numeric",
     timeZone: ctx.timeZone,
   }).format(new Date(at));
-  return `${day} ${time}`;
+  return t("ownerJob.onDay", { day, time });
 }
 
 export function ownerJobView(

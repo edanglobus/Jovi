@@ -32,7 +32,7 @@ only, `null` clears, closed jobs keep their percent); the designs above.
 | Method | Path                               | Access         | Errors                                                                                         |
 | ------ | ---------------------------------- | -------------- | ---------------------------------------------------------------------------------------------- |
 | GET    | `/v1/jobs/{jobId}/percent-preview` | `team.manage`  | 400 `validation_failed`, 403 `permission_denied`, 404 `not_found`, 409 `illegal_status_change` |
-| GET    | `/v1/jobs/{jobId}` (changed)       | `job.view_all` | unchanged                                                                                      |
+| GET    | `/v1/jobs/{jobId}` (changed)       | `job.view_all` | unchanged; `jobPercent` is null without `team.manage`                                          |
 
 - `previewJobPercent` (written in `packages/shared/src/contract/jobs.ts`, exported, not yet in
   `jobRoutes`: the drift test). Query `businessId`, optional `jobPercent` (whole 0-100; empty
@@ -41,7 +41,8 @@ only, `null` clears, closed jobs keep their percent); the designs above.
   `percent` (asked, else saved, else follow), `quotedPriceCents`, `partsCents` (part lines saved
   on the job, 0 when none), `split` `{ netCents, techCutCents, businessKeepsCents }` or `null`
   without a quoted price. `techCutCents` rounds like the close (`splitJob` from `ledger/index.ts`)
-- `getJobDetail` answer gains `quotedPriceCents` (nullable) and `jobPercent` (nullable).
+- `getJobDetail` answer gains `quotedPriceCents` (nullable) and `jobPercent` (nullable; null
+  without `team.manage`, as split percents are owner-only, product-spec 8.6).
   **test-writer** adds the two fields to `jobDetailSchema` with the red tests (adding them now
   breaks the API typecheck before the repo reads them)
 - Writes go through B65's `setJobPercent`, unchanged. Nothing new in the database: the read uses
@@ -56,8 +57,10 @@ only, `null` clears, closed jobs keep their percent); the designs above.
 - **Owner job opens for open jobs only** (new to arrived). Done and canceled rows in the list stay
   as they are (closed jobs: B240 web correction)
 - **Money card** shows only with a quoted price; "less N parts" only when `partsCents` > 0
-- **Save share** is on only when the pick differs from the saved value; on 409 the sheet says the
-  job closed and the screen reloads; offline it keeps the pick and says to try again
+- **Save share** is on only when the pick differs from the saved value; on 409 it says the job
+  closed and Owner job goes back to the Jobs list (a closed job has nothing left to change here);
+  offline it keeps the pick and says to try again. `saveShare` reloads Owner job and the Jobs
+  list after a save or a 409, so the reloads live in one place
 - **No tech yet**: the default choice reads `35%` with no name, and "Tech gets" in place of
   "Dani gets"
 
@@ -70,7 +73,7 @@ phone `apps/mobile/src/features/owner-job` (new), `apps/mobile/src/app/owner-job
 `apps/web/src/features/new-job`, `apps/web/src/i18n`; `@jovi/ui` only if a stepper moves down.
 Tables: `jobs.jobs`, `jobs.job_parts` (read only). Migration `20261219163000_job_percent_preview`:
 new definer read `jobs.job_percent_peek` (`jovi_api` only), and `jobs.job_detail` adds the two
-fields; pgTAP `supabase/tests/job_percent_preview.sql`.
+fields (`job_percent` only with `team.manage`); pgTAP `supabase/tests/job_percent_preview.sql`.
 
 ## Out of scope
 

@@ -4,7 +4,7 @@
 import { colors, Icon, IconButton, radius, StateCard, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { TechShareSheet } from "../components/TechShareSheet";
@@ -76,6 +76,11 @@ export function OwnerJobScreen({ businessId, jobId }: { businessId: string; jobI
           jobId={jobId}
           saved={share}
           onClose={() => setSheetOpen(false)}
+          onLeave={(text) => {
+            setSheetOpen(false);
+            Alert.alert(text);
+            router.back();
+          }}
         />
       ) : null}
     </SafeAreaView>

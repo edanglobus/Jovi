@@ -29,7 +29,14 @@ export function useTechShare(businessId: string, jobId: string, saved: JobPercen
     placeholderData: keepPreviousData,
   });
 
-  const reload = () => queryClient.invalidateQueries({ queryKey: ownerJobKey(businessId, jobId) });
+  // Owner job and the Jobs list (features/search reads under "jobsSearch"): a save or a close
+  // changes what both show.
+  const reload = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ownerJobKey(businessId, jobId) }),
+      queryClient.invalidateQueries({ queryKey: ["jobsSearch"] }),
+    ]);
+  };
 
   const save = async (): Promise<SaveOutcome | null> => {
     if (savingRef.current) return null;
@@ -44,7 +51,6 @@ export function useTechShare(businessId: string, jobId: string, saved: JobPercen
         followPercent: saved.followPercent,
         reload,
       });
-      if (done.kind === "saved") await reload();
       setOutcome(done);
       return done;
     } finally {
