@@ -73,6 +73,10 @@ export function emailProblem(text: string): "emailInvalid" | null {
   return customerEmailSchema.safeParse(text).success ? null : "emailInvalid";
 }
 
+/** A done close can go on (or send) only with a method and no bad email: never a silent no-op. */
+export const canGoOn = (form: CloseForm): boolean =>
+  form.paymentMethod !== null && emailProblem(form.email) === null;
+
 export function pickMethod(form: CloseForm, method: PaymentMethod): CloseForm {
   return {
     ...form,

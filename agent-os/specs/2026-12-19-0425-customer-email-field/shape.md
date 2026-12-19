@@ -7,7 +7,8 @@ B131 (designs). Product answer: closed issue #310 (Edan, 2026-12-18). ADR 0020 p
 
 - Phone New job, step 1 "Customer and job": optional "Customer email (optional)" field under Phone,
   hint "For the receipt and the review request." (design N.1). Sent as `customerEmail` when typed
-- Phone Close the job (done): optional "Customer email (optional)" field under the payment method,
+- Phone Close the job (done): optional "Customer email (optional)" field under the payment
+  method (step 1),
   hint "For the receipt and review request." (design N.3). Sent as `customerEmail` when typed
 - Who sees the saved email (#310): the tech who **created** the job sees it, pre-filled on the
   close field. On a job someone else created (owner, manager) the field is write-only: it starts
@@ -38,9 +39,8 @@ export const workContactSchema = jobContactSchema.extend({
 
 `jobs.work_view` is security definer: new migration `<ts>_work_view_email.sql`:
 
-- `customers.email_by_id(business, customer)` (sql, stable, `search_path = ''`, execute revoked
-  from public, anon, authenticated, service_role): the customer's email or null
-- `create or replace jobs.work_view`: `customer` gets `email` = `customers.email_by_id(...)` when
+- `create or replace jobs.work_view`: `customer` gets `email` = the existing door
+  `customers.email_of(business, customer)` (20261219091000, granted to no one) when
   `mine.created_by = auth.uid()`, else `null`. Same grants as today
 - `job-work.repo.ts` parses with `workContactSchema`
 
@@ -49,9 +49,10 @@ export const workContactSchema = jobContactSchema.extend({
 - `new-job/form.ts`: draft gets `customerEmail` (default `""` so older drafts load); `toBody`
   sends it trimmed when not blank; a bad one shows problem `emailInvalid` at `customerEmail`
 - `tech-job/close-form.ts`: `CloseForm.email` (default `""`), `emailFrom(work)` prefill;
-  `closeBody` adds `customerEmail` when not blank; a bad one makes `closeBody` refuse (null) and the
-  screen shows the problem
-- i18n: `newJob.email.*`, `close.email.*` (label, placeholder `name@example.com`, hint, invalid)
+  `closeBody` adds `customerEmail` when not blank; a bad one makes `closeBody` refuse (null), the
+  footer disabled (`canGoOn`) and the screen shows the problem
+- i18n: `newJob.email.*`, `close.email.*` (label, placeholder `name@example.com`, hint); one
+  invalid text `newJob.problem.emailInvalid` for both
 
 ## Out of scope
 

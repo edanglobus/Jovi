@@ -2,7 +2,7 @@
 -- Spec: agent-os/specs/2026-12-19-0425-customer-email-field
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(8);
+select plan(6);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro; Ann, Dan and Eve (disabled) are
 -- its techs. Bob owns Bob Locks.
@@ -130,20 +130,6 @@ select pg_temp.as_caller('00000000-0000-0000-0000-0000000040b0');
 select ok(
   pg_temp.fails_with($$select jobs.work_view('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040c1')$$, '42501'),
   'Given business A''s job created by a tech and a user of business B, when B opens its work view, then they get not_found and no email'
-);
-
-reset role;
-select ok(
-  to_regprocedure('customers.email_by_id(uuid, uuid)') is not null
-    and not has_function_privilege('authenticated', to_regprocedure('customers.email_by_id(uuid, uuid)'), 'execute')
-    and not has_function_privilege('anon', to_regprocedure('customers.email_by_id(uuid, uuid)'), 'execute'),
-  'Given customers.email_by_id, when authenticated or anon calls it directly, then it is refused'
-);
-select ok(
-  to_regprocedure('customers.email_by_id(uuid, uuid)') is not null
-    and not has_function_privilege('public', to_regprocedure('customers.email_by_id(uuid, uuid)'), 'execute')
-    and not has_function_privilege('jovi_api', to_regprocedure('customers.email_by_id(uuid, uuid)'), 'execute'),
-  'Given customers.email_by_id, when the API role or public calls it directly, then it is refused'
 );
 
 select * from finish();

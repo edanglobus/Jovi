@@ -16,7 +16,6 @@ answer 2026-12-18), ADR 0020 point 5, `reference/product-spec.md` F6 and 8.6, de
 - [ ] Given a tech working a job the owner created and its customer has a saved email, when they open the work view, then customer.email is null
 - [ ] Given a tech who created their own job and its customer has no email, when they open the work view, then customer.email is null
 - [ ] Given jobs.work_view after the migration, when it runs for a job of another tech or another business, then it still answers not_found
-- [ ] Given customers.email_by_id, when authenticated or anon calls it directly, then it is refused
 
 ## New job (phone)
 
@@ -34,6 +33,7 @@ answer 2026-12-18), ADR 0020 point 5, `reference/product-spec.md` F6 and 8.6, de
 - [ ] Given a done close with email " Dana@Example.com ", when the body is built, then customerEmail is "dana@example.com"
 - [ ] Given a done close with email empty, when the body is built, then it has no customerEmail
 - [ ] Given a done close with email "dana@", when the body is built, then it is refused (null) and the problem is emailInvalid
+- [ ] Given a done close with email "dana@", when the footer shows (any step, also before the parts question), then it is disabled
 - [ ] Given a customer canceled close, when the body is built, then it has no customerEmail
 - [ ] Given the Close the job screen text, when it is read, then the email label is "Customer email (optional)" and the hint is "For the receipt and review request."
 

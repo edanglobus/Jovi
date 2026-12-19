@@ -5,6 +5,7 @@ import { t } from "../../i18n";
 import {
   addPart,
   amountCents,
+  canGoOn,
   changeCount,
   closeBody,
   closeKey,
@@ -291,6 +292,13 @@ describe("close customer email", () => {
     expect(emailProblem(choice.form.email)).toBe("emailInvalid");
     expect(emailProblem("dana@example.com")).toBeNull();
     expect(emailProblem("")).toBeNull();
+  });
+
+  it('Given a done close with email "dana@", when the footer shows (any step, also before the parts question), then it is disabled', () => {
+    expect(canGoOn(done("dana@").form)).toBe(false);
+    expect(canGoOn(done("dana@example.com").form)).toBe(true);
+    expect(canGoOn(done("").form)).toBe(true);
+    expect(canGoOn(emptyCloseForm())).toBe(false);
   });
 
   it("Given a customer canceled close, when the body is built, then it has no customerEmail", () => {

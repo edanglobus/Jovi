@@ -18,6 +18,7 @@ import {
   type CloseBody,
   type CloseChoice,
   type CloseForm,
+  canGoOn,
   closeBody,
   emailFrom,
   emailProblem,
@@ -111,12 +112,7 @@ export function CloseJobScreen({
             <SplitPreview view={preview.view} onRetry={preview.retry} />
           </>
         ) : null}
-        {mode === "done" && step === 3 ? (
-          <>
-            <Check form={form} preview={preview.view} />
-            <EmailField email={form.email} onChange={(email) => setForm({ ...form, email })} />
-          </>
-        ) : null}
+        {mode === "done" && step === 3 ? <Check form={form} preview={preview.view} /> : null}
         <Answer outcome={outcome} onBack={() => router.back()} />
         {showConfirm ? (
           <ConfirmParts
@@ -134,7 +130,7 @@ export function CloseJobScreen({
           variant="accent"
           label={footerLabel(mode, step)}
           loading={send.isPending}
-          disabled={mode === "done" && step === 1 && !form.paymentMethod}
+          disabled={mode === "done" && !canGoOn(form)}
           onPress={() => {
             clearOutcome();
             setTriedReason(true);
@@ -177,6 +173,7 @@ function AmountStep({ form, onChange }: { form: CloseForm; onChange: (form: Clos
           }}
         />
       ) : null}
+      <EmailField email={form.email} onChange={(email) => onChange({ ...form, email })} />
       {form.paymentMethod ? (
         <ChoiceChips
           label={t("close.paidTo")}
@@ -222,8 +219,7 @@ function useStartForm(businessId: string, jobId: string): CloseForm {
   const queryClient = useQueryClient();
   const userId = useSignedIn()?.userId;
   const work = queryClient.getQueryData<Read<JobWork>>(workKeyFor(userId, businessId, jobId));
-  // Set only on the tech's own job; a copy saved before B133 has no email key.
-  return { ...emptyCloseForm(), email: work?.value.customer.email ? emailFrom(work.value) : "" };
+  return { ...emptyCloseForm(), email: work ? emailFrom(work.value) : "" };
 }
 
 /** N.3: optional customer email for the receipt and review request (B133). */
@@ -234,7 +230,8 @@ function EmailField({ email, onChange }: { email: string; onChange: (email: stri
       helper={t("close.email.hint")}
       value={email}
       onChangeText={onChange}
-      error={emailProblem(email) ? t("close.email.invalid") : undefined}
+      placeholder={t("close.email.placeholder")}
+      error={emailProblem(email) ? t("newJob.problem.emailInvalid") : null}
       keyboardType="email-address"
       textContentType="emailAddress"
       autoComplete="email"

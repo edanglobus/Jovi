@@ -161,6 +161,7 @@ function NewJobSheet(props: {
             <TextField
               label={t("newJob.email.label")}
               helper={t("newJob.email.hint")}
+              placeholder={t("newJob.email.placeholder")}
               value={draft.customerEmail}
               onChangeText={(value) => form.update("customerEmail", value)}
               error={errors.customerEmail ?? null}
@@ -168,6 +169,7 @@ function NewJobSheet(props: {
               textContentType="emailAddress"
               autoComplete="email"
               autoCorrect={false}
+              maxLength={254}
               ltr
             />
             <Section title={t("newJob.address")} tag={t("newJob.requiredTag")} />

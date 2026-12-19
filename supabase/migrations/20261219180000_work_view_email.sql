@@ -2,17 +2,8 @@
 -- (#310: the email is write-only; a tech never sees one another person saved).
 -- Spec: agent-os/specs/2026-12-19-0425-customer-email-field
 
--- The saved email of a live customer of the business. Null when none. Only for definer code.
-create function customers.email_by_id(business uuid, customer uuid) returns text
-language sql stable set search_path = '' as $$
-  select c.email from customers.customers c
-   where c.id = email_by_id.customer and c.business_id = email_by_id.business
-     and c.deleted_at is null
-$$;
-
-revoke execute on function customers.email_by_id(uuid, uuid) from public, anon, authenticated, jovi_api;
-
--- Same as 20261214152000, plus customer.email (null unless jobs.created_by is the caller).
+-- Same as 20261214152000, plus customer.email (null unless jobs.created_by is the caller),
+-- read through the door customers.email_of (20261219091000).
 create or replace function jobs.work_view(business uuid, job uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -39,7 +30,7 @@ begin
     return jsonb_build_object('outcome', 'not_found');
   end if;
   if mine.created_by = auth.uid() then
-    saved_email := customers.email_by_id(mine.business_id, mine.customer_id);
+    saved_email := customers.email_of(mine.business_id, mine.customer_id);
   end if;
   return jsonb_build_object('outcome', 'found', 'job', jobs.job_answer(mine), 'job_type', kind,
     'customer', contact || jsonb_build_object('email', saved_email));
