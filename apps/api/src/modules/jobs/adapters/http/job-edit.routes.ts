@@ -22,7 +22,9 @@ export function mountJobEditRoutes(
     // Over the address limit: no lookup, so a new address clears the place.
     const placeId =
       body.placeId && (await addressLimit.hit(caller.userId)) ? body.placeId : undefined;
-    const result = await deps.editJob(caller.userId, { ...body, placeId, jobId: params.jobId });
+    // B204 contract first: allowOverlap reaches the use case in the build phase.
+    const { allowOverlap: _allowOverlap, ...edit } = body;
+    const result = await deps.editJob(caller.userId, { ...edit, placeId, jobId: params.jobId });
     if (result.ok) return result.value;
     switch (result.error.code) {
       case "invalid":

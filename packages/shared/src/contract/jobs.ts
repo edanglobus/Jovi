@@ -517,7 +517,7 @@ export const cancelJob = defineRoute({
   ],
 });
 
-// Spec: agent-os/specs/2026-12-15-1030-edit-job
+// Spec: agent-os/specs/2026-12-15-1030-edit-job, agent-os/specs/2026-12-19-0245-edit-time-reminder
 /** The job fields an edit may change. Phone, customer and tech are not edited here. */
 const jobEditFields = z.object({
   address: z.string().trim().min(1).max(300).optional(),
@@ -556,6 +556,11 @@ export const editJob = defineRoute({
         .describe(
           "Send with a new address picked from suggestAddresses. A new address without it, or one the API can't look up, clears the place",
         ),
+      // B204: not a field to change, so a body with only it is still refused.
+      allowOverlap: z
+        .boolean()
+        .default(false)
+        .describe("Send true after the owner saw the overlap warning"),
     })
     .refine((body) => Object.keys(jobEditFields.shape).some((key) => key in body), {
       message: "Send at least one field to change",
@@ -592,6 +597,11 @@ export const editJob = defineRoute({
       status: 409,
       code: "illegal_status_change",
       when: "The job is closed (done or canceled). A closed job's amount is fixed with correctJobAmount",
+    },
+    {
+      status: 409,
+      code: "tech_busy",
+      when: "The job is taken, its time or job type changes, its tech has another taken job whose time overlaps the new one, and allowOverlap is not true. details lists each (path busyJobIds, message = job id)",
     },
   ],
 });
