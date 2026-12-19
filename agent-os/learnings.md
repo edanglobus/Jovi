@@ -685,3 +685,6 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-19 [design] (#460) the Login & security designs are SMS era and don't fit ADR 0020 -> check a design's date against ADR 0020 before building login screens
 - 2026-12-19 [mobile] (#460) a plain .ts TanStack query in a feature couldn't throw `ApiFailure` without importing the auth door (which loads expo modules in vitest) -> `ApiFailure`/`valueOrThrow` now live in `@jovi/shared` (web copy folds in with B279)
 - 2026-12-19 [ui] (#460) `TextField` had no way to show a red border without a note (one message for two fields) -> use its new `invalid` prop
+- 2026-12-19 [web] (#462) supabase-js `stopAutoRefresh()` called right after `createClient` is undone: its async start up adds the `visibilitychange` refresh later -> `await auth.initialize()` before `stopAutoRefresh()`
+- 2026-12-19 [web] (#465) adding a `localStorage` value broke B134's "never localStorage" DOM asserts (`local.length` 0) -> assert the exact allowed keys (`["jovi.device-id"]`), not an empty store
+- 2026-12-19 [structure] (#466) a repo-wide source-scan test like `apps/web/src/shared-api-failure.test.ts` fails `pnpm structure` (no source file next to it) -> put it in an existing `x.test.ts` next to `x.ts` (here `apps/web/src/api.test.ts`)
