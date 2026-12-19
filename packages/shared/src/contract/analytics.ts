@@ -6,12 +6,13 @@ import {
   checkJobFilters,
   DAY_HOURS,
   jobFiltersSchema,
+  jobNumberSchema,
   leadSources,
   paymentMethods,
   WEEKDAYS,
 } from "./jobs";
 import { settlementSchema } from "./ledger";
-import { defineRoute } from "./route";
+import { defineRoute, pageOf, pageQuerySchema } from "./route";
 
 /** business: every job (caller holds analytics.view_all). own: only the caller's jobs. */
 export const monthScopes = ["business", "own"] as const;
@@ -476,6 +477,115 @@ export const exportSettlement = defineRoute({
 
 export type SettlementExport = z.infer<typeof exportSettlement.response.schema>;
 
+// Settle-ups on the phone (F12, B194): past settlements with their jobs. Read-only.
+// Spec: agent-os/specs/2026-12-19-0130-phone-settle-ups
+
+/** A settlement as the settle-ups list shows it. */
+export const settleUpSchema = settlementSchema.extend({
+  /** The tech's name as the business sees it; null when the person was deleted. */
+  techName: z.string().nullable(),
+  /** Distinct jobs of the settled moves. */
+  jobs: z.int().min(0),
+  /** When the oldest settled move was written: the settle-up's first day. */
+  firstMoveAt: z.iso.datetime(),
+});
+export type SettleUp = z.infer<typeof settleUpSchema>;
+
+export const listSettleUps = defineRoute({
+  id: "listSettleUps",
+  method: "get",
+  path: "/v1/settle-ups",
+  tag: "analytics",
+  summary:
+    "Closed settlements in one business, newest first, with tech name and job count: every tech's if you see every balance, else only your own. Read-only",
+  access: "balance.view_own",
+  query: pageQuerySchema.extend({ businessId: z.uuid(), techId: z.uuid().optional() }),
+  response: {
+    status: 200,
+    schema: pageOf(settleUpSchema).extend({
+      /** IANA zone of the business; days and months follow it. */
+      timeZone: z.string(),
+      /** Every tech with a settlement the caller may see, by name: the filter chips. */
+      techs: z.array(z.object({ techId: z.uuid(), name: z.string().nullable() })),
+    }),
+  },
+  errors: [
+    { status: 400, code: "validation_failed", when: "A field is wrong, or the cursor is broken" },
+    {
+      status: 403,
+      code: "permission_denied",
+      when: "The caller may not see balances (dispatcher: no balance.view_own)",
+    },
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or asks for another tech's settle-ups without seeing every balance",
+    },
+  ],
+});
+
+export type SettleUpsPage = z.infer<typeof listSettleUps.response.schema>;
+
+/** One job of a settle-up: its row on the One settle-up screen. */
+export const settleUpJobSchema = z.object({
+  jobId: z.uuid(),
+  number: jobNumberSchema,
+  jobType: z.string(),
+  /** null: the job has no close (a move of a job not closed, never in V0). */
+  closedAt: z.iso.datetime().nullable(),
+  paymentMethod: z.enum(paymentMethods).nullable(),
+  /** What the customer paid; null for a canceled job. */
+  amountCents: z.int().nullable(),
+});
+export type SettleUpJob = z.infer<typeof settleUpJobSchema>;
+
+export const getSettleUp = defineRoute({
+  id: "getSettleUp",
+  method: "get",
+  path: "/v1/settle-ups/{settlementId}",
+  tag: "analytics",
+  summary:
+    "One closed settlement with its totals and its jobs, closed date newest first. Your own, or any tech's if you see every balance. Read-only",
+  access: "balance.view_own",
+  params: z.object({ settlementId: z.uuid() }),
+  query: z.object({ businessId: z.uuid() }),
+  response: {
+    status: 200,
+    schema: z.object({
+      timeZone: z.string(),
+      settleUp: settleUpSchema,
+      /** Who closed it, by name; null when no person or the person was deleted. */
+      closedByName: z.string().nullable(),
+      totals: z.object({
+        /** Jobs done (not canceled) among its jobs. */
+        jobsClosed: z.int().min(0),
+        /** Sum of amounts of its jobs. */
+        collectedCents: z.int(),
+        /** Parts the tech paid on its jobs, paid back to them before the split. */
+        partsPaidBackCents: z.int(),
+        /** The tech's share of its jobs. */
+        techShareCents: z.int(),
+      }),
+      jobs: z.array(settleUpJobSchema),
+    }),
+  },
+  errors: [
+    { status: 400, code: "validation_failed", when: "settlementId or businessId is wrong" },
+    {
+      status: 403,
+      code: "permission_denied",
+      when: "The caller may not see balances (dispatcher: no balance.view_own)",
+    },
+    {
+      status: 404,
+      code: "not_found",
+      when: "No such settlement in the business, or another tech's without seeing every balance",
+    },
+  ],
+});
+
+export type SettleUpDetail = z.infer<typeof getSettleUp.response.schema>;
+
 // Tech pay for one month (F5 split, F9, F12, B235): each tech's share from the percent split, as
 // the payroll table on web Insights and its Excel file. No hours x rate (Edan, issue #220).
 // Spec: agent-os/specs/2026-12-18-1931-web-reports-tech-pay
@@ -633,4 +743,6 @@ export const analyticsRoutes = [
   getTechPay,
   exportTechPay,
   exportCompare,
+  listSettleUps,
+  getSettleUp,
 ] as const;

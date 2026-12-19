@@ -803,6 +803,38 @@ export const en = {
   "search.offlineBody":
     "This view can't verify the latest record while offline. Reconnect before relying on the details or taking action.",
   "search.checkConnection": "Check connection",
+  // Settle-ups (B194). Design: design/mobile/new-settle-ups-job-share-and-give-backs
+  "settleUps.open": "Settle-ups",
+  "settleUps.back": "Balances",
+  "settleUps.eyebrow": "Money",
+  "settleUps.title": "Settle-ups",
+  "settleUps.subtitle": "Every week you closed with a tech.",
+  "settleUps.allTechs": "All techs",
+  "settleUps.month": { one: "{month} · 1 settle-up", other: "{month} · {count} settle-ups" },
+  "settleUps.jobs": { one: "1 job", other: "{count} jobs" },
+  "settleUps.rowPeriod": "{period} · {jobs}",
+  "settleUps.techPaidYou": "{name} paid you",
+  "settleUps.youPaidTech": "You paid {name}",
+  "settleUps.empty": "No settle-ups yet",
+  "settleUps.emptyBody":
+    "When you close a week with a tech on Balances, it shows here with its jobs.",
+  "settleUps.loading": "Loading settle-ups…",
+  "settleUps.loadMore": "Loading more settle-ups…",
+  "settleUps.failed": "Settle-ups couldn't load",
+  "settleUps.oneLoading": "Loading settle-up…",
+  "settleUps.oneFailed": "This settle-up couldn't load",
+  "settleUps.closedBy": "Closed {day} by {name}",
+  "settleUps.closed": "Closed {day}",
+  "settleUps.headerTitle": "{name} · {period}",
+  "settleUps.jobsClosed": "Jobs closed",
+  "settleUps.collected": "Collected",
+  "settleUps.partsPaidBack": "Parts paid back",
+  "settleUps.techShare": "{name}'s share",
+  "settleUps.jobsHint": "Tap a job to see its money lines",
+  "settleUps.moreJobs": { one: "1 more job", other: "{count} more jobs" },
+  "settleUps.jobTitle": "#{number} · {type}",
+  "settleUps.export": "Export this settle-up",
+  "settleUps.fileName": "Jovi · Settle-up · {name} · {day}.xlsx",
 } as const satisfies Record<string, TextEntry>;
 
 export type TextKey = keyof typeof en;
