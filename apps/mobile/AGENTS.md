@@ -49,7 +49,7 @@ npx expo-doctor              # diagnose dependency and config issues
   AsyncStorage. Who may do what: `useSignedIn().businesses` (token claim, display only)
 - Login logic (the `AuthClient` port, code steps, session store, token claims) is in `@jovi/shared`
   (`src/auth/`), shared with the web; `features/auth` keeps the Supabase adapter and screens
-- Photos go through `features/photos` (shrink to 1600 px JPEG, metadata removed, kept by
+- Photos go through `features/photos` (shrink by kind: job photo 1600 px, receipt 2400 px; metadata removed, kept by
   attachment id) and wait in the `tech-job` action list (`savePhoto`). Never upload a raw photo.
   A file uri read back from storage is PUT or deleted only when `device.isKept(uri)` says so
 - A native module added after the last build loads lazily (`requireOptionalNativeModule`, then

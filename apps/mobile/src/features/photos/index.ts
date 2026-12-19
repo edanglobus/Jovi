@@ -6,7 +6,15 @@ export { cleanJpeg } from "./jpeg-clean";
 export { isKeptPhotoUri, keptPhotoName, keptPhotoUri, nameFromOldUri } from "./kept-folder";
 export type { PhotoDevice, PutAnswer } from "./photo-device";
 export { type PhotoErrorCode, type PhotoResult, photoErrorCodes } from "./photo-result";
-export { fitLongEdge, PHOTO_LONG_EDGE, PHOTO_QUALITY } from "./photo-size";
+export {
+  fitLongEdge,
+  PHOTO_LONG_EDGE,
+  PHOTO_QUALITY,
+  type PhotoRule,
+  photoRuleFor,
+  RECEIPT_LONG_EDGE,
+  RECEIPT_QUALITY,
+} from "./photo-size";
 export {
   PHOTO_MIME_TYPE,
   type PhotoInput,
