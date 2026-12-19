@@ -9,6 +9,7 @@ import type {
   JobType,
   Member,
   MemberPercent,
+  MyBusiness,
   PendingInvite,
   TeamMember,
   TradePack,
@@ -72,6 +73,11 @@ export interface BusinessDetailsRepo {
 export interface BusinessTimeZoneRepo {
   /** The business time zone for an active member of a live business, else null (B164). */
   timeZone(userId: string, businessId: string): Promise<string | null>;
+}
+
+export interface MyBusinessesRepo {
+  /** The caller's live memberships, by name then id, with the owner flag (B80). */
+  list(userId: string): Promise<MyBusiness[]>;
 }
 
 /** The jobs module loads job types; identity only asks for it (wired in app.ts). */

@@ -18,6 +18,7 @@ import { createInvitesRepo } from "./adapters/db/invites.repo";
 import { createMemoryLoginAttemptStore } from "./adapters/db/login-attempts.memory";
 import { createLoginAttemptsRepo } from "./adapters/db/login-attempts.repo";
 import { createMembersRepo } from "./adapters/db/members.repo";
+import { createMyBusinessesRepo } from "./adapters/db/my-businesses.repo";
 import { createMemorySmsCodeStore } from "./adapters/db/sms-codes.memory";
 import { createSmsCodesRepo } from "./adapters/db/sms-codes.repo";
 import { createSplitPercentsRepo } from "./adapters/db/split-percents.repo";
@@ -52,6 +53,7 @@ import {
   leaveBusiness,
   listMembers,
 } from "./application/members";
+import { listMyBusinesses } from "./application/my-businesses";
 import {
   changePassword,
   confirmEmailChange,
@@ -172,6 +174,7 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     leaveBusiness: leaveBusiness({ members: createMembersRepo(deps.db) }),
     eraseMember: eraseMember({ members: createMembersRepo(deps.db) }),
     listMembers: listMembers({ members: createMembersRepo(deps.db) }),
+    listMyBusinesses: listMyBusinesses({ businesses: createMyBusinessesRepo(deps.db) }),
     setMemberPercent: setMemberPercent(percents),
     setBusinessSplit: setBusinessSplit(percents),
     getBusinessSplit: getBusinessSplit(percents),

@@ -57,6 +57,8 @@ export interface NewJobOptions {
   fromCustomer?: CustomerParams | undefined;
   /** Called after the job was created (and given to the tech, if any) and the draft cleared. */
   onCreated: () => void;
+  /** Last used business (B80): saved once the job is created. */
+  lastBusiness?: { save(businessId: string): Promise<void> } | undefined;
 }
 
 /** api.call for the routes Send job uses. */
@@ -90,6 +92,7 @@ export function useNewJob({
   slot,
   fromCustomer,
   onCreated,
+  lastBusiness,
 }: NewJobOptions) {
   // The screen keys this hook's component by person and business, so these never change in place.
   const store = useMemo(
@@ -294,6 +297,7 @@ export function useNewJob({
         businessId,
         selfId: userId,
         canAssign,
+        ...(lastBusiness ? { lastBusiness } : {}),
         // The job exists: stop saving and remove the draft after any write already queued. A
         // failed clear is only shown; it must not hide that the job was created.
         onJobCreated: async () => {
@@ -302,7 +306,7 @@ export function useNewJob({
           if (!(await saver.finish())) setSaveFailed(true);
         },
       }),
-    [businessId, userId, canAssign, saver],
+    [businessId, userId, canAssign, saver, lastBusiness],
   );
 
   /** The held day's calendar, for the overlap dialog's busy job; none: the short form. */
