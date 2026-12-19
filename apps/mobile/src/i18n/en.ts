@@ -224,6 +224,11 @@ export const en = {
   "offline.body": "Your updates will send when you're back.",
   "offline.waiting": { one: "1 waiting", other: "{count} waiting" },
   "offline.waitingToSend": { one: "1 waiting to send", other: "{count} waiting to send" },
+  // Some businesses left out of the token (B154, design today-businesses-left-out-banner). The
+  // token has no count, so the body says "some of them".
+  "shell.leftOut.title": "Some businesses are not shown",
+  "shell.leftOut.body":
+    "You belong to more businesses than the app can load at once. Jobs from some of them are missing here.",
   "outbox.dismiss": "Dismiss",
   "techJob.retry": "Try again",
   "techJob.yourCustomer": "Your customer",
