@@ -1,11 +1,9 @@
 // Business setup step 3 (B290). Thin: the state is `use-setup-invite.ts`, the checks features/ui.
+import { INVITE_NAME_MAX } from "@jovi/shared";
 import { t } from "../../../i18n";
 import { AuthCard, authStyles } from "../../auth";
 import { InviteLink, TextField } from "../../ui";
 import { useSetupInvite } from "../hooks/use-setup-invite";
-
-/** API limit for an invite's name. */
-const NAME_MAX = 80;
 
 /** Design: design/web/new-business-setup-team-and-roles/setup-invite-first-technician-step-3.png (no SMS, no role chips). */
 export function SetupInvitePage() {
@@ -40,7 +38,7 @@ export function SetupInvitePage() {
           <TextField
             label={t("team.invite.name")}
             value={invite.form.name}
-            maxLength={NAME_MAX}
+            maxLength={INVITE_NAME_MAX}
             error={invite.lines.name}
             onChange={invite.setName}
           />

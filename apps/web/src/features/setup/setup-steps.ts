@@ -85,5 +85,8 @@ export async function saveSetUp(
   return saved.ok ? { kind: "done" } : failed;
 }
 
+/** Step 2's page; step 1 goes here once done. */
+export const SETUP_JOB_TYPES_PATH = "/setup/job-types";
+
 /** Setup step 3 (B290): invite the first technician, a bare page after step 2. */
 export const SETUP_INVITE_PATH = "/setup/invite";

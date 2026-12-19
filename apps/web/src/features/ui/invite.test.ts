@@ -1,7 +1,7 @@
 // Spec: agent-os/specs/2026-12-15-2150-web-team-settings (Invite), moved down from team for
 // agent-os/specs/2026-12-19-1215-web-setup-invite (B290). The invite checks, words and call.
 // No network: getApi is a fake.
-import { createInvite } from "@jovi/shared";
+import { createInvite, INVITE_NAME_MAX } from "@jovi/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { canSendInvite, checkInvite, inviteErrorText, sendInvite } from "./invite";
 
@@ -29,6 +29,17 @@ const form = (parts: Partial<{ phone: string; name: string; share: string }> = {
 });
 
 describe("team invite form", () => {
+  it("Given the name limit the fields use, then it is the API's: 80 fits, 81 is refused", () => {
+    const body = (name: string) => ({ businessId: A, phone: "+19295550133", name });
+
+    const atMax = createInvite.body?.safeParse(body("a".repeat(INVITE_NAME_MAX)));
+    const over = createInvite.body?.safeParse(body("a".repeat(INVITE_NAME_MAX + 1)));
+
+    expect(INVITE_NAME_MAX).toBe(80);
+    expect(atMax?.success).toBe(true);
+    expect(over?.success).toBe(false);
+  });
+
   it('Given the owner presses "Invite a tech", when the dialog opens, then it shows Phone number, Name and Tech share (empty, "Business default"), and Send invite is off until phone and name are filled', () => {
     const empty = form({ phone: "", name: "", share: "" });
 

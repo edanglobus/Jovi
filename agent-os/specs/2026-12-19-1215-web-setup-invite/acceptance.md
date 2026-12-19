@@ -1,7 +1,7 @@
 # Acceptance: Web Setup step 3, invite the first technician (B290)
 
-Source: backlog row B290, product-spec F18 (owner setup) and F2 (invite techs by phone, percent
-per tech), V0 acceptance F2/F18, ADR 0020 point 7 (invite link sent by the owner, no SMS in V0),
+Source: backlog row B290, product-spec F18 (owner setup, invite techs by a link, ~:291) and Flows
+(owner setup with techs' name, phone and percent, ~:301), V0 acceptance F18, ADR 0020 point 7 (invite link sent by the owner, no SMS in V0),
 design Setup / Invite first technician / Step 3 (154:9513), Team invite spec
 `2026-12-15-2150-web-team-settings` (B103).
 
@@ -40,7 +40,7 @@ design Setup / Invite first technician / Step 3 (154:9513), Team invite spec
 
 ## Team keeps working (shared bits moved down)
 
-- [ ] Given the invite checks, link and send moved to `features/ui`, when the Team page invites, then its existing tests pass unchanged and `features/setup` imports nothing from `features/team`
+- [ ] Given the invite checks, link and send moved to `features/ui`, when the Team page invites, then its tests are moved, not weakened (cases moved to `features/ui/invite.test.ts`) and `features/setup` imports nothing from `features/team`
 
 ## Text and styles
 
@@ -61,4 +61,6 @@ design Setup / Invite first technician / Step 3 (154:9513), Team invite spec
 - Role chips Dispatcher and Owner (API invites technicians only, V1 roles; as on the Team invite)
 - The business name in the subtitle
 - More than one invite here, resend or cancel (the Team page)
-- Any API, contract or DB change; the phone's Invitation screen (join flow)
+- Any API route, contract shape or DB change (only `INVITE_NAME_MAX` is exported from the contract); the phone's Invitation screen (join flow)
+- Setup steps 2 and 3 take the first business with the action from the token, not the one just made
+  in step 1 (owner of several businesses): backlog row B291

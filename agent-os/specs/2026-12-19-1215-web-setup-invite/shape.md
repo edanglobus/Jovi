@@ -1,8 +1,8 @@
 # Shape: Web Setup step 3, invite the first technician (B290)
 
 Source: backlog row B290 (B285 spec `2026-12-19-1130-web-setup-job-types`, Out of scope: "Step 3,
-invite first technician"), product-spec F18 (owner setup) and F2 (tech invites), V0 acceptance
-F2/F18, ADR 0020 point 7 (no invite SMS in V0: the owner sends the link). Design: web Setup /
+invite first technician"), product-spec F18 (owner setup, ~:291) and Flows (~:301), V0 acceptance
+F18, ADR 0020 point 7 (no invite SMS in V0: the owner sends the link). Design: web Setup /
 Invite first technician / Step 3
 (`design/web/new-business-setup-team-and-roles/setup-invite-first-technician-step-3.png`, Figma
 `154:9513`: "Invite by phone. The tech gets an SMS link and lands on the mobile Invitation screen").

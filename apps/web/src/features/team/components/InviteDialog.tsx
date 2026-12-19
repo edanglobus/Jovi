@@ -1,9 +1,7 @@
+import { INVITE_NAME_MAX } from "@jovi/shared";
 import { t } from "../../../i18n";
 import { Button, Dialog, InviteLink, muted, TextField, text } from "../../ui";
 import type { InviteView } from "../hooks/use-team-actions";
-
-/** API limit for an invite's name. */
-const NAME_MAX = 80;
 
 /**
  * Invite a tech (design Invite person modal, Step 3 name field): phone, name and share, then the
@@ -43,7 +41,7 @@ export function InviteDialog({ invite }: { invite: InviteView }) {
       <TextField
         label={t("team.invite.name")}
         value={form.name}
-        maxLength={NAME_MAX}
+        maxLength={INVITE_NAME_MAX}
         error={errors.name}
         onChange={(value) => invite.onChange("name", value)}
       />

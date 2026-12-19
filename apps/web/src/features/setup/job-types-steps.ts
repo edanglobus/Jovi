@@ -16,9 +16,6 @@ import { centsOfText } from "../ui";
 
 type Api = Pick<ApiClient, "call">;
 
-/** Step 2's page; step 1 goes here once done. */
-export const SETUP_JOB_TYPES_PATH = "/setup/job-types";
-
 /** A job type added here gets the pack's "Other" look and length: this page picks neither. */
 const ADDED_ICON = "wrench";
 const ADDED_MINUTES = 60;

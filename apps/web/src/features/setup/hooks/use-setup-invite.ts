@@ -69,6 +69,12 @@ export function useSetupInvite() {
     );
   };
 
+  // Done and Skip drop the 201 (it holds the join token) before leaving.
+  const leave = () => {
+    mutation.reset();
+    toHome();
+  };
+
   return {
     form,
     lines,
@@ -81,7 +87,7 @@ export function useSetupInvite() {
     setShare: change("share"),
     send,
     copy,
-    skip: toHome,
-    done: toHome,
+    skip: leave,
+    done: leave,
   };
 }
