@@ -17,6 +17,10 @@
 - RLS helpers live in schema `platform`: `current_user_id()`, `my_business_ids()` (the caller's
   active memberships, read live) and `can(business_id, key)` (the caller's role in that business
   holds the action), plus the `set_updated_at()` trigger. Token claims never decide RLS (ADR 0010)
+- Ids (B184): a new table's id is `id uuid primary key default platform.uuid_v7()` (time-ordered,
+  RFC 9562), never `gen_random_uuid()`; `uuid_v7.sql` fails on any id default that isn't it.
+  Tokens, idempotency keys and ids made inside function bodies stay random
+- Never use an id as a link secret (ids show when they were made)
 - Every business table gets the `audit` trigger (`audit.capture_change()`), bar the named signal
   table `jobs.board_changes` (B122: no id, no personal data, bumped by the audited job write) and
   the derived summary `analytics.monthly_stats` (B177: kept by triggers on `jobs.jobs`,

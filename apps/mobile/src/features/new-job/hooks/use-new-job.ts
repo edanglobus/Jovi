@@ -2,7 +2,7 @@
 // and Create job. Rules live in ../form.ts and ../send.ts; this only wires them to React.
 import { businessClock, type Calendar, getCalendar, type JobType } from "@jovi/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { randomUUID } from "expo-crypto";
+import { getRandomBytes } from "expo-crypto";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { errorMessage, t } from "../../../i18n";
 import { api, deviceStorage } from "../../auth";
@@ -11,13 +11,13 @@ import { createDispatchFlow, type DispatchCall, type DispatchOutcome } from "../
 import { createDraftSaver } from "../draft-saver";
 import { createDraftStore } from "../draft-store";
 import {
-  emptyDraft,
   type FieldErrors,
   fillFromCustomer,
   fillFromPick,
   formProblems,
   lookupPhone,
   type NewJobDraft,
+  startDraft,
   type Who,
   withJobType,
 } from "../form";
@@ -115,7 +115,7 @@ export function useNewJob({
     const saved = store.load().catch(() => null);
     void saved.then((found) => {
       if (!live) return;
-      const base = found ?? emptyDraft(randomUUID());
+      const base = startDraft(found, getRandomBytes);
       const start = draftOnOpen(base, openedFrom.current);
       latest.current = start;
       setDraft(start);
