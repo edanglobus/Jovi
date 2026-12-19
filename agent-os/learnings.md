@@ -673,3 +673,8 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-19 [web] (#455) Length chips copied from the phone keep local "Other open" state -> key the component by the job type id so a stale typed length never shows over a reset draft
 - 2026-12-19 [web] (#455) adding a field to a draft kept in sessionStorage -> default it in `asDraft` (`?? null`) so drafts saved before the change still load
 - 2026-12-19 [db-tests] (#456) `concat_ws`, `format` and `||` print a boolean as `t`/`f`, but `bool::text` gives `true`/`false` -> cast with `::text` (or expect `t`) when a pgTAP text compare holds a boolean
+- 2026-12-19 [db] (#453) `on conflict (col)` inside a plpgsql function whose parameter has the same name fails as ambiguous at run time, not at create -> use `on conflict on constraint <name>` and cover the function with a test that calls it
+- 2026-12-19 [db] (#453) `audit.log.business_id` was NOT NULL, so a change that belongs to no business (a person's own login) had nowhere to go -> such rows use `business_id` null through one definer (`identity.audit_login_change`); never a made-up business id
+- 2026-12-19 [db] (#453) Two migrations on different branches got the same version `20261219190000` (#455 merged first) -> before pushing, compare the full version prefix with `origin/pre-develop`, not just the order, and bump yours
+- 2026-12-19 [db] (#453) Hiding one column of a client-readable table (`identity.users.username`) needs the table grant replaced by column grants; a column `revoke` under a table grant does nothing
+- 2026-12-19 [api] (#453) A lockout that counts first and records after the slow hash lets parallel tries pass the limit -> take the try row under an advisory lock before the compare and forget it when the password is right
