@@ -6,8 +6,8 @@
 // B193 (Per tech sheet): agent-os/specs/2026-12-15-1130-export-tech-summary
 //
 // Doors the builder must match:
-// - `createApp({ ..., spreadsheet, audit })`: spreadsheet is a SpreadsheetWriter (fake from
-//   integrations/spreadsheet), audit is an AuditLog (platform/audit)
+// - `createApp({ ..., spreadsheet })`: spreadsheet is a SpreadsheetWriter (fake from
+//   integrations/spreadsheet)
 // - the fake spreadsheet keeps the workbooks it was asked to build: `built: Workbook[]`, where
 //   Workbook = { sheets: [{ name, columns: string[], rows: Cell[][] }] }, Cell = string | number | null
 // - Jobs columns: Date, Job type, Customer, Address, Technician, Status, Payment, Amount, then
@@ -27,13 +27,12 @@
 // one statement per business in `totals` holding `audit.record_jobs_export($1, $2)`, $1 = the
 // business id, $2 = that business's job count, all in one `db.asCaller` (one transaction) as the
 // caller. It raises 42501 when the caller lost the right live (API: 403 permission_denied, no
-// file). The platform AuditLog (`audit.record_export`) is not used.
+// file). The old `audit.record_export` door is gone (B269).
 // Spec: agent-os/specs/2026-12-19-0230-export-audit-doors
 import { type ApiError, EXPORT_MAX_JOBS, type JobsExport } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeSpreadsheetWriter } from "../../../../integrations/spreadsheet";
-import { createInMemoryAuditLog } from "../../../../platform/audit";
 import { createFakeDb, type Db, dbRefused, type FakeDbCall } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import { createLogger } from "../../../../platform/logger";
@@ -55,6 +54,8 @@ const callers: Record<string, Caller> = {
   },
   oliveSolo: { userId: OLIVE, businesses: { [BUSINESS]: ["job.view_all"] } },
   mike: { userId: MIKE, businesses: { [BUSINESS]: ["job.accept"] } },
+  // Sees every job but has no export.run.
+  dispatcher: { userId: ANN, businesses: { [BUSINESS]: ["job.view_all"] } },
 };
 
 type Row = Record<string, unknown> & { id: string; business_id: string; status: string };
@@ -147,7 +148,8 @@ function setup(rows: Row[] = [row(1)], options: Options = {}) {
     },
   };
   const spreadsheet = createFakeSpreadsheetWriter();
-  const audit = createInMemoryAuditLog();
+  // Any statement on the audit schema; refused or read-only requests send none.
+  const auditCalls = () => db.calls.filter((c) => /\baudit\./.test(c.text));
   const app = createApp({
     logger: createLogger("fatal"),
     errorReporter: createFakeErrorReporter(),
@@ -183,7 +185,7 @@ function setup(rows: Row[] = [row(1)], options: Options = {}) {
     exportJobs,
     db,
     spreadsheet,
-    audit,
+    auditCalls,
     searchCalls,
     sheet,
     doorCalls,
@@ -667,13 +669,13 @@ describe("POST /v1/exports/jobs audit door (B268)", () => {
   });
 
   it("Given an export, when it runs, then the audit door is called before the file is built, and audit.record_export is not called", async () => {
-    const { exportJobs, builtAtDoor, spreadsheet, audit, db } = setup([row(1)]);
+    const { exportJobs, builtAtDoor, spreadsheet, auditCalls, doorCalls, db } = setup([row(1)]);
 
     await exportJobs({});
 
     expect(builtAtDoor).toEqual([0]);
     expect(spreadsheet.built).toHaveLength(1);
-    expect(audit.entries()).toHaveLength(0);
+    expect(auditCalls().map((c) => c.text)).toEqual(doorCalls().map((c) => c.text));
     expect(db.calls.some((c) => c.text.includes("audit.record_export("))).toBe(false);
   });
 
@@ -703,6 +705,21 @@ describe("POST /v1/exports/jobs audit door (B268)", () => {
     expect(kept).toEqual([]);
   });
 
+  it("Given a member without export.run who sees every job, when they export jobs, then they get 403 and no audit row (B268 behavior, unchanged)", async () => {
+    // The database door checks export.run live and refuses with 42501.
+    const { exportJobs, spreadsheet, doorCalls, kept } = setup([row(1)], {
+      refuseDoorIn: BUSINESS,
+    });
+
+    const response = await exportJobs({}, "dispatcher");
+
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("permission_denied");
+    expect(doorCalls()).toHaveLength(1);
+    expect(kept).toEqual([]);
+    expect(spreadsheet.built).toHaveLength(0);
+  });
+
   it("Given a tech, when they export their own jobs, then they still get the file and one audit row", async () => {
     const { exportJobs, spreadsheet, kept } = setup([row(1), row(2)]);
 
@@ -715,13 +732,16 @@ describe("POST /v1/exports/jobs audit door (B268)", () => {
 
   it("Given more than EXPORT_MAX_JOBS jobs, when exported, then 422 export_too_large and the door is not called", async () => {
     const rows = Array.from({ length: 1000 }, (_, i) => row(i + 1));
-    const { exportJobs, doorCalls, spreadsheet } = setup(rows, { totalJobs: EXPORT_MAX_JOBS + 1 });
+    const { exportJobs, doorCalls, auditCalls, spreadsheet } = setup(rows, {
+      totalJobs: EXPORT_MAX_JOBS + 1,
+    });
 
     const response = await exportJobs({});
 
     expect(response.status).toBe(422);
     expect((await errorOf(response)).code).toBe("export_too_large");
     expect(doorCalls()).toHaveLength(0);
+    expect(auditCalls()).toHaveLength(0);
     expect(spreadsheet.built).toHaveLength(0);
   });
 
@@ -746,13 +766,14 @@ describe("POST /v1/exports/jobs audit door (B268)", () => {
 
 describe("POST /v1/exports/jobs audit door permissions (B268)", () => {
   it("Given a user of business A, when they export jobs with businessId of business B, then 404 not_found and no audit row", async () => {
-    const { exportJobs, doorCalls, kept } = setup();
+    const { exportJobs, doorCalls, auditCalls, kept } = setup();
 
     const response = await exportJobs({ businessId: OTHER_BUSINESS }, "oliveSolo");
 
     expect(response.status).toBe(404);
     expect((await errorOf(response)).code).toBe("not_found");
     expect(doorCalls()).toHaveLength(0);
+    expect(auditCalls()).toHaveLength(0);
     expect(kept).toEqual([]);
   });
 

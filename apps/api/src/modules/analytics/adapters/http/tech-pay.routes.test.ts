@@ -19,7 +19,6 @@ import type { ApiError, TechPay, TechPayExport } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeSpreadsheetWriter } from "../../../../integrations/spreadsheet";
-import { createInMemoryAuditLog } from "../../../../platform/audit";
 import { createFakeDb, dbRefused } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import { createLogger } from "../../../../platform/logger";
@@ -100,8 +99,8 @@ function setup(options: Options = {}) {
     return [{}];
   });
   const spreadsheet = createFakeSpreadsheetWriter();
-  // The export's audit row is kept by the database door, never through this log.
-  const audit = createInMemoryAuditLog();
+  // Any statement on the audit schema; refused or read-only requests send none.
+  const auditCalls = () => db.calls.filter((c) => /\baudit\./.test(c.text));
   const app = createApp({
     logger: createLogger("fatal"),
     errorReporter: createFakeErrorReporter(),
@@ -136,7 +135,7 @@ function setup(options: Options = {}) {
   return {
     db,
     spreadsheet,
-    audit,
+    auditCalls,
     getTechPay,
     exportTechPay,
     sheet,
@@ -291,7 +290,7 @@ describe("POST /v1/exports/tech-pay", () => {
   });
 
   it("Given an export, when it is answered, then techs and total equal getTechPay for the same month, money cells are dollars with the money format, and one export.run audit row is written with the tech count and no names or amounts", async () => {
-    const { exportTechPay, getTechPay, sheet, audit, exportRecords } = setup();
+    const { exportTechPay, getTechPay, sheet, auditCalls, exportRecords } = setup();
 
     const exported = (await (
       await exportTechPay({ businessId: BUSINESS, month: "2026-10" })
@@ -316,18 +315,18 @@ describe("POST /v1/exports/tech-pay", () => {
     expect(exportRecords()).toHaveLength(1);
     expect(exportRecords()[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS, 4] });
     expect(exportRecords()[0]?.text).toContain("audit.record_tech_pay_export($1, $2)");
-    expect(audit.entries()).toHaveLength(0);
+    expect(auditCalls().map((c) => c.text)).toEqual(exportRecords().map((c) => c.text));
   });
 
   it("Given an export with no month, when it is asked, then 400 validation_failed and no file", async () => {
-    const { exportTechPay, spreadsheet, audit, exportRecords } = setup();
+    const { exportTechPay, spreadsheet, auditCalls, exportRecords } = setup();
 
     const response = await exportTechPay({ businessId: BUSINESS });
 
     expect(response.status).toBe(400);
     expect((await errorOf(response)).code).toBe("validation_failed");
     expect(spreadsheet.built).toHaveLength(0);
-    expect(audit.entries()).toHaveLength(0);
+    expect(auditCalls()).toEqual([]);
     expect(exportRecords()).toHaveLength(0);
   });
 });
@@ -344,7 +343,7 @@ describe("tech pay permissions", () => {
   });
 
   it("Given an owner of business A, when they ask getTechPay or exportTechPay for business B, then they get 404 and nothing of B", async () => {
-    const { getTechPay, exportTechPay, db, spreadsheet, audit, exportRecords } = setup();
+    const { getTechPay, exportTechPay, db, spreadsheet, auditCalls, exportRecords } = setup();
 
     const read = await getTechPay(`businessId=${OTHER_BUSINESS}&month=2026-10`);
     const exported = await exportTechPay({ businessId: OTHER_BUSINESS, month: "2026-10" });
@@ -358,14 +357,15 @@ describe("tech pay permissions", () => {
     expect(own.status).toBe(200);
     expect(db.calls.map((c) => c.params[0])).toEqual([BUSINESS]);
     expect(spreadsheet.built).toHaveLength(0);
-    expect(audit.entries()).toHaveLength(0);
+    expect(auditCalls()).toEqual([]);
     expect(exportRecords()).toHaveLength(0);
   });
 
   it("Given an owner removed from the business after the token was issued (the database answers not_found), when they ask either route, then they get 404 and no file", async () => {
-    const { getTechPay, exportTechPay, spreadsheet, audit, techPayCalls, exportRecords } = setup({
-      answer: { outcome: "not_found" },
-    });
+    const { getTechPay, exportTechPay, spreadsheet, auditCalls, techPayCalls, exportRecords } =
+      setup({
+        answer: { outcome: "not_found" },
+      });
 
     const read = await getTechPay(`businessId=${BUSINESS}&month=2026-10`);
     const exported = await exportTechPay({ businessId: BUSINESS, month: "2026-10" });
@@ -374,14 +374,15 @@ describe("tech pay permissions", () => {
     expect(exported.status).toBe(404);
     expect(techPayCalls()).toHaveLength(2);
     expect(spreadsheet.built).toHaveLength(0);
-    expect(audit.entries()).toHaveLength(0);
+    expect(auditCalls()).toEqual([]);
     expect(exportRecords()).toHaveLength(0);
   });
 
   it("Given an owner whose analytics.view_all was removed after the token was issued, when they ask either route, then they get 403 permission_denied (checked live in the database)", async () => {
-    const { getTechPay, exportTechPay, spreadsheet, audit, techPayCalls, exportRecords } = setup({
-      refuse: true,
-    });
+    const { getTechPay, exportTechPay, spreadsheet, auditCalls, techPayCalls, exportRecords } =
+      setup({
+        refuse: true,
+      });
 
     const read = await getTechPay(`businessId=${BUSINESS}&month=2026-10`);
     const exported = await exportTechPay({ businessId: BUSINESS, month: "2026-10" });
@@ -394,7 +395,7 @@ describe("tech pay permissions", () => {
     expect((await errorOf(exported)).code).toBe("permission_denied");
     expect(techPayCalls()).toHaveLength(2);
     expect(spreadsheet.built).toHaveLength(0);
-    expect(audit.entries()).toHaveLength(0);
+    expect(auditCalls()).toEqual([]);
     expect(exportRecords()).toHaveLength(0);
   });
 
@@ -414,7 +415,7 @@ describe("tech pay permissions", () => {
   });
 
   it("Given a person with export.run but not analytics.view_all, when they ask exportTechPay, then they get 403 and no file", async () => {
-    const { exportTechPay, spreadsheet, audit, db, exportRecords } = setup();
+    const { exportTechPay, spreadsheet, auditCalls, db, exportRecords } = setup();
 
     const response = await exportTechPay({ businessId: BUSINESS, month: "2026-10" }, "dina");
 
@@ -422,7 +423,7 @@ describe("tech pay permissions", () => {
     expect((await errorOf(response)).code).toBe("permission_denied");
     expect(db.calls).toHaveLength(0);
     expect(spreadsheet.built).toHaveLength(0);
-    expect(audit.entries()).toHaveLength(0);
+    expect(auditCalls()).toEqual([]);
     expect(exportRecords()).toHaveLength(0);
   });
 

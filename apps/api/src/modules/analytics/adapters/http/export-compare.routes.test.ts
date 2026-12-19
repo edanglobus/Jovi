@@ -12,14 +12,13 @@
 // - B268: the audit row goes through the export's own database door, before the file is built:
 //   one statement holding `audit.record_compare_export($1, $2)`, $1 = businessId, $2 = both
 //   months' job count, as the caller. It raises 42501 when the caller lost export.run,
-//   job.view_all or analytics.view_all live (API: 403 permission_denied, no file). The platform
-//   AuditLog (`audit.record_export`) is not used.
+//   job.view_all or analytics.view_all live (API: 403 permission_denied, no file). The old
+//   `audit.record_export` door is gone (B269).
 //   Spec: agent-os/specs/2026-12-19-0230-export-audit-doors
 import { type ApiError, type CompareExport, EXPORT_MAX_JOBS } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeSpreadsheetWriter } from "../../../../integrations/spreadsheet";
-import { createInMemoryAuditLog } from "../../../../platform/audit";
 import { createFakeDb, dbRefused } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import { createLogger } from "../../../../platform/logger";
@@ -156,7 +155,8 @@ function setup(options: Options = {}) {
     return [{}];
   });
   const spreadsheet = createFakeSpreadsheetWriter();
-  const audit = createInMemoryAuditLog();
+  // Any statement on the audit schema; refused or read-only requests send none.
+  const auditCalls = () => db.calls.filter((c) => /\baudit\./.test(c.text));
   const app = createApp({
     logger: createLogger("fatal"),
     errorReporter: createFakeErrorReporter(),
@@ -177,7 +177,7 @@ function setup(options: Options = {}) {
   // Door rows kept: a refused door call keeps none.
   const doorCalls = () => db.calls.filter((c) => c.text.includes("audit.record_compare_export"));
   const exports = () => (options.refuseDoor ? [] : doorCalls());
-  return { exportCompare, db, spreadsheet, audit, exports, doorCalls, builtAtDoor };
+  return { exportCompare, db, spreadsheet, auditCalls, exports, doorCalls, builtAtDoor };
 }
 
 const body = (more: Record<string, unknown> = {}) => ({
@@ -209,7 +209,7 @@ describe("POST /v1/exports/compare", () => {
   });
 
   it("CE9. given the two months hold more than EXPORT_MAX_JOBS jobs together, when the export is asked, then the answer is 422 export_too_large and no file and no audit row", async () => {
-    const { exportCompare, spreadsheet, exports } = setup({
+    const { exportCompare, spreadsheet, exports, auditCalls } = setup({
       claimed: { "2026": EXPORT_MAX_JOBS, "2025": 1 },
     });
 
@@ -219,6 +219,7 @@ describe("POST /v1/exports/compare", () => {
     expect((await errorOf(response)).code).toBe("export_too_large");
     expect(spreadsheet.built).toHaveLength(0);
     expect(exports()).toHaveLength(0);
+    expect(auditCalls()).toHaveLength(0);
   });
 
   it.each([
@@ -315,13 +316,13 @@ describe("POST /v1/exports/compare audit door (B268)", () => {
   });
 
   it("Given an export, when it runs, then the audit door is called before the file is built, and audit.record_export is not called", async () => {
-    const { exportCompare, builtAtDoor, spreadsheet, audit, db } = setup();
+    const { exportCompare, builtAtDoor, spreadsheet, auditCalls, doorCalls, db } = setup();
 
     await exportCompare(body());
 
     expect(builtAtDoor).toEqual([0]);
     expect(spreadsheet.built).toHaveLength(1);
-    expect(audit.entries()).toHaveLength(0);
+    expect(auditCalls().map((c) => c.text)).toEqual(doorCalls().map((c) => c.text));
     expect(db.calls.some((c) => c.text.includes("audit.record_export("))).toBe(false);
   });
 
@@ -337,7 +338,7 @@ describe("POST /v1/exports/compare audit door (B268)", () => {
   });
 
   it("Given both months over EXPORT_MAX_JOBS, when exported, then 422 export_too_large and the door is not called", async () => {
-    const { exportCompare, spreadsheet, doorCalls } = setup({
+    const { exportCompare, spreadsheet, doorCalls, auditCalls } = setup({
       claimed: { "2026": EXPORT_MAX_JOBS, "2025": 1 },
     });
 
@@ -346,6 +347,7 @@ describe("POST /v1/exports/compare audit door (B268)", () => {
     expect(response.status).toBe(422);
     expect((await errorOf(response)).code).toBe("export_too_large");
     expect(doorCalls()).toHaveLength(0);
+    expect(auditCalls()).toHaveLength(0);
     expect(spreadsheet.built).toHaveLength(0);
   });
 
@@ -368,13 +370,14 @@ describe("POST /v1/exports/compare audit door (B268)", () => {
 
 describe("POST /v1/exports/compare audit door permissions (B268)", () => {
   it("Given a user of business A, when they export a compare with businessId of business B, then 404 not_found and no audit row", async () => {
-    const { exportCompare, doorCalls } = setup();
+    const { exportCompare, doorCalls, auditCalls } = setup();
 
     const response = await exportCompare(body({ businessId: OTHER_BUSINESS }));
 
     expect(response.status).toBe(404);
     expect((await errorOf(response)).code).toBe("not_found");
     expect(doorCalls()).toHaveLength(0);
+    expect(auditCalls()).toHaveLength(0);
   });
 
   it("Given a person with analytics.view_all removed live, when they export a compare, then 403 permission_denied and no audit row", async () => {
