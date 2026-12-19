@@ -1,7 +1,6 @@
 // B06 acceptance: API port. Spec: agent-os/specs/2026-12-12-2315-audit-log
 import { describe, expect, it } from "vitest";
-import { type AuditEntry, createInMemoryAuditLog, createPostgresAuditLog } from "./audit";
-import { createFakeDb } from "./db";
+import { type AuditEntry, createInMemoryAuditLog } from "./audit";
 
 const at = new Date("2026-12-12T23:15:00Z");
 const entry = (): AuditEntry => ({
@@ -78,37 +77,6 @@ describe("in-memory audit log", () => {
 
       await expect(audit.record({ ...entry(), action })).rejects.toThrow();
       expect(audit.entries()).toEqual([]);
-    },
-  );
-});
-
-describe("postgres audit log", () => {
-  const exportEntry = (): AuditEntry => ({ ...entry(), after: { jobs: 12 } });
-
-  it("Given an export entry, when it is recorded, then audit.record_export runs as that person with only the business and the count", async () => {
-    const db = createFakeDb(() => [{}]);
-
-    await createPostgresAuditLog(db).record(exportEntry());
-
-    expect(db.calls).toHaveLength(1);
-    expect(db.calls[0]?.userId).toBe(entry().actorUserId);
-    expect(db.calls[0]?.text).toContain("audit.record_export(");
-    expect(db.calls[0]?.params).toEqual([entry().businessId, 12]);
-  });
-
-  it.each([
-    ["no actor", { actorUserId: null }],
-    ["another action", { action: "job.erase" }],
-    ["a value other than the count", { after: { jobs: 12, name: "Olive" } }],
-  ])(
-    "Given an entry with %s, when it is recorded, then it is refused and nothing reaches the database",
-    async (_, change) => {
-      const db = createFakeDb(() => [{}]);
-
-      await expect(
-        createPostgresAuditLog(db).record({ ...exportEntry(), ...change }),
-      ).rejects.toMatchObject({ code: "audit_entry_not_allowed" });
-      expect(db.calls).toHaveLength(0);
     },
   );
 });

@@ -2,7 +2,6 @@
 // with both months' numbers and their difference, then each month's done and canceled jobs. The
 // numbers come from the same read as getMonthInsights, so the file matches the screen.
 // Spec: agent-os/specs/2026-12-18-2130-compare-export
-import { randomUUID } from "node:crypto";
 import {
   type CompareExport,
   EXPORT_MAX_JOBS,
@@ -13,16 +12,15 @@ import {
   type Result,
   XLSX_MIME_TYPE,
 } from "@jovi/shared";
-import type { AuditLog } from "../../../platform/audit";
 import { countOf, jobsSheet, readList } from "./export-jobs";
-import type { JobListPort, MonthNumbersRepo, SheetCell, SheetPort } from "./ports";
+import type { ExportAuditRepo, JobListPort, MonthNumbersRepo, SheetCell, SheetPort } from "./ports";
 import { dollars, MONEY_FORMAT } from "./sheet-cells";
 
 export interface ExportCompareDeps {
   months: MonthNumbersRepo;
   searchJobs: JobListPort;
   sheets: SheetPort;
-  audit: AuditLog;
+  exportAudit: ExportAuditRepo;
 }
 
 export interface CompareAsk {
@@ -99,6 +97,14 @@ export const exportCompare =
     const listB = await readList(deps.searchJobs, userId, filtersOf(ask.with), room);
     if (listB === null) return err("export_too_large");
 
+    const totals = [...listA.totals, ...listB.totals];
+    const jobs = countOf(totals);
+    const amountCents = totals.reduce((sum, t) => sum + t.amountCents, 0);
+
+    // Before the file: the database checks the three rights live (42501: 403, no file) and keeps
+    // the row, only the count (ADR 0011).
+    await deps.exportAudit.recordCompareExport(userId, ask.businessId, jobs);
+
     const zones = new Map([[ask.businessId, timeZone]]);
     const file = await deps.sheets.write({
       sheets: [
@@ -106,22 +112,6 @@ export const exportCompare =
         { ...jobsSheet(listA.items, zones, false), name: `Jobs ${monthName(ask.month)}` },
         { ...jobsSheet(listB.items, zones, false), name: `Jobs ${monthName(ask.with)}` },
       ],
-    });
-
-    const totals = [...listA.totals, ...listB.totals];
-    const jobs = countOf(totals);
-    const amountCents = totals.reduce((sum, t) => sum + t.amountCents, 0);
-
-    // Only the count, no personal value.
-    await deps.audit.record({
-      businessId: ask.businessId,
-      actorUserId: userId,
-      action: "export.run",
-      tableName: "jobs.jobs",
-      rowId: randomUUID(),
-      before: null,
-      after: { jobs },
-      device: null,
     });
 
     return ok({

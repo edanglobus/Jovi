@@ -13821,7 +13821,8 @@ paths:
         "403":
           description:
             "permission_denied: The caller was turned off in the businessId business after the
-            token was issued"
+            token was issued, or sees every job of a business in the file but lacks export.run there
+            (checked live)"
           content:
             application/json:
               schema:
@@ -14603,8 +14604,8 @@ paths:
             permission_denied: The caller lacks export.run
 
 
-            permission_denied: The caller lacks export.run or job.view_all, or analytics.view_all
-            (checked live)
+            permission_denied: The caller lacks export.run, job.view_all or analytics.view_all (all
+            checked live)
           content:
             application/json:
               schema:

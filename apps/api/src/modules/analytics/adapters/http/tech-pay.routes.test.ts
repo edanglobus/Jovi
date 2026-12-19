@@ -112,7 +112,6 @@ function setup(options: Options = {}) {
     },
     db,
     spreadsheet,
-    audit,
   });
   const auth = (token: string | null): Record<string, string> =>
     token ? { authorization: `Bearer ${token}` } : {};

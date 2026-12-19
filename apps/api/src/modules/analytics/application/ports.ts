@@ -83,6 +83,17 @@ export interface SettlementExportRepo {
   ): Promise<void>;
 }
 
+/** The jobs and compare exports' own audit doors (only the job count, ADR 0011). */
+export interface ExportAuditRepo {
+  /**
+   * One audit row per line, all in one transaction: a refusal in one business keeps no row.
+   * No export.run while seeing every job, or not a member, live: 42501. Called before the file.
+   */
+  recordJobsExport(userId: string, lines: { businessId: string; jobs: number }[]): Promise<void>;
+  /** Needs export.run, job.view_all and analytics.view_all, live: else 42501. Before the file. */
+  recordCompareExport(userId: string, businessId: string, jobs: number): Promise<void>;
+}
+
 /** The job list as the jobs module answers it (its door's searchJobs), for the export. */
 export type JobListPort = (
   userId: string,

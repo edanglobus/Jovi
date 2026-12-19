@@ -5,14 +5,14 @@
 // Doors the builder must match:
 // - `exportCompare(deps)(userId, { businessId, month, with })` from `./export-compare`, deps
 //   `{ months: MonthNumbersRepo, searchJobs: JobListPort, timeZones: TimeZoneRepo, sheets:
-//   SheetPort, audit: AuditLog }`, answering a Result: ok with the `CompareExport` answer, or an
+//   SheetPort, exportAudit: ExportAuditRepo }`, answering a Result: ok with the `CompareExport` answer, or an
 //   error ("export_too_large", "not_found", "permission_denied"). A month read with scope `own`
 //   may also throw; either way no file and no audit row
 // - each month's jobs are read through `searchJobs` with `businessId`, the month's bounds in the
 //   business time zone (`from`, `to` on the job's start) and statuses done and canceled
 // - sheets in order: "Summary", "Jobs <Mon yyyy>" of `month`, "Jobs <Mon yyyy>" of `with`
-// - audit: one `AuditLog.record` with action `export.run`, table `jobs.jobs` (as `exportJobs`, the
-//   spec's choice), after `{ jobs: n }` only
+// - audit (B268): one `exportAudit.recordCompareExport(userId, businessId, jobs)`, the export's own
+//   door (spec 2026-12-19-0230-export-audit-doors), only the count
 import {
   EXPORT_MAX_JOBS,
   type JobListItem,
@@ -22,9 +22,15 @@ import {
   XLSX_MIME_TYPE,
 } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import type { AuditEntry } from "../../../platform/audit";
 import { exportCompare } from "./export-compare";
-import type { JobListPort, MonthNumbersRepo, SheetCell, SheetPort, TimeZoneRepo } from "./ports";
+import type {
+  ExportAuditRepo,
+  JobListPort,
+  MonthNumbersRepo,
+  SheetCell,
+  SheetPort,
+  TimeZoneRepo,
+} from "./ports";
 
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
 const MIKE = "0193b6a0-7c00-7000-8000-0000000000a1";
@@ -128,7 +134,7 @@ function setup(options: Options = {}) {
     rows: SheetCell[][];
     formats?: Record<string, string>;
   }[][] = [];
-  const audited: AuditEntry[] = [];
+  const audited: { userId: string; businessId: string; jobs: number }[] = [];
 
   const months: MonthNumbersRepo = {
     read: async (_userId, businessId, month): Promise<MonthInsights> => ({
@@ -166,13 +172,16 @@ function setup(options: Options = {}) {
       return new Uint8Array([0x50, 0x4b, 0x03, 0x04]);
     },
   };
-  const audit = {
-    record: async (entry: AuditEntry) => {
-      audited.push(structuredClone(entry));
+  const exportAudit: ExportAuditRepo = {
+    recordJobsExport: async () => {
+      throw new Error("the compare export records through its own door");
+    },
+    recordCompareExport: async (userId, businessId, jobs) => {
+      audited.push({ userId, businessId, jobs });
     },
   };
 
-  const deps = { months, searchJobs, timeZones, sheets, audit };
+  const deps = { months, searchJobs, timeZones, sheets, exportAudit };
   const run = (month = "2026-11", other = "2025-11", businessId = BUSINESS) =>
     exportCompare(deps)(OLIVE, { businessId, month, with: other });
   const sheet = (name: string) => {
@@ -390,15 +399,7 @@ describe("exportCompare file", () => {
     await run();
 
     expect(audited).toHaveLength(1);
-    expect(audited[0]).toMatchObject({
-      businessId: BUSINESS,
-      actorUserId: OLIVE,
-      action: "export.run",
-      tableName: "jobs.jobs",
-      before: null,
-      after: { jobs: 4 },
-    });
-    expect(Object.keys(audited[0]?.after ?? {})).toEqual(["jobs"]);
+    expect(audited[0]).toEqual({ userId: OLIVE, businessId: BUSINESS, jobs: 4 });
     expect(JSON.stringify(audited)).not.toMatch(/Customer|Ross Ave|Mike|300\.25|30025/);
   });
 

@@ -37,7 +37,6 @@ import {
   mountMessagingRoutes,
   subscribeMessaging,
 } from "./modules/messaging";
-import { type AuditLog, createPostgresAuditLog } from "./platform/audit";
 import { emailLinks } from "./platform/config";
 import { type Db, unavailableDb } from "./platform/db";
 import { createInMemoryEventBus } from "./platform/events";
@@ -81,8 +80,6 @@ export interface AppDeps {
   spreadsheet?: SpreadsheetWriter;
   /** Not set: the fake signs links (server.ts picks the adapter from config). */
   storage?: FileStorage;
-  /** Not set: actions that change no row are recorded through `db` (audit.record_export). */
-  audit?: AuditLog;
   /** Not set: the fake answers a few fixed addresses (server.ts picks the adapter from config). */
   maps?: MapsProvider;
   /** Not set: the unavailable minter, so SMS code login answers 503 (deny by default). */
@@ -205,7 +202,6 @@ export function createApp(deps: AppDeps) {
     db,
     searchJobs: jobs.searchJobs,
     spreadsheet: deps.spreadsheet ?? createFakeSpreadsheetWriter(),
-    audit: deps.audit ?? createPostgresAuditLog(db),
   });
   mountInsightsRoutes(app, analytics);
   mountExportRoutes(app, analytics);

@@ -1,10 +1,10 @@
 // Module: analytics. Monthly totals, insights, months archive, exports. Listens only, publishes nothing.
 // This file is the only public door into the module. Other modules import from here only.
-import type { AuditLog } from "../../platform/audit";
 import type { Db } from "../../platform/db";
 import { createHistoryMonthsRepo, createSettlementExportRepo } from "./adapters/db/archive.repo";
 import { createMonthByAreaRepo } from "./adapters/db/areas.repo";
 import { createMonthBreakdownsRepo } from "./adapters/db/breakdowns.repo";
+import { createExportAuditRepo } from "./adapters/db/export-audit.repo";
 import { createMonthNumbersRepo } from "./adapters/db/month.repo";
 import { createSettleUpsRepo } from "./adapters/db/settle-ups.repo";
 import { createTechPayRepo } from "./adapters/db/tech-pay.repo";
@@ -42,11 +42,11 @@ export function createAnalyticsModule(deps: {
   /** The jobs module's searchJobs: the export reads the list only through its door. */
   searchJobs: JobListPort;
   spreadsheet: SheetPort;
-  audit: AuditLog;
 }) {
   const techPay = createTechPayRepo(deps.db);
   const months = createMonthNumbersRepo(deps.db);
   const settleUps = createSettleUpsRepo(deps.db);
+  const exportAudit = createExportAuditRepo(deps.db);
   return {
     getMonthInsights: getMonthInsights({ months }),
     getMonthBreakdowns: getMonthBreakdowns({ breakdowns: createMonthBreakdownsRepo(deps.db) }),
@@ -55,7 +55,7 @@ export function createAnalyticsModule(deps: {
       searchJobs: deps.searchJobs,
       timeZones: createTimeZoneRepo(deps.db),
       sheets: deps.spreadsheet,
-      audit: deps.audit,
+      exportAudit,
     }),
     listHistoryMonths: listHistoryMonths({ months: createHistoryMonthsRepo(deps.db) }),
     exportSettlement: exportSettlement({
@@ -70,7 +70,7 @@ export function createAnalyticsModule(deps: {
       months,
       searchJobs: deps.searchJobs,
       sheets: deps.spreadsheet,
-      audit: deps.audit,
+      exportAudit,
     }),
   };
 }
