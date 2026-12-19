@@ -1,3 +1,4 @@
+import { uuidv7 } from "@jovi/shared";
 import { useEffect, useRef, useState } from "react";
 import { getApi } from "../../../api";
 import type { TextKey } from "../../../i18n";
@@ -12,8 +13,8 @@ export function useSetUp(onDone?: () => Promise<void>) {
   const [form, setForm] = useState<SetUpForm>({ name: "", phone: "" });
   const [lines, setLines] = useState<SetUpLines>({});
   const [error, setError] = useState<TextKey | null>(null);
-  // One business id per page visit: Continue again re-sends the same one.
-  const [id] = useState(() => crypto.randomUUID());
+  // One business id (UUIDv7) per page visit: Continue again re-sends the same one.
+  const [id] = useState(() => uuidv7());
   const { busy, once } = useOnce();
   // Once POST may have made the business, a refreshed token (now or later) holds it before its
   // phone is saved: keep this page up until done or the page closes, through every failed try.

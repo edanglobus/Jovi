@@ -1,7 +1,7 @@
 // The New job drawer's state: the draft (kept in the tab), job types, the customer lookup,
 // address suggestions, the business time zone and Create job. Logic lives in the plain .ts files.
 // Spec: agent-os/specs/2026-12-18-0900-web-new-job-drawer
-import type { BusinessActions, JobType } from "@jovi/shared";
+import { type BusinessActions, type JobType, uuidv7 } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { firstBusinessWith, SEARCH_DEBOUNCE_MS, useBusinessDay } from "../../ui";
@@ -36,7 +36,8 @@ export const JOB_EXISTS: ReadonlySet<SendOutcome["kind"]> = new Set([
 ]);
 
 const tab = (): Storage => sessionStorage;
-const newId = () => crypto.randomUUID();
+// Job ids are UUIDv7 (time-ordered rows); the place lookup token is not a record id, so random.
+const newSessionToken = () => crypto.randomUUID();
 
 /** The address as asked for suggestions, 250 ms after the last key; none for a picked one. */
 function useSuggestText(draft: NewJobDraft): string | null {
@@ -68,13 +69,13 @@ export function useNewJob({
   const client = useQueryClient();
 
   const [draft, setDraft] = useState<NewJobDraft>(
-    () => readDraft(tab(), businessId) ?? emptyDraft(newId()),
+    () => readDraft(tab(), businessId) ?? emptyDraft(uuidv7()),
   );
   const [errors, setErrors] = useState<FieldErrors>({});
   const [outcome, setOutcome] = useState<SendOutcome | null>(null);
   const [sending, setSending] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
-  const [sessionToken] = useState(newId);
+  const [sessionToken] = useState(newSessionToken);
   // One flow while the drawer is open: the created job is kept for Try again.
   const dispatch = useMemo(() => createDispatch({ call: dispatchCall, businessId }), [businessId]);
 

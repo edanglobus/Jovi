@@ -8,14 +8,14 @@ happy-dom) in `apps/web/src/features/new-job/new-job-drawer.dom.test.tsx` and
 
 ## New job drawer
 
-- [ ] Given no saved draft, when the drawer opens and Create job is pressed, then `createJob` gets a job id that is a UUIDv7
-- [ ] Given a draft saved in the tab with a v4 job id, when the drawer opens and Create job is pressed, then `createJob` gets that same v4 id
-- [ ] Given the drawer is open, when address suggestions are asked, then the session token is not the job id
+- [x] Given no saved draft, when the drawer opens and Create job is pressed, then `createJob` gets a job id that is a UUIDv7
+- [x] Given a draft saved in the tab with a v4 job id, when the drawer opens and Create job is pressed, then `createJob` gets that same v4 id
+- [x] Given the drawer is open, when address suggestions are asked, then the session token is not the job id
 
 ## Setup
 
-- [ ] Given good fields, when "Continue" is pressed, then `POST /v1/businesses` gets an id that is a UUIDv7
-- [ ] Given the business was made but `PATCH` failed, when "Continue" is pressed again, then the same UUIDv7 id is sent (already covered by the same-id line; the new check is that it is a UUIDv7)
+- [x] Given good fields, when "Continue" is pressed, then `POST /v1/businesses` gets an id that is a UUIDv7
+- [x] Given the business was made but `PATCH` failed, when "Continue" is pressed again, then the same UUIDv7 id is sent (already covered by the same-id line; the new check is that it is a UUIDv7)
 
 ## Permissions
 
