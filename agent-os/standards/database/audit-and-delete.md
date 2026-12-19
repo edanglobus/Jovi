@@ -3,8 +3,9 @@
 - Soft delete with `deleted_at`. Restore window 30 days. Hard delete only by a scheduled job
 - Audit log via Postgres triggers on every business table: who, what, when, before and after.
   Table `audit.log`, trigger function `audit.capture_change()`; `supabase/tests/audit_log.sql`
-  fails when a table with `business_id` lacks it. Actions that change no row: `audit.record()`
-  (API port `AuditLog` in `apps/api/src/platform/audit.ts`)
+  fails when a table with `business_id` lacks it. Actions that change no row (like an export):
+  a narrow definer per action that checks its right and calls `audit.record()` (e.g.
+  `audit.record_jobs_export`); the API never calls raw `audit.record()` and has no audit port
 - Personal values never enter the log (ADR 0011): every audited column is listed in
   `audit.columns` as personal or not; personal and unlisted ones are logged as `"changed"`
 - Signal tables (like `jobs.board_changes`) hold no personal data, have no audit trigger or soft

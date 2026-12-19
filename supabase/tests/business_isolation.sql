@@ -481,7 +481,7 @@ select is(
         'analytics.settle_up(uuid,uuid)',
         'analytics.settle_ups(uuid,uuid,timestamp with time zone,uuid,integer)',
         'analytics.settlement_export(uuid,uuid)', 'analytics.tech_pay_of(uuid,text)',
-        'audit.record_compare_export(uuid,integer)', 'audit.record_export(uuid,integer)',
+        'audit.record_compare_export(uuid,integer)',
         'audit.record_jobs_export(uuid,integer)', 'audit.record_login(uuid,text)',
         'audit.record_login(uuid,text,text)', 'audit.record_settlement_export(uuid,uuid,integer)',
         'audit.record_tech_pay_export(uuid,integer)',

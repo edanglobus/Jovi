@@ -8,11 +8,11 @@ Every acceptance line traces to `reference/product-spec.md` (8.6) or the approve
 review. No new product decision.
 
 - [x] 1. Save spec documentation
-- [ ] 2. Failing tests (red): new `supabase/tests/drop_record_export.sql`; `business_isolation.sql`
+- [x] 2. Failing tests (red): new `supabase/tests/drop_record_export.sql`; `business_isolation.sql`
       list without `audit.record_export`; `history_export.sql` without its door lines; route tests
       check `db.calls` instead of the in-memory audit log
-- [ ] 3. Migration `20261219220300_drop_record_export.sql` (revoke from `jovi_api`, then drop)
-- [ ] 4. Delete `apps/api/src/platform/audit.ts` and `audit.test.ts`; drop the fake from the five
+- [x] 3. Migration `20261219220300_drop_record_export.sql` (revoke from `jovi_api`, then drop)
+- [x] 4. Delete `apps/api/src/platform/audit.ts` and `audit.test.ts`; drop the fake from the five
       route tests
-- [ ] 5. Docs: `audit-and-delete.md`, `supabase/AGENTS.md`
+- [x] 5. Docs: `audit-and-delete.md`, `supabase/AGENTS.md`
 - [ ] 6. `pnpm verify` green, `pnpm test:db` green, retro done, PR ready

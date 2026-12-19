@@ -22,7 +22,6 @@ import type { ApiError, SettleUpDetail, SettleUpsPage } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeSpreadsheetWriter } from "../../../../integrations/spreadsheet";
-import { createInMemoryAuditLog } from "../../../../platform/audit";
 import { createFakeDb } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import { createLogger } from "../../../../platform/logger";
@@ -191,7 +190,8 @@ function setup(options: Options = {}) {
     }
     return [{}];
   });
-  const audit = createInMemoryAuditLog();
+  // Any statement on the audit schema; refused or read-only requests send none.
+  const auditCalls = () => db.calls.filter((c) => /\baudit\./.test(c.text));
   const app = createApp({
     logger: createLogger("fatal"),
     errorReporter: createFakeErrorReporter(),
@@ -211,7 +211,7 @@ function setup(options: Options = {}) {
     settlementId: string,
     { businessId = BUSINESS, token = "avi" as string | null } = {},
   ) => get(`/v1/settle-ups/${settlementId}?businessId=${businessId}`, token);
-  return { db, audit, list, open };
+  return { db, auditCalls, list, open };
 }
 
 const errorOf = async (response: Response) => ((await response.json()) as ApiError).error;
@@ -407,7 +407,7 @@ describe("GET /v1/settle-ups/{settlementId}", () => {
   });
 
   it("Given a settle-up opened, when it is read, then no ledger, settlement, job or audit row is written", async () => {
-    const { open, list, db, audit } = setup();
+    const { open, list, db, auditCalls } = setup();
 
     const opened = await open(danisDec12.id);
     const listed = await list();
@@ -416,7 +416,7 @@ describe("GET /v1/settle-ups/{settlementId}", () => {
     const writes = db.calls.filter((c) => /\b(insert|update|delete)\b/i.test(c.text));
     expect(writes).toEqual([]);
     expect(db.calls.every((c) => c.text.includes("analytics.settle_up"))).toBe(true);
-    expect(audit.entries()).toHaveLength(0);
+    expect(auditCalls()).toEqual([]);
   });
 });
 

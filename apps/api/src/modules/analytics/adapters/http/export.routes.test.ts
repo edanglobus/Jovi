@@ -6,8 +6,8 @@
 // B193 (Per tech sheet): agent-os/specs/2026-12-15-1130-export-tech-summary
 //
 // Doors the builder must match:
-// - `createApp({ ..., spreadsheet, audit })`: spreadsheet is a SpreadsheetWriter (fake from
-//   integrations/spreadsheet), audit is an AuditLog (platform/audit)
+// - `createApp({ ..., spreadsheet })`: spreadsheet is a SpreadsheetWriter (fake from
+//   integrations/spreadsheet)
 // - the fake spreadsheet keeps the workbooks it was asked to build: `built: Workbook[]`, where
 //   Workbook = { sheets: [{ name, columns: string[], rows: Cell[][] }] }, Cell = string | number | null
 // - Jobs columns: Date, Job type, Customer, Address, Technician, Status, Payment, Amount, then
@@ -27,13 +27,12 @@
 // one statement per business in `totals` holding `audit.record_jobs_export($1, $2)`, $1 = the
 // business id, $2 = that business's job count, all in one `db.asCaller` (one transaction) as the
 // caller. It raises 42501 when the caller lost the right live (API: 403 permission_denied, no
-// file). The platform AuditLog (`audit.record_export`) is not used.
+// file). The old `audit.record_export` door is gone (B269).
 // Spec: agent-os/specs/2026-12-19-0230-export-audit-doors
 import { type ApiError, EXPORT_MAX_JOBS, type JobsExport } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeSpreadsheetWriter } from "../../../../integrations/spreadsheet";
-import { createInMemoryAuditLog } from "../../../../platform/audit";
 import { createFakeDb, type Db, dbRefused, type FakeDbCall } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import { createLogger } from "../../../../platform/logger";
@@ -147,7 +146,8 @@ function setup(rows: Row[] = [row(1)], options: Options = {}) {
     },
   };
   const spreadsheet = createFakeSpreadsheetWriter();
-  const audit = createInMemoryAuditLog();
+  // Any statement on the audit schema; refused or read-only requests send none.
+  const auditCalls = () => db.calls.filter((c) => /\baudit\./.test(c.text));
   const app = createApp({
     logger: createLogger("fatal"),
     errorReporter: createFakeErrorReporter(),
@@ -183,7 +183,7 @@ function setup(rows: Row[] = [row(1)], options: Options = {}) {
     exportJobs,
     db,
     spreadsheet,
-    audit,
+    auditCalls,
     searchCalls,
     sheet,
     doorCalls,
@@ -667,13 +667,13 @@ describe("POST /v1/exports/jobs audit door (B268)", () => {
   });
 
   it("Given an export, when it runs, then the audit door is called before the file is built, and audit.record_export is not called", async () => {
-    const { exportJobs, builtAtDoor, spreadsheet, audit, db } = setup([row(1)]);
+    const { exportJobs, builtAtDoor, spreadsheet, auditCalls, doorCalls, db } = setup([row(1)]);
 
     await exportJobs({});
 
     expect(builtAtDoor).toEqual([0]);
     expect(spreadsheet.built).toHaveLength(1);
-    expect(audit.entries()).toHaveLength(0);
+    expect(auditCalls().map((c) => c.text)).toEqual(doorCalls().map((c) => c.text));
     expect(db.calls.some((c) => c.text.includes("audit.record_export("))).toBe(false);
   });
 

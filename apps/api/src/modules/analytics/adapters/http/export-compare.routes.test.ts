@@ -12,14 +12,13 @@
 // - B268: the audit row goes through the export's own database door, before the file is built:
 //   one statement holding `audit.record_compare_export($1, $2)`, $1 = businessId, $2 = both
 //   months' job count, as the caller. It raises 42501 when the caller lost export.run,
-//   job.view_all or analytics.view_all live (API: 403 permission_denied, no file). The platform
-//   AuditLog (`audit.record_export`) is not used.
+//   job.view_all or analytics.view_all live (API: 403 permission_denied, no file). The old
+//   `audit.record_export` door is gone (B269).
 //   Spec: agent-os/specs/2026-12-19-0230-export-audit-doors
 import { type ApiError, type CompareExport, EXPORT_MAX_JOBS } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeSpreadsheetWriter } from "../../../../integrations/spreadsheet";
-import { createInMemoryAuditLog } from "../../../../platform/audit";
 import { createFakeDb, dbRefused } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import { createLogger } from "../../../../platform/logger";
@@ -156,7 +155,8 @@ function setup(options: Options = {}) {
     return [{}];
   });
   const spreadsheet = createFakeSpreadsheetWriter();
-  const audit = createInMemoryAuditLog();
+  // Any statement on the audit schema; refused or read-only requests send none.
+  const auditCalls = () => db.calls.filter((c) => /\baudit\./.test(c.text));
   const app = createApp({
     logger: createLogger("fatal"),
     errorReporter: createFakeErrorReporter(),
@@ -177,7 +177,7 @@ function setup(options: Options = {}) {
   // Door rows kept: a refused door call keeps none.
   const doorCalls = () => db.calls.filter((c) => c.text.includes("audit.record_compare_export"));
   const exports = () => (options.refuseDoor ? [] : doorCalls());
-  return { exportCompare, db, spreadsheet, audit, exports, doorCalls, builtAtDoor };
+  return { exportCompare, db, spreadsheet, auditCalls, exports, doorCalls, builtAtDoor };
 }
 
 const body = (more: Record<string, unknown> = {}) => ({
@@ -315,13 +315,13 @@ describe("POST /v1/exports/compare audit door (B268)", () => {
   });
 
   it("Given an export, when it runs, then the audit door is called before the file is built, and audit.record_export is not called", async () => {
-    const { exportCompare, builtAtDoor, spreadsheet, audit, db } = setup();
+    const { exportCompare, builtAtDoor, spreadsheet, auditCalls, doorCalls, db } = setup();
 
     await exportCompare(body());
 
     expect(builtAtDoor).toEqual([0]);
     expect(spreadsheet.built).toHaveLength(1);
-    expect(audit.entries()).toHaveLength(0);
+    expect(auditCalls().map((c) => c.text)).toEqual(doorCalls().map((c) => c.text));
     expect(db.calls.some((c) => c.text.includes("audit.record_export("))).toBe(false);
   });
 
