@@ -939,6 +939,31 @@ export const getMyLogin = defineRoute({
   ],
 });
 
+// Business picker on New job (B80, spec 2026-12-19-1430-new-job-business-picker, ADR 0010).
+
+/** One business the caller is a live member of, as the New job business picker shows it. */
+export const myBusinessSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  owner: z.boolean().describe("True when the caller's role here is owner (You own it)"),
+});
+
+export type MyBusiness = z.infer<typeof myBusinessSchema>;
+
+export const listMyBusinesses = defineRoute({
+  id: "listMyBusinesses",
+  method: "get",
+  path: "/v1/me/businesses",
+  tag: "identity",
+  summary:
+    "The businesses the caller is a live member of (active membership, live business and role), by name then id, with whether the caller owns each. Empty when none",
+  access: "signed_in",
+  noBusinessCheck:
+    "The caller's own memberships; the database keeps only businesses in platform.my_business_ids(), read live",
+  response: { status: 200, schema: z.object({ businesses: z.array(myBusinessSchema) }) },
+  errors: [databaseBusy],
+});
+
 export const changePassword = defineRoute({
   id: "changePassword",
   method: "post",
