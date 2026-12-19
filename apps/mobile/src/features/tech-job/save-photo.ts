@@ -18,7 +18,13 @@ export async function savePhoto(
 ): Promise<PhotoResult<SavedPhoto["body"]>> {
   const attachmentId = deps.newId();
   const prepared = await preparePhoto(
-    { attachmentId, sourceUri: input.sourceUri, width: input.width, height: input.height },
+    {
+      attachmentId,
+      kind: "photo",
+      sourceUri: input.sourceUri,
+      width: input.width,
+      height: input.height,
+    },
     deps.device,
   );
   if (!prepared.ok) return prepared;

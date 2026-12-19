@@ -112,9 +112,11 @@ function fakePhone(userId = ANN, folder = `file:///document/photos/${userId}/`) 
     puts: [] as { url: string; uri: string; mimeType: string }[],
     putAnswers: [] as PutAnswer[],
     shrunkBytes: plainJpeg(),
+    shrinks: [] as { uri: string; size: { width: number; height: number }; quality: number }[],
   };
   const device: PhotoDevice = {
-    shrink: async (_uri, size) => {
+    shrink: async (sourceUri, size, quality) => {
+      phone.shrinks.push({ uri: sourceUri, size, quality });
       made += 1;
       const uri = `file:///cache/ImageManipulator/shrunk-${made}.jpg`;
       phone.files.set(uri, phone.shrunkBytes);
@@ -307,6 +309,27 @@ describe("shrink and save", () => {
       [],
     );
     expect(await queue.list()).toEqual([]);
+  });
+
+  it("Given a job photo is saved through `savePhoto`, when it is prepared, then it uses the `photo` rule", async () => {
+    const queue = createActionQueue(memoryStorage(), ANN);
+    const { phone, device } = fakePhone();
+    phone.files.set("file:///picker/job.jpg", plainJpeg());
+
+    await savePhoto(
+      {
+        businessId: BUSINESS,
+        jobId: JOB,
+        sourceUri: "file:///picker/job.jpg",
+        width: 4032,
+        height: 3024,
+      },
+      { queue, device, newId: () => PHOTO },
+    );
+
+    expect(phone.shrinks).toEqual([
+      { uri: "file:///picker/job.jpg", size: { width: 1600, height: 1200 }, quality: 0.7 },
+    ]);
   });
 
   it.each([
