@@ -18,19 +18,19 @@ export interface MemoryAccount extends Omit<NewAccount, "passwordHash" | "email"
 
 /**
  * Starts with these logins (no password yet); `accounts` keeps the people sign up made,
- * `reserved` the HMAC of every username ever saved.
+ * `reserved` the HMAC of every username ever saved, with the person who saved it.
  */
 export function createMemoryUserLoginStore(
   start: { userId: string; email: string; removed?: boolean }[],
 ): UserLoginStore & {
   logins: UserLoginRow[];
   accounts: MemoryAccount[];
-  reserved: string[];
+  reserved: { nameHmac: string; userId: string }[];
   methods: { userId: string; method: Exclude<LoginMethod, "sms_code"> }[];
 } {
   const logins: UserLoginRow[] = start.map((row) => ({ ...row, passwordHash: null }));
   const accounts: MemoryAccount[] = [];
-  const reserved: string[] = [];
+  const reserved: { nameHmac: string; userId: string }[] = [];
   const methods: { userId: string; method: Exclude<LoginMethod, "sms_code"> }[] = [];
   const live = (userId: string) => logins.find((row) => row.userId === userId && !row.removed);
   return {
@@ -69,10 +69,11 @@ export function createMemoryUserLoginStore(
       const row = live(userId);
       if (!row) return "gone";
       if (row.username === username) return "saved";
-      if (reserved.includes(reservedHmac) || logins.some((login) => login.username === username)) {
-        return "taken";
-      }
-      reserved.push(reservedHmac);
+      // Someone else has or had it; the person's own old name can be taken back.
+      const held = reserved.find((name) => name.nameHmac === reservedHmac);
+      if (held && held.userId !== userId) return "taken";
+      if (logins.some((login) => login.username === username)) return "taken";
+      if (!held) reserved.push({ nameHmac: reservedHmac, userId });
       row.username = username;
       return "saved";
     },

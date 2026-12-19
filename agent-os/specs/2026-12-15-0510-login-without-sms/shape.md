@@ -259,7 +259,8 @@ Decisions made while writing the contract (all inside the approved choices):
 - **Reserved usernames**: every username saved also stores its HMAC under
   `RESERVED_NAMES_HMAC_SECRET` (new config, refused at start if unset, never rotated) in
   `identity.reserved_usernames`. Taken = a live `identity.users.username` or a reserved HMAC, so
-  old names and removed people's names are never given again. Erase (B232) then only clears the
+  old names and removed people's names are never given to anyone else (login spec lines 15, 16
+  say "another person"); the row keeps the saver's id, so a person may take back their own. Erase (B232) then only clears the
   readable column. The lockout HMAC is `LIMITS_HMAC_SECRET` (already required at start)
 - **Lockout**: `identity.login_attempts` (name HMAC, IP HMAC, time, no client grant, no business:
   login has none). 5 wrong for one typed name (trimmed, lower case) in 15 minutes locks it for 15
@@ -271,7 +272,9 @@ Decisions made while writing the contract (all inside the approved choices):
 - **Ending sessions**: reset ends every session and refresh token of the person (there is no
   current one), then mints. Change password, email or username keeps the caller's session (the
   JWT `session_id`) and ends the others. All in the same transaction as the save, plus an audit
-  row with no values (`audit.log`, ADR 0011)
+  row with no values (`audit.log`, ADR 0011). Ending a session deletes its `auth.sessions` and
+  refresh token rows: no new token is ever minted for it, but an access token already issued
+  stays valid until it expires (at most 1 hour, the Supabase JWT expiry)
 - **Reset (B132 MUST)**: a new migration replaces `identity.password_reset_save` (never the
   merged one): save the hash, end all sessions and refresh tokens, delete `login_attempts` rows
   for the account's names (email and username HMACs from the API), `password_reset` login row.
@@ -284,19 +287,23 @@ Decisions made while writing the contract (all inside the approved choices):
 - **Supabase direct path**: a trigger on `auth.users` refuses a non-empty `encrypted_password`
 - Login events: method `password` in `audit.login_events`, with the device HMAC (B262)
 
-Built (2026-12-19): migrations `20261219191000_password_login`,
-`20261219191100_login_attempts_cleanup` (job `delete-old-login-attempts`, `41 * * * *`) and
-`20261219191200_refuse_auth_password`. Choices made while building, inside the approved lines:
+Built (2026-12-19): migrations `20261219210000_password_login`,
+`20261219210100_users_username_index`, `20261219210200_validate_password_login_checks`,
+`20261219210300_login_attempts_cleanup` (job `delete-old-login-attempts`, `41 * * * *`) and
+`20261219210400_refuse_auth_password`. Choices made while building, inside the approved lines:
 
 - **Audit row without a business**: `audit.log.business_id` is nullable now; only a person's own
   login change is written without one (`identity.audit_login_change`, before and after null).
+  The check `log_business_or_own_login` refuses any other row without a business: only the four
+  login-change actions, by the person on their own row, with no values
   Per-business rows were not possible: a new account has no business yet
 - **Email change binding**: `identity.email_codes.user_id` (email change only). The row keeps the
   plain address HMAC, so the per-address caps and the resend wait count the plain address, and
   only the asking person's code is found or replaced
 - **Lockout race**: `identity.login_attempt_take` counts and takes one row per name under an
   advisory lock before the hash compare; a right password forgets it. A locked try takes no row,
-  so the lock ends 15 minutes after the 5th failure. The per-IP cap (30) counts the same rows
+  so the lock ends 15 minutes after the 5th failure. The per-IP cap (30) counts tries, not rows:
+  a wrong current password takes one row for each of the caller's names under one `try_id`
 - `identity.users.username` is hidden from client roles by column grants (Permissions line 4)
 - `GET /v1/me/login` answers 404 `login_not_found` for an account with no login email (none in V0)
 - New config `RESERVED_NAMES_HMAC_SECRET`: Terraform secret `reserved-names-hmac-secret`, CI
@@ -307,8 +314,9 @@ Touches: `packages/shared/src/contract`, `apps/api/src/modules/identity`,
 `identity.users` (new `username`), `identity.reserved_usernames` (new),
 `identity.login_attempts` (new), `identity.user_logins`, `identity.email_codes`,
 `audit.login_events`, `audit.log`, `auth.sessions`, `auth.refresh_tokens`, `auth.users` (trigger).
-Planned migrations: `20261219191000_password_login`, `20261219191100_login_attempts_cleanup`,
-`20261219191200_refuse_auth_password`.
+Planned migrations: `20261219210000_password_login`, `20261219210100_users_username_index`,
+`20261219210200_validate_password_login_checks`, `20261219210300_login_attempts_cleanup`,
+`20261219210400_refuse_auth_password`.
 
 B37 builds these lines:
 
@@ -316,10 +324,12 @@ B37 builds these lines:
   `email_change` confirm line; Phone rules line 3 for log in; Permissions line 4 for the new
   definer functions
 - Login spec (`2026-12-13-0840-login`, "Email or username and password API"): lines 1 to 14,
-  16, 17, 21, 24 to 30, 33 to 37, 39, 41 to 44, 48, 49, 51 to 55, 57. Lines 18, 20, 22, 23 and
-  38 are built as the emailed-code version (choice 5): the new email logs in only after its
-  code, the code works only for the person who asked, the first to confirm owns the address,
-  a pending email is never shown or a login name. Lines 7, 9, 10, 29, 30 are B132's rules,
+  16, 17, 21, 24 to 30, 33 to 37, 39, 41 to 44, 48, 49, 51 to 55, 57. Lines 18 to 20, 22, 23
+  and 38 are built as the emailed-code version (choice 5): the new email logs in only after its
+  code, an `email_change` code older than 10 minutes or already used fails, the code works only
+  for the person who asked, the first to confirm owns the address, a pending email is never
+  shown or a login name. Line 46 (forgot password for an unknown name) is covered by B132's
+  Forgot password lines 2 and 3. Lines 7, 9, 10, 29, 30 are B132's rules,
   tested again for change password
 
 Not in B37:

@@ -5,6 +5,8 @@ import type { LoginAttemptStore } from "../../application/ports";
 
 export interface LoginAttemptRow {
   id: string;
+  /** One try for several names shares it: the IP cap counts tries, like Postgres. */
+  tryId: string;
   nameHmac: string;
   ipHmac: string;
   at: Date;
@@ -20,14 +22,24 @@ export function createMemoryLoginAttemptStore(): LoginAttemptStore & {
     attempts,
     take: async ({ nameHmacs, ipHmac, at, since, nameLimit, ipLimit }) => {
       const recent = attempts.filter((row) => row.at.getTime() > since.getTime());
-      if (recent.filter((row) => row.ipHmac === ipHmac).length >= ipLimit) {
+      const ipTries = new Set(
+        recent.filter((row) => row.ipHmac === ipHmac).map((row) => row.tryId),
+      );
+      if (ipTries.size >= ipLimit) {
         return { outcome: "ip_limited" };
       }
       const full = nameHmacs.some(
         (name) => recent.filter((row) => row.nameHmac === name).length >= nameLimit,
       );
       if (full) return { outcome: "locked" };
-      const taken = nameHmacs.map((nameHmac) => ({ id: randomUUID(), nameHmac, ipHmac, at }));
+      const tryId = randomUUID();
+      const taken = nameHmacs.map((nameHmac) => ({
+        id: randomUUID(),
+        tryId,
+        nameHmac,
+        ipHmac,
+        at,
+      }));
       attempts.push(...taken);
       return { outcome: "taken", ids: taken.map((row) => row.id) };
     },

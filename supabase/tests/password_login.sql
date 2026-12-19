@@ -6,7 +6,7 @@
 -- keeps going and each test fails on its own.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(8);
+select plan(10);
 
 grant usage on schema extensions to jovi_api, anon, authenticated;
 
@@ -184,24 +184,51 @@ select is(
   'Given a person with a password, when a client signs in to Supabase directly with it, then it fails'
 );
 
--- Permissions
+-- Audit rows without a business: only a person's own login change, with no values.
 
-select ok(
-  exists (
-    select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-     where n.nspname = 'identity' and p.prosecdef and p.proname = 'user_login_by_username')
-  and exists (
-    select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-     where n.nspname = 'identity' and p.prosecdef and p.proname like '%login\_attempt%')
-  and not exists (
-    select 1
-      from pg_proc p
-      join pg_namespace n on n.oid = p.pronamespace
-      cross join (values ('anon'), ('authenticated')) r(who)
-     where n.nspname = 'identity'
-       and p.prosecdef
-       and p.proname ~ '(user_login|username|login_attempt|password|email_change|reserved|my_login)'
-       and has_function_privilege(r.who, p.oid, 'EXECUTE')),
+select is(
+  array[
+    pg_temp.state_of($$select audit.record(null, '00000000-0000-0000-0000-0000000037a1', 'export.run', 'identity.users', '00000000-0000-0000-0000-0000000037a1', null, null, null)$$),
+    pg_temp.state_of($$select audit.record(null, '00000000-0000-0000-0000-0000000037a1', 'identity.user_logins.password_change', 'identity.user_logins', '00000000-0000-0000-0000-0000000037a2', null, null, null)$$),
+    pg_temp.state_of($$select audit.record(null, '00000000-0000-0000-0000-0000000037a1', 'identity.user_logins.password_change', 'identity.user_logins', '00000000-0000-0000-0000-0000000037a1', null, '{"password_hash": "x"}', null)$$),
+    pg_temp.state_of($$select audit.record(null, '00000000-0000-0000-0000-0000000037a1', 'identity.user_logins.password_change', 'identity.user_logins', '00000000-0000-0000-0000-0000000037a1', null, null, null)$$),
+    (select convalidated::text from pg_constraint where conname = 'log_business_or_own_login')
+  ],
+  array['23514', '23514', '23514', 'ok', 'true'],
+  'Given an audit row with no business, when it is not the person''s own login change with no values, then it is refused'
+);
+
+select is(
+  array[
+    replace(pg_temp.as_role('authenticated', '00000000-0000-0000-0000-0000000037a1',
+      $$select count(*)::text from audit.log where business_id is null$$), 'error 42501', '0'),
+    replace(pg_temp.as_role('jovi_api', null,
+      $$select count(*)::text from audit.log where business_id is null$$), 'error 42501', '0'),
+    (select count(*)::text from audit.log where business_id is null)
+  ],
+  array['0', '0', '1'],
+  'Given an audit row with no business, when `authenticated` or `jovi_api` reads `audit.log`, then nothing is returned'
+);
+
+-- Permissions: every new definer function, by name, refused to client roles.
+
+select is(
+  array(
+    select f.name || ' ' || coalesce((
+      select bool_or(has_function_privilege(r.who, p.oid, 'EXECUTE'))::text
+        from pg_proc p
+        join pg_namespace n on n.oid = p.pronamespace
+       cross join (values ('anon'), ('authenticated')) r(who)
+       where n.nspname = 'identity' and p.proname = f.name and p.prosecdef), 'missing')
+      from unnest(array['email_add_code', 'email_newest_code', 'user_login_by_username',
+                        'user_login_of', 'login_attempt_take', 'login_attempt_forget',
+                        'login_attempts_clear', 'save_username', 'change_password',
+                        'change_login_email', 'password_reset_save']) f(name)
+     order by f.name),
+  array['change_login_email false', 'change_password false', 'email_add_code false',
+        'email_newest_code false', 'login_attempt_forget false', 'login_attempt_take false',
+        'login_attempts_clear false', 'password_reset_save false', 'save_username false',
+        'user_login_by_username false', 'user_login_of false'],
   'Given the `anon` or `authenticated` role, when it calls the new definer functions, then it is refused'
 );
 

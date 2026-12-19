@@ -10,6 +10,7 @@ import {
   checkNewPassword,
   claimCode,
   type EmailCodeDeps,
+  loginOfName,
   nameHmacsOf,
   normalEmail,
   type PasswordRejection,
@@ -108,7 +109,7 @@ export const logInWithPassword =
     ip: string,
   ): Promise<Result<{ session: LoginSession }, LoginError>> => {
     const { key, userId } = await userOfName(deps.logins, input.name);
-    const login = userId ? await deps.logins.loginOf(userId) : null;
+    const login = await loginOfName(deps.logins, userId);
     const tried = await tryPassword(deps, {
       nameHmacs: [deps.hmac("name", key)],
       ip,
@@ -116,6 +117,7 @@ export const logInWithPassword =
       hash: login?.passwordHash ?? null,
     });
     if (!tried.ok) return tried;
+    // Never true here (no user, no hash, so the try failed); it narrows userId for the mint.
     if (!userId) return err("login_failed");
     let session: LoginSession;
     try {

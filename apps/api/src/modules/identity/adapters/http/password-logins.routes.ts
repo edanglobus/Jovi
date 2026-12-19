@@ -13,7 +13,6 @@ import type { Context, Hono } from "hono";
 import { routePath } from "hono/route";
 import { AppError, conflict, notFound, rateLimited } from "../../../../platform/errors";
 import { type AppEnv, addressForLimits, clientIp, mountRoute } from "../../../../platform/http";
-import type { RequestEmailCodeError } from "../../application/email-codes";
 import type {
   changePassword,
   confirmEmailChange,
@@ -43,11 +42,16 @@ const loginFailed = () =>
   });
 
 /** The errors every password check shares. A gone login answers like a wrong password. */
-function loginError(error: "login_failed" | "rate_limited" | "login_gone"): AppError {
+function loginError(error: PasswordCheckError): AppError {
   return error === "rate_limited" ? rateLimited("login_per_ip") : loginFailed();
 }
 
-const isLoginError = (error: string): error is "login_failed" | "rate_limited" | "login_gone" =>
+type PasswordCheckError = "login_failed" | "rate_limited" | "login_gone";
+
+/** Splits a password check's errors from the rest, so the rest keep their own type. */
+const isLoginError = <E extends string>(
+  error: E | PasswordCheckError,
+): error is PasswordCheckError =>
   error === "login_failed" || error === "rate_limited" || error === "login_gone";
 
 export function mountPasswordLoginRoutes(app: Hono<AppEnv>, deps: PasswordLoginRouteDeps) {
@@ -83,7 +87,7 @@ export function mountPasswordLoginRoutes(app: Hono<AppEnv>, deps: PasswordLoginR
     const result = await deps.requestEmailChange(caller, body, limitAddress(c), scopeOf(c));
     if (result.ok) return codeSent;
     if (isLoginError(result.error)) throw loginError(result.error);
-    throw sendError(result.error as RequestEmailCodeError);
+    throw sendError(result.error);
   });
 
   mountRoute(app, confirmEmailChangeRoute, async ({ caller, body, c }) => {

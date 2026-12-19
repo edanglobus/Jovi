@@ -384,7 +384,8 @@ export interface UserLoginStore {
   loginOf(userId: string): Promise<UserLogin | null>;
   /**
    * Saves a username with its reserved HMAC, ends the person's other sessions (all but
-   * `keepSession`) and writes an audit row with no values. "taken": someone has or had it.
+   * `keepSession`) and writes an audit row with no values. "taken": someone else has or had it
+   * (the person may take back their own old name).
    */
   saveUsername(
     userId: string,

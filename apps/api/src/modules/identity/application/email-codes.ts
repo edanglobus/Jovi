@@ -1,7 +1,14 @@
 // Sign up and forgot password by emailed code (B132, spec 2026-12-15-0510-login-without-sms,
 // ADR 0020). The API owns the code and every counter, like the SMS code (B42): only HMACs are
 // stored, every answer is the same for a known and an unknown address or name.
-import { err, ok, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, type Result } from "@jovi/shared";
+import {
+  err,
+  ok,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  type Result,
+  usernameSchema,
+} from "@jovi/shared";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import { VendorCallInTransaction } from "../../../platform/outside-transaction";
@@ -252,9 +259,6 @@ export const requestSignUpCode =
     );
   };
 
-/** A username as the contract allows it: a phone number never matches one (choice 6). */
-const USERNAME = /^(?=[a-z0-9._]*[a-z])[a-z0-9._]{3,30}$/;
-
 /**
  * The live person a typed login name points to: an email (has "@") or a username (B37), trimmed
  * and lower case. A phone never logs in. `key` is the name as typed, for limits and the lockout.
@@ -262,16 +266,26 @@ const USERNAME = /^(?=[a-z0-9._]*[a-z])[a-z0-9._]{3,30}$/;
 export async function userOfName(logins: UserLoginStore, name: string) {
   const key = name.trim().toLowerCase();
   if (key.includes("@")) return { key, userId: await logins.userIdByEmail(key) };
-  if (!USERNAME.test(key)) return { key, userId: null };
+  // Only a name the contract allows as a username: a phone number never matches one (choice 6).
+  if (!usernameSchema.safeParse(key).success) return { key, userId: null };
   return { key, userId: await logins.userIdByUsername(key) };
 }
 
 /** The account a reset is for: the typed name's key, and the login email the code goes to. */
 async function accountOf(deps: EmailCodeDeps, name: string) {
   const { key, userId } = await userOfName(deps.logins, name);
-  const login = userId ? await deps.logins.loginOf(userId) : null;
+  const login = await loginOfName(deps.logins, userId);
   return { key, userId: login ? userId : null, email: login?.email ?? null };
 }
+
+/** Nobody's id: an unknown name still runs the login lookup, so it takes as long as a known one. */
+const NOBODY = "00000000-0000-0000-0000-000000000000";
+
+/** The live login of a looked-up name, with the same database work for an unknown one. */
+export const loginOfName = async (logins: UserLoginStore, userId: string | null) => {
+  const login = await logins.loginOf(userId ?? NOBODY);
+  return userId ? login : null;
+};
 
 /** The lockout keys of a person's names: login email and username (B37). */
 export const nameHmacsOf = (hmac: LimitsHmac, login: { email: string; username: string | null }) =>

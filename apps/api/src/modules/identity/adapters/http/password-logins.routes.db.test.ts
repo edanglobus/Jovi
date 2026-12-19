@@ -250,9 +250,42 @@ describe("Usernames on the real database (B37)", () => {
     expect(saved.status).toBe(200);
     expect(response.status).toBe(409);
   });
+
+  it("Given a person changed their username, when they pick their own old one again, then it is saved", async () => {
+    const { person, setUsername } = setup();
+    const sam = await person("own-name-sam@example.com");
+    await setUsername(sam, "own_old");
+    await setUsername(sam, "own_new");
+
+    const response = await setUsername(sam, "own_old");
+
+    expect(response.status).toBe(200);
+    const [row] = await db.admin`select username from identity.users where id = ${sam.userId}`;
+    expect(row?.username).toBe("own_old");
+  });
 });
 
 describe("Lockout rows on the real database (B37)", () => {
+  it("Given one wrong current password for a person with an email and a username, when the per-IP cap counts it, then it counts once", async () => {
+    const { person, setUsername, send } = setup();
+    const sam = await person("ip-once-sam@example.com");
+    await setUsername(sam, "ip_once_sam");
+    await db.admin`delete from identity.login_attempts`;
+
+    const wrong = await send(
+      "POST",
+      "/v1/me/password",
+      { currentPassword: WRONG, newPassword: "red-truck-locks-77" },
+      sam.token,
+    );
+
+    const [row] = await db.admin`
+      select count(*)::int as names, count(distinct try_id)::int as tries
+        from identity.login_attempts`;
+    expect(wrong.status).toBe(422);
+    expect({ names: row?.names, tries: row?.tries }).toEqual({ names: 2, tries: 1 });
+  });
+
   it("Given a lockout, when its stored row and the logs are read, then they hold an HMAC (server secret) of the typed name and IP, not the raw values", async () => {
     const one = setup({ limitsHmacSecret: LIMITS_SECRET });
     const other = setup({ limitsHmacSecret: ROTATED_LIMITS_SECRET });

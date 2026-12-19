@@ -303,6 +303,20 @@ describe("Email or username and password API (B37, login spec)", () => {
     expect((await errorOf(response)).code).toBe("username_taken");
   });
 
+  it("Given a person changed their username, when they pick their own old one again, then it is saved", async () => {
+    const { person, setUsername, logIn, minter } = setup();
+    const sam = await person("sam@example.com");
+    await setUsername(sam, "sam_old");
+    await setUsername(sam, "sam_new");
+
+    const response = await setUsername(sam, "sam_old");
+    const loggedIn = await logIn("sam_old", PASSWORD);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ email: sam.email, username: "sam_old" });
+    expect(await loggedInAs(loggedIn, minter.minted)).toEqual({ status: 200, user: sam.userId });
+  });
+
   it("Given a lockout that started 15 minutes ago, when the right password is sent, then it works", async () => {
     const { person, logIn, lock } = setup();
     const sam = await person("sam@example.com");
@@ -350,6 +364,30 @@ describe("Email or username and password API (B37, login spec)", () => {
     expect(response.status).toBe(422);
     expect((await errorOf(response)).code).toBe("code_invalid");
     expect(await (await myLogin(lee)).json()).toEqual({ email: lee.email, username: null });
+  });
+
+  // Line 19, as the emailed code (choice 5): an `email_change` code lives 10 minutes, once.
+  it("Given an email verify link (an email change code) older than 10 minutes or already used, when it is opened, then it fails", async () => {
+    const { person, askEmailChange, confirmEmailChange, lastCode, myLogin } = setup();
+    const sam = await person("sam@example.com");
+    await askEmailChange(sam, "late@example.com");
+    const lateCode = lastCode("late@example.com");
+    at(NOW + 10 * MINUTE + 1000);
+    const late = await confirmEmailChange(sam, "late@example.com", lateCode);
+    await askEmailChange(sam, "once@example.com");
+    const onceCode = lastCode("once@example.com");
+    const first = await confirmEmailChange(sam, "once@example.com", onceCode);
+    const again = await confirmEmailChange(sam, "once@example.com", onceCode);
+
+    expect(late.status).toBe(422);
+    expect((await errorOf(late)).code).toBe("code_invalid");
+    expect(first.status).toBe(200);
+    expect(again.status).toBe(422);
+    expect((await errorOf(again)).code).toBe("code_invalid");
+    expect(await (await myLogin(sam)).json()).toEqual({
+      email: "once@example.com",
+      username: null,
+    });
   });
 
   it("Given an email already used by another user, when it is added, then the answer is the same as for a free email", async () => {
@@ -620,6 +658,24 @@ describe("Email or username and password API (B37, login spec)", () => {
     expect(response.status).toBe(429);
     expect((await errorOf(response)).code).toBe("rate_limited");
     expect(otherIp.status).toBe(200);
+  });
+  it("Given one wrong current password for a person with an email and a username, when the per-IP cap counts it, then it counts once", async () => {
+    const { person, setUsername, send, logIn } = setup();
+    const sam = await person("sam@example.com");
+    await setUsername(sam, "sam_keys");
+    for (let i = 0; i < 28; i++) await logIn(`nobody${i}@example.com`, WRONG, "6.6.6.6");
+
+    // Checked against both names (email and username): one failure for the IP, 29 of 30.
+    const wrong = await send(
+      "POST",
+      "/v1/me/password",
+      { currentPassword: WRONG, newPassword: NEW_PASSWORD },
+      { ip: "6.6.6.6", token: sam.token },
+    );
+    const response = await logIn(sam.email, PASSWORD, "6.6.6.6");
+
+    expect(wrong.status).toBe(422);
+    expect(response.status).toBe(200);
   });
 });
 
