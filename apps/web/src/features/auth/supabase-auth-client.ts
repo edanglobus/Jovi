@@ -33,6 +33,14 @@ export interface WebSessionAdopter {
 /** No Supabase in config: nothing is kept, log in fails closed. */
 export const noSessionAdopter: WebSessionAdopter = { adoptSession: async () => false };
 
+/** Asks for a new access token now (B275: after the business setup); false when it failed. */
+export interface SessionRefresher {
+  refreshSession(): Promise<boolean>;
+}
+
+/** No Supabase in config: nothing to refresh, the setup fails closed. */
+export const noSessionRefresher: SessionRefresher = { refreshSession: async () => false };
+
 /** The remembered session (B118), for the API client's one refresh after a 401. */
 export interface RememberedSession {
   isOn(): boolean;
@@ -121,6 +129,7 @@ export function createSupabaseWeb(
 ): {
   authClient: AuthClient;
   adopter: WebSessionAdopter;
+  refresher: SessionRefresher;
   liveJobs: LiveJobs;
   remembered: RememberedSession;
 } {
@@ -155,6 +164,14 @@ export function createSupabaseWeb(
         }
         await keepSession(data.session, adoptOptions?.remember === true);
         return true;
+      },
+    },
+    refresher: {
+      // Remembered: the API's cookie owns the refresh token (B277); else supabase-js does.
+      async refreshSession() {
+        if (remembered.isOn()) return remembered.renew();
+        const { data, error } = await supabase.auth.refreshSession();
+        return !error && data.session !== null;
       },
     },
     liveJobs: liveJobsOn(supabase),
@@ -237,6 +254,13 @@ function rememberedOn(supabase: SupabaseClient, stayLoggedIn: boolean) {
       forget();
     },
     isOn: () => memory !== null,
+    /** One refresh now (B275 setup): true when a new token is kept. */
+    async renew() {
+      const answer = await refreshOnce();
+      if (!isAccess(answer)) return false;
+      keep(answer);
+      return true;
+    },
     async renewAfter401() {
       if (!memory) return false;
       const answer = await refreshOnce();

@@ -190,3 +190,15 @@ describe("router /jobs search (B266)", () => {
     },
   );
 });
+
+// Spec: agent-os/specs/2026-12-19-0905-web-create-account (Links).
+describe("router create account (B275)", () => {
+  it("Given no one signed in, when the create account path opens, then it is a bare page under the root showing the create account page", async () => {
+    const auth = await import("./features/auth");
+
+    const route = byPath["/create-account"];
+
+    expect(route?.parentRoute?.id).toBe("__root__");
+    expect(route?.options.component).toBe(auth.CreateAccountPage);
+  });
+});

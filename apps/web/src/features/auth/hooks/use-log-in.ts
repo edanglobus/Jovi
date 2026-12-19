@@ -1,5 +1,5 @@
 import { codeDigits } from "@jovi/shared";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { createDeviceId } from "../device-id";
 import { deviceStorage } from "../device-storage";
 import {
@@ -12,6 +12,7 @@ import {
   triedAndFailed,
 } from "../password-steps";
 import { getWebAuth, publicApi } from "../web-auth";
+import { useOnce } from "./use-once";
 
 /** The log in page's state (B134). When a session is kept the session store moves the page on. */
 export function useLogIn() {
@@ -19,23 +20,10 @@ export function useLogIn() {
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
-  const [busy, setBusy] = useState(false);
-  // One call at a time: a ref, so a second press before the next render is refused too.
-  const inFlight = useRef(false);
+  // One call at a time.
+  const { busy, once } = useOnce();
   // "Stay logged in for 30 days" (B118): unticked each time the page opens, read at log in.
   const [remember, setRemember] = useState(false);
-
-  async function once(work: () => Promise<void>) {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    setBusy(true);
-    try {
-      await work();
-    } finally {
-      inFlight.current = false;
-      setBusy(false);
-    }
-  }
 
   const submitLogIn = () =>
     once(async () => {

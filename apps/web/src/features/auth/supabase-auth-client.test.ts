@@ -15,7 +15,7 @@ import {
   WEB_SESSION_PATH,
   webTokenWith,
 } from "../../../test/auth.fake";
-import { createSupabaseWeb } from "./supabase-auth-client";
+import { createSupabaseWeb, noSessionRefresher } from "./supabase-auth-client";
 
 // The real supabase-js client, kept so a test can watch what Realtime is told (B118).
 const clients = vi.hoisted(() => [] as unknown[]);
@@ -326,5 +326,43 @@ describe("web Supabase auth client: one owner of the refresh token (B277)", () =
       accessToken: tokenWith(OWNER, 2),
       userId: "user-1",
     });
+  });
+});
+
+// B275: spec agent-os/specs/2026-12-19-0905-web-create-account (Setup page). After the business
+// setup the web asks for a new token now, through whoever owns the refresh token.
+describe("web Supabase auth client: refreshSession (B275)", () => {
+  it("Given a tab session, when refreshSession runs, then supabase-js refreshes and the new token is the session", async () => {
+    const { supabaseCalls } = stubBrowser();
+    const web = createSupabaseWeb(SUPABASE_URL, PUBLISHABLE_KEY);
+    await web.authClient.verifyCode(PHONE, CODE);
+
+    const refreshed = await web.refresher.refreshSession();
+
+    expect(refreshed).toBe(true);
+    expect(supabaseCalls("/auth/v1/token?grant_type=refresh_token")).toHaveLength(1);
+    expect(await web.authClient.getSession()).toMatchObject({ accessToken: tokenWith(OWNER, 2) });
+  });
+
+  it("Given a remembered session, when refreshSession runs, then the API's cookie refreshes and supabase-js does not", async () => {
+    const { supabaseCalls, webSessionCalls } = stubBrowser({
+      webSession: { start: 200, refresh: 200 },
+    });
+    const web = createSupabaseWeb(SUPABASE_URL, PUBLISHABLE_KEY, { stayLoggedIn: true });
+    await web.authClient.verifyCode(PHONE, CODE, { remember: true });
+    const before = await web.authClient.getSession();
+
+    const refreshed = await web.refresher.refreshSession();
+
+    expect(refreshed).toBe(true);
+    expect(webSessionCalls().filter((call) => call.path.endsWith("/refresh"))).toHaveLength(1);
+    expect(supabaseCalls("/auth/v1/token?grant_type=refresh_token")).toHaveLength(0);
+    expect((await web.authClient.getSession())?.accessToken).not.toBe(before?.accessToken);
+  });
+
+  it("Given no Supabase in config, when the setup refreshes, then it fails closed", async () => {
+    const refreshed = await noSessionRefresher.refreshSession();
+
+    expect(refreshed).toBe(false);
   });
 });

@@ -16,6 +16,7 @@ export {
   finishPasswordReset,
   finishSignUp,
   formatUsPhone,
+  isReadableToken,
   type LogInInput,
   type LogInResult,
   logIn,
