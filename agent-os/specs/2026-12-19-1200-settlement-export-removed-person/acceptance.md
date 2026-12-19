@@ -6,21 +6,21 @@ tech pay sheet (B283).
 
 ## Settlement export (`archive.routes.test.ts`)
 
-- [ ] Given Dani's closed settlement and a null tech name, when Olivia exports it, then the Summary row Tech cell reads "Removed person"
-- [ ] Given Dani's closed settlement and a null tech name, when Olivia exports it, then the Closed at, Moves, Jobs and Total cells and the Jobs and Moves sheets read the same as with a name
-- [ ] Given Ann's closed settlement with her name, when Olivia exports it, then the Summary row Tech cell still reads "Ann"
+- [x] Given Dani's closed settlement and a null tech name, when Olivia exports it, then the Summary row Tech cell reads "Removed person"
+- [x] Given Dani's closed settlement and a null tech name, when Olivia exports it, then the Closed at, Moves, Jobs and Total cells and the Jobs and Moves sheets read the same as with a name
+- [x] Given Ann's closed settlement with her name, when Olivia exports it, then the Summary row Tech cell still reads "Ann"
 
 ## Jobs export (`export.routes.test.ts`)
 
-- [ ] Given a job with Dani's tech id and a null tech name, when Olivia exports the list, then its Jobs sheet Technician cell reads "Removed person"
-- [ ] Given a job with no tech id, when Olivia exports the list, then its Jobs sheet Technician cell is still empty
-- [ ] Given done jobs of Dani with a null tech name, when Olivia exports the list, then the Per tech sheet has a "Removed person" line with her jobs, done, canceled, amount and average
-- [ ] Given two erased people with null names, when Olivia exports the list, then the Per tech sheet keeps one "Removed person" line per tech id, not one line for both
-- [ ] Given jobs with no tech id next to Dani's, when Olivia exports the list, then they still show on one "Unassigned" line, last
+- [x] Given a job with Dani's tech id and a null tech name, when Olivia exports the list, then its Jobs sheet Technician cell reads "Removed person"
+- [x] Given a job with no tech id, when Olivia exports the list, then its Jobs sheet Technician cell is still empty
+- [x] Given done jobs of Dani with a null tech name, when Olivia exports the list, then the Per tech sheet has a "Removed person" line with her jobs, done, canceled, amount and average
+- [x] Given two erased people with null names, when Olivia exports the list, then the Per tech sheet keeps one "Removed person" line per tech id, not one line for both
+- [x] Given jobs with no tech id next to Dani's, when Olivia exports the list, then they still show on one "Unassigned" line, last
 
 ## One word (`sheet-cells`)
 
-- [ ] Given the analytics application source, when it is searched, then "Removed person" is written once, in `sheet-cells.ts`, and the tech pay sheet still writes it for a null name
+- [x] Given the analytics application source, when it is searched, then "Removed person" is written once, in `sheet-cells.ts`, and the tech pay sheet still writes it for a null name
 
 ## Permissions
 

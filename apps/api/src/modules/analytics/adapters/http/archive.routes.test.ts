@@ -17,6 +17,8 @@
 // - sheets: Jobs [Closed, Job type, Customer, Amount, Tech move]; Moves [Date, Kind, Job type,
 //   Amount]; Summary [Tech, Closed at, Moves, Jobs, Total], one row. Money cells are dollars as
 //   numbers with the "#,##0.00" format; Closed and Date are in the business time zone
+// B288: a null tech_name (person erased, B232) writes "Removed person" in the Summary Tech cell.
+// Spec: agent-os/specs/2026-12-19-1200-settlement-export-removed-person
 // B265: the export keeps its audit row through its own database door, before the file is built:
 // one statement holding `audit.record_settlement_export($1, $2, $3)`, $1 = businessId,
 // $2 = settlementId, $3 = the job count, as the caller. It raises 42501 when the caller lost the
@@ -34,6 +36,8 @@ import { createFakeErrorReporter } from "../../../../platform/monitoring";
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
 const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
 const DINA = "0193b6a0-7c00-7000-8000-0000000000a3";
+// Erased in the business (B232): her rows keep her id, her name reads null.
+const DANI = "0193b6a0-7c00-7000-8000-0000000000a4";
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
 const SETTLEMENT = "0193b6a0-7c00-7000-8000-0000000000d1";
@@ -743,5 +747,48 @@ describe("GET /v1/exports/settlements/{settlementId} permissions", () => {
     expect(response.status).toBe(404);
     expect((await errorOf(response)).code).toBe("not_found");
     expect(db.calls.some((c) => c.text.includes("analytics.settlement_export"))).toBe(true);
+  });
+});
+
+// B288: an erased person's settlement says "Removed person", like the tech pay sheet (B283).
+// Spec: agent-os/specs/2026-12-19-1200-settlement-export-removed-person
+describe("GET /v1/exports/settlements/{settlementId} removed person (B288)", () => {
+  const daniAnswer = {
+    ...exportAnswer,
+    tech_name: null,
+    settlement: { ...settlementRow, tech_id: DANI },
+  };
+
+  it('Given Dani\'s closed settlement and a null tech name, when Olivia exports it, then the Summary row Tech cell reads "Removed person"', async () => {
+    const { exportSettlement, cell } = setup({ exported: daniAnswer });
+
+    const response = await exportSettlement();
+
+    expect(response.status).toBe(200);
+    expect(cell("Summary", 0, "Tech")).toBe("Removed person");
+  });
+
+  it("Given Dani's closed settlement and a null tech name, when Olivia exports it, then the Closed at, Moves, Jobs and Total cells and the Jobs and Moves sheets read the same as with a name", async () => {
+    const named = setup({ exported: { ...daniAnswer, tech_name: "Dani" } });
+    const erased = setup({ exported: daniAnswer });
+
+    await named.exportSettlement();
+    await erased.exportSettlement();
+
+    for (const column of ["Closed at", "Moves", "Jobs", "Total"]) {
+      expect(erased.cell("Summary", 0, column)).toEqual(named.cell("Summary", 0, column));
+    }
+    expect(erased.cell("Summary", 0, "Total")).toBe(79.5);
+    expect(erased.sheet("Jobs")).toEqual(named.sheet("Jobs"));
+    expect(erased.sheet("Moves")).toEqual(named.sheet("Moves"));
+  });
+
+  it('Given Ann\'s closed settlement with her name, when Olivia exports it, then the Summary row Tech cell still reads "Ann"', async () => {
+    const { exportSettlement, cell } = setup();
+
+    const response = await exportSettlement();
+
+    expect(response.status).toBe(200);
+    expect(cell("Summary", 0, "Tech")).toBe("Ann");
   });
 });

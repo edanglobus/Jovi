@@ -4,7 +4,7 @@
 import { type SettlementExport, XLSX_MIME_TYPE } from "@jovi/shared";
 import { AppError } from "../../../platform/errors";
 import type { SettlementExportRepo, SettlementForExport, SheetCell, SheetPort } from "./ports";
-import { dollars, localTime, MONEY_FORMAT } from "./sheet-cells";
+import { dollars, localTime, MONEY_FORMAT, REMOVED_PERSON } from "./sheet-cells";
 
 const kindWords: Record<SettlementForExport["moves"][number]["kind"], string> = {
   job: "Job",
@@ -41,7 +41,7 @@ function sheetsOf(read: SettlementForExport) {
     columns: ["Tech", "Closed at", "Moves", "Jobs", "Total"],
     rows: [
       [
-        read.techName,
+        read.techName ?? REMOVED_PERSON,
         localTime(read.settlement.closedAt, zone),
         read.moves.length,
         read.jobs.length,
