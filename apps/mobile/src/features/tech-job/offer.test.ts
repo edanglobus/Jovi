@@ -168,6 +168,7 @@ describe("afterAccept", () => {
     createdAt: "2026-12-14T03:00:00.000Z",
     number: 1001,
     stuck: false,
+    durationMinutes: 60,
   };
 
   it("Given the tech won, when Accept job answers, then the job screen opens with the address and the customer's name and phone", () => {

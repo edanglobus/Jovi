@@ -311,7 +311,7 @@ select results_eq(
            l.before ->> 'custom_fields', l.after ->> 'custom_fields'
       from audit.log l
      where l.table_name = 'jobs.jobs' and l.row_id = pg_temp.job('cf') and l.action = 'jobs.jobs.update'$$,
-  $$values (array['custom_fields', 'job_type_id', 'updated_at'], '00000000-0000-0000-0000-0000000085e1',
+  $$values (array['custom_fields', 'duration_minutes', 'job_type_id', 'updated_at'], '00000000-0000-0000-0000-0000000085e1',
             '00000000-0000-0000-0000-0000000085e2', 'changed', 'changed')$$,
   'Given a job type and custom fields edit, when the audit log is read, then the job type is kept and the custom fields are written as changed'
 );

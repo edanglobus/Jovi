@@ -41,6 +41,7 @@ const savedJob = (status: string) => ({
   custom_fields: {},
   created_at: "2026-12-14T03:00:00+00:00",
   stuck: false,
+  duration_minutes: 60,
 });
 
 /** Saves money as jobs.close_job would and answers it back in snake case. */

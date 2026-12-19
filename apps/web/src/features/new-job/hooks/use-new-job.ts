@@ -20,6 +20,7 @@ import {
   whoLine,
   whoOf,
   withAddress,
+  withJobType,
 } from "../form";
 
 /** Suggestions are asked from this many typed characters (contract `min(3)`). */
@@ -175,6 +176,8 @@ export function useNewJob({
     update,
     setField: <K extends keyof NewJobDraft>(key: K, value: NewJobDraft[K]) =>
       update({ ...draft, [key]: value }),
+    /** Another job type starts again from its length (B272). */
+    setJobType: (id: string | null) => update(withJobType(draft, id)),
     setAddress: (text: string) => update(withAddress(draft, text)),
     pick: (pick: { text: string; placeId: string }) => update(fillFromPick(draft, pick)),
     setCustomField: (key: string, value: string | boolean) =>

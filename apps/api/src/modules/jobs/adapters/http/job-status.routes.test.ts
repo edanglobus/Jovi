@@ -39,6 +39,7 @@ const savedJob = (status: string) => ({
   custom_fields: {},
   created_at: "2026-12-14T03:00:00+00:00",
   stuck: false,
+  duration_minutes: 60,
 });
 
 /** Answers like jobs.move_status. Ann's c2 is already arrived; c3 is Dan's. */

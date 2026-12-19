@@ -6,12 +6,14 @@ import {
   customerEmailSchema,
   type FieldProblem,
   type JobType,
+  jobLengthMinutesSchema,
   type LeadSource,
   leadSources,
   toCents,
   toE164,
 } from "@jovi/shared";
 import { z } from "zod";
+import { t } from "../../i18n";
 
 /** Who gets it: Send to all, Pick techs, Assign directly (a kept tech) or I'll take it. */
 export const whoChoices = ["all", "pick", "assign", "self"] as const;
@@ -29,6 +31,8 @@ export const draftSchema = z
     street: z.string(),
     aptNote: z.string(),
     jobTypeId: z.uuid().nullable(),
+    /** Minutes as picked (B143); null = the job type's length, and keeps drafts saved before. */
+    durationMinutes: z.int().nullable().default(null),
     /** Text and number fields as typed; yes/no fields as booleans. */
     customFields: z.record(z.string(), z.union([z.string(), z.boolean()])),
     urgent: z.boolean(),
@@ -66,7 +70,8 @@ export type FormProblem =
   | "numberInvalid"
   | "jobTypeMissing"
   | "scheduledPast"
-  | "emailInvalid";
+  | "emailInvalid"
+  | "lengthInvalid";
 
 export const emptyDraft = (id: string): NewJobDraft => ({
   id,
@@ -76,6 +81,7 @@ export const emptyDraft = (id: string): NewJobDraft => ({
   street: "",
   aptNote: "",
   jobTypeId: null,
+  durationMinutes: null,
   customFields: {},
   urgent: false,
   price: "",
@@ -146,12 +152,67 @@ export function formProblems(
   else if (jobType === undefined) problems.jobTypeId = "jobTypeMissing";
   Object.assign(problems, customFieldProblems(draft, jobType));
   if (priceCents(draft.price) === undefined) problems.quotedPriceCents = "priceInvalid";
+  if (
+    draft.durationMinutes !== null &&
+    !jobLengthMinutesSchema.safeParse(draft.durationMinutes).success
+  )
+    problems.durationMinutes = "lengthInvalid";
   if (draft.when === "scheduled") {
     if (draft.scheduledAt === null) problems.scheduledAt = "required";
     // Picked earlier, or an old draft: a job can't be booked in the past.
     else if (Date.parse(draft.scheduledAt) <= now.getTime()) problems.scheduledAt = "scheduledPast";
   }
   return problems;
+}
+
+/** Another job type starts again from that type's length (design N.1). */
+export const withJobType = (draft: NewJobDraft, jobTypeId: string | null): NewJobDraft => ({
+  ...draft,
+  jobTypeId,
+  durationMinutes: jobTypeId === draft.jobTypeId ? draft.durationMinutes : null,
+});
+
+/** The job's length in minutes: the one picked, else the job type's. */
+export const draftLength = (draft: NewJobDraft, jobType: JobType): number =>
+  draft.durationMinutes ?? jobType.durationMinutes;
+
+/** The Length chips in minutes; Other (null) holds any other length. */
+export const lengthChoices = [60, 90, 120, 180] as const;
+
+export interface LengthChip {
+  /** null: Other. */
+  minutes: number | null;
+  label: string;
+  selected: boolean;
+}
+
+/** "1 h", "1 h 30 min", "45 min": the short words on a chip. */
+function chipText(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return t("newJob.length.chipMinutes", { minutes: rest });
+  if (rest === 0) return t("newJob.length.chipHours", { hours });
+  return t("newJob.length.chipHoursMinutes", { hours, minutes: rest });
+}
+
+/** The chip equal to the shown length is selected; a length on no chip shows on Other. */
+export function lengthChips(draft: NewJobDraft, jobType: JobType): LengthChip[] {
+  const shown = draftLength(draft, jobType);
+  const onChip = (lengthChoices as readonly number[]).includes(shown);
+  return [
+    ...lengthChoices.map((minutes) => ({
+      minutes,
+      label: chipText(minutes),
+      selected: minutes === shown,
+    })),
+    {
+      minutes: null,
+      label: onChip
+        ? t("newJob.length.other")
+        : t("newJob.length.otherWith", { length: chipText(shown) }),
+      selected: !onChip,
+    },
+  ];
 }
 
 /** A new street keeps the pick only when it is the picked street. */
@@ -220,6 +281,8 @@ export function toCreateBody(
     leadSource: draft.leadSource ?? undefined,
     notes: optional(draft.notes),
     customFields: customFieldValues(draft, options.jobType),
+    // Always the shown length, so the job is booked for what the owner saw.
+    durationMinutes: draftLength(draft, options.jobType),
     allowOpenJob: options.allowOpenJob ?? false,
     // Only while the street is the picked one; the API looks the place up (B207).
     placeId: draft.picked?.street.trim() === street ? draft.picked.placeId : undefined,

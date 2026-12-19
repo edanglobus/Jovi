@@ -41,6 +41,7 @@ const canceledJob = {
   custom_fields: {},
   created_at: "2026-12-14T03:00:00+00:00",
   stuck: false,
+  duration_minutes: 60,
 };
 
 /** Answers like jobs.cancel_job: c1 is new, c3 is taken by Ann, c5 is done, anything else is missing. */

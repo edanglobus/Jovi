@@ -30,6 +30,7 @@ const job: Job = {
   customFields: { car_make: "Honda" },
   createdAt: "2026-12-15T03:00:00.000Z",
   stuck: false,
+  durationMinutes: 60,
 };
 
 function setup(answer: EditOutcome) {

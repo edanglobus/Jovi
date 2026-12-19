@@ -4,14 +4,18 @@ import { describe, expect, it } from "vitest";
 import { t } from "../../i18n";
 import { createDraftStore, type DraftStorage } from "./draft-store";
 import {
+  draftLength,
   emptyDraft,
   fieldErrorsFrom,
   fillFromCustomer,
   fillFromPick,
   formProblems,
   isBlankDraft,
+  lengthChips,
   lookupPhone,
+  type NewJobDraft,
   toCreateBody,
+  withJobType,
 } from "./form";
 
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
@@ -138,6 +142,8 @@ describe("toCreateBody", () => {
       notes: "Blows warm air",
       customFields: { vehicle_make: "Honda", vehicle_year: 2019, push_start: true },
       allowOpenJob: false,
+      // B143: the shown length always goes; untouched, the job type's (Car lockout, 30).
+      durationMinutes: 30,
     });
   });
 
@@ -173,6 +179,7 @@ describe("toCreateBody", () => {
       urgent: false,
       customFields: { vehicle_make: "Honda" },
       allowOpenJob: true,
+      durationMinutes: 30,
     });
   });
 
@@ -448,5 +455,130 @@ describe("New job customer email", () => {
 
     expect(label).toBe("Customer email (optional)");
     expect(hint).toBe("For the receipt and the review request.");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-0530-per-job-length (B143, design N.1 `209:8351`)
+describe("Length on New job", () => {
+  const HEATER = "0193b6a0-7c00-7000-8000-0000000000e2";
+  const RISER = "0193b6a0-7c00-7000-8000-0000000000e3";
+  const waterHeater: JobType = {
+    id: HEATER,
+    key: "water_heater_repair",
+    name: "Water heater repair",
+    icon: "water",
+    durationMinutes: 90,
+    priceMinCents: null,
+    priceMaxCents: null,
+    fields: [],
+  };
+  const riser: JobType = {
+    ...waterHeater,
+    id: RISER,
+    key: "riser",
+    name: "Riser",
+    durationMinutes: 45,
+  };
+  const heaterJob: NewJobDraft = {
+    ...emptyDraft(JOB),
+    phone: "(555) 123-4567",
+    street: "1 Main St",
+    jobTypeId: HEATER,
+  };
+  const bodyFor = (draft: NewJobDraft, jobType: JobType) =>
+    toCreateBody(draft, { businessId: BUSINESS, jobType }) as Record<string, unknown>;
+  function memoryStorage(): DraftStorage {
+    const values = new Map<string, string>();
+    return {
+      getItem: async (key) => values.get(key) ?? null,
+      setItem: async (key, value) => {
+        values.set(key, value);
+      },
+      removeItem: async (key) => {
+        values.delete(key);
+      },
+    };
+  }
+
+  it('Given the owner picks job type Water heater repair (90 min), when the details show, then the Length chips show 1 h, 1 h 30 min, 2 h, 3 h, Other with 1 h 30 min selected and the helper text "Starts from the job type. The calendar, overlap check and reminder use it."', () => {
+    const draft = withJobType({ ...heaterJob, jobTypeId: null }, HEATER);
+
+    const chips = lengthChips(draft, waterHeater);
+
+    expect(chips.map((chip) => chip.label)).toEqual(["1 h", "1 h 30 min", "2 h", "3 h", "Other"]);
+    expect(chips.filter((chip) => chip.selected).map((chip) => chip.label)).toEqual(["1 h 30 min"]);
+    expect(t("newJob.length.helper" as Parameters<typeof t>[0])).toBe(
+      "Starts from the job type. The calendar, overlap check and reminder use it.",
+    );
+  });
+
+  it("Given the owner tapped 2 h, when they pick another job type, then the length goes back to that job type's length", () => {
+    const tapped: NewJobDraft = { ...heaterJob, durationMinutes: 120 };
+
+    const picked = withJobType(tapped, CAR);
+
+    expect(draftLength(tapped, waterHeater)).toBe(120);
+    expect(picked.jobTypeId).toBe(CAR);
+    expect(picked.durationMinutes).toBeNull();
+    expect(draftLength(picked, carLockout)).toBe(30);
+  });
+
+  it('Given a job type of 45 minutes, when the details show, then Other is selected and shows "45 min"', () => {
+    const draft = { ...heaterJob, jobTypeId: RISER };
+
+    const chips = lengthChips(draft, riser);
+
+    const selected = chips.filter((chip) => chip.selected);
+    expect(selected).toHaveLength(1);
+    expect(selected[0]?.minutes).toBeNull();
+    expect(selected[0]?.label).toContain("45 min");
+  });
+
+  it("Given the owner taps Other and types 150, when they create the job, then createJob is sent with `durationMinutes` 150", () => {
+    const draft: NewJobDraft = { ...heaterJob, durationMinutes: 150 };
+
+    const problems = formProblems(draft, waterHeater);
+    const body = bodyFor(draft, waterHeater);
+
+    expect(problems).toEqual({});
+    expect(body.durationMinutes).toBe(150);
+    expect(lengthChips(draft, waterHeater).find((chip) => chip.selected)?.minutes).toBeNull();
+  });
+
+  it("Given the owner taps Other and types 0 or 2000, when they tap Next, then the field shows a problem and nothing is sent", () => {
+    const tooShort: NewJobDraft = { ...heaterJob, durationMinutes: 0 };
+    const tooLong: NewJobDraft = { ...heaterJob, durationMinutes: 2000 };
+
+    const problems = [formProblems(tooShort, waterHeater), formProblems(tooLong, waterHeater)];
+
+    expect(problems).toEqual([
+      { durationMinutes: "lengthInvalid" },
+      { durationMinutes: "lengthInvalid" },
+    ]);
+    expect(t("newJob.problem.lengthInvalid" as Parameters<typeof t>[0])).not.toBe(
+      "newJob.problem.lengthInvalid",
+    );
+  });
+
+  it("Given the owner did not touch Length, when they create the job, then createJob is sent with the job type's length", () => {
+    const draft = heaterJob;
+
+    const body = bodyFor(draft, waterHeater);
+
+    expect(emptyDraft(JOB).durationMinutes).toBeNull();
+    expect(body.durationMinutes).toBe(90);
+  });
+
+  it("Given a draft saved before this change, when it is opened, then it loads with the job type's length", async () => {
+    const storage = memoryStorage();
+    const store = createDraftStore(storage, "0193b6a0-7c00-7000-8000-0000000000a0", BUSINESS);
+    const { durationMinutes: _length, ...older } = { ...heaterJob, durationMinutes: null };
+    await storage.setItem(store.key, JSON.stringify({ savedAt: Date.now(), draft: older }));
+
+    const loaded = await store.load();
+
+    expect(loaded?.durationMinutes).toBeNull();
+    expect(loaded && draftLength(loaded, waterHeater)).toBe(90);
+    expect(loaded && bodyFor(loaded, waterHeater).durationMinutes).toBe(90);
   });
 });

@@ -87,6 +87,7 @@ export const jobSchema = z.object({
   customFields: customFieldsSchema,
   createdAt: z.iso.datetime(),
   stuck: z.boolean().describe("On the way for more than 60 minutes (F3)"),
+  durationMinutes: z.int().describe("Minutes; starts from the job type"),
 });
 
 export type Job = z.infer<typeof jobSchema>;
@@ -97,6 +98,10 @@ export type Job = z.infer<typeof jobSchema>;
  */
 export const MAX_QUOTED_PRICE_CENTS = MAX_CLOSE_CENTS;
 const quotedPriceCents = z.int().min(0).max(MAX_QUOTED_PRICE_CENTS);
+
+// Spec: agent-os/specs/2026-12-19-0530-per-job-length (B143)
+/** A job's length in whole minutes, same range as a job type's (F11 `estimated_duration`). */
+export const jobLengthMinutesSchema = z.int().min(5).max(1440);
 
 /**
  * How far in the past createJob still takes scheduledAt, against the database clock (B160).
@@ -149,6 +154,9 @@ export const createJob = defineRoute({
         `UTC; leave out for now. More than ${SCHEDULED_AT_GRACE_MINUTES} minutes in the past is refused`,
       ),
     urgent: z.boolean().default(false),
+    durationMinutes: jobLengthMinutesSchema
+      .optional()
+      .describe("Minutes; leave out for the job type's length"),
     quotedPriceCents: quotedPriceCents.optional().describe("Cents"),
     leadSource: z.enum(leadSources).optional(),
     notes: z.string().trim().min(1).max(1000).optional(),
@@ -533,6 +541,9 @@ const jobEditFields = z.object({
       `UTC; null = now. A changed time more than ${SCHEDULED_AT_GRACE_MINUTES} minutes in the past is refused`,
     ),
   urgent: z.boolean().optional(),
+  durationMinutes: jobLengthMinutesSchema
+    .optional()
+    .describe("Minutes. A new jobTypeId without it takes that job type's length"),
   quotedPriceCents: quotedPriceCents.nullable().optional().describe("Cents; null clears it"),
   leadSource: z.enum(leadSources).nullable().optional().describe("null clears it"),
   notes: z.string().trim().max(1000).nullable().optional().describe("null or blank clears it"),
@@ -601,7 +612,7 @@ export const editJob = defineRoute({
     {
       status: 409,
       code: "tech_busy",
-      when: "The job is taken, its time or job type changes, its tech has another taken job whose time overlaps the new one, and allowOverlap is not true. details lists each (path busyJobIds, message = job id)",
+      when: "The job is taken, its time, length or job type changes, its tech has another taken job whose time overlaps the new one, and allowOverlap is not true. details lists each (path busyJobIds, message = job id)",
     },
   ],
 });

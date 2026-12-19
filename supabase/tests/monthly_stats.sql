@@ -331,13 +331,14 @@ update identity.businesses set time_zone = 'America/New_York' where id = pg_temp
 set local session_replication_role = replica;
 insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, created_at, number,
                        status, tech_id, amount_cents, payment_method, paid_to, tech_percent,
-                       tech_share_cents, business_share_cents, closed_at, closed_by, cancel_reason)
+                       tech_share_cents, business_share_cents, closed_at, closed_by, cancel_reason,
+                       duration_minutes)
 values (pg_temp.id('c10'), pg_temp.id('0a0'), pg_temp.id('f01'), pg_temp.id('e01'), '1 Main St', pg_temp.id('a00'),
         '2026-03-01 12:00Z', 9101, 'done', pg_temp.id('a01'), 9000, 'cash', 'tech', 40, 3600, 5400,
-        '2026-03-10 15:00Z', pg_temp.id('a01'), null),
+        '2026-03-10 15:00Z', pg_temp.id('a01'), null, 30),
        (pg_temp.id('c11'), pg_temp.id('0a0'), pg_temp.id('f01'), pg_temp.id('e02'), '1 Main St', pg_temp.id('a00'),
         '2026-03-01 12:00Z', 9102, 'canceled', pg_temp.id('a03'), null, null, null, null,
-        null, null, '2026-03-12 15:00Z', pg_temp.id('a00'), 'Customer called off');
+        null, null, '2026-03-12 15:00Z', pg_temp.id('a00'), 'Customer called off', 60);
 select pg_temp.part('c10', 1, 250, 'business');
 set local session_replication_role = origin;
 select pg_temp.try($$select analytics.rebuild_monthly_stats(pg_temp.id('0a0'))$$);
