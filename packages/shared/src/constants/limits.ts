@@ -32,6 +32,3 @@ export const PHONE_SEARCH_MIN_DIGITS = 4;
 
 /** Hours after close a tech still sees their job's customer name, phone and address (8.6). */
 export const TECH_CONTACT_HOURS = 24;
-
-/** Upper limit for a tech's monthly goal: $1,000,000. A typo, not a real month, above it (B159). */
-export const MAX_MONTHLY_GOAL_CENTS = 100_000_000;

@@ -1,7 +1,6 @@
 // Analytics routes and shapes: one month in numbers (F9).
 // Spec: agent-os/specs/2026-12-14-2035-monthly-insights
 import { z } from "zod";
-import { MAX_MONTHLY_GOAL_CENTS } from "../constants/limits";
 import {
   checkJobFilters,
   DAY_HOURS,
@@ -46,8 +45,6 @@ export const myMonthSchema = z.object({
   bestDays: z.array(z.int()).length(7),
   /** Earnings per job type of done jobs, most first, then name; no row for 0 jobs. */
   byJobType: z.array(z.object({ jobTypeId: z.uuid(), name: z.string(), earningsCents: z.int() })),
-  /** The caller's goal in this business (B159), cents; null with none. Same on every month. */
-  goalCents: z.int().nullable(),
 });
 export type MyMonth = z.infer<typeof myMonthSchema>;
 
@@ -358,30 +355,6 @@ export const exportJobs = defineRoute({
 });
 
 export type JobsExport = z.infer<typeof exportJobs.response.schema>;
-
-/**
- * A tech's personal monthly goal (B159): one standing amount per tech per business, shown as the
- * goal ring on My month.
- * Spec: agent-os/specs/2026-12-15-0110-monthly-goal
- */
-export const setMonthlyGoal = defineRoute({
-  id: "setMonthlyGoal",
-  method: "put",
-  path: "/v1/insights/goal",
-  tag: "analytics",
-  summary: "Set your own monthly earnings goal in one business. It shows on every month you open",
-  access: "signed_in",
-  body: z.object({
-    businessId: z.uuid(),
-    /** Whole cents, more than 0, at most MAX_MONTHLY_GOAL_CENTS. */
-    goalCents: z.int().min(1).max(MAX_MONTHLY_GOAL_CENTS),
-  }),
-  response: { status: 200, schema: z.object({ goalCents: z.int() }) },
-  errors: [
-    { status: 400, code: "validation_failed", when: "businessId or goalCents is wrong" },
-    { status: 404, code: "not_found", when: "The caller is not in the business" },
-  ],
-});
 
 // Monthly archive and Excel export per settlement (F12, B71).
 // Spec: agent-os/specs/2026-12-15-0800-monthly-archive
@@ -736,7 +709,6 @@ export const analyticsRoutes = [
   getMonthInsights,
   getMonthBreakdowns,
   getMonthByArea,
-  setMonthlyGoal,
   exportJobs,
   listHistoryMonths,
   exportSettlement,

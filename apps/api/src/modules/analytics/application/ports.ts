@@ -83,11 +83,6 @@ export interface SettlementExportRepo {
   ): Promise<void>;
 }
 
-export interface MonthlyGoalRepo {
-  /** Upserts the caller's goal; null when they are not an active member. */
-  set(userId: string, businessId: string, goalCents: number): Promise<number | null>;
-}
-
 /** The job list as the jobs module answers it (its door's searchJobs), for the export. */
 export type JobListPort = (
   userId: string,

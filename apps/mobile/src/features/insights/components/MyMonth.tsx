@@ -1,23 +1,16 @@
-// Tech "My month" (B144, design earnings-my-month-default): You earned, the goal ring (B159), Best
-// days and Earnings by job type. The API decides the numbers; insights.ts turns them into text and bar lengths.
+// Tech "My month" (B144, design earnings-my-month-default): You earned, Best days and Earnings by
+// job type (B236 removed the B159 goal ring). The API decides the numbers; insights.ts turns them
+// into text and bar lengths.
 import type { MonthInsights, MyMonth as MyMonthNumbers } from "@jovi/shared";
 import { colors, radius, space, textStyles } from "@jovi/ui";
 import { StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
-import {
-  type GoalCard as GoalCardText,
-  goalCard,
-  myMonthBestDays,
-  myMonthJobTypes,
-  myMonthLine,
-} from "../insights";
+import { myMonthBestDays, myMonthJobTypes, myMonthLine } from "../insights";
 
 export function MyMonth({ month, mine }: { month: MonthInsights; mine: MyMonthNumbers }) {
-  const goal = goalCard(month);
   return (
     <View style={styles.stack}>
       <Earned month={month} />
-      {goal ? <GoalRing card={goal} /> : null}
       <BestDays days={mine.bestDays} />
       {mine.byJobType.length > 0 ? <JobTypes rows={mine.byJobType} /> : null}
     </View>
@@ -39,49 +32,6 @@ function Earned({ month }: { month: MonthInsights }) {
         ) : null}
         {rest}
       </Text>
-    </View>
-  );
-}
-
-// The ring is a circle of plain View dots, filled clockwise from the top: no SVG library.
-const RING_SIZE = 120;
-const RING_DOTS = 48;
-const DOT_SIZE = 10;
-
-function GoalRing({ card }: { card: GoalCardText }) {
-  const filled = Math.round(card.ringFraction * RING_DOTS);
-  const middle = (RING_SIZE - DOT_SIZE) / 2;
-  return (
-    <View
-      style={[styles.card, styles.goal]}
-      accessible
-      accessibilityLabel={card.accessibilityLabel}
-    >
-      <View style={styles.ring}>
-        {Array.from({ length: RING_DOTS }, (_, index) => {
-          const angle = (index / RING_DOTS) * 2 * Math.PI;
-          return (
-            <View
-              // biome-ignore lint/suspicious/noArrayIndexKey: fixed dots, never reordered
-              key={index}
-              style={[
-                styles.dot,
-                {
-                  start: middle + middle * Math.sin(angle),
-                  top: middle - middle * Math.cos(angle),
-                  backgroundColor: index < filled ? colors.accent : colors.separator,
-                },
-              ]}
-            />
-          );
-        })}
-        <Text style={styles.ringText}>{card.percent}</Text>
-      </View>
-      <View style={styles.goalText}>
-        <Text style={styles.muted}>{card.label}</Text>
-        <Text style={styles.goalAmount}>{card.goal}</Text>
-        {card.moreJobs ? <Text style={styles.muted}>{card.moreJobs}</Text> : null}
-      </View>
     </View>
   );
 }
@@ -160,12 +110,6 @@ const styles = StyleSheet.create({
     borderColor: colors.separator,
     backgroundColor: colors.surface,
   },
-  goal: { flexDirection: "row", alignItems: "center", gap: space.lg },
-  ring: { width: RING_SIZE, height: RING_SIZE, alignItems: "center", justifyContent: "center" },
-  dot: { position: "absolute", width: DOT_SIZE, height: DOT_SIZE, borderRadius: radius.full },
-  ringText: { ...textStyles.numberL, color: colors.ink },
-  goalText: { flex: 1, gap: space.xs },
-  goalAmount: { ...textStyles.numberL, color: colors.ink },
   days: { flexDirection: "row", justifyContent: "space-between", paddingTop: space.md },
   day: { alignItems: "center", gap: space.sm, flex: 1 },
   dayTrack: { height: BAR_HEIGHT, justifyContent: "flex-end" },
