@@ -4,8 +4,8 @@ import { AuthCard, AuthField, authStyles, ErrorLine } from "../../auth";
 import { useSetUp } from "../hooks/use-set-up";
 
 /** Design: design/web/new-business-setup-team-and-roles/setup-business-details-step-1.png (no service area: issue 472). */
-export function SetUpBusinessPage() {
-  const setUp = useSetUp();
+export function SetUpBusinessPage({ onDone }: { onDone?: () => Promise<void> } = {}) {
+  const setUp = useSetUp(onDone);
   return (
     <AuthCard title={t("setUp.title")} logoInCard>
       <p style={authStyles.subtitle}>{t("setUp.subtitle")}</p>

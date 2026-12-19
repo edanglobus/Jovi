@@ -68,7 +68,7 @@ export const en = {
 
   // Business setup step 1 (B275, design 154:9129). No service area yet (issue 472).
   "setUp.title": "Tell us about your business",
-  "setUp.subtitle": "Used on emails and receipts your customers get.",
+  "setUp.subtitle": "Step 1 of 2 · Used on emails and receipts your customers get.",
   "setUp.name": "Business name",
   "setUp.phone": "Business phone",
   "setUp.continue": "Continue",
@@ -77,6 +77,27 @@ export const en = {
   "setUp.phoneInvalid": "Enter the business's 10-digit US phone.",
   "setUp.limitReached": "This account already owns the most businesses it can have.",
   "setUp.failed": "We couldn't save your business. Try again.",
+
+  // Business setup step 2 (B285, design 154:9180): job types and typical prices. No trade name.
+  "setUpJobTypes.title": "Job types & prices",
+  "setUpJobTypes.subtitle": "Step 2 of 2 · Ready from your trade pack. Edit any line.",
+  "setUpJobTypes.loading": "Loading job types…",
+  "setUpJobTypes.jobType": "Job type",
+  "setUpJobTypes.price": "Typical price",
+  "setUpJobTypes.name": "Job type name",
+  "setUpJobTypes.min": "Lowest typical price",
+  "setUpJobTypes.max": "Highest typical price",
+  "setUpJobTypes.to": "to",
+  "setUpJobTypes.add": "+ Add a job type",
+  "setUpJobTypes.continue": "Continue",
+  "setUpJobTypes.nameMissing": "Enter the job type name.",
+  "setUpJobTypes.nameTooLong": "Use at most 60 characters.",
+  "setUpJobTypes.nameTaken": "Another job type has this name.",
+  "setUpJobTypes.priceInvalid": "Enter prices in dollars, like 95 or 95.50.",
+  "setUpJobTypes.priceTooHigh": "Use a price up to {max}.",
+  "setUpJobTypes.minAboveMax": "The lowest price must not be above the highest.",
+  "setUpJobTypes.full": "This business already has the most job types it can have.",
+  "setUpJobTypes.failed": "We couldn't save your job types. Try again.",
 
   // Signed in without owner actions (a tech): the web is for owners (ADR 0016).
   "usePhoneApp.title": "Use the Jovi phone app",
