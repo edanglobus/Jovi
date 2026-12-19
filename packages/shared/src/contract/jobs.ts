@@ -1473,6 +1473,7 @@ export const jobRoutes = [
   cancelJob,
   editJob,
   getJobWork,
+  getCanceledJob,
   getJobDetail,
   getBoard,
   getCalendar,

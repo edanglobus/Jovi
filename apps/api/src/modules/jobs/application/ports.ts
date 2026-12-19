@@ -4,6 +4,7 @@ import type {
   AddressSuggestion,
   Board,
   Calendar,
+  CanceledJob,
   Cents,
   CloseResult,
   Customer,
@@ -119,6 +120,15 @@ export type WorkOutcome = { outcome: "found"; work: JobWork } | { outcome: "not_
 export interface JobWorkRepo {
   /** The caller's own active job with its job type and who to call. Needs job.update_status. */
   view(userId: string, businessId: string, jobId: string): Promise<WorkOutcome>;
+}
+
+export type CanceledJobOutcome =
+  | { outcome: "found"; canceledJob: CanceledJob }
+  | { outcome: "not_found" };
+
+export interface CanceledJobRepo {
+  /** The caller's own job someone else canceled. Needs job.update_status. */
+  view(userId: string, businessId: string, jobId: string): Promise<CanceledJobOutcome>;
 }
 
 export type JobDetailOutcome = { outcome: "found"; job: JobDetail } | { outcome: "not_found" };

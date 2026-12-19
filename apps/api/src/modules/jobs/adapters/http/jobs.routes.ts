@@ -12,6 +12,7 @@ import {
 } from "./addresses.routes";
 import { type BoardRouteDeps, mountBoardRoutes } from "./board.routes";
 import { type CalendarRouteDeps, mountCalendarRoutes } from "./calendar.routes";
+import { type CanceledJobRouteDeps, mountCanceledJobRoutes } from "./canceled-job.routes";
 import { type FreeTechsRouteDeps, mountFreeTechsRoutes } from "./free-techs.routes";
 import { type JobCancelRouteDeps, mountJobCancelRoutes } from "./job-cancel.routes";
 import { type JobCloseRouteDeps, mountJobCloseRoutes } from "./job-close.routes";
@@ -40,6 +41,7 @@ export interface JobRouteDeps
     JobPercentRouteDeps,
     JobTypesRouteDeps,
     JobWorkRouteDeps,
+    CanceledJobRouteDeps,
     JobDetailRouteDeps,
     BoardRouteDeps,
     CalendarRouteDeps,
@@ -65,6 +67,7 @@ export function mountJobRoutes(app: Hono<AppEnv>, deps: JobRouteDeps) {
   mountJobEditRoutes(app, deps, addressLimit);
   mountJobPercentRoutes(app, deps);
   mountJobWorkRoutes(app, deps);
+  mountCanceledJobRoutes(app, deps);
   mountJobDetailRoutes(app, deps);
   mountBoardRoutes(app, deps);
   mountCalendarRoutes(app, deps);
