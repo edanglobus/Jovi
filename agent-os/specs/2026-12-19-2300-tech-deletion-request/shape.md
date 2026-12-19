@@ -36,7 +36,8 @@ POST, not DELETE: an erase is final (same as `eraseCustomer`).
 - 409 `protected_member`: the person's role holds `business.manage`, or the person is the caller
 - 409 `member_has_started_job`: the person holds an `on_the_way` or `arrived` job of the business
 - 403 from `errorsOf` (no `team.erase`), 400, 401 as every permission route
-- Sending it again answers 200 with the first `erasedAt` and writes nothing
+- Sending it again answers 200 with the newest `erasedAt` and writes nothing (B284: a rejoin
+  after it makes a new erase)
 
 Handler: `assertCan(caller, businessId, "team.erase")` first, then the repo calls the definer;
 the definer checks `platform.can` live again (token claims can be an hour old).

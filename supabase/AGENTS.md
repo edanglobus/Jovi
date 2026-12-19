@@ -138,7 +138,8 @@
   live elsewhere may be invited and join again; `member_name` then answers the name (old rows
   too) while a membership made after their newest erase exists. Erase again appends a row (key
   `(business_id, user_id, erased_at)`); a retry is the newest erase at or after the newest
-  membership
+  membership with none live. `join_invite` takes the same per-person membership lock as
+  `erase_member` (before the invite row), so a join and an erase never run side by side
 - Team list (B114): `identity.team_members` reads open jobs through the door
   `jobs.open_job_counts` (granted to no one). Resend and cancel mark the old invite `deleted_at`,
   the same mark as replaced, so `join_invite` answers `expired` for both

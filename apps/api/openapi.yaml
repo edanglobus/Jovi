@@ -1407,7 +1407,7 @@ paths:
       operationId: eraseMember
       summary: "Erase a person's data in a business on their deletion request: their GPS points and
         personal fields there are erased and their membership ends. Money, jobs and ledger lines
-        stay and read as a removed person (no name). Sending it again answers the first erase"
+        stay and read as a removed person (no name). Sending it again answers the newest erase"
       tags:
         - identity
       security:
@@ -1454,7 +1454,7 @@ paths:
                         type: string
                         format: date-time
                         pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
-                        description: The first erase; sending it again answers the same time
+                        description: The newest erase; sending it again answers the same time
                     required:
                       - businessId
                       - userId

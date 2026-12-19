@@ -19,8 +19,8 @@ language sql stable set search_path = '' as $$
 $$;
 
 -- Same function as 20261219230100, except the retry step: it is a retry only when the newest
--- erase is at or after the newest membership here. After a rejoin the full erase runs again and
--- appends a new row.
+-- erase is at or after the newest membership here and no membership here is live. After a rejoin
+-- the full erase runs again and appends a new row.
 create or replace function identity.erase_member(business uuid, member uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -56,10 +56,11 @@ begin
    limit 1;
 
   -- A retry answers the newest erase and writes nothing. Not a retry when the person joined
-  -- again after it.
+  -- again after it, or still has a live membership here: now() is the transaction start, so a
+  -- join that commits while an erase runs can hold a created_at before that erase.
   select max(x.erased_at) into erased_at from identity.erased_members x
    where x.business_id = erase_member.business and x.user_id = erase_member.member;
-  if erased_at is not null and erased_at >= (
+  if erased_at is not null and membership.deleted_at is not null and erased_at >= (
     select max(m.created_at) from identity.memberships m
      where m.business_id = erase_member.business and m.user_id = erase_member.member) then
     return jsonb_build_object('outcome', 'erased', 'member', jsonb_build_object(
@@ -138,3 +139,86 @@ $$;
 revoke execute on function identity.erase_member(uuid, uuid)
   from public, anon, authenticated, service_role;
 grant execute on function identity.erase_member(uuid, uuid) to jovi_api;
+
+-- Same function as 20261213200500, except it first takes the per-person membership lock, so a join
+-- and an erase of the same person never run side by side (see erase_member's retry step).
+create or replace function identity.join_invite(token_hash bytea) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  caller uuid := auth.uid();
+  invite identity.invites;
+  verified_phone text;
+  person identity.users;
+  saved identity.businesses;
+  tech_role uuid;
+  membership uuid;
+begin
+  if caller is null then
+    raise exception 'sign in first' using errcode = 'insufficient_privilege';
+  end if;
+
+  -- Same lock as erase_member, disable_member and leave_business (all of the caller's
+  -- memberships, by id), taken before the invite row as erase_member does: an erase running now
+  -- waits for this join, or this join waits for it, and then sees its rows.
+  perform 1 from identity.memberships m where m.user_id = caller order by m.id for update;
+
+  select * into invite from identity.invites i where i.token_hash = join_invite.token_hash
+     for update;
+  if not found then
+    return jsonb_build_object('outcome', 'not_found');
+  end if;
+  select identity.e164_of_auth_phone(a.phone) into verified_phone
+    from auth.users a where a.id = caller and a.phone_confirmed_at is not null;
+  select * into saved from identity.businesses b where b.id = invite.business_id;
+  if verified_phone is distinct from invite.phone or saved.deleted_at is not null then
+    return jsonb_build_object('outcome', 'not_found');
+  end if;
+
+  if invite.used_by is distinct from caller then
+    if invite.used_at is not null or invite.deleted_at is not null or invite.expires_at <= now() then
+      return jsonb_build_object('outcome', 'expired');
+    end if;
+
+    select * into person from identity.users u where u.id = caller;
+    if found and person.deleted_at is not null then
+      -- A removed person comes back only by restore (B36).
+      return jsonb_build_object('outcome', 'not_found');
+    end if;
+    if not found then
+      insert into identity.users (id, phone, name) values (caller, verified_phone, invite.name)
+        on conflict (id) do nothing;
+    end if;
+
+    select r.id into tech_role from identity.roles r
+     where r.business_id = invite.business_id and r.key = 'technician' and r.deleted_at is null;
+    if tech_role is null then
+      raise exception 'business % has no technician role', invite.business_id;
+    end if;
+
+    select m.id into membership from identity.memberships m
+     where m.business_id = invite.business_id and m.user_id = caller and m.deleted_at is null;
+    if membership is null then
+      insert into identity.memberships (business_id, user_id, role_id, tech_percent)
+        values (invite.business_id, caller, tech_role, invite.tech_percent);
+    else
+      -- A disabled member invited again comes back as what the invite says: a technician with
+      -- its percent, never with an old higher role.
+      update identity.memberships m
+         set active = true, role_id = tech_role, tech_percent = invite.tech_percent
+       where m.id = membership and not m.active;
+    end if;
+
+    update identity.invites i set used_by = caller, used_at = now() where i.id = invite.id;
+  elsif not exists (
+          select 1 from identity.memberships m
+           where m.business_id = invite.business_id and m.user_id = caller and m.active
+             and m.deleted_at is null) then
+    -- A retry answers the business only while the person is still in it.
+    return jsonb_build_object('outcome', 'not_found');
+  end if;
+
+  return jsonb_build_object('outcome', 'joined', 'business', jsonb_build_object(
+    'id', saved.id, 'name', saved.name, 'time_zone', saved.time_zone,
+    'default_tech_percent', saved.default_tech_percent));
+end
+$$;

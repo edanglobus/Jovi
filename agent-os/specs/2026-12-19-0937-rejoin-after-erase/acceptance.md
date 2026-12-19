@@ -23,6 +23,7 @@ Fixture: Dani is a tech of business A and of business B; Olivia (owner of A) era
 - [ ] Given Dani joined A again, when Olivia erases Dani again, then the answer is `erased` with a new `erased_at`, Dani's new membership ends, the new GPS points are cleared and a second `identity.erased_members` row exists
 - [ ] Given Dani was erased twice in A, when `identity.member_name(A, Dani)` is read, then it is null
 - [ ] Given Dani was erased twice in A, when the second erase is sent again, then the answer is `erased` with the second `erased_at` and nothing is written
+- [ ] Given a live membership created before the newest erase, when the owner erases the person again, then it is erased again (membership ends, a new `identity.erased_members` row), not treated as a retry
 - [ ] Given any role, when it updates or deletes an `identity.erased_members` row, then it is refused (append-only kept)
 - [ ] Given the `identity.erased_members` table, when its key is read, then it is `(business_id, user_id, erased_at)`
 

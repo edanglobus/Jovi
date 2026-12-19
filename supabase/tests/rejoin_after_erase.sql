@@ -10,7 +10,7 @@
 -- the second erase happen "today", after it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(18);
 
 -- Ids end in 000284xxxxxx. Businesses 00000x, people 0001xx, jobs 0002xx, roles 0003xx,
 -- customers and job types 0004xx, memberships 0005xx, ledger lines 0007xx.
@@ -232,6 +232,25 @@ create temp table new_membership as
 select pg_temp.keep('second', pg_temp.erase(pg_temp.olivia(), pg_temp.a(), pg_temp.dani()));
 select pg_temp.keep('retry_second', pg_temp.erase(pg_temp.olivia(), pg_temp.a(), pg_temp.dani()));
 
+-- 6. Leo erases Pat in B (moved to yesterday). A join that started before that erase and
+-- committed after it left a live membership made two days ago; Leo erases Pat again.
+select pg_temp.erase(pg_temp.leo(), pg_temp.b(), pg_temp.pat());
+set local session_replication_role = replica;
+update identity.erased_members set erased_at = now() - interval '1 day'
+ where business_id = pg_temp.b() and user_id = pg_temp.pat();
+update identity.memberships set deleted_at = now() - interval '1 day' where id = pg_temp.id('0005b2');
+insert into identity.memberships (id, business_id, user_id, role_id, tech_percent, active, deleted_at, created_at) values
+  (pg_temp.id('0005b3'), pg_temp.b(), pg_temp.pat(), pg_temp.id('0003be'), 35, true, null, now() - interval '2 days');
+set local session_replication_role = origin;
+create temp table pat_again as select
+  pg_temp.erase(pg_temp.leo(), pg_temp.b(), pg_temp.pat()) as answer;
+-- Read in a later statement, which sees what the erase wrote.
+alter table pat_again add column ended boolean, add column erased_rows bigint;
+update pat_again set
+  ended = (select m.deleted_at is not null from identity.memberships m where m.id = pg_temp.id('0005b3')),
+  erased_rows = (select count(*) from identity.erased_members x
+    where x.business_id = pg_temp.b() and x.user_id = pg_temp.pat());
+
 -- Invite again
 
 select results_eq(
@@ -324,6 +343,13 @@ select results_eq(
       from pg_temp.kept('retry_second') r, pg_temp.kept('second') s$$,
   $$values ('erased', true, true, 2::bigint)$$,
   'Given Dani was erased twice in A, when the second erase is sent again, then the answer is erased with the second erased_at and nothing is written'
+);
+
+select results_eq(
+  $$select answer ->> 'outcome', (answer -> 'member' ->> 'erased_at')::timestamptz = now(), ended, erased_rows
+      from pat_again$$,
+  $$values ('erased', true, true, 2::bigint)$$,
+  'Given a live membership created before the newest erase, when the owner erases the person again, then it is erased again (membership ends, a new identity.erased_members row), not treated as a retry'
 );
 
 select results_eq(

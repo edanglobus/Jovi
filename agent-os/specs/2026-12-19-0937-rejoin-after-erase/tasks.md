@@ -13,5 +13,7 @@ showing the name again (old rows too) is an autopilot default inside that answer
 - [x] 3. Green: `20261219233000_erased_members_key.sql` (new key, own file),
       `20261219233100_rejoin_after_erase.sql` (`identity.member_name`, `identity.erase_member`
       replaced from `20261219230100`)
-- [ ] 4. Docs: `supabase/AGENTS.md` (rejoin rule on `erased_members` and `member_name`);
+- [x] 4. Docs: `supabase/AGENTS.md` (rejoin rule on `erased_members` and `member_name`);
       `pnpm verify` green, reviews, retro, PR ready
+- [x] 5. Review fixes: retry only with no live membership, `join_invite` takes the per-person
+      membership lock (replaced from `20261213200500`), wording "newest erase" in the contract
