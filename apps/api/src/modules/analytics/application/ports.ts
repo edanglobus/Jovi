@@ -1,4 +1,4 @@
-// What the analytics module needs from outside: month numbers, goals, the job list, time zones, files.
+// What the analytics module needs from outside: month numbers, the job list, time zones, files.
 import type {
   HistoryMonths,
   JobSearch,
@@ -81,11 +81,6 @@ export interface SettlementExportRepo {
     settlementId: string,
     jobs: number,
   ): Promise<void>;
-}
-
-export interface MonthlyGoalRepo {
-  /** Upserts the caller's goal; null when they are not an active member. */
-  set(userId: string, businessId: string, goalCents: number): Promise<number | null>;
 }
 
 /** The job list as the jobs module answers it (its door's searchJobs), for the export. */

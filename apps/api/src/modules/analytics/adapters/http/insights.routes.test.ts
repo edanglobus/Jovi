@@ -1,7 +1,7 @@
 // B26 acceptance, API side: GET /v1/insights/month through the app, with a fake database.
 // The numbers themselves are decided by analytics.month_numbers (supabase/tests/month_numbers.sql).
 // Spec: agent-os/specs/2026-12-14-2035-monthly-insights
-import { type ApiError, DAY_HOURS, MAX_MONTHLY_GOAL_CENTS, WEEKDAYS } from "@jovi/shared";
+import { type ApiError, DAY_HOURS, WEEKDAYS } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeDb, dbRefused } from "../../../../platform/db";
@@ -94,7 +94,7 @@ function setup(answer: unknown = businessAnswer, refuse = false) {
   });
   const get = (query: string, token = "olive") =>
     app.request(`/v1/insights/month?${query}`, { headers: { authorization: `Bearer ${token}` } });
-  return { get, db };
+  return { app, get, db };
 }
 
 const errorOf = async (response: Response) => ((await response.json()) as ApiError).error;
@@ -262,7 +262,6 @@ describe("GET /v1/insights/month", () => {
         { jobTypeId: CAR_LOCKOUT, name: "Car lockout", earningsCents: 23980 },
         { jobTypeId: REKEY, name: "Rekey", earningsCents: 5000 },
       ],
-      goalCents: null,
     });
   });
 
@@ -286,7 +285,6 @@ describe("GET /v1/insights/month", () => {
       averageEarningsCents: null,
       bestDays: [0, 0, 0, 0, 0, 0, 0],
       byJobType: [],
-      goalCents: null,
     });
   });
 
@@ -324,253 +322,37 @@ describe("GET /v1/insights/month", () => {
   });
 });
 
-// B159 acceptance, API side: a tech's personal monthly goal. Storing and reading the goal is
-// decided by analytics.set_monthly_goal and analytics.month_numbers (supabase/tests/monthly_goal.sql).
-// Spec: agent-os/specs/2026-12-15-0110-monthly-goal
-const AL = "0193b6a0-7c00-7000-8000-0000000000a2";
+// B236 acceptance, API side: the personal monthly goal (B159) is gone. The database function
+// still answers goal_cents (no migration, see shape.md); the API drops it.
+// Spec: agent-os/specs/2026-12-19-0200-remove-monthly-goal
+describe("remove monthly goal: API", () => {
+  const withGoal = { ...ownAnswer, my_month: { ...ownAnswer.my_month, goal_cents: 450000 } };
 
-const goalCallers: Record<string, Caller> = {
-  ...callers,
-  al: { userId: AL, businesses: { [BUSINESS]: ["job.accept", "job.update_status"] } },
-  annInTwo: {
-    userId: ANN,
-    businesses: {
-      [BUSINESS]: ["job.accept", "job.update_status"],
-      [OTHER_BUSINESS]: ["job.accept", "job.update_status"],
-    },
-  },
-};
+  it("given a tech of the business, when they PUT /v1/insights/goal, then the answer is 404 and nothing calls analytics.set_monthly_goal", async () => {
+    const { app, db } = setup(withGoal);
 
-function goalSetup(answer: (text: string, params: readonly unknown[]) => unknown, refuse = false) {
-  const db = createFakeDb((text, params) => {
-    if (refuse) throw dbRefused("only a member of the business sets a goal");
-    return [{ answer: answer(text, params) }];
-  });
-  const app = createApp({
-    logger: createLogger("fatal"),
-    errorReporter: createFakeErrorReporter(),
-    verifyToken: async (token) => {
-      const found = goalCallers[token];
-      if (!found) throw new Error("unknown test token");
-      return found;
-    },
-    db,
-  });
-  const put = (body: unknown, token = "ann") =>
-    app.request("/v1/insights/goal", {
+    const response = await app.request("/v1/insights/goal", {
       method: "PUT",
-      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-      body: JSON.stringify(body),
+      headers: { "content-type": "application/json", authorization: "Bearer ann" },
+      body: JSON.stringify({ businessId: BUSINESS, goalCents: 450000 }),
     });
-  const get = (query: string, token = "ann") =>
-    app.request(`/v1/insights/month?${query}`, { headers: { authorization: `Bearer ${token}` } });
-  return { put, get, db };
-}
-
-// The database's answer to set_monthly_goal: it stores the goal given.
-const stored = (_text: string, params: readonly unknown[]) => ({
-  outcome: "ok",
-  goal_cents: params[1],
-});
-
-const ownWithGoal = (goal: number | null) => ({
-  ...ownAnswer,
-  my_month: { ...ownAnswer.my_month, goal_cents: goal },
-});
-
-describe("PUT /v1/insights/goal", () => {
-  it("given a tech of the business, when they set a goal of 450000 cents, then the answer is 200 with goalCents 450000 and it is stored for them in that business", async () => {
-    const { put, db } = goalSetup(stored);
-
-    const response = await put({ businessId: BUSINESS, goalCents: 450000 });
-
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ goalCents: 450000 });
-    expect(db.calls).toHaveLength(1);
-    expect(db.calls[0]).toMatchObject({ userId: ANN, params: [BUSINESS, 450000] });
-    expect(db.calls[0]?.text).toContain("analytics.set_monthly_goal($1, $2)");
-  });
-
-  it("given a tech with a goal, when they set 500000, then the one stored goal becomes 500000 (no second row)", async () => {
-    const { put, db } = goalSetup(stored);
-    await put({ businessId: BUSINESS, goalCents: 450000 });
-
-    const response = await put({ businessId: BUSINESS, goalCents: 500000 });
-
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ goalCents: 500000 });
-    // Each set is one upsert call on the database, never an insert of its own.
-    expect(db.calls.map((call) => call.params)).toEqual([
-      [BUSINESS, 450000],
-      [BUSINESS, 500000],
-    ]);
-    expect(db.calls.every((call) => call.text.includes("analytics.set_monthly_goal"))).toBe(true);
-  });
-
-  it("given the same goal set twice, when the tech sets it again, then the answer is the same", async () => {
-    const { put } = goalSetup(stored);
-
-    const first = await put({ businessId: BUSINESS, goalCents: 450000 });
-    const second = await put({ businessId: BUSINESS, goalCents: 450000 });
-
-    expect(await first.json()).toEqual(await second.json());
-    expect(second.status).toBe(200);
-  });
-
-  it.each([
-    ["a goal of 0", 0],
-    ["a negative goal", -100],
-    ["a fraction of a cent", 4500.5],
-    ["more than MAX_MONTHLY_GOAL_CENTS", MAX_MONTHLY_GOAL_CENTS + 1],
-    ["a goal sent as text", "450000"],
-  ])(
-    "given %s, when the tech sets it, then the answer is 400 validation_failed and nothing is stored",
-    async (_, goalCents) => {
-      const { put, db } = goalSetup(stored);
-
-      const response = await put({ businessId: BUSINESS, goalCents });
-
-      expect(response.status).toBe(400);
-      expect((await errorOf(response)).code).toBe("validation_failed");
-      expect(db.calls).toHaveLength(0);
-    },
-  );
-
-  it("given a goal of exactly MAX_MONTHLY_GOAL_CENTS, when the tech sets it, then it is stored", async () => {
-    const { put } = goalSetup(stored);
-
-    const response = await put({ businessId: BUSINESS, goalCents: MAX_MONTHLY_GOAL_CENTS });
-
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ goalCents: MAX_MONTHLY_GOAL_CENTS });
-  });
-
-  it.each([
-    ["no businessId", { goalCents: 450000 }],
-    ["a wrong businessId", { businessId: "nope", goalCents: 450000 }],
-  ])(
-    "given a body with %s, when the tech sets a goal, then the answer is 400 validation_failed",
-    async (_, body) => {
-      const { put, db } = goalSetup(stored);
-
-      const response = await put(body);
-
-      expect(response.status).toBe(400);
-      expect((await errorOf(response)).code).toBe("validation_failed");
-      expect(db.calls).toHaveLength(0);
-    },
-  );
-
-  it("given someone not in the business, when they set a goal, then the answer is 404 not_found and nothing is stored", async () => {
-    const { put, db } = goalSetup(stored);
-
-    const response = await put({ businessId: OTHER_BUSINESS, goalCents: 450000 });
 
     expect(response.status).toBe(404);
-    const error = await errorOf(response);
-    expect(error.code).toBe("not_found");
-    expect(error.message).not.toBe("No such route");
-    expect(db.calls).toHaveLength(0);
+    expect(db.calls.some((call) => call.text.includes("set_monthly_goal"))).toBe(false);
   });
 
-  it("given someone no longer active in the business (the database answers not_found), when they set a goal, then the answer is 404 not_found", async () => {
-    const { put } = goalSetup(() => ({ outcome: "not_found" }));
+  it("given a tech whose analytics.month_numbers answer still has goal_cents 450000, when they GET /v1/insights/month, then the answer's myMonth has no goalCents and the rest of myMonth is unchanged", async () => {
+    const { get } = setup(withGoal);
 
-    const response = await put({ businessId: BUSINESS, goalCents: 450000 });
+    const response = await get(`businessId=${BUSINESS}`, "ann");
 
-    expect(response.status).toBe(404);
-    const error = await errorOf(response);
-    expect(error.code).toBe("not_found");
-    expect(error.message).not.toBe("No such route");
-  });
-
-  it("given someone no longer active in the business (the database refuses, 42501), when they set a goal, then the answer is 404 not_found with no database words", async () => {
-    const { put } = goalSetup(stored, true);
-
-    const response = await put({ businessId: BUSINESS, goalCents: 450000 });
-
-    expect(response.status).toBe(404);
-    const text = await response.text();
-    expect(JSON.parse(text).error.code).toBe("not_found");
-    expect(text).not.toMatch(/sets a goal/);
-  });
-});
-
-describe("GET /v1/insights/month, myMonth.goalCents", () => {
-  it("given a tech with a goal of 450000, when they ask any month, then myMonth.goalCents is 450000", async () => {
-    const { get } = goalSetup(() => ownWithGoal(450000));
-
-    const now = await get(`businessId=${BUSINESS}&month=2026-10`);
-    const past = await get(`businessId=${BUSINESS}&month=2025-01`);
-
-    expect(now.status).toBe(200);
-    expect(((await now.json()) as { myMonth: { goalCents: unknown } }).myMonth.goalCents).toBe(
-      450000,
-    );
-    expect(((await past.json()) as { myMonth: { goalCents: unknown } }).myMonth.goalCents).toBe(
-      450000,
-    );
-  });
-
-  it("given a tech with no goal, when they ask a month, then myMonth.goalCents is null", async () => {
-    const { get } = goalSetup(() => ownWithGoal(null));
-
-    const response = await get(`businessId=${BUSINESS}&month=2026-10`);
-
-    expect(response.status).toBe(200);
     const body = (await response.json()) as { myMonth: Record<string, unknown> };
-    expect(body.myMonth).toHaveProperty("goalCents", null);
-  });
-
-  it("given two techs of one business with different goals, when each asks, then each gets only their own goal", async () => {
-    // The database answers for the caller it runs as: Ann 450000, Al 300000.
-    let caller = "";
-    const { get, db } = goalSetup(() => ownWithGoal(caller === ANN ? 450000 : 300000));
-    const ask = async (token: string, userId: string) => {
-      caller = userId;
-      const response = await get(`businessId=${BUSINESS}&month=2026-10`, token);
-      return ((await response.json()) as { myMonth: { goalCents: unknown } }).myMonth.goalCents;
-    };
-
-    const ann = await ask("ann", ANN);
-    const al = await ask("al", AL);
-
-    expect([ann, al]).toEqual([450000, 300000]);
-    expect(db.calls.map((call) => call.userId)).toEqual([ANN, AL]);
-  });
-
-  it("given a tech with a goal in business A, when they ask business B, then myMonth.goalCents is null (or B's own goal)", async () => {
-    const { get, db } = goalSetup((_text, params) =>
-      ownWithGoal(params[0] === BUSINESS ? 450000 : null),
-    );
-
-    const response = await get(`businessId=${OTHER_BUSINESS}&month=2026-10`, "annInTwo");
-
     expect(response.status).toBe(200);
-    expect(((await response.json()) as { myMonth: { goalCents: unknown } }).myMonth.goalCents).toBe(
-      null,
-    );
-    expect(db.calls[0]).toMatchObject({ userId: ANN, params: [OTHER_BUSINESS, "2026-10"] });
-  });
-
-  it("given an owner (analytics.view_all), when they ask a month, then myMonth is null as before and no goal of a tech shows", async () => {
-    const { get } = goalSetup(() => businessAnswer);
-
-    const response = await get(`businessId=${BUSINESS}&month=2026-10`, "olive");
-
-    expect(response.status).toBe(200);
-    const text = await response.text();
-    expect(JSON.parse(text).myMonth).toBeNull();
-    expect(text).not.toContain("goalCents");
-  });
-
-  it("given a database answer with no goal_cents in my_month, when it is read, then the API does not pass it on", async () => {
-    const { goal_cents: _, ...noGoal } = ownAnswer.my_month;
-    const { get } = goalSetup(() => ({ ...ownAnswer, my_month: noGoal }));
-
-    const response = await get(`businessId=${BUSINESS}&month=2026-10`);
-
-    expect(response.status).toBe(500);
+    expect(body.myMonth).toEqual({
+      averageEarningsCents: 6850,
+      bestDays: [0, 0, 0, 0, 0, 0, 13700],
+      byJobType: [{ jobTypeId: CAR_LOCKOUT, name: "Car lockout", earningsCents: 13700 }],
+    });
   });
 });
 

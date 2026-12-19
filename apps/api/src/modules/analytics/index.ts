@@ -5,7 +5,7 @@ import type { Db } from "../../platform/db";
 import { createHistoryMonthsRepo, createSettlementExportRepo } from "./adapters/db/archive.repo";
 import { createMonthByAreaRepo } from "./adapters/db/areas.repo";
 import { createMonthBreakdownsRepo } from "./adapters/db/breakdowns.repo";
-import { createMonthlyGoalRepo, createMonthNumbersRepo } from "./adapters/db/month.repo";
+import { createMonthNumbersRepo } from "./adapters/db/month.repo";
 import { createSettleUpsRepo } from "./adapters/db/settle-ups.repo";
 import { createTechPayRepo } from "./adapters/db/tech-pay.repo";
 import { createTimeZoneRepo } from "./adapters/db/time-zone.repo";
@@ -27,7 +27,6 @@ import { getTechPay } from "./application/get-tech-pay";
 import { listHistoryMonths } from "./application/list-history-months";
 import { listSettleUps } from "./application/list-settle-ups";
 import type { JobListPort, SheetPort } from "./application/ports";
-import { setMonthlyGoal } from "./application/set-monthly-goal";
 
 export {
   mountArchiveRoutes,
@@ -52,7 +51,6 @@ export function createAnalyticsModule(deps: {
     getMonthInsights: getMonthInsights({ months }),
     getMonthBreakdowns: getMonthBreakdowns({ breakdowns: createMonthBreakdownsRepo(deps.db) }),
     getMonthByArea: getMonthByArea({ areas: createMonthByAreaRepo(deps.db) }),
-    setMonthlyGoal: setMonthlyGoal({ goals: createMonthlyGoalRepo(deps.db) }),
     exportJobs: exportJobs({
       searchJobs: deps.searchJobs,
       timeZones: createTimeZoneRepo(deps.db),

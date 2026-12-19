@@ -46,6 +46,7 @@ afterAll(async () => {
   await testDb?.stop();
 });
 
+// Goal table and function kept on purpose (B236: table and function stay).
 /** Queue rows and the owner's goal for the business, read as superuser. */
 async function saved() {
   const queue = await testDb.admin<{ kind: string; payload: unknown }[]>`
