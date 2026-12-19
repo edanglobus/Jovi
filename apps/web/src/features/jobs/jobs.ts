@@ -16,7 +16,7 @@ import {
   type PaymentMethod,
   weekStart,
 } from "@jovi/shared";
-import { t } from "../../i18n";
+import { personName, t } from "../../i18n";
 import {
   type JobsDrill,
   type PageState,
@@ -29,6 +29,10 @@ import { drillBody } from "./drill";
 
 /** Jobs per page (spec: 25, server paging). */
 export const JOBS_PAGE_SIZE = 25;
+
+/** The job's tech words: the name, "Removed person" when the id stays without a name, else null. */
+export const jobTechName = (job: Pick<JobListItem, "techId" | "techName">): string | null =>
+  job.techId ? personName(job.techName) : null;
 
 export type QuickView = "all" | "dispatch" | "moving" | "paid";
 export type StatusChoice = "open" | "done" | "canceled";

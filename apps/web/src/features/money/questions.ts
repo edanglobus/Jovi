@@ -3,8 +3,7 @@
 // which asks show (B69); this only counts, groups and words them.
 // Spec: agent-os/specs/2026-12-15-1445-fix-requests-web
 import { DEFAULT_LOCALE, type FixRequest, formatDate } from "@jovi/shared";
-import { t } from "../../i18n";
-import { techName } from "./money";
+import { personName, t } from "../../i18n";
 
 /** Open asks per page; Show more adds the next. */
 export const FIX_REQUESTS_PAGE_SIZE = 20;
@@ -27,7 +26,7 @@ export const rowName = (name: string, disputed: boolean): string =>
 function onlyTech(asks: readonly FixRequest[]): string | null {
   const [first] = asks;
   if (!first || asks.some((one) => one.techId !== first.techId)) return null;
-  return techName(first.techName);
+  return personName(first.techName);
 }
 
 /** The drawer title, and whether each ask shows its tech's name (asks from many techs). */
@@ -54,7 +53,7 @@ export type AskBlock = {
 /** One ask as the drawer shows it, dated when asked, in the business zone. */
 export const askBlock = (ask: FixRequest, timeZone: string): AskBlock => ({
   id: ask.id,
-  name: techName(ask.techName),
+  name: personName(ask.techName),
   detail: t("money.questions.detail", {
     number: String(ask.jobNumber),
     type: ask.jobTypeName,

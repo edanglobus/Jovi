@@ -5,6 +5,9 @@ import type { TextEntry } from "@jovi/shared";
 export const en = {
   "app.name": "Jovi",
 
+  // A row with the person's id but no name: erased in the business (B232, B283).
+  "person.removed": "Removed person",
+
   // Log in (B97), by email or username and password (B134). Forgot password words as the phone (B132).
   "logIn.title": "Log in to Jovi",
   "logIn.subtitle": "For owners and office staff. Technicians use the phone app.",
@@ -547,7 +550,6 @@ export const en = {
   "insights.byTech": "By technician",
   "insights.byTechSubtitle": "Revenue from jobs each tech closed",
   "insights.unassigned": "Unassigned",
-  "insights.formerTech": "Former tech",
   "insights.jobsCount": { one: "{count} job", other: "{count} jobs" },
   "insights.breakdownsError": "Breakdowns couldn't load",
   // More breakdowns (B247, design Insights · This month · Breakdowns 212:10779).
@@ -619,7 +621,6 @@ export const en = {
   "money.status.owesYou": "Owes you",
   "money.status.youOwe": "You owe",
   "money.status.settled": "Settled",
-  "money.formerTech": "Former tech",
   "money.none": "—",
   "money.techOwes": "{name} owes you",
   "money.youOweTech": "You owe {name}",

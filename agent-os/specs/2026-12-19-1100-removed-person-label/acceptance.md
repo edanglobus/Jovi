@@ -5,42 +5,42 @@ Olivia is Key Pro's owner. Words come from `t("person.removed")` ("Removed perso
 
 ## The helper (each app)
 
-- [ ] Given the phone, when `personName` gets a name, then it answers that name; when it gets null, then it answers "Removed person"
-- [ ] Given the web, when `personName` gets a name, then it answers that name; when it gets null, then it answers "Removed person"
-- [ ] Given each app's source, when it is searched, then no `formerTech` key or feature-local `techName` fallback is left
+- [x] Given the phone, when `personName` gets a name, then it answers that name; when it gets null, then it answers "Removed person"
+- [x] Given the web, when `personName` gets a name, then it answers that name; when it gets null, then it answers "Removed person"
+- [x] Given each app's source, when it is searched, then no `formerTech` key or feature-local `techName` fallback is left
 
 ## Phone money
 
-- [ ] Given Dani's balance with a null name, when Olivia opens the Money tab, then Dani's row and the "You owe" / "Owed to you" card words name "Removed person"
-- [ ] Given Dani's balance with a null name, when Olivia opens Dani's balance and Close week, then the title and confirm words name "Removed person"
-- [ ] Given a settle-up of Dani with a null name, when Olivia reads the settle-ups list, its filter chips, the one settle-up screen and its export, then each names "Removed person" and the row initial stays "?"
-- [ ] Given a settle-up closed by a person whose name is now null (closedBy set), when Olivia opens it, then the eyebrow reads "Closed {day} by Removed person"
-- [ ] Given a settle-up with no closedBy, when Olivia opens it, then the eyebrow still reads "Closed {day}"
+- [x] Given Dani's balance with a null name, when Olivia opens the Money tab, then Dani's row and the "You owe" / "Owed to you" card words name "Removed person"
+- [x] Given Dani's balance with a null name, when Olivia opens Dani's balance and Close week, then the title and confirm words name "Removed person"
+- [x] Given a settle-up of Dani with a null name, when Olivia reads the settle-ups list, its filter chips, the one settle-up screen and its export, then each names "Removed person" and the row initial stays "?"
+- [x] Given a settle-up closed by a person whose name is now null (closedBy set), when Olivia opens it, then the eyebrow reads "Closed {day} by Removed person"
+- [x] Given a settle-up with no closedBy, when Olivia opens it, then the eyebrow still reads "Closed {day}"
 
 ## Phone job rows
 
-- [ ] Given a board job with Dani's tech id and a null name, when Olivia reads its in-progress line and job actions, then they name "Removed person"
-- [ ] Given a board job with no tech id, when Olivia reads it, then it still shows its no-tech words
-- [ ] Given a done job of Dani in History, when the row is shown, then its subtitle has "Removed person" where the tech name goes
-- [ ] Given a job with no tech id in History, when the row is shown, then the subtitle still leaves the tech out
-- [ ] Given a customer's job of Dani, when Olivia opens the customer card, then the job line names "Removed person"
-- [ ] Given a search row of Dani's job with the customer hidden, when it is shown, then it names "Removed person"
+- [x] Given a board job with Dani's tech id and a null name, when Olivia reads its in-progress line and job actions, then they name "Removed person"
+- [x] Given a board job with no tech id, when Olivia reads it, then it still shows its no-tech words
+- [x] Given a done job of Dani in History, when the row is shown, then its subtitle has "Removed person" where the tech name goes
+- [x] Given a job with no tech id in History, when the row is shown, then the subtitle still leaves the tech out
+- [x] Given a customer's job of Dani, when Olivia opens the customer card, then the job line names "Removed person"
+- [x] Given a search row of Dani's job with the customer hidden, when it is shown, then it names "Removed person"
 
 ## Web money and reports
 
-- [ ] Given Dani's balance with a null name, when Olivia opens Money, then the cards, Dani's row, her drawer, her settlement history and the settle words name "Removed person"
-- [ ] Given an open fix request of Dani with a null name, when Olivia reads the questions line and drawer, then they name "Removed person"
-- [ ] Given Dani's tech pay line with a null name, when Olivia opens Tech pay, then the line reads "Removed person"
-- [ ] Given Dani as top tech or a by-tech line with a null name, when Olivia opens This month, then the highlight, the row (initial "R") and its drill link name "Removed person"
-- [ ] Given done jobs with no tech, when Olivia opens This month, then the by-tech line still reads "Unassigned"
+- [x] Given Dani's balance with a null name, when Olivia opens Money, then the cards, Dani's row, her drawer, her settlement history and the settle words name "Removed person"
+- [x] Given an open fix request of Dani with a null name, when Olivia reads the questions line and drawer, then they name "Removed person"
+- [x] Given Dani's tech pay line with a null name, when Olivia opens Tech pay, then the line reads "Removed person"
+- [x] Given Dani as top tech or a by-tech line with a null name, when Olivia opens This month, then the highlight, the row (initial "R") and its drill link name "Removed person"
+- [x] Given done jobs with no tech, when Olivia opens This month, then the by-tech line still reads "Unassigned"
 
 ## Web job rows
 
-- [ ] Given Dani's job with a null name, when Olivia reads the jobs table and the job drawer, then Tech shows "Removed person"
-- [ ] Given a job with no tech id, when Olivia reads the jobs table and the job drawer, then Tech still shows "No technician assigned"
-- [ ] Given Dani's done job, when Olivia opens its Money card, then it reads "Removed person gets" and "Closed {time} by Removed person · {method}"
-- [ ] Given Dani's job in a customer drawer, when Olivia opens it, then the row names "Removed person"
-- [ ] Given Dani's job on today's board, when Olivia reads Team jobs today, then Tech shows "Removed person"; a job with no tech id still shows "No tech yet"
+- [x] Given Dani's job with a null name, when Olivia reads the jobs table and the job drawer, then Tech shows "Removed person"
+- [x] Given a job with no tech id, when Olivia reads the jobs table and the job drawer, then Tech still shows "No technician assigned"
+- [x] Given Dani's done job, when Olivia opens its Money card, then it reads "Removed person gets" and "Closed {time} by Removed person · {method}"
+- [x] Given Dani's job in a customer drawer, when Olivia opens it, then the row names "Removed person"
+- [x] Given Dani's job on today's board, when Olivia reads Team jobs today, then Tech shows "Removed person"; a job with no tech id still shows "No tech yet"
 
 ## Permissions
 

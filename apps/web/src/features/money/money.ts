@@ -15,7 +15,7 @@ import {
   type Settlement,
   settleSide,
 } from "@jovi/shared";
-import { t } from "../../i18n";
+import { personName, t } from "../../i18n";
 import {
   firstBusinessWith,
   type PageState,
@@ -46,13 +46,10 @@ export const moneyBusiness = (businesses: BusinessActions): string | null =>
 export const maySettle = (businesses: BusinessActions, businessId: string | null): boolean =>
   businessId !== null && (businesses[businessId] ?? []).includes("settlement.manage");
 
-/** The name the owner sees: a deleted person keeps their row, without a name. */
-export const techName = (name: string | null | undefined): string => name ?? t("money.formerTech");
-
 export type MoneyCard = { amount: string; detail: string | null };
 
 function sideDetail(techs: readonly Balance[], to: boolean): string | null {
-  const [first, second] = techs.map((one) => techName(one.techName));
+  const [first, second] = techs.map((one) => personName(one.techName));
   if (first === undefined) return null;
   if (techs.length > 2) return t(to ? "money.toMany" : "money.fromMany", { count: techs.length });
   if (second === undefined) return t(to ? "money.toOne" : "money.fromOne", { name: first });
@@ -104,7 +101,7 @@ export function techRows(
     const newest = newestOf(settlements, one.techId);
     return {
       techId: one.techId,
-      name: techName(one.techName),
+      name: personName(one.techName),
       status: t(
         cents < 0
           ? "money.status.owesYou"
@@ -169,7 +166,7 @@ export function historyRows(
     .map((one) => ({
       id: one.id,
       techId: one.techId,
-      name: techName(names.get(one.techId)),
+      name: personName(names.get(one.techId)),
       closed: t("money.history.closed", {
         date: day(one.closedAt, timeZone),
         count: one.entryCount,

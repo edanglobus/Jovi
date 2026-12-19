@@ -388,13 +388,13 @@ describe("money page questions drawer", () => {
     expect(blocks[1]?.startsWith("Naomi")).toBe(true);
   });
 
-  it('Given an ask whose tech has no name, when it shows, then the name reads "Former tech"', async () => {
+  it('Given an ask whose tech has no name, when it shows, then the name reads "Removed person"', async () => {
     asks = () => page([ask(1, { techId: GONE, techName: null })]);
     await open();
 
     await openQuestions();
 
-    expect(dialogTitle()).toBe("Question from Former tech");
+    expect(dialogTitle()).toBe("Question from Removed person");
     expect(dialogWords()).not.toContain("null");
   });
 

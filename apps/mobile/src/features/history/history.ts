@@ -12,7 +12,7 @@ import type {
   PaymentMethod,
 } from "@jovi/shared";
 import { monthBounds } from "@jovi/shared";
-import { t } from "../../i18n";
+import { personName, t } from "../../i18n";
 import type { ShareDevice } from "../shell";
 
 // One locale for money and dates until the app picks one per user (as insights).
@@ -110,7 +110,9 @@ export function historyRow(item: JobListItem, timeZone: string): HistoryRow {
   return {
     id: item.id,
     title: t("history.rowTitle", { type: item.jobType.name, number: item.number }),
-    subtitle: [item.customerName, item.techName, day].filter((part) => part !== null).join(" · "),
+    subtitle: [item.customerName, item.techId ? personName(item.techName) : null, day]
+      .filter((part) => part !== null)
+      .join(" · "),
     amount: item.amountCents === null ? "" : wholeDollars(item.amountCents),
   };
 }

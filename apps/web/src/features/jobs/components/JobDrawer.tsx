@@ -21,7 +21,7 @@ import type { ChooseTechView } from "../hooks/use-choose-tech";
 import type { CorrectionView } from "../hooks/use-correction";
 import type { JobDetailView } from "../hooks/use-job-detail";
 import type { ResendView } from "../hooks/use-resend";
-import { jobTitle, shortDateTime, totalText } from "../jobs";
+import { jobTechName, jobTitle, shortDateTime, totalText } from "../jobs";
 import { offerBanner } from "../offers";
 import { CancelDialog } from "./CancelDialog";
 import { ChooseTechBody, ChooseTechFooter, TechBusyCheck } from "./ChooseTech";
@@ -295,7 +295,7 @@ export function JobDrawer({
             {job.urgent ? <UrgentMark /> : null}
           </div>
           <Part name={t("jobs.drawer.when")}>{shortDateTime(job.start, timeZone)}</Part>
-          <Part name={t("jobs.drawer.tech")}>{job.techName ?? t("jobs.noTech")}</Part>
+          <Part name={t("jobs.drawer.tech")}>{jobTechName(job) ?? t("jobs.noTech")}</Part>
           {correction.shown ? (
             <CorrectionCards job={job} correction={correction} timeZone={timeZone} />
           ) : (

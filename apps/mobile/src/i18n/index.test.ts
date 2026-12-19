@@ -1,7 +1,8 @@
+// Spec: agent-os/specs/2026-12-19-1100-removed-person-label (B283): personName and the old fallbacks.
 import { commonErrorCodes } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { en } from "./en";
-import { errorMessage, t } from "./index";
+import { errorMessage, personName, t } from "./index";
 
 describe("app text", () => {
   it("given every common error code, when the app looks it up, then the English text has a key", () => {
@@ -22,5 +23,52 @@ describe("app text", () => {
       "Job is closed",
     );
     expect(errorMessage({ code: "job_already_closed", message: "" })).toBe(en["errors.general"]);
+  });
+});
+
+// The app has no @types/node (React Native types only), so type just the fs calls we use.
+interface Entry {
+  name: string;
+  isDirectory(): boolean;
+}
+interface Fs {
+  readFileSync(path: URL, encoding: "utf8"): string;
+  readdirSync(path: URL, options: { withFileTypes: true }): Entry[];
+}
+const fs = (
+  globalThis as unknown as { process: { getBuiltinModule(id: string): unknown } }
+).process.getBuiltinModule("node:fs") as Fs;
+
+const srcRoot = new URL("../", import.meta.url);
+
+/** Source files under src, tests left out (they may name the old words). */
+const sourceFiles = (dir: string): string[] =>
+  fs.readdirSync(new URL(dir, srcRoot), { withFileTypes: true }).flatMap((entry) => {
+    const path = `${dir}${entry.name}`;
+    if (entry.isDirectory()) return sourceFiles(`${path}/`);
+    return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [path] : [];
+  });
+
+describe("personName", () => {
+  it('Given the phone, when `personName` gets a name, then it answers that name; when it gets null, then it answers "Removed person"', () => {
+    const named = personName("Dani");
+    const removed = personName(null);
+
+    expect(named).toBe("Dani");
+    expect(removed).toBe("Removed person");
+    expect(removed).toBe(t("person.removed"));
+  });
+
+  it("Given each app's source, when it is searched, then no `formerTech` key or feature-local `techName` fallback is left", () => {
+    // Built from parts so this file never matches its own search.
+    const oldKey = ["former", "Tech"].join("");
+    const localFallback = /\b(?:const|function)\s+techName\s*(?:=\s*\(|\()/;
+
+    const found = sourceFiles("").filter((path) => {
+      const text = fs.readFileSync(new URL(path, srcRoot), "utf8");
+      return text.includes(oldKey) || localFallback.test(text);
+    });
+
+    expect(found).toEqual([]);
   });
 });

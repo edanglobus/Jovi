@@ -6,12 +6,12 @@ import { Button, colors, Dialog, IconButton, radius, space, textStyles } from "@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { t } from "../../../i18n";
+import { personName, t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { LedgerLines } from "../components/LedgerLines";
 import { useOwnerBalances } from "../hooks/use-owner-balances";
 import { useSettle } from "../hooks/use-settle";
-import { canCloseWeek, techBalanceLabel, techName, techScreenAsk } from "../owner-balances";
+import { canCloseWeek, techBalanceLabel, techScreenAsk } from "../owner-balances";
 import { type SettleDialog as SettleWords, settleDialog } from "../settle";
 
 export function TechBalanceScreen() {
@@ -38,7 +38,7 @@ function TechBalance({
   const settle = useSettle(businessId, techId);
   const row = query.data?.find((one) => one.techId === techId) ?? null;
   const cents = row?.balanceCents ?? 0;
-  const name = techName(row?.techName ?? null);
+  const name = personName(row?.techName ?? null);
   const words = row !== null && settle.isOpen ? settleDialog(row) : null;
   const failed = settle.outcome?.kind === "failed" ? settle.outcome.text : null;
   const ready = view.state === "ready" || view.state === "empty";
