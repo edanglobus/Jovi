@@ -63,7 +63,7 @@ describe("Me > Login & security (B44)", () => {
 
   it('Given Login & security, when it loads, then it shows "Login & security", "How you get into Jovi. One login for every business you work with." and the login email from `GET /v1/me/login`', async () => {
     const { api } = fakeApi({ ok: true, value: DANI });
-    const login = await new QueryClient().fetchQuery(myLoginQuery(api));
+    const login = await new QueryClient().fetchQuery(myLoginQuery(api, "u-dani"));
 
     const view = readyView(login);
 
@@ -118,8 +118,10 @@ describe("Me > Login & security (B44)", () => {
     });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
-    const firstTry = await client.fetchQuery(myLoginQuery(api)).catch((error: unknown) => error);
-    const tryAgain = await client.fetchQuery({ ...myLoginQuery(api), staleTime: 0 });
+    const firstTry = await client
+      .fetchQuery(myLoginQuery(api, "u-dani"))
+      .catch((error: unknown) => error);
+    const tryAgain = await client.fetchQuery({ ...myLoginQuery(api, "u-dani"), staleTime: 0 });
 
     const notApi = loginSecurityView({ isPending: false, errorCode: errorCodeOf(new Error("x")) });
 
@@ -150,10 +152,20 @@ describe("Login & security permissions (B44)", () => {
   it("Given a signed-in person, when Login & security loads, then the app asks `GET /v1/me/login` with no user id, so it only ever shows the caller's own login", async () => {
     const { api, calls } = fakeApi({ ok: true, value: DANI });
 
-    await new QueryClient().fetchQuery(myLoginQuery(api));
+    await new QueryClient().fetchQuery(myLoginQuery(api, "u-dani"));
 
     expect(calls).toHaveLength(1);
     expect(calls[0]?.id).toBe("getMyLogin");
     expect(calls[0]?.input ?? {}).toEqual({});
+  });
+
+  it("Given two signed-in people on one phone, when each reads Login & security, then their reads use different keys, so one never sees the other's login", () => {
+    const { api } = fakeApi({ ok: true, value: DANI });
+
+    const dani = myLoginQuery(api, "u-dani").queryKey;
+    const avi = myLoginQuery(api, "u-avi").queryKey;
+
+    expect(dani).not.toEqual(avi);
+    expect(dani).toContain("u-dani");
   });
 });

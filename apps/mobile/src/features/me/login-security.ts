@@ -4,9 +4,9 @@
 import { type ApiClient, ApiFailure, getMyLogin, type MyLogin, valueOrThrow } from "@jovi/shared";
 import { t } from "../../i18n";
 
-/** The caller's own login: the route takes no user id. */
-export const myLoginQuery = (api: Pick<ApiClient, "call">) => ({
-  queryKey: ["myLogin"] as const,
+/** The caller's own login: the route takes no user id; the key holds it so users never share a read. */
+export const myLoginQuery = (api: Pick<ApiClient, "call">, userId: string | undefined) => ({
+  queryKey: ["myLogin", userId] as const,
   queryFn: async (): Promise<MyLogin> => valueOrThrow(await api.call(getMyLogin, {})),
 });
 
