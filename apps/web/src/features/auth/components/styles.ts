@@ -41,6 +41,7 @@ export const authStyles = {
     border: "1px solid var(--color-separator)",
     background: "var(--color-surface)",
   },
+  fieldError: { border: "1px solid var(--color-danger)" },
   input: {
     ...text("body", "body"),
     flex: 1,
@@ -91,4 +92,20 @@ export const authStyles = {
   },
   codeBoxError: { border: "1px solid var(--color-danger)", background: "var(--color-danger-soft)" },
   codeInput: { position: "absolute", inset: 0, opacity: 0 },
+  /** "New here? Create an account" and "Have an account? Log in" (B275). */
+  switchLine: {
+    ...text("subhead", "subhead"),
+    margin: 0,
+    textAlign: "center",
+    color: "var(--color-ink-muted)",
+  },
+  switchLink: { color: "var(--color-accent)", textDecoration: "none" },
+  sentTo: {
+    ...text("callout", "callout"),
+    margin: 0,
+    display: "flex",
+    gap: "var(--space-xs)",
+    alignItems: "baseline",
+    color: "var(--color-ink-muted)",
+  },
 } satisfies Record<string, CSSProperties>;

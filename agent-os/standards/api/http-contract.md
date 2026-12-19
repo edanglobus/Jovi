@@ -91,6 +91,22 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
   request (`requestHash` of route, params and body) is 409 `idempotency_key_reused`. To refuse,
   throw inside the work: the rollback drops the key too, so the caller can fix and retry (B16)
 
+## Caching (B179)
+
+- Every `/v1` and `/auth` answer, errors too, is `Cache-Control: no-store`, unless the route sets
+  `revalidate`: then `mountRoute` sends a weak `ETag` (hash of the JSON) with the
+  `Cache-Control` that value names and answers 304 on a match, only after access and the handler ran
+- `revalidate: "private, no-cache"` lets the browser keep a copy; use it only when the answer
+  holds no people's details. Names, phones or addresses: `revalidate: "no-store"` (nothing left
+  on a shared computer's disk after log out). The browser then keeps no ETag and never sends
+  `If-None-Match`, so the web app gets no 304 there; the ETag is for clients that keep the tag
+  themselves (a later phone client)
+- Mark `revalidate` only on `get` reads that rarely change (job types, business details, team).
+  Never on money, ledger, balances or permission reads (`contractProblems` refuses non `get`)
+- The apps hold a read (`staleTime: HELD_READ_MS`) only if it holds no memberships, permissions
+  or money: job types yes, team no
+- JSON of 1 KiB or more is gzipped (`gzipJson` in `createApp`); files and streams are not
+
 ## Pages (HTML, no login)
 
 - For people with no app and no login (email unsubscribe, B125). `definePage` in

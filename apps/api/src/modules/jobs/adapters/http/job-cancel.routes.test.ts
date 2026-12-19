@@ -41,6 +41,7 @@ const canceledJob = {
   custom_fields: {},
   created_at: "2026-12-14T03:00:00+00:00",
   stuck: false,
+  duration_minutes: 60,
 };
 
 /** Answers like jobs.cancel_job: c1 is new, c3 is taken by Ann, c5 is done, anything else is missing. */
@@ -150,7 +151,13 @@ describe("POST /v1/jobs/{jobId}/cancel", () => {
       techNotified: true,
     });
     expect(push.sent).toEqual([
-      { userId: ANN, notificationId: NOTIFICATION, category: "job_changed", jobId: TAKEN_JOB },
+      {
+        userId: ANN,
+        notificationId: NOTIFICATION,
+        category: "job_changed",
+        jobId: TAKEN_JOB,
+        text: null,
+      },
     ]);
   });
 

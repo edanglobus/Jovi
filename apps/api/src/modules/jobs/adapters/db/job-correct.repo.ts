@@ -44,9 +44,11 @@ const storedAnswer = z
   .object({ job: jobSchema, close: closeSchema, correctionCents: z.int() })
   .transform((a) => ({ ...a, correctionCents: a.correctionCents as Cents }));
 
-const moneyJson = (money: CorrectMoney) =>
+const moneyJson = (money: CorrectMoney, reason: string) =>
   JSON.stringify({
+    reason,
     amount_cents: money.amountCents,
+    tech_percent: money.techPercent,
     tech_share_cents: money.techShareCents,
     business_share_cents: money.businessShareCents,
     balance_change_cents: money.balanceChangeCents,
@@ -54,7 +56,7 @@ const moneyJson = (money: CorrectMoney) =>
 
 /** Thrown inside the transaction to roll it back (the key claim too) with an outcome. */
 class Refused extends Error {
-  constructor(readonly outcome: "not_found" | "illegal") {
+  constructor(readonly outcome: "not_found" | "illegal" | "parts_above_amount_not_confirmed") {
     super(outcome);
   }
 }
@@ -74,9 +76,11 @@ export function createJobCorrectRepo(db: Db, logger: Pick<Logger, "warn">): JobC
               );
               const view = viewAnswer.parse(read?.answer);
               if (view.outcome !== "ready") throw new Refused(view.outcome);
+              const money = decide(view.view);
+              if ("refused" in money) throw new Refused(money.refused);
               const [saved] = await query<{ answer: unknown }>(
                 "select jobs.correct_amount($1, $2, $3::text::jsonb) as answer",
-                [request.businessId, request.jobId, moneyJson(decide(view.view))],
+                [request.businessId, request.jobId, moneyJson(money, request.reason)],
               );
               const corrected = correctedAnswer.parse(saved?.answer);
               if (corrected.outcome !== "corrected") throw new Refused(corrected.outcome);

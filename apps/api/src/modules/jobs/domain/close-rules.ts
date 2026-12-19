@@ -2,5 +2,7 @@
 import type { Cents, PartLine } from "@jovi/shared";
 
 /** Parts cost more than the job: every line counts, whoever paid (B32). Equal is not above. */
-export const partsAboveAmount = (amountCents: Cents, parts: readonly PartLine[]): boolean =>
-  parts.reduce((sum, part) => sum + part.costCents, 0) > amountCents;
+export const partsAboveAmount = (
+  amountCents: Cents,
+  parts: readonly Pick<PartLine, "costCents">[],
+): boolean => parts.reduce((sum, part) => sum + part.costCents, 0) > amountCents;

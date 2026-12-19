@@ -66,15 +66,6 @@ describe("log in page", () => {
     expect(logIn).toContain(html(t("logIn.subtitle")));
     expect(logIn).not.toMatch(/<(nav|aside)\b/);
   });
-
-  it('Given passwordLogin is off, when the log in page shows, then only the phone code way is shown (no "Email or username" tab, no "Forgot password?")', async () => {
-    const { logIn, t } = await renderPages({ ...CONFIGURED, EXPO_PUBLIC_EMAIL_LOGIN: "off" });
-
-    expect(logIn).toContain(html(t("logIn.phone.send")));
-    expect(logIn).not.toContain("Email or username");
-    expect(logIn).not.toContain("Forgot password?");
-    expect(logIn).not.toContain('role="tablist"');
-  });
 });
 
 describe("use the phone app page", () => {
@@ -131,7 +122,7 @@ describe("stay logged in checkbox (B118)", () => {
   const STAY = "Stay logged in for 30 days";
   const checkboxes = (page: string) => [...page.matchAll(/<input[^>]*type="checkbox"[^>]*>/g)];
 
-  it('Given EXPO_PUBLIC_WEB_STAY_LOGGED_IN is on, when the log in page opens on the phone step, then a "Stay logged in for 30 days" checkbox shows unchecked', async () => {
+  it('Given EXPO_PUBLIC_WEB_STAY_LOGGED_IN is on, when the log in page opens, then a "Stay logged in for 30 days" checkbox shows unchecked', async () => {
     const { logIn } = await renderPages(STAY_LOGGED_IN);
 
     const boxes = checkboxes(logIn);
@@ -155,4 +146,59 @@ describe("stay logged in checkbox (B118)", () => {
       expect(wordsOn(logIn)).not.toContain(STAY);
     },
   );
+});
+
+// B134: spec agent-os/specs/2026-12-19-0730-web-password-login
+// Design: design/web/new-team-actions-job-money-insights-and-log-in-web/auth-log-in-no-phone-code.png
+describe("password log in page (B134)", () => {
+  const STAY = "Stay logged in for 30 days";
+  const checkboxes = (page: string) => [...page.matchAll(/<input[^>]*type="checkbox"[^>]*>/g)];
+
+  it('Given no one signed in, when the log in page shows, then it has "Log in to Jovi", the subtitle, "Email or username", "Password", "Forgot password?" and "Log in", and no phone field', async () => {
+    const { logIn } = await renderPages();
+
+    const words = wordsOn(logIn);
+
+    expect(words).toEqual(
+      expect.arrayContaining([
+        "Log in to Jovi",
+        "For owners and office staff. Technicians use the phone app.",
+        "Email or username",
+        "Password",
+        "Forgot password?",
+        "Log in",
+      ]),
+    );
+    expect(logIn).toMatch(/<input[^>]*autoComplete="username"|<input[^>]*autocomplete="username"/);
+    expect(logIn).toMatch(/<input[^>]*type="password"/);
+    expect(logIn).not.toMatch(/<input[^>]*type="tel"/);
+    expect(words).not.toContain("Phone number");
+    expect(words).not.toContain("Message and data rates may apply.");
+  });
+
+  it('Given webStayLoggedIn is off, when the log in page shows, then there is no "Stay logged in for 30 days" box; given it is on, then the box shows, unticked', async () => {
+    const off = (await renderPages(CONFIGURED)).logIn;
+    const on = (await renderPages(STAY_LOGGED_IN)).logIn;
+
+    const offBoxes = checkboxes(off);
+    const onBoxes = checkboxes(on);
+
+    expect(offBoxes).toEqual([]);
+    expect(wordsOn(off)).not.toContain(STAY);
+    expect(onBoxes).toHaveLength(1);
+    expect(onBoxes[0]?.[0]).not.toMatch(/\schecked/);
+    expect(wordsOn(on)).toContain(STAY);
+    expect(on).toMatch(/<input[^>]*type="password"/);
+  });
+
+  // B275 (spec 2026-12-19-0905-web-create-account) added "New here? Create an account".
+  it('Given the log in page, when it shows, then it has "Create an account" and no Privacy, Terms or Help link', async () => {
+    const { logIn } = await renderPages();
+
+    const words = wordsOn(logIn);
+
+    expect(words).toContain("Forgot password?");
+    expect(words).toContain("Create an account");
+    expect(words.filter((word) => /privacy|terms|help/i.test(word))).toEqual([]);
+  });
 });

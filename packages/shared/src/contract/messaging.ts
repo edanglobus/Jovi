@@ -20,6 +20,8 @@ export const notificationAudience = {
   job_closed: "owner",
   job_stuck: "owner",
   evening_summary: "owner",
+  // B262: a login from a device the person has not used before. For whoever logged in.
+  new_device_login: "everyone",
 } as const;
 
 export type NotificationCategory = keyof typeof notificationAudience;
@@ -39,11 +41,23 @@ export const notificationSwitchOf = { offer_canceled: "job_changed" } as const s
   Record<NotificationCategory, NotificationCategory>
 >;
 
+/** B262: security notices have no switch at all: always on, never in the settings list. */
+export const noSwitchNotificationCategories = [
+  "new_device_login",
+] as const satisfies readonly NotificationCategory[];
+
+type NoSwitch = (typeof noSwitchNotificationCategories)[number];
+
 /** A category with its own on/off switch in the settings list. */
-export type NotificationSwitch = Exclude<NotificationCategory, keyof typeof notificationSwitchOf>;
+export type NotificationSwitch = Exclude<
+  NotificationCategory,
+  keyof typeof notificationSwitchOf | NoSwitch
+>;
 
 export const notificationSwitches = notificationCategories.filter(
-  (c): c is NotificationSwitch => !(c in notificationSwitchOf),
+  (c): c is NotificationSwitch =>
+    !(c in notificationSwitchOf) &&
+    !(noSwitchNotificationCategories as readonly string[]).includes(c),
 ) as [NotificationSwitch, ...NotificationSwitch[]];
 
 export const notificationSwitchSchema = z.enum(notificationSwitches);
@@ -223,4 +237,17 @@ export const confirmUnsubscribe = definePage({
   params: unsubscribeParams,
 });
 
-export const messagingPages = [showUnsubscribe, confirmUnsubscribe] as const;
+// The receipt page (B126, product spec F6 "Receipt is a web page with a unique link", ADR 0020).
+// No login: the sealed token names the business and the job. Read only.
+// Spec: agent-os/specs/2026-12-19-0135-receipt-email
+export const showReceipt = definePage({
+  id: "showReceipt",
+  method: "get",
+  path: "/r/{token}",
+  tag: "messaging",
+  summary:
+    "The receipt link in the receipt email: the done job's receipt in the business's name. Changes nothing; 7 days after the close it shows only how to reach the business",
+  params: z.object({ token: pageTokenSchema }),
+});
+
+export const messagingPages = [showUnsubscribe, confirmUnsubscribe, showReceipt] as const;

@@ -77,7 +77,7 @@ async function orDown(c: Context<AppEnv>, work: () => Promise<Response>) {
   }
 }
 
-export function mountMessagingPages(app: Hono<AppEnv>, deps: UnsubscribePageDeps) {
+export function mountUnsubscribePages(app: Hono<AppEnv>, deps: UnsubscribePageDeps) {
   const path = toHonoPath(showUnsubscribe.path);
   // A one-click POST sends "List-Unsubscribe=One-Click"; the body is never read beyond this.
   app.use(

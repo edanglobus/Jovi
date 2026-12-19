@@ -31,17 +31,6 @@ export const pickCustom = (member: TeamMember): ShareChoice => ({
   percent: member.techPercent ?? member.percentInUse,
 });
 
-/** One step of the stepper, kept to whole percents 0 to 100 (F4). */
-export const stepPercent = (percent: number, delta: number): number =>
-  Math.min(100, Math.max(0, percent + delta));
-
-/**
- * The business default, read from any member who follows it: no route reads the default itself
- * (B103 shape). Null when everyone has their own percent.
- */
-export const businessDefault = (members: TeamMember[]): number | null =>
-  members.find((one) => one.techPercent === null)?.percentInUse ?? null;
-
 /** What Save sends: a whole percent, or null to follow the default. */
 export const percentBody = (choice: ShareChoice): number | null =>
   choice.kind === "default" ? null : choice.percent;

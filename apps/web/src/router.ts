@@ -1,7 +1,8 @@
 // Code-based routes (no generated file). Each route lives in src/routes/ and stays thin.
-// Owner section pages hang on the shell layout route; /log-in is a bare page under the root.
+// Owner section pages hang on the shell layout route; /log-in, /create-account and /setup/invite are bare pages under the root.
 import { createRouter } from "@tanstack/react-router";
 import { calendarRoute } from "./routes/calendar";
+import { createAccountRoute } from "./routes/create-account";
 import { customersRoute } from "./routes/customers";
 import { indexRoute } from "./routes/index";
 import { insightsRoute } from "./routes/insights";
@@ -13,6 +14,8 @@ import { moneyRoute } from "./routes/money";
 import { notFoundRoute } from "./routes/not-found";
 import { rootRoute } from "./routes/root";
 import { settingsRoute } from "./routes/settings";
+import { setupInviteRoute } from "./routes/setup-invite";
+import { setupJobTypesRoute } from "./routes/setup-job-types";
 import { shellRoute } from "./routes/shell";
 import { teamRoute } from "./routes/team";
 
@@ -28,9 +31,12 @@ export const routeTree = rootRoute.addChildren([
     insightsHistoryRoute,
     teamRoute,
     settingsRoute,
+    setupJobTypesRoute,
     notFoundRoute,
   ]),
   logInRoute,
+  createAccountRoute,
+  setupInviteRoute,
 ]);
 
 export const router = createRouter({ routeTree });

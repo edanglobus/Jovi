@@ -10,12 +10,36 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/<f>/`: pages, components, hooks, API calls of one feature. `index.ts` is the door
 - `src/config.ts`: reads `/config.json` at startup (never `import.meta.env` for settings)
 - `src/api.ts`: `getApi()`, the typed API client (`createApiClient` from `@jovi/shared`). It sends
-  the tab's token; a 401 for that token signs out
-- `src/features/auth/`: log in by phone code, the session (tab `sessionStorage` only, or with
+  the tab's token; a 401 for that token signs out. `src/web-api.ts`: `createWebApi`, with no auth import (the auth feature uses it for public routes)
+- `src/features/auth/`: log in by email or username and password and forgot password by emailed
+  code (B134, `password-steps.ts`; the API session is kept by `adoptSession`), the session (tab `sessionStorage` only, or with
   "Stay logged in for 30 days" an HttpOnly cookie through `/auth/web-session/*`, `web-session.ts`,
-  B118; the Vite dev server forwards that path to the API) and
-  `AuthGate`, the root guard (signed out: `/log-in`; no `job.view_all`: "use the phone app").
+  B118; the Vite dev server forwards that path to the API), the device id sent with each log in
+  (`device-id.ts`, B276: the one `localStorage` value, `jovi.device-id`) and
+  `AuthGate`, the root guard (signed out: `/log-in` or `/create-account`; a readable token with
+  no business: setup at any path, B275; no `job.view_all`: "use the phone app"). Create account
+  (B275, `sign-up-steps.ts` on the shared `askSignUpCode`/`finishSignUp`): email code, session
+  kept tab only. `refresher.refreshSession()` asks a new token now (cookie when remembered).
+  The setup page reaches the gate as `AuthGate`'s `setUp` prop from the root route (auth never
+  imports setup); `holdSetUpPage` keeps it up until the phone is saved or the page closes (never release on a failed try). The bare pages link with
+  a plain `<a>`: importing `features/ui` from auth makes a cycle (`ui` -> `api.ts` -> auth).
   Its `supabase-auth-client.ts` is the only supabase-js importer, so the `LiveJobs` port lives here for now
+- `src/features/setup/`: business setup step 1 (B275, design 154:9129): name and phone, then
+  `createBusiness` (id made once per page visit, browser zone, `locksmith`), session refresh,
+  then `updateBusinessDetails` with the phone. No service area (issue 472). Logic in
+  `setup-steps.ts`, state in `hooks/use-set-up.ts`; the card and fields come from auth's door. Once done, the root
+  route's `onDone` goes to step 2 before the hold is released. Step 2 (B285, design 154:9180):
+  `/setup/job-types` on the shell, a table of the pack's job types (name, min and max price in
+  dollars), "+ Add a job type" (icon `wrench`, 60 minutes), Continue checks all rows, then sends
+  changed rows one at a time (`editJobType`, then `addJobType` with one key per row); saved rows
+  keep their answer so a retry sends the rest, then step 3. Logic in `job-types-steps.ts`, state in
+  `hooks/use-setup-job-types.ts`. Step 3 (B290, design 154:9513): `SETUP_INVITE_PATH`
+  (`/setup/invite`), a bare card under the root: phone, name, share, then the join link once
+  (`InviteLink`); Skip and Done go to `/`. State in `hooks/use-setup-invite.ts`; the checks and
+  send are `features/ui`'s (`invite.ts`). Setup never imports team
+  Steps 2 and 3 act on `?businessId=` (B291): step 1's `onDone(id)` and step 2's Continue pass it,
+  `validateSearch: setupSearch` keeps only a uuid, `setupBusiness` picks it if the token holds it
+  with the step's action (else home, never another business); no id: the only such business
 - `src/features/shell/`: `AppShell` (sidebar + content), `NAV_SECTIONS` (one line per section),
   `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
 - `src/features/dashboard/`: `/`, the owner's today board (B100): stat cards, Needs attention,
@@ -31,7 +55,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `new`/`offered` job opens the Assign tech drawer, `accepted`/`on_the_way` the Move drawer (B147,
   only with `job.assign`): techs from `/v1/jobs/{id}/free-techs`, a dashed preview in the Day
   grid, `assignJob` or `takeBackJob`, a 409 `tech_busy` opens the Tech busy `Dialog` (anyway sends
-  `allowOverlap`). Logic in `assign.ts`, state in `hooks/use-assign.ts`
+  `allowOverlap`). Logic in `assign.ts` (rows, button, busy words and error reasons shared from
+  `features/ui/assign.ts`, B263), state in `hooks/use-assign.ts`
 - `src/features/jobs/`: `/jobs`, every job of the business (B101): quick views, search (250 ms
   debounce, `q` only from 2 characters, in the POST body, never the URL), Filter jobs drawer
   (Date, Status, Technician, Payment), 25 a page by cursor, and a job drawer from the row. One
@@ -40,13 +65,27 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (B157, `getJobDetail`, `gcTime` 0; the row's customer part while it loads or failed). A done
   job, for an owner with `job.change_amount_after_close`, shows a Money card and "Correct the
   amount" instead of Payment (B240, `hooks/use-correction.ts`): `/v1/jobs/{id}/correction-preview`
-  gives the saved money and the API's split for the typed amount (250 ms debounce), Save sends
-  `correctJobAmount` with one Idempotency-Key per amount, then every `["jobs"]` query reads
-  again. Logic in `jobs.ts`, `detail.ts` and `correction.ts`; `JobsPanel` is the page without hooks
+  gives the saved money and the API's split for the typed amount (250 ms debounce), a Reason
+  box (B259, must, 300 max), Save sends `correctJobAmount` with one Idempotency-Key per amount
+  and reason, then every `["jobs"]` query reads
+  again. An offered job shows the "No tech has accepted yet" banner with Resend (`sendOffers`, no
+  `techIds`, `hooks/use-resend.ts`) and names its `openOffers` in the Timeline; the Customer card
+  links Open to `/customers?customer=<id>`; a new or offered job has Choose a tech (`job.assign`
+  only): the free techs list in the drawer, `assignJob`, Tech busy `Dialog` (B255,
+  `hooks/use-choose-tech.ts`; nothing from `features/calendar`, the assign helpers come from
+  `features/ui`, B263). Logic in `jobs.ts`, `detail.ts`,
+  `correction.ts`, `offers.ts` and `assign.ts`; `JobsPanel` is the page without hooks.
+  A This month drill (B266) comes in the URL search (`/jobs?month=2026-11&payment=cash`, route
+  `validateSearch` `jobsSearch`; outside a router there is none): `drill.ts` adds its value and
+  the month's `doneFrom`/`doneTo` (business zone) to the body, the drill's value winning over a
+  drawer pick of the same filter, and words one accent chip; ×, Clear filters or a business
+  change go to `/jobs`
 - `src/features/customers/`: `/customers`, the business's customers (B105): search (same rules
   as jobs), 25 a page by cursor from `POST /v1/customers/search` (`lastAddress`, `lastJob`), and
   a customer drawer with Total spent and every job from `POST /v1/jobs/search` (`customerId`,
-  "Show more jobs"). Needs `customer.view` and `job.view_all`. Logic in `customers.ts`;
+  "Show more jobs"). Needs `customer.view` and `job.view_all`. `?customer=<id>` (route
+  `validateSearch`, B255) opens that customer's drawer, from the page or `getCustomer` (404: "This
+  customer is no longer available"); closing drops it. Logic in `customers.ts`;
   `CustomersPanel` is the page without hooks
 - `src/features/insights/`: `/insights`, This month (B106): five tiles against last month from
   `/v1/insights/month` (first business with `analytics.view_all`), a month menu (`monthChoices`
@@ -56,7 +95,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `["insights", "export", businessId]`, so a business change or remount keeps them running and
   shows none of A's state on B, B217; a month pick or year chip keeps a running export, and its
   banner shows only on the month or year it asked for, B213). Logic in `insights.ts`;
-  `InsightsPanel` is the page without hooks. `/insights/compare` (B190): Compare periods, two
+  `InsightsPanel` is the page without hooks. Every breakdown bar, row, column and highlight with
+  a value is an `AppLink` to the jobs list filtered to it (B266, `drill-links.ts`; the URL shape
+  is `features/ui/jobs-drill.ts`, shared with jobs); "Not set" and no tech lines stay plain. `/insights/compare` (B190): Compare periods, two
   months in the URL search (`month`, `with`, read by `compareMonths`, changed by navigating), one
   `/v1/insights/month` call per month plus the no-month call (menus' anchor, 24 months); tiles
   and Difference share `difference`. Logic in `compare.ts`; `ComparePanel` is the page without hooks.
@@ -89,23 +130,28 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/team/`: `/team`, members then pending invites (B103) from `/v1/members` and
   `/v1/invites` (first business with `team.manage`), both under `teamKey(businessId)`. A tech's
   row opens the member drawer (B245, `hooks/use-member.ts`, logic in `member.ts`): tech share
-  (business default, read from a member who follows it, or a custom whole percent with − and +;
+  (business default from `GET /v1/businesses/{id}/split` (B254; no number until it answers),
+  or a custom whole percent with − and +;
   Save sends `setMemberPercent`), turn off with a confirm listing the tech's open jobs
   (`searchJobs` + `useBusinessDay` for the zone; accepted jobs go back to Unassigned, started
   ones stay, B256), turn back on. Rows of
   those who manage and invite rows stay read only (`Table` `canSelect`). Invite a tech (`Dialog`
   `role="dialog"`, `TextField`s) sends `POST /v1/invites`, then shows the join link once
   (`inviteLink` from `@jovi/shared`, Copy link); no SMS in V0. A 403/404, of a read or the invite,
-  hides every row until Try again. Logic in `team.ts`; `TeamPanel` is the page without hooks
+  hides every row until Try again. Invite checks, `sendInvite` and `InviteLink` come from
+  `features/ui` (moved down, B290). Logic in `team.ts`; `TeamPanel` is the page without hooks
 - `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `StatusPill`, `Pill`, `StatCard`, states, banners,
-  `SearchBox`, `PagingFooter`), `pageState`, `phoneText`, `useOnline`, `useVisible`, `useNow`,
+  `SearchBox`, `PagingFooter`, `InviteLink`), the invite form (`invite.ts`: `checkInvite`,
+  `canSendInvite`, `inviteErrorText`, `sendInvite`, B290), `pageState`, `phoneText`, `useOnline`, `useVisible`, `useNow`,
   `useDebouncedSearch`, `centsOfText` (typed money to cents), `useBusinessDay` (time zone from one calendar day) and
   `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows; an optional action,
-  default `job.view_all`). Look here before writing a component or a page hook
-- `src/api-failure.ts`: `valueOrThrow` / `codeOf`, so a failed call throws its code for TanStack
-  Query. Apart from `api.ts` so tests can fake `getApi` and keep these
+  default `job.view_all`), and the assign helpers the calendar and job drawer share (`assign.ts`:
+  `rangeText`, `techRow(s)`, `mainButton`, `busyText`, `failureView`, B263). Look here before writing a component or a page hook
+- `ApiFailure` / `valueOrThrow` / `codeOf` come from `@jovi/shared` (`contract/api-failure.ts`),
+  so a failed call throws its code for TanStack Query. No web copy (B279)
 - `src/styles/tokens.css`: CSS variables from the shared tokens. Written, never edited
-- `src/i18n/`: every word on screen, `t("key")`
+- `src/i18n/`: every word on screen, `t("key")`; `personName(name)` for a row with a person id
+  and a null name ("Removed person", B283)
 - `test/`: test helpers that use vitest (`auth.fake.ts`, `board.fake.ts`, `react-tree.ts` for pages in node). Outside `src/`, since shipped code may
   not import dev dependencies (`pnpm boundaries`)
 - Standard: `@agent-os/standards/web/app.md`

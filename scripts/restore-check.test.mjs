@@ -1,4 +1,4 @@
-// Spec: agent-os/specs/2026-12-15-1110-restore-test
+// Spec: agent-os/specs/2026-12-15-1110-restore-test, agent-os/specs/2026-12-18-2231-re-erase-after-restore
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -40,6 +40,8 @@ function restored(over = {}) {
         entries_count: 2,
       },
     ],
+    // Listed (erased) customers in the copy: what each still holds, as counts only.
+    erased: [],
     ...over,
   };
 }
@@ -58,7 +60,7 @@ async function check({ man = manifest(), copy = restored(), read } = {}) {
 }
 
 describe("restore check", () => {
-  it("Given a restored copy equal to the manifest, when the check runs, then it passes and prints one ok line per check (migrations, row counts, ledger sums, settlements)", async () => {
+  it("Given a restored copy equal to the manifest, when the check runs, then it passes and prints one ok line per check (migrations, row counts, ledger sums, settlements, erased)", async () => {
     const { code, out } = await check();
 
     assert.equal(code, 0);
@@ -67,6 +69,7 @@ describe("restore check", () => {
       "ok row counts",
       "ok ledger sums",
       "ok settlements",
+      "ok erased: 0 customers",
     ]);
   });
 
@@ -165,6 +168,7 @@ describe("restore check", () => {
       "ok row counts",
       "ok ledger sums",
       "ok settlements",
+      "ok erased: 0 customers",
     ]);
     assert.doesNotMatch(out, /skip/i);
   });
@@ -276,6 +280,87 @@ describe("restore check", () => {
     assert.match(text, /^::error::manifest\b/m);
     assert.doesNotMatch(text, /hunter2pw|db\.example\.com|postgresql:\/\//);
     assert.doesNotMatch(text, /^\s+at /m);
+  });
+});
+
+/** A listed customer in the copy: counts of personal columns and jobs that still hold data. */
+function listed(customerId, { personal = 0, jobs = 0 } = {}) {
+  return {
+    business_id: bizA,
+    customer_id: customerId,
+    personal_columns: personal,
+    unclean_jobs: jobs,
+  };
+}
+
+describe("restore check: erased customers", () => {
+  it("Given a copy where a listed customer still has a phone, name, email or last address, or a job with its address, when the check runs, then the erased check fails and names only counts and ids, never a value", async () => {
+    const withPhone = "00000000-0000-0000-0000-0000000230f1";
+    const withJob = "00000000-0000-0000-0000-0000000230f2";
+    const clean = "00000000-0000-0000-0000-0000000230f3";
+    const rowValue = "+15552301001";
+
+    const { code, out } = await check({
+      copy: restored({
+        erased: [listed(withPhone, { personal: 4 }), listed(withJob, { jobs: 1 }), listed(clean)],
+      }),
+    });
+
+    assert.equal(code, 1);
+    const lines = out.split("\n").filter((line) => /^(ok|fail) erased\b/.test(line));
+    assert.equal(lines.length, 1, out);
+    assert.match(lines[0], /^fail erased: /);
+    assert.ok(lines[0].includes(withPhone), "the customer with a phone is not named");
+    assert.ok(lines[0].includes(withJob), "the customer with a job address is not named");
+    assert.ok(!lines[0].includes(clean), "a clean customer is named");
+    assert.match(out, /^::error::fail erased: /m);
+    assert.ok(!out.includes(rowValue), "a row value was printed");
+    // Only ids, counts and plain words: no quoted text or @, as a value would bring.
+    assert.doesNotMatch(lines[0], /["'@]/);
+  });
+
+  it("Given a copy where every listed customer is clean, when the check runs, then it prints one ok line for erased with the count, zero included", async () => {
+    const three = ["01", "02", "03"].map((n) => listed(`00000000-0000-0000-0000-0000000230${n}`));
+
+    const some = await check({ copy: restored({ erased: three }) });
+    const none = await check({ copy: restored({ erased: [] }) });
+
+    assert.equal(some.code, 0, some.out);
+    assert.deepEqual(
+      some.out.split("\n").filter((line) => /erased/.test(line)),
+      ["ok erased: 3 customers"],
+    );
+    assert.equal(none.code, 0, none.out);
+    assert.deepEqual(
+      none.out.split("\n").filter((line) => /erased/.test(line)),
+      ["ok erased: 0 customers"],
+    );
+  });
+});
+
+describe("restore runbook", () => {
+  it("Given the runbook in `infra/README.md`, when it is read, then it says to export the newest list before any restore and to apply it and run the check before switching over", () => {
+    const readme = readFileSync(new URL("../infra/README.md", import.meta.url), "utf8");
+
+    const start = readme.search(/^## Restore runbook/m);
+    assert.ok(start >= 0, "no `## Restore runbook` section in infra/README.md");
+    const rest = readme.slice(start + 3);
+    const end = rest.search(/^## /m);
+    const runbook = end < 0 ? rest : rest.slice(0, end);
+    const at = (pattern) => runbook.search(pattern);
+
+    assert.match(runbook, /newest list/i);
+    assert.match(runbook, /before any restore/i);
+    assert.ok(at(/erased\.sh export/) >= 0, "no `erased.sh export` step");
+    assert.ok(at(/erased\.sh apply/) > at(/erased\.sh export/), "apply is not after export");
+    assert.ok(
+      at(/restore-check\.mjs check/) > at(/erased\.sh apply/),
+      "the check is not after apply",
+    );
+    assert.ok(
+      at(/switch(ing)? over/i) > at(/restore-check\.mjs check/),
+      "switching over is not last",
+    );
   });
 });
 

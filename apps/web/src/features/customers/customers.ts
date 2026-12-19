@@ -10,11 +10,12 @@ import {
   type CustomerSearchPage,
   DEFAULT_LOCALE,
   formatMoney,
+  isUuid,
   type JobListItem,
   type JobSearch,
   type JobSearchPage,
 } from "@jovi/shared";
-import { t } from "../../i18n";
+import { personName, t } from "../../i18n";
 import {
   firstBusinessWith,
   type PageState,
@@ -91,7 +92,7 @@ export function showingText(page: CustomerSearchPage, pageNumber: number): strin
 }
 
 /** The drawer's line: "(718) 555-0199 · 88 Bay Ridge Pkwy", or the phone alone. */
-export const drawerLine = (customer: CustomerListItem): string =>
+export const drawerLine = (customer: Pick<CustomerListItem, "phone" | "lastAddress">): string =>
   customer.lastAddress
     ? t("customers.drawer.line", {
         phone: phoneText(customer.phone),
@@ -115,7 +116,7 @@ export const jobTitle = (job: Pick<JobListItem, "number" | "jobType">): string =
 /** "Dec 17 · Dani · $971.50"; open jobs have no amount, a job with no tech says so. */
 export function jobLine(job: JobListItem, timeZone: string): string {
   const date = shortDate(job.start, timeZone);
-  const tech = job.techName ?? t("customers.drawer.noTech");
+  const tech = job.techId ? personName(job.techName) : t("customers.drawer.noTech");
   return job.status === "done" && job.amountCents !== null
     ? t("customers.drawer.jobLineDone", { date, tech, amount: moneyText(job.amountCents) })
     : t("customers.drawer.jobLine", { date, tech });
@@ -139,3 +140,16 @@ export function customersState(query: QueryView, zone: ZoneState): CustomersPage
   const state = pageState(query);
   return state === "error" && query.hasData ? "stale" : state;
 }
+
+// Spec: agent-os/specs/2026-12-18-1932-web-job-drawer-extras (B255)
+/** What the drawer needs of a customer: a list row, or getCustomer's answer (Open from a job). */
+export type DrawerCustomer = Pick<
+  CustomerListItem,
+  "id" | "businessId" | "name" | "phone" | "lastAddress"
+>;
+
+/** The page's URL search: `customer`, the customer whose drawer opens (the job drawer's Open). */
+export const customersSearch = (search: Record<string, unknown>): { customer?: string } =>
+  typeof search.customer === "string" && isUuid(search.customer)
+    ? { customer: search.customer }
+    : {};

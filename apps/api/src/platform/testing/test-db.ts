@@ -2,7 +2,7 @@
 // Test code only: production code never imports it (spec 2026-12-14-2030-db-api-tests).
 import { randomBytes, randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { readBusinessesClaim } from "@jovi/shared";
 import postgres from "postgres";
 import { type AppDeps, createApp } from "../../app";
@@ -34,6 +34,8 @@ export interface TestDb {
   signUp(phone: string): Promise<string>;
   /** What Supabase would sign now (the real token hook). Stays as it is when data changes later. */
   tokenFor(userId: string): Promise<{ bearer: string; caller: Caller }>;
+  /** Runs the migrations `stopBefore` held back (none: does nothing). */
+  migrateRest(): Promise<void>;
   /** Closes every pool, drops the database and the login role. */
   stop(): Promise<void>;
 }
@@ -88,8 +90,23 @@ function migrationFiles() {
     .map((file) => join(migrationsDir, file));
 }
 
-export async function startTestDb(): Promise<TestDb> {
+export interface TestDbOptions {
+  /**
+   * Holds back this migration (a file name prefix, e.g. its version) and every later one, so a
+   * test can write rows as they were before it and then run `migrateRest`. For a one-off data
+   * step a migration drops after its run.
+   */
+  stopBefore?: string;
+}
+
+export async function startTestDb({ stopBefore }: TestDbOptions = {}): Promise<TestDb> {
   const url = testDatabaseUrl();
+  const all = migrationFiles();
+  const cut =
+    stopBefore === undefined ? all.length : all.findIndex((file) => basename(file) >= stopBefore);
+  if (cut === -1) throw new Error(`No migration at or after ${stopBefore} to stop before.`);
+  const migrationsNow = all.slice(0, cut);
+  let held = all.slice(cut);
   const suffix = randomBytes(6).toString("hex");
   const name = `jovi_api_test_${suffix}`;
   const loginRole = `jovi_api_login_${suffix}`;
@@ -122,7 +139,7 @@ export async function startTestDb(): Promise<TestDb> {
     await cluster.unsafe(`alter database ${name} set search_path = "$user", public, extensions`);
     await cluster`select pg_advisory_lock(${SETUP_LOCK})`;
     try {
-      for (const file of [stubFile, ...migrationFiles()]) {
+      for (const file of [stubFile, ...migrationsNow]) {
         await admin.unsafe(readFileSync(file, "utf8")).simple();
       }
       await cluster.begin(async (tx) => {
@@ -163,6 +180,13 @@ export async function startTestDb(): Promise<TestDb> {
     loginUrl,
     admin,
     openDb,
+    migrateRest: async () => {
+      const files = held;
+      held = [];
+      for (const file of files) {
+        await admin.unsafe(readFileSync(file, "utf8")).simple();
+      }
+    },
     app: (deps = {}) => {
       appDb ??= openDb();
       return createApp({

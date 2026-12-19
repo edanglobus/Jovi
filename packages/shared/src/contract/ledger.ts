@@ -16,6 +16,7 @@ export const ledgerEntrySchema = z.object({
   cents: z.int().describe("From the tech's side: positive, the business owes the tech"),
   createdBy: z.uuid().nullable().describe("null when no person wrote it"),
   createdAt: z.iso.datetime(),
+  reason: z.string().nullable().describe("Why the owner corrected the amount; null on a job line"),
 });
 export type LedgerEntry = z.infer<typeof ledgerEntrySchema>;
 

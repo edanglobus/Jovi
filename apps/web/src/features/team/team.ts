@@ -1,5 +1,5 @@
 // The owner web's Team page (B103, design Team & roles, Invite person modal): which business,
-// the rows and header words, the invite form checks and the page state. The API decides who is
+// the rows and header words and the page state (the invite form checks are in features/ui). The API decides who is
 // on the team and what an invite makes; this only asks and shows.
 // Spec: agent-os/specs/2026-12-15-2150-web-team-settings
 import {
@@ -7,7 +7,6 @@ import {
   DEFAULT_LOCALE,
   type PendingInvite,
   type TeamMember,
-  toE164,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import { type PageState, type PillTone, pageState, phoneText, viewAllBusiness } from "../ui";
@@ -95,49 +94,6 @@ export function teamHeader(members: TeamMember[], invites: PendingInvite[]): str
 /** No tech yet and no invite out: the page asks the owner to add their first tech. */
 export const needsFirstTech = (members: TeamMember[], invites: PendingInvite[]): boolean =>
   invites.length === 0 && members.every((member) => member.manages);
-
-export type InviteForm = { phone: string; name: string; share: string };
-export const EMPTY_INVITE: InviteForm = { phone: "", name: "", share: "" };
-
-export type InviteBody = { phone: string; name: string; techPercent?: number };
-export type InviteErrors = Partial<Record<keyof InviteForm, string>>;
-export type InviteCheck = { ok: true; invite: InviteBody } | { ok: false; errors: InviteErrors };
-
-/** Send invite is on once phone and name are typed; the rest is checked on send. */
-export const canSendInvite = (form: InviteForm): boolean =>
-  form.phone.trim() !== "" && form.name.trim() !== "";
-
-// A whole percent, "40" or "40%" (spec F4: whole numbers 0 to 100).
-const wholePercent = /^\d{1,3}%?$/;
-
-/** The invite body, or each field's error. An empty share sends no percent (business default). */
-export function checkInvite(form: InviteForm): InviteCheck {
-  const errors: InviteErrors = {};
-  const phone = toE164(form.phone);
-  if (!phone.ok) errors.phone = t("team.invite.phoneInvalid");
-  const name = form.name.trim();
-  if (name === "") errors.name = t("team.invite.nameMissing");
-  const share = form.share.trim();
-  const percent = Number.parseInt(share, 10);
-  if (share !== "" && (!wholePercent.test(share) || percent > 100)) {
-    errors.share = t("team.invite.shareInvalid");
-  }
-  if (!phone.ok || Object.keys(errors).length > 0) return { ok: false, errors };
-  return {
-    ok: true,
-    invite: { phone: phone.value, name, ...(share !== "" && { techPercent: percent }) },
-  };
-}
-
-const INVITE_ERRORS: Record<string, Parameters<typeof t>[0]> = {
-  already_member: "team.invite.alreadyMember",
-  validation_failed: "team.invite.checkFields",
-  service_unavailable: "team.invite.network",
-};
-
-/** The invite dialog's short reason for a failed send. */
-export const inviteErrorText = (code: string): string =>
-  t(INVITE_ERRORS[code] ?? "team.invite.failed");
 
 // Access is gone (403, 404): nothing read before may stay on screen.
 const GONE = new Set(["forbidden", "permission_denied", "not_found"]);

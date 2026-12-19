@@ -41,7 +41,7 @@ describe("parseAppConfig", () => {
     ).toEqual([]);
   });
 
-  it("Given the app config flag `passwordLogin` is not set, when the app config loads, then it is off (the default until B44)", () => {
+  it("Given the app config flag `passwordLogin` is not set, when the app config loads, then it is off by default (web); the phone app turns it on", () => {
     expect(passwordLogin(parseAppConfig({}))).toBe(false);
     expect(passwordLogin(parseAppConfig({ EXPO_PUBLIC_EMAIL_LOGIN: "off" }))).toBe(false);
     expect(passwordLogin(parseAppConfig({ EXPO_PUBLIC_EMAIL_LOGIN: "on" }))).toBe(true);

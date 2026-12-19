@@ -14,7 +14,7 @@ import {
 } from "../../ui";
 import { CustomerDrawer } from "../components/CustomerDrawer";
 import { CustomersTable } from "../components/CustomersTable";
-import { type CustomersPageState, countText, showingText } from "../customers";
+import { type CustomersPageState, countText, type DrawerCustomer, showingText } from "../customers";
 import { type CustomerJobsView, useCustomers } from "../hooks/use-customers";
 
 type PanelProps = {
@@ -26,6 +26,10 @@ type PanelProps = {
   /** 1 based. */
   pageNumber: number;
   selectedId: string | null;
+  /** B255: the open customer when not on the shown page (opened from the URL). */
+  customer?: DrawerCustomer;
+  /** B255: the customer in the URL is gone (404). */
+  gone?: boolean;
   /** The open customer's jobs; only read while `selectedId` is set. */
   jobs?: CustomerJobsView;
   onSearch: (text: string) => void;
@@ -121,9 +125,15 @@ export function CustomersPanel(props: PanelProps) {
       <div style={{ marginBlockEnd: "var(--space-lg)" }}>
         <SearchBox value={props.search} label={t("customers.search")} onChange={props.onSearch} />
       </div>
+      {props.gone ? (
+        <Banner type="warning" title={t("customers.gone")} body={t("customers.goneBody")} />
+      ) : null}
       <Body {...props} />
       <CustomerDrawer
-        customer={shown?.items.find((customer) => customer.id === props.selectedId)}
+        customer={
+          shown?.items.find((customer) => customer.id === props.selectedId) ??
+          (shown && props.customer?.id === props.selectedId ? props.customer : undefined)
+        }
         jobs={props.jobs}
         timeZone={props.timeZone}
         onClose={props.onCloseCustomer}

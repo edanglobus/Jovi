@@ -1,10 +1,17 @@
 // Analytics routes and shapes: one month in numbers (F9).
 // Spec: agent-os/specs/2026-12-14-2035-monthly-insights
 import { z } from "zod";
-import { MAX_MONTHLY_GOAL_CENTS } from "../constants/limits";
-import { checkJobFilters, jobFiltersSchema, leadSources, paymentMethods } from "./jobs";
+import {
+  checkJobFilters,
+  DAY_HOURS,
+  jobFiltersSchema,
+  jobNumberSchema,
+  leadSources,
+  paymentMethods,
+  WEEKDAYS,
+} from "./jobs";
 import { settlementSchema } from "./ledger";
-import { defineRoute } from "./route";
+import { defineRoute, pageOf, pageQuerySchema } from "./route";
 
 /** business: every job (caller holds analytics.view_all). own: only the caller's jobs. */
 export const monthScopes = ["business", "own"] as const;
@@ -38,8 +45,6 @@ export const myMonthSchema = z.object({
   bestDays: z.array(z.int()).length(7),
   /** Earnings per job type of done jobs, most first, then name; no row for 0 jobs. */
   byJobType: z.array(z.object({ jobTypeId: z.uuid(), name: z.string(), earningsCents: z.int() })),
-  /** The caller's goal in this business (B159), cents; null with none. Same on every month. */
-  goalCents: z.int().nullable(),
 });
 export type MyMonth = z.infer<typeof myMonthSchema>;
 
@@ -84,11 +89,8 @@ export const BREAKDOWN_TREND_MONTHS = 6;
 /** Most highlight cards one month answers. */
 export const MAX_HIGHLIGHTS = 3;
 
-/** Days in byWeekday: 0 (Sunday) to 6 (B192). */
-export const WEEKDAYS = 7;
-
-/** Hours in byHour: 0 to 23 (B192). */
-export const DAY_HOURS = 24;
+// B266: in jobs.ts since the job search filters by them too; named here as before.
+export { DAY_HOURS, WEEKDAYS };
 
 /** Rule-based highlights (no AI in V0), in this order when more than one applies. */
 export const highlightKinds = [
@@ -255,6 +257,48 @@ export const getMonthBreakdowns = defineRoute({
 
 export type MonthBreakdowns = z.infer<typeof getMonthBreakdowns.response.schema>;
 
+// Monthly breakdown by city or area (F9, B242): the job's picked place, city else ZIP, never the
+// street or point. Its own route so the B191 answer (and its web fakes) stays as it is.
+// Spec: agent-os/specs/2026-12-19-0105-month-by-area
+
+export const getMonthByArea = defineRoute({
+  id: "getMonthByArea",
+  method: "get",
+  path: "/v1/insights/areas",
+  tag: "analytics",
+  summary:
+    "One month's done jobs and revenue by area (city, else ZIP) for one business. Every job if you see all analytics, else only your own",
+  access: "signed_in",
+  query: z.object({ businessId: z.uuid(), month: monthSchema.optional() }),
+  response: {
+    status: 200,
+    schema: z.object({
+      /** IANA zone of the business; months follow it. */
+      timeZone: z.string(),
+      /** The month asked, or the business's current month. */
+      month: monthSchema,
+      scope: z.enum(monthScopes),
+      /**
+       * Revenue of done jobs per area, most first, then area A to Z; no row for 0 jobs. area null:
+       * one "no area" line, last (typed address, no city or ZIP, or customer erased).
+       */
+      byArea: z.array(
+        z.object({
+          area: z.string().nullable().describe("The job's city, else ZIP; null when none"),
+          jobsDone: z.int().min(1),
+          revenueCents: z.int(),
+        }),
+      ),
+    }),
+  },
+  errors: [
+    { status: 400, code: "validation_failed", when: "businessId or month is wrong" },
+    { status: 404, code: "not_found", when: "The caller is not in the business" },
+  ],
+});
+
+export type MonthByArea = z.infer<typeof getMonthByArea.response.schema>;
+
 // Excel export of the filtered job list (F12, B27).
 // Spec: agent-os/specs/2026-12-15-0200-history-export
 
@@ -299,7 +343,7 @@ export const exportJobs = defineRoute({
     {
       status: 403,
       code: "permission_denied",
-      when: "The caller was turned off in the businessId business after the token was issued",
+      when: "The caller was turned off in the businessId business after the token was issued, or sees every job of a business in the file but lacks export.run there (checked live)",
     },
     { status: 404, code: "not_found", when: "The caller is not in the businessId business" },
     {
@@ -311,30 +355,6 @@ export const exportJobs = defineRoute({
 });
 
 export type JobsExport = z.infer<typeof exportJobs.response.schema>;
-
-/**
- * A tech's personal monthly goal (B159): one standing amount per tech per business, shown as the
- * goal ring on My month.
- * Spec: agent-os/specs/2026-12-15-0110-monthly-goal
- */
-export const setMonthlyGoal = defineRoute({
-  id: "setMonthlyGoal",
-  method: "put",
-  path: "/v1/insights/goal",
-  tag: "analytics",
-  summary: "Set your own monthly earnings goal in one business. It shows on every month you open",
-  access: "signed_in",
-  body: z.object({
-    businessId: z.uuid(),
-    /** Whole cents, more than 0, at most MAX_MONTHLY_GOAL_CENTS. */
-    goalCents: z.int().min(1).max(MAX_MONTHLY_GOAL_CENTS),
-  }),
-  response: { status: 200, schema: z.object({ goalCents: z.int() }) },
-  errors: [
-    { status: 400, code: "validation_failed", when: "businessId or goalCents is wrong" },
-    { status: 404, code: "not_found", when: "The caller is not in the business" },
-  ],
-});
 
 // Monthly archive and Excel export per settlement (F12, B71).
 // Spec: agent-os/specs/2026-12-15-0800-monthly-archive
@@ -418,7 +438,7 @@ export const exportSettlement = defineRoute({
     {
       status: 403,
       code: "permission_denied",
-      when: "The caller may not see balances (dispatcher: no balance.view_own)",
+      when: "The caller may not see balances (dispatcher: no balance.view_own), or lacks export.run for a settlement not their own (checked live)",
     },
     {
       status: 404,
@@ -430,11 +450,271 @@ export const exportSettlement = defineRoute({
 
 export type SettlementExport = z.infer<typeof exportSettlement.response.schema>;
 
+// Settle-ups on the phone (F12, B194): past settlements with their jobs. Read-only.
+// Spec: agent-os/specs/2026-12-19-0130-phone-settle-ups
+
+/** A settlement as the settle-ups list shows it. */
+export const settleUpSchema = settlementSchema.extend({
+  /** The tech's name as the business sees it; null when the person was deleted. */
+  techName: z.string().nullable(),
+  /** Distinct jobs of the settled moves. */
+  jobs: z.int().min(0),
+  /** When the oldest settled move was written: the settle-up's first day. */
+  firstMoveAt: z.iso.datetime(),
+});
+export type SettleUp = z.infer<typeof settleUpSchema>;
+
+export const listSettleUps = defineRoute({
+  id: "listSettleUps",
+  method: "get",
+  path: "/v1/settle-ups",
+  tag: "analytics",
+  summary:
+    "Closed settlements in one business, newest first, with tech name and job count: every tech's if you see every balance, else only your own. Read-only",
+  access: "balance.view_own",
+  query: pageQuerySchema.extend({ businessId: z.uuid(), techId: z.uuid().optional() }),
+  response: {
+    status: 200,
+    schema: pageOf(settleUpSchema).extend({
+      /** IANA zone of the business; days and months follow it. */
+      timeZone: z.string(),
+      /** Every tech with a settlement the caller may see, by name: the filter chips. */
+      techs: z.array(z.object({ techId: z.uuid(), name: z.string().nullable() })),
+    }),
+  },
+  errors: [
+    { status: 400, code: "validation_failed", when: "A field is wrong, or the cursor is broken" },
+    {
+      status: 403,
+      code: "permission_denied",
+      when: "The caller may not see balances (dispatcher: no balance.view_own)",
+    },
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or asks for another tech's settle-ups without seeing every balance",
+    },
+  ],
+});
+
+export type SettleUpsPage = z.infer<typeof listSettleUps.response.schema>;
+
+/** One job of a settle-up: its row on the One settle-up screen. */
+export const settleUpJobSchema = z.object({
+  jobId: z.uuid(),
+  number: jobNumberSchema,
+  jobType: z.string(),
+  /** null: the job has no close (a move of a job not closed, never in V0). */
+  closedAt: z.iso.datetime().nullable(),
+  paymentMethod: z.enum(paymentMethods).nullable(),
+  /** What the customer paid; null for a canceled job. */
+  amountCents: z.int().nullable(),
+});
+export type SettleUpJob = z.infer<typeof settleUpJobSchema>;
+
+export const getSettleUp = defineRoute({
+  id: "getSettleUp",
+  method: "get",
+  path: "/v1/settle-ups/{settlementId}",
+  tag: "analytics",
+  summary:
+    "One closed settlement with its totals and its jobs, closed date newest first. Your own, or any tech's if you see every balance. Read-only",
+  access: "balance.view_own",
+  params: z.object({ settlementId: z.uuid() }),
+  query: z.object({ businessId: z.uuid() }),
+  response: {
+    status: 200,
+    schema: z.object({
+      timeZone: z.string(),
+      settleUp: settleUpSchema,
+      /** Who closed it, by name; null when no person or the person was deleted. */
+      closedByName: z.string().nullable(),
+      totals: z.object({
+        /** Jobs done (not canceled) among its jobs. */
+        jobsClosed: z.int().min(0),
+        /** Sum of amounts of its jobs. */
+        collectedCents: z.int(),
+        /** Parts the tech paid on its jobs, paid back to them before the split. */
+        partsPaidBackCents: z.int(),
+        /** The tech's share of its jobs. */
+        techShareCents: z.int(),
+      }),
+      jobs: z.array(settleUpJobSchema),
+    }),
+  },
+  errors: [
+    { status: 400, code: "validation_failed", when: "settlementId or businessId is wrong" },
+    {
+      status: 403,
+      code: "permission_denied",
+      when: "The caller may not see balances (dispatcher: no balance.view_own)",
+    },
+    {
+      status: 404,
+      code: "not_found",
+      when: "No such settlement in the business, or another tech's without seeing every balance",
+    },
+  ],
+});
+
+export type SettleUpDetail = z.infer<typeof getSettleUp.response.schema>;
+
+// Tech pay for one month (F5 split, F9, F12, B235): each tech's share from the percent split, as
+// the payroll table on web Insights and its Excel file. No hours x rate (Edan, issue #220).
+// Spec: agent-os/specs/2026-12-18-1931-web-reports-tech-pay
+
+/** Tech pay of done jobs closed in the month; same rows as getMonthInsights' business profit. */
+export const techPayNumbersSchema = z.object({
+  jobsDone: z.int().min(0),
+  /** Sum of amounts of the done jobs. */
+  revenueCents: z.int(),
+  /** Parts the tech paid, paid back to them before the split. */
+  partsPaidBackCents: z.int(),
+  /** The tech's percent share of (amount minus parts): their pay. Can be below 0 (shared loss). */
+  shareCents: z.int(),
+});
+export type TechPayNumbers = z.infer<typeof techPayNumbersSchema>;
+
+export const techPayLineSchema = techPayNumbersSchema.extend({
+  techId: z.uuid(),
+  /** null: no name to show (a former tech with no name). */
+  name: z.string().nullable(),
+  jobsDone: z.int().min(1),
+});
+export type TechPayLine = z.infer<typeof techPayLineSchema>;
+
+export const getTechPay = defineRoute({
+  id: "getTechPay",
+  method: "get",
+  path: "/v1/insights/tech-pay",
+  tag: "analytics",
+  summary:
+    "Each tech's pay for one month of one business: jobs done, revenue, parts paid back and their share from the percent split, with the total",
+  access: "analytics.view_all",
+  query: z.object({ businessId: z.uuid(), month: monthSchema.optional() }),
+  response: {
+    status: 200,
+    schema: z.object({
+      /** IANA zone of the business; months follow it. */
+      timeZone: z.string(),
+      /** The month asked, or the business's current month. */
+      month: monthSchema,
+      /** One line per tech with a done job in the month: share most first, then name, then id. */
+      techs: z.array(techPayLineSchema),
+      /** Sums of the lines (one business, never added across businesses). */
+      total: techPayNumbersSchema,
+    }),
+  },
+  errors: [
+    { status: 400, code: "validation_failed", when: "businessId or month is wrong" },
+    {
+      status: 403,
+      code: "permission_denied",
+      when: "The caller may not see every analytics (no analytics.view_all), checked live",
+    },
+    { status: 404, code: "not_found", when: "The caller is not in the business" },
+  ],
+});
+
+export type TechPay = z.infer<typeof getTechPay.response.schema>;
+
+// POST: each export writes an audit row (8.6 "export" is a sensitive action).
+export const exportTechPay = defineRoute({
+  id: "exportTechPay",
+  method: "post",
+  path: "/v1/exports/tech-pay",
+  tag: "analytics",
+  summary:
+    "An Excel file of one month's tech pay, the same lines and total getTechPay answers. Needs every analytics too",
+  access: "export.run",
+  body: z.object({ businessId: z.uuid(), month: monthSchema }),
+  response: {
+    status: 200,
+    schema: z.object({
+      /** The .xlsx file, base64. One sheet, Tech pay: the lines, then a Total row. */
+      fileBase64: z.base64(),
+      mimeType: z.literal(XLSX_MIME_TYPE),
+      month: monthSchema,
+      /** Tech lines in the file. */
+      techs: z.int().min(0),
+      total: techPayNumbersSchema,
+    }),
+  },
+  errors: [
+    { status: 400, code: "validation_failed", when: "businessId or month is wrong" },
+    {
+      status: 403,
+      code: "permission_denied",
+      when: "The caller lacks analytics.view_all or export.run, checked live",
+    },
+    { status: 404, code: "not_found", when: "The caller is not in the business" },
+  ],
+});
+
+export type TechPayExport = z.infer<typeof exportTechPay.response.schema>;
+
+// Compare periods export (F12, B239; Edan on issue 262): one file, two months.
+// Spec: agent-os/specs/2026-12-18-2130-compare-export
+// POST: each export writes an audit row (8.6 "export" is a sensitive action).
+export const exportCompare = defineRoute({
+  id: "exportCompare",
+  method: "post",
+  path: "/v1/exports/compare",
+  tag: "analytics",
+  summary:
+    "An Excel file comparing two months of one business: a Summary sheet with both months and the difference, then one sheet of done and canceled jobs per month. Needs every analytics and every job too",
+  access: "export.run",
+  body: z
+    .object({ businessId: z.uuid(), month: monthSchema, with: monthSchema })
+    .refine((b) => b.month !== b.with, { path: ["with"], message: "Must be another month" }),
+  response: {
+    status: 200,
+    schema: z.object({
+      /** The .xlsx file, base64. Sheets: Summary, then Jobs of `month`, then Jobs of `with`. */
+      fileBase64: z.base64(),
+      mimeType: z.literal(XLSX_MIME_TYPE),
+      month: monthSchema,
+      with: monthSchema,
+      /** Jobs in both jobs sheets. */
+      jobs: z.int().min(0),
+      /** One line, this business: the jobs and done amount of both months (as exportJobs). */
+      totals: z.array(
+        z.object({ businessId: z.uuid(), jobs: z.int().min(0), amountCents: z.int() }),
+      ),
+    }),
+  },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "businessId or a month is wrong, or both months are the same",
+    },
+    {
+      status: 403,
+      code: "permission_denied",
+      when: "The caller lacks export.run, job.view_all or analytics.view_all (all checked live)",
+    },
+    { status: 404, code: "not_found", when: "The caller is not in the business" },
+    {
+      status: 422,
+      code: "export_too_large",
+      when: "The two months hold more than EXPORT_MAX_JOBS jobs together",
+    },
+  ],
+});
+
+export type CompareExport = z.infer<typeof exportCompare.response.schema>;
+
 export const analyticsRoutes = [
   getMonthInsights,
   getMonthBreakdowns,
-  setMonthlyGoal,
+  getMonthByArea,
   exportJobs,
   listHistoryMonths,
   exportSettlement,
+  getTechPay,
+  exportTechPay,
+  exportCompare,
+  listSettleUps,
+  getSettleUp,
 ] as const;

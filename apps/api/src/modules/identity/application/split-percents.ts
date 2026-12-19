@@ -29,3 +29,15 @@ export const setBusinessSplit =
     if (answer.outcome === "changed") return ok({ split: answer.split });
     return err(answer.outcome);
   };
+
+/** Reads the business default percent (B254). */
+export const getBusinessSplit =
+  ({ percents }: { percents: SplitPercentsRepo }) =>
+  async (
+    userId: string,
+    businessId: string,
+  ): Promise<Result<{ split: BusinessSplit }, "not_found">> => {
+    const answer = await percents.readBusinessSplit(userId, businessId);
+    if (answer.outcome === "found") return ok({ split: answer.split });
+    return err(answer.outcome);
+  };

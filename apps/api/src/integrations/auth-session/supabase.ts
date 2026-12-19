@@ -158,6 +158,19 @@ export function createSupabaseSessionMinter(deps: SupabaseSessionMinterDeps): Se
         throw new AuthCallFailed("create_user", created.status);
       }),
 
+    // Email sign up (B132): a new user every time, the placeholder email only. Supabase never
+    // sees the person's email, phone or password.
+    ensureEmailUser: () =>
+      wrap(async () => {
+        const email = placeholderEmail();
+        const user = await expectOk(userBody, "create_user", "POST", "/admin/users", {
+          email,
+          email_confirm: true,
+        });
+        await storeEmail(user.id, email);
+        return user.id;
+      }),
+
     mint: async (userId) => {
       // Supabase issues the session inside verify: from that request on, it may exist.
       let verifySent = false;
@@ -197,6 +210,14 @@ export function createSupabaseSessionMinter(deps: SupabaseSessionMinterDeps): Se
         throw verifySent ? sessionMayExist(error) : error;
       }
     },
+
+    removeUser: (userId) =>
+      wrap(async () => {
+        const answer = await call("delete_user", "DELETE", `/admin/users/${userId}`);
+        // 404: already gone, which is what remove wants.
+        if (answer.ok || answer.status === 404) return;
+        throw new AuthCallFailed("delete_user", answer.status);
+      }),
 
     refresh: (refreshToken) =>
       wrap(async (): Promise<RefreshedSession | "ended"> => {

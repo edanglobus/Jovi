@@ -25,6 +25,9 @@ const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const TYPE = "0193b6a0-7c00-7000-8000-0000000000e1";
 const CARLA = "0193b6a0-7c00-7000-8000-0000000000f1";
 const AT = "2026-12-14T09:00:00.123456+00:00";
+// The offer push words notify_offers answers (B208), and the push text made from them.
+const words = { job_type: "Lockout", area: "Austin", urgent: false };
+const text = { title: "New job offer", body: "Lockout · Austin" };
 
 const callers: Record<string, Caller> = {
   olive: { userId: OLIVE, businesses: { [BUSINESS]: ["job.assign", "job.accept"] } },
@@ -68,6 +71,7 @@ const sentJob = {
   custom_fields: {},
   created_at: AT,
   stuck: false,
+  duration_minutes: 60,
 };
 
 type Params = readonly unknown[];
@@ -95,7 +99,7 @@ const answers: Record<string, (params: Params) => unknown> = {
     job: sentJob,
     offers: [ANN, DAN].map((techId) => ({ tech_id: techId, sent_at: AT, state: "open" })),
   }),
-  notify_offers: () => ({ outcome: "ok", notifications: [row(1, ANN), row(2, DAN)] }),
+  notify_offers: () => ({ outcome: "ok", notifications: [row(1, ANN), row(2, DAN)], words }),
 };
 
 /** `answer` swaps some database answers for one test only. */
@@ -421,8 +425,8 @@ describe("sending job offers", () => {
 
     expect(response.status).toBe(201);
     expect(push.sent).toEqual([
-      { userId: ANN, notificationId: row(1).id, category: "job_offer", jobId: JOB },
-      { userId: DAN, notificationId: row(2).id, category: "job_offer", jobId: JOB },
+      { userId: ANN, notificationId: row(1).id, category: "job_offer", jobId: JOB, text },
+      { userId: DAN, notificationId: row(2).id, category: "job_offer", jobId: JOB, text },
     ]);
     const notify = db.calls.find((c) => c.text.includes("messaging.notify_offers"));
     expect(notify).toMatchObject({ userId: OLIVE, params: [BUSINESS, JOB] });
@@ -530,7 +534,7 @@ describe("sending job offers in quiet hours (B75)", () => {
     const quiet = { ...row(1, ANN), push: false };
     const awake = { ...row(2, DAN), push: true };
     const { call, db, push } = setup({
-      answer: { notify_offers: () => ({ outcome: "ok", notifications: [quiet, awake] }) },
+      answer: { notify_offers: () => ({ outcome: "ok", notifications: [quiet, awake], words }) },
     });
 
     const response = await call("POST", `/v1/jobs/${JOB}/offers`, "olive", {
@@ -539,7 +543,7 @@ describe("sending job offers in quiet hours (B75)", () => {
 
     expect(response.status).toBe(201);
     expect(push.sent).toEqual([
-      { userId: DAN, notificationId: awake.id, category: "job_offer", jobId: JOB },
+      { userId: DAN, notificationId: awake.id, category: "job_offer", jobId: JOB, text },
     ]);
     // notify_offers saves a center row for every picked tech; push false only skips the push.
     const saves = db.calls.filter((c) => c.text.includes("messaging.notify_offers"));

@@ -1,0 +1,194 @@
+// One settle-up (design new-settle-ups-job-share-and-give-backs S.2): who closed it, its totals,
+// its jobs (a job opens its read-only screen) and Export. Nothing here changes the settle-up.
+import { Button, colors, IconButton, radius, StateCard, space, textStyles } from "@jovi/ui";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { t } from "../../../i18n";
+import { useSignedIn } from "../../auth";
+import { useSettleUp } from "../hooks/use-settle-up";
+import {
+  canOpenSettleUps,
+  jobsShown,
+  type SettleUpExportState,
+  type SettleUpsState,
+  settleUpHeader,
+  settleUpJobRoute,
+  settleUpTotalRows,
+} from "../settle-ups";
+
+export function SettleUpScreen() {
+  const signedIn = useSignedIn();
+  const { settlementId } = useLocalSearchParams<{ settlementId: string }>();
+  const businessId = signedIn ? canOpenSettleUps(signedIn.businesses) : null;
+  if (!businessId || typeof settlementId !== "string") return null;
+  return <SettleUp businessId={businessId} settlementId={settlementId} />;
+}
+
+function SettleUp({ businessId, settlementId }: { businessId: string; settlementId: string }) {
+  const router = useRouter();
+  const one = useSettleUp(businessId, settlementId);
+  const [expanded, setExpanded] = useState(false);
+  const detail = one.detail;
+
+  const back = (
+    <View style={styles.backRow}>
+      <IconButton
+        icon="chevron-back"
+        accessibilityLabel={t("settleUps.title")}
+        onPress={() => router.back()}
+      />
+      <Text style={styles.muted}>{t("settleUps.title")}</Text>
+    </View>
+  );
+
+  if (!detail) {
+    return (
+      <SafeAreaView style={styles.screen}>
+        {back}
+        <View style={styles.content}>
+          <NotLoaded state={one.state} retry={one.retry} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  const header = settleUpHeader(detail, new Date());
+  const jobs = jobsShown(detail.jobs, expanded, detail.timeZone);
+
+  return (
+    <SafeAreaView style={styles.screen}>
+      {back}
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.muted}>{header.eyebrow}</Text>
+        <Text accessibilityRole="header" style={styles.title}>
+          {header.title}
+        </Text>
+        <Text style={styles.muted}>{header.subtitle}</Text>
+        <View style={styles.card}>
+          {settleUpTotalRows(detail).map((row) => (
+            <View key={row.key} style={[styles.totalRow, row.key === "paid" && styles.separated]}>
+              <Text style={row.key === "paid" ? styles.headline : styles.body}>{row.label}</Text>
+              <Text style={row.key === "paid" ? styles.headline : styles.body}>{row.value}</Text>
+            </View>
+          ))}
+        </View>
+        <View>
+          <Text style={styles.headline}>{jobs.title}</Text>
+          <Text style={styles.muted}>{t("settleUps.jobsHint")}</Text>
+        </View>
+        <View style={styles.card}>
+          {jobs.rows.map((row, index) => (
+            <Pressable
+              key={row.jobId}
+              accessibilityRole="button"
+              accessibilityLabel={`${row.title}, ${row.subtitle}, ${row.amount}`}
+              onPress={() => router.push(settleUpJobRoute(row.jobId))}
+              style={[styles.jobRow, index > 0 && styles.separated]}
+            >
+              <View style={styles.rowText}>
+                <Text style={styles.headline}>{row.title}</Text>
+                <Text style={styles.muted}>{row.subtitle}</Text>
+              </View>
+              <Text style={styles.headline}>{row.amount}</Text>
+              <Text style={styles.chevron}>›</Text>
+            </Pressable>
+          ))}
+          {jobs.moreLabel ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setExpanded(true)}
+              style={[styles.jobRow, styles.separated]}
+            >
+              <Text style={styles.link}>{jobs.moreLabel}</Text>
+            </Pressable>
+          ) : null}
+        </View>
+        <ExportError state={one.exportState} />
+      </ScrollView>
+      <View style={styles.bottom}>
+        <Button
+          variant="accent"
+          label={one.exportState === "exporting" ? t("history.exporting") : t("settleUps.export")}
+          disabled={one.exportState === "exporting"}
+          onPress={one.runExport}
+        />
+      </View>
+    </SafeAreaView>
+  );
+}
+
+function NotLoaded({ state, retry }: { state: SettleUpsState; retry: () => void }) {
+  if (state === "loading") return <StateCard tone="neutral" title={t("settleUps.oneLoading")} />;
+  if (state === "offline") {
+    return (
+      <StateCard
+        tone="warning"
+        title={t("history.offline")}
+        body={t("history.offlineBody")}
+        action={{ label: t("history.checkConnection"), onPress: retry }}
+      />
+    );
+  }
+  return (
+    <StateCard
+      tone="danger"
+      title={t("settleUps.oneFailed")}
+      body={t("history.failedBody")}
+      action={{ label: t("history.retry"), onPress: retry }}
+    />
+  );
+}
+
+/** The existing export error words; the button stays tappable. */
+function ExportError({ state }: { state: SettleUpExportState }) {
+  if (state === "offline") {
+    return (
+      <StateCard
+        tone="warning"
+        title={t("history.offline")}
+        body={t("history.offlineBody")}
+        inline
+      />
+    );
+  }
+  if (state !== "failed") return null;
+  return (
+    <StateCard
+      tone="danger"
+      title={t("history.exportFailed")}
+      body={t("history.exportFailedBody")}
+      inline
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  backRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+    paddingHorizontal: space.lg,
+  },
+  content: { gap: space.md, padding: space.lg },
+  bottom: { padding: space.lg },
+  title: { ...textStyles.largeTitle, color: colors.ink },
+  card: {
+    paddingHorizontal: space.lg,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.separator,
+    backgroundColor: colors.surface,
+  },
+  totalRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: space.sm },
+  jobRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.md },
+  separated: { borderTopWidth: 1, borderTopColor: colors.separator },
+  rowText: { flex: 1, gap: space.xs },
+  body: { ...textStyles.body, color: colors.ink },
+  headline: { ...textStyles.headline, color: colors.ink },
+  link: { ...textStyles.headline, color: colors.accent },
+  chevron: { ...textStyles.body, color: colors.inkFaint },
+  muted: { ...textStyles.callout, color: colors.inkMuted },
+});

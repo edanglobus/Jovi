@@ -4,6 +4,7 @@ import { notificationCategorySchema } from "@jovi/shared";
 import { z } from "zod";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
+import { offerPushText } from "./offer-push-text";
 import type { NotificationsRepo, PushPort, SavedNotification } from "./ports";
 
 interface SendDeps {
@@ -32,8 +33,12 @@ export const notifyOffers =
       log.error(message, { error, ...fields });
       errorReporter.capture(error, { eventName: event.name, jobId, ...fields });
     };
-    const saved = await notifications.notifyOffers(sentBy, event.businessId, jobId);
-    await pushAll(push, saved, fail);
+    const { notifications: saved, words } = await notifications.notifyOffers(
+      sentBy,
+      event.businessId,
+      jobId,
+    );
+    await pushAll(push, saved, fail, words && offerPushText(words));
   };
 
 /** NotificationSaved payload, written by the pg_cron sweeps (B93): ids and facts only. */
@@ -53,7 +58,7 @@ export const pushSaved =
   async (event: { name: string; businessId: string; payload: unknown }) => {
     const { notificationId, userId, jobId, category } = notificationSaved.parse(event.payload);
     try {
-      await push.send({ userId, notificationId, category, jobId });
+      await push.send({ userId, notificationId, category, jobId, text: null });
     } catch (error) {
       logger.error("push failed", { error, eventName: event.name, notificationId });
       errorReporter.capture(error, { eventName: event.name, notificationId });
@@ -62,12 +67,13 @@ export const pushSaved =
 
 /**
  * One push per saved row the database marked push (quiet hours hold the rest in the center).
- * A failed push is reported and the rest still go out.
+ * A failed push is reported (without its text) and the rest still go out.
  */
 export async function pushAll(
   push: PushPort,
   saved: SavedNotification[],
   fail: (message: string, error: unknown, fields?: Record<string, unknown>) => void,
+  text: { title: string; body: string } | null = null,
 ) {
   for (const { userId, notification } of saved.filter((row) => row.push)) {
     try {
@@ -76,6 +82,7 @@ export async function pushAll(
         notificationId: notification.id,
         category: notification.category,
         jobId: notification.jobId,
+        text,
       });
     } catch (error) {
       fail("push failed", error, { notificationId: notification.id });

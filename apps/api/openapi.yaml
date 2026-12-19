@@ -268,6 +268,11 @@ paths:
             type: string
             format: uuid
             pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: If-None-Match
+          in: header
+          required: false
+          schema:
+            type: string
       responses:
         "200":
           description: Done
@@ -335,6 +340,8 @@ paths:
                 required:
                   - business
                 additionalProperties: false
+        "304":
+          description: Not changed since the ETag sent in If-None-Match, no body
         "400":
           description: "validation_failed: A field is missing or wrong; details names each one"
           content:
@@ -1284,6 +1291,246 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/members/leave:
+    post:
+      operationId: leaveBusiness
+      summary:
+        "Leave a business: the caller's own membership ends and the business's data is closed to
+        them at once. Their offers still waiting close, their accepted jobs go back to Unassigned,
+        started jobs and their balance stay for the owner to settle. Their sessions end only when no
+        other active business is left. Sending it again answers the same"
+      tags:
+        - identity
+      security:
+        - bearer: []
+      x-permission: signed_in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              required:
+                - businessId
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  member:
+                    type: object
+                    properties:
+                      businessId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      userId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      active:
+                        type: boolean
+                    required:
+                      - businessId
+                      - userId
+                      - active
+                    additionalProperties: false
+                required:
+                  - member
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not an active member of the business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description:
+            "last_manager: The caller can manage the business (business.manage) and no other active
+            member can"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/members/erase:
+    post:
+      operationId: eraseMember
+      summary: "Erase a person's data in a business on their deletion request: their GPS points and
+        personal fields there are erased and their membership ends. Money, jobs and ledger lines
+        stay and read as a removed person (no name). Sending it again answers the first erase"
+      tags:
+        - identity
+      security:
+        - bearer: []
+      x-permission: team.erase
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                userId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              required:
+                - businessId
+                - userId
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  member:
+                    type: object
+                    properties:
+                      businessId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      userId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      erasedAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        description: The first erase; sending it again answers the same time
+                    required:
+                      - businessId
+                      - userId
+                      - erasedAt
+                    additionalProperties: false
+                required:
+                  - member
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks team.erase
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business, or the person was never a member of it"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: >-
+            protected_member: The person can manage the business (business.manage) or is the caller
+
+
+            member_has_started_job: The person holds a job on the way or arrived in the business;
+            take it back first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/members:
     get:
       operationId: listMembers
@@ -1302,6 +1549,11 @@ paths:
             type: string
             format: uuid
             pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: If-None-Match
+          in: header
+          required: false
+          schema:
+            type: string
       responses:
         "200":
           description: Done
@@ -1325,8 +1577,10 @@ paths:
                             - string
                             - "null"
                         phone:
-                          type: string
-                          description: E.164
+                          description: Contact phone, E.164; null when they gave none (B132)
+                          type:
+                            - string
+                            - "null"
                         roleKey:
                           type: string
                           description: owner, technician, ...
@@ -1376,6 +1630,8 @@ paths:
                 required:
                   - members
                 additionalProperties: false
+        "304":
+          description: Not changed since the ETag sent in If-None-Match, no body
         "400":
           description: "validation_failed: A field is missing or wrong; details names each one"
           content:
@@ -1927,6 +2183,101 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+    get:
+      operationId: getBusinessSplit
+      summary:
+        "The business default percent: what techs who follow the default get at close. For those
+        who set techs' percents"
+      tags:
+        - identity
+      security:
+        - bearer: []
+      x-permission: team.manage
+      parameters:
+        - name: businessId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  split:
+                    type: object
+                    properties:
+                      businessId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      defaultTechPercent:
+                        type: integer
+                        minimum: 0
+                        maximum: 100
+                    required:
+                      - businessId
+                      - defaultTechPercent
+                    additionalProperties: false
+                required:
+                  - split
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks team.manage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business, or it was removed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /auth/sms-codes:
     post:
       operationId: sendSmsCode
@@ -2029,6 +2380,13 @@ paths:
                 code:
                   type: string
                   pattern: ^[0-9]{6}$
+                deviceId:
+                  description:
+                    A random id this install made once and keeps (no hardware id). A login from an id the
+                    person has not used before sends them a notice (B262)
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
               required:
                 - phone
                 - code
@@ -2097,6 +2455,1054 @@ paths:
         "503":
           description: |-
             auth_unavailable: Sign-in could not finish. The code is not spent; retry
+
+            database_busy: The database took too long. Nothing was saved; retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /auth/sign-up/codes:
+    post:
+      operationId: sendSignUpCode
+      summary:
+        Email a 6-digit sign up code (valid 10 minutes). An address that already logs in gets a
+        'you already have an account' email instead. The same answer either way. A new code replaces
+        the address's earlier ones
+      tags:
+        - identity
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  description: Trimmed and saved lower case
+                  type: string
+              required:
+                - email
+      responses:
+        "202":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  resendAfterSeconds:
+                    type: integer
+                    exclusiveMinimum: 0
+                    maximum: 9007199254740991
+                  expiresInSeconds:
+                    type: integer
+                    exclusiveMinimum: 0
+                    maximum: 9007199254740991
+                required:
+                  - resendAfterSeconds
+                  - expiresInSeconds
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: >-
+            resend_too_soon: A code was asked for this address or name less than 30 seconds ago,
+            known or not
+
+
+            rate_limited: 5 codes to this address or 20 from this IP in the last hour, or the daily
+            cap for everyone
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: >-
+            email_unavailable: The email could not be sent. The code still counts against the
+            limits; ask again after 30 seconds
+
+
+            database_busy: The database took too long. Nothing was saved; retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /auth/sign-up:
+    post:
+      operationId: signUp
+      summary:
+        Make an account with the email's sign up code, a password and a name, and answer a Supabase
+        session. Password rules come before the code, so a refused password spends no try
+      tags:
+        - identity
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  description: Trimmed and saved lower case
+                  type: string
+                code:
+                  type: string
+                  pattern: ^[0-9]{6}$
+                password:
+                  type: string
+                  minLength: 1
+                  maxLength: 1024
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                phone:
+                  description: Contact only, never a login. Typed any way; saved as E.164
+                  type: string
+              required:
+                - email
+                - code
+                - password
+                - name
+      responses:
+        "201":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  session:
+                    type: object
+                    properties:
+                      accessToken:
+                        type: string
+                        minLength: 1
+                      refreshToken:
+                        type: string
+                        minLength: 1
+                      expiresAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        description: When the access token expires, ISO UTC
+                    required:
+                      - accessToken
+                      - refreshToken
+                      - expiresAt
+                    additionalProperties: false
+                required:
+                  - session
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description: >-
+            password_rejected: The new password is under 10 or over 128 characters, or on the leaked
+            list. No code try is spent
+
+
+            code_invalid: The code is wrong, expired, used, replaced, out of tries, for another
+            purpose or address, or none was sent. Ask for a new code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many codes tried from this address in 15 minutes"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: >-
+            auth_unavailable: Sign up could not finish, or the leaked-password check could not be
+            reached. The code is not spent; retry
+
+
+            database_busy: The database took too long. Nothing was saved; retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /auth/password-resets:
+    post:
+      operationId: requestPasswordReset
+      summary:
+        Email a 6-digit reset code to the account's login email for an email or username. The same
+        answer for a known and an unknown name, and never the email
+      tags:
+        - identity
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 254
+                  description: Email or username; has '@' means email
+              required:
+                - name
+      responses:
+        "202":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  resendAfterSeconds:
+                    type: integer
+                    exclusiveMinimum: 0
+                    maximum: 9007199254740991
+                  expiresInSeconds:
+                    type: integer
+                    exclusiveMinimum: 0
+                    maximum: 9007199254740991
+                required:
+                  - resendAfterSeconds
+                  - expiresInSeconds
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: >-
+            resend_too_soon: A code was asked for this address or name less than 30 seconds ago,
+            known or not
+
+
+            rate_limited: 5 codes for this name or 20 from this IP in the last hour, or the daily
+            cap for everyone
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: >-
+            email_unavailable: The email could not be sent. The code still counts against the
+            limits; ask again after 30 seconds
+
+
+            database_busy: The database took too long. Nothing was saved; retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /auth/password-resets/confirm:
+    post:
+      operationId: confirmPasswordReset
+      summary:
+        Set a new password with the reset code and answer a Supabase session. Password rules come
+        before the code, so a refused password spends no try
+      tags:
+        - identity
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 254
+                  description: The same email or username the code was asked for
+                code:
+                  type: string
+                  pattern: ^[0-9]{6}$
+                password:
+                  type: string
+                  minLength: 1
+                  maxLength: 1024
+                deviceId:
+                  description:
+                    A random id this install made once and keeps (no hardware id). A login from an id the
+                    person has not used before sends them a notice (B262)
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              required:
+                - name
+                - code
+                - password
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  session:
+                    type: object
+                    properties:
+                      accessToken:
+                        type: string
+                        minLength: 1
+                      refreshToken:
+                        type: string
+                        minLength: 1
+                      expiresAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        description: When the access token expires, ISO UTC
+                    required:
+                      - accessToken
+                      - refreshToken
+                      - expiresAt
+                    additionalProperties: false
+                required:
+                  - session
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description: >-
+            password_rejected: The new password is under 10 or over 128 characters, or on the leaked
+            list. No code try is spent
+
+
+            code_invalid: The code is wrong, expired, used, replaced, out of tries, for another
+            purpose or address, or none was sent. Ask for a new code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many codes tried from this address in 15 minutes"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: >-
+            auth_unavailable: The reset could not finish, or the leaked-password check could not be
+            reached. The code is not spent; retry
+
+
+            database_busy: The database took too long. Nothing was saved; retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /auth/password-logins:
+    post:
+      operationId: logInWithPassword
+      summary:
+        "Log in with an email or username and the password: answers a Supabase session. 5 wrong
+        tries for one typed name in 15 minutes lock it for 15 minutes, with the same answer as a
+        wrong password"
+      tags:
+        - identity
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 254
+                  description: Email or username; has '@' means email. A phone never logs in
+                password:
+                  type: string
+                  minLength: 1
+                  maxLength: 1024
+                deviceId:
+                  description:
+                    A random id this install made once and keeps (no hardware id). A login from an id the
+                    person has not used before sends them a notice (B262)
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              required:
+                - name
+                - password
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  session:
+                    type: object
+                    properties:
+                      accessToken:
+                        type: string
+                        minLength: 1
+                      refreshToken:
+                        type: string
+                        minLength: 1
+                      expiresAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        description: When the access token expires, ISO UTC
+                    required:
+                      - accessToken
+                      - refreshToken
+                      - expiresAt
+                    additionalProperties: false
+                required:
+                  - session
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description:
+            "login_failed: Wrong name or password, an unknown name, or a locked name: always the
+            same answer, offering Forgot password"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: 30 wrong logins from this IP in 15 minutes"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The password was right but sign-in could not finish. Retry
+
+            database_busy: The database took too long. Nothing was saved; retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/me/login:
+    get:
+      operationId: getMyLogin
+      summary: The caller's login email and username for Me > Login & security
+      tags:
+        - identity
+      security:
+        - bearer: []
+      x-permission: signed_in
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  email:
+                    type: string
+                  username:
+                    type:
+                      - string
+                      - "null"
+                required:
+                  - email
+                  - username
+                additionalProperties: false
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "login_not_found: The caller has no login email (an account from before email login)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+            database_busy: The database took too long. Nothing was saved; retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/me/businesses:
+    get:
+      operationId: listMyBusinesses
+      summary:
+        The businesses the caller is a live member of (active membership, live business and role),
+        by name then id, with whether the caller owns each. Empty when none
+      tags:
+        - identity
+      security:
+        - bearer: []
+      x-permission: signed_in
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  businesses:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        name:
+                          type: string
+                        owner:
+                          type: boolean
+                          description: True when the caller's role here is owner (You own it)
+                      required:
+                        - id
+                        - name
+                        - owner
+                      additionalProperties: false
+                required:
+                  - businesses
+                additionalProperties: false
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+            database_busy: The database took too long. Nothing was saved; retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/me/password:
+    post:
+      operationId: changePassword
+      summary:
+        Change the password with the current one. Ends every other session and refresh token of the
+        caller and writes an audit row with no values
+      tags:
+        - identity
+      security:
+        - bearer: []
+      x-permission: signed_in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                currentPassword:
+                  type: string
+                  minLength: 1
+                  maxLength: 1024
+                newPassword:
+                  type: string
+                  minLength: 1
+                  maxLength: 1024
+              required:
+                - currentPassword
+                - newPassword
+      responses:
+        "204":
+          description: Done, no body
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description: >-
+            login_failed: The current password is wrong (it counts toward the lockout of the
+            person's names). Nothing changed
+
+
+            password_rejected: The new password is under 10 or over 128 characters, or leaked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many tries from this IP"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+            auth_unavailable: The leaked-password check could not be reached. Nothing changed; retry
+
+            database_busy: The database took too long. Nothing was saved; retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/me/email:
+    post:
+      operationId: requestEmailChange
+      summary:
+        "Start a login email change with the current password: emails a 6-digit code to the new
+        address (valid 10 minutes). An address another person uses gets the same answer and no code.
+        The login email stays until the code is confirmed"
+      tags:
+        - identity
+      security:
+        - bearer: []
+      x-permission: signed_in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                newEmail:
+                  description: Trimmed and saved lower case
+                  type: string
+                currentPassword:
+                  type: string
+                  minLength: 1
+                  maxLength: 1024
+              required:
+                - newEmail
+                - currentPassword
+      responses:
+        "202":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  resendAfterSeconds:
+                    type: integer
+                    exclusiveMinimum: 0
+                    maximum: 9007199254740991
+                  expiresInSeconds:
+                    type: integer
+                    exclusiveMinimum: 0
+                    maximum: 9007199254740991
+                required:
+                  - resendAfterSeconds
+                  - expiresInSeconds
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description:
+            "login_failed: The current password is wrong (it counts toward the lockout of the
+            person's names). Nothing changed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: >-
+            resend_too_soon: A code was asked for this address or name less than 30 seconds ago,
+            known or not
+
+
+            rate_limited: 5 codes to this address or 20 from this IP in the last hour, or the daily
+            cap for everyone
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: >-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            email_unavailable: The email could not be sent. The code still counts against the
+            limits; ask again after 30 seconds
+
+
+            database_busy: The database took too long. Nothing was saved; retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/me/email/confirm:
+    post:
+      operationId: confirmEmailChange
+      summary:
+        Finish a login email change with the code sent to the new address. The old address gets a
+        notice email; every other session and refresh token of the caller ends; audit row with no
+        values
+      tags:
+        - identity
+      security:
+        - bearer: []
+      x-permission: signed_in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                newEmail:
+                  description: Trimmed and saved lower case
+                  type: string
+                code:
+                  type: string
+                  pattern: ^[0-9]{6}$
+              required:
+                - newEmail
+                - code
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  email:
+                    type: string
+                  username:
+                    type:
+                      - string
+                      - "null"
+                required:
+                  - email
+                  - username
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description:
+            "code_invalid: The code is wrong, expired, used, replaced, out of tries, for another
+            purpose, address or person, or the address now belongs to another person. Ask for a new
+            code"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many codes tried from this address in 15 minutes"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+            database_busy: The database took too long. Nothing was saved; retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/me/username:
+    put:
+      operationId: setUsername
+      summary:
+        Add or change the username with the current password. A name once used by anyone, removed
+        people too, is never given again. Ends every other session and refresh token of the caller;
+        audit row with no values
+      tags:
+        - identity
+      security:
+        - bearer: []
+      x-permission: signed_in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username:
+                  type: string
+                currentPassword:
+                  type: string
+                  minLength: 1
+                  maxLength: 1024
+              required:
+                - username
+                - currentPassword
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  email:
+                    type: string
+                  username:
+                    type:
+                      - string
+                      - "null"
+                required:
+                  - email
+                  - username
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: "username_taken: Someone has or had this username. Pick another"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description:
+            "login_failed: The current password is wrong (it counts toward the lockout of the
+            person's names). Nothing changed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: 20 username tries by this person in a minute"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
 
             database_busy: The database took too long. Nothing was saved; retry
           content:
@@ -2897,6 +4303,11 @@ paths:
             type: string
             format: uuid
             pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: If-None-Match
+          in: header
+          required: false
+          schema:
+            type: string
       responses:
         "200":
           description: Done
@@ -2983,6 +4394,8 @@ paths:
                 required:
                   - jobTypes
                 additionalProperties: false
+        "304":
+          description: Not changed since the ETag sent in If-None-Match, no body
         "400":
           description: "validation_failed: A field is missing or wrong; details names each one"
           content:
@@ -3612,6 +5025,11 @@ paths:
                 urgent:
                   default: false
                   type: boolean
+                durationMinutes:
+                  description: Minutes; leave out for the job type's length
+                  type: integer
+                  minimum: 5
+                  maximum: 1440
                 quotedPriceCents:
                   description: Cents
                   type: integer
@@ -3754,6 +5172,11 @@ paths:
                       stuck:
                         type: boolean
                         description: On the way for more than 60 minutes (F3)
+                      durationMinutes:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Minutes; starts from the job type
                     required:
                       - id
                       - number
@@ -3771,6 +5194,7 @@ paths:
                       - customFields
                       - createdAt
                       - stuck
+                      - durationMinutes
                     additionalProperties: false
                   customer:
                     anyOf:
@@ -4049,6 +5473,11 @@ paths:
                       stuck:
                         type: boolean
                         description: On the way for more than 60 minutes (F3)
+                      durationMinutes:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Minutes; starts from the job type
                     required:
                       - id
                       - number
@@ -4066,6 +5495,7 @@ paths:
                       - customFields
                       - createdAt
                       - stuck
+                      - durationMinutes
                     additionalProperties: false
                 required:
                   - job
@@ -4348,6 +5778,11 @@ paths:
                       stuck:
                         type: boolean
                         description: On the way for more than 60 minutes (F3)
+                      durationMinutes:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Minutes; starts from the job type
                     required:
                       - id
                       - number
@@ -4365,6 +5800,7 @@ paths:
                       - customFields
                       - createdAt
                       - stuck
+                      - durationMinutes
                     additionalProperties: false
                   close:
                     type: object
@@ -4597,9 +6033,26 @@ paths:
                   minimum: 0
                   maximum: 10000000
                   description: The new amount the customer paid, in cents
+                confirmPartsAboveAmount:
+                  default: false
+                  description: The person confirmed parts that cost more than the new amount (B78)
+                  type: boolean
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 300
+                  description: Why the amount changed, in the owner's words. The tech sees it on the correction line
+                techPercent:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+                  description:
+                    The tech's new whole percent for this done job; leave out to keep the percent it closed
+                    with
               required:
                 - businessId
                 - amountCents
+                - reason
       responses:
         "200":
           description: Done
@@ -4697,6 +6150,11 @@ paths:
                       stuck:
                         type: boolean
                         description: On the way for more than 60 minutes (F3)
+                      durationMinutes:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Minutes; starts from the job type
                     required:
                       - id
                       - number
@@ -4714,6 +6172,7 @@ paths:
                       - customFields
                       - createdAt
                       - stuck
+                      - durationMinutes
                     additionalProperties: false
                   close:
                     type: object
@@ -4837,10 +6296,15 @@ paths:
                   - correctionCents
                 additionalProperties: false
         "400":
-          description: |-
+          description: >-
             validation_failed: A field is missing or wrong; details names each one
 
+
             idempotency_key_required: The Idempotency-Key header is missing or not a UUID
+
+
+            validation_failed: The reason is missing, blank or longer than 300 characters (B259), or
+            techPercent is not a whole percent 0 to 100 (B260)
           content:
             application/json:
               schema:
@@ -4876,6 +6340,10 @@ paths:
 
 
             illegal_status_change: Only a done job has an amount to correct
+
+
+            parts_above_amount_not_confirmed: The parts cost more than the new amount and
+            confirmPartsAboveAmount is not true
           content:
             application/json:
               schema:
@@ -4941,6 +6409,14 @@ paths:
             type: integer
             minimum: 0
             maximum: 10000000
+        - name: techPercent
+          in: query
+          required: false
+          schema:
+            description: The tech's new whole percent; after is split with it (B260)
+            type: integer
+            minimum: 0
+            maximum: 100
       responses:
         "200":
           description: Done
@@ -5037,7 +6513,12 @@ paths:
                   - preview
                 additionalProperties: false
         "400":
-          description: "validation_failed: A field is missing or wrong; details names each one"
+          description: >-
+            validation_failed: A field is missing or wrong; details names each one
+
+
+            validation_failed: amountCents is not whole cents 0 to the most, or techPercent is not a
+            whole percent 0 to 100
           content:
             application/json:
               schema:
@@ -5232,6 +6713,189 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/jobs/{jobId}/percent-preview:
+    get:
+      operationId: previewJobPercent
+      summary:
+        "One open job's tech share for the owner: the saved job percent, what it follows without
+        one, and the split of the quoted price at a percent. Writes nothing"
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission: team.manage
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: jobPercent
+          in: query
+          required: false
+          schema:
+            description: "The percent to split with; default: the saved one, else followPercent"
+            type: integer
+            minimum: 0
+            maximum: 100
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  preview:
+                    type: object
+                    properties:
+                      jobId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      jobPercent:
+                        anyOf:
+                          - type: integer
+                            minimum: 0
+                            maximum: 100
+                          - type: "null"
+                        description: As saved
+                      followPercent:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: "What the close uses without a job percent: the tech's percent, else the default"
+                      techName:
+                        description: "null: no tech yet"
+                        type:
+                          - string
+                          - "null"
+                      percent:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: The asked percent, else the saved job percent, else followPercent
+                      quotedPriceCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                      partsCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Part lines saved on the job; 0 when none
+                      split:
+                        anyOf:
+                          - type: object
+                            properties:
+                              netCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                                description: Quoted price less parts
+                              techCutCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                                description: percent of netCents, rounded as the close rounds
+                              businessKeepsCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                                description: netCents less techCutCents
+                            required:
+                              - netCents
+                              - techCutCents
+                              - businessKeepsCents
+                            additionalProperties: false
+                          - type: "null"
+                        description: null without a quoted price
+                    required:
+                      - jobId
+                      - jobPercent
+                      - followPercent
+                      - techName
+                      - percent
+                      - quotedPriceCents
+                      - partsCents
+                      - split
+                    additionalProperties: false
+                required:
+                  - preview
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            validation_failed: jobPercent is not a whole percent 0 to 100
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks team.manage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business, or no such job"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description:
+            "illegal_status_change: The job is closed (done or canceled); the amount correction
+            shows its split"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/jobs/{jobId}/cancel:
     post:
       operationId: cancelJob
@@ -5369,6 +7033,11 @@ paths:
                       stuck:
                         type: boolean
                         description: On the way for more than 60 minutes (F3)
+                      durationMinutes:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Minutes; starts from the job type
                     required:
                       - id
                       - number
@@ -5386,6 +7055,7 @@ paths:
                       - customFields
                       - createdAt
                       - stuck
+                      - durationMinutes
                     additionalProperties: false
                   techNotified:
                     type: boolean
@@ -5520,6 +7190,11 @@ paths:
                     - type: "null"
                 urgent:
                   type: boolean
+                durationMinutes:
+                  description: Minutes. A new jobTypeId without it takes that job type's length
+                  type: integer
+                  minimum: 5
+                  maximum: 1440
                 quotedPriceCents:
                   description: Cents; null clears it
                   anyOf:
@@ -5550,6 +7225,10 @@ paths:
                     the API can't look up, clears the place
                   type: string
                   pattern: ^[A-Za-z0-9_-]{1,300}$
+                allowOverlap:
+                  default: false
+                  description: Send true after the owner saw the overlap warning
+                  type: boolean
               required:
                 - businessId
       responses:
@@ -5649,6 +7328,11 @@ paths:
                       stuck:
                         type: boolean
                         description: On the way for more than 60 minutes (F3)
+                      durationMinutes:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Minutes; starts from the job type
                     required:
                       - id
                       - number
@@ -5666,6 +7350,7 @@ paths:
                       - customFields
                       - createdAt
                       - stuck
+                      - durationMinutes
                     additionalProperties: false
                   techNotified:
                     type: boolean
@@ -5712,9 +7397,14 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "409":
-          description:
-            "illegal_status_change: The job is closed (done or canceled). A closed job's amount is
-            fixed with correctJobAmount"
+          description: >-
+            illegal_status_change: The job is closed (done or canceled). A closed job's amount is
+            fixed with correctJobAmount
+
+
+            tech_busy: The job is taken, its time, length or job type changes, its tech has another
+            taken job whose time overlaps the new one, and allowOverlap is not true. details lists
+            each (path busyJobIds, message = job id)
           content:
             application/json:
               schema:
@@ -5849,10 +7539,29 @@ paths:
                         type:
                           - string
                           - "null"
+                      quotedPriceCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                      jobPercent:
+                        anyOf:
+                          - type: integer
+                            minimum: 0
+                            maximum: 100
+                          - type: "null"
+                        description:
+                          "The owner's percent for this job; null: the tech's percent or the business default
+                          counts"
                       customer:
                         anyOf:
                           - type: object
                             properties:
+                              id:
+                                type: string
+                                format: uuid
+                                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                               name:
                                 type:
                                   - string
@@ -5867,6 +7576,7 @@ paths:
                                   - string
                                   - "null"
                             required:
+                              - id
                               - name
                               - phone
                               - address
@@ -5917,6 +7627,55 @@ paths:
                             - byName
                             - at
                           additionalProperties: false
+                      openOffers:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            techId:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            techName:
+                              description: null when the member has no name now
+                              type:
+                                - string
+                                - "null"
+                            sentAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - techId
+                            - techName
+                            - sentAt
+                          additionalProperties: false
+                        description:
+                          Offers still waiting for an answer, of techs who can still accept, oldest first; []
+                          unless offered
+                      givenBack:
+                        anyOf:
+                          - type: object
+                            properties:
+                              techName:
+                                description: null when the tech is not a member now
+                                type:
+                                  - string
+                                  - "null"
+                              reason:
+                                type: string
+                                description: Word for word, as the tech typed it
+                              at:
+                                type: string
+                                format: date-time
+                                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            required:
+                              - techName
+                              - reason
+                              - at
+                            additionalProperties: false
+                          - type: "null"
+                        description: The latest hand-back while the job waits for a tech again; else null
                     required:
                       - id
                       - number
@@ -5929,8 +7688,12 @@ paths:
                       - jobType
                       - techId
                       - techName
+                      - quotedPriceCents
+                      - jobPercent
                       - customer
                       - timeline
+                      - openOffers
+                      - givenBack
                     additionalProperties: false
                 required:
                   - job
@@ -6109,6 +7872,11 @@ paths:
                       stuck:
                         type: boolean
                         description: On the way for more than 60 minutes (F3)
+                      durationMinutes:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Minutes; starts from the job type
                     required:
                       - id
                       - number
@@ -6126,6 +7894,7 @@ paths:
                       - customFields
                       - createdAt
                       - stuck
+                      - durationMinutes
                     additionalProperties: false
                   jobType:
                     type: object
@@ -6148,9 +7917,15 @@ paths:
                       phone:
                         type: string
                         description: E.164
+                      email:
+                        description: "The saved email only on a job the caller created; else null (write-only, #310)"
+                        type:
+                          - string
+                          - "null"
                     required:
                       - name
                       - phone
+                      - email
                     additionalProperties: false
                 required:
                   - job
@@ -6183,6 +7958,145 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "404":
           description: "not_found: The caller is not in the business, or it is not their own active job"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/jobs/{jobId}/canceled:
+    get:
+      operationId: getCanceledJob
+      summary:
+        "Your own job that someone else canceled (the owner): its number, business, job type, time,
+        when it was canceled and the reason. No customer details"
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission: job.update_status
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  canceledJob:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      number:
+                        type: integer
+                        minimum: 1001
+                        maximum: 9007199254740991
+                        description: "Running number per business, shown as #1042; not the job id"
+                      businessName:
+                        type: string
+                        description: Shown as Canceled by {businessName}
+                      jobType:
+                        type: object
+                        properties:
+                          name:
+                            type: string
+                          icon:
+                            type: string
+                        required:
+                          - name
+                          - icon
+                        additionalProperties: false
+                      start:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        description: "UTC: the scheduled time, or when a now job was made"
+                      canceledAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      reason:
+                        description: The owner's cancel reason word for word; null once the customer is erased
+                        type:
+                          - string
+                          - "null"
+                    required:
+                      - id
+                      - number
+                      - businessName
+                      - jobType
+                      - start
+                      - canceledAt
+                      - reason
+                    additionalProperties: false
+                required:
+                  - canceledJob
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.update_status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description:
+            "not_found: The caller is not in the business, the job was not theirs, it is not
+            canceled, or they canceled it themselves"
           content:
             application/json:
               schema:
@@ -6675,6 +8589,18 @@ paths:
                           type: integer
                           minimum: 1
                           maximum: 9007199254740991
+                        quotedPriceCents:
+                          anyOf:
+                            - type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: Cents; null when not set
+                        offeredTo:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                          description: Techs who hold an open offer; 0 unless offered
                       required:
                         - id
                         - status
@@ -6684,6 +8610,8 @@ paths:
                         - address
                         - start
                         - minutes
+                        - quotedPriceCents
+                        - offeredTo
                       additionalProperties: false
                 required:
                   - timeZone
@@ -6856,12 +8784,44 @@ paths:
                         - freeUntil
                         - clashes
                       additionalProperties: false
+                  job:
+                    type: object
+                    properties:
+                      number:
+                        type: integer
+                        minimum: 1001
+                        maximum: 9007199254740991
+                        description: "Running number per business, shown as #1042; not the job id"
+                      customerName:
+                        description: Null without customer.view, with no saved name, or once the customer is erased
+                        type:
+                          - string
+                          - "null"
+                      quotedPriceCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description: Cents; null when not set
+                      offeredTo:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                        description: Techs who hold an open offer; 0 unless offered
+                    required:
+                      - number
+                      - customerName
+                      - quotedPriceCents
+                      - offeredTo
+                    additionalProperties: false
                 required:
                   - jobId
                   - timeZone
                   - start
                   - minutes
                   - techs
+                  - job
                 additionalProperties: false
         "400":
           description: "validation_failed: A field is missing or wrong; details names each one"
@@ -7183,6 +9143,46 @@ paths:
                   type: string
                   format: date-time
                   pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                leadSources:
+                  minItems: 1
+                  maxItems: 5
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                      - google
+                      - yelp
+                      - repeat
+                      - referral
+                      - other
+                weekdays:
+                  description: 0 (Sunday) to 6, of the job start in each business's time zone
+                  minItems: 1
+                  maxItems: 7
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                    maximum: 6
+                hours:
+                  description: 0 to 23, of the job start in each business's time zone
+                  minItems: 1
+                  maxItems: 24
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                    maximum: 23
+                doneFrom:
+                  description: UTC; done jobs closed at or after it
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                doneTo:
+                  description: UTC; done jobs closed before it
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
       responses:
         "200":
           description: Done
@@ -7340,7 +9340,7 @@ paths:
 
 
             validation_failed: A field is wrong, minAmountCents is above maxAmountCents, from is not
-            before to, or the cursor is broken
+            before to, doneFrom is not before doneTo, or the cursor is broken
           content:
             application/json:
               schema:
@@ -8148,6 +10148,11 @@ paths:
                       stuck:
                         type: boolean
                         description: On the way for more than 60 minutes (F3)
+                      durationMinutes:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Minutes; starts from the job type
                     required:
                       - id
                       - number
@@ -8165,6 +10170,7 @@ paths:
                       - customFields
                       - createdAt
                       - stuck
+                      - durationMinutes
                     additionalProperties: false
                   offers:
                     type: array
@@ -8406,6 +10412,11 @@ paths:
                       stuck:
                         type: boolean
                         description: On the way for more than 60 minutes (F3)
+                      durationMinutes:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Minutes; starts from the job type
                     required:
                       - id
                       - number
@@ -8423,6 +10434,7 @@ paths:
                       - customFields
                       - createdAt
                       - stuck
+                      - durationMinutes
                     additionalProperties: false
                   techNotified:
                     type: boolean
@@ -8895,6 +10907,11 @@ paths:
                       stuck:
                         type: boolean
                         description: On the way for more than 60 minutes (F3)
+                      durationMinutes:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Minutes; starts from the job type
                     required:
                       - id
                       - number
@@ -8912,6 +10929,7 @@ paths:
                       - customFields
                       - createdAt
                       - stuck
+                      - durationMinutes
                     additionalProperties: false
                   customer:
                     type: object
@@ -9641,6 +11659,11 @@ paths:
                       stuck:
                         type: boolean
                         description: On the way for more than 60 minutes (F3)
+                      durationMinutes:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Minutes; starts from the job type
                     required:
                       - id
                       - number
@@ -9658,6 +11681,7 @@ paths:
                       - customFields
                       - createdAt
                       - stuck
+                      - durationMinutes
                     additionalProperties: false
                   techNotified:
                     type: boolean
@@ -9873,6 +11897,11 @@ paths:
                       stuck:
                         type: boolean
                         description: On the way for more than 60 minutes (F3)
+                      durationMinutes:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Minutes; starts from the job type
                     required:
                       - id
                       - number
@@ -9890,6 +11919,7 @@ paths:
                       - customFields
                       - createdAt
                       - stuck
+                      - durationMinutes
                     additionalProperties: false
                   techNotified:
                     type: boolean
@@ -10157,6 +12187,11 @@ paths:
                           type: string
                           format: date-time
                           pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        reason:
+                          description: Why the owner corrected the amount; null on a job line
+                          type:
+                            - string
+                            - "null"
                         jobTypeName:
                           description: The job's type name, e.g. Repair; null when the entry has no job
                           type:
@@ -10170,6 +12205,7 @@ paths:
                         - cents
                         - createdBy
                         - createdAt
+                        - reason
                         - jobTypeName
                       additionalProperties: false
                   nextCursor:
@@ -10674,6 +12710,11 @@ paths:
                           type: string
                           format: date-time
                           pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        reason:
+                          description: Why the owner corrected the amount; null on a job line
+                          type:
+                            - string
+                            - "null"
                       required:
                         - id
                         - techId
@@ -10682,6 +12723,7 @@ paths:
                         - cents
                         - createdBy
                         - createdAt
+                        - reason
                       additionalProperties: false
                 required:
                   - settlement
@@ -11609,6 +13651,7 @@ paths:
                             - job_closed
                             - job_stuck
                             - evening_summary
+                            - new_device_login
                         jobId:
                           anyOf:
                             - type: string
@@ -11767,6 +13810,7 @@ paths:
                           - job_closed
                           - job_stuck
                           - evening_summary
+                          - new_device_login
                       jobId:
                         anyOf:
                           - type: string
@@ -12472,17 +14516,10 @@ paths:
                                 - name
                                 - earningsCents
                               additionalProperties: false
-                          goalCents:
-                            anyOf:
-                              - type: integer
-                                minimum: -9007199254740991
-                                maximum: 9007199254740991
-                              - type: "null"
                         required:
                           - averageEarningsCents
                           - bestDays
                           - byJobType
-                          - goalCents
                         additionalProperties: false
                       - type: "null"
                 required:
@@ -12952,33 +14989,31 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
-  /v1/insights/goal:
-    put:
-      operationId: setMonthlyGoal
-      summary: Set your own monthly earnings goal in one business. It shows on every month you open
+  /v1/insights/areas:
+    get:
+      operationId: getMonthByArea
+      summary:
+        One month's done jobs and revenue by area (city, else ZIP) for one business. Every job if
+        you see all analytics, else only your own
       tags:
         - analytics
       security:
         - bearer: []
       x-permission: signed_in
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                businessId:
-                  type: string
-                  format: uuid
-                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
-                goalCents:
-                  type: integer
-                  minimum: 1
-                  maximum: 100000000
-              required:
-                - businessId
-                - goalCents
+      parameters:
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: month
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
       responses:
         "200":
           description: Done
@@ -12987,18 +15022,50 @@ paths:
               schema:
                 type: object
                 properties:
-                  goalCents:
-                    type: integer
-                    minimum: -9007199254740991
-                    maximum: 9007199254740991
+                  timeZone:
+                    type: string
+                  month:
+                    type: string
+                    pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                  scope:
+                    type: string
+                    enum:
+                      - business
+                      - own
+                  byArea:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        area:
+                          description: The job's city, else ZIP; null when none
+                          type:
+                            - string
+                            - "null"
+                        jobsDone:
+                          type: integer
+                          minimum: 1
+                          maximum: 9007199254740991
+                        revenueCents:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                      required:
+                        - area
+                        - jobsDone
+                        - revenueCents
+                      additionalProperties: false
                 required:
-                  - goalCents
+                  - timeZone
+                  - month
+                  - scope
+                  - byArea
                 additionalProperties: false
         "400":
           description: |-
             validation_failed: A field is missing or wrong; details names each one
 
-            validation_failed: businessId or goalCents is wrong
+            validation_failed: businessId or month is wrong
           content:
             application/json:
               schema:
@@ -13014,12 +15081,6 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "404":
           description: "not_found: The caller is not in the business"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-        "413":
-          description: "body_too_large: The body is over 256 KiB"
           content:
             application/json:
               schema:
@@ -13140,6 +15201,46 @@ paths:
                   type: string
                   format: date-time
                   pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                leadSources:
+                  minItems: 1
+                  maxItems: 5
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                      - google
+                      - yelp
+                      - repeat
+                      - referral
+                      - other
+                weekdays:
+                  description: 0 (Sunday) to 6, of the job start in each business's time zone
+                  minItems: 1
+                  maxItems: 7
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                    maximum: 6
+                hours:
+                  description: 0 to 23, of the job start in each business's time zone
+                  minItems: 1
+                  maxItems: 24
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                    maximum: 23
+                doneFrom:
+                  description: UTC; done jobs closed at or after it
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                doneTo:
+                  description: UTC; done jobs closed before it
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
       responses:
         "200":
           description: Done
@@ -13211,7 +15312,8 @@ paths:
         "403":
           description:
             "permission_denied: The caller was turned off in the businessId business after the
-            token was issued"
+            token was issued, or sees every job of a business in the file but lacks export.run there
+            (checked live)"
           content:
             application/json:
               schema:
@@ -13505,6 +15607,912 @@ paths:
                   - fileBase64
                   - mimeType
                   - settlement
+                  - jobs
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            validation_failed: settlementId or businessId is wrong
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: >-
+            no_business: The caller belongs to no business
+
+
+            permission_denied: The caller lacks balance.view_own
+
+
+            permission_denied: The caller may not see balances (dispatcher: no balance.view_own), or
+            lacks export.run for a settlement not their own (checked live)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description:
+            "not_found: No such settlement in the business, or another tech's without seeing every
+            balance"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/insights/tech-pay:
+    get:
+      operationId: getTechPay
+      summary:
+        "Each tech's pay for one month of one business: jobs done, revenue, parts paid back and
+        their share from the percent split, with the total"
+      tags:
+        - analytics
+      security:
+        - bearer: []
+      x-permission: analytics.view_all
+      parameters:
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: month
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  timeZone:
+                    type: string
+                  month:
+                    type: string
+                    pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                  techs:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        jobsDone:
+                          type: integer
+                          minimum: 1
+                          maximum: 9007199254740991
+                        revenueCents:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                        partsPaidBackCents:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                        shareCents:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                        techId:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        name:
+                          type:
+                            - string
+                            - "null"
+                      required:
+                        - jobsDone
+                        - revenueCents
+                        - partsPaidBackCents
+                        - shareCents
+                        - techId
+                        - name
+                      additionalProperties: false
+                  total:
+                    type: object
+                    properties:
+                      jobsDone:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                      revenueCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      partsPaidBackCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      shareCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                    required:
+                      - jobsDone
+                      - revenueCents
+                      - partsPaidBackCents
+                      - shareCents
+                    additionalProperties: false
+                required:
+                  - timeZone
+                  - month
+                  - techs
+                  - total
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            validation_failed: businessId or month is wrong
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: >-
+            no_business: The caller belongs to no business
+
+
+            permission_denied: The caller lacks analytics.view_all
+
+
+            permission_denied: The caller may not see every analytics (no analytics.view_all),
+            checked live
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/exports/tech-pay:
+    post:
+      operationId: exportTechPay
+      summary:
+        An Excel file of one month's tech pay, the same lines and total getTechPay answers. Needs
+        every analytics too
+      tags:
+        - analytics
+      security:
+        - bearer: []
+      x-permission: export.run
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                month:
+                  type: string
+                  pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+              required:
+                - businessId
+                - month
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  fileBase64:
+                    type: string
+                    format: base64
+                    contentEncoding: base64
+                    pattern: ^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$
+                  mimeType:
+                    type: string
+                    const: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+                  month:
+                    type: string
+                    pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                  techs:
+                    type: integer
+                    minimum: 0
+                    maximum: 9007199254740991
+                  total:
+                    type: object
+                    properties:
+                      jobsDone:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                      revenueCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      partsPaidBackCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      shareCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                    required:
+                      - jobsDone
+                      - revenueCents
+                      - partsPaidBackCents
+                      - shareCents
+                    additionalProperties: false
+                required:
+                  - fileBase64
+                  - mimeType
+                  - month
+                  - techs
+                  - total
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            validation_failed: businessId or month is wrong
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks export.run
+
+            permission_denied: The caller lacks analytics.view_all or export.run, checked live
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/exports/compare:
+    post:
+      operationId: exportCompare
+      summary:
+        "An Excel file comparing two months of one business: a Summary sheet with both months and
+        the difference, then one sheet of done and canceled jobs per month. Needs every analytics
+        and every job too"
+      tags:
+        - analytics
+      security:
+        - bearer: []
+      x-permission: export.run
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                month:
+                  type: string
+                  pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                with:
+                  type: string
+                  pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+              required:
+                - businessId
+                - month
+                - with
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  fileBase64:
+                    type: string
+                    format: base64
+                    contentEncoding: base64
+                    pattern: ^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$
+                  mimeType:
+                    type: string
+                    const: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+                  month:
+                    type: string
+                    pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                  with:
+                    type: string
+                    pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                  jobs:
+                    type: integer
+                    minimum: 0
+                    maximum: 9007199254740991
+                  totals:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        businessId:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        jobs:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                        amountCents:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                      required:
+                        - businessId
+                        - jobs
+                        - amountCents
+                      additionalProperties: false
+                required:
+                  - fileBase64
+                  - mimeType
+                  - month
+                  - with
+                  - jobs
+                  - totals
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            validation_failed: businessId or a month is wrong, or both months are the same
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: >-
+            no_business: The caller belongs to no business
+
+
+            permission_denied: The caller lacks export.run
+
+
+            permission_denied: The caller lacks export.run, job.view_all or analytics.view_all (all
+            checked live)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description: "export_too_large: The two months hold more than EXPORT_MAX_JOBS jobs together"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/settle-ups:
+    get:
+      operationId: listSettleUps
+      summary:
+        "Closed settlements in one business, newest first, with tech name and job count: every
+        tech's if you see every balance, else only your own. Read-only"
+      tags:
+        - analytics
+      security:
+        - bearer: []
+      x-permission: balance.view_own
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            default: 25
+            type: integer
+            minimum: 1
+            maximum: 100
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: techId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        businessId:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        techId:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        amountCents:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                          description:
+                            "Sum of the entries it settled, from the tech's side: positive, the business paid the
+                            tech"
+                        entryCount:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                        closedAt:
+                          type: string
+                          format: date-time
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        closedBy:
+                          anyOf:
+                            - type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            - type: "null"
+                        techName:
+                          type:
+                            - string
+                            - "null"
+                        jobs:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                        firstMoveAt:
+                          type: string
+                          format: date-time
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      required:
+                        - id
+                        - businessId
+                        - techId
+                        - amountCents
+                        - entryCount
+                        - closedAt
+                        - closedBy
+                        - techName
+                        - jobs
+                        - firstMoveAt
+                      additionalProperties: false
+                  nextCursor:
+                    type:
+                      - string
+                      - "null"
+                  timeZone:
+                    type: string
+                  techs:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        techId:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        name:
+                          type:
+                            - string
+                            - "null"
+                      required:
+                        - techId
+                        - name
+                      additionalProperties: false
+                required:
+                  - items
+                  - nextCursor
+                  - timeZone
+                  - techs
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            validation_failed: A field is wrong, or the cursor is broken
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks balance.view_own
+
+            permission_denied: The caller may not see balances (dispatcher: no balance.view_own)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description:
+            "not_found: The caller is not in the business, or asks for another tech's settle-ups
+            without seeing every balance"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/settle-ups/{settlementId}:
+    get:
+      operationId: getSettleUp
+      summary:
+        One closed settlement with its totals and its jobs, closed date newest first. Your own, or
+        any tech's if you see every balance. Read-only
+      tags:
+        - analytics
+      security:
+        - bearer: []
+      x-permission: balance.view_own
+      parameters:
+        - name: settlementId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  timeZone:
+                    type: string
+                  settleUp:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      businessId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      techId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      amountCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description:
+                          "Sum of the entries it settled, from the tech's side: positive, the business paid the
+                          tech"
+                      entryCount:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      closedAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      closedBy:
+                        anyOf:
+                          - type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          - type: "null"
+                      techName:
+                        type:
+                          - string
+                          - "null"
+                      jobs:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                      firstMoveAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    required:
+                      - id
+                      - businessId
+                      - techId
+                      - amountCents
+                      - entryCount
+                      - closedAt
+                      - closedBy
+                      - techName
+                      - jobs
+                      - firstMoveAt
+                    additionalProperties: false
+                  closedByName:
+                    type:
+                      - string
+                      - "null"
+                  totals:
+                    type: object
+                    properties:
+                      jobsClosed:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                      collectedCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      partsPaidBackCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      techShareCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                    required:
+                      - jobsClosed
+                      - collectedCents
+                      - partsPaidBackCents
+                      - techShareCents
+                    additionalProperties: false
+                  jobs:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        jobId:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        number:
+                          type: integer
+                          minimum: 1001
+                          maximum: 9007199254740991
+                          description: "Running number per business, shown as #1042; not the job id"
+                        jobType:
+                          type: string
+                        closedAt:
+                          anyOf:
+                            - type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            - type: "null"
+                        paymentMethod:
+                          anyOf:
+                            - type: string
+                              enum:
+                                - cash
+                                - card
+                                - check
+                                - zelle
+                                - venmo
+                            - type: "null"
+                        amountCents:
+                          anyOf:
+                            - type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
+                      required:
+                        - jobId
+                        - number
+                        - jobType
+                        - closedAt
+                        - paymentMethod
+                        - amountCents
+                      additionalProperties: false
+                required:
+                  - timeZone
+                  - settleUp
+                  - closedByName
+                  - totals
                   - jobs
                 additionalProperties: false
         "400":

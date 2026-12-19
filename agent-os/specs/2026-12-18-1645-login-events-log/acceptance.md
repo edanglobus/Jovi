@@ -10,7 +10,7 @@ Database lines are pgTAP in `supabase/tests/login_events.sql`; API lines vitest 
 ## Database
 
 - [x] Given anon, authenticated or jovi_api, when they select, insert, update or delete audit.login_events directly, then they are refused
-- [x] Given audit.login_events, when its columns are read, then they are only id, user_id, method and occurred_at (no phone, code, address or token)
+- [x] Given audit.login_events, when its columns are read, then they are only id, user_id, method, occurred_at and device_hmac (no phone, code, address, token or raw device id; B262 adds device_hmac)
 - [x] Given jovi_api, when it runs audit.record_login for a user with method sms_code, then one row holds that user id, that method and the database time
 - [x] Given anon or authenticated, when they run audit.record_login, then they are refused
 - [x] Given a method that is not a lower case word, when audit.record_login runs, then it is refused (23514) and no row is written

@@ -2,7 +2,7 @@
 // them for the design, counts minutes and decides when to ask again.
 // Spec: agent-os/specs/2026-12-14-1720-owner-board
 import type { Board, BoardJob, BusinessActions } from "@jovi/shared";
-import { t } from "../../i18n";
+import { personName, t } from "../../i18n";
 
 /** Which list a board job is drawn in. */
 export type RowKind = "needsYou" | "inProgress" | "later" | "closed";
@@ -94,7 +94,7 @@ export const unavailableRefreshEvery = (view: {
 /** "Dani · on the way", plus " · Unavailable" when the tech turned new offers off. */
 export function inProgressDetail(job: BoardJob, unavailableIds: readonly string[]): string {
   const words = {
-    tech: job.techName ?? t("board.someone"),
+    tech: job.techId ? personName(job.techName) : t("board.someone"),
     status: t(`board.status.${job.status}`),
   };
   const unavailable = job.techId != null && unavailableIds.includes(job.techId);

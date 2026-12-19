@@ -4,7 +4,7 @@ import { z } from "zod";
 import { MAX_CALENDAR_DAYS, MAX_CLOSE_CENTS } from "../constants/limits";
 import { phoneSchema } from "../phone";
 import { fieldDefinitionSchema, jobTypeIcons } from "../trade-packs";
-import { customerEmailSchema, customerSchema, jobContactSchema } from "./customers";
+import { customerEmailSchema, customerSchema, workContactSchema } from "./customers";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
 
 export const jobTypeSchema = z.object({
@@ -32,6 +32,7 @@ export const listJobTypes = defineRoute({
   summary:
     "A business's live job types in pack order, with their custom fields. Any member may read them",
   access: "signed_in",
+  revalidate: "private, no-cache",
   query: z.object({ businessId: z.uuid() }),
   response: {
     status: 200,
@@ -86,6 +87,7 @@ export const jobSchema = z.object({
   customFields: customFieldsSchema,
   createdAt: z.iso.datetime(),
   stuck: z.boolean().describe("On the way for more than 60 minutes (F3)"),
+  durationMinutes: z.int().describe("Minutes; starts from the job type"),
 });
 
 export type Job = z.infer<typeof jobSchema>;
@@ -96,6 +98,10 @@ export type Job = z.infer<typeof jobSchema>;
  */
 export const MAX_QUOTED_PRICE_CENTS = MAX_CLOSE_CENTS;
 const quotedPriceCents = z.int().min(0).max(MAX_QUOTED_PRICE_CENTS);
+
+// Spec: agent-os/specs/2026-12-19-0530-per-job-length (B143)
+/** A job's length in whole minutes, same range as a job type's (F11 `estimated_duration`). */
+export const jobLengthMinutesSchema = z.int().min(5).max(1440);
 
 /**
  * How far in the past createJob still takes scheduledAt, against the database clock (B160).
@@ -148,6 +154,9 @@ export const createJob = defineRoute({
         `UTC; leave out for now. More than ${SCHEDULED_AT_GRACE_MINUTES} minutes in the past is refused`,
       ),
     urgent: z.boolean().default(false),
+    durationMinutes: jobLengthMinutesSchema
+      .optional()
+      .describe("Minutes; leave out for the job type's length"),
     quotedPriceCents: quotedPriceCents.optional().describe("Cents"),
     leadSource: z.enum(leadSources).optional(),
     notes: z.string().trim().min(1).max(1000).optional(),
@@ -333,7 +342,31 @@ export const closeJob = defineRoute({
   ],
 });
 
+// Spec: agent-os/specs/2026-12-19-0026-correction-reason (B259)
+/** Most characters in a correction reason, as in a cancel or hand-back reason. */
+export const MAX_CORRECTION_REASON = 300;
+/** Why the owner changed the amount. Kept on the correction line; the tech reads it there. */
+export const correctionReasonSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(MAX_CORRECTION_REASON)
+  .describe(
+    "Why the amount changed, in the owner's words. The tech sees it on the correction line",
+  );
+
+// Spec: agent-os/specs/2026-12-19-0130-job-tech-share-change (B260)
+/** A done job's new tech share: whole percent 0-100 (F4), split again like an amount fix. */
+export const correctionTechPercentSchema = z
+  .int()
+  .min(0)
+  .max(100)
+  .describe(
+    "The tech's new whole percent for this done job; leave out to keep the percent it closed with",
+  );
+
 // Spec: agent-os/specs/2026-12-14-0600-ledger-balance
+// Confirm below the parts (B78): agent-os/specs/2026-12-18-2310-correction-parts-confirm
 export const correctJobAmount = defineRoute({
   id: "correctJobAmount",
   method: "post",
@@ -347,6 +380,12 @@ export const correctJobAmount = defineRoute({
   body: z.object({
     businessId: z.uuid(),
     amountCents: closeCents.describe("The new amount the customer paid, in cents"),
+    confirmPartsAboveAmount: z
+      .boolean()
+      .default(false)
+      .describe("The person confirmed parts that cost more than the new amount (B78)"),
+    reason: correctionReasonSchema,
+    techPercent: correctionTechPercentSchema.optional(),
   }),
   response: {
     status: 200,
@@ -360,6 +399,11 @@ export const correctJobAmount = defineRoute({
   },
   errors: [
     {
+      status: 400,
+      code: "validation_failed",
+      when: "The reason is missing, blank or longer than 300 characters (B259), or techPercent is not a whole percent 0 to 100 (B260)",
+    },
+    {
       status: 404,
       code: "not_found",
       when: "The caller is not in the business, or no such job",
@@ -368,6 +412,11 @@ export const correctJobAmount = defineRoute({
       status: 409,
       code: "illegal_status_change",
       when: "Only a done job has an amount to correct",
+    },
+    {
+      status: 409,
+      code: "parts_above_amount_not_confirmed",
+      when: "The parts cost more than the new amount and confirmPartsAboveAmount is not true",
     },
   ],
 });
@@ -411,9 +460,21 @@ export const previewJobCorrection = defineRoute({
       .max(MAX_CLOSE_CENTS)
       .optional()
       .describe("The new amount the customer paid, in cents"),
+    // An empty "?techPercent=" means not sent; z.coerce alone would read it as 0%.
+    techPercent: z
+      .preprocess(
+        (value) => (value === "" ? undefined : value),
+        z.coerce.number().int().min(0).max(100).optional(),
+      )
+      .describe("The tech's new whole percent; after is split with it (B260)"),
   }),
   response: { status: 200, schema: z.object({ preview: correctionPreviewSchema }) },
   errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "amountCents is not whole cents 0 to the most, or techPercent is not a whole percent 0 to 100",
+    },
     {
       status: 404,
       code: "not_found",
@@ -464,7 +525,7 @@ export const cancelJob = defineRoute({
   ],
 });
 
-// Spec: agent-os/specs/2026-12-15-1030-edit-job
+// Spec: agent-os/specs/2026-12-15-1030-edit-job, agent-os/specs/2026-12-19-0245-edit-time-reminder
 /** The job fields an edit may change. Phone, customer and tech are not edited here. */
 const jobEditFields = z.object({
   address: z.string().trim().min(1).max(300).optional(),
@@ -480,6 +541,9 @@ const jobEditFields = z.object({
       `UTC; null = now. A changed time more than ${SCHEDULED_AT_GRACE_MINUTES} minutes in the past is refused`,
     ),
   urgent: z.boolean().optional(),
+  durationMinutes: jobLengthMinutesSchema
+    .optional()
+    .describe("Minutes. A new jobTypeId without it takes that job type's length"),
   quotedPriceCents: quotedPriceCents.nullable().optional().describe("Cents; null clears it"),
   leadSource: z.enum(leadSources).nullable().optional().describe("null clears it"),
   notes: z.string().trim().max(1000).nullable().optional().describe("null or blank clears it"),
@@ -503,6 +567,11 @@ export const editJob = defineRoute({
         .describe(
           "Send with a new address picked from suggestAddresses. A new address without it, or one the API can't look up, clears the place",
         ),
+      // B204: not a field to change, so a body with only it is still refused.
+      allowOverlap: z
+        .boolean()
+        .default(false)
+        .describe("Send true after the owner saw the overlap warning"),
     })
     .refine((body) => Object.keys(jobEditFields.shape).some((key) => key in body), {
       message: "Send at least one field to change",
@@ -540,11 +609,18 @@ export const editJob = defineRoute({
       code: "illegal_status_change",
       when: "The job is closed (done or canceled). A closed job's amount is fixed with correctJobAmount",
     },
+    {
+      status: 409,
+      code: "tech_busy",
+      when: "The job is taken, its time, length or job type changes, its tech has another taken job whose time overlaps the new one, and allowOverlap is not true. details lists each (path busyJobIds, message = job id)",
+    },
   ],
 });
 
 // Spec: agent-os/specs/2026-12-15-2100-edit-job-types (B112)
-const jobTypeName = z.string().trim().min(1).max(60);
+/** Longest job type name, counted as zod does (`name.length`, after trim). */
+export const JOB_TYPE_NAME_MAX = 60;
+const jobTypeName = z.string().trim().min(1).max(JOB_TYPE_NAME_MAX);
 const jobTypePrice = quotedPriceCents.nullable();
 const jobTypeNameTaken = {
   status: 409,
@@ -689,6 +765,67 @@ export const setJobPercent = defineRoute({
   ],
 });
 
+// Spec: agent-os/specs/2026-12-19-0335-job-percent-screens (B187). Reads only, writes nothing.
+export const jobPercentPreviewSchema = z.object({
+  jobId: z.uuid(),
+  jobPercent: jobPercentSchema.shape.jobPercent.describe("As saved"),
+  followPercent: z
+    .int()
+    .describe("What the close uses without a job percent: the tech's percent, else the default"),
+  techName: z.string().nullable().describe("null: no tech yet"),
+  percent: z.int().describe("The asked percent, else the saved job percent, else followPercent"),
+  quotedPriceCents: z.int().nullable(),
+  partsCents: z.int().describe("Part lines saved on the job; 0 when none"),
+  split: z
+    .object({
+      netCents: z.int().describe("Quoted price less parts"),
+      techCutCents: z.int().describe("percent of netCents, rounded as the close rounds"),
+      businessKeepsCents: z.int().describe("netCents less techCutCents"),
+    })
+    .nullable()
+    .describe("null without a quoted price"),
+});
+export type JobPercentPreview = z.infer<typeof jobPercentPreviewSchema>;
+
+export const previewJobPercent = defineRoute({
+  id: "previewJobPercent",
+  method: "get",
+  path: "/v1/jobs/{jobId}/percent-preview",
+  tag: "jobs",
+  summary:
+    "One open job's tech share for the owner: the saved job percent, what it follows without one, and the split of the quoted price at a percent. Writes nothing",
+  access: "team.manage",
+  params: z.object({ jobId: z.uuid() }),
+  query: z.object({
+    businessId: z.uuid(),
+    // An empty "?jobPercent=" means not sent; z.coerce alone would read it as 0%.
+    jobPercent: z
+      .preprocess(
+        (value) => (value === "" ? undefined : value),
+        z.coerce.number().int().min(0).max(100).optional(),
+      )
+      .describe("The percent to split with; default: the saved one, else followPercent"),
+  }),
+  response: { status: 200, schema: z.object({ preview: jobPercentPreviewSchema }) },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "jobPercent is not a whole percent 0 to 100",
+    },
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or no such job",
+    },
+    {
+      status: 409,
+      code: "illegal_status_change",
+      when: "The job is closed (done or canceled); the amount correction shows its split",
+    },
+  ],
+});
+
 /** Job statuses a tech works in: the job is theirs and not closed. */
 export const activeJobStatuses = ["accepted", "on_the_way", "arrived"] as const;
 
@@ -708,7 +845,7 @@ export const getJobWork = defineRoute({
     schema: z.object({
       job: jobSchema,
       jobType: z.object({ name: z.string(), icon: z.string() }),
-      customer: jobContactSchema,
+      customer: workContactSchema,
     }),
   },
   errors: [
@@ -721,6 +858,43 @@ export const getJobWork = defineRoute({
 });
 
 export type JobWork = z.infer<typeof getJobWork.response.schema>;
+
+// Spec: agent-os/specs/2026-12-19-0201-tech-canceled-job (B244)
+/** The tech's own job the owner canceled: who, when and why. Never the customer (8.6). */
+export const canceledJobSchema = z.object({
+  id: z.uuid(),
+  number: jobNumberSchema,
+  businessName: z.string().describe("Shown as Canceled by {businessName}"),
+  jobType: z.object({ name: z.string(), icon: z.string() }),
+  start: z.iso.datetime().describe("UTC: the scheduled time, or when a now job was made"),
+  canceledAt: z.iso.datetime(),
+  reason: z
+    .string()
+    .nullable()
+    .describe("The owner's cancel reason word for word; null once the customer is erased"),
+});
+
+export type CanceledJob = z.infer<typeof canceledJobSchema>;
+
+export const getCanceledJob = defineRoute({
+  id: "getCanceledJob",
+  method: "get",
+  path: "/v1/jobs/{jobId}/canceled",
+  tag: "jobs",
+  summary:
+    "Your own job that someone else canceled (the owner): its number, business, job type, time, when it was canceled and the reason. No customer details",
+  access: "job.update_status",
+  params: z.object({ jobId: z.uuid() }),
+  query: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: z.object({ canceledJob: canceledJobSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, the job was not theirs, it is not canceled, or they canceled it themselves",
+    },
+  ],
+});
 
 // Spec: agent-os/specs/2026-12-18-2000-web-job-detail (B157)
 /** One status change of a job, oldest first. Never the GPS point (ADR 0011). */
@@ -736,6 +910,26 @@ export const jobTimelineEntrySchema = z.object({
 
 export type JobTimelineEntry = z.infer<typeof jobTimelineEntrySchema>;
 
+// Spec: agent-os/specs/2026-12-18-1932-web-job-drawer-extras (B255)
+/** One offer of a job still waiting for an answer, for the owner's job drawer (B255). */
+export const jobOpenOfferSchema = z.object({
+  techId: z.uuid(),
+  techName: z.string().nullable().describe("null when the member has no name now"),
+  sentAt: z.iso.datetime(),
+});
+
+export type JobOpenOffer = z.infer<typeof jobOpenOfferSchema>;
+
+// Spec: agent-os/specs/2026-12-19-0410-give-back-reason (B198)
+/** Why a tech gave the job back (B115): the latest hand-back, while the job waits for a tech again. */
+export const jobGivenBackSchema = z.object({
+  techName: z.string().nullable().describe("null when the tech is not a member now"),
+  reason: z.string().describe("Word for word, as the tech typed it"),
+  at: z.iso.datetime(),
+});
+
+export type JobGivenBack = z.infer<typeof jobGivenBackSchema>;
+
 /** The owner's view of one job: contact (with customer.view) and timeline. */
 export const jobDetailSchema = z.object({
   id: z.uuid(),
@@ -749,8 +943,14 @@ export const jobDetailSchema = z.object({
   jobType: z.object({ name: z.string(), icon: z.string() }),
   techId: z.uuid().nullable(),
   techName: z.string().nullable(),
+  // Spec: agent-os/specs/2026-12-19-0335-job-percent-screens (B187)
+  quotedPriceCents: z.int().nullable(),
+  jobPercent: jobPercentSchema.shape.jobPercent.describe(
+    "The owner's percent for this job; null: the tech's percent or the business default counts",
+  ),
   customer: z
     .object({
+      id: z.uuid(),
       name: z.string().nullable(),
       phone: z.string().describe("E.164"),
       address: z.string(),
@@ -759,6 +959,15 @@ export const jobDetailSchema = z.object({
     .nullable()
     .describe("null without customer.view, or once the customer is erased"),
   timeline: z.array(jobTimelineEntrySchema),
+  openOffers: z
+    .array(jobOpenOfferSchema)
+    .describe(
+      "Offers still waiting for an answer, of techs who can still accept, oldest first; [] unless offered",
+    ),
+  // Spec: agent-os/specs/2026-12-19-0410-give-back-reason (B198)
+  givenBack: jobGivenBackSchema
+    .nullable()
+    .describe("The latest hand-back while the job waits for a tech again; else null"),
 });
 
 export type JobDetail = z.infer<typeof jobDetailSchema>;
@@ -839,6 +1048,18 @@ export const getBoard = defineRoute({
 
 export type Board = z.infer<typeof getBoard.response.schema>;
 
+// Spec: agent-os/specs/2026-12-18-2200-calendar-block-price (B264)
+/**
+ * A Day block's price and offer count: same rules as the board row (B121) and the assign
+ * drawer (B228).
+ */
+export const calendarJobPriceSchema = z.object({
+  quotedPriceCents: z.int().nullable().describe("Cents; null when not set"),
+  offeredTo: z.int().min(0).describe("Techs who hold an open offer; 0 unless offered"),
+});
+
+export type CalendarJobPrice = z.infer<typeof calendarJobPriceSchema>;
+
 // Spec: agent-os/specs/2026-12-14-2030-calendar
 /** One job block on the owner's calendar (F11). Canceled jobs never show. */
 export const calendarJobSchema = z.object({
@@ -853,6 +1074,7 @@ export const calendarJobSchema = z.object({
   start: z.iso.datetime(),
   /** Length from the job type. */
   minutes: z.int().min(1),
+  ...calendarJobPriceSchema.shape,
 });
 
 export type CalendarJob = z.infer<typeof calendarJobSchema>;
@@ -922,6 +1144,23 @@ export const freeTechSchema = z.object({
 
 export type FreeTech = z.infer<typeof freeTechSchema>;
 
+// Spec: agent-os/specs/2026-12-18-1930-calendar-assign-header (B228)
+/**
+ * The assign drawer's header: same rules as the board row (B121), so the two never disagree.
+ * The getFreeTechs answer carries it as `job`.
+ */
+export const freeTechsJobSchema = z.object({
+  number: jobNumberSchema,
+  customerName: z
+    .string()
+    .nullable()
+    .describe("Null without customer.view, with no saved name, or once the customer is erased"),
+  quotedPriceCents: z.int().nullable().describe("Cents; null when not set"),
+  offeredTo: z.int().min(0).describe("Techs who hold an open offer; 0 unless offered"),
+});
+
+export type FreeTechsJob = z.infer<typeof freeTechsJobSchema>;
+
 export const getFreeTechs = defineRoute({
   id: "getFreeTechs",
   method: "get",
@@ -944,6 +1183,8 @@ export const getFreeTechs = defineRoute({
       minutes: z.int().min(1),
       /** Free first, then fewer overlap minutes, then name, then id. */
       techs: z.array(freeTechSchema),
+      /** The drawer's header and Customer row (B228). */
+      job: freeTechsJobSchema,
     }),
   },
   errors: [
@@ -1022,6 +1263,12 @@ export type MySchedule = z.infer<typeof getMySchedule.response.schema>;
 /** Most ids one search filter takes (techs, job types). */
 export const MAX_SEARCH_IDS = 50;
 
+/** Days in a week: 0 (Sunday) to 6 (B192 byWeekday, B266 search). */
+export const WEEKDAYS = 7;
+
+/** Hours in a day: 0 to 23 (B192 byHour, B266 search). */
+export const DAY_HOURS = 24;
+
 /**
  * One row of the job list and search (F10). customerName and address are null when the caller
  * may not see them: no customer.view, and not their own job from taken to 24 h after close (8.6).
@@ -1074,6 +1321,32 @@ export const jobFiltersSchema = z.object({
   maxAmountCents: filterCents.optional().describe("Done jobs of at most this amount"),
   from: z.iso.datetime().optional().describe("UTC; jobs that start at or after it"),
   to: z.iso.datetime().optional().describe("UTC; jobs that start before it"),
+  // B266: the This month drill-down. Spec: agent-os/specs/2026-12-18-2201-month-drilldown
+  leadSources: z.array(z.enum(leadSources)).min(1).max(leadSources.length).optional(),
+  weekdays: z
+    .array(
+      z
+        .int()
+        .min(0)
+        .max(WEEKDAYS - 1),
+    )
+    .min(1)
+    .max(WEEKDAYS)
+    .optional()
+    .describe("0 (Sunday) to 6, of the job start in each business's time zone"),
+  hours: z
+    .array(
+      z
+        .int()
+        .min(0)
+        .max(DAY_HOURS - 1),
+    )
+    .min(1)
+    .max(DAY_HOURS)
+    .optional()
+    .describe("0 to 23, of the job start in each business's time zone"),
+  doneFrom: z.iso.datetime().optional().describe("UTC; done jobs closed at or after it"),
+  doneTo: z.iso.datetime().optional().describe("UTC; done jobs closed before it"),
 });
 
 export type JobFilters = z.infer<typeof jobFiltersSchema>;
@@ -1091,6 +1364,13 @@ export const checkJobFilters = <S extends z.ZodType<JobFilters>>(schema: S): S =
     .refine(
       (f) => f.from === undefined || f.to === undefined || Date.parse(f.from) < Date.parse(f.to),
       { path: ["to"], message: "Must be after from" },
+    )
+    .refine(
+      (f) =>
+        f.doneFrom === undefined ||
+        f.doneTo === undefined ||
+        Date.parse(f.doneFrom) < Date.parse(f.doneTo),
+      { path: ["doneTo"], message: "Must be after doneFrom" },
     );
 
 const jobSearchSchema = checkJobFilters(pageQuerySchema.extend(jobFiltersSchema.shape));
@@ -1127,7 +1407,7 @@ export const searchJobs = defineRoute({
     {
       status: 400,
       code: "validation_failed",
-      when: "A field is wrong, minAmountCents is above maxAmountCents, from is not before to, or the cursor is broken",
+      when: "A field is wrong, minAmountCents is above maxAmountCents, from is not before to, doneFrom is not before doneTo, or the cursor is broken",
     },
     {
       status: 403,
@@ -1317,9 +1597,11 @@ export const jobRoutes = [
   correctJobAmount,
   previewJobCorrection,
   setJobPercent,
+  previewJobPercent,
   cancelJob,
   editJob,
   getJobWork,
+  getCanceledJob,
   getJobDetail,
   getBoard,
   getCalendar,

@@ -3,7 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 import { loadConfig } from "../../platform/config";
 import { createFakeMapsProvider, createMapsProvider, MapsUnavailable } from "./index";
 
-const required = { TRUSTED_PROXY_COUNT: "1", LIMITS_HMAC_SECRET: "l".repeat(32) };
+const required = {
+  TRUSTED_PROXY_COUNT: "1",
+  LIMITS_HMAC_SECRET: "l".repeat(32),
+  RESERVED_NAMES_HMAC_SECRET: "r".repeat(32),
+};
 const KEY = "test-key-never-real-123";
 const TOKEN = "0193b6a0-7c00-7000-8000-0000000000aa";
 const withKey = loadConfig({ ...required, GOOGLE_MAPS_API_KEY: KEY });

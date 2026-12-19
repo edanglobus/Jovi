@@ -28,6 +28,7 @@ const savedJob = {
   custom_fields: {},
   created_at: "2026-12-14T03:00:00.123456+00:00",
   stuck: false,
+  duration_minutes: 60,
 };
 
 const savedClose = {
@@ -228,5 +229,6 @@ function jobCamel() {
     customFields: {},
     createdAt: "2026-12-14T03:00:00.123Z",
     stuck: false,
+    durationMinutes: 60,
   };
 }

@@ -30,6 +30,7 @@ const job: Job = {
   customFields: { car_make: "Honda" },
   createdAt: "2026-12-15T03:00:00.000Z",
   stuck: false,
+  durationMinutes: 60,
 };
 
 function setup(answer: EditOutcome) {
@@ -72,7 +73,7 @@ describe("editJob", () => {
     const result = await run(OLIVE, { businessId: BUSINESS, jobId: JOB, address: "2 Oak St" });
 
     expect(result).toEqual({ ok: true, value: { job, techNotified: true } });
-    expect(edited).toEqual([[OLIVE, BUSINESS, JOB, { address: "2 Oak St" }]]);
+    expect(edited).toEqual([[OLIVE, BUSINESS, JOB, { address: "2 Oak St" }, false]]);
     expect(deliverLimits).toEqual([5]);
   });
 
@@ -187,7 +188,41 @@ describe("editJob", () => {
     expect(result).toEqual({ ok: true, value: { job, techNotified: false } });
     expect(read).toEqual([[OLIVE, BUSINESS, JOB, TYPE]]);
     expect(edited).toEqual([
-      [OLIVE, BUSINESS, JOB, { jobTypeId: TYPE, customFields: { car_make: "Ford" } }],
+      [OLIVE, BUSINESS, JOB, { jobTypeId: TYPE, customFields: { car_make: "Ford" } }, false],
+    ]);
+  });
+
+  // Spec: agent-os/specs/2026-12-19-0245-edit-time-reminder (B204)
+  it("given an accepted job and a new scheduledAt that overlaps another job of its tech, when it is edited without allowOverlap, then the repo is asked with allowOverlap false and the answer is tech_busy with each clashing job", async () => {
+    const busy = "0193b6a0-7c00-7000-8000-0000000000c2";
+    const { run, edited, deliverLimits } = setup({ outcome: "tech_busy", busyJobIds: [busy] });
+
+    const result = await run(OLIVE, {
+      businessId: BUSINESS,
+      jobId: JOB,
+      scheduledAt: "2026-12-22T16:30:00.000Z",
+    });
+
+    expect(result).toEqual({ ok: false, error: { code: "tech_busy", busyJobIds: [busy] } });
+    expect(edited).toEqual([
+      [OLIVE, BUSINESS, JOB, { scheduledAt: "2026-12-22T16:30:00.000Z" }, false],
+    ]);
+    expect(deliverLimits).toEqual([]);
+  });
+
+  it("given the same edit with allowOverlap true, when it is edited, then the repo is asked with allowOverlap true and the job comes back with techNotified true", async () => {
+    const { run, edited } = setup({ outcome: "edited", job, techNotified: true });
+
+    const result = await run(OLIVE, {
+      businessId: BUSINESS,
+      jobId: JOB,
+      scheduledAt: "2026-12-22T16:30:00.000Z",
+      allowOverlap: true,
+    });
+
+    expect(result).toEqual({ ok: true, value: { job, techNotified: true } });
+    expect(edited).toEqual([
+      [OLIVE, BUSINESS, JOB, { scheduledAt: "2026-12-22T16:30:00.000Z" }, true],
     ]);
   });
 });

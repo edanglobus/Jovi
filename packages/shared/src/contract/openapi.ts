@@ -121,6 +121,9 @@ function responsesOf(route: RouteContract) {
         }
       : { description: "Done, no body" },
   };
+  if (route.revalidate) {
+    responses[304] = { description: "Not changed since the ETag sent in If-None-Match, no body" };
+  }
   const byStatus = new Map<number, Listed[]>();
   for (const error of errorsOf(route)) {
     byStatus.set(error.status, [...(byStatus.get(error.status) ?? []), error]);
@@ -145,6 +148,14 @@ function operationOf(route: RouteContract) {
       in: "header",
       required: true,
       schema: { type: "string", format: "uuid" },
+    });
+  }
+  if (route.revalidate) {
+    parameters.push({
+      name: "If-None-Match",
+      in: "header",
+      required: false,
+      schema: { type: "string" },
     });
   }
   return {

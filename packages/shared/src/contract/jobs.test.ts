@@ -12,15 +12,19 @@ import {
   editJob,
   editJobType,
   getBoard,
+  getCanceledJob,
   getFreeTechs,
+  getJobDetail,
   getJobWork,
   JOB_NUMBER_START,
+  jobLengthMinutesSchema,
   jobSchema,
   listJobTypes,
   MAX_QUOTED_PRICE_CENTS,
   moveJobStatus,
   paymentMethods,
   previewJobCorrection,
+  previewJobPercent,
   resolveAddress,
   searchJobs,
   suggestAddresses,
@@ -180,18 +184,25 @@ describe("closeJob contract", () => {
 });
 
 describe("correctJobAmount contract", () => {
+  const REASON = "Customer paid for a second lock";
+
   it("given a new amount, when the body is parsed, then it passes", () => {
-    expect(correctJobAmount.body.parse({ businessId: BUSINESS, amountCents: 20000 })).toEqual({
+    expect(
+      correctJobAmount.body.parse({ businessId: BUSINESS, amountCents: 20000, reason: REASON }),
+    ).toEqual({
       businessId: BUSINESS,
       amountCents: 20000,
+      confirmPartsAboveAmount: false,
+      reason: REASON,
     });
   });
 
   it("given an amount that is not whole cents, below zero or too big, when parsed, then it fails", () => {
     for (const amountCents of [10.5, -1, 10_000_001]) {
-      expect(correctJobAmount.body.safeParse({ businessId: BUSINESS, amountCents }).success).toBe(
-        false,
-      );
+      expect(
+        correctJobAmount.body.safeParse({ businessId: BUSINESS, amountCents, reason: REASON })
+          .success,
+      ).toBe(false);
     }
   });
 
@@ -203,6 +214,29 @@ describe("correctJobAmount contract", () => {
       "job.change_amount_after_close",
     ]);
     expect(correctJobAmount.idempotent).toBe(true);
+  });
+
+  // Spec: agent-os/specs/2026-12-18-2310-correction-parts-confirm (B78)
+  it("Given the correct-amount body, when `confirmPartsAboveAmount` is left out, then it parses as `false`", () => {
+    const parsed = correctJobAmount.body.parse({
+      businessId: BUSINESS,
+      amountCents: 3000,
+      reason: REASON,
+    });
+
+    expect(parsed.confirmPartsAboveAmount).toBe(false);
+  });
+
+  it("Given the correct-amount route, when the OpenAPI is built, then it lists the confirm flag and 409 `parts_above_amount_not_confirmed`", () => {
+    const path = "/v1/jobs/{jobId}/correct-amount";
+
+    const correct = JSON.stringify(buildOpenApi([correctJobAmount]).paths[path]);
+
+    expect(correctJobAmount.errors).toContainEqual(
+      expect.objectContaining({ status: 409, code: "parts_above_amount_not_confirmed" }),
+    );
+    expect(correct).toContain("confirmPartsAboveAmount");
+    expect(correct).toContain("parts_above_amount_not_confirmed");
   });
 });
 
@@ -290,7 +324,7 @@ describe("cancelJob contract", () => {
 });
 
 describe("editJob contract", () => {
-  it("given the route list, when it is read, then edit is a PATCH of the job for job.create with 400, 404 and 409", () => {
+  it("given the route list, when it is read, then edit is a PATCH of the job for job.create with 400, 404, 409 and 409 tech_busy", () => {
     expect(apiRoutes).toContain(editJob);
     expect([editJob.method, editJob.path, editJob.access]).toEqual([
       "patch",
@@ -301,7 +335,21 @@ describe("editJob contract", () => {
       "400 validation_failed",
       "404 not_found",
       "409 illegal_status_change",
+      "409 tech_busy",
     ]);
+  });
+
+  // Spec: agent-os/specs/2026-12-19-0245-edit-time-reminder (B204)
+  it("given the editJob contract, when it is read, then it lists 400 validation_failed, 404 not_found, 409 illegal_status_change and 409 tech_busy, and allowOverlap defaults to false", () => {
+    const parsed = editJob.body.parse({ businessId: BUSINESS, notes: "Gate 42" });
+
+    expect(editJob.errors.map((e) => `${e.status} ${e.code}`)).toEqual([
+      "400 validation_failed",
+      "404 not_found",
+      "409 illegal_status_change",
+      "409 tech_busy",
+    ]);
+    expect(parsed.allowOverlap).toBe(false);
   });
 
   it("given a body with only businessId, or jobTypeId without customFields (or the other way), when parsed, then it fails", () => {
@@ -317,7 +365,7 @@ describe("editJob contract", () => {
   it("given quoted price, lead source and notes as null, when parsed, then the nulls stay so they clear", () => {
     const body = { businessId: BUSINESS, quotedPriceCents: null, leadSource: null, notes: null };
 
-    expect(editJob.body.parse(body)).toEqual(body);
+    expect(editJob.body.parse(body)).toEqual({ ...body, allowOverlap: false });
   });
 
   it("given a quoted price at MAX_QUOTED_PRICE_CENTS and one above it, when create and edit parse it, then both take the cap and refuse above it", () => {
@@ -343,18 +391,101 @@ describe("getJobWork contract", () => {
     expect(apiRoutes).toContain(getJobWork);
   });
 
-  it("given an answer with the customer's address and notes on the contact, when it is parsed, then only name and phone stay", () => {
+  // B133 added email (null unless the caller created the job, #310).
+  it("given an answer with the customer's address and notes on the contact, when it is parsed, then only name, phone and email stay", () => {
     const contact = getJobWork.response.schema.shape.customer.parse({
       name: "Maria",
       phone: "+15551234567",
+      email: null,
       address: "1 Main St",
       notes: "x",
     });
-    expect(contact).toEqual({ name: "Maria", phone: "+15551234567" });
+    expect(contact).toEqual({ name: "Maria", phone: "+15551234567", email: null });
   });
 
   it("given the active statuses, when they are read, then they are accepted, on the way and arrived", () => {
     expect(activeJobStatuses).toEqual(["accepted", "on_the_way", "arrived"]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-0201-tech-canceled-job (B244)
+describe("getCanceledJob contract", () => {
+  it("given the canceled route, when the contract is read, then it is a GET of the caller's own canceled job with only 404 as its error", () => {
+    expect(getCanceledJob.method).toBe("get");
+    expect(getCanceledJob.path).toBe("/v1/jobs/{jobId}/canceled");
+    expect(getCanceledJob.access).toBe("job.update_status");
+    expect(getCanceledJob.errors.map((e) => e.code)).toEqual(["not_found"]);
+    expect(apiRoutes).toContain(getCanceledJob);
+  });
+
+  it("given an answer with the customer's name, phone and the amount, when it is parsed, then only the canceled job fields stay", () => {
+    const canceledJob = {
+      id: JOB,
+      number: 1042,
+      businessName: "Key Pro",
+      jobType: { name: "Car lockout", icon: "car" },
+      start: "2026-12-19T19:00:00.000Z",
+      canceledAt: "2026-12-19T15:00:00.000Z",
+      reason: null,
+    };
+    const parsed = getCanceledJob.response.schema.parse({
+      canceledJob: {
+        ...canceledJob,
+        customer: { name: "Maria", phone: "+15551234567" },
+        amount: 100,
+      },
+    });
+    expect(parsed).toEqual({ canceledJob });
+  });
+
+  it("given a bad job id or business id, when it is sent, then it fails validation", () => {
+    expect(getCanceledJob.params.safeParse({ jobId: "x" }).success).toBe(false);
+    expect(getCanceledJob.query.safeParse({ businessId: "x" }).success).toBe(false);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-18-1932-web-job-drawer-extras (B255)
+describe("getJobDetail contract (B255)", () => {
+  it("given the contract, when getJobDetail is read, then its answer schema has customer.id and openOffers and no new route is listed", () => {
+    const detail = getJobDetail.response.schema.shape.job;
+    const offer = {
+      techId: "0193b6a0-7c00-7000-8000-0000000000a1",
+      techName: null,
+      sentAt: "2026-12-18T14:36:30.000Z",
+    };
+
+    const customerKeys = Object.keys(detail.shape.customer.unwrap().shape);
+    const parsedOffers = detail.shape.openOffers.parse([offer]);
+    const readOne = apiRoutes.filter((r) => r.path === "/v1/jobs/{jobId}" && r.method === "get");
+    const offerReads = apiRoutes.filter((r) => /open-?offers/i.test(`${r.id} ${r.path}`));
+
+    expect(customerKeys).toContain("id");
+    expect(parsedOffers).toEqual([offer]);
+    expect(readOne).toEqual([getJobDetail]);
+    expect(offerReads).toEqual([]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-0410-give-back-reason (B198)
+describe("getJobDetail contract (B198)", () => {
+  it("Given the contract, when getJobDetail is read, then its job has givenBack (tech name or null, reason, time, or null) and no new route is listed", () => {
+    const givenBack = getJobDetail.response.schema.shape.job.shape.givenBack;
+    const named = {
+      techName: "Dani",
+      reason: "Customer asked to move it to next week.",
+      at: "2026-12-19T15:12:00.000Z",
+    };
+    const unnamed = { ...named, techName: null };
+
+    const parsed = [givenBack.parse(named), givenBack.parse(unnamed), givenBack.parse(null)];
+    const noReason = givenBack.safeParse({ techName: "Dani", at: named.at }).success;
+    const giveBackReads = apiRoutes.filter(
+      (r) => /given-?back|hand-?back/i.test(`${r.id} ${r.path}`) && r.method === "get",
+    );
+
+    expect(parsed).toEqual([named, unnamed, null]);
+    expect(noReason).toBe(false);
+    expect(giveBackReads).toEqual([]);
   });
 });
 
@@ -513,6 +644,7 @@ describe("jobSchema contract", () => {
     customFields: {},
     createdAt: "2026-12-14T03:00:00.000Z",
     stuck: false,
+    durationMinutes: 60,
   };
 
   it("given a job answer without `number`, when it is checked against `jobSchema`, then it is refused", () => {
@@ -655,5 +787,170 @@ describe("job type contracts", () => {
     const parsed = editJobType.body.safeParse({ businessId: BUSINESS });
 
     expect(parsed.success).toBe(false);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-18-2201-month-drilldown (B266)
+describe("searchJobs drill-down filters (B266)", () => {
+  const ok = {
+    leadSources: ["google"],
+    weekdays: [6],
+    hours: [9],
+    doneFrom: "2026-11-01T05:00:00.000Z",
+    doneTo: "2026-12-01T06:00:00.000Z",
+  };
+
+  it('[A1] given a search body with leadSources ["google"], weekdays [6], hours [9] and doneFrom before doneTo, when it is parsed, then it passes', () => {
+    expect(searchJobs.body.safeParse(ok).success).toBe(true);
+  });
+
+  it.each([
+    ["weekdays [7]", { weekdays: [7] }],
+    ["hours [24]", { hours: [24] }],
+    ["hours [-1]", { hours: [-1] }],
+    ['leadSources ["tv"]', { leadSources: ["tv"] }],
+  ])("[A2] given %s, when the body is parsed, then it fails", (_, bad) => {
+    expect(searchJobs.body.safeParse({ ...ok, ...bad }).success).toBe(false);
+  });
+
+  it.each([
+    ["equal", "2026-11-01T05:00:00.000Z"],
+    ["after", "2026-10-01T05:00:00.000Z"],
+  ])("[A3] given doneFrom %s doneTo, when the body is parsed, then it fails on doneTo", (_, to) => {
+    const result = searchJobs.body.safeParse({ doneFrom: "2026-11-01T05:00:00.000Z", doneTo: to });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((i) => i.path.join("."))).toContain("doneTo");
+  });
+
+  it.each([["leadSources"], ["weekdays"], ["hours"]])(
+    "[A4] given empty %s, when the body is parsed, then it fails",
+    (key) => {
+      expect(searchJobs.body.safeParse({ [key]: [] }).success).toBe(false);
+    },
+  );
+});
+
+// Spec: agent-os/specs/2026-12-19-0335-job-percent-screens (B187)
+describe("job percent screens contract (B187)", () => {
+  it("Given an open job with a quoted price of $180 and a job percent of 40, when the owner reads its detail, then it shows quotedPriceCents 18000 and jobPercent 40", () => {
+    const detail = getJobDetail.response.schema.shape.job;
+
+    const keys = Object.keys(detail.shape);
+    const parsed = detail.shape.quotedPriceCents.parse(18000);
+    const percent = detail.shape.jobPercent.parse(40);
+
+    expect(keys).toEqual(expect.arrayContaining(["quotedPriceCents", "jobPercent"]));
+    expect([parsed, percent]).toEqual([18000, 40]);
+  });
+
+  it("Given a job with no job percent and no price, when the owner reads its detail, then jobPercent and quotedPriceCents are null", () => {
+    const detail = getJobDetail.response.schema.shape.job;
+
+    const parsed = [detail.shape.jobPercent.parse(null), detail.shape.quotedPriceCents.parse(null)];
+
+    expect(parsed).toEqual([null, null]);
+  });
+
+  it("Given the contract, when the routes are listed, then previewJobPercent is GET /v1/jobs/{jobId}/percent-preview for team.manage", () => {
+    const listed = apiRoutes.filter((r) => r.id === "previewJobPercent");
+
+    expect(listed).toEqual([previewJobPercent]);
+    expect([previewJobPercent.method, previewJobPercent.path, previewJobPercent.access]).toEqual([
+      "get",
+      "/v1/jobs/{jobId}/percent-preview",
+      "team.manage",
+    ]);
+  });
+
+  it.each(["37.5", "101", "-1", "x"])(
+    'Given a jobPercent of 37.5, 101, -1 or "x" (%s), when the preview is asked, then the query fails validation',
+    (jobPercent) => {
+      const parsed = previewJobPercent.query.safeParse({ businessId: BUSINESS, jobPercent });
+
+      expect(parsed.success).toBe(false);
+    },
+  );
+
+  it("Given an empty jobPercent in the query, when the preview is asked, then it is read as not sent", () => {
+    const parsed = previewJobPercent.query.parse({ businessId: BUSINESS, jobPercent: "" });
+
+    expect(parsed).toEqual({ businessId: BUSINESS });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-0530-per-job-length (B143)
+describe("per-job length contract (B143)", () => {
+  const job = {
+    id: JOB,
+    number: JOB_NUMBER_START,
+    businessId: BUSINESS,
+    customerId: "0193b6a0-7c00-7000-8000-0000000000f1",
+    jobTypeId: TYPE,
+    status: "new",
+    techId: null,
+    address: "1 Main St",
+    scheduledAt: null,
+    urgent: false,
+    quotedPriceCents: null,
+    leadSource: null,
+    notes: null,
+    customFields: {},
+    createdAt: "2026-12-14T03:00:00.000Z",
+    stuck: false,
+  };
+
+  it("given a job answer without `durationMinutes`, when it is checked against `jobSchema`, then it is refused (createJob and editJob answer the saved length)", () => {
+    const without = job;
+    const withLength = { ...job, durationMinutes: 90 };
+
+    const checkedWithout = jobSchema.safeParse(without);
+    const checkedWith = jobSchema.safeParse(withLength);
+
+    expect(checkedWithout.error?.issues.map((i) => i.path.join("."))).toEqual(["durationMinutes"]);
+    expect(checkedWith.data).toMatchObject({ durationMinutes: 90 });
+  });
+
+  it("given `durationMinutes` 4, 1441 or 90.5, when createJob or editJob is called, then the answer is 400 `validation_failed` with path `durationMinutes` and nothing is saved", () => {
+    const parses = [
+      (durationMinutes: number) => createJob.body.safeParse({ ...body, durationMinutes }),
+      (durationMinutes: number) =>
+        editJob.body.safeParse({ businessId: BUSINESS, durationMinutes }),
+    ];
+
+    const refused = parses.flatMap((parse) =>
+      [4, 1441, 90.5].map((minutes) => parse(minutes).error?.issues.map((i) => i.path.join("."))),
+    );
+    const taken = parses.flatMap((parse) => [5, 90, 1440].map((minutes) => parse(minutes).success));
+
+    expect(refused).toEqual(Array(6).fill(["durationMinutes"]));
+    expect(taken).toEqual(Array(6).fill(true));
+    expect([
+      jobLengthMinutesSchema.safeParse(5).success,
+      jobLengthMinutesSchema.safeParse(1441).success,
+    ]).toEqual([true, false]);
+  });
+
+  it("given a createJob body without `durationMinutes`, when parsed, then it stays left out (the job type's length)", () => {
+    const parsed = createJob.body.parse(body);
+
+    expect(parsed.durationMinutes).toBeUndefined();
+  });
+
+  it("given a body with only `businessId` and `allowOverlap`, when editJob is called, then it is still 400 (length is a field, `allowOverlap` is not)", () => {
+    const onlyOverlap = { businessId: BUSINESS, allowOverlap: true };
+    const onlyLength = { businessId: BUSINESS, durationMinutes: 120 };
+
+    const checkedOverlap = editJob.body.safeParse(onlyOverlap);
+    const checkedLength = editJob.body.safeParse(onlyLength);
+
+    expect(checkedOverlap.success).toBe(false);
+    expect(checkedLength.success).toBe(true);
+  });
+
+  it("given the editJob contract, when its 409 `tech_busy` is read, then its text names the length", () => {
+    const busy = editJob.errors.find((e) => e.code === "tech_busy");
+
+    expect(busy?.when ?? "").toMatch(/length/i);
   });
 });

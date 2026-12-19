@@ -11,7 +11,14 @@
 import { readFileSync } from "node:fs";
 import type { MonthInsights, MonthNumbers } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { compareCards, compareHref, compareMonths } from "./compare";
+import {
+  compareCards,
+  compareExportAsk,
+  compareFileName,
+  compareHref,
+  compareMonths,
+  fullYearHref,
+} from "./compare";
 import * as insights from "./insights";
 
 const numbers = (parts: Partial<MonthNumbers> = {}): MonthNumbers => ({
@@ -194,5 +201,44 @@ describe("this month chips", () => {
 
     expect(lastMonth).toBe("/insights/compare?month=2026-11&with=2026-10");
     expect(sameMonthLastYear).toBe("/insights/compare?month=2026-11&with=2025-11");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-18-2130-compare-export (B239). Assumed shape:
+// - `compareExportAsk(businessId, months)`: the ask `useExport` takes, `{ body, fileName }` with
+//   body `{ businessId, month, with }` for `exportCompare`; null when both months are the same
+// - `compareFileName(months, jobs)`: the file name; `fullYearHref(month)`: the archive's year view
+describe("compare export and full year", () => {
+  const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+
+  it('CE12. Given months 2026-11 and 2025-11, when the export is asked, then `exportCompare` gets the business id, month 2026-11 and with 2025-11, and the file is "Jovi · Nov 2026 vs Nov 2025 · 246 jobs.xlsx"', () => {
+    const months = { month: "2026-11", with: "2025-11" };
+
+    const ask = compareExportAsk(BUSINESS, months);
+
+    expect(ask?.body).toEqual({ businessId: BUSINESS, month: "2026-11", with: "2025-11" });
+    expect(ask?.fileName(246)).toBe("Jovi · Nov 2026 vs Nov 2025 · 246 jobs.xlsx");
+    expect(compareFileName(months, 246)).toBe("Jovi · Nov 2026 vs Nov 2025 · 246 jobs.xlsx");
+    expect(compareFileName(months, 1)).toBe("Jovi · Nov 2026 vs Nov 2025 · 1 job.xlsx");
+  });
+
+  it("CE15. Given both months are the same, when the export ask is built, then there is none, so Export to Excel is off", () => {
+    const ask = compareExportAsk(BUSINESS, { month: "2026-11", with: "2026-11" });
+
+    expect(ask).toBeNull();
+  });
+
+  it('CE17. Given month A is 2026-11, when the Full year chip shows, then it links to "/insights/history?year=2026"', () => {
+    const href = fullYearHref("2026-11");
+
+    expect(href).toBe("/insights/history?year=2026");
+  });
+
+  it("CE18. Given month A is 2025-03 and B is 2026-03, when Full year is pressed, then the archive opens at year 2025", () => {
+    const months = compareMonths({ month: "2025-03", with: "2026-03" }, "2026-12");
+
+    const href = fullYearHref(months.month);
+
+    expect(href).toBe("/insights/history?year=2025");
   });
 });

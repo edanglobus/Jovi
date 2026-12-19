@@ -5,7 +5,31 @@ export {
   unconfiguredAuthClient,
   type VerifyOptions,
 } from "./auth-client";
-export { businessesFromToken, canUseOwnerWeb } from "./claims";
+export {
+  businessesFromToken,
+  businessesTruncatedFromToken,
+  canUseOwnerWeb,
+  isReadableToken,
+} from "./claims";
+export {
+  type AskCodeResult,
+  askPasswordReset,
+  askSignUpCode,
+  checkSignUpForm,
+  type FinishResult,
+  finishPasswordReset,
+  finishSignUp,
+  type LogInInput,
+  type LogInResult,
+  logIn,
+  passwordProblem,
+  type SessionAdopter,
+  type SignUpDetails,
+  type SignUpFieldProblem,
+  type SignUpForm,
+  type SignUpProblems,
+  signUpDetails,
+} from "./email-login";
 export {
   codeDigits,
   formatUsPhone,

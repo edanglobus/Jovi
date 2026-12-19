@@ -3,7 +3,11 @@ import { loadConfig } from "../../platform/config";
 import { createEmailSender, createFakeEmailSender, EmailSendFailed } from "./index";
 import { createResendEmailSender } from "./resend";
 
-const required = { TRUSTED_PROXY_COUNT: "1", LIMITS_HMAC_SECRET: "l".repeat(32) };
+const required = {
+  TRUSTED_PROXY_COUNT: "1",
+  LIMITS_HMAC_SECRET: "l".repeat(32),
+  RESERVED_NAMES_HMAC_SECRET: "r".repeat(32),
+};
 const key = "re_secretkey123";
 const from = "Jovi <jobs@mail.example.com>";
 const message = {

@@ -1,21 +1,18 @@
 // The member drawer (B245): which tech is open, the share choice, Save, turn off with its
 // confirm (and the tech's open jobs), turn back on. Each action reads the team again; a 403 or
 // 404 hides the team, as a read's does. The words and rules live in ../member.ts.
-import type { JobListItem, TeamMember } from "@jovi/shared";
+import { codeOf, type JobListItem, type TeamMember } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { codeOf } from "../../../api-failure";
-import { useBusinessDay, type ZoneState } from "../../ui";
-import { readOpenJobs, setPercent, teamKey, turnOff, turnOn } from "../api";
+import { stepPercent, useBusinessDay, type ZoneState } from "../../ui";
+import { readOpenJobs, readSplit, setPercent, teamKey, turnOff, turnOn } from "../api";
 import {
-  businessDefault,
   memberErrorText,
   percentBody,
   pickCustom,
   type ShareChoice,
   shareChanged,
   shareChoiceOf,
-  stepPercent,
 } from "../member";
 import { isGone } from "../team";
 
@@ -100,6 +97,12 @@ export function useMember(
     enabled: asksJobs !== null,
     gcTime: 0,
   });
+  // The business default (B254). Pending or failed: no number; the team list's errors decide.
+  const split = useQuery({
+    queryKey: [...teamKey(businessId), "split"],
+    queryFn: () => readSplit(businessId as string),
+    enabled: businessId !== null,
+  });
 
   function open(userId: string | null) {
     openNow.current = userId;
@@ -152,7 +155,7 @@ export function useMember(
 
   return {
     member,
-    defaultPercent: members ? businessDefault(members) : null,
+    defaultPercent: split.data?.split.defaultTechPercent ?? null,
     choice,
     canSave:
       editable &&

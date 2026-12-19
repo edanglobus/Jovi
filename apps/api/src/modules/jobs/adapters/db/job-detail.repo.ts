@@ -1,4 +1,5 @@
-// Postgres side of JobDetailRepo: jobs.job_detail (migration 20261218203000).
+// Postgres side of JobDetailRepo: jobs.job_detail (migrations 20261218203000,
+// 20261218233300, 20261219163000, 20261219170000).
 import { type JobDetail, jobNumberSchema, jobStatuses, leadSources } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
@@ -17,13 +18,22 @@ const detailRow = z
     job_type: z.object({ name: z.string(), icon: z.string() }),
     tech_id: z.uuid().nullable(),
     tech_name: z.string().nullable(),
+    quoted_price_cents: z.int().nullable(),
+    job_percent: z.int().nullable(),
     customer: z
       .object({
+        id: z.uuid(),
         name: z.string().nullable(),
         phone: z.string(),
         address: z.string(),
         notes: z.string().nullable(),
       })
+      .nullable(),
+    open_offers: z.array(
+      z.object({ tech_id: z.uuid(), tech_name: z.string().nullable(), sent_at: utc }),
+    ),
+    given_back: z
+      .object({ tech_name: z.string().nullable(), reason: z.string(), at: utc })
       .nullable(),
     timeline: z.array(
       z.object({
@@ -47,7 +57,19 @@ const detailRow = z
       jobType: j.job_type,
       techId: j.tech_id,
       techName: j.tech_name,
+      quotedPriceCents: j.quoted_price_cents,
+      jobPercent: j.job_percent,
       customer: j.customer,
+      openOffers: j.open_offers.map((o) => ({
+        techId: o.tech_id,
+        techName: o.tech_name,
+        sentAt: o.sent_at,
+      })),
+      givenBack: j.given_back && {
+        techName: j.given_back.tech_name,
+        reason: j.given_back.reason,
+        at: j.given_back.at,
+      },
       timeline: j.timeline.map((e) => ({
         fromStatus: e.from_status,
         toStatus: e.to_status,

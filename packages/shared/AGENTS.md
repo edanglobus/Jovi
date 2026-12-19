@@ -10,6 +10,9 @@ permissions. No React, no Node-only APIs, no I/O.
   `canUseOwnerWeb`. No vendor: each app has its own Supabase adapter. Tests use `auth-client.fake.ts`
 - `src/calendar/`: calendar time both apps use (F11): `businessClock`, `placeBlock`, `lanes`,
   `nowLine`, `shiftDay`, `statusLook`. Days by the business time zone, never the device's
+- `src/ids.ts`: `uuidv7` and `isUuidV7` (B184), the one maker of new record ids on the phone; `isUuid` (B292) checks any version, any case.
+  Pass `randomBytes` where there is no global crypto (expo-crypto `getRandomBytes`); never
+  `Math.random`
 - `src/tokens.ts`: design tokens (Figma variables, synced 2026-12-12), pure data. Change a value
   only together with Figma, then `pnpm --filter @jovi/web tokens` (the web's `tokens.css`)
 

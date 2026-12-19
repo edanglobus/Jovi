@@ -26,6 +26,7 @@ const savedJob = {
   // Postgres writes timestamptz in jsonb with an offset and microseconds.
   created_at: "2026-12-14T03:00:00.123456+00:00",
   stuck: true,
+  duration_minutes: 60,
 };
 
 describe("job status repo", () => {

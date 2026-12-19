@@ -65,7 +65,7 @@ export function mountSmsCodeRoutes(app: Hono<AppEnv>, deps: SmsCodeRouteDeps) {
   mountRoute(app, verifySmsCodeRoute, async ({ body, c }) => {
     const ip = limitAddress(c);
     try {
-      const result = await deps.verifySmsCode(body.phone, body.code, ip);
+      const result = await deps.verifySmsCode(body.phone, body.code, ip, body.deviceId);
       if (result.ok) return result.value;
       if (result.error === "rate_limited") throw rateLimited("sms_verify_per_ip");
       throw codeInvalid();

@@ -59,12 +59,12 @@ insert into identity.users (id, phone)
 
 -- About 1.5 years of one business: most jobs done, one in ten still open.
 insert into jobs.jobs (id, business_id, customer_id, job_type_id, status, address, scheduled_at,
-                       created_by, created_at, tech_id, number)
+                       created_by, created_at, tech_id, number, duration_minutes)
   select md5('job ' || p.b || ' ' || p.t || ' ' || n)::uuid, p.business_id,
          md5('customer ' || p.b || ' ' || n)::uuid, md5('job type ' || p.b)::uuid,
          case when n % 10 = 0 then 'accepted' when n % 10 = 1 then 'new' else 'done' end,
          n || ' Main St', now() - (n || ' days')::interval,
-         p.tech_id, now() - (n || ' days')::interval, p.tech_id, 1000 + (p.t - 1) * 100 + n
+         p.tech_id, now() - (n || ' days')::interval, p.tech_id, 1000 + (p.t - 1) * 100 + n, 60
     from seed_people p, generate_series(1, 100) n;
 
 insert into ledger.entries (business_id, tech_id, job_id, kind, cents, created_at)

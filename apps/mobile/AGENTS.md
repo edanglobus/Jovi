@@ -18,7 +18,8 @@ Before writing code that touches an Expo, EAS or React Native API:
   screen from a feature, nothing more
 - `src/features/<f>/`: screens, hooks, API calls of one feature. `index.ts` is the door
 - UI from `@jovi/ui` only. Types and schemas from `@jovi/shared`
-- `src/i18n/`: every word on screen, `t("key")` (`standards/global/constants-and-text.md`)
+- `src/i18n/`: every word on screen, `t("key")` (`standards/global/constants-and-text.md`);
+  `personName(name)` for a row with a person id and a null name ("Removed person", B283)
 - Standards: `@agent-os/standards/mobile/features.md`, `components.md`, `ui-and-design.md`
 
 ## Commands
@@ -44,12 +45,14 @@ npx expo-doctor              # diagnose dependency and config issues
 - Signed out, only `app/(auth)` exists; signed in, only `app/(tabs)` (`Stack.Protected` in the root
   layout). Call the API with `api.call(route, input)` from `features/auth` (typed by the contract)
 - Server data through TanStack Query hooks (`QueryProvider` from `features/shell` wraps the app);
-  turn a failed `api.call` into a throw with `valueOrThrow` from `features/auth`
+  turn a failed `api.call` into a throw with `valueOrThrow` and read its code with `codeOf` (both
+  from `@jovi/shared`, so a plain .ts query like `me/login-security.ts` takes `api` as an argument
+  and stays testable in node)
 - Personal data on the device (drafts) goes to `deviceStorage` from `features/auth`, never
   AsyncStorage. Who may do what: `useSignedIn().businesses` (token claim, display only)
 - Login logic (the `AuthClient` port, code steps, session store, token claims) is in `@jovi/shared`
   (`src/auth/`), shared with the web; `features/auth` keeps the Supabase adapter and screens
-- Photos go through `features/photos` (shrink to 1600 px JPEG, metadata removed, kept by
+- Photos go through `features/photos` (shrink by kind: job photo 1600 px, receipt 2400 px; metadata removed, kept by
   attachment id) and wait in the `tech-job` action list (`savePhoto`). Never upload a raw photo.
   A file uri read back from storage is PUT or deleted only when `device.isKept(uri)` says so
 - A native module added after the last build loads lazily (`requireOptionalNativeModule`, then

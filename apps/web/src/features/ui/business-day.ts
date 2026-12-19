@@ -1,10 +1,9 @@
 // The business time zone and tech names, from one calendar day (no members route yet, B114).
 // Owner pages that show dates wait for it, never using the browser's zone. Moved down from
 // jobs (B105).
-import { businessClock, getCalendar } from "@jovi/shared";
+import { businessClock, getCalendar, valueOrThrow } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { getApi } from "../../api";
-import { valueOrThrow } from "../../api-failure";
 
 /** Tech names and the time zone change rarely. */
 const BUSINESS_DAY_STALE_MS = 10 * 60_000;

@@ -101,6 +101,8 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    Then list it under `api.secret_env` in that env's tfvars, so Cloud Run mounts it.
    `limits-hmac-secret` (32+ random characters, e.g. `openssl rand -hex 32`) is required: the API
    does not start without it, and in staging and prod so is `google-maps-api-key` (B82).
+   `reserved-names-hmac-secret` (32+ random characters) is required too (B37): it keys the
+   HMAC of every username ever saved. Never rotate it: a new key frees every old username.
    `supabase-secret-key` is the project's `sb_secret_...` key; without
    it SMS code login answers 503.
    Rotating either: add a new version, then redeploy. Rotating `limits-hmac-secret` resets the
@@ -142,7 +144,25 @@ counts, ledger sums and settlements against the manifest (`scripts/restore-check
 is deleted at the end and never uploaded. Run it by hand: Actions > Restore test > Run workflow,
 branch `develop`. If dev moves to a new Postgres major, change `PG_MAJOR` and the service image
 together. Locally: `pnpm test:restore` (seeded data, needs Postgres 16 + pgTAP like `test:db`).
-After B182 the dump step reads the newest bucket backup instead.
+After B182 the dump step reads the newest bucket backup instead. `restore.sh` ends with
+`erased.sh apply`, so every restore test erases listed customers again (`re-erase: <n> erased
+again`) and the check's `erased` line proves they hold no personal data.
+
+## Restore runbook
+
+For any real restore (Supabase dashboard or a `pg_dump` file, B230). A backup holds customers
+that were erased after it was taken; the list of erased customers (`platform.erased_customers`,
+ids and times only) inside the backup is as old as the backup. So:
+
+1. Before any restore, export the newest list: from the database being replaced if it still
+   answers, else from the newest backup. `scripts/restore/erased.sh export erased_customers.csv`
+   (read-only session, PG* env or `DATABASE_URL`)
+2. Restore into a new project or database, never over the live one
+3. Apply the list and erase again: `scripts/restore/erased.sh apply <db name> erased_customers.csv`
+   (as the database owner; prints `re-erase: <n> erased again`)
+4. Run the check: `node scripts/restore-check.mjs check <manifest.json>` (with a manifest from
+   `dump.sh`); its `erased` line must be ok
+5. Only then switch over the API and app to the restored database
 
 ## Leaving Supabase (exit plan)
 
@@ -153,7 +173,8 @@ Options only: which replacement to use is decided when a move is on the table.
 - `auth`: phone code login and the `users`, `identities`, `sessions`, `refresh_tokens` tables;
   `auth.uid()` and `auth.jwt()` must read our own token (the API's Supabase Auth port has a fake)
 - `storage`: the buckets, their files and the `storage.objects` access checks (API Storage port)
-- `pg_cron`: the timer jobs of ADR 0018 (`cron.schedule`); load `pg_cron` or run them elsewhere
+- `pg_cron`: the timer jobs of ADR 0018 (`cron.schedule`, `cron.unschedule` by name, read from
+  `cron.job`); load `pg_cron` or run them elsewhere
 - `realtime`: the board change feed (`supabase_realtime` publication on `jobs.board_changes`)
 - `roles`: create `anon`, `authenticated`, `service_role`, `supabase_auth_admin` and their grants
 
@@ -185,7 +206,7 @@ only queues the build (`--no-wait`); watch it on expo.dev. GitHub env `dev` hold
 Set the app values once per EAS environment (same names as `.env.example`, all public):
 `eas env:create --environment preview --name EXPO_PUBLIC_APP_ENV --value dev --visibility plaintext`,
 then `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_EMAIL_LOGIN`
-(`on` or `off`) and, once the API is
+(`on` or `off`; the phone app reads it as `on` when not set) and, once the API is
 deployed, `EXPO_PUBLIC_API_URL` (https only outside local; the app fails fast otherwise).
 
 What each kind of build needs:

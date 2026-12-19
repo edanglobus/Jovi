@@ -64,6 +64,7 @@ const messagingOn = () =>
   createMessagingModule({
     db: db.openDb(),
     push: createFakePushSender(),
+    email: { send: async () => ({}) },
     logger: createLogger("fatal"),
     errorReporter: createFakeErrorReporter(),
     emailLinks,

@@ -2,6 +2,22 @@
 // page state helpers. Shell and every web page take them from here.
 import "./ui.css";
 
+// Calendar and job drawer assign (B263): moved down from both features.
+export {
+  assignErrorReason,
+  type BusyText,
+  busyText,
+  type FailureView,
+  failureView,
+  isNetworkFailure,
+  mainButton,
+  rangeText,
+  type TechRow,
+  techRow,
+  techRows,
+  timeLabel,
+  timeText,
+} from "./assign";
 export { Banner, type BannerType, OfflineBanner } from "./Banner";
 export { type Action, Button, type ButtonVariant, buttonStyle, offStyle } from "./Button";
 export { firstBusinessWith, viewAllBusiness } from "./business";
@@ -14,6 +30,31 @@ export { drawerKeyDown } from "./drawer";
 export { EmptyState } from "./EmptyState";
 export { ErrorState } from "./ErrorState";
 export { Icon, type IconName } from "./Icon";
+export { InviteLink } from "./InviteLink";
+// Setup step 3 (B290): the invite form, checks, send and join link moved down from team.
+export {
+  canSendInvite,
+  checkInvite,
+  EMPTY_INVITE,
+  type InviteBody,
+  type InviteCheck,
+  type InviteErrors,
+  type InviteForm,
+  inviteErrorText,
+  type SentInvite,
+  sendInvite,
+} from "./invite";
+// This month drill (B266): the /jobs URL shape This month makes and the jobs page reads.
+export {
+  type DrillNames,
+  drillKey,
+  drillMonthName,
+  drillValueName,
+  hourName,
+  type JobsDrill,
+  jobsDrillHref,
+  jobsDrillSearch,
+} from "./jobs-drill";
 export { LoadingState } from "./LoadingState";
 export * from "./layout";
 export { AppLink, type LinkComponent, type LinkProps, LinkProvider } from "./link";
@@ -22,7 +63,10 @@ export { centsOfText } from "./money-text";
 export { listenOnline, useOnline } from "./online";
 export { PageHeader } from "./PageHeader";
 export { PagingFooter } from "./PagingFooter";
+// Job drawer tech share (B260): the stepper moved down from team.
+export { PercentStepper } from "./PercentStepper";
 export { type PageState, pageState, type QueryView, showsData } from "./page-state";
+export { stepPercent } from "./percent-step";
 // Team (B103): moved down from customers.
 export { phoneText } from "./phone";
 export { SearchBox } from "./SearchBox";

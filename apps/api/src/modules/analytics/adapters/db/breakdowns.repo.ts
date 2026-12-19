@@ -2,18 +2,7 @@
 import { getMonthBreakdowns } from "@jovi/shared";
 import type { Db } from "../../../../platform/db";
 import type { MonthBreakdownsRepo } from "../../application/ports";
-
-/** The database answers snake_case keys; the contract's names are the same words in camelCase. */
-function camelKeys(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(camelKeys);
-  if (value === null || typeof value !== "object") return value;
-  return Object.fromEntries(
-    Object.entries(value).map(([key, inner]) => [
-      key.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase()),
-      camelKeys(inner),
-    ]),
-  );
-}
+import { camelKeys } from "./camel-keys";
 
 export function createMonthBreakdownsRepo(db: Db): MonthBreakdownsRepo {
   return {

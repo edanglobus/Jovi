@@ -10,13 +10,10 @@ import {
   formatMoney,
   listBalances,
 } from "@jovi/shared";
-import { t } from "../../i18n";
+import { personName, t } from "../../i18n";
 import { balanceState } from "./balance";
 
 export const balancesKey = (businessId: string) => ["balances", businessId] as const;
-
-/** The name the owner sees: a deleted person keeps their row, without a name. */
-export const techName = (name: string | null): string => name ?? t("money.owner.formerTech");
 
 const money = (cents: number) => formatMoney(cents as Cents);
 
@@ -33,7 +30,10 @@ export function balancesTotal(balances: readonly Balance[]): {
     only === undefined
       ? null
       : owed.length === 1
-        ? t("money.owner.youOweOne", { name: techName(only.techName), amount: money(youOweCents) })
+        ? t("money.owner.youOweOne", {
+            name: personName(only.techName),
+            amount: money(youOweCents),
+          })
         : t("money.owner.youOweMany", { count: owed.length, amount: money(youOweCents) });
   return { owedToYou: money(totals.owedToYou.cents), youOwe };
 }
@@ -53,7 +53,7 @@ export function balanceRows(balances: readonly Balance[]): BalanceRow[] {
     .sort(compareBalances)
     .map((row) => ({
       techId: row.techId,
-      name: techName(row.techName),
+      name: personName(row.techName),
       amount: money(Math.abs(row.balanceCents)),
       label: t(row.balanceCents < 0 ? "money.owner.owesYou" : "money.owner.youOweThem"),
       cents: row.balanceCents,
@@ -118,3 +118,20 @@ export const techBalanceLabel = (cents: number, name: string): string =>
 /** Close week shows for someone who settles, and only when there is money to settle. */
 export const canCloseWeek = (actions: readonly string[], cents: number): boolean =>
   actions.includes("settlement.manage") && cents !== 0;
+
+export type TechBalanceHead = { title: string; cents: number; row: Balance | null };
+
+/**
+ * The tech screen's head (B289). Null while nothing is read, so the state card shows and no
+ * name is built. Only a loaded row names the tech; no row means settled, with no title.
+ */
+export function techBalanceHead(
+  balances: readonly Balance[] | undefined,
+  techId: string,
+): TechBalanceHead | null {
+  if (balances === undefined) return null;
+  const row = balances.find((one) => one.techId === techId) ?? null;
+  if (row === null) return { title: "", cents: 0, row };
+  const title = techBalanceLabel(row.balanceCents, personName(row.techName));
+  return { title, cents: row.balanceCents, row };
+}

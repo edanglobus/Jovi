@@ -2,13 +2,10 @@
 // database closes the job's offers and, for a taken job, tells its tech (job_changed); for a job
 // not taken yet, each tech with an open offer (offer_canceled, B219).
 import { err, type Job, ok, type Result } from "@jovi/shared";
-import type { OutboxDeliverer } from "../../../platform/outbox";
+import { type OutboxDeliverer, REQUEST_DELIVER_MAX } from "../../../platform/outbox";
 import type { JobCancelRepo } from "./ports";
 
 export type CancelJobError = "illegal_status_change" | "not_found";
-
-/** Rows one cancel delivers; the timer takes the rest. Technical default, same as editJob. */
-const REQUEST_DELIVER_MAX = 5;
 
 export const cancelJob =
   ({ cancels, outbox }: { cancels: JobCancelRepo; outbox: Pick<OutboxDeliverer, "deliverDue"> }) =>

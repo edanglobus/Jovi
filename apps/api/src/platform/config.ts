@@ -18,6 +18,9 @@ const configFields = z.object({
   GCP_PROJECT_ID: optionalEnv(z.string()),
   SENTRY_DSN: optionalEnv(z.url()),
   SMS_PROVIDER: z.enum(["fake", "twilio"]).default("fake"),
+  // Leaked-password check for new passwords (B132): the Pwned Passwords range API (no key, only
+  // 5 SHA-1 characters leave). Every cloud env sets pwnedpasswords (Terraform); the fake knows a few.
+  LEAKED_PASSWORDS_PROVIDER: z.enum(["fake", "pwnedpasswords"]).default("fake"),
   PUSH_PROVIDER: z.enum(["fake", "expo"]).default("fake"),
   // Customer email (ADR 0020). "fake" everywhere until B129 has a Resend key and domain.
   EMAIL_PROVIDER: z.enum(["fake", "resend"]).default("fake"),
@@ -49,6 +52,9 @@ const configFields = z.object({
   RATE_LIMIT_IP_PER_MINUTE: z.coerce.number().int().min(1).max(100_000).default(1200),
   // Keys the HMAC of phones, addresses and codes kept for limits (B42). Secret store.
   LIMITS_HMAC_SECRET: z.string().min(32, "At least 32 characters"),
+  // Keys the HMAC of every username ever saved (B37), so an old or removed person's name is
+  // never given again. Secret store. Never rotate it: old names would become free.
+  RESERVED_NAMES_HMAC_SECRET: z.string().min(32, "At least 32 characters"),
   // Supabase Auth admin key (sb_secret_...), mints the session after an SMS code (ADR 0015).
   // Not set, or not an sb_secret_ key: code login answers 503 (integrations/auth-session).
   SUPABASE_SECRET_KEY: optionalEnv(z.string()),
@@ -125,6 +131,7 @@ export const configSummary = (config: Config) => ({
   database: Boolean(config.DATABASE_URL),
   docs: docsEnabled(config),
   sms: config.SMS_PROVIDER,
+  leakedPasswords: config.LEAKED_PASSWORDS_PROVIDER,
   push: config.PUSH_PROVIDER,
   email: config.EMAIL_PROVIDER,
   emailLinkSecret: Boolean(config.EMAIL_LINK_SECRET),

@@ -124,3 +124,22 @@ describe("draft store: When", () => {
     expect(loaded).toMatchObject({ street: "1 Main St", when: "now", scheduledAt: null });
   });
 });
+
+// Spec: agent-os/specs/2026-12-19-0425-customer-email-field (B133)
+describe("draft store customer email", () => {
+  it("Given a draft saved before B133 without customerEmail, when it is loaded, then customerEmail is empty", async () => {
+    const storage = memoryStorage();
+    const store = createDraftStore(storage, OLIVE, BUSINESS);
+    const { customerEmail: _email, ...older } = {
+      ...emptyDraft(JOB),
+      phone: "5551234567",
+      customerEmail: "",
+    };
+    await storage.setItem(store.key, JSON.stringify({ savedAt: Date.now(), draft: older }));
+
+    const loaded = await store.load();
+
+    expect(loaded?.phone).toBe("5551234567");
+    expect(loaded?.customerEmail).toBe("");
+  });
+});

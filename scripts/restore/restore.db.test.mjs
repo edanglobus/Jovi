@@ -1,10 +1,20 @@
 // Restore end to end on a local Postgres: seed a source, dump, restore into a new database, check.
 // Run by `pnpm test:restore` (not part of `pnpm verify`, like `test:db`). Needs psql, pg_dump and
 // a Postgres superuser reachable with the usual PG* variables. Never skipped: no Postgres fails.
-// Spec: agent-os/specs/2026-12-15-1110-restore-test
+// Spec: agent-os/specs/2026-12-15-1110-restore-test, agent-os/specs/2026-12-18-2231-re-erase-after-restore
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -77,10 +87,45 @@ function restore(name) {
   return db;
 }
 
-function check(db) {
-  return run("node", ["scripts/restore-check.mjs", "check", join(dumpDir, "manifest.json")], {
+function check(db, dir = dumpDir) {
+  return run("node", ["scripts/restore-check.mjs", "check", join(dir, "manifest.json")], {
     db,
   });
+}
+
+/** Restores the dump in `dir` into `${prefix}_<name>` and keeps restore.sh's output. */
+function restoreWithLog(name, dir = dumpDir) {
+  dump();
+  const db = `${prefix}_${name}`;
+  const result = run("bash", ["scripts/restore/restore.sh", dir, db]);
+  assert.equal(result.code, 0, `restore.sh failed: ${result.out}`);
+  return { db, out: result.out };
+}
+
+const keyPro = "00000000-0000-0000-0000-00000001830a";
+const eli = "00000000-0000-0000-0000-0000000183f3";
+const gina = "00000000-0000-0000-0000-0000000183f4";
+// Gina's personal values in the seed; none may reach a log after her erase.
+const ginaValues =
+  /5551118304|Gina Hart|gina@example\.com|4 Oak St|Gina gate 7788|7GINA44|moved away/;
+
+/** The owner of Key Pro erases Gina on the source, the way the API calls it. */
+function eraseGinaOnSource() {
+  const answer = psql(
+    source,
+    `begin;
+     insert into identity.role_permissions (business_id, role_id, permission_key)
+       values ('${keyPro}', '00000000-0000-0000-0000-0000000183ad', 'customer.erase') on conflict do nothing;
+     select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000183a0","role":"authenticated"}', true);
+     select customers.erase('${keyPro}', '${gina}') ->> 'outcome';
+     commit;`,
+  );
+  assert.match(answer, /erased/);
+}
+
+/** Runs erased.sh with the given args on database `db`. */
+function erased(args, db, env = {}) {
+  return run("bash", ["scripts/restore/erased.sh", ...args], { db, env });
 }
 
 /** A source database like a hosted one: stub, every migration with its history row, the seed. */
@@ -170,6 +215,96 @@ describe("restore end to end", () => {
     const installed = psql(copy, "select count(*) from pg_extension where extname = 'pgtap'");
 
     assert.equal(installed, "0");
+  });
+
+  it("Given a dump taken before an erase and the newest list exported after it, when the dump is restored and the list applied, then the erased customer holds no personal data and the check passes", () => {
+    dump();
+    eraseGinaOnSource();
+    const newer = join(work, "dump-with-list");
+    cpSync(dumpDir, newer, { recursive: true });
+    const exported = erased(["export", join(newer, "erased_customers.csv")], source);
+    assert.equal(exported.code, 0, `erased.sh export failed: ${exported.out}`);
+
+    const { db: copy, out: restoreOut } = restoreWithLog("newer_list", newer);
+    const { code, out } = check(copy, newer);
+
+    assert.match(restoreOut, /^re-erase: 1 erased again$/m);
+    assert.equal(
+      psql(
+        copy,
+        `select concat_ws('|', phone, name, email, last_address, (deleted_at is not null)::text) from customers.customers where id = '${gina}'`,
+      ),
+      "true",
+    );
+    assert.equal(
+      psql(
+        copy,
+        `select concat_ws('|', address, notes, cancel_reason, custom_fields) from jobs.jobs where customer_id = '${gina}'`,
+      ),
+      "erased|{}",
+    );
+    assert.equal(code, 0, out);
+    assert.match(out, /^ok erased: 2 customers$/m);
+    assert.doesNotMatch(`${restoreOut}${out}`, ginaValues);
+  });
+
+  it("Given a restore without a newer list, when `restore.sh` ends, then it re-erased from the copy's own list and printed how many", () => {
+    const { db: copy, out } = restoreWithLog("own_list");
+    // Eli's data back in the copy, as if this copy were older than his erase.
+    psql(
+      copy,
+      `set session_replication_role = replica; update customers.customers set phone = '+15551118303', name = 'Eli Moss', last_address = '3 Bay St', deleted_at = null where id = '${eli}'`,
+    );
+
+    const again = erased(["apply", copy], "postgres");
+
+    assert.match(out, /^re-erase: 0 erased again$/m);
+    assert.equal(again.code, 0, again.out);
+    assert.match(again.out, /^re-erase: 1 erased again$/m);
+    assert.equal(
+      psql(
+        copy,
+        `select concat_ws('|', phone, name, last_address, (deleted_at is not null)::text) from customers.customers where id = '${eli}'`,
+      ),
+      "true",
+    );
+    assert.doesNotMatch(again.out, /5551118303|Eli Moss|3 Bay St/);
+  });
+
+  it("Given `erased.sh export`, when it reads the source, then its session is read-only and the file holds only business ids, customer ids and times", () => {
+    // A psql shim that logs the session options each call gets, then runs the real psql.
+    const realPsql = run("bash", ["-c", "command -v psql"]).out.trim();
+    const shimBin = join(work, "shim-bin");
+    const seen = join(work, "pgoptions.log");
+    mkdirSync(shimBin, { recursive: true });
+    writeFileSync(
+      join(shimBin, "psql"),
+      `#!/bin/sh\necho "PGOPTIONS=$PGOPTIONS" >> "${seen}"\nexec "${realPsql}" "$@"\n`,
+    );
+    chmodSync(join(shimBin, "psql"), 0o755);
+    const file = join(work, "export-check.csv");
+
+    const result = erased(["export", file], source, { PATH: `${shimBin}:${process.env.PATH}` });
+
+    assert.equal(result.code, 0, result.out);
+    const calls = existsSync(seen) ? readFileSync(seen, "utf8").trim().split("\n") : [];
+    assert.ok(calls.length > 0, "erased.sh export never ran psql");
+    for (const call of calls) assert.match(call, /default_transaction_read_only=on/);
+    const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+    const rows = readFileSync(file, "utf8")
+      .split("\n")
+      .filter((line) => line && line !== "business_id,customer_id,erased_at");
+    assert.ok(rows.length >= 1, "no list row exported");
+    for (const row of rows) {
+      assert.match(
+        row,
+        new RegExp(`^${uuid},${uuid},\\d{4}-\\d{2}-\\d{2}[ T][0-9:.]+(\\+00(:00)?|Z)?$`),
+      );
+    }
+    assert.ok(
+      rows.some((row) => row.startsWith(`${keyPro},${eli},`)),
+      "Eli is not in the export",
+    );
   });
 
   it("Given no reachable Postgres, when `pnpm test:restore` runs, then it fails with a message naming the PG settings; nothing is skipped", () => {

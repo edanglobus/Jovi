@@ -17,7 +17,9 @@ import { ExportResult } from "../components/ExportResult";
 import { Highlights } from "../components/Highlights";
 import { InsightTiles, InsightTilesLoading } from "../components/InsightTiles";
 import { MonthMenu } from "../components/MonthMenu";
+import { drillTargets } from "../drill-links";
 import { useInsights } from "../hooks/use-insights";
+import type { TechPayProps } from "../hooks/use-tech-pay";
 import {
   type ExportBanner,
   type InsightsState,
@@ -26,6 +28,7 @@ import {
   monthName,
 } from "../insights";
 import { BreakdownCards, type BreakdownsProps } from "./insights-breakdowns";
+import { TechPayCards } from "./insights-tech-pay";
 
 /** The month chip, then "vs {last month}" and "Compare…" (design This month). */
 function MonthChips({
@@ -48,7 +51,9 @@ function MonthChips({
   );
 }
 
-type BodyProps = BreakdownsProps & {
+type CardsProps = BreakdownsProps & TechPayProps;
+
+type BodyProps = CardsProps & {
   month: MonthInsights | undefined;
   state: InsightsState;
   choices: string[];
@@ -74,10 +79,10 @@ function InsightsBody({
   ...cards
 }: BodyProps) {
   const shown = month && state !== "empty" ? month : null;
-  const highlights =
-    shown && cards.breakdownsView === "ready" && cards.breakdowns
-      ? highlightCards(cards.breakdowns)
-      : [];
+  const ready = shown && cards.breakdownsView === "ready" ? cards.breakdowns : undefined;
+  const highlights = ready ? highlightCards(ready) : [];
+  // B266: each highlight card opens its value's jobs.
+  const highlightDrills = ready ? drillTargets(ready).highlights : {};
   return (
     <>
       <ExportResult banner={banner} onRetry={onRetryExport} />
@@ -107,9 +112,10 @@ function InsightsBody({
           action={{ label: t("insights.changeRange"), onPress: () => onMenu(true) }}
         />
       ) : null}
-      {shown ? <Highlights cards={highlights} /> : null}
+      {shown ? <Highlights cards={highlights} drills={highlightDrills} /> : null}
       {shown ? <InsightTiles tiles={insightTiles(shown)} /> : null}
       {shown ? <BreakdownCards {...cards} /> : null}
+      {shown ? <TechPayCards month={shown.month} {...cards} /> : null}
     </>
   );
 }
@@ -130,7 +136,7 @@ export function InsightsPanel({
   onRetryExport,
   onRetry,
   ...cards
-}: BreakdownsProps & {
+}: CardsProps & {
   month: MonthInsights | undefined;
   state: InsightsState;
   choices: string[];

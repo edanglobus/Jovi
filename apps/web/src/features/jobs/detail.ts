@@ -1,14 +1,22 @@
-// The job drawer's detail lines (B157): the contact line and the timeline, in words.
+// The job drawer's detail lines (B157): the contact line and the timeline, in words. B255: an
+// offered job names its open offers and ends with a grey "Waiting for accept".
 import type { JobContact, JobDetail } from "@jovi/shared";
 import { t } from "../../i18n";
 import { phoneText } from "../ui";
 import { shortDateTime } from "./jobs";
+import { offeredToText } from "./offers";
 
 /** "John Reed · (347) 555-0190", or the phone alone when no name is saved. */
 export const contactLine = ({ name, phone }: JobContact): string =>
   name ? t("jobs.detail.contact", { name, phone: phoneText(phone) }) : phoneText(phone);
 
-export type TimelineLine = { key: string; text: string; time: string };
+export type TimelineLine = {
+  key: string;
+  text: string;
+  time: string;
+  /** Grey: not happened yet (B255 "Waiting for accept"). */
+  muted?: boolean;
+};
 
 /** What one status change reads: created, back to Unassigned, or the new status, then who. */
 function changeText(job: JobDetail, change: JobDetail["timeline"][number]): string {
@@ -26,10 +34,20 @@ function changeText(job: JobDetail, change: JobDetail["timeline"][number]): stri
   return by ? t("jobs.detail.by", { what, name: by }) : what;
 }
 
-/** One line per status change, oldest first, with its time in the business time zone. */
-export const timelineLines = (job: JobDetail, timeZone: string): TimelineLine[] =>
-  job.timeline.map((change, i) => ({
+/** One line per status change, oldest first, with its time in the business time zone. While
+ * the job is offered, its newest offered line names the open offers, then "Waiting for accept". */
+export function timelineLines(job: JobDetail, timeZone: string): TimelineLine[] {
+  const offered = job.status === "offered";
+  const named = offered ? offeredToText(job.openOffers) : null;
+  const newestOffer = job.timeline.findLastIndex((change) => change.toStatus === "offered");
+  const lines: TimelineLine[] = job.timeline.map((change, i) => ({
     key: `${i}-${change.at}`,
-    text: changeText(job, change),
+    text: named !== null && i === newestOffer ? named : changeText(job, change),
     time: shortDateTime(change.at, timeZone),
   }));
+  if (!offered) return lines;
+  return [
+    ...lines,
+    { key: "waiting", text: t("jobs.offers.waiting"), time: t("jobs.offers.noTime"), muted: true },
+  ];
+}

@@ -1,10 +1,12 @@
 // Identity routes: businesses, people, roles, invites.
 // Specs: agent-os/specs/2026-12-13-1900-owner-onboarding, 2026-12-13-2005-tech-invites,
-// 2026-12-13-2205-disable-tech, 2026-12-14-2030-sms-code-limits, 2026-12-14-2350-business-details
+// 2026-12-13-2205-disable-tech, 2026-12-14-2030-sms-code-limits, 2026-12-14-2350-business-details,
+// 2026-12-15-0510-login-without-sms, 2026-12-13-0840-login (B37)
 import { z } from "zod";
 import { DEFAULT_TECH_PERCENT } from "../constants/limits";
 import { phoneSchema } from "../phone";
 import { tradePackKeys } from "../trade-packs";
+import { customerEmailSchema } from "./customers";
 import { jobTypeSchema } from "./jobs";
 import { defineRoute } from "./route";
 
@@ -121,6 +123,7 @@ export const getBusinessDetails = defineRoute({
   summary:
     "The business's name, phone, address and time zone, as customer messages and receipts show them",
   access: "business.manage",
+  revalidate: "no-store",
   params: businessParams,
   response: { status: 200, schema: z.object({ business: businessDetailsSchema }) },
   errors: [businessNotFound],
@@ -195,6 +198,9 @@ export const inviteSchema = z.object({
 
 export type Invite = z.infer<typeof inviteSchema>;
 
+/** Longest name on an invite, counted like zod (`.length`). */
+export const INVITE_NAME_MAX = 80;
+
 export const createInvite = defineRoute({
   id: "createInvite",
   method: "post",
@@ -206,7 +212,7 @@ export const createInvite = defineRoute({
   body: z.object({
     businessId: z.uuid(),
     phone: phoneSchema.describe("Typed any way; saved as E.164"),
-    name: z.string().trim().min(1).max(80),
+    name: z.string().trim().min(1).max(INVITE_NAME_MAX),
     techPercent: z.int().min(0).max(100).optional().describe("Default: the business's percent"),
   }),
   response: {
@@ -308,6 +314,74 @@ export const enableMember = defineRoute({
   ],
 });
 
+/**
+ * Leave a business (B116): the caller's own membership ends. No key: it is their own record, so
+ * the handler checks the caller is a member and the database checks again live.
+ */
+export const leaveBusiness = defineRoute({
+  id: "leaveBusiness",
+  method: "post",
+  path: "/v1/members/leave",
+  tag: "identity",
+  summary:
+    "Leave a business: the caller's own membership ends and the business's data is closed to them at once. Their offers still waiting close, their accepted jobs go back to Unassigned, started jobs and their balance stay for the owner to settle. Their sessions end only when no other active business is left. Sending it again answers the same",
+  access: "signed_in",
+  body: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: z.object({ member: memberSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not an active member of the business",
+    },
+    {
+      status: 409,
+      code: "last_manager",
+      when: "The caller can manage the business (business.manage) and no other active member can",
+    },
+  ],
+});
+
+/** An erased member (B232): ids and the first erase time only, never the person's other businesses. */
+export const erasedMemberSchema = z.object({
+  businessId: z.uuid(),
+  userId: z.uuid(),
+  erasedAt: z.iso.datetime().describe("The first erase; sending it again answers the same time"),
+});
+
+export type ErasedMember = z.infer<typeof erasedMemberSchema>;
+
+// Spec: agent-os/specs/2026-12-19-2300-tech-deletion-request (B232, issue #228). POST, not
+// DELETE: an erase is final, a DELETE is a soft delete with a restore window.
+export const eraseMember = defineRoute({
+  id: "eraseMember",
+  method: "post",
+  path: "/v1/members/erase",
+  tag: "identity",
+  summary:
+    "Erase a person's data in a business on their deletion request: their GPS points and personal fields there are erased and their membership ends. Money, jobs and ledger lines stay and read as a removed person (no name). Sending it again answers the first erase",
+  access: "team.erase",
+  body: z.object({ businessId: z.uuid(), userId: z.uuid() }),
+  response: { status: 200, schema: z.object({ member: erasedMemberSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or the person was never a member of it",
+    },
+    {
+      status: 409,
+      code: "protected_member",
+      when: "The person can manage the business (business.manage) or is the caller",
+    },
+    {
+      status: 409,
+      code: "member_has_started_job",
+      when: "The person holds a job on the way or arrived in the business; take it back first",
+    },
+  ],
+});
+
 /** A whole split percent, 0-100 (F4: 37.5 is refused). */
 const splitPercent = z.int().min(0).max(100);
 
@@ -368,13 +442,27 @@ export const setBusinessSplit = defineRoute({
   errors: [businessNotFound],
 });
 
+// Spec: agent-os/specs/2026-12-18-2010-default-share-read (B254).
+export const getBusinessSplit = defineRoute({
+  id: "getBusinessSplit",
+  method: "get",
+  path: "/v1/businesses/{businessId}/split",
+  tag: "identity",
+  summary:
+    "The business default percent: what techs who follow the default get at close. For those who set techs' percents",
+  access: "team.manage",
+  params: businessParams,
+  response: { status: 200, schema: z.object({ split: businessSplitSchema }) },
+  errors: [businessNotFound],
+});
+
 // Team list (B114, spec 2026-12-15-0635-team-list).
 
 /** One person on the team list: active or disabled, never a removed one. */
 export const teamMemberSchema = z.object({
   userId: z.uuid(),
   name: z.string().nullable().describe("null when the person never gave a name"),
-  phone: z.string().describe("E.164"),
+  phone: z.string().nullable().describe("Contact phone, E.164; null when they gave none (B132)"),
   roleKey: z.string().describe("owner, technician, ..."),
   roleName: z.string(),
   manages: z.boolean().describe("The role holds business.manage (owner): listed first"),
@@ -406,6 +494,7 @@ export const listMembers = defineRoute({
   summary:
     "The business's team, unpaged: those who manage it first, then active members, then disabled ones, each by name. Removed people are left out",
   access: "team.manage",
+  revalidate: "no-store",
   query: z.object({ businessId: z.uuid() }),
   response: { status: 200, schema: z.object({ members: z.array(teamMemberSchema) }) },
   errors: [teamNotFound],
@@ -491,6 +580,17 @@ export const cancelInvite = defineRoute({
 /** A one-time SMS login code: exactly 6 digits. */
 export const smsCodeSchema = z.string().regex(/^[0-9]{6}$/, "Enter the 6-digit code");
 
+/**
+ * The install's random id on every login route (B262, B281). A hint for the new-device notice,
+ * never a secret or a credential: the API keeps only its HMAC.
+ */
+const deviceIdSchema = z
+  .uuid()
+  .optional()
+  .describe(
+    "A random id this install made once and keeps (no hardware id). A login from an id the person has not used before sends them a notice (B262)",
+  );
+
 /** A normal Supabase session the API made after its own check (ADR 0015). */
 export const loginSessionSchema = z.object({
   accessToken: z.string().min(1),
@@ -552,7 +652,11 @@ export const verifySmsCode = defineRoute({
     "Log in with the phone's newest code: answers a Supabase session (creates the person on a first login). 5 wrong tries spend the code",
   access: "public",
   noBusinessCheck: "Before login: no caller and no business yet, the code and limits guard it",
-  body: z.object({ phone: phoneSchema, code: smsCodeSchema }),
+  body: z.object({
+    phone: phoneSchema,
+    code: smsCodeSchema,
+    deviceId: deviceIdSchema,
+  }),
   response: { status: 200, schema: z.object({ session: loginSessionSchema }) },
   errors: [
     {
@@ -569,6 +673,388 @@ export const verifySmsCode = defineRoute({
       status: 503,
       code: "auth_unavailable",
       when: "Sign-in could not finish. The code is not spent; retry",
+    },
+    databaseBusy,
+  ],
+});
+
+// Log in without SMS (B132, spec 2026-12-15-0510-login-without-sms, ADR 0020): sign up and
+// forgot password prove the email with a one-time code sent by email.
+
+/** A login email as typed: trimmed and lower case, nothing else folded (no dots, no "+"). */
+export const loginEmailSchema = customerEmailSchema.describe("Trimmed and saved lower case");
+
+/** A one-time emailed code: exactly 6 digits, like the SMS code. */
+export const emailCodeSchema = smsCodeSchema;
+
+/**
+ * A new password as sent. Length (10 to 128) and the leaked check are the API's rules and answer
+ * 422 `password_rejected` before any code try is spent; this cap only refuses an absurd body.
+ */
+export const newPasswordSchema = z.string().min(1).max(1024);
+
+const codeSentSchema = z.object({
+  resendAfterSeconds: z.int().positive(),
+  expiresInSeconds: z.int().positive(),
+});
+
+const resendTooSoon = {
+  status: 429,
+  code: "resend_too_soon",
+  when: "A code was asked for this address or name less than 30 seconds ago, known or not",
+} as const;
+
+const emailUnavailable = {
+  status: 503,
+  code: "email_unavailable",
+  when: "The email could not be sent. The code still counts against the limits; ask again after 30 seconds",
+} as const;
+
+const passwordRejected = {
+  status: 422,
+  code: "password_rejected",
+  when: "The new password is under 10 or over 128 characters, or on the leaked list. No code try is spent",
+} as const;
+
+const emailCodeInvalid = {
+  status: 422,
+  code: "code_invalid",
+  when: "The code is wrong, expired, used, replaced, out of tries, for another purpose or address, or none was sent. Ask for a new code",
+} as const;
+
+const verifyRateLimited = {
+  status: 429,
+  code: "rate_limited",
+  when: "Too many codes tried from this address in 15 minutes",
+} as const;
+
+export const sendSignUpCode = defineRoute({
+  id: "sendSignUpCode",
+  method: "post",
+  path: "/auth/sign-up/codes",
+  tag: "identity",
+  summary:
+    "Email a 6-digit sign up code (valid 10 minutes). An address that already logs in gets a 'you already have an account' email instead. The same answer either way. A new code replaces the address's earlier ones",
+  access: "public",
+  noBusinessCheck: "Before sign up: no caller and no business yet, limits guard it instead",
+  body: z.object({ email: loginEmailSchema }),
+  response: { status: 202, schema: codeSentSchema },
+  errors: [
+    resendTooSoon,
+    {
+      status: 429,
+      code: "rate_limited",
+      when: "5 codes to this address or 20 from this IP in the last hour, or the daily cap for everyone",
+    },
+    emailUnavailable,
+    databaseBusy,
+  ],
+});
+
+export const signUp = defineRoute({
+  id: "signUp",
+  method: "post",
+  path: "/auth/sign-up",
+  tag: "identity",
+  summary:
+    "Make an account with the email's sign up code, a password and a name, and answer a Supabase session. Password rules come before the code, so a refused password spends no try",
+  access: "public",
+  noBusinessCheck: "Before sign up: no caller and no business yet, the code and limits guard it",
+  body: z.object({
+    email: loginEmailSchema,
+    code: emailCodeSchema,
+    password: newPasswordSchema,
+    name: z.string().trim().min(1).max(80),
+    phone: phoneSchema
+      .optional()
+      .describe("Contact only, never a login. Typed any way; saved as E.164"),
+  }),
+  response: { status: 201, schema: z.object({ session: loginSessionSchema }) },
+  errors: [
+    passwordRejected,
+    emailCodeInvalid,
+    verifyRateLimited,
+    {
+      status: 503,
+      code: "auth_unavailable",
+      when: "Sign up could not finish, or the leaked-password check could not be reached. The code is not spent; retry",
+    },
+    databaseBusy,
+  ],
+});
+
+export const requestPasswordReset = defineRoute({
+  id: "requestPasswordReset",
+  method: "post",
+  path: "/auth/password-resets",
+  tag: "identity",
+  summary:
+    "Email a 6-digit reset code to the account's login email for an email or username. The same answer for a known and an unknown name, and never the email",
+  access: "public",
+  noBusinessCheck: "Before login: no caller and no business yet, limits guard it instead",
+  body: z.object({
+    name: z.string().trim().min(1).max(254).describe("Email or username; has '@' means email"),
+  }),
+  response: { status: 202, schema: codeSentSchema },
+  errors: [
+    resendTooSoon,
+    {
+      status: 429,
+      code: "rate_limited",
+      when: "5 codes for this name or 20 from this IP in the last hour, or the daily cap for everyone",
+    },
+    emailUnavailable,
+    databaseBusy,
+  ],
+});
+
+export const confirmPasswordReset = defineRoute({
+  id: "confirmPasswordReset",
+  method: "post",
+  path: "/auth/password-resets/confirm",
+  tag: "identity",
+  summary:
+    "Set a new password with the reset code and answer a Supabase session. Password rules come before the code, so a refused password spends no try",
+  access: "public",
+  noBusinessCheck: "Before login: no caller and no business yet, the code and limits guard it",
+  body: z.object({
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(254)
+      .describe("The same email or username the code was asked for"),
+    code: emailCodeSchema,
+    password: newPasswordSchema,
+    deviceId: deviceIdSchema,
+  }),
+  response: { status: 200, schema: z.object({ session: loginSessionSchema }) },
+  errors: [
+    passwordRejected,
+    emailCodeInvalid,
+    verifyRateLimited,
+    {
+      status: 503,
+      code: "auth_unavailable",
+      when: "The reset could not finish, or the leaked-password check could not be reached. The code is not spent; retry",
+    },
+    databaseBusy,
+  ],
+});
+
+// Password login and Me > Login & security (B37, specs 2026-12-13-0840-login and
+// 2026-12-15-0510-login-without-sms, choices 4 and 5). Wrong, unknown and locked all answer one
+// 422 `login_failed`: 401 would make the app client sign the caller out (`onUnauthorized`).
+
+/**
+ * A username: 3 to 30 of letters, digits, "." and "_", saved lower case. At least one letter, so
+ * a phone number typed as a login name never matches one (choice 6).
+ */
+export const usernameSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(
+    z
+      .string()
+      .regex(
+        /^(?=[a-z0-9._]*[a-z])[a-z0-9._]{3,30}$/,
+        "Use 3 to 30 letters, digits, '.' or '_', with at least one letter",
+      ),
+  );
+
+/** A login name as typed: email or username, has "@" means email. Trimmed and lower cased by the API. */
+const loginNameSchema = z.string().trim().min(1).max(254);
+
+/** A password as sent to log in or prove the current one. Over 128 is refused before hashing. */
+const currentPasswordSchema = z.string().min(1).max(1024);
+
+const loginFailed = {
+  status: 422,
+  code: "login_failed",
+  when: "Wrong name or password, an unknown name, or a locked name: always the same answer, offering Forgot password",
+} as const;
+
+const currentPasswordWrong = {
+  status: 422,
+  code: "login_failed",
+  when: "The current password is wrong (it counts toward the lockout of the person's names). Nothing changed",
+} as const;
+
+export const logInWithPassword = defineRoute({
+  id: "logInWithPassword",
+  method: "post",
+  path: "/auth/password-logins",
+  tag: "identity",
+  summary:
+    "Log in with an email or username and the password: answers a Supabase session. 5 wrong tries for one typed name in 15 minutes lock it for 15 minutes, with the same answer as a wrong password",
+  access: "public",
+  noBusinessCheck: "Before login: no caller and no business yet, the password and limits guard it",
+  body: z.object({
+    name: loginNameSchema.describe("Email or username; has '@' means email. A phone never logs in"),
+    password: currentPasswordSchema,
+    deviceId: deviceIdSchema,
+  }),
+  response: { status: 200, schema: z.object({ session: loginSessionSchema }) },
+  errors: [
+    loginFailed,
+    {
+      status: 429,
+      code: "rate_limited",
+      when: "30 wrong logins from this IP in 15 minutes",
+    },
+    {
+      status: 503,
+      code: "auth_unavailable",
+      when: "The password was right but sign-in could not finish. Retry",
+    },
+    databaseBusy,
+  ],
+});
+
+/** What Me > Login & security shows. Never a pending email. */
+export const myLoginSchema = z.object({
+  email: z.string(),
+  username: z.string().nullable(),
+});
+
+export type MyLogin = z.infer<typeof myLoginSchema>;
+
+export const getMyLogin = defineRoute({
+  id: "getMyLogin",
+  method: "get",
+  path: "/v1/me/login",
+  tag: "identity",
+  summary: "The caller's login email and username for Me > Login & security",
+  access: "signed_in",
+  noBusinessCheck: "The caller's own login, not tied to a business",
+  response: { status: 200, schema: myLoginSchema },
+  errors: [
+    {
+      status: 404,
+      code: "login_not_found",
+      when: "The caller has no login email (an account from before email login)",
+    },
+    databaseBusy,
+  ],
+});
+
+// Business picker on New job (B80, spec 2026-12-19-1430-new-job-business-picker, ADR 0010).
+
+/** One business the caller is a live member of, as the New job business picker shows it. */
+export const myBusinessSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  owner: z.boolean().describe("True when the caller's role here is owner (You own it)"),
+});
+
+export type MyBusiness = z.infer<typeof myBusinessSchema>;
+
+export const listMyBusinesses = defineRoute({
+  id: "listMyBusinesses",
+  method: "get",
+  path: "/v1/me/businesses",
+  tag: "identity",
+  summary:
+    "The businesses the caller is a live member of (active membership, live business and role), by name then id, with whether the caller owns each. Empty when none",
+  access: "signed_in",
+  noBusinessCheck:
+    "The caller's own memberships; the database keeps only businesses in platform.my_business_ids(), read live",
+  response: { status: 200, schema: z.object({ businesses: z.array(myBusinessSchema) }) },
+  errors: [databaseBusy],
+});
+
+export const changePassword = defineRoute({
+  id: "changePassword",
+  method: "post",
+  path: "/v1/me/password",
+  tag: "identity",
+  summary:
+    "Change the password with the current one. Ends every other session and refresh token of the caller and writes an audit row with no values",
+  access: "signed_in",
+  noBusinessCheck: "The caller's own login, not tied to a business",
+  body: z.object({ currentPassword: currentPasswordSchema, newPassword: newPasswordSchema }),
+  response: { status: 204 },
+  errors: [
+    currentPasswordWrong,
+    { ...passwordRejected, when: "The new password is under 10 or over 128 characters, or leaked" },
+    { status: 429, code: "rate_limited", when: "Too many tries from this IP" },
+    {
+      status: 503,
+      code: "auth_unavailable",
+      when: "The leaked-password check could not be reached. Nothing changed; retry",
+    },
+    databaseBusy,
+  ],
+});
+
+export const requestEmailChange = defineRoute({
+  id: "requestEmailChange",
+  method: "post",
+  path: "/v1/me/email",
+  tag: "identity",
+  summary:
+    "Start a login email change with the current password: emails a 6-digit code to the new address (valid 10 minutes). An address another person uses gets the same answer and no code. The login email stays until the code is confirmed",
+  access: "signed_in",
+  noBusinessCheck: "The caller's own login, not tied to a business",
+  body: z.object({ newEmail: loginEmailSchema, currentPassword: currentPasswordSchema }),
+  response: { status: 202, schema: codeSentSchema },
+  errors: [
+    currentPasswordWrong,
+    resendTooSoon,
+    {
+      status: 429,
+      code: "rate_limited",
+      when: "5 codes to this address or 20 from this IP in the last hour, or the daily cap for everyone",
+    },
+    emailUnavailable,
+    databaseBusy,
+  ],
+});
+
+export const confirmEmailChange = defineRoute({
+  id: "confirmEmailChange",
+  method: "post",
+  path: "/v1/me/email/confirm",
+  tag: "identity",
+  summary:
+    "Finish a login email change with the code sent to the new address. The old address gets a notice email; every other session and refresh token of the caller ends; audit row with no values",
+  access: "signed_in",
+  noBusinessCheck: "The caller's own login, not tied to a business",
+  body: z.object({ newEmail: loginEmailSchema, code: emailCodeSchema }),
+  response: { status: 200, schema: myLoginSchema },
+  errors: [
+    {
+      ...emailCodeInvalid,
+      when: "The code is wrong, expired, used, replaced, out of tries, for another purpose, address or person, or the address now belongs to another person. Ask for a new code",
+    },
+    verifyRateLimited,
+    databaseBusy,
+  ],
+});
+
+export const setUsername = defineRoute({
+  id: "setUsername",
+  method: "put",
+  path: "/v1/me/username",
+  tag: "identity",
+  summary:
+    "Add or change the username with the current password. A name once used by anyone, removed people too, is never given again. Ends every other session and refresh token of the caller; audit row with no values",
+  access: "signed_in",
+  noBusinessCheck: "The caller's own login, not tied to a business",
+  body: z.object({ username: usernameSchema, currentPassword: currentPasswordSchema }),
+  response: { status: 200, schema: myLoginSchema },
+  errors: [
+    currentPasswordWrong,
+    {
+      status: 409,
+      code: "username_taken",
+      when: "Someone has or had this username. Pick another",
+    },
+    {
+      status: 429,
+      code: "rate_limited",
+      when: "20 username tries by this person in a minute",
     },
     databaseBusy,
   ],
@@ -686,14 +1172,28 @@ export const identityRoutes = [
   joinInvite,
   disableMember,
   enableMember,
+  leaveBusiness,
+  eraseMember,
   listMembers,
   listInvites,
   resendInvite,
   cancelInvite,
   setMemberPercent,
   setBusinessSplit,
+  getBusinessSplit,
   sendSmsCode,
   verifySmsCode,
+  sendSignUpCode,
+  signUp,
+  requestPasswordReset,
+  confirmPasswordReset,
+  logInWithPassword,
+  getMyLogin,
+  listMyBusinesses,
+  changePassword,
+  requestEmailChange,
+  confirmEmailChange,
+  setUsername,
   startWebSession,
   refreshWebSession,
   endWebSession,

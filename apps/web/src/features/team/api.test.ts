@@ -1,11 +1,10 @@
 // Spec: agent-os/specs/2026-12-15-2150-web-team-settings (List, Invite, Permissions): the three
 // team calls carry the shown business and the invite's fields. No network: getApi is a fake.
-// Assumed shape of `api.ts`: readMembers(businessId), readInvites(businessId),
-// sendInvite(businessId, { phone, name, techPercent? }), each through `valueOrThrow`.
+// Assumed shape of `api.ts`: readMembers(businessId), readInvites(businessId), each through `valueOrThrow` (sendInvite moved to features/ui/invite.test.ts, B290).
 import {
-  createInvite,
   disableMember,
   enableMember,
+  getBusinessSplit,
   listInvites,
   listMembers,
   searchJobs,
@@ -40,28 +39,6 @@ describe("team api", () => {
       { route: listMembers, input: { query: { businessId: A } } },
       { route: listInvites, input: { query: { businessId: A } } },
     ]);
-  });
-
-  it('Given phone "(929) 555-0133", name "Carlos Ruiz" and share "40", when the owner sends, then `POST /v1/invites` is sent once with the business id, that phone, that name and `techPercent` 40', async () => {
-    const { sendInvite } = await import("./api");
-
-    await sendInvite(A, { phone: "+19295550133", name: "Carlos Ruiz", techPercent: 40 });
-
-    expect(calls).toHaveLength(1);
-    expect(calls[0]?.route).toBe(createInvite);
-    expect(calls[0]?.input).toEqual({
-      body: { businessId: A, phone: "+19295550133", name: "Carlos Ruiz", techPercent: 40 },
-    });
-  });
-
-  it("Given the share is left empty, when the owner sends, then no `techPercent` is sent", async () => {
-    const { sendInvite } = await import("./api");
-
-    await sendInvite(A, { phone: "+19295550133", name: "Carlos Ruiz" });
-
-    const body = (calls[0]?.input as { body?: Record<string, unknown> } | undefined)?.body ?? {};
-    expect(body).toEqual({ businessId: A, phone: "+19295550133", name: "Carlos Ruiz" });
-    expect("techPercent" in body).toBe(false);
   });
 });
 
@@ -124,5 +101,32 @@ describe("member actions api", () => {
         limit: 25,
       },
     });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-18-2010-default-share-read (Web member drawer).
+describe("business split api", () => {
+  it("Given the owner of A opens the Team page, when the split is read, then `GET /v1/businesses/{A}/split` is sent with A's id", async () => {
+    const { readSplit } = await import("./api");
+
+    await readSplit(A);
+
+    expect(calls).toEqual([{ route: getBusinessSplit, input: { params: { businessId: A } } }]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-0200-cheap-reads (B179). Assumed shape of `api.ts`:
+// membersQuery(businessId) returns query options with no `staleTime` hold (memberships are never held).
+describe("team members read", () => {
+  it("Given the web team page, when it opens again, then members are read again (memberships are never held)", async () => {
+    const { membersQuery } = await import("./api");
+    const { QueryClient } = await import("@tanstack/react-query");
+    const client = new QueryClient();
+    await client.fetchQuery(membersQuery(A));
+
+    await client.fetchQuery(membersQuery(A));
+
+    expect(membersQuery(A).staleTime ?? 0).toBe(0);
+    expect(calls.filter((call) => call.route === listMembers)).toHaveLength(2);
   });
 });

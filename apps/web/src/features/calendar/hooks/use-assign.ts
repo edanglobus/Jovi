@@ -1,19 +1,17 @@
 // Assign or move a job from the calendar (B147): the open drawer, the picked tech, the free
 // techs query and the assign or move call. Words and choices come from assign.ts.
-import type { Calendar, CalendarJob, FreeTechs } from "@jovi/shared";
+import { type Calendar, type CalendarJob, codeOf, type FreeTechs } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { codeOf } from "../../../api-failure";
 import { useBusinesses } from "../../auth";
 import { viewAllBusiness } from "../../ui";
 import { assignTech, moveTech, readFreeTechs } from "../api";
 import {
   anywayLabel,
-  assignErrorReason,
   busyDialog,
   type DrawerKind,
   drawerKind,
-  isNetworkFailure,
+  failureView,
   type PreviewBlock,
   previewBlock,
 } from "../assign";
@@ -217,6 +215,7 @@ function openView(input: {
       now: input.now,
       jobs,
       holder: calendar?.techs.find((tech) => tech.id === job.techId)?.name ?? null,
+      header: free.isSuccess && free.data ? free.data.job : null,
       list: techList(free),
       picked: input.picked,
       failure: failureView(failure, actions.retry),
@@ -249,17 +248,4 @@ function techList(free: {
   if (free.isSuccess && free.data) return { state: "ready", techs: free.data.techs };
   if (free.isError) return { state: "error", onRetry: () => void free.refetch() };
   return { state: "loading" };
-}
-
-/** The banner's reason; Try again (the same call) only when no answer came. */
-function failureView(
-  failure: { code: string | null; send: Send } | null,
-  retry: (send: Send) => void,
-): AssignDrawerProps["failure"] {
-  if (!failure) return null;
-  const { code, send } = failure;
-  return {
-    reason: assignErrorReason(code),
-    onRetry: isNetworkFailure(code) ? () => retry(send) : undefined,
-  };
 }

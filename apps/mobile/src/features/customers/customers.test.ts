@@ -96,7 +96,10 @@ describe("cardTotals", () => {
 describe("cardJobRow", () => {
   it("Given a job row of the card, when it is shown, then it reads job type, date in the business time zone, tech name (or none), and the status word", () => {
     const done = cardJobRow(job(), "America/Chicago");
-    const open = cardJobRow(job({ status: "new", techName: null }), "America/Chicago");
+    const open = cardJobRow(
+      job({ status: "new", techId: null, techName: null }),
+      "America/Chicago",
+    );
     const canceled = cardJobRow(job({ status: "canceled" }), "America/Chicago");
 
     expect(done).toEqual({

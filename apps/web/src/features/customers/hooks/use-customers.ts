@@ -1,17 +1,25 @@
 // The customers page's state (search text, page, open customer) and its queries: the list,
 // asked again on each change; the business day, read once for the time zone; and the open
-// customer's jobs, a page at a time.
-import type { CustomerSearch, JobSearchPage } from "@jovi/shared";
+// customer's jobs, a page at a time. B255: `?customer=<id>` (the job drawer's Open) opens that
+// customer's drawer, from the shown page or from getCustomer; closing drops it from the URL.
+import {
+  type CustomerSearch,
+  type CustomerSearchPage,
+  codeOf,
+  type JobSearchPage,
+} from "@jovi/shared";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
-import { codeOf } from "../../../api-failure";
 import { useBusinesses } from "../../auth";
 import { useBusinessDay, useDebouncedSearch, useOnline } from "../../ui";
-import { readCustomerJobs, readCustomers } from "../api";
+import { readCustomer, readCustomerJobs, readCustomers } from "../api";
 import {
   type CustomersPageState,
   customersBusiness,
+  customersSearch,
   customersState,
+  type DrawerCustomer,
   jobsBody,
   searchBody,
 } from "../customers";
@@ -64,6 +72,47 @@ function useCustomerJobs(businessId: string | null, customerId: string | null): 
   };
 }
 
+/** The open customer's id, first from `?customer=<id>`; closing drops it from the URL (B255). */
+function useUrlCustomer() {
+  const urlCustomer =
+    customersSearch(useSearch({ strict: false }) as Record<string, unknown>).customer ?? null;
+  const navigate = useNavigate();
+  const [selectedId, setSelectedId] = useState<string | null>(urlCustomer);
+  // A new `customer` in the URL opens that customer, set during render like the business reset.
+  const [shownUrl, setShownUrl] = useState(urlCustomer);
+  if (shownUrl !== urlCustomer) {
+    setShownUrl(urlCustomer);
+    if (urlCustomer !== null) setSelectedId(urlCustomer);
+  }
+  const closeCustomer = () => {
+    setSelectedId(null);
+    if (urlCustomer !== null) void navigate({ to: "/customers", search: {}, replace: true });
+  };
+  return { selectedId, setSelectedId, closeCustomer };
+}
+
+/** The open customer: the shown page's row, else getCustomer's answer; `gone` after a 404. */
+function useOpenCustomer(
+  businessId: string | null,
+  page: CustomerSearchPage | undefined,
+  selectedId: string | null,
+): { open: DrawerCustomer | undefined; gone: boolean } {
+  const onPage = page?.items.find((customer) => customer.id === selectedId);
+  // Not on the shown page (opened from the URL): asked once on its own.
+  const single = useQuery({
+    queryKey: ["customers", "one", businessId, selectedId],
+    queryFn: () => readCustomer(businessId as string, selectedId as string),
+    enabled: businessId !== null && selectedId !== null && page !== undefined && !onPage,
+    retry: false,
+    gcTime: 0,
+  });
+  if (onPage) return { open: onPage, gone: false };
+  return {
+    open: single.data?.id === selectedId ? single.data : undefined,
+    gone: single.isError && codeOf(single.error) === "not_found",
+  };
+}
+
 export function useCustomers() {
   const businessId = customersBusiness(useBusinesses());
   const online = useOnline();
@@ -72,11 +121,11 @@ export function useCustomers() {
   const [search, setSearch] = useState("");
   // The cursor of each page asked so far; page one has none. A new search goes back to page one.
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const { selectedId, setSelectedId, closeCustomer } = useUrlCustomer();
   const toPageOne = useCallback(() => {
     setCursors([undefined]);
     setSelectedId(null);
-  }, []);
+  }, [setSelectedId]);
   const { asked: q, setAsked } = useDebouncedSearch(search, toPageOne);
   // A new business starts clean, set during render so no list asks B with A's cursor.
   const [shownBusiness, setShownBusiness] = useState(businessId);
@@ -103,7 +152,8 @@ export function useCustomers() {
         : undefined,
     gcTime: 0,
   });
-  const jobs = useCustomerJobs(businessId, selectedId);
+  const { open, gone } = useOpenCustomer(businessId, query.data, selectedId);
+  const jobs = useCustomerJobs(businessId, open?.id ?? null);
 
   const state: CustomersPageState =
     businessId === null
@@ -127,10 +177,12 @@ export function useCustomers() {
     search,
     pageNumber: cursors.length,
     selectedId,
+    customer: open,
+    gone,
     jobs,
     onSearch: setSearch,
     onSelect: setSelectedId,
-    onCloseCustomer: () => setSelectedId(null),
+    onCloseCustomer: closeCustomer,
     onBack: () => {
       setSelectedId(null);
       setCursors((all) => (all.length > 1 ? all.slice(0, -1) : all));

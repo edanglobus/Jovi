@@ -168,6 +168,25 @@ describe("broad cap on /v1", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-19-0135-receipt-email (acceptance "Receipt page", rate cap).
+describe("broad cap on the public pages /r and /email", () => {
+  it.each([["/r/not-a-real-token"], ["/email/unsubscribe/not-a-real-token"]])(
+    "given RATE_LIMIT_IP_PER_MINUTE opens of %s from one address, when one more comes, then 429 rate_limited; from another address it is not capped",
+    async (path) => {
+      const { app } = setup();
+      const open = (ip: string = ADDRESS) =>
+        app.request(path, { headers: { "x-forwarded-for": ip } });
+      for (let n = 0; n < IP_CAP; n++) expect((await open()).status).not.toBe(429);
+
+      const oneMore = await open();
+
+      expect(oneMore.status).toBe(429);
+      expect((await errorOf(oneMore)).code).toBe("rate_limited");
+      expect((await open(OTHER_ADDRESS)).status).not.toBe(429);
+    },
+  );
+});
+
 describe("broad cap on /auth and /health", () => {
   it("given RATE_LIMIT_IP_PER_MINUTE calls to /auth/* routes from one address, when one more comes, then 429 rate_limited", async () => {
     const { callAuth } = setup();

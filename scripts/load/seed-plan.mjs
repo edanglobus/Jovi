@@ -84,8 +84,8 @@ const isClosed = (status) => status === "done" || status === "canceled";
 
 /**
  * Ids, phones, names and times from one random source, each id and phone used once. User phones
- * come in order from the run's own block (from the run id), so a second run on the same database
- * does not hit users_phone_live, unless two run ids share a block (1 in 1,000).
+ * come in order from the run's own block (from the run id), so two runs on one database rarely
+ * share phones (1 in 1,000). Since B132 a phone is a contact phone only, with no unique index.
  */
 function makeTools(random, now, runId) {
   const used = new Set();

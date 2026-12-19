@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
 import postgres from "postgres";
 import { describe, expect, it } from "vitest";
 import {
@@ -137,5 +139,42 @@ describe("db connections (B175)", () => {
 
     expect(inside).toBe(true);
     expect(insideTransaction()).toBe(false);
+  });
+});
+
+// B269: the platform audit port and its in-memory fake had no production caller; every action that
+// changes no row writes through its own database door. Kept here because check-structure needs a
+// source file of the same name next to a test. Spec:
+// agent-os/specs/2026-12-19-0828-drop-old-export-audit-door
+
+const apiSource = join(import.meta.dirname, "..");
+const self = relative(apiSource, import.meta.filename);
+
+/** Every .ts file under apps/api/src, as paths relative to it. */
+function sourceFiles(): string[] {
+  return readdirSync(apiSource, { recursive: true, encoding: "utf8" })
+    .filter((path) => path.endsWith(".ts") && path !== self)
+    .sort();
+}
+
+// Defines the port or the fake, or imports the old platform module.
+const oldPort = [
+  /\b(interface|type)\s+AuditLog\b/,
+  /\bcreateInMemoryAuditLog\b/,
+  /from\s+["'][^"']*platform\/audit["']/,
+  /from\s+["']\.\/audit["']/,
+];
+
+describe("platform audit port (B269)", () => {
+  it("Given the API source, when it is searched, then no file defines or imports a platform AuditLog port or createInMemoryAuditLog", () => {
+    const files = sourceFiles();
+
+    const found = files.filter((path) => {
+      const text = readFileSync(join(apiSource, path), "utf8");
+      return oldPort.some((pattern) => pattern.test(text));
+    });
+
+    expect(files.length).toBeGreaterThan(0);
+    expect(found).toEqual([]);
   });
 });

@@ -8,6 +8,10 @@ export const NOW = new Date("2026-12-15T18:00:00Z");
 export const minutesAgo = (minutes: number, now: Date = NOW) =>
   new Date(now.getTime() - minutes * 60_000).toISOString();
 
+// A row with a tech name always carries the tech id (B283: a null name with an id is a removed person).
+const MARCO = "0193b6a0-7c00-7000-8000-0000000000e1";
+const DANA = "0193b6a0-7c00-7000-8000-0000000000e2";
+
 let next = 0;
 const id = () => {
   next += 1;
@@ -65,12 +69,14 @@ export function busyBoard(): Board {
       }),
       boardJob({
         status: "accepted",
+        techId: MARCO,
         techName: "Marco",
         since: minutesAgo(20),
         jobType: { name: "Lock change", icon: "lock" },
       }),
       boardJob({
         status: "on_the_way",
+        techId: DANA,
         techName: "Dana",
         since: minutesAgo(65),
         jobType: { name: "Safe opening", icon: "safe" },
@@ -87,6 +93,7 @@ export function busyBoard(): Board {
     closed: [
       boardJob({
         status: "done",
+        techId: MARCO,
         techName: "Marco",
         since: minutesAgo(90),
         amountCents: 100064,
@@ -94,6 +101,7 @@ export function busyBoard(): Board {
       }),
       boardJob({
         status: "done",
+        techId: DANA,
         techName: "Dana",
         since: minutesAgo(120),
         amountCents: 28000,

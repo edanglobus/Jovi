@@ -1,5 +1,6 @@
 // Spec: agent-os/specs/2026-12-14-2350-web-calendar (Day grid, Day and now, Live, States,
-// Permissions) and agent-os/specs/2026-12-15-0010-web-week-view (Week). Page logic in plain .ts,
+// Permissions) and agent-os/specs/2026-12-15-0010-web-week-view (Week), and
+// agent-os/specs/2026-12-18-2200-calendar-block-price (Day block line). Page logic in plain .ts,
 // tested in node.
 import type { Calendar, CalendarJob } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
@@ -8,6 +9,7 @@ import {
   byTech,
   CALENDAR_REFRESH_MS,
   calendarState,
+  dayBlockLine,
   dayColumns,
   dayTitle,
   gridHours,
@@ -33,6 +35,8 @@ const job = (parts: Partial<CalendarJob> = {}): CalendarJob => ({
   address: "1 Main St",
   start: "2026-12-11T16:00:00.000Z", // 10:00 in Chicago
   minutes: 60,
+  quotedPriceCents: null,
+  offeredTo: 0,
   ...parts,
 });
 
@@ -238,5 +242,59 @@ describe("calendar week", () => {
     expect(calendarState(query({ errorCode: "permission_denied" }))).toBe("error");
     expect(calendarState(query({ errorCode: "not_found" }))).toBe("error");
     expect(refreshEvery({ visible: true, errorCode: "permission_denied" })).toBe(false);
+  });
+});
+
+describe("calendar day block line", () => {
+  it('Given an `accepted` Day block at "Sunset Park" quoted 12000, when the Day grid shows, then its second line reads "Sunset Park · $120"', () => {
+    const taken = job({ status: "accepted", address: "Sunset Park", quotedPriceCents: 12000 });
+
+    const line = dayBlockLine(taken);
+
+    expect(line).toBe("Sunset Park · $120");
+  });
+
+  it('Given a block quoted 12550, when it shows, then the line reads "Sunset Park · $125.50"', () => {
+    const taken = job({ address: "Sunset Park", quotedPriceCents: 12550 });
+
+    const line = dayBlockLine(taken);
+
+    expect(line).toBe("Sunset Park · $125.50");
+  });
+
+  it('Given an `offered` block at "Bay Ridge" with offeredTo 2 and quoted 9500, when it shows, then the line reads "Bay Ridge · offered to 2" (no price)', () => {
+    const open = job({
+      status: "offered",
+      techId: null,
+      address: "Bay Ridge",
+      quotedPriceCents: 9500,
+      offeredTo: 2,
+    });
+
+    const line = dayBlockLine(open);
+
+    expect(line).toBe("Bay Ridge · offered to 2");
+  });
+
+  it('Given an `offered` block with offeredTo 0 and quoted 9500, when it shows, then the line reads "Bay Ridge · $95"', () => {
+    const open = job({
+      status: "offered",
+      techId: null,
+      address: "Bay Ridge",
+      quotedPriceCents: 9500,
+      offeredTo: 0,
+    });
+
+    const line = dayBlockLine(open);
+
+    expect(line).toBe("Bay Ridge · $95");
+  });
+
+  it("Given a block with no quoted price and offeredTo 0, when it shows, then the line reads the address alone, as before", () => {
+    const plain = job({ address: "1 Main St", quotedPriceCents: null, offeredTo: 0 });
+
+    const line = dayBlockLine(plain);
+
+    expect(line).toBe("1 Main St");
   });
 });

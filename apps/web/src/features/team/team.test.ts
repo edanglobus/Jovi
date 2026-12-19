@@ -8,20 +8,10 @@
 //   sent } where status is the pill's words ("Active", "Disabled", "Invited", "Expired") and
 //   sent is "Invite sent Dec 15" for invites, null for members
 // - teamHeader(members, invites) -> "4 people · 2 invites pending"
-// - canSendInvite(form) -> true once phone and name are filled. form = { phone, name, share }
-// - checkInvite(form) -> { ok: true, invite: { phone (E.164), name, techPercent? } }
-//   | { ok: false, errors: { phone?, name?, share? } }
-// - inviteErrorText(code) -> the dialog's short reason
+// The invite form checks moved to features/ui/invite.test.ts (B290).
 import type { BusinessActions, PendingInvite, TeamMember } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import {
-  canSendInvite,
-  checkInvite,
-  inviteErrorText,
-  teamBusiness,
-  teamHeader,
-  teamRows,
-} from "./team";
+import { teamBusiness, teamHeader, teamRows } from "./team";
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
 const B = "0193b6a0-7c00-7000-8000-00000000000b";
@@ -69,13 +59,6 @@ const invite = (parts: Partial<PendingInvite> = {}): PendingInvite => ({
   sentAt: "2026-12-15T18:00:00.000Z",
   expiresAt: "2026-12-22T18:00:00.000Z",
   expired: false,
-  ...parts,
-});
-
-const form = (parts: Partial<{ phone: string; name: string; share: string }> = {}) => ({
-  phone: "(929) 555-0133",
-  name: "Carlos Ruiz",
-  share: "40",
   ...parts,
 });
 
@@ -161,68 +144,12 @@ describe("team list", () => {
   });
 });
 
-describe("team invite form", () => {
-  it('Given the owner presses "Invite a tech", when the dialog opens, then it shows Phone number, Name and Tech share (empty, "Business default"), and Send invite is off until phone and name are filled', () => {
-    const empty = form({ phone: "", name: "", share: "" });
+// B132 (spec 2026-12-15-0510-login-without-sms, choice 6): the phone is optional at sign up.
+describe("team list without a contact phone", () => {
+  it("Given an owner who signed up with no contact phone, when the row shows, then it reads their name with an empty phone", () => {
+    const [row] = teamRows([owner({ phone: null })], []);
 
-    const off = canSendInvite(empty);
-    const noName = canSendInvite(form({ name: "  ", share: "" }));
-    const noPhone = canSendInvite(form({ phone: "", share: "" }));
-    const on = canSendInvite(form({ share: "" }));
-
-    expect(off).toBe(false);
-    expect(noName).toBe(false);
-    expect(noPhone).toBe(false);
-    expect(on).toBe(true);
-  });
-
-  it('Given phone "(929) 555-0133", name "Carlos Ruiz" and share "40", when the owner sends, then `POST /v1/invites` is sent once with the business id, that phone, that name and `techPercent` 40', () => {
-    const filled = form();
-
-    const checked = checkInvite(filled);
-
-    expect(checked).toEqual({
-      ok: true,
-      invite: { phone: "+19295550133", name: "Carlos Ruiz", techPercent: 40 },
-    });
-  });
-
-  it("Given the share is left empty, when the owner sends, then no `techPercent` is sent", () => {
-    const filled = form({ share: "  " });
-
-    const checked = checkInvite(filled);
-
-    expect(checked).toEqual({ ok: true, invite: { phone: "+19295550133", name: "Carlos Ruiz" } });
-  });
-
-  it('Given share "37.5", "-1" or "101", when the owner sends, then nothing is sent and the field reads "Use a whole number from 0 to 100"', () => {
-    const shares = ["37.5", "-1", "101"];
-
-    const results = shares.map((share) => checkInvite(form({ share })));
-
-    for (const result of results) {
-      expect(result).toEqual({ ok: false, errors: { share: "Use a whole number from 0 to 100" } });
-    }
-    expect(checkInvite(form({ share: "0" })).ok).toBe(true);
-    expect(checkInvite(form({ share: "100" })).ok).toBe(true);
-  });
-
-  it('Given a phone that is not a phone number, when the owner sends, then nothing is sent and the phone field reads "Check the phone number"', () => {
-    const typo = form({ phone: "555-01" });
-
-    const checked = checkInvite(typo);
-
-    expect(checked).toEqual({ ok: false, errors: { phone: "Check the phone number" } });
-  });
-
-  it('Given the invite answers 409 `already_member`, when it lands, then the dialog stays with its fields and reads "This phone is already on your team"; given 400 `validation_failed`, then it reads "Check the phone number and name"; given no answer, then it reads a network error and Send invite works again', () => {
-    const codes = ["already_member", "validation_failed", "service_unavailable"];
-
-    const [onTeam, invalid, network] = codes.map(inviteErrorText);
-
-    expect(onTeam).toBe("This phone is already on your team");
-    expect(invalid).toBe("Check the phone number and name");
-    expect(network).toBe("Check your connection and try again.");
+    expect(row).toMatchObject({ name: "Avi Cohen", phone: "" });
   });
 });
 

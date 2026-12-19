@@ -271,3 +271,16 @@ describe("offer canceled notices (B219)", () => {
     expect(open).toEqual({ pathname: "/offer/[jobId]", params: { jobId: JOB, businessId: B } });
   });
 });
+
+// B262. Spec: agent-os/specs/2026-12-18-2330-new-device-login (Phone app)
+describe("new device login notices (B262)", () => {
+  it('Given a new_device_login row, when the center shows it, then its title is "New sign-in on another device" and a tap only marks it read', () => {
+    const row = note({ category: "new_device_login", jobId: null, jobTitle: null });
+
+    const { rows } = inboxRows([row], NOW, ZONE);
+    const tap = tapAction(row);
+
+    expect(rows[0]?.title).toBe("New sign-in on another device");
+    expect(tap).toEqual({ markRead: true, open: null });
+  });
+});

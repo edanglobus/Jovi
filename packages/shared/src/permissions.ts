@@ -22,6 +22,7 @@ export const permissionKeys = [
   "export.run",
   "import.run",
   "team.manage",
+  "team.erase",
   "business.manage",
 ] as const;
 

@@ -1,12 +1,11 @@
 // The Team page's reads: members and pending invites of the shown business, both under
 // `teamKey`, so an invite reads both again. A 403 or 404 (a read's or the invite's) hides all.
-import type { PendingInvite, TeamMember } from "@jovi/shared";
+import { codeOf, type PendingInvite, type TeamMember } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { codeOf } from "../../../api-failure";
 import { useBusinesses } from "../../auth";
 import { useOnline } from "../../ui";
-import { readInvites, readMembers, teamKey } from "../api";
+import { membersQuery, readInvites, teamKey } from "../api";
 import { isGone, type TeamPageState, teamBusiness, teamState } from "../team";
 
 export type TeamView = {
@@ -35,11 +34,8 @@ export function useTeam(): TeamView {
   }
   const enabled = businessId !== null;
   const members = useQuery({
-    queryKey: [...teamKey(businessId), "members"],
-    queryFn: () => readMembers(businessId as string),
+    ...membersQuery(businessId as string),
     enabled,
-    // Names and phones leave memory with the page.
-    gcTime: 0,
   });
   const invites = useQuery({
     queryKey: [...teamKey(businessId), "invites"],

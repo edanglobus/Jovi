@@ -1,10 +1,9 @@
 // One month of the business in numbers and its Excel export. Asked again on window focus and on
 // Try again (TanStack Query); no polling.
-import { type MonthInsights, monthChoices } from "@jovi/shared";
+import { codeOf, type MonthInsights, monthChoices } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { codeOf } from "../../../api-failure";
 import { useBusinesses } from "../../auth";
 import { useOnline, viewAllBusiness } from "../../ui";
 import { readMonth } from "../api";
@@ -19,6 +18,7 @@ import {
 } from "../insights";
 import { useBreakdowns } from "./use-breakdowns";
 import { type ExportAsk, useExport } from "./use-export";
+import { useTechPay } from "./use-tech-pay";
 
 /** The shown month's export ask; null until a month is held. */
 const monthExport = (
@@ -111,6 +111,7 @@ export function useInsights() {
     online,
   });
   const breakdowns = useBreakdowns(businessId, picked, state);
+  const techPay = useTechPay(businessId, picked, state, online, businesses);
   return {
     month: state === "error" ? undefined : month,
     state,
@@ -119,6 +120,7 @@ export function useInsights() {
     showExport: mayExport(businesses, businessId),
     ...exporter,
     ...breakdowns,
+    ...techPay,
     onMenu: (open: boolean) => setMenuOpen(open),
     onPick: (value: string) => {
       keepPick();
