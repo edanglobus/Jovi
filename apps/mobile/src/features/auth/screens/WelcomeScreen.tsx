@@ -9,7 +9,7 @@ import { authSizes } from "../components/sizes";
 
 const mark = require("../../../../assets/app-mark.png");
 
-/** Design: onboarding-and-login-welcome-default.png */
+/** Design: new-log-in-without-phone-code/log-in-welcome-no-phone-code.png (B132) */
 export function WelcomeScreen() {
   const router = useRouter();
   const ways = welcomeWays(config);
@@ -26,15 +26,16 @@ export function WelcomeScreen() {
         <Text style={styles.body}>{t("auth.welcome.body")}</Text>
       </View>
       <View style={styles.actions}>
-        <Button
-          variant="accent"
-          label={t("auth.welcome.phone")}
-          onPress={() => router.push("/phone")}
-        />
-        {/* Email or username login screens come with B44; the flag stays off until then. */}
-        {ways.includes("email") ? (
-          <Button variant="tinted" label={t("auth.welcome.email")} onPress={() => undefined} />
+        {/* No phone code in V0 (B132). Log in by email or username comes with B44, behind the
+            flag until then; Create account is always there. */}
+        {ways.includes("log_in") ? (
+          <Button variant="accent" label={t("auth.welcome.logIn")} onPress={() => undefined} />
         ) : null}
+        <Button
+          variant={ways.includes("log_in") ? "tinted" : "accent"}
+          label={t("auth.welcome.createAccount")}
+          onPress={() => router.push("/create-account")}
+        />
       </View>
       <View style={styles.footer}>
         <Text style={styles.terms}>{t("auth.welcome.terms")}</Text>

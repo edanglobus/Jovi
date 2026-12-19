@@ -18,7 +18,9 @@
   keys as HMAC only, same rules), and `platform.queue_kinds` (B224: global catalog of queue
   kinds and their action; same rules, only `platform.enqueue` reads it), and
   `audit.login_events` (B229: one row per minted session, a login has no business; same rules,
-  `jovi_api` writes only through `audit.record_login`, append-only)
+  `jovi_api` writes only through `audit.record_login`, append-only), and the email login tables
+  `identity.email_codes`, `identity.email_verify_attempts`, `identity.user_logins` (B132: login
+  email, password hash and codes before any business; same rules, definer functions only)
 - Business tables no one reads, not even `service_role`: `platform.erased_customers` (B230, ids
   of erased customers): RLS on, no policy, no table grant to any role; only the database owner
   (restore runbook) and definer functions granted to no one touch it

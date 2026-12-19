@@ -20,6 +20,8 @@ export interface TextFieldProps
     | "editable"
     | "maxLength"
     | "multiline"
+    | "secureTextEntry"
+    | "autoCapitalize"
   > {
   label: string;
   helper?: string;

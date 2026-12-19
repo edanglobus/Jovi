@@ -1,0 +1,219 @@
+// B132 (spec 2026-12-15-0510-login-without-sms): the phone app's Create account, Email code,
+// Forgot password and New password steps, over a fake API and session adopter.
+import { describe, expect, it } from "vitest";
+import type { ApiClient, ApiResult } from "../contract/client";
+import type { RouteContract } from "../contract/route";
+import {
+  askPasswordReset,
+  askSignUpCode,
+  checkSignUpForm,
+  finishPasswordReset,
+  finishSignUp,
+  type SignUpForm,
+  signUpDetails,
+} from "./email-login";
+
+const NOW = new Date("2026-12-19T15:00:00Z");
+const SESSION = {
+  accessToken: "access",
+  refreshToken: "refresh",
+  expiresAt: "2026-12-19T16:00:00Z",
+};
+
+type Answer = ApiResult<unknown>;
+const fail = (status: number, code: string, details?: { path: string; message: string }[]) =>
+  ({ ok: false, status, error: { code, message: "m", ...(details ? { details } : {}) } }) as Answer;
+
+/** A fake API: one answer per route id, and every call kept. */
+function fakeApi(answers: Record<string, Answer>) {
+  const calls: { id: string; body: unknown }[] = [];
+  const api = {
+    call: (async (route: RouteContract, input: { body?: unknown }) => {
+      calls.push({ id: route.id, body: input.body });
+      return answers[route.id] ?? { ok: true, value: { session: SESSION } };
+    }) as ApiClient["call"],
+  };
+  return { api, calls };
+}
+
+function fakeAdopter(keeps = true) {
+  const adopted: { accessToken: string; refreshToken: string }[] = [];
+  return {
+    adopted,
+    adoptSession: async (tokens: { accessToken: string; refreshToken: string }) => {
+      adopted.push(tokens);
+      return keeps;
+    },
+  };
+}
+
+const form = (parts: Partial<SignUpForm> = {}): SignUpForm => ({
+  name: "Dani Levi",
+  email: "Dani@Example.com ",
+  phone: "(214) 555-0142",
+  password: "blue-van-keys-42",
+  ...parts,
+});
+
+describe("Create account (B132)", () => {
+  it("Given a name, an email, an optional phone and a password of at least 10 characters, when the form is checked, then it passes; empty, bad or short fields are each marked", () => {
+    expect(checkSignUpForm(form())).toEqual({});
+    expect(checkSignUpForm(form({ phone: "" }))).toEqual({});
+    expect(
+      checkSignUpForm({ name: " ", email: "dani@", phone: "12", password: "short-pw1" }),
+    ).toEqual({ name: "required", email: "invalid", phone: "invalid", password: "too_short" });
+    expect(checkSignUpForm(form({ password: "x".repeat(129) }))).toEqual({
+      password: "too_long",
+    });
+  });
+
+  it("Given a valid form, when Email me a code is tapped, then the sign up code is asked for that email and the code screen gets the trimmed details", async () => {
+    const { api, calls } = fakeApi({
+      sendSignUpCode: { ok: true, value: { resendAfterSeconds: 30, expiresInSeconds: 600 } },
+    });
+
+    const result = await askSignUpCode(api, form(), NOW);
+
+    expect(result).toEqual({ kind: "sent", sentAt: NOW });
+    expect(calls).toEqual([{ id: "sendSignUpCode", body: { email: "Dani@Example.com " } }]);
+    expect(signUpDetails(form())).toEqual({
+      name: "Dani Levi",
+      email: "dani@example.com",
+      phone: "+12145550142",
+      password: "blue-van-keys-42",
+    });
+  });
+
+  it("Given a form with a problem, when Email me a code is tapped, then nothing is sent", async () => {
+    const { api, calls } = fakeApi({});
+
+    const result = await askSignUpCode(api, form({ email: "" }), NOW);
+
+    expect(result).toEqual({ kind: "invalid", problems: { email: "required" } });
+    expect(calls).toEqual([]);
+  });
+
+  it("Given the API answers resend_too_soon, rate_limited or email_unavailable, when a code is asked, then the screen shows wait, limited or failed", async () => {
+    const answers = [
+      fail(429, "resend_too_soon"),
+      fail(429, "rate_limited"),
+      fail(503, "email_unavailable"),
+    ];
+    const kinds = [];
+    for (const answer of answers) {
+      kinds.push((await askSignUpCode(fakeApi({ sendSignUpCode: answer }).api, form(), NOW)).kind);
+    }
+
+    expect(kinds).toEqual(["wait", "limited", "failed"]);
+  });
+});
+
+describe("Email code (B132)", () => {
+  const details = signUpDetails(form());
+
+  it("Given the right code, when Create account is tapped, then the account is made and the minted session is handed to Supabase", async () => {
+    const { api, calls } = fakeApi({});
+    const adopter = fakeAdopter();
+
+    const result = await finishSignUp(api, adopter, details, "482917");
+
+    expect(result).toEqual({ kind: "signed_in" });
+    expect(calls).toEqual([
+      {
+        id: "signUp",
+        body: {
+          email: "dani@example.com",
+          code: "482917",
+          password: "blue-van-keys-42",
+          name: "Dani Levi",
+          phone: "+12145550142",
+        },
+      },
+    ]);
+    expect(adopter.adopted).toEqual([{ accessToken: "access", refreshToken: "refresh" }]);
+  });
+
+  it("Given no phone, when the account is made, then no phone is sent", async () => {
+    const { api, calls } = fakeApi({});
+
+    await finishSignUp(api, fakeAdopter(), signUpDetails(form({ phone: "" })), "482917");
+
+    expect(calls[0]?.body).not.toHaveProperty("phone");
+  });
+
+  it("Given a wrong code, a refused password, too many tries, a lost session or a down API, when the account is made, then the screen shows each and no session is kept", async () => {
+    const cases: [ReturnType<typeof fakeApi>, ReturnType<typeof fakeAdopter>][] = [
+      [fakeApi({ signUp: fail(422, "code_invalid") }), fakeAdopter()],
+      [
+        fakeApi({
+          signUp: fail(422, "password_rejected", [{ path: "password", message: "leaked" }]),
+        }),
+        fakeAdopter(),
+      ],
+      [fakeApi({ signUp: fail(429, "rate_limited") }), fakeAdopter()],
+      [fakeApi({}), fakeAdopter(false)],
+      [fakeApi({ signUp: fail(503, "auth_unavailable") }), fakeAdopter()],
+    ];
+
+    const results = [];
+    for (const [{ api }, adopter] of cases) {
+      results.push(await finishSignUp(api, adopter, details, "482917"));
+    }
+
+    expect(results).toEqual([
+      { kind: "wrong_code" },
+      { kind: "password", problem: "leaked" },
+      { kind: "limited" },
+      { kind: "failed" },
+      { kind: "failed" },
+    ]);
+  });
+});
+
+describe("Forgot password and New password (B132)", () => {
+  it("Given an email or username, when Email me a code is tapped, then a reset is asked for it; an empty name sends nothing", async () => {
+    const { api, calls } = fakeApi({
+      requestPasswordReset: { ok: true, value: { resendAfterSeconds: 30, expiresInSeconds: 600 } },
+    });
+
+    const sent = await askPasswordReset(api, " dani@example.com ", NOW);
+    const empty = await askPasswordReset(api, "  ", NOW);
+
+    expect(sent).toEqual({ kind: "sent", sentAt: NOW });
+    expect(empty).toEqual({ kind: "invalid" });
+    expect(calls).toEqual([{ id: "requestPasswordReset", body: { name: "dani@example.com" } }]);
+  });
+
+  it("Given the right code and a new password, when Save and log in is tapped, then the reset is confirmed and the session is handed to Supabase", async () => {
+    const { api, calls } = fakeApi({});
+    const adopter = fakeAdopter();
+
+    const result = await finishPasswordReset(api, adopter, {
+      name: "dani@example.com",
+      code: "482917",
+      password: "red-truck-locks-77",
+    });
+
+    expect(result).toEqual({ kind: "signed_in" });
+    expect(calls).toEqual([
+      {
+        id: "confirmPasswordReset",
+        body: { name: "dani@example.com", code: "482917", password: "red-truck-locks-77" },
+      },
+    ]);
+    expect(adopter.adopted).toHaveLength(1);
+  });
+
+  it("Given a new password under 10 characters, when Save and log in is tapped, then it is refused on the phone and nothing is sent", async () => {
+    const { api, calls } = fakeApi({});
+
+    const result = await finishPasswordReset(api, fakeAdopter(), {
+      name: "dani@example.com",
+      code: "482917",
+      password: "short",
+    });
+
+    expect(result).toEqual({ kind: "password", problem: "too_short" });
+    expect(calls).toEqual([]);
+  });
+});

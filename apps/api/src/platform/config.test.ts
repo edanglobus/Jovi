@@ -88,6 +88,18 @@ describe("APP_ENV and clear errors", () => {
     });
   });
 
+  // B132 (spec 2026-12-15-0510-login-without-sms): the leaked-password check behind its port.
+  it("Given LEAKED_PASSWORDS_PROVIDER not set, pwnedpasswords or anything else, when config loads, then it is fake, kept, or fails naming LEAKED_PASSWORDS_PROVIDER", () => {
+    expect(loadConfig(required).LEAKED_PASSWORDS_PROVIDER).toBe("fake");
+    expect(
+      loadConfig({ ...required, LEAKED_PASSWORDS_PROVIDER: "pwnedpasswords" })
+        .LEAKED_PASSWORDS_PROVIDER,
+    ).toBe("pwnedpasswords");
+    expect(() => loadConfig({ ...required, LEAKED_PASSWORDS_PROVIDER: "hibp" })).toThrow(
+      /LEAKED_PASSWORDS_PROVIDER/,
+    );
+  });
+
   it("Given APP_ENV set to dev, staging or prod, when the config loads, then it is kept", () => {
     for (const env of ["dev", "staging", "prod"]) {
       expect(loadConfig({ ...required, APP_ENV: env, GOOGLE_MAPS_API_KEY: "k" }).APP_ENV).toBe(env);
@@ -134,6 +146,7 @@ describe("APP_ENV and clear errors", () => {
       database: true,
       docs: true,
       sms: "fake",
+      leakedPasswords: "fake",
       push: "fake",
       email: "fake",
       emailLinkSecret: false,

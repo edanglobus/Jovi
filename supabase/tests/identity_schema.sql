@@ -6,8 +6,9 @@ select plan(30);
 select tables_are(
   'identity',
   array['businesses', 'users', 'memberships', 'roles', 'permissions', 'role_permissions', 'invites',
-        'sms_codes', 'sms_verify_attempts', 'login_emails'],
-  'Given the identity schema, when it is listed, then it has businesses, users, memberships, roles, permissions, role_permissions, invites, sms_codes, sms_verify_attempts and login_emails'
+        'sms_codes', 'sms_verify_attempts', 'login_emails', 'email_codes', 'email_verify_attempts',
+        'user_logins'],
+  'Given the identity schema, when it is listed, then it has businesses, users, memberships, roles, permissions, role_permissions, invites, sms_codes, sms_verify_attempts, login_emails, email_codes, email_verify_attempts and user_logins'
 );
 
 select is(
@@ -110,6 +111,8 @@ select set_eq(
 );
 
 -- B33 acceptance: one live phone per person. Spec: agent-os/specs/2026-12-13-0640-unique-user-phone
+-- Relaxed by B132 (spec 2026-12-15-0510-login-without-sms, choice 6): the phone is contact only
+-- in V0 and not verified, so two people may hold the same one. The B33 lines come back in V1.
 insert into auth.users (id, phone, phone_confirmed_at) values
   -- Cal was removed, so B36 cleared their auth phone and the next person could verify the number.
   ('00000000-0000-0000-0000-0000000000c1', null, null),
@@ -118,19 +121,17 @@ insert into auth.users (id, phone, phone_confirmed_at) values
 insert into identity.users (id, phone, name, deleted_at) values
   ('00000000-0000-0000-0000-0000000000c1', '+15550000031', 'Removed Cal', now());
 
-select throws_ok(
+select lives_ok(
   $$insert into identity.users (id, phone, name) values ('00000000-0000-0000-0000-0000000000c2', '+15550000001', 'Copy')$$,
-  '23505', 'duplicate key value violates unique constraint "users_phone_live"',
-  'Given a live user with a phone, when another user is saved with the same phone, then the database rejects it'
+  'Given a live user with a contact phone, when another user is saved with the same phone, then it is saved (B132 choice 6)'
 );
 select lives_ok(
   $$insert into identity.users (id, phone, name) values ('00000000-0000-0000-0000-0000000000c3', '+15550000031', 'New Cal')$$,
   'Given a removed user with a phone, when a new user is saved with the same phone, then it is saved'
 );
-select throws_ok(
+select lives_ok(
   $$update identity.users set phone = '+15550000001' where id = '00000000-0000-0000-0000-0000000000b1'$$,
-  '23505', 'duplicate key value violates unique constraint "users_phone_live"',
-  'Given a live user with a phone, when a second user is changed to that phone, then the database rejects it'
+  'Given a live user with a contact phone, when a second user is changed to that phone, then it is saved (B132 choice 6)'
 );
 
 select * from finish();

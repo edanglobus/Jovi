@@ -1,10 +1,12 @@
 // Identity routes: businesses, people, roles, invites.
 // Specs: agent-os/specs/2026-12-13-1900-owner-onboarding, 2026-12-13-2005-tech-invites,
-// 2026-12-13-2205-disable-tech, 2026-12-14-2030-sms-code-limits, 2026-12-14-2350-business-details
+// 2026-12-13-2205-disable-tech, 2026-12-14-2030-sms-code-limits, 2026-12-14-2350-business-details,
+// 2026-12-15-0510-login-without-sms
 import { z } from "zod";
 import { DEFAULT_TECH_PERCENT } from "../constants/limits";
 import { phoneSchema } from "../phone";
 import { tradePackKeys } from "../trade-packs";
+import { customerEmailSchema } from "./customers";
 import { jobTypeSchema } from "./jobs";
 import { defineRoute } from "./route";
 
@@ -417,7 +419,7 @@ export const getBusinessSplit = defineRoute({
 export const teamMemberSchema = z.object({
   userId: z.uuid(),
   name: z.string().nullable().describe("null when the person never gave a name"),
-  phone: z.string().describe("E.164"),
+  phone: z.string().nullable().describe("Contact phone, E.164; null when they gave none (B132)"),
   roleKey: z.string().describe("owner, technician, ..."),
   roleName: z.string(),
   manages: z.boolean().describe("The role holds business.manage (owner): listed first"),
@@ -627,6 +629,169 @@ export const verifySmsCode = defineRoute({
   ],
 });
 
+// Log in without SMS (B132, spec 2026-12-15-0510-login-without-sms, ADR 0020): sign up and
+// forgot password prove the email with a one-time code sent by email.
+
+/** A login email as typed: trimmed and lower case, nothing else folded (no dots, no "+"). */
+export const loginEmailSchema = customerEmailSchema.describe("Trimmed and saved lower case");
+
+/** A one-time emailed code: exactly 6 digits, like the SMS code. */
+export const emailCodeSchema = smsCodeSchema;
+
+/**
+ * A new password as sent. Length (10 to 128) and the leaked check are the API's rules and answer
+ * 422 `password_rejected` before any code try is spent; this cap only refuses an absurd body.
+ */
+export const newPasswordSchema = z.string().min(1).max(1024);
+
+const codeSentSchema = z.object({
+  resendAfterSeconds: z.int().positive(),
+  expiresInSeconds: z.int().positive(),
+});
+
+const resendTooSoon = {
+  status: 429,
+  code: "resend_too_soon",
+  when: "A code was asked for this address or name less than 30 seconds ago, known or not",
+} as const;
+
+const emailUnavailable = {
+  status: 503,
+  code: "email_unavailable",
+  when: "The email could not be sent. The code still counts against the limits; ask again after 30 seconds",
+} as const;
+
+const passwordRejected = {
+  status: 422,
+  code: "password_rejected",
+  when: "The new password is under 10 or over 128 characters, or on the leaked list. No code try is spent",
+} as const;
+
+const emailCodeInvalid = {
+  status: 422,
+  code: "code_invalid",
+  when: "The code is wrong, expired, used, replaced, out of tries, for another purpose or address, or none was sent. Ask for a new code",
+} as const;
+
+const verifyRateLimited = {
+  status: 429,
+  code: "rate_limited",
+  when: "Too many codes tried from this address in 15 minutes",
+} as const;
+
+export const sendSignUpCode = defineRoute({
+  id: "sendSignUpCode",
+  method: "post",
+  path: "/auth/sign-up/codes",
+  tag: "identity",
+  summary:
+    "Email a 6-digit sign up code (valid 10 minutes). An address that already logs in gets a 'you already have an account' email instead. The same answer either way. A new code replaces the address's earlier ones",
+  access: "public",
+  noBusinessCheck: "Before sign up: no caller and no business yet, limits guard it instead",
+  body: z.object({ email: loginEmailSchema }),
+  response: { status: 202, schema: codeSentSchema },
+  errors: [
+    resendTooSoon,
+    {
+      status: 429,
+      code: "rate_limited",
+      when: "5 codes to this address or 20 from this IP in the last hour, or the daily cap for everyone",
+    },
+    emailUnavailable,
+    databaseBusy,
+  ],
+});
+
+export const signUp = defineRoute({
+  id: "signUp",
+  method: "post",
+  path: "/auth/sign-up",
+  tag: "identity",
+  summary:
+    "Make an account with the email's sign up code, a password and a name, and answer a Supabase session. Password rules come before the code, so a refused password spends no try",
+  access: "public",
+  noBusinessCheck: "Before sign up: no caller and no business yet, the code and limits guard it",
+  body: z.object({
+    email: loginEmailSchema,
+    code: emailCodeSchema,
+    password: newPasswordSchema,
+    name: z.string().trim().min(1).max(80),
+    phone: phoneSchema
+      .optional()
+      .describe("Contact only, never a login. Typed any way; saved as E.164"),
+  }),
+  response: { status: 201, schema: z.object({ session: loginSessionSchema }) },
+  errors: [
+    passwordRejected,
+    emailCodeInvalid,
+    verifyRateLimited,
+    {
+      status: 503,
+      code: "auth_unavailable",
+      when: "Sign up could not finish, or the leaked-password check could not be reached. The code is not spent; retry",
+    },
+    databaseBusy,
+  ],
+});
+
+export const requestPasswordReset = defineRoute({
+  id: "requestPasswordReset",
+  method: "post",
+  path: "/auth/password-resets",
+  tag: "identity",
+  summary:
+    "Email a 6-digit reset code to the account's login email for an email or username. The same answer for a known and an unknown name, and never the email",
+  access: "public",
+  noBusinessCheck: "Before login: no caller and no business yet, limits guard it instead",
+  body: z.object({
+    name: z.string().trim().min(1).max(254).describe("Email or username; has '@' means email"),
+  }),
+  response: { status: 202, schema: codeSentSchema },
+  errors: [
+    resendTooSoon,
+    {
+      status: 429,
+      code: "rate_limited",
+      when: "5 codes for this name or 20 from this IP in the last hour, or the daily cap for everyone",
+    },
+    emailUnavailable,
+    databaseBusy,
+  ],
+});
+
+export const confirmPasswordReset = defineRoute({
+  id: "confirmPasswordReset",
+  method: "post",
+  path: "/auth/password-resets/confirm",
+  tag: "identity",
+  summary:
+    "Set a new password with the reset code and answer a Supabase session. Password rules come before the code, so a refused password spends no try",
+  access: "public",
+  noBusinessCheck: "Before login: no caller and no business yet, the code and limits guard it",
+  body: z.object({
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(254)
+      .describe("The same email or username the code was asked for"),
+    code: emailCodeSchema,
+    password: newPasswordSchema,
+  }),
+  response: { status: 200, schema: z.object({ session: loginSessionSchema }) },
+  errors: [
+    passwordRejected,
+    emailCodeInvalid,
+    verifyRateLimited,
+    {
+      status: 503,
+      code: "auth_unavailable",
+      when: "The reset could not finish, or the leaked-password check could not be reached. The code is not spent; retry",
+    },
+    databaseBusy,
+  ],
+});
+
 // Remembered web session (B118, spec 2026-12-15-0135-web-stay-logged-in). The refresh token
 // lives only in an HttpOnly `__Host-` cookie the API sets; the web reaches these routes on its
 // own origin. Once a call has rotated the token it sets the new cookie or ends the session.
@@ -749,6 +914,10 @@ export const identityRoutes = [
   getBusinessSplit,
   sendSmsCode,
   verifySmsCode,
+  sendSignUpCode,
+  signUp,
+  requestPasswordReset,
+  confirmPasswordReset,
   startWebSession,
   refreshWebSession,
   endWebSession,

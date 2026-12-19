@@ -1,6 +1,6 @@
 // AuthClient on Supabase phone OTP (login spec, B11). The only file that imports supabase-js.
 // The anon key is public by design; RLS and the API protect data.
-import { type AuthClient, type AuthSession, err, ok } from "@jovi/shared";
+import { type AuthClient, type AuthSession, err, ok, type SessionAdopter } from "@jovi/shared";
 import { createClient, type Session } from "@supabase/supabase-js";
 import * as SecureStore from "expo-secure-store";
 import { AppState } from "react-native";
@@ -9,7 +9,10 @@ import { createChunkedStorage } from "./chunked-storage";
 const toSession = (session: Session | null): AuthSession | null =>
   session ? { accessToken: session.access_token, userId: session.user.id } : null;
 
-export function createSupabaseAuthClient(url: string, publishableKey: string): AuthClient {
+export function createSupabaseAuthClient(
+  url: string,
+  publishableKey: string,
+): AuthClient & SessionAdopter {
   const supabase = createClient(url, publishableKey, {
     auth: {
       // The session stays in the keychain or keystore, never AsyncStorage.
@@ -40,6 +43,14 @@ export function createSupabaseAuthClient(url: string, publishableKey: string): A
       return status >= 400 && status < 500 && status !== 429
         ? err("wrong_code")
         : err("verify_failed");
+    },
+    // Sign up and reset (B132): the API minted this session; Supabase keeps and refreshes it.
+    async adoptSession({ accessToken, refreshToken }) {
+      const { data, error } = await supabase.auth.setSession({
+        access_token: accessToken,
+        refresh_token: refreshToken,
+      });
+      return !error && data.session !== null;
     },
     async getSession() {
       // An error here (bad saved session) means nobody is signed in: Welcome shows, fail closed.

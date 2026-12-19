@@ -174,6 +174,65 @@ spec and ADR 0015 stand unless a line here changes them.
 The resend wait and the per-address limit count every request for an address or name, known
 or not, even when nothing is sent, so a 429 says nothing about accounts.
 
+## B132 build (2026-12-19, autopilot run f574dc7e)
+
+Contract (written first, not yet in `identityRoutes`): `sendSignUpCode`, `signUp`,
+`requestPasswordReset`, `confirmPasswordReset` in `packages/shared/src/contract/identity.ts`,
+with `loginEmailSchema`, `emailCodeSchema`, `newPasswordSchema`. The password body field takes
+1 to 1024 characters so the 10 to 128 rule and the leaked check answer 422 `password_rejected`
+(not 400) before a code try is spent. A failed leaked-password lookup answers 503
+`auth_unavailable` (fail closed, "try again").
+
+B37 is not built yet, so B132 lays the password base it needs (B37 reuses it, then adds
+username, lockout and Me > Login & security):
+
+- `identity.user_logins`: one row per person, the proven login email (unique, lower case) and
+  the Argon2id hash (19 MiB, 2 passes). RLS on, no client grant, definer functions only.
+  `auth.users` keeps only the placeholder email (ADR 0015)
+- Argon2id through a `PasswordHasher` in the identity module (`@node-rs/argon2`, prebuilt, no
+  build step); leaked check through a new port `integrations/leaked-passwords` (k-anonymity
+  range lookup, first 5 SHA-1 hex characters only) with a fake
+- `SessionMinter.ensureEmailUser()` makes the Supabase user with a placeholder email only
+- `identity.email_codes` (purpose, address HMAC, IP HMAC, code HMAC, tries, used, replaced) and
+  `identity.email_verify_attempts`, same shape and advisory lock as B42's tables; the limit
+  logic shared with `sms-codes.ts` where it fits
+- Login events: `sign_up` and `password_reset` methods in `audit.login_events`; audit rows with
+  no values
+- Phone rules migration: `identity.users.phone` nullable; drop `users_phone_live`, the
+  `check_user_phone`, `clear_auth_phone` and `follow_auth_phone` triggers; `create_business`
+  needs a live `identity.users` row, not a verified phone
+
+Built (2026-12-19): migrations `20261219183000_email_codes` and `20261219183100_contact_phone_only`.
+Every request that passes the caps is one `email_codes` row, sent or not (unknown name, or the
+"you already have an account" notice: no `code_hmac`), so the per-address, per-IP and day caps
+count it the same. So the daily cap counts requests that pass the limits, not only sent emails:
+stricter than Resend's 100 a day on purpose. A reset for an unknown name waits about as long as
+a real send (running average, `createSendPadding`), so time says nothing about accounts. A sign up
+that made a Supabase user but saved no account (taken, or the save or mint failed) deletes that
+user through `SessionMinter.removeUser` and logs its id at warn. Order on confirm: IP verify limit, password rules and leaked check (no code
+try spent), claim the code, then for sign up: Supabase user and mint, then one transaction that
+saves the person, login and `sign_up` login row; for reset: save the password and `password_reset`
+login row first, then mint (no session for an unsaved password; a failed mint frees the code and
+the retry saves the same password again). A removed person's login email stays unique and theirs:
+sign up treats it as taken (the "you already have an account" notice, no code), and a reset for it
+answers like an unknown name (B132 review). The phone app keeps the password
+between Create account and Email code in memory only (`features/auth/email-login-draft.ts`).
+`teamMemberSchema.phone` is nullable now: an owner may sign up without a phone.
+
+Left to later rows (B132 builds the reset routes, code and new password only):
+
+- Reset ends other sessions and refresh tokens, clears the lockout (B37, tasks.md task 3). The
+  lockout does not exist before B37. **MUST land before password login or reset is reachable**
+  (B44 shows Log in): until then a reset leaves the old sessions alive
+- `identity.phone_is_removed` reads the self-declared `identity.users.phone` (a contact phone
+  since this build). **MUST key on `auth.users` and `deleted_at`, not `identity.users.phone`,
+  before SMS login goes live (V1, B31)**: else anyone who types a removed person's phone as their
+  contact phone blocks that number's SMS login
+- Log in screen and the Welcome "Log in" button: B44 (needs B37). Until then Welcome shows
+  "Create account" only behind `passwordLogin` off; the Forgot password screens are reached
+  from Log in, so they ship wired but unreachable until B44
+- Contact phone refused as a login name (B37) or join proof (B38)
+
 ## Out of scope
 
 - SMS of any kind, phone code login (V1, B31, B152), owner second factor (V1)

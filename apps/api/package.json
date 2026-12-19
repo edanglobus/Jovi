@@ -17,6 +17,7 @@
   "dependencies": {
     "@hono/node-server": "^2.1.11",
     "@jovi/shared": "workspace:*",
+    "@node-rs/argon2": "^2.2.2",
     "exceljs": "^4.4.0",
     "hono": "^5.0.1",
     "jose": "^6.3.1",

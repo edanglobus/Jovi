@@ -1,0 +1,174 @@
+// Sign up and forgot password by emailed code (B132, spec 2026-12-15-0510-login-without-sms).
+// Pure steps the screens call: the API decides, these only check the form, call the contract
+// routes and hand the minted session to the app's Supabase client.
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "../constants/limits";
+import type { ApiClient, ApiResult } from "../contract/client";
+import {
+  confirmPasswordReset,
+  loginEmailSchema,
+  requestPasswordReset,
+  sendSignUpCode,
+  signUp,
+} from "../contract/identity";
+import type { PhoneE164 } from "../phone";
+import { toUsPhone } from "./login";
+
+/** Hands a session the API minted to the app's Supabase client; false when it can't be kept. */
+export interface SessionAdopter {
+  adoptSession(tokens: { accessToken: string; refreshToken: string }): Promise<boolean>;
+}
+
+type Api = Pick<ApiClient, "call">;
+
+export type SignUpFieldProblem = "required" | "invalid" | "too_short" | "too_long";
+
+export interface SignUpForm {
+  name: string;
+  email: string;
+  /** Optional contact phone, typed after the fixed "+1". */
+  phone: string;
+  password: string;
+}
+
+export type SignUpProblems = Partial<Record<keyof SignUpForm, SignUpFieldProblem>>;
+
+/** The password rules the API checks too (length only; the leaked list is the API's). */
+export function passwordProblem(password: string): SignUpFieldProblem | null {
+  const length = [...password].length;
+  if (length === 0) return "required";
+  if (length < PASSWORD_MIN_LENGTH) return "too_short";
+  if (length > PASSWORD_MAX_LENGTH) return "too_long";
+  return null;
+}
+
+/** Every field problem at once, so the screen marks them all. Empty means send. */
+export function checkSignUpForm(form: SignUpForm): SignUpProblems {
+  const problems: SignUpProblems = {};
+  if (form.name.trim() === "") problems.name = "required";
+  if (form.email.trim() === "") problems.email = "required";
+  else if (!loginEmailSchema.safeParse(form.email).success) problems.email = "invalid";
+  if (form.phone.trim() !== "" && !toUsPhone(form.phone)) problems.phone = "invalid";
+  const password = passwordProblem(form.password);
+  if (password) problems.password = password;
+  return problems;
+}
+
+/** A checked sign up, ready for the code screen. */
+export interface SignUpDetails {
+  name: string;
+  email: string;
+  phone: PhoneE164 | null;
+  password: string;
+}
+
+export type AskCodeResult =
+  | { kind: "sent"; sentAt: Date }
+  /** A code went out less than 30 s ago: the timer shows. */
+  | { kind: "wait" }
+  | { kind: "limited" }
+  | { kind: "failed" };
+
+type AskAnswer = ApiResult<unknown>;
+
+function askResult(answer: AskAnswer, now: Date): AskCodeResult {
+  if (answer.ok) return { kind: "sent", sentAt: now };
+  if (answer.error.code === "resend_too_soon") return { kind: "wait" };
+  if (answer.error.code === "rate_limited") return { kind: "limited" };
+  return { kind: "failed" };
+}
+
+/** Checks the form, then asks for the sign up code. The answer is the same for every address. */
+export async function askSignUpCode(
+  api: Api,
+  form: SignUpForm,
+  now: Date,
+): Promise<AskCodeResult | { kind: "invalid"; problems: SignUpProblems }> {
+  const problems = checkSignUpForm(form);
+  if (Object.keys(problems).length > 0) return { kind: "invalid", problems };
+  const answer = await api.call(sendSignUpCode, { body: { email: form.email } });
+  return askResult(answer, now);
+}
+
+/** The details the code screen needs, from a form `checkSignUpForm` passed. */
+export const signUpDetails = (form: SignUpForm): SignUpDetails => ({
+  name: form.name.trim(),
+  email: form.email.trim().toLowerCase(),
+  phone: form.phone.trim() === "" ? null : toUsPhone(form.phone),
+  password: form.password,
+});
+
+/** Asks for a reset code for an email or username. The answer never says if it is known. */
+export async function askPasswordReset(
+  api: Api,
+  name: string,
+  now: Date,
+): Promise<AskCodeResult | { kind: "invalid" }> {
+  if (name.trim() === "") return { kind: "invalid" };
+  const answer = await api.call(requestPasswordReset, { body: { name: name.trim() } });
+  return askResult(answer, now);
+}
+
+export type FinishResult =
+  | { kind: "signed_in" }
+  | { kind: "wrong_code" }
+  | { kind: "password"; problem: "too_short" | "too_long" | "leaked" }
+  | { kind: "limited" }
+  | { kind: "failed" };
+
+const PASSWORD_REASONS = ["too_short", "too_long", "leaked"] as const;
+
+/** Turns the confirm answer into what the screen shows; a session is handed to Supabase. */
+async function finish(adopter: SessionAdopter, answer: AskAnswer): Promise<FinishResult> {
+  if (answer.ok) {
+    const { session } = answer.value as {
+      session: { accessToken: string; refreshToken: string };
+    };
+    const kept = await adopter.adoptSession({
+      accessToken: session.accessToken,
+      refreshToken: session.refreshToken,
+    });
+    return kept ? { kind: "signed_in" } : { kind: "failed" };
+  }
+  const { code, details } = answer.error;
+  if (code === "code_invalid") return { kind: "wrong_code" };
+  if (code === "rate_limited") return { kind: "limited" };
+  if (code === "password_rejected") {
+    const reason = PASSWORD_REASONS.find((r) => r === details?.[0]?.message) ?? "leaked";
+    return { kind: "password", problem: reason };
+  }
+  return { kind: "failed" };
+}
+
+/** Makes the account with the emailed code and signs in. */
+export async function finishSignUp(
+  api: Api,
+  adopter: SessionAdopter,
+  details: SignUpDetails,
+  code: string,
+): Promise<FinishResult> {
+  const answer = await api.call(signUp, {
+    body: {
+      email: details.email,
+      code,
+      password: details.password,
+      name: details.name,
+      ...(details.phone ? { phone: details.phone } : {}),
+    },
+  });
+  return finish(adopter, answer);
+}
+
+/** Saves the new password with the emailed code and signs in. */
+export async function finishPasswordReset(
+  api: Api,
+  adopter: SessionAdopter,
+  input: { name: string; code: string; password: string },
+): Promise<FinishResult> {
+  const problem = passwordProblem(input.password);
+  if (problem === "too_short" || problem === "too_long") return { kind: "password", problem };
+  if (problem === "required") return { kind: "password", problem: "too_short" };
+  const answer = await api.call(confirmPasswordReset, {
+    body: { name: input.name.trim(), code: input.code, password: input.password },
+  });
+  return finish(adopter, answer);
+}

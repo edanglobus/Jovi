@@ -23,10 +23,20 @@ export interface SessionMinter {
    */
   ensurePhoneUser(phone: string): Promise<string | null>;
   /**
+   * A new Supabase user for an email sign up (B132): only a placeholder email, confirmed, no
+   * phone and no password. The login email and hash stay in identity.user_logins.
+   */
+  ensureEmailUser(): Promise<string>;
+  /**
    * A session for this user. Fails closed: never a session for an unknown or odd user. Its error
    * has `sessionMayExist: true` once the request that issues the session was sent (B150).
    */
   mint(userId: string): Promise<MintedSession>;
+  /**
+   * Deletes a Supabase user and with it every session (B132): a sign up that made the user but
+   * saved no account. Already gone is done too.
+   */
+  removeUser(userId: string): Promise<void>;
   /**
    * Rotates a refresh token (B118): the sent one is used up. "ended" when Supabase refuses it
    * (unknown, used, revoked, past `not_after`); throws unavailable when Auth can't be reached.

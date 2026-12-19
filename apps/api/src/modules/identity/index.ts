@@ -5,15 +5,21 @@ import type { TokenVerifier } from "../../platform/http";
 import type { Logger } from "../../platform/logger";
 import type { ErrorReporter } from "../../platform/monitoring";
 import type { RateLimits } from "../../platform/rate-limit";
+import { newEmailCode } from "./adapters/crypto/email-code";
 import { hashInviteToken, newInviteToken } from "./adapters/crypto/invite-token";
 import { createLimitsHmac, newSmsCode } from "./adapters/crypto/limits-hmac";
+import { createPasswordHasher } from "./adapters/crypto/password-hasher";
 import { createBusinessDetailsRepo } from "./adapters/db/business-details.repo";
 import { createBusinessesRepo } from "./adapters/db/businesses.repo";
+import { createMemoryEmailCodeStore } from "./adapters/db/email-codes.memory";
+import { createEmailCodesRepo } from "./adapters/db/email-codes.repo";
 import { createInvitesRepo } from "./adapters/db/invites.repo";
 import { createMembersRepo } from "./adapters/db/members.repo";
 import { createMemorySmsCodeStore } from "./adapters/db/sms-codes.memory";
 import { createSmsCodesRepo } from "./adapters/db/sms-codes.repo";
 import { createSplitPercentsRepo } from "./adapters/db/split-percents.repo";
+import { createMemoryUserLoginStore } from "./adapters/db/user-logins.memory";
+import { createUserLoginsRepo } from "./adapters/db/user-logins.repo";
 import { createWebSessionsRepo } from "./adapters/db/web-sessions.repo";
 import { mountIdentityRoutes } from "./adapters/http/identity.routes";
 import {
@@ -23,6 +29,13 @@ import {
 } from "./application/business-details";
 import { createBusiness } from "./application/create-business";
 import {
+  confirmPasswordReset,
+  createSendPadding,
+  requestPasswordReset,
+  requestSignUpCode,
+  signUp,
+} from "./application/email-codes";
+import {
   cancelInvite,
   createInvite,
   joinInvite,
@@ -30,13 +43,28 @@ import {
   resendInvite,
 } from "./application/invites";
 import { disableMember, enableMember, leaveBusiness, listMembers } from "./application/members";
-import type { JobTypesLoader, LoginSessions, SmsCodeStore, SmsSender } from "./application/ports";
+import type {
+  CodeEmailSender,
+  EmailCodeStore,
+  JobTypesLoader,
+  LeakedPasswordCheck,
+  LoginSessions,
+  SmsCodeStore,
+  SmsSender,
+  UserLoginStore,
+} from "./application/ports";
 import { sendSmsCode, verifySmsCode } from "./application/sms-codes";
 import { getBusinessSplit, setBusinessSplit, setMemberPercent } from "./application/split-percents";
 import { createWebSessions } from "./application/web-sessions";
 
-export type { JobTypesLoader, SmsCodeStore };
-export { createMemorySmsCodeStore, mountIdentityRoutes };
+export type { EmailCodeStore, JobTypesLoader, LeakedPasswordCheck, SmsCodeStore, UserLoginStore };
+export {
+  createMemoryEmailCodeStore,
+  createMemorySmsCodeStore,
+  createMemoryUserLoginStore,
+  createPasswordHasher,
+  mountIdentityRoutes,
+};
 
 export interface IdentityModuleDeps {
   db: Db;
@@ -44,7 +72,13 @@ export interface IdentityModuleDeps {
   logger: Logger;
   errorReporter: ErrorReporter;
   sms: SmsSender;
+  /** Sign up and reset codes (B132). */
+  email: CodeEmailSender;
   sessions: LoginSessions;
+  /** Not set: the Postgres stores on `db`. */
+  emailCodes?: EmailCodeStore | undefined;
+  userLogins?: UserLoginStore | undefined;
+  leakedPasswords: LeakedPasswordCheck;
   /** Not set: the Postgres store on `db`. */
   smsCodes?: SmsCodeStore | undefined;
   trustedProxyCount: number;
@@ -62,6 +96,19 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     sessions: deps.sessions,
     hmac: createLimitsHmac(deps.limitsHmacSecret),
     newCode: newSmsCode,
+    logger: deps.logger,
+    errorReporter: deps.errorReporter,
+  };
+  const emailCodes = {
+    store: deps.emailCodes ?? createEmailCodesRepo(deps.db),
+    logins: deps.userLogins ?? createUserLoginsRepo(deps.db),
+    email: deps.email,
+    sessions: deps.sessions,
+    hasher: createPasswordHasher(),
+    leakedPasswords: deps.leakedPasswords,
+    hmac: smsCodes.hmac,
+    newCode: newEmailCode,
+    padding: createSendPadding(),
     logger: deps.logger,
     errorReporter: deps.errorReporter,
   };
@@ -94,6 +141,10 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     }),
     sendSmsCode: sendSmsCode(smsCodes),
     verifySmsCode: verifySmsCode(smsCodes),
+    requestSignUpCode: requestSignUpCode(emailCodes),
+    signUp: signUp(emailCodes),
+    requestPasswordReset: requestPasswordReset(emailCodes),
+    confirmPasswordReset: confirmPasswordReset(emailCodes),
     webSessions: createWebSessions({
       sessions: deps.sessions,
       store: createWebSessionsRepo(deps.db),

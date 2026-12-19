@@ -58,6 +58,9 @@ module "api" {
     # Public https base of the API: email unsubscribe links point here (B125).
     PUBLIC_API_URL = var.api.public_api_url
 
+    # Leaked-password check for new passwords (B132): free, no key, every cloud env.
+    LEAKED_PASSWORDS_PROVIDER = "pwnedpasswords"
+
     # Cloud Run alone appends one X-Forwarded-For entry; 2 once a load balancer sits in front.
     TRUSTED_PROXY_COUNT = tostring(var.api.trusted_proxy_count)
 

@@ -17,12 +17,23 @@ import {
 const PHONE = "+15552140198" as PhoneE164;
 
 describe("Welcome", () => {
-  it('Given the app config flag `passwordLogin` is off (the default until B44), when Welcome shows, then only "Continue with phone" is shown (the flag only hides the button; the API decides)', () => {
-    expect(welcomeWays(parseAppConfig({}))).toEqual(["phone"]);
+  // Updated by B132 (spec 2026-12-15-0510-login-without-sms, ADR 0020): the phone code way in is
+  // gone in V0, so the flag now hides "Log in" and "Create account" is always there.
+  it('Given the app config flag `passwordLogin` is off (the default until B44), when Welcome shows, then only "Create account" is shown (the flag only hides the button; the API decides)', () => {
+    expect(welcomeWays(parseAppConfig({}))).toEqual(["create_account"]);
     expect(welcomeWays(parseAppConfig({ EXPO_PUBLIC_EMAIL_LOGIN: "on" }))).toEqual([
-      "phone",
-      "email",
+      "log_in",
+      "create_account",
     ]);
+  });
+
+  // B132 (spec 2026-12-15-0510-login-without-sms, Phone rules): replaces the line above, whose
+  // phone button is gone in V0. SMS code login comes back in V1.
+  it("Given V0 config, when Welcome shows, then no phone code button is shown", () => {
+    const ways = welcomeWays(parseAppConfig({}));
+
+    expect(ways).not.toContain("phone");
+    expect(ways.length).toBeGreaterThan(0);
   });
 });
 
