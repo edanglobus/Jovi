@@ -1,7 +1,7 @@
 # Acceptance: Shared warning Dialog in @jovi/ui (B253)
 
 Sources: backlog B253; PR #368 review finding (rule of three). Refactor with no behavior change.
-Tests: `packages/ui/visual` (story screenshot) and `apps/mobile/src/features/shared-dialog.test.ts`
+Tests: `packages/ui/visual` (story screenshot) and `apps/mobile/src/features/shell/shared-dialog.test.ts`
 (file guard; the mobile tests are node only, no render tests).
 
 ## Dialog

@@ -3,7 +3,16 @@
 // Who gets it and Pick techs (B79): owner-companion-new-job (Full form, Pick technicians) and
 // states-new-job (Pick technicians). Logic: ../hooks/use-new-job.ts, ../who.ts, ../dispatch-flow.ts.
 import { type Cents, formatMoney, leadSources } from "@jovi/shared";
-import { Button, ChoiceChips, colors, radius, space, TextField, textStyles } from "@jovi/ui";
+import {
+  Button,
+  ChoiceChips,
+  colors,
+  Dialog,
+  radius,
+  space,
+  TextField,
+  textStyles,
+} from "@jovi/ui";
 import { router } from "expo-router";
 import {
   KeyboardAvoidingView,
@@ -30,7 +39,6 @@ import { CustomerCard } from "../components/CustomerCard";
 import { CustomFieldInput } from "../components/CustomFieldInput";
 import { JobTypeTiles } from "../components/JobTypeTiles";
 import { OpenJobWarning } from "../components/OpenJobWarning";
-import { OverlapDialog } from "../components/OverlapDialog";
 import { PickTechs } from "../components/PickTechs";
 import { WhenField } from "../components/WhenField";
 import { WhoGetsIt } from "../components/WhoGetsIt";
@@ -264,11 +272,13 @@ function Overlap({ form }: { form: NewJobForm }) {
         })
       : null;
   return (
-    <OverlapDialog
-      words={words}
-      sending={form.sending}
-      onPickAnother={form.pickAnotherTech}
-      onAnyway={form.assignAnyway}
+    <Dialog
+      visible={words !== null}
+      title={words?.title ?? ""}
+      body={words?.body ?? ""}
+      main={{ label: words?.pickAnother ?? "", onPress: form.pickAnotherTech }}
+      second={{ label: words?.anyway ?? "", loading: form.sending, onPress: form.assignAnyway }}
+      onClose={form.pickAnotherTech}
     />
   );
 }

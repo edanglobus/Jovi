@@ -8,8 +8,8 @@ screen already traces to its approved design (nodes `20:311`, `51:776`, `209:871
 Figma Dialog in node `62:842`.
 
 - [x] 1. Save spec documentation
-- [ ] 2. Red: `Dialog.stories.tsx` (story `Kinds`), mobile guard test `features/shared-dialog.test.ts`
-- [ ] 3. Green: `packages/ui/src/components/Dialog.tsx`, export from `src/index.ts`; the three
+- [x] 2. Red: `Dialog.stories.tsx` (story `Kinds`), mobile guard test `features/shell/shared-dialog.test.ts`
+- [x] 3. Green: `packages/ui/src/components/Dialog.tsx`, export from `src/index.ts`; the three
       screens use it; delete the three feature dialogs and their `*.icon` i18n keys (every locale file)
-- [ ] 4. Visual baseline `components-dialog--kinds.png` (take CI's `*-actual.png` if local differs)
-- [ ] 5. `pnpm verify` green, reviewers run, PR ready
+- [x] 4. Visual baseline `components-dialog--kinds.png` (take CI's `*-actual.png` if local differs)
+- [x] 5. `pnpm verify` green, reviewers run, PR ready

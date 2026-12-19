@@ -1,10 +1,9 @@
-import { Button, colors, space, textStyles } from "@jovi/ui";
+import { Button, colors, Dialog, space, textStyles } from "@jovi/ui";
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { OfflineBar } from "../components/OfflineBar";
-import { SignOutDialog } from "../components/SignOutDialog";
 import { useSignOut } from "../hooks/use-sign-out";
 import type { AppTab } from "../tabs";
 
@@ -51,7 +50,15 @@ function SignOutButton() {
   return (
     <>
       <Button variant="destructive" label={t("me.signOut")} loading={busy} onPress={signOut} />
-      <SignOutDialog warning={warning} busy={busy} onStay={stay} onDrop={drop} />
+      {/* Staying is the main button, dropping is red text (design me-sign-out-unsent-changes). */}
+      <Dialog
+        visible={warning !== null}
+        title={warning?.title ?? ""}
+        body={warning?.body ?? ""}
+        main={{ label: warning?.stay ?? "", disabled: busy, onPress: stay }}
+        second={{ label: warning?.drop ?? "", disabled: busy, danger: true, onPress: drop }}
+        onClose={stay}
+      />
     </>
   );
 }
