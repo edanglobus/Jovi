@@ -1,7 +1,7 @@
 // Spec: agent-os/specs/2026-12-19-0215-receipt-photo-size (B237: start is asked with the photo's kind)
 import { describe, expect, it } from "vitest";
 import { fakePhotoDevice, plainJpeg } from "./fake-photo-device";
-import { type PhotoSenders, type PhotoToSend, type StartPhotoBody, sendPhoto } from "./send-photo";
+import { type PhotoSenders, type StartPhotoBody, sendPhoto } from "./send-photo";
 
 const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
 const ID = "0193b6a0-7c00-7000-8000-0000000000d1";
@@ -34,7 +34,7 @@ describe("send", () => {
   it("Given a kept receipt photo, when it is sent, then start is asked with kind `receipt`", async () => {
     const { device, starts, senders } = setup();
 
-    await sendPhoto({ ...base, kind: "receipt" } as PhotoToSend, senders, device);
+    await sendPhoto({ ...base, kind: "receipt" }, senders, device);
 
     expect(starts.map((s) => s.kind)).toEqual(["receipt"]);
   });
@@ -42,7 +42,7 @@ describe("send", () => {
   it("Given a kept job photo from the action list, when it is sent, then start is asked with kind `photo`", async () => {
     const { device, starts, senders } = setup();
 
-    await sendPhoto({ ...base, kind: "photo" } as PhotoToSend, senders, device);
+    await sendPhoto({ ...base, kind: "photo" }, senders, device);
 
     expect(starts.map((s) => s.kind)).toEqual(["photo"]);
   });
