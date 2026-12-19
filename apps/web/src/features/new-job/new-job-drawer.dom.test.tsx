@@ -733,3 +733,229 @@ describe("Permissions", () => {
     });
   });
 });
+
+// Spec: agent-os/specs/2026-12-19-0605-web-job-length (B272). Design jobs-new-job-drawer
+// (212:10536): "Length 1 h | 1 h 30 min | 2 h | Other" in the Job card, under Job type and Price.
+// Assumed markup: the row is `[data-field="durationMinutes"]` (the ChipGroup), each chip a
+// `<button aria-pressed>`; Other opens `<input name="durationMinutes">`; its problem is
+// `[data-error="durationMinutes"]`.
+describe("Length chips (B272)", () => {
+  const HEATER = "0193b6a0-7c00-7000-8000-0000000000e4";
+  const RISER = "0193b6a0-7c00-7000-8000-0000000000e5";
+  const heaterType: JobType = {
+    ...drainType,
+    id: HEATER,
+    key: "water_heater_repair",
+    name: "Water heater repair",
+    durationMinutes: 90,
+  };
+  const riserType: JobType = {
+    ...drainType,
+    id: RISER,
+    key: "riser",
+    name: "Riser",
+    durationMinutes: 45,
+  };
+  const lengthRow = () => drawer()?.querySelector<HTMLElement>('[data-field="durationMinutes"]');
+  const chipNames = () =>
+    [...(lengthRow()?.querySelectorAll("button") ?? [])].map((one) => clean(one));
+  const pickedChips = () =>
+    [...(lengthRow()?.querySelectorAll('button[aria-pressed="true"]') ?? [])].map((one) =>
+      clean(one),
+    );
+  const chip = (name: string) => buttonIn(lengthRow() ?? null, name);
+
+  /** Phone, address and Water heater repair: a job that may be sent. */
+  async function fillHeaterJob() {
+    await type("phone", "(718) 555-0142");
+    await type("address", "412 7th Ave");
+    await choose("jobTypeId", HEATER);
+  }
+
+  beforeEach(() => {
+    world.jobTypes = () => ({
+      ok: true,
+      value: { jobTypes: [acType, drainType, heaterType, riserType] },
+    });
+  });
+
+  describe("Length chips", () => {
+    it("Given no job type is picked, when the drawer shows, then no Length row shows", async () => {
+      await openDrawer();
+
+      const row = lengthRow();
+
+      expect(row).toBeNull();
+      expect(clean(drawer())).not.toContain("Length");
+    });
+
+    it("Given the owner picks Water heater repair (90 min), when the Job card shows, then Length shows 1 h, 1 h 30 min, 2 h, Other with 1 h 30 min picked", async () => {
+      await openDrawer();
+
+      await choose("jobTypeId", HEATER);
+
+      expect(clean(lengthRow())).toContain("Length");
+      expect(chipNames()).toEqual(["1 h", "1 h 30 min", "2 h", "Other"]);
+      expect(pickedChips()).toEqual(["1 h 30 min"]);
+    });
+
+    it('Given a job type of 45 minutes, when it is picked, then Other is picked and reads "Other · 45 min"', async () => {
+      await openDrawer();
+
+      await choose("jobTypeId", RISER);
+
+      expect(pickedChips()).toEqual(["Other · 45 min"]);
+    });
+
+    it("Given the owner clicked 2 h, when they pick another job type, then the length goes back to that job type's length", async () => {
+      await openDrawer();
+      await choose("jobTypeId", HEATER);
+      await press(chip("2 h"));
+
+      await choose("jobTypeId", DRAIN);
+
+      expect(pickedChips()).toEqual(["1 h"]);
+    });
+
+    it("Given the owner clicked 2 h, when they pick the same job type again, then 2 h stays picked", async () => {
+      await openDrawer();
+      await choose("jobTypeId", HEATER);
+      await press(chip("2 h"));
+
+      await choose("jobTypeId", HEATER);
+
+      expect(pickedChips()).toEqual(["2 h"]);
+    });
+  });
+
+  describe("Other", () => {
+    it("Given the owner clicks Other, when it opens, then a minutes box shows with the shown length in it", async () => {
+      await openDrawer();
+      await choose("jobTypeId", HEATER);
+
+      await press(chip("Other"));
+
+      expect((input("durationMinutes") as HTMLInputElement | null)?.value).toBe("90");
+    });
+
+    it("Given the owner types 150 in Other, when Create job is pressed, then createJob is sent with `durationMinutes` 150", async () => {
+      await openDrawer();
+      await fillHeaterJob();
+      await press(chip("Other"));
+
+      await type("durationMinutes", "150");
+      await press(buttonIn(drawer(), "Create job"));
+
+      expect(bodyOf("createJob")).toMatchObject({ durationMinutes: 150 });
+    });
+
+    it.each([["0"], ["2000"], ["abc"]])(
+      'Given the owner types 0, 2000 or "abc" in Other (%s), when Create job is pressed, then nothing is sent and "Enter 5 to 1440 minutes." shows under Length',
+      async (typed) => {
+        await openDrawer();
+        await fillHeaterJob();
+        await press(chip("Other"));
+
+        await type("durationMinutes", typed);
+        await press(buttonIn(drawer(), "Create job"));
+
+        expect(asked("createJob")).toHaveLength(0);
+        expect(errorOf("durationMinutes")).toBe("Enter 5 to 1440 minutes.");
+      },
+    );
+
+    it("Given the API answers 400 `validation_failed` with path `durationMinutes`, when the answer comes back, then its message shows under Length", async () => {
+      world.create = () =>
+        failed("validation_failed", [{ path: "durationMinutes", message: "Too long a job" }]);
+      await openDrawer();
+      await fillHeaterJob();
+
+      await press(buttonIn(drawer(), "Create job"));
+
+      expect(errorOf("durationMinutes")).toBe("Too long a job");
+      expect(lengthRow()?.querySelector('[data-error="durationMinutes"]')).not.toBeNull();
+    });
+  });
+
+  describe("Sending and the draft", () => {
+    it("Given the owner did not touch Length, when Create job is pressed, then createJob is sent with the job type's length as `durationMinutes`", async () => {
+      await openDrawer();
+      await fillHeaterJob();
+
+      await press(buttonIn(drawer(), "Create job"));
+
+      expect(bodyOf("createJob")).toMatchObject({ jobTypeId: HEATER, durationMinutes: 90 });
+    });
+
+    it("Given the owner clicked 2 h, when Create job is pressed, then createJob is sent with `durationMinutes` 120", async () => {
+      await openDrawer();
+      await fillHeaterJob();
+
+      await press(chip("2 h"));
+      await press(buttonIn(drawer(), "Create job"));
+
+      expect(bodyOf("createJob")).toMatchObject({ durationMinutes: 120 });
+    });
+
+    it("Given the owner clicked 2 h, when the drawer is closed and opened again, then 2 h is still picked", async () => {
+      await openDrawer();
+      await choose("jobTypeId", HEATER);
+      await press(chip("2 h"));
+
+      await press(buttonIn(drawer(), "Cancel"));
+      await press(buttonIn(host, "New job"));
+
+      expect(pickedChips()).toEqual(["2 h"]);
+    });
+
+    it("Given a draft saved in the tab before this change (no length), when the drawer opens, then the draft loads with the job type's length", async () => {
+      sessionStorage.setItem(
+        `jovi.newJob.${A}`,
+        JSON.stringify({
+          id: "0193b6a0-7c00-7000-8000-0000000000f9",
+          phone: "(718) 555-0142",
+          customerName: "",
+          email: "",
+          address: "412 7th Ave",
+          jobTypeId: HEATER,
+          customFields: {},
+          price: "",
+          when: "now",
+          scheduledAt: null,
+          picked: null,
+          who: "free",
+        }),
+      );
+
+      await openDrawer();
+      const shown = (input("address") as HTMLInputElement | null)?.value;
+      const chips = pickedChips();
+      await press(buttonIn(drawer(), "Create job"));
+
+      expect(shown).toBe("412 7th Ave");
+      expect(chips).toEqual(["1 h 30 min"]);
+      expect(bodyOf("createJob")).toMatchObject({ durationMinutes: 90 });
+    });
+  });
+
+  describe("Permissions (display only; the API checks every call)", () => {
+    it("Given someone without `job.create` in any business, when an owner page shows, then there is no New job button, so no Length chips (unchanged from B156)", () => {
+      render({ [A]: ["job.view_all"] });
+
+      const button = buttonIn(host, "New job");
+
+      expect(button).toBeUndefined();
+      expect(host.querySelector('[data-field="durationMinutes"]')).toBeNull();
+    });
+
+    it("Given businesses A and B, when the drawer sends a length, then it goes with the first business (by id) with `job.create`, as every other field (unchanged from B156)", async () => {
+      await openDrawer({ [B]: ["job.create", "job.view_all"], [A]: ["job.view_all"] });
+      await fillHeaterJob();
+
+      await press(chip("2 h"));
+      await press(buttonIn(drawer(), "Create job"));
+
+      expect(bodyOf("createJob")).toMatchObject({ businessId: B, durationMinutes: 120 });
+    });
+  });
+});
