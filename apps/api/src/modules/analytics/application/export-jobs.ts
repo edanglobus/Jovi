@@ -17,7 +17,7 @@ import {
 } from "@jovi/shared";
 import { AppError } from "../../../platform/errors";
 import type { ExportAuditRepo, JobListPort, SheetCell, SheetPort, TimeZoneRepo } from "./ports";
-import { dollars, localTime, MONEY_FORMAT } from "./sheet-cells";
+import { dollars, localTime, MONEY_FORMAT, REMOVED_PERSON } from "./sheet-cells";
 import { techSheet } from "./tech-summary";
 
 /** Rows per read of the list. */
@@ -62,7 +62,7 @@ export function jobsSheet(
     job.jobType.name,
     job.customerName,
     job.address,
-    job.techName,
+    job.techId === null ? null : (job.techName ?? REMOVED_PERSON),
     statusWords[job.status],
     job.paymentMethod === null ? null : methodWords[job.paymentMethod],
     job.amountCents === null ? null : dollars(job.amountCents),

@@ -2,10 +2,7 @@
 // the file always matches the screen. Spec: agent-os/specs/2026-12-18-1931-web-reports-tech-pay
 import { type TechPay, type TechPayExport, XLSX_MIME_TYPE } from "@jovi/shared";
 import type { SheetCell, SheetPort, TechPayRepo } from "./ports";
-import { dollars, MONEY_FORMAT } from "./sheet-cells";
-
-/** The name cell of a person erased from the business (B232); same word as the screens (B283). */
-const REMOVED_PERSON = "Removed person";
+import { dollars, MONEY_FORMAT, REMOVED_PERSON } from "./sheet-cells";
 
 const numberCells = (n: TechPay["total"]): SheetCell[] => [
   n.jobsDone,

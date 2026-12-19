@@ -41,6 +41,9 @@ import { createFakeErrorReporter } from "../../../../platform/monitoring";
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
 const MIKE = "0193b6a0-7c00-7000-8000-0000000000a1";
 const ANN = "0193b6a0-7c00-7000-8000-0000000000a2";
+// Erased in the business (B232): their rows keep the tech id, the name reads null.
+const DANI = "0193b6a0-7c00-7000-8000-0000000000a4";
+const EVE = "0193b6a0-7c00-7000-8000-0000000000a5";
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const SECOND_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000c";
 const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
@@ -786,5 +789,79 @@ describe("POST /v1/exports/jobs audit door permissions (B268)", () => {
     expect(response.status).toBe(200);
     expect(sheet("Jobs").rows.map((r) => r[4])).toEqual(["Mike"]);
     expect(kept).toEqual([{ userId: MIKE, businessId: BUSINESS, jobs: 1 }]);
+  });
+});
+
+// B288: a tech id with a null name says "Removed person", like the tech pay sheet (B283).
+// Spec: agent-os/specs/2026-12-19-1200-settlement-export-removed-person
+describe("POST /v1/exports/jobs removed person (B288)", () => {
+  it('Given a job with Dani\'s tech id and a null tech name, when Olivia exports the list, then its Jobs sheet Technician cell reads "Removed person"', async () => {
+    const { exportJobs, sheet } = setup([row(1, { tech_id: DANI, tech_name: null })]);
+
+    const response = await exportJobs({});
+
+    expect(response.status).toBe(200);
+    const jobs = sheet("Jobs");
+    expect(jobs.rows[0]?.[jobs.columns.indexOf("Technician")]).toBe("Removed person");
+  });
+
+  it("Given a job with no tech id, when Olivia exports the list, then its Jobs sheet Technician cell is still empty", async () => {
+    const rows = [row(1, { status: "new", tech_id: null, tech_name: null, amount_cents: null })];
+    const { exportJobs, sheet } = setup(rows);
+
+    const response = await exportJobs({});
+
+    expect(response.status).toBe(200);
+    const jobs = sheet("Jobs");
+    expect(jobs.rows[0]?.[jobs.columns.indexOf("Technician")]).toBeNull();
+  });
+
+  it('Given done jobs of Dani with a null tech name, when Olivia exports the list, then the Per tech sheet has a "Removed person" line with her jobs, done, canceled, amount and average', async () => {
+    const dani = { tech_id: DANI, tech_name: null };
+    const rows = [
+      row(1, { amount_cents: 5000 }),
+      row(2, { ...dani, amount_cents: 5000 }),
+      row(3, { ...dani, amount_cents: 30025 }),
+      row(4, { ...dani, status: "canceled", amount_cents: null, payment_method: null }),
+    ];
+    const { exportJobs, sheet } = setup(rows);
+
+    await exportJobs({});
+
+    expect(sheet("Per tech").rows).toEqual([
+      ["Mike", 1, 1, 0, 50, 50],
+      ["Removed person", 3, 2, 1, 350.25, 175.13],
+    ]);
+  });
+
+  it('Given two erased people with null names, when Olivia exports the list, then the Per tech sheet keeps one "Removed person" line per tech id, not one line for both', async () => {
+    const rows = [
+      row(1, { tech_id: DANI, tech_name: null, amount_cents: 5000 }),
+      row(2, { tech_id: EVE, tech_name: null, amount_cents: 2500 }),
+    ];
+    const { exportJobs, sheet } = setup(rows);
+
+    await exportJobs({});
+
+    // Same word: ordered by tech id (DANI before EVE).
+    expect(sheet("Per tech").rows).toEqual([
+      ["Removed person", 1, 1, 0, 50, 50],
+      ["Removed person", 1, 1, 0, 25, 25],
+    ]);
+  });
+
+  it('Given jobs with no tech id next to Dani\'s, when Olivia exports the list, then they still show on one "Unassigned" line, last', async () => {
+    const rows = [
+      row(1, { status: "new", tech_id: null, tech_name: null, amount_cents: null }),
+      row(2, { tech_id: DANI, tech_name: null, amount_cents: 5000 }),
+      row(3, { status: "canceled", tech_id: null, tech_name: null, amount_cents: null }),
+    ];
+    const { exportJobs, sheet } = setup(rows);
+
+    await exportJobs({});
+
+    const lines = sheet("Per tech").rows;
+    expect(lines.map((line) => line[0])).toEqual(["Removed person", "Unassigned"]);
+    expect(lines.at(-1)?.slice(0, 5)).toEqual(["Unassigned", 2, 0, 1, 0]);
   });
 });

@@ -3,7 +3,7 @@
 // Spec: agent-os/specs/2026-12-15-1130-export-tech-summary
 import type { Cents, JobListItem, JobSearchPage } from "@jovi/shared";
 import type { SheetCell } from "./ports";
-import { dollars, MONEY_FORMAT } from "./sheet-cells";
+import { dollars, MONEY_FORMAT, REMOVED_PERSON } from "./sheet-cells";
 
 interface TechLine {
   techId: string | null;
@@ -24,7 +24,7 @@ function linesOf(jobs: JobListItem[]): TechLine[] {
   for (const job of jobs) {
     const line = lines.get(job.techId) ?? {
       techId: job.techId,
-      name: job.techId === null ? "Unassigned" : (job.techName ?? ""),
+      name: job.techId === null ? "Unassigned" : (job.techName ?? REMOVED_PERSON),
       jobs: 0,
       done: 0,
       canceled: 0,
