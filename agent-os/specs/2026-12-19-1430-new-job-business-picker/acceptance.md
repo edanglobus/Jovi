@@ -43,6 +43,7 @@ Source: backlog row B80, ADR 0010, product-spec 8.4, V0 acceptance F1, design N.
 
 - [ ] Given the names read has not answered, when New job shows, then the row shows "Business for this job" with no name
 - [ ] Given the names read failed, when the row is tapped, then the names are read again
+- [ ] Given the names read has not answered, when the row is tapped, then nothing happens (no hidden sheet opens later by itself)
 
 ## Permissions
 

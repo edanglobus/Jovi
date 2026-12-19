@@ -43,6 +43,9 @@ export interface BusinessRowView {
   opensSheet: boolean;
 }
 
+/** True when the person creates jobs in 2 or more businesses: the Business row shows. */
+export const hasChoice = (businesses: BusinessActions) => creatorIds(businesses).length >= 2;
+
 /** The Business row (N.1): only for a person who creates jobs in 2 or more businesses. */
 export function businessRow(input: {
   businesses: BusinessActions;
@@ -50,17 +53,20 @@ export function businessRow(input: {
   fixed: boolean;
   names: Names;
 }): BusinessRowView | null {
-  if (creatorIds(input.businesses).length < 2) return null;
+  if (!hasChoice(input.businesses)) return null;
   const name = input.names?.find((line) => line.id === input.chosenId)?.name ?? null;
   return { name, hint: t("newJob.business.hint"), opensSheet: !input.fixed };
 }
 
-/** What a tap on the row does: names read failed reads them again. */
+/**
+ * What a tap on the row does: names read failed reads them again. While names load it does
+ * nothing, so a sheet with no lines never opens by itself later.
+ */
 export function rowTap(input: {
   fixed: boolean;
   names: "loading" | "ready" | "failed";
 }): "nothing" | "open_sheet" | "read_again" {
-  if (input.fixed) return "nothing";
+  if (input.fixed || input.names === "loading") return "nothing";
   return input.names === "failed" ? "read_again" : "open_sheet";
 }
 

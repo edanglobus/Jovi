@@ -72,13 +72,18 @@ function fakeCall(answers: Record<string, ApiResult<unknown>[]>) {
 
 const flowOf = (
   fake: ReturnType<typeof fakeCall>,
-  extra: { businessId?: string; canAssign?: boolean } = {},
+  extra: {
+    businessId?: string;
+    canAssign?: boolean;
+    lastBusiness?: { save(businessId: string): Promise<void> };
+  } = {},
 ) =>
   createDispatchFlow({
     call: fake.call as never,
     businessId: extra.businessId ?? BUSINESS,
     selfId: OWNER,
     canAssign: extra.canAssign ?? true,
+    lastBusiness: extra.lastBusiness,
   });
 
 describe("Send to all", () => {
@@ -215,17 +220,14 @@ describe("business picker on send", () => {
   it("Given a job is sent in business B, when it is created, then B is saved as last used for this person", async () => {
     const saved: string[] = [];
     const fake = fakeCall({ createJob: [created], sendOffers: [offers(1)] });
-    const flow = createDispatchFlow({
-      call: fake.call as never,
+    const flow = flowOf(fake, {
       businessId: BUSINESS_B,
-      selfId: OWNER,
-      canAssign: true,
       lastBusiness: {
         save: async (id: string) => {
           saved.push(id);
         },
       },
-    } as Parameters<typeof createDispatchFlow>[0]);
+    });
 
     await flow.send(filled("all"), JOB_TYPE);
 

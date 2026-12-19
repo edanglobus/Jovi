@@ -2,7 +2,14 @@
 // (N.1), which business is chosen on open, the sheet (N.2), switching and names not loaded.
 import type { BusinessActions, MyBusiness } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { businessRow, chosenBusinessId, pickBusiness, pickerSheet, rowTap } from "./business";
+import {
+  businessRow,
+  chosenBusinessId,
+  hasChoice,
+  pickBusiness,
+  pickerSheet,
+  rowTap,
+} from "./business";
 import { createDraftStore, type DraftStorage } from "./draft-store";
 import { emptyDraft } from "./form";
 import { jobTypesOptions } from "./job-types-read";
@@ -42,6 +49,7 @@ describe("who sees the Business row (N.1)", () => {
     const row = businessRow({ businesses, chosenId: A, fixed: false, names });
 
     expect(row).toBeNull();
+    expect(hasChoice(businesses)).toBe(false);
   });
 
   it('Given a token with job.create in A and B, when New job opens, then the Business row shows the chosen business\'s name and "Business for this job"', () => {
@@ -52,6 +60,7 @@ describe("who sees the Business row (N.1)", () => {
       hint: "Business for this job",
       opensSheet: true,
     });
+    expect(hasChoice(both)).toBe(true);
   });
 
   it("Given a token with job.create in A and job.accept only in B, when New job opens, then no Business row shows", () => {
@@ -60,6 +69,7 @@ describe("who sees the Business row (N.1)", () => {
     const row = businessRow({ businesses, chosenId: A, fixed: false, names });
 
     expect(row).toBeNull();
+    expect(hasChoice(businesses)).toBe(false);
   });
 });
 
@@ -174,5 +184,11 @@ describe("names not loaded", () => {
     const tap = rowTap({ fixed: false, names: "failed" });
 
     expect(tap).toBe("read_again");
+  });
+
+  it("Given the names read has not answered, when the row is tapped, then nothing happens (no hidden sheet opens later by itself)", () => {
+    const tap = rowTap({ fixed: false, names: "loading" });
+
+    expect(tap).toBe("nothing");
   });
 });

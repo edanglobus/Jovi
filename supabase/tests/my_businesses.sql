@@ -2,34 +2,45 @@
 -- Spec: agent-os/specs/2026-12-19-1430-new-job-business-picker
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(7);
+select plan(10);
 
 -- Olive owns Key Pro and is a tech in Bob Locks; Eve was a tech in Key Pro and is disabled.
--- Gone Locks is removed; Olive is still its owner on paper.
+-- Gone Locks is removed; Olive is still its owner on paper. In Key Pro, Mia's membership is
+-- removed, Ron's role is removed and Dan himself is removed; each row is still active.
 insert into auth.users (id, phone, phone_confirmed_at) values
   ('00000000-0000-0000-0000-0000000800a0', '+15550008010', now()),
   ('00000000-0000-0000-0000-0000000800a4', '+15550008014', now()),
-  ('00000000-0000-0000-0000-0000000800b0', '+15550008020', now());
-insert into identity.users (id, phone, name) values
-  ('00000000-0000-0000-0000-0000000800a0', '+15550008010', 'Olive'),
-  ('00000000-0000-0000-0000-0000000800a4', '+15550008014', 'Eve'),
-  ('00000000-0000-0000-0000-0000000800b0', '+15550008020', 'Bob');
+  ('00000000-0000-0000-0000-0000000800b0', '+15550008020', now()),
+  ('00000000-0000-0000-0000-0000000800a5', '+15550008015', now()),
+  ('00000000-0000-0000-0000-0000000800a6', '+15550008016', now()),
+  ('00000000-0000-0000-0000-0000000800a7', '+15550008017', now());
+insert into identity.users (id, phone, name, deleted_at) values
+  ('00000000-0000-0000-0000-0000000800a0', '+15550008010', 'Olive', null),
+  ('00000000-0000-0000-0000-0000000800a4', '+15550008014', 'Eve', null),
+  ('00000000-0000-0000-0000-0000000800b0', '+15550008020', 'Bob', null),
+  ('00000000-0000-0000-0000-0000000800a5', '+15550008015', 'Mia', null),
+  ('00000000-0000-0000-0000-0000000800a6', '+15550008016', 'Ron', null),
+  ('00000000-0000-0000-0000-0000000800a7', '+15550008017', 'Dan', now());
 insert into identity.businesses (id, name, time_zone, default_tech_percent, deleted_at) values
   ('00000000-0000-0000-0000-00000008000a', 'Key Pro', 'America/Denver', 40, null),
   ('00000000-0000-0000-0000-00000008000b', 'Bob Locks', 'America/Chicago', 35, null),
   ('00000000-0000-0000-0000-00000008000c', 'Gone Locks', 'America/Phoenix', 35, now());
-insert into identity.roles (id, business_id, key, name) values
-  ('00000000-0000-0000-0000-0000000800ad', '00000000-0000-0000-0000-00000008000a', 'owner', 'Owner'),
-  ('00000000-0000-0000-0000-0000000800ae', '00000000-0000-0000-0000-00000008000a', 'technician', 'Technician'),
-  ('00000000-0000-0000-0000-0000000800bd', '00000000-0000-0000-0000-00000008000b', 'owner', 'Owner'),
-  ('00000000-0000-0000-0000-0000000800be', '00000000-0000-0000-0000-00000008000b', 'technician', 'Technician'),
-  ('00000000-0000-0000-0000-0000000800cd', '00000000-0000-0000-0000-00000008000c', 'owner', 'Owner');
-insert into identity.memberships (business_id, user_id, role_id, active) values
-  ('00000000-0000-0000-0000-00000008000a', '00000000-0000-0000-0000-0000000800a0', '00000000-0000-0000-0000-0000000800ad', true),
-  ('00000000-0000-0000-0000-00000008000a', '00000000-0000-0000-0000-0000000800a4', '00000000-0000-0000-0000-0000000800ae', false),
-  ('00000000-0000-0000-0000-00000008000b', '00000000-0000-0000-0000-0000000800b0', '00000000-0000-0000-0000-0000000800bd', true),
-  ('00000000-0000-0000-0000-00000008000b', '00000000-0000-0000-0000-0000000800a0', '00000000-0000-0000-0000-0000000800be', true),
-  ('00000000-0000-0000-0000-00000008000c', '00000000-0000-0000-0000-0000000800a0', '00000000-0000-0000-0000-0000000800cd', true);
+insert into identity.roles (id, business_id, key, name, deleted_at) values
+  ('00000000-0000-0000-0000-0000000800ad', '00000000-0000-0000-0000-00000008000a', 'owner', 'Owner', null),
+  ('00000000-0000-0000-0000-0000000800ae', '00000000-0000-0000-0000-00000008000a', 'technician', 'Technician', null),
+  ('00000000-0000-0000-0000-0000000800af', '00000000-0000-0000-0000-00000008000a', 'helper', 'Helper', now()),
+  ('00000000-0000-0000-0000-0000000800bd', '00000000-0000-0000-0000-00000008000b', 'owner', 'Owner', null),
+  ('00000000-0000-0000-0000-0000000800be', '00000000-0000-0000-0000-00000008000b', 'technician', 'Technician', null),
+  ('00000000-0000-0000-0000-0000000800cd', '00000000-0000-0000-0000-00000008000c', 'owner', 'Owner', null);
+insert into identity.memberships (business_id, user_id, role_id, active, deleted_at) values
+  ('00000000-0000-0000-0000-00000008000a', '00000000-0000-0000-0000-0000000800a0', '00000000-0000-0000-0000-0000000800ad', true, null),
+  ('00000000-0000-0000-0000-00000008000a', '00000000-0000-0000-0000-0000000800a4', '00000000-0000-0000-0000-0000000800ae', false, null),
+  ('00000000-0000-0000-0000-00000008000a', '00000000-0000-0000-0000-0000000800a5', '00000000-0000-0000-0000-0000000800ae', true, now()),
+  ('00000000-0000-0000-0000-00000008000a', '00000000-0000-0000-0000-0000000800a6', '00000000-0000-0000-0000-0000000800af', true, null),
+  ('00000000-0000-0000-0000-00000008000a', '00000000-0000-0000-0000-0000000800a7', '00000000-0000-0000-0000-0000000800ae', true, null),
+  ('00000000-0000-0000-0000-00000008000b', '00000000-0000-0000-0000-0000000800b0', '00000000-0000-0000-0000-0000000800bd', true, null),
+  ('00000000-0000-0000-0000-00000008000b', '00000000-0000-0000-0000-0000000800a0', '00000000-0000-0000-0000-0000000800be', true, null),
+  ('00000000-0000-0000-0000-00000008000c', '00000000-0000-0000-0000-0000000800a0', '00000000-0000-0000-0000-0000000800cd', true, null);
 
 grant usage on schema extensions to jovi_api;
 
@@ -62,6 +73,15 @@ select is(identity.my_businesses(),
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000800a4', 'jovi_api');
 select is(identity.my_businesses(), '[]'::jsonb, 'a turned off tech gets an empty list');
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000800a5', 'jovi_api');
+select is(identity.my_businesses(), '[]'::jsonb, 'a tech whose membership was removed gets an empty list');
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000800a6', 'jovi_api');
+select is(identity.my_businesses(), '[]'::jsonb, 'a member whose role was removed gets an empty list');
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000800a7', 'jovi_api');
+select is(identity.my_businesses(), '[]'::jsonb, 'a removed person gets an empty list');
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000800a0', 'authenticated');
 select throws_ok($$ select identity.my_businesses() $$, '42501', null,

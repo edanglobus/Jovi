@@ -85,7 +85,9 @@ export function createDispatchFlow(options: {
     businessId,
     onJobCreated: async () => {
       // A failed write only loses the default for next time; the job is made.
-      await lastBusiness?.save(businessId).catch(() => undefined);
+      await lastBusiness?.save(businessId).catch((error: unknown) => {
+        console.warn("last business save failed", error instanceof Error ? error.name : "unknown");
+      });
       await options.onJobCreated?.();
     },
   });

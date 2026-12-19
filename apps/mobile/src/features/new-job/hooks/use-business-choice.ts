@@ -4,7 +4,14 @@
 import type { BusinessActions } from "@jovi/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { deviceStorage } from "../../auth";
-import { businessRow, chosenBusinessId, pickBusiness, pickerSheet, rowTap } from "../business";
+import {
+  businessRow,
+  chosenBusinessId,
+  hasChoice,
+  pickBusiness,
+  pickerSheet,
+  rowTap,
+} from "../business";
 import { createLastBusinessStore } from "../last-business-store";
 import { useMyBusinesses } from "./use-my-businesses";
 
@@ -26,7 +33,11 @@ export function useBusinessChoice(input: {
     // Storage that can't be read falls back to the first by id.
     void store
       .load()
-      .catch(() => null)
+      .catch((error: unknown) => {
+        // No logger in the app yet: a fixed line and the error's name, never the id.
+        console.warn("last business read failed", error instanceof Error ? error.name : "unknown");
+        return null;
+      })
       .then((found) => {
         if (live) setLastUsed(found);
       });
@@ -39,8 +50,7 @@ export function useBusinessChoice(input: {
     lastUsed === undefined
       ? null
       : chosenBusinessId(businesses, { fixed, lastUsed: picked ?? lastUsed });
-  const shows = businessRow({ businesses, chosenId: businessId ?? "", fixed: false, names: [] });
-  const names = useMyBusinesses(userId, shows !== null);
+  const names = useMyBusinesses(userId, hasChoice(businesses));
   const row = businessId
     ? businessRow({ businesses, chosenId: businessId, fixed: fixed !== null, names: names.data })
     : null;
@@ -60,7 +70,13 @@ export function useBusinessChoice(input: {
     (id: string) => {
       // A failed write only loses the default for next time; the pick still happens.
       void pickBusiness(store, id)
-        .catch(() => ({ chosenId: id, sheetOpen: false as const }))
+        .catch((error: unknown) => {
+          console.warn(
+            "last business save failed",
+            error instanceof Error ? error.name : "unknown",
+          );
+          return { chosenId: id, sheetOpen: false as const };
+        })
         .then((next) => {
           setPicked(next.chosenId);
           setSheetOpen(next.sheetOpen);
@@ -71,7 +87,6 @@ export function useBusinessChoice(input: {
 
   return {
     businessId,
-    ready: lastUsed !== undefined,
     store,
     row,
     sheet,
