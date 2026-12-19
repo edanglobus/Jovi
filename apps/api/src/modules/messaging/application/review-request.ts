@@ -1,24 +1,16 @@
 // Review request email (B127, product spec F6, ADR 0020 points 1 and 4): 2 to 24 hours after a
 // done close, the customer gets one email in the business's name with the direct Google "write a
-// review" link. A pg_cron sweep writes ReviewRequestDue to the outbox and this listener sends.
-// No email, an unsubscribed address, no Place ID or no postal address: nothing is sent.
-// Spec: agent-os/specs/2026-12-19-0215-review-request-email
-import { z } from "zod";
+// review" link. The close plans a 'messaging.review_request' queue item 2 hours later (B201) and
+// this handler sends. No email, an unsubscribed address, no Place ID or no postal address:
+// nothing is sent.
+// Specs: agent-os/specs/2026-12-19-0215-review-request-email,
+// agent-os/specs/2026-12-19-0430-scheduled-sends-queue
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
+import type { QueueItem } from "../../../platform/queue";
 import { composeCustomerEmail, notRetriedReason } from "./customer-email";
 import { escapeHtml } from "./html";
 import type { EmailPort, ReviewRequestRepo } from "./ports";
-
-/** Written by the pg_cron sweep messaging.sweep_review_requests (migration 20261219101000). */
-export interface ReviewRequestDue {
-  name: "ReviewRequestDue";
-  businessId: string;
-  occurredAt: string;
-  payload: { jobId: string };
-}
-
-const payloadSchema = z.object({ jobId: z.uuid() });
 
 interface Deps {
   reviewRequests: ReviewRequestRepo;
@@ -34,16 +26,18 @@ export const reviewLink = (placeId: string) =>
   `https://search.google.com/local/writereview?placeid=${encodeURIComponent(placeId)}`;
 
 /**
- * ReviewRequestDue: one review request email. Throws on a database error or an unavailable
- * provider, so the outbox retries; the same event twice carries one idempotency key and the same
- * body. Logs ids and reasons only, never the address, a name, the Place ID or the text.
+ * Runs one 'messaging.review_request' item: one review request email. Throws on a database error
+ * or an unavailable provider, so the queue retries; the same item twice carries one idempotency
+ * key and the same body. Logs ids and reasons only, never the address, a name, the Place ID or
+ * the text.
  */
 export const sendReviewRequest =
   ({ reviewRequests, email, unsubscribeUrl, logger, errorReporter }: Deps) =>
-  async (event: { name: string; businessId: string; payload: unknown }) => {
-    const { jobId } = payloadSchema.parse(event.payload);
-    const log = logger.child({ eventName: event.name, businessId: event.businessId, jobId });
-    const facts = await reviewRequests.facts(event.businessId, jobId);
+  async (item: QueueItem<{ jobId: string }>) => {
+    const { businessId } = item;
+    const { jobId } = item.payload;
+    const log = logger.child({ queueItemId: item.id, businessId, jobId });
+    const facts = await reviewRequests.facts(businessId, jobId);
     if (facts.outcome === "skipped") {
       log.info("review request email skipped", { reason: facts.reason });
       return;
@@ -54,7 +48,7 @@ export const sendReviewRequest =
     const prepared = composeCustomerEmail(
       facts,
       {
-        businessId: event.businessId,
+        businessId,
         to: facts.to,
         kind: "review_request",
         subject: `How did ${facts.name} do?`,
@@ -74,7 +68,7 @@ export const sendReviewRequest =
       const reason = notRetriedReason(error);
       if (reason === undefined) throw error;
       log.error("review request email failed", { error, reason });
-      errorReporter.capture(error, { eventName: event.name, jobId, reason });
+      errorReporter.capture(error, { kind: item.kind, jobId, reason });
       return;
     }
     log.info("review request email sent", { reason: "sent" });

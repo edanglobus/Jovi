@@ -1,8 +1,10 @@
-// Spec: agent-os/specs/2026-12-19-0215-review-request-email (B127). Runs with `pnpm test:db`: a
-// job closed done through the real route plans a review request; once its close time is 2 hours
-// and 1 minute back, the sweep writes ReviewRequestDue and the outbox delivers it to the messaging
-// listener, which reads messaging.review_request_email and sends through the email port.
-// The SQL rules are in supabase/tests/review_request_email.sql.
+// Specs: agent-os/specs/2026-12-19-0430-scheduled-sends-queue (B201),
+// agent-os/specs/2026-12-19-0215-review-request-email (B127). Runs with `pnpm test:db`: a job
+// closed done through the real route plans a review request and its 'messaging.review_request'
+// queue item; once the close is 2 hours and 1 minute back, the queue worker runs the item
+// through the messaging handler, which reads messaging.review_request_email and sends through
+// the email port. The SQL rules are in supabase/tests/scheduled_sends_queue.sql and
+// review_request_email.sql.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFakeEmailSender } from "../../../../integrations/email";
@@ -132,25 +134,25 @@ const closeDone = (app: App, s: { businessId: string; jobId: string; dani: strin
     randomUUID(),
   );
 
-/** Moves the planned close time back and runs the sweep, as the cron job would. */
-async function sweepAfter(jobId: string, ago: string) {
+/** Moves the close (and so its queue item's run_at, close plus 2 hours) back by `ago`. */
+async function closedAgo(jobId: string, ago: string) {
   await db.admin`
     update messaging.review_requests set closed_at = now() - ${ago}::interval
      where job_id = ${jobId}`;
-  const [row] = await db.admin<{ queued: number }[]>`
-    select messaging.sweep_review_requests() as queued`;
-  return row?.queued;
+  await db.admin`
+    update platform.queue set run_at = now() - ${ago}::interval + interval '2 hours'
+     where kind = 'messaging.review_request' and payload ->> 'jobId' = ${jobId}`;
 }
 
-const dueRows = (jobId: string) => db.admin<{ state: string }[]>`
-  select state from platform.outbox
-   where name = 'ReviewRequestDue' and payload ->> 'jobId' = ${jobId}`;
+const items = (jobId: string) => db.admin<{ state: string }[]>`
+  select state from platform.queue
+   where kind = 'messaging.review_request' and payload ->> 'jobId' = ${jobId}`;
 
 const reviewEmails = <T extends { subject: string }>(sent: T[]) =>
   sent.filter((message) => message.subject.startsWith("How did"));
 
-describe("review request email on a real database (B127)", () => {
-  it('Given a customer with an email, a done job in business "Lock Pros" with Place ID "ChIJabc-123_x", when ReviewRequestDue is delivered, then one email goes to that address with subject "How did Lock Pros do?" and senderName "Lock Pros"', async () => {
+describe("review request email on the queue, on a real database (B201)", () => {
+  it("Given a real close 2 hours and 1 minute back, when the queue worker runs, then the review request email reaches the email fake (DB test)", async () => {
     const email = createFakeEmailSender();
     const app = db.app({ email } as Parameters<TestDb["app"]>[0]);
     const s = await arrivedJob(app);
@@ -158,12 +160,14 @@ describe("review request email on a real database (B127)", () => {
       update identity.businesses set google_place_id = 'ChIJabc-123_x' where id = ${s.businessId}`;
 
     const closed = await closeDone(app, s);
-    const queued = await sweepAfter(s.jobId, "2 hours 1 minute");
-    await app.outbox.deliverDue();
+    await app.queue.runDue();
+    const tooEarly = reviewEmails(email.sent).length;
+    await closedAgo(s.jobId, "2 hours 1 minute");
+    await app.queue.runDue();
 
     expect(closed.status, await closed.clone().text()).toBe(200);
-    expect(queued).toBe(1);
-    expect(await dueRows(s.jobId)).toEqual([{ state: "delivered" }]);
+    expect(tooEarly).toBe(0);
+    expect(await items(s.jobId)).toEqual([{ state: "done" }]);
     const sent = reviewEmails(email.sent);
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({
@@ -178,18 +182,17 @@ describe("review request email on a real database (B127)", () => {
     );
   });
 
-  it("Given a business with no Place ID, when ReviewRequestDue is delivered, then nothing is sent (skipped, no_place_id)", async () => {
+  it("Given a business with no Place ID, when the queue worker runs the item, then nothing is sent (skipped, no_place_id) and the item is done", async () => {
     const email = createFakeEmailSender();
     const app = db.app({ email } as Parameters<TestDb["app"]>[0]);
     const s = await arrivedJob(app);
 
     const closed = await closeDone(app, s);
-    const queued = await sweepAfter(s.jobId, "2 hours 1 minute");
-    await app.outbox.deliverDue();
+    await closedAgo(s.jobId, "2 hours 1 minute");
+    await app.queue.runDue();
 
     expect(closed.status).toBe(200);
-    expect(queued).toBe(1);
-    expect(await dueRows(s.jobId)).toEqual([{ state: "delivered" }]);
+    expect(await items(s.jobId)).toEqual([{ state: "done" }]);
     expect(reviewEmails(email.sent)).toHaveLength(0);
   });
 });
