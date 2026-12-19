@@ -19,6 +19,7 @@ import {
   lookupPhone,
   type NewJobDraft,
   type Who,
+  withJobType,
 } from "../form";
 import { type PickLoad, type PickRow, tapRow } from "../pick-techs";
 import { sentToast } from "../sent-toast";
@@ -219,6 +220,26 @@ export function useNewJob({
       setErrors((current) => {
         const next = { ...current };
         for (const path of pathsOf("street")) delete next[path];
+        return next;
+      });
+    },
+    [saveSoon],
+  );
+
+  /** Another job type: its fields and its length start again (design N.1). */
+  const pickJobType = useCallback(
+    (jobTypeId: string | null) => {
+      setDraft((current) => {
+        if (!current) return current;
+        const next = withJobType(current, jobTypeId);
+        latest.current = next;
+        saveSoon(next);
+        return next;
+      });
+      setErrors((current) => {
+        const next = { ...current };
+        for (const path of [...pathsOf("jobTypeId"), ...pathsOf("durationMinutes")])
+          delete next[path];
         return next;
       });
     },
@@ -451,6 +472,7 @@ export function useNewJob({
     pickNow,
     pickTime,
     pickAddress,
+    pickJobType,
     jobTypes,
     jobType,
     customer: customer && customer.phone === phone ? customer : null,

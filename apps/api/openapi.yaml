@@ -3993,6 +3993,11 @@ paths:
                       stuck:
                         type: boolean
                         description: On the way for more than 60 minutes (F3)
+                      durationMinutes:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Minutes; starts from the job type
                     required:
                       - id
                       - number
@@ -4010,6 +4015,7 @@ paths:
                       - customFields
                       - createdAt
                       - stuck
+                      - durationMinutes
                     additionalProperties: false
                   customer:
                     anyOf:
@@ -4288,6 +4294,11 @@ paths:
                       stuck:
                         type: boolean
                         description: On the way for more than 60 minutes (F3)
+                      durationMinutes:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Minutes; starts from the job type
                     required:
                       - id
                       - number
@@ -4305,6 +4316,7 @@ paths:
                       - customFields
                       - createdAt
                       - stuck
+                      - durationMinutes
                     additionalProperties: false
                 required:
                   - job
@@ -4587,6 +4599,11 @@ paths:
                       stuck:
                         type: boolean
                         description: On the way for more than 60 minutes (F3)
+                      durationMinutes:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Minutes; starts from the job type
                     required:
                       - id
                       - number
@@ -4604,6 +4621,7 @@ paths:
                       - customFields
                       - createdAt
                       - stuck
+                      - durationMinutes
                     additionalProperties: false
                   close:
                     type: object
@@ -4953,6 +4971,11 @@ paths:
                       stuck:
                         type: boolean
                         description: On the way for more than 60 minutes (F3)
+                      durationMinutes:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Minutes; starts from the job type
                     required:
                       - id
                       - number
@@ -4970,6 +4993,7 @@ paths:
                       - customFields
                       - createdAt
                       - stuck
+                      - durationMinutes
                     additionalProperties: false
                   close:
                     type: object
@@ -5830,6 +5854,11 @@ paths:
                       stuck:
                         type: boolean
                         description: On the way for more than 60 minutes (F3)
+                      durationMinutes:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Minutes; starts from the job type
                     required:
                       - id
                       - number
@@ -5847,6 +5876,7 @@ paths:
                       - customFields
                       - createdAt
                       - stuck
+                      - durationMinutes
                     additionalProperties: false
                   techNotified:
                     type: boolean
@@ -6119,6 +6149,11 @@ paths:
                       stuck:
                         type: boolean
                         description: On the way for more than 60 minutes (F3)
+                      durationMinutes:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Minutes; starts from the job type
                     required:
                       - id
                       - number
@@ -6136,6 +6171,7 @@ paths:
                       - customFields
                       - createdAt
                       - stuck
+                      - durationMinutes
                     additionalProperties: false
                   techNotified:
                     type: boolean
@@ -6657,6 +6693,11 @@ paths:
                       stuck:
                         type: boolean
                         description: On the way for more than 60 minutes (F3)
+                      durationMinutes:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Minutes; starts from the job type
                     required:
                       - id
                       - number
@@ -6674,6 +6715,7 @@ paths:
                       - customFields
                       - createdAt
                       - stuck
+                      - durationMinutes
                     additionalProperties: false
                   jobType:
                     type: object
@@ -8927,6 +8969,11 @@ paths:
                       stuck:
                         type: boolean
                         description: On the way for more than 60 minutes (F3)
+                      durationMinutes:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Minutes; starts from the job type
                     required:
                       - id
                       - number
@@ -8944,6 +8991,7 @@ paths:
                       - customFields
                       - createdAt
                       - stuck
+                      - durationMinutes
                     additionalProperties: false
                   offers:
                     type: array
@@ -9185,6 +9233,11 @@ paths:
                       stuck:
                         type: boolean
                         description: On the way for more than 60 minutes (F3)
+                      durationMinutes:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Minutes; starts from the job type
                     required:
                       - id
                       - number
@@ -9202,6 +9255,7 @@ paths:
                       - customFields
                       - createdAt
                       - stuck
+                      - durationMinutes
                     additionalProperties: false
                   techNotified:
                     type: boolean
@@ -9674,6 +9728,11 @@ paths:
                       stuck:
                         type: boolean
                         description: On the way for more than 60 minutes (F3)
+                      durationMinutes:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Minutes; starts from the job type
                     required:
                       - id
                       - number
@@ -9691,6 +9750,7 @@ paths:
                       - customFields
                       - createdAt
                       - stuck
+                      - durationMinutes
                     additionalProperties: false
                   customer:
                     type: object
@@ -10420,6 +10480,11 @@ paths:
                       stuck:
                         type: boolean
                         description: On the way for more than 60 minutes (F3)
+                      durationMinutes:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Minutes; starts from the job type
                     required:
                       - id
                       - number
@@ -10437,6 +10502,7 @@ paths:
                       - customFields
                       - createdAt
                       - stuck
+                      - durationMinutes
                     additionalProperties: false
                   techNotified:
                     type: boolean
@@ -10652,6 +10718,11 @@ paths:
                       stuck:
                         type: boolean
                         description: On the way for more than 60 minutes (F3)
+                      durationMinutes:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Minutes; starts from the job type
                     required:
                       - id
                       - number
@@ -10669,6 +10740,7 @@ paths:
                       - customFields
                       - createdAt
                       - stuck
+                      - durationMinutes
                     additionalProperties: false
                   techNotified:
                     type: boolean

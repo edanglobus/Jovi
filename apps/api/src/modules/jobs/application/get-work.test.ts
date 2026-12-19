@@ -25,6 +25,7 @@ const work: JobWork = {
     createdAt: "2026-12-14T03:00:00.000Z",
     number: 1001,
     stuck: false,
+    durationMinutes: 60,
   },
   jobType: { name: "Car lockout", icon: "car" },
   customer: { name: "Carla", phone: "+15551112222", email: null },

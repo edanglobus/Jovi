@@ -147,7 +147,7 @@ create function pg_temp.row_of(n text) returns jsonb language sql security defin
   select to_jsonb(j) - array['id', 'business_id', 'customer_id', 'job_type_id', 'address', 'scheduled_at', 'urgent',
                               'quoted_price_cents', 'lead_source', 'notes', 'custom_fields', 'created_by',
                               'created_at', 'updated_at', 'deleted_at', 'status_changed_at', 'closed_at', 'accepted_at',
-                              'number', 'job_percent']
+                              'number', 'job_percent', 'duration_minutes']
     from jobs.jobs j where j.id = pg_temp.job(n)
 $$;
 create function pg_temp.parts_of(n text) returns text[] language sql security definer as $$

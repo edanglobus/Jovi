@@ -131,6 +131,7 @@ export const en = {
   "newJob.problem.jobTypeMissing": "Pick a job type from the list.",
   "newJob.problem.emailInvalid": "Enter a valid email, like name@example.com.",
   "newJob.problem.scheduledPast": "Pick a time later than now",
+  "newJob.problem.lengthInvalid": "Enter 5 to 1440 minutes.",
   "newJob.draftNotSaved": "We couldn't save the draft on this phone.",
   "newJob.check": "Fill in the fields marked in red.",
   "newJob.offline": "No connection. Your draft is saved; try again soon.",
@@ -195,6 +196,15 @@ export const en = {
   "newJob.length.hoursMany": "{hours} hours",
   "newJob.length.minutes": "{minutes} min",
   "newJob.length.hoursMinutes": "{hours} hr {minutes} min",
+  "newJob.length.title": "Length",
+  "newJob.length.helper":
+    "Starts from the job type. The calendar, overlap check and reminder use it.",
+  "newJob.length.chipHours": "{hours} h",
+  "newJob.length.chipHoursMinutes": "{hours} h {minutes} min",
+  "newJob.length.chipMinutes": "{minutes} min",
+  "newJob.length.other": "Other",
+  "newJob.length.otherWith": "Other · {length}",
+  "newJob.length.otherField": "Minutes",
   // Tech job screens (B15): offer card, accept, the job screen's next step
   "techJob.offers": "Job offers",
   "techJob.noOffers": "No job offers right now.",

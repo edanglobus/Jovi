@@ -1,4 +1,5 @@
 // Design: design/mobile/owner-companion-new-job (Phone first, Full form, Duplicate warning) and
+// Length (B143): design/mobile/new-new-job-extras-sign-out-and-notices N.1;
 // design/mobile/states-new-job; from a calendar slot: owner-companion-calendar (Overlap warning).
 // Who gets it and Pick techs (B79): owner-companion-new-job (Full form, Pick technicians) and
 // states-new-job (Pick technicians). Logic: ../hooks/use-new-job.ts, ../who.ts, ../dispatch-flow.ts.
@@ -38,10 +39,12 @@ import { AddressSuggestions } from "../components/AddressSuggestions";
 import { CustomerCard } from "../components/CustomerCard";
 import { CustomFieldInput } from "../components/CustomFieldInput";
 import { JobTypeTiles } from "../components/JobTypeTiles";
+import { LengthChips } from "../components/LengthChips";
 import { OpenJobWarning } from "../components/OpenJobWarning";
 import { PickTechs } from "../components/PickTechs";
 import { WhenField } from "../components/WhenField";
 import { WhoGetsIt } from "../components/WhoGetsIt";
+import { draftLength } from "../form";
 import { useAddressSuggestions } from "../hooks/use-address-suggestions";
 import { type NewJobForm, type OffersState, useNewJob } from "../hooks/use-new-job";
 import { pickStepView } from "../pick-techs";
@@ -282,7 +285,7 @@ function Overlap({ form }: { form: NewJobForm }) {
           busyJobIds: assign.busyJobIds,
           calendar: assign.calendar,
           scheduledAt: draft.scheduledAt ?? "",
-          durationMinutes: form.jobType?.durationMinutes ?? 0,
+          durationMinutes: form.jobType ? draftLength(draft, form.jobType) : 0,
         })
       : null;
   return (
@@ -406,7 +409,7 @@ function JobTypes({ form }: { form: NewJobForm }) {
         label={t("newJob.jobType")}
         jobTypes={jobTypes.data}
         picked={draft.jobTypeId}
-        onPick={(id) => form.update("jobTypeId", id)}
+        onPick={form.pickJobType}
       />
       {errors.jobTypeId ? <Text style={styles.error}>{errors.jobTypeId}</Text> : null}
       {jobType && jobType.priceMinCents !== null && jobType.priceMaxCents !== null ? (
@@ -417,6 +420,15 @@ function JobTypes({ form }: { form: NewJobForm }) {
             max: formatMoney(jobType.priceMaxCents as Cents),
           })}
         </Text>
+      ) : null}
+      {jobType ? (
+        <LengthChips
+          key={jobType.id}
+          draft={draft}
+          jobType={jobType}
+          error={errors.durationMinutes}
+          onChange={(minutes) => form.update("durationMinutes", minutes)}
+        />
       ) : null}
       {jobType?.fields.map((field) => (
         <CustomFieldInput

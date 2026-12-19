@@ -54,6 +54,7 @@ const jobRow = (status: string, techId: string | null) => ({
   custom_fields: {},
   created_at: "2026-12-15T19:00:00.123456+00:00",
   stuck: false,
+  duration_minutes: 60,
 });
 
 /**

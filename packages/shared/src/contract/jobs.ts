@@ -87,6 +87,7 @@ export const jobSchema = z.object({
   customFields: customFieldsSchema,
   createdAt: z.iso.datetime(),
   stuck: z.boolean().describe("On the way for more than 60 minutes (F3)"),
+  durationMinutes: z.int().describe("Minutes; starts from the job type"),
 });
 
 export type Job = z.infer<typeof jobSchema>;

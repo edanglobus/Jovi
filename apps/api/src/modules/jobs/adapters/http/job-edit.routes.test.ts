@@ -31,6 +31,8 @@ const EVENT_ID = "0193b6a0-7c00-7000-8000-0000000000e8";
 // B204: Ann's other job, and a time for the accepted job that overlaps it.
 const ANNS_OTHER_JOB = "0193b6a0-7c00-7000-8000-0000000000c7";
 const BUSY_TIME = "2099-03-01T16:30:00.000Z";
+// B143: a length for the accepted job that reaches into Ann's other job.
+const BUSY_LENGTH = 90;
 
 const callers: Record<string, Caller> = {
   olive: { userId: OLIVE, businesses: { [BUSINESS]: ["job.create", "job.view_all"] } },
@@ -60,6 +62,8 @@ const jobRowOf = (id: string, changes: Record<string, unknown>) => ({
   custom_fields: { car_make: "Honda" },
   created_at: "2026-12-15T03:00:00+00:00",
   stuck: false,
+  // B143: the job type's length (60) unless the edit sent one.
+  duration_minutes: 60,
   ...changes,
 });
 
@@ -92,7 +96,9 @@ function editAnswer(
   if (business !== BUSINESS) return { outcome: "not_found" };
   if (job === DONE_JOB || job === CANCELED_JOB) return { outcome: "illegal" };
   if (job !== NEW_JOB && job !== ACCEPTED_JOB) return { outcome: "not_found" };
-  if (job === ACCEPTED_JOB && changes.scheduled_at === BUSY_TIME && allowOverlap !== true) {
+  const windowClashes =
+    changes.scheduled_at === BUSY_TIME || changes.duration_minutes === BUSY_LENGTH;
+  if (job === ACCEPTED_JOB && windowClashes && allowOverlap !== true) {
     return { outcome: "tech_busy", busy_job_ids: [ANNS_OTHER_JOB] };
   }
   if (changes.job_type_id === DELETED_TYPE) return { outcome: "unknown_job_type" };
@@ -613,5 +619,156 @@ describe("PATCH /v1/jobs/{jobId} with a placeId, permissions", () => {
     expect(response.status).toBe(400);
     expect((await errorOf(response)).code).toBe("validation_failed");
     expect(db.calls).toEqual([]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-0530-per-job-length (B143)
+describe("PATCH /v1/jobs/{jobId} with durationMinutes", () => {
+  it("given a job of type Rekey (60 min), when the owner edits only its `durationMinutes` to 120, then the answer is `edited` with `durationMinutes` 120", async () => {
+    const { patch, editCalls } = setup();
+
+    const response = await patch(NEW_JOB, { businessId: BUSINESS, durationMinutes: 120 });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      job: { id: NEW_JOB, durationMinutes: 120 },
+      techNotified: false,
+    });
+    expect(changesOf(editCalls()[0])).toEqual({ duration_minutes: 120 });
+  });
+
+  it("given an owner, when they edit any field of a job, then the answer's job carries its length (`durationMinutes`)", async () => {
+    const { patch } = setup();
+
+    const response = await patch(NEW_JOB, { businessId: BUSINESS, notes: "Gate 42" });
+
+    expect(response.status).toBe(200);
+    expect(
+      ((await response.json()) as { job: { durationMinutes: unknown } }).job.durationMinutes,
+    ).toBe(60);
+  });
+
+  it("given a job of 120 minutes, when the owner changes its job type without `durationMinutes`, then no length is sent (the database takes the new job type's length)", async () => {
+    const { patch, editCalls } = setup();
+
+    const response = await patch(NEW_JOB, {
+      businessId: BUSINESS,
+      jobTypeId: TYPE,
+      customFields: { car_make: "Ford" },
+    });
+
+    expect(response.status).toBe(200);
+    expect(changesOf(editCalls()[0])).not.toHaveProperty("duration_minutes");
+    expect(changesOf(editCalls()[0])).not.toHaveProperty("undefined");
+  });
+
+  it("given the same job type change with `durationMinutes` 45, when it runs, then the length is 45", async () => {
+    const { patch, editCalls } = setup();
+
+    const response = await patch(NEW_JOB, {
+      businessId: BUSINESS,
+      jobTypeId: TYPE,
+      customFields: { car_make: "Ford" },
+      durationMinutes: 45,
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ job: { durationMinutes: 45 } });
+    expect(changesOf(editCalls()[0])).toEqual({
+      job_type_id: TYPE,
+      custom_fields: { car_make: "Ford" },
+      duration_minutes: 45,
+    });
+  });
+
+  it("given `durationMinutes` 4, 1441 or 90.5, when editJob is called, then the answer is 400 `validation_failed` with path `durationMinutes` and nothing is saved", async () => {
+    const { patch, db } = setup();
+
+    for (const durationMinutes of [4, 1441, 90.5]) {
+      const response = await patch(NEW_JOB, { businessId: BUSINESS, durationMinutes });
+      const error = await errorOf(response);
+      expect(response.status).toBe(400);
+      expect(error.code).toBe("validation_failed");
+      expect(error.details?.map((detail) => detail.path)).toEqual(["durationMinutes"]);
+    }
+    expect(db.calls).toEqual([]);
+  });
+
+  it("given a body with only `businessId` and `allowOverlap`, when editJob is called, then it is still 400 (length is a field, `allowOverlap` is not)", async () => {
+    const { patch, db } = setup();
+
+    const onlyOverlap = await patch(ACCEPTED_JOB, { businessId: BUSINESS, allowOverlap: true });
+    const withLength = await patch(ACCEPTED_JOB, {
+      businessId: BUSINESS,
+      allowOverlap: true,
+      durationMinutes: 120,
+    });
+
+    expect(onlyOverlap.status).toBe(400);
+    expect((await errorOf(onlyOverlap)).code).toBe("validation_failed");
+    expect(withLength.status).toBe(200);
+    expect(db.calls.filter((call) => call.text.includes("edit_job"))).toHaveLength(1);
+  });
+
+  it("given Mike holds accepted jobs X at 16:00 (60 min) and Y at 17:00, when the owner edits X's `durationMinutes` to 90 without `allowOverlap`, then the answer is 409 `tech_busy` with Y in `busyJobIds` and X keeps 60", async () => {
+    const { patch, editCalls, push } = setup();
+
+    const response = await patch(ACCEPTED_JOB, {
+      businessId: BUSINESS,
+      durationMinutes: BUSY_LENGTH,
+    });
+
+    expect(response.status).toBe(409);
+    const error = await errorOf(response);
+    expect(error.code).toBe("tech_busy");
+    expect(error.details).toEqual([{ path: "busyJobIds", message: ANNS_OTHER_JOB }]);
+    expect(changesOf(editCalls()[0])).toEqual({ duration_minutes: BUSY_LENGTH });
+    expect(editCalls()[0]?.params[3]).toBe(false);
+    expect(push.sent).toEqual([]);
+  });
+
+  it("given the same edit with `allowOverlap` true, when it runs, then X is 90 minutes, the answer is `edited`, and Mike gets one `job_changed` notification", async () => {
+    const { patch, editCalls, push } = setup();
+
+    const response = await patch(ACCEPTED_JOB, {
+      businessId: BUSINESS,
+      durationMinutes: BUSY_LENGTH,
+      allowOverlap: true,
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      job: { id: ACCEPTED_JOB, durationMinutes: BUSY_LENGTH },
+      techNotified: true,
+    });
+    expect(editCalls()[0]?.params[3]).toBe(true);
+    expect(push.sent.map((sent) => sent.category)).toEqual(["job_changed"]);
+  });
+
+  it("given a caller without `job.create`, when they send editJob with `durationMinutes`, then they get 403 and nothing is saved", async () => {
+    const { patch, db } = setup();
+
+    const response = await patch(
+      ACCEPTED_JOB,
+      { businessId: BUSINESS, durationMinutes: 120 },
+      "ann",
+    );
+
+    expect(response.status).toBe(403);
+    expect(db.calls).toEqual([]);
+  });
+
+  it("given an owner of business A, when they edit the length of a job of business B, then they get 404 and the job keeps its length", async () => {
+    const { patch, editCalls } = setup();
+
+    const response = await patch(
+      NEW_JOB,
+      { businessId: OTHER_BUSINESS, durationMinutes: 120 },
+      "bob",
+    );
+
+    expect(response.status).toBe(404);
+    expect((await errorOf(response)).code).toBe("not_found");
+    expect(changesOf(editCalls()[0])).toEqual({ duration_minutes: 120 });
   });
 });
