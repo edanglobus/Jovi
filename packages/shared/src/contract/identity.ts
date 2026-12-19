@@ -884,7 +884,14 @@ export const getMyLogin = defineRoute({
   access: "signed_in",
   noBusinessCheck: "The caller's own login, not tied to a business",
   response: { status: 200, schema: myLoginSchema },
-  errors: [databaseBusy],
+  errors: [
+    {
+      status: 404,
+      code: "login_not_found",
+      when: "The caller has no login email (an account from before email login)",
+    },
+    databaseBusy,
+  ],
 });
 
 export const changePassword = defineRoute({
@@ -1109,6 +1116,12 @@ export const identityRoutes = [
   signUp,
   requestPasswordReset,
   confirmPasswordReset,
+  logInWithPassword,
+  getMyLogin,
+  changePassword,
+  requestEmailChange,
+  confirmEmailChange,
+  setUsername,
   startWebSession,
   refreshWebSession,
   endWebSession,

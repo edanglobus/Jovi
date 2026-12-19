@@ -373,6 +373,8 @@ select is(
         'identity.email_codes',  -- emailed codes, before any business (B132): login_without_sms.sql
         'identity.email_verify_attempts', -- per-IP verify limit (B132): login_without_sms.sql
         'identity.user_logins',  -- login email and password hash, a login has no business (B132)
+        'identity.login_attempts', -- password login lockout, a login has no business (B37): password_login.sql
+        'identity.reserved_usernames', -- HMACs of used usernames, global (B37)
         'platform.rate_limit_counters', -- shared rate limit counters, keys as HMAC (B178): rate_limits.sql
         'platform.queue_kinds',  -- global catalog of queue kinds and their action (B224): queue.sql
         'audit.columns',         -- global list of audited columns, no one reads it
@@ -500,20 +502,27 @@ select is(
         'files.start_upload(uuid,uuid,uuid,text,text,integer,text,integer,integer,integer)',
         'identity.business_details(uuid)', 'identity.business_split(uuid)',
         'identity.cancel_invite(uuid,uuid)',
+        'identity.change_login_email(uuid,text,uuid)', 'identity.change_password(uuid,text,uuid)',
         'identity.create_business(uuid,text,text,smallint)',
         'identity.create_invite(uuid,text,text,smallint,bytea)', 'identity.disable_member(uuid,uuid)',
         'identity.email_add_code(text,text,text,text,timestamp with time zone,timestamp with time zone)',
+        'identity.email_add_code(text,text,text,text,timestamp with time zone,timestamp with time zone,uuid)',
         'identity.email_add_wrong_try(uuid)', 'identity.email_delete_old(timestamp with time zone)',
         'identity.email_mark_used(uuid,timestamp with time zone)', 'identity.email_newest_code(text,text)',
+        'identity.email_newest_code(text,text,uuid)',
         'identity.email_release_code(uuid,timestamp with time zone)',
         'identity.email_send_counts(text,text,timestamp with time zone,timestamp with time zone)',
         'identity.email_try_verify_call(text,timestamp with time zone,timestamp with time zone,integer)',
         'identity.enable_member(uuid,uuid)',
-        'identity.join_invite(bytea)', 'identity.leave_business(uuid)', 'identity.login_email_of(uuid)',
+        'identity.join_invite(bytea)', 'identity.leave_business(uuid)',
+        'identity.login_attempt_forget(uuid[])',
+        'identity.login_attempt_take(text[],text,timestamp with time zone,timestamp with time zone,integer,integer)',
+        'identity.login_attempts_clear(text[])', 'identity.login_email_of(uuid)',
         'identity.member_time_zone(uuid)', 'identity.password_reset_save(uuid,text)',
+        'identity.password_reset_save(uuid,text,text[])',
         'identity.pending_invites(uuid)', 'identity.phone_is_removed(text)',
         'identity.remember_web_session(uuid,uuid)', 'identity.resend_invite(uuid,uuid,bytea)',
-        'identity.save_login_email(uuid,text)',
+        'identity.save_login_email(uuid,text)', 'identity.save_username(uuid,text,text,uuid)',
         'identity.set_business_split(uuid,smallint)',
         'identity.set_member_percent(uuid,uuid,smallint,boolean)',
         'identity.sign_up_account(uuid,text,text,text,text)',
@@ -526,7 +535,8 @@ select is(
         'identity.team_members(uuid)',
         'identity.update_business(uuid,text,text,boolean,text,jsonb,boolean)',
         'identity.user_id_by_phone(text)', 'identity.user_login_by_email(text)',
-        'identity.user_login_email_taken(text)',
+        'identity.user_login_by_username(text)', 'identity.user_login_email_taken(text)',
+        'identity.user_login_of(uuid)',
         'identity.web_session_ends_at(uuid,uuid)',
         'jobs.add_job_type(uuid,text,text,integer,integer,integer)',
         'jobs.archive_job_type(uuid,uuid)',

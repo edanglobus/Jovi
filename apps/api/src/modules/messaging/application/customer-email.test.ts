@@ -275,7 +275,11 @@ describe("prepareCustomerEmail: kind on_the_way (B128)", () => {
 
 describe("email link config with the fake (B125)", () => {
   it("Given the fake and no EMAIL_LINK_SECRET or PUBLIC_API_URL, when config loads, then it loads and unsubscribe links start with https://api.jovi.invalid/email/unsubscribe/", async () => {
-    const config = loadConfig({ TRUSTED_PROXY_COUNT: "1", LIMITS_HMAC_SECRET: "l".repeat(32) });
+    const config = loadConfig({
+      TRUSTED_PROXY_COUNT: "1",
+      LIMITS_HMAC_SECRET: "l".repeat(32),
+      RESERVED_NAMES_HMAC_SECRET: "r".repeat(32),
+    });
     const { messaging } = setup(keyPro(), emailLinks(config));
 
     const message = readyMessage(await messaging.prepareCustomerEmail(OLIVE, receipt));

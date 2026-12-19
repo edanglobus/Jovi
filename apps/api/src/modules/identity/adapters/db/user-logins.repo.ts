@@ -1,5 +1,6 @@
-// Postgres side of UserLoginStore (B132): identity.user_logins through definer functions only.
-// No caller yet (sign up and reset come before a session), so every call runs as the system.
+// Postgres side of UserLoginStore (B132, B37): identity.user_logins and identity.users.username
+// through definer functions only. Log in and reset come before a session, and the Me changes pass
+// the verified caller's id, so every call runs as the system.
 import type { Db } from "../../../../platform/db";
 import type { UserLoginStore } from "../../application/ports";
 
@@ -29,13 +30,64 @@ export function createUserLoginsRepo(db: Db): UserLoginStore {
         );
         return row?.outcome === "created" ? "created" : "taken";
       }),
-    savePassword: (userId, passwordHash) =>
+    savePassword: (userId, passwordHash, nameHmacs) =>
       db.asSystem(async (query) => {
         const [row] = await query<{ saved: boolean }>(
-          "select identity.password_reset_save($1, $2) as saved",
-          [userId, passwordHash],
+          "select identity.password_reset_save($1, $2, $3::text[]) as saved",
+          [userId, passwordHash, nameHmacs],
         );
         return row?.saved === true;
       }),
+    userIdByUsername: (username) =>
+      db.asSystem(async (query) => {
+        const [row] = await query<{ user_id: string | null }>(
+          "select identity.user_login_by_username($1) as user_id",
+          [username],
+        );
+        return row?.user_id ?? null;
+      }),
+    loginOf: (userId) =>
+      db.asSystem(async (query) => {
+        const [row] = await query<{
+          email: string;
+          username: string | null;
+          password_hash: string | null;
+        }>("select email, username, password_hash from identity.user_login_of($1)", [userId]);
+        return row
+          ? { email: row.email, username: row.username, passwordHash: row.password_hash }
+          : null;
+      }),
+    saveUsername: (userId, username, reservedHmac, keepSession) =>
+      db.asSystem(async (query) => {
+        const [row] = await query<{ outcome: string }>(
+          "select identity.save_username($1, $2, $3, $4::uuid) as outcome",
+          [userId, username, reservedHmac, keepSession],
+        );
+        return row?.outcome === "saved" ? "saved" : row?.outcome === "taken" ? "taken" : "gone";
+      }),
+    changePassword: (userId, passwordHash, keepSession) =>
+      db.asSystem(async (query) => {
+        const [row] = await query<{ saved: boolean }>(
+          "select identity.change_password($1, $2, $3::uuid) as saved",
+          [userId, passwordHash, keepSession],
+        );
+        return row?.saved === true;
+      }),
+    changeEmail: (userId, email, keepSession) =>
+      db.asSystem(async (query) => {
+        const [row] = await query<{ outcome: string; old_email: string | null }>(
+          "select outcome, old_email from identity.change_login_email($1, $2, $3::uuid)",
+          [userId, email, keepSession],
+        );
+        if (row?.outcome === "saved" && row.old_email) {
+          return { outcome: "saved", oldEmail: row.old_email };
+        }
+        return { outcome: row?.outcome === "taken" ? "taken" : "gone" };
+      }),
+    recordLogin: async (userId, deviceHmac) => {
+      await db.asSystem((query) =>
+        query("select audit.record_login($1, 'password', $2::text)", [userId, deviceHmac]),
+      );
+    },
   };
 }

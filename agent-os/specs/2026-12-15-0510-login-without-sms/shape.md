@@ -284,13 +284,31 @@ Decisions made while writing the contract (all inside the approved choices):
 - **Supabase direct path**: a trigger on `auth.users` refuses a non-empty `encrypted_password`
 - Login events: method `password` in `audit.login_events`, with the device HMAC (B262)
 
+Built (2026-12-19): migrations `20261219191000_password_login`,
+`20261219191100_login_attempts_cleanup` (job `delete-old-login-attempts`, `41 * * * *`) and
+`20261219191200_refuse_auth_password`. Choices made while building, inside the approved lines:
+
+- **Audit row without a business**: `audit.log.business_id` is nullable now; only a person's own
+  login change is written without one (`identity.audit_login_change`, before and after null).
+  Per-business rows were not possible: a new account has no business yet
+- **Email change binding**: `identity.email_codes.user_id` (email change only). The row keeps the
+  plain address HMAC, so the per-address caps and the resend wait count the plain address, and
+  only the asking person's code is found or replaced
+- **Lockout race**: `identity.login_attempt_take` counts and takes one row per name under an
+  advisory lock before the hash compare; a right password forgets it. A locked try takes no row,
+  so the lock ends 15 minutes after the 5th failure. The per-IP cap (30) counts the same rows
+- `identity.users.username` is hidden from client roles by column grants (Permissions line 4)
+- `GET /v1/me/login` answers 404 `login_not_found` for an account with no login email (none in V0)
+- New config `RESERVED_NAMES_HMAC_SECRET`: Terraform secret `reserved-names-hmac-secret`, CI
+  smoke dummies, `.env.example`. Must be set before a hosted deploy (the API refuses to start)
+
 Touches: `packages/shared/src/contract`, `apps/api/src/modules/identity`,
 `apps/api/src/platform/config.ts`, `supabase/migrations`, `supabase/tests`; tables
 `identity.users` (new `username`), `identity.reserved_usernames` (new),
 `identity.login_attempts` (new), `identity.user_logins`, `identity.email_codes`,
 `audit.login_events`, `audit.log`, `auth.sessions`, `auth.refresh_tokens`, `auth.users` (trigger).
-Planned migrations: `20261219190000_password_login`, `20261219190100_login_attempts_cleanup`,
-`20261219190200_refuse_auth_password`.
+Planned migrations: `20261219191000_password_login`, `20261219191100_login_attempts_cleanup`,
+`20261219191200_refuse_auth_password`.
 
 B37 builds these lines:
 

@@ -237,6 +237,7 @@ describe("when Storage does not sign", () => {
       loadConfig({
         TRUSTED_PROXY_COUNT: "1",
         LIMITS_HMAC_SECRET: "l".repeat(32),
+        RESERVED_NAMES_HMAC_SECRET: "r".repeat(32),
         APP_ENV: "staging",
         GOOGLE_MAPS_API_KEY: "maps-key",
       }),

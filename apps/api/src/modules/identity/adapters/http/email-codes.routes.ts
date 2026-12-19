@@ -31,7 +31,7 @@ export interface EmailCodeRouteDeps {
   trustedProxyCount: number;
 }
 
-const codeSent = {
+export const codeSent = {
   resendAfterSeconds: EMAIL_CODE_RESEND_SECONDS,
   expiresInSeconds: EMAIL_CODE_TTL_SECONDS,
 };
@@ -43,7 +43,7 @@ const passwordReasons: Record<PasswordRejection, string> = {
 };
 
 /** The code request errors: one answer each, the same for every address and name. */
-function sendError(error: RequestEmailCodeError): AppError {
+export function sendError(error: RequestEmailCodeError): AppError {
   // Logged and reported where it happened with no vendor text, so no cause here.
   if (error === "email_unavailable") {
     return new AppError({
@@ -64,7 +64,7 @@ function sendError(error: RequestEmailCodeError): AppError {
 }
 
 /** The confirm errors: one `code_invalid` for wrong, expired, used, replaced or never sent. */
-function verifyError(error: EmailCodeVerifyError): AppError {
+export function verifyError(error: EmailCodeVerifyError): AppError {
   if (error === "rate_limited") return rateLimited("email_verify_per_ip");
   if (error === "code_invalid") {
     return new AppError({
@@ -82,7 +82,7 @@ function verifyError(error: EmailCodeVerifyError): AppError {
 }
 
 /** Supabase Auth or the leaked-password check failed: the code is not spent, try again. */
-async function orUnavailable<T>(work: () => Promise<T>): Promise<T> {
+export async function orUnavailable<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {

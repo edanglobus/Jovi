@@ -101,6 +101,8 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    Then list it under `api.secret_env` in that env's tfvars, so Cloud Run mounts it.
    `limits-hmac-secret` (32+ random characters, e.g. `openssl rand -hex 32`) is required: the API
    does not start without it, and in staging and prod so is `google-maps-api-key` (B82).
+   `reserved-names-hmac-secret` (32+ random characters) is required too (B37): it keys the
+   HMAC of every username ever saved. Never rotate it: a new key frees every old username.
    `supabase-secret-key` is the project's `sb_secret_...` key; without
    it SMS code login answers 503.
    Rotating either: add a new version, then redeploy. Rotating `limits-hmac-secret` resets the

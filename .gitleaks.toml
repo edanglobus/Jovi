@@ -17,4 +17,7 @@ regexes = [
   '''pwnedpasswords''',
   # Fake passwords in the email sign up and reset tests (B132).
   '''blue-van-keys-42|red-truck-locks-77|short-pw1''',
+  # Fake passwords and HMAC secrets in the password login tests (B37).
+  '''not-the-password-0|set-by-the-client|a-direct-password|short-reserved-hunter2''',
+  '''(db-)?test-(limits-hmac|rotated-limits|reserved-names(-hmac)?)-secret-0123456789[a-f]*''',
 ]

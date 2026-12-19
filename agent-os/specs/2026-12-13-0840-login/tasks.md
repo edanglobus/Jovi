@@ -13,7 +13,7 @@ Spec approved by: Edan on 2026-12-13 (issue #26, project thread)
       link + verify and the secret key, owns the SMS code and counters; Supabase phone provider off
 - [x] 3. B42 (after 3a): SMS code owned by the API: routes, limits and the `SessionMinter` port, behind the SMS port with a fake, TDD (spec `2026-12-14-2030-sms-code-limits`). Moving B11's screens from Supabase phone OTP to the API is a follow-up row
 - [x] 4. B39: design Forgot password and Me > Login & security; Edan approved 2026-12-13 (Figma sync)
-- [ ] 5. B37 (after REST contract PR #24 and 3a): password login API (own Argon2 hash, ADR 0013),
+- [x] 5. B37 (after REST contract PR #24 and 3a): password login API (own Argon2 hash, ADR 0013),
       username rules, lockout, audit, TDD
       Built with the changes of spec `2026-12-15-0510-login-without-sms` (no SMS); which lines
       it builds and defers: that spec's `shape.md`, "B37 build"

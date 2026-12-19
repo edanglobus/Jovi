@@ -60,6 +60,7 @@ export function createMemoryEmailCodeStore(): EmailCodeStore & {
         if (
           row.addressHmac === code.addressHmac &&
           row.purpose === code.purpose &&
+          (row.userId ?? null) === (code.userId ?? null) &&
           !row.usedAt &&
           !row.replacedAt
         ) {
@@ -74,11 +75,16 @@ export function createMemoryEmailCodeStore(): EmailCodeStore & {
     codes,
     verifyAttempts,
     send: (work) => alone(() => work(sendTx)),
-    verify: (purpose, addressHmac, work) => {
+    verify: (purpose, addressHmac, work, userId) => {
       const tx: EmailVerifyTx = {
         newest: async () =>
           codes
-            .filter((row) => row.addressHmac === addressHmac && row.purpose === purpose)
+            .filter(
+              (row) =>
+                row.addressHmac === addressHmac &&
+                row.purpose === purpose &&
+                (row.userId ?? null) === (userId ?? null),
+            )
             .reduce<EmailCodeRow | null>(
               (newest, row) =>
                 !newest || ms(row.createdAt) >= ms(newest.createdAt) ? row : newest,
