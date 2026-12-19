@@ -526,6 +526,7 @@ select is(
         'identity.team_members(uuid)',
         'identity.update_business(uuid,text,text,boolean,text,jsonb,boolean)',
         'identity.user_id_by_phone(text)', 'identity.user_login_by_email(text)',
+        'identity.user_login_email_taken(text)',
         'identity.web_session_ends_at(uuid,uuid)',
         'jobs.add_job_type(uuid,text,text,integer,integer,integer)',
         'jobs.archive_job_type(uuid,uuid)',

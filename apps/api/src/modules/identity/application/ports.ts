@@ -364,6 +364,8 @@ export interface NewAccount {
 export interface UserLoginStore {
   /** The live person who logs in with this (lower case) email, or null. */
   userIdByEmail(email: string): Promise<string | null>;
+  /** True when any person, live or removed, has this (lower case) login email: it stays unique. */
+  emailTaken(email: string): Promise<boolean>;
   /** Saves the person, their login and the `sign_up` login row; "taken" saves nothing. */
   createAccount(account: NewAccount): Promise<"created" | "taken">;
   /** Saves the new hash and the `password_reset` login row; false when the login is gone. */

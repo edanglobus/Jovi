@@ -135,6 +135,26 @@ describe("Sign up on the real database (B132)", () => {
   });
 });
 
+describe("Removed people on the real database (B132 review)", () => {
+  it('Given a removed person\'s email, when a sign up code is asked for, then no code is sent and the "you already have an account" email goes to it (choice 3)', async () => {
+    const { signUp, post, email, minter } = setup();
+    const to = "removed@example.com";
+    await signUp(to);
+    const userId = minter.minted.at(-1) ?? "";
+    await db.admin`update identity.users set deleted_at = now() where id = ${userId}`;
+    // Past the 30 s resend wait, which counts every code to this address.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 31_000);
+
+    const response = await post("/auth/sign-up/codes", { email: to });
+
+    const last = email.sent.filter((m) => m.to === to).at(-1);
+    expect(response.status).toBe(202);
+    expect(last?.text).not.toMatch(/\b\d{6}\b/);
+    expect(`${last?.subject} ${last?.text}`).toMatch(/already have an account/i);
+  });
+});
+
 describe("Phone rules on the real database (B132)", () => {
   it("Given a contact phone, when log in, forgot password or join is tried with it, then it is not accepted as a name or proof (choice 6)", async () => {
     // B132 builds forgot password; log in (B37) and join (B38) add their own checks.

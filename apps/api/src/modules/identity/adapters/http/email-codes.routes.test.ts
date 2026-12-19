@@ -89,7 +89,7 @@ function fakeLeakedPasswords(leaked: string[] = [LEAKED]) {
 
 function setup(
   options: {
-    accounts?: { userId: string; email: string }[];
+    accounts?: { userId: string; email: string; removed?: boolean }[];
     email?: EmailSender;
     minter?: SessionMinter;
   } = {},
@@ -560,6 +560,20 @@ describe("Sign up (B132)", () => {
     expect(`${toKnown[0]?.subject} ${toKnown[0]?.text}`).toMatch(/already have an account/i);
   });
 
+  it('Given a removed person\'s email, when a sign up code is asked for, then no code is sent, the "you already have an account" email goes to it, and the answer is the same 202 (choice 3, B132 review)', async () => {
+    const removed = { userId: USER_ID, email: EMAIL, removed: true };
+    const { askSignUpCode, email } = setup({ accounts: [removed] });
+
+    const response = await askSignUpCode(EMAIL);
+
+    const sent = email.sent.filter((m) => m.to === EMAIL);
+    expect(response.status).toBe(202);
+    expect(await response.json()).toEqual({ resendAfterSeconds: 30, expiresInSeconds: 600 });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.text).not.toMatch(CODE);
+    expect(`${sent[0]?.subject} ${sent[0]?.text}`).toMatch(/already have an account/i);
+  });
+
   it("Given an email another person added but has not verified, when a sign up code is asked for, then a `sign_up` code is sent", async () => {
     const { askSignUpCode, email, codes } = setup({
       accounts: [{ userId: USER_ID, email: OTHER_EMAIL }],
@@ -808,6 +822,40 @@ describe("Forgot password (B132)", () => {
     expect(minter.minted).toEqual([USER_ID]);
     expect(await hasher.verify(hash, NEW_PASSWORD)).toBe(true);
     expect(await hasher.verify(hash, PASSWORD)).toBe(false);
+  });
+
+  it("Given the new password is not saved (the login is gone), when the reset is confirmed, then no session is minted and the answer is `code_invalid` (B132 review)", async () => {
+    const { askReset, confirmReset, lastCode, logins, minter } = setup({ accounts: [account] });
+    await askReset();
+    logins.savePassword = async () => false;
+
+    const response = await confirmReset(lastCode());
+
+    expect(response.status).toBe(422);
+    expect((await errorOf(response)).code).toBe("code_invalid");
+    expect(minter.minted).toEqual([]);
+  });
+
+  it("Given the session minter fails after the new password is saved, when the reset is confirmed, then the answer is 503 `auth_unavailable`, the code is not spent and the retry answers a session (B132 review)", async () => {
+    const minter = createFakeSessionMinter({ users: [] });
+    const { askReset, confirmReset, lastCode, logins, codes } = setup({
+      accounts: [account],
+      minter,
+    });
+    await askReset();
+    minter.failMint("before_issue");
+
+    const failed = await confirmReset(lastCode());
+    const hash = logins.logins.find((row) => row.userId === USER_ID)?.passwordHash ?? "";
+    const row = { ...newestRow(codes) };
+    minter.failMint(null);
+    const retry = await confirmReset(lastCode());
+
+    expect(failed.status).toBe(503);
+    expect((await errorOf(failed)).code).toBe("auth_unavailable");
+    expect(await createPasswordHasher().verify(hash, NEW_PASSWORD)).toBe(true);
+    expect(row.usedAt).toBeNull();
+    expect(retry.status).toBe(200);
   });
 
   it("Given a reset or a cleared lockout, when code counts are read, then send and try counts are not reset", async () => {

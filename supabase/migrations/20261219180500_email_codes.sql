@@ -162,6 +162,15 @@ language sql stable security definer set search_path = '' as $$
    where l.email = lower(btrim(user_login_by_email.email))
 $$;
 
+-- True when any person, live or removed, has this login email. Sign up treats it as taken: the
+-- email stays unique, so a removed person's email gets the "you already have an account" notice.
+create function identity.user_login_email_taken(email text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from identity.user_logins l
+     where l.email = lower(btrim(user_login_email_taken.email)))
+$$;
+
 -- Saves a new person after a right sign up code and a minted session: identity.users (name,
 -- optional contact phone), the proven login email with the hash, and the login log row.
 -- 'taken' when the email got an account meanwhile; then nothing is saved.
@@ -184,7 +193,8 @@ begin
 end
 $$;
 
--- Saves a new password after a right reset code and a minted session, and the login log row.
+-- Saves a new password after a right reset code (before the session is minted), and the login
+-- log row.
 -- False when the person has no login (removed meanwhile); then nothing is saved.
 create function identity.password_reset_save(user_id uuid, password_hash text) returns boolean
 language plpgsql security definer set search_path = '' as $$
@@ -207,7 +217,7 @@ revoke execute on function
   identity.email_newest_code(text, text), identity.email_add_wrong_try(uuid),
   identity.email_mark_used(uuid, timestamptz), identity.email_release_code(uuid, timestamptz),
   identity.email_try_verify_call(text, timestamptz, timestamptz, integer),
-  identity.user_login_by_email(text),
+  identity.user_login_by_email(text), identity.user_login_email_taken(text),
   identity.sign_up_account(uuid, text, text, text, text),
   identity.password_reset_save(uuid, text)
   from public, anon, authenticated;
@@ -218,7 +228,7 @@ grant execute on function
   identity.email_newest_code(text, text), identity.email_add_wrong_try(uuid),
   identity.email_mark_used(uuid, timestamptz), identity.email_release_code(uuid, timestamptz),
   identity.email_try_verify_call(text, timestamptz, timestamptz, integer),
-  identity.user_login_by_email(text),
+  identity.user_login_by_email(text), identity.user_login_email_taken(text),
   identity.sign_up_account(uuid, text, text, text, text),
   identity.password_reset_save(uuid, text)
   to jovi_api;

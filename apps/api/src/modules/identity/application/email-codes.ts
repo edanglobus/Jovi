@@ -215,8 +215,9 @@ async function sendUnderLimits(
 }
 
 /**
- * A sign up code to a free address; an address that already logs in gets a notice instead. Both
- * send one email, so the time taken says nothing about accounts (choice 3).
+ * A sign up code to a free address; an address that already logs in, or that a removed person
+ * had, gets a notice instead (the login email stays unique). Both send one email, so the time
+ * taken says nothing about accounts (choice 3).
  */
 export const requestSignUpCode =
   (deps: EmailCodeDeps) =>
@@ -226,7 +227,7 @@ export const requestSignUpCode =
     scope?: RequestScope,
   ): Promise<Result<void, RequestEmailCodeError>> => {
     const email = normalEmail(typedEmail);
-    const known = (await deps.logins.userIdByEmail(email)) !== null;
+    const known = await deps.logins.emailTaken(email);
     return sendUnderLimits(
       deps,
       email,
@@ -416,7 +417,7 @@ export const signUp =
     );
     if (!claim.ok) return claim;
     // The address got an account after its code was sent: nothing is made, the code stays spent.
-    if ((await deps.logins.userIdByEmail(email)) !== null) return err("code_invalid");
+    if (await deps.logins.emailTaken(email)) return err("code_invalid");
     const passwordHash = await deps.hasher.hash(input.password);
     let made: string | null = null;
     try {
@@ -449,7 +450,10 @@ export interface ConfirmResetInput {
   password: string;
 }
 
-/** Saves a new password with the `password_reset` code and answers a session. */
+/**
+ * Saves a new password with the `password_reset` code, then answers a session: no session is made
+ * for a password that was not saved. A failed mint keeps the saved password and frees the code.
+ */
 export const confirmPasswordReset =
   (deps: EmailCodeDeps) =>
   async (
@@ -474,7 +478,7 @@ export const confirmPasswordReset =
     const userId = await deps.logins.userIdByEmail(account.key);
     if (!userId) return err("code_invalid");
     const passwordHash = await deps.hasher.hash(input.password);
-    const minted = await mintAfterClaim(deps, logger, claim.value, async () => userId);
     if (!(await deps.logins.savePassword(userId, passwordHash))) return err("code_invalid");
+    const minted = await mintAfterClaim(deps, logger, claim.value, async () => userId);
     return ok({ session: minted.session });
   };

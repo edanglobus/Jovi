@@ -210,8 +210,12 @@ stricter than Resend's 100 a day on purpose. A reset for an unknown name waits a
 a real send (running average, `createSendPadding`), so time says nothing about accounts. A sign up
 that made a Supabase user but saved no account (taken, or the save or mint failed) deletes that
 user through `SessionMinter.removeUser` and logs its id at warn. Order on confirm: IP verify limit, password rules and leaked check (no code
-try spent), claim the code, then Supabase user (sign up) and mint, then one transaction that saves
-the person, login and `sign_up` / `password_reset` login row. The phone app keeps the password
+try spent), claim the code, then for sign up: Supabase user and mint, then one transaction that
+saves the person, login and `sign_up` login row; for reset: save the password and `password_reset`
+login row first, then mint (no session for an unsaved password; a failed mint frees the code and
+the retry saves the same password again). A removed person's login email stays unique and theirs:
+sign up treats it as taken (the "you already have an account" notice, no code), and a reset for it
+answers like an unknown name (B132 review). The phone app keeps the password
 between Create account and Email code in memory only (`features/auth/email-login-draft.ts`).
 `teamMemberSchema.phone` is nullable now: an owner may sign up without a phone.
 

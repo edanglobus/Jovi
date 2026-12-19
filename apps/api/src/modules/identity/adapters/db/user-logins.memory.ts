@@ -5,6 +5,8 @@ export interface UserLoginRow {
   userId: string;
   email: string;
   passwordHash: string | null;
+  /** A removed person (identity.users.deleted_at): no login, but the email stays theirs. */
+  removed?: boolean;
 }
 
 export interface MemoryAccount extends Omit<NewAccount, "passwordHash" | "email"> {
@@ -13,7 +15,7 @@ export interface MemoryAccount extends Omit<NewAccount, "passwordHash" | "email"
 
 /** Starts with these logins (no password yet); `accounts` keeps the people sign up made. */
 export function createMemoryUserLoginStore(
-  start: { userId: string; email: string }[],
+  start: { userId: string; email: string; removed?: boolean }[],
 ): UserLoginStore & {
   logins: UserLoginRow[];
   accounts: MemoryAccount[];
@@ -26,7 +28,9 @@ export function createMemoryUserLoginStore(
     logins,
     accounts,
     methods,
-    userIdByEmail: async (email) => logins.find((row) => row.email === email)?.userId ?? null,
+    userIdByEmail: async (email) =>
+      logins.find((row) => row.email === email && !row.removed)?.userId ?? null,
+    emailTaken: async (email) => logins.some((row) => row.email === email),
     createAccount: async ({ passwordHash, ...account }) => {
       if (logins.some((row) => row.email === account.email || row.userId === account.userId)) {
         return "taken";

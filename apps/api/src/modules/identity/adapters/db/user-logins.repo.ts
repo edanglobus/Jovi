@@ -13,6 +13,14 @@ export function createUserLoginsRepo(db: Db): UserLoginStore {
         );
         return row?.user_id ?? null;
       }),
+    emailTaken: (email) =>
+      db.asSystem(async (query) => {
+        const [row] = await query<{ taken: boolean }>(
+          "select identity.user_login_email_taken($1) as taken",
+          [email],
+        );
+        return row?.taken === true;
+      }),
     createAccount: (account) =>
       db.asSystem(async (query) => {
         const [row] = await query<{ outcome: string }>(
