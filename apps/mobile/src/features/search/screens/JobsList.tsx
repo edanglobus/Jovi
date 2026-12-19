@@ -2,7 +2,7 @@
 // search box, the Filters chip and one chip per pick, "N jobs · $X total", and the job rows.
 // Rendered as TabScreen children, so the tab title and Customers link stay the shell's.
 import { colors, radius, StateCard, type StateCardTone, space, textStyles } from "@jovi/ui";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { type TextKey, t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
@@ -84,6 +84,9 @@ function Jobs({
   const [saveOn, setSaveOn] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [setsMessage, setSetsMessage] = useState<string | null>(null);
+  // The ref stops a second tap before the re-render; the state disables the button.
+  const savingRef = useRef(false);
+  const [saving, setSaving] = useState(false);
   const box = useMemo(() => createSearchBox({ onQuery: (next) => setQ(next ?? "") }), []);
   useEffect(() => () => box.stop(), [box]);
 
@@ -127,14 +130,20 @@ function Jobs({
   const pick = (id: string) => {
     const set = sets.savedSets.find((one) => one.id === id);
     if (!set) return;
-    const picked = pickSet(set, sets.techs, q);
-    setPicks(picked.picks);
-    if (!picked.sheetOpen) onSetsClose();
+    setPicks(pickSet(set, sets.techs, q).picks);
+    onSetsClose();
   };
   const saveCurrent = async () => {
-    if (!ctx) return;
-    const shown = await pressSaveCurrent({ ctx, picks, save: sets.save });
-    setSetsMessage(shown.message);
+    if (!ctx || savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      const shown = await pressSaveCurrent({ ctx, picks, save: sets.save });
+      setSetsMessage(shown.message);
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
   };
 
   const top = (
@@ -161,7 +170,7 @@ function Jobs({
     <>
       <SavedSetsSheet
         open={setsOpen}
-        view={savedSetsView(sets.savedSets, picks, sets.techs)}
+        view={savedSetsView(sets.savedSets, picks, sets.techs, saving)}
         message={setsMessage}
         onPick={pick}
         onSave={() => void saveCurrent()}

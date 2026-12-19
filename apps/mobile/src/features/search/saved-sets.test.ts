@@ -42,7 +42,6 @@ const OPEN_STATUSES: JobStatus[] = ["new", "offered", "accepted", "on_the_way", 
 const dani: TechPick = { id: DANI, name: "Dani" };
 const mike: TechPick = { id: MIKE, name: "Mike" };
 const techs: TechPick[] = [dani, mike];
-const OWNER = ["job.view_all", "job.assign"];
 const TECH = ["job.accept", "job.update_status", "job.close"];
 
 const picks = (parts: Partial<SearchPicks> = {}): SearchPicks => ({ ...noPicks(), ...parts });
@@ -66,9 +65,7 @@ const saved = (set: SavedFilter) =>
 
 describe("bookmark", () => {
   it("given the Jobs tab, when it shows, then a “Saved sets” bookmark button is on the title row", () => {
-    const actions = OWNER;
-
-    const button = bookmarkButton(actions);
+    const button = bookmarkButton();
 
     expect(button).toEqual({ icon: "bookmark", label: "Saved sets" });
     // The title row slot of TabScreen (checked by typecheck).
@@ -155,7 +152,7 @@ describe("Saved sets sheet", () => {
       subtitle: "Filters you use often, one tap away.",
       rows: [],
       save: "Save current filters",
-      hint: null,
+      saving: false,
     });
   });
 
@@ -164,7 +161,16 @@ describe("Saved sets sheet", () => {
 
     const sheet = savedSetsView(sets, picks({ tech: dani }), techs);
 
-    expect(sheet.hint).toBeNull();
+    expect(JSON.stringify(sheet)).not.toMatch(/swipe|rename|delete/i);
+  });
+
+  it("given a save is running, when the sheet shows, then the Save current filters button waits (a double tap sends one save)", () => {
+    const picked = picks({ tech: dani });
+
+    const sheet = savedSetsView([], picked, techs, true);
+
+    expect(sheet.save).toBe("Save current filters");
+    expect(sheet.saving).toBe(true);
   });
 });
 
@@ -177,7 +183,6 @@ describe("pick a set", () => {
     const picked = pickSet(set, techs, "");
     const body = jobsQuery(ctx, picked.picks, picked.q);
 
-    expect(picked.sheetOpen).toBe(false);
     expect(body).toEqual({
       businessId: BUSINESS,
       techIds: [DANI],
@@ -244,6 +249,22 @@ describe("pick a set", () => {
 
     expect(body).toEqual({ businessId: BUSINESS, techIds: [OTHER_TECH] });
     expect(pickChips(picked, ctx)).toEqual(["Technician"]);
+  });
+
+  it("given a set holding more than one value per group (not saved by the phone), when it is picked, then the list keeps one pick per group as the filter sheet: the first tech and payment, and no status pick for a list no chip matches", () => {
+    const set = savedSet({
+      filters: {
+        techIds: [DANI, OTHER_TECH],
+        paymentMethods: ["cash", "card"],
+        statuses: ["done", "canceled"],
+      },
+    });
+
+    const picked = picksOf(set, techs);
+    const body = jobsQuery(ctx, picked, "");
+
+    expect(picked).toEqual(picks({ tech: dani, payment: "cash" }));
+    expect(body).toEqual({ businessId: BUSINESS, techIds: [DANI], paymentMethods: ["cash"] });
   });
 });
 
@@ -335,7 +356,7 @@ describe("permissions", () => {
     const set = savedSet({ filters: { paymentMethods: ["cash"] } });
     const save = saved(set);
 
-    const button = bookmarkButton(tech);
+    const button = bookmarkButton();
     const picked = pickSet(set, techChoices(tech, undefined), "");
     const shown = await pressSaveCurrent({ ctx, picks: picked.picks, save });
 

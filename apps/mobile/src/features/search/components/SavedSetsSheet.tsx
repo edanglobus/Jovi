@@ -63,9 +63,10 @@ export function SavedSetsSheet({
             ))}
           </ScrollView>
         ) : null}
-        {view.save ? <Button variant="tinted" label={view.save} onPress={onSave} /> : null}
+        {view.save ? (
+          <Button variant="tinted" label={view.save} loading={view.saving} onPress={onSave} />
+        ) : null}
         {message ? <Text style={styles.message}>{message}</Text> : null}
-        {view.hint ? <Text style={styles.summary}>{view.hint}</Text> : null}
       </View>
     </Modal>
   );

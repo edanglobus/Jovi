@@ -7,7 +7,7 @@ export function SavedSetsButton({ onPress }: { onPress: () => void }) {
   const signedIn = useSignedIn();
   const businessId = signedIn ? jobsBusiness(signedIn.businesses) : null;
   if (!signedIn || !businessId) return null;
-  const button = bookmarkButton(signedIn.businesses[businessId] ?? []);
+  const button = bookmarkButton();
   return (
     <IconButton icon={button.icon} accessibilityLabel={button.label} size={44} onPress={onPress} />
   );

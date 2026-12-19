@@ -46,7 +46,10 @@ Designs:
   of `savedFiltersOf`), the sheet closes, the search text stays. The date stays relative: "This
   week" means the week it is used. Tech name from the calendar techs the filter sheet already
   loads; a tech id not among them keeps its id and the chip reads "Technician". Statuses map back
-  to Open / Done / Canceled (sets are saved from these picks)
+  to Open / Done / Canceled (sets are saved from these picks). One pick per group, as the
+  filter sheet (B27 single pick): the filter sheet is the only place that saves sets, so a set
+  holds one tech, one payment and one chip's status list. A set holding more (no writer today)
+  keeps the first tech and payment and no status pick; multi-pick waits for a design
 - **Save current filters**: saves the list's current picks with `saveFilters`, name =
   `saveName(picks)` (as the toggle, e.g. "Dani · cash"; same name replaces, as B153), then the
   rows refresh (invalidate `["savedFilters", businessId]`). Hidden when nothing is picked (a save

@@ -317,7 +317,7 @@ export async function pressShow(input: PressShowInput): Promise<{ message: strin
 // Saved sets sheet (B199, design N.6): the bookmark on the Jobs title row opens it.
 
 /** Every member may pick and save sets (B153), so every member gets the bookmark. */
-export const bookmarkButton = (_actions: readonly string[]) => ({
+export const bookmarkButton = () => ({
   icon: "bookmark" as const,
   label: t("search.savedSets.title"),
 });
@@ -332,7 +332,9 @@ const statusPickOf = (statuses: readonly JobStatus[] | undefined): StatusPick | 
 
 /**
  * A set's filters as list picks (the reverse of savedFiltersOf). A tech id not among the known
- * techs keeps its id and reads "Technician"; searchJobs re-checks access.
+ * techs keeps its id and reads "Technician"; searchJobs re-checks access. One pick per group, as
+ * the filter sheet: only that sheet saves sets, so a set holds one tech, one payment and one
+ * status chip's list (shape.md "Pick a set").
  */
 export function picksOf(set: SavedFilter, techs: readonly TechPick[] | null): SearchPicks {
   const { techIds, paymentMethods, statuses, date } = set.filters;
@@ -351,11 +353,10 @@ export function picksOf(set: SavedFilter, techs: readonly TechPick[] | null): Se
   };
 }
 
-/** Picking a set: its picks, the typed text stays, the sheet closes. */
+/** Picking a set: its picks, the typed text stays (the screen closes the sheet). */
 export const pickSet = (set: SavedFilter, techs: readonly TechPick[] | null, q: string) => ({
   picks: picksOf(set, techs),
   q,
-  sheetOpen: false,
 });
 
 const summaryDate: Record<SavedDateRange, () => string> = {
@@ -384,21 +385,22 @@ export interface SavedSetsView {
   rows: { id: string; name: string; summary: string }[];
   /** null with nothing picked: a save needs one filter. */
   save: string | null;
-  /** The design's rename and delete hint; null until those are built. */
-  hint: string | null;
+  /** A save is running: the button waits, so a double tap sends one save. */
+  saving: boolean;
 }
 
 export function savedSetsView(
   sets: readonly SavedFilter[],
   picks: SearchPicks,
   techs: readonly TechPick[] | null,
+  saving = false,
 ): SavedSetsView {
   return {
     title: t("search.savedSets.title"),
     subtitle: t("search.savedSets.subtitle"),
     rows: sets.map((set) => ({ id: set.id, name: set.name, summary: savedSetSummary(set, techs) })),
     save: pickedCount(picks) === 0 ? null : t("search.savedSets.save"),
-    hint: null,
+    saving,
   };
 }
 
