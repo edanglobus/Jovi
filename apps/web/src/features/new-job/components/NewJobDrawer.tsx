@@ -213,7 +213,7 @@ function WhoGetsIt({ form }: { form: NewJobForm }) {
   const options = whoOptions({ ...form.can, who: form.draft.who });
   if (options.length === 0) return null;
   return (
-    <Card title={t("newJob.whoGetsIt")}>
+    <Card title={t("newJob.whoGetsIt")} line={form.whoLine}>
       <fieldset data-field="who" style={{ ...fieldset, ...column, gap: "var(--space-sm)" }}>
         <legend style={hidden}>{t("newJob.whoGetsIt")}</legend>
         {options.map((one) => (

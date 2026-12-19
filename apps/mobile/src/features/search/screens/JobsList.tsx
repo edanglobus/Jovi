@@ -2,6 +2,7 @@
 // search box, the Filters chip and one chip per pick, "N jobs · $X total", and the job rows.
 // Rendered as TabScreen children, so the tab title and Customers link stay the shell's.
 import { colors, radius, StateCard, type StateCardTone, space, textStyles } from "@jovi/ui";
+import { useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { type TextKey, t } from "../../../i18n";
@@ -17,6 +18,7 @@ import {
   filtersChip,
   type JobsListState,
   jobRow,
+  jobRowOpens,
   jobsBusiness,
   jobsLine,
   noPicks,
@@ -76,6 +78,7 @@ function Jobs({
   setsOpen: boolean;
   onSetsClose: () => void;
 }) {
+  const router = useRouter();
   const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
   const [picks, setPicks] = useState<SearchPicks>(noPicks);
@@ -221,7 +224,12 @@ function Jobs({
   }
 
   const line = jobsLine(jobs.first?.totals ?? [], businessId);
-  const rows = ctx ? jobs.items.map((item) => jobRow(item, ctx.timeZone)) : [];
+  const rows = ctx
+    ? jobs.items.map((item) => ({
+        ...jobRow(item, ctx.timeZone),
+        opens: jobRowOpens(item, businessId, actions),
+      }))
+    : [];
   return (
     <View style={styles.screen}>
       <FlatList
@@ -248,7 +256,15 @@ function Jobs({
           ) : undefined
         }
         renderItem={({ item }) => (
-          <View style={styles.row} accessible>
+          <Pressable
+            style={styles.row}
+            accessible
+            accessibilityRole={item.opens ? "button" : undefined}
+            disabled={!item.opens}
+            onPress={() => {
+              if (item.opens) router.push(item.opens);
+            }}
+          >
             <View style={styles.rowText}>
               <Text style={styles.headline} numberOfLines={1}>
                 {item.title}
@@ -258,7 +274,7 @@ function Jobs({
               </Text>
             </View>
             <Text style={styles.headline}>{item.amount}</Text>
-          </View>
+          </Pressable>
         )}
       />
       {sheetView}

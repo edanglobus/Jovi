@@ -17,6 +17,7 @@ import { createJobCreateCheck, createJobIdCheck } from "./adapters/db/job-create
 import { createJobDetailRepo } from "./adapters/db/job-detail.repo";
 import { createJobEditRepo } from "./adapters/db/job-edit.repo";
 import { createJobPercentRepo } from "./adapters/db/job-percent.repo";
+import { createJobPercentPreviewRepo } from "./adapters/db/job-percent-preview.repo";
 import { createJobSearchRepo } from "./adapters/db/job-search.repo";
 import { createJobStatusRepo } from "./adapters/db/job-status.repo";
 import { createJobTypesRepo, type JobTypesRepo } from "./adapters/db/job-types.repo";
@@ -44,6 +45,7 @@ import { getMySchedule } from "./application/get-my-schedule";
 import { getWork } from "./application/get-work";
 import { moveStatus } from "./application/move-status";
 import { placeLookup } from "./application/place-lookup";
+import { previewJobPercent } from "./application/preview-job-percent";
 import { resolveAddress } from "./application/resolve-address";
 import { listSavedFilters, saveFilters } from "./application/saved-filters";
 import { searchJobs } from "./application/search-jobs";
@@ -87,6 +89,7 @@ export function createJobsModule(deps: {
     previewCorrection: previewCorrection({ previews: createCorrectionPreviewRepo(deps.db) }),
     cancelJob: cancelJob({ cancels: createJobCancelRepo(deps.db), outbox: deps.outbox }),
     setJobPercent: setJobPercent({ percents: createJobPercentRepo(deps.db) }),
+    previewJobPercent: previewJobPercent({ previews: createJobPercentPreviewRepo(deps.db) }),
     getWork: getWork({ works: createJobWorkRepo(deps.db) }),
     getCanceledJob: getCanceledJob({ canceled: createCanceledJobRepo(deps.db) }),
     getJobDetail: getJobDetail({ details: createJobDetailRepo(deps.db) }),

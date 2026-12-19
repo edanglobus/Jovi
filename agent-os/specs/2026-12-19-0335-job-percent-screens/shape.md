@@ -68,7 +68,9 @@ API `apps/api/src/modules/jobs` (detail repo, new preview use case, repo and rou
 phone `apps/mobile/src/features/owner-job` (new), `apps/mobile/src/app/owner-job/[jobId].tsx`
 (new), `apps/mobile/src/features/search` (row tap), `apps/mobile/src/i18n`; web
 `apps/web/src/features/new-job`, `apps/web/src/i18n`; `@jovi/ui` only if a stepper moves down.
-Tables: `jobs.jobs` (read only). No migration unless the preview read needs a definer function.
+Tables: `jobs.jobs`, `jobs.job_parts` (read only). Migration `20261219163000_job_percent_preview`:
+new definer read `jobs.job_percent_peek` (`jovi_api` only), and `jobs.job_detail` adds the two
+fields; pgTAP `supabase/tests/job_percent_preview.sql`.
 
 ## Out of scope
 

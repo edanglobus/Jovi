@@ -5505,6 +5505,189 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/jobs/{jobId}/percent-preview:
+    get:
+      operationId: previewJobPercent
+      summary:
+        "One open job's tech share for the owner: the saved job percent, what it follows without
+        one, and the split of the quoted price at a percent. Writes nothing"
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission: team.manage
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: jobPercent
+          in: query
+          required: false
+          schema:
+            description: "The percent to split with; default: the saved one, else followPercent"
+            type: integer
+            minimum: 0
+            maximum: 100
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  preview:
+                    type: object
+                    properties:
+                      jobId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      jobPercent:
+                        anyOf:
+                          - type: integer
+                            minimum: 0
+                            maximum: 100
+                          - type: "null"
+                        description: As saved
+                      followPercent:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: "What the close uses without a job percent: the tech's percent, else the default"
+                      techName:
+                        description: "null: no tech yet"
+                        type:
+                          - string
+                          - "null"
+                      percent:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: The asked percent, else the saved job percent, else followPercent
+                      quotedPriceCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                      partsCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Part lines saved on the job; 0 when none
+                      split:
+                        anyOf:
+                          - type: object
+                            properties:
+                              netCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                                description: Quoted price less parts
+                              techCutCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                                description: percent of netCents, rounded as the close rounds
+                              businessKeepsCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                                description: netCents less techCutCents
+                            required:
+                              - netCents
+                              - techCutCents
+                              - businessKeepsCents
+                            additionalProperties: false
+                          - type: "null"
+                        description: null without a quoted price
+                    required:
+                      - jobId
+                      - jobPercent
+                      - followPercent
+                      - techName
+                      - percent
+                      - quotedPriceCents
+                      - partsCents
+                      - split
+                    additionalProperties: false
+                required:
+                  - preview
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            validation_failed: jobPercent is not a whole percent 0 to 100
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks team.manage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business, or no such job"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description:
+            "illegal_status_change: The job is closed (done or canceled); the amount correction
+            shows its split"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/jobs/{jobId}/cancel:
     post:
       operationId: cancelJob
@@ -6131,6 +6314,21 @@ paths:
                         type:
                           - string
                           - "null"
+                      quotedPriceCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                      jobPercent:
+                        anyOf:
+                          - type: integer
+                            minimum: 0
+                            maximum: 100
+                          - type: "null"
+                        description:
+                          "The owner's percent for this job; null: the tech's percent or the business default
+                          counts"
                       customer:
                         anyOf:
                           - type: object
@@ -6242,6 +6440,8 @@ paths:
                       - jobType
                       - techId
                       - techName
+                      - quotedPriceCents
+                      - jobPercent
                       - customer
                       - timeline
                       - openOffers

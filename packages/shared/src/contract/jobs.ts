@@ -920,6 +920,11 @@ export const jobDetailSchema = z.object({
   jobType: z.object({ name: z.string(), icon: z.string() }),
   techId: z.uuid().nullable(),
   techName: z.string().nullable(),
+  // Spec: agent-os/specs/2026-12-19-0335-job-percent-screens (B187)
+  quotedPriceCents: z.int().nullable(),
+  jobPercent: jobPercentSchema.shape.jobPercent.describe(
+    "The owner's percent for this job; null: the tech's percent or the business default counts",
+  ),
   customer: z
     .object({
       id: z.uuid(),
@@ -1565,6 +1570,7 @@ export const jobRoutes = [
   correctJobAmount,
   previewJobCorrection,
   setJobPercent,
+  previewJobPercent,
   cancelJob,
   editJob,
   getJobWork,

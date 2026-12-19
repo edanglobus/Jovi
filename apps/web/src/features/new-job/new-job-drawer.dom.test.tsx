@@ -101,6 +101,11 @@ const world = {
   }),
   create: (): Result => ({ ok: true, value: { job: {}, customer: null } }),
   offers: (): Result => ({ ok: true, value: { job: {}, offers: [{}] } }),
+  // B187: the business default for the Who gets it line.
+  split: (): Result | Promise<Result> => ({
+    ok: true,
+    value: { split: { businessId: A, defaultTechPercent: 35 } },
+  }),
 };
 
 function answer(route: string, _input: unknown): Result | Promise<Result> {
@@ -109,6 +114,7 @@ function answer(route: string, _input: unknown): Result | Promise<Result> {
   if (route === "suggestAddresses") return world.suggest();
   if (route === "createJob") return world.create();
   if (route === "sendOffers") return world.offers();
+  if (route === "getBusinessSplit") return world.split();
   if (route === "getCalendar") {
     return {
       ok: true,
@@ -216,6 +222,7 @@ beforeEach(() => {
   world.lookup = () => ({ ok: true, value: { customer: null } });
   world.create = () => ({ ok: true, value: { job: {}, customer: null } });
   world.offers = () => ({ ok: true, value: { job: {}, offers: [{}] } });
+  world.split = () => ({ ok: true, value: { split: { businessId: A, defaultTechPercent: 35 } } });
   sessionStorage.clear();
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   host = document.createElement("div");
@@ -611,6 +618,52 @@ describe("Who gets it (B79)", () => {
     expect(asked("sendOffers")).toHaveLength(0);
     expect(drawer()).toBeNull();
   });
+});
+
+// Spec: agent-os/specs/2026-12-19-0335-job-percent-screens (B187). Design jobs-new-job-drawer
+// (212:10536): under the "Who gets it" title, `{when} · tech share 35% (business default)`, read
+// only, from getBusinessSplit. When is Now until a time is picked.
+describe("Who gets it tech share line (B187)", () => {
+  const OWNER_WITH_TEAM = { [A]: [...OWNER[A], "team.manage"] } as const;
+  /** The Who gets it card's words, title first. */
+  const whoCard = () =>
+    clean(
+      [...(drawer()?.querySelectorAll("section") ?? [])].find(
+        (card) => clean(card.querySelector("h3")) === "Who gets it",
+      ),
+    );
+
+  it('Given a business default of 35%, when the owner opens New job, then "Who gets it" reads `{when} · tech share 35% (business default)`', async () => {
+    await openDrawer(OWNER_WITH_TEAM);
+
+    const card = whoCard();
+
+    expect(card).toMatch(/^Who gets it Now · tech share 35% \(business default\)/);
+    expect(
+      (asked("getBusinessSplit")[0]?.input as { params?: unknown } | undefined)?.params,
+    ).toEqual({
+      businessId: A,
+    });
+  });
+
+  it.each([
+    ["loading", (): Promise<Result> => new Promise<Result>(() => undefined)],
+    ["failed", (): Result => failed("service_unavailable")],
+  ])(
+    'Given the default read is loading or failed (%s), when New job shows, then "Who gets it" shows the time only and the form still works',
+    async (_, split) => {
+      world.split = split;
+      await openDrawer(OWNER_WITH_TEAM);
+      await fillJob();
+
+      const card = whoCard();
+      await press(buttonIn(drawer(), "Create job"));
+
+      expect(card).toMatch(/^Who gets it Now/);
+      expect(card).not.toContain("tech share");
+      expect(asked("createJob")).toHaveLength(1);
+    },
+  );
 });
 
 describe("States", () => {

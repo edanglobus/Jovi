@@ -133,10 +133,25 @@ export function ChipGroup({
 }
 
 /** One of the drawer's cards (design: Customer, Job, Who gets it). */
-export function Card({ title, children }: { title: string; children: ReactNode }) {
+/** `line`: a read-only line under the title (B187), apart from it for a screen reader too. */
+export function Card({
+  title,
+  line,
+  children,
+}: {
+  title: string;
+  line?: string;
+  children: ReactNode;
+}) {
   return (
     <section style={card}>
       <h3 style={cardTitle}>{title}</h3>
+      {line ? (
+        <>
+          {" "}
+          <p style={note}>{line}</p>
+        </>
+      ) : null}
       {children}
     </section>
   );

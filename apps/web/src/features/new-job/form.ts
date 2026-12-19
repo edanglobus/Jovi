@@ -6,7 +6,9 @@ import {
   type CallInput,
   type CustomerLookup,
   type createJob,
+  DEFAULT_LOCALE,
   type FieldProblem,
+  formatDate,
   formatMoney,
   type JobType,
   toE164,
@@ -204,6 +206,26 @@ export interface WhoOption {
 export function whoOptions(input: { canAssign: boolean; who: Who }): WhoOption[] {
   if (!input.canAssign) return [];
   return whoChoices.map((id) => ({ id, selected: id === input.who }));
+}
+
+/**
+ * The line under the Who gets it title (B187, design 212:10536): when the job is, then the tech
+ * share it follows, `Now · tech share 35% (business default)`. Without the default (loading,
+ * failed or not allowed), the time only.
+ */
+export function whoLine(input: {
+  draft: Pick<NewJobDraft, "when" | "scheduledAt">;
+  timeZone: string | null;
+  defaultTechPercent: number | null;
+}): string {
+  const { draft, timeZone } = input;
+  const when =
+    draft.when === "scheduled" && draft.scheduledAt && timeZone
+      ? formatDate(draft.scheduledAt, { locale: DEFAULT_LOCALE, timeZone, show: "dateTime" })
+      : t("newJob.now");
+  return input.defaultTechPercent === null
+    ? when
+    : t("newJob.whoLine", { when, percent: input.defaultTechPercent });
 }
 
 /** What Create job does after create; without `job.assign` the job is only created. */

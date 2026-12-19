@@ -678,6 +678,7 @@ export const en = {
   "newJob.zoneLoading": "Getting the business time zone…",
   "newJob.zoneFailed": "Couldn't get the business time zone. Now still works.",
   "newJob.whoGetsIt": "Who gets it",
+  "newJob.whoLine": "{when} · tech share {percent}% (business default)",
   "newJob.who.free": "Send to free techs",
   "newJob.who.none": "Leave unassigned",
   "newJob.cancel": "Cancel",

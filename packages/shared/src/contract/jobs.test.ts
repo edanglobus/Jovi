@@ -23,6 +23,7 @@ import {
   moveJobStatus,
   paymentMethods,
   previewJobCorrection,
+  previewJobPercent,
   resolveAddress,
   searchJobs,
   suggestAddresses,
@@ -801,4 +802,52 @@ describe("searchJobs drill-down filters (B266)", () => {
       expect(searchJobs.body.safeParse({ [key]: [] }).success).toBe(false);
     },
   );
+});
+
+// Spec: agent-os/specs/2026-12-19-0335-job-percent-screens (B187)
+describe("job percent screens contract (B187)", () => {
+  it("Given an open job with a quoted price of $180 and a job percent of 40, when the owner reads its detail, then it shows quotedPriceCents 18000 and jobPercent 40", () => {
+    const detail = getJobDetail.response.schema.shape.job;
+
+    const keys = Object.keys(detail.shape);
+    const parsed = detail.shape.quotedPriceCents.parse(18000);
+    const percent = detail.shape.jobPercent.parse(40);
+
+    expect(keys).toEqual(expect.arrayContaining(["quotedPriceCents", "jobPercent"]));
+    expect([parsed, percent]).toEqual([18000, 40]);
+  });
+
+  it("Given a job with no job percent and no price, when the owner reads its detail, then jobPercent and quotedPriceCents are null", () => {
+    const detail = getJobDetail.response.schema.shape.job;
+
+    const parsed = [detail.shape.jobPercent.parse(null), detail.shape.quotedPriceCents.parse(null)];
+
+    expect(parsed).toEqual([null, null]);
+  });
+
+  it("Given the contract, when the routes are listed, then previewJobPercent is GET /v1/jobs/{jobId}/percent-preview for team.manage", () => {
+    const listed = apiRoutes.filter((r) => r.id === "previewJobPercent");
+
+    expect(listed).toEqual([previewJobPercent]);
+    expect([previewJobPercent.method, previewJobPercent.path, previewJobPercent.access]).toEqual([
+      "get",
+      "/v1/jobs/{jobId}/percent-preview",
+      "team.manage",
+    ]);
+  });
+
+  it.each(["37.5", "101", "-1", "x"])(
+    'Given a jobPercent of 37.5, 101, -1 or "x" (%s), when the preview is asked, then the query fails validation',
+    (jobPercent) => {
+      const parsed = previewJobPercent.query.safeParse({ businessId: BUSINESS, jobPercent });
+
+      expect(parsed.success).toBe(false);
+    },
+  );
+
+  it("Given an empty jobPercent in the query, when the preview is asked, then it is read as not sent", () => {
+    const parsed = previewJobPercent.query.parse({ businessId: BUSINESS, jobPercent: "" });
+
+    expect(parsed).toEqual({ businessId: BUSINESS });
+  });
 });

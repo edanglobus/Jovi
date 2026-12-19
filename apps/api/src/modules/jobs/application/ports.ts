@@ -295,6 +295,26 @@ export interface CorrectionPreviewRepo {
   peek(userId: string, businessId: string, jobId: string): Promise<CorrectionPeekOutcome>;
 }
 
+/** An open job's saved tech share and what the preview splits, read with no lock (B187). */
+export interface JobPercentPeek {
+  jobPercent: number | null;
+  /** The tech's own percent; null: none, or no tech yet. */
+  techPercent: number | null;
+  businessPercent: number | null;
+  techName: string | null;
+  quotedPriceCents: number | null;
+  partsCents: number;
+}
+
+export type JobPercentPeekOutcome =
+  | { outcome: "ready"; peek: JobPercentPeek }
+  | { outcome: "not_found" | "illegal" };
+
+export interface JobPercentPreviewRepo {
+  /** Needs team.manage; the database refuses (42501) without it. */
+  peek(userId: string, businessId: string, jobId: string): Promise<JobPercentPeekOutcome>;
+}
+
 /** Reads a business's job types (B12). Not a member: the database refuses (42501). */
 export interface JobTypesReader {
   list(userId: string, businessId: string): Promise<JobType[]>;

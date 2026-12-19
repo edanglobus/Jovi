@@ -1,5 +1,6 @@
 // Spec: agent-os/specs/2026-12-18-2000-web-job-detail (B157)
 // Spec: agent-os/specs/2026-12-18-1932-web-job-drawer-extras (B255)
+// Spec: agent-os/specs/2026-12-19-0335-job-percent-screens (B187): quotedPriceCents and jobPercent
 import type { ApiError } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
@@ -15,6 +16,7 @@ const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const MISSING_JOB = "0193b6a0-7c00-7000-8000-0000000000c9";
 const OFFERED_JOB = "0193b6a0-7c00-7000-8000-0000000000c2";
+const BARE_JOB = "0193b6a0-7c00-7000-8000-0000000000c3";
 const MIKE = "0193b6a0-7c00-7000-8000-0000000000a2";
 const CUSTOMER = "0193b6a0-7c00-7000-8000-0000000000d1";
 
@@ -35,6 +37,8 @@ const savedDetail = {
   job_type: { name: "Water heater repair", icon: "wrench" },
   tech_id: DANI,
   tech_name: "Dani",
+  quoted_price_cents: 18000,
+  job_percent: 40,
   customer: {
     id: CUSTOMER,
     name: "John Reed",
@@ -73,7 +77,14 @@ const offeredDetail = {
   timeline: savedDetail.timeline.slice(0, 2),
 };
 
-const savedDetails: Record<string, unknown> = { [JOB]: savedDetail, [OFFERED_JOB]: offeredDetail };
+/** No job percent and no quoted price. */
+const bareDetail = { ...savedDetail, id: BARE_JOB, quoted_price_cents: null, job_percent: null };
+
+const savedDetails: Record<string, unknown> = {
+  [JOB]: savedDetail,
+  [OFFERED_JOB]: offeredDetail,
+  [BARE_JOB]: bareDetail,
+};
 
 function setup() {
   const db = createFakeDb((_text, params) => {
@@ -119,6 +130,8 @@ describe("GET /v1/jobs/{jobId}", () => {
         jobType: { name: "Water heater repair", icon: "wrench" },
         techId: DANI,
         techName: "Dani",
+        quotedPriceCents: 18000,
+        jobPercent: 40,
         customer: {
           id: CUSTOMER,
           name: "John Reed",
@@ -196,6 +209,38 @@ describe("GET /v1/jobs/{jobId}", () => {
 
     expect(response.status).toBe(404);
     expect((await errorOf(response)).code).toBe("not_found");
+  });
+
+  it("Given an open job with a quoted price of $180 and a job percent of 40, when the owner reads its detail, then it shows quotedPriceCents 18000 and jobPercent 40", async () => {
+    const { get } = setup();
+
+    const response = await get(JOB);
+
+    expect(response.status).toBe(200);
+    const { job } = (await response.json()) as { job: Record<string, unknown> };
+    expect([job.status, job.quotedPriceCents, job.jobPercent]).toEqual(["accepted", 18000, 40]);
+  });
+
+  it("Given a job with no job percent and no price, when the owner reads its detail, then jobPercent and quotedPriceCents are null", async () => {
+    const { get } = setup();
+
+    const response = await get(BARE_JOB);
+
+    expect(response.status).toBe(200);
+    const { job } = (await response.json()) as { job: Record<string, unknown> };
+    expect(job).toMatchObject({ jobPercent: null, quotedPriceCents: null });
+  });
+
+  it("Given a person without job.view_all, when they read a job detail, then quotedPriceCents and jobPercent are not shown to them (403 as before)", async () => {
+    const { get, db } = setup();
+
+    const response = await get(JOB, BUSINESS, "tech");
+
+    expect(response.status).toBe(403);
+    const text = await response.text();
+    expect(text).not.toContain("quotedPriceCents");
+    expect(text).not.toContain("jobPercent");
+    expect(db.calls).toHaveLength(0);
   });
 
   it("given a job id that is not a uuid, when it is read, then 400 validation_failed", async () => {
