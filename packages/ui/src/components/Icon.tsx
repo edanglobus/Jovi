@@ -3,7 +3,7 @@ import { I18nManager, StyleSheet, View } from "react-native";
 import { colors } from "../tokens";
 
 /** Icons drawn so far; more come with the screens that need them. */
-export type IconName = "chevron-back" | "chevron-forward" | "bookmark" | "info";
+export type IconName = "chevron-back" | "chevron-forward" | "bookmark" | "info" | "undo";
 
 export interface IconProps {
   name: IconName;
@@ -13,6 +13,7 @@ export interface IconProps {
 export function Icon({ name, color = colors.ink }: IconProps) {
   if (name === "bookmark") return <Bookmark color={color} />;
   if (name === "info") return <Info color={color} />;
+  if (name === "undo") return <Undo color={color} />;
   return <Chevron color={color} back={name === "chevron-back"} />;
 }
 
@@ -67,6 +68,27 @@ function Info({ color }: { color: string }) {
   );
 }
 
+// Figma "Icon/undo": an open arc like a rainbow that rises from the lower start, goes over the top
+// and comes down a little lower on the end side, plus a corner head (start and bottom borders) at
+// the start end pointing down and to the start side. The arc is a ring with only its top and end
+// borders drawn (half a ring), tipped toward the start. It means "back", so it mirrors in
+// right-to-left: start and end swap on their own; only the tip's turn flips.
+function Undo({ color }: { color: string }) {
+  // Boolean(): react-native-web leaves isRTL undefined.
+  const tip = I18nManager.isRTL ? "30deg" : "-30deg";
+  return (
+    <View style={styles.undo}>
+      <View
+        style={[
+          styles.undoArc,
+          { borderTopColor: color, borderEndColor: color, transform: [{ rotate: tip }] },
+        ]}
+      />
+      <View style={[styles.undoHead, { borderColor: color }]} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   chevronBack: {
     width: 11,
@@ -106,6 +128,26 @@ const styles = StyleSheet.create({
   },
   infoDot: { width: 2.5, height: 2.5, borderRadius: 1.25 },
   infoBar: { width: 2, height: 7, borderRadius: 1 },
+  undo: { width: 20, height: 20 },
+  undoArc: {
+    position: "absolute",
+    top: 4.5,
+    start: 1,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 2,
+    borderColor: "transparent",
+  },
+  undoHead: {
+    position: "absolute",
+    top: 6,
+    start: 1.3,
+    width: 6.4,
+    height: 6.4,
+    borderStartWidth: 2,
+    borderBottomWidth: 2,
+  },
   bar: { position: "absolute", top: 13.5, width: 9.5, height: 2, borderRadius: 1 },
   barStart: { start: -1.25 },
   barEnd: { end: -1.25 },
