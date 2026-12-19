@@ -6358,6 +6358,145 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/jobs/{jobId}/canceled:
+    get:
+      operationId: getCanceledJob
+      summary:
+        "Your own job that someone else canceled (the owner): its number, business, job type, time,
+        when it was canceled and the reason. No customer details"
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission: job.update_status
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  canceledJob:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      number:
+                        type: integer
+                        minimum: 1001
+                        maximum: 9007199254740991
+                        description: "Running number per business, shown as #1042; not the job id"
+                      businessName:
+                        type: string
+                        description: Shown as Canceled by {businessName}
+                      jobType:
+                        type: object
+                        properties:
+                          name:
+                            type: string
+                          icon:
+                            type: string
+                        required:
+                          - name
+                          - icon
+                        additionalProperties: false
+                      start:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        description: "UTC: the scheduled time, or when a now job was made"
+                      canceledAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      reason:
+                        description: The owner's cancel reason word for word; null once the customer is erased
+                        type:
+                          - string
+                          - "null"
+                    required:
+                      - id
+                      - number
+                      - businessName
+                      - jobType
+                      - start
+                      - canceledAt
+                      - reason
+                    additionalProperties: false
+                required:
+                  - canceledJob
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.update_status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description:
+            "not_found: The caller is not in the business, the job was not theirs, it is not
+            canceled, or they canceled it themselves"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/board:
     get:
       operationId: getBoard

@@ -491,6 +491,7 @@ select is(
         'jobs.add_job_type(uuid,text,text,integer,integer,integer)',
         'jobs.archive_job_type(uuid,uuid)',
         'jobs.board(uuid)', 'jobs.calendar(uuid,date,integer)', 'jobs.cancel_job(uuid,uuid,text)',
+        'jobs.canceled_view(uuid,uuid)',
         'jobs.check_job_create(uuid)',
         'jobs.close_job(uuid,uuid,text,jsonb,text)', 'jobs.close_view(uuid,uuid,text)',
         'jobs.correct_amount(uuid,uuid,jsonb)', 'jobs.correct_view(uuid,uuid)',

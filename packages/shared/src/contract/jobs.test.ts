@@ -12,6 +12,7 @@ import {
   editJob,
   editJobType,
   getBoard,
+  getCanceledJob,
   getFreeTechs,
   getJobDetail,
   getJobWork,
@@ -386,6 +387,42 @@ describe("getJobWork contract", () => {
 
   it("given the active statuses, when they are read, then they are accepted, on the way and arrived", () => {
     expect(activeJobStatuses).toEqual(["accepted", "on_the_way", "arrived"]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-0201-tech-canceled-job (B244)
+describe("getCanceledJob contract", () => {
+  it("given the canceled route, when the contract is read, then it is a GET of the caller's own canceled job with only 404 as its error", () => {
+    expect(getCanceledJob.method).toBe("get");
+    expect(getCanceledJob.path).toBe("/v1/jobs/{jobId}/canceled");
+    expect(getCanceledJob.access).toBe("job.update_status");
+    expect(getCanceledJob.errors.map((e) => e.code)).toEqual(["not_found"]);
+    expect(apiRoutes).toContain(getCanceledJob);
+  });
+
+  it("given an answer with the customer's name, phone and the amount, when it is parsed, then only the canceled job fields stay", () => {
+    const canceledJob = {
+      id: JOB,
+      number: 1042,
+      businessName: "Key Pro",
+      jobType: { name: "Car lockout", icon: "car" },
+      start: "2026-12-19T19:00:00.000Z",
+      canceledAt: "2026-12-19T15:00:00.000Z",
+      reason: null,
+    };
+    const parsed = getCanceledJob.response.schema.parse({
+      canceledJob: {
+        ...canceledJob,
+        customer: { name: "Maria", phone: "+15551234567" },
+        amount: 100,
+      },
+    });
+    expect(parsed).toEqual({ canceledJob });
+  });
+
+  it("given a bad job id or business id, when it is sent, then it fails validation", () => {
+    expect(getCanceledJob.params.safeParse({ jobId: "x" }).success).toBe(false);
+    expect(getCanceledJob.query.safeParse({ businessId: "x" }).success).toBe(false);
   });
 });
 

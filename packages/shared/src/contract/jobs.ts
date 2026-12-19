@@ -751,6 +751,43 @@ export const getJobWork = defineRoute({
 
 export type JobWork = z.infer<typeof getJobWork.response.schema>;
 
+// Spec: agent-os/specs/2026-12-19-0201-tech-canceled-job (B244)
+/** The tech's own job the owner canceled: who, when and why. Never the customer (8.6). */
+export const canceledJobSchema = z.object({
+  id: z.uuid(),
+  number: jobNumberSchema,
+  businessName: z.string().describe("Shown as Canceled by {businessName}"),
+  jobType: z.object({ name: z.string(), icon: z.string() }),
+  start: z.iso.datetime().describe("UTC: the scheduled time, or when a now job was made"),
+  canceledAt: z.iso.datetime(),
+  reason: z
+    .string()
+    .nullable()
+    .describe("The owner's cancel reason word for word; null once the customer is erased"),
+});
+
+export type CanceledJob = z.infer<typeof canceledJobSchema>;
+
+export const getCanceledJob = defineRoute({
+  id: "getCanceledJob",
+  method: "get",
+  path: "/v1/jobs/{jobId}/canceled",
+  tag: "jobs",
+  summary:
+    "Your own job that someone else canceled (the owner): its number, business, job type, time, when it was canceled and the reason. No customer details",
+  access: "job.update_status",
+  params: z.object({ jobId: z.uuid() }),
+  query: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: z.object({ canceledJob: canceledJobSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, the job was not theirs, it is not canceled, or they canceled it themselves",
+    },
+  ],
+});
+
 // Spec: agent-os/specs/2026-12-18-2000-web-job-detail (B157)
 /** One status change of a job, oldest first. Never the GPS point (ADR 0011). */
 export const jobTimelineEntrySchema = z.object({
@@ -1436,6 +1473,7 @@ export const jobRoutes = [
   cancelJob,
   editJob,
   getJobWork,
+  getCanceledJob,
   getJobDetail,
   getBoard,
   getCalendar,
