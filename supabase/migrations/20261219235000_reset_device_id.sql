@@ -39,3 +39,5 @@ $$;
 revoke execute on function identity.password_reset_save(uuid, text, text[], text)
   from public, anon, authenticated, service_role;
 grant execute on function identity.password_reset_save(uuid, text, text[], text) to jovi_api;
+-- The old door was never revoked from service_role (20261219210000); close it the same way.
+revoke execute on function identity.password_reset_save(uuid, text, text[]) from service_role;
