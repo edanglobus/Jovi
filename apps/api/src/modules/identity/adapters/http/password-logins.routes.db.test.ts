@@ -3,7 +3,7 @@
 // fakes; the session minter writes auth.sessions and auth.refresh_tokens rows like GoTrue.
 // Specs: agent-os/specs/2026-12-13-0840-login (acceptance.md, "Email or username and password
 // API") and agent-os/specs/2026-12-15-0510-login-without-sms (shape.md "B37 build").
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createFakeSessionMinter, type SessionMinter } from "../../../../integrations/auth-session";
 import { createFakeEmailSender } from "../../../../integrations/email";
@@ -283,7 +283,8 @@ describe("Lockout rows on the real database (B37)", () => {
       select count(*)::int as names, count(distinct try_id)::int as tries
         from identity.login_attempts`;
     expect(wrong.status).toBe(422);
-    expect({ names: row?.names, tries: row?.tries }).toEqual({ names: 2, tries: 1 });
+    // B274: one account lock key per try, not one row per name.
+    expect({ names: row?.names, tries: row?.tries }).toEqual({ names: 1, tries: 1 });
   });
 
   it("Given a lockout, when its stored row and the logs are read, then they hold an HMAC (server secret) of the typed name and IP, not the raw values", async () => {
@@ -576,5 +577,160 @@ describe("Ending sessions on the real database (B37)", () => {
     expect(notice?.text).not.toMatch(/\b\d{6}\b/);
     expect(live.sessions).toEqual([sam.sessionId]);
     expect(live.sessions).not.toContain(second);
+  });
+});
+
+// B274 acceptance on the real database: the account lock key in Postgres, the reset that clears
+// it in its own transaction, and the hard per-IP cap under parallel tries (spec
+// agent-os/specs/2026-12-19-0829-login-lockout-hardening, acceptance.md).
+describe("Login lockout hardening on the real database (B274)", () => {
+  /** The account's lock key, as the limits HMAC makes it (kind "account", LIMITS_HMAC_SECRET). */
+  const accountKey = (userId: string) =>
+    createHmac("sha256", LIMITS_SECRET).update(`account:${userId}`).digest("hex");
+  const errorCode = async (response: Response) =>
+    response.status === 200
+      ? null
+      : ((await response.json()) as { error: { code: string } }).error.code;
+
+  it("Given a person with an email and a username, when 3 wrong passwords come by email and 2 by username within 15 minutes, then the 6th try by either name is refused with the neutral `login_failed`", async () => {
+    const { person, setUsername, logIn } = setup();
+    const sam = await person("cross-names@example.com");
+    await setUsername(sam, "cross_names");
+    for (let i = 0; i < 3; i++) await logIn(sam.email, WRONG);
+    for (let i = 0; i < 2; i++) await logIn("cross_names", WRONG);
+
+    const byEmail = await logIn(sam.email, PASSWORD);
+    const byName = await logIn("cross_names", PASSWORD);
+
+    expect([byEmail.status, await errorCode(byEmail)]).toEqual([422, "login_failed"]);
+    expect([byName.status, await errorCode(byName)]).toEqual([422, "login_failed"]);
+  });
+
+  it("Given one failed username login through the API, when `identity.login_attempts` is read, then it counts one failure, not two", async () => {
+    const { person, setUsername, logIn } = setup();
+    const sam = await person("one-key@example.com");
+    await setUsername(sam, "one_key");
+    await db.admin`delete from identity.login_attempts`;
+
+    const response = await logIn("one_key", WRONG);
+
+    const rows = await db.admin`select name_hmac from identity.login_attempts`;
+    expect(response.status).toBe(422);
+    expect(rows.map((row) => row.name_hmac)).toEqual([accountKey(sam.userId)]);
+  });
+
+  it("Given a locked account, when its owner resets the password by emailed code, then the new password logs in at once by email and by username", async () => {
+    const { person, setUsername, logIn, send, lastCode, later } = setup();
+    const sam = await person("reset-account@example.com");
+    await setUsername(sam, "reset_account");
+    for (let i = 0; i < 3; i++) await logIn(sam.email, WRONG);
+    for (let i = 0; i < 2; i++) await logIn("reset_account", WRONG);
+    const lockedBefore = await logIn(sam.email, PASSWORD);
+    later(31);
+
+    await send("POST", "/auth/password-resets", { name: sam.email });
+    const reset = await send("POST", "/auth/password-resets/confirm", {
+      name: sam.email,
+      code: lastCode(sam.email),
+      password: NEW_PASSWORD,
+    });
+    const byEmail = await logIn(sam.email, NEW_PASSWORD);
+    const byName = await logIn("reset_account", NEW_PASSWORD);
+
+    expect(lockedBefore.status).toBe(422);
+    expect(reset.status).toBe(200);
+    expect(byEmail.status).toBe(200);
+    expect(byName.status).toBe(200);
+  });
+
+  it("Given a locked account, when the owner's username is changed, then the lock still holds for the new username until 15 minutes after the 5th failure", async () => {
+    const { person, setUsername, lock, logIn } = setup();
+    const sam = await person("rename-lock@example.com");
+    await setUsername(sam, "rename_old");
+    await lock("rename_old");
+    await db.admin`update identity.users set username = 'rename_new' where id = ${sam.userId}`;
+
+    const stillLocked = await logIn("rename_new", PASSWORD);
+    await db.admin`
+      update identity.login_attempts set at = at - interval '15 minutes'
+       where name_hmac = ${accountKey(sam.userId)}`;
+    const afterWindow = await logIn("rename_new", PASSWORD);
+
+    expect([stillLocked.status, await errorCode(stillLocked)]).toEqual([422, "login_failed"]);
+    expect(afterWindow.status).toBe(200);
+  });
+
+  it("Given a lockout, when its stored rows and the logs are read, then they hold only HMACs (server secret), never the typed name, the user id or the IP", async () => {
+    const { person, setUsername, lock, lines } = setup();
+    const sam = await person("only-hmacs@example.com");
+    await setUsername(sam, "only_hmacs");
+    await db.admin`delete from identity.login_attempts`;
+
+    await lock("only_hmacs");
+
+    const rows = await db.admin`select * from identity.login_attempts`;
+    const written = JSON.stringify([rows, lines]);
+    expect(rows).toHaveLength(5);
+    for (const row of rows) {
+      expect(row.name_hmac).toBe(accountKey(sam.userId));
+      expect(row.ip_hmac).toMatch(/^[0-9a-f]{64}$/);
+    }
+    expect(written).not.toContain("only_hmacs");
+    expect(written).not.toContain("only-hmacs@example.com");
+    expect(written).not.toContain(sam.userId);
+    expect(written).not.toMatch(/10\.37\.\d+\.1/);
+  });
+
+  // IP cap
+
+  it("Given 29 wrong tries from one IP, when 5 tries for 5 different names come from that IP at once, then at most 1 more try is taken and the rest answer 429 `rate_limited`", async () => {
+    // A few rounds, each from its own IP: one lucky interleave must not hide a soft cap.
+    const rounds: { statuses: number[]; tries: number }[] = [];
+
+    for (let round = 0; round < 3; round++) {
+      const { logIn } = setup();
+      await db.admin`delete from identity.login_attempts`;
+      for (let i = 0; i < 29; i++) await logIn(`ip-cap-${round}-${i}@example.com`, WRONG);
+      const answers = await Promise.all(
+        Array.from({ length: 5 }, (_, i) => logIn(`ip-race-${round}-${i}@example.com`, WRONG)),
+      );
+      const [row] = await db.admin`
+        select count(distinct try_id)::int as n from identity.login_attempts`;
+      rounds.push({ statuses: answers.map((answer) => answer.status), tries: Number(row?.n) });
+    }
+
+    for (const { statuses, tries } of rounds) {
+      expect(statuses.filter((status) => status === 422).length).toBeLessThanOrEqual(1);
+      expect(statuses.filter((status) => status !== 422).every((status) => status === 429)).toBe(
+        true,
+      );
+      expect(tries).toBeLessThanOrEqual(30);
+    }
+  });
+
+  it("Given 30 wrong tries from one IP within 15 minutes, when a try for a new name comes, then it answers 429 `rate_limited` and takes no row", async () => {
+    const { logIn } = setup();
+    await db.admin`delete from identity.login_attempts`;
+    for (let i = 0; i < 30; i++) await logIn(`ip-full-${i}@example.com`, WRONG);
+    const before = await loginAttemptCount();
+
+    const response = await logIn("ip-full-new@example.com", WRONG);
+
+    expect([response.status, await errorCode(response)]).toEqual([429, "rate_limited"]);
+    expect(await loginAttemptCount()).toBe(before);
+  });
+
+  // Limit names in the log
+
+  it("Given the per-IP cap is full, when `PUT /v1/me/username` is called, then it answers 429 `rate_limited` and the log names the limit `login_per_ip`", async () => {
+    const { person, logIn, setUsername, lines } = setup();
+    const sam = await person("ip-full-name@example.com");
+    for (let i = 0; i < 30; i++) await logIn(`ip-name-${i}@example.com`, WRONG);
+
+    const response = await setUsername(sam, "ip_full_name");
+
+    const limits = lines.map((line) => line.fields?.limit).filter(Boolean);
+    expect([response.status, await errorCode(response)]).toEqual([429, "rate_limited"]);
+    expect(limits.at(-1)).toBe("login_per_ip");
   });
 });

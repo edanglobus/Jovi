@@ -9,8 +9,8 @@ Traces to: product-spec Auth ("Lockout after 5 wrong passwords"), login spec
 
 - [x] 1. Spec: shape, acceptance, standards (no route or contract change; migration
       `20261219220000_login_attempt_ip_lock`)
-- [ ] 2. Red (`test-writer`): API tests (memory and real database) for the per-account lock and
+- [x] 2. Red (`test-writer`): API tests (memory and real database) for the per-account lock and
       the limit names; pgTAP and a parallel test for the IP cap
-- [ ] 3. Green: `account` lock key in log in, Me checks and reset; separate username limit error;
+- [x] 3. Green: `account` lock key in log in, Me checks and reset; separate username limit error;
       replace `identity.login_attempt_take` with the IP advisory lock first
 - [ ] 4. `pnpm verify` and `scripts/db-test.sh` green, reviews, retro, PR ready

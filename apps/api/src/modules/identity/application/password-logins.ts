@@ -11,7 +11,6 @@ import {
   claimCode,
   type EmailCodeDeps,
   loginOfName,
-  nameHmacsOf,
   normalEmail,
   type PasswordRejection,
   passwordRuleBroken,
@@ -110,8 +109,10 @@ export const logInWithPassword =
   ): Promise<Result<{ session: LoginSession }, LoginError>> => {
     const { key, userId } = await userOfName(deps.logins, input.name);
     const login = await loginOfName(deps.logins, userId);
+    // A live person's names share one key (B274); an unknown name keeps its own. One row either way.
+    const lockKey = userId && login ? deps.hmac("account", userId) : deps.hmac("name", key);
     const tried = await tryPassword(deps, {
-      nameHmacs: [deps.hmac("name", key)],
+      nameHmacs: [lockKey],
       ip,
       password: input.password,
       hash: login?.passwordHash ?? null,
@@ -133,7 +134,7 @@ export const logInWithPassword =
     return ok({ session });
   };
 
-/** The caller's live login, checked with the current password like a log in of their names. */
+/** The caller's live login, checked with the current password on the account's one counter. */
 async function proveCurrent(
   deps: PasswordLoginDeps,
   caller: MeCaller,
@@ -143,7 +144,7 @@ async function proveCurrent(
   const login = await deps.logins.loginOf(caller.userId);
   if (!login) return err("login_failed");
   const tried = await tryPassword(deps, {
-    nameHmacs: nameHmacsOf(deps.hmac, login),
+    nameHmacs: [deps.hmac("account", caller.userId)],
     ip,
     password: currentPassword,
     hash: login.passwordHash,
@@ -188,7 +189,12 @@ export const changePassword =
     return saved ? ok(undefined) : err("login_gone");
   };
 
-export type SetUsernameError = LoginError | "username_taken" | "login_gone";
+/** "username_rate_limited" is the 20-a-minute limit, apart from the per-IP cap (B274). */
+export type SetUsernameError =
+  | LoginError
+  | "username_rate_limited"
+  | "username_taken"
+  | "login_gone";
 
 /** Adds or changes the username with the current password (choice 5). */
 export const setUsername =
@@ -206,7 +212,7 @@ export const setUsername =
         windowMs: 60_000,
       },
     ]);
-    if (full) return err("rate_limited");
+    if (full) return err("username_rate_limited");
     const proof = await proveCurrent(deps, caller, input.currentPassword, ip);
     if (!proof.ok) return proof;
     const username = input.username.trim().toLowerCase();

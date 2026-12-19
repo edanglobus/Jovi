@@ -279,8 +279,11 @@ export interface WebSessionStore {
 
 /** Keyed HMACs of phones, addresses and codes (adapters/crypto/limits-hmac.ts). */
 export interface LimitsHmac {
-  /** "name": a typed login name, trimmed and lower case, for the password lockout (B37). */
-  (kind: "phone" | "email" | "ip" | "code" | "device" | "name", value: string): string;
+  /**
+   * "name": a typed login name, trimmed and lower case, for the password lockout (B37).
+   * "account": a person's user id, their one lockout key for every name (B274).
+   */
+  (kind: "phone" | "email" | "ip" | "code" | "device" | "name" | "account", value: string): string;
   /** Two hex HMACs, compared in constant time. */
   same(a: string, b: string): boolean;
 }
@@ -375,7 +378,7 @@ export interface UserLoginStore {
   createAccount(account: NewAccount): Promise<"created" | "taken">;
   /**
    * Saves the new hash and the `password_reset` login row, ends every session of the person and
-   * clears the lockout of these name HMACs (B37); false when the login is gone.
+   * clears the lockout of these lock keys (B37, B274); false when the login is gone.
    */
   savePassword(userId: string, passwordHash: string, nameHmacs: string[]): Promise<boolean>;
   /** The live person with this (lower case) username, or null (B37). */
@@ -421,7 +424,10 @@ export type LoginAttemptTake =
   | { outcome: "ip_limited" | "locked" }
   | { outcome: "taken"; ids: string[] };
 
-/** The password lockout (identity.login_attempts, B37): typed names and IPs only as HMACs. */
+/**
+ * The password lockout (identity.login_attempts, B37). A "name" is a lock key: an account's or
+ * an unknown typed name's HMAC (B274). IPs only as HMACs.
+ */
 export interface LoginAttemptStore {
   /**
    * Refuses when the IP has `ipLimit` failures since `since`, or any name has `nameLimit`; else
