@@ -5,7 +5,7 @@
 import { z } from "zod";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
-import { composeCustomerEmail } from "./customer-email";
+import { composeCustomerEmail, notRetriedReason } from "./customer-email";
 import { escapeHtml } from "./html";
 import type { EmailPort, EmailRepo } from "./ports";
 
@@ -30,9 +30,6 @@ interface Deps {
 /** "<Tech> from <Business> is on the way", or "Your technician ..." when no name is saved. */
 export const onTheWayLine = (techName: string | null, businessName: string) =>
   `${techName ?? "Your technician"} from ${businessName} is on the way`;
-
-/** Provider answers that a retry can't fix (EmailSendFailed reasons; checked by shape). */
-const notRetried = new Set(["rejected", "not_allowed"]);
 
 /**
  * JobMovedOnTheWay: one email when the job is still On the way and the customer gave an email.
@@ -75,8 +72,8 @@ export const sendOnTheWay =
     try {
       await email.send(prepared.message);
     } catch (error) {
-      const reason = (error as { reason?: unknown } | null)?.reason;
-      if (typeof reason !== "string" || !notRetried.has(reason)) throw error;
+      const reason = notRetriedReason(error);
+      if (reason === undefined) throw error;
       log.error("on the way email failed", { error, reason });
       errorReporter.capture(error, { eventName: event.name, jobId, eventId, reason });
       return;

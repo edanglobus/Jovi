@@ -15,6 +15,7 @@ import {
 import { createEmailRepo } from "./adapters/db/email.repo";
 import { createNotificationsRepo } from "./adapters/db/notifications.repo";
 import { createReceiptRepo } from "./adapters/db/receipt.repo";
+import { createReviewRequestRepo } from "./adapters/db/review-request.repo";
 import { mountMessagingRoutes } from "./adapters/http/messaging.routes";
 import { mountReceiptPage, type ReceiptPageDeps } from "./adapters/http/receipt.page";
 import { mountUnsubscribePages, type UnsubscribePageDeps } from "./adapters/http/unsubscribe.page";
@@ -30,12 +31,14 @@ import { prepareCustomerEmail } from "./application/customer-email";
 import { type JobMovedOnTheWay, sendOnTheWay } from "./application/on-the-way";
 import type { EmailPort } from "./application/ports";
 import { type JobDone, receiptPage, sendReceipt } from "./application/receipt";
+import { type ReviewRequestDue, sendReviewRequest } from "./application/review-request";
 import { notifyOffers, pushSaved } from "./application/send";
 import { unsubscribe, unsubscribeTarget } from "./application/unsubscribe";
 
 export type { CustomerEmail, PreparedEmail } from "./application/customer-email";
 export type { JobMovedOnTheWay } from "./application/on-the-way";
 export type { JobDone } from "./application/receipt";
+export type { ReviewRequestDue } from "./application/review-request";
 export {
   makeReceiptToken,
   makeUnsubscribeToken,
@@ -72,6 +75,7 @@ export function createMessagingModule(deps: {
   const notifications = createNotificationsRepo(deps.db);
   const emails = createEmailRepo(deps.db);
   const receipts = createReceiptRepo(deps.db);
+  const reviewRequests = createReviewRequestRepo(deps.db);
   const { secret, publicApiUrl } = deps.emailLinks;
   const readToken = (token: string) => readUnsubscribeToken(secret, token);
   const unsubscribeUrl = (businessId: string, email: string) =>
@@ -97,6 +101,11 @@ export function createMessagingModule(deps: {
         `${publicApiUrl}/r/${makeReceiptToken(secret, businessId, jobId)}`,
       ...deps,
     }),
+    sendReviewRequest: sendReviewRequest({
+      reviewRequests,
+      unsubscribeUrl: stableUnsubscribeUrl,
+      ...deps,
+    }),
     receiptPage: receiptPage({
       receipts,
       readToken: (token) => readReceiptToken(secret, token),
@@ -118,4 +127,6 @@ export function subscribeMessaging(
   events.subscribe<JobMovedOnTheWay>("JobMovedOnTheWay", messaging.sendOnTheWay);
   // Written by the jobs trigger queue_receipt (B126).
   events.subscribe<JobDone>("JobDone", messaging.sendReceipt);
+  // Written by the pg_cron sweep queue-review-requests (B127).
+  events.subscribe<ReviewRequestDue>("ReviewRequestDue", messaging.sendReviewRequest);
 }

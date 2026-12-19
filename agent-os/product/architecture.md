@@ -36,7 +36,7 @@ agent-os/              Product, standards, specs, decisions, learnings
 | jobs      | job types, create, status, close                 | JobCreated, JobStatusChanged, JobClosed, JobMovedOnTheWay (trigger, B128), JobDone (trigger, B126) |
 | dispatch  | offers to techs, accept, fallback                | OffersSent, JobAccepted, OfferExpired                                                              |
 | ledger    | split, balances, settlements (append-only)       | SettlementClosed                                                                                   |
-| messaging | notification center, settings, push, email       | MessageDelivered                                                                                   |
+| messaging | notification center, settings, push, email       | MessageDelivered, ReviewRequestDue (pg_cron sweep, B127)                                           |
 | analytics | monthly totals, insights, export                 | nothing (listens only)                                                                             |
 | files     | job files (photos, receipts): rows, signed links | nothing yet                                                                                        |
 
@@ -97,3 +97,6 @@ The "on the way" email (B128): trigger `jobs.queue_on_the_way` on `jobs.job_even
 The receipt (B126) works the same: trigger `jobs.queue_receipt` writes `JobDone` on the done
 event; the listener reads `messaging.receipt_email` and links `GET /r/{token}` (a sealed
 token, `messaging.receipt_page`, asSystem, 7 days from the close).
+The review request (B127): trigger `jobs.plan_review_request` plans a `messaging.review_requests`
+row on the done event; pg_cron `queue-review-requests` writes `ReviewRequestDue` {jobId} 2 to 24
+hours after the close, and the listener reads `messaging.review_request_email` (asSystem).
