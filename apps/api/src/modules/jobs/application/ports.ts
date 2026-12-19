@@ -46,6 +46,8 @@ export interface NewJobRow {
   notes?: string | undefined;
   customFields: CustomFields;
   allowOpenJob: boolean;
+  /** Minutes; left out: the job type's length (B143). */
+  durationMinutes?: number | undefined;
   /** Saved with the job in the same transaction; left out: no place. */
   place?: AddressPlace | undefined;
   /** Saved on the customer after the job (B124); left out: the saved one stays. */
@@ -97,6 +99,8 @@ export interface JobChanges {
   quotedPriceCents?: number | null | undefined;
   leadSource?: LeadSource | null | undefined;
   notes?: string | null | undefined;
+  /** Minutes. A new job type without it takes that type's length (B143). */
+  durationMinutes?: number | undefined;
   /** Only with a new address: that address's place. A new address without it clears the place. */
   place?: AddressPlace | null | undefined;
 }

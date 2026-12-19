@@ -39,6 +39,7 @@ const savedJob = {
   custom_fields: {},
   created_at: "2026-12-14T03:00:00+00:00",
   stuck: false,
+  duration_minutes: 60,
 };
 
 /** A $100 card job of Ann's at 30%: its move so far is +3000. */
@@ -421,6 +422,7 @@ describe("correct-amount and its preview with techPercent (B260)", () => {
     custom_fields: {},
     created_at: "2026-12-14T03:00:00+00:00",
     stuck: false,
+    duration_minutes: 60,
   };
 
   /** Like jobs.correct_amount: keeps the percent it is sent, or the saved one. */

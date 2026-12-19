@@ -339,6 +339,7 @@ export {
   jobDetailSchema,
   jobFiltersSchema,
   jobGivenBackSchema,
+  jobLengthMinutesSchema,
   jobListItemSchema,
   jobNumberSchema,
   jobOpenOfferSchema,

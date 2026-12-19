@@ -23,6 +23,7 @@ const columns: Record<Exclude<keyof JobChanges, "place">, string> = {
   quotedPriceCents: "quoted_price_cents",
   leadSource: "lead_source",
   notes: "notes",
+  durationMinutes: "duration_minutes",
 };
 
 /** Only the keys sent, named like the columns, so the database tells "left out" from "clear". */

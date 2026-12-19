@@ -17,6 +17,7 @@ import {
   getJobDetail,
   getJobWork,
   JOB_NUMBER_START,
+  jobLengthMinutesSchema,
   jobSchema,
   listJobTypes,
   MAX_QUOTED_PRICE_CENTS,
@@ -643,6 +644,7 @@ describe("jobSchema contract", () => {
     customFields: {},
     createdAt: "2026-12-14T03:00:00.000Z",
     stuck: false,
+    durationMinutes: 60,
   };
 
   it("given a job answer without `number`, when it is checked against `jobSchema`, then it is refused", () => {
@@ -874,5 +876,81 @@ describe("job percent screens contract (B187)", () => {
     const parsed = previewJobPercent.query.parse({ businessId: BUSINESS, jobPercent: "" });
 
     expect(parsed).toEqual({ businessId: BUSINESS });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-0530-per-job-length (B143)
+describe("per-job length contract (B143)", () => {
+  const job = {
+    id: JOB,
+    number: JOB_NUMBER_START,
+    businessId: BUSINESS,
+    customerId: "0193b6a0-7c00-7000-8000-0000000000f1",
+    jobTypeId: TYPE,
+    status: "new",
+    techId: null,
+    address: "1 Main St",
+    scheduledAt: null,
+    urgent: false,
+    quotedPriceCents: null,
+    leadSource: null,
+    notes: null,
+    customFields: {},
+    createdAt: "2026-12-14T03:00:00.000Z",
+    stuck: false,
+  };
+
+  it("given a job answer without `durationMinutes`, when it is checked against `jobSchema`, then it is refused (createJob and editJob answer the saved length)", () => {
+    const without = job;
+    const withLength = { ...job, durationMinutes: 90 };
+
+    const checkedWithout = jobSchema.safeParse(without);
+    const checkedWith = jobSchema.safeParse(withLength);
+
+    expect(checkedWithout.error?.issues.map((i) => i.path.join("."))).toEqual(["durationMinutes"]);
+    expect(checkedWith.data).toMatchObject({ durationMinutes: 90 });
+  });
+
+  it("given `durationMinutes` 4, 1441 or 90.5, when createJob or editJob is called, then the answer is 400 `validation_failed` with path `durationMinutes` and nothing is saved", () => {
+    const parses = [
+      (durationMinutes: number) => createJob.body.safeParse({ ...body, durationMinutes }),
+      (durationMinutes: number) =>
+        editJob.body.safeParse({ businessId: BUSINESS, durationMinutes }),
+    ];
+
+    const refused = parses.flatMap((parse) =>
+      [4, 1441, 90.5].map((minutes) => parse(minutes).error?.issues.map((i) => i.path.join("."))),
+    );
+    const taken = parses.flatMap((parse) => [5, 90, 1440].map((minutes) => parse(minutes).success));
+
+    expect(refused).toEqual(Array(6).fill(["durationMinutes"]));
+    expect(taken).toEqual(Array(6).fill(true));
+    expect([
+      jobLengthMinutesSchema.safeParse(5).success,
+      jobLengthMinutesSchema.safeParse(1441).success,
+    ]).toEqual([true, false]);
+  });
+
+  it("given a createJob body without `durationMinutes`, when parsed, then it stays left out (the job type's length)", () => {
+    const parsed = createJob.body.parse(body);
+
+    expect(parsed.durationMinutes).toBeUndefined();
+  });
+
+  it("given a body with only `businessId` and `allowOverlap`, when editJob is called, then it is still 400 (length is a field, `allowOverlap` is not)", () => {
+    const onlyOverlap = { businessId: BUSINESS, allowOverlap: true };
+    const onlyLength = { businessId: BUSINESS, durationMinutes: 120 };
+
+    const checkedOverlap = editJob.body.safeParse(onlyOverlap);
+    const checkedLength = editJob.body.safeParse(onlyLength);
+
+    expect(checkedOverlap.success).toBe(false);
+    expect(checkedLength.success).toBe(true);
+  });
+
+  it("given the editJob contract, when its 409 `tech_busy` is read, then its text names the length", () => {
+    const busy = editJob.errors.find((e) => e.code === "tech_busy");
+
+    expect(busy?.when ?? "").toMatch(/length/i);
   });
 });
