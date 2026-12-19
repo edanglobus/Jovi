@@ -21,7 +21,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (B275, `sign-up-steps.ts` on the shared `askSignUpCode`/`finishSignUp`): email code, session
   kept tab only. `refresher.refreshSession()` asks a new token now (cookie when remembered).
   The setup page reaches the gate as `AuthGate`'s `setUp` prop from the root route (auth never
-  imports setup); `holdSetUpPage` keeps it up until the setup finishes. The bare pages link with
+  imports setup); `holdSetUpPage` keeps it up until the phone is saved or the page closes (never release on a failed try). The bare pages link with
   a plain `<a>`: importing `features/ui` from auth makes a cycle (`ui` -> `api.ts` -> auth).
   Its `supabase-auth-client.ts` is the only supabase-js importer, so the `LiveJobs` port lives here for now
 - `src/features/setup/`: business setup step 1 (B275, design 154:9129): name and phone, then

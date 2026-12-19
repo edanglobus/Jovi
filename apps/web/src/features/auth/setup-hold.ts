@@ -9,7 +9,7 @@ const emit = () => {
   for (const listener of listeners) listener();
 };
 
-/** Keeps the setup page up until the returned release runs (call it once, in a finally). */
+/** Keeps the setup page up until the returned release runs (done, or the page closes). */
 export function holdSetUpPage(): () => void {
   holds += 1;
   emit();

@@ -11,4 +11,5 @@ export type { LiveJobListeners, LiveJobs, LiveStatus } from "./live-jobs";
 export { LogInPage, UsePhoneAppPage } from "./pages/auth-pages";
 export { CreateAccountPage } from "./pages/create-account-page";
 export { holdSetUpPage } from "./setup-hold";
+export type { SessionRefresher } from "./supabase-auth-client";
 export { getWebAuth, logOut, pageFor, type WebPage } from "./web-auth";

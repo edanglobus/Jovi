@@ -49,8 +49,9 @@ business setup steps"), the phone's L.4 Email code
 - **Reuse**: shared `checkSignUpForm`, `askSignUpCode`, `signUpDetails`, `finishSignUp`,
   `secondsUntilResend`; web `AuthCard`, `CodeBoxes`, `TextField` style of B134, the web adopter
 - **Refresh**: the web adapter gains `refreshSession()` (supabase-js `refreshSession` for a tab
-  session). The setup hook holds the setup page until the phone is saved, so a refreshed token
-  does not jump to home half done
+  session). The setup hook holds the setup page from the first Continue until the phone is saved
+  or the page closes, through failed tries, so a refreshed token (now or a later timed one) does
+  not jump to home half done
 - **Time zone**: the browser's `Intl` zone, checked with `isTimeZone`. Not a named zone: no
   guessed default, the step shows the retry line (very rare; the pilot is US browsers). Changing
   the zone later is business settings (B113)

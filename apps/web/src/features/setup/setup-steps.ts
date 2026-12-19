@@ -9,6 +9,7 @@ import {
   updateBusinessDetails,
 } from "@jovi/shared";
 import type { TextKey } from "../../i18n";
+import type { SessionRefresher } from "../auth";
 
 type Api = Pick<ApiClient, "call">;
 
@@ -40,11 +41,6 @@ export function browserTimeZone(): string | null {
   return zone && isTimeZone(zone) ? zone : null;
 }
 
-/** Asks for a new token now; false when it failed. */
-export interface Refresher {
-  refreshSession(): Promise<boolean>;
-}
-
 export type SaveResult =
   | { kind: "done" }
   | { kind: "lines"; lines: SetUpLines }
@@ -58,7 +54,7 @@ const failed: SaveResult = { kind: "error", error: "setUp.failed" };
  */
 export async function saveSetUp(
   api: Api,
-  refresher: Refresher,
+  refresher: SessionRefresher,
   input: { form: SetUpForm; id: string; timeZone: string | null },
 ): Promise<SaveResult> {
   const lines = checkSetUp(input.form);
@@ -75,6 +71,7 @@ export async function saveSetUp(
     },
   });
   if (!created.ok) {
+    // On purpose every other error is the retry line: never show the server's reason.
     return created.error.code === "business_limit_reached"
       ? { kind: "error", error: "setUp.limitReached" }
       : failed;

@@ -77,6 +77,18 @@ describe("web auth", () => {
     await vi.waitFor(() => expect(auth.pageFor(sessionStore.state())).toBe("set_up"));
   });
 
+  // Intended: anyone may make a business; the API decides (B275).
+  it("Given a signed-in person removed from every business (a readable token with no business), when the web opens, then the setup page shows: anyone may make a business, the API decides", async () => {
+    stubBrowser();
+    const { auth } = await loadPage(CONFIGURED);
+    const signedIn = (accessToken: string) =>
+      ({ status: "signed_in", session: { accessToken, userId: "user-1" } }) as const;
+
+    const page = auth.pageFor(signedIn(tokenWith({})));
+
+    expect(page).toBe("set_up");
+  });
+
   it('Given a signed-in person in a business without `job.view_all`, when the web opens, then "use the phone app" shows (as B97)', async () => {
     stubBrowser();
     const { auth } = await loadPage(CONFIGURED);

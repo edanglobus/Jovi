@@ -34,14 +34,18 @@ spec `2026-12-19-0730-web-password-login` (B134), designs `auth-create-account-d
 ## Setup page
 
 - [ ] Given a signed-in person whose token holds no business, when any web path opens, then the setup step 1 page shows and no owner page
+- [ ] Given a signed-in person removed from every business (a readable token with no business), when the web opens, then the setup page shows: anyone may make a business, the API decides
 - [ ] Given a signed-in person in a business without `job.view_all`, when the web opens, then "use the phone app" shows (as B97)
 - [ ] Given the setup page, when it shows, then it has the logo, "Tell us about your business", the subtitle, "Business name", "Business phone" and "Continue", and no service area field
 - [ ] Given an empty business name, a name over 80 characters or a bad or empty business phone, when "Continue" is pressed, then the lines show and no API call is made
 - [ ] Given good fields, when "Continue" is pressed, then `POST /v1/businesses` gets a uuid id, the name, the browser's time zone, trade pack `locksmith` and no other choice, then the session is refreshed, then `PATCH /v1/businesses/{id}` gets the phone, and then the web home shows
+- [ ] Given good fields, when "Continue" is pressed, then `POST /v1/businesses` sends `defaultTechPercent` 35, the default tech split (product-spec F18)
 - [ ] Given the browser gives no named time zone, when "Continue" is pressed, then the retry line shows and no API call is made
 - [ ] Given `POST /v1/businesses` answers `business_limit_reached`, when it shows, then a line says the account already has the most businesses
 - [ ] Given `POST /v1/businesses` answers 503, a 400 or the network fails, or the refresh fails, when "Continue" is pressed, then the retry line shows and the page stays
 - [ ] Given the business was made but `PATCH` failed, when "Continue" is pressed again, then `POST /v1/businesses` is sent with the same id and the phone is sent again
+- [ ] Given the business was made but `PATCH` failed, when the token already holds the business, then the setup page stays, and "Continue" again sends the same id and the phone, then the web home shows
+- [ ] Given a remembered session whose refresh failed after the business was made, when a later timed refresh puts the business in the token, then the setup page stays, and "Continue" again saves the phone, then the web home shows
 - [ ] Given a setup is being saved, when "Continue" is pressed again, then no second call is made
 
 ## Text and styles
@@ -64,3 +68,4 @@ spec `2026-12-19-0730-web-password-login` (B134), designs `auth-create-account-d
 - Service area field (no place to save it; product question)
 - Username at sign up (added later in Me, product-spec F18); Privacy, Terms, Help links
 - Any API or contract change
+- Empty web home with one action, "Create your first job" (product-spec F18): new backlog row

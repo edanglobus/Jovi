@@ -3,6 +3,14 @@
 // Spec: agent-os/specs/2026-12-19-0905-web-create-account (Setup page, Text and styles)
 // Design: design/web/new-business-setup-team-and-roles/setup-business-details-step-1.png
 import type { PhoneE164 } from "@jovi/shared";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,8 +19,10 @@ import {
   CONFIGURED,
   loadPage,
   type SetupAnswers,
+  STAY_LOGGED_IN,
   stubBrowser,
   type WebSessionAnswer,
+  type WebSessionAnswers,
 } from "../../../test/auth.fake";
 import { en } from "../../i18n/en";
 
@@ -206,6 +216,16 @@ describe("setup page (B275)", () => {
     expect(await auth.getWebAuth().sessionStore.accessToken()).toBe(updates()[0]?.token);
   });
 
+  it('Given good fields, when "Continue" is pressed, then `POST /v1/businesses` sends `defaultTechPercent` 35, the default tech split (product-spec F18)', async () => {
+    const { creates } = await openSetUp();
+    await fillGood();
+
+    await pressContinue();
+
+    await vi.waitFor(() => expect(creates()).toHaveLength(1));
+    expect(creates()[0]?.body.defaultTechPercent).toBe(35);
+  });
+
   it.each([
     ["no zone", undefined],
     ["an offset, not a named zone", "+05:00"],
@@ -317,6 +337,109 @@ describe("setup page (B275)", () => {
 
     await vi.waitFor(() => expect(updates()).toHaveLength(1));
     expect(creates()).toHaveLength(1);
+  });
+});
+
+interface GateOptions {
+  setup?: SetupAnswers;
+  /** Signed in with "Stay logged in": the API's cookie owns the refresh (B277). */
+  webSession?: WebSessionAnswers;
+}
+
+const HOME = "Owner home";
+
+/**
+ * Signed in with no business, at "/" under the real AuthGate (as the root route wires it), so
+ * the page shown is the one the gate picks from the token and the setup hold.
+ */
+async function openUnderGate(options: GateOptions = {}) {
+  const remember = options.webSession !== undefined;
+  const browser = stubBrowser({
+    businesses: {},
+    setup: options.setup,
+    webSession: options.webSession,
+  });
+  const { auth } = await loadPage(remember ? STAY_LOGGED_IN : CONFIGURED);
+  const { authClient, sessionStore } = auth.getWebAuth();
+  await act(async () => {
+    await sessionStore.start();
+    await authClient.verifyCode(LOGIN_PHONE, CODE, { remember });
+  });
+  const door = "./index";
+  const setup = (await import(/* @vite-ignore */ door)) as typeof import("./index");
+  const rootRoute = createRootRoute({
+    component: () => (
+      <auth.AuthGate setUp={<setup.SetUpBusinessPage />}>
+        <Outlet />
+      </auth.AuthGate>
+    ),
+  });
+  const home = createRoute({ getParentRoute: () => rootRoute, path: "/", component: () => HOME });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([home]),
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+  });
+  await act(async () => root.render(<RouterProvider router={router} />));
+  await vi.waitFor(() => expect(button("Continue")).toBeDefined());
+  const creates = () => browser.apiCallsTo("POST", "/v1/businesses");
+  const updates = () => browser.apiCallsTo("PATCH", BUSINESS_PATH);
+  const page = () => auth.pageFor(sessionStore.state());
+  return { ...browser, page, creates, updates };
+}
+
+describe("setup page under the gate (B275)", () => {
+  it('Given the business was made but `PATCH` failed, when the token already holds the business, then the setup page stays, and "Continue" again sends the same id and the phone, then the web home shows', async () => {
+    const { creates, updates, page } = await openUnderGate({
+      setup: { update: [{ status: 503, code: "database_busy" }, { status: 200 }] },
+    });
+    await fillGood();
+    await pressContinue();
+    await vi.waitFor(() => expect(alertText()).toMatch(RETRY));
+
+    expect(page()).toBe("owner");
+    expect(text()).not.toContain(HOME);
+    expect(button("Continue")).toBeDefined();
+    expect(field("Business name")?.value).toBe(BUSINESS_NAME);
+
+    await pressContinue();
+
+    await vi.waitFor(() => expect(text()).toContain(HOME));
+    const ids = creates().map((call) => call.body.id);
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).toBe(ids[0]);
+    expect(updates().map((call) => call.body)).toEqual([
+      { phone: BUSINESS_E164 },
+      { phone: BUSINESS_E164 },
+    ]);
+  });
+
+  it('Given a remembered session whose refresh failed after the business was made, when a later timed refresh puts the business in the token, then the setup page stays, and "Continue" again saves the phone, then the web home shows', async () => {
+    // Refresh answers: page open (no cookie yet), the setup's refresh, then every later one.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    const { creates, updates, page } = await openUnderGate({
+      webSession: { refresh: [422, 503, 200] },
+    });
+    await fillGood();
+    await pressContinue();
+    await vi.waitFor(() => expect(alertText()).toMatch(RETRY));
+    expect(updates()).toEqual([]);
+
+    // The remembered session's own refresh, a minute before the token ends.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3600 * 1000);
+    });
+
+    expect(page()).toBe("owner");
+    expect(text()).not.toContain(HOME);
+    expect(button("Continue")).toBeDefined();
+
+    await pressContinue();
+
+    await vi.waitFor(() => expect(text()).toContain(HOME));
+    const ids = creates().map((call) => call.body.id);
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).toBe(ids[0]);
+    expect(updates().map((call) => call.body)).toEqual([{ phone: BUSINESS_E164 }]);
   });
 });
 

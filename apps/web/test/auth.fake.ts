@@ -378,12 +378,12 @@ const failedWith = (status: number) =>
  * The API's /auth/web-session routes on the web's own origin (B118). The cookie is HttpOnly: the
  * page never sees it, so the stub keeps no token the page could read.
  */
-function webSessionRoutes(answers: WebSessionAnswers, businesses: BusinessActions) {
+function webSessionRoutes(answers: WebSessionAnswers, businesses: () => BusinessActions) {
   let refreshes = 0;
   let refreshed = 0;
   const access = (n: number) =>
     json(200, {
-      accessToken: webTokenWith(businesses, n),
+      accessToken: webTokenWith(businesses(), n),
       expiresAt: new Date(Date.now() + 3600 * 1000).toISOString(),
     });
   const refresh = () => {
@@ -416,13 +416,13 @@ function webSessionRoutes(answers: WebSessionAnswers, businesses: BusinessAction
 export function stubBrowser(options: BrowserOptions = {}) {
   const tab = options.tab ?? memoryStorage();
   const local = memoryStorage();
-  const webSession = webSessionRoutes(options.webSession ?? {}, options.businesses ?? OWNER);
   let issued = 0;
   let sessions = 0;
   let refreshes = 0;
   // A business made by POST /v1/businesses is in every token handed out after it (B275).
   let created: BusinessActions = {};
   const current = (): BusinessActions => ({ ...(options.businesses ?? OWNER), ...created });
+  const webSession = webSessionRoutes(options.webSession ?? {}, current);
   const setup = setupRoutes(options.setup ?? {}, (id) => {
     created = { ...created, [id]: OWNER_ACTIONS };
   });
