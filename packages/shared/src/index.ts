@@ -248,6 +248,7 @@ export {
   getBusinessSplit,
   getBusinessTimeZone,
   getMyLogin,
+  INVITE_NAME_MAX,
   type Invite,
   inviteSchema,
   isTimeZone,

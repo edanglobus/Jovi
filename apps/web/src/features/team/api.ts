@@ -1,6 +1,5 @@
 // The Team page's API calls through the web's typed client. A failure throws its error code.
 import {
-  createInvite,
   disableMember,
   enableMember,
   getBusinessSplit,
@@ -12,7 +11,6 @@ import {
 } from "@jovi/shared";
 import { getApi } from "../../api";
 import { OPEN_JOB_STATUSES } from "./member";
-import type { InviteBody } from "./team";
 
 /** Every query of a business's team sits under this key, so an invite reads all again. */
 export const teamKey = (businessId: string | null) => ["team", businessId] as const;
@@ -39,10 +37,6 @@ export const readInvites = async (businessId: string) =>
 /** The business default tech percent (B254). */
 export const readSplit = async (businessId: string) =>
   valueOrThrow(await getApi().call(getBusinessSplit, { params: { businessId } }));
-
-/** The token comes back once, here; it is never asked again. */
-export const sendInvite = async (businessId: string, invite: InviteBody) =>
-  valueOrThrow(await getApi().call(createInvite, { body: { businessId, ...invite } }));
 
 /** null: the tech follows the business default. */
 export const setPercent = async (businessId: string, userId: string, techPercent: number | null) =>

@@ -68,7 +68,7 @@ export const en = {
 
   // Business setup step 1 (B275, design 154:9129). No service area yet (issue 472).
   "setUp.title": "Tell us about your business",
-  "setUp.subtitle": "Step 1 of 2 · Used on emails and receipts your customers get.",
+  "setUp.subtitle": "Step 1 of 3 · Used on emails and receipts your customers get.",
   "setUp.name": "Business name",
   "setUp.phone": "Business phone",
   "setUp.continue": "Continue",
@@ -78,9 +78,16 @@ export const en = {
   "setUp.limitReached": "This account already owns the most businesses it can have.",
   "setUp.failed": "We couldn't save your business. Try again.",
 
+  // Business setup step 3 (B290, design 154:9513): invite the first technician. Field, link and
+  // error words are the Team invite's (team.invite.*, team.link.*).
+  "setUpInvite.title": "Invite your first technician",
+  "setUpInvite.subtitle": "Step 3 of 3 · You get a link to send them by text or chat.",
+  "setUpInvite.shareHint": "You can change it per job",
+  "setUpInvite.skip": "Skip, I work alone",
+
   // Business setup step 2 (B285, design 154:9180): job types and typical prices. No trade name.
   "setUpJobTypes.title": "Job types & prices",
-  "setUpJobTypes.subtitle": "Step 2 of 2 · Ready from your trade pack. Edit any line.",
+  "setUpJobTypes.subtitle": "Step 2 of 3 · Ready from your trade pack. Edit any line.",
   "setUpJobTypes.loading": "Loading job types…",
   "setUpJobTypes.jobType": "Job type",
   "setUpJobTypes.price": "Typical price",

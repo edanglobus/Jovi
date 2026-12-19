@@ -16,6 +16,7 @@ import {
   rowsOf,
   saveJobTypes,
 } from "../job-types-steps";
+import { SETUP_INVITE_PATH } from "../setup-steps";
 
 const newId = () => crypto.randomUUID();
 
@@ -68,7 +69,7 @@ export function useSetupJobTypes() {
       const { outcome } = result;
       setLines(outcome.kind === "lines" ? outcome.lines : {});
       setError(outcome.kind === "error" ? outcome.error : null);
-      if (outcome.kind === "done") await navigate({ to: "/" });
+      if (outcome.kind === "done") await navigate({ to: SETUP_INVITE_PATH });
     });
 
   return {

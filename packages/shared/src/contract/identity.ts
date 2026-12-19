@@ -198,6 +198,9 @@ export const inviteSchema = z.object({
 
 export type Invite = z.infer<typeof inviteSchema>;
 
+/** Longest name on an invite, counted like zod (`.length`). */
+export const INVITE_NAME_MAX = 80;
+
 export const createInvite = defineRoute({
   id: "createInvite",
   method: "post",
@@ -209,7 +212,7 @@ export const createInvite = defineRoute({
   body: z.object({
     businessId: z.uuid(),
     phone: phoneSchema.describe("Typed any way; saved as E.164"),
-    name: z.string().trim().min(1).max(80),
+    name: z.string().trim().min(1).max(INVITE_NAME_MAX),
     techPercent: z.int().min(0).max(100).optional().describe("Default: the business's percent"),
   }),
   response: {

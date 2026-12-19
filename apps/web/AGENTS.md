@@ -32,8 +32,11 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `/setup/job-types` on the shell, a table of the pack's job types (name, min and max price in
   dollars), "+ Add a job type" (icon `wrench`, 60 minutes), Continue checks all rows, then sends
   changed rows one at a time (`editJobType`, then `addJobType` with one key per row); saved rows
-  keep their answer so a retry sends the rest. Logic in `job-types-steps.ts`, state in
-  `hooks/use-setup-job-types.ts`
+  keep their answer so a retry sends the rest, then step 3. Logic in `job-types-steps.ts`, state in
+  `hooks/use-setup-job-types.ts`. Step 3 (B290, design 154:9513): `SETUP_INVITE_PATH`
+  (`/setup/invite`), a bare card under the root: phone, name, share, then the join link once
+  (`InviteLink`); Skip and Done go to `/`. State in `hooks/use-setup-invite.ts`; the checks and
+  send are `features/ui`'s (`invite.ts`). Setup never imports team
 - `src/features/shell/`: `AppShell` (sidebar + content), `NAV_SECTIONS` (one line per section),
   `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
 - `src/features/dashboard/`: `/`, the owner's today board (B100): stat cards, Needs attention,
@@ -132,9 +135,11 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   those who manage and invite rows stay read only (`Table` `canSelect`). Invite a tech (`Dialog`
   `role="dialog"`, `TextField`s) sends `POST /v1/invites`, then shows the join link once
   (`inviteLink` from `@jovi/shared`, Copy link); no SMS in V0. A 403/404, of a read or the invite,
-  hides every row until Try again. Logic in `team.ts`; `TeamPanel` is the page without hooks
+  hides every row until Try again. Invite checks, `sendInvite` and `InviteLink` come from
+  `features/ui` (moved down, B290). Logic in `team.ts`; `TeamPanel` is the page without hooks
 - `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `StatusPill`, `Pill`, `StatCard`, states, banners,
-  `SearchBox`, `PagingFooter`), `pageState`, `phoneText`, `useOnline`, `useVisible`, `useNow`,
+  `SearchBox`, `PagingFooter`, `InviteLink`), the invite form (`invite.ts`: `checkInvite`,
+  `canSendInvite`, `inviteErrorText`, `sendInvite`, B290), `pageState`, `phoneText`, `useOnline`, `useVisible`, `useNow`,
   `useDebouncedSearch`, `centsOfText` (typed money to cents), `useBusinessDay` (time zone from one calendar day) and
   `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows; an optional action,
   default `job.view_all`), and the assign helpers the calendar and job drawer share (`assign.ts`:
