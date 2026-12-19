@@ -172,8 +172,19 @@ export type ReviewRequestFacts =
 
 /** The review request's read (B127), with no caller. */
 export interface ReviewRequestRepo {
-  /** For the ReviewRequestDue listener: a done job of this business, closed 24 hours ago at most. */
+  /** For the review request queue item: a done job of this business, closed 24 hours ago at most. */
   facts(businessId: string, jobId: string): Promise<ReviewRequestFacts>;
+}
+
+/** What messaging.alert_stuck_job answers (B201): how many people it told, or why none. */
+export type StuckJobAnswer =
+  | { outcome: "ok"; notifications: number }
+  | { outcome: "skipped"; reason: "not_stuck" };
+
+/** The stuck job alert's write (B201), with no caller. */
+export interface StuckJobRepo {
+  /** Tells each job.assign holder once, if the job is still on the way after 60 minutes. */
+  alert(businessId: string, jobId: string): Promise<StuckJobAnswer>;
 }
 
 export interface EmailRepo {

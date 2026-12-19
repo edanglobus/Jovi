@@ -33,6 +33,7 @@ import { createLedgerModule, mountLedgerRoutes } from "./modules/ledger";
 import {
   createMessagingModule,
   type EmailLinks,
+  messagingQueueHandlers,
   mountMessagingPages,
   mountMessagingRoutes,
   subscribeMessaging,
@@ -223,10 +224,10 @@ export function createApp(deps: AppDeps) {
   mountFileRoutes(app, createFilesModule({ db, storage, rateLimits }));
   subscribeMessaging(events, messaging);
 
-  // Background work (B172). No handlers yet: modules add theirs through index.ts (B173 and later).
+  // Background work (B172). Modules add their handlers through index.ts.
   const queue = createQueueWorker({
     db,
-    handlers: [],
+    handlers: [...messagingQueueHandlers(messaging)],
     logger: deps.logger,
     errorReporter: deps.errorReporter,
   });

@@ -171,7 +171,8 @@ Options only: which replacement to use is decided when a move is on the table.
 - `auth`: phone code login and the `users`, `identities`, `sessions`, `refresh_tokens` tables;
   `auth.uid()` and `auth.jwt()` must read our own token (the API's Supabase Auth port has a fake)
 - `storage`: the buckets, their files and the `storage.objects` access checks (API Storage port)
-- `pg_cron`: the timer jobs of ADR 0018 (`cron.schedule`); load `pg_cron` or run them elsewhere
+- `pg_cron`: the timer jobs of ADR 0018 (`cron.schedule`, `cron.unschedule` by name, read from
+  `cron.job`); load `pg_cron` or run them elsewhere
 - `realtime`: the board change feed (`supabase_realtime` publication on `jobs.board_changes`)
 - `roles`: create `anon`, `authenticated`, `service_role`, `supabase_auth_admin` and their grants
 

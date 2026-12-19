@@ -1,14 +1,14 @@
--- B127 acceptance "Planning and sweep", "Email" and "Permissions" (database side): the done-event
--- trigger, messaging.review_requests, the sweep and its cron job, messaging.review_request_email
--- and the Place ID column on identity.businesses.
+-- B127 acceptance "Planning", "Email" and "Permissions" (database side): the done-event trigger,
+-- messaging.review_requests, messaging.review_request_email and the Place ID column on
+-- identity.businesses. The sweep lines and its cron line are replaced by B201's queue lines in
+-- scheduled_sends_queue.sql (spec 2026-12-19-0430-scheduled-sends-queue, "Replaced B127 lines").
 -- Spec: agent-os/specs/2026-12-19-0215-review-request-email
 -- The API closes jobs as jobs.close_job under the role jovi_api with the caller's claims, and
--- reads messaging.review_request_email with no caller (asSystem). The cron job runs the sweep as
--- the database owner. Every statement that touches a new object goes through pg_temp.answer or
+-- reads messaging.review_request_email with no caller (asSystem). Every statement that touches a new object goes through pg_temp.answer or
 -- pg_temp.run, so one red line does not stop the rest of the plan.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(23);
+select plan(16);
 
 create function pg_temp.id(s text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-0000001270' || s)::uuid
@@ -112,7 +112,7 @@ insert into customers.customers (id, business_id, phone, name, last_address, job
 
 -- Lock Pros jobs, arrived, Dani's for Maria unless named: c3 the nameless tech's for the customer
 -- with no email, c4 Sue's, d9 Nia's. c5 is canceled, c6 stays arrived, c7 is deleted later, d2,
--- d3 and d8 get a close time set by hand. 5a-5c are for the sweep. b1 is Bob's, 91 Gone's.
+-- d3 and d8 get a close time set by hand. 5a-5c were for the B127 sweep. b1 is Bob's, 91 Gone's.
 insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, status, tech_id)
   select pg_temp.id(n), pg_temp.id('0a'),
          case n when 'c3' then pg_temp.id('f2') when 'c4' then pg_temp.id('f3')
@@ -166,30 +166,6 @@ create function pg_temp.planned(n text) returns jsonb language sql as $$
          from messaging.review_requests r where r.job_id = %L$q$, pg_temp.id(n)))
 $$;
 
--- ReviewRequestDue outbox rows of a job (as the database owner).
-create function pg_temp.due_rows(n text) returns jsonb language sql as $$
-  select coalesce(jsonb_agg(jsonb_build_object('business', o.business_id, 'payload', o.payload)),
-                  '[]'::jsonb)
-    from platform.outbox o
-   where o.name = 'ReviewRequestDue' and o.payload ->> 'jobId' = pg_temp.id(n)::text
-$$;
-
--- Moves a planned row's close time back (as the database owner).
-create function pg_temp.closed_ago(n text, ago interval) returns text language sql as $$
-  select pg_temp.run(format(
-    'update messaging.review_requests set closed_at = now() - %L::interval where job_id = %L',
-    ago, pg_temp.id(n)))
-$$;
-
--- One sweep, as the cron job runs it (the database owner, no caller).
-create function pg_temp.sweep() returns jsonb language plpgsql as $$
-begin
-  reset role;
-  perform set_config('request.jwt.claims', '', true);
-  return pg_temp.answer('select to_jsonb(messaging.sweep_review_requests())');
-end
-$$;
-
 -- messaging.review_request_email for (business, job), as the API with no caller.
 create function pg_temp.email(business text, n text) returns jsonb language plpgsql as $$
 declare
@@ -203,20 +179,7 @@ begin
 end
 $$;
 
--- Planning and sweep
-
-select pg_temp.as_api(pg_temp.id('a1'));
-create temp table c1_close on commit drop as select pg_temp.done('c1') as answer;
-reset role;
-select is(
-  jsonb_build_object('closed', (select answer ->> 'outcome' from c1_close),
-                     'planned', pg_temp.planned('c1')),
-  jsonb_build_object('closed', 'closed',
-                     'planned', jsonb_build_array(jsonb_build_object(
-                       'business', pg_temp.id('0a'), 'job', pg_temp.id('c1'),
-                       'closed_at_is_close', true, 'queued', false))),
-  'Given an arrived job, when it is closed done, then one messaging.review_requests row is written with the job''s business, job and close time, not yet queued'
-);
+-- Planning
 
 select pg_temp.as_api(pg_temp.id('a1'));
 create temp table c5_cancel on commit drop as select pg_temp.cancel('c5') as answer;
@@ -228,9 +191,11 @@ select is(
   'Given a job, when it is closed as customer canceled, then no review_requests row is written'
 );
 
--- The rest of the closes: c2 by the owner, c3 by the nameless tech, then Dani's.
+-- The rest of the closes: c1 by Dani, c2 by the owner, c3 by the nameless tech, then Dani's.
+select pg_temp.as_api(pg_temp.id('a1'));
+create temp table closes on commit drop as select pg_temp.done('c1') ->> 'outcome' as outcome;
 select pg_temp.as_api(pg_temp.id('a0'));
-create temp table closes on commit drop as select pg_temp.done('c2') ->> 'outcome' as outcome;
+insert into closes select pg_temp.done('c2') ->> 'outcome';
 select pg_temp.as_api(pg_temp.id('a2'));
 insert into closes select pg_temp.done('c3') ->> 'outcome';
 select pg_temp.as_api(pg_temp.id('a1'));
@@ -244,89 +209,6 @@ select pg_temp.as_api(null);
 select messaging.unsubscribe_email(pg_temp.id('0a'), 'sue@example.com') ->> 'outcome' as unsubscribe;
 reset role;
 select set_config('request.jwt.claims', '', true);
-
--- 5a closed 2 h 1 min ago, 5b 1 h 59 min ago, 5c 25 h ago (never queued).
-insert into fixture_steps values
-  ('5a', pg_temp.closed_ago('5a', '2 hours 1 minute')),
-  ('5b', pg_temp.closed_ago('5b', '1 hour 59 minutes')),
-  ('5c', pg_temp.closed_ago('5c', '25 hours'));
-create temp table answers (name text primary key, answer jsonb);
-insert into answers values ('first', pg_temp.sweep());
-
-select is(
-  jsonb_build_object('answer', (select answer from answers where name = 'first'),
-                     'rows', pg_temp.due_rows('5a'),
-                     'queued', pg_temp.planned('5a') -> 0 -> 'queued'),
-  jsonb_build_object('answer', 1,
-                     'rows', jsonb_build_array(jsonb_build_object(
-                       'business', pg_temp.id('0a'),
-                       'payload', jsonb_build_object('jobId', pg_temp.id('5a')))),
-                     'queued', true),
-  'Given a done job closed 2 hours and 1 minute ago, when messaging.sweep_review_requests runs, then one ReviewRequestDue outbox row is written with the job''s business and payload {jobId}, the row is marked queued, and it answers 1'
-);
-
-select is(
-  jsonb_build_object('rows', pg_temp.due_rows('5b'), 'planned', pg_temp.planned('5b')),
-  jsonb_build_object('rows', '[]'::jsonb,
-                     'planned', jsonb_build_array(jsonb_build_object(
-                       'business', pg_temp.id('0a'), 'job', pg_temp.id('5b'),
-                       'closed_at_is_close', false, 'queued', false))),
-  'Given a done job closed 1 hour and 59 minutes ago, when the sweep runs, then no outbox row is written and the row stays not queued'
-);
-
-select is(
-  jsonb_build_object('rows', pg_temp.due_rows('5c'),
-                     'queued', pg_temp.planned('5c') -> 0 -> 'queued'),
-  '{"rows": [], "queued": false}'::jsonb,
-  'Given a done job closed more than 24 hours ago and never queued, when the sweep runs, then no outbox row is written'
-);
-
-insert into answers values ('again', pg_temp.sweep());
-select is(
-  jsonb_build_object('answer', (select answer from answers where name = 'again'),
-                     'rows', jsonb_array_length(pg_temp.due_rows('5a'))),
-  '{"answer": 0, "rows": 1}'::jsonb,
-  'Given a row already queued, when the sweep runs again, then no second outbox row is written (safe to repeat)'
-);
-
--- 205 due rows, closed 3 h + 1..205 min ago (minute 205 is the oldest). Planned by hand: the
--- trigger is checked above.
-create temp table bulk on commit drop as
-  select gen_random_uuid() as job_id, n as minutes from generate_series(1, 205) n;
-insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, status, tech_id)
-  select b.job_id, pg_temp.id('0a'), pg_temp.id('f1'), pg_temp.id('e1'), '1 Main St',
-         pg_temp.id('a0'), 'arrived', pg_temp.id('a1')
-    from bulk b;
-insert into fixture_steps values ('bulk', pg_temp.run(
-  $$insert into messaging.review_requests (business_id, job_id, closed_at)
-    select '00000000-0000-0000-0000-00000012700a', b.job_id,
-           now() - interval '3 hours' - make_interval(mins => b.minutes)
-      from bulk b$$));
-insert into answers values ('bulk_first', pg_temp.sweep());
-insert into answers values ('bulk_left', pg_temp.answer(
-  $$select coalesce(jsonb_agg(b.minutes order by b.minutes), '[]'::jsonb)
-      from bulk b join messaging.review_requests r on r.job_id = b.job_id
-     where r.queued_at is null$$));
-insert into answers values ('bulk_second', pg_temp.sweep());
-select is(
-  jsonb_build_object(
-    'planned', (select state from fixture_steps where step = 'bulk'),
-    'first', (select answer from answers where name = 'bulk_first'),
-    'left', (select answer from answers where name = 'bulk_left'),
-    'second', (select answer from answers where name = 'bulk_second'),
-    'outbox', (select count(*) from platform.outbox o
-                where o.name = 'ReviewRequestDue'
-                  and (o.payload ->> 'jobId')::uuid in (select job_id from bulk))),
-  '{"planned": "ok", "first": 200, "left": [1, 2, 3, 4, 5], "second": 5, "outbox": 205}'::jsonb,
-  'Given more than 200 due rows, when the sweep runs once, then it queues the 200 oldest and the rest on the next run'
-);
-
-select results_eq(
-  $$select jobname::text, schedule::text, command::text from cron.job
-     where jobname = 'queue-review-requests'$$,
-  $$values ('queue-review-requests', '5-55/10 * * * *', 'select messaging.sweep_review_requests()')$$,
-  'Given the migrations ran, when cron.job is read, then ''queue-review-requests'' runs ''select messaging.sweep_review_requests()'' every 10 minutes'
-);
 
 -- Email facts
 
@@ -355,7 +237,7 @@ select is(
   jsonb_build_array(pg_temp.email('0a', 'c3'), pg_temp.email('0a', 'd9')),
   '[{"outcome": "skipped", "reason": "no_email"},
     {"outcome": "skipped", "reason": "no_email"}]'::jsonb,
-  'Given a customer with no email (or erased since the close), when ReviewRequestDue is delivered, then nothing is sent (skipped, no_email)'
+  'Given a customer with no email (or erased since the close), when the review request queue item runs, then nothing is sent (skipped, no_email)'
 );
 
 select is(
@@ -369,7 +251,7 @@ select is(
 select is(
   pg_temp.email('0b', 'b1'),
   '{"outcome": "skipped", "reason": "no_place_id"}'::jsonb,
-  'Given a business with no Place ID, when ReviewRequestDue is delivered, then nothing is sent (skipped, no_place_id)'
+  'Given a business with no Place ID, when the review request queue item runs, then nothing is sent (skipped, no_place_id)'
 );
 
 select is(
@@ -377,7 +259,7 @@ select is(
                     pg_temp.email('0a', 'c5'), pg_temp.email('0a', 'c6')),
   '[{"outcome": "skipped", "reason": "not_found"}, {"outcome": "skipped", "reason": "not_found"},
     {"outcome": "skipped", "reason": "not_found"}, {"outcome": "skipped", "reason": "not_found"}]'::jsonb,
-  'Given a deleted job or a removed business (or a canceled job, or one not yet done), when ReviewRequestDue is delivered, then nothing is sent (skipped, not_found)'
+  'Given a deleted job or a removed business (or a canceled job, or one not yet done), when the review request queue item runs, then nothing is sent (skipped, not_found)'
 );
 
 select is(
@@ -429,7 +311,7 @@ select is(
 select is(
   pg_temp.email('0a', 'b1'),
   '{"outcome": "skipped", "reason": "not_found"}'::jsonb,
-  'Given a ReviewRequestDue of business A naming a job of business B, when it is delivered, then nothing is sent (not_found)'
+  'Given a ''messaging.review_request'' item of business A naming a job of business B, when the worker runs it, then nothing is sent (not_found)'
 );
 
 select is(
@@ -438,10 +320,10 @@ select is(
                      'by_owner', pg_temp.email('0a', 'c2')),
   jsonb_build_object('closes', '["closed", "closed", "closed", "closed", "closed", "closed",
                                  "closed", "closed", "closed", "closed", "closed", "closed",
-                                 "closed"]'::jsonb,
+                                 "closed", "closed"]'::jsonb,
                      'outcome', 'send',
                      'by_owner', pg_temp.email('0a', 'c1')),
-  'Given the tech or the owner closed the job, when ReviewRequestDue is delivered, then the same email goes (the business sends it, not the person)'
+  'Given the tech or the owner closed the job, when the review request queue item runs, then the same email goes (the business sends it, not the person)'
 );
 
 -- Reads a table as a role: the number of rows seen, or the SQLSTATE it is refused with.
@@ -478,14 +360,12 @@ select is(
 
 select is(
   jsonb_build_object(
-    'sweep_review_requests', pg_temp.runners('messaging.sweep_review_requests()'),
     'plan_review_request',
       pg_temp.runners('messaging.plan_review_request(uuid,uuid,timestamp with time zone)'),
     'business_place_id', pg_temp.runners('identity.business_place_id(uuid)'),
     'jobs_plan_review_request', pg_temp.runners('jobs.plan_review_request()')),
-  '{"sweep_review_requests": [], "plan_review_request": [], "business_place_id": [],
-    "jobs_plan_review_request": []}'::jsonb,
-  'Given roles authenticated, anon, service_role and jovi_api, when they call messaging.sweep_review_requests, messaging.plan_review_request or identity.business_place_id, then they are refused'
+  '{"plan_review_request": [], "business_place_id": [], "jobs_plan_review_request": []}'::jsonb,
+  'Given roles authenticated, anon, service_role and jovi_api, when they call messaging.plan_review_request or identity.business_place_id, then they are refused'
 );
 
 select is(

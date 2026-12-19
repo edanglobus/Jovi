@@ -1,18 +1,27 @@
-// B127 acceptance "Email" and "Permissions" (API side): the ReviewRequestDue listener sends the
-// customer one email in the business's name with the direct Google "write a review" link. The
-// database is a fake that answers messaging.review_request_email like the real one
-// (supabase/tests/review_request_email.sql); the email port is a small fake shaped like
-// integrations/email (the application layer may not import it), wrapped like app.ts wraps it (no
-// send inside a transaction). review-request.repo.db.test.ts runs the real close and sweep.
-// Spec: agent-os/specs/2026-12-19-0215-review-request-email
+// B201 acceptance "Review request handler" and "Permissions" (API side), and the B127 email lines
+// moved from the ReviewRequestDue listener to the 'messaging.review_request' queue item: the
+// queue worker runs the item through the handler messaging exports (messagingQueueHandlers),
+// which sends the customer one email in the business's name with the direct Google "write a
+// review" link. The database is a fake that answers platform.claim_queue with the item and
+// messaging.review_request_email like the real one (supabase/tests/review_request_email.sql);
+// the email port is a small fake shaped like integrations/email (the application layer may not
+// import it), wrapped like app.ts wraps it (no send inside a transaction).
+// review-request.repo.db.test.ts runs a real close through the worker.
+// Specs: agent-os/specs/2026-12-19-0430-scheduled-sends-queue,
+// agent-os/specs/2026-12-19-0215-review-request-email
 import { describe, expect, it } from "vitest";
 import { createFakeDb } from "../../../platform/db";
-import { createInMemoryEventBus } from "../../../platform/events";
+import type { EventBus } from "../../../platform/events";
 import type { LogFields, Logger } from "../../../platform/logger";
 import { createFakeErrorReporter } from "../../../platform/monitoring";
-import { createOutboxDeliverer } from "../../../platform/outbox";
 import { outsideTransaction } from "../../../platform/outside-transaction";
-import { createMessagingModule, readUnsubscribeToken, subscribeMessaging } from "../index";
+import { createQueueWorker } from "../../../platform/queue";
+import {
+  createMessagingModule,
+  messagingQueueHandlers,
+  readUnsubscribeToken,
+  subscribeMessaging,
+} from "../index";
 
 type EmailFailReason = "rejected" | "not_allowed" | "unavailable";
 
@@ -39,8 +48,7 @@ const emailSendFailed = (reason: EmailFailReason) =>
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const OTHER_BUSINESS_JOB = "0193b6a0-7c00-7000-8000-0000000000c9";
-const OUTBOX_ROW = "0193b6a0-7c00-7000-8000-0000000000f1";
-const AT = "2026-12-18T05:35:00.000Z";
+const QUEUE_ITEM = "0193b6a0-7c00-7000-8000-0000000000f1";
 const SECRET = "test-email-link-secret-0123456789abcdef";
 const PUBLIC_API_URL = "https://api.example.com";
 const MARIA = "maria@example.com";
@@ -69,11 +77,16 @@ const sendFacts = (change: Record<string, unknown> = {}) => ({
 
 const skipped = (reason: string) => ({ outcome: "skipped", reason });
 
-const reviewRequestDue = (jobId = JOB) => ({
-  name: "ReviewRequestDue",
-  businessId: BUSINESS,
-  occurredAt: AT,
+/** A 'messaging.review_request' row as platform.claim_queue answers it (system work, no requester). */
+const reviewRequestItem = (jobId = JOB) => ({
+  id: QUEUE_ITEM,
+  business_id: BUSINESS,
+  kind: "messaging.review_request",
   payload: { jobId },
+  tries: 1,
+  state: "waiting",
+  requested_by: null,
+  run_at: "2026-12-18T07:35:00.000Z",
 });
 
 interface LogLine {
@@ -108,14 +121,11 @@ function setup({
   emailFails?: EmailFailReason;
   dbFails?: boolean;
 } = {}) {
-  let claimed: unknown[] = [];
+  let due: unknown[] = [];
   const db = createFakeDb((text) => {
-    if (text.includes("claim_events")) {
-      const rows = claimed;
-      claimed = [];
-      return rows;
-    }
-    if (text.includes("event_delivered") || text.includes("event_failed")) return [];
+    if (text.includes("claim_queue")) return due.splice(0, 1);
+    if (text.includes("queue_failed")) return [{ state: "waiting" }];
+    if (text.includes("queue_done")) return [];
     if (text.includes("review_request_email")) {
       if (dbFails) throw new Error("db down");
       return [{ answer: facts }];
@@ -141,27 +151,23 @@ function setup({
     emailLinks: { secret: SECRET, publicApiUrl: PUBLIC_API_URL },
     email,
   } as Parameters<typeof createMessagingModule>[0]);
-  const bus = createInMemoryEventBus();
-  subscribeMessaging(bus, messaging);
-  const deliverer = createOutboxDeliverer({ db, bus, logger, errorReporter: reporter });
-  /** The outbox claims one row of this event and runs its listeners, as after the sweep. */
-  const deliver = async (event = reviewRequestDue()) => {
-    claimed = [
-      {
-        id: OUTBOX_ROW,
-        business_id: event.businessId,
-        name: event.name,
-        payload: event.payload,
-        occurred_at: event.occurredAt,
-        attempts: 1,
-      },
-    ];
-    await deliverer.deliverDue();
+  // A logger of its own: the worker's lines are not the handler's lines.
+  const workerLines: LogLine[] = [];
+  const worker = createQueueWorker({
+    db,
+    handlers: messagingQueueHandlers(messaging),
+    logger: recordingLogger(workerLines),
+    errorReporter: reporter,
+  });
+  /** The worker claims one due item and runs its handler, as after run_at. */
+  const runItem = async (item = reviewRequestItem()) => {
+    due = [item];
+    await worker.runDue();
   };
-  const marked = (step: "event_delivered" | "event_failed") =>
-    db.calls.filter((call) => call.text.includes(step)).length;
+  const marked = (step: "queue_done" | "queue_failed") =>
+    db.calls.filter((call) => call.text.includes(step));
   const factCalls = () => db.calls.filter((call) => call.text.includes("review_request_email"));
-  return { sent, lines, reporter, bus, deliver, marked, factCalls };
+  return { sent, lines, workerLines, reporter, runItem, marked, factCalls };
 }
 
 const footerOf = (name: string, url: string) =>
@@ -175,27 +181,33 @@ const footerOf = (name: string, url: string) =>
     `Unsubscribe: ${url}`,
   ].join("\n");
 
-describe("review request email", () => {
-  it('Given a customer with an email, a done job in business "Lock Pros" with Place ID "ChIJabc-123_x", when ReviewRequestDue is delivered, then one email goes to that address with subject "How did Lock Pros do?" and senderName "Lock Pros"', async () => {
-    const { deliver, sent, marked, factCalls } = setup();
+describe("review request handler", () => {
+  it('Given a \'messaging.review_request\' item for a done job of "Lock Pros" with Place ID "ChIJabc-123_x", when the worker runs it, then one email goes with subject "How did Lock Pros do?", the review link, the B125 footer and idempotencyKey "review-request-<jobId>", and the item is done', async () => {
+    const { runItem, sent, marked, factCalls } = setup();
 
-    await deliver();
+    await runItem();
 
-    expect(factCalls()).toHaveLength(1);
+    expect(factCalls().map((call) => call.params)).toEqual([[BUSINESS, JOB]]);
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({
       to: MARIA,
       subject: "How did Lock Pros do?",
       senderName: "Lock Pros",
+      idempotencyKey: `review-request-${JOB}`,
     });
     expect(sent[0]?.replyTo).toBeUndefined();
-    expect(marked("event_delivered")).toBe(1);
+    const text = String(sent[0]?.text);
+    const url = String(sent[0]?.unsubscribeUrl);
+    expect(text).toContain(REVIEW_LINK);
+    expect(text.endsWith(footerOf("Lock Pros", url))).toBe(true);
+    expect(marked("queue_done").map((call) => call.params[0])).toEqual([QUEUE_ITEM]);
+    expect(marked("queue_failed")).toHaveLength(0);
   });
 
   it('Given that email, when its text is read, then it starts "Thanks again for choosing Lock Pros.", has the link "https://search.google.com/local/writereview?placeid=ChIJabc-123_x", and ends with the B125 footer (business name, address, why line, unsubscribe link)', async () => {
-    const { deliver, sent } = setup();
+    const { runItem, sent } = setup();
 
-    await deliver();
+    await runItem();
 
     const text = String(sent[0]?.text);
     const url = String(sent[0]?.unsubscribeUrl);
@@ -208,9 +220,9 @@ describe("review request email", () => {
   });
 
   it("Given that email, when its html is read, then it has the same lines, the review link as a link, and the B125 footer", async () => {
-    const { deliver, sent } = setup();
+    const { runItem, sent } = setup();
 
-    await deliver();
+    await runItem();
 
     const html = String(sent[0]?.html);
     const url = String(sent[0]?.unsubscribeUrl);
@@ -232,9 +244,9 @@ describe("review request email", () => {
 
   it('Given that email, when its html is read, then a business name with < > & " is escaped', async () => {
     const business = 'Locks <b>&</b> "Keys"';
-    const { deliver, sent } = setup({ facts: sendFacts({ name: business }) });
+    const { runItem, sent } = setup({ facts: sendFacts({ name: business }) });
 
-    await deliver();
+    await runItem();
 
     const html = String(sent[0]?.html);
     expect(html).not.toBe("undefined");
@@ -246,82 +258,35 @@ describe("review request email", () => {
     expect(sent[0]?.subject).toBe(`How did ${business} do?`);
   });
 
-  it("Given a customer with no email (or erased since the close), when ReviewRequestDue is delivered, then nothing is sent (skipped, no_email)", async () => {
-    const { deliver, sent, lines, marked, factCalls } = setup({ facts: skipped("no_email") });
+  it.each([
+    ["no_email", skipped("no_email")],
+    ["suppressed", sendFacts({ suppressed: true })],
+    ["no_place_id", skipped("no_place_id")],
+    ["no_address", sendFacts({ address: null })],
+    ["not_found", skipped("not_found")],
+    ["too_late", skipped("too_late")],
+  ] as const)(
+    "Given a skip (no_email, suppressed, no_place_id, no_address, not_found, too_late) (%s), when the worker runs the item, then nothing is sent and the item is done",
+    async (reason, facts) => {
+      const { runItem, sent, lines, marked, factCalls } = setup({
+        facts: facts as Record<string, unknown>,
+      });
 
-    await deliver();
+      await runItem();
 
-    expect(factCalls()).toHaveLength(1);
-    expect(sent).toHaveLength(0);
-    expect(lines.some((line) => line.fields.reason === "no_email")).toBe(true);
-    expect(marked("event_delivered")).toBe(1);
-    expect(marked("event_failed")).toBe(0);
-  });
+      expect(factCalls()).toHaveLength(1);
+      expect(sent).toHaveLength(0);
+      expect(lines.some((line) => line.fields.reason === reason)).toBe(true);
+      expect(marked("queue_done").map((call) => call.params[0])).toEqual([QUEUE_ITEM]);
+      expect(marked("queue_failed")).toHaveLength(0);
+    },
+  );
 
-  it("Given an address on the business's unsubscribe list, when ReviewRequestDue is delivered, then nothing is sent (skipped, suppressed)", async () => {
-    const { deliver, sent, lines, marked, factCalls } = setup({
-      facts: sendFacts({ suppressed: true }),
-    });
+  it("Given the same 'messaging.review_request' item run twice, when both sends go out, then both carry idempotencyKey \"review-request-<jobId>\" and the same text and html", async () => {
+    const { runItem, sent } = setup();
 
-    await deliver();
-
-    expect(factCalls()).toHaveLength(1);
-    expect(sent).toHaveLength(0);
-    expect(lines.some((line) => line.fields.reason === "suppressed")).toBe(true);
-    expect(marked("event_delivered")).toBe(1);
-  });
-
-  it("Given a business with no Place ID, when ReviewRequestDue is delivered, then nothing is sent (skipped, no_place_id)", async () => {
-    const { deliver, sent, lines, marked, factCalls } = setup({ facts: skipped("no_place_id") });
-
-    await deliver();
-
-    expect(factCalls()).toHaveLength(1);
-    expect(sent).toHaveLength(0);
-    expect(lines.some((line) => line.fields.reason === "no_place_id")).toBe(true);
-    expect(marked("event_delivered")).toBe(1);
-  });
-
-  it("Given a business with no postal address, when ReviewRequestDue is delivered, then nothing is sent (skipped, no_address)", async () => {
-    const { deliver, sent, lines, marked, factCalls } = setup({
-      facts: sendFacts({ address: null }),
-    });
-
-    await deliver();
-
-    expect(factCalls()).toHaveLength(1);
-    expect(sent).toHaveLength(0);
-    expect(lines.some((line) => line.fields.reason === "no_address")).toBe(true);
-    expect(marked("event_delivered")).toBe(1);
-  });
-
-  it("Given a deleted job or a removed business, when ReviewRequestDue is delivered, then nothing is sent (skipped, not_found)", async () => {
-    const { deliver, sent, lines, marked, factCalls } = setup({ facts: skipped("not_found") });
-
-    await deliver();
-
-    expect(factCalls()).toHaveLength(1);
-    expect(sent).toHaveLength(0);
-    expect(lines.some((line) => line.fields.reason === "not_found")).toBe(true);
-    expect(marked("event_delivered")).toBe(1);
-  });
-
-  it("Given a job closed more than 24 hours ago (or with no close time), when ReviewRequestDue is delivered, then nothing is sent (skipped, too_late)", async () => {
-    const { deliver, sent, lines, marked, factCalls } = setup({ facts: skipped("too_late") });
-
-    await deliver();
-
-    expect(factCalls()).toHaveLength(1);
-    expect(sent).toHaveLength(0);
-    expect(lines.some((line) => line.fields.reason === "too_late")).toBe(true);
-    expect(marked("event_delivered")).toBe(1);
-  });
-
-  it('Given the same ReviewRequestDue delivered twice, when both sends go out, then both carry idempotencyKey "review-request-<jobId>" and the same text and html', async () => {
-    const { deliver, sent } = setup();
-
-    await deliver();
-    await deliver();
+    await runItem();
+    await runItem();
 
     expect(sent).toHaveLength(2);
     expect(sent.map((message) => message.idempotencyKey)).toEqual([
@@ -333,37 +298,39 @@ describe("review request email", () => {
     expect(sent[1]?.unsubscribeUrl).toBe(sent[0]?.unsubscribeUrl);
   });
 
-  it("Given the email provider answers unavailable, when the listener runs, then it throws so the outbox retries", async () => {
-    const { bus, deliver, marked, factCalls } = setup({ emailFails: "unavailable" });
+  it("Given the email provider answers unavailable, when the worker runs the item, then the handler throws so the queue retries", async () => {
+    const { runItem, marked, factCalls, workerLines } = setup({ emailFails: "unavailable" });
 
-    const run = bus.publish(reviewRequestDue());
-    await expect(run).rejects.toMatchObject({ name: "EmailSendFailed", reason: "unavailable" });
-    await deliver();
+    await runItem();
 
-    expect(factCalls()).toHaveLength(2);
-    expect(marked("event_failed")).toBe(1);
-    expect(marked("event_delivered")).toBe(0);
+    expect(factCalls()).toHaveLength(1);
+    expect(marked("queue_failed").map((call) => call.params[0])).toEqual([QUEUE_ITEM]);
+    expect(String(marked("queue_failed")[0]?.params[1])).toContain("EmailSendFailed");
+    expect(marked("queue_done")).toHaveLength(0);
+    expect(workerLines.some((line) => line.message === "queue item failed")).toBe(true);
   });
 
-  it("Given the database fails while reading the facts, when the listener runs, then it throws so the outbox retries", async () => {
-    const { bus, sent, factCalls } = setup({ dbFails: true });
+  it("Given the database fails while reading the facts, when the worker runs the item, then the handler throws so the queue retries", async () => {
+    const { runItem, sent, marked, factCalls } = setup({ dbFails: true });
 
-    const run = bus.publish(reviewRequestDue());
+    await runItem();
 
-    await expect(run).rejects.toThrow();
     expect(factCalls()).toHaveLength(1);
     expect(sent).toHaveLength(0);
+    expect(marked("queue_failed").map((call) => call.params[0])).toEqual([QUEUE_ITEM]);
+    expect(marked("queue_done")).toHaveLength(0);
   });
 
   it.each(["rejected", "not_allowed"] as const)(
-    "Given the email provider answers rejected or not_allowed (%s), when the listener runs, then it does not throw, and the error is logged and reported",
+    "Given the email provider answers rejected or not_allowed (%s), when the worker runs the item, then the handler does not throw, and the error is logged and reported",
     async (reason) => {
-      const { bus, lines, reporter, factCalls } = setup({ emailFails: reason });
+      const { runItem, lines, reporter, marked, factCalls } = setup({ emailFails: reason });
 
-      const run = bus.publish(reviewRequestDue());
+      await runItem();
 
-      await expect(run).resolves.toBeUndefined();
       expect(factCalls()).toHaveLength(1);
+      expect(marked("queue_done").map((call) => call.params[0])).toEqual([QUEUE_ITEM]);
+      expect(marked("queue_failed")).toHaveLength(0);
       expect(lines.some((line) => line.level === "error" || line.level === "warn")).toBe(true);
       expect(reporter.captured).toHaveLength(1);
       const written = JSON.stringify([lines, reporter.captured.map((c) => c.context)]);
@@ -384,9 +351,11 @@ describe("review request email", () => {
   ] as const)(
     "Given any send or skip (%s), when the log lines are read, then they have jobId and the reason, and never the address, a name, the Place ID, the subject or the text",
     async (_case, facts, reason) => {
-      const { deliver, lines, reporter, sent } = setup({ facts: facts as Record<string, unknown> });
+      const { runItem, lines, reporter, sent } = setup({
+        facts: facts as Record<string, unknown>,
+      });
 
-      await deliver();
+      await runItem();
 
       const own = lines.filter((line) => line.fields.jobId === JOB);
       expect(own.some((line) => line.fields.reason === reason)).toBe(true);
@@ -408,25 +377,52 @@ describe("review request email", () => {
   );
 });
 
-describe("review request email permissions", () => {
-  it("Given a ReviewRequestDue of business A naming a job of business B, when it is delivered, then nothing is sent (not_found)", async () => {
-    const { deliver, sent, factCalls, lines } = setup({ facts: skipped("not_found") });
+describe("review request handler permissions", () => {
+  it("Given a 'messaging.review_request' item of business A naming a job of business B, when the worker runs it, then nothing is sent (not_found)", async () => {
+    const { runItem, sent, factCalls, lines, marked } = setup({ facts: skipped("not_found") });
 
-    await deliver(reviewRequestDue(OTHER_BUSINESS_JOB));
+    await runItem(reviewRequestItem(OTHER_BUSINESS_JOB));
 
     expect(factCalls()[0]?.params).toEqual([BUSINESS, OTHER_BUSINESS_JOB]);
     expect(sent).toHaveLength(0);
     expect(lines.some((line) => line.fields.reason === "not_found")).toBe(true);
+    expect(marked("queue_done")).toHaveLength(1);
   });
 
-  it("Given the tech or the owner closed the job, when ReviewRequestDue is delivered, then the same email goes (the business sends it, not the person)", async () => {
-    const { deliver, sent, factCalls } = setup();
+  it("Given the tech or the owner closed the job, when the item runs, then the same email goes (the business sends it, not the person)", async () => {
+    const { runItem, sent, factCalls } = setup();
 
-    await deliver();
-    await deliver();
+    await runItem();
+    await runItem();
 
     expect(factCalls().map((call) => call.userId)).toEqual(["system", "system"]);
     expect(sent).toHaveLength(2);
     expect(sent[1]).toEqual(sent[0]);
+  });
+});
+
+// B201 acceptance "Wiring": the outbox no longer carries review requests.
+describe("review request listeners", () => {
+  it("Given the outbox listeners, when they are listed, then nothing subscribes to ReviewRequestDue", () => {
+    const names: string[] = [];
+    const bus: EventBus = {
+      publish: async () => undefined,
+      subscribe: (name) => {
+        names.push(name);
+      },
+    };
+    const messaging = createMessagingModule({
+      db: createFakeDb(() => []),
+      push: { send: async () => undefined },
+      logger: recordingLogger([]),
+      errorReporter: createFakeErrorReporter(),
+      emailLinks: { secret: SECRET, publicApiUrl: PUBLIC_API_URL },
+      email: outsideTransaction("email", { send: async () => ({ providerMessageId: "x" }) }),
+    } as Parameters<typeof createMessagingModule>[0]);
+
+    subscribeMessaging(bus, messaging);
+
+    expect(names.length).toBeGreaterThan(0);
+    expect(names).not.toContain("ReviewRequestDue");
   });
 });
