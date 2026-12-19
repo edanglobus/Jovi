@@ -1,6 +1,7 @@
 // Owner job (B187, design S.4 owner-job-given-back-default): one open job as the owner sees it,
 // with its Status, Price and Tech share rows. The API decides the job and its percents; this
 // only words them. Spec: agent-os/specs/2026-12-19-0335-job-percent-screens
+// B198: the given-back banner. Spec: agent-os/specs/2026-12-19-0410-give-back-reason
 import { type Cents, formatMoney, formatTime, type JobDetail } from "@jovi/shared";
 import { t } from "../../i18n";
 
@@ -30,6 +31,8 @@ export interface OwnerJobView {
   jobType: string;
   customerLine: string;
   rows: OwnerJobRow[];
+  /** The latest hand-back's words while the job waits for a tech again; else null. */
+  givenBack: { title: string; line: string } | null;
 }
 
 /** The day of a time in the zone, as YYYY-MM-DD, to tell the business's today. */
@@ -38,11 +41,16 @@ const dayOf = (at: string | Date, timeZone: string): string =>
     typeof at === "string" ? new Date(at) : at,
   );
 
-function whenOf(at: string, ctx: OwnerJobContext): string {
+/** today: how a time on the business's today reads; any other day reads `Mon D time`. */
+function whenOf(
+  at: string,
+  ctx: OwnerJobContext,
+  today: (time: string) => string = (time) => t("ownerJob.today", { time }),
+): string {
   const zone = { locale: LOCALE, timeZone: ctx.timeZone };
   const time = formatTime(at, zone);
   if (dayOf(at, ctx.timeZone) === dayOf(ctx.now, ctx.timeZone)) {
-    return t("ownerJob.today", { time });
+    return today(time);
   }
   const day = new Intl.DateTimeFormat(LOCALE, {
     month: "short",
@@ -58,9 +66,12 @@ export function ownerJobView(
   ctx: OwnerJobContext,
 ): OwnerJobView {
   const customer = job.customer;
-  const rows: OwnerJobRow[] = [
-    { key: "status", label: t("ownerJob.status"), value: t(`ownerJob.status.${job.status}`) },
-  ];
+  const given = job.givenBack;
+  const status =
+    given && job.status === "new"
+      ? t("ownerJob.status.givenBack")
+      : t(`ownerJob.status.${job.status}`);
+  const rows: OwnerJobRow[] = [{ key: "status", label: t("ownerJob.status"), value: status }];
   if (job.quotedPriceCents !== null) {
     rows.push({
       key: "price",
@@ -85,6 +96,16 @@ export function ownerJobView(
       ? [customer.name, customer.address].filter((part) => part).join(" · ")
       : "",
     rows,
+    givenBack: given && {
+      title:
+        given.techName === null
+          ? t("ownerJob.givenBackNoName")
+          : t("ownerJob.givenBack", { name: given.techName }),
+      line: t("ownerJob.givenBackLine", {
+        when: whenOf(given.at, ctx, (time) => time),
+        reason: given.reason,
+      }),
+    },
   };
 }
 

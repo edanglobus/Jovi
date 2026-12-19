@@ -951,6 +951,10 @@ export const jobDetailSchema = z.object({
     .describe(
       "Offers still waiting for an answer, of techs who can still accept, oldest first; [] unless offered",
     ),
+  // Spec: agent-os/specs/2026-12-19-0410-give-back-reason (B198)
+  givenBack: jobGivenBackSchema
+    .nullable()
+    .describe("The latest hand-back while the job waits for a tech again; else null"),
 });
 
 export type JobDetail = z.infer<typeof jobDetailSchema>;

@@ -1,6 +1,7 @@
 // Spec: agent-os/specs/2026-12-18-2000-web-job-detail (B157)
 // Spec: agent-os/specs/2026-12-18-1932-web-job-drawer-extras (B255)
 // Spec: agent-os/specs/2026-12-19-0335-job-percent-screens (B187): quotedPriceCents and jobPercent
+// Spec: agent-os/specs/2026-12-19-0410-give-back-reason (B198): givenBack
 import type { ApiError } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
@@ -19,10 +20,18 @@ const OFFERED_JOB = "0193b6a0-7c00-7000-8000-0000000000c2";
 const BARE_JOB = "0193b6a0-7c00-7000-8000-0000000000c3";
 const MIKE = "0193b6a0-7c00-7000-8000-0000000000a2";
 const CUSTOMER = "0193b6a0-7c00-7000-8000-0000000000d1";
+const GIVEN_BACK_JOB = "0193b6a0-7c00-7000-8000-0000000000c4";
+const LEFT_TECH_JOB = "0193b6a0-7c00-7000-8000-0000000000c5";
+const REASON = "Customer asked to move it to next week.";
 
 const callers: Record<string, Caller> = {
   owner: { userId: OLIVE, businesses: { [BUSINESS]: ["job.view_all", "customer.view"] } },
   tech: { userId: DANI, businesses: { [BUSINESS]: ["job.accept", "job.update_status"] } },
+  office: { userId: MIKE, businesses: { [BUSINESS]: ["job.view_all"] } },
+  otherOwner: {
+    userId: OLIVE,
+    businesses: { [OTHER_BUSINESS]: ["job.view_all", "customer.view"] },
+  },
 };
 
 const savedDetail = {
@@ -47,6 +56,7 @@ const savedDetail = {
     notes: "Has a dog",
   },
   open_offers: [],
+  given_back: null,
   timeline: [
     { from_status: null, to_status: "new", by_name: "Olive", at: "2026-12-18T14:36:00+00:00" },
     {
@@ -80,10 +90,29 @@ const offeredDetail = {
 /** No job percent and no quoted price. */
 const bareDetail = { ...savedDetail, id: BARE_JOB, quoted_price_cents: null, job_percent: null };
 
+/** Dani gave it back; it waits for a tech again. */
+const givenBackDetail = {
+  ...savedDetail,
+  id: GIVEN_BACK_JOB,
+  status: "new",
+  tech_id: null,
+  tech_name: null,
+  given_back: { tech_name: "Dani", reason: REASON, at: "2026-12-18T16:12:00.654321+00:00" },
+};
+
+/** Given back by a tech who is no longer a member. */
+const leftTechDetail = {
+  ...givenBackDetail,
+  id: LEFT_TECH_JOB,
+  given_back: { ...givenBackDetail.given_back, tech_name: null },
+};
+
 const savedDetails: Record<string, unknown> = {
   [JOB]: savedDetail,
   [OFFERED_JOB]: offeredDetail,
   [BARE_JOB]: bareDetail,
+  [GIVEN_BACK_JOB]: givenBackDetail,
+  [LEFT_TECH_JOB]: leftTechDetail,
 };
 
 function setup() {
@@ -140,6 +169,7 @@ describe("GET /v1/jobs/{jobId}", () => {
           notes: "Has a dog",
         },
         openOffers: [],
+        givenBack: null,
         timeline: [
           { fromStatus: null, toStatus: "new", byName: "Olive", at: "2026-12-18T14:36:00.000Z" },
           {
@@ -250,5 +280,70 @@ describe("GET /v1/jobs/{jobId}", () => {
 
     expect(response.status).toBe(400);
     expect((await errorOf(response)).code).toBe("validation_failed");
+  });
+
+  it("Given a job a tech gave back, when the owner reads the job detail, then givenBack has the tech's name, the reason word for word and the hand-back time", async () => {
+    const { get } = setup();
+
+    const response = await get(GIVEN_BACK_JOB);
+
+    expect(response.status).toBe(200);
+    const { job } = (await response.json()) as { job: Record<string, unknown> };
+    expect(job.givenBack).toEqual({
+      techName: "Dani",
+      reason: REASON,
+      at: "2026-12-18T16:12:00.654Z",
+    });
+  });
+
+  it("Given a job never given back, when the owner reads the job detail, then givenBack is null", async () => {
+    const { get } = setup();
+
+    const response = await get(JOB);
+
+    expect(response.status).toBe(200);
+    const { job } = (await response.json()) as { job: Record<string, unknown> };
+    expect(job).toHaveProperty("givenBack", null);
+  });
+
+  it("Given a tech who gave a job back and is no longer a member, when the owner reads the job detail, then givenBack.techName is null and the reason still shows", async () => {
+    const { get } = setup();
+
+    const response = await get(LEFT_TECH_JOB);
+
+    expect(response.status).toBe(200);
+    const { job } = (await response.json()) as { job: Record<string, unknown> };
+    expect(job.givenBack).toMatchObject({ techName: null, reason: REASON });
+  });
+
+  it("Given a tech, when they read a given-back job's detail, then they get 403 permission_denied and no reason", async () => {
+    const { get, db } = setup();
+
+    const response = await get(GIVEN_BACK_JOB, BUSINESS, "tech");
+
+    expect(response.status).toBe(403);
+    const text = await response.text();
+    expect(JSON.parse(text).error.code).toBe("permission_denied");
+    expect(text).not.toContain(REASON);
+    expect(db.calls).toHaveLength(0);
+  });
+
+  it("Given an office user with job.view_all but no customer.view, when they read the job detail, then givenBack shows the reason", async () => {
+    const { get } = setup();
+
+    const response = await get(GIVEN_BACK_JOB, BUSINESS, "office");
+
+    expect(response.status).toBe(200);
+    const { job } = (await response.json()) as { job: Record<string, unknown> };
+    expect(job.givenBack).toMatchObject({ reason: REASON });
+  });
+
+  it("Given an owner of business B, when they read business A's given-back job, then they get 404", async () => {
+    const { get } = setup();
+
+    const response = await get(GIVEN_BACK_JOB, BUSINESS, "otherOwner");
+
+    expect(response.status).toBe(404);
+    expect(await response.text()).not.toContain(REASON);
   });
 });

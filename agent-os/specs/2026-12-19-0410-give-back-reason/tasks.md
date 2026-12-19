@@ -8,10 +8,10 @@ Every line traces to the approved design `design/mobile/new-settle-ups-job-share
 
 - [x] 1. Save spec documentation; `jobGivenBackSchema` in `packages/shared/src/contract/jobs.ts`,
       exported from `packages/shared/src/index.ts`
-- [ ] 2. Red (test-writer): add `givenBack: jobGivenBackSchema.nullable()` to `jobDetailSchema`,
+- [x] 2. Red (test-writer): add `givenBack: jobGivenBackSchema.nullable()` to `jobDetailSchema`,
       `pnpm contract`, stage `apps/api/openapi.yaml`, fix `JobDetail` fixtures with
       `givenBack: null`; write the tests from `acceptance.md`
-- [ ] 3. Database: migration with `dispatch.last_hand_back` and `jobs.job_detail` replaced
-- [ ] 4. API: `job-detail.repo.ts` reads `given_back`
-- [ ] 5. Phone: `owner-job.ts` banner and "Unassigned again", `OwnerJobScreen` banner, `t()` keys
+- [x] 3. Database: migration with `dispatch.last_hand_back` and `jobs.job_detail` replaced
+- [x] 4. API: `job-detail.repo.ts` reads `given_back`
+- [x] 5. Phone: `owner-job.ts` banner and "Unassigned again", `OwnerJobScreen` banner, `t()` keys
 - [ ] 6. `pnpm verify` green, reviewers, retro, PR ready

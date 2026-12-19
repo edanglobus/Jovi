@@ -463,6 +463,29 @@ describe("getJobDetail contract (B255)", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-19-0410-give-back-reason (B198)
+describe("getJobDetail contract (B198)", () => {
+  it("Given the contract, when getJobDetail is read, then its job has givenBack (tech name or null, reason, time, or null) and no new route is listed", () => {
+    const givenBack = getJobDetail.response.schema.shape.job.shape.givenBack;
+    const named = {
+      techName: "Dani",
+      reason: "Customer asked to move it to next week.",
+      at: "2026-12-19T15:12:00.000Z",
+    };
+    const unnamed = { ...named, techName: null };
+
+    const parsed = [givenBack.parse(named), givenBack.parse(unnamed), givenBack.parse(null)];
+    const noReason = givenBack.safeParse({ techName: "Dani", at: named.at }).success;
+    const giveBackReads = apiRoutes.filter(
+      (r) => /given-?back|hand-?back/i.test(`${r.id} ${r.path}`) && r.method === "get",
+    );
+
+    expect(parsed).toEqual([named, unnamed, null]);
+    expect(noReason).toBe(false);
+    expect(giveBackReads).toEqual([]);
+  });
+});
+
 describe("getBoard contract", () => {
   const row = {
     id: JOB,
