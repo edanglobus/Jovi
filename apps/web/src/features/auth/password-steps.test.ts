@@ -1,0 +1,101 @@
+// Spec: agent-os/specs/2026-12-19-0850-web-device-id (Password log in). The log in sends this
+// browser's kept device id (B262) so the API can tell a new device. Fake API client and adopter.
+// Assumed shape: `logIn(api, adopter, form, { remember?, deviceId? })` where `deviceId` is the
+// `DeviceId` from `createDeviceId` (asked once per log in); null id means no `deviceId` key.
+import { logInWithPassword } from "@jovi/shared";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { memoryStorage } from "../../../test/auth.fake";
+import { createDeviceId } from "./device-id";
+import { deviceStorage } from "./device-storage";
+import { logIn } from "./password-steps";
+import type { WebSessionAdopter } from "./supabase-auth-client";
+
+const FORM = { name: "owner@example.com", password: "a-good-password-1" };
+const SESSION = { accessToken: "access", refreshToken: "refresh", expiresIn: 3600 };
+const KEPT = "0193b6a0-7c00-4000-8000-0000000000b1";
+const OTHER = "0193b6a0-7c00-4000-8000-0000000000b2";
+
+/** The API's public client: answers every log in with a session and keeps each body. */
+function fakeApi() {
+  const bodies: Record<string, unknown>[] = [];
+  const api = {
+    call: vi.fn(async (route: unknown, input: { body: Record<string, unknown> }) => {
+      if (route === logInWithPassword) bodies.push(input.body);
+      return { ok: true as const, value: { session: SESSION } };
+    }),
+  };
+  return { api: api as unknown as Parameters<typeof logIn>[0], bodies };
+}
+
+/** Keeps the session in the tab, as supabase-js does; log out clears it. */
+function fakeAdopter() {
+  const adopter: WebSessionAdopter = {
+    adoptSession: async () => {
+      globalThis.sessionStorage.setItem("sb-test-auth-token", "session");
+      return true;
+    },
+  };
+  const logOut = () => globalThis.sessionStorage.removeItem("sb-test-auth-token");
+  return { adopter, logOut };
+}
+
+/** This browser's device id, kept in the stubbed localStorage. */
+const browserDeviceId = () =>
+  createDeviceId(deviceStorage, vi.fn().mockReturnValueOnce(KEPT).mockReturnValue(OTHER));
+
+beforeEach(() => {
+  vi.stubGlobal("localStorage", memoryStorage());
+  vi.stubGlobal("sessionStorage", memoryStorage());
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("password log in with the web device id", () => {
+  it("Given a first log in in this browser, when it is sent, then the logInWithPassword body carries the kept UUID as deviceId", async () => {
+    const { api, bodies } = fakeApi();
+    const { adopter } = fakeAdopter();
+
+    await logIn(api, adopter, FORM, { deviceId: browserDeviceId() });
+
+    expect(bodies).toEqual([{ name: FORM.name, password: FORM.password, deviceId: KEPT }]);
+    expect(globalThis.localStorage.getItem("jovi.device-id")).toBe(KEPT);
+  });
+
+  it("Given a later log in in the same browser, when it is sent, then it carries the same deviceId", async () => {
+    const { api, bodies } = fakeApi();
+    const { adopter } = fakeAdopter();
+    await logIn(api, adopter, FORM, { deviceId: browserDeviceId() });
+
+    await logIn(api, adopter, FORM, { deviceId: browserDeviceId() });
+
+    expect(bodies.map((body) => body.deviceId)).toEqual([KEPT, KEPT]);
+  });
+
+  it("Given the device id is null, when the person logs in, then the body has no deviceId key and the log in still signs in", async () => {
+    const { api, bodies } = fakeApi();
+    const { adopter } = fakeAdopter();
+    const noId = { get: () => null };
+
+    const next = await logIn(api, adopter, FORM, { deviceId: noId });
+
+    expect(next).toEqual({ step: "signed_in" });
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).not.toHaveProperty("deviceId");
+  });
+
+  it("Given a log out, when the person logs in again in the same browser, then the same deviceId is sent", async () => {
+    const { api, bodies } = fakeApi();
+    const { adopter, logOut } = fakeAdopter();
+    await logIn(api, adopter, FORM, { deviceId: browserDeviceId() });
+    logOut();
+
+    const next = await logIn(api, adopter, FORM, { deviceId: browserDeviceId() });
+
+    expect(next).toEqual({ step: "signed_in" });
+    expect(globalThis.sessionStorage.getItem("sb-test-auth-token")).toBe("session");
+    expect(bodies.map((body) => body.deviceId)).toEqual([KEPT, KEPT]);
+  });
+});

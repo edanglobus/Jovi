@@ -9,7 +9,7 @@ product question (keep or clear the id on log out) is answered in "Out of scope"
 the phone does.
 
 - [x] 1. Spec: shape, acceptance, standards
-- [ ] 2. Red: `device-id.test.ts`, `password-steps.test.ts`
-- [ ] 3. Green: `device-storage.ts` (localStorage), `device-id.ts`, `deviceId` in `logIn`, the hook passes it
-- [ ] 4. Docs: `standards/web/app.md`, `apps/web/AGENTS.md` (device id is the one `localStorage` value; `tab-storage.ts` comment points to it)
+- [x] 2. Red: `device-id.test.ts`, `password-steps.test.ts`
+- [x] 3. Green: `device-storage.ts` (localStorage), `device-id.ts`, `deviceId` in `logIn`, the hook passes it
+- [x] 4. Docs: `standards/web/app.md`, `apps/web/AGENTS.md` (device id is the one `localStorage` value; `tab-storage.ts` comment points to it)
 - [ ] 5. `pnpm verify` green, reviews, retro, PR ready

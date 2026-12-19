@@ -10,6 +10,7 @@ import {
   secondsUntilResend,
 } from "@jovi/shared";
 import type { TextKey } from "../../i18n";
+import type { DeviceId } from "./device-id";
 import type { WebSessionAdopter } from "./supabase-auth-client";
 
 type Api = Pick<ApiClient, "call">;
@@ -42,15 +43,21 @@ export async function logIn(
   api: Api,
   adopter: WebSessionAdopter,
   form: { name: string; password: string },
-  options: { remember?: boolean } = {},
+  options: { remember?: boolean; deviceId?: DeviceId } = {},
 ): Promise<PasswordStep | { step: "signed_in" }> {
   if (form.name.trim() === "") return { step: "password", error: "logIn.password.nameMissing" };
   if (form.password === "") return { step: "password", error: "logIn.password.passwordMissing" };
+  // No id (storage off) means no deviceId key: the log in still goes, with no new-device notice.
+  const deviceId = (await options.deviceId?.get()) ?? null;
   const answer = await api.call(logInWithPassword, {
-    body: { name: form.name.trim(), password: form.password },
+    body: {
+      name: form.name.trim(),
+      password: form.password,
+      ...(deviceId === null ? {} : { deviceId }),
+    },
   });
   if (answer.ok) {
-    const kept = await adopter.adoptSession(answer.value.session, options);
+    const kept = await adopter.adoptSession(answer.value.session, { remember: options.remember });
     return kept ? { step: "signed_in" } : { step: "password", error: "logIn.failed" };
   }
   if (answer.error.code === "login_failed")

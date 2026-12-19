@@ -14,7 +14,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/auth/`: log in by email or username and password and forgot password by emailed
   code (B134, `password-steps.ts`; the API session is kept by `adoptSession`), the session (tab `sessionStorage` only, or with
   "Stay logged in for 30 days" an HttpOnly cookie through `/auth/web-session/*`, `web-session.ts`,
-  B118; the Vite dev server forwards that path to the API) and
+  B118; the Vite dev server forwards that path to the API), the device id sent with each log in
+  (`device-id.ts`, B276: the one `localStorage` value, `jovi.device-id`) and
   `AuthGate`, the root guard (signed out: `/log-in`; no `job.view_all`: "use the phone app").
   Its `supabase-auth-client.ts` is the only supabase-js importer, so the `LiveJobs` port lives here for now
 - `src/features/shell/`: `AppShell` (sidebar + content), `NAV_SECTIONS` (one line per section),
