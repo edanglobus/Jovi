@@ -202,6 +202,15 @@ username, lockout and Me > Login & security):
   `check_user_phone`, `clear_auth_phone` and `follow_auth_phone` triggers; `create_business`
   needs a live `identity.users` row, not a verified phone
 
+Built (2026-12-19): migrations `20261219180500_email_codes` and `20261219181000_contact_phone_only`.
+Every request that passes the caps is one `email_codes` row, sent or not (unknown name, or the
+"you already have an account" notice: no `code_hmac`), so the per-address, per-IP and day caps
+count it the same. Order on confirm: IP verify limit, password rules and leaked check (no code
+try spent), claim the code, then Supabase user (sign up) and mint, then one transaction that saves
+the person, login and `sign_up` / `password_reset` login row. The phone app keeps the password
+between Create account and Email code in memory only (`features/auth/email-login-draft.ts`).
+`teamMemberSchema.phone` is nullable now: an owner may sign up without a phone.
+
 Left to later rows (B132 builds the reset routes, code and new password only):
 
 - Reset ends other sessions and refresh tokens, clears the lockout (B37, tasks.md task 3). The

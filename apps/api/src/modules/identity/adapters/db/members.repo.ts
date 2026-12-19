@@ -37,7 +37,7 @@ const teamAnswer = z.array(
     .object({
       user_id: z.string(),
       name: z.string().nullable(),
-      phone: z.string(),
+      phone: z.string().nullable(),
       role_key: z.string(),
       role_name: z.string(),
       manages: z.boolean(),

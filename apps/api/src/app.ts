@@ -3,6 +3,7 @@ import { getHealth } from "@jovi/shared";
 import { Hono } from "hono";
 import { createSessionMinter, type SessionMinter } from "./integrations/auth-session";
 import { createFakeEmailSender, type EmailSender } from "./integrations/email";
+import { createFakeLeakedPasswords, type LeakedPasswords } from "./integrations/leaked-passwords";
 import { createFakeMapsProvider, type MapsProvider } from "./integrations/maps";
 import { createFakePushSender, type PushSender } from "./integrations/push";
 import { createFakeSmsProvider, type SmsProvider } from "./integrations/sms";
@@ -27,7 +28,13 @@ import {
   mountUnavailableRoutes,
 } from "./modules/dispatch";
 import { createFilesModule, mountFileRoutes } from "./modules/files";
-import { createIdentityModule, mountIdentityRoutes, type SmsCodeStore } from "./modules/identity";
+import {
+  createIdentityModule,
+  type EmailCodeStore,
+  mountIdentityRoutes,
+  type SmsCodeStore,
+  type UserLoginStore,
+} from "./modules/identity";
 import { createJobsModule, mountJobRoutes } from "./modules/jobs";
 import { createLedgerModule, mountLedgerRoutes } from "./modules/ledger";
 import {
@@ -86,6 +93,12 @@ export interface AppDeps {
   sessionMinter?: SessionMinter;
   /** Not set: SMS codes and their limits live in Postgres (`db`). */
   smsCodes?: SmsCodeStore;
+  /** Not set: emailed codes and their limits live in Postgres (`db`, B132). */
+  emailCodes?: EmailCodeStore;
+  /** Not set: login emails and password hashes live in Postgres (`db`, B132). */
+  userLogins?: UserLoginStore;
+  /** Not set: the fake knows a few leaked passwords (server.ts picks the adapter from config). */
+  leakedPasswords?: LeakedPasswords;
   /** TRUSTED_PROXY_COUNT. Not set: 1 (Cloud Run alone). */
   trustedProxyCount?: number;
   /** LIMITS_HMAC_SECRET. Not set (tests only): a random one, so counters last one process. */
@@ -111,6 +124,10 @@ function vendorPorts(deps: AppDeps, db: Db) {
     push: outsideTransaction("push", deps.push ?? createFakePushSender()),
     email: outsideTransaction("email", deps.email ?? createFakeEmailSender()),
     storage: outsideTransaction("storage", deps.storage ?? createFakeFileStorage()),
+    leakedPasswords: outsideTransaction(
+      "leaked passwords",
+      deps.leakedPasswords ?? createFakeLeakedPasswords(),
+    ),
     sessions: outsideTransaction(
       "session minter",
       deps.sessionMinter ??
@@ -159,7 +176,7 @@ export function createApp(deps: AppDeps) {
   app.use("/v1/*", cap);
   // Module routes go below auth: Hono runs middleware only for routes added after it.
   const db = deps.db ?? unavailableDb;
-  const { maps, sms, push, email, storage, sessions } = vendorPorts(deps, db);
+  const { maps, sms, push, email, storage, sessions, leakedPasswords } = vendorPorts(deps, db);
   // The listeners. Events reach them only through the outbox, after the change commits (B76).
   const events = createInMemoryEventBus();
   const outbox = createOutboxDeliverer({
@@ -181,8 +198,12 @@ export function createApp(deps: AppDeps) {
     logger: deps.logger,
     errorReporter: deps.errorReporter,
     sms,
+    email,
     sessions,
     smsCodes: deps.smsCodes,
+    emailCodes: deps.emailCodes,
+    userLogins: deps.userLogins,
+    leakedPasswords,
     trustedProxyCount,
     limitsHmacSecret: deps.limitsHmacSecret ?? randomBytes(32).toString("hex"),
     verifyToken: deps.verifyToken,

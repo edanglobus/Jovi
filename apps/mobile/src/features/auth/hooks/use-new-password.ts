@@ -1,0 +1,56 @@
+import { askPasswordReset, finishPasswordReset } from "@jovi/shared";
+import { useState } from "react";
+import { t } from "../../../i18n";
+import { api, sessionAdopter } from "../app-auth";
+import { emailLoginDraft } from "../email-login-draft";
+import { askErrorKey, finishErrorKey } from "../email-login-text";
+import { useCodeTimer } from "./use-code-timer";
+
+/** New password (B132): the code and the new password on one screen, then signed in. */
+export function useNewPassword(name: string, firstSentAt: Date) {
+  const [sentAt, setSentAt] = useState(firstSentAt);
+  const code = useCodeTimer(sentAt);
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit() {
+    if (busy || !code.complete) return;
+    setBusy(true);
+    const result = await finishPasswordReset(api, sessionAdopter, {
+      name,
+      code: code.digits,
+      password,
+    });
+    setBusy(false);
+    const failed = finishErrorKey(result);
+    if (!failed) return emailLoginDraft.clear();
+    if (result.kind === "wrong_code") code.setDigits("");
+    setError(t(failed));
+  }
+
+  async function resend() {
+    if (busy) return;
+    setBusy(true);
+    const result = await askPasswordReset(api, name, new Date());
+    setBusy(false);
+    if (result.kind === "sent") {
+      setSentAt(result.sentAt);
+      emailLoginDraft.resent(result.sentAt);
+      return setError(null);
+    }
+    const failed = askErrorKey(result);
+    setError(failed ? t(failed) : null);
+  }
+
+  const change = (typed: string) => {
+    setError(null);
+    code.change(typed);
+  };
+  const changePassword = (value: string) => {
+    setError(null);
+    setPassword(value);
+  };
+
+  return { ...code, change, password, changePassword, error, busy, submit, resend };
+}

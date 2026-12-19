@@ -3,6 +3,7 @@ import {
   type ApiClient,
   createApiClient,
   createSessionStore,
+  type SessionAdopter,
   unconfiguredAuthClient,
 } from "@jovi/shared";
 import { randomUUID } from "expo-crypto";
@@ -15,8 +16,10 @@ const url = config.EXPO_PUBLIC_SUPABASE_URL;
 const publishableKey = config.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
 // No Supabase in config: sign-in fails closed (deny by default, config.md).
-export const authClient =
-  url && publishableKey ? createSupabaseAuthClient(url, publishableKey) : unconfiguredAuthClient;
+const supabaseClient = url && publishableKey ? createSupabaseAuthClient(url, publishableKey) : null;
+export const authClient = supabaseClient ?? unconfiguredAuthClient;
+/** Keeps a session the API minted at sign up or reset (B132); never without Supabase. */
+export const sessionAdopter: SessionAdopter = supabaseClient ?? { adoptSession: async () => false };
 
 export const sessionStore = createSessionStore(authClient);
 

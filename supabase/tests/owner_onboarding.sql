@@ -296,8 +296,9 @@ select is(
   'Given a tech in 5 businesses who owns none, when they create a business, then it is created'
 );
 
--- Phone clash: Pam holds +15550000780 on a live identity row; Quin verifies the same number
--- (a race with Auth's own uniqueness), so Quin's first business must answer phone_taken.
+-- Phone clash: Pam holds +15550000780 on a live identity row; Quin verifies the same number.
+-- B132 choice 6: the phone is contact only in V0 and not unique, so Quin's first business is
+-- created (was phone_taken, B51) and both keep the number.
 insert into auth.users (id, phone, phone_confirmed_at) values
   ('00000000-0000-0000-0000-0000000007a3', '+15550000780', now()),
   ('00000000-0000-0000-0000-0000000007a4', '+15550000780', now());
@@ -311,11 +312,11 @@ create temp table quin_first as
 reset role;
 select results_eq(
   $$select answer ->> 'outcome', answer ? 'business',
-           (select count(*) from identity.businesses) = (select b from phone_counts),
-           (select count(*) from identity.users) = (select u from phone_counts)
+           (select count(*) from identity.businesses) = (select b from phone_counts) + 1,
+           (select count(*) from identity.users where phone = '+15550000780' and deleted_at is null)
       from quin_first$$,
-  $$values ('phone_taken', false, true, true)$$,
-  'Given another live person holds the caller phone, when they create a business, then the answer is phone taken and nothing is saved'
+  $$values ('created', true, true, 2::bigint)$$,
+  'Given another live person holds the caller phone, when they create a business, then it is created and both keep the contact phone (B132 choice 6)'
 );
 
 select * from finish();

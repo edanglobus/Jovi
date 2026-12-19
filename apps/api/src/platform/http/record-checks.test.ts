@@ -148,9 +148,11 @@ describe("the routes of the API", () => {
     expect(unmounted).toEqual([]);
   });
 
-  it("given the contract, when noBusinessCheck is read, then only createBusiness, endWebSession, exportJobs, getMySchedule, joinInvite, listNotifications, readNotification, refreshWebSession, searchCustomers, searchJobs, sendSmsCode, startWebSession and verifySmsCode have it, each with a reason", () => {
+  it("given the contract, when noBusinessCheck is read, then only confirmPasswordReset, createBusiness, endWebSession, exportJobs, getMySchedule, joinInvite, listNotifications, readNotification, refreshWebSession, requestPasswordReset, searchCustomers, searchJobs, sendSignUpCode, sendSmsCode, signUp, startWebSession and verifySmsCode have it, each with a reason", () => {
     const exempted = apiRoutes.filter((route) => "noBusinessCheck" in route);
     expect(exempted.map((route) => route.id).sort()).toEqual([
+      // Sign up and forgot password (B132): before login, the emailed code and limits guard them.
+      "confirmPasswordReset",
       "createBusiness",
       // Web stay logged in (B118): the HttpOnly cookie proves the person, no business involved.
       "endWebSession",
@@ -163,12 +165,15 @@ describe("the routes of the API", () => {
       "readNotification",
       // Same as endWebSession: the cookie proves the person.
       "refreshWebSession",
+      "requestPasswordReset",
       // The customers list across businesses (B25): customers.search keeps only those with
       // customer.view, live; a named businessId is checked with assertCan (customer.view).
       "searchCustomers",
       "searchJobs",
+      "sendSignUpCode",
       // Pre-login routes (B42): no caller and no business yet, so nothing to check against.
       "sendSmsCode",
+      "signUp",
       // Log in step (B118): the bearer and its refresh token prove the person.
       "startWebSession",
       // Same: the caller gets a session from this call, never a business.

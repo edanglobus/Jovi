@@ -700,3 +700,31 @@ describe("sessionMayExist fails closed (B150)", () => {
     expect((marked as Error).cause).toBe(cause);
   });
 });
+
+// B132 acceptance (spec 2026-12-15-0510-login-without-sms, "Sign up"). The API keeps the login
+// email and the password hash in identity.user_logins; Supabase only ever sees the placeholder.
+describe("Supabase session minter: ensureEmailUser (B132)", () => {
+  it("Given sign up, when `auth.users` is read, then the user has only the placeholder email, no phone and no password hash", async () => {
+    const { minter, calls, db } = build({
+      "POST /auth/v1/admin/users": (call) => ({
+        status: 200,
+        body: { id: USER, email: call.body?.email, phone: "" },
+      }),
+    });
+
+    const userId = await minter.ensureEmailUser();
+
+    const creates = calls.filter((call) => call.method === "POST" && call.path.endsWith("/users"));
+    const email = String(creates[0]?.body?.email);
+    expect(userId).toBe(USER);
+    expect(creates).toHaveLength(1);
+    expect(email).toMatch(/^[0-9a-f-]{36}@login\.invalid$/);
+    expect(Object.keys(creates[0]?.body ?? {}).sort()).toEqual(["email", "email_confirm"]);
+    expect(creates[0]?.body).toEqual({ email, email_confirm: true });
+    expect(
+      db.calls.some(
+        (call) => call.text.includes("identity.save_login_email") && call.params.includes(email),
+      ),
+    ).toBe(true);
+  });
+});

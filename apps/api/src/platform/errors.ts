@@ -47,6 +47,9 @@ interface AppErrorInput {
   reported?: boolean;
   /** Whole seconds the caller should wait: the handler sends it as `Retry-After` (B223). */
   retryAfterSeconds?: number;
+  /** A 5xx whose message is a fixed text that tells the person what to do ("try again"):
+   * the answer shows it instead of the hidden "Something went wrong" (B132). */
+  showMessage?: boolean;
 }
 
 export class AppError extends Error {
@@ -57,6 +60,7 @@ export class AppError extends Error {
   readonly limit: string | undefined;
   readonly reported: boolean;
   readonly retryAfterSeconds: number | undefined;
+  readonly showMessage: boolean;
 
   constructor({
     kind,
@@ -67,6 +71,7 @@ export class AppError extends Error {
     limit,
     reported,
     retryAfterSeconds,
+    showMessage,
   }: AppErrorInput) {
     if (reported && cause !== undefined) {
       throw new Error("AppError: reported cannot have a cause, so the cause is not lost unlogged");
@@ -78,6 +83,7 @@ export class AppError extends Error {
     this.limit = limit;
     this.reported = reported ?? false;
     this.retryAfterSeconds = retryAfterSeconds;
+    this.showMessage = showMessage ?? false;
   }
 
   get status() {

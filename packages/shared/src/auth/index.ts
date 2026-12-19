@@ -7,6 +7,22 @@ export {
 } from "./auth-client";
 export { businessesFromToken, businessesTruncatedFromToken, canUseOwnerWeb } from "./claims";
 export {
+  type AskCodeResult,
+  askPasswordReset,
+  askSignUpCode,
+  checkSignUpForm,
+  type FinishResult,
+  finishPasswordReset,
+  finishSignUp,
+  passwordProblem,
+  type SessionAdopter,
+  type SignUpDetails,
+  type SignUpFieldProblem,
+  type SignUpForm,
+  type SignUpProblems,
+  signUpDetails,
+} from "./email-login";
+export {
   codeDigits,
   formatUsPhone,
   type RequestCodeResult,

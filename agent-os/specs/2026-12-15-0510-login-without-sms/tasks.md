@@ -24,8 +24,8 @@ Build rows take their acceptance sections. Each row writes its own contract rout
     (`shape.md`, "B132 build")
   - also: `identity.user_logins` (login email + Argon2id hash), `PasswordHasher`,
     `integrations/leaked-passwords` port with a fake, `SessionMinter.ensureEmailUser`
-  - [ ] 2a. contract routes (done 2026-12-19), red tests (`test-writer`), API, migrations
-  - [ ] 2b. phone screens: Welcome, Create account, Email code, Forgot password, New password
+  - [x] 2a. contract routes (done 2026-12-19), red tests (`test-writer`), API, migrations
+  - [x] 2b. phone screens: Welcome, Create account, Email code, Forgot password, New password
 - [ ] 3. **B37** password login API (login spec task 5, with this spec's changes): login route,
       lockout with "Forgot password", reset clears lock and sessions, Me > Login & security
       changes by current password and new-email code. Acceptance: Log in, Forgot password (lock and

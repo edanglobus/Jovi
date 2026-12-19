@@ -57,6 +57,11 @@ export function createFakeSessionMinter(
       users.push(user);
       return user.id;
     },
+    async ensureEmailUser() {
+      const user = { id: randomUUID(), phone: "", email: `${randomUUID()}@login.invalid` };
+      users.push(user);
+      return user.id;
+    },
     async mint(userId): Promise<MintedSession> {
       if (failMint === "before_issue") throw authUnavailable();
       if (failMint === "after_issue") {

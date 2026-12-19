@@ -5,11 +5,14 @@ import { SMS_CODE_LENGTH, SMS_RESEND_SECONDS } from "../constants/limits";
 import { type PhoneE164, toE164 } from "../phone";
 import type { AuthClient, VerifyOptions } from "./auth-client";
 
-export type WelcomeWay = "phone" | "email";
+export type WelcomeWay = "log_in" | "create_account";
 
-/** Ways in on Welcome. Email or username only with the `passwordLogin` flag (B44). */
+/**
+ * Ways in on Welcome (B132, ADR 0020): no phone code in V0. "Log in" (email or username and
+ * password) only with the `passwordLogin` flag until its screen ships (B44).
+ */
 export const welcomeWays = (config: AppConfig): WelcomeWay[] =>
-  passwordLogin(config) ? ["phone", "email"] : ["phone"];
+  passwordLogin(config) ? ["log_in", "create_account"] : ["create_account"];
 
 /** A US number typed after the fixed "+1" (pilot market). Anything else is refused. */
 export function toUsPhone(typed: string): PhoneE164 | null {

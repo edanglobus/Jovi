@@ -23,6 +23,9 @@ export const unavailableSessionMinter: SessionMinter = {
   ensurePhoneUser: async () => {
     throw authUnavailable();
   },
+  ensureEmailUser: async () => {
+    throw authUnavailable();
+  },
   mint: async () => {
     throw authUnavailable();
   },

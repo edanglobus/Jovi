@@ -419,7 +419,7 @@ export const getBusinessSplit = defineRoute({
 export const teamMemberSchema = z.object({
   userId: z.uuid(),
   name: z.string().nullable().describe("null when the person never gave a name"),
-  phone: z.string().describe("E.164"),
+  phone: z.string().nullable().describe("Contact phone, E.164; null when they gave none (B132)"),
   roleKey: z.string().describe("owner, technician, ..."),
   roleName: z.string(),
   manages: z.boolean().describe("The role holds business.manage (owner): listed first"),
@@ -630,8 +630,7 @@ export const verifySmsCode = defineRoute({
 });
 
 // Log in without SMS (B132, spec 2026-12-15-0510-login-without-sms, ADR 0020): sign up and
-// forgot password prove the email with a one-time code sent by email. Not in `identityRoutes`
-// until the API serves them (the drift test refuses a route the app lacks).
+// forgot password prove the email with a one-time code sent by email.
 
 /** A login email as typed: trimmed and lower case, nothing else folded (no dots, no "+"). */
 export const loginEmailSchema = customerEmailSchema.describe("Trimmed and saved lower case");
@@ -915,6 +914,10 @@ export const identityRoutes = [
   getBusinessSplit,
   sendSmsCode,
   verifySmsCode,
+  sendSignUpCode,
+  signUp,
+  requestPasswordReset,
+  confirmPasswordReset,
   startWebSession,
   refreshWebSession,
   endWebSession,

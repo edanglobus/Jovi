@@ -108,6 +108,10 @@ describe("vendor ports outside transactions (B175)", () => {
         calls.push("ensurePhoneUser");
         return null;
       },
+      ensureEmailUser: async () => {
+        calls.push("ensureEmailUser");
+        throw new Error("not in this test");
+      },
       mint: async () => {
         calls.push("mint");
         throw new Error("not in this test");

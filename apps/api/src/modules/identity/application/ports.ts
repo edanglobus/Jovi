@@ -233,7 +233,7 @@ export interface SmsCodeStore {
 }
 
 /** How a person proved who they are, as the login log names it. */
-export type LoginMethod = "sms_code";
+export type LoginMethod = "sms_code" | "sign_up" | "password_reset";
 
 /** The SMS port, as identity uses it (wired in index.ts). */
 export interface SmsSender {
@@ -250,6 +250,8 @@ export interface TokenPair {
 /** The session port (integrations/auth-session), as identity uses it. */
 export interface LoginSessions {
   ensurePhoneUser(phone: string): Promise<string | null>;
+  /** A new Supabase user with only a placeholder email (B132); the login email stays ours. */
+  ensureEmailUser(): Promise<string>;
   /** Its error may be a `MintFailure`: once marked, Supabase may have issued the session. */
   mint(userId: string): Promise<TokenPair>;
   /** Rotates a refresh token (B118); "ended" when Supabase refuses it, throws when Auth is down. */
@@ -275,7 +277,114 @@ export interface WebSessionStore {
 
 /** Keyed HMACs of phones, addresses and codes (adapters/crypto/limits-hmac.ts). */
 export interface LimitsHmac {
-  (kind: "phone" | "ip" | "code" | "device", value: string): string;
+  (kind: "phone" | "email" | "ip" | "code" | "device", value: string): string;
   /** Two hex HMACs, compared in constant time. */
   same(a: string, b: string): boolean;
+}
+
+// Log in without SMS (B132, spec 2026-12-15-0510-login-without-sms).
+
+/** What an emailed code may do: only that, and only for the address it was sent to. */
+export type EmailCodePurpose = "sign_up" | "password_reset" | "email_change";
+
+/** One emailed code request as stored: address, IP and code only as HMACs. */
+export interface EmailCodeRow {
+  id: string;
+  purpose: EmailCodePurpose;
+  addressHmac: string;
+  ipHmac: string;
+  /** null: the request counted, but no code went out (unknown name, or already an account). */
+  codeHmac: string | null;
+  wrongTries: number;
+  createdAt: Date;
+  expiresAt: Date;
+  usedAt: Date | null;
+  replacedAt: Date | null;
+}
+
+export type NewEmailCode = Pick<
+  EmailCodeRow,
+  "purpose" | "addressHmac" | "ipHmac" | "codeHmac" | "createdAt" | "expiresAt"
+>;
+
+/** Requests from this IP and for this address in the last hour, and for everyone today (UTC). */
+export interface EmailSendCounts {
+  byIp: number;
+  byAddress: number;
+  today: number;
+  /** The address's newest request of any purpose, for the resend wait. */
+  lastToAddressAt: Date | null;
+}
+
+/** Work inside one send: alone across all API instances (Postgres: an advisory lock). */
+export interface EmailSendTx {
+  deleteOld(before: Date): Promise<void>;
+  counts(input: {
+    addressHmac: string;
+    ipHmac: string;
+    hourAgo: Date;
+    dayStart: Date;
+  }): Promise<EmailSendCounts>;
+  /** Saves the request and marks the address's earlier open codes of its purpose replaced. */
+  add(code: NewEmailCode): Promise<void>;
+}
+
+/** Work on one address's newest row of one purpose, locked until the work ends. */
+export interface EmailVerifyTx {
+  newest(): Promise<EmailCodeRow | null>;
+  addWrongTry(id: string): Promise<void>;
+  markUsed(id: string, at: Date): Promise<void>;
+}
+
+export interface EmailCodeStore {
+  send<T>(work: (tx: EmailSendTx) => Promise<T>): Promise<T>;
+  verify<T>(
+    purpose: EmailCodePurpose,
+    addressHmac: string,
+    work: (tx: EmailVerifyTx) => Promise<T>,
+  ): Promise<T>;
+  /** Makes a claimed code unspent again (minting failed), only if it is still that claim. */
+  release(id: string, usedAt: Date): Promise<void>;
+  /** Counts the IP's verify calls since `since`; under `limit`, records this one too. */
+  tryVerifyCall(ipHmac: string, now: Date, since: Date, limit: number): Promise<boolean>;
+}
+
+export interface NewAccount {
+  userId: string;
+  email: string;
+  passwordHash: string;
+  name: string;
+  /** Contact phone, E.164, or null. */
+  phone: string | null;
+}
+
+/** The proven login email and password hash of each person (identity.user_logins). */
+export interface UserLoginStore {
+  /** The live person who logs in with this (lower case) email, or null. */
+  userIdByEmail(email: string): Promise<string | null>;
+  /** Saves the person, their login and the `sign_up` login row; "taken" saves nothing. */
+  createAccount(account: NewAccount): Promise<"created" | "taken">;
+  /** Saves the new hash and the `password_reset` login row; false when the login is gone. */
+  savePassword(userId: string, passwordHash: string): Promise<boolean>;
+}
+
+/** Argon2id (adapters/crypto/password-hasher.ts). */
+export interface PasswordHasher {
+  hash(password: string): Promise<string>;
+  verify(hash: string, password: string): Promise<boolean>;
+}
+
+/** The leaked-passwords port, as identity uses it. Throws when the lookup fails. */
+export interface LeakedPasswordCheck {
+  isLeaked(password: string): Promise<boolean>;
+}
+
+/** The email port, as identity uses it (wired in index.ts). */
+export interface CodeEmailSender {
+  send(message: {
+    to: string;
+    subject: string;
+    text: string;
+    senderName?: string;
+  }): Promise<unknown>;
 }

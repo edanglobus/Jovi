@@ -2,6 +2,7 @@ import { serve } from "@hono/node-server";
 import { createApp } from "./app";
 import { createSessionMinter } from "./integrations/auth-session";
 import { createEmailSender } from "./integrations/email";
+import { createLeakedPasswords } from "./integrations/leaked-passwords";
 import { createMapsProvider } from "./integrations/maps";
 import { createPushSender } from "./integrations/push";
 import { createSmsProvider } from "./integrations/sms";
@@ -42,7 +43,7 @@ const db = config.DATABASE_URL
 const push = createPushSender(config);
 const sessionMinter = createSessionMinter(config, { db, logger, errorReporter });
 if (!config.SUPABASE_SECRET_KEY?.startsWith("sb_secret_")) {
-  logger.warn("SUPABASE_SECRET_KEY is not an sb_secret_ key: SMS code login answers 503");
+  logger.warn("SUPABASE_SECRET_KEY is not an sb_secret_ key: code login and sign up answer 503");
 }
 const app = createApp({
   logger,
@@ -58,6 +59,7 @@ const app = createApp({
   maps: createMapsProvider(config),
   storage: createFileStorage(config),
   sessionMinter,
+  leakedPasswords: createLeakedPasswords(config),
   trustedProxyCount: config.TRUSTED_PROXY_COUNT,
   limitsHmacSecret: config.LIMITS_HMAC_SECRET,
   emailLinks: emailLinks(config),

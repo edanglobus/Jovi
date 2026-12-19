@@ -52,6 +52,8 @@ module "api" {
     GCP_PROJECT_ID = var.project_id
     SMS_PROVIDER   = var.api.sms_provider
     PUSH_PROVIDER  = var.api.push_provider
+    # Leaked-password check for new passwords (B132): free, no key, every cloud env.
+    LEAKED_PASSWORDS_PROVIDER = "pwnedpasswords"
     EMAIL_PROVIDER = var.api.email_provider
     EMAIL_FROM     = var.api.email_from
     SUPABASE_URL   = module.supabase.api_url

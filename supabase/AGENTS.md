@@ -37,11 +37,10 @@
 - `identity.custom_access_token_hook` puts `businesses` (business id -> permission keys) into each
   access token, one entry per active membership; the API checks actions with it. Only `supabase_auth_admin` may run it. Turn it on in
   the project's Auth Hooks settings (hosted) or `supabase/config.jsonc` (local, B246)
-- `identity.users.phone` is always the verified `auth.users` phone (B36): saving another one fails
-  with 23514, a newly verified auth phone flows in, and removing a person clears the auth phone.
-  Test fixtures insert `auth.users` with `phone_confirmed_at` and the same phone
-  Its triggers sit on Supabase's own `auth.users` and write `auth.users`/`auth.identities`; the
-  stub can't prove the hosted role may do that, so check it on the first hosted project (B31)
+- `identity.users.phone` is a contact phone in V0 (B132, ADR 0020 choice 6): optional, E.164
+  when set, not unique, never a login or proof. The B33 unique index and B36 triggers (match,
+  follow and clear the verified auth phone) were dropped by `20261219181000_contact_phone_only`;
+  they come back for verified phones with SMS login (V1). Fixtures may insert any phone or none
 - `identity.disable_member` (B29, B117) deletes the person's `auth.sessions` and
   `auth.refresh_tokens` (stubbed like Supabase's) only when no other active business is left.
   It locks all the person's memberships first, so two owners at once can't both keep them.
@@ -137,6 +136,11 @@
   grant to anyone: `jovi_api` uses only the `identity.sms_*` and login email definer
   functions (ADR 0014). `identity.user_id_by_phone` reads
   `auth.users` (a person who only logged in has no `identity.users` row)
+- Email login (B132): `identity.email_codes`, `identity.email_verify_attempts` (same shape and
+  advisory lock as the SMS tables; a row with no `code_hmac` counts a request that sent no code)
+  and `identity.user_logins` (proven login email, Argon2id hash): RLS on, no policy, no grant.
+  `jovi_api` uses only `identity.email_*`, `user_login_by_email`, `sign_up_account` (person,
+  login and `sign_up` login row in one call) and `password_reset_save`
 - Login log (B229, Edan #130): `audit.login_events` (user id, method, time; no business, no
   values), one row per minted session through `audit.record_login` (definer, only `jovi_api`).
   RLS on, no policy, no grant; append-only by trigger, the owner too. No device id yet

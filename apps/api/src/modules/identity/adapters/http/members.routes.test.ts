@@ -240,8 +240,8 @@ const teamRows = [
   },
 ];
 
-function setupTeam() {
-  const db = createFakeDb(() => [{ answer: teamRows }]);
+function setupTeam(rows: unknown[] = teamRows) {
+  const db = createFakeDb(() => [{ answer: rows }]);
   const verifyToken = async (token: string): Promise<Caller> => {
     const caller = callers[token];
     if (!caller) throw new Error("unknown test token");
@@ -307,6 +307,18 @@ describe("GET /v1/members", () => {
       ],
     });
     expect(db.calls.map((c) => c.params)).toEqual([[BUSINESS]]);
+  });
+
+  // B132 (spec 2026-12-15-0510-login-without-sms, choice 6): the phone is optional at sign up.
+  it("given an owner who signed up with no contact phone, when the team list is read, then they are listed with phone null", async () => {
+    const { list } = setupTeam([{ ...teamRows[0], phone: null }]);
+
+    const response = await list(`?businessId=${BUSINESS}`, "olive");
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      members: [expect.objectContaining({ userId: OLIVE, phone: null })],
+    });
   });
 
   it("given a tech, when they call the team list, then they get 403 permission_denied and the database is not called", async () => {

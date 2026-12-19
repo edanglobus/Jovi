@@ -161,6 +161,15 @@ describe("team list", () => {
   });
 });
 
+// B132 (spec 2026-12-15-0510-login-without-sms, choice 6): the phone is optional at sign up.
+describe("team list without a contact phone", () => {
+  it("Given an owner who signed up with no contact phone, when the row shows, then it reads their name with an empty phone", () => {
+    const [row] = teamRows([owner({ phone: null })], []);
+
+    expect(row).toMatchObject({ name: "Avi Cohen", phone: "" });
+  });
+});
+
 describe("team invite form", () => {
   it('Given the owner presses "Invite a tech", when the dialog opens, then it shows Phone number, Name and Tech share (empty, "Business default"), and Send invite is off until phone and name are filled', () => {
     const empty = form({ phone: "", name: "", share: "" });

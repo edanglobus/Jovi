@@ -23,6 +23,11 @@ export interface SessionMinter {
    */
   ensurePhoneUser(phone: string): Promise<string | null>;
   /**
+   * A new Supabase user for an email sign up (B132): only a placeholder email, confirmed, no
+   * phone and no password. The login email and hash stay in identity.user_logins.
+   */
+  ensureEmailUser(): Promise<string>;
+  /**
    * A session for this user. Fails closed: never a session for an unknown or odd user. Its error
    * has `sessionMayExist: true` once the request that issues the session was sent (B150).
    */
