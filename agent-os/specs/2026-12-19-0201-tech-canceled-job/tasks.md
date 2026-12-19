@@ -15,6 +15,6 @@ design and are true today. No line needs a new product decision.
 - [x] 3. Green: migration `jobs.canceled_view`, `business_isolation.sql` definer list, API repo,
       use case, route, wiring; app `canceled.ts`, `use-canceled-job.ts`, `CanceledJob.tsx`,
       `JobScreen` on `not_found`, i18n keys
-- [ ] 4. `pnpm verify` green, reviews (`code-reviewer`, `security-reviewer`, `db-reviewer`,
+- [x] 4. `pnpm verify` green, reviews (`code-reviewer`, `security-reviewer`, `db-reviewer`,
       `spec-verifier`), PR ready
-- [ ] 5. Retro (run)
+- [x] 5. Retro (run): PR `## Learnings`

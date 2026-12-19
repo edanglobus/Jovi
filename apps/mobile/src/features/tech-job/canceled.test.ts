@@ -76,23 +76,18 @@ describe("canceledView", () => {
   });
 });
 
-const notFound: ApiResult<unknown> = {
+const notFound: ApiResult<{ canceledJob: CanceledJob }> = {
   ok: false,
   error: { code: "not_found", message: "Not found" },
 };
 
 describe("the canceled call after the work call", () => {
   it("given the job screen's work call answers not_found, when it ends, then the canceled call is made with the same business and job", () => {
-    expect(askCanceled(notFound, "b", "j")).toEqual({ businessId: "b", jobId: "j" });
+    expect(askCanceled("not_found", "b", "j")).toEqual({ businessId: "b", jobId: "j" });
   });
 
   it("given the work call answers permission_denied, when it ends, then no canceled call is made and the old message shows", () => {
-    const denied: ApiResult<unknown> = {
-      ok: false,
-      error: { code: "permission_denied", message: "No" },
-    };
-
-    expect(askCanceled(denied, "b", "j")).toBeNull();
+    expect(askCanceled("permission_denied", "b", "j")).toBeNull();
   });
 
   it("given the canceled call answers, when the screen shows, then it shows the canceled view", () => {
@@ -103,7 +98,7 @@ describe("the canceled call after the work call", () => {
   });
 
   it("given the canceled call answers 404 or fails, when the screen shows, then it shows This job is no longer yours or it was closed.", () => {
-    const failed: ApiResult<unknown> = {
+    const failed: ApiResult<{ canceledJob: CanceledJob }> = {
       ok: false,
       error: { code: "internal_error", message: "x" },
     };

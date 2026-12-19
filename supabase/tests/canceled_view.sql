@@ -52,11 +52,12 @@ insert into customers.customers (id, business_id, phone, name, last_address, job
 -- c1 scheduled, canceled by Olive with a reason. c2 a now job, canceled. c3 canceled, customer erased
 -- (no reason). c4 Ann closed as customer canceled. c5 accepted. c6 done. c7 deleted. c8 Olive held
 -- and canceled. c9 Dan's canceled. c10 Bob Locks, canceled.
-insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, notes, scheduled_at, created_by)
+insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, notes, scheduled_at, created_by, created_at)
   select ('00000000-0000-0000-0000-0000000244c' || to_hex(n))::uuid, '00000000-0000-0000-0000-00000000244a',
          case when n = 3 then '00000000-0000-0000-0000-0000000244f9'::uuid else '00000000-0000-0000-0000-0000000244f1'::uuid end,
          '00000000-0000-0000-0000-0000000244e1', '1 Main St, Austin', 'Gate 42',
-         case when n = 1 then '2026-12-19 19:00+00'::timestamptz end, '00000000-0000-0000-0000-0000000244a0'
+         case when n = 1 then '2026-12-19 19:00+00'::timestamptz end, '00000000-0000-0000-0000-0000000244a0',
+         case when n = 2 then '2026-12-19 14:30+00'::timestamptz else now() end
     from generate_series(1, 9) n;
 insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by) values
   ('00000000-0000-0000-0000-0000000244ca', '00000000-0000-0000-0000-00000000244b', '00000000-0000-0000-0000-0000000244f3',
@@ -115,8 +116,7 @@ select results_eq(
 );
 select is(
   (jobs.canceled_view('00000000-0000-0000-0000-00000000244a', '00000000-0000-0000-0000-0000000244c2') -> 'canceled_job' ->> 'start')::timestamptz,
-  -- jovi_api can't read jobs.jobs; created_at is the fixture's now(), fixed for the transaction.
-  now(),
+  '2026-12-19 14:30+00'::timestamptz,
   'Given a canceled now job (no scheduled time), when the tech reads its canceled view, then the start is when the job was made'
 );
 select results_eq(

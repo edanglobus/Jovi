@@ -60,18 +60,16 @@ export function canceledView(job: CanceledJob, zone: DateFormat, now: Date): Can
 
 /** Only a not_found work call may be a canceled job; a 403 keeps the old message. */
 export function askCanceled(
-  work: { ok: true } | { ok: false; error: { code: string } } | null,
+  errorCode: string | null,
   businessId: string,
   jobId: string,
 ): { businessId: string; jobId: string } | null {
-  return work && !work.ok && work.error.code === "not_found" ? { businessId, jobId } : null;
+  return errorCode === "not_found" ? { businessId, jobId } : null;
 }
 
 export type CanceledOutcome = { kind: "canceled"; job: CanceledJob } | { kind: "gone" };
 
 /** A 404 or any failure of the canceled call shows the old "no longer yours" message. */
-export function canceledOutcome(
-  result: ApiResult<{ canceledJob: CanceledJob }> | Extract<ApiResult<unknown>, { ok: false }>,
-): CanceledOutcome {
+export function canceledOutcome(result: ApiResult<{ canceledJob: CanceledJob }>): CanceledOutcome {
   return result.ok ? { kind: "canceled", job: result.value.canceledJob } : { kind: "gone" };
 }

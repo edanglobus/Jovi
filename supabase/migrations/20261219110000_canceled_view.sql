@@ -6,7 +6,7 @@
 -- the job, gets not_found). No customer details, amount or shares (8.6). The reason is word for
 -- word, null once B161 erased it.
 -- Answers {outcome}: found {canceled_job: id, number, business_name, job_type, start,
--- canceled_at, reason} | not_found.
+-- canceled_at, reason} | not_found. A missing job_types row (inner join) also answers not_found.
 create function jobs.canceled_view(business uuid, job uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -28,8 +28,8 @@ begin
     from jobs.jobs j
     join jobs.job_types t on t.business_id = j.business_id and t.id = j.job_type_id
    where j.id = canceled_view.job and j.business_id = canceled_view.business
-     and j.deleted_at is null and j.tech_id = auth.uid() and j.status = 'canceled'
-     and j.closed_by is distinct from auth.uid();
+     and j.deleted_at is null and j.tech_id = (select auth.uid()) and j.status = 'canceled'
+     and j.closed_by is distinct from (select auth.uid());
   if answer is null then
     return jsonb_build_object('outcome', 'not_found');
   end if;

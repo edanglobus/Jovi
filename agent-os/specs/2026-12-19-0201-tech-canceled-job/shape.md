@@ -78,6 +78,12 @@ v0-acceptance (a canceled close creates no money moves); B108 spec
 - `src/i18n/en.ts`: `techJob.canceled.*` keys
 - No change to notifications: `job_changed` already opens `/job/[jobId]`
 
+## Decisions
+
+- The cancel reason is shown to the tech word for word, even though it is free text the owner
+  may fill with customer details (security review, PR #427). It is the owner's own words to the
+  tech (Edan, #327); it is never logged, and B161 erases it with the customer
+
 ## Touches
 
 - Folders: `apps/mobile/src/features/tech-job`, `apps/mobile/src/i18n`,

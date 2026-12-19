@@ -39,10 +39,7 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
     hasData: work.data !== undefined,
     errorCode,
   });
-  if (state === "gone") {
-    const work = errorCode ? { ok: false as const, error: { code: errorCode } } : null;
-    return <Gone ask={askCanceled(work, businessId, jobId)} />;
-  }
+  if (state === "gone") return <Gone ask={askCanceled(errorCode, businessId, jobId)} />;
   if (state !== "ready" || !work.data) {
     return (
       <SafeAreaView style={styles.screen}>
