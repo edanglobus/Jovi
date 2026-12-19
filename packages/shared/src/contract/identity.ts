@@ -308,6 +308,34 @@ export const enableMember = defineRoute({
   ],
 });
 
+/**
+ * Leave a business (B116): the caller's own membership ends. No key: it is their own record, so
+ * the handler checks the caller is a member and the database checks again live.
+ */
+export const leaveBusiness = defineRoute({
+  id: "leaveBusiness",
+  method: "post",
+  path: "/v1/members/leave",
+  tag: "identity",
+  summary:
+    "Leave a business: the caller's own membership ends and the business's data is closed to them at once. Their offers still waiting close, their accepted jobs go back to Unassigned, started jobs and their balance stay for the owner to settle. Their sessions end only when no other active business is left. Sending it again answers the same",
+  access: "signed_in",
+  body: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: z.object({ member: memberSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not an active member of the business",
+    },
+    {
+      status: 409,
+      code: "last_manager",
+      when: "The caller can manage the business (business.manage) and no other active member can",
+    },
+  ],
+});
+
 /** A whole split percent, 0-100 (F4: 37.5 is refused). */
 const splitPercent = z.int().min(0).max(100);
 

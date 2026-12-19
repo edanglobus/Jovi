@@ -214,6 +214,7 @@ export {
   isTimeZone,
   joinInvite,
   type LoginSession,
+  leaveBusiness,
   listInvites,
   listMembers,
   loginSessionSchema,
