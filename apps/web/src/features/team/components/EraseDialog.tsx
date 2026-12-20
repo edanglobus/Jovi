@@ -21,8 +21,7 @@ export function EraseDialog({ view, name }: { view: MemberView; name: string }) 
       <p style={{ ...text("body"), ...muted, margin: 0 }}>{t("team.erase.confirmBody")}</p>
       <div style={box}>
         <p style={{ ...text("headline"), margin: 0 }}>{t("team.erase.what")}</p>
-        <p style={{ ...text("subhead"), margin: 0 }}>{t("team.erase.whatPerson")}</p>
-        <p style={{ ...text("subhead"), margin: 0 }}>{t("team.erase.whatGps")}</p>
+        <p style={{ ...text("subhead"), margin: 0 }}>{t("team.erase.whatData", { name })}</p>
       </div>
       {view.erase.failed ? (
         <p role="alert" style={{ ...text("subhead"), margin: 0, color: "var(--color-danger)" }}>

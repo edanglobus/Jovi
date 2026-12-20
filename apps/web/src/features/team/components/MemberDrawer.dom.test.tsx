@@ -695,7 +695,8 @@ describe("erase card", () => {
     const card = all.indexOf("Erase personal data");
     expect(card).toBeGreaterThan(all.indexOf("Access"));
     expect(all).toContain("For a removed tech who asked to be deleted");
-    expect(all).toContain("Erases Dani's name, phone, email and GPS points.");
+    expect(all).toContain("Erases Dani's data in your business.");
+    expect(all).not.toContain("GPS points");
     expect(inDrawer("Erase Dani's data")).toBeDefined();
   });
 
@@ -715,19 +716,20 @@ describe("erase card", () => {
 
     await press(rowOf("(214) 555-0142"));
 
-    expect(words(drawer())).toContain("Erases (214) 555-0142's name, phone, email and GPS points.");
+    expect(words(drawer())).toContain("Erases (214) 555-0142's data in your business.");
     expect(inDrawer("Erase (214) 555-0142's data")).toBeDefined();
   });
 
-  it("Given the Erase card, when the owner presses Erase Dani's data, then the \"Erase Dani's data?\" confirm shows the can't be undone words, the What is erased list, Keep data and Erase for good, and nothing is sent", async () => {
+  it("Given the Erase card, when the owner presses Erase Dani's data, then the \"Erase Dani's data?\" confirm shows the can't be undone words, \"Erases Dani's data in your business\", Keep data and Erase for good, and nothing is sent", async () => {
     await openConfirm();
 
     const box = words(confirm());
     expect(box).toContain("Erase Dani's data?");
     expect(box).toContain("This can't be undone. Money lines and past jobs stay");
     expect(box).toContain("What is erased");
-    expect(box).toContain("Name, phone, email and username");
-    expect(box).toContain("GPS points on every job");
+    expect(box).toContain("Erases Dani's data in your business");
+    expect(box).not.toContain("Name, phone, email");
+    expect(box).not.toContain("GPS points on every job");
     expect(inConfirm("Keep data")).toBeDefined();
     expect(inConfirm("Erase for good")).toBeDefined();
     expect(callsOf("eraseMember")).toHaveLength(0);

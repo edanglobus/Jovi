@@ -29,15 +29,16 @@ Web only. No API, contract or database change: `eraseMember` is served (B232, B2
 ## Erase card (under Access, design 222:11754)
 
 - Title "Erase personal data", sub "For a removed tech who asked to be deleted"
-- Body "Erases <name>'s name, phone, email and GPS points. Jobs and money stay and show
-  “Removed person”."
+- Body "Erases <name>'s data in your business. Jobs and money stay and show “Removed person”."
+  (Edan #517, B306: not the design's "name, phone, email": they stay when the person still
+  works for another business)
 - Button "Erase <name>'s data" (danger look), off while an action runs
 
 ## Confirm (centered `Dialog` `alertdialog`, design 222:11965)
 
 - Title "Erase <name>'s data?", body "This can't be undone. Money lines and past jobs stay, shown
   as “Removed person”."
-- Box "What is erased": "Name, phone, email and username", "GPS points on every job"
+- Box "What is erased": "Erases <name>'s data in your business" (Edan #517, B306)
 - "Keep data" closes it, nothing sent. "Erase for good" (danger) sends `eraseMember` once; a
   second press before the answer sends nothing (busy ref, as B245)
 - 200: every `teamKey(businessId)` query reads again; the confirm and drawer close (the person is

@@ -1,6 +1,7 @@
 // The member drawer (B245): which tech is open, the share choice, Save, turn off with its
-// confirm (and the tech's open jobs), turn back on, erase a turned off tech's data (B282). Each action reads the team again; a 403 or
-// 404 hides the team, as a read's does. The words and rules live in ../member.ts.
+// confirm (and the tech's open jobs), turn back on, erase a turned off tech's data (B282).
+// Each action reads the team again; a 403 or 404 hides the team, as a read's does.
+// The words and rules live in ../member.ts.
 import { codeOf, type JobListItem, type TeamMember } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";

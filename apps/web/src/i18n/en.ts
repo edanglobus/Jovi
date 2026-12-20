@@ -930,15 +930,15 @@ export const en = {
   "team.member.failed": "That didn't save. Try again.",
   "team.erase.title": "Erase personal data",
   "team.erase.sub": "For a removed tech who asked to be deleted",
+  // Edan, issue 517 (B306): not "name, phone, email": they stay when the person works for another business.
   "team.erase.body":
-    "Erases {name}'s name, phone, email and GPS points. Jobs and money stay and show “Removed person”.",
+    "Erases {name}'s data in your business. Jobs and money stay and show “Removed person”.",
   "team.erase.button": "Erase {name}'s data",
   "team.erase.confirmTitle": "Erase {name}'s data?",
   "team.erase.confirmBody":
     "This can't be undone. Money lines and past jobs stay, shown as “Removed person”.",
   "team.erase.what": "What is erased",
-  "team.erase.whatPerson": "Name, phone, email and username",
-  "team.erase.whatGps": "GPS points on every job",
+  "team.erase.whatData": "Erases {name}'s data in your business",
   "team.erase.keep": "Keep data",
   "team.erase.confirm": "Erase for good",
   "team.erase.started": "{name} has a job on the way or arrived. Take it back first, then erase.",

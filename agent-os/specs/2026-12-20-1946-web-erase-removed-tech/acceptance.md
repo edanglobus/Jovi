@@ -8,13 +8,13 @@ rules `member.test.ts`; the call `api.test.ts`. People: the owner of Key Pro, Da
 
 ## Erase card
 
-- [ ] Given Dani is turned off and the owner's actions for Key Pro hold team.erase, when the owner opens Dani's drawer, then an Erase personal data card shows under Access with "For a removed tech who asked to be deleted", the erase words naming Dani and an "Erase Dani's data" button
+- [ ] Given Dani is turned off and the owner's actions for Key Pro hold team.erase, when the owner opens Dani's drawer, then an Erase personal data card shows under Access with "For a removed tech who asked to be deleted", "Erases Dani's data in your business" (Edan #517, B306) and an "Erase Dani's data" button
 - [ ] Given Dani is turned on, when the owner opens her drawer, then no Erase card shows
 - [ ] Given a member with no name, when the drawer shows the Erase card, then the words and button name the phone
 
 ## Confirm
 
-- [ ] Given the Erase card, when the owner presses Erase Dani's data, then the "Erase Dani's data?" confirm shows the can't be undone words, the What is erased list, Keep data and Erase for good, and nothing is sent
+- [ ] Given the Erase card, when the owner presses Erase Dani's data, then the "Erase Dani's data?" confirm shows the can't be undone words, "Erases Dani's data in your business", Keep data and Erase for good, and nothing is sent
 - [ ] Given the confirm, when the owner presses Keep data, then it closes and nothing is sent
 - [ ] Given the confirm, when the owner presses Erase for good, then one POST /v1/members/erase is sent with Key Pro's id and Dani's user id
 - [ ] Given Erase for good was pressed, when it is pressed again before the answer, then no second call is sent
@@ -38,10 +38,10 @@ rules `member.test.ts`; the call `api.test.ts`. People: the owner of Key Pro, Da
 ## Out of scope
 
 - **People who already left** (removed memberships) are not in `GET /v1/members`, so the web
-  can't erase them; erasing them needs a list of removed people (API and design, needs Edan)
+  can't erase them; Edan #517 made that B305 (past members list), a separate row
 - **Phone app Erase button**: no phone design yet
 - **Design parts with no API**, as B245: "Technician since", email, last active, "Turned off
   Dec 18 by Avi"
-- **Exact erase words**: the design says name, phone, email and GPS points "on every job"; the
-  API erases points in this business only, and identity fields only when it is the person's last
-  business (B232). Kept the approved design words; changing them needs Edan
+- **Exact erase words** (done here, B306): the design says name, phone, email and GPS points "on
+  every job"; the API erases points in this business only, and identity fields only when it is
+  the person's last business (B232). Edan #517: use "Erases Dani's data in your business"
