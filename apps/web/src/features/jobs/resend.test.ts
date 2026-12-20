@@ -2,10 +2,11 @@
 // jobs-resend-pick-techs (223:12143). The Resend to list's rows, order, words and main button in
 // plain .ts, tested in node. Dates: noon Tuesday 2026-12-15 in America/Chicago (UTC-6).
 // Assumed shape of `resend.ts`:
-// - resendRows({ techs, openOffers, callerId, timeZone, now, refused? }) -> ResendRow[]
+// - resendRows({ techs, openOffers, callerId, timeZone, now, refused?, declined? }) -> ResendRow[]
 //   ResendRow { id, name, detail, pickable }: techs holding an open offer first, in `openOffers`
 //   order, then the rest in `getFreeTechs` order, never the caller; ids in `refused` read the
-//   refused words and cannot be picked
+//   refused words and cannot be picked; ids in `declined` (job detail `declinedTechIds`) read
+//   "Declined", cannot be picked and come after every row that can (issue 525 default)
 // - resendButton(picked, sending) -> { label, disabled }: off with none picked or while sending
 // - refusedTechIds(details, sentIds) -> the sent ids at the paths techIds.<n> of a 400 answer
 import type { FreeTech, JobOpenOffer } from "@jovi/shared";
@@ -91,6 +92,22 @@ describe("Resend to list (B297)", () => {
 
     expect(row?.detail).toBe("Busy then · 4:00–5:30 PM");
     expect(row?.pickable).toBe(true);
+  });
+
+  it('Given Carlos declined this job\'s offer (`declinedTechIds`), when his row shows, then it reads "Declined", its checkbox is off, and it comes after every row that can be picked', () => {
+    const declined = [CARLOS];
+
+    const shown = resendRows({
+      techs,
+      openOffers,
+      callerId: CALLER,
+      timeZone: CHICAGO,
+      now: NOW,
+      declined,
+    });
+
+    expect(shown.map((row) => row.name)).toEqual(["Dani", "Mike", "Sara", "Carlos"]);
+    expect(shown.at(-1)).toMatchObject({ id: CARLOS, detail: "Declined", pickable: false });
   });
 
   it('Given the list just opened, when the footer shows, then nothing is picked and the main button reads "Resend to 0" and is off', () => {

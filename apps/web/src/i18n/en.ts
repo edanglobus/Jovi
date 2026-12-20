@@ -399,6 +399,7 @@ export const en = {
   "jobs.resend.free": "Free then · gets a new offer",
   "jobs.resend.busy": "Busy then · {range}",
   "jobs.resend.refused": "Can't get offers now",
+  "jobs.resend.declined": "Declined",
   "jobs.resend.send": "Resend to {count}",
   "jobs.resend.cancel": "Cancel",
   "jobs.detail.openCustomer": "Open",

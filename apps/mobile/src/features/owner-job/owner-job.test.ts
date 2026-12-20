@@ -43,6 +43,7 @@ const job = (parts: Partial<JobDetail> = {}): JobDetail => ({
   },
   timeline: [],
   openOffers: [],
+  declinedTechIds: [],
   givenBack: null,
   ...parts,
 });

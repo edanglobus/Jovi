@@ -1019,6 +1019,12 @@ export const jobDetailSchema = z.object({
     .describe(
       "Offers still waiting for an answer, of techs who can still accept, oldest first; [] unless offered",
     ),
+  // Spec: agent-os/specs/2026-12-20-2033-resend-pick-techs (B297, #525 default)
+  declinedTechIds: z
+    .array(z.uuid())
+    .describe(
+      "Techs who declined this job's offer; a resend leaves them declined. [] unless new or offered",
+    ),
   // Spec: agent-os/specs/2026-12-19-0410-give-back-reason (B198)
   givenBack: jobGivenBackSchema
     .nullable()

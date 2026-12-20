@@ -16,6 +16,14 @@ Resend errors). Tests: `supabase/tests/resend_picked_offers.sql` (database),
 - [ ] Given Dani's offer `sent_at` is new after a resend, when `messaging.notify_offers` runs, then Dani gets a second `job_offer` row marked push
 - [ ] Given a tech of business B, when an owner of A sends A's job with that tech listed, then the outcome is `bad_techs` and no offer of B changes
 
+## Database and API: who declined (#525 default)
+
+- [ ] Given a job offered to Dani, Mike and Carl where Carl declined, when the owner reads `jobs.job_detail`, then `declined_tech_ids` is [Carl]
+- [ ] Given an accepted job, when it is read, then `declined_tech_ids` is []
+- [ ] Given `dispatch.declined_offers_of`, when jovi_api, authenticated or anon calls it, then it is refused (granted to no one)
+- [ ] Given the contract, when `getJobDetail` is read, then its job has `declinedTechIds` (ids) and no route is added
+- [ ] Given an offered job where Carl declined, when the owner reads `GET /v1/jobs/{jobId}`, then `declinedTechIds` is [Carl]
+
 ## API `POST /v1/jobs/{jobId}/offers`
 
 - [ ] Given Dani holds an open offer, when the owner posts `techIds` [Dani], then 201 answers Dani's offer `open` with a newer `sentAt`, and Dani gets one more push with the job type and area
@@ -29,6 +37,7 @@ Resend errors). Tests: `supabase/tests/resend_picked_offers.sql` (database),
 - [ ] Given Dani's open offer was sent 12 minutes ago, when her row shows, then it reads "Has the offer · sent 12 min ago"
 - [ ] Given Carlos has no offer and no clash, when his row shows, then it reads "Free then · gets a new offer"
 - [ ] Given Sara has a job 4:00 to 5:30 PM that meets this job, when her row shows, then it reads "Busy then · 4:00–5:30 PM" and she can be picked
+- [ ] Given Carlos declined this job's offer (`declinedTechIds`), when his row shows, then it reads "Declined", its checkbox is off, and it comes after every row that can be picked
 - [ ] Given the list just opened, when the footer shows, then nothing is picked and the main button reads "Resend to 0" and is off
 - [ ] Given Dani and Carlos are picked, when the footer shows, then the main button reads "Resend to 2"
 - [ ] Given Dani and Carlos are picked, when Resend to 2 is pressed, then `sendOffers` is sent once with `techIds` [Dani, Carlos] in row order
@@ -49,9 +58,8 @@ Resend errors). Tests: `supabase/tests/resend_picked_offers.sql` (database),
 
 Questions for Edan are marked (Q).
 
-- (Q) A picked tech who declined earlier: today the decline stays, so no new offer and no push,
-  and the list cannot tell (it shows them as free or busy). Re-offering a declined tech, or
-  marking them "Declined" in the list, is a new product rule
+- (Q) A tech who declined earlier: Declined shown, not pickable (default until Edan answers
+  #525). The decline stays in the database; re-offering a declined tech is a new product rule
 - (Q) The design's banner reads "Offered to Dani and Mike 12 min ago."; this item keeps B255's
   "Offered to 2 techs 12 min ago." (names in the banner are a separate change)
 - Which techs start picked: the design shows a picked example, not a default; this item starts

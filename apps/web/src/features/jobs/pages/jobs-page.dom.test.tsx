@@ -1886,11 +1886,11 @@ describe("jobs page Resend to (B297)", () => {
   const mainButton = () =>
     buttonsIn(dialog() as HTMLElement).find((one) => /^Resend to \d+$/.test(words(one)));
 
-  async function openResendTo() {
+  async function openResendTo(read: () => unknown = detail) {
     // One row for every search, so the open job keeps its id when the list reads again.
     const row = heater();
     api.search = () => pageOf([row]);
-    api.detail = detail;
+    api.detail = read;
     await open();
     await press(rowOf("Water heater repair"));
     await press(inDialog("Resend"));
@@ -1952,6 +1952,20 @@ describe("jobs page Resend to (B297)", () => {
     expect(words(rowFor("Sara") as HTMLElement)).toContain("Busy then · 4:00–5:30 PM");
     expect(boxOf("Sara")?.disabled).toBe(false);
     expect(boxOf("Sara")?.checked).toBe(true);
+  });
+
+  it('Given Carlos declined this job\'s offer (`declinedTechIds`), when his row shows, then it reads "Declined", its checkbox is off, and it comes after every row that can be picked', async () => {
+    const declined = () => {
+      const answer = detail();
+      return { ...answer, value: { job: { ...answer.value.job, declinedTechIds: [CARLOS] } } };
+    };
+    await openResendTo(declined);
+
+    const names = techRows().map((one) => words(one).split(" ")[0]);
+
+    expect(names).toEqual(["Dani", "Mike", "Sara", "Carlos"]);
+    expect(words(rowFor("Carlos") as HTMLElement)).toContain("Declined");
+    expect(boxOf("Carlos")?.disabled).toBe(true);
   });
 
   it('Given the list just opened, when the footer shows, then nothing is picked and the main button reads "Resend to 0" and is off', async () => {

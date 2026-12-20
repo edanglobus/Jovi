@@ -12,7 +12,7 @@ export interface ResendRow {
   name: string;
   /** "Has the offer · sent 12 min ago", "Free then · gets a new offer", "Busy then · …". */
   detail: string;
-  /** Busy techs can still be picked; only one the API refused cannot. */
+  /** Busy techs can still be picked; one the API refused or who declined cannot. */
   pickable: boolean;
 }
 
@@ -25,6 +25,8 @@ type RowsInput = {
   now: Date;
   /** Techs a send was refused for (400 `techIds.<n>`). */
   refused?: readonly string[];
+  /** Job detail `declinedTechIds`: a resend leaves them declined (issue 525 default). */
+  declined?: readonly string[];
 };
 
 function detailOf(tech: FreeTech, offer: JobOpenOffer | undefined, input: RowsInput): string {
@@ -38,28 +40,33 @@ function detailOf(tech: FreeTech, offer: JobOpenOffer | undefined, input: RowsIn
   return t("jobs.resend.free");
 }
 
-/** Techs holding an open offer first, in `openOffers` order, then the rest in the API's order. */
+/**
+ * Techs holding an open offer first, in `openOffers` order, then the rest in the API's order;
+ * techs who declined last, since they cannot be picked.
+ */
 export function resendRows(input: RowsInput): ResendRow[] {
-  const { techs, openOffers, callerId, refused = [] } = input;
+  const { techs, openOffers, callerId, refused = [], declined = [] } = input;
   const offerOf = (id: string) => openOffers.find((offer) => offer.techId === id);
   const rank = (tech: FreeTech) => {
+    if (declined.includes(tech.id)) return openOffers.length + 1;
     const at = openOffers.findIndex((offer) => offer.techId === tech.id);
     return at === -1 ? openOffers.length : at;
+  };
+  const rowOf = (tech: FreeTech): ResendRow => {
+    const row = { id: tech.id, name: tech.name };
+    if (declined.includes(tech.id)) {
+      return { ...row, detail: t("jobs.resend.declined"), pickable: false };
+    }
+    if (refused.includes(tech.id)) {
+      return { ...row, detail: t("jobs.resend.refused"), pickable: false };
+    }
+    return { ...row, detail: detailOf(tech, offerOf(tech.id), input), pickable: true };
   };
   return techs
     .filter((tech) => tech.id !== callerId)
     .map((tech, order) => ({ tech, order }))
     .sort((a, b) => rank(a.tech) - rank(b.tech) || a.order - b.order)
-    .map(({ tech }) =>
-      refused.includes(tech.id)
-        ? { id: tech.id, name: tech.name, detail: t("jobs.resend.refused"), pickable: false }
-        : {
-            id: tech.id,
-            name: tech.name,
-            detail: detailOf(tech, offerOf(tech.id), input),
-            pickable: true,
-          },
-    );
+    .map(({ tech }) => rowOf(tech));
 }
 
 /** "Resend to 2"; off with none picked or while sending. */

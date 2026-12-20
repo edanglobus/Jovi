@@ -1,10 +1,11 @@
 -- B157 acceptance: the owner's job detail (contact and timeline). Spec: agent-os/specs/2026-12-18-2000-web-job-detail
 -- B255 acceptance: open offers and customer id. Spec: agent-os/specs/2026-12-18-1932-web-job-drawer-extras
 -- B198 acceptance: why a tech gave the job back. Spec: agent-os/specs/2026-12-19-0410-give-back-reason
+-- B297 acceptance: who declined (#525 default). Spec: agent-os/specs/2026-12-20-2033-resend-pick-techs
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(32);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro; Ann is its tech; Vic sees every
 -- job but no customer. Bob owns Bob Locks.
@@ -278,6 +279,21 @@ select is(
   'Given an owner with customer.view, when they read a job, then customer.id is the job''s customer id'
 );
 
+-- Who declined (B297, #525 default)
+
+select is(
+  jobs.job_detail('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040c4')
+    -> 'job' -> 'declined_tech_ids',
+  '["00000000-0000-0000-0000-0000000040a4"]'::jsonb,
+  'Given a job offered to Dani, Mike and Carl where Carl declined, when the owner reads it, then declined_tech_ids is [Carl]'
+);
+select is(
+  jobs.job_detail('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040c1')
+    -> 'job' -> 'declined_tech_ids',
+  '[]'::jsonb,
+  'Given an accepted job, when it is read, then declined_tech_ids is []'
+);
+
 -- Without customer.view, or without job.view_all
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000040a5');
@@ -317,6 +333,16 @@ select is(
        or has_function_privilege(r, to_regprocedure('dispatch.open_offers_of(uuid, uuid)'), 'EXECUTE')),
   '',
   'Given dispatch.open_offers_of, when jovi_api, authenticated or anon calls it, then it is refused (granted to no one)'
+);
+
+select is(
+  (select case when to_regprocedure('dispatch.declined_offers_of(uuid, uuid)') is null then 'missing'
+               else coalesce(string_agg(r, ',' order by r), '') end
+     from unnest(array['anon', 'authenticated', 'jovi_api']) r
+    where to_regprocedure('dispatch.declined_offers_of(uuid, uuid)') is null
+       or has_function_privilege(r, to_regprocedure('dispatch.declined_offers_of(uuid, uuid)'), 'EXECUTE')),
+  '',
+  'Given dispatch.declined_offers_of, when jovi_api, authenticated or anon calls it, then it is refused (granted to no one)'
 );
 
 -- Given back (B198)

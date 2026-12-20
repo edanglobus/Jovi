@@ -954,3 +954,16 @@ describe("per-job length contract (B143)", () => {
     expect(busy?.when ?? "").toMatch(/length/i);
   });
 });
+
+// Spec: agent-os/specs/2026-12-20-2033-resend-pick-techs (B297, #525 default)
+describe("getJobDetail contract (B297)", () => {
+  it("Given the contract, when getJobDetail is read, then its job has declinedTechIds (ids) and no route is added", () => {
+    const declined = getJobDetail.response.schema.shape.job.shape.declinedTechIds;
+    const carl = "0193b6a0-7c00-7000-8000-0000000000a4";
+    const declineReads = apiRoutes.filter((r) => /declined/i.test(`${r.id} ${r.path}`));
+
+    expect(declined.parse([carl])).toEqual([carl]);
+    expect(declined.safeParse(["x"]).success).toBe(false);
+    expect(declineReads).toEqual([]);
+  });
+});

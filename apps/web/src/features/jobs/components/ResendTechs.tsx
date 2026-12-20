@@ -82,12 +82,14 @@ export function ResendDrawer({
   title,
   resend,
   openOffers,
+  declinedTechIds,
   userId,
   onClose,
 }: {
   title: string;
   resend: ResendView;
   openOffers: readonly JobOpenOffer[];
+  declinedTechIds: readonly string[];
   userId: string | null;
   onClose: () => void;
 }) {
@@ -102,6 +104,7 @@ export function ResendDrawer({
           timeZone: list.free.timeZone,
           now,
           refused: resend.refused,
+          declined: declinedTechIds,
         })
       : [];
   const button = resendButton(resend.picked.length, resend.sending);

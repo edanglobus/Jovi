@@ -7910,6 +7910,15 @@ paths:
                         description:
                           Offers still waiting for an answer, of techs who can still accept, oldest first; []
                           unless offered
+                      declinedTechIds:
+                        type: array
+                        items:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        description:
+                          Techs who declined this job's offer; a resend leaves them declined. [] unless new or
+                          offered
                       givenBack:
                         anyOf:
                           - type: object
@@ -7950,6 +7959,7 @@ paths:
                       - customer
                       - timeline
                       - openOffers
+                      - declinedTechIds
                       - givenBack
                     additionalProperties: false
                 required:

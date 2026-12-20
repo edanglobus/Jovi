@@ -338,6 +338,7 @@ export function JobDrawer({
         title={jobTitle(job)}
         resend={resend}
         openOffers={detail.state === "ready" ? detail.job.openOffers : []}
+        declinedTechIds={detail.state === "ready" ? detail.job.declinedTechIds : []}
         userId={userId}
         onClose={onClose}
       />
