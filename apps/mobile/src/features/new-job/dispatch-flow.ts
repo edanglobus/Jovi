@@ -76,12 +76,20 @@ export function createDispatchFlow(options: {
   canAssign: boolean;
   /** After Create job succeeded: the screen clears the draft here. */
   onJobCreated?: () => Promise<void>;
+  /** Last used business on New job (B80): saved once the job is created. */
+  lastBusiness?: { save(businessId: string): Promise<void> };
 }) {
-  const { call, businessId, selfId, canAssign } = options;
+  const { call, businessId, selfId, canAssign, lastBusiness } = options;
   const assignFlow = createAssignFlow({
     call,
     businessId,
-    ...(options.onJobCreated ? { onJobCreated: options.onJobCreated } : {}),
+    onJobCreated: async () => {
+      // A failed write only loses the default for next time; the job is made.
+      await lastBusiness?.save(businessId).catch((error: unknown) => {
+        console.warn("last business save failed", error instanceof Error ? error.name : "unknown");
+      });
+      await options.onJobCreated?.();
+    },
   });
   let jobId: string | null = null;
   /** What Try again repeats once the job exists. */

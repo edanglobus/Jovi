@@ -100,12 +100,12 @@ describe("balanceRows", () => {
     ]);
   });
 
-  it('Given a row with no name, then it reads "Former tech"', () => {
+  it('Given a row with no name, then it reads "Removed person"', () => {
     const balances = [row(zed, null, -500)];
 
     const rows = balanceRows(balances);
 
-    expect(rows.map((one) => one.name)).toEqual(["Former tech"]);
+    expect(rows.map((one) => one.name)).toEqual(["Removed person"]);
   });
 });
 

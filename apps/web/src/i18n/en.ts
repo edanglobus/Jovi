@@ -5,6 +5,9 @@ import type { TextEntry } from "@jovi/shared";
 export const en = {
   "app.name": "Jovi",
 
+  // A row with the person's id but no name: erased in the business (B232, B283).
+  "person.removed": "Removed person",
+
   // Log in (B97), by email or username and password (B134). Forgot password words as the phone (B132).
   "logIn.title": "Log in to Jovi",
   "logIn.subtitle": "For owners and office staff. Technicians use the phone app.",
@@ -38,6 +41,70 @@ export const en = {
   "logIn.newPassword.leaked": "This password showed up in a data leak. Choose another one.",
   "logIn.stayLoggedIn": "Stay logged in for 30 days",
   "logOut.failed": "We couldn't log you out. Try again.",
+  "logIn.newHere": "New here?",
+  "logIn.createAccount": "Create an account",
+
+  // Create account by email and the emailed code (B275; code step words of the phone's L.4).
+  "signUp.title": "Create your account",
+  "signUp.subtitle": "Use the email you check most. Codes go there.",
+  "signUp.name": "Your name",
+  "signUp.email": "Email",
+  "signUp.phone": "Phone (optional)",
+  "signUp.phoneHelper": "For your team to call you. Not used to log in.",
+  "signUp.password": "Password",
+  "signUp.passwordHelper": "At least 10 characters.",
+  "signUp.send": "Email me a code",
+  "signUp.nameMissing": "Enter your name.",
+  "signUp.emailMissing": "Enter your email.",
+  "signUp.emailInvalid": "Enter a full email, like name@example.com.",
+  "signUp.phoneInvalid": "Enter a 10-digit US phone, or leave it empty.",
+  "signUp.failed": "We couldn't create your account. Try again.",
+  "signUp.haveAccount": "Have an account?",
+  "signUp.logIn": "Log in",
+  "signUp.code.title": "Enter the code",
+  "signUp.code.sentTo": "Sent to {email} ·",
+  "signUp.code.edit": "Edit",
+  "signUp.code.submit": "Create account",
+
+  // Business setup step 1 (B275, design 154:9129). No service area yet (issue 472).
+  "setUp.title": "Tell us about your business",
+  "setUp.subtitle": "Step 1 of 3 · Used on emails and receipts your customers get.",
+  "setUp.name": "Business name",
+  "setUp.phone": "Business phone",
+  "setUp.continue": "Continue",
+  "setUp.nameMissing": "Enter the business name.",
+  "setUp.nameTooLong": "Use at most 80 characters.",
+  "setUp.phoneInvalid": "Enter the business's 10-digit US phone.",
+  "setUp.limitReached": "This account already owns the most businesses it can have.",
+  "setUp.failed": "We couldn't save your business. Try again.",
+
+  // Business setup step 3 (B290, design 154:9513): invite the first technician. Field, link and
+  // error words are the Team invite's (team.invite.*, team.link.*).
+  "setUpInvite.title": "Invite your first technician",
+  "setUpInvite.subtitle": "Step 3 of 3 · You get a link to send them by text or chat.",
+  "setUpInvite.shareHint": "You can change it per job",
+  "setUpInvite.skip": "Skip, I work alone",
+
+  // Business setup step 2 (B285, design 154:9180): job types and typical prices. No trade name.
+  "setUpJobTypes.title": "Job types & prices",
+  "setUpJobTypes.subtitle": "Step 2 of 3 · Ready from your trade pack. Edit any line.",
+  "setUpJobTypes.loading": "Loading job types…",
+  "setUpJobTypes.jobType": "Job type",
+  "setUpJobTypes.price": "Typical price",
+  "setUpJobTypes.name": "Job type name",
+  "setUpJobTypes.min": "Lowest typical price",
+  "setUpJobTypes.max": "Highest typical price",
+  "setUpJobTypes.to": "to",
+  "setUpJobTypes.add": "+ Add a job type",
+  "setUpJobTypes.continue": "Continue",
+  "setUpJobTypes.nameMissing": "Enter the job type name.",
+  "setUpJobTypes.nameTooLong": "Use at most 60 characters.",
+  "setUpJobTypes.nameTaken": "Another job type has this name.",
+  "setUpJobTypes.priceInvalid": "Enter prices in dollars, like 95 or 95.50.",
+  "setUpJobTypes.priceTooHigh": "Use a price up to {max}.",
+  "setUpJobTypes.minAboveMax": "The lowest price must not be above the highest.",
+  "setUpJobTypes.full": "This business already has the most job types it can have.",
+  "setUpJobTypes.failed": "We couldn't save your job types. Try again.",
 
   // Signed in without owner actions (a tech): the web is for owners (ADR 0016).
   "usePhoneApp.title": "Use the Jovi phone app",
@@ -511,7 +578,6 @@ export const en = {
   "insights.byTech": "By technician",
   "insights.byTechSubtitle": "Revenue from jobs each tech closed",
   "insights.unassigned": "Unassigned",
-  "insights.formerTech": "Former tech",
   "insights.jobsCount": { one: "{count} job", other: "{count} jobs" },
   "insights.breakdownsError": "Breakdowns couldn't load",
   // More breakdowns (B247, design Insights · This month · Breakdowns 212:10779).
@@ -583,7 +649,6 @@ export const en = {
   "money.status.owesYou": "Owes you",
   "money.status.youOwe": "You owe",
   "money.status.settled": "Settled",
-  "money.formerTech": "Former tech",
   "money.none": "—",
   "money.techOwes": "{name} owes you",
   "money.youOweTech": "You owe {name}",

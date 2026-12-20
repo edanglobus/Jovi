@@ -2771,6 +2771,13 @@ paths:
                   type: string
                   minLength: 1
                   maxLength: 1024
+                deviceId:
+                  description:
+                    A random id this install made once and keeps (no hardware id). A login from an id the
+                    person has not used before sends them a notice (B262)
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
               required:
                 - name
                 - code
@@ -2997,6 +3004,79 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "404":
           description: "login_not_found: The caller has no login email (an account from before email login)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+            database_busy: The database took too long. Nothing was saved; retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/me/businesses:
+    get:
+      operationId: listMyBusinesses
+      summary:
+        The businesses the caller is a live member of (active membership, live business and role),
+        by name then id, with whether the caller owns each. Empty when none
+      tags:
+        - identity
+      security:
+        - bearer: []
+      x-permission: signed_in
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  businesses:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        name:
+                          type: string
+                        owner:
+                          type: boolean
+                          description: True when the caller's role here is owner (You own it)
+                      required:
+                        - id
+                        - name
+                        - owner
+                      additionalProperties: false
+                required:
+                  - businesses
+                additionalProperties: false
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
           content:
             application/json:
               schema:

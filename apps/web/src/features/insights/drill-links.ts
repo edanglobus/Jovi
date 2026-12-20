@@ -3,7 +3,7 @@
 // own key. A line with no value ("Not set", no tech) has no entry: the search has no "none" filter.
 // Spec: agent-os/specs/2026-12-18-2201-month-drilldown
 import { DAY_HOURS, type Highlight, type MonthBreakdowns, WEEKDAYS } from "@jovi/shared";
-import { t } from "../../i18n";
+import { personName, t } from "../../i18n";
 import {
   type DrillNames,
   drillMonthName,
@@ -96,7 +96,7 @@ export const drillLinks = (b: MonthBreakdowns): DrillLinks => mapped(b, jobsDril
 /** Tech and job type names as the cards show them. */
 const namesOf = (b: MonthBreakdowns): DrillNames => ({
   techs: b.byTech.flatMap((line) =>
-    line.techId ? [{ id: line.techId, name: line.name ?? t("insights.formerTech") }] : [],
+    line.techId ? [{ id: line.techId, name: personName(line.name) }] : [],
   ),
   jobTypes: (b.profitByJobType ?? []).map((line) => ({ id: line.jobTypeId, name: line.name })),
 });

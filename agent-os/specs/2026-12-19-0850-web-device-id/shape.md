@@ -50,7 +50,8 @@ browser silently; a later log in from another browser alerts.
 ## Out of scope
 
 - **Log in after "forgot password"**: `confirmPasswordReset` takes no `deviceId` in the contract,
-  so the reset's log in still sends none (would need an API change; own backlog row if wanted)
+  so the reset's log in still sends none (would need an API change; done in B281,
+  `../2026-12-19-1145-reset-device-id/`)
 - **The phone code log in route** (`verifySmsCode`): the web does not use it in V0 (ADR 0020)
 - **Clearing the id** (a "forget this browser" button, clearing on log out): product question,
   answered: keep it, as the phone keeps its id across log outs (B44)

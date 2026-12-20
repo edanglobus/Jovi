@@ -164,13 +164,24 @@ export async function finishSignUp(
 export async function finishPasswordReset(
   api: Api,
   adopter: SessionAdopter,
-  input: { name: string; code: string; password: string },
+  input: {
+    name: string;
+    code: string;
+    password: string;
+    /** This install's id (B281), like `logIn`; null leaves the key out. */
+    deviceId: string | null;
+  },
 ): Promise<FinishResult> {
   const problem = passwordProblem(input.password);
   if (problem === "too_short" || problem === "too_long") return { kind: "password", problem };
   if (problem === "required") return { kind: "password", problem: "too_short" };
   const answer = await api.call(confirmPasswordReset, {
-    body: { name: input.name.trim(), code: input.code, password: input.password },
+    body: {
+      name: input.name.trim(),
+      code: input.code,
+      password: input.password,
+      ...(input.deviceId !== null ? { deviceId: input.deviceId } : {}),
+    },
   });
   return finish(adopter, answer);
 }
@@ -207,7 +218,7 @@ export async function logIn(
     body: {
       name,
       password: input.password,
-      ...(input.deviceId ? { deviceId: input.deviceId } : {}),
+      ...(input.deviceId !== null ? { deviceId: input.deviceId } : {}),
     },
   });
   if (answer.ok) {

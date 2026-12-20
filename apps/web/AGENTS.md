@@ -16,8 +16,30 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   "Stay logged in for 30 days" an HttpOnly cookie through `/auth/web-session/*`, `web-session.ts`,
   B118; the Vite dev server forwards that path to the API), the device id sent with each log in
   (`device-id.ts`, B276: the one `localStorage` value, `jovi.device-id`) and
-  `AuthGate`, the root guard (signed out: `/log-in`; no `job.view_all`: "use the phone app").
+  `AuthGate`, the root guard (signed out: `/log-in` or `/create-account`; a readable token with
+  no business: setup at any path, B275; no `job.view_all`: "use the phone app"). Create account
+  (B275, `sign-up-steps.ts` on the shared `askSignUpCode`/`finishSignUp`): email code, session
+  kept tab only. `refresher.refreshSession()` asks a new token now (cookie when remembered).
+  The setup page reaches the gate as `AuthGate`'s `setUp` prop from the root route (auth never
+  imports setup); `holdSetUpPage` keeps it up until the phone is saved or the page closes (never release on a failed try). The bare pages link with
+  a plain `<a>`: importing `features/ui` from auth makes a cycle (`ui` -> `api.ts` -> auth).
   Its `supabase-auth-client.ts` is the only supabase-js importer, so the `LiveJobs` port lives here for now
+- `src/features/setup/`: business setup step 1 (B275, design 154:9129): name and phone, then
+  `createBusiness` (id made once per page visit, browser zone, `locksmith`), session refresh,
+  then `updateBusinessDetails` with the phone. No service area (issue 472). Logic in
+  `setup-steps.ts`, state in `hooks/use-set-up.ts`; the card and fields come from auth's door. Once done, the root
+  route's `onDone` goes to step 2 before the hold is released. Step 2 (B285, design 154:9180):
+  `/setup/job-types` on the shell, a table of the pack's job types (name, min and max price in
+  dollars), "+ Add a job type" (icon `wrench`, 60 minutes), Continue checks all rows, then sends
+  changed rows one at a time (`editJobType`, then `addJobType` with one key per row); saved rows
+  keep their answer so a retry sends the rest, then step 3. Logic in `job-types-steps.ts`, state in
+  `hooks/use-setup-job-types.ts`. Step 3 (B290, design 154:9513): `SETUP_INVITE_PATH`
+  (`/setup/invite`), a bare card under the root: phone, name, share, then the join link once
+  (`InviteLink`); Skip and Done go to `/`. State in `hooks/use-setup-invite.ts`; the checks and
+  send are `features/ui`'s (`invite.ts`). Setup never imports team
+  Steps 2 and 3 act on `?businessId=` (B291): step 1's `onDone(id)` and step 2's Continue pass it,
+  `validateSearch: setupSearch` keeps only a uuid, `setupBusiness` picks it if the token holds it
+  with the step's action (else home, never another business); no id: the only such business
 - `src/features/shell/`: `AppShell` (sidebar + content), `NAV_SECTIONS` (one line per section),
   `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
 - `src/features/dashboard/`: `/`, the owner's today board (B100): stat cards, Needs attention,
@@ -116,9 +138,11 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   those who manage and invite rows stay read only (`Table` `canSelect`). Invite a tech (`Dialog`
   `role="dialog"`, `TextField`s) sends `POST /v1/invites`, then shows the join link once
   (`inviteLink` from `@jovi/shared`, Copy link); no SMS in V0. A 403/404, of a read or the invite,
-  hides every row until Try again. Logic in `team.ts`; `TeamPanel` is the page without hooks
+  hides every row until Try again. Invite checks, `sendInvite` and `InviteLink` come from
+  `features/ui` (moved down, B290). Logic in `team.ts`; `TeamPanel` is the page without hooks
 - `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `StatusPill`, `Pill`, `StatCard`, states, banners,
-  `SearchBox`, `PagingFooter`), `pageState`, `phoneText`, `useOnline`, `useVisible`, `useNow`,
+  `SearchBox`, `PagingFooter`, `InviteLink`), the invite form (`invite.ts`: `checkInvite`,
+  `canSendInvite`, `inviteErrorText`, `sendInvite`, B290), `pageState`, `phoneText`, `useOnline`, `useVisible`, `useNow`,
   `useDebouncedSearch`, `centsOfText` (typed money to cents), `useBusinessDay` (time zone from one calendar day) and
   `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows; an optional action,
   default `job.view_all`), and the assign helpers the calendar and job drawer share (`assign.ts`:
@@ -126,7 +150,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `ApiFailure` / `valueOrThrow` / `codeOf` come from `@jovi/shared` (`contract/api-failure.ts`),
   so a failed call throws its code for TanStack Query. No web copy (B279)
 - `src/styles/tokens.css`: CSS variables from the shared tokens. Written, never edited
-- `src/i18n/`: every word on screen, `t("key")`
+- `src/i18n/`: every word on screen, `t("key")`; `personName(name)` for a row with a person id
+  and a null name ("Removed person", B283)
 - `test/`: test helpers that use vitest (`auth.fake.ts`, `board.fake.ts`, `react-tree.ts` for pages in node). Outside `src/`, since shipped code may
   not import dev dependencies (`pnpm boundaries`)
 - Standard: `@agent-os/standards/web/app.md`

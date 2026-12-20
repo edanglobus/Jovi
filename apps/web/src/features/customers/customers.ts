@@ -10,11 +10,12 @@ import {
   type CustomerSearchPage,
   DEFAULT_LOCALE,
   formatMoney,
+  isUuid,
   type JobListItem,
   type JobSearch,
   type JobSearchPage,
 } from "@jovi/shared";
-import { t } from "../../i18n";
+import { personName, t } from "../../i18n";
 import {
   firstBusinessWith,
   type PageState,
@@ -115,7 +116,7 @@ export const jobTitle = (job: Pick<JobListItem, "number" | "jobType">): string =
 /** "Dec 17 · Dani · $971.50"; open jobs have no amount, a job with no tech says so. */
 export function jobLine(job: JobListItem, timeZone: string): string {
   const date = shortDate(job.start, timeZone);
-  const tech = job.techName ?? t("customers.drawer.noTech");
+  const tech = job.techId ? personName(job.techName) : t("customers.drawer.noTech");
   return job.status === "done" && job.amountCents !== null
     ? t("customers.drawer.jobLineDone", { date, tech, amount: moneyText(job.amountCents) })
     : t("customers.drawer.jobLine", { date, tech });
@@ -147,10 +148,8 @@ export type DrawerCustomer = Pick<
   "id" | "businessId" | "name" | "phone" | "lastAddress"
 >;
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /** The page's URL search: `customer`, the customer whose drawer opens (the job drawer's Open). */
 export const customersSearch = (search: Record<string, unknown>): { customer?: string } =>
-  typeof search.customer === "string" && UUID.test(search.customer)
+  typeof search.customer === "string" && isUuid(search.customer)
     ? { customer: search.customer }
     : {};

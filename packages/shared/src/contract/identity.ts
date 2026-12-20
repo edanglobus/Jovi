@@ -198,6 +198,9 @@ export const inviteSchema = z.object({
 
 export type Invite = z.infer<typeof inviteSchema>;
 
+/** Longest name on an invite, counted like zod (`.length`). */
+export const INVITE_NAME_MAX = 80;
+
 export const createInvite = defineRoute({
   id: "createInvite",
   method: "post",
@@ -209,7 +212,7 @@ export const createInvite = defineRoute({
   body: z.object({
     businessId: z.uuid(),
     phone: phoneSchema.describe("Typed any way; saved as E.164"),
-    name: z.string().trim().min(1).max(80),
+    name: z.string().trim().min(1).max(INVITE_NAME_MAX),
     techPercent: z.int().min(0).max(100).optional().describe("Default: the business's percent"),
   }),
   response: {
@@ -577,6 +580,17 @@ export const cancelInvite = defineRoute({
 /** A one-time SMS login code: exactly 6 digits. */
 export const smsCodeSchema = z.string().regex(/^[0-9]{6}$/, "Enter the 6-digit code");
 
+/**
+ * The install's random id on every login route (B262, B281). A hint for the new-device notice,
+ * never a secret or a credential: the API keeps only its HMAC.
+ */
+const deviceIdSchema = z
+  .uuid()
+  .optional()
+  .describe(
+    "A random id this install made once and keeps (no hardware id). A login from an id the person has not used before sends them a notice (B262)",
+  );
+
 /** A normal Supabase session the API made after its own check (ADR 0015). */
 export const loginSessionSchema = z.object({
   accessToken: z.string().min(1),
@@ -641,12 +655,7 @@ export const verifySmsCode = defineRoute({
   body: z.object({
     phone: phoneSchema,
     code: smsCodeSchema,
-    deviceId: z
-      .uuid()
-      .optional()
-      .describe(
-        "A random id this install made once and keeps (no hardware id). A login from an id the person has not used before sends them a notice (B262)",
-      ),
+    deviceId: deviceIdSchema,
   }),
   response: { status: 200, schema: z.object({ session: loginSessionSchema }) },
   errors: [
@@ -817,6 +826,7 @@ export const confirmPasswordReset = defineRoute({
       .describe("The same email or username the code was asked for"),
     code: emailCodeSchema,
     password: newPasswordSchema,
+    deviceId: deviceIdSchema,
   }),
   response: { status: 200, schema: z.object({ session: loginSessionSchema }) },
   errors: [
@@ -883,12 +893,7 @@ export const logInWithPassword = defineRoute({
   body: z.object({
     name: loginNameSchema.describe("Email or username; has '@' means email. A phone never logs in"),
     password: currentPasswordSchema,
-    deviceId: z
-      .uuid()
-      .optional()
-      .describe(
-        "A random id this install made once and keeps (no hardware id). A login from an id the person has not used before sends them a notice (B262)",
-      ),
+    deviceId: deviceIdSchema,
   }),
   response: { status: 200, schema: z.object({ session: loginSessionSchema }) },
   errors: [
@@ -932,6 +937,31 @@ export const getMyLogin = defineRoute({
     },
     databaseBusy,
   ],
+});
+
+// Business picker on New job (B80, spec 2026-12-19-1430-new-job-business-picker, ADR 0010).
+
+/** One business the caller is a live member of, as the New job business picker shows it. */
+export const myBusinessSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  owner: z.boolean().describe("True when the caller's role here is owner (You own it)"),
+});
+
+export type MyBusiness = z.infer<typeof myBusinessSchema>;
+
+export const listMyBusinesses = defineRoute({
+  id: "listMyBusinesses",
+  method: "get",
+  path: "/v1/me/businesses",
+  tag: "identity",
+  summary:
+    "The businesses the caller is a live member of (active membership, live business and role), by name then id, with whether the caller owns each. Empty when none",
+  access: "signed_in",
+  noBusinessCheck:
+    "The caller's own memberships; the database keeps only businesses in platform.my_business_ids(), read live",
+  response: { status: 200, schema: z.object({ businesses: z.array(myBusinessSchema) }) },
+  errors: [databaseBusy],
 });
 
 export const changePassword = defineRoute({
@@ -1159,6 +1189,7 @@ export const identityRoutes = [
   confirmPasswordReset,
   logInWithPassword,
   getMyLogin,
+  listMyBusinesses,
   changePassword,
   requestEmailChange,
   confirmEmailChange,

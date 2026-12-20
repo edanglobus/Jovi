@@ -9,13 +9,15 @@ export default meta;
 
 export const Names: StoryObj = {
   parameters: {
-    design: "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=209-8942",
+    design: "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=41-415",
   },
   render: () => (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space.xl, padding: space.lg }}>
       <Icon name="chevron-back" />
       <Icon name="chevron-forward" color={colors.inkMuted} />
       <Icon name="bookmark" color={colors.accent} />
+      <Icon name="info" color={colors.inkMuted} />
+      <Icon name="undo" color={colors.warning} />
     </View>
   ),
 };

@@ -971,3 +971,18 @@ describe("POST /v1/jobs with durationMinutes", () => {
     expect(db.calls).toEqual([]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-19-1030-uuidv7-ids (B184): drafts saved before UUIDv7 hold v4 ids.
+describe("POST /v1/jobs with an old v4 id", () => {
+  const V4_JOB = "3f2b8c4e-9a1d-4e6f-8b2a-5c7d9e0f1a2b";
+
+  it("Given a createJob body whose id is a v4 uuid (a draft from before), when it is sent, then the job is created with that id", async () => {
+    const { post, db } = setup();
+
+    const response = await post({ ...body, id: V4_JOB });
+
+    expect(response.status).toBe(201);
+    expect(((await response.json()) as { job: { id: unknown } }).job.id).toBe(V4_JOB);
+    expect(db.calls.find((call) => call.text.includes("create_job"))?.params[0]).toBe(V4_JOB);
+  });
+});

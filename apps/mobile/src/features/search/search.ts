@@ -21,7 +21,7 @@ import {
   type SavedJobFilters,
   weekStart,
 } from "@jovi/shared";
-import { t } from "../../i18n";
+import { personName, t } from "../../i18n";
 import { MIN_QUERY_CHARS } from "./search-box";
 
 // One locale for money and dates until the app picks one per user (as history).
@@ -154,7 +154,7 @@ export function jobRow(item: JobListItem, timeZone: string): JobRow {
   const day = new Intl.DateTimeFormat(LOCALE, { month: "short", day: "numeric", timeZone }).format(
     new Date(item.start),
   );
-  const who = item.customerName ?? item.techName;
+  const who = item.customerName ?? (item.techId ? personName(item.techName) : null);
   return {
     id: item.id,
     title: t("search.rowTitle", { type: item.jobType.name, number: item.number }),

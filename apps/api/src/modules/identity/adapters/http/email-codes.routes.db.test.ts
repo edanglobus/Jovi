@@ -81,6 +81,58 @@ function setup() {
   return { post, signUp, lastCode, email, minter: fake };
 }
 
+/**
+ * B281: a signed-up person (no device yet) in their own business, so a new device notice has a
+ * business to go to (messaging.notify_new_device_login).
+ */
+async function resetSetup(to: string) {
+  const s = setup();
+  await s.signUp(to);
+  const userId = s.minter.minted.at(-1) ?? "";
+  const token = await db.tokenFor(userId);
+  const made = await db.app().request("/v1/businesses", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${token.bearer}` },
+    body: JSON.stringify({
+      id: randomUUID(),
+      name: "Key Pro",
+      timeZone: "America/New_York",
+      tradePack: "locksmith",
+    }),
+  });
+  if (made.status !== 201) throw new Error(`create business answered ${made.status}`);
+  let resets = 0;
+  const logIn = (deviceId?: string) =>
+    s.post("/auth/password-logins", {
+      name: to,
+      password: PASSWORD,
+      ...(deviceId ? { deviceId } : {}),
+    });
+  /** Forgot password end to end; each reset past the 30 s resend wait of the one before. */
+  const reset = async (deviceId?: string) => {
+    resets += 1;
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + resets * 31_000);
+    await s.post("/auth/password-resets", { name: to });
+    return s.post("/auth/password-resets/confirm", {
+      name: to,
+      code: s.lastCode(to),
+      password: NEW_PASSWORD,
+      ...(deviceId ? { deviceId } : {}),
+    });
+  };
+  const notices = async () => {
+    const [row] = await db.admin`
+      select count(*)::int as n from messaging.notifications
+       where user_id = ${userId} and category = 'new_device_login'`;
+    return row?.n;
+  };
+  const rows = () => db.admin`
+    select method, device_hmac from audit.login_events
+     where user_id = ${userId} order by occurred_at`;
+  return { userId, logIn, reset, notices, rows };
+}
+
 describe("Sign up on the real database (B132)", () => {
   it("Given two sign ups for one email at once with the right code, when both finish, then one user exists", async () => {
     const { post, lastCode } = setup();
@@ -201,6 +253,90 @@ describe("Forgot password on the real database (B132 review)", () => {
     expect(await hasher.verify(String(login?.password_hash), NEW_PASSWORD)).toBe(true);
     expect(await hasher.verify(String(login?.password_hash), PASSWORD)).toBe(false);
     expect(events.map((row) => row.method)).toEqual(["sign_up", "password_reset"]);
+  });
+});
+
+// B281: the reset log in sends the device id. Spec: agent-os/specs/2026-12-19-1145-reset-device-id
+describe("Reset log in with a device id on the real database (B281)", () => {
+  it("Given the real database, when a right reset with a deviceId is posted, then audit.login_events keeps a 64 hex hmac of it with method password_reset", async () => {
+    const { reset, rows } = await resetSetup("reset-device@example.com");
+    const device = randomUUID();
+
+    const response = await reset(device);
+
+    const written = await rows();
+    const resetRow = written.find((row) => row.method === "password_reset");
+    expect(response.status).toBe(200);
+    expect(String(resetRow?.device_hmac)).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.stringify(written)).not.toContain(device);
+  });
+
+  it("Given a person who logged in from device A, when they reset from device A, then no notice is made", async () => {
+    const { logIn, reset, notices } = await resetSetup("reset-same-device@example.com");
+    const deviceA = randomUUID();
+    const loggedIn = await logIn(deviceA);
+
+    const response = await reset(deviceA);
+
+    expect(loggedIn.status).toBe(200);
+    expect(response.status).toBe(200);
+    expect(await notices()).toBe(0);
+  });
+
+  it("Given a person who logged in from device A, when they reset from device B, then one new_device_login notice is made for that person", async () => {
+    const { logIn, reset, notices } = await resetSetup("reset-new-device@example.com");
+    const loggedIn = await logIn(randomUUID());
+
+    const response = await reset(randomUUID());
+
+    expect(loggedIn.status).toBe(200);
+    expect(response.status).toBe(200);
+    expect(await notices()).toBe(1);
+  });
+
+  it("Given a person whose earlier logins had no device, when they reset with a device, then no notice is made", async () => {
+    const { logIn, reset, notices, rows } = await resetSetup("reset-first-device@example.com");
+    const loggedIn = await logIn();
+
+    const response = await reset(randomUUID());
+
+    const written = await rows();
+    expect(loggedIn.status).toBe(200);
+    expect(response.status).toBe(200);
+    expect(String(written.find((row) => row.method === "password_reset")?.device_hmac)).toMatch(
+      /^[0-9a-f]{64}$/,
+    );
+    expect(await notices()).toBe(0);
+  });
+
+  it("Given the same deviceId, when it is posted to logInWithPassword and to confirmPasswordReset, then both login rows keep the same hmac", async () => {
+    const { logIn, reset, rows } = await resetSetup("reset-one-hmac@example.com");
+    const device = randomUUID();
+    await logIn(device);
+
+    const response = await reset(device);
+
+    const written = await rows();
+    const password = written.find((row) => row.method === "password")?.device_hmac;
+    const passwordReset = written.find((row) => row.method === "password_reset")?.device_hmac;
+    expect(response.status).toBe(200);
+    expect(password).toMatch(/^[0-9a-f]{64}$/);
+    expect(passwordReset).toBe(password);
+  });
+});
+
+describe("Reset log in with a device id: permissions (B281)", () => {
+  it("Public pre-login route, no caller: no change. Given two people who logged in from a device, when one resets from a new device, then the notice goes only to the person whose password was reset", async () => {
+    const reset = await resetSetup("reset-notice-owner@example.com");
+    const other = await resetSetup("reset-notice-other@example.com");
+    await reset.logIn(randomUUID());
+    await other.logIn(randomUUID());
+
+    const response = await reset.reset(randomUUID());
+
+    expect(response.status).toBe(200);
+    expect(await reset.notices()).toBe(1);
+    expect(await other.notices()).toBe(0);
   });
 });
 

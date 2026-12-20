@@ -9,6 +9,7 @@ import type {
   JobType,
   Member,
   MemberPercent,
+  MyBusiness,
   PendingInvite,
   TeamMember,
   TradePack,
@@ -72,6 +73,11 @@ export interface BusinessDetailsRepo {
 export interface BusinessTimeZoneRepo {
   /** The business time zone for an active member of a live business, else null (B164). */
   timeZone(userId: string, businessId: string): Promise<string | null>;
+}
+
+export interface MyBusinessesRepo {
+  /** The caller's live memberships, by name then id, with the owner flag (B80). */
+  list(userId: string): Promise<MyBusiness[]>;
 }
 
 /** The jobs module loads job types; identity only asks for it (wired in app.ts). */
@@ -385,9 +391,15 @@ export interface UserLoginStore {
   createAccount(account: NewAccount): Promise<"created" | "taken">;
   /**
    * Saves the new hash and the `password_reset` login row, ends every session of the person and
-   * clears the lockout of these lock keys (B37, B274); false when the login is gone.
+   * clears the lockout of these lock keys (B37, B274); false when the login is gone. The login
+   * row keeps the device HMAC (B281), null when the reset sent no device id.
    */
-  savePassword(userId: string, passwordHash: string, nameHmacs: string[]): Promise<boolean>;
+  savePassword(
+    userId: string,
+    passwordHash: string,
+    nameHmacs: string[],
+    deviceHmac: string | null,
+  ): Promise<boolean>;
   /** The live person with this (lower case) username, or null (B37). */
   userIdByUsername(username: string): Promise<string | null>;
   /** The live person's login, or null. */

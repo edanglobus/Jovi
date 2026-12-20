@@ -148,7 +148,7 @@ describe("the routes of the API", () => {
     expect(unmounted).toEqual([]);
   });
 
-  it("given the contract, when noBusinessCheck is read, then only changePassword, confirmEmailChange, confirmPasswordReset, createBusiness, endWebSession, exportJobs, getMyLogin, getMySchedule, joinInvite, listNotifications, logInWithPassword, readNotification, refreshWebSession, requestEmailChange, requestPasswordReset, searchCustomers, searchJobs, sendSignUpCode, sendSmsCode, setUsername, signUp, startWebSession and verifySmsCode have it, each with a reason", () => {
+  it("given the contract, when noBusinessCheck is read, then only changePassword, confirmEmailChange, confirmPasswordReset, createBusiness, endWebSession, exportJobs, getMyLogin, getMySchedule, joinInvite, listMyBusinesses, listNotifications, logInWithPassword, readNotification, refreshWebSession, requestEmailChange, requestPasswordReset, searchCustomers, searchJobs, sendSignUpCode, sendSmsCode, setUsername, signUp, startWebSession and verifySmsCode have it, each with a reason", () => {
     const exempted = apiRoutes.filter((route) => "noBusinessCheck" in route);
     expect(exempted.map((route) => route.id).sort()).toEqual([
       // Me > Login & security (B37): the caller's own login, not tied to a business.
@@ -165,6 +165,8 @@ describe("the routes of the API", () => {
       "getMyLogin",
       "getMySchedule",
       "joinInvite",
+      // The caller's own businesses for the New job picker (B80): live memberships only.
+      "listMyBusinesses",
       "listNotifications",
       // Password login (B37): before login, the password, lockout and limits guard it.
       "logInWithPassword",

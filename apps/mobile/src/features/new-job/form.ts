@@ -9,8 +9,10 @@ import {
   jobLengthMinutesSchema,
   type LeadSource,
   leadSources,
+  type RandomBytes,
   toCents,
   toE164,
+  uuidv7,
 } from "@jovi/shared";
 import { z } from "zod";
 import { t } from "../../i18n";
@@ -93,6 +95,11 @@ export const emptyDraft = (id: string): NewJobDraft => ({
   picked: null,
   who: "all",
 });
+
+/** The saved draft as it was, or a new one with a UUIDv7 job id made here (offline create). */
+export function startDraft(found: NewJobDraft | null, randomBytes: RandomBytes): NewJobDraft {
+  return found ?? emptyDraft(uuidv7({ randomBytes }));
+}
 
 const blank = (value: string | boolean | undefined) =>
   value === undefined || (typeof value === "string" && value.trim() === "");

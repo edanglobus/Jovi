@@ -2,7 +2,7 @@
 // No screen calls it yet: the close photo has no approved phone design (B67).
 // Spec: agent-os/specs/2026-12-15-1510-photo-shrink
 import { useQueryClient } from "@tanstack/react-query";
-import { randomUUID } from "expo-crypto";
+import { getRandomBytes } from "expo-crypto";
 import { useCallback } from "react";
 import { t } from "../../../i18n";
 import type { PhotoResult } from "../../photos";
@@ -22,7 +22,7 @@ export function useSavePhoto() {
         const code = "photo_needs_update";
         return { ok: false, error: { code, message: t(`errors.${code}`) } };
       }
-      const answer = await savePhoto(input, { queue: outbox, device, newId: randomUUID });
+      const answer = await savePhoto(input, { queue: outbox, device, randomBytes: getRandomBytes });
       if (answer.ok) sendRound(outbox, queryClient);
       return answer;
     },

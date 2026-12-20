@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   apiRoutes,
+  confirmPasswordReset,
   createBusiness,
   createInvite,
   endWebSession,
   inviteSchema,
   isTimeZone,
   joinInvite,
+  logInWithPassword,
   refreshWebSession,
   sendSmsCode,
   startWebSession,
@@ -161,6 +163,30 @@ describe("new device login (B262)", () => {
     expect(withId.success).toBe(true);
     expect(without.success).toBe(true);
     expect(notUuid.success).toBe(false);
+  });
+});
+
+describe("reset log in device id (B281)", () => {
+  it("given the contract, when confirmPasswordReset's body is read, then it takes an optional deviceId that is a UUID", () => {
+    const body = confirmPasswordReset.body;
+    const base = { name: "dana@keypro.com", code: "123456", password: "a long new password 281" };
+
+    const withId = body.safeParse({ ...base, deviceId: "0193b6a0-7c00-7000-8000-000000000281" });
+    const without = body.safeParse(base);
+    const notUuid = body.safeParse({ ...base, deviceId: "iphone-of-dana" });
+
+    expect(withId.success).toBe(true);
+    expect(without.success).toBe(true);
+    expect(notUuid.success).toBe(false);
+  });
+
+  it("given the contract, when the deviceId of confirmPasswordReset, logInWithPassword and verifySmsCode is read, then all three are the same schema", () => {
+    const reset = confirmPasswordReset.body.shape.deviceId;
+    const password = logInWithPassword.body.shape.deviceId;
+    const sms = verifySmsCode.body.shape.deviceId;
+
+    expect(reset).toBe(password);
+    expect(reset).toBe(sms);
   });
 });
 

@@ -2,7 +2,7 @@
 // and Create job. Rules live in ../form.ts and ../send.ts; this only wires them to React.
 import { businessClock, type Calendar, getCalendar, type JobType } from "@jovi/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { randomUUID } from "expo-crypto";
+import { getRandomBytes } from "expo-crypto";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { errorMessage, t } from "../../../i18n";
 import { api, deviceStorage } from "../../auth";
@@ -11,16 +11,17 @@ import { createDispatchFlow, type DispatchCall, type DispatchOutcome } from "../
 import { createDraftSaver } from "../draft-saver";
 import { createDraftStore } from "../draft-store";
 import {
-  emptyDraft,
   type FieldErrors,
   fillFromCustomer,
   fillFromPick,
   formProblems,
   lookupPhone,
   type NewJobDraft,
+  startDraft,
   type Who,
   withJobType,
 } from "../form";
+import { freeTechsKey } from "../free-techs-read";
 import { type PickLoad, type PickRow, tapRow } from "../pick-techs";
 import { sentToast } from "../sent-toast";
 import { chooseNow, scheduledAtFromPick } from "../when";
@@ -57,6 +58,8 @@ export interface NewJobOptions {
   fromCustomer?: CustomerParams | undefined;
   /** Called after the job was created (and given to the tech, if any) and the draft cleared. */
   onCreated: () => void;
+  /** Last used business (B80): saved once the job is created. */
+  lastBusiness?: { save(businessId: string): Promise<void> } | undefined;
 }
 
 /** api.call for the routes Send job uses. */
@@ -90,6 +93,7 @@ export function useNewJob({
   slot,
   fromCustomer,
   onCreated,
+  lastBusiness,
 }: NewJobOptions) {
   // The screen keys this hook's component by person and business, so these never change in place.
   const store = useMemo(
@@ -115,7 +119,7 @@ export function useNewJob({
     const saved = store.load().catch(() => null);
     void saved.then((found) => {
       if (!live) return;
-      const base = found ?? emptyDraft(randomUUID());
+      const base = startDraft(found, getRandomBytes);
       const start = draftOnOpen(base, openedFrom.current);
       latest.current = start;
       setDraft(start);
@@ -294,6 +298,7 @@ export function useNewJob({
         businessId,
         selfId: userId,
         canAssign,
+        ...(lastBusiness ? { lastBusiness } : {}),
         // The job exists: stop saving and remove the draft after any write already queued. A
         // failed clear is only shown; it must not hide that the job was created.
         onJobCreated: async () => {
@@ -302,7 +307,7 @@ export function useNewJob({
           if (!(await saver.finish())) setSaveFailed(true);
         },
       }),
-    [businessId, userId, canAssign, saver],
+    [businessId, userId, canAssign, saver, lastBusiness],
   );
 
   /** The held day's calendar, for the overlap dialog's busy job; none: the short form. */
@@ -386,7 +391,7 @@ export function useNewJob({
 
   // Pick techs: the created job's free techs (B145), loaded once the step shows.
   const freeTechs = useQuery({
-    queryKey: ["newJob.freeTechs", businessId, draft?.id],
+    queryKey: freeTechsKey(businessId, draft?.id),
     queryFn: async (): Promise<PickLoad> => {
       const load = await flow.loadFreeTechs();
       return load.kind === "loaded"

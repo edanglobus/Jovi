@@ -216,10 +216,10 @@ describe("Settle-ups screen", () => {
     expect(settleDirection(0, "Dani")).toBe("All settled");
   });
 
-  it('Given a settle-up of a deleted tech, when shown, then the name reads "Former tech"', () => {
+  it('Given a settle-up of a deleted tech, when shown, then the name reads "Removed person"', () => {
     const row = settleUpRow(settleUp({ techName: null }), ZONE, NOW);
 
-    expect(row.name).toBe("Former tech");
+    expect(row.name).toBe("Removed person");
     expect(row.initial).toBe("?");
   });
 
@@ -248,10 +248,10 @@ describe("Settle-ups screen", () => {
     expect(asked[0]?.input).toEqual({ query: { businessId: BUSINESS, techId: DANI } });
   });
 
-  it("Given a chip of a deleted tech, when shown, then it reads Former tech", () => {
+  it("Given a chip of a deleted tech, when shown, then it reads Removed person", () => {
     const chips = settleUpChips([{ techId: DANI, name: null }], null);
 
-    expect(chips[1]?.label).toBe("Former tech");
+    expect(chips[1]?.label).toBe("Removed person");
   });
 
   it('Given no settle-up, when the owner opens Settle-ups, then "No settle-ups yet" and "When you close a week with a tech on Balances, it shows here with its jobs." show, with no button', () => {
@@ -330,7 +330,16 @@ describe("One settle-up screen", () => {
     expect(header.eyebrow).toBe("Closed Sat, Dec 12 by Avi");
     expect(header.title).toBe("Dani · Dec 7–12");
     expect(header.subtitle).toBe("Dani paid you $416.50");
-    expect(settleUpHeader(detail({ closedByName: null }), NOW).eyebrow).toBe("Closed Sat, Dec 12");
+    // B283: no closedBy keeps "Closed {day}"; a set closedBy with a null name is a removed person.
+    expect(
+      settleUpHeader(
+        detail({
+          settleUp: settleUp({ closedAt: "2026-12-13T01:00:00.000Z", closedBy: null }),
+          closedByName: null,
+        }),
+        NOW,
+      ).eyebrow,
+    ).toBe("Closed Sat, Dec 12");
   });
 
   it('Given its totals, when opened, then the card shows Jobs closed, Collected, Parts paid back, "Dani\'s share" and "Dani paid you" with the answer\'s numbers', () => {

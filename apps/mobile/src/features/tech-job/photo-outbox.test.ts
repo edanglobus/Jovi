@@ -1,7 +1,7 @@
 // Spec: agent-os/specs/2026-12-15-1510-photo-shrink (B171: a job photo is shrunk, kept on the
 // phone and waits in the one action list until B170's routes take it, exactly once)
-import type { ApiResult, Attachment, JobClose } from "@jovi/shared";
-import { describe, expect, it } from "vitest";
+import { type ApiResult, type Attachment, isUuidV7, type JobClose } from "@jovi/shared";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { keptPhotoUri, type PhotoDevice, type PutAnswer } from "../photos";
 import type { CloseBody } from "./close-form";
 import {
@@ -34,6 +34,21 @@ const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const JOB_2 = "0193b6a0-7c00-7000-8000-0000000000c2";
 const PHOTO = "0193b6a0-7c00-7000-8000-0000000000d1";
 const PHOTO_2 = "0193b6a0-7c00-7000-8000-0000000000d2";
+
+/** Random bytes that, with the clock at `PHOTO_MS`, make `savePhoto` give the id `PHOTO`. */
+const PHOTO_BYTES = () =>
+  Uint8Array.from(PHOTO.replaceAll("-", "").match(/../g) ?? [], (hex) => Number.parseInt(hex, 16));
+const PHOTO_MS = Number.parseInt(PHOTO.replaceAll("-", "").slice(0, 12), 16);
+
+/** Fix the clock so the photo id made from `PHOTO_BYTES` is `PHOTO`. */
+function photoClock() {
+  beforeEach(() => {
+    vi.spyOn(Date, "now").mockReturnValue(PHOTO_MS);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+}
 const MB = 1024 * 1024;
 
 const closeBody: CloseBody = {
@@ -286,6 +301,8 @@ function setup(rules?: Parameters<typeof fakeFiles>[0]) {
 }
 
 describe("shrink and save", () => {
+  photoClock();
+
   it("Given a prepared photo over the `job-media` limit, when it is saved, then the answer is `photo_too_big` and nothing is kept or queued", async () => {
     const queue = createActionQueue(memoryStorage(), ANN);
     const { phone, device } = fakePhone();
@@ -300,7 +317,7 @@ describe("shrink and save", () => {
         width: 4032,
         height: 3024,
       },
-      { queue, device, newId: () => PHOTO },
+      { queue, device, randomBytes: PHOTO_BYTES },
     );
 
     expect(answer.ok).toBe(false);
@@ -324,12 +341,13 @@ describe("shrink and save", () => {
         width: 4032,
         height: 3024,
       },
-      { queue, device, newId: () => PHOTO },
+      { queue, device, randomBytes: PHOTO_BYTES },
     );
 
     expect(phone.shrinks).toEqual([
       { uri: "file:///picker/job.jpg", size: { width: 1600, height: 1200 }, quality: 0.7 },
     ]);
+    expect((await queue.list()).map((s) => s.key)).toEqual([PHOTO]);
   });
 
   it.each([
@@ -355,7 +373,7 @@ describe("shrink and save", () => {
           width: 800,
           height: 600,
         },
-        { queue, device, newId: () => PHOTO },
+        { queue, device, randomBytes: PHOTO_BYTES },
       );
 
       expect(answer.ok).toBe(false);
@@ -366,10 +384,46 @@ describe("shrink and save", () => {
   );
 });
 
+// Spec: agent-os/specs/2026-12-19-1030-uuidv7-ids (B184): the phone makes the photo's id itself
+// (offline create), as a UUIDv7 from the random bytes it is given (expo-crypto in the hook).
+describe("photo attachment id", () => {
+  const nodeCrypto = (
+    globalThis as unknown as { crypto: { getRandomValues<T extends Uint8Array>(array: T): T } }
+  ).crypto;
+  const randomBytes = (n: number) => nodeCrypto.getRandomValues(new Uint8Array(n));
+
+  it("Given a tech saves a job photo, when the save is queued, then its attachment id is a UUIDv7", async () => {
+    const queue = createActionQueue(memoryStorage(), ANN);
+    const { phone, device } = fakePhone();
+    phone.files.set("file:///picker/job.jpg", plainJpeg());
+
+    const answer = await savePhoto(
+      {
+        businessId: BUSINESS,
+        jobId: JOB,
+        sourceUri: "file:///picker/job.jpg",
+        width: 4032,
+        height: 3024,
+      },
+      { queue, device, randomBytes },
+    );
+
+    const queued = await queue.list();
+    expect(answer.ok).toBe(true);
+    expect(queued).toHaveLength(1);
+    expect(isUuidV7(queued[0]?.key ?? "")).toBe(true);
+    expect(answer.ok && answer.value.attachmentId).toBe(queued[0]?.key);
+  });
+});
+
 describe("not saved", () => {
+  photoClock();
+
   it("Given the action list can't be saved (locked keychain), when a photo is saved, then the answer is `photo_not_saved` and no kept file is left", async () => {
+    const tried: string[] = [];
     const queue = {
-      save: async () => {
+      save: async (entry: { key: string }) => {
+        tried.push(entry.key);
         throw new Error("keychain locked");
       },
     };
@@ -384,11 +438,12 @@ describe("not saved", () => {
         width: 800,
         height: 600,
       },
-      { queue, device, newId: () => PHOTO },
+      { queue, device, randomBytes: PHOTO_BYTES },
     );
 
     expect(answer.ok).toBe(false);
     expect(!answer.ok && answer.error.code).toBe("photo_not_saved");
+    expect(tried).toEqual([PHOTO]);
     expect([...phone.files.keys()].filter((uri) => uri.startsWith("file:///document/"))).toEqual(
       [],
     );
@@ -396,6 +451,8 @@ describe("not saved", () => {
 });
 
 describe("waits in the action list", () => {
+  photoClock();
+
   it("Given a prepared photo, when it is saved, then it waits in the person's action list behind the actions saved before it, with its attachment id as key", async () => {
     const storage = memoryStorage();
     const queue = createActionQueue(storage, ANN, () => 3);
@@ -412,7 +469,7 @@ describe("waits in the action list", () => {
         width: 4032,
         height: 3024,
       },
-      { queue, device, newId: () => PHOTO },
+      { queue, device, randomBytes: PHOTO_BYTES },
     );
 
     expect(answer.ok).toBe(true);

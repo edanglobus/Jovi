@@ -1,7 +1,7 @@
 import { askPasswordReset, finishPasswordReset } from "@jovi/shared";
 import { useState } from "react";
 import { t } from "../../../i18n";
-import { api, sessionAdopter } from "../app-auth";
+import { api, deviceId, sessionAdopter } from "../app-auth";
 import { emailLoginDraft } from "../email-login-draft";
 import { askErrorKey, finishErrorKey } from "../email-login-text";
 import { useCodeTimer } from "./use-code-timer";
@@ -21,6 +21,8 @@ export function useNewPassword(name: string, firstSentAt: Date) {
       name,
       code: code.digits,
       password,
+      // Same install id as Log in (B281); storage failing sends none and still signs in.
+      deviceId: await deviceId.get(),
     });
     setBusy(false);
     const failed = finishErrorKey(result);

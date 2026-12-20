@@ -11,7 +11,7 @@ import { useSignedIn } from "../../auth";
 import { LedgerLines } from "../components/LedgerLines";
 import { useOwnerBalances } from "../hooks/use-owner-balances";
 import { useSettle } from "../hooks/use-settle";
-import { canCloseWeek, techBalanceLabel, techName, techScreenAsk } from "../owner-balances";
+import { canCloseWeek, techBalanceHead, techScreenAsk } from "../owner-balances";
 import { type SettleDialog as SettleWords, settleDialog } from "../settle";
 
 export function TechBalanceScreen() {
@@ -36,12 +36,10 @@ function TechBalance({
   const router = useRouter();
   const { query, view } = useOwnerBalances(businessId);
   const settle = useSettle(businessId, techId);
-  const row = query.data?.find((one) => one.techId === techId) ?? null;
-  const cents = row?.balanceCents ?? 0;
-  const name = techName(row?.techName ?? null);
+  const head = techBalanceHead(query.data, techId);
+  const row = head?.row ?? null;
   const words = row !== null && settle.isOpen ? settleDialog(row) : null;
   const failed = settle.outcome?.kind === "failed" ? settle.outcome.text : null;
-  const ready = view.state === "ready" || view.state === "empty";
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.bar}>
@@ -54,12 +52,12 @@ function TechBalance({
       </View>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.card}>
-          {ready ? (
+          {head ? (
             <BalanceHead
-              cents={cents}
-              name={name}
+              cents={head.cents}
+              title={head.title}
               note={settle.outcome?.kind === "already_settled" ? settle.outcome.text : null}
-              onCloseWeek={canCloseWeek(actions, cents) ? settle.open : null}
+              onCloseWeek={canCloseWeek(actions, head.cents) ? settle.open : null}
             />
           ) : (
             <NotReady
@@ -105,20 +103,22 @@ function SettleConfirm({
 /** The tech's balance, words as on their own card, and Close week for someone who settles. */
 function BalanceHead({
   cents,
-  name,
+  title,
   note,
   onCloseWeek,
 }: {
   cents: number;
-  name: string;
+  title: string;
   note: string | null;
   onCloseWeek: (() => void) | null;
 }) {
   return (
     <>
-      <Text accessibilityRole="header" style={styles.label}>
-        {techBalanceLabel(cents, name)}
-      </Text>
+      {title ? (
+        <Text accessibilityRole="header" style={styles.label}>
+          {title}
+        </Text>
+      ) : null}
       {cents === 0 ? null : (
         <Text style={styles.amount}>{formatMoney(Math.abs(cents) as Cents)}</Text>
       )}

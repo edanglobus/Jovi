@@ -618,7 +618,9 @@ export const editJob = defineRoute({
 });
 
 // Spec: agent-os/specs/2026-12-15-2100-edit-job-types (B112)
-const jobTypeName = z.string().trim().min(1).max(60);
+/** Longest job type name, counted as zod does (`name.length`, after trim). */
+export const JOB_TYPE_NAME_MAX = 60;
+const jobTypeName = z.string().trim().min(1).max(JOB_TYPE_NAME_MAX);
 const jobTypePrice = quotedPriceCents.nullable();
 const jobTypeNameTaken = {
   status: 409,

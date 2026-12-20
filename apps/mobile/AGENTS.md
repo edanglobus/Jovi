@@ -18,7 +18,8 @@ Before writing code that touches an Expo, EAS or React Native API:
   screen from a feature, nothing more
 - `src/features/<f>/`: screens, hooks, API calls of one feature. `index.ts` is the door
 - UI from `@jovi/ui` only. Types and schemas from `@jovi/shared`
-- `src/i18n/`: every word on screen, `t("key")` (`standards/global/constants-and-text.md`)
+- `src/i18n/`: every word on screen, `t("key")` (`standards/global/constants-and-text.md`);
+  `personName(name)` for a row with a person id and a null name ("Removed person", B283)
 - Standards: `@agent-os/standards/mobile/features.md`, `components.md`, `ui-and-design.md`
 
 ## Commands
