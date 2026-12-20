@@ -7,8 +7,10 @@ import {
   HELD_READ_MS,
   type JobSearch,
   listJobTypes,
+  previewJobPercent,
   searchJobs,
   sendOffers,
+  setJobPercent,
   valueOrThrow,
 } from "@jovi/shared";
 import { getApi } from "../../api";
@@ -61,3 +63,14 @@ export const assignTech = async (
 /** Cancels a job with its reason (B227); the API decides if it may and who is told. */
 export const cancelTheJob = async (businessId: string, jobId: string, reason: string) =>
   valueOrThrow(await getApi().call(cancelJob, cancelInput(businessId, jobId, reason)));
+
+/** An open job's tech share (B296): the saved job percent and what it follows. Writes nothing. */
+export const readJobShare = async (businessId: string, jobId: string) =>
+  valueOrThrow(await getApi().call(previewJobPercent, { params: { jobId }, query: { businessId } }))
+    .preview;
+
+/** Saves the job's percent, or null to follow the default (B65). A PUT sent again answers the same. */
+export const saveJobShare = async (businessId: string, jobId: string, jobPercent: number | null) =>
+  valueOrThrow(
+    await getApi().call(setJobPercent, { params: { jobId }, body: { businessId, jobPercent } }),
+  );
