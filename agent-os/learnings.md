@@ -761,3 +761,9 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-20 [db] (#530) `pnpm test:db` fails at config load without `TEST_DATABASE_URL` -> set it to `postgres:///postgres?host=/var/run/postgresql` for a local superuser run
 - 2026-12-20 [ci] (#516) `visual` failed on `playwright install --with-deps` with an apt 403 from packages.microsoft.com: runner flake -> `rerun-failed-jobs`, no code change
 - 2026-12-20 [infra] the first dev applies failed after the DB password version was saved, and each run makes a new ephemeral password, so Supabase got a different password than Secret Manager -> after a failed first apply, bump `supabase_password_version` in that env's tfvars
+- 2026-12-20 [tooling] (#537) prettier and biome indent markdown list continuations differently -> format spec .md files with biome format --write, not prettier
+- 2026-12-20 [mobile] (#540) a plain .ts file can't value-import another feature's door when that door exports a screen: vitest (node) fails parsing React Native -> put shared pure helpers behind a door with no screens (`features/job-time`)
+- 2026-12-20 [web] (#540) a job number like "#1047" in web source or tests trips the raw hex color guard (`css-variables.test.ts`) -> build it with a `jobNumber(n)` helper
+- 2026-12-20 [web] (#540) dom tests find the Tech busy dialog by its words; when the drawer also says "is busy then", render the `Dialog` inside the `Drawer` children
+- 2026-12-20 [api] (#540) adding fields to a detail answer breaks older exact-equality route tests -> grep for `toEqual({ job:` in route tests when a red step adds fields
+- 2026-12-20 [mobile] (#540) an overlap outcome must carry the sent start (`at`): both apps read the calendar of the time sent, never the saved one
