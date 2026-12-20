@@ -109,7 +109,12 @@
   with `platform.rerun_event(id)` / `platform.rerun_queue_item(id)` (true when re-run; no app
   role). `check-monthly-stats` (`53 4 * * *`, B177) runs
   `analytics.check_monthly_stats()`: compares `analytics.monthly_stats` with live sums, rewrites
-  drifted months and logs one counts-only warning. One-off timed sends are queue items, not cron
+  drifted months and logs one counts-only warning. `clean-storage` (`29 5 * * *`, B174) runs
+  `files.enqueue_storage_cleanup()`: one system `files.clean_storage` queue item per live business
+  (kind has no `queue_kinds` row); the API handler reads `files.stale_files` and removes through
+  the Storage API with the secret key (never by deleting `storage.objects`), then
+  `files.mark_files_removed`. Receipt photos go only 30 days after the receipt was deleted; kept
+  receipts' photos stay. One-off timed sends are queue items, not cron
   jobs (B201): SQL inserts into `platform.queue` directly (no requester, no `queue_kinds` row) with
   `run_at` as the schedule. Remove a job with `cron.unschedule(name)` (stubbed). Jobs are made in
   migrations with `cron.schedule(name, ...)` (replaces by name, safe to repeat). Plain Postgres

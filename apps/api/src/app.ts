@@ -8,7 +8,11 @@ import { createFakeMapsProvider, type MapsProvider } from "./integrations/maps";
 import { createFakePushSender, type PushSender } from "./integrations/push";
 import { createFakeSmsProvider, type SmsProvider } from "./integrations/sms";
 import { createFakeSpreadsheetWriter, type SpreadsheetWriter } from "./integrations/spreadsheet";
-import { createFakeFileStorage, type FileStorage } from "./integrations/storage";
+import {
+  createFakeFileStorage,
+  type FileStorage,
+  type StorageRemover,
+} from "./integrations/storage";
 import {
   createAnalyticsModule,
   mountArchiveRoutes,
@@ -27,7 +31,7 @@ import {
   mountTakeBackRoutes,
   mountUnavailableRoutes,
 } from "./modules/dispatch";
-import { createFilesModule, mountFileRoutes } from "./modules/files";
+import { createFilesModule, createStorageCleanup, mountFileRoutes } from "./modules/files";
 import {
   createIdentityModule,
   type EmailCodeStore,
@@ -89,6 +93,8 @@ export interface AppDeps {
   spreadsheet?: SpreadsheetWriter;
   /** Not set: the fake signs links (server.ts picks the adapter from config). */
   storage?: FileStorage;
+  /** Not set: the fake. The secret-key remover, given only to the storage cleanup job (B174). */
+  storageRemover?: StorageRemover;
   /** Not set: the fake answers a few fixed addresses (server.ts picks the adapter from config). */
   maps?: MapsProvider;
   /** Not set: the unavailable minter, so SMS code login answers 503 (deny by default). */
@@ -130,6 +136,10 @@ function vendorPorts(deps: AppDeps, db: Db) {
     push: outsideTransaction("push", deps.push ?? createFakePushSender()),
     email: outsideTransaction("email", deps.email ?? createFakeEmailSender()),
     storage: outsideTransaction("storage", deps.storage ?? createFakeFileStorage()),
+    storageRemover: outsideTransaction(
+      "storage remover",
+      deps.storageRemover ?? createFakeFileStorage(),
+    ),
     leakedPasswords: outsideTransaction(
       "leaked passwords",
       deps.leakedPasswords ?? createFakeLeakedPasswords(),
@@ -182,7 +192,8 @@ export function createApp(deps: AppDeps) {
   app.use("/v1/*", cap);
   // Module routes go below auth: Hono runs middleware only for routes added after it.
   const db = deps.db ?? unavailableDb;
-  const { maps, sms, push, email, storage, sessions, leakedPasswords } = vendorPorts(deps, db);
+  const { maps, sms, push, email, storage, storageRemover, sessions, leakedPasswords } =
+    vendorPorts(deps, db);
   // The listeners. Events reach them only through the outbox, after the change commits (B76).
   const events = createInMemoryEventBus();
   const outbox = createOutboxDeliverer({
@@ -255,7 +266,10 @@ export function createApp(deps: AppDeps) {
   // Background work (B172). Modules add their handlers through index.ts.
   const queue = createQueueWorker({
     db,
-    handlers: [...messagingQueueHandlers(messaging)],
+    handlers: [
+      ...messagingQueueHandlers(messaging),
+      createStorageCleanup({ db, remover: storageRemover, logger: deps.logger }),
+    ],
     logger: deps.logger,
     errorReporter: deps.errorReporter,
   });
