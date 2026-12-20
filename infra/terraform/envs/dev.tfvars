@@ -3,7 +3,7 @@ environment              = "dev"
 branch                   = "develop"
 project_id               = "jovi-dev-q4k5"
 github_wif_pool          = "projects/8078326484/locations/global/workloadIdentityPools/github"
-supabase_organization_id = "REPLACE-supabase-org-slug"
+supabase_organization_id = "cxcaxtzurlhtmxhpzeub"
 site_url                 = "http://localhost:8081"
 
 api = {
