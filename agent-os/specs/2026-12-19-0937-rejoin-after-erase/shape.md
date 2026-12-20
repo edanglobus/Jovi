@@ -50,12 +50,12 @@ table stays append-only.
 Two migrations after pre-develop's newest `20261219230100` (open PR #403 holds
 `20261219050000`-`050200`, earlier; no other open PR has a migration).
 
-- **`20261219233000_erased_members_key.sql`** (own file: the new key builds an index on an
+- **`20261220173000_erased_members_key.sql`** (own file: the new key builds an index on an
   existing table, `migrations.md`): `alter table identity.erased_members drop constraint
   erased_members_pkey, add primary key (business_id, user_id, erased_at)`. No row changes;
   pilot size table. The append-only triggers stay (a constraint change is DDL, not a row update).
   Still starts with `business_id` (`schema_rules.sql`)
-- **`20261219233100_rejoin_after_erase.sql`**: `identity.member_name` replaced from
+- **`20261220173100_rejoin_after_erase.sql`**: `identity.member_name` replaced from
   `20261219230100` with the rule above; `identity.erase_member` replaced from `20261219230100`,
   only the retry step changes (read the newest erase row; retry only when its `erased_at >=` the
   newest membership's `created_at`). Same grants
@@ -75,7 +75,7 @@ newest erase's time on a retry).
 
 ## Touches
 
-- Folders: `supabase/migrations` (new `20261219233000`, `20261219233100`), `supabase/tests`
+- Folders: `supabase/migrations` (new `20261220173000`, `20261220173100`), `supabase/tests`
   (`rejoin_after_erase.sql`), `supabase/AGENTS.md`
 - Tables: `identity.erased_members` (key only). Functions replaced: `identity.member_name`,
   `identity.erase_member`. Read: `identity.memberships`, `identity.invites` (through

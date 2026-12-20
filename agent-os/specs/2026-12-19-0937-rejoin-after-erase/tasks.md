@@ -10,8 +10,8 @@ showing the name again (old rows too) is an autopilot default inside that answer
 - [x] 1. Spec: shape (rule, decisions, migrations), acceptance, standards, references
 - [x] 2. Red (`test-writer`): `supabase/tests/rejoin_after_erase.sql`, one assertion per
       acceptance line
-- [x] 3. Green: `20261219233000_erased_members_key.sql` (new key, own file),
-      `20261219233100_rejoin_after_erase.sql` (`identity.member_name`, `identity.erase_member`
+- [x] 3. Green: `20261220173000_erased_members_key.sql` (new key, own file),
+      `20261220173100_rejoin_after_erase.sql` (`identity.member_name`, `identity.erase_member`
       replaced from `20261219230100`)
 - [x] 4. Docs: `supabase/AGENTS.md` (rejoin rule on `erased_members` and `member_name`);
       `pnpm verify` green, reviews, retro, PR ready
