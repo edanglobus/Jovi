@@ -35,7 +35,7 @@ default 35%, tech percent 30%, job type percent 40%, unless the line says otherw
 - [ ] Given a job moved by `editJob` from a type with 40% to a type with 25%, when it closes, then the close uses 25
 - [ ] Given a type with 33%, when a job closes done at $100.01 with no parts, then the tech gets $33.00 (rounds toward zero) and the business $67.01
 - [ ] Given a type with 35% and the tech paid $50 parts on a $40 job, when it closes, then the parts are paid back and the $10 loss is shared at 35% as V0 acceptance F4 says
-- [ ] Given a job closed at the type's 40%, when the owner changes the type to 20%, then the closed job, its ledger lines, balance, settlement and tech pay still use 40, and an amount correction keeps 40
+- [ ] Given a job closed at the type's 40%, when the owner changes the type to 20%, then the closed job, its ledger lines, balance (what a settlement pays) and tech pay still use 40, and an amount correction keeps 40
 - [ ] Given an open job of a type with 40%, when the close preview is asked, then it splits at 40
 - [ ] Given an open job of a type with 40%, tech 30%, no job percent, when the owner asks `previewJobPercent`, then `followPercent` is 40 and `percent` is 40
 - [ ] Given an open job of a type with no percent, tech 30%, when the owner asks `previewJobPercent`, then `followPercent` is 30
@@ -45,6 +45,8 @@ default 35%, tech percent 30%, job type percent 40%, unless the line says otherw
 - [ ] Given a tech (no `team.manage`), when they set a job type percent or list percents, then 403 `permission_denied`
 - [ ] Given an owner of business A, when they set the percent of business B's job type or list B's percents, then 404 `not_found` and B is unchanged
 - [ ] Given the database, when `jobs.set_job_type_percent` or `jobs.job_type_percents` is called without `team.manage` live (or for another business), then 42501; only `jovi_api` may execute them, and `jobs.job_type_percent` no one
+- [ ] Given a tech or an owner with their own token, when they select `tech_percent` from `jobs.job_types` directly, then 42501 (only the definer functions read it)
+- [ ] Given a tech with their own token, when they select the other job type columns directly, then they still read their business's live types (and Bob only his one)
 - [ ] Given a tech closing their own job of a type with 40%, when the close runs, then it uses 40 (the definer close reads the percent; the tech needs no `team.manage`)
 
 ## Out of scope
@@ -55,3 +57,6 @@ default 35%, tech percent 30%, job type percent 40%, unless the line says otherw
 - "Show to techs" per job type: out, Edan on #485
 - Setting the percent inside `addJobType` or `editJobType` (set it after with `setJobTypePercent`)
 - Showing the type percent on the job detail or board
+- The phone owner job screen's "{percent}% · business default" label (`apps/mobile/src/i18n/en.ts`
+  `followPercent`, `features/owner-job/tech-share.ts`): the followed percent may now be a job type
+  or tech percent, so the label can name the wrong source. Follow-up row

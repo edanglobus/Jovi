@@ -433,14 +433,19 @@ select is(
 );
 
 -- A grant on some columns only would hide a table from the read checks below, which group by
--- the business column.
+-- the business column. Named owner-only columns may be held back: definer functions read them.
 select is(
   (select coalesce(array_agg(format('%s %s', t, r) order by 1), '{}')
      from isolation_test.business_tables() t
     cross join (values ('authenticated'), ('anon')) roles(r)
-    where has_any_column_privilege(r, t, 'SELECT') and not has_table_privilege(r, t, 'SELECT')),
+    where has_any_column_privilege(r, t, 'SELECT')
+      and exists (select 1 from pg_attribute a
+                   where a.attrelid = t and a.attnum > 0 and not a.attisdropped
+                     and not has_column_privilege(r, t, a.attnum, 'SELECT')
+                     and format('%s.%s', t, a.attname) not in (
+                       'jobs.job_types.tech_percent'))), -- split percent, team.manage (B298)
   '{}'::text[],
-  'Given every business table, when its grants are checked, then signed-in users and anon read whole rows or nothing'
+  'Given every business table, when its grants are checked, then signed-in users and anon read whole rows (bar named owner-only columns) or nothing'
 );
 
 -- Views, materialized views, foreign tables and security definer functions skip RLS, so none may be open to the app roles.

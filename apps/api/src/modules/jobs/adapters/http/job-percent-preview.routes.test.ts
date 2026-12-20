@@ -1,8 +1,9 @@
 // Spec: agent-os/specs/2026-12-19-0335-job-percent-screens (B187): GET
 // /v1/jobs/{jobId}/percent-preview through createApp().request() on a fake database.
 // Assumed database answer (one read, params [businessId, jobId], `select ... as answer`):
-//   { outcome: "ready", job_percent, job_type_percent (B298), tech_percent (the tech's own, null: none), business_percent,
-//     tech_name, quoted_price_cents, parts_cents } | { outcome: "not_found" | "illegal" }
+//   { outcome: "ready", job_percent, job_type_percent (B298), tech_percent (the tech's own,
+//     null: none), business_percent, tech_name, quoted_price_cents, parts_cents }
+//   | { outcome: "not_found" | "illegal" }
 // The fake answers by job id, whatever the function is called.
 import type { ApiError } from "@jovi/shared";
 import { describe, expect, it } from "vitest";

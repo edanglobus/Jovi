@@ -4,7 +4,7 @@
 -- token claims set. Order: job percent, then job type percent, then tech, then business default.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(24);
 
 -- Ids: 00000000-0000-0000-0000-000000298xxx.
 create function pg_temp.id(n text) returns uuid language sql as $$
@@ -374,6 +374,13 @@ select results_eq(
 -- Job 108 closes at Lockbox's 40%, then the owner sets Lockbox to 20%.
 select pg_temp.as_caller(pg_temp.id('a01'));
 create temp table close_eight as select pg_temp.close('108', 20000) as answer;
+select pg_temp.as_owner();
+-- Tech pay (the reports' monthly lines), read as the database owner before and after.
+create function pg_temp.pay_now() returns jsonb language sql security definer as $$
+  select analytics.tech_pay_lines(pg_temp.id('a0a'),
+                                  date_trunc('month', now() at time zone 'America/New_York')::date)
+$$;
+create temp table pay_before as select pg_temp.pay_now() as pay;
 select pg_temp.as_caller(pg_temp.id('a00'));
 create temp table eight_before as
   select pg_temp.closed('108') as closed, ledger.balances(pg_temp.id('a0a')) as balances;
@@ -384,10 +391,11 @@ create temp table eight_after as
 select pg_temp.as_owner();
 select results_eq(
   $$select c.answer ->> 'outcome', t.answer ->> 'tech_percent', b.closed, pg_temp.closed('108') = b.closed,
-           a.balances = b.balances, (a.correct ->> 'tech_percent')::int
-      from close_eight c, lockbox_twenty t, eight_before b, eight_after a$$,
-  $$values ('closed', '20', '40% tech 8000 business 12000 ledger 8000', true, true, 40)$$,
-  'Given a job closed at the type''s 40%, when the owner changes the type to 20%, then the closed job, its ledger lines, balance, settlement and tech pay still use 40, and an amount correction keeps 40'
+           a.balances = b.balances, (a.correct ->> 'tech_percent')::int,
+           p.pay = pg_temp.pay_now() and p.pay -> 'techs' <> '[]'::jsonb
+      from close_eight c, lockbox_twenty t, eight_before b, eight_after a, pay_before p$$,
+  $$values ('closed', '20', '40% tech 8000 business 12000 ledger 8000', true, true, 40, true)$$,
+  'Given a job closed at the type''s 40%, when the owner changes the type to 20%, then the closed job, its ledger lines, balance (what a settlement pays) and tech pay still use 40, and an amount correction keeps 40'
 );
 
 select pg_temp.as_caller(pg_temp.id('a01'));
@@ -454,6 +462,57 @@ select results_eq(
   $$values ('42501', '42501', array['jovi_api'], '{}'::text[], true)$$,
   'Given the database, when `jobs.set_job_type_percent` or `jobs.job_type_percents` is called without `team.manage` live (or for another business), then 42501; only `jovi_api` may execute them, and `jobs.job_type_percent` no one'
 );
+
+-- Runs a statement as a member with their own token (role authenticated, as the phone's
+-- Supabase client would): 'ok' or the error's sqlstate.
+create function pg_temp.direct(person uuid, statement text) returns text language plpgsql as $$
+begin
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', person, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  execute statement;
+  reset role;
+  return 'ok';
+exception when others then
+  reset role;
+  return sqlstate;
+end
+$$;
+create temp table direct_reads as select
+  pg_temp.direct(pg_temp.id('a01'), 'select tech_percent from jobs.job_types') as tech_percent_tech,
+  pg_temp.direct(pg_temp.id('a00'), 'select tech_percent from jobs.job_types') as tech_percent_owner,
+  pg_temp.direct(pg_temp.id('a01'), 'select * from jobs.job_types') as star_tech;
+select pg_temp.as_owner();
+select results_eq(
+  $$select tech_percent_tech, tech_percent_owner, star_tech from direct_reads$$,
+  $$values ('42501', '42501', '42501')$$,
+  'Given a tech or an owner with their own token, when they select `tech_percent` from `jobs.job_types` directly, then 42501 (only the definer functions read it)'
+);
+
+create function pg_temp.direct_count(person uuid) returns int language plpgsql as $$
+declare
+  answer int;
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', person, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*)::int into answer
+    from (select id, business_id, key, name, icon, duration_minutes, price_min_cents,
+                 price_max_cents, fields, sort, trade_pack, created_at, updated_at, deleted_at,
+                 replaced_by
+            from jobs.job_types) t;
+  reset role;
+  return answer;
+exception when others then
+  reset role;
+  return -1;
+end
+$$;
+select results_eq(
+  $$select pg_temp.direct_count(pg_temp.id('a01')) > 0, pg_temp.direct_count(pg_temp.id('b00')) = 1$$,
+  $$values (true, true)$$,
+  'Given a tech with their own token, when they select the other job type columns directly, then they still read their business''s live types (and Bob only his one)'
+);
+select pg_temp.as_owner();
 
 select pg_temp.as_caller(pg_temp.id('a01'));
 create temp table tech_view as

@@ -18,7 +18,8 @@ percents": owner only, `team.manage`). Builds on B65 (job percent), B110 (split 
 - **Contract** (written in the spec phase in `packages/shared/src/contract/jobs.ts`, exported, not
   yet in `jobRoutes`): `jobTypePercentSchema` = `jobTypeId`, `name`, `techPercent` (whole 0-100
   or null). `listJobTypePercents` (query `businessId`; answer 200 `{ percents }`, live job types in
-  `listJobTypes` order, at most `MAX_JOB_TYPES`, unpaged like `listJobTypes`). `setJobTypePercent`
+  `listJobTypes` order, at most `MAX_JOB_TYPES`, unpaged like `listJobTypes`; `revalidate:
+  "private, no-cache"`, so a percent just set is never served from a cache). `setJobTypePercent`
   (body `businessId`, `techPercent` required, null clears; answer 200 `{ percent }`). PUT: one
   small setting, replaced whole, same value again answers the same and writes nothing. No
   `Idempotency-Key`: no money moves now
@@ -52,8 +53,14 @@ after `20261220180100`).
 
 - `alter table jobs.job_types add column tech_percent smallint check (tech_percent between 0 and
   100)`; `audit.columns` row `('jobs.job_types', 'tech_percent', false)`
+- Column grants: `revoke select on jobs.job_types from authenticated`, then `grant select` on
+  every old column (as `20261219210000_password_login.sql` does for `identity.users`). Members
+  keep reading job types with their token (policy `job_types_read`), but no token reads
+  `tech_percent`, owner's included: only the definer functions do. The apps read job types only
+  through the API. `business_isolation.sql` names `jobs.job_types.tech_percent` as an owner-only
+  column
 - `jobs.job_type_percent(business, job_type) returns smallint`: the percent of the newest version
-  (recursive on `replaced_by`, same business). Definer helper for the functions below; execute
+  (recursive on `replaced_by`, same business, at most 50 steps as a cycle guard). Definer helper for the functions below; execute
   revoked from everyone, granted to no one
 - `jobs.set_job_type_percent(business, job_type, percent smallint)`: `team.manage` checked live
   (42501 otherwise, also for another business); locks the row; answers `changed {job_type_id,

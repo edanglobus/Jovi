@@ -164,7 +164,7 @@ select is(
   array[(select answer from ann_preview), pg_temp.traces()],
   array[jsonb_build_object('outcome', 'ready', 'tech_id', '00000000-0000-0000-0000-0000000090a1',
                            'tech_percent', 30, 'business_percent', 40, 'job_percent', null,
-                     'job_type_percent', null),
+                           'job_type_percent', null),
         (select traces from before_preview)],
   'Given the tech''s arrived job, when `ledger.close_preview_view` runs, then it answers ready with the tech and the percents, and writes nothing'
 );

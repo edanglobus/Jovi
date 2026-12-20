@@ -222,7 +222,7 @@ describe("job type percent against the real database", () => {
     expect(money).toMatchObject({ techPercent: 25, techShareCents: 2500 });
   });
 
-  it("Given a job closed at the type's 40%, when the owner changes the type to 20%, then the closed job, its ledger lines, balance, settlement and tech pay still use 40, and an amount correction keeps 40", async () => {
+  it("Given a job closed at the type's 40%, when the owner changes the type to 20%, then the closed job, its ledger lines, balance (what a settlement pays) and tech pay still use 40, and an amount correction keeps 40", async () => {
     const s = await shop();
     const [type] = (await types(s)) as [TypeRow];
     const jobId = await arrivedJob(s, type);

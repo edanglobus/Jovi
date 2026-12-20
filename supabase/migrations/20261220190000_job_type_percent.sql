@@ -7,6 +7,15 @@ alter table jobs.job_types add column tech_percent smallint check (tech_percent 
 insert into audit.columns (table_name, column_name, personal) values
   ('jobs.job_types', 'tech_percent', false);
 
+-- Members read job types directly (policy job_types_read), but the percent is owner only
+-- (team.manage): column grants replace the table grant, so a token can't select tech_percent.
+-- Only the definer functions below read it.
+revoke select on jobs.job_types from authenticated;
+grant select (id, business_id, key, name, icon, duration_minutes, price_min_cents,
+              price_max_cents, fields, sort, trade_pack, created_at, updated_at, deleted_at,
+              replaced_by) on jobs.job_types
+  to authenticated;
+
 -- The percent of the newest version of a job type (replaced_by followed to the end), so a percent
 -- set after a rename counts for open jobs made before it. Null: none set. Only the definer
 -- functions below call it.
@@ -20,6 +29,7 @@ language sql stable security definer set search_path = '' as $$
     select t.id, t.replaced_by, t.tech_percent, v.depth + 1
       from versions v
       join jobs.job_types t on t.business_id = job_type_percent.business and t.id = v.replaced_by
+     where v.depth < 50 -- a cycle guard: replaced_by should never loop, but never spin forever
   )
   select v.tech_percent from versions v order by v.depth desc limit 1
 $$;

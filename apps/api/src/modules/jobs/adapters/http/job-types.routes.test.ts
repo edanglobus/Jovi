@@ -578,7 +578,8 @@ const percentCallers: Record<string, Caller> = {
 const ARCHIVED_TYPE = "0193b6a0-7c00-7000-8000-0000000000e5";
 const REPLACED_TYPE = "0193b6a0-7c00-7000-8000-0000000000e6";
 
-function percentSetup() {
+// `setOutcome` makes the fake answer every set with that outcome, like a database that refuses.
+function percentSetup(setOutcome?: "invalid_percent") {
   const percents = new Map<string, number | null>([
     [USED_TYPE, null],
     [UNUSED_TYPE, null],
@@ -596,6 +597,7 @@ function percentSetup() {
     if (text.includes("job_type_percents")) return [{ answer: [...percents.keys()].map(row) }];
     if (text.includes("set_job_type_percent")) {
       const [, id, percent] = params;
+      if (setOutcome) return [{ answer: { outcome: setOutcome } }];
       if (!percents.has(String(id))) return [{ answer: { outcome: "not_found" } }];
       percents.set(String(id), percent === null ? null : Number(percent));
       return [{ answer: { outcome: "changed", ...row(String(id)) } }];
@@ -688,6 +690,18 @@ describe("PUT /v1/job-types/{jobTypeId}/percent", () => {
     }
     expect(writes()).toEqual([]);
     expect(percents.get(USED_TYPE)).toBeNull();
+  });
+
+  it("Given the database answers invalid_percent, when the owner sets a percent, then 400 `validation_failed` on techPercent", async () => {
+    const { set, writes } = percentSetup("invalid_percent");
+
+    const res = await set(USED_TYPE, { techPercent: 40 });
+
+    expect(res.status).toBe(400);
+    const error = await errorOf(res);
+    expect(error.code).toBe("validation_failed");
+    expect(JSON.stringify(error)).toContain("techPercent");
+    expect(writes()).toHaveLength(1);
   });
 
   it("Given an archived job type, or one replaced by a newer version, or a missing id, when the owner sets its percent, then 404 `not_found`", async () => {

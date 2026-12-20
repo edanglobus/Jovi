@@ -16,5 +16,6 @@ Spec approved by: Edan (issue #485 decision of 2026-12-20, plus V0 acceptance F4
 - [x] 4. `pickSplitPercent` gains `jobType`; close, close preview and percent preview pass it
 - [x] 5. Jobs use cases, repo and routes; DB-backed API tests (close uses it, renamed type,
       closed jobs keep their percent)
-- [ ] 6. `permission-matrix.md` row "Manage techs and split percents" names B298; product-spec
-      section 10 question answered (#485); `pnpm verify`, reviewers, retro, PR ready
+- [x] 6a. `permission-matrix.md` row "Manage techs and split percents" names B298; product-spec
+      section 10 question answered (#485); `pnpm verify`, reviewers, retro
+- [ ] 6b. PR ready
