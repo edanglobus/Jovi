@@ -8,6 +8,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFakeEmailSender } from "../../../../integrations/email";
+import type { LogFields, Logger } from "../../../../platform/logger";
 import { startTestDb, type TestDb } from "../../../../platform/testing";
 
 let db: TestDb;
@@ -114,7 +115,7 @@ async function arrivedJob(app: App) {
     });
     expect(moved.status, await moved.clone().text()).toBe(200);
   }
-  return { businessId, jobId, dani };
+  return { businessId, jobId, dani, owner };
 }
 
 const closeDone = (app: App, s: { businessId: string; jobId: string; dani: string }) =>
@@ -157,7 +158,8 @@ describe("review request email on the queue, on a real database (B201)", () => {
     const app = db.app({ email } as Parameters<TestDb["app"]>[0]);
     const s = await arrivedJob(app);
     await db.admin`
-      update identity.businesses set google_place_id = 'ChIJabc-123_x' where id = ${s.businessId}`;
+      update identity.businesses set google_place_id = 'ChIJabc-123_x', google_place_name = name
+       where id = ${s.businessId}`;
 
     const closed = await closeDone(app, s);
     await app.queue.runDue();
@@ -194,6 +196,80 @@ describe("review request email on the queue, on a real database (B201)", () => {
     expect(closed.status).toBe(200);
     expect(await items(s.jobId)).toEqual([{ state: "done" }]);
     expect(reviewEmails(email.sent)).toHaveLength(0);
+  });
+});
+
+// B295: the owner sets the Google place through the API (Business details), end to end.
+// Spec: agent-os/specs/2026-12-20-2025-google-review-link (Review email)
+
+/** Keeps every log line, so a skip's reason can be read. */
+function captureLogger() {
+  const lines: { message: string; fields: LogFields }[] = [];
+  const make = (bound: LogFields): Logger => {
+    const at = (message: string, fields?: LogFields) => {
+      lines.push({ message, fields: { ...bound, ...fields } });
+    };
+    return {
+      debug: at,
+      info: at,
+      warn: at,
+      error: at,
+      fatal: at,
+      child: (fields) => make({ ...bound, ...fields }),
+    };
+  };
+  return { logger: make({}), lines };
+}
+
+const googlePlace = {
+  placeId: "ChIJlock-Pros_295",
+  name: "Lock Pros",
+  address: "412 7th St, Austin, TX",
+};
+
+describe("review request email with the owner's Google place (B295)", () => {
+  it("Given a business whose owner saved a Google place, when a done job's review request item runs, then the email links to https://search.google.com/local/writereview?placeid=<that Place ID>", async () => {
+    const email = createFakeEmailSender();
+    const app = db.app({ email } as Parameters<TestDb["app"]>[0]);
+    const s = await arrivedJob(app);
+    const saved = await send(app, s.owner, "PATCH", `/v1/businesses/${s.businessId}`, {
+      googlePlace,
+    });
+
+    const closed = await closeDone(app, s);
+    await closedAgo(s.jobId, "2 hours 1 minute");
+    await app.queue.runDue();
+
+    expect(saved.status, await saved.clone().text()).toBe(200);
+    expect(closed.status).toBe(200);
+    const sent = reviewEmails(email.sent);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.text).toContain(
+      `https://search.google.com/local/writereview?placeid=${googlePlace.placeId}`,
+    );
+  });
+
+  it("Given the owner cleared the Google place, when a done job's review request item runs, then no email is sent (reason no_place_id)", async () => {
+    const email = createFakeEmailSender();
+    const { logger, lines } = captureLogger();
+    const app = db.app({ email, logger } as Parameters<TestDb["app"]>[0]);
+    const s = await arrivedJob(app);
+    const path = `/v1/businesses/${s.businessId}`;
+    const saved = await send(app, s.owner, "PATCH", path, { googlePlace });
+    const cleared = await send(app, s.owner, "PATCH", path, { googlePlace: null });
+
+    const closed = await closeDone(app, s);
+    await closedAgo(s.jobId, "2 hours 1 minute");
+    await app.queue.runDue();
+
+    expect([saved.status, cleared.status]).toEqual([200, 200]);
+    expect(closed.status).toBe(200);
+    expect(await items(s.jobId)).toEqual([{ state: "done" }]);
+    expect(reviewEmails(email.sent)).toHaveLength(0);
+    const skips = lines.filter(
+      (line) => line.message === "review request email skipped" && line.fields.jobId === s.jobId,
+    );
+    expect(skips.map((line) => line.fields.reason)).toEqual(["no_place_id"]);
   });
 });
 

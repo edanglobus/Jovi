@@ -18,6 +18,7 @@ const refused = {
   unknown_time_zone: { path: "timeZone", message: "Unknown time zone" },
   invalid_name: { path: "name", message: "Use 1 to 80 characters" },
   invalid_address: { path: "address", message: "Check the address parts" },
+  invalid_google_place: { path: "googlePlace", message: "Pick the business again" },
 } as const;
 
 // A business removed after the token was made is still in the token: the database says 404.

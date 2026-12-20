@@ -734,3 +734,13 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-20 [web] (#513) `useMutation`'s `onError(error, variables)` gives the sent record, so a refusal can open a confirm for exactly what was sent -> use the variables, not a ref, for the refused values
 - 2026-12-20 [web] (#513) Biome's complexity limit (15) is easy to hit in big hooks like `useCorrection` -> move branching view values into small helpers outside the hook
 - 2026-12-20 [git] (#526) CI commitlint reads the PR title from the event, so editing a bad title and re-running the job fails again; `backlog` is not a scope (docs-only rows use `docs(agents)`) -> check the PR title (lower case, known scope) before opening
+- 2026-12-20 [mobile] (#520) a test writer imported another feature's internal file and `pnpm boundaries` failed the test file -> red tests import only `@jovi/shared`, `@jovi/ui` or their own feature
+- 2026-12-20 [mobile] (#520) a "never says locked" check ran over typed values and the fixture password "red-truck-locks-77" matched -> keep fixtures free of the words a negative check looks for
+- 2026-12-20 [ui] (#520) a new story needs a baseline PNG: `pnpm exec playwright install chromium-headless-shell`, then `pnpm test:visual --update-snapshots -g <story>` works in the cloud container
+- 2026-12-20 [mobile] (#520) a module-level memory draft holding a password outlived sign out (the next person got it pre-filled) -> any in-memory store with personal data registers `onSignOut` and also watches the session (a 401 skips the sign out steps)
+- 2026-12-20 [mobile] (#520) a UI piece two features use (`CodeBoxes`) moves down to `@jovi/ui` with a story and baseline, never through another feature's door
+- 2026-12-20 [mobile] (#520) "clear when the screen closes" in a `useEffect` cleanup fires on a dev StrictMode double mount -> use the navigation `beforeRemove` event
+- 2026-12-20 [api] (#523) a paid vendor call guarded only by `assertCan` on token claims slips past permissions.md (B29) -> a use case that calls a billed vendor takes a `rights.check` port backed by a definer `check_*` function and calls it first; test claims-allow + live-deny with no vendor call
+- 2026-12-20 [db] (#523) a new check over a column that already has data aborts the migration on any old row -> add it `not valid`, backfill or clean in the same migration, then `validate constraint`
+- 2026-12-20 [api] (#523) a limiter shared across modules lives in `platform/rate-limit.ts` (same name = same counter), not exported sideways from one module
+- 2026-12-20 [db] (#523) changing a definer function's arguments means `drop` + `create` and updating its signature in `business_isolation.sql` and the feature's pgTAP in the same PR; the drop needs API and migration deployed together

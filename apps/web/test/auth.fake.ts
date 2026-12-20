@@ -310,6 +310,7 @@ function updatedAnswer(given: ApiAnswer | undefined, id: string, body: Record<st
         phone: body.phone ?? null,
         address: null,
         timeZone: "America/Chicago",
+        googlePlace: null,
       },
     })
   );
