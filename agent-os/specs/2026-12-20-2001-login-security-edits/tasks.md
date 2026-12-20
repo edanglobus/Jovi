@@ -12,7 +12,7 @@ email and the live username check need a product decision and are Out of scope.
       form state, error to message, the email draft; no API change, so no `pnpm contract`)
 - [x] 3. `@jovi/ui` `Notice`: `tone="warning"` (warning icon, muted surface) and optional title;
       story updated
-- [x] 4. Auth door exports `CodeBoxes` (no copy)
+- [x] 4. `CodeBoxes` moves down to `@jovi/ui` with a story (no copy, no sideways import)
 - [x] 5. `features/me`: forms and hooks (`use-change-password`, `use-change-username`,
       `use-change-email`, `use-email-change-code`), the in-memory email draft, results put in
       the `myLogin` query

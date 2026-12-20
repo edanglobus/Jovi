@@ -10,15 +10,14 @@ import {
   createSessionStore,
   type MyLogin,
   type RouteContract,
-  screenFor,
 } from "@jovi/shared";
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createChangeEmailForm, createEmailChangeCodeForm } from "./change-email-form";
 import { createChangePasswordForm } from "./change-password-form";
 import { createChangeUsernameForm } from "./change-username-form";
-import { createEmailChangeDraft } from "./email-change-draft";
-import { loginSecurityView, myLoginQuery } from "./login-security";
+import { clearDraftOnSignOut, createEmailChangeDraft } from "./email-change-draft";
+import { loginSecurityView, myLoginQuery, openLoginRow } from "./login-security";
 
 // The app has no @types/node, so type just the fs calls we use.
 interface Fs {
@@ -87,19 +86,41 @@ function fakeClock(start = T0) {
   };
 }
 
-/** Auth already signed in, so a sign out would show. */
+/** Auth signed in as Dani; the test can sign someone else in. */
 function signedInAuth() {
   let session: AuthSession | null = { accessToken: "access", userId: USER };
+  let tell: (next: AuthSession | null) => void = () => undefined;
   const auth: AuthClient = {
     sendCode: async () => ({ ok: false, error: "send_failed" }) as never,
     verifyCode: async () => ({ ok: false, error: "verify_failed" }) as never,
     getSession: async () => session,
-    onSessionChange: () => () => undefined,
+    onSessionChange: (listener) => {
+      tell = listener;
+      return () => undefined;
+    },
     signOut: async () => {
       session = null;
+      tell(null);
     },
   };
-  return auth;
+  return { auth, signIn: (userId: string) => tell({ accessToken: "other", userId }) };
+}
+
+/** The sign out steps as auth/sign-out.ts runs them: every step after the sign out. */
+function signOutSteps(store: { signOut(): Promise<void> }) {
+  const steps = new Set<() => Promise<void>>();
+  return {
+    onSignOut(step: () => Promise<void>) {
+      steps.add(step);
+      return () => {
+        steps.delete(step);
+      };
+    },
+    async signOut() {
+      await store.signOut();
+      await Promise.all([...steps].map((step) => step()));
+    },
+  };
 }
 
 type FieldView = {
@@ -159,15 +180,17 @@ async function codeStep(
   const { api, calls } = fakeApi(...answers);
   const queryClient = new QueryClient();
   const onDone = vi.fn();
+  const onRestart = vi.fn();
   const form = createEmailChangeCodeForm({
     api,
     draft: email.draft,
     queryClient,
     userId: USER,
     onDone,
+    onRestart,
     now: email.clock.now,
   });
-  return { form, onDone, calls, queryClient, email, clock: email.clock, api };
+  return { form, onDone, onRestart, calls, queryClient, email, clock: email.clock, api };
 }
 
 async function typePasswords(form: ReturnType<typeof createChangePasswordForm>) {
@@ -245,13 +268,26 @@ describe("Login & security rows (B278)", () => {
   });
 
   it('Given Login & security, when the Email row is tapped, then Change email opens with an empty "New email"', () => {
-    const { form } = emailForm();
-
+    const screen = fs.readFileSync(new URL("screens/LoginSecurityScreen.tsx", meDir), "utf8");
+    // A change left from before (never confirmed) sits in the one draft the screens share.
+    const draft = createEmailChangeDraft();
+    draft.set({
+      email: "old.try@example.com",
+      password: CURRENT,
+      sentAt: T0,
+      resendAfterSeconds: 45,
+    });
     const row = loginRow("email");
+    const push = vi.fn();
 
-    expect(row?.href).toBe("/change-email");
+    if (row) openLoginRow(row, { push, draft });
+    const { form } = emailForm(undefined, draft);
+
+    expect(push).toHaveBeenCalledWith("/change-email");
     expect(routeFile("change-email.tsx")).toBe(true);
+    expect(draft.read()).toBeNull();
     expect(fieldOf(form.view(), "email")).toMatchObject({ label: "New email", value: "" });
+    expect(screen).toMatch(/openLoginRow\(row, \{[^}]*draft: emailChangeDraft/);
   });
 });
 
@@ -293,9 +329,11 @@ describe("Change password (B278)", () => {
   });
 
   it('Given both passwords, when "Save password" is tapped, then `POST /v1/me/password` gets them as typed, and on 204 Login & security shows again and the person stays signed in', async () => {
-    const store = createSessionStore(signedInAuth());
-    await store.start();
     const { form, calls, onDone } = passwordForm([ok(undefined)]);
+    // The form and its hook get only the API and a way back: no sign out or session to end.
+    const code = ["change-password-form.ts", "hooks/use-change-password.ts"]
+      .map((file) => fs.readFileSync(new URL(file, meDir), "utf8"))
+      .join("\n");
 
     await typePasswords(form);
 
@@ -303,7 +341,8 @@ describe("Change password (B278)", () => {
     expect(calls[0]?.id).toBe("changePassword");
     expect(calls[0]?.input.body).toEqual({ currentPassword: CURRENT, newPassword: NEW_PASSWORD });
     expect(onDone).toHaveBeenCalledTimes(1);
-    expect(screenFor(store.state())).toBe("tabs");
+    expect(onDone).toHaveBeenCalledWith();
+    expect(code).not.toMatch(/signOut|sessionStore|onSignOut/);
   });
 
   it('Given a `login_failed` answer, when it shows, then the current password field shows "That password doesn\'t match." and never says "locked" (D5)', async () => {
@@ -366,6 +405,17 @@ describe("Change username (B278)", () => {
     expect(noPassword.calls).toEqual([]);
     expect(fieldOf(noPassword.form.view(), "username").marked).toBe(false);
     expect(fieldOf(noPassword.form.view(), "password").marked).toBe(true);
+  });
+
+  it('Given a username that breaks the username rule and an empty password, when "Save username" is tapped, then no call is made and both fields are marked (D7)', async () => {
+    const { form, calls } = usernameForm();
+    form.change("username", "ab");
+
+    await form.submit();
+
+    expect(calls).toEqual([]);
+    expect(fieldOf(form.view(), "username").marked).toBe(true);
+    expect(fieldOf(form.view(), "password").marked).toBe(true);
   });
 
   it('Given a valid username and the password, when "Save username" is tapped, then `PUT /v1/me/username` gets the trimmed username and the password, and Login & security shows the username from the answer', async () => {
@@ -458,6 +508,7 @@ describe("Change email (B278)", () => {
       queryClient: new QueryClient(),
       userId: USER,
       onDone: vi.fn(),
+      onRestart: vi.fn(),
       now: clock.now,
     });
 
@@ -500,6 +551,7 @@ describe("Change email (B278)", () => {
         queryClient: new QueryClient(),
         userId: USER,
         onDone: vi.fn(),
+        onRestart: vi.fn(),
         now: run.clock.now,
       }).view();
 
@@ -559,8 +611,9 @@ describe("Change email (B278)", () => {
   });
 
   it("Given the code step, when the person goes back, then Change email shows with the new email kept and the password field empty", async () => {
-    const { email } = await codeStep();
+    const { email, form } = await codeStep();
 
+    form.close();
     const again = createChangeEmailForm({
       api: fakeApi().api,
       draft: email.draft,
@@ -570,6 +623,57 @@ describe("Change email (B278)", () => {
 
     expect(fieldOf(again.view(), "email").value).toBe(NEW_EMAIL);
     expect(fieldOf(again.view(), "password").value).toBe("");
+    expect(email.draft.read()?.password).toBeNull();
+  });
+
+  it('Given the code step, when it closes, then the password is dropped from memory and "Send a new code" sends nothing', async () => {
+    const { form, clock, calls, email } = await codeStep([codeSent(45)], 45);
+    clock.move(46);
+
+    form.close();
+    await form.resend();
+
+    expect(email.draft.read()).toMatchObject({ email: NEW_EMAIL, password: null });
+    expect(JSON.stringify(email.draft.read())).not.toContain(CURRENT.trim());
+    expect(calls).toEqual([]);
+  });
+
+  it('Given a `login_failed` answer to "Send a new code", when it shows, then the change is dropped and Change email opens again', async () => {
+    const { form, clock, onRestart, onDone, email } = await codeStep([fail(422, "login_failed")]);
+    clock.move(46);
+
+    await form.resend();
+
+    expect(email.draft.read()).toBeNull();
+    expect(onRestart).toHaveBeenCalledTimes(1);
+    expect(onRestart).toHaveBeenCalledWith();
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it("Given an email change waiting for its code, when the person signs out, someone else signs in or a 401 ends the session, then the new email and the password are dropped", async () => {
+    const runs = await Promise.all([codeStep(), codeStep(), codeStep()]);
+    const [signedOut, switched, ended] = await Promise.all(
+      runs.map(async (run) => {
+        const { auth, signIn } = signedInAuth();
+        const store = createSessionStore(auth);
+        await store.start();
+        const steps = signOutSteps(store);
+        clearDraftOnSignOut(run.email.draft, { onSignOut: steps.onSignOut, session: store });
+        return { run, store, steps, signIn };
+      }),
+    );
+    const wiring = fs.readFileSync(new URL("hooks/app-email-change-draft.ts", meDir), "utf8");
+
+    await signedOut?.steps.signOut();
+    switched?.signIn("u-avi");
+    await ended?.store.signOutIfToken("access");
+    const next = emailForm(undefined, signedOut?.run.email.draft);
+
+    for (const run of [signedOut, switched, ended]) expect(run?.run.email.draft.read()).toBeNull();
+    expect(fieldOf(next.form.view(), "email").value).toBe("");
+    expect(wiring).toMatch(
+      /clearDraftOnSignOut\(emailChangeDraft, \{ onSignOut, session: sessionStore \}\)/,
+    );
   });
 });
 
@@ -608,6 +712,18 @@ const kept = (run: { view: { fields: FieldView[] }; typed: string[] }) =>
   expect(run.view.fields.map((f) => f.value)).toEqual(run.typed);
 
 describe("Every edit screen (B278)", () => {
+  it("Given a `login_failed` answer, when it shows, then every password field is emptied to be typed again, and the username or new email is kept (D5)", async () => {
+    const wrong = fail(422, "login_failed");
+
+    const password = await editScreens.password(wrong);
+    const username = await editScreens.username(wrong);
+    const email = await editScreens.email(wrong);
+
+    expect(password.view.fields.map((f) => f.value)).toEqual(["", ""]);
+    expect(username.view.fields.map((f) => f.value)).toEqual(["dani.fixes", ""]);
+    expect(email.view.fields.map((f) => f.value)).toEqual([NEW_EMAIL, ""]);
+  });
+
   it("Given a `rate_limited` or `resend_too_soon` answer, when it shows, then a wait-and-try-again message shows and what was typed is kept", async () => {
     const runs = [
       await editScreens.password(fail(429, "rate_limited")),

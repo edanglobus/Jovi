@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { api } from "../../auth";
 import { createChangeEmailForm } from "../change-email-form";
-import { emailChangeDraft } from "../email-change-draft";
+import { emailChangeDraft } from "./app-email-change-draft";
 import { useFormView } from "./use-form-view";
 
 /** Change email (B278): a sent code opens the code step; the draft carries the new email. */

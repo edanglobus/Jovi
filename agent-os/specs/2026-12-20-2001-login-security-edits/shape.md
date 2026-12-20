@@ -45,7 +45,10 @@ No API change, no new route, no table. Everyone (owner and tech) gets the same s
   breaks `usernameSchema` (from `@jovi/shared`) make no call. Password length and the leaked list
   are the API's (`password_rejected`)
 - Passwords and the code live only in screen memory: never in route params, storage or logs. The
-  new email waits for the code step in a memory draft, like `auth/email-login-draft.ts`
+  new email waits for the code step in a memory draft, like `auth/email-login-draft.ts`. The
+  password stays in it only while the code step is open (resend needs it); the whole draft goes
+  on sign out, a 401, another person signing in, a new tap on the Email row, a confirmed code,
+  or a `login_failed` on resend (back to Change email)
 - Logic in plain `.ts` (forms, error to message) plus hooks in `features/me`; screens are thin.
   The design's warning box is `Notice` with a new `tone="warning"` and no title (`@jovi/ui`,
   story updated)
@@ -66,14 +69,19 @@ No API change, no new route, no table. Everyone (owner and tech) gets the same s
 
 ## Touches
 
-`apps/mobile/src/features/me`, `apps/mobile/src/features/auth` (door export of `CodeBoxes`
-only), `apps/mobile/src/app` (new routes `change-password`, `change-username`, `change-email`,
-`change-email-code`), `apps/mobile/src/i18n` (`me.login.*` keys only), `packages/ui` (`Notice`), `packages/shared` (`screenFor` moved down from the app, so tests outside `features/auth` can check it).
+`apps/mobile/src/features/me`, `apps/mobile/src/features/auth` (`CodeBoxes` moves down to
+`@jovi/ui`, its screens import it from there), `apps/mobile/src/app` (new routes
+`change-password`, `change-username`, `change-email`, `change-email-code`), `apps/mobile/src/i18n`
+(`me.login.*` keys only), `packages/ui` (`Notice` warning tone, `CodeBoxes` with a story).
 No tables, no API.
 
 ## Out of scope
 
-Decided by autopilot run 42cdd75d (small and reversible; product questions for Edan):
-
-- No pending email on Login & security: `getMyLogin` never returns one (D2)
-- No live "username available" check: it would tell anyone which usernames exist (D4)
+- A pending email on Login & security ("waiting for you to tap the link"): `getMyLogin` never
+  returns one (D2, product question for Edan)
+- A live "Available" check while typing a username: no route, and one would show which names
+  exist (D4, product question for Edan)
+- Email change by link instead of code: the approved B37 flow is a code (D1)
+- From #460 (B44): remove password login, phone row, device list, a "log out of all other
+  devices" button (SMS era, no API); add a password after an SMS login (V1); show-password toggle
+- The web (`apps/web`); Edit job (E.1 of the same design, another row); a success toast

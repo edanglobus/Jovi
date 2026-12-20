@@ -7,13 +7,6 @@ export type SessionState =
   | { status: "signed_out" }
   | { status: "signed_in"; session: AuthSession };
 
-/** The phone shell for a session: loading while the saved session is read, then Welcome or the
- * tabs. Here, not in the app's auth feature, so any feature's tests can check it (B278). */
-export type ShellScreen = "loading" | "welcome" | "tabs";
-
-export const screenFor = (state: SessionState): ShellScreen =>
-  state.status === "loading" ? "loading" : state.status === "signed_in" ? "tabs" : "welcome";
-
 export function createSessionStore(auth: AuthClient) {
   let state: SessionState = { status: "loading" };
   const listeners = new Set<() => void>();

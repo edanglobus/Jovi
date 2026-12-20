@@ -1,9 +1,14 @@
 import { SMS_CODE_LENGTH } from "@jovi/shared";
-import { colors, radius, space, textStyles } from "@jovi/ui";
 import { StyleSheet, Text, TextInput, View } from "react-native";
-import { authSizes } from "./sizes";
+import { colors, radius, space, textStyles } from "../tokens";
 
-interface CodeBoxesProps {
+// From the Figma code boxes (Log in / Email code, L.4); no token fits them.
+const BOX_WIDTH = 44;
+const BOX_HEIGHT = 58;
+const DASH_WIDTH = 10;
+const DASH_HEIGHT = 2;
+
+export interface CodeBoxesProps {
   digits: string;
   onChange: (typed: string) => void;
   hasError: boolean;
@@ -16,7 +21,7 @@ const HALF = SMS_CODE_LENGTH / 2;
 
 /**
  * Six boxes over one hidden input, so the keyboard, paste and iOS "From Messages" fill all of
- * them at once (textContentType oneTimeCode, Android sms-otp).
+ * them at once (textContentType oneTimeCode, Android sms-otp). Log in and email change codes.
  */
 export function CodeBoxes({
   digits,
@@ -63,13 +68,13 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: space.sm, direction: "ltr" },
   slot: { flexDirection: "row", alignItems: "center", gap: space.sm },
   dash: {
-    width: authSizes.codeDashWidth,
-    height: authSizes.codeDashHeight,
+    width: DASH_WIDTH,
+    height: DASH_HEIGHT,
     backgroundColor: colors.separator,
   },
   box: {
-    width: authSizes.codeBoxWidth,
-    height: authSizes.codeBoxHeight,
+    width: BOX_WIDTH,
+    height: BOX_HEIGHT,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 2,

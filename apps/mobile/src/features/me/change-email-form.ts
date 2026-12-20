@@ -107,6 +107,8 @@ export function createEmailChangeCodeForm(deps: {
   queryClient: QueryClient;
   userId: string | undefined;
   onDone: () => void;
+  /** The password stopped working (changed or wrong): start again from Change email. */
+  onRestart: () => void;
   now: () => Date;
 }) {
   let digits = "";
@@ -173,19 +175,29 @@ export function createEmailChangeCodeForm(deps: {
     },
     async resend() {
       const draft = deps.draft.read();
-      if (sending || !draft || wait() !== null) return;
+      const password = draft?.password;
+      if (sending || !draft || !password || wait() !== null) return;
       sending = true;
       message = null;
       changed();
       const answer = await callSafely(() =>
         deps.api.call(requestEmailChange, {
-          body: { newEmail: draft.email, currentPassword: draft.password },
+          body: { newEmail: draft.email, currentPassword: password },
         }),
       );
       sending = false;
+      if (!answer.ok && answer.error.code === "login_failed") {
+        deps.draft.clear();
+        changed();
+        return deps.onRestart();
+      }
       if (answer.ok) deps.draft.resent(deps.now(), answer.value.resendAfterSeconds);
       else message = t(editMessageKey(answer.error.code));
       changed();
+    },
+    /** The code step closed (back, done or gone): the password is not kept past it. */
+    close() {
+      deps.draft.forgetPassword();
     },
   };
 }

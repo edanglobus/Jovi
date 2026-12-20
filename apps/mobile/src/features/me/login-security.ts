@@ -4,6 +4,7 @@
 // Specs: agent-os/specs/2026-12-19-0731-phone-password-login, 2026-12-20-2001-login-security-edits
 import { type ApiClient, ApiFailure, getMyLogin, type MyLogin, valueOrThrow } from "@jovi/shared";
 import { t } from "../../i18n";
+import type { EmailChangeDraftStore } from "./email-change-draft";
 
 /** The key holds the user id so users never share a read; an edit's answer is put here too. */
 export const myLoginKey = (userId: string | undefined) => ["myLogin", userId] as const;
@@ -39,6 +40,15 @@ export interface LoginRow {
 function row(key: LoginKey, label: string, value: string): LoginRow {
   const accessibilityLabel = t("me.login.row", { label, value });
   return { key, label, value, href: editHrefs[key], chevron: true, accessibilityLabel };
+}
+
+/** A row tapped: Email starts a new change, so a draft left from before is never filled in. */
+export function openLoginRow(
+  row: Pick<LoginRow, "key" | "href">,
+  deps: { push: (href: LoginRow["href"]) => void; draft: Pick<EmailChangeDraftStore, "clear"> },
+) {
+  if (row.key === "email") deps.draft.clear();
+  deps.push(row.href);
 }
 
 export type LoginSecurityView =

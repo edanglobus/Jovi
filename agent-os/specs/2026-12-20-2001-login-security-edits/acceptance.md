@@ -22,6 +22,7 @@ group in brackets (D1 to D7: `shape.md`).
 
 - [ ] Given Change username, when it shows, then it has "Change username", "You can log in with your username or your email.", "Username" with the "3–30 letters, digits, . or _" hint, "Password" with "To make sure it's you." and "Save username" (D3)
 - [ ] Given a username that breaks the username rule or an empty password, when "Save username" is tapped, then no call is made and the field is marked (D7)
+- [ ] Given a username that breaks the username rule and an empty password, when "Save username" is tapped, then no call is made and both fields are marked (D7)
 - [ ] Given a valid username and the password, when "Save username" is tapped, then `PUT /v1/me/username` gets the trimmed username and the password, and Login & security shows the username from the answer
 - [ ] Given a `username_taken` answer, when it shows, then the username field shows "This username is taken" and the fields keep what was typed
 - [ ] Given a `login_failed` answer, when it shows, then the password field shows "That password doesn't match." and never says "locked" (D5)
@@ -37,9 +38,13 @@ group in brackets (D1 to D7: `shape.md`).
 - [ ] Given a `code_invalid` answer, when it shows, then a "That code didn't work. Ask for a new one." message shows and the boxes are cleared
 - [ ] Given the code step, when the resend wait from the 202 has passed and "Send a new code" is tapped, then the code is asked for again with the same email and the wait starts again
 - [ ] Given the code step, when the person goes back, then Change email shows with the new email kept and the password field empty
+- [ ] Given the code step, when it closes, then the password is dropped from memory and "Send a new code" sends nothing
+- [ ] Given a `login_failed` answer to "Send a new code", when it shows, then the change is dropped and Change email opens again
+- [ ] Given an email change waiting for its code, when the person signs out, someone else signs in or a 401 ends the session, then the new email and the password are dropped
 
 ## Every edit screen (B44 error lines; global/errors)
 
+- [ ] Given a `login_failed` answer, when it shows, then every password field is emptied to be typed again, and the username or new email is kept (D5)
 - [ ] Given a `rate_limited` or `resend_too_soon` answer, when it shows, then a wait-and-try-again message shows and what was typed is kept
 - [ ] Given an `auth_unavailable`, `email_unavailable`, `database_busy` or unknown answer, when it shows, then a try-again message shows and what was typed is kept
 - [ ] Given no network, when the main button is tapped, then the no-connection message shows and what was typed is kept

@@ -3,8 +3,6 @@
 // becomes a throw for TanStack Query, and whether the last call found no network.
 export { ApiFailure, isOffline, valueOrThrow } from "./api-error";
 export { api, onSignOut, sessionStore } from "./app-auth";
-// The 6 code boxes, shared with the email change code step (B278).
-export { CodeBoxes } from "./components/CodeBoxes";
 export { type DeviceStorage, deviceStorage } from "./device-storage";
 export { signOut, useOffline, useShellScreen, useSignedIn } from "./hooks/use-session";
 export { CreateAccountScreen } from "./screens/CreateAccountScreen";

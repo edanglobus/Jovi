@@ -1,8 +1,7 @@
-import { colors, space, textStyles } from "@jovi/ui";
+import { CodeBoxes, colors, space, textStyles } from "@jovi/ui";
 import { Redirect, useRouter } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
-import { CodeBoxes } from "../../auth";
 import { EditScreen } from "../components/EditScreen";
 import { useEmailChangeCode } from "../hooks/use-email-change-code";
 

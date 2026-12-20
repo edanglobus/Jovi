@@ -48,13 +48,14 @@ export function createChangeUsernameForm(deps: {
       if (state.isSending()) return;
       state.clear();
       const username = state.values.username.trim();
+      // Every problem is marked before returning: a bad username and an empty password both show.
       const filled = state.filled(["username", "password"], (value) => value.trim() === "");
-      if (username && !usernameSchema.safeParse(username).success) {
+      const badName = username !== "" && !usernameSchema.safeParse(username).success;
+      if (badName) {
         state.mark("username", "me.login.changeUsername.invalid");
         state.changed();
-        return;
       }
-      if (!filled) return;
+      if (!filled || badName) return;
       state.setSending(true);
       const answer = await callSafely(() =>
         deps.api.call(setUsername, {
