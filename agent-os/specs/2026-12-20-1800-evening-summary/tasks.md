@@ -17,4 +17,4 @@ the reference docs (product spec F7, F17, 8; v0-acceptance stuck rule).
 - [x] 5. Green: queue kind, words, handler, repo, `messagingQueueHandlers` entry
 - [x] 6. Refactor; docs: `supabase/AGENTS.md` cron and definer lines, `architecture.md`
       messaging row, ADR 0018 note (evening summary on the queue)
-- [ ] 7. `pnpm verify` green, retro done, PR ready
+- [x] 7. `pnpm verify` green, retro done, PR ready

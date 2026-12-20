@@ -36,6 +36,7 @@ the way for more than 60 minutes is marked stuck"); B201 spec. pgTAP lines go in
 - [ ] Given an owner who turned evening_summary off, when messaging.evening_summary runs, then that owner gets no row and the day is still marked sent
 - [ ] Given an owner in quiet hours at 19:00, when messaging.evening_summary runs, then the center row is saved and its notification has push false
 - [ ] Given the local day already ended, when messaging.evening_summary runs for it, then it answers skipped too_late and writes nothing
+- [ ] Given a local day not yet begun, when messaging.evening_summary runs for it, then it answers skipped not_due, writes nothing and does not mark that day sent
 - [ ] Given a deleted business, when messaging.evening_summary runs, then it answers skipped not_found
 - [ ] Given a disabled owner, when messaging.evening_summary runs, then that owner gets no row
 
@@ -48,7 +49,7 @@ the way for more than 60 minutes is marked stuck"); B201 spec. pgTAP lines go in
 ## Handler (API, with fakes)
 
 - [ ] Given a 'messaging.evening_summary' item and an ok answer with one row to push and one held, when the worker runs it, then one push goes with category evening_summary, no job and the summary words, and the item is done
-- [ ] Given a skipped answer (already_sent, too_late, not_found), when the worker runs the item, then nothing is pushed and the item is done
+- [ ] Given a skipped answer (already_sent, too_late, not_due, not_found), when the worker runs the item, then nothing is pushed and the item is done
 - [ ] Given the database fails, when the worker runs the item, then the handler throws so the queue retries
 - [ ] Given the push fails, when the worker runs the item, then the handler does not throw and the error is logged and reported without the words
 - [ ] Given any send or skip, when the log lines are read, then they have businessId, day, outcome and count, and never an amount, the business name or a person's id

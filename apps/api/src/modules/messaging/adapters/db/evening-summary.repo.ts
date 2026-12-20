@@ -33,7 +33,7 @@ const eveningSummaryAnswer: z.ZodType<EveningSummaryAnswer, unknown> = z.discrim
     }),
     z.object({
       outcome: z.literal("skipped"),
-      reason: z.enum(["already_sent", "too_late", "not_found"]),
+      reason: z.enum(["already_sent", "too_late", "not_due", "not_found"]),
     }),
   ],
 );

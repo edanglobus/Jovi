@@ -10,7 +10,7 @@
 -- the rest of the plan.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(30);
 
 create function pg_temp.id(tag text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-000000294' || tag)::uuid
@@ -559,6 +559,17 @@ select is(
     'marked', pg_temp.marked('15', pg_temp.today('America/New_York') - 1)),
   '{"answer": {"outcome": "skipped", "reason": "too_late"}, "rows": [], "marked": 0}'::jsonb,
   'Given the local day already ended, when messaging.evening_summary runs for it, then it answers skipped too_late and writes nothing'
+);
+
+insert into sends values ('early', pg_temp.send('15', pg_temp.today('America/New_York') + 1));
+
+select is(
+  jsonb_build_object(
+    'answer', (select answer from sends where name = 'early'),
+    'rows', pg_temp.rows_of('15', 'a05'),
+    'marked', pg_temp.marked('15', pg_temp.today('America/New_York') + 1)),
+  '{"answer": {"outcome": "skipped", "reason": "not_due"}, "rows": [], "marked": 0}'::jsonb,
+  'Given a local day not yet begun, when messaging.evening_summary runs for it, then it answers skipped not_due, writes nothing and does not mark that day sent'
 );
 
 insert into sends values ('gone', pg_temp.send('16', pg_temp.today('America/New_York')));

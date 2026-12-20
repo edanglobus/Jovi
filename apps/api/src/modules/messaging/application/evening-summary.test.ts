@@ -170,8 +170,8 @@ describe("evening summary handler", () => {
     expect(marked("queue_failed")).toHaveLength(0);
   });
 
-  it.each(["already_sent", "too_late", "not_found"])(
-    "Given a skipped answer (already_sent, too_late, not_found), when the worker runs the item, then nothing is pushed and the item is done (%s)",
+  it.each(["already_sent", "too_late", "not_due", "not_found"])(
+    "Given a skipped answer (already_sent, too_late, not_due, not_found), when the worker runs the item, then nothing is pushed and the item is done (%s)",
     async (reason) => {
       const { runItem, marked, summaryCalls, pushed } = setup({ answer: skipped(reason) });
 
@@ -217,6 +217,7 @@ describe("evening summary handler", () => {
     ["ok", sent, 2],
     ["already_sent", skipped("already_sent"), 0],
     ["too_late", skipped("too_late"), 0],
+    ["not_due", skipped("not_due"), 0],
     ["not_found", skipped("not_found"), 0],
   ] as const)(
     "Given any send or skip, when the log lines are read, then they have businessId, day, outcome and count, and never an amount, the business name or a person's id (%s)",

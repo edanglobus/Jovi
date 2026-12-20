@@ -203,7 +203,7 @@ export type EveningSummaryAnswer =
       summary: DaySummary;
       notifications: SavedNotification[];
     }
-  | { outcome: "skipped"; reason: "already_sent" | "too_late" | "not_found" };
+  | { outcome: "skipped"; reason: "already_sent" | "too_late" | "not_due" | "not_found" };
 
 /** The evening summary's write (B294), with no caller. */
 export interface EveningSummaryRepo {

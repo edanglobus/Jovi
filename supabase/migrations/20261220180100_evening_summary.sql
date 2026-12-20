@@ -13,6 +13,7 @@ declare
   day date := (day_summary.at at time zone zone)::date;
   day_start timestamptz := day::timestamp at time zone zone;
   day_end timestamptz := (day + 1)::timestamp at time zone zone;
+  stuck_after constant interval := interval '60 minutes'; -- on the way this long is stuck (B14)
 begin
   return jsonb_build_object(
     'day', day,
@@ -21,6 +22,8 @@ begin
                      and j.status = 'done' and j.closed_at >= day_start
                      and j.closed_at < day_end and j.closed_at <= day_summary.at),
     'money_in', (select coalesce(jsonb_agg(jsonb_build_object('method', m.method, 'cents', m.cents)
+                                           -- Must match paymentMethods in
+                                           -- packages/shared/src/contract/jobs.ts.
                                            order by array_position(
                                              array['cash', 'card', 'check', 'zelle', 'venmo'],
                                              m.method)), '[]')
@@ -39,7 +42,7 @@ begin
                where j.business_id = day_summary.business and j.deleted_at is null
                  and j.status = 'on_the_way'
                  and (j.scheduled_at is null or j.scheduled_at <= day_summary.at)
-                 and j.status_changed_at <= day_summary.at - interval '60 minutes'));
+                 and j.status_changed_at <= day_summary.at - stuck_after));
 end
 $$;
 
@@ -50,14 +53,17 @@ $$;
 -- security definer: only the owner (the cron job) runs it.
 create function messaging.plan_evening_summaries() returns integer
 language sql set search_path = '' as $$
-  with plan as (
-    select p.id as business_id, p.day, (p.day + time '19:00') at time zone p.time_zone as run_at
+  with send as (
+    select time '19:00' as at -- local send time Edan chose on #449
+  ),
+  plan as (
+    select p.id as business_id, p.day, (p.day + send.at) at time zone p.time_zone as run_at
       from (select b.id, b.time_zone,
-                   case when (now() at time zone b.time_zone)::time < time '19:00'
+                   case when (now() at time zone b.time_zone)::time < send.at
                         then (now() at time zone b.time_zone)::date
                         else (now() at time zone b.time_zone)::date + 1 end as day
-              from identity.businesses b
-             where b.deleted_at is null) p
+              from identity.businesses b, send
+             where b.deleted_at is null) p, send
   ),
   moved as (
     update platform.queue q set run_at = p.run_at
@@ -89,8 +95,8 @@ select cron.schedule(
 );
 
 -- Run by the queue worker with no caller: jovi_api calls it from db.asSystem only (rls.md).
--- Skips a business gone (not_found), a day already sent (already_sent) and a local day already
--- over (too_late). Else marks the day sent and writes one evening_summary center row to each
+-- Skips a business gone (not_found), a day already sent (already_sent), a local day already
+-- over (too_late) and a local day not yet begun (not_due, not marked sent). Else marks the day sent and writes one evening_summary center row to each
 -- active analytics.view_all holder with the category on (owner only, by action). Facts count up
 -- to now. The API pushes the words (quiet hours hold the push). Safe to repeat.
 create function messaging.evening_summary(business uuid, day date) returns jsonb
@@ -113,6 +119,10 @@ begin
   end if;
   if evening_summary.day < (now() at time zone zone)::date then
     return jsonb_build_object('outcome', 'skipped', 'reason', 'too_late');
+  end if;
+  -- A future day would send today's facts early and block that day's real run.
+  if evening_summary.day > (now() at time zone zone)::date then
+    return jsonb_build_object('outcome', 'skipped', 'reason', 'not_due');
   end if;
   insert into messaging.evening_summaries (business_id, day)
   values (evening_summary.business, evening_summary.day)
