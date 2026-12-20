@@ -5,6 +5,8 @@ project_id               = "jovi-dev-q4k5"
 github_wif_pool          = "projects/8078326484/locations/global/workloadIdentityPools/github"
 supabase_organization_id = "cxcaxtzurlhtmxhpzeub"
 site_url                 = "http://localhost:8081"
+# Free Supabase org: it picks the size itself and refuses an explicit one (402 entitlement_required).
+supabase_instance_size = null
 
 api = {
   min_instances       = 0
