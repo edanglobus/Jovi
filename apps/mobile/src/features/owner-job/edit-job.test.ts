@@ -5,9 +5,9 @@
 //     view(now): { header, title, jobType: { name, line }, date, startTime,
 //                  length: { chips: { minutes, label, selected }[], helper, problem } }
 //     pickTime(picked): a picker Date whose local fields are the business wall time
-//     pickLength(minutes | null): a chip; null is Other. typeOtherLength(text): Other's minutes
+//     pickLength(minutes | null): a chip or Other's typed minutes; null is Other
 //     save() / saveAnyway(): the outcome, below. changeTime() and cancel(): nothing is sent
-//   EditOutcome: { kind: "unchanged" | "edited" | "closed" } | { kind: "tech_busy", busyJobIds }
+//   EditOutcome: { kind: "unchanged" | "edited" | "closed" } | { kind: "tech_busy", busyJobIds, at }
 //     | { kind: "invalid", fieldErrors } | { kind: "gone" | "failed", message }
 //   editOverlapDialog({ techName, busyJobIds, calendar, scheduledAt, durationMinutes }):
 //     { title, body, changeTime, anyway }, New job's overlap words
@@ -208,10 +208,10 @@ describe("Phone Edit job (design E.1)", () => {
     const flow = flowFor(api);
     flow.pickLength(null);
 
-    flow.typeOtherLength("0");
+    flow.pickLength(0);
     const zero = await flow.save();
     const zeroProblem = flow.view(now).length.problem;
-    flow.typeOtherLength("2000");
+    flow.pickLength(2000);
     const tooLong = await flow.save();
     const tooLongProblem = flow.view(now).length.problem;
 
@@ -259,12 +259,27 @@ describe("Phone Edit job (design E.1)", () => {
       durationMinutes: 120,
     });
 
-    expect(outcome).toEqual({ kind: "tech_busy", busyJobIds: [BUSY_JOB] });
+    expect(outcome).toEqual({ kind: "tech_busy", busyJobIds: [BUSY_JOB], at: HALF_PAST_FOUR });
     expect(dialog).toEqual({
       title: "Dani Levi is busy then",
       body: "Dani Levi is booked 4:30–5:30 PM (Outlet repair). This job is about 2 hours, so it overlaps by 1 hour.",
       changeTime: "Change time",
       anyway: "Save anyway",
+    });
+  });
+
+  it("Given the owner picks 10:00 AM tomorrow and the save answers 409 `tech_busy`, when it comes back, then the overlap words read the calendar of the picked day", async () => {
+    const api = fakeCall({ editJob: [techBusy] });
+    const flow = flowFor(api);
+    flow.pickTime(new Date(2026, 11, 21, 10, 0));
+
+    const outcome = await flow.save();
+
+    // The hook reads the calendar of `at`'s business day, not the saved job's day.
+    expect(outcome).toEqual({
+      kind: "tech_busy",
+      busyJobIds: [BUSY_JOB],
+      at: "2026-12-21T16:00:00.000Z",
     });
   });
 

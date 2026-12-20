@@ -57,8 +57,8 @@ export function useEditJob(businessId: string, jobId: string, onDone: () => void
           onDone();
           return;
         case "tech_busy": {
-          const at = job?.scheduledAt ?? job?.createdAt;
-          const calendar = at ? await busyCalendar(at).catch(() => undefined) : undefined;
+          // The sent time's day: a move to another day finds the busy job there.
+          const calendar = await busyCalendar(outcome.at).catch(() => undefined);
           setBusy({ busyJobIds: outcome.busyJobIds, calendar });
           return;
         }
@@ -73,7 +73,7 @@ export function useEditJob(businessId: string, jobId: string, onDone: () => void
           return;
       }
     },
-    [busyCalendar, client, businessId, jobId, job, onDone, owner],
+    [busyCalendar, client, businessId, jobId, onDone, owner],
   );
 
   const run = useCallback(

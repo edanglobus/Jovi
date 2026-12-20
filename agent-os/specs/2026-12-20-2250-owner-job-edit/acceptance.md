@@ -27,6 +27,7 @@ web `apps/web/src/features/jobs/edit.test.ts` and `job-drawer-edit.dom.test.tsx`
 - [ ] Given the owner taps Cancel, when the screen closes, then nothing is sent
 - [ ] Given the save answers `edited`, when it comes back, then the screen goes back to Owner job and it shows the new time
 - [ ] Given the save answers 409 `tech_busy` with Outlet repair 4:30–5:30 PM in `busyJobIds`, when it comes back, then the New job overlap words show ("Dani Levi is busy then", the busy job, this job's length and the overlap) with "Change time" and "Save anyway"
+- [ ] Given the owner picks 10:00 AM tomorrow and the save answers 409 `tech_busy`, when it comes back, then the overlap words read the calendar of the picked day
 - [ ] Given that dialog, when the owner taps Save anyway, then editJob is sent again with the same fields and `allowOverlap` true
 - [ ] Given that dialog, when the owner taps Change time, then the dialog closes, nothing is sent and the screen keeps the owner's changes
 - [ ] Given the save answers 400 with path `scheduledAt`, when it comes back, then its message shows under Start time
@@ -48,6 +49,7 @@ web `apps/web/src/features/jobs/edit.test.ts` and `job-drawer-edit.dom.test.tsx`
 - [ ] Given the save answers `edited`, when it comes back, then the drawer shows the job with the new time and the jobs table shows it too
 - [ ] Given the save answers 409 `tech_busy`, when it comes back, then a dialog shows the calendar's Tech busy words ("Dani is busy then", the busy job and overlap, or "Dani has another job then.") with "Change time" and "Save anyway"
 - [ ] Given that dialog, when the owner clicks Save anyway, then editJob is sent again with `allowOverlap` true
+- [ ] Given that dialog, when the owner clicks Change time, then the dialog closes, nothing is sent and the drawer keeps the owner's changes
 - [ ] Given a job type with a required custom field, when the save answers 400 with path `customFields.<key>`, then its message shows under Job type and the drawer stays in Edit job
 - [ ] Given the save answers 400 with path `durationMinutes`, when it comes back, then its message shows under Length
 

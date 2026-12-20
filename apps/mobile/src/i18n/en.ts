@@ -1002,6 +1002,7 @@ export const en = {
   "ownerJob.share.failed": "The share wasn't saved. Try again.",
   "ownerJob.edit.title": "Edit job",
   "ownerJob.edit.cancel": "Cancel",
+  "ownerJob.edit.header": "#{number}",
   "ownerJob.edit.headerTech": "#{number} · {name}",
   "ownerJob.edit.jobTypeLine": "Job type · usually {length}",
   "ownerJob.edit.date": "Date",

@@ -13,4 +13,4 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-20
       `LengthChips`. The plain helpers (length chips and words, overlap words, picker time) moved
       to a new `features/job-time` door: the new-job door loads screens, which vitest can't
 - [x] 5. Green: web Edit job button, edit view in the job drawer, save hook, Tech busy dialog
-- [ ] 6. `pnpm verify` green, reviewers, retro, PR ready
+- [x] 6. `pnpm verify` green, reviewers, retro (learnings in the PR body), PR ready

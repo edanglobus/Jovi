@@ -30,7 +30,8 @@ export type EditCallApi = (
 
 export type EditOutcome =
   | { kind: "unchanged" | "edited" | "closed" }
-  | { kind: "tech_busy"; busyJobIds: string[] }
+  /** `at`: the sent start (UTC), whose day's calendar names the busy jobs. */
+  | { kind: "tech_busy"; busyJobIds: string[]; at: string }
   /** A field's problem, by the body path it belongs to (scheduledAt, durationMinutes). */
   | { kind: "invalid"; fieldErrors: Record<string, string> }
   | { kind: "gone" | "failed"; message: string };
@@ -60,12 +61,12 @@ function dateText(at: string, now: Date, timeZone: string): string {
   return format({ weekday: "short", month: "short", day: "numeric" });
 }
 
-function outcomeOf(result: ApiResult<unknown>): EditOutcome {
+function outcomeOf(result: ApiResult<unknown>, at: string): EditOutcome {
   if (result.ok) return { kind: "edited" };
   const { code, details } = result.error;
   if (code === "tech_busy") {
     const busyJobIds = (details ?? []).filter((d) => d.path === "busyJobIds").map((d) => d.message);
-    return { kind: "tech_busy", busyJobIds };
+    return { kind: "tech_busy", busyJobIds, at };
   }
   if (code === "validation_failed" && details?.length) {
     return {
@@ -94,7 +95,8 @@ export function createEditJobFlow(options: {
 
   async function send(body: EditBody): Promise<EditOutcome> {
     sent = body;
-    const outcome = outcomeOf(await call(editJob, { params: { jobId: job.id }, body }));
+    const at = body.scheduledAt ?? job.scheduledAt ?? job.createdAt;
+    const outcome = outcomeOf(await call(editJob, { params: { jobId: job.id }, body }), at);
     fieldErrors = outcome.kind === "invalid" ? outcome.fieldErrors : {};
     return outcome;
   }
@@ -109,7 +111,7 @@ export function createEditJobFlow(options: {
       return {
         header: job.techName
           ? t("ownerJob.edit.headerTech", { number: job.number, name: job.techName })
-          : t("ownerJob.headerNoTime", { number: job.number }),
+          : t("ownerJob.edit.header", { number: job.number }),
         title: t("ownerJob.edit.title"),
         at: shown,
         jobType: {
@@ -138,12 +140,6 @@ export function createEditJobFlow(options: {
     pickLength(minutes: number | null) {
       otherOpen = minutes === null;
       if (minutes !== null) durationMinutes = minutes;
-      delete fieldErrors.durationMinutes;
-    },
-    /** Other's minutes; anything but whole minutes is 0, so Save shows the problem. */
-    typeOtherLength(text: string) {
-      otherOpen = true;
-      durationMinutes = /^\d+$/.test(text.trim()) ? Number(text.trim()) : 0;
       delete fieldErrors.durationMinutes;
     },
     async save(): Promise<EditOutcome> {

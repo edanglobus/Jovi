@@ -437,6 +437,22 @@ describe("Web Edit job drawer (B273)", () => {
     ]);
   });
 
+  it("Given that dialog, when the owner clicks Change time, then the dialog closes, nothing is sent and the drawer keeps the owner's changes", async () => {
+    await openEdit();
+    api.answers.editJob = () => techBusy;
+    await choose("startTime", "5:00 PM");
+    await press(inDrawer("Save changes"));
+
+    const busy = busyDialog();
+    await press(busy && named(busy, "Change time"));
+
+    // The drawer's push line also says "is busy then"; the check's own button is gone.
+    expect(inDrawer("Save anyway")).toBeUndefined();
+    expect(edits()).toHaveLength(1);
+    expect(drawerText()).toContain(`Edit job · ${NO}`);
+    expect(picked("startTime")).toBe("5:00 PM");
+  });
+
   it("Given a job type with a required custom field, when the save answers 400 with path `customFields.<key>`, then its message shows under Job type and the drawer stays in Edit job", async () => {
     await openEdit();
     api.answers.editJob = () =>
