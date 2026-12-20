@@ -1,8 +1,8 @@
 # Dev: cheapest settings. Values here are not secret; secrets live in Secret Manager.
 environment              = "dev"
 branch                   = "develop"
-project_id               = "REPLACE-jovi-dev-project-id"
-github_wif_pool          = "REPLACE-from-bootstrap-output"
+project_id               = "jovi-dev-q4k5"
+github_wif_pool          = "projects/8078326484/locations/global/workloadIdentityPools/github"
 supabase_organization_id = "REPLACE-supabase-org-slug"
 site_url                 = "http://localhost:8081"
 
