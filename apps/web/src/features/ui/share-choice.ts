@@ -1,5 +1,5 @@
 // The tech share choice (F4): follow what the close uses without one, or a whole percent. Added
-// for the job drawer's change card (B296); team keeps its own copy until PR 516 lands.
+// for the job drawer's change card (B296); team uses it too (B308).
 
 /** Follow the business default (or what it follows), or a whole percent of its own. */
 export type ShareChoice = { kind: "default" } | { kind: "custom"; percent: number };

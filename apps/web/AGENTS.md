@@ -169,7 +169,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `StatusPill`, `Pill`, `StatCard`, states, banners,
   `SearchBox`, `PagingFooter`, `InviteLink`), the invite form (`invite.ts`: `checkInvite`,
   `canSendInvite`, `inviteErrorText`, `sendInvite`, B290), `pageState`, `phoneText`, `useOnline`, `useVisible`, `useNow`,
-  `ShareChoice` / `percentBody` (B296; team keeps its own copy until PR #516), `useDebouncedSearch`, `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286), `centsOfText` (typed money to cents), `useBusinessDay` (time zone from one calendar day) and
+  `ShareChoice` / `percentBody` (B296; team uses it too, B308), `useDebouncedSearch`, `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286), `centsOfText` (typed money to cents), `useBusinessDay` (time zone from one calendar day) and
   `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows; an optional action,
   default `job.view_all`), and the assign helpers the calendar and job drawer share (`assign.ts`:
   `rangeText`, `techRow(s)`, `mainButton`, `busyText`, `failureView`, B263), and the correction

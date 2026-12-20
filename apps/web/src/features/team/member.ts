@@ -4,10 +4,7 @@
 // Spec: agent-os/specs/2026-12-18-1645-web-member-actions
 import { DEFAULT_LOCALE, type JobListItem, type JobStatus, type TeamMember } from "@jovi/shared";
 import { t } from "../../i18n";
-import { phoneText } from "../ui";
-
-/** Follow the business default, or a whole percent of the tech's own. */
-export type ShareChoice = { kind: "default" } | { kind: "custom"; percent: number };
+import { percentBody, phoneText, type ShareChoice } from "../ui";
 
 /** Statuses a tech holds a job in (as the team list's open jobs count). */
 export const OPEN_JOB_STATUSES = [
@@ -30,10 +27,6 @@ export const pickCustom = (member: TeamMember): ShareChoice => ({
   kind: "custom",
   percent: member.techPercent ?? member.percentInUse,
 });
-
-/** What Save sends: a whole percent, or null to follow the default. */
-export const percentBody = (choice: ShareChoice): number | null =>
-  choice.kind === "default" ? null : choice.percent;
 
 export const shareChanged = (member: TeamMember, choice: ShareChoice): boolean =>
   percentBody(choice) !== member.techPercent;

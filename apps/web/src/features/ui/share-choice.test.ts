@@ -1,5 +1,5 @@
 // Spec: agent-os/specs/2026-12-20-2011-web-tech-share-row (B296, Web). The share choice the job
-// drawer's change card uses, added to features/ui. Team keeps its own copy until PR 516 lands.
+// drawer's change card uses, added to features/ui. Team uses it too (B308).
 import { describe, expect, it } from "vitest";
 import { percentBody, type ShareChoice } from ".";
 
