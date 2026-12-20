@@ -760,3 +760,4 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-20 [web] (#530) words moved down to `features/ui` kept a feature key (`newJob.priceRange`) -> rename the i18n key to `ui.*` in the same move (`ui.priceRange`)
 - 2026-12-20 [db] (#530) `pnpm test:db` fails at config load without `TEST_DATABASE_URL` -> set it to `postgres:///postgres?host=/var/run/postgresql` for a local superuser run
 - 2026-12-20 [ci] (#516) `visual` failed on `playwright install --with-deps` with an apt 403 from packages.microsoft.com: runner flake -> `rerun-failed-jobs`, no code change
+- 2026-12-20 [infra] the first dev applies failed after the DB password version was saved, and each run makes a new ephemeral password, so Supabase got a different password than Secret Manager -> after a failed first apply, bump `supabase_password_version` in that env's tfvars
