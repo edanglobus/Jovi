@@ -1,12 +1,12 @@
-import { colors, IconButton, radius, StateCard, space, textStyles } from "@jovi/ui";
+import { colors, Icon, IconButton, radius, StateCard, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useLoginSecurity } from "../hooks/use-login-security";
 
 /** Design: new-account-access-and-roles/account-login-and-security-password-set.png, the V0
- * part only (read only; no phone row, devices or remove, B44). */
+ * part only (no phone row, devices or remove, B44). Each row opens its edit screen (B278). */
 export function LoginSecurityScreen() {
   const router = useRouter();
   const { view, retry } = useLoginSecurity();
@@ -29,10 +29,19 @@ export function LoginSecurityScreen() {
           </View>
           <View style={styles.card}>
             {view.rows.map((row, i) => (
-              <View key={row.key} style={[styles.row, i > 0 && styles.line]}>
-                <Text style={styles.label}>{row.label}</Text>
-                <Text style={styles.value}>{row.value}</Text>
-              </View>
+              <Pressable
+                key={row.key}
+                accessibilityRole="button"
+                accessibilityLabel={row.accessibilityLabel}
+                onPress={() => router.push(row.href)}
+                style={[styles.row, i > 0 && styles.line]}
+              >
+                <View style={styles.rowText}>
+                  <Text style={styles.label}>{row.label}</Text>
+                  <Text style={styles.value}>{row.value}</Text>
+                </View>
+                {row.chevron ? <Icon name="chevron-forward" color={colors.inkFaint} /> : null}
+              </Pressable>
             ))}
           </View>
           <Text style={styles.footer}>{view.footer}</Text>
@@ -64,7 +73,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     overflow: "hidden",
   },
-  row: { gap: space.xs, minHeight: 52, justifyContent: "center", padding: space.lg },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    minHeight: 52,
+    padding: space.lg,
+  },
+  rowText: { flex: 1, gap: space.xs },
   line: { borderTopWidth: 1, borderTopColor: colors.separator },
   label: { ...textStyles.subhead, color: colors.inkMuted },
   value: { ...textStyles.body, color: colors.ink },

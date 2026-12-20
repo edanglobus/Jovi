@@ -10,7 +10,7 @@ export {
   type IconButtonSize,
   type IconButtonStyle,
 } from "./components/IconButton";
-export { Notice, type NoticeProps } from "./components/Notice";
+export { Notice, type NoticeProps, type NoticeTone } from "./components/Notice";
 export { StateCard, type StateCardProps, type StateCardTone } from "./components/StateCard";
 export { TextField, type TextFieldProps } from "./components/TextField";
 export { colors, radius, space, textStyles, typography } from "./tokens";

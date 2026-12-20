@@ -3,7 +3,13 @@ import { I18nManager, StyleSheet, View } from "react-native";
 import { colors } from "../tokens";
 
 /** Icons drawn so far; more come with the screens that need them. */
-export type IconName = "chevron-back" | "chevron-forward" | "bookmark" | "info" | "undo";
+export type IconName =
+  | "chevron-back"
+  | "chevron-forward"
+  | "bookmark"
+  | "info"
+  | "undo"
+  | "warning";
 
 export interface IconProps {
   name: IconName;
@@ -14,6 +20,7 @@ export function Icon({ name, color = colors.ink }: IconProps) {
   if (name === "bookmark") return <Bookmark color={color} />;
   if (name === "info") return <Info color={color} />;
   if (name === "undo") return <Undo color={color} />;
+  if (name === "warning") return <Warning color={color} />;
   return <Chevron color={color} back={name === "chevron-back"} />;
 }
 
@@ -89,6 +96,20 @@ function Undo({ color }: { color: string }) {
   );
 }
 
+// An outlined triangle with a "!": a flat base and two sides leaning in to meet at the top, and a
+// short bar over a dot. The same both ways, so no RTL turn.
+function Warning({ color }: { color: string }) {
+  return (
+    <View style={styles.warning}>
+      <View style={[styles.warningSide, styles.warningStart, { backgroundColor: color }]} />
+      <View style={[styles.warningSide, styles.warningEnd, { backgroundColor: color }]} />
+      <View style={[styles.warningBase, { backgroundColor: color }]} />
+      <View style={[styles.warningBar, { backgroundColor: color }]} />
+      <View style={[styles.warningDot, { backgroundColor: color }]} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   chevronBack: {
     width: 11,
@@ -129,6 +150,15 @@ const styles = StyleSheet.create({
   infoDot: { width: 2.5, height: 2.5, borderRadius: 1.25 },
   infoBar: { width: 2, height: 7, borderRadius: 1 },
   undo: { width: 20, height: 20 },
+  // Sides 20.6 long from the base corners (0,18) and (20,18) to the top (10,0), centred on
+  // their middles and turned about 61 degrees.
+  warning: { width: 20, height: 19 },
+  warningSide: { position: "absolute", top: 8, width: 20.6, height: 2, borderRadius: 1 },
+  warningStart: { start: -5.3, transform: [{ rotate: "-61deg" }] },
+  warningEnd: { start: 4.7, transform: [{ rotate: "61deg" }] },
+  warningBase: { position: "absolute", top: 17, start: 0, width: 20, height: 2, borderRadius: 1 },
+  warningBar: { position: "absolute", top: 6.5, start: 9, width: 2, height: 6, borderRadius: 1 },
+  warningDot: { position: "absolute", top: 13.5, start: 9, width: 2, height: 2, borderRadius: 1 },
   undoArc: {
     position: "absolute",
     top: 4.5,

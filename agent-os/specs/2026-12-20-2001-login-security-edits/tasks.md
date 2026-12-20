@@ -8,14 +8,14 @@ and the approved design `design/mobile/new-edit-job-and-login-edits` (2026-12-20
 email and the live username check need a product decision and are Out of scope.
 
 - [x] 1. Save spec documentation (this folder)
-- [ ] 2. Red: `test-writer` writes one test per acceptance line (plain `.ts` in `features/me`:
+- [x] 2. Red: `test-writer` writes one test per acceptance line (plain `.ts` in `features/me`:
       form state, error to message, the email draft; no API change, so no `pnpm contract`)
-- [ ] 3. `@jovi/ui` `Notice`: `tone="warning"` (warning icon, muted surface) and optional title;
+- [x] 3. `@jovi/ui` `Notice`: `tone="warning"` (warning icon, muted surface) and optional title;
       story updated
-- [ ] 4. Auth door exports `CodeBoxes` (no copy)
-- [ ] 5. `features/me`: forms and hooks (`use-change-password`, `use-change-username`,
+- [x] 4. Auth door exports `CodeBoxes` (no copy)
+- [x] 5. `features/me`: forms and hooks (`use-change-password`, `use-change-username`,
       `use-change-email`, `use-email-change-code`), the in-memory email draft, results put in
       the `myLogin` query
-- [ ] 6. Screens and routes `change-password`, `change-username`, `change-email`,
+- [x] 6. Screens and routes `change-password`, `change-username`, `change-email`,
       `change-email-code`; Login & security rows become buttons with chevrons; i18n `me.login.*`
 - [ ] 7. `pnpm verify` green, reviewers, retro, PR #520 ready

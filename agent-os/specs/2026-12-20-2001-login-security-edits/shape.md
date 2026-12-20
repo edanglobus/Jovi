@@ -68,5 +68,12 @@ No API change, no new route, no table. Everyone (owner and tech) gets the same s
 
 `apps/mobile/src/features/me`, `apps/mobile/src/features/auth` (door export of `CodeBoxes`
 only), `apps/mobile/src/app` (new routes `change-password`, `change-username`, `change-email`,
-`change-email-code`), `apps/mobile/src/i18n` (`me.login.*` keys only), `packages/ui` (`Notice`).
+`change-email-code`), `apps/mobile/src/i18n` (`me.login.*` keys only), `packages/ui` (`Notice`), `packages/shared` (`screenFor` moved down from the app, so tests outside `features/auth` can check it).
 No tables, no API.
+
+## Out of scope
+
+Decided by autopilot run 42cdd75d (small and reversible; product questions for Edan):
+
+- No pending email on Login & security: `getMyLogin` never returns one (D2)
+- No live "username available" check: it would tell anyone which usernames exist (D4)
