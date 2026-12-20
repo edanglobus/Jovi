@@ -187,6 +187,50 @@ export const updateBusinessDetails = defineRoute({
   ],
 });
 
+// Spec: agent-os/specs/2026-12-20-2025-google-review-link (B295, Edan #428). The review email
+// (B127) links straight to Google with the saved Place ID; none saved: no review email.
+
+/** A Google place of the business: the Place ID the review link uses, name and address to show. */
+export const googlePlaceSchema = z.object({
+  placeId: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,255}$/)
+    .describe("Google Place ID; the review email links to it"),
+  name: z.string().trim().min(1).max(200).describe("The suggestion's name, shown only"),
+  address: z.string().trim().min(1).max(300).nullable().describe("Shown only; null when none"),
+});
+
+export type GooglePlace = z.infer<typeof googlePlaceSchema>;
+
+export const suggestBusinessPlaces = defineRoute({
+  id: "suggestBusinessPlaces",
+  method: "post",
+  path: "/v1/businesses/{businessId}/google-places/suggest",
+  tag: "identity",
+  summary:
+    "Google places (businesses, not street addresses) for the typed text, at most 5, to pick the business's Google review link. POST: the typed text stays out of URLs",
+  access: "business.manage",
+  params: businessParams,
+  body: z.object({
+    text: z.string().trim().min(3).max(200),
+    sessionToken: z.uuid().describe("Made on the device for one search"),
+  }),
+  response: {
+    status: 200,
+    schema: z.object({ suggestions: z.array(googlePlaceSchema).max(5) }),
+  },
+  errors: [
+    { status: 400, code: "validation_failed", when: "The text is shorter than 3 characters" },
+    businessNotFound,
+    { status: 429, code: "rate_limited", when: "Too many Places searches by this caller" },
+    {
+      status: 503,
+      code: "maps_unavailable",
+      when: "Google Places is down or refused us. Try again later; the rest of the form still saves",
+    },
+  ],
+});
+
 export const inviteSchema = z.object({
   id: z.uuid(),
   businessId: z.uuid(),
