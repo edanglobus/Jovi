@@ -91,12 +91,20 @@ Each line becomes one test with the same words. Tests are written before code. I
       then they get 404
 - [ ] LE34. Given the requester lost `export.run` after queueing, when the worker claims the
       item, then it is dropped (B225) and no file or notification is made
-- [ ] LE35. Given the requester lost `export.run`, when they get the export, then they get 403;
-      and Storage RLS refuses their read of the file
+- [ ] LE35. Given the requester lost `export.run`, when they get the export, then the database
+      answers `not_found` and the route answers 403 (the route checks `export.run` first); and
+      Storage RLS refuses their read of the file
 - [ ] LE36. Given Storage RLS on `exports`, when a member reads another person's export file,
       or a file of another business, then `analytics.may_read_export` answers false
 - [ ] LE37. Given `jovi_api`, `authenticated` and `anon`, when they read `analytics.exports`
       directly, then they are refused (RLS on, no grant)
+
+## Retries (review of PR #510)
+
+- [ ] LE38. Given an export still `building` past `EXPORT_GIVE_UP_MINUTES`, when a late retry
+      calls `analytics.finish_export`, then it becomes `failed` with no notice or push
+- [ ] LE39. Given Storage was down on the first try, when the queue item runs again, then there
+      is still one `export.run` audit row for the export
 
 ## Out of scope
 

@@ -39,10 +39,16 @@ export const buildJobsExport =
     // Saved by the queue route from a checked body; a row that no longer parses is a bug.
     const filters = jobFiltersSchema.safeParse(stored.filters);
     if (!filters.success) throw new Error(`saved filters of export ${exportId} do not parse`);
-    // Only business of the row: a queued export is for one business.
-    const built = await jobsExportFile(deps, stored.requestedBy, { ...filters.data, businessId });
+    // Only business of the row: a queued export is for one business. Its audit row is keyed on
+    // the export id, so a retry after Storage or finish failed keeps one row (LE14).
+    const built = await jobsExportFile(
+      deps,
+      stored.requestedBy,
+      { ...filters.data, businessId },
+      (totals) => deps.exports.recordRun(stored.requestedBy, businessId, exportId, countOf(totals)),
+    );
     if (!built.ok) {
-      // Too many jobs now, or the requester left the business: no file.
+      // Too many jobs now, or the requester left the business (not_found): no file, failed.
       await deps.exports.fail(businessId, exportId);
       log.info("export failed", { outcome: "failed", reason: built.error, jobs: stored.jobs });
       return;
@@ -50,6 +56,7 @@ export const buildJobsExport =
     signal.throwIfAborted();
     const { file, totals } = built.value;
     await deps.writer.save(exportTarget(businessId, exportId), file, signal);
-    await deps.exports.finish(businessId, exportId, file.length);
-    log.info("export ready", { outcome: "ready", jobs: countOf(totals) });
+    const outcome = await deps.exports.finish(businessId, exportId, file.length);
+    // failed: a late retry past EXPORT_GIVE_UP_MINUTES (the API already showed failed).
+    log.info("export finished", { outcome, jobs: countOf(totals) });
   };

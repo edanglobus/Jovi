@@ -9,7 +9,7 @@
 -- not stop the rest of the plan.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(26);
+select plan(29);
 
 create function pg_temp.id(tag text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-000000173' || tag)::uuid
@@ -578,6 +578,65 @@ select is(
     where q.kind = 'analytics.export_jobs' and q.payload ->> 'exportId' = pg_temp.id('e06')::text),
   1,
   'Given the item kind ''analytics.export_jobs'' (fixture guard), when the dropped item is looked up, then exactly one exists'
+);
+
+-- Late retries and the audit row ---------------------------------------------------------------
+
+-- e10: Olive's export, still building 61 minutes after it was queued (the API shows failed).
+-- e11: Olive's building export whose item runs twice (Storage was down the first time).
+insert into analytics.exports (id, business_id, requested_by, kind, filters, jobs, created_at)
+values (pg_temp.id('e10'), pg_temp.id('00a'), pg_temp.id('a00'), 'jobs', pg_temp.filters('00a'),
+        3000, now() - interval '61 minutes'),
+       (pg_temp.id('e11'), pg_temp.id('00a'), pg_temp.id('a00'), 'jobs', pg_temp.filters('00a'),
+        3000, now());
+insert into answers values ('finish e10 late', pg_temp.finish('00a', 'e10'));
+
+select is(
+  (select jsonb_build_object('outcome', (select answer -> 'outcome' from answers
+                                          where name = 'finish e10 late'),
+                             'state', r -> 'state', 'filters', r -> 'filters',
+                             'failed', (r ->> 'failed_at') is not null,
+                             'storage_path', r -> 'storage_path',
+                             'notices', pg_temp.notices('e10'), 'pushes', pg_temp.pushes('e10'))
+     from pg_temp.row_of('e10') r),
+  '{"outcome": "failed", "state": "failed", "filters": null, "failed": true, "storage_path": null, "notices": [], "pushes": []}'::jsonb,
+  'LE38. Given an export still `building` past EXPORT_GIVE_UP_MINUTES, when a late retry calls analytics.finish_export, then it becomes `failed` with no notice or push'
+);
+
+create function pg_temp.record(person text, export text) returns jsonb language sql as $$
+  select pg_temp.api(pg_temp.id(person),
+    format('select to_jsonb(audit.record_queued_jobs_export(%L, %L, 3000))',
+           pg_temp.id('00a'), pg_temp.id(export)))
+$$;
+insert into answers values ('record e11', pg_temp.record('a00', 'e11'));
+insert into answers values ('record e11 again', pg_temp.record('a00', 'e11'));
+insert into answers values ('record e11 dina', pg_temp.record('a01', 'e11'));
+insert into answers values ('record e11 mike', pg_temp.record('a02', 'e11'));
+
+select is(
+  jsonb_build_object(
+    'same', (select answer from answers where name = 'record e11 again')
+              = (select answer from answers where name = 'record e11'),
+    'rows', (select coalesce(jsonb_agg(jsonb_build_object('actor', l.actor_user_id,
+                                                          'table', l.table_name, 'after', l.after)),
+                             '[]')
+               from audit.log l
+              where l.row_id = pg_temp.id('e11') and l.action = 'export.run'),
+    'dina', (select answer -> 'sqlstate' from answers where name = 'record e11 dina'),
+    'mike', (select answer -> 'sqlstate' from answers where name = 'record e11 mike')),
+  jsonb_build_object(
+    'same', true,
+    'rows', jsonb_build_array(jsonb_build_object('actor', pg_temp.id('a00'),
+                                                 'table', 'analytics.exports',
+                                                 'after', '{"jobs": 3000}'::jsonb)),
+    'dina', '42501', 'mike', '42501'),
+  'LE39. Given a queued export''s item runs again after a failed try, when the requester''s audit row is recorded again, then there is still one `export.run` row for the export; another owner or a tech is refused with 42501'
+);
+
+select is(
+  pg_temp.runners('audit.record_queued_jobs_export(uuid,uuid,integer)'),
+  array['jovi_api'],
+  'Given audit.record_queued_jobs_export, when its grants are read, then only the API role runs it'
 );
 
 select * from finish();

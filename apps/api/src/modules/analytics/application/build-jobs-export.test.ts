@@ -13,8 +13,9 @@
 // - the handler reads the row with a statement holding `analytics.export_to_build(` ($1 business,
 //   $2 export) in `db.asSystem`, answering `{ outcome: "not_found" }` or `{ outcome: "ok", state,
 //   requested_by, filters, jobs }` (filters as saved: the queue body without `id`)
-// - the list, time zones and `audit.record_jobs_export($1, $2)` run in `db.asCaller` as
-//   requested_by, exactly as exportJobs does (same statements)
+// - the list and time zones run in `db.asCaller` as requested_by, exactly as exportJobs does
+//   (same statements); the audit row is `audit.record_queued_jobs_export($1 business, $2 export,
+//   $3 jobs)`, also as requested_by, keyed on the export so a retry keeps one row (LE39)
 // - then `analytics.finish_export(` ($1 business, $2 export, $3 size in bytes) in `db.asSystem`;
 //   when the list grew past EXPORT_MAX_JOBS, `analytics.fail_export(` ($1 business, $2 export)
 import { EXPORT_MAX_JOBS, type JobsExport, XLSX_MIME_TYPE } from "@jovi/shared";
@@ -141,6 +142,8 @@ type Options = {
   jobs?: number;
   /** The list's count now, when it grew past what was listed. */
   totalJobs?: number;
+  /** What finish_export answers: failed when a late retry is past the give-up time. */
+  finished?: "ready" | "failed";
 };
 
 function setup(options: Options = {}) {
@@ -183,9 +186,10 @@ function setup(options: Options = {}) {
     ["queue_failed", () => [{ state: "waiting" }]],
     ["queue_done", () => []],
     ["export_to_build", () => [{ answer: stored, export_to_build: stored }]],
-    ["finish_export", step("finish", "finish_export", { outcome: "ready" })],
+    ["finish_export", step("finish", "finish_export", { outcome: options.finished ?? "ready" })],
     ["fail_export", step("fail", "fail_export", { outcome: "failed" })],
     ["record_jobs_export", step("audit", "record_jobs_export", jobId(999))],
+    ["record_queued_jobs_export", step("audit", "record_queued_jobs_export", jobId(998))],
     ["business_time_zone", () => [{ time_zone: "America/Chicago" }]],
     ["jobs.search_jobs(", searchJobs],
   ];
@@ -271,10 +275,12 @@ describe("analytics.export_jobs queue handler", () => {
 
     await runItem();
 
-    const audit = callsOf("audit.record_jobs_export(");
-    expect(audit.map((c) => [c.userId, ...c.params.slice(0, 2)])).toEqual([
-      [OLIVE, BUSINESS, 3000],
+    const audit = callsOf("audit.record_queued_jobs_export(");
+    expect(audit.map((c) => [c.userId, ...c.params.slice(0, 3)])).toEqual([
+      [OLIVE, BUSINESS, EXPORT, 3000],
     ]);
+    // The instant export's door writes a fresh row each call: the queued run never uses it.
+    expect(callsOf("audit.record_jobs_export(")).toEqual([]);
     expect(order).toEqual(["audit", "put", "finish"]);
   });
 
@@ -289,6 +295,7 @@ describe("analytics.export_jobs queue handler", () => {
     expect(puts()).toEqual([]);
     expect(spreadsheet.built).toEqual([]);
     expect(callsOf("audit.record_jobs_export(")).toEqual([]);
+    expect(callsOf("audit.record_queued_jobs_export(")).toEqual([]);
     expect(callsOf("analytics.finish_export(")).toEqual([]);
     expect(callsOf("queue_done")).toHaveLength(1);
     expect(callsOf("queue_failed")).toEqual([]);
@@ -362,5 +369,55 @@ describe("analytics.export_jobs queue handler", () => {
 
     expect(callsOf("analytics.finish_export(")).toHaveLength(1);
     expect(db.calls.filter((c) => /messaging\.|add_event/.test(c.text))).toEqual([]);
+  });
+
+  it("LE39. Given Storage was down on the first try, when the queue item runs again, then both runs record the audit row keyed on the same export (the database keeps one row) and the file is saved once", async () => {
+    const { runItem, callsOf, storage, puts } = setup();
+    storage.fail = "unavailable";
+    await runItem();
+    storage.fail = undefined;
+
+    await runItem();
+
+    const audit = callsOf("audit.record_queued_jobs_export(");
+    expect(audit.map((c) => [c.userId, ...c.params.slice(0, 3)])).toEqual([
+      [OLIVE, BUSINESS, EXPORT, 3000],
+      [OLIVE, BUSINESS, EXPORT, 3000],
+    ]);
+    expect(callsOf("audit.record_jobs_export(")).toEqual([]);
+    expect(puts()).toHaveLength(2);
+    expect(callsOf("analytics.finish_export(")).toHaveLength(1);
+    expect(callsOf("queue_failed")).toHaveLength(1);
+    expect(callsOf("queue_done")).toHaveLength(1);
+  });
+
+  it("LE38. Given a late retry past EXPORT_GIVE_UP_MINUTES, when analytics.finish_export answers failed, then the handler logs outcome failed and ends the item", async () => {
+    const { runItem, callsOf, lines } = setup({ finished: "failed" });
+
+    await runItem();
+
+    expect(callsOf("analytics.finish_export(")).toHaveLength(1);
+    expect(lines.some((l) => l.fields.exportId === EXPORT && l.fields.outcome === "failed")).toBe(
+      true,
+    );
+    expect(lines.some((l) => l.fields.outcome === "ready")).toBe(false);
+    expect(callsOf("queue_done")).toHaveLength(1);
+  });
+
+  it("Given any run (ready, too many jobs, late), when the handler calls export_to_build, finish_export or fail_export, then it does so with no caller (db.asSystem), never as a person (rls.md)", async () => {
+    const runs = [
+      setup(),
+      setup({ jobs: 1000, totalJobs: EXPORT_MAX_JOBS + 1 }),
+      setup({ finished: "failed" }),
+    ];
+    for (const run of runs) await run.runItem();
+
+    const noCaller = runs.flatMap((run) =>
+      run.db.calls.filter((c) =>
+        /analytics\.(export_to_build|finish_export|fail_export)\(/.test(c.text),
+      ),
+    );
+    expect(noCaller.length).toBe(6);
+    expect(new Set(noCaller.map((c) => c.userId))).toEqual(new Set(["system"]));
   });
 });

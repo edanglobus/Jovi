@@ -226,6 +226,33 @@ describe("large exports on the queue against the real database", () => {
     });
   });
 
+  it("LE39. Given Storage is down on the first try, when the queue retries the item, then the export is `ready` with one `export.run` audit row and one notice", async () => {
+    const retried = randomUUID();
+    const queued = await send(app, a.bearer, "POST", "/v1/exports/jobs/queue", body(retried));
+    expect(queued.status, await queued.clone().text()).toBe(202);
+
+    storage.fail = "unavailable";
+    await app.queue.runDue();
+    storage.fail = undefined;
+    const [waiting] = (await rowsOf(retried)) ?? [];
+    expect(waiting).toMatchObject({ state: "building" });
+    // The retry is due now instead of after its back-off.
+    await db.admin`
+      update platform.queue set run_at = now()
+       where kind = 'analytics.export_jobs' and payload ->> 'exportId' = ${retried}`;
+    await app.queue.runDue();
+
+    const [row] = (await rowsOf(retried)) ?? [];
+    expect(row).toMatchObject({ state: "ready" });
+    const audits = await db.admin<{ actor_user_id: string; after: unknown }[]>`
+      select actor_user_id, after from audit.log
+       where row_id = ${retried} and action = 'export.run'`;
+    expect(audits).toEqual([{ actor_user_id: a.userId, after: { jobs: 3000 } }]);
+    const [notices] = await db.admin<{ n: number }[]>`
+      select count(*)::int as n from messaging.notifications where export_id = ${retried}`;
+    expect(notices?.n).toBe(1);
+  });
+
   it("LE33. Given owner A's export, when an owner of business B gets it with businessId B or A, then they get 404", async () => {
     const withB = await send(
       app,

@@ -35,6 +35,11 @@
   in two adapters, never for tables: Auth admin calls by the session minter, and the Storage
   remover (`integrations/storage`, `remove` only) given only to the nightly
   `files.clean_storage` job, never to a route ([ADR 0015](../../decisions/0015-session-after-api-check.md))
+- **Proposed, waits on Edan (#515), not yet the rule:** a third use, the Storage writer
+  (`integrations/storage`, `StorageWriter.put` only), given only to the
+  `analytics.export_jobs` queue handler (B173), never to a route. It saves only to the
+  `exports` bucket (the adapter refuses any other bucket before calling Storage, tested) at
+  `<business_id>/<export_id>.xlsx`. Until Edan answers, B173 (PR #510) does not merge
 - Service role only in named background jobs. Never in the app
 - No-caller definer functions (no person, empty claims): `jovi_api` runs them from `db.asSystem`
   only, never `asCaller` (B22 `messaging.alert_unanswered_offers`; B201

@@ -202,8 +202,20 @@ export interface SavedExportsRepo {
   read(userId: string, businessId: string, exportId: string): Promise<SavedExportRow | null>;
   /** No caller (queue worker). null: no such export. */
   toBuild(businessId: string, exportId: string): Promise<ExportToBuild | null>;
-  /** No caller: ready, filters cleared, one export_ready notice. Safe to repeat. */
-  finish(businessId: string, exportId: string, sizeBytes: number): Promise<void>;
+  /**
+   * As the requester, before the file is saved: the export's one export.run audit row (LE14).
+   * Keyed on the export id, so a queue retry writes no second row. No export.run now: 42501.
+   */
+  recordRun(userId: string, businessId: string, exportId: string, jobs: number): Promise<void>;
+  /**
+   * No caller: ready, filters cleared, one export_ready notice. Past EXPORT_GIVE_UP_MINUTES it
+   * fails instead (the API already shows failed). Safe to repeat; answers the state it ends in.
+   */
+  finish(
+    businessId: string,
+    exportId: string,
+    sizeBytes: number,
+  ): Promise<"building" | "ready" | "failed" | "not_found">;
   /** No caller: failed, filters cleared. Safe to repeat. */
   fail(businessId: string, exportId: string): Promise<void>;
 }

@@ -36,7 +36,7 @@ returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   me uuid := auth.uid();
-  found analytics.exports;
+  existing analytics.exports;
   saved analytics.exports;
 begin
   if me is null or not platform.can(start_jobs_export.business, 'export.run') then
@@ -51,20 +51,22 @@ begin
   perform pg_advisory_xact_lock(hashtextextended(
     'analytics.start_jobs_export:' || start_jobs_export.business::text || ':' || me::text, 0));
 
-  select * into found from analytics.exports e where e.id = start_jobs_export.export;
-  if found.id is not null then
+  select * into existing from analytics.exports e where e.id = start_jobs_export.export;
+  if existing.id is not null then
     -- Filters are cleared once it ends; the same person and business then still retry safely.
-    if found.business_id = start_jobs_export.business and found.requested_by = me
-       and found.kind = 'jobs' and found.deleted_at is null
-       and (found.filters is null or found.filters = start_jobs_export.filters) then
-      return jsonb_build_object('outcome', 'started', 'export', analytics.export_answer(found));
+    if existing.business_id = start_jobs_export.business and existing.requested_by = me
+       and existing.kind = 'jobs' and existing.deleted_at is null
+       and (existing.filters is null or existing.filters = start_jobs_export.filters) then
+      return jsonb_build_object('outcome', 'started', 'export', analytics.export_answer(existing));
     end if;
+    -- taken says only that this random uuid exists, never whose it is or what it holds.
     return jsonb_build_object('outcome', 'taken');
   end if;
 
   if (select count(*) from analytics.exports e
        where e.business_id = start_jobs_export.business and e.requested_by = me
          and e.state = 'building' and e.deleted_at is null
+         -- 60 minutes: EXPORT_GIVE_UP_MINUTES, 3: EXPORT_MAX_BUILDING (@jovi/shared).
          and e.created_at > now() - interval '60 minutes') >= 3 then
     return jsonb_build_object('outcome', 'too_many');
   end if;
@@ -117,7 +119,10 @@ $$;
 
 -- Run by the queue worker with no caller, after the file is saved. A building export becomes
 -- ready (path <business>/<export>.xlsx, filters cleared) and its requester gets one notice, in
--- one transaction. Again: the same answer, nothing new.
+-- one transaction. Again: the same answer, nothing new. A late retry past the give-up time
+-- (60 minutes, EXPORT_GIVE_UP_MINUTES; the API already shows it failed, LE27) fails it instead,
+-- with no notice: its file is never readable (may_read_export needs ready) and the nightly
+-- clean-up removes it.
 create function analytics.finish_export(business uuid, export uuid, size_bytes integer)
 returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -125,14 +130,23 @@ declare
   saved analytics.exports;
 begin
   update analytics.exports e
-     set state = 'ready', ready_at = now(), size_bytes = finish_export.size_bytes, filters = null,
-         storage_path = e.business_id::text || '/' || e.id::text || '.xlsx'
+     set state = 'failed', failed_at = now(), filters = null
    where e.business_id = finish_export.business and e.id = finish_export.export
      and e.state = 'building' and e.deleted_at is null
+     and e.created_at <= now() - interval '60 minutes'
   returning * into saved;
-  if saved.id is not null then
-    perform messaging.notify_export_ready(saved.business_id, saved.requested_by, saved.id);
-  else
+  if saved.id is null then
+    update analytics.exports e
+       set state = 'ready', ready_at = now(), size_bytes = finish_export.size_bytes,
+           filters = null, storage_path = e.business_id::text || '/' || e.id::text || '.xlsx'
+     where e.business_id = finish_export.business and e.id = finish_export.export
+       and e.state = 'building' and e.deleted_at is null
+    returning * into saved;
+    if saved.id is not null then
+      perform messaging.notify_export_ready(saved.business_id, saved.requested_by, saved.id);
+    end if;
+  end if;
+  if saved.id is null then
     select * into saved from analytics.exports e
      where e.business_id = finish_export.business and e.id = finish_export.export
        and e.deleted_at is null;
@@ -141,6 +155,44 @@ begin
     end if;
   end if;
   return jsonb_build_object('outcome', saved.state, 'export', analytics.export_answer(saved));
+end
+$$;
+
+-- The queued export's one export.run audit row (LE14), as the requester, before the file is
+-- saved. Keyed on the export id: a queue retry (Storage down, finish failing) finds the row and
+-- writes no second one. 42501 unless the caller asked for this building export and holds
+-- export.run in the business now. Only the count is kept (ADR 0011).
+create function audit.record_queued_jobs_export(business uuid, export uuid, jobs integer)
+returns uuid
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  kept uuid;
+begin
+  if auth.uid() is null or not platform.can(record_queued_jobs_export.business, 'export.run')
+     or not exists (
+       select 1 from analytics.exports e
+        where e.business_id = record_queued_jobs_export.business
+          and e.id = record_queued_jobs_export.export
+          and e.requested_by = auth.uid() and e.state = 'building' and e.deleted_at is null) then
+    raise exception 'only the requester who holds export.run records a queued export'
+      using errcode = 'insufficient_privilege';
+  end if;
+  if record_queued_jobs_export.jobs is null or record_queued_jobs_export.jobs < 0 then
+    raise exception 'jobs must be a count' using errcode = 'invalid_parameter_value';
+  end if;
+  -- Two runs of one item at once still keep one row.
+  perform pg_advisory_xact_lock(hashtextextended(
+    'audit.record_queued_jobs_export:' || record_queued_jobs_export.export::text, 0));
+  select l.id into kept from audit.log l
+   where l.business_id = record_queued_jobs_export.business
+     and l.row_id = record_queued_jobs_export.export and l.action = 'export.run'
+   limit 1;
+  if kept is not null then
+    return kept;
+  end if;
+  return audit.record(record_queued_jobs_export.business, auth.uid(), 'export.run',
+    'analytics.exports', record_queued_jobs_export.export, null,
+    jsonb_build_object('jobs', record_queued_jobs_export.jobs), null);
 end
 $$;
 
@@ -187,6 +239,7 @@ language sql stable security definer set search_path = '' as $$
      where e.storage_path = may_read_export.name
        and e.requested_by = auth.uid()
        and e.state = 'ready' and e.deleted_at is null
+       -- 7 days: EXPORT_KEEP_DAYS in @jovi/shared.
        and e.ready_at > now() - interval '7 days'
        and platform.can(e.business_id, 'export.run'))
 $$;
@@ -233,11 +286,13 @@ revoke execute on function analytics.export_answer(analytics.exports),
   analytics.start_jobs_export(uuid, uuid, jsonb, integer), analytics.export_to_build(uuid, uuid),
   analytics.finish_export(uuid, uuid, integer), analytics.fail_export(uuid, uuid),
   analytics.read_export(uuid, uuid), analytics.may_read_export(text, text),
-  messaging.notify_export_ready(uuid, uuid, uuid)
+  messaging.notify_export_ready(uuid, uuid, uuid),
+  audit.record_queued_jobs_export(uuid, uuid, integer)
   from public, anon, authenticated, service_role, jovi_api;
 grant execute on function analytics.start_jobs_export(uuid, uuid, jsonb, integer),
   analytics.export_to_build(uuid, uuid), analytics.finish_export(uuid, uuid, integer),
-  analytics.fail_export(uuid, uuid), analytics.read_export(uuid, uuid)
+  analytics.fail_export(uuid, uuid), analytics.read_export(uuid, uuid),
+  audit.record_queued_jobs_export(uuid, uuid, integer)
   to jovi_api;
 grant execute on function analytics.may_read_export(text, text) to authenticated;
 

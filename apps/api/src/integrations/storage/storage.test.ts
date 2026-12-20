@@ -497,6 +497,22 @@ describe("writing files (StorageWriter)", () => {
     expect(calls[0]?.headers.get("apikey")).toBe(SECRET_KEY);
   });
 
+  it.each(["imports", "job-media", "receipts", "exports2", ""])(
+    "given the Supabase adapter with a secret key, when `put` names bucket %j (not `exports`), then it throws `StorageRefused` and sends nothing (ADR 0015, proposed #515)",
+    async (bucket) => {
+      const { storage, calls } = writer({
+        "POST /storage/v1/object/": { status: 200, body: { Key: "x" } },
+      });
+
+      const error = await failureOf(
+        storage.put({ bucket, path: EXPORT_PATH, bytes: BYTES, mimeType: XLSX }),
+      );
+
+      expect(error).toBeInstanceOf(StorageRefused);
+      expect(calls).toEqual([]);
+    },
+  );
+
   it.each([
     [403, StorageRefused],
     [503, StorageUnavailable],

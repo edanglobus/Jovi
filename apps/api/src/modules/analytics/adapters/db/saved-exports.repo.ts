@@ -38,6 +38,10 @@ const readAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("not_found") }),
 ]);
 
+const finishAnswer = z.object({
+  outcome: z.enum(["building", "ready", "failed", "not_found"]),
+});
+
 const toBuildAnswer = z.discriminatedUnion("outcome", [
   z.object({
     outcome: z.literal("ok"),
@@ -90,13 +94,22 @@ export function createSavedExportsRepo(db: Db): SavedExportsRepo {
           jobs: answer.jobs,
         };
       }),
+    recordRun: (userId, businessId, exportId, jobs) =>
+      db.asCaller(userId, async (query) => {
+        await query("select audit.record_queued_jobs_export($1, $2, $3)", [
+          businessId,
+          exportId,
+          jobs,
+        ]);
+      }),
     finish: (businessId, exportId, sizeBytes) =>
       db.asSystem(async (query) => {
-        await query("select analytics.finish_export($1, $2, $3) as answer", [
+        const rows = await query("select analytics.finish_export($1, $2, $3) as answer", [
           businessId,
           exportId,
           sizeBytes,
         ]);
+        return finishAnswer.parse(firstValue(rows)).outcome;
       }),
     fail: (businessId, exportId) =>
       db.asSystem(async (query) => {

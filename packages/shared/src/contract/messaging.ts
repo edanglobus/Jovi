@@ -22,8 +22,9 @@ export const notificationAudience = {
   evening_summary: "owner",
   // B262: a login from a device the person has not used before. For whoever logged in.
   new_device_login: "everyone",
-  // B173: the large Excel export the person queued is saved. For the person who queued it.
-  export_ready: "owner",
+  // B173: the large Excel export the person queued is saved. Anyone holding export.run may
+  // queue one (a manager too), so it is for whoever queued it, like new_device_login.
+  export_ready: "everyone",
 } as const;
 
 export type NotificationCategory = keyof typeof notificationAudience;

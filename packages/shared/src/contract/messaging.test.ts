@@ -157,7 +157,8 @@ describe("messaging contract: export_ready", () => {
     expect(categories).toContain("export_ready");
     expect(noSwitchNotificationCategories as readonly string[]).toContain("export_ready");
     expect(switches).not.toContain("export_ready");
-    expect((notificationAudience as Record<string, string>).export_ready).toBe("owner");
+    // Anyone with export.run may queue one, not only an owner.
+    expect((notificationAudience as Record<string, string>).export_ready).toBe("everyone");
     expect(setNotificationSetting.params.safeParse({ category: "export_ready" }).success).toBe(
       false,
     );

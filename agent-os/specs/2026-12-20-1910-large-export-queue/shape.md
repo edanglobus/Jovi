@@ -21,11 +21,14 @@ POST /v1/exports/jobs/queue (export.run, body: id + filters with businessId)
        ('analytics.export_jobs', {exportId})                       -> 202 { export }
 worker -> analytics handler buildJobsExport(item)   (claim_queue re-checks export.run, B225)
   -> analytics.export_to_build(business, export) (asSystem): requested_by, filters, state
-  -> readList + time zones + audit.record_jobs_export AS THE REQUESTER (asCaller), same sheets
-     as exportJobs (one shared builder, no copy)
+  -> readList + time zones + audit.record_queued_jobs_export(business, export, jobs) AS THE
+     REQUESTER (asCaller; keyed on the export id, so a retry keeps one row), same sheets as
+     exportJobs (one shared builder, no copy). Requester left the business (time zone
+     not_found) or list past EXPORT_MAX_JOBS: analytics.fail_export (asSystem), no file
   -> StorageWriter.put(exports, '<business_id>/<export_id>.xlsx', upsert) (secret key)
   -> analytics.finish_export(business, export, size) (asSystem, one tx): 'ready', ready_at,
-     filters cleared, messaging.notify_export_ready(business, requested_by, export)
+     filters cleared, messaging.notify_export_ready(business, requested_by, export); past
+     EXPORT_GIVE_UP_MINUTES (a late retry): 'failed' instead, no notice
        -> center row 'export_ready' with export_id + NotificationSaved outbox row (push)
 GET /v1/exports/{exportId}?businessId= (export.run, own exports only)
   -> analytics.read_export(business, export) (asCaller) -> state; when ready and not expired,
@@ -98,7 +101,12 @@ expiresAt | null }`, `state` one of `savedExportStates = ["building", "ready", "
    - `analytics.finish_export(business, export, size_bytes int) returns jsonb` (definer,
      `jovi_api`, asSystem): a `building` row becomes `ready` (path `<business>/<export>.xlsx`),
      filters cleared, calls `messaging.notify_export_ready`; already `ready`: same answer, no
-     second notice
+     second notice; still `building` past 60 minutes (`EXPORT_GIVE_UP_MINUTES`, the API already
+     shows `failed`): `failed`, no notice (LE38)
+   - `audit.record_queued_jobs_export(business, export, jobs int) returns uuid` (definer,
+     `jovi_api`, asCaller as the requester): 42501 unless the caller asked for this building
+     export and holds `export.run` now; one `export.run` row per export id (table
+     `analytics.exports`, row the export), a second call answers the same row (LE39)
    - `analytics.fail_export(business, export) returns jsonb` (definer, `jovi_api`, asSystem):
      `failed`, `failed_at`, filters cleared (the list grew past `EXPORT_MAX_JOBS` since)
    - `analytics.read_export(business, export) returns jsonb` (definer, `jovi_api`, asCaller):
@@ -121,18 +129,22 @@ expiresAt | null }`, `state` one of `savedExportStates = ["building", "ready", "
   `build-jobs-export.ts` (handler), `queue-kinds.ts` (`defineQueueKind('analytics.export_jobs',
   { schema: z.object({ exportId: z.uuid() }) })`), one shared `jobsExportFile()` used by
   `exportJobs` and the handler (refactor, no behavior change), repo
-  `adapters/db/saved-exports.repo.ts`, routes in `adapters/http/export.routes.ts`,
+  `adapters/db/saved-exports.repo.ts`, routes in `adapters/http/export-queue.routes.ts`,
   `analyticsQueueHandlers` from `index.ts`, wired in `app.ts` next to the other handlers
-- Handler: idempotent (`ready`: return; the upload is an upsert of the same path); a database
+- Handler: idempotent (`ready`: return; the upload is an upsert of the same path; the audit
+  row is keyed on the export id); the requester left the business (or the list grew past
+  `EXPORT_MAX_JOBS`): the row is marked `failed`, no file; a database
   or storage error throws (queue retries, parks after 5 tries, then the 60 minute rule shows
   `failed`); honours `signal`. Logs exportId, businessId, jobs count and outcome only: never
   filters, names, a path or a url
 - Storage integration: new port `StorageWriter.put({ bucket, path, bytes, mimeType, signal })`
   (`createStorageWriter(config)`). Supabase adapter `POST {url}/storage/v1/object/{bucket}/{path}`
-  with `x-upsert: true` and the secret key (like `StorageRemover`, ADR 0015: only the export
-  handler gets it); fake records `{ op: "put" }`; unavailable adapter throws `StorageUnavailable`
+  with `x-upsert: true` and the secret key (like `StorageRemover`; a third secret key use,
+  proposed in ADR 0015 and `rls.md`, waits on Edan #515: only the export handler gets it, and
+  the adapter refuses any bucket but `exports`); fake records `{ op: "put" }`; unavailable adapter throws `StorageUnavailable`
 - `messaging`: `pushSaved` gives `export_ready` fixed words (title "Your Excel file is ready",
-  body "Open Jovi to download it. It is kept for 7 days."), no numbers or names
+  body "Open Jovi to download it. It is kept for 7 days.", the 7 from `EXPORT_KEEP_DAYS`), no
+  numbers or names. `export_ready` audience is `everyone` (any `export.run` holder may queue)
 - `apps/mobile/src/i18n/en.ts`: `notifications.category.export_ready` ("Excel file ready") so the
   center row has a title; the inbox test fixture gets `exportId: null`. No screen change
 
@@ -151,7 +163,7 @@ expiresAt | null }`, `state` one of `savedExportStates = ["building", "ready", "
 - Only the job-list export (B27) moves: settlement, tech pay and compare exports are bounded by
   one settlement or month
 - The audit row is written when the file is built ("before the file", as today), as the
-  requester
+  requester, once per export (a queue retry writes no second row)
 - Queue payload is `{exportId}` only; filters live in the row and are cleared when done
   (scale-1000.md: queue jobs carry ids, not personal data)
 - 202 for a POST that queues slow work: added to `standards/api/http-contract.md`

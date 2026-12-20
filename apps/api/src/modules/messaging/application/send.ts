@@ -1,6 +1,6 @@
 // Senders: turn other modules' events into center rows and pushes (F17).
 // Spec: agent-os/specs/2026-12-14-0900-notifications
-import { notificationCategorySchema } from "@jovi/shared";
+import { EXPORT_KEEP_DAYS, notificationCategorySchema } from "@jovi/shared";
 import { z } from "zod";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
@@ -55,7 +55,7 @@ const notificationSaved = z.object({
  */
 export const EXPORT_READY_PUSH_TEXT = {
   title: "Your Excel file is ready",
-  body: "Open Jovi to download it. It is kept for 7 days.",
+  body: `Open Jovi to download it. It is kept for ${EXPORT_KEEP_DAYS} days.`,
 } as const;
 
 /**

@@ -5,8 +5,9 @@
 create table analytics.exports (
   -- Made on the device (product spec 8), so a retry reuses it.
   id uuid primary key,
-  business_id uuid not null references identity.businesses (id),
-  requested_by uuid not null references identity.users (id),
+  -- restrict: export rows are only soft-deleted, so deleting their business or user stops here.
+  business_id uuid not null references identity.businesses (id) on delete restrict,
+  requested_by uuid not null references identity.users (id) on delete restrict,
   kind text not null check (kind in ('jobs')),
   -- The queue body without its id. Personal (search text can hold a phone or a name): cleared
   -- once the export is ready or failed.

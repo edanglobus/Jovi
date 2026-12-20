@@ -125,14 +125,23 @@ export async function readList(
 export const countOf = (totals: JobSearchPage["totals"]) =>
   totals.reduce((sum, t) => sum + t.jobs, 0);
 
+/** Keeps the export's audit row; throws (42501) when the right is gone, so no file is made. */
+export type RecordExport = (totals: JobSearchPage["totals"]) => Promise<void>;
+
 /**
  * The job-list workbook for these filters, read as `userId`: the same sheets for the instant
- * export and the queued one (B173). Records the audit row before the file is built.
+ * export and the queued one (B173). Records the audit row before the file is built; the queued
+ * export passes its own `record`, keyed on its export id.
  */
 export async function jobsExportFile(
   deps: ExportJobsDeps,
   userId: string,
   filters: JobFilters,
+  record: RecordExport = (totals) =>
+    deps.exportAudit.recordJobsExport(
+      userId,
+      totals.map((t) => ({ businessId: t.businessId, jobs: t.jobs })),
+    ),
 ): Promise<
   Result<{ file: Uint8Array; totals: JobSearchPage["totals"] }, "export_too_large" | "not_found">
 > {
@@ -149,10 +158,7 @@ export async function jobsExportFile(
 
   // Before the file: the database checks the right live (42501: 403, no file) and keeps one
   // row per business, only the count (ADR 0011).
-  await deps.exportAudit.recordJobsExport(
-    userId,
-    totals.map((t) => ({ businessId: t.businessId, jobs: t.jobs })),
-  );
+  await record(totals);
 
   const manyBusinesses = totals.length > 1;
   const file = await deps.sheets.write({
