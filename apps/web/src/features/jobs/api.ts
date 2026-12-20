@@ -1,7 +1,10 @@
 // The jobs table's API calls through the web's typed client. A failure throws its error code.
 import {
   assignJob,
+  type CallInput,
   cancelJob,
+  editJob,
+  getCalendar,
   getFreeTechs,
   getJobDetail,
   HELD_READ_MS,
@@ -75,3 +78,12 @@ export const saveJobShare = async (businessId: string, jobId: string, jobPercent
   valueOrThrow(
     await getApi().call(setJobPercent, { params: { jobId }, body: { businessId, jobPercent } }),
   );
+
+/** Edit job (B273): only the fields sent change. The answer as is, so a 409 keeps its busy job
+ * ids and a 400 its field paths. */
+export const editTheJob = (jobId: string, body: CallInput<typeof editJob>["body"]) =>
+  getApi().call(editJob, { params: { jobId }, body });
+
+/** One business day of the calendar: Tech busy names the busy job (B273). */
+export const readCalendarDay = async (businessId: string, day: string) =>
+  valueOrThrow(await getApi().call(getCalendar, { query: { businessId, from: day, days: 1 } }));

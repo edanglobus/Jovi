@@ -7998,6 +7998,16 @@ paths:
                               - referral
                               - other
                           - type: "null"
+                      jobTypeId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        description: The job's own type row (an edited type is a new row, B112)
+                      durationMinutes:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: The job's length
                       jobType:
                         type: object
                         properties:
@@ -8017,11 +8027,17 @@ paths:
                                 minimum: -9007199254740991
                                 maximum: 9007199254740991
                               - type: "null"
+                          durationMinutes:
+                            type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                            description: The type's length, for "usually 1 h 30 min"
                         required:
                           - name
                           - icon
                           - priceMinCents
                           - priceMaxCents
+                          - durationMinutes
                         additionalProperties: false
                       techId:
                         anyOf:
@@ -8188,6 +8204,8 @@ paths:
                       - scheduledAt
                       - createdAt
                       - leadSource
+                      - jobTypeId
+                      - durationMinutes
                       - jobType
                       - techId
                       - techName

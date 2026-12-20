@@ -465,8 +465,7 @@ function JobTypes({ form }: { form: NewJobForm }) {
       {jobType ? (
         <LengthChips
           key={jobType.id}
-          draft={draft}
-          jobType={jobType}
+          minutes={draftLength(draft, jobType)}
           error={errors.durationMinutes}
           onChange={(minutes) => form.update("durationMinutes", minutes)}
         />

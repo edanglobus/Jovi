@@ -22,6 +22,7 @@ import { StateBanner } from "../components/StateBanner";
 import type { CancelView } from "../hooks/use-cancel";
 import type { ChooseTechView } from "../hooks/use-choose-tech";
 import type { CorrectionView } from "../hooks/use-correction";
+import type { EditJobView } from "../hooks/use-edit-job";
 import type { JobDetailView } from "../hooks/use-job-detail";
 import type { ShareView } from "../hooks/use-job-share";
 import { useJobs } from "../hooks/use-jobs";
@@ -61,6 +62,8 @@ type PanelProps = {
   /** B227: Cancel job shows only with `job.cancel` (display only). */
   canCancel?: boolean;
   cancel?: CancelView;
+  /** B273: Edit job (display only with `job.create`). */
+  edit?: EditJobView;
   userId?: string | null;
   filtersOpen: boolean;
   onSearch: (text: string) => void;
@@ -193,6 +196,7 @@ export function JobsPanel(props: PanelProps) {
         choose={props.choose}
         canCancel={props.canCancel ?? false}
         cancel={props.cancel}
+        edit={props.edit}
         userId={props.userId ?? null}
         timeZone={props.timeZone}
         onClose={props.onCloseJob}

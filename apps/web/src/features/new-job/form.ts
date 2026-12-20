@@ -181,7 +181,7 @@ export interface LengthChip {
 }
 
 /** "1 h", "1 h 30 min", "45 min": the short words on a chip. */
-function chipText(minutes: number): string {
+export function chipText(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   if (hours === 0) return t("newJob.length.chipMinutes", { minutes: rest });
@@ -189,9 +189,8 @@ function chipText(minutes: number): string {
   return t("newJob.length.chipHoursMinutes", { hours, minutes: rest });
 }
 
-/** The chip equal to the shown length is picked; a length on no chip shows on Other. */
-export function lengthChips(draft: NewJobDraft, jobType: JobType): LengthChip[] {
-  const shown = draftLength(draft, jobType);
+/** The Length chips for the shown length (Edit job shows them too, B273). */
+export function lengthChipsFor(shown: number): LengthChip[] {
   const onChip = (lengthChoices as readonly number[]).includes(shown);
   return [
     ...lengthChoices.map((minutes) => ({
@@ -208,6 +207,10 @@ export function lengthChips(draft: NewJobDraft, jobType: JobType): LengthChip[] 
     },
   ];
 }
+
+/** The chip equal to the shown length is picked; a length on no chip shows on Other. */
+export const lengthChips = (draft: NewJobDraft, jobType: JobType): LengthChip[] =>
+  lengthChipsFor(draftLength(draft, jobType));
 
 /** A typed address keeps the pick only while it is the picked text. */
 export const withAddress = (draft: NewJobDraft, address: string): NewJobDraft => ({

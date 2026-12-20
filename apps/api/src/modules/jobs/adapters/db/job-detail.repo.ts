@@ -1,5 +1,6 @@
 // Postgres side of JobDetailRepo: jobs.job_detail (migrations 20261218203000,
-// 20261218233300, 20261219163000, 20261219170000, 20261220203400, 20261220213000).
+// 20261218233300, 20261219163000, 20261219170000, 20261220203400, 20261220213000,
+// 20261220230000).
 import { type JobDetail, jobNumberSchema, jobStatuses, leadSources } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
@@ -15,11 +16,14 @@ const detailRow = z
     scheduled_at: utc.nullable(),
     created_at: utc,
     lead_source: z.enum(leadSources).nullable(),
+    job_type_id: z.uuid(),
+    duration_minutes: z.int(),
     job_type: z.object({
       name: z.string(),
       icon: z.string(),
       price_min_cents: z.int().nullable(),
       price_max_cents: z.int().nullable(),
+      duration_minutes: z.int(),
     }),
     tech_id: z.uuid().nullable(),
     tech_name: z.string().nullable(),
@@ -60,11 +64,14 @@ const detailRow = z
       scheduledAt: j.scheduled_at,
       createdAt: j.created_at,
       leadSource: j.lead_source,
+      jobTypeId: j.job_type_id,
+      durationMinutes: j.duration_minutes,
       jobType: {
         name: j.job_type.name,
         icon: j.job_type.icon,
         priceMinCents: j.job_type.price_min_cents,
         priceMaxCents: j.job_type.price_max_cents,
+        durationMinutes: j.job_type.duration_minutes,
       },
       techId: j.tech_id,
       techName: j.tech_name,

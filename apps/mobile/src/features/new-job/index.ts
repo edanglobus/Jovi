@@ -2,6 +2,8 @@
 // Job sent toast it leaves on Today (B79, Undo B233), and the route a customer card opens it with
 // (B84).
 export { JobSentToast } from "./components/JobSentToast";
+// Edit job (B273) shows the same Length chips and time picker.
+export { LengthChips } from "./components/LengthChips";
 export { NewJobButton } from "./components/NewJobButton";
 export { newJobRoute } from "./routes";
 export { NewJobScreen } from "./screens/NewJobScreen";
