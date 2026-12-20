@@ -719,3 +719,5 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-20 [api] (#403) `dispatch.routes.test.ts` "capped measure ... no lat or lng" failed once under full `pnpm verify` load and passed 3/3 alone; its regex `40\.69` may match a timing number -> re-run first; if it repeats, make the regex match coordinates only
 - 2026-12-20 [db] (#403) pgTAP fixture ids built as `'...174' || tag` must use hex tags only (`ek1` is not a uuid) -> pick tags from 0-9a-f
 - 2026-12-20 [db] (#475, #403) PRs held for a needs-edan answer go stale: their migrations sort before ones merged since -> on resume, merge pre-develop in and `git mv` migrations past the newest one before merging
+- 2026-12-20 [db] (#507) a plpgsql parameter named like a column (`day`) made `on conflict (business_id, day)` fail with 42702 -> use `on conflict on constraint <name>` when a parameter shares a column name
+- 2026-12-20 [tests] (#507) the red step added a new table's function to `business_isolation.sql` but no fixture rows, so its "every business table has rows of A and B" check failed in green -> test-writer adds A and B fixture rows for each new business table in the red step
