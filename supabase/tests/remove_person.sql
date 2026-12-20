@@ -36,29 +36,26 @@ insert into auth.refresh_tokens (token, user_id, session_id) values
   ('pia-old', '00000000-0000-0000-0000-0000000046a1', null),
   ('sam-1', '00000000-0000-0000-0000-0000000046a4', '00000000-0000-0000-0000-0000000046f4');
 
--- Audit (phone follows the verified login phone)
+-- Audit (B132: the person saves their own contact phone; it no longer follows the auth phone)
 
-update auth.users set phone = '15550004611', phone_confirmed_at = now()
- where id = '00000000-0000-0000-0000-0000000046a1';
+update identity.users set phone = '+15550004611' where id = '00000000-0000-0000-0000-0000000046a1';
 select results_eq(
   $$select business_id, changed_columns, before, after from audit.log
      where table_name = 'identity.users' and row_id = '00000000-0000-0000-0000-0000000046a1'
      order by business_id$$,
   $$values ('00000000-0000-0000-0000-00000000460a'::uuid, array['phone'], '{"phone": "changed"}'::jsonb, '{"phone": "changed"}'::jsonb),
            ('00000000-0000-0000-0000-00000000460b'::uuid, array['phone'], '{"phone": "changed"}'::jsonb, '{"phone": "changed"}'::jsonb)$$,
-  'Given a person in two businesses, when their verified login phone changes and the database follows it, then each business''s audit log gets one identity.users row with the phone as "changed"'
+  'Given a person in two businesses, when their contact phone changes, then each business''s audit log gets one identity.users row with the phone as "changed"'
 );
 
-update auth.users set phone = '15550004613', phone_confirmed_at = now()
- where id = '00000000-0000-0000-0000-0000000046a3';
+update identity.users set phone = '+15550004613' where id = '00000000-0000-0000-0000-0000000046a3';
 select ok(
   (select phone = '+15550004613' from identity.users where id = '00000000-0000-0000-0000-0000000046a3')
   and not exists (select 1 from audit.log where row_id = '00000000-0000-0000-0000-0000000046a3'),
   'Given a person in no business, when their phone changes, then the change is saved and no audit row is written'
 );
 
-update auth.users set phone = '15550004612', phone_confirmed_at = now()
- where id = '00000000-0000-0000-0000-0000000046a2';
+update identity.users set phone = '+15550004612' where id = '00000000-0000-0000-0000-0000000046a2';
 select results_eq(
   $$select business_id, changed_columns from audit.log where row_id = '00000000-0000-0000-0000-0000000046a2'$$,
   $$values ('00000000-0000-0000-0000-00000000460a'::uuid, array['phone'])$$,
@@ -105,18 +102,19 @@ select is(
   'Given a person removed already, when their removed row changes again, then their new sessions stay'
 );
 
--- Phone clash (B36 review follow-up): Sam holds +15550004604 on a live row; Tia tries to verify it.
+-- Phone clash (B36 review follow-up), relaxed by B132 choice 6: the phone is contact only in V0,
+-- so Tia may save the number Sam holds, and a verified auth phone no longer flows in.
 
-select throws_ok(
-  $$update auth.users set phone = '15550004604', phone_confirmed_at = now()
-     where id = '00000000-0000-0000-0000-0000000046a5'$$,
-  '23505', null,
-  'Given a number a live person holds, when another auth user verifies it, then the database rejects it with 23505'
+select lives_ok(
+  $$update identity.users set phone = '+15550004604' where id = '00000000-0000-0000-0000-0000000046a5'$$,
+  'Given a number a live person holds, when another person saves it as their contact phone, then it is saved (B132)'
 );
+update auth.users set phone = '15550004699', phone_confirmed_at = now()
+ where id = '00000000-0000-0000-0000-0000000046a5';
 select is(
-  (select phone from auth.users where id = '00000000-0000-0000-0000-0000000046a5'),
-  '15550004605',
-  'Given a number a live person holds, when another auth user verifies it, then that auth user''s phone is unchanged'
+  (select phone from identity.users where id = '00000000-0000-0000-0000-0000000046a5'),
+  '+15550004604',
+  'Given a person''s contact phone, when their auth user verifies another number, then the contact phone is unchanged (B132)'
 );
 
 -- ADR 0011: no name or phone value reaches the log (Pia's name change above was logged too).

@@ -1,5 +1,5 @@
 // Postgres side of JobWorkRepo: jobs.work_view (migration 20261214152000).
-import { jobContactSchema } from "@jovi/shared";
+import { workContactSchema } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import type { JobWorkRepo } from "../../application/ports";
@@ -10,7 +10,7 @@ const workAnswer = z.discriminatedUnion("outcome", [
     outcome: z.literal("found"),
     job: jobRow,
     job_type: z.object({ name: z.string(), icon: z.string() }),
-    customer: jobContactSchema,
+    customer: workContactSchema,
   }),
   z.object({ outcome: z.literal("not_found") }),
 ]);

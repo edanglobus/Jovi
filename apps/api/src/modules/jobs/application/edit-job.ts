@@ -1,16 +1,14 @@
 // Edit a job before it closes (F1): free before accept; after accept the database tells the tech.
 import { type CustomFields, type FieldProblem, type Job, scheduledInPast } from "@jovi/shared";
-import type { OutboxDeliverer } from "../../../platform/outbox";
+import { type OutboxDeliverer, REQUEST_DELIVER_MAX } from "../../../platform/outbox";
 import { customFieldProblems, withoutBlanks } from "../domain/custom-fields";
 import type { PlaceLookup } from "./place-lookup";
 import type { JobChanges, JobEditRepo, JobsRepo } from "./ports";
 
 export type EditJobError =
   | { code: "invalid"; problems: FieldProblem[] }
-  | { code: "illegal_status_change" | "not_found" };
-
-/** Rows one edit delivers; the timer takes the rest. Technical default, same as sendOffers. */
-const REQUEST_DELIVER_MAX = 5;
+  | { code: "illegal_status_change" | "not_found" }
+  | { code: "tech_busy"; busyJobIds: string[] };
 
 type EditJobResult =
   | { ok: true; value: { job: Job; techNotified: boolean } }
@@ -26,12 +24,13 @@ const placeOf = async (
   edit: {
     userId: string;
     businessId: string;
+    jobId: string;
     placeId?: string | undefined;
     address?: string | undefined;
   },
 ) =>
   edit.address !== undefined && edit.placeId
-    ? places(edit.userId, edit.businessId, edit.placeId)
+    ? places(edit.userId, edit.businessId, edit.placeId, { jobId: edit.jobId, action: "edit" })
     : undefined;
 
 export const editJob =
@@ -53,9 +52,11 @@ export const editJob =
       jobId: string;
       /** Only with a new address (B207): the picked suggestion, looked up here. */
       placeId?: string | undefined;
+      /** The owner saw the overlap warning and saves anyway (B204). */
+      allowOverlap?: boolean | undefined;
     },
   ): Promise<EditJobResult> => {
-    const { businessId, jobId, placeId, ...sent } = input;
+    const { businessId, jobId, placeId, allowOverlap = false, ...sent } = input;
     /**
      * Reads the job type's fields and checks the values (same as create); answers the non-blank
      * ones. The job's own type passes even when renamed or archived since (B112).
@@ -81,11 +82,12 @@ export const editJob =
     changes.place = await placeOf(places, {
       userId,
       businessId,
+      jobId,
       placeId,
       address: changes.address,
     });
 
-    const saved = await edits.edit(userId, businessId, jobId, changes);
+    const saved = await edits.edit(userId, businessId, jobId, changes, allowOverlap);
     switch (saved.outcome) {
       case "edited":
         // The database wrote the push to the outbox with the edit. Deliver it in the request;
@@ -99,6 +101,8 @@ export const editJob =
       case "unknown_job_type":
         // Deleted between the two calls.
         return unknownJobType();
+      case "tech_busy":
+        return fail({ code: "tech_busy", busyJobIds: saved.busyJobIds });
       case "scheduled_in_past":
         // The database clock decides, and only for a changed time.
         return invalid({ ...scheduledInPast });

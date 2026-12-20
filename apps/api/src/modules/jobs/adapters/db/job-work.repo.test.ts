@@ -23,6 +23,7 @@ const savedJob = {
   custom_fields: {},
   created_at: "2026-12-14T03:00:00.123456+00:00",
   stuck: false,
+  duration_minutes: 60,
 };
 
 describe("job work repo", () => {
@@ -33,7 +34,7 @@ describe("job work repo", () => {
           outcome: "found",
           job: savedJob,
           job_type: { name: "Car lockout", icon: "car" },
-          customer: { name: "Carla", phone: "+15551112222" },
+          customer: { name: "Carla", phone: "+15551112222", email: "carla@example.com" },
         },
       },
     ]);
@@ -49,7 +50,7 @@ describe("job work repo", () => {
           createdAt: "2026-12-14T03:00:00.123Z",
         }),
         jobType: { name: "Car lockout", icon: "car" },
-        customer: { name: "Carla", phone: "+15551112222" },
+        customer: { name: "Carla", phone: "+15551112222", email: "carla@example.com" },
       },
     });
   });

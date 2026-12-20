@@ -1,5 +1,7 @@
-// Cell helpers shared by the Excel exports of this module (jobs list, one settlement).
+// Cell helpers shared by the Excel exports of this module (jobs list and per tech, one settlement, tech pay).
 export const MONEY_FORMAT = "#,##0.00";
+/** The name cell of a person erased from the business (B232); same word as the screens (B283). */
+export const REMOVED_PERSON = "Removed person";
 export const dollars = (cents: number) => cents / 100;
 
 /** "yyyy-mm-dd HH:mm" in the business time zone. */

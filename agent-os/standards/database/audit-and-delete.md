@@ -3,8 +3,9 @@
 - Soft delete with `deleted_at`. Restore window 30 days. Hard delete only by a scheduled job
 - Audit log via Postgres triggers on every business table: who, what, when, before and after.
   Table `audit.log`, trigger function `audit.capture_change()`; `supabase/tests/audit_log.sql`
-  fails when a table with `business_id` lacks it. Actions that change no row: `audit.record()`
-  (API port `AuditLog` in `apps/api/src/platform/audit.ts`)
+  fails when a table with `business_id` lacks it. Actions that change no row (like an export):
+  a narrow definer per action that checks its right and calls `audit.record()` (e.g.
+  `audit.record_jobs_export`); the API never calls raw `audit.record()` and has no audit port
 - Personal values never enter the log (ADR 0011): every audited column is listed in
   `audit.columns` as personal or not; personal and unlisted ones are logged as `"changed"`
 - Signal tables (like `jobs.board_changes`) hold no personal data, have no audit trigger or soft
@@ -16,12 +17,18 @@
   `created_at`, `updated_at` or `deleted_at`): its key is `(business_id, offer_id)`
 - `platform.erased_customers` (B230, ids and the erase time of every erased customer) is
   signal-like too, keyed `(business_id, customer_id)`, and append-only for every role (a trigger
-  refuses update, delete and truncate); never trimmed, so a restored copy can be erased again
+  refuses update, delete and truncate); never trimmed, so a restored copy can be erased again.
+  `identity.erased_members` (B232, keyed `(business_id, user_id)`) follows the same rules
 - Derived summaries (`analytics.monthly_stats`, B177: counts and cents, no person) have no audit
   trigger and no soft delete, are written only by definer functions, are excluded by name, and
   set a key with nothing left to 0 instead of deleting it
 - Logins go to `audit.login_events` (B229), not `audit.log`: a login has no business. One row
   per minted session (user id, method, time; no values), written by the API through
   `audit.record_login` after the mint; no row written means no session handed back
+- A person's own login change (password, email, username; B37) is in `audit.log` with
+  `business_id` null (the only rows without one; check `log_business_or_own_login` refuses any
+  other), table `identity.user_logins` or
+  `identity.users`, row the person, before and after null. Written by the identity definer that
+  saves the change (`identity.audit_login_change`), never through a client
 - Audit log and ledger are append-only, enforced in the DB (grants + trigger), not only in code
 - Business data must never be lost. When in doubt, keep it

@@ -28,6 +28,7 @@ const savedJob = {
   custom_fields: {},
   created_at: SENT,
   stuck: false,
+  duration_minutes: 60,
 };
 
 const repoAnswering = (answer: unknown) => {

@@ -1,4 +1,4 @@
-// Module: jobs. Create jobs, address search for a new job, the owner's board and calendar, who is free for a job, the tech's own schedule, the job list and search, saved filter sets, change status, the tech's work view, the owner's job detail, edit, close and cancel jobs, correct amounts (and preview a correction), the owner's percent on one job, job types (list, add, edit, archive). Publishes: JobCreated, JobStatusChanged, JobClosed.
+// Module: jobs. Create jobs, address search for a new job, the owner's board and calendar, who is free for a job, the tech's own schedule, the job list and search, saved filter sets, change status, the tech's work view and canceled job view, the owner's job detail, edit, close and cancel jobs, correct amounts (and preview a correction), the owner's percent on one job, job types (list, add, edit, archive). Publishes: JobCreated, JobStatusChanged, JobClosed.
 // This file is the only public door into the module. Other modules import from here only.
 import type { MapsProvider } from "../../integrations/maps";
 import type { Db } from "../../platform/db";
@@ -7,21 +7,24 @@ import type { OutboxDeliverer } from "../../platform/outbox";
 import type { RateLimits } from "../../platform/rate-limit";
 import { createBoardRepo } from "./adapters/db/board.repo";
 import { createCalendarRepo } from "./adapters/db/calendar.repo";
+import { createCanceledJobRepo } from "./adapters/db/canceled-job.repo";
 import { createCorrectionPreviewRepo } from "./adapters/db/correction-preview.repo";
 import { createFreeTechsRepo } from "./adapters/db/free-techs.repo";
 import { createJobCancelRepo } from "./adapters/db/job-cancel.repo";
 import { createJobCloseRepo } from "./adapters/db/job-close.repo";
 import { createJobCorrectRepo } from "./adapters/db/job-correct.repo";
-import { createJobCreateCheck } from "./adapters/db/job-create-check.repo";
+import { createJobCreateCheck, createJobIdCheck } from "./adapters/db/job-create-check.repo";
 import { createJobDetailRepo } from "./adapters/db/job-detail.repo";
 import { createJobEditRepo } from "./adapters/db/job-edit.repo";
 import { createJobPercentRepo } from "./adapters/db/job-percent.repo";
+import { createJobPercentPreviewRepo } from "./adapters/db/job-percent-preview.repo";
 import { createJobSearchRepo } from "./adapters/db/job-search.repo";
 import { createJobStatusRepo } from "./adapters/db/job-status.repo";
 import { createJobTypesRepo, type JobTypesRepo } from "./adapters/db/job-types.repo";
 import { createJobWorkRepo } from "./adapters/db/job-work.repo";
 import { createJobsRepo, jobRow } from "./adapters/db/jobs.repo";
 import { createMyScheduleRepo } from "./adapters/db/my-schedule.repo";
+import { createPickedPlaces } from "./adapters/db/picked-places.repo";
 import { createSavedFiltersRepo } from "./adapters/db/saved-filters.repo";
 import { mountJobRoutes } from "./adapters/http/jobs.routes";
 import { createAddressFinder } from "./adapters/maps/address-finder";
@@ -35,12 +38,14 @@ import { editJob } from "./application/edit-job";
 import { editJobType } from "./application/edit-job-type";
 import { getBoard } from "./application/get-board";
 import { getCalendar } from "./application/get-calendar";
+import { getCanceledJob } from "./application/get-canceled-job";
 import { getFreeTechs } from "./application/get-free-techs";
 import { getJobDetail } from "./application/get-job-detail";
 import { getMySchedule } from "./application/get-my-schedule";
 import { getWork } from "./application/get-work";
 import { moveStatus } from "./application/move-status";
 import { placeLookup } from "./application/place-lookup";
+import { previewJobPercent } from "./application/preview-job-percent";
 import { resolveAddress } from "./application/resolve-address";
 import { listSavedFilters, saveFilters } from "./application/saved-filters";
 import { searchJobs } from "./application/search-jobs";
@@ -62,7 +67,14 @@ export function createJobsModule(deps: {
   const rights = createJobCreateCheck(deps.db);
   const savedFilters = createSavedFiltersRepo(deps.db);
   const jobs = createJobsRepo(deps.db, deps.logger);
-  const places = placeLookup({ addresses, rights, logger: deps.logger });
+  const picks = createPickedPlaces(deps.db);
+  const places = placeLookup({
+    addresses,
+    rights,
+    jobIds: createJobIdCheck(deps.db),
+    picks,
+    logger: deps.logger,
+  });
   const jobTypes = createJobTypesRepo(deps.db);
   return {
     jobTypes,
@@ -77,7 +89,9 @@ export function createJobsModule(deps: {
     previewCorrection: previewCorrection({ previews: createCorrectionPreviewRepo(deps.db) }),
     cancelJob: cancelJob({ cancels: createJobCancelRepo(deps.db), outbox: deps.outbox }),
     setJobPercent: setJobPercent({ percents: createJobPercentRepo(deps.db) }),
+    previewJobPercent: previewJobPercent({ previews: createJobPercentPreviewRepo(deps.db) }),
     getWork: getWork({ works: createJobWorkRepo(deps.db) }),
+    getCanceledJob: getCanceledJob({ canceled: createCanceledJobRepo(deps.db) }),
     getJobDetail: getJobDetail({ details: createJobDetailRepo(deps.db) }),
     getBoard: getBoard({ boards: createBoardRepo(deps.db) }),
     getCalendar: getCalendar({ calendars: createCalendarRepo(deps.db) }),
@@ -87,7 +101,7 @@ export function createJobsModule(deps: {
     listSavedFilters: listSavedFilters({ savedFilters }),
     saveFilters: saveFilters({ savedFilters }),
     suggestAddresses: suggestAddresses({ addresses, rights }),
-    resolveAddress: resolveAddress({ addresses, rights }),
+    resolveAddress: resolveAddress({ addresses, rights, picks, logger: deps.logger }),
     rateLimits: deps.rateLimits,
   };
 }

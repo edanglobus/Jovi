@@ -29,16 +29,16 @@ agent-os/              Product, standards, specs, decisions, learnings
 
 ## Modules
 
-| Module    | Owns                                             | Publishes                               |
-| --------- | ------------------------------------------------ | --------------------------------------- |
-| identity  | businesses, users, roles, permissions, invites   | TechnicianAdded                         |
-| customers | customers, addresses, history                    | CustomerCreated                         |
-| jobs      | job types, create, status, close                 | JobCreated, JobStatusChanged, JobClosed |
-| dispatch  | offers to techs, accept, fallback                | OffersSent, JobAccepted, OfferExpired   |
-| ledger    | split, balances, settlements (append-only)       | SettlementClosed                        |
-| messaging | notification center, settings, push, email       | MessageDelivered                        |
-| analytics | monthly totals, insights, export                 | nothing (listens only)                  |
-| files     | job files (photos, receipts): rows, signed links | nothing yet                             |
+| Module    | Owns                                             | Publishes                                                                                          |
+| --------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| identity  | businesses, users, roles, permissions, invites   | TechnicianAdded                                                                                    |
+| customers | customers, addresses, history                    | CustomerCreated                                                                                    |
+| jobs      | job types, create, status, close                 | JobCreated, JobStatusChanged, JobClosed, JobMovedOnTheWay (trigger, B128), JobDone (trigger, B126) |
+| dispatch  | offers to techs, accept, fallback                | OffersSent, JobAccepted, OfferExpired                                                              |
+| ledger    | split, balances, settlements (append-only)       | SettlementClosed                                                                                   |
+| messaging | notification center, settings, push, email       | MessageDelivered; queue items review_request, stuck_job_alert (B201)                               |
+| analytics | monthly totals, insights, export                 | nothing (listens only)                                                                             |
+| files     | job files (photos, receipts): rows, signed links | nothing yet                                                                                        |
 
 Later modules, added when their feature starts: `import` (F12, `ImportCompleted`), `billing`
 (F13, `SubscriptionChanged`; its screens only in `apps/web`), `inventory` (F14, `StockLow`), `documents` (F16), `trade-packs`
@@ -91,3 +91,16 @@ Center notifications work the same way: the action's transaction writes them thr
 messaging's database doors (`messaging.notify_job_changed`, `notify_job_taken`,
 `notify_job_closed` (B218), `notify_offer_canceled` (B219), `notify_new_device_login` (B262,
 called by `audit.record_login`)), and the push waits as a `NotificationSaved` outbox row.
+The "on the way" email (B128): trigger `jobs.queue_on_the_way` on `jobs.job_events` writes
+`JobMovedOnTheWay` {jobId, eventId} in the move's transaction; messaging's listener reads
+`messaging.on_the_way_email` (asSystem) and sends through the email port after commit.
+The receipt (B126) works the same: trigger `jobs.queue_receipt` writes `JobDone` on the done
+event; the listener reads `messaging.receipt_email` and links `GET /r/{token}` (a sealed
+token, `messaging.receipt_page`, asSystem, 7 days from the close).
+The review request (B127, B201): trigger `jobs.plan_review_request` plans a
+`messaging.review_requests` row and a `messaging.review_request` queue item {jobId} 2 hours after
+the close; the queue handler reads `messaging.review_request_email` (asSystem, 24 hours at most).
+The stuck job alert (B201): trigger `jobs.plan_stuck_alert` plans a `messaging.stuck_job_alert`
+queue item 60 minutes after the move on the way; the handler runs `messaging.alert_stuck_job`
+(job_stuck to each `job.assign` holder once, `NotificationSaved` for the push). Messaging's
+queue handlers leave through `messagingQueueHandlers` in its `index.ts`.

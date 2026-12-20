@@ -9,6 +9,7 @@ import {
   dateBounds,
   filtersChip,
   jobRow,
+  jobRowOpens,
   jobsBusiness,
   jobsLine,
   jobsListState,
@@ -368,4 +369,32 @@ describe("states", () => {
     runStateAction(card.action, { refetch, clear: vi.fn() });
     expect(refetch).toHaveBeenCalledTimes(1);
   });
+});
+
+// Spec: agent-os/specs/2026-12-19-0335-job-percent-screens (B187): a tap on an open job in the
+// owner's Jobs list opens Owner job; done and canceled rows stay as they are.
+describe("Jobs list row tap (B187)", () => {
+  const owner = ["job.view_all", "team.manage", "customer.view"];
+
+  it.each(["new", "offered", "accepted", "on_the_way", "arrived"] as const)(
+    "Given the owner's Jobs list, when they tap an open job (%s), then the Owner job screen opens for that job",
+    (status) => {
+      const row = item({ status, closedAt: null, amountCents: null, paymentMethod: null });
+
+      const opens = jobRowOpens(row, owner);
+
+      expect(opens).toBe(true);
+    },
+  );
+
+  it.each(["done", "canceled"] as const)(
+    "Given the owner's Jobs list, when they tap a done or canceled job (%s), then nothing opens, as before",
+    (status) => {
+      const row = item({ status });
+
+      const opens = jobRowOpens(row, owner);
+
+      expect(opens).toBe(false);
+    },
+  );
 });

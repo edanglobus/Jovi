@@ -2,13 +2,10 @@
 // database moves it to Unassigned and notifies the office in the same transaction.
 // Spec: agent-os/specs/2026-12-15-1025-hand-back
 import type { Result } from "@jovi/shared";
-import type { OutboxDeliverer } from "../../../platform/outbox";
+import { type OutboxDeliverer, REQUEST_DELIVER_MAX } from "../../../platform/outbox";
 import type { HandBackRepo } from "./ports";
 
 export type HandBackError = "not_found" | "illegal_status_change" | "idempotency_key_reused";
-
-/** Rows one hand-back delivers; the timer takes the rest. Technical default, as for offers. */
-const REQUEST_DELIVER_MAX = 5;
 
 export const handBackJob =
   ({

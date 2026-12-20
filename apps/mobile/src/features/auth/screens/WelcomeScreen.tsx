@@ -1,4 +1,3 @@
-import { welcomeWays } from "@jovi/shared";
 import { Button, colors, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { Image, StyleSheet, Text, View } from "react-native";
@@ -6,13 +5,14 @@ import { config } from "../../../config";
 import { t } from "../../../i18n";
 import { AuthScreen } from "../components/AuthScreen";
 import { authSizes } from "../components/sizes";
+import { welcomeButtons } from "../welcome";
 
 const mark = require("../../../../assets/app-mark.png");
 
-/** Design: onboarding-and-login-welcome-default.png */
+/** Design: new-log-in-without-phone-code/log-in-welcome-no-phone-code.png (B132, B44) */
 export function WelcomeScreen() {
   const router = useRouter();
-  const ways = welcomeWays(config);
+  const buttons = welcomeButtons(config);
   return (
     <AuthScreen back={false}>
       <View style={styles.brand}>
@@ -26,15 +26,15 @@ export function WelcomeScreen() {
         <Text style={styles.body}>{t("auth.welcome.body")}</Text>
       </View>
       <View style={styles.actions}>
-        <Button
-          variant="accent"
-          label={t("auth.welcome.phone")}
-          onPress={() => router.push("/phone")}
-        />
-        {/* Email or username login screens come with B44; the flag stays off until then. */}
-        {ways.includes("email") ? (
-          <Button variant="tinted" label={t("auth.welcome.email")} onPress={() => undefined} />
-        ) : null}
+        {/* No phone code in V0 (B132). Log in leads when the flag is on (B44). */}
+        {buttons.map((button) => (
+          <Button
+            key={button.href}
+            variant={button.variant}
+            label={button.label}
+            onPress={() => router.push(button.href)}
+          />
+        ))}
       </View>
       <View style={styles.footer}>
         <Text style={styles.terms}>{t("auth.welcome.terms")}</Text>

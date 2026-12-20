@@ -12,7 +12,8 @@ import type {
   PaymentMethod,
 } from "@jovi/shared";
 import { monthBounds } from "@jovi/shared";
-import { t } from "../../i18n";
+import { personName, t } from "../../i18n";
+import type { ShareDevice } from "../shell";
 
 // One locale for money and dates until the app picks one per user (as insights).
 const LOCALE = "en-US";
@@ -109,7 +110,9 @@ export function historyRow(item: JobListItem, timeZone: string): HistoryRow {
   return {
     id: item.id,
     title: t("history.rowTitle", { type: item.jobType.name, number: item.number }),
-    subtitle: [item.customerName, item.techName, day].filter((part) => part !== null).join(" · "),
+    subtitle: [item.customerName, item.techId ? personName(item.techName) : null, day]
+      .filter((part) => part !== null)
+      .join(" · "),
     amount: item.amountCents === null ? "" : wholeDollars(item.amountCents),
   };
 }
@@ -155,12 +158,7 @@ export function exportFileName(month: string, jobs: number): string {
   return t("history.fileName", { month: label, count: jobs });
 }
 
-export interface ShareDevice {
-  /** Writes base64 bytes to the cache; answers the file URI. */
-  writeFile(name: string, base64: string): Promise<string>;
-  /** Opens the system share sheet. */
-  share(uri: string, mimeType: string): Promise<void>;
-}
+export type { ShareDevice };
 
 export async function shareExport(answer: JobsExport, month: string, device: ShareDevice) {
   const uri = await device.writeFile(exportFileName(month, answer.jobs), answer.fileBase64);

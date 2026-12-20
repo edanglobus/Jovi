@@ -5,7 +5,11 @@ import { createFakePushSender } from "./fake";
 import { createPushSender, type PushMessage } from "./index";
 
 // Required since B42.
-const required = { TRUSTED_PROXY_COUNT: "1", LIMITS_HMAC_SECRET: "l".repeat(32) };
+const required = {
+  TRUSTED_PROXY_COUNT: "1",
+  LIMITS_HMAC_SECRET: "l".repeat(32),
+  RESERVED_NAMES_HMAC_SECRET: "r".repeat(32),
+};
 
 const message = {
   userId: "0193b6a0-7c00-7000-8000-0000000000a1",

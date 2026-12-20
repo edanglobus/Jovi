@@ -93,6 +93,8 @@ function answerJobs(text: string, params: readonly unknown[]) {
     custom_fields: JSON.parse(String(params[11])),
     created_at: "2026-12-13T22:30:00+00:00",
     stuck: false,
+    // B143: create_job's last argument, or the job type's length (Rekey, 60) when null.
+    duration_minutes: params[13] ?? 60,
   };
   return [
     { answer: { outcome: createdOrReplay(params[0]), job, customer: savedCustomer(params[2]) } },
@@ -105,12 +107,19 @@ function liveCheck(refused: boolean | undefined) {
   return [{ check_job_create: null }];
 }
 
+/** B226: before a paid lookup, the job id is free (TAKEN is used) and no pick is remembered. */
+function placeChecks(text: string, params: readonly unknown[]) {
+  if (text.includes("job_id_state")) return [{ state: params[1] === TAKEN ? "taken" : "free" }];
+  if (text.includes("picked_place")) return [{ pick: null }];
+  return undefined;
+}
+
 /** A database that answers like jobs.job_type_for_job and jobs.create_job. */
 function setup(options: SetupOptions = {}) {
   const db = createFakeDb((text, params) =>
     text.includes("check_job_create")
       ? liveCheck(options.liveCheckRefused)
-      : answerJobs(text, params),
+      : (placeChecks(text, params) ?? answerJobs(text, params)),
   );
   // Which asCaller transaction each call ran in, so a test can see two calls share one.
   const transactionOf: { text: string; transaction: number }[] = [];
@@ -365,6 +374,7 @@ describe("job number in the answers", () => {
           custom_fields: {},
           created_at: "2026-12-13T22:30:00+00:00",
           stuck: false,
+          duration_minutes: 60,
         },
         customer: {
           id: CARLA,
@@ -905,5 +915,74 @@ describe("POST /v1/jobs with customerEmail", () => {
     expect(error.details?.map((detail) => detail.path)).toEqual(["customerEmail"]);
     expect(db.calls.some((call) => call.text.includes("create_job"))).toBe(false);
     expect(db.calls.some((call) => call.text.includes("save_customer_email"))).toBe(false);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-0530-per-job-length (B143)
+describe("POST /v1/jobs with durationMinutes", () => {
+  const createCall = (calls: readonly FakeDbCall[]) =>
+    calls.find((call) => call.text.includes("create_job"));
+
+  it("given job type Rekey (60 min), when the owner creates a job without `durationMinutes`, then the job is saved and answered with `durationMinutes` 60", async () => {
+    const { post, db } = setup();
+
+    const response = await post(body);
+
+    expect(response.status).toBe(201);
+    expect(
+      ((await response.json()) as { job: { durationMinutes: unknown } }).job.durationMinutes,
+    ).toBe(60);
+    expect(createCall(db.calls)?.params).toHaveLength(14);
+    expect(createCall(db.calls)?.params[13]).toBeNull();
+  });
+
+  it("given job type Rekey (60 min), when the owner creates a job with `durationMinutes` 90, then the job is saved and answered with 90", async () => {
+    const { post, db } = setup();
+
+    const response = await post({ ...body, durationMinutes: 90 });
+
+    expect(response.status).toBe(201);
+    expect(
+      ((await response.json()) as { job: { durationMinutes: unknown } }).job.durationMinutes,
+    ).toBe(90);
+    expect(createCall(db.calls)?.params[13]).toBe(90);
+    expect(createCall(db.calls)?.text).toContain("$14");
+  });
+
+  it("given `durationMinutes` 4, 1441 or 90.5, when createJob is called, then the answer is 400 `validation_failed` with path `durationMinutes` and nothing is saved", async () => {
+    const { post, db } = setup();
+
+    for (const durationMinutes of [4, 1441, 90.5]) {
+      const response = await post({ ...body, durationMinutes });
+      const error = await errorOf(response);
+      expect(response.status).toBe(400);
+      expect(error.code).toBe("validation_failed");
+      expect(error.details?.map((detail) => detail.path)).toEqual(["durationMinutes"]);
+    }
+    expect(createCall(db.calls)).toBeUndefined();
+  });
+
+  it("given a caller without `job.create`, when they send createJob with `durationMinutes`, then they get 403 and nothing is saved", async () => {
+    const { post, db } = setup();
+
+    const response = await post({ ...body, durationMinutes: 90 }, "ann");
+
+    expect(response.status).toBe(403);
+    expect(db.calls).toEqual([]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-1030-uuidv7-ids (B184): drafts saved before UUIDv7 hold v4 ids.
+describe("POST /v1/jobs with an old v4 id", () => {
+  const V4_JOB = "3f2b8c4e-9a1d-4e6f-8b2a-5c7d9e0f1a2b";
+
+  it("Given a createJob body whose id is a v4 uuid (a draft from before), when it is sent, then the job is created with that id", async () => {
+    const { post, db } = setup();
+
+    const response = await post({ ...body, id: V4_JOB });
+
+    expect(response.status).toBe(201);
+    expect(((await response.json()) as { job: { id: unknown } }).job.id).toBe(V4_JOB);
+    expect(db.calls.find((call) => call.text.includes("create_job"))?.params[0]).toBe(V4_JOB);
   });
 });

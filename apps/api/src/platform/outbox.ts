@@ -9,6 +9,11 @@ import { startTimer } from "./timer";
 
 /** How often the timer looks for due rows. Technical default, not a product rule. */
 export const OUTBOX_POLL_MS = 10_000;
+/**
+ * Rows a request delivers right after its commit, while Cloud Run gives the CPU; the timer takes
+ * the rest. Technical default, one for every handler (B249).
+ */
+export const REQUEST_DELIVER_MAX = 5;
 /** Rows one timer run claims; the next run takes the rest. */
 const MAX_PER_RUN = 50;
 /** last_error keeps the error class and message only, never a payload value. */

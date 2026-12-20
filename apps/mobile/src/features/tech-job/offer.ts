@@ -181,7 +181,9 @@ export function afterAccept(
 ): AcceptStep {
   const outcome = acceptOutcome(result);
   if (!result.ok) return { outcome, work: null, open: null };
-  return { outcome, work: { ...result.value, jobType }, open: "job" };
+  // The accept answer has no email: null until the work view is read (B133).
+  const customer = { ...result.value.customer, email: null };
+  return { outcome, work: { ...result.value, customer, jobType }, open: "job" };
 }
 
 export interface DeclineStep {

@@ -1,6 +1,7 @@
 // HTTP plumbing shared by all modules: request ids, access logs, error responses, auth.
 export { assertCan, assertMember, auth, requirePermission } from "./auth";
 export { limitBody } from "./body-limit";
+export { gzipJson, noStore } from "./cheap-reads";
 export { addressForLimits, clientIp, UNKNOWN_IP } from "./client-ip";
 export { type AppEnv, requestContext } from "./context";
 export { mountDocs } from "./docs";

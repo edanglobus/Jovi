@@ -1,12 +1,10 @@
 // One business's board, asked again every few seconds while Today shows and the app is in front.
-import { getBoard, listUnavailableTechs } from "@jovi/shared";
+import { codeOf, getBoard, listUnavailableTechs } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useIsFocused } from "expo-router";
-import { ApiFailure, api, valueOrThrow } from "../../auth";
+import { api, valueOrThrow } from "../../auth";
 import { useAppActive } from "../../shell";
 import { boardState, refreshEvery, unavailableIdsOf, unavailableRefreshEvery } from "../board";
-
-const codeOf = (error: unknown) => (error instanceof ApiFailure ? error.code : null);
 
 export const boardKey = (businessId: string) => ["board", businessId];
 

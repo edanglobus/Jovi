@@ -700,3 +700,78 @@ describe("sessionMayExist fails closed (B150)", () => {
     expect((marked as Error).cause).toBe(cause);
   });
 });
+
+// B132 acceptance (spec 2026-12-15-0510-login-without-sms, "Sign up"). The API keeps the login
+// email and the password hash in identity.user_logins; Supabase only ever sees the placeholder.
+describe("Supabase session minter: ensureEmailUser (B132)", () => {
+  it("Given sign up, when `auth.users` is read, then the user has only the placeholder email, no phone and no password hash", async () => {
+    const { minter, calls, db } = build({
+      "POST /auth/v1/admin/users": (call) => ({
+        status: 200,
+        body: { id: USER, email: call.body?.email, phone: "" },
+      }),
+    });
+
+    const userId = await minter.ensureEmailUser();
+
+    const creates = calls.filter((call) => call.method === "POST" && call.path.endsWith("/users"));
+    const email = String(creates[0]?.body?.email);
+    expect(userId).toBe(USER);
+    expect(creates).toHaveLength(1);
+    expect(email).toMatch(/^[0-9a-f-]{36}@login\.invalid$/);
+    expect(Object.keys(creates[0]?.body ?? {}).sort()).toEqual(["email", "email_confirm"]);
+    expect(creates[0]?.body).toEqual({ email, email_confirm: true });
+    expect(
+      db.calls.some(
+        (call) => call.text.includes("identity.save_login_email") && call.params.includes(email),
+      ),
+    ).toBe(true);
+  });
+});
+
+// B132 review: a sign up that made a Supabase user but saved no account deletes it again.
+describe("Session minter: removeUser (B132)", () => {
+  it("Given the Supabase adapter, when removeUser runs, then it calls DELETE /auth/v1/admin/users/<id>", async () => {
+    const { minter, calls } = build({
+      [`DELETE /auth/v1/admin/users/${USER}`]: { status: 200, body: {} },
+    });
+
+    await minter.removeUser(USER);
+
+    expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([
+      `DELETE /auth/v1/admin/users/${USER}`,
+    ]);
+  });
+
+  it("Given the user is already gone (404), when removeUser runs, then it is done", async () => {
+    const { minter } = build({
+      [`DELETE /auth/v1/admin/users/${USER}`]: { status: 404, body: { msg: "User not found" } },
+    });
+
+    await expect(minter.removeUser(USER)).resolves.toBeUndefined();
+  });
+
+  it("Given Supabase answers 500, when removeUser runs, then it throws unavailable", async () => {
+    const { minter } = build({
+      [`DELETE /auth/v1/admin/users/${USER}`]: { status: 500, body: {} },
+    });
+
+    const error = await minter.removeUser(USER).then(
+      () => null,
+      (failed: unknown) => failed,
+    );
+
+    expect((error as { code?: string } | null)?.code).toBe("auth_unavailable");
+  });
+
+  it("Given the fake, when removeUser runs, then the user is gone and its sessions stop refreshing", async () => {
+    const fake = createFakeSessionMinter();
+    const userId = await fake.ensureEmailUser();
+    const session = await fake.mint(userId);
+
+    await fake.removeUser(userId);
+
+    expect(fake.users).toEqual([]);
+    expect(await fake.refresh(session.refreshToken)).toBe("ended");
+  });
+});

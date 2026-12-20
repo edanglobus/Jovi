@@ -411,7 +411,8 @@ create temp table correct_view_one as select jobs.correct_view(pg_temp.b('a'), p
 create temp table correct_one as
   select jobs.correct_amount(pg_temp.b('a'), pg_temp.j('d1'),
     jsonb_build_object('amount_cents', 30000, 'tech_share_cents', 17000,
-                       'business_share_cents', 13000, 'balance_change_cents', 17000)) as answer;
+                       'business_share_cents', 13000, 'balance_change_cents', 17000,
+                       'reason', 'Price fixed')) as answer;
 select pg_temp.as_owner();
 select results_eq(
   $$select v.answer ->> 'outcome', (v.answer ->> 'tech_percent')::int, c.answer ->> 'outcome',

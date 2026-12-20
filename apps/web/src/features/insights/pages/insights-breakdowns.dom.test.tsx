@@ -308,3 +308,205 @@ describe("insights page breakdowns", () => {
     expect(shown()).not.toContain("Dani");
   });
 });
+
+// B247 (spec agent-os/specs/2026-12-18-2040-web-breakdown-cards): the four new cards on the whole
+// page, with the answer as the API sent it.
+describe("insights page breakdown cards (B247)", () => {
+  const ownAnswer = (query: Record<string, unknown>): Answer => {
+    const answer = breakdownsAnswer(query);
+    if (!answer.ok) return answer;
+    const value: MonthBreakdowns = {
+      ...(answer.value as MonthBreakdowns),
+      scope: "own",
+      highlights: [],
+      byPaymentMethod: [
+        { method: "zelle", jobsDone: 2, revenueCents: 30000, collectedByTechsCents: 30000 },
+      ],
+      byLeadSource: [{ leadSource: "yelp", jobsDone: 2, revenueCents: 30000 }],
+      byWeekday: Array.from({ length: WEEKDAYS }, (_, weekday) => ({
+        weekday,
+        jobsDone: weekday === 2 ? 2 : 0,
+        revenueCents: weekday === 2 ? 30000 : 0,
+      })),
+      byHour: Array.from({ length: DAY_HOURS }, (_, hour) => ({
+        hour,
+        jobsDone: hour === 14 ? 2 : 0,
+        revenueCents: hour === 14 ? 30000 : 0,
+      })),
+    };
+    return { ok: true, value };
+  };
+
+  it("Given a tech's own-scope answer (only their jobs, no highlights), when This month shows, then the four cards show the caller's lines only, as the API sent them", async () => {
+    api.breakdowns = ownAnswer;
+
+    await open();
+
+    const titles = [...document.querySelectorAll("h2")].map(words);
+    const after = titles.indexOf("By technician") + 1;
+    expect(titles.slice(after, after + 4)).toEqual([
+      "By payment method",
+      "By lead source",
+      "By weekday",
+      "By hour",
+    ]);
+    expect(shown()).toContain("Zelle · 100%");
+    expect(shown()).toContain("Yelp");
+    expect(shown()).toContain("Tuesday paid the most");
+    expect(shown()).not.toContain("Cash ·");
+    expect(shown()).not.toContain("Google");
+  });
+
+  it("Given the breakdowns are loading, fail, or the month is empty, when This month shows, then none of the four cards shows (B191 skeletons, failed line or nothing)", async () => {
+    api.breakdowns = failed("internal");
+
+    await open();
+
+    expect(shown()).toContain("Breakdowns couldn't load");
+    for (const title of ["By payment method", "By lead source", "By weekday", "By hour"]) {
+      expect(shown()).not.toContain(title);
+    }
+  });
+});
+
+// B266 (spec agent-os/specs/2026-12-18-2201-month-drilldown): each bar, row, column and highlight
+// with a value the jobs search can ask is a link (an <a href>, with an aria-label "Open ... jobs,
+// November 2026"); a line with no value ("Not set", no tech) is plain text.
+describe("insights page drill links (B266)", () => {
+  const REKEY = "0193b6a0-7c00-7000-8000-0000000000e1";
+  const BEA = "0193b6a0-7c00-7000-8000-0000000000a4";
+
+  const drillAnswer = (query: Record<string, unknown>): Answer => {
+    const answer = breakdownsAnswer(query);
+    if (!answer.ok) return answer;
+    const value: MonthBreakdowns = {
+      ...(answer.value as MonthBreakdowns),
+      profitByJobType: [{ jobTypeId: REKEY, name: "Rekey", jobsDone: 4, profitCents: 50000 }],
+      byTech: [
+        { techId: DANI, name: "Dani", jobsDone: 5, revenueCents: 500000 },
+        { techId: BEA, name: "Bea", jobsDone: 3, revenueCents: 300000 },
+        { techId: null, name: null, jobsDone: 1, revenueCents: 10000 },
+      ],
+      byPaymentMethod: [
+        { method: "cash", jobsDone: 5, revenueCents: 500000, collectedByTechsCents: 0 },
+        { method: null, jobsDone: 1, revenueCents: 10000, collectedByTechsCents: 0 },
+      ],
+      byLeadSource: [
+        { leadSource: "google", jobsDone: 5, revenueCents: 500000 },
+        { leadSource: null, jobsDone: 1, revenueCents: 10000 },
+      ],
+      byWeekday: Array.from({ length: WEEKDAYS }, (_, weekday) => ({
+        weekday,
+        jobsDone: weekday === 6 ? 2 : 0,
+        revenueCents: weekday === 6 ? 30000 : 0,
+      })),
+      byHour: Array.from({ length: DAY_HOURS }, (_, hour) => ({
+        hour,
+        jobsDone: hour === 9 ? 2 : 0,
+        revenueCents: hour === 9 ? 30000 : 0,
+      })),
+      highlights: [
+        {
+          kind: "top_job_type",
+          jobTypeId: REKEY,
+          name: "Rekey",
+          profitCents: 50000,
+          jobsDone: 4,
+          shareBasisPoints: 5000,
+        },
+        {
+          kind: "top_payment_method",
+          method: "cash",
+          revenueCents: 500000,
+          collectedByTechsCents: 0,
+          jobsDone: 5,
+          shareBasisPoints: 6000,
+        },
+        {
+          kind: "top_tech",
+          techId: DANI,
+          name: "Dani",
+          revenueCents: 500000,
+          jobsDone: 5,
+          shareBasisPoints: 6000,
+        },
+        { kind: "best_month", month: "2026-11", revenueCents: 500000 },
+      ],
+    };
+    return { ok: true, value };
+  };
+
+  const links = () => [...document.querySelectorAll<HTMLAnchorElement>("a[href^='/jobs?']")];
+  const hrefs = () => links().map((one) => one.getAttribute("href"));
+  const linkNamed = (name: string) =>
+    links().find((one) => one.getAttribute("aria-label") === name);
+
+  it('[M1] Given ready breakdowns, when This month shows, then each linked row is a link with its href and a name like "Open Cash jobs, November 2026"', async () => {
+    api.breakdowns = drillAnswer;
+
+    await open();
+
+    const cash = linkNamed("Open Cash jobs, November 2026");
+    expect(cash?.getAttribute("href")).toBe("/jobs?month=2026-11&payment=cash");
+    expect(hrefs()).toEqual(
+      expect.arrayContaining([
+        "/jobs?month=2026-11&source=google",
+        `/jobs?month=2026-11&jobType=${REKEY}`,
+        `/jobs?month=2026-11&tech=${DANI}`,
+        `/jobs?month=2026-11&tech=${BEA}`,
+      ]),
+    );
+    expect(links().every((one) => one.getAttribute("aria-label")?.startsWith("Open "))).toBe(true);
+  });
+
+  it("[M1] Given ready breakdowns, when This month shows, then the weekday and hour columns and the trend bars are links", async () => {
+    api.breakdowns = drillAnswer;
+
+    await open();
+
+    expect(hrefs()).toEqual(
+      expect.arrayContaining([
+        "/jobs?month=2026-11&weekday=6",
+        "/jobs?month=2026-11&weekday=0",
+        "/jobs?month=2026-11&hour=9",
+        "/jobs?month=2026-10",
+        "/jobs?month=2026-06",
+      ]),
+    );
+  });
+
+  it("[M1] Given the four highlights, when This month shows, then each highlight card is a link to its value's jobs", async () => {
+    api.breakdowns = drillAnswer;
+
+    await open();
+
+    const highlights = document.querySelector('section[aria-label="Highlights"]');
+    const inside = [...(highlights?.querySelectorAll("a") ?? [])].map((one) =>
+      one.getAttribute("href"),
+    );
+    expect(inside).toEqual([
+      `/jobs?month=2026-11&jobType=${REKEY}`,
+      "/jobs?month=2026-11&payment=cash",
+      `/jobs?month=2026-11&tech=${DANI}`,
+      "/jobs?month=2026-11",
+    ]);
+  });
+
+  it("[M2] Given a Not set row, when This month shows, then it is not a link", async () => {
+    api.breakdowns = drillAnswer;
+
+    await open();
+
+    const notSet = [...document.querySelectorAll("div, li, tr, span")].filter(
+      (one) => words(one).startsWith("Not set") && one.children.length <= 4,
+    );
+    expect(notSet.length).toBeGreaterThan(0);
+    expect(
+      notSet.every((one) => one.closest("a") === null && one.querySelector("a") === null),
+    ).toBe(true);
+    expect(hrefs().some((href) => /=none|=null|=other/.test(href ?? ""))).toBe(false);
+    // Cash row and highlight, Google row, Dani row and highlight, Bea row: the lines with no
+    // value (Not set, no tech) add no link.
+    expect(hrefs().filter((href) => /payment=|source=|tech=/.test(href ?? ""))).toHaveLength(6);
+  });
+});

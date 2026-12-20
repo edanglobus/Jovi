@@ -1,20 +1,35 @@
 // The jobs table's API calls through the web's typed client. A failure throws its error code.
 import {
   assignJob,
+  cancelJob,
   correctJobAmount,
   getFreeTechs,
   getJobDetail,
+  HELD_READ_MS,
   type JobSearch,
+  listJobTypes,
   previewJobCorrection,
   searchJobs,
   sendOffers,
+  valueOrThrow,
 } from "@jovi/shared";
 import { getApi } from "../../api";
-import { valueOrThrow } from "../../api-failure";
+import { cancelInput } from "./cancel";
 
 /** One page of the search (POST, so the search text stays out of URLs and logs). */
 export const readJobs = async (body: JobSearch) =>
   valueOrThrow(await getApi().call(searchJobs, { body }));
+
+/** The business's live job types: the drill chip names its job type (B266). */
+export const readJobTypes = async (businessId: string) =>
+  valueOrThrow(await getApi().call(listJobTypes, { query: { businessId } })).jobTypes;
+
+/** Job types rarely change, so they are held 5 minutes (B179). */
+export const jobTypesQuery = (businessId: string) => ({
+  queryKey: ["jobs", "types", businessId] as const,
+  queryFn: () => readJobTypes(businessId),
+  staleTime: HELD_READ_MS,
+});
 
 /** One job as the owner sees it: contact (with customer.view) and timeline (B157). */
 export const readJobDetail = async (businessId: string, jobId: string) =>
@@ -25,25 +40,35 @@ export const readCorrectionPreview = async (
   businessId: string,
   jobId: string,
   amountCents: number | null,
+  techPercent: number | null = null,
 ) =>
   valueOrThrow(
     await getApi().call(previewJobCorrection, {
       params: { jobId },
-      query: amountCents === null ? { businessId } : { businessId, amountCents },
+      query: {
+        businessId,
+        ...(amountCents === null ? {} : { amountCents }),
+        ...(techPercent === null ? {} : { techPercent }),
+      },
     }),
   ).preview;
 
-/** The owner's correction (B240): one Idempotency-Key per typed amount, so Try again is safe. */
+/**
+ * The owner's correction (B240) with its reason (B259) and new tech percent (B260, null keeps
+ * the saved one): one Idempotency-Key per amount, percent and reason, so Try again is safe.
+ */
 export const saveCorrection = async (
   businessId: string,
   jobId: string,
   amountCents: number,
+  reason: string,
   idempotencyKey: string,
+  techPercent: number | null = null,
 ) =>
   valueOrThrow(
     await getApi().call(correctJobAmount, {
       params: { jobId },
-      body: { businessId, amountCents },
+      body: { businessId, amountCents, reason, ...(techPercent === null ? {} : { techPercent }) },
       idempotencyKey,
     }),
   );
@@ -69,3 +94,7 @@ export const assignTech = async (
       body: allowOverlap ? { businessId, techId, allowOverlap } : { businessId, techId },
     }),
   );
+
+/** Cancels a job with its reason (B227); the API decides if it may and who is told. */
+export const cancelTheJob = async (businessId: string, jobId: string, reason: string) =>
+  valueOrThrow(await getApi().call(cancelJob, cancelInput(businessId, jobId, reason)));

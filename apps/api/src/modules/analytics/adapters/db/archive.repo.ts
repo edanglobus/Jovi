@@ -1,5 +1,6 @@
 // Postgres side of HistoryMonthsRepo and SettlementExportRepo: analytics.history_months and
-// analytics.settlement_export (migrations 20261215090000, 20261215163000). Since B177
+// analytics.settlement_export (migrations 20261215090000, 20261215163000), and the export's audit
+// door audit.record_settlement_export (20261219092000). Since B177
 // (20261215230000) each month's numbers come from the analytics.monthly_stats summary.
 import {
   type HistoryMonth,
@@ -129,6 +130,14 @@ export function createSettlementExportRepo(db: Db): SettlementExportRepo {
             moveCents: j.move_cents,
           })),
         };
+      }),
+    recordExport: (userId, businessId, settlementId, jobs) =>
+      db.asCaller(userId, async (query) => {
+        await query("select audit.record_settlement_export($1, $2, $3)", [
+          businessId,
+          settlementId,
+          jobs,
+        ]);
       }),
   };
 }

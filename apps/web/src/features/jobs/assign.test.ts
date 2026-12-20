@@ -10,7 +10,16 @@
 // - assignErrorReason(code | null) -> the Assign error banner's reason (the calendar's words)
 import type { FreeTech, JobStatus } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { assignErrorReason, busyButtons, chooseTechShown, mainButton, techRows } from "./assign";
+import * as shared from "../ui";
+import {
+  assignErrorReason,
+  busyButtons,
+  chooseTechShown,
+  isNetworkFailure,
+  mainButton,
+  rangeText,
+  techRows,
+} from "./assign";
 
 const CHICAGO = "America/Chicago";
 const DANI = "0193b6a0-7c00-7000-8000-0000000000a2";
@@ -79,5 +88,27 @@ describe("jobs drawer Choose a tech (B255)", () => {
     const reason = assignErrorReason("job_not_open");
 
     expect(reason).toBe("The job just changed. Check the calendar and pick a tech again.");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-18-2131-shared-assign-helpers (B263, one shared door)
+describe("jobs drawer uses the shared assign helpers", () => {
+  it("Given the jobs feature, when its rangeText, techRows, assignErrorReason and isNetworkFailure (assign.ts) are compared with features/ui, then they are the same functions, and its mainButton gives the shared assign labels", () => {
+    const ours = { rangeText, techRows, assignErrorReason, isNetworkFailure };
+
+    const theirs = {
+      rangeText: shared.rangeText,
+      techRows: shared.techRows,
+      assignErrorReason: shared.assignErrorReason,
+      isNetworkFailure: shared.isNetworkFailure,
+    };
+    const labels = [null, "Dani"].map((name) => mainButton(name));
+
+    for (const name of Object.keys(ours) as (keyof typeof ours)[]) {
+      expect(theirs[name], name).toBeTypeOf("function");
+      expect(ours[name], name).toBe(theirs[name]);
+    }
+    expect(shared.mainButton).toBeTypeOf("function");
+    expect(labels).toEqual([null, "Dani"].map((name) => shared.mainButton("assign", name)));
   });
 });

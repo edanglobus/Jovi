@@ -114,7 +114,8 @@ create function pg_temp.correct_in(business uuid, n text, amount bigint, tech_sh
                                    business_share bigint, move bigint) returns jsonb language sql as $$
   select jobs.correct_amount(business, pg_temp.job(n),
     jsonb_build_object('amount_cents', amount, 'tech_share_cents', tech_share,
-                       'business_share_cents', business_share, 'balance_change_cents', move))
+                       'business_share_cents', business_share, 'balance_change_cents', move,
+                       'reason', 'Price fixed'))
 $$;
 create function pg_temp.correct(n text, amount bigint, tech_share bigint, business_share bigint,
                                 move bigint) returns jsonb language sql as $$

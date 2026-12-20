@@ -1,7 +1,7 @@
 // One send of a kept photo to B170's routes (B171): start (a fresh signed link each time, the
 // old one may have run out), PUT the file, finish. The phone-made id makes every retry safe.
 // Spec: agent-os/specs/2026-12-15-1510-photo-shrink
-import type { ApiResult, Attachment } from "@jovi/shared";
+import type { ApiResult, Attachment, AttachmentKind } from "@jovi/shared";
 import type { PhotoDevice } from "./photo-device";
 
 /** A kept photo as the action list holds it: its file name only, never a signed link. */
@@ -9,6 +9,7 @@ export interface PhotoToSend {
   attachmentId: string;
   businessId: string;
   jobId: string;
+  kind: AttachmentKind;
   fileName: string;
   mimeType: string;
   sizeBytes: number;
@@ -19,7 +20,7 @@ export interface StartPhotoBody {
   id: string;
   businessId: string;
   jobId: string;
-  kind: "photo";
+  kind: AttachmentKind;
   mimeType: string;
   sizeBytes: number;
   sha256: string;
@@ -79,7 +80,7 @@ export async function sendPhoto(
     id: photo.attachmentId,
     businessId: photo.businessId,
     jobId: photo.jobId,
-    kind: "photo",
+    kind: photo.kind,
     mimeType: photo.mimeType,
     sizeBytes: photo.sizeBytes,
     sha256: photo.sha256,

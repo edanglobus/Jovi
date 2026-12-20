@@ -60,6 +60,7 @@ function setup(
   const messaging = createMessagingModule({
     db,
     push: { send: async () => undefined },
+    email: { send: async () => ({}) },
     logger: createLogger("fatal"),
     errorReporter: createFakeErrorReporter(),
     emailLinks: links,
@@ -254,9 +255,31 @@ describe("prepareCustomerEmail: footer", () => {
   });
 });
 
+// B128: every kind but the receipt is skipped for an unsubscribed address (ADR 0020 point 4).
+// Spec: agent-os/specs/2026-12-19-0026-on-the-way-email
+describe("prepareCustomerEmail: kind on_the_way (B128)", () => {
+  it("Given an address on the business's unsubscribe list, when an on_the_way email is prepared, then it is skipped with reason suppressed", async () => {
+    const { messaging } = setup(keyPro({ list: ["dana@example.com"] }));
+
+    const answer = await messaging.prepareCustomerEmail(OLIVE, {
+      ...receipt,
+      kind: "on_the_way" as never,
+      subject: "Dani from Key Pro is on the way",
+      text: "Dani from Key Pro is on the way.",
+      idempotencyKey: "on-the-way-0193b6a0-7c00-7000-8000-0000000000e1",
+    });
+
+    expect(answer).toEqual({ outcome: "skipped", reason: "suppressed" });
+  });
+});
+
 describe("email link config with the fake (B125)", () => {
   it("Given the fake and no EMAIL_LINK_SECRET or PUBLIC_API_URL, when config loads, then it loads and unsubscribe links start with https://api.jovi.invalid/email/unsubscribe/", async () => {
-    const config = loadConfig({ TRUSTED_PROXY_COUNT: "1", LIMITS_HMAC_SECRET: "l".repeat(32) });
+    const config = loadConfig({
+      TRUSTED_PROXY_COUNT: "1",
+      LIMITS_HMAC_SECRET: "l".repeat(32),
+      RESERVED_NAMES_HMAC_SECRET: "r".repeat(32),
+    });
     const { messaging } = setup(keyPro(), emailLinks(config));
 
     const message = readyMessage(await messaging.prepareCustomerEmail(OLIVE, receipt));

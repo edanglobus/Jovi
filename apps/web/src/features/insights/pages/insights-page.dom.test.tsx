@@ -8,10 +8,12 @@
 // with `disabled` when off; each tile is a <section> whose first child is its label and second its
 // value; while loading each skeleton tile has data-skeleton="tile"; banners are the shared Banner.
 import {
+  DAY_HOURS,
   exportJobs,
   getMonthInsights,
   type MonthNumbers,
   monthChoices,
+  WEEKDAYS,
   XLSX_MIME_TYPE,
 } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -98,6 +100,19 @@ const noBreakdowns = (query: Record<string, unknown>) => {
       bestMonth: null,
       profitByJobType: [],
       byTech: [],
+      // B192 lines: an empty month answers no rows and a 0 per weekday and hour.
+      byPaymentMethod: [],
+      byLeadSource: [],
+      byWeekday: Array.from({ length: WEEKDAYS }, (_, weekday) => ({
+        weekday,
+        jobsDone: 0,
+        revenueCents: 0,
+      })),
+      byHour: Array.from({ length: DAY_HOURS }, (_, hour) => ({
+        hour,
+        jobsDone: 0,
+        revenueCents: 0,
+      })),
       highlights: [],
     },
   };
@@ -806,5 +821,34 @@ describe("insights page business change while exporting", () => {
     expect(running).toBeDefined();
     expect(running?.disabled).toBe(true);
     expect(api.exported.map((one) => one.businessId)).toEqual([A]);
+  });
+});
+
+// B266 (spec agent-os/specs/2026-12-18-2201-month-drilldown): the page's bars link to the jobs list
+// for the month on screen.
+describe("insights page drill links (B266)", () => {
+  const hrefs = () =>
+    [...document.querySelectorAll<HTMLAnchorElement>("a[href^='/jobs?']")].map((one) =>
+      one.getAttribute("href"),
+    );
+
+  it("[M1] Given the page shows November 2026, when the revenue trend shows, then each of its six bars links to its own month", async () => {
+    await open();
+
+    expect(hrefs()).toEqual(
+      expect.arrayContaining(["/jobs?month=2026-06", "/jobs?month=2026-10", "/jobs?month=2026-11"]),
+    );
+  });
+
+  it("[M1] Given the owner picks October 2026, when the breakdowns show, then the weekday columns link to October", async () => {
+    await open();
+    await press(chip());
+
+    await press(menuItem("October 2026"));
+
+    expect(hrefs()).toEqual(
+      expect.arrayContaining(["/jobs?month=2026-10&weekday=6", "/jobs?month=2026-10&hour=9"]),
+    );
+    expect(hrefs().some((href) => href?.includes("month=2026-11&weekday"))).toBe(false);
   });
 });

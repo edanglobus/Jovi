@@ -101,6 +101,8 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    Then list it under `api.secret_env` in that env's tfvars, so Cloud Run mounts it.
    `limits-hmac-secret` (32+ random characters, e.g. `openssl rand -hex 32`) is required: the API
    does not start without it, and in staging and prod so is `google-maps-api-key` (B82).
+   `reserved-names-hmac-secret` (32+ random characters) is required too (B37): it keys the
+   HMAC of every username ever saved. Never rotate it: a new key frees every old username.
    `supabase-secret-key` is the project's `sb_secret_...` key; without
    it SMS code login answers 503.
    Rotating either: add a new version, then redeploy. Rotating `limits-hmac-secret` resets the
@@ -171,7 +173,8 @@ Options only: which replacement to use is decided when a move is on the table.
 - `auth`: phone code login and the `users`, `identities`, `sessions`, `refresh_tokens` tables;
   `auth.uid()` and `auth.jwt()` must read our own token (the API's Supabase Auth port has a fake)
 - `storage`: the buckets, their files and the `storage.objects` access checks (API Storage port)
-- `pg_cron`: the timer jobs of ADR 0018 (`cron.schedule`); load `pg_cron` or run them elsewhere
+- `pg_cron`: the timer jobs of ADR 0018 (`cron.schedule`, `cron.unschedule` by name, read from
+  `cron.job`); load `pg_cron` or run them elsewhere
 - `realtime`: the board change feed (`supabase_realtime` publication on `jobs.board_changes`)
 - `roles`: create `anon`, `authenticated`, `service_role`, `supabase_auth_admin` and their grants
 
@@ -203,7 +206,7 @@ only queues the build (`--no-wait`); watch it on expo.dev. GitHub env `dev` hold
 Set the app values once per EAS environment (same names as `.env.example`, all public):
 `eas env:create --environment preview --name EXPO_PUBLIC_APP_ENV --value dev --visibility plaintext`,
 then `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_EMAIL_LOGIN`
-(`on` or `off`) and, once the API is
+(`on` or `off`; the phone app reads it as `on` when not set) and, once the API is
 deployed, `EXPO_PUBLIC_API_URL` (https only outside local; the app fails fast otherwise).
 
 What each kind of build needs:

@@ -3,6 +3,8 @@
 import type { CustomerLookup, JobType } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import {
+  asDraft,
+  draftLength,
   emptyDraft,
   fieldErrorsFrom,
   fillFromCustomer,
@@ -10,6 +12,7 @@ import {
   formProblems,
   foundLine,
   isLastAddress,
+  lengthChips,
   lookupPhone,
   type NewJobDraft,
   pricePlaceholder,
@@ -18,6 +21,7 @@ import {
   whoOf,
   whoOptions,
   withAddress,
+  withJobType,
 } from "./form";
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
@@ -211,5 +215,129 @@ describe("Who gets it (B79)", () => {
     expect(whoOptions({ canAssign: false, who: "free" })).toEqual([]);
     expect(whoOf(filled({ who: "free" }), { canAssign: false })).toBe("none");
     expect(whoOf(filled({ who: "free" }), { canAssign: true })).toBe("free");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-19-0605-web-job-length (B272). Design jobs-new-job-drawer
+// (212:10536): Length 1 h | 1 h 30 min | 2 h | Other in the Job card.
+describe("Length chips (B272)", () => {
+  const HEATER = "0193b6a0-7c00-7000-8000-0000000000e4";
+  const RISER = "0193b6a0-7c00-7000-8000-0000000000e5";
+  const waterHeater: JobType = {
+    id: HEATER,
+    key: "water_heater_repair",
+    name: "Water heater repair",
+    icon: "water",
+    durationMinutes: 90,
+    priceMinCents: null,
+    priceMaxCents: null,
+    fields: [],
+  };
+  const riser: JobType = {
+    ...waterHeater,
+    id: RISER,
+    key: "riser",
+    name: "Riser",
+    durationMinutes: 45,
+  };
+  const heaterJob = (parts: Partial<NewJobDraft> = {}): NewJobDraft =>
+    filled({ jobTypeId: HEATER, customFields: {}, ...parts });
+  const bodyFor = (draft: NewJobDraft, jobType: JobType) =>
+    toCreateBody(draft, { businessId: A, jobType }) as Record<string, unknown>;
+  const picked = (draft: NewJobDraft, jobType: JobType) =>
+    lengthChips(draft, jobType).filter((chip) => chip.selected);
+
+  it("Given the owner picks Water heater repair (90 min), when the Job card shows, then Length shows 1 h, 1 h 30 min, 2 h, Other with 1 h 30 min picked", () => {
+    const draft = withJobType(heaterJob({ jobTypeId: null }), HEATER);
+
+    const chips = lengthChips(draft, waterHeater);
+
+    expect(chips.map((chip) => chip.label)).toEqual(["1 h", "1 h 30 min", "2 h", "Other"]);
+    expect(picked(draft, waterHeater).map((chip) => chip.label)).toEqual(["1 h 30 min"]);
+  });
+
+  it('Given a job type of 45 minutes, when it is picked, then Other is picked and reads "Other · 45 min"', () => {
+    const draft = withJobType(heaterJob({ jobTypeId: null }), RISER);
+
+    const chips = picked(draft, riser);
+
+    expect(chips).toHaveLength(1);
+    expect(chips[0]?.minutes).toBeNull();
+    expect(chips[0]?.label).toBe("Other · 45 min");
+  });
+
+  it("Given the owner clicked 2 h, when they pick another job type, then the length goes back to that job type's length", () => {
+    const clicked = heaterJob({ durationMinutes: 120 });
+
+    const next = withJobType(clicked, RISER);
+
+    expect(next.jobTypeId).toBe(RISER);
+    expect(next.durationMinutes).toBeNull();
+    expect(draftLength(next, riser)).toBe(45);
+  });
+
+  it("Given the owner clicked 2 h, when they pick the same job type again, then 2 h stays picked", () => {
+    const clicked = heaterJob({ durationMinutes: 120 });
+
+    const same = withJobType(clicked, HEATER);
+
+    expect(same.durationMinutes).toBe(120);
+    expect(picked(same, waterHeater).map((chip) => chip.label)).toEqual(["2 h"]);
+  });
+
+  it("Given the owner types 150 in Other, when Create job is pressed, then createJob is sent with `durationMinutes` 150", () => {
+    const draft = heaterJob({ durationMinutes: 150 });
+
+    const problems = formProblems(draft, waterHeater, NOW);
+    const body = bodyFor(draft, waterHeater);
+
+    expect(problems).toEqual({});
+    expect(body.durationMinutes).toBe(150);
+  });
+
+  it('Given the owner types 0, 2000 or "abc" in Other, when Create job is pressed, then nothing is sent and "Enter 5 to 1440 minutes." shows under Length', () => {
+    const tooShort = heaterJob({ durationMinutes: 0 });
+    const tooLong = heaterJob({ durationMinutes: 2000 });
+    const notWhole = heaterJob({ durationMinutes: 7.5 });
+
+    const problems = [tooShort, tooLong, notWhole].map((one) =>
+      formProblems(one, waterHeater, NOW),
+    );
+
+    expect(problems).toEqual([
+      { durationMinutes: "lengthInvalid" },
+      { durationMinutes: "lengthInvalid" },
+      { durationMinutes: "lengthInvalid" },
+    ]);
+    expect(problemText("lengthInvalid" as Parameters<typeof problemText>[0])).toBe(
+      "Enter 5 to 1440 minutes.",
+    );
+  });
+
+  it("Given the owner did not touch Length, when Create job is pressed, then createJob is sent with the job type's length as `durationMinutes`", () => {
+    const draft = heaterJob();
+
+    const body = bodyFor(draft, waterHeater);
+
+    expect(emptyDraft(JOB).durationMinutes).toBeNull();
+    expect(body.durationMinutes).toBe(90);
+  });
+
+  it("Given the owner clicked 2 h, when Create job is pressed, then createJob is sent with `durationMinutes` 120", () => {
+    const draft = heaterJob({ durationMinutes: 120 });
+
+    const body = bodyFor(draft, waterHeater);
+
+    expect(body.durationMinutes).toBe(120);
+  });
+
+  it("Given a draft saved in the tab before this change (no length), when the drawer opens, then the draft loads with the job type's length", () => {
+    const { durationMinutes: _length, ...older } = heaterJob({ durationMinutes: null });
+
+    const loaded = asDraft(JSON.parse(JSON.stringify(older)));
+
+    expect(loaded).not.toBeNull();
+    expect(loaded?.durationMinutes).toBeNull();
+    expect(loaded && bodyFor(loaded, waterHeater).durationMinutes).toBe(90);
   });
 });

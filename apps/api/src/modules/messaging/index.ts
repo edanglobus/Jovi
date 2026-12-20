@@ -5,12 +5,22 @@ import type { Db } from "../../platform/db";
 import type { EventBus } from "../../platform/events";
 import type { Logger } from "../../platform/logger";
 import type { ErrorReporter } from "../../platform/monitoring";
+import { type QueueHandlerEntry, queueHandler } from "../../platform/queue";
 import type { OffersSent } from "../dispatch";
-import { makeUnsubscribeToken, readUnsubscribeToken } from "./adapters/crypto/unsubscribe-token";
+import { makeReceiptToken, readReceiptToken } from "./adapters/crypto/receipt-token";
+import {
+  makeStableUnsubscribeToken,
+  makeUnsubscribeToken,
+  readUnsubscribeToken,
+} from "./adapters/crypto/unsubscribe-token";
 import { createEmailRepo } from "./adapters/db/email.repo";
 import { createNotificationsRepo } from "./adapters/db/notifications.repo";
+import { createReceiptRepo } from "./adapters/db/receipt.repo";
+import { createReviewRequestRepo } from "./adapters/db/review-request.repo";
+import { createStuckJobRepo } from "./adapters/db/stuck-job.repo";
 import { mountMessagingRoutes } from "./adapters/http/messaging.routes";
-import { mountMessagingPages } from "./adapters/http/unsubscribe.page";
+import { mountReceiptPage, type ReceiptPageDeps } from "./adapters/http/receipt.page";
+import { mountUnsubscribePages, type UnsubscribePageDeps } from "./adapters/http/unsubscribe.page";
 import {
   listNotifications,
   notificationSettings,
@@ -20,11 +30,34 @@ import {
   setQuietHours,
 } from "./application/center";
 import { prepareCustomerEmail } from "./application/customer-email";
+import { type JobMovedOnTheWay, sendOnTheWay } from "./application/on-the-way";
+import type { EmailPort } from "./application/ports";
+import { reviewRequestKind, stuckJobAlertKind } from "./application/queue-kinds";
+import { type JobDone, receiptPage, sendReceipt } from "./application/receipt";
+import { sendReviewRequest } from "./application/review-request";
 import { notifyOffers, pushSaved } from "./application/send";
+import { alertStuckJob } from "./application/stuck-job-alert";
 import { unsubscribe, unsubscribeTarget } from "./application/unsubscribe";
 
 export type { CustomerEmail, PreparedEmail } from "./application/customer-email";
-export { makeUnsubscribeToken, mountMessagingPages, mountMessagingRoutes, readUnsubscribeToken };
+export type { JobMovedOnTheWay } from "./application/on-the-way";
+export type { JobDone } from "./application/receipt";
+export {
+  makeReceiptToken,
+  makeUnsubscribeToken,
+  mountMessagingRoutes,
+  readReceiptToken,
+  readUnsubscribeToken,
+};
+
+/** The customer pages outside /v1: unsubscribe (B125) and receipt (B126). */
+export function mountMessagingPages(
+  app: Parameters<typeof mountUnsubscribePages>[0],
+  deps: UnsubscribePageDeps & ReceiptPageDeps,
+) {
+  mountUnsubscribePages(app, deps);
+  mountReceiptPage(app, deps);
+}
 
 /** Key and public https base of the links in customer emails (platform/config emailLinks). */
 export interface EmailLinks {
@@ -35,6 +68,8 @@ export interface EmailLinks {
 export function createMessagingModule(deps: {
   db: Db;
   push: PushSender;
+  /** The email port (integrations/email EmailSender), wrapped by outsideTransaction. */
+  email: EmailPort;
   logger: Logger;
   errorReporter: ErrorReporter;
   /** Built once at startup by platform/config emailLinks (its random-key fallback lives there). */
@@ -42,8 +77,16 @@ export function createMessagingModule(deps: {
 }) {
   const notifications = createNotificationsRepo(deps.db);
   const emails = createEmailRepo(deps.db);
+  const receipts = createReceiptRepo(deps.db);
+  const reviewRequests = createReviewRequestRepo(deps.db);
+  const stuckJobs = createStuckJobRepo(deps.db);
   const { secret, publicApiUrl } = deps.emailLinks;
   const readToken = (token: string) => readUnsubscribeToken(secret, token);
+  const unsubscribeUrl = (businessId: string, email: string) =>
+    `${publicApiUrl}/email/unsubscribe/${makeUnsubscribeToken(secret, businessId, email)}`;
+  // Stable: a retried send carries the same key, so it must carry the same body.
+  const stableUnsubscribeUrl = (businessId: string, email: string) =>
+    `${publicApiUrl}/email/unsubscribe/${makeStableUnsubscribeToken(secret, businessId, email)}`;
   return {
     listNotifications: listNotifications({ notifications }),
     readNotification: readNotification({ notifications }),
@@ -53,10 +96,24 @@ export function createMessagingModule(deps: {
     setQuietHours: setQuietHours({ notifications }),
     notifyOffers: notifyOffers({ notifications, ...deps }),
     pushSaved: pushSaved(deps),
-    prepareCustomerEmail: prepareCustomerEmail({
-      emails,
-      unsubscribeUrl: (businessId, email) =>
-        `${publicApiUrl}/email/unsubscribe/${makeUnsubscribeToken(secret, businessId, email)}`,
+    prepareCustomerEmail: prepareCustomerEmail({ emails, unsubscribeUrl }),
+    sendOnTheWay: sendOnTheWay({ emails, unsubscribeUrl: stableUnsubscribeUrl, ...deps }),
+    sendReceipt: sendReceipt({
+      receipts,
+      unsubscribeUrl: stableUnsubscribeUrl,
+      receiptUrl: (businessId, jobId) =>
+        `${publicApiUrl}/r/${makeReceiptToken(secret, businessId, jobId)}`,
+      ...deps,
+    }),
+    sendReviewRequest: sendReviewRequest({
+      reviewRequests,
+      unsubscribeUrl: stableUnsubscribeUrl,
+      ...deps,
+    }),
+    alertStuckJob: alertStuckJob({ stuckJobs, logger: deps.logger }),
+    receiptPage: receiptPage({
+      receipts,
+      readToken: (token) => readReceiptToken(secret, token),
     }),
     unsubscribeTarget: unsubscribeTarget({ emails, readToken }),
     unsubscribe: unsubscribe({ emails, readToken }),
@@ -71,4 +128,20 @@ export function subscribeMessaging(
   events.subscribe<OffersSent>("OffersSent", messaging.notifyOffers);
   // Written by the pg_cron sweeps (offer alerts, job reminders; B93).
   events.subscribe("NotificationSaved", messaging.pushSaved);
+  // Written by the jobs trigger queue_on_the_way (B128).
+  events.subscribe<JobMovedOnTheWay>("JobMovedOnTheWay", messaging.sendOnTheWay);
+  // Written by the jobs trigger queue_receipt (B126).
+  events.subscribe<JobDone>("JobDone", messaging.sendReceipt);
+}
+
+/** The queue items messaging runs (B201), planned by the SQL; app.ts passes them to the worker. */
+export function messagingQueueHandlers(
+  messaging: ReturnType<typeof createMessagingModule>,
+): QueueHandlerEntry[] {
+  return [
+    // Planned by the close (messaging.plan_review_request), 2 hours after it.
+    queueHandler(reviewRequestKind, messaging.sendReviewRequest),
+    // Planned by the move on the way (messaging.plan_stuck_alert), 60 minutes after it.
+    queueHandler(stuckJobAlertKind, messaging.alertStuckJob),
+  ];
 }

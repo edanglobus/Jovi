@@ -2,25 +2,36 @@
 // a session gets. Owner or tech comes from the token's businesses claim (ADR 0010): display
 // only, the API checks every call.
 import {
+  type ApiClient,
   type AuthClient,
   businessesFromToken,
   canUseOwnerWeb,
   createSessionStore,
+  isReadableToken,
   type SessionState,
   type SessionStore,
   unconfiguredAuthClient,
   webStayLoggedIn,
 } from "@jovi/shared";
 import { getConfig } from "../../config";
+import { createWebApi } from "../../web-api";
 import { type LiveJobs, unconfiguredLiveJobs } from "./live-jobs";
 import {
   createSupabaseWeb,
   noRememberedSession,
+  noSessionAdopter,
+  noSessionRefresher,
   type RememberedSession,
+  type SessionRefresher,
+  type WebSessionAdopter,
 } from "./supabase-auth-client";
 
 interface WebAuth {
   authClient: AuthClient;
+  /** Keeps the session the API's password log in or reset answers (B134). */
+  adopter: WebSessionAdopter;
+  /** A new token after the business setup (B275), so it holds the new business. */
+  refresher: SessionRefresher;
   sessionStore: SessionStore;
   liveJobs: LiveJobs;
   /** "Stay logged in for 30 days" (B118): the API client's one refresh after a 401. */
@@ -35,25 +46,39 @@ export function getWebAuth(): WebAuth {
     const config = getConfig();
     const url = config.EXPO_PUBLIC_SUPABASE_URL;
     const key = config.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-    const { authClient, liveJobs, remembered } =
+    const { authClient, adopter, refresher, liveJobs, remembered } =
       url && key
         ? createSupabaseWeb(url, key, { stayLoggedIn: webStayLoggedIn(config) })
         : {
             authClient: unconfiguredAuthClient,
+            adopter: noSessionAdopter,
+            refresher: noSessionRefresher,
             liveJobs: unconfiguredLiveJobs,
             remembered: noRememberedSession,
           };
-    webAuth = { authClient, liveJobs, remembered, sessionStore: createSessionStore(authClient) };
+    webAuth = {
+      authClient,
+      adopter,
+      refresher,
+      liveJobs,
+      remembered,
+      sessionStore: createSessionStore(authClient),
+    };
   }
   return webAuth;
 }
 
-export type WebPage = "loading" | "log_in" | "owner" | "use_phone_app";
+export type WebPage = "loading" | "log_in" | "set_up" | "owner" | "use_phone_app";
 
+/** A readable token with no business is a new owner: setup (B275). Unreadable fails closed. */
 export function pageFor(state: SessionState): WebPage {
   if (state.status === "loading") return "loading";
   if (state.status === "signed_out") return "log_in";
-  return canUseOwnerWeb(businessesFromToken(state.session.accessToken)) ? "owner" : "use_phone_app";
+  const { accessToken } = state.session;
+  const businesses = businessesFromToken(accessToken);
+  if (canUseOwnerWeb(businesses)) return "owner";
+  const noBusiness = Object.keys(businesses).length === 0 && isReadableToken(accessToken);
+  return noBusiness ? "set_up" : "use_phone_app";
 }
 
 /** Throws when a remembered session could not be ended on the server: the person stays signed in. */
@@ -64,6 +89,10 @@ export async function logOut(): Promise<void> {
   if (remembered.isOn()) await authClient.signOut();
   await sessionStore.signOut();
 }
+
+/** The API with no token, for the public log in and reset routes (B134). Read config each call. */
+export const publicApi = (): Pick<ApiClient, "call"> =>
+  createWebApi({ baseUrl: getConfig().EXPO_PUBLIC_API_URL });
 
 /** Whether the log in page offers "Stay logged in for 30 days" (only where the origin serves it). */
 export const offersStayLoggedIn = (): boolean => webStayLoggedIn(getConfig());

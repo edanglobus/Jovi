@@ -34,6 +34,7 @@ Each line becomes one test with the same words. Tests are written before code. L
 
 - [ ] Given a free email, when a sign up code is asked for, then a `sign_up` code is emailed and the answer is 202
 - [ ] Given an email that already logs in, when a sign up code is asked for, then no code is sent, a "you already have an account" email goes to it, and the answer is the same 202 with the same body (choice 3)
+- [ ] Given a removed person's email, when a sign up code is asked for, then no code is sent, the "you already have an account" email goes to it, and the answer is the same 202 (choice 3, B132 review)
 - [ ] Given an email another person added but has not verified, when a sign up code is asked for, then a `sign_up` code is sent
 - [ ] Given the right code, a valid password and a name, when sign up is sent, then the person, their proven login email and a session are made and the answer is 201
 - [ ] Given sign up, when `auth.users` is read, then the user has only the placeholder email, no phone and no password hash
@@ -61,6 +62,8 @@ Each line becomes one test with the same words. Tests are written before code. L
 - [ ] Given a reset answer, when it is read, then it holds no email, masked email or phone
 - [ ] Given an unknown name and a known name, when a reset is asked twice within 30 s for each, then both second answers are the same 429 `resend_too_soon` (choice 3)
 - [ ] Given the right reset code and a valid new password, when the reset is confirmed, then the new password logs in and the answer holds a session
+- [ ] Given the new password is not saved (the login is gone), when the reset is confirmed, then no session is minted and the answer is `code_invalid` (B132 review)
+- [ ] Given the session minter fails after the new password is saved, when the reset is confirmed, then the answer is 503 `auth_unavailable`, the code is not spent and the retry answers a session (B132 review)
 - [ ] Given a reset, when it is done, then other sessions and refresh tokens of that user stop working, the lockout for the account's names is cleared and an audit row with no values is written (choice 4)
 - [ ] Given a reset or a cleared lockout, when code counts are read, then send and try counts are not reset
 - [ ] Given a locked name, when its owner resets by emailed code, then the new password logs in at once (choice 4)

@@ -1,9 +1,9 @@
 import type { Balance } from "@jovi/shared";
-import { t } from "../../../i18n";
+import { personName, t } from "../../../i18n";
 import { Button, Drawer, ErrorState, LoadingState, muted, text } from "../../ui";
 import type { LinesView } from "../hooks/use-money";
 import type { SettleView } from "../hooks/use-settle";
-import { amountText, techLabel, techName } from "../money";
+import { amountText, techLabel } from "../money";
 import { LineList } from "./LineList";
 import { SettleConfirm } from "./SettleConfirm";
 
@@ -58,7 +58,7 @@ export function TechDrawer({
   onClose: () => void;
 }) {
   if (!tech || timeZone === null) return null;
-  const name = techName(tech.techName);
+  const name = personName(tech.techName);
   const confirming = settle.confirming === tech.techId;
   const note = settle.note?.techId === tech.techId ? settle.note.text : null;
   const showClose = canSettle && tech.balanceCents !== 0 && !confirming;

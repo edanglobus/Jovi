@@ -22,5 +22,7 @@ request (CCPA). Issue #21.
 
 ## Consequences
 
-Investigations show who changed a phone and when, but not the old number. A new column must be
+Investigations show who changed a phone and when, but not the old number. A person's own login
+change (B37: password, login email, username) belongs to no business, so its row has
+`business_id` null and no values at all. A new column must be
 added to one of the two lists, or the test fails.

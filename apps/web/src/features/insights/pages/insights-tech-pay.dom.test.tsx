@@ -329,7 +329,7 @@ describe("payroll card", () => {
     );
     expect(rowOf("Dani")).toEqual(["Dani", "58", "$36,240.00", "$120.00", "$3,344.00"]);
     const techRows = rows().filter((cells) => /^\d+$/.test(cells[1] ?? "") && cells[0] !== "Total");
-    expect(techRows.map((cells) => cells[0])).toEqual(["Marco", "Tomas", "Dani", "Former tech"]);
+    expect(techRows.map((cells) => cells[0])).toEqual(["Marco", "Tomas", "Dani", "Removed person"]);
   });
 
   it("Given the answer's total, when the card shows, then a last Total row shows the total's numbers as answered (the web adds nothing)", async () => {
@@ -347,10 +347,10 @@ describe("payroll card", () => {
     expect(last).toEqual(["Total", "7", "$1.00", "$2.00", "$3.00"]);
   });
 
-  it('Given a share of -350 and a tech with no name, when the row shows, then it reads "−$3.50" and "Former tech"', async () => {
+  it('Given a share of -350 and a tech with no name, when the row shows, then it reads "−$3.50" and "Removed person"', async () => {
     await open();
 
-    expect(rowOf("Former tech")).toEqual(["Former tech", "1", "$40.00", "$50.00", "−$3.50"]);
+    expect(rowOf("Removed person")).toEqual(["Removed person", "1", "$40.00", "$50.00", "−$3.50"]);
   });
 
   it("Given the owner picks another month, when the card loads, then getTechPay gets that month and the business id", async () => {

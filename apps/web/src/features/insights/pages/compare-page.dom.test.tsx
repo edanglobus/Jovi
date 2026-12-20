@@ -8,19 +8,24 @@
 // last year" is a button with aria-pressed; each card is a <section> whose <h2> is its title
 // ("November 2026", "Difference"), with each line a <dt> label and a <dd> value; while loading
 // each skeleton card has data-skeleton="card"; banners are the shared Banner.
-import { getMonthInsights, type MonthNumbers } from "@jovi/shared";
+// B239 (agent-os/specs/2026-12-18-2130-compare-export): Export to Excel is a button in the page's
+// <header> reading "Export to Excel" ("Exporting…" while it runs), `disabled` when off; Full year
+// is a link (<a>) reading "Full year" after the Same month last year chip.
+import { exportCompare, getMonthInsights, type MonthNumbers, XLSX_MIME_TYPE } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
   createRoute,
   createRouter,
+  Link,
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type LinkComponent, LinkProvider } from "../../ui";
 import { ComparePage } from "..";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -33,7 +38,9 @@ type Answer = { ok: true; value: unknown } | { ok: false; error: { code: string 
 const api = vi.hoisted(() => ({
   routes: [] as unknown[],
   monthAsked: [] as Record<string, unknown>[],
+  compared: [] as Record<string, unknown>[],
   month: (_query: Record<string, unknown>): unknown => undefined,
+  exportCompare: (_body: Record<string, unknown>): unknown => undefined,
 }));
 vi.mock("../../../api", () => ({
   getApi: () => ({
@@ -42,6 +49,10 @@ vi.mock("../../../api", () => ({
       if (route.id === "getMonthInsights") {
         api.monthAsked.push(input.query ?? {});
         return api.month(input.query ?? {});
+      }
+      if (route.id === "exportCompare") {
+        api.compared.push(input.body ?? {});
+        return api.exportCompare(input.body ?? {});
       }
       return { ok: false, error: { code: "internal" } };
     },
@@ -89,6 +100,21 @@ const monthAnswer =
   };
 
 const failed = (code: string): Answer => ({ ok: false, error: { code } });
+
+// Sees insights, every job and may export: what the export button needs (8.6, F12).
+const OWNER = ["analytics.view_all", "job.view_all", "export.run"];
+
+const compareAnswer = (): Answer => ({
+  ok: true,
+  value: {
+    fileBase64: "UEsDBA==",
+    mimeType: XLSX_MIME_TYPE,
+    month: "2026-11",
+    with: "2025-11",
+    jobs: 246,
+    totals: [{ businessId: A, jobs: 246, amountCents: 3137000 }],
+  },
+});
 const never = () => new Promise(() => undefined);
 
 let host: HTMLElement;
@@ -97,15 +123,30 @@ let client: QueryClient;
 let online = true;
 let router: ReturnType<typeof makeRouter>;
 
+// The router's link, as the shell gives it, so Full year moves through the router.
+const RouterLink: LinkComponent = ({ href, ...rest }) => <Link to={href} {...rest} />;
+
 function makeRouter(url: string) {
-  const top = createRootRoute({ component: Outlet });
+  const top = createRootRoute({
+    component: () => (
+      <LinkProvider value={RouterLink}>
+        <Outlet />
+      </LinkProvider>
+    ),
+  });
   const compare = createRoute({
     getParentRoute: () => top,
     path: "/insights/compare",
     component: ComparePage,
   });
+  // Where Full year leads (B239); the archive page has its own tests.
+  const archive = createRoute({
+    getParentRoute: () => top,
+    path: "/insights/history",
+    component: () => null,
+  });
   return createRouter({
-    routeTree: top.addChildren([compare]),
+    routeTree: top.addChildren([compare, archive]),
     history: createMemoryHistory({ initialEntries: [url] }),
   });
 }
@@ -141,6 +182,10 @@ const button = (name: string) =>
   [...document.querySelectorAll("button")].find(
     (one) => words(one) === name || one.getAttribute("aria-label") === name,
   );
+const exportButton = () =>
+  (button("Export to Excel") ?? button("Exporting…")) as HTMLButtonElement | undefined;
+const fullYear = () =>
+  [...document.querySelectorAll<HTMLAnchorElement>("a")].find((one) => words(one) === "Full year");
 const chips = () => [...document.querySelectorAll<HTMLElement>('button[aria-haspopup="menu"]')];
 const menuItems = () => [
   ...(document
@@ -191,11 +236,23 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-12-15T18:00:00Z"));
   api.routes.length = 0;
   api.monthAsked.length = 0;
+  api.compared.length = 0;
+  api.exportCompare = compareAnswer;
   api.month = monthAnswer("2026-12", { "2025-11": LAST_YEAR, "2026-10": LAST_YEAR });
   // Two businesses giving insights; the page shows the first by id (A).
   auth.businesses = { [B]: ["analytics.view_all"], [A]: ["analytics.view_all"] };
   online = true;
   vi.spyOn(window.navigator, "onLine", "get").mockImplementation(() => online);
+  // The download itself is caught: no blob URL or download click reaches happy-dom. Other links
+  // (Full year) still move through the router.
+  URL.createObjectURL = vi.fn(() => "blob:jovi/1");
+  URL.revokeObjectURL = vi.fn();
+  const click = HTMLAnchorElement.prototype.click;
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    if (!this.download) click.call(this);
+  });
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   router = undefined as unknown as ReturnType<typeof makeRouter>;
   host = document.createElement("div");
@@ -414,13 +471,130 @@ describe("compare page permissions", () => {
       expect(shown(), code).toContain("Reports couldn't load");
     }
   });
+});
 
-  it("Given the compare page, when it shows, then there is no Export to Excel button", async () => {
-    auth.businesses = { [A]: ["analytics.view_all", "job.view_all", "export.run"] };
+describe("compare page export to excel", () => {
+  it("CE11. Given the owner may export (`export.run` and `job.view_all`), when Compare shows, then Export to Excel shows in the page header; without either, it does not show", async () => {
+    auth.businesses = { [A]: OWNER };
+    await open();
+    const inHeader = document.querySelector("header")?.contains(exportButton() ?? null);
+    const shownFor: Record<string, boolean> = {};
+
+    for (const [name, actions] of [
+      ["no export.run", ["analytics.view_all", "job.view_all"]],
+      ["no job.view_all", ["analytics.view_all", "export.run"]],
+    ] as const) {
+      auth.businesses = { [A]: [...actions] };
+      await open();
+      shownFor[name] = exportButton() !== undefined;
+    }
+
+    expect(inHeader).toBe(true);
+    expect(shownFor).toEqual({ "no export.run": false, "no job.view_all": false });
+  });
+
+  it('CE12. Given months 2026-11 and 2025-11, when Export to Excel is pressed, then `exportCompare` gets the business id and both months, and the banner reads "Downloaded 246 jobs · $31,370.00"', async () => {
+    auth.businesses = { [A]: OWNER };
+    await open("/insights/compare?month=2026-11&with=2025-11");
+
+    await press(exportButton());
+
+    expect(api.routes).toContain(exportCompare);
+    expect(api.compared).toEqual([{ businessId: A, month: "2026-11", with: "2025-11" }]);
+    expect(bannerWith("Downloaded 246 jobs · $31,370.00")).toBeDefined();
+  });
+
+  it('CE13. Given an export is running, when the page shows, then the button reads "Exporting…" and is off, and a second press starts no second run', async () => {
+    auth.businesses = { [A]: OWNER };
+    api.exportCompare = never;
+    await open();
+
+    await press(exportButton());
+    const running = button("Exporting…") as HTMLButtonElement | undefined;
+    await press(running);
+
+    expect(running?.disabled).toBe(true);
+    expect(api.compared).toHaveLength(1);
+  });
+
+  it('CE14. Given the export failed, when the page shows, then the "Export failed" banner shows with Try again, which asks again with the same months', async () => {
+    auth.businesses = { [A]: OWNER };
+    api.exportCompare = () => failed("internal");
+    await open();
+    await press(exportButton());
+
+    const banner = bannerWith("Export failed");
+    const again = [...(banner?.querySelectorAll("button") ?? [])].find(
+      (one) => words(one) === "Try again",
+    );
+    await press(again);
+
+    expect(banner).toBeDefined();
+    expect(api.compared).toHaveLength(2);
+    expect(api.compared[1]).toEqual(api.compared[0]);
+  });
+
+  it('CE14. Given the export answered 422, when the page shows, then the "Too many jobs" banner shows without Try again', async () => {
+    auth.businesses = { [A]: OWNER };
+    api.exportCompare = () => failed("export_too_large");
+    await open();
+
+    await press(exportButton());
+
+    const banner = bannerWith("Too many jobs");
+    expect(banner).toBeDefined();
+    expect([...(banner?.querySelectorAll("button") ?? [])].map(words)).not.toContain("Try again");
+  });
+
+  it("CE15. Given the browser is offline, when the page shows, then Export to Excel is off", async () => {
+    auth.businesses = { [A]: OWNER };
+    online = false;
+
+    await open();
+    await press(exportButton());
+
+    expect(exportButton()?.disabled).toBe(true);
+    expect(api.compared).toEqual([]);
+  });
+
+  it("CE15. Given the page is loading, when it shows, then Export to Excel is off", async () => {
+    auth.businesses = { [A]: OWNER };
+    api.month = (query) => (query.month === "2025-11" ? never() : monthAnswer()(query));
 
     await open();
 
-    expect(card("November 2026")).toBeDefined();
-    expect(button("Export to Excel")).toBeUndefined();
+    expect(exportButton()?.disabled).toBe(true);
+  });
+
+  it("CE15. Given both months are the same, when the page shows, then Export to Excel is off", async () => {
+    auth.businesses = { [A]: OWNER };
+
+    await open("/insights/compare?month=2026-11&with=2026-11");
+    await press(exportButton());
+
+    expect(exportButton()?.disabled).toBe(true);
+    expect(api.compared).toEqual([]);
+  });
+});
+
+describe("compare page full year", () => {
+  it('CE17. Given month A is 2026-11, when the chips show, then a "Full year" chip shows after "Same month last year", is never pressed, and links to "/insights/history?year=2026"', async () => {
+    await open("/insights/compare?month=2026-11&with=2025-11");
+
+    const link = fullYear();
+
+    expect(link?.getAttribute("href")).toBe("/insights/history?year=2026");
+    expect(isAbove(button("Same month last year"), link)).toBe(true);
+    expect(link?.getAttribute("aria-pressed")).not.toBe("true");
+    expect(link?.getAttribute("aria-current")).toBeNull();
+  });
+
+  it("CE18. Given month A is 2025-03 and B is 2026-03, when Full year is pressed, then the archive opens at year 2025", async () => {
+    await open("/insights/compare?month=2025-03&with=2026-03");
+
+    await press(fullYear());
+
+    expect(router.state.location.pathname).toBe("/insights/history");
+    expect(String(search().year)).toBe("2025");
   });
 });

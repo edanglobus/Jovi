@@ -25,6 +25,11 @@ export const searchJobs =
       maxAmountCents: orNull(input.maxAmountCents),
       from: orNull(input.from),
       to: orNull(input.to),
+      leadSources: orNull(input.leadSources),
+      weekdays: orNull(input.weekdays),
+      hours: orNull(input.hours),
+      doneFrom: orNull(input.doneFrom),
+      doneTo: orNull(input.doneTo),
       after,
       rows: input.limit + 1,
     });

@@ -18,9 +18,11 @@
   keys as HMAC only, same rules), and `platform.queue_kinds` (B224: global catalog of queue
   kinds and their action; same rules, only `platform.enqueue` reads it), and
   `audit.login_events` (B229: one row per minted session, a login has no business; same rules,
-  `jovi_api` writes only through `audit.record_login`, append-only)
+  `jovi_api` writes only through `audit.record_login`, append-only), and the email login tables
+  `identity.email_codes`, `identity.email_verify_attempts`, `identity.user_logins` (B132: login
+  email, password hash and codes before any business; same rules, definer functions only)
 - Business tables no one reads, not even `service_role`: `platform.erased_customers` (B230, ids
-  of erased customers): RLS on, no policy, no table grant to any role; only the database owner
+  of erased customers) and `identity.erased_members` (B232, techs an owner erased): RLS on, no policy, no table grant to any role; only the database owner
   (restore runbook) and definer functions granted to no one touch it
 - Hide soft-deleted rows in policies (`deleted_at is null`)
 - Wrap `auth.uid()`, `auth.jwt()`, `platform.current_user_id()`, `my_business_ids()` and
@@ -34,4 +36,7 @@
   remover (`integrations/storage`, `remove` only) given only to the nightly
   `files.clean_storage` job, never to a route ([ADR 0015](../../decisions/0015-session-after-api-check.md))
 - Service role only in named background jobs. Never in the app
+- No-caller definer functions (no person, empty claims): `jovi_api` runs them from `db.asSystem`
+  only, never `asCaller` (B22 `messaging.alert_unanswered_offers`; B201
+  `messaging.alert_stuck_job`, from the stuck alert queue item)
 - Every RLS or permission change needs the `security-reviewer` agent and the owner's review

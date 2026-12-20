@@ -6,9 +6,12 @@ import {
   type CallInput,
   type CustomerLookup,
   type createJob,
+  DEFAULT_LOCALE,
   type FieldProblem,
+  formatDate,
   formatMoney,
   type JobType,
+  jobLengthMinutesSchema,
   toE164,
 } from "@jovi/shared";
 import { t } from "../../i18n";
@@ -31,6 +34,8 @@ export interface NewJobDraft {
   email: string;
   address: string;
   jobTypeId: string | null;
+  /** Minutes picked under Length; null = the job type's length (B272). */
+  durationMinutes: number | null;
   /** Text, number and select fields as typed; yes/no fields as booleans. */
   customFields: Record<string, string | boolean>;
   /** Dollars as typed, like "150" or "$150.50". */
@@ -52,18 +57,21 @@ const isTextOrNull = (value: unknown) => value === null || isText(value);
 export function asDraft(value: unknown): NewJobDraft | null {
   if (!isRecord(value)) return null;
   const { customFields, picked } = value;
+  // A draft saved before Length (B272) has no field: it reads as the job type's length.
+  const durationMinutes = value.durationMinutes ?? null;
   const ok =
     [value.id, value.phone, value.customerName, value.email, value.address, value.price].every(
       isText,
     ) &&
     isTextOrNull(value.jobTypeId) &&
     isTextOrNull(value.scheduledAt) &&
+    (durationMinutes === null || typeof durationMinutes === "number") &&
     (value.when === "now" || value.when === "scheduled") &&
     whoChoices.includes(value.who as Who) &&
     isRecord(customFields) &&
     Object.values(customFields).every((one) => isText(one) || typeof one === "boolean") &&
     (picked === null || (isRecord(picked) && isText(picked.placeId) && isText(picked.address)));
-  return ok ? (value as unknown as NewJobDraft) : null;
+  return ok ? ({ ...value, durationMinutes } as unknown as NewJobDraft) : null;
 }
 
 /** Field path (as in the request body) to the words shown under it. */
@@ -75,7 +83,8 @@ export type FormProblem =
   | "priceInvalid"
   | "numberInvalid"
   | "jobTypeMissing"
-  | "scheduledPast";
+  | "scheduledPast"
+  | "lengthInvalid";
 
 export const emptyDraft = (id: string): NewJobDraft => ({
   id,
@@ -84,6 +93,7 @@ export const emptyDraft = (id: string): NewJobDraft => ({
   email: "",
   address: "",
   jobTypeId: null,
+  durationMinutes: null,
   customFields: {},
   price: "",
   when: "now",
@@ -136,6 +146,11 @@ export function formProblems(
   else if (jobType === undefined) problems.jobTypeId = "jobTypeMissing";
   Object.assign(problems, customFieldProblems(draft, jobType));
   if (priceCents(draft.price) === undefined) problems.quotedPriceCents = "priceInvalid";
+  if (
+    draft.durationMinutes !== null &&
+    !jobLengthMinutesSchema.safeParse(draft.durationMinutes).success
+  )
+    problems.durationMinutes = "lengthInvalid";
   if (draft.when === "scheduled") {
     if (draft.scheduledAt === null) problems.scheduledAt = "required";
     else if (Date.parse(draft.scheduledAt) <= now.getTime()) problems.scheduledAt = "scheduledPast";
@@ -144,6 +159,56 @@ export function formProblems(
 }
 
 export const problemText = (problem: FormProblem): string => t(`newJob.problem.${problem}`);
+
+/** Another job type starts again from that type's length; the same one keeps the pick (B143). */
+export const withJobType = (draft: NewJobDraft, jobTypeId: string | null): NewJobDraft => ({
+  ...draft,
+  jobTypeId,
+  durationMinutes: jobTypeId === draft.jobTypeId ? draft.durationMinutes : null,
+});
+
+/** The job's length in minutes: the one picked, else the job type's. */
+export const draftLength = (draft: NewJobDraft, jobType: JobType): number =>
+  draft.durationMinutes ?? jobType.durationMinutes;
+
+/** The Length chips in minutes (design 212:10536); Other holds any other length. */
+export const lengthChoices = [60, 90, 120] as const;
+
+export interface LengthChip {
+  /** null: Other. */
+  minutes: number | null;
+  label: string;
+  selected: boolean;
+}
+
+/** "1 h", "1 h 30 min", "45 min": the short words on a chip. */
+function chipText(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return t("newJob.length.chipMinutes", { minutes: rest });
+  if (rest === 0) return t("newJob.length.chipHours", { hours });
+  return t("newJob.length.chipHoursMinutes", { hours, minutes: rest });
+}
+
+/** The chip equal to the shown length is picked; a length on no chip shows on Other. */
+export function lengthChips(draft: NewJobDraft, jobType: JobType): LengthChip[] {
+  const shown = draftLength(draft, jobType);
+  const onChip = (lengthChoices as readonly number[]).includes(shown);
+  return [
+    ...lengthChoices.map((minutes) => ({
+      minutes,
+      label: chipText(minutes),
+      selected: minutes === shown,
+    })),
+    {
+      minutes: null,
+      label: onChip
+        ? t("newJob.length.other")
+        : t("newJob.length.otherWith", { length: chipText(shown) }),
+      selected: !onChip,
+    },
+  ];
+}
 
 /** A typed address keeps the pick only while it is the picked text. */
 export const withAddress = (draft: NewJobDraft, address: string): NewJobDraft => ({
@@ -206,6 +271,26 @@ export function whoOptions(input: { canAssign: boolean; who: Who }): WhoOption[]
   return whoChoices.map((id) => ({ id, selected: id === input.who }));
 }
 
+/**
+ * The line under the Who gets it title (B187, design 212:10536): when the job is, then the tech
+ * share it follows, `Now · tech share 35% (business default)`. Without the default (loading,
+ * failed or not allowed), the time only.
+ */
+export function whoLine(input: {
+  draft: Pick<NewJobDraft, "when" | "scheduledAt">;
+  timeZone: string | null;
+  defaultTechPercent: number | null;
+}): string {
+  const { draft, timeZone } = input;
+  const when =
+    draft.when === "scheduled" && draft.scheduledAt && timeZone
+      ? formatDate(draft.scheduledAt, { locale: DEFAULT_LOCALE, timeZone, show: "dateTime" })
+      : t("newJob.now");
+  return input.defaultTechPercent === null
+    ? when
+    : t("newJob.whoLine", { when, percent: input.defaultTechPercent });
+}
+
 /** What Create job does after create; without `job.assign` the job is only created. */
 export const whoOf = (draft: NewJobDraft, can: { canAssign: boolean }): Who =>
   can.canAssign ? draft.who : "none";
@@ -243,6 +328,8 @@ export function toCreateBody(
     scheduledAt: draft.when === "scheduled" ? (draft.scheduledAt ?? undefined) : undefined,
     quotedPriceCents: priceCents(draft.price) ?? undefined,
     customFields: customFieldValues(draft, options.jobType),
+    // Always the shown length, so the job is booked for what the owner saw.
+    durationMinutes: draftLength(draft, options.jobType),
     allowOpenJob: options.allowOpenJob ?? false,
     placeId: draft.picked?.address.trim() === address ? draft.picked.placeId : undefined,
   };

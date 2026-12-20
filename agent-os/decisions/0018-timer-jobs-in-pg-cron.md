@@ -32,3 +32,7 @@ API route, which needs the cloud environment, a service account and Terraform fi
 - Done in B93 (2026-12-15): `alert-unanswered-offers` and `remind-scheduled-jobs` pg_cron jobs;
   pushes go out through `NotificationSaved` outbox events; the API timer is gone
 - Supersedes the "Cloud Scheduler route" plan in the B22 shape (`specs/2026-12-14-1830-offer-alert`)
+- B201 (2026-12-19): one-off timed sends plan a work queue item (B172) at the event, with its
+  `run_at` as the schedule, instead of a sweep: the review request (its `queue-review-requests`
+  job and `messaging.sweep_review_requests` are gone) and the stuck job alert. Same rule: the SQL
+  writes rows, the API makes the outside call

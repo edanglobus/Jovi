@@ -20,11 +20,15 @@ export interface TextFieldProps
     | "editable"
     | "maxLength"
     | "multiline"
+    | "secureTextEntry"
+    | "autoCapitalize"
   > {
   label: string;
   helper?: string;
   /** Shown in red instead of the helper; the field gets a red border. */
   error?: string | null;
+  /** Red border without a note: one message below covers several fields (Log in, B44). */
+  invalid?: boolean;
   prefix?: string;
   /** Phones and codes read left to right in every language: the field doesn't flip. */
   ltr?: boolean;
@@ -34,13 +38,14 @@ export function TextField({
   label,
   helper,
   error,
+  invalid = false,
   prefix,
   editable = true,
   ltr = false,
   ...input
 }: TextFieldProps) {
   const [focused, setFocused] = useState(false);
-  const borderColor = error ? colors.danger : focused ? colors.accent : colors.separator;
+  const borderColor = error || invalid ? colors.danger : focused ? colors.accent : colors.separator;
   const note = error ?? helper;
   return (
     <View style={styles.wrap}>

@@ -2,6 +2,8 @@ import { randomBytes } from "node:crypto";
 import { getHealth } from "@jovi/shared";
 import { Hono } from "hono";
 import { createSessionMinter, type SessionMinter } from "./integrations/auth-session";
+import { createFakeEmailSender, type EmailSender } from "./integrations/email";
+import { createFakeLeakedPasswords, type LeakedPasswords } from "./integrations/leaked-passwords";
 import { createFakeMapsProvider, type MapsProvider } from "./integrations/maps";
 import { createFakePushSender, type PushSender } from "./integrations/push";
 import { createFakeSmsProvider, type SmsProvider } from "./integrations/sms";
@@ -14,8 +16,10 @@ import {
 import {
   createAnalyticsModule,
   mountArchiveRoutes,
+  mountExportCompareRoutes,
   mountExportRoutes,
   mountInsightsRoutes,
+  mountSettleUpRoutes,
   mountTechPayRoutes,
 } from "./modules/analytics";
 import { createCustomersModule, mountCustomerRoutes } from "./modules/customers";
@@ -28,17 +32,24 @@ import {
   mountUnavailableRoutes,
 } from "./modules/dispatch";
 import { createFilesModule, createStorageCleanup, mountFileRoutes } from "./modules/files";
-import { createIdentityModule, mountIdentityRoutes, type SmsCodeStore } from "./modules/identity";
+import {
+  createIdentityModule,
+  type EmailCodeStore,
+  type LoginAttemptStore,
+  mountIdentityRoutes,
+  type SmsCodeStore,
+  type UserLoginStore,
+} from "./modules/identity";
 import { createJobsModule, mountJobRoutes } from "./modules/jobs";
 import { createLedgerModule, mountLedgerRoutes } from "./modules/ledger";
 import {
   createMessagingModule,
   type EmailLinks,
+  messagingQueueHandlers,
   mountMessagingPages,
   mountMessagingRoutes,
   subscribeMessaging,
 } from "./modules/messaging";
-import { type AuditLog, createPostgresAuditLog } from "./platform/audit";
 import { emailLinks } from "./platform/config";
 import { type Db, unavailableDb } from "./platform/db";
 import { createInMemoryEventBus } from "./platform/events";
@@ -46,9 +57,11 @@ import {
   type AppEnv,
   auth,
   createErrorHandler,
+  gzipJson,
   limitBody,
   mountDocs,
   mountRoute,
+  noStore,
   notFoundHandler,
   rateCap,
   requestContext,
@@ -72,6 +85,8 @@ export interface AppDeps {
   db?: Db;
   /** Not set: the fake keeps pushes in memory (server.ts picks the adapter from config). */
   push?: PushSender;
+  /** Not set: the fake keeps emails in memory (server.ts picks the adapter from config). */
+  email?: EmailSender;
   /** Not set: the fake keeps texts in memory (server.ts picks the adapter from config). */
   sms?: SmsProvider;
   /** Not set: the fake keeps workbooks in memory (server.ts passes the real writer). */
@@ -80,18 +95,26 @@ export interface AppDeps {
   storage?: FileStorage;
   /** Not set: the fake. The secret-key remover, given only to the storage cleanup job (B174). */
   storageRemover?: StorageRemover;
-  /** Not set: actions that change no row are recorded through `db` (audit.record_export). */
-  audit?: AuditLog;
   /** Not set: the fake answers a few fixed addresses (server.ts picks the adapter from config). */
   maps?: MapsProvider;
   /** Not set: the unavailable minter, so SMS code login answers 503 (deny by default). */
   sessionMinter?: SessionMinter;
   /** Not set: SMS codes and their limits live in Postgres (`db`). */
   smsCodes?: SmsCodeStore;
+  /** Not set: emailed codes and their limits live in Postgres (`db`, B132). */
+  emailCodes?: EmailCodeStore;
+  /** Not set: login emails and password hashes live in Postgres (`db`, B132). */
+  userLogins?: UserLoginStore;
+  /** Not set: the password lockout lives in Postgres (`db`, B37). */
+  loginAttempts?: LoginAttemptStore;
+  /** Not set: the fake knows a few leaked passwords (server.ts picks the adapter from config). */
+  leakedPasswords?: LeakedPasswords;
   /** TRUSTED_PROXY_COUNT. Not set: 1 (Cloud Run alone). */
   trustedProxyCount?: number;
   /** LIMITS_HMAC_SECRET. Not set (tests only): a random one, so counters last one process. */
   limitsHmacSecret?: string;
+  /** RESERVED_NAMES_HMAC_SECRET (B37). Not set (tests only): a random one for this process. */
+  reservedNamesHmacSecret?: string;
   /** Unsubscribe link key and public base (platform/config emailLinks). Not set (tests): emailLinks({}). */
   emailLinks?: EmailLinks;
   /** Not set: counts in this process only (server.ts passes the Postgres store with a database). */
@@ -103,19 +126,28 @@ export interface AppDeps {
 }
 
 /**
- * The vendor ports, fakes when not set. Each refuses a call inside a transaction (B175): it would
- * hold a pooled connection while waiting on the network. Spreadsheet writing is local, so it is
- * not wrapped.
+ * Vendor ports refuse a call inside a transaction (B175): it would hold a pooled connection
+ * while waiting on the network. Not set: the fakes. Spreadsheet writing is local, not wrapped.
  */
-function vendorPorts(deps: AppDeps) {
+function vendorPorts(deps: AppDeps, db: Db) {
   return {
     maps: outsideTransaction("maps", deps.maps ?? createFakeMapsProvider()),
     sms: outsideTransaction("sms", deps.sms ?? createFakeSmsProvider()),
     push: outsideTransaction("push", deps.push ?? createFakePushSender()),
+    email: outsideTransaction("email", deps.email ?? createFakeEmailSender()),
     storage: outsideTransaction("storage", deps.storage ?? createFakeFileStorage()),
     storageRemover: outsideTransaction(
       "storage remover",
       deps.storageRemover ?? createFakeFileStorage(),
+    ),
+    leakedPasswords: outsideTransaction(
+      "leaked passwords",
+      deps.leakedPasswords ?? createFakeLeakedPasswords(),
+    ),
+    sessions: outsideTransaction(
+      "session minter",
+      deps.sessionMinter ??
+        createSessionMinter({}, { db, logger: deps.logger, errorReporter: deps.errorReporter }),
     ),
   };
 }
@@ -129,13 +161,20 @@ export function createApp(deps: AppDeps) {
   app.notFound(notFoundHandler);
 
   // Routes come from the contract in @jovi/shared (agent-os/standards/api/http-contract.md).
+  // /health sits outside the /v1 and /auth middleware below on purpose (spec covers only those).
   mountRoute(app, getHealth, () => ({ status: "ok" as const }));
   if (deps.docs) mountDocs(app);
+  // Cheap reads (B179): gzip outside everything else, so ETags hash the plain JSON; every answer
+  // (errors too) is no-store unless the route says it rarely changes.
+  for (const path of ["/v1/*", "/auth/*"]) {
+    app.use(path, gzipJson());
+    app.use(path, noStore());
+  }
   // Before auth, so a junk body costs no token check (spec 2026-12-14-1030-body-limit).
   app.use("/v1/*", limitBody());
   app.use("/auth/*", limitBody());
-  // The broad cap (B178): per address on /auth, per address and user on /v1 after auth, so a
-  // call with no or a bad token counts nothing. /health and /docs are never capped.
+  // The broad cap (B178): per address on /auth and the public pages, per address and user on /v1
+  // after auth, so a call with no or a bad token counts nothing. /health and /docs are never capped.
   const rateLimits = deps.rateLimits ?? createMemoryRateLimits();
   const trustedProxyCount = deps.trustedProxyCount ?? 1;
   const cap = rateCap({
@@ -145,17 +184,16 @@ export function createApp(deps: AppDeps) {
     trustedProxyCount,
   });
   app.use("/auth/*", cap);
+  // The public pages with no login (B125 unsubscribe, B126 receipt): per address only.
+  app.use("/email/*", cap);
+  app.use("/r/*", cap);
   // Every /v1 route needs a signed-in caller; each route then declares its permission.
   app.use("/v1/*", auth(deps.verifyToken));
   app.use("/v1/*", cap);
   // Module routes go below auth: Hono runs middleware only for routes added after it.
   const db = deps.db ?? unavailableDb;
-  const { maps, sms, push, storage, storageRemover } = vendorPorts(deps);
-  const sessions = outsideTransaction(
-    "session minter",
-    deps.sessionMinter ??
-      createSessionMinter({}, { db, logger: deps.logger, errorReporter: deps.errorReporter }),
-  );
+  const { maps, sms, push, email, storage, storageRemover, sessions, leakedPasswords } =
+    vendorPorts(deps, db);
   // The listeners. Events reach them only through the outbox, after the change commits (B76).
   const events = createInMemoryEventBus();
   const outbox = createOutboxDeliverer({
@@ -177,10 +215,16 @@ export function createApp(deps: AppDeps) {
     logger: deps.logger,
     errorReporter: deps.errorReporter,
     sms,
+    email,
     sessions,
     smsCodes: deps.smsCodes,
+    emailCodes: deps.emailCodes,
+    userLogins: deps.userLogins,
+    loginAttempts: deps.loginAttempts,
+    leakedPasswords,
     trustedProxyCount,
     limitsHmacSecret: deps.limitsHmacSecret ?? randomBytes(32).toString("hex"),
+    reservedNamesHmacSecret: deps.reservedNamesHmacSecret ?? randomBytes(32).toString("hex"),
     verifyToken: deps.verifyToken,
     rateLimits,
   });
@@ -198,15 +242,17 @@ export function createApp(deps: AppDeps) {
     db,
     searchJobs: jobs.searchJobs,
     spreadsheet: deps.spreadsheet ?? createFakeSpreadsheetWriter(),
-    audit: deps.audit ?? createPostgresAuditLog(db),
   });
   mountInsightsRoutes(app, analytics);
   mountExportRoutes(app, analytics);
   mountArchiveRoutes(app, analytics);
   mountTechPayRoutes(app, analytics);
+  mountExportCompareRoutes(app, analytics);
+  mountSettleUpRoutes(app, analytics);
   const messaging = createMessagingModule({
     db,
     push,
+    email,
     logger: deps.logger,
     errorReporter: deps.errorReporter,
     emailLinks: deps.emailLinks ?? emailLinks({}),
@@ -217,10 +263,13 @@ export function createApp(deps: AppDeps) {
   mountFileRoutes(app, createFilesModule({ db, storage, rateLimits }));
   subscribeMessaging(events, messaging);
 
-  // Background work (B172). No handlers yet: modules add theirs through index.ts (B173 and later).
+  // Background work (B172). Modules add their handlers through index.ts.
   const queue = createQueueWorker({
     db,
-    handlers: [createStorageCleanup({ db, remover: storageRemover, logger: deps.logger })],
+    handlers: [
+      ...messagingQueueHandlers(messaging),
+      createStorageCleanup({ db, remover: storageRemover, logger: deps.logger }),
+    ],
     logger: deps.logger,
     errorReporter: deps.errorReporter,
   });

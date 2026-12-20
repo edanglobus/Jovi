@@ -1,0 +1,151 @@
+// Owner job (B187, design S.4 owner-job-given-back-default): one open job as the owner sees it,
+// with its Status, Price and Tech share rows. The API decides the job and its percents; this
+// only words them. Spec: agent-os/specs/2026-12-19-0335-job-percent-screens
+// B198: the given-back banner. Spec: agent-os/specs/2026-12-19-0410-give-back-reason
+import { type Cents, formatMoney, formatTime, type JobDetail } from "@jovi/shared";
+import { t } from "../../i18n";
+
+const LOCALE = "en-US";
+
+export interface OwnerJobContext {
+  /** IANA zone of the business; the job's time reads in it. */
+  timeZone: string;
+  now: Date;
+}
+
+/** The Tech share row: the job's own percent, else what the close follows without one. */
+export const techShareLine = (jobPercent: number | null, followPercent: number): string =>
+  jobPercent === null
+    ? t("ownerJob.shareDefault", { percent: followPercent })
+    : t("ownerJob.shareJobOnly", { percent: jobPercent });
+
+export interface OwnerJobRow {
+  key: "status" | "price" | "techShare";
+  label: string;
+  value: string;
+  hint?: string;
+}
+
+export interface OwnerJobView {
+  header: string;
+  jobType: string;
+  customerLine: string;
+  rows: OwnerJobRow[];
+  /** The latest hand-back's words while the job waits for a tech again; else null. */
+  givenBack: { title: string; line: string } | null;
+}
+
+/** The day of a time in the zone, as YYYY-MM-DD, to tell the business's today. */
+const dayOf = (at: string | Date, timeZone: string): string =>
+  new Intl.DateTimeFormat("en-CA", { timeZone, dateStyle: "short" }).format(
+    typeof at === "string" ? new Date(at) : at,
+  );
+
+/** today: how a time on the business's today reads; any other day reads `Mon D time`. */
+function whenOf(
+  at: string,
+  ctx: OwnerJobContext,
+  today: (time: string) => string = (time) => t("ownerJob.today", { time }),
+): string {
+  const zone = { locale: LOCALE, timeZone: ctx.timeZone };
+  const time = formatTime(at, zone);
+  if (dayOf(at, ctx.timeZone) === dayOf(ctx.now, ctx.timeZone)) {
+    return today(time);
+  }
+  const day = new Intl.DateTimeFormat(LOCALE, {
+    month: "short",
+    day: "numeric",
+    timeZone: ctx.timeZone,
+  }).format(new Date(at));
+  return t("ownerJob.onDay", { day, time });
+}
+
+export function ownerJobView(
+  job: JobDetail,
+  followPercent: number,
+  ctx: OwnerJobContext,
+): OwnerJobView {
+  const customer = job.customer;
+  const given = job.givenBack;
+  const status =
+    given && job.status === "new"
+      ? t("ownerJob.status.givenBack")
+      : t(`ownerJob.status.${job.status}`);
+  const rows: OwnerJobRow[] = [{ key: "status", label: t("ownerJob.status"), value: status }];
+  if (job.quotedPriceCents !== null) {
+    rows.push({
+      key: "price",
+      label: t("ownerJob.price"),
+      value: formatMoney(job.quotedPriceCents as Cents, LOCALE),
+      hint: t("ownerJob.priceHint"),
+    });
+  }
+  rows.push({
+    key: "techShare",
+    label: t("ownerJob.techShare"),
+    value: techShareLine(job.jobPercent, followPercent),
+  });
+  return {
+    header:
+      job.scheduledAt === null
+        ? t("ownerJob.headerNoTime", { number: job.number })
+        : t("ownerJob.header", { number: job.number, when: whenOf(job.scheduledAt, ctx) }),
+    jobType: job.jobType.name,
+    // No contact without customer.view: the line shows nothing rather than a guess.
+    customerLine: customer
+      ? [customer.name, customer.address].filter((part) => part).join(" · ")
+      : "",
+    rows,
+    givenBack: given && {
+      title:
+        given.techName === null
+          ? t("ownerJob.givenBackNoName")
+          : t("ownerJob.givenBack", { name: given.techName }),
+      line: t("ownerJob.givenBackLine", {
+        when: whenOf(given.at, ctx, (time) => time),
+        reason: given.reason,
+      }),
+    },
+  };
+}
+
+export type OwnerJobState = "loading" | "failed" | "offline" | "ready";
+
+export function ownerJobState(read: {
+  isPending: boolean;
+  data: JobDetail | undefined;
+  offline: boolean;
+}): OwnerJobState {
+  if (read.data) return "ready";
+  if (read.isPending) return "loading";
+  return read.offline ? "offline" : "failed";
+}
+
+export interface OwnerJobStateCard {
+  title: string;
+  body: string | null;
+  tone: "neutral" | "danger" | "warning";
+  action: { kind: "retry"; label: string } | null;
+}
+
+/** The card of a state: its words and its one button. "ready" shows no card. */
+export function ownerJobStateCard(state: Exclude<OwnerJobState, "ready">): OwnerJobStateCard {
+  switch (state) {
+    case "loading":
+      return { title: t("ownerJob.loading"), body: null, tone: "neutral", action: null };
+    case "failed":
+      return {
+        title: t("ownerJob.failed"),
+        body: t("ownerJob.failedBody"),
+        tone: "danger",
+        action: { kind: "retry", label: t("ownerJob.retry") },
+      };
+    case "offline":
+      return {
+        title: t("ownerJob.offline"),
+        body: t("ownerJob.offlineBody"),
+        tone: "warning",
+        action: { kind: "retry", label: t("ownerJob.checkConnection") },
+      };
+  }
+}

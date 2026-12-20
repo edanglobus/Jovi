@@ -1,0 +1,444 @@
+// B126 acceptance "Email" and "Permissions" (API side): the JobDone listener sends the customer
+// one receipt email in the business's name with the receipt link. The database is a fake that
+// answers messaging.receipt_email like the real one (supabase/tests/receipt_email.sql); the email
+// port is a small fake shaped like integrations/email (the application layer may not import it),
+// wrapped like app.ts wraps it (no send inside a transaction). receipt.db.test.ts runs the real
+// close through createApp.
+// Spec: agent-os/specs/2026-12-19-0135-receipt-email
+import { describe, expect, it } from "vitest";
+import { createFakeDb } from "../../../platform/db";
+import { createInMemoryEventBus } from "../../../platform/events";
+import type { LogFields, Logger } from "../../../platform/logger";
+import { createFakeErrorReporter } from "../../../platform/monitoring";
+import { createOutboxDeliverer } from "../../../platform/outbox";
+import { outsideTransaction } from "../../../platform/outside-transaction";
+import {
+  createMessagingModule,
+  readReceiptToken,
+  readUnsubscribeToken,
+  subscribeMessaging,
+} from "../index";
+
+type EmailFailReason = "rejected" | "not_allowed" | "unavailable";
+
+/** Same shape as the email port's message (integrations/email/port.ts EmailMessage). */
+interface SentEmail {
+  to: string;
+  subject: string;
+  text: string;
+  html?: string;
+  senderName?: string;
+  replyTo?: string;
+  unsubscribeUrl?: string;
+  idempotencyKey?: string;
+}
+
+/** What the email adapters throw (integrations/email/port.ts EmailSendFailed). */
+const emailSendFailed = (reason: EmailFailReason) =>
+  Object.assign(new Error("Email provider answered 503"), {
+    name: "EmailSendFailed",
+    reason,
+    status: 503,
+  });
+
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
+const OTHER_BUSINESS_JOB = "0193b6a0-7c00-7000-8000-0000000000c9";
+const EVENT = "0193b6a0-7c00-7000-8000-0000000000e1";
+const OWNER_EVENT = "0193b6a0-7c00-7000-8000-0000000000e2";
+const OUTBOX_ROW = "0193b6a0-7c00-7000-8000-0000000000f1";
+const AT = "2026-12-18T03:30:00.000Z";
+const SECRET = "test-email-link-secret-0123456789abcdef";
+const PUBLIC_API_URL = "https://api.example.com";
+const MARIA = "maria@example.com";
+
+const address = {
+  street: "412 7th St",
+  unit: "Suite 2",
+  city: "Austin",
+  region: "TX",
+  postal_code: "78701",
+  country: "US",
+};
+
+/**
+ * What messaging.receipt_email answers for a done job. Closed 03:30 UTC on Dec 18, which is
+ * 9:30 PM on Dec 17 in Chicago: the email must say Dec 17.
+ */
+const sendFacts = (change: Record<string, unknown> = {}) => ({
+  outcome: "send",
+  to: MARIA,
+  name: "Lock Pros",
+  address,
+  suppressed: false,
+  number: 1042,
+  title: "Lockout",
+  amountCents: 37000,
+  closedAt: "2026-12-18T03:30:00+00:00",
+  timeZone: "America/Chicago",
+  ...change,
+});
+
+const skipped = (reason: string) => ({ outcome: "skipped", reason });
+
+const jobDone = (eventId = EVENT, jobId = JOB) => ({
+  name: "JobDone",
+  businessId: BUSINESS,
+  occurredAt: AT,
+  payload: { jobId, eventId },
+});
+
+interface LogLine {
+  level: string;
+  message: string;
+  fields: LogFields;
+}
+
+/** Keeps every line with the fields of its child loggers, so a test reads what would be written. */
+function recordingLogger(lines: LogLine[], bound: LogFields = {}): Logger {
+  const line =
+    (level: string) =>
+    (message: string, fields: LogFields = {}) => {
+      lines.push({ level, message, fields: { ...bound, ...fields } });
+    };
+  return {
+    debug: line("debug"),
+    info: line("info"),
+    warn: line("warn"),
+    error: line("error"),
+    fatal: line("fatal"),
+    child: (fields) => recordingLogger(lines, { ...bound, ...fields }),
+  };
+}
+
+function setup({
+  facts = sendFacts() as Record<string, unknown>,
+  emailFails,
+  dbFails = false,
+}: {
+  facts?: Record<string, unknown>;
+  emailFails?: EmailFailReason;
+  dbFails?: boolean;
+} = {}) {
+  let claimed: unknown[] = [];
+  const db = createFakeDb((text) => {
+    if (text.includes("claim_events")) {
+      const rows = claimed;
+      claimed = [];
+      return rows;
+    }
+    if (text.includes("event_delivered") || text.includes("event_failed")) return [];
+    if (text.includes("receipt_email")) {
+      if (dbFails) throw new Error("db down");
+      return [{ answer: facts }];
+    }
+    return [];
+  });
+  const sent: SentEmail[] = [];
+  const email = outsideTransaction("email", {
+    async send(message: SentEmail) {
+      if (emailFails) throw emailSendFailed(emailFails);
+      sent.push(structuredClone(message));
+      return { providerMessageId: `fake-${sent.length}` };
+    },
+  });
+  const lines: LogLine[] = [];
+  const logger = recordingLogger(lines);
+  const reporter = createFakeErrorReporter();
+  const messaging = createMessagingModule({
+    db,
+    push: { send: async () => undefined },
+    logger,
+    errorReporter: reporter,
+    emailLinks: { secret: SECRET, publicApiUrl: PUBLIC_API_URL },
+    email,
+  } as Parameters<typeof createMessagingModule>[0]);
+  const bus = createInMemoryEventBus();
+  subscribeMessaging(bus, messaging);
+  const deliverer = createOutboxDeliverer({ db, bus, logger, errorReporter: reporter });
+  /** The outbox claims one row of this event and runs its listeners, as after a commit. */
+  const deliver = async (event = jobDone()) => {
+    claimed = [
+      {
+        id: OUTBOX_ROW,
+        business_id: event.businessId,
+        name: event.name,
+        payload: event.payload,
+        occurred_at: event.occurredAt,
+        attempts: 1,
+      },
+    ];
+    await deliverer.deliverDue();
+  };
+  const marked = (step: "event_delivered" | "event_failed") =>
+    db.calls.filter((call) => call.text.includes(step)).length;
+  const factCalls = () => db.calls.filter((call) => call.text.includes("receipt_email"));
+  return { sent, lines, reporter, bus, deliver, marked, factCalls };
+}
+
+const RECEIPT_PREFIX = `${PUBLIC_API_URL}/r/`;
+
+/** The receipt link in the text ("Your receipt: <link>"), or "" when there is none. */
+const receiptLinkOf = (text: string) =>
+  text.match(/https:\/\/api\.example\.com\/r\/[A-Za-z0-9._-]+/)?.[0] ?? "";
+
+const footerOf = (name: string, url: string) =>
+  [
+    "--",
+    name,
+    "412 7th St, Suite 2",
+    "Austin, TX 78701",
+    "US",
+    `You get this email because you gave your email to ${name}.`,
+    `Unsubscribe: ${url}`,
+  ].join("\n");
+
+describe("receipt email", () => {
+  it('Given a customer with an email and a done job "Lockout" of $370.00 in business "Lock Pros", when JobDone is delivered, then one email goes to that address with subject "Your receipt from Lock Pros", senderName "Lock Pros", and text starting "Thanks for choosing Lock Pros."', async () => {
+    const { deliver, sent, marked } = setup();
+
+    await deliver();
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({
+      to: MARIA,
+      subject: "Your receipt from Lock Pros",
+      senderName: "Lock Pros",
+    });
+    expect(sent[0]?.text.startsWith("Thanks for choosing Lock Pros.")).toBe(true);
+    expect(sent[0]?.replyTo).toBeUndefined();
+    expect(marked("event_delivered")).toBe(1);
+  });
+
+  it('Given that email, when its text is read, then it has the job type, the close date in the business\'s time zone, "$370.00 paid" and the receipt link, and ends with the B125 footer (business name, address, why line, unsubscribe link)', async () => {
+    const { deliver, sent } = setup();
+
+    await deliver();
+
+    const text = String(sent[0]?.text);
+    const link = receiptLinkOf(text);
+    const url = String(sent[0]?.unsubscribeUrl);
+    expect(text).toContain("Lockout");
+    expect(text).toContain("Dec 17, 2026");
+    expect(text).not.toContain("Dec 18");
+    expect(text).toContain("$370.00 paid");
+    expect(text).toContain(`Your receipt: ${link}`);
+    expect(link.startsWith(RECEIPT_PREFIX)).toBe(true);
+    expect(readReceiptToken(SECRET, link.slice(RECEIPT_PREFIX.length))).toEqual({
+      businessId: BUSINESS,
+      jobId: JOB,
+    });
+    expect(
+      readUnsubscribeToken(SECRET, url.slice(`${PUBLIC_API_URL}/email/unsubscribe/`.length)),
+    ).toEqual({ businessId: BUSINESS, email: MARIA });
+    expect(text.endsWith(footerOf("Lock Pros", url))).toBe(true);
+  });
+
+  it("Given that email, when its html is read, then it has the same lines, the receipt link as a link, and the B125 footer", async () => {
+    const { deliver, sent } = setup();
+
+    await deliver();
+
+    const html = String(sent[0]?.html);
+    const link = receiptLinkOf(String(sent[0]?.text));
+    const url = String(sent[0]?.unsubscribeUrl);
+    expect(link).not.toBe("");
+    let from = 0;
+    for (const part of [
+      "Thanks for choosing Lock Pros.",
+      "Lockout",
+      "Dec 17, 2026",
+      "$370.00 paid",
+      `href="${link}"`,
+      "412 7th St, Suite 2",
+      "Austin, TX 78701",
+      "You get this email because you gave your email to Lock Pros.",
+      `href="${url}"`,
+    ]) {
+      const at = html.indexOf(part, from);
+      expect(at, part).toBeGreaterThanOrEqual(from);
+      from = at + part.length;
+    }
+    expect(html.endsWith(`<a href="${url}">Unsubscribe</a></p>`)).toBe(true);
+  });
+
+  it('Given that email, when its html is read, then a business or job type name with < > & " is escaped', async () => {
+    const business = 'Locks <b>&</b> "Keys"';
+    const jobType = "Lock<i>out</i>";
+    const { deliver, sent } = setup({ facts: sendFacts({ name: business, title: jobType }) });
+
+    await deliver();
+
+    const html = String(sent[0]?.html);
+    expect(html).not.toContain(business);
+    expect(html).not.toContain(jobType);
+    expect(html).not.toContain("<b>");
+    expect(html).not.toContain("<i>");
+    expect(html).toContain("Thanks for choosing Locks &lt;b&gt;&amp;&lt;/b&gt; &quot;Keys&quot;.");
+    expect(html).toContain("Lock&lt;i&gt;out&lt;/i&gt;");
+    expect(sent[0]?.subject).toBe(`Your receipt from ${business}`);
+  });
+
+  it("Given a customer with no email, when JobDone is delivered, then nothing is sent and the event is done", async () => {
+    const { deliver, sent, marked, factCalls } = setup({ facts: skipped("no_email") });
+
+    await deliver();
+
+    expect(factCalls()).toHaveLength(1);
+    expect(sent).toHaveLength(0);
+    expect(marked("event_delivered")).toBe(1);
+    expect(marked("event_failed")).toBe(0);
+  });
+
+  it("Given an address on the business's unsubscribe list, when JobDone is delivered, then the receipt is still sent", async () => {
+    const { deliver, sent, marked } = setup({ facts: sendFacts({ suppressed: true }) });
+
+    await deliver();
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.subject).toBe("Your receipt from Lock Pros");
+    expect(marked("event_delivered")).toBe(1);
+  });
+
+  it("Given a business with no postal address, when JobDone is delivered, then nothing is sent (skipped, no_address)", async () => {
+    const { deliver, sent, lines, marked, factCalls } = setup({
+      facts: sendFacts({ address: null }),
+    });
+
+    await deliver();
+
+    expect(factCalls()).toHaveLength(1);
+    expect(sent).toHaveLength(0);
+    expect(lines.some((line) => line.fields.reason === "no_address")).toBe(true);
+    expect(marked("event_delivered")).toBe(1);
+  });
+
+  it("Given a deleted job or a removed business, when JobDone is delivered, then nothing is sent", async () => {
+    const { deliver, sent, lines, marked, factCalls } = setup({ facts: skipped("not_found") });
+
+    await deliver();
+
+    expect(factCalls()).toHaveLength(1);
+    expect(sent).toHaveLength(0);
+    expect(lines.some((line) => line.fields.reason === "not_found")).toBe(true);
+    expect(marked("event_delivered")).toBe(1);
+  });
+
+  it('Given the same JobDone delivered twice, when both sends go out, then both carry idempotencyKey "receipt-<eventId>" and the same text and html', async () => {
+    const { deliver, sent } = setup();
+
+    await deliver();
+    await deliver();
+
+    expect(sent).toHaveLength(2);
+    expect(sent.map((message) => message.idempotencyKey)).toEqual([
+      `receipt-${EVENT}`,
+      `receipt-${EVENT}`,
+    ]);
+    expect(sent[1]?.text).toBe(sent[0]?.text);
+    expect(sent[1]?.html).toBe(sent[0]?.html);
+    expect(sent[1]?.unsubscribeUrl).toBe(sent[0]?.unsubscribeUrl);
+  });
+
+  it("Given the email provider answers unavailable, when the listener runs, then it throws so the outbox retries", async () => {
+    const { bus, deliver, marked, factCalls } = setup({ emailFails: "unavailable" });
+
+    const run = bus.publish(jobDone());
+    await expect(run).rejects.toMatchObject({ name: "EmailSendFailed", reason: "unavailable" });
+    await deliver();
+
+    expect(factCalls()).toHaveLength(2);
+    expect(marked("event_failed")).toBe(1);
+    expect(marked("event_delivered")).toBe(0);
+  });
+
+  it("Given the database fails while reading the facts, when the listener runs, then it throws so the outbox retries", async () => {
+    const { bus, sent, factCalls } = setup({ dbFails: true });
+
+    const run = bus.publish(jobDone());
+
+    await expect(run).rejects.toThrow();
+    expect(factCalls()).toHaveLength(1);
+    expect(sent).toHaveLength(0);
+  });
+
+  it.each(["rejected", "not_allowed"] as const)(
+    "Given the email provider answers rejected or not_allowed (%s), when the listener runs, then it does not throw, and the error is logged and reported",
+    async (reason) => {
+      const { bus, lines, reporter, factCalls } = setup({ emailFails: reason });
+
+      const run = bus.publish(jobDone());
+
+      await expect(run).resolves.toBeUndefined();
+      expect(factCalls()).toHaveLength(1);
+      expect(lines.some((line) => line.level === "error" || line.level === "warn")).toBe(true);
+      expect(reporter.captured).toHaveLength(1);
+      const written = JSON.stringify([lines, reporter.captured.map((c) => c.context)]);
+      expect(written).not.toContain(MARIA);
+      expect(written).not.toContain("Your receipt");
+    },
+  );
+
+  it.each([
+    ["send", sendFacts(), "sent"],
+    ["suppressed, still sent", sendFacts({ suppressed: true }), "sent"],
+    ["no_email", skipped("no_email"), "no_email"],
+    ["no_address", sendFacts({ address: null }), "no_address"],
+    ["not_found", skipped("not_found"), "not_found"],
+  ] as const)(
+    "Given any send or skip (%s), when the log lines are read, then they have jobId, eventId and the reason, and never the address, a name, the subject, the text or the token",
+    async (_case, facts, reason) => {
+      const { deliver, lines, reporter, sent } = setup({ facts: facts as Record<string, unknown> });
+
+      await deliver();
+
+      const own = lines.filter(
+        (line) => line.fields.jobId === JOB && line.fields.eventId === EVENT,
+      );
+      expect(own.length).toBeGreaterThan(0);
+      expect(own.some((line) => line.fields.reason === reason)).toBe(true);
+      const written = JSON.stringify([lines, reporter.captured]);
+      const link = receiptLinkOf(String(sent[0]?.text ?? ""));
+      const tokens = [
+        link,
+        link.slice(RECEIPT_PREFIX.length),
+        String(sent[0]?.unsubscribeUrl ?? ""),
+      ].filter((secret) => secret.length > 0);
+      for (const secret of [
+        MARIA,
+        "Lock Pros",
+        "Your receipt",
+        "Thanks for choosing",
+        "412 7th St",
+        "$370.00",
+        ...tokens,
+      ]) {
+        expect(written, secret).not.toContain(secret);
+      }
+    },
+  );
+});
+
+describe("receipt email permissions", () => {
+  it("Given a JobDone of business A naming a job of business B, when it is delivered, then nothing is sent (not_found)", async () => {
+    const { deliver, sent, factCalls, lines } = setup({ facts: skipped("not_found") });
+
+    await deliver(jobDone(EVENT, OTHER_BUSINESS_JOB));
+
+    expect(factCalls()[0]?.params).toEqual([BUSINESS, OTHER_BUSINESS_JOB, EVENT]);
+    expect(sent).toHaveLength(0);
+    expect(lines.some((line) => line.fields.reason === "not_found")).toBe(true);
+  });
+
+  it("Given the tech or the owner closed the job, when JobDone is delivered, then the same email goes (the business sends it, not the person)", async () => {
+    const { deliver, sent, factCalls } = setup();
+
+    await deliver(jobDone(EVENT));
+    await deliver(jobDone(OWNER_EVENT));
+
+    expect(factCalls().map((call) => call.userId)).toEqual(["system", "system"]);
+    expect(sent).toHaveLength(2);
+    const [byTech, byOwner] = sent.map(({ idempotencyKey: _key, ...message }) => message);
+    expect(byOwner).toEqual(byTech);
+  });
+});

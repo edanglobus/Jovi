@@ -4,6 +4,7 @@ import type {
   AddressSuggestion,
   Board,
   Calendar,
+  CanceledJob,
   Cents,
   CloseResult,
   Customer,
@@ -45,6 +46,8 @@ export interface NewJobRow {
   notes?: string | undefined;
   customFields: CustomFields;
   allowOpenJob: boolean;
+  /** Minutes; left out: the job type's length (B143). */
+  durationMinutes?: number | undefined;
   /** Saved with the job in the same transaction; left out: no place. */
   place?: AddressPlace | undefined;
   /** Saved on the customer after the job (B124); left out: the saved one stays. */
@@ -96,21 +99,29 @@ export interface JobChanges {
   quotedPriceCents?: number | null | undefined;
   leadSource?: LeadSource | null | undefined;
   notes?: string | null | undefined;
+  /** Minutes. A new job type without it takes that type's length (B143). */
+  durationMinutes?: number | undefined;
   /** Only with a new address: that address's place. A new address without it clears the place. */
   place?: AddressPlace | null | undefined;
 }
 
 export type EditOutcome =
   | { outcome: "edited"; job: Job; techNotified: boolean }
-  | { outcome: "illegal" | "not_found" | "unknown_job_type" | "scheduled_in_past" };
+  | { outcome: "illegal" | "not_found" | "unknown_job_type" | "scheduled_in_past" }
+  | { outcome: "tech_busy"; busyJobIds: string[] };
 
 export interface JobEditRepo {
-  /** Saves the changes of a job not yet closed; tells its tech after accept. Needs job.create and job.view_all. */
+  /**
+   * Saves the changes of a job not yet closed; tells its tech after accept. Needs job.create and
+   * job.view_all. A taken job's new time over another of its tech's jobs is tech_busy unless
+   * allowOverlap (B204).
+   */
   edit(
     userId: string,
     businessId: string,
     jobId: string,
     changes: JobChanges,
+    allowOverlap: boolean,
   ): Promise<EditOutcome>;
 }
 
@@ -119,6 +130,15 @@ export type WorkOutcome = { outcome: "found"; work: JobWork } | { outcome: "not_
 export interface JobWorkRepo {
   /** The caller's own active job with its job type and who to call. Needs job.update_status. */
   view(userId: string, businessId: string, jobId: string): Promise<WorkOutcome>;
+}
+
+export type CanceledJobOutcome =
+  | { outcome: "found"; canceledJob: CanceledJob }
+  | { outcome: "not_found" };
+
+export interface CanceledJobRepo {
+  /** The caller's own job someone else canceled. Needs job.update_status. */
+  view(userId: string, businessId: string, jobId: string): Promise<CanceledJobOutcome>;
 }
 
 export type JobDetailOutcome = { outcome: "found"; job: JobDetail } | { outcome: "not_found" };
@@ -219,6 +239,8 @@ export interface CorrectView {
 
 export interface CorrectMoney {
   amountCents: Cents;
+  /** The new percent; undefined keeps the saved one (B260). */
+  techPercent?: number | undefined;
   techShareCents: Cents;
   businessShareCents: Cents;
   balanceChangeCents: Cents;
@@ -227,6 +249,8 @@ export interface CorrectMoney {
 export interface CorrectRequest {
   businessId: string;
   jobId: string;
+  /** Why the owner corrected the amount, trimmed (B259). Kept on the correction entry. */
+  reason: string;
   key: string;
   requestHash: string;
 }
@@ -237,19 +261,25 @@ export interface CorrectAnswer {
   correctionCents: Cents;
 }
 
+/** `decide` refuses a correction instead of answering money (B78). */
+export interface CorrectRefusal {
+  refused: "parts_above_amount_not_confirmed";
+}
+
 export type CorrectOutcome =
   | { outcome: "corrected" | "repeat"; answer: CorrectAnswer }
-  | { outcome: "not_found" | "illegal" | "reused" };
+  | { outcome: "not_found" | "illegal" | "reused" | "parts_above_amount_not_confirmed" };
 
 export interface JobCorrectRepo {
   /**
    * In one transaction: claims the key, locks the done job and reads it, asks `decide` for the
-   * new split, then saves it and writes a correction entry for the difference.
+   * new split, then saves it and writes a correction entry for the difference. A refusal from
+   * `decide` rolls it all back, the key claim too.
    */
   correct(
     userId: string,
     request: CorrectRequest,
-    decide: (view: CorrectView) => CorrectMoney,
+    decide: (view: CorrectView) => CorrectMoney | CorrectRefusal,
   ): Promise<CorrectOutcome>;
 }
 
@@ -267,6 +297,26 @@ export type CorrectionPeekOutcome =
 export interface CorrectionPreviewRepo {
   /** Needs job.change_amount_after_close; the database refuses (42501) without it. */
   peek(userId: string, businessId: string, jobId: string): Promise<CorrectionPeekOutcome>;
+}
+
+/** An open job's saved tech share and what the preview splits, read with no lock (B187). */
+export interface JobPercentPeek {
+  jobPercent: number | null;
+  /** The tech's own percent; null: none, or no tech yet. */
+  techPercent: number | null;
+  businessPercent: number | null;
+  techName: string | null;
+  quotedPriceCents: number | null;
+  partsCents: number;
+}
+
+export type JobPercentPeekOutcome =
+  | { outcome: "ready"; peek: JobPercentPeek }
+  | { outcome: "not_found" | "illegal" };
+
+export interface JobPercentPreviewRepo {
+  /** Needs team.manage; the database refuses (42501) without it. */
+  peek(userId: string, businessId: string, jobId: string): Promise<JobPercentPeekOutcome>;
 }
 
 /** Reads a business's job types (B12). Not a member: the database refuses (42501). */
@@ -333,6 +383,13 @@ export interface JobSearchRequest {
   maxAmountCents: number | null;
   from: string | null;
   to: string | null;
+  /** B266 drill-down: weekday (0 Sunday) and hour of the job start in the business time zone. */
+  leadSources: string[] | null;
+  weekdays: number[] | null;
+  hours: number[] | null;
+  /** Done jobs closed in [doneFrom, doneTo). */
+  doneFrom: string | null;
+  doneTo: string | null;
   /** The last job shown, by (start, id); null for the first page. */
   after: { at: string; id: string } | null;
   rows: number;
@@ -370,6 +427,23 @@ export interface AddressFinder {
 /** The caller's live job.create right (B29: the token may be an hour old). No right: 42501. */
 export interface JobCreateCheck {
   check(userId: string, businessId: string): Promise<void>;
+}
+
+/** Who holds a job id (B226): no job, a live job of this business, or any other job. */
+export type JobIdState = "free" | "here" | "taken";
+
+/** Asked before a paid place lookup, so a lookup that would save nothing is never paid (B226). */
+export interface JobIdCheck {
+  /** Needs job.create, else 42501. */
+  state(userId: string, businessId: string, jobId: string): Promise<JobIdState>;
+}
+
+/** The caller's resolved picks, kept 24 hours so a job saves its place without a second paid call (B226). */
+export interface PickedPlaces {
+  /** A second resolve of the same place replaces it. Needs job.create. */
+  remember(userId: string, businessId: string, placeId: string, place: AddressPlace): Promise<void>;
+  /** The caller's own pick of that place inside 24 hours, else null. Needs job.create. */
+  find(userId: string, businessId: string, placeId: string): Promise<AddressPlace | null>;
 }
 
 /** jobs.set_job_percent's answer (B65). */

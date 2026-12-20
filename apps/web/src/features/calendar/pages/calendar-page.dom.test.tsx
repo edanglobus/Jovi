@@ -3,6 +3,7 @@
 // as the owner presses things. No network: getApi is a fake; the signed in person is a fake.
 // The view and day are page state (not the URL). The week dates follow the design's 2025 frames
 // (Monday 2025-12-08); in 2026 those days fall on other weekdays.
+// Also agent-os/specs/2026-12-18-2200-calendar-block-price (Day block line D1, D6).
 // Assumed markup: as calendar-page.test.tsx (switch buttons "Day" / "Week", week arrows "Previous
 // week" / "Next week", day heads are buttons "WED 10", the tech filter is a `<select>` whose
 // options carry the tech id, blocks carry `data-job`).
@@ -50,6 +51,8 @@ const job = (parts: Partial<CalendarJob> = {}): CalendarJob => {
     address: "1 Main St",
     start: "2025-12-08T16:00:00.000Z",
     minutes: 60,
+    quotedPriceCents: null,
+    offeredTo: 0,
     ...parts,
   };
 };
@@ -339,5 +342,45 @@ describe("calendar page week filter reset", () => {
     expect(lastAsked()).toMatchObject({ from: "2025-12-15", days: 7 });
     expect(host.querySelector("select")?.value).toBe("");
     expect(shown()).toContain("Car lockout");
+  });
+});
+
+/** A block's second line (its last text line), by job id. */
+const blockLine = (id: string) =>
+  host.querySelector(`[data-job="${id}"] > span:last-child`)?.textContent?.trim();
+
+describe("calendar page block price", () => {
+  it('Given an `accepted` Day block at "Sunset Park" quoted 12000, when the Day grid shows, then its second line reads "Sunset Park · $120"', async () => {
+    const taken = job({
+      status: "accepted",
+      techId: MIKE,
+      address: "Sunset Park",
+      quotedPriceCents: 12000,
+      start: "2025-12-11T16:00:00.000Z", // 10:00 in Chicago
+    });
+    api.answer = answerWith([taken]);
+
+    await open(THURSDAY);
+
+    expect(lastAsked()).toMatchObject({ from: "2025-12-11", days: 1 });
+    expect(blockLine(taken.id)).toBe("Sunset Park · $120");
+  });
+
+  it('Given the Week view, when its blocks show, then their line stays "Mike · 9:30" (no price)', async () => {
+    const taken = job({
+      status: "accepted",
+      techId: MIKE,
+      address: "Sunset Park",
+      quotedPriceCents: 12000,
+      start: "2025-12-08T15:30:00.000Z", // Monday 9:30 in Chicago
+    });
+    api.answer = answerWith([taken]);
+    await open(THURSDAY);
+
+    await press(button("Week"));
+
+    expect(lastAsked()).toMatchObject({ from: "2025-12-08", days: 7 });
+    expect(blockLine(taken.id)).toBe("Mike · 9:30");
+    expect(shown()).not.toContain("$120");
   });
 });

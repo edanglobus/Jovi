@@ -1,27 +1,11 @@
-// The web's typed API client (ADR 0016): the same createApiClient as the phone, with the
-// browser's fetch and crypto. Features call getApi() from their own api.ts.
-import { type ApiClient, type ApiClientOptions, createApiClient } from "@jovi/shared";
+// The web's typed API client (ADR 0016), as the signed-in person. Features call getApi() from
+// their own api.ts.
+import type { ApiClient } from "@jovi/shared";
 import { getConfig } from "./config";
 import { getWebAuth } from "./features/auth";
+import { createWebApi } from "./web-api";
 
-export type WebApiOptions = Pick<ApiClientOptions, "baseUrl"> &
-  Partial<Pick<ApiClientOptions, "getAccessToken" | "onUnauthorized">>;
-
-/** Without options: no token, and a 401 has no one to sign out. */
-export function createWebApi(options: WebApiOptions): ApiClient {
-  return createApiClient({
-    baseUrl: options.baseUrl,
-    // Read the globals at call time, not import time, so tests and polyfills can swap them.
-    fetch: (url, init) => fetch(url, init),
-    getAccessToken: options.getAccessToken ?? (async () => null),
-    onUnauthorized:
-      options.onUnauthorized ??
-      (() => {
-        // No session given: nothing to sign out.
-      }),
-    newId: () => crypto.randomUUID(),
-  });
-}
+export { createWebApi, type WebApiOptions } from "./web-api";
 
 let api: ApiClient | undefined;
 

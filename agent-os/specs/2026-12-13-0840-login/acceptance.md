@@ -109,10 +109,10 @@ A right code ends in a session made through the `SessionMinter` port (fake in te
 
 ## Password screens (B44)
 
-- [ ] Given `passwordLogin` is on (B44 turns it on), when Welcome shows, then "Continue with email or username" is shown too
-- [ ] Given a wrong password or an unknown username, when they log in, then they see the same neutral message
-- [ ] Given a locked name or an unknown name, when the error shows, then it never says "locked" and offers the SMS code login the same way
-- [ ] Given a person without a password, when they log in by SMS, then Me > Login & security lets them add one
+- [x] Given `passwordLogin` is on (B44 turns it on), when Welcome shows, then "Continue with email or username" is shown too
+- [x] Given a wrong password or an unknown username, when they log in, then they see the same neutral message
+- [x] Given a locked name or an unknown name, when the error shows, then it never says "locked" and offers the SMS code login the same way (V0: offers "Forgot password?", no SMS, ADR 0020)
+- [ ] Given a person without a password, when they log in by SMS, then Me > Login & security lets them add one (V1, with SMS login: B31, B152)
 
 ## Invite (B38)
 

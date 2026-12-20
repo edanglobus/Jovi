@@ -3,7 +3,7 @@
 // tech Confirm). The drawer's words and rules in plain .ts, tested in node.
 // Assumed shape of `member.ts`:
 // - shareChoiceOf(member) -> { kind: "default" } | { kind: "custom", percent }
-// - stepPercent(percent, delta) -> the percent moved by delta, kept in 0..100
+// - stepPercent(percent, delta) -> the percent moved by delta, kept in 0..100 (now in features/ui, B260)
 // - pickCustom(member) -> the custom choice at the member's percent in use
 // - shareChanged(member, choice) -> true when Save would change something
 // - percentBody(choice) -> the techPercent to send: a number, or null for the default
@@ -11,6 +11,7 @@
 // - memberErrorText(code) -> the short reason of a failed action
 import type { JobListItem, TeamMember } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
+import { stepPercent } from "../ui";
 import {
   memberErrorText,
   OPEN_JOB_STATUSES,
@@ -19,7 +20,6 @@ import {
   pickCustom,
   shareChanged,
   shareChoiceOf,
-  stepPercent,
 } from "./member";
 
 const member = (parts: Partial<TeamMember> = {}): TeamMember => ({

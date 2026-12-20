@@ -71,6 +71,7 @@ const sentJob = {
   custom_fields: {},
   created_at: AT,
   stuck: false,
+  duration_minutes: 60,
 };
 
 type Params = readonly unknown[];

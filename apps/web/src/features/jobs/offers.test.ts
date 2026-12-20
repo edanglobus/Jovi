@@ -38,12 +38,15 @@ const detail = (parts: Partial<JobDetail> = {}): JobDetail => ({
   jobType: { name: "Water heater repair", icon: "wrench" },
   techId: null,
   techName: null,
+  quotedPriceCents: null,
+  jobPercent: null,
   customer: null,
   timeline: [
     { fromStatus: null, toStatus: "new", byName: "Avi", at: "2026-12-18T20:29:00.000Z" },
     { fromStatus: "new", toStatus: "offered", byName: "Avi", at: "2026-12-18T20:30:00.000Z" },
   ],
   openOffers: threeOffers,
+  givenBack: null,
   ...parts,
 });
 

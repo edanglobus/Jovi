@@ -1,4 +1,4 @@
-// Spec: agent-os/specs/2026-12-14-2030-calendar
+// Spec: agent-os/specs/2026-12-14-2030-calendar and agent-os/specs/2026-12-18-2200-calendar-block-price
 // The day and overlap rules live in jobs.calendar (supabase/tests/calendar.sql). These tests check
 // the route: who may ask, which fields are checked, and what the answer carries.
 import type { ApiError, Calendar } from "@jovi/shared";
@@ -34,9 +34,11 @@ const savedJob = {
   address: "1 Main St",
   start: "2026-12-14T15:00:00.000000+00:00",
   minutes: 30,
+  quoted_price_cents: null,
+  offered_to: 0,
 };
 
-function setup(refuse = false) {
+function setup(refuse = false, extraJobs: Record<string, unknown>[] = []) {
   const db = createFakeDb(() => {
     if (refuse) throw dbRefused("only someone who sees every job reads the calendar");
     return [
@@ -59,6 +61,7 @@ function setup(refuse = false) {
               start: "2026-12-14T17:00:00+00:00",
               minutes: 60,
             },
+            ...extraJobs,
           ],
         },
       },
@@ -107,6 +110,8 @@ describe("GET /v1/calendar", () => {
       address: "1 Main St",
       start: "2026-12-14T15:00:00.000Z",
       minutes: 30,
+      quotedPriceCents: null,
+      offeredTo: 0,
     });
     expect(db.calls[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS, "2026-12-14", 1] });
     expect(db.calls[0]?.text).toContain("jobs.calendar($1, $2, $3)");
@@ -189,5 +194,72 @@ describe("GET /v1/calendar", () => {
     expect(own.status).toBe(200);
     expect(db.calls).toHaveLength(1);
     expect(db.calls[0]?.params[0]).toBe(OTHER_BUSINESS);
+  });
+});
+
+describe("GET /v1/calendar price and offer count (B264)", () => {
+  const QUOTED_JOB = "0193b6a0-7c00-7000-8000-0000000000c3";
+  const OFFERED_JOB = "0193b6a0-7c00-7000-8000-0000000000c4";
+  const quoted = {
+    ...savedJob,
+    id: QUOTED_JOB,
+    status: "new",
+    tech_id: null,
+    quoted_price_cents: 12000,
+    offered_to: 0,
+  };
+  const offered = {
+    ...savedJob,
+    id: OFFERED_JOB,
+    status: "offered",
+    tech_id: null,
+    quoted_price_cents: 9500,
+    offered_to: 2,
+  };
+  const jobOf = (body: Calendar, id: string) => body.jobs.find((one) => one.id === id);
+
+  it("given a `new` job quoted $120, when the owner asks the calendar, then the job reads quotedPriceCents 12000 and offeredTo 0", async () => {
+    const { get } = setup(false, [quoted, offered]);
+
+    const response = await get(`businessId=${BUSINESS}&from=2026-12-14`);
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as Calendar;
+    expect(jobOf(body, QUOTED_JOB)).toMatchObject({ quotedPriceCents: 12000, offeredTo: 0 });
+    expect(jobOf(body, OFFERED_JOB)).toMatchObject({ quotedPriceCents: 9500, offeredTo: 2 });
+  });
+
+  it("given a job with no quoted price, when the calendar is asked, then quotedPriceCents is null", async () => {
+    const { get } = setup(false, [quoted]);
+
+    const response = await get(`businessId=${BUSINESS}&from=2026-12-14`);
+
+    const body = (await response.json()) as Calendar;
+    expect(jobOf(body, TAKEN_JOB)).toMatchObject({ quotedPriceCents: null, offeredTo: 0 });
+    expect(jobOf(body, QUOTED_JOB)?.quotedPriceCents).toBe(12000);
+  });
+
+  it("given a person without `job.view_all` (a tech), when they ask the calendar, then they get 403 and no price or offer count", async () => {
+    const { get, db } = setup(false, [quoted, offered]);
+
+    const response = await get(`businessId=${BUSINESS}&from=2026-12-14`, "mike");
+
+    expect(response.status).toBe(403);
+    const text = await response.text();
+    expect(JSON.parse(text).error.code).toBe("permission_denied");
+    expect(text).not.toMatch(/quotedPriceCents|offeredTo|12000|9500/);
+    expect(db.calls).toHaveLength(0);
+  });
+
+  it("given a member of business B, when they ask the calendar of business A with A's id, then they get 404 and no price", async () => {
+    const { get, db } = setup(false, [quoted, offered]);
+
+    const response = await get(`businessId=${BUSINESS}&from=2026-12-14`, "bob");
+
+    expect(response.status).toBe(404);
+    const text = await response.text();
+    expect(JSON.parse(text).error.code).toBe("not_found");
+    expect(text).not.toMatch(/quotedPriceCents|offeredTo|12000|9500/);
+    expect(db.calls).toHaveLength(0);
   });
 });

@@ -1,0 +1,16 @@
+// Messaging's queue kinds (B201). System work only: the SQL plans each item, and neither kind
+// has a platform.queue_kinds row, so no caller can add one (B174). The SQL sets each delay too:
+// 2 hours after a done close (messaging.plan_review_request), 60 minutes after the move on the
+// way (messaging.plan_stuck_alert).
+// Spec: agent-os/specs/2026-12-19-0430-scheduled-sends-queue
+import { z } from "zod";
+import { defineQueueKind } from "../../../platform/queue";
+
+const jobPayload = z.object({ jobId: z.uuid() });
+
+export const reviewRequestKind = defineQueueKind("messaging.review_request", {
+  schema: jobPayload,
+});
+export const stuckJobAlertKind = defineQueueKind("messaging.stuck_job_alert", {
+  schema: jobPayload,
+});

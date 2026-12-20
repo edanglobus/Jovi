@@ -48,6 +48,15 @@ function setup() {
       reported: true,
     });
   });
+  app.get("/try-again", () => {
+    throw new AppError({
+      kind: "unavailable",
+      code: "auth_unavailable",
+      message: "Sign-in could not finish. Try again",
+      cause: new Error("upstream said 502 with secret body"),
+      showMessage: true,
+    });
+  });
   return { app, lines, reporter };
 }
 
@@ -135,6 +144,22 @@ describe("error handler", () => {
       error: { message: "db password=[redacted] leaked in message" },
     });
     expect(reporter.captured[0]?.context).toMatchObject({ requestId: "r9", route: "/boom" });
+  });
+
+  // B132: a fixed "try again" text on a 503 is shown; the cause still stays hidden and logged.
+  it("given a 5xx marked showMessage, when it reaches the handler, then the answer shows its fixed message and still hides the cause", async () => {
+    const { app, reporter } = setup();
+
+    const response = await app.request("/try-again");
+    const text = await response.text();
+
+    expect(response.status).toBe(503);
+    expect(JSON.parse(text).error).toMatchObject({
+      code: "auth_unavailable",
+      message: "Sign-in could not finish. Try again",
+    });
+    expect(text).not.toContain("secret body");
+    expect(reporter.captured).toHaveLength(1);
   });
 
   it("given a 5xx already logged and reported where it happened, when it reaches the handler, then it answers hidden, writes one constant warn line and is not logged as an error or reported again", async () => {
