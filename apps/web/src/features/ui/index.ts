@@ -23,6 +23,14 @@ export { type Action, Button, type ButtonVariant, buttonStyle, offStyle } from "
 export { firstBusinessWith, viewAllBusiness } from "./business";
 // Moved down from jobs for every owner table (B105 customers).
 export { readBusinessDay, useBusinessDay, type ZoneState } from "./business-day";
+// Correction pieces the job and questions drawers share (B241): moved down from jobs.
+export {
+  changeText,
+  correctionCents,
+  correctionErrorText,
+  readCorrectionPreview,
+  saveCorrection,
+} from "./correction";
 // Calendar assign (B147): the Tech busy check.
 export { Dialog } from "./Dialog";
 export { Drawer } from "./Drawer";
@@ -80,4 +88,6 @@ export { type Column, Table, TableRow, type TableRowState } from "./Table";
 export { TextField } from "./TextField";
 export { useDebouncedSearch } from "./use-debounced-search";
 export { msToNextMinute, useNow } from "./use-now";
+// The correction preview's debounce, moved down from jobs (B241).
+export { useSettled } from "./use-settled";
 export { useVisible } from "./use-visible";

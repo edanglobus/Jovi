@@ -74,7 +74,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   only): the free techs list in the drawer, `assignJob`, Tech busy `Dialog` (B255,
   `hooks/use-choose-tech.ts`; nothing from `features/calendar`, the assign helpers come from
   `features/ui`, B263). Logic in `jobs.ts`, `detail.ts`,
-  `correction.ts`, `offers.ts` and `assign.ts`; `JobsPanel` is the page without hooks.
+  `correction.ts` (amount, "before → after", errors and calls from `features/ui/correction.ts`,
+  B241), `offers.ts` and `assign.ts`; `JobsPanel` is the page without hooks.
   A This month drill (B266) comes in the URL search (`/jobs?month=2026-11&payment=cash`, route
   `validateSearch` `jobsSearch`; outside a router there is none): `drill.ts` adds its value and
   the month's `doneFrom`/`doneTo` (business zone) to the body, the drill's value winning over a
@@ -116,7 +117,12 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `moneyKey(businessId)`, so a settle-up reads all again. Open fix requests (B196,
   `/v1/fix-requests` `state` open, 20 a page): a questions line under the header opens a read-only
   questions drawer, a tech with an ask reads "(disputed)"; logic in `questions.ts`. The open drawer
-  is never empty (B214, `questionsDrawerState`): asks, loading, error with Try again, or none open. Word-free balance logic
+  is never empty (B214, `questionsDrawerState`): asks, loading, error with Try again, or none open.
+  Accept and pay (B241, `job.change_amount_after_close` in the page's business, else read only):
+  one ask opens its answer view at once, several show a button each (Cancel goes back); New
+  amount, the API's split (`previewJobCorrection`), then `correctJobAmount` with the tech's note
+  as reason (cut to 300, no note: the chip words), one key per ask and amount; success reads
+  `moneyKey` and `["jobs"]` again. Logic in `accept.ts`, state in `hooks/use-accept.ts`. Word-free balance logic
   (`balanceTotals`, `compareBalances`, `settleSide`) is in `@jovi/shared`, shared with the phone
 - `src/features/new-job/`: the New job drawer (B156, Edan #183: a drawer, not a page; design
   `212:10536`), opened by the sidebar's New job button (`AppShell` mounts it only while open) in
@@ -146,7 +152,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `useDebouncedSearch`, `centsOfText` (typed money to cents), `useBusinessDay` (time zone from one calendar day) and
   `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows; an optional action,
   default `job.view_all`), and the assign helpers the calendar and job drawer share (`assign.ts`:
-  `rangeText`, `techRow(s)`, `mainButton`, `busyText`, `failureView`, B263). Look here before writing a component or a page hook
+  `rangeText`, `techRow(s)`, `mainButton`, `busyText`, `failureView`, B263), and the correction
+  pieces the job and questions drawers share (`correction.ts`: `correctionCents`, `changeText`,
+  `correctionErrorText`, `readCorrectionPreview`, `saveCorrection`; `useSettled`, B241). Look here before writing a component or a page hook
 - `ApiFailure` / `valueOrThrow` / `codeOf` come from `@jovi/shared` (`contract/api-failure.ts`),
   so a failed call throws its code for TanStack Query. No web copy (B279)
 - `src/styles/tokens.css`: CSS variables from the shared tokens. Written, never edited

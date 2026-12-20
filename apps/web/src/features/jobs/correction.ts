@@ -1,28 +1,19 @@
 // The job drawer's correction (B240, Edan in issue 237): who sees it, the Money card's lines, the typed
 // amount and the new split in words. The split itself comes from the API's preview; the API
 // checks and saves the correction. Spec: agent-os/specs/2026-12-18-2300-web-owner-correction
-import {
-  type Cents,
-  type CorrectionPreview,
-  formatMoney,
-  type JobListItem,
-  MAX_CLOSE_CENTS,
-} from "@jovi/shared";
+import { type Cents, type CorrectionPreview, formatMoney, type JobListItem } from "@jovi/shared";
 import { t } from "../../i18n";
-import { centsOfText } from "../ui";
+import { changeText, correctionCents } from "../ui";
 import { jobTechName, shortDateTime } from "./jobs";
+
+// Moved down to features/ui (B241); kept here so the job drawer's imports stay.
+export { correctionCents, correctionErrorText } from "../ui";
 
 const money = (cents: number) => formatMoney(cents as Cents);
 
 /** Only a done job has an amount to correct, and only for someone who may change it. */
 export const showsCorrection = (job: JobListItem, actions: readonly string[]): boolean =>
   job.status === "done" && actions.includes("job.change_amount_after_close");
-
-/** The typed new amount in cents, or null when blank, not money, or above a close's limit. */
-export function correctionCents(text: string): number | null {
-  const cents = centsOfText(text);
-  return typeof cents === "number" && cents <= MAX_CLOSE_CENTS ? cents : null;
-}
 
 /** "Dani gets", or "Tech gets" when the job has no tech name. */
 const techGets = (job: JobListItem) => {
@@ -74,13 +65,11 @@ export function changeLines(
 ): { label: string; change: string }[] {
   const { now, after } = preview;
   if (!after) return [];
-  const change = (before: number, next: number) =>
-    t("jobs.correct.change", { before: money(before), after: money(next) });
   return [
-    { label: techGets(job), change: change(now.techShareCents, after.techShareCents) },
+    { label: techGets(job), change: changeText(now.techShareCents, after.techShareCents) },
     {
       label: t("jobs.correct.keeps"),
-      change: change(now.businessKeepsCents, after.businessKeepsCents),
+      change: changeText(now.businessKeepsCents, after.businessKeepsCents),
     },
   ];
 }
@@ -128,10 +117,3 @@ export const reasonHint = (job: JobListItem): string =>
 /** "Adds a correction line to Dani's balance." */
 export const correctionInfo = (job: JobListItem): string =>
   job.techName ? t("jobs.correct.info", { name: job.techName }) : t("jobs.correct.infoNoName");
-
-// The job is no longer done, gone, or access changed: Try again would fail the same way.
-const GONE = new Set(["illegal_status_change", "not_found", "permission_denied", "no_business"]);
-
-/** A failed save's words. */
-export const correctionErrorText = (code: string | null): string =>
-  code && GONE.has(code) ? t("jobs.correct.gone") : t("jobs.correct.failed");
