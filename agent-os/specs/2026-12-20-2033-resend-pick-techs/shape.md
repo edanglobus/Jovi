@@ -54,7 +54,7 @@ Tests only (`dispatch.routes.db.test.ts`): a listed tech with an open offer gets
   `openOffers` order, then the rest in `getFreeTechs` order. Each row: checkbox, name, detail:
   - open offer: "Has the offer · sent 12 min ago" (age from its `sentAt`, `useNow`)
   - no clash: "Free then · gets a new offer"
-  - clashes: "Busy then · 4:00 to 5:30 PM" (first clash, `rangeText` in the business zone);
+  - clashes: "Busy then · 4:00–5:30 PM" (first clash, `rangeText` in the business zone);
     still pickable (design: busy techs can still be picked)
 - Nothing is picked at first. Footer: **Cancel** (back to the job, nothing sent) and the main
   button "Resend to N", off with none picked or while sending

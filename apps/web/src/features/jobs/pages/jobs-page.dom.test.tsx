@@ -992,6 +992,7 @@ describe("jobs page job drawer extras (B255)", () => {
   describe("banner and Resend", () => {
     beforeEach(() => {
       auth.businesses = { [A]: OWNER };
+      api.answers.getFreeTechs = freeTechs;
       api.answers.sendOffers = () => ({ ok: true, value: { job: {}, offers: [] } });
     });
 
@@ -1026,45 +1027,61 @@ describe("jobs page job drawer extras (B255)", () => {
       expect(inDialog("Resend")).toBeUndefined();
     });
 
-    it("Given Resend is pressed, when the API answers 201, then sendOffers was sent with only businessId and the detail and jobs list read again", async () => {
+    // B297 (Edan, issue 397): Resend opens the Resend to list first; these send to Dani from it.
+    async function resendToDani() {
+      await press(inDialog("Resend"));
+      const dani = [...(dialog()?.querySelectorAll("label") ?? [])].find((one) =>
+        words(one).startsWith("Dani"),
+      );
+      await press(dani?.querySelector("input") ?? null);
+      await press(inDialog("Resend to 1"));
+    }
+
+    it("Given Dani is picked from Resend, when the API answers 201, then sendOffers was sent with businessId and `techIds` [Dani] and the detail and jobs list read again", async () => {
       const row = await openHeater();
       const details = api.detailAsked.length;
       const searches = api.searched.length;
 
-      await press(inDialog("Resend"));
+      await resendToDani();
 
       expect(sentTo("sendOffers")).toEqual([
-        { id: "sendOffers", params: { jobId: row.id }, query: undefined, body: { businessId: A } },
+        {
+          id: "sendOffers",
+          params: { jobId: row.id },
+          query: undefined,
+          body: { businessId: A, techIds: [DANI] },
+        },
       ]);
       expect(api.detailAsked.length).toBeGreaterThan(details);
       expect(api.searched.length).toBeGreaterThan(searches);
     });
 
-    it('Given Resend is pressed, when the API answers 409 no_techs, then the banner says "No one else can take it right now"', async () => {
+    it('Given Dani is picked from Resend, when the API answers 409 no_techs, then the job shows again and the banner says "No one else can take it right now"', async () => {
       api.answers.sendOffers = () => failed("no_techs");
       await openHeater();
 
-      await press(inDialog("Resend"));
+      await resendToDani();
 
       expect(drawerText()).toContain("No one else can take it right now");
+      expect(drawerText()).toContain("Timeline");
     });
 
-    it('Given Resend is pressed, when the API answers 409 job_not_open, then the banner says "This job was already taken" and the detail reads again', async () => {
+    it('Given Dani is picked from Resend, when the API answers 409 job_not_open, then the banner says "This job was already taken" and the detail reads again', async () => {
       api.answers.sendOffers = () => failed("job_not_open");
       await openHeater();
       const details = api.detailAsked.length;
 
-      await press(inDialog("Resend"));
+      await resendToDani();
 
       expect(drawerText()).toContain("This job was already taken");
       expect(api.detailAsked.length).toBeGreaterThan(details);
     });
 
-    it('Given Resend is pressed, when no answer comes, then "Couldn\'t resend" shows with Try again, and Try again sends the same call', async () => {
+    it('Given Dani is picked from Resend, when no answer comes, then "Couldn\'t resend" shows with Try again, and Try again sends the same call', async () => {
       api.answers.sendOffers = () => failed("service_unavailable");
       await openHeater();
 
-      await press(inDialog("Resend"));
+      await resendToDani();
       const text = drawerText();
       await press(inDialog("Try again"));
 
@@ -1073,13 +1090,13 @@ describe("jobs page job drawer extras (B255)", () => {
       expect(sentTo("sendOffers")[1]).toEqual(sentTo("sendOffers")[0]);
     });
 
-    it("Given Resend is sending, when the drawer shows, then Resend is off", async () => {
+    it("Given Dani is picked from Resend and the send is in flight, when the drawer shows, then Resend to 1 is off", async () => {
       api.answers.sendOffers = () => new Promise(() => undefined);
       await openHeater();
 
-      await press(inDialog("Resend"));
+      await resendToDani();
 
-      expect(inDialog("Resend")?.disabled).toBe(true);
+      expect(inDialog("Resend to 1")?.disabled).toBe(true);
     });
   });
 
@@ -1780,5 +1797,301 @@ describe("jobs page drill (B266)", () => {
     expect(api.searched.every((body) => !("doneFrom" in body) && !("paymentMethods" in body))).toBe(
       true,
     );
+  });
+});
+
+// Spec: agent-os/specs/2026-12-20-2033-resend-pick-techs (B297, acceptance "Web Resend to" and
+// "Permissions"). Design jobs-resend-pick-techs (223:12143). Noon Tuesday in America/Chicago.
+// Assumed markup: the banner's Resend opens the list inside the job drawer (role="dialog"); each
+// row is a <label> holding an <input type="checkbox">, then the tech's name, then the detail;
+// a row that cannot be picked has its checkbox `disabled`; the footer has buttons "Cancel" and
+// the main button whose words are the resend count; failures show in the drawer with a
+// "Try again" button.
+describe("jobs page Resend to (B297)", () => {
+  const ME = "0193b6a0-7c00-7000-8000-0000000000a0";
+  const MIKE = "0193b6a0-7c00-7000-8000-0000000000a3";
+  const SARA = "0193b6a0-7c00-7000-8000-0000000000a5";
+  const OTHER_JOB = "0193b6a0-7c00-7000-8000-0000000000e3";
+  const OWNER = ["job.view_all", "customer.view", "job.assign"];
+  const heater = () =>
+    job({
+      status: "offered",
+      techId: null,
+      techName: null,
+      jobType: { name: "Water heater repair", icon: "wrench" },
+    });
+  /** Dani's offer sent 12 minutes before noon, Mike's 10. */
+  const detail = () => ({
+    ok: true,
+    value: {
+      job: {
+        status: "offered",
+        leadSource: null,
+        customer: null,
+        timeline: [
+          { fromStatus: null, toStatus: "new", byName: "Avi", at: "2026-12-15T17:47:00.000Z" },
+          { fromStatus: "new", toStatus: "offered", byName: "Avi", at: "2026-12-15T17:48:00.000Z" },
+        ],
+        openOffers: [
+          { techId: DANI, techName: "Dani", sentAt: "2026-12-15T17:48:00.000Z" },
+          { techId: MIKE, techName: "Mike", sentAt: "2026-12-15T17:50:00.000Z" },
+        ],
+      },
+    },
+  });
+  const free = (id: string, name: string, parts: Record<string, unknown> = {}) => ({
+    id,
+    name,
+    current: false,
+    overlapMinutes: 0,
+    freeFrom: null,
+    freeUntil: null,
+    clashes: [],
+    ...parts,
+  });
+  /** getFreeTechs order: Carlos, the caller, Sara (busy 4:00 to 5:30 PM), Mike, Dani. */
+  const freeTechs = () => ({
+    ok: true,
+    value: {
+      jobId: CUSTOMER,
+      timeZone: "America/Chicago",
+      start: "2026-12-15T22:30:00.000Z",
+      minutes: 60,
+      techs: [
+        free(CARLOS, "Carlos"),
+        free(ME, "Avi"),
+        free(SARA, "Sara", {
+          overlapMinutes: 60,
+          clashes: [{ jobId: OTHER_JOB, start: "2026-12-15T22:00:00.000Z", minutes: 90 }],
+        }),
+        free(MIKE, "Mike"),
+        free(DANI, "Dani"),
+      ],
+      job: { number: 1043, customerName: null, quotedPriceCents: null, offeredTo: 2 },
+    },
+  });
+  const failed = (code: string, details?: { path: string; message: string }[]) => ({
+    ok: false,
+    error: { code, message: code, ...(details ? { details } : {}) },
+  });
+  const sentTo = (id: string) => api.sent.filter((one) => one.id === id);
+  const drawerText = () => words(dialog() as HTMLElement);
+  const techRows = () =>
+    [...(dialog()?.querySelectorAll("label") ?? [])].filter((one) =>
+      one.querySelector('input[type="checkbox"]'),
+    );
+  const rowFor = (name: string) => techRows().find((one) => words(one).startsWith(name));
+  const boxOf = (name: string) =>
+    rowFor(name)?.querySelector<HTMLInputElement>('input[type="checkbox"]') ?? null;
+  const mainButton = () =>
+    buttonsIn(dialog() as HTMLElement).find((one) => /^Resend to \d+$/.test(words(one)));
+
+  async function openResendTo() {
+    // One row for every search, so the open job keeps its id when the list reads again.
+    const row = heater();
+    api.search = () => pageOf([row]);
+    api.detail = detail;
+    await open();
+    await press(rowOf("Water heater repair"));
+    await press(inDialog("Resend"));
+  }
+
+  async function pick(...names: string[]) {
+    for (const name of names) await press(boxOf(name));
+  }
+
+  beforeEach(() => {
+    auth.businesses = { [A]: OWNER };
+    auth.userId = ME;
+    api.answers.getFreeTechs = freeTechs;
+    api.answers.sendOffers = () => ({ ok: true, value: { job: {}, offers: [] } });
+  });
+
+  it('Given an offered job and `job.assign`, when Resend in the banner is pressed, then no call is sent and the drawer shows "Resend to" with "Picked techs get the offer push again"', async () => {
+    api.search = () => pageOf([heater()]);
+    api.detail = detail;
+    await open();
+    await press(rowOf("Water heater repair"));
+
+    await press(inDialog("Resend"));
+
+    expect(sentTo("sendOffers")).toEqual([]);
+    expect(drawerText()).toContain("Resend to");
+    expect(drawerText()).toContain("Picked techs get the offer push again");
+  });
+
+  it("Given open offers to Dani and Mike and free techs Carlos and Sara, when the list shows, then Dani and Mike come first in `openOffers` order, then the rest in free-techs order, and the caller is not listed", async () => {
+    await openResendTo();
+
+    const names = techRows().map((one) => words(one).split(" ")[0]);
+
+    expect(names).toEqual(["Dani", "Mike", "Carlos", "Sara"]);
+  });
+
+  it('Given Dani\'s open offer was sent 12 minutes ago, when her row shows, then it reads "Has the offer · sent 12 min ago"', async () => {
+    await openResendTo();
+
+    const row = rowFor("Dani");
+
+    expect(words(row as HTMLElement)).toContain("Has the offer · sent 12 min ago");
+  });
+
+  it('Given Carlos has no offer and no clash, when his row shows, then it reads "Free then · gets a new offer"', async () => {
+    await openResendTo();
+
+    const row = rowFor("Carlos");
+
+    expect(words(row as HTMLElement)).toContain("Free then · gets a new offer");
+  });
+
+  it('Given Sara has a job 4:00 to 5:30 PM that meets this job, when her row shows, then it reads "Busy then · 4:00–5:30 PM" and she can be picked', async () => {
+    await openResendTo();
+
+    await pick("Sara");
+
+    expect(words(rowFor("Sara") as HTMLElement)).toContain("Busy then · 4:00–5:30 PM");
+    expect(boxOf("Sara")?.disabled).toBe(false);
+    expect(boxOf("Sara")?.checked).toBe(true);
+  });
+
+  it('Given the list just opened, when the footer shows, then nothing is picked and the main button reads "Resend to 0" and is off', async () => {
+    await openResendTo();
+
+    const checked = techRows().filter((one) => one.querySelector("input")?.checked);
+
+    expect(checked).toEqual([]);
+    expect(words(mainButton() as HTMLElement)).toBe("Resend to 0");
+    expect(mainButton()?.disabled).toBe(true);
+  });
+
+  it('Given Dani and Carlos are picked, when the footer shows, then the main button reads "Resend to 2"', async () => {
+    await openResendTo();
+
+    await pick("Dani", "Carlos");
+
+    expect(words(mainButton() as HTMLElement)).toBe("Resend to 2");
+    expect(mainButton()?.disabled).toBe(false);
+  });
+
+  it("Given Dani and Carlos are picked, when Resend to 2 is pressed, then `sendOffers` is sent once with `techIds` [Dani, Carlos] in row order", async () => {
+    await openResendTo();
+    await pick("Carlos", "Dani");
+
+    await press(mainButton());
+
+    expect(sentTo("sendOffers").map((one) => one.body)).toEqual([
+      { businessId: A, techIds: [DANI, CARLOS] },
+    ]);
+  });
+
+  it('Given the send answers 201, when it is done, then the drawer shows the job again and every `["jobs"]` query reads again', async () => {
+    await openResendTo();
+    await pick("Dani", "Carlos");
+    const details = api.detailAsked.length;
+    const searches = api.searched.length;
+
+    await press(mainButton());
+
+    expect(drawerText()).toContain("Timeline");
+    expect(drawerText()).not.toContain("Picked techs get the offer push again");
+    expect(api.detailAsked.length).toBeGreaterThan(details);
+    expect(api.searched.length).toBeGreaterThan(searches);
+  });
+
+  it('Given the send answers 409 `job_not_open`, when it is done, then the drawer shows the job with "This job was already taken" and the queries read again', async () => {
+    api.answers.sendOffers = () => failed("job_not_open");
+    await openResendTo();
+    await pick("Dani");
+    const details = api.detailAsked.length;
+    const searches = api.searched.length;
+
+    await press(mainButton());
+
+    expect(drawerText()).toContain("Timeline");
+    expect(drawerText()).toContain("This job was already taken");
+    expect(drawerText()).not.toContain("Picked techs get the offer push again");
+    expect(api.detailAsked.length).toBeGreaterThan(details);
+    expect(api.searched.length).toBeGreaterThan(searches);
+  });
+
+  it('Given the send answers 400 with `techIds.1`, when it is done, then Carlos\'s row reads "Can\'t get offers now", is unpicked and off, Dani stays picked, and the button reads "Resend to 1"', async () => {
+    api.answers.sendOffers = () =>
+      failed("validation_failed", [{ path: "techIds.1", message: "Not a tech who can accept" }]);
+    await openResendTo();
+    await pick("Dani", "Carlos");
+
+    await press(mainButton());
+
+    expect(words(rowFor("Carlos") as HTMLElement)).toContain("Can't get offers now");
+    expect(boxOf("Carlos")?.checked).toBe(false);
+    expect(boxOf("Carlos")?.disabled).toBe(true);
+    expect(boxOf("Dani")?.checked).toBe(true);
+    expect(words(mainButton() as HTMLElement)).toBe("Resend to 1");
+  });
+
+  it('Given no answer comes, when it is done, then "Couldn\'t resend" shows with Try again, and Try again sends the same `techIds`', async () => {
+    api.answers.sendOffers = () => failed("service_unavailable");
+    await openResendTo();
+    await pick("Dani", "Carlos");
+
+    await press(mainButton());
+    const text = drawerText();
+    await press(inDialog("Try again"));
+
+    expect(text).toContain("Couldn't resend");
+    expect(sentTo("sendOffers").map((one) => one.body)).toEqual([
+      { businessId: A, techIds: [DANI, CARLOS] },
+      { businessId: A, techIds: [DANI, CARLOS] },
+    ]);
+  });
+
+  it("Given the send is in flight, when Resend to N is pressed again, then no second call is sent and the button is off", async () => {
+    api.answers.sendOffers = () => new Promise(() => undefined);
+    await openResendTo();
+    await pick("Dani");
+    const main = mainButton();
+
+    act(() => {
+      main?.click();
+      main?.click();
+    });
+    await settle();
+
+    expect(sentTo("sendOffers")).toHaveLength(1);
+    expect(mainButton()?.disabled).toBe(true);
+  });
+
+  it("Given the free techs read fails, when the list shows, then an error with Try again shows and Resend to N is off", async () => {
+    api.answers.getFreeTechs = () => failed("service_unavailable");
+    await openResendTo();
+
+    const tryAgain = inDialog("Try again");
+
+    expect(drawerText()).toContain("Resend to");
+    expect(tryAgain).toBeDefined();
+    expect(mainButton()?.disabled).toBe(true);
+  });
+
+  it("Given Cancel is pressed, when the drawer shows, then it is the job again and nothing was sent", async () => {
+    await openResendTo();
+    await pick("Dani");
+
+    await press(inDialog("Cancel"));
+
+    expect(drawerText()).toContain("Timeline");
+    expect(drawerText()).not.toContain("Picked techs get the offer push again");
+    expect(sentTo("sendOffers")).toEqual([]);
+  });
+
+  it("Given an owner without `job.assign` in the web, when the banner shows, then Resend does not show (B255 rule, display only)", async () => {
+    auth.businesses = { [A]: ["job.view_all", "customer.view"] };
+    api.search = () => pageOf([heater()]);
+    api.detail = detail;
+    await open();
+
+    await press(rowOf("Water heater repair"));
+
+    expect(drawerText()).toContain("No tech has accepted yet");
+    expect(inDialog("Resend")).toBeUndefined();
   });
 });

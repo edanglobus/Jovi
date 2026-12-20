@@ -28,7 +28,7 @@ Resend errors). Tests: `supabase/tests/resend_picked_offers.sql` (database),
 - [ ] Given open offers to Dani and Mike and free techs Carlos and Sara, when the list shows, then Dani and Mike come first in `openOffers` order, then the rest in free-techs order, and the caller is not listed
 - [ ] Given Dani's open offer was sent 12 minutes ago, when her row shows, then it reads "Has the offer · sent 12 min ago"
 - [ ] Given Carlos has no offer and no clash, when his row shows, then it reads "Free then · gets a new offer"
-- [ ] Given Sara has a job 4:00 to 5:30 PM that meets this job, when her row shows, then it reads "Busy then · 4:00 to 5:30 PM" and she can be picked
+- [ ] Given Sara has a job 4:00 to 5:30 PM that meets this job, when her row shows, then it reads "Busy then · 4:00–5:30 PM" and she can be picked
 - [ ] Given the list just opened, when the footer shows, then nothing is picked and the main button reads "Resend to 0" and is off
 - [ ] Given Dani and Carlos are picked, when the footer shows, then the main button reads "Resend to 2"
 - [ ] Given Dani and Carlos are picked, when Resend to 2 is pressed, then `sendOffers` is sent once with `techIds` [Dani, Carlos] in row order
