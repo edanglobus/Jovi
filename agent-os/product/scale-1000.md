@@ -42,7 +42,7 @@ and a run with `base_url`; decide compute with that one, not the runner's.
 
 ## Rules the rows share
 
-- Four private buckets (product spec 8): `job-media`, `receipts` (7 years), `exports` (7 days),
+- Four private buckets (product spec 8): `job-media`, `receipts` (7 years; a deleted receipt's photo goes 30 days after delete, Edan #406), `exports` (7 days),
   `imports` (30 days); file rows live in `attachments`. Path `business_id/job_id/uuid`; Storage RLS checks membership like tables do.
   Read links are short-lived (minutes), upload links last up to 2 h (Supabase fixes it), uploads
   have size and MIME limits per bucket
