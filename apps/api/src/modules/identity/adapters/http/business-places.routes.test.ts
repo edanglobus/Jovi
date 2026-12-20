@@ -11,7 +11,7 @@ import {
   type MapsProvider,
 } from "../../../../integrations/maps";
 import { loadConfig } from "../../../../platform/config";
-import { createFakeDb } from "../../../../platform/db";
+import { createFakeDb, dbRefused } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import type { LogFields, Logger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
@@ -55,7 +55,7 @@ function captureLogger() {
 }
 
 /** A database that answers like identity.business_details, identity.update_business and the
- * live job.create check; it keeps the saved Google place. */
+ * live job.create and business.manage checks; it keeps the saved Google place. */
 function fakeDb() {
   const state: { googlePlace: typeof brightRow | null } = { googlePlace: null };
   const row = () => ({
@@ -68,6 +68,7 @@ function fakeDb() {
   });
   return createFakeDb((text, params) => {
     if (text.includes("check_job_create")) return [{ check_job_create: null }];
+    if (text.includes("check_business_manage")) return [{ check_business_manage: null }];
     if (text.includes("update_business")) {
       // $8 is the place as JSON text, $9 clears it; neither keeps it (like the database).
       if (typeof params[7] === "string") state.googlePlace = JSON.parse(params[7]);
@@ -319,6 +320,23 @@ describe("Google review link permissions", () => {
     expect(response.status).toBe(403);
     expect((await errorOf(response)).code).toBe("permission_denied");
     expect(maps.calls).toEqual([]);
+  });
+
+  it("Given a token that still says business.manage but the live check says no (a disabled owner), when they search business places, then they get 403 permission_denied and Places is not called", async () => {
+    const maps = createFakeMapsProvider();
+    const refused = createFakeDb(() => {
+      throw dbRefused();
+    });
+    const { search } = setup(maps, { db: refused });
+
+    const response = await search("Bright Home");
+
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("permission_denied");
+    expect(maps.calls).toEqual([]);
+    expect(refused.calls).toEqual([
+      { userId: OLIVE, text: "select identity.check_business_manage($1)", params: [BUSINESS] },
+    ]);
   });
 
   it("Given a tech, when they save googlePlace, then they get 403 permission_denied", async () => {

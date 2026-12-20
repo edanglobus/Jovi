@@ -30,6 +30,8 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given identity.businesses, when a row has google_place_name without google_place_id (or the other way), then the check refuses it
 - [ ] Given identity.update_business, when a caller without business.manage in that business calls it directly, then it refuses and nothing changes
 - [ ] Given the new columns, when audit.columns is read, then both are listed, not personal
+- [ ] Given rows from B127 with a Place ID and no name, when the migration runs, then they get the business name and the both-or-none check is valid
+- [ ] Given identity.check_business_manage, when the owner calls it, then it passes; when a tech calls it, then it is 42501
 
 ## Review email (B127, end to end)
 
@@ -52,6 +54,7 @@ Each line becomes one test with the same words. Tests are written before code.
 ## Permissions
 
 - [ ] Given a tech (no business.manage), when they search business places, then they get 403 permission_denied and Places is not called
+- [ ] Given a token that still says business.manage but the live check says no, when they search business places, then they get 403 permission_denied and Places is not called
 - [ ] Given a tech, when they save googlePlace, then they get 403 permission_denied
 - [ ] Given the owner of business A, when they search or save for business B, then they get 404 not_found, Places is not called and B is unchanged
 - [ ] Given a signed-out caller, when they search business places, then they get 401

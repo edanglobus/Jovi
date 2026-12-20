@@ -1,5 +1,6 @@
 // Postgres side of BusinessDetailsRepo: identity.business_details and identity.update_business
-// (migrations 20261215003000, B295 google place), and of BusinessTimeZoneRepo: identity.member_time_zone (B164).
+// (migrations 20261215003000, B295 google place), of BusinessTimeZoneRepo: identity.member_time_zone (B164),
+// and of BusinessManageCheck: identity.check_business_manage (B295).
 import type { BusinessAddress, BusinessDetails } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
@@ -7,6 +8,7 @@ import type {
   BusinessAddressChange,
   BusinessDetailsOutcome,
   BusinessDetailsRepo,
+  BusinessManageCheck,
   BusinessTimeZoneRepo,
   UpdateBusinessOutcome,
 } from "../../application/ports";
@@ -122,6 +124,15 @@ export function createBusinessDetailsRepo(db: Db): BusinessDetailsRepo & Busines
           ],
         );
         return updateAnswer.parse(row?.answer);
+      }),
+  };
+}
+
+export function createBusinessManageCheck(db: Db): BusinessManageCheck {
+  return {
+    check: (userId, businessId) =>
+      db.asCaller(userId, async (query) => {
+        await query("select identity.check_business_manage($1)", [businessId]);
       }),
   };
 }

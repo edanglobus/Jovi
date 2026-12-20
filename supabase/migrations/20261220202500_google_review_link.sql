@@ -8,9 +8,33 @@ alter table identity.businesses
     check (length(btrim(google_place_name)) between 1 and 200),
   add column google_place_address text
     check (length(btrim(google_place_address)) between 1 and 300),
+  -- not valid first: rows saved since B127 have a Place ID but no name yet.
   add constraint businesses_google_place_whole check (
     (google_place_id is null) = (google_place_name is null)
-    and (google_place_address is null or google_place_id is not null));
+    and (google_place_address is null or google_place_id is not null)) not valid;
+
+-- Keep their review link: the business's own name stands in as the display name until the
+-- owner picks the place again. Then every row passes and the check is made valid.
+update identity.businesses
+   set google_place_name = left(btrim(name), 200)
+ where google_place_id is not null and google_place_name is null;
+
+alter table identity.businesses validate constraint businesses_google_place_whole;
+
+-- The API's live business.manage check before a paid Places search (B29): raises 42501 when the
+-- caller can't manage this business now, even if their token still says so.
+create function identity.check_business_manage(business uuid) returns void
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not platform.can(check_business_manage.business, 'business.manage') then
+    raise exception 'only someone who manages the business can search Google for it'
+      using errcode = 'insufficient_privilege';
+  end if;
+end;
+$$;
+
+revoke execute on function identity.check_business_manage(uuid) from public, anon, authenticated;
+grant execute on function identity.check_business_manage(uuid) to jovi_api;
 
 -- A public business listing, like google_place_id: not personal.
 insert into audit.columns (table_name, column_name, personal) values

@@ -504,6 +504,11 @@ export type BusinessPlaceSearchResult =
   | { ok: true; value: GooglePlace[] }
   | { ok: false; error: BusinessPlaceSearchFailure };
 
+/** The live business.manage check before a paid Places search (B29, B295): throws when refused. */
+export interface BusinessManageCheck {
+  check(userId: string, businessId: string): Promise<void>;
+}
+
 /** Google businesses (not street addresses) for the typed text (B295). */
 export interface BusinessPlaceSearch {
   suggest(input: { text: string; sessionToken: string }): Promise<BusinessPlaceSearchResult>;

@@ -17,7 +17,11 @@ export function usePlaceSearch(businessId: string | null, text: string) {
   const [search, setSearch] = useState<PlaceSearch>({ kind: "idle" });
   useEffect(() => {
     const asked = placeSearchText(text);
-    if (!businessId || asked === undefined) return;
+    // Below 3 characters: no search, and no old cards or error from a longer text.
+    if (!businessId || asked === undefined) {
+      setSearch({ kind: "idle" });
+      return;
+    }
     let live = true;
     const timer = setTimeout(async () => {
       setSearch({ kind: "searching" });

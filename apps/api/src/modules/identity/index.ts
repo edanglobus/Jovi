@@ -11,7 +11,10 @@ import { newEmailCode } from "./adapters/crypto/email-code";
 import { hashInviteToken, newInviteToken } from "./adapters/crypto/invite-token";
 import { createLimitsHmac, newSmsCode } from "./adapters/crypto/limits-hmac";
 import { createPasswordHasher } from "./adapters/crypto/password-hasher";
-import { createBusinessDetailsRepo } from "./adapters/db/business-details.repo";
+import {
+  createBusinessDetailsRepo,
+  createBusinessManageCheck,
+} from "./adapters/db/business-details.repo";
 import { createBusinessesRepo } from "./adapters/db/businesses.repo";
 import { createMemoryEmailCodeStore } from "./adapters/db/email-codes.memory";
 import { createEmailCodesRepo } from "./adapters/db/email-codes.repo";
@@ -171,7 +174,10 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     getBusinessDetails: getBusinessDetails(details),
     getBusinessTimeZone: getBusinessTimeZone(details),
     updateBusinessDetails: updateBusinessDetails(details),
-    suggestBusinessPlaces: suggestBusinessPlaces({ places: createBusinessPlaceSearch(deps.maps) }),
+    suggestBusinessPlaces: suggestBusinessPlaces({
+      places: createBusinessPlaceSearch(deps.maps),
+      rights: createBusinessManageCheck(deps.db),
+    }),
     placesLimit: deps.placesLimit,
     createInvite: createInvite(invites),
     joinInvite: joinInvite(invites),

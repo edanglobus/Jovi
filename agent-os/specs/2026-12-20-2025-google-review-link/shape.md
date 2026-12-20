@@ -81,7 +81,8 @@ Google review link", approved 2026-12-20). No phone screen (no design).
 `apps/api/src/integrations/maps`, `apps/api/src/app.ts` (wiring), `apps/web/src/features/settings`
 (new), `apps/web/src/routes/settings.tsx`, `apps/web/src/i18n`, `supabase/migrations`,
 `supabase/tests`; table `identity.businesses` (columns `google_place_name`,
-`google_place_address`), functions `identity.update_business`, `identity.business_details_json`.
+`google_place_address`), functions `identity.update_business`, `identity.business_details_json`,
+`identity.check_business_manage` (live check before a Places search).
 No change to `apps/api/src/modules/messaging` (B127 already reads the Place ID).
 
 ## Out of scope

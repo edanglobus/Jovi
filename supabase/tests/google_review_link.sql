@@ -6,7 +6,7 @@
 -- claims set; google_place is jsonb {place_id, name, address}.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(7);
+select plan(10);
 
 -- Fixtures, written as the database owner. Gil owns Glen Locks, Tia is its tech (job.accept).
 insert into auth.users (id, phone, phone_confirmed_at) values
@@ -87,6 +87,37 @@ select throws_ok(
   '23514', null,
   'Given identity.businesses, when a row has google_place_id without google_place_name (the other way), then the check refuses it'
 );
+
+select ok(
+  (select convalidated from pg_catalog.pg_constraint
+    where conname = 'businesses_google_place_whole'
+      and conrelid = 'identity.businesses'::regclass),
+  'Given rows from B127 with a Place ID and no name, when the migration ran, then it backfilled them and the both-or-none check is valid'
+);
+
+-- The live check before a paid Places search
+
+create function pg_temp.as_caller(person uuid) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', person, 'role', 'authenticated')::text, true);
+  execute 'set local role jovi_api';
+end
+$$;
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000295a0');
+select lives_ok(
+  $$ select identity.check_business_manage('00000000-0000-0000-0000-00000002950a') $$,
+  'Given the owner, when the API checks business.manage live before a Places search, then it passes'
+);
+reset role;
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000295a1');
+select throws_ok(
+  $$ select identity.check_business_manage('00000000-0000-0000-0000-00000002950a') $$,
+  '42501', null,
+  'Given a tech without business.manage, when the API checks it live before a Places search, then it is 42501'
+);
+reset role;
 
 -- Who may change it
 

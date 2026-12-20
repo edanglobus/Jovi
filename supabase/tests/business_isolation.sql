@@ -535,6 +535,7 @@ select is(
         'identity.business_details(uuid)', 'identity.business_split(uuid)',
         'identity.cancel_invite(uuid,uuid)',
         'identity.change_login_email(uuid,text,uuid)', 'identity.change_password(uuid,text,uuid)',
+        'identity.check_business_manage(uuid)',
         'identity.create_business(uuid,text,text,smallint)',
         'identity.create_invite(uuid,text,text,smallint,bytea)', 'identity.disable_member(uuid,uuid)',
         'identity.email_add_code(text,text,text,text,timestamp with time zone,timestamp with time zone)',

@@ -40,7 +40,7 @@ import {
   type SmsCodeStore,
   type UserLoginStore,
 } from "./modules/identity";
-import { createAddressLimiter, createJobsModule, mountJobRoutes } from "./modules/jobs";
+import { createJobsModule, mountJobRoutes } from "./modules/jobs";
 import { createLedgerModule, mountLedgerRoutes } from "./modules/ledger";
 import {
   createMessagingModule,
@@ -72,7 +72,11 @@ import type { ErrorReporter } from "./platform/monitoring";
 import { createOutboxDeliverer } from "./platform/outbox";
 import { outsideTransaction } from "./platform/outside-transaction";
 import { createQueueWorker } from "./platform/queue";
-import { createMemoryRateLimits, type RateLimits } from "./platform/rate-limit";
+import {
+  createAddressLimiter,
+  createMemoryRateLimits,
+  type RateLimits,
+} from "./platform/rate-limit";
 
 export interface AppDeps {
   logger: Logger;

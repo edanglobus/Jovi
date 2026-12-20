@@ -323,6 +323,26 @@ describe("settings page and the Business details drawer", () => {
     expect(inDrawer()).toContain("No star page first. A Yelp link comes later.");
   });
 
+  it("Given shown places or a search error, when the owner deletes back below 3 characters, then the old cards and the error go away and nothing new is asked", async () => {
+    await openDrawer();
+    await searchFor("Bright Home");
+    const before = cards().length;
+
+    await searchFor("Br");
+    const afterCards = cards().length;
+
+    world.suggest = () => failed("maps_unavailable", 503);
+    await searchFor("Bright Home Locks");
+    const failedText = inDrawer();
+    await searchFor("Br");
+
+    expect(before).toBe(5);
+    expect(afterCards).toBe(0);
+    expect(failedText).toMatch(/not available now/i);
+    expect(inDrawer()).not.toMatch(/not available now/i);
+    expect(callsOf("suggestBusinessPlaces")).toHaveLength(2);
+  });
+
   it("Given the search answers 503 maps_unavailable, when the drawer shows, then it says the search is not available now and the rest of the form still saves", async () => {
     world.suggest = () => failed("maps_unavailable", 503);
     await openDrawer();
