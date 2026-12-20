@@ -6,19 +6,18 @@
 // - stepPercent(percent, delta) -> the percent moved by delta, kept in 0..100 (now in features/ui, B260)
 // - pickCustom(member) -> the custom choice at the member's percent in use
 // - shareChanged(member, choice) -> true when Save would change something
-// - percentBody(choice) -> the techPercent to send: a number, or null for the default
+// - percentBody(choice) -> the techPercent to send: a number, or null for the default (features/ui, B308)
 // - openJobLine(job, timeZone) -> "#10047 · AC service call · Dec 18, 4:30 PM"
 // - memberErrorText(code) -> the short reason of a failed action
 import type { JobListItem, TeamMember } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { stepPercent } from "../ui";
+import { percentBody, stepPercent } from "../ui";
 import {
   canErase,
   eraseErrorText,
   memberErrorText,
   OPEN_JOB_STATUSES,
   openJobLine,
-  percentBody,
   pickCustom,
   shareChanged,
   shareChoiceOf,
