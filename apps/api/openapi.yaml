@@ -6578,8 +6578,9 @@ paths:
     put:
       operationId: setJobPercent
       summary:
-        Set the split percent of one open job (owner), or null to follow the tech's percent or the
-        business default. The close uses it. Sending it again answers the same
+        Set the split percent of one open job (owner), or null to follow the job type's percent,
+        else the tech's, else the business default. The close uses it. Sending it again answers the
+        same
       tags:
         - jobs
       security:
@@ -6610,7 +6611,9 @@ paths:
                       minimum: 0
                       maximum: 100
                     - type: "null"
-                  description: Whole percent 0-100 for the tech; beats the tech's and the business default
+                  description:
+                    Whole percent 0-100 for the tech; beats the job type's, the tech's and the business
+                    default
               required:
                 - businessId
                 - jobPercent
@@ -6639,7 +6642,9 @@ paths:
                             minimum: 0
                             maximum: 100
                           - type: "null"
-                        description: Whole percent 0-100 for the tech; beats the tech's and the business default
+                        description:
+                          Whole percent 0-100 for the tech; beats the job type's, the tech's and the business
+                          default
                     required:
                       - businessId
                       - jobId
@@ -6773,7 +6778,9 @@ paths:
                         type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
-                        description: "What the close uses without a job percent: the tech's percent, else the default"
+                        description:
+                          "What the close uses without a job percent: the job type's percent, else the tech's,
+                          else the default"
                       techName:
                         description: "null: no tech yet"
                         type:
@@ -7552,8 +7559,8 @@ paths:
                             maximum: 100
                           - type: "null"
                         description:
-                          "The owner's percent for this job; null: the tech's percent or the business default
-                          counts"
+                          "The owner's percent for this job; null: the job type's, the tech's or the business
+                          default counts"
                       customer:
                         anyOf:
                           - type: object
