@@ -20,6 +20,10 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 - Balances: [Default](mobile/owner-companion-balances/balances-balances-default.png), [First-visit tooltip](mobile/owner-companion-balances/balances-balances-first-visit-tooltip.png), [Empty](mobile/states-balances/balances-balances-empty.png), [Loading](mobile/states-balances/balances-balances-loading.png), [Error](mobile/states-balances/balances-balances-error.png), [Offline](mobile/states-balances/balances-balances-offline.png), [Long content](mobile/states-balances/balances-balances-long-content.png)
 - Confirm settlement: [Dialog](mobile/owner-companion-balances/balances-confirm-settlement-dialog.png), [Empty](mobile/states-balances/balances-confirm-settlement-empty.png), [Loading](mobile/states-balances/balances-confirm-settlement-loading.png), [Error](mobile/states-balances/balances-confirm-settlement-error.png), [Offline](mobile/states-balances/balances-confirm-settlement-offline.png), [Long content](mobile/states-balances/balances-confirm-settlement-long-content.png)
 
+### Business settings
+
+- Job types **NEW**: [Default](mobile/new-close-photo-big-exports-invite-and-job-edits/business-settings-job-types-default.png), [Tech share sheet](mobile/new-close-photo-big-exports-invite-and-job-edits/business-settings-job-types-tech-share-sheet.png)
+
 ### Calendar
 
 - Calendar: [Day by technician](mobile/owner-companion-calendar/calendar-calendar-day-by-technician.png), [Week](mobile/owner-companion-calendar/calendar-calendar-week.png), [Empty](mobile/states-calendar/calendar-calendar-empty.png), [Loading](mobile/states-calendar/calendar-calendar-loading.png), [Error](mobile/states-calendar/calendar-calendar-error.png), [Offline](mobile/states-calendar/calendar-calendar-offline.png), [Long content](mobile/states-calendar/calendar-calendar-long-content.png)
@@ -28,6 +32,7 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 ### Close the job
 
 - Customer email **NEW**: [Default](mobile/new-new-job-extras-sign-out-and-notices/close-the-job-customer-email-default.png)
+- Photo **NEW**: [Choose](mobile/new-close-photo-big-exports-invite-and-job-edits/close-the-job-photo-choose.png), [Added](mobile/new-close-photo-big-exports-invite-and-job-edits/close-the-job-photo-added.png), [Offline](mobile/new-close-photo-big-exports-invite-and-job-edits/close-the-job-photo-offline.png)
 
 ### Customer · Estimate
 
@@ -69,7 +74,7 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 ### History & Export
 
 - Compare periods: [Default](mobile/owner-companion-history-and-export/history-and-export-compare-periods-default.png), [Empty](mobile/states-history-and-export/history-and-export-compare-periods-empty.png), [Loading](mobile/states-history-and-export/history-and-export-compare-periods-loading.png), [Error](mobile/states-history-and-export/history-and-export-compare-periods-error.png), [Offline](mobile/states-history-and-export/history-and-export-compare-periods-offline.png), [Long content](mobile/states-history-and-export/history-and-export-compare-periods-long-content.png)
-- Export to Excel: [Sheet](mobile/owner-companion-history-and-export/history-and-export-export-to-excel-sheet.png), [Empty](mobile/states-history-and-export/history-and-export-export-to-excel-empty.png), [Loading](mobile/states-history-and-export/history-and-export-export-to-excel-loading.png), [Error](mobile/states-history-and-export/history-and-export-export-to-excel-error.png), [Offline](mobile/states-history-and-export/history-and-export-export-to-excel-offline.png), [Long content](mobile/states-history-and-export/history-and-export-export-to-excel-long-content.png)
+- Export to Excel **NEW**: [Sheet](mobile/owner-companion-history-and-export/history-and-export-export-to-excel-sheet.png), [Empty](mobile/states-history-and-export/history-and-export-export-to-excel-empty.png), [Loading](mobile/states-history-and-export/history-and-export-export-to-excel-loading.png), [Error](mobile/states-history-and-export/history-and-export-export-to-excel-error.png), [Offline](mobile/states-history-and-export/history-and-export-export-to-excel-offline.png), [Long content](mobile/states-history-and-export/history-and-export-export-to-excel-long-content.png), [Building](mobile/new-close-photo-big-exports-invite-and-job-edits/history-and-export-export-to-excel-building.png)
 - History: [Default](mobile/owner-companion-history-and-export/history-and-export-history-default.png), [Empty](mobile/states-history-and-export/history-and-export-history-empty.png), [Loading](mobile/states-history-and-export/history-and-export-history-loading.png), [Error](mobile/states-history-and-export/history-and-export-history-error.png), [Offline](mobile/states-history-and-export/history-and-export-history-offline.png), [Long content](mobile/states-history-and-export/history-and-export-history-long-content.png)
 - Month detail: [Default](mobile/owner-companion-history-and-export/history-and-export-month-detail-default.png), [Empty](mobile/states-history-and-export/history-and-export-month-detail-empty.png), [Loading](mobile/states-history-and-export/history-and-export-month-detail-loading.png), [Error](mobile/states-history-and-export/history-and-export-month-detail-error.png), [Offline](mobile/states-history-and-export/history-and-export-month-detail-offline.png), [Long content](mobile/states-history-and-export/history-and-export-month-detail-long-content.png)
 - Past job: [Read-only](mobile/owner-companion-history-and-export/history-and-export-past-job-read-only.png), [Empty](mobile/states-history-and-export/history-and-export-past-job-empty.png), [Loading](mobile/states-history-and-export/history-and-export-past-job-loading.png), [Error](mobile/states-history-and-export/history-and-export-past-job-error.png), [Offline](mobile/states-history-and-export/history-and-export-past-job-offline.png), [Long content](mobile/states-history-and-export/history-and-export-past-job-long-content.png)
@@ -139,7 +144,7 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 
 ### Notifications
 
-- Inbox **NEW**: [Default](mobile/new-technician-life-and-notifications/notifications-inbox-default.png)
+- Inbox **NEW**: [Default](mobile/new-technician-life-and-notifications/notifications-inbox-default.png), [Export ready](mobile/new-close-photo-big-exports-invite-and-job-edits/notifications-inbox-export-ready.png)
 - Settings **NEW**: [Default](mobile/new-technician-life-and-notifications/notifications-settings-default.png)
 
 ### Onboarding & Login
@@ -160,8 +165,9 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 
 ### Owner job
 
-- Edit job **NEW**: [Default](mobile/new-edit-job-and-login-edits/owner-job-edit-job-default.png)
+- Edit job **NEW**: [Default](mobile/new-edit-job-and-login-edits/owner-job-edit-job-default.png), [Job type picker](mobile/new-close-photo-big-exports-invite-and-job-edits/owner-job-edit-job-job-type-picker.png)
 - Given back **NEW**: [Default](mobile/new-settle-ups-job-share-and-give-backs/owner-job-given-back-default.png)
+- Job detail **NEW**: [Edit job](mobile/new-close-photo-big-exports-invite-and-job-edits/owner-job-job-detail-edit-job.png)
 - Tech share **NEW**: [Sheet](mobile/new-settle-ups-job-share-and-give-backs/owner-job-tech-share-sheet.png)
 
 ### Payment
@@ -193,6 +199,10 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 
 - One settle-up **NEW**: [Default](mobile/new-settle-ups-job-share-and-give-backs/settle-ups-one-settle-up-default.png)
 - Settle-ups list **NEW**: [Default](mobile/new-settle-ups-job-share-and-give-backs/settle-ups-settle-ups-list-default.png), [Empty](mobile/new-settle-ups-job-share-and-give-backs/settle-ups-settle-ups-list-empty.png)
+
+### Team
+
+- Invite a tech **NEW**: [Default](mobile/new-close-photo-big-exports-invite-and-job-edits/team-invite-a-tech-default.png), [Share sheet](mobile/new-close-photo-big-exports-invite-and-job-edits/team-invite-a-tech-share-sheet.png)
 
 ### Today
 
@@ -256,6 +266,7 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 
 ### Insights
 
+- History **NEW**: [Export building](web/new-job-type-share-big-exports-and-past-members-web/insights-history-export-building.png)
 - This month **NEW**: [Breakdowns](web/new-team-actions-job-money-insights-and-log-in-web/insights-this-month-breakdowns.png)
 
 ### Inventory
@@ -293,7 +304,7 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 
 ### Notifications
 
-- Panel **NEW**: [Open](web/new-communication-and-system-web/notifications-panel-open.png)
+- Panel **NEW**: [Open](web/new-communication-and-system-web/notifications-panel-open.png), [Export ready](web/new-job-type-share-big-exports-and-past-members-web/notifications-panel-export-ready.png)
 
 ### Payroll
 
@@ -326,7 +337,7 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 
 - Business details **NEW**: [Step 1](web/new-business-setup-team-and-roles/setup-business-details-step-1.png)
 - Invite first technician **NEW**: [Step 3](web/new-business-setup-team-and-roles/setup-invite-first-technician-step-3.png)
-- Job types & prices **NEW**: [Step 2](web/new-business-setup-team-and-roles/setup-job-types-and-prices-step-2.png)
+- Job types & prices **NEW**: [Step 2](web/new-business-setup-team-and-roles/setup-job-types-and-prices-step-2.png), [Tech share](web/new-job-type-share-big-exports-and-past-members-web/setup-job-types-and-prices-tech-share.png), [Tech share error](web/new-job-type-share-big-exports-and-past-members-web/setup-job-types-and-prices-tech-share-error.png)
 
 ### System
 
@@ -339,7 +350,9 @@ Every synced screen by platform, flow and screen. Each state links to its pictur
 - Erase **NEW**: [Confirm](web/new-job-edit-money-fixes-erase-and-setup-web/team-erase-confirm.png)
 - Invite person **NEW**: [Modal](web/new-business-setup-team-and-roles/team-invite-person-modal.png)
 - Member drawer **NEW**: [Turned on](web/new-team-actions-job-money-insights-and-log-in-web/team-member-drawer-turned-on.png), [Turned off](web/new-team-actions-job-money-insights-and-log-in-web/team-member-drawer-turned-off.png), [Erase](web/new-job-edit-money-fixes-erase-and-setup-web/team-member-drawer-erase.png)
+- Past members **NEW**: [Erase confirm](web/new-job-type-share-big-exports-and-past-members-web/team-past-members-erase-confirm.png)
 - Roles & permissions **NEW**: [Default](web/new-business-setup-team-and-roles/team-roles-and-permissions-default.png)
+- Team **NEW**: [Past members](web/new-job-type-share-big-exports-and-past-members-web/team-team-past-members.png)
 - Team & roles **NEW**: [Default](web/new-business-setup-team-and-roles/team-team-and-roles-default.png)
 - Turn off tech **NEW**: [Confirm](web/new-team-actions-job-money-insights-and-log-in-web/team-turn-off-tech-confirm.png)
 
