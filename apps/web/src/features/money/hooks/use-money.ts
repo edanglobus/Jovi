@@ -1,15 +1,17 @@
 // The money page's state (open drawer, Settle up menu) and its queries: balances, each tech's
 // settlements for the history, the open tech's lines a page at a time, the open settlement and
-// the open fix requests (B196).
+// the open fix requests (B196) and their Accept and pay (B241).
 // Asked again on window focus and on Try again (TanStack Query); no polling.
 import { type Balance, codeOf, type ListedLedgerEntry, type Settlement } from "@jovi/shared";
 import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useBusinesses } from "../../auth";
 import { useBusinessDay, useOnline } from "../../ui";
+import { mayAccept } from "../accept";
 import { moneyKey, readBalances, readLines, readSettlement, readSettlements } from "../api";
 import { type MoneyState, maySettle, moneyBusiness, moneyState } from "../money";
 import { disputedIds } from "../questions";
+import { useAccept } from "./use-accept";
 import { useQuestions } from "./use-questions";
 import { useSettle } from "./use-settle";
 
@@ -155,10 +157,12 @@ export function useMoney() {
   const settlementId = selected?.kind === "settlement" ? selected.settlementId : null;
   const settlement = useSettlement(businessId, settlementId);
   const questions = useQuestions(businessId);
+  const accept = useAccept(businessId, mayAccept(businesses, businessId), questions.asks);
 
   const closeDrawer = () => {
     setSelected(null);
     settle.reset();
+    accept.reset();
   };
 
   return {
@@ -171,6 +175,7 @@ export function useMoney() {
     settlement,
     settle,
     questions,
+    accept,
     disputed: disputedIds(questions.asks ?? []),
     // Display only: the API decides who may close a week.
     canSettle: maySettle(businesses, businessId),
@@ -195,6 +200,7 @@ export function useMoney() {
     onOpenQuestions: () => {
       settle.reset();
       setSelected({ kind: "questions" });
+      accept.reset();
       questions.onRefresh();
     },
     onCloseDrawer: closeDrawer,

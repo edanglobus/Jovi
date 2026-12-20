@@ -2,13 +2,11 @@
 import {
   assignJob,
   cancelJob,
-  correctJobAmount,
   getFreeTechs,
   getJobDetail,
   HELD_READ_MS,
   type JobSearch,
   listJobTypes,
-  previewJobCorrection,
   searchJobs,
   sendOffers,
   valueOrThrow,
@@ -35,43 +33,8 @@ export const jobTypesQuery = (businessId: string) => ({
 export const readJobDetail = async (businessId: string, jobId: string) =>
   valueOrThrow(await getApi().call(getJobDetail, { params: { jobId }, query: { businessId } })).job;
 
-/** A done job's saved money and the split for a new amount (B240). Writes nothing. */
-export const readCorrectionPreview = async (
-  businessId: string,
-  jobId: string,
-  amountCents: number | null,
-  techPercent: number | null = null,
-) =>
-  valueOrThrow(
-    await getApi().call(previewJobCorrection, {
-      params: { jobId },
-      query: {
-        businessId,
-        ...(amountCents === null ? {} : { amountCents }),
-        ...(techPercent === null ? {} : { techPercent }),
-      },
-    }),
-  ).preview;
-
-/**
- * The owner's correction (B240) with its reason (B259) and new tech percent (B260, null keeps
- * the saved one): one Idempotency-Key per amount, percent and reason, so Try again is safe.
- */
-export const saveCorrection = async (
-  businessId: string,
-  jobId: string,
-  amountCents: number,
-  reason: string,
-  idempotencyKey: string,
-  techPercent: number | null = null,
-) =>
-  valueOrThrow(
-    await getApi().call(correctJobAmount, {
-      params: { jobId },
-      body: { businessId, amountCents, reason, ...(techPercent === null ? {} : { techPercent }) },
-      idempotencyKey,
-    }),
-  );
+// Moved down to features/ui (B241); kept here so the job drawer's imports stay.
+export { readCorrectionPreview, saveCorrection } from "../ui";
 
 /** Resend (B255): offers the job to every free tech who can accept; open offers stay. */
 export const resendOffers = async (businessId: string, jobId: string) =>
