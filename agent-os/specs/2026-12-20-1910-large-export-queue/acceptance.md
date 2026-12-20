@@ -106,6 +106,12 @@ Each line becomes one test with the same words. Tests are written before code. I
 - [ ] LE39. Given Storage was down on the first try, when the queue item runs again, then there
       is still one `export.run` audit row for the export
 
+- [ ] LE40. Given an export still `building` past `EXPORT_GIVE_UP_MINUTES` (its queue item
+      parked, was dropped or never ran), when `analytics.give_up_exports` runs, then it becomes
+      `failed` with its filters cleared and no notice; a fresh or deleted export is left alone
+- [ ] LE41. Given the migrations ran, when `cron.job` is read, then `give-up-exports` runs
+      `analytics.give_up_exports()` every 10 minutes from minute 7 (granted to no one)
+
 ## Out of scope
 
 - **Phone and web screens** for the queued state ("we'll notify you"), opening an export from
@@ -117,5 +123,5 @@ Each line becomes one test with the same words. Tests are written before code. I
 - Queueing the settlement, tech pay and compare exports (bounded by one settlement or month)
 - Large exports across several businesses (one business per queued export)
 - Raising the 10,000 jobs cap for queued exports (needs a load number, B180)
-- A cleanup of old `analytics.exports` rows and of filters left on rows whose item parked
+- Deleting old `analytics.exports` rows (no personal data stays on them after LE40)
 - A list of past exports (no design, no source line)

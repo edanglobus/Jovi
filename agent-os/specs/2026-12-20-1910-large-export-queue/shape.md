@@ -170,7 +170,9 @@ expiresAt | null }`, `state` one of `savedExportStates = ["building", "ready", "
 
 ## Risks
 
-- A parked item leaves a `building` row with its filters until a later cleanup (Out of scope);
-  the 60 minute rule shows it as `failed`
+- Orphaned files: B174's `files.stale_files` removes every `exports` object older than 7 days
+  by object age, whatever its row says (a file saved for an export that never became ready too)
+- A parked or dropped item leaves a `building` row with its filters until `give-up-exports`
+  (every 10 minutes) fails it past 60 minutes (LE40), so at most about 70 minutes
 - Old app builds that list a notification with category `export_ready` would fail to parse the
   list; only the queue route makes such rows, and no screen calls it until the UI rows land

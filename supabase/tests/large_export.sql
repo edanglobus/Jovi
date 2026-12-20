@@ -9,7 +9,7 @@
 -- not stop the rest of the plan.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(32);
 
 create function pg_temp.id(tag text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-000000173' || tag)::uuid
@@ -637,6 +637,70 @@ select is(
   pg_temp.runners('audit.record_queued_jobs_export(uuid,uuid,integer)'),
   array['jovi_api'],
   'Given audit.record_queued_jobs_export, when its grants are read, then only the API role runs it'
+);
+
+-- Give up on stuck exports (review of PR #510) ------------------------------------------------
+
+-- e12: Olive's export whose queue item parked, still building 61 minutes after it was queued.
+-- e13: Olive's export queued just now, still building. e14: a deleted building export, 61 minutes.
+insert into analytics.exports (id, business_id, requested_by, kind, filters, jobs, created_at,
+                               deleted_at)
+values (pg_temp.id('e12'), pg_temp.id('00a'), pg_temp.id('a00'), 'jobs', pg_temp.filters('00a'),
+        3000, now() - interval '61 minutes', null),
+       (pg_temp.id('e13'), pg_temp.id('00a'), pg_temp.id('a00'), 'jobs', pg_temp.filters('00a'),
+        3000, now(), null),
+       (pg_temp.id('e14'), pg_temp.id('00a'), pg_temp.id('a00'), 'jobs', pg_temp.filters('00a'),
+        3000, now() - interval '61 minutes', now());
+insert into platform.queue (business_id, kind, payload, run_at, state, tries)
+values (pg_temp.id('00a'), 'analytics.export_jobs',
+        jsonb_build_object('exportId', pg_temp.id('e12')), now() - interval '61 minutes',
+        'parked', 5);
+
+-- Runs the sweep as the owner (pg_cron does); null while the function is missing.
+create function pg_temp.give_up() returns int language plpgsql as $$
+declare
+  result int;
+begin
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+  execute 'select analytics.give_up_exports()' into result;
+  return result;
+exception when undefined_function then
+  return null;
+end
+$$;
+insert into answers values ('give up', to_jsonb(pg_temp.give_up()));
+insert into answers values ('give up again', to_jsonb(pg_temp.give_up()));
+
+select is(
+  (select jsonb_build_object(
+     -- At least e12; other rows of this file may be past the give-up time too.
+     'ran', coalesce((select (answer)::int >= 1 from answers where name = 'give up'), false),
+     'again', (select answer from answers where name = 'give up again'),
+     'parked', jsonb_build_object('state', p -> 'state', 'filters', p -> 'filters',
+                                  'failed', (p ->> 'failed_at') is not null,
+                                  'notices', pg_temp.notices('e12'), 'pushes', pg_temp.pushes('e12')),
+     'fresh', jsonb_build_object('state', f -> 'state', 'filters', (f -> 'filters') is not null),
+     'deleted', jsonb_build_object('state', d -> 'state', 'filters', (d -> 'filters') is not null))
+     from pg_temp.row_of('e12') p, pg_temp.row_of('e13') f, pg_temp.row_of('e14') d),
+  '{"ran": true, "again": 0,
+    "parked": {"state": "failed", "filters": null, "failed": true, "notices": [], "pushes": []},
+    "fresh": {"state": "building", "filters": true},
+    "deleted": {"state": "building", "filters": true}}'::jsonb,
+  'LE40. Given an export still `building` past EXPORT_GIVE_UP_MINUTES (its queue item parked or dropped), when analytics.give_up_exports runs, then it becomes `failed` with its filters cleared and no notice; a fresh or deleted export is left alone, and a second run changes nothing'
+);
+
+select is(
+  pg_temp.runners('analytics.give_up_exports()'),
+  '{}'::text[],
+  'Given analytics.give_up_exports, when its grants are read, then no role runs it (pg_cron runs it as the owner)'
+);
+
+select results_eq(
+  $$select jobname::text, schedule::text, command::text from cron.job
+     where jobname = 'give-up-exports'$$,
+  $$values ('give-up-exports', '7-57/10 * * * *', 'select analytics.give_up_exports()')$$,
+  'LE41. Given the migrations ran, when cron.job is read, then one ''give-up-exports'' job runs analytics.give_up_exports() every 10 minutes from minute 7'
 );
 
 select * from finish();
