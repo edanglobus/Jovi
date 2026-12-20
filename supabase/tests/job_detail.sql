@@ -1,10 +1,12 @@
 -- B157 acceptance: the owner's job detail (contact and timeline). Spec: agent-os/specs/2026-12-18-2000-web-job-detail
 -- B255 acceptance: open offers and customer id. Spec: agent-os/specs/2026-12-18-1932-web-job-drawer-extras
 -- B198 acceptance: why a tech gave the job back. Spec: agent-os/specs/2026-12-19-0410-give-back-reason
+-- B297 acceptance: who declined (#525 default). Spec: agent-os/specs/2026-12-20-2033-resend-pick-techs
+-- B310 acceptance: the job type's price range. Spec: agent-os/specs/2026-12-20-2130-web-price-range-row
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(35);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro; Ann is its tech; Vic sees every
 -- job but no customer. Bob owns Bob Locks.
@@ -278,6 +280,21 @@ select is(
   'Given an owner with customer.view, when they read a job, then customer.id is the job''s customer id'
 );
 
+-- Who declined (B297, #525 default)
+
+select is(
+  jobs.job_detail('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040c4')
+    -> 'job' -> 'declined_tech_ids',
+  '["00000000-0000-0000-0000-0000000040a4"]'::jsonb,
+  'Given a job offered to Dani, Mike and Carl where Carl declined, when the owner reads it, then declined_tech_ids is [Carl]'
+);
+select is(
+  jobs.job_detail('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040c1')
+    -> 'job' -> 'declined_tech_ids',
+  '[]'::jsonb,
+  'Given an accepted job, when it is read, then declined_tech_ids is []'
+);
+
 -- Without customer.view, or without job.view_all
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000040a5');
@@ -317,6 +334,16 @@ select is(
        or has_function_privilege(r, to_regprocedure('dispatch.open_offers_of(uuid, uuid)'), 'EXECUTE')),
   '',
   'Given dispatch.open_offers_of, when jovi_api, authenticated or anon calls it, then it is refused (granted to no one)'
+);
+
+select is(
+  (select case when to_regprocedure('dispatch.declined_offers_of(uuid, uuid)') is null then 'missing'
+               else coalesce(string_agg(r, ',' order by r), '') end
+     from unnest(array['anon', 'authenticated', 'jovi_api']) r
+    where to_regprocedure('dispatch.declined_offers_of(uuid, uuid)') is null
+       or has_function_privilege(r, to_regprocedure('dispatch.declined_offers_of(uuid, uuid)'), 'EXECUTE')),
+  '',
+  'Given dispatch.declined_offers_of, when jovi_api, authenticated or anon calls it, then it is refused (granted to no one)'
 );
 
 -- Given back (B198)
@@ -398,6 +425,61 @@ select is(
        or has_function_privilege(r, to_regprocedure('dispatch.last_hand_back(uuid, uuid)'), 'EXECUTE')),
   '',
   'Given a direct call to dispatch.last_hand_back by authenticated or jovi_api, when it runs, then the database refuses (42501)'
+);
+
+-- The job type's price range (B310). Lockout (e5) is $180 to $420; c5 is made with it. Rekey
+-- (e1, used by c1) has no range.
+
+reset role;
+insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes, price_min_cents, price_max_cents) values
+  ('00000000-0000-0000-0000-0000000040e5', '00000000-0000-0000-0000-00000000400a', 'lockout', 'Lockout', 'car', 45, 18000, 42000);
+select pg_temp.as_person('00000000-0000-0000-0000-0000000040a0');
+insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by) values
+  ('00000000-0000-0000-0000-0000000040c5', '00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040f1',
+   '00000000-0000-0000-0000-0000000040e5', '5 Main St', '00000000-0000-0000-0000-0000000040a0');
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000040a0');
+select results_eq(
+  $$select d -> 'job' -> 'job_type' ->> 'name', d -> 'job' -> 'job_type' ->> 'icon',
+           (d -> 'job' -> 'job_type' ->> 'price_min_cents')::int,
+           (d -> 'job' -> 'job_type' ->> 'price_max_cents')::int
+      from jobs.job_detail('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040c5') d$$,
+  $$values ('Lockout', 'car', 18000, 42000)$$,
+  'Given a job whose job type has min 18000 and max 42000, when jobs.job_detail reads it, then job_type has price_min_cents 18000 and price_max_cents 42000 with its name and icon'
+);
+select results_eq(
+  $$select d -> 'job' -> 'job_type' -> 'price_min_cents', d -> 'job' -> 'job_type' -> 'price_max_cents'
+      from jobs.job_detail('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040c1') d$$,
+  $$values ('null'::jsonb, 'null'::jsonb)$$,
+  'Given a job whose job type has no range, when jobs.job_detail reads it, then price_min_cents and price_max_cents are null'
+);
+-- Olive edits Lockout's range: c5 uses it, so the old row is archived and a new one made (B112).
+do $$
+begin
+  if jobs.edit_job_type('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040e5',
+                        '{"price_min_cents": 20000, "price_max_cents": 50000}') ->> 'outcome' <> 'edited' then
+    raise exception 'the Lockout range edit was refused';
+  end if;
+end
+$$;
+reset role;
+do $$
+begin
+  if not exists (select 1 from jobs.job_types t
+                  where t.business_id = '00000000-0000-0000-0000-00000000400a' and t.key = 'lockout'
+                    and t.deleted_at is null and t.price_min_cents = 20000
+                    and t.id <> '00000000-0000-0000-0000-0000000040e5') then
+    raise exception 'the Lockout range edit was not saved as a new type row';
+  end if;
+end
+$$;
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000040a0');
+select results_eq(
+  $$select (d -> 'job' -> 'job_type' ->> 'price_min_cents')::int,
+           (d -> 'job' -> 'job_type' ->> 'price_max_cents')::int
+      from jobs.job_detail('00000000-0000-0000-0000-00000000400a', '00000000-0000-0000-0000-0000000040c5') d$$,
+  $$values (18000, 42000)$$,
+  'Given a job type that jobs use is edited to a new range (B112, new type row), when jobs.job_detail reads the old job, then it still has the old range'
 );
 
 select * from finish();

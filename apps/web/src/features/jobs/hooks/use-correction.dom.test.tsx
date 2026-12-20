@@ -49,7 +49,12 @@ function detailCall() {
         scheduledAt: null,
         createdAt: "2026-12-12T15:00:00.000Z",
         leadSource: null,
-        jobType: { name: "Water heater repair", icon: "wrench" },
+        jobType: {
+          name: "Water heater repair",
+          icon: "wrench",
+          priceMinCents: null,
+          priceMaxCents: null,
+        },
         techId: DANI,
         techName: "Dani",
         customer: null,

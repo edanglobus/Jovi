@@ -4,10 +4,7 @@
 // Spec: agent-os/specs/2026-12-18-1645-web-member-actions
 import { DEFAULT_LOCALE, type JobListItem, type JobStatus, type TeamMember } from "@jovi/shared";
 import { t } from "../../i18n";
-import { phoneText } from "../ui";
-
-/** Follow the business default, or a whole percent of the tech's own. */
-export type ShareChoice = { kind: "default" } | { kind: "custom"; percent: number };
+import { percentBody, phoneText, type ShareChoice } from "../ui";
 
 /** Statuses a tech holds a job in (as the team list's open jobs count). */
 export const OPEN_JOB_STATUSES = [
@@ -30,10 +27,6 @@ export const pickCustom = (member: TeamMember): ShareChoice => ({
   kind: "custom",
   percent: member.techPercent ?? member.percentInUse,
 });
-
-/** What Save sends: a whole percent, or null to follow the default. */
-export const percentBody = (choice: ShareChoice): number | null =>
-  choice.kind === "default" ? null : choice.percent;
 
 export const shareChanged = (member: TeamMember, choice: ShareChoice): boolean =>
   percentBody(choice) !== member.techPercent;
@@ -61,3 +54,17 @@ const ACTION_ERRORS: Record<string, Parameters<typeof t>[0]> = {
 /** The drawer's or confirm's short reason for a failed action. */
 export const memberErrorText = (code: string): string =>
   t(ACTION_ERRORS[code] ?? "team.member.failed");
+
+const ERASE_ERRORS: Record<string, Parameters<typeof t>[0]> = {
+  member_has_started_job: "team.erase.started",
+  protected_member: "team.erase.protected",
+  service_unavailable: "team.member.network",
+};
+
+/** The erase confirm's short reason for a failed erase (B282). */
+export const eraseErrorText = (code: string, name: string): string =>
+  t(ERASE_ERRORS[code] ?? "team.erase.failed", { name });
+
+/** The Erase card shows for a turned off tech when the shown business's actions hold team.erase. */
+export const canErase = (member: Pick<TeamMember, "active">, actions: readonly string[]): boolean =>
+  !member.active && actions.includes("team.erase");

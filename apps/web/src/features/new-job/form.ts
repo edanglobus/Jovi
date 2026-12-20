@@ -9,13 +9,12 @@ import {
   DEFAULT_LOCALE,
   type FieldProblem,
   formatDate,
-  formatMoney,
   type JobType,
   jobLengthMinutesSchema,
   toE164,
 } from "@jovi/shared";
 import { t } from "../../i18n";
-import { centsOfText } from "../ui";
+import { centsOfText, priceRangeText } from "../ui";
 
 /**
  * Who gets it on web (design 212:10536): Send to free techs (offer, the API picks who is free) or
@@ -250,14 +249,7 @@ export const foundLine = (customer: CustomerLookup): string =>
 /** "$95 to $185" in the empty Price box, when the job type has a range; else "". */
 export function pricePlaceholder(jobType: JobType | undefined): string {
   if (!jobType || jobType.priceMinCents === null || jobType.priceMaxCents === null) return "";
-  const money = (cents: number) =>
-    formatMoney(cents as Parameters<typeof formatMoney>[0], undefined, undefined, {
-      trimZeroCents: true,
-    });
-  return t("newJob.priceRange", {
-    min: money(jobType.priceMinCents),
-    max: money(jobType.priceMaxCents),
-  });
+  return priceRangeText(jobType.priceMinCents, jobType.priceMaxCents);
 }
 
 export interface WhoOption {

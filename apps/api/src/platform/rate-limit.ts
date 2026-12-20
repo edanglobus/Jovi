@@ -46,6 +46,18 @@ export function limiter(
   };
 }
 
+// Each Places call costs budget (ADR 0019). 300 ms typing wait in the app keeps normal use far below.
+const ADDRESS_CALLS_PER_MINUTE = 60;
+
+/** One per-caller limit for every Places call: address suggest, resolve, the job place lookup
+ * (B207) and the business place search (B295). One name, so they share one count. */
+export const createAddressLimiter = (rateLimits: RateLimits) =>
+  limiter(rateLimits, {
+    name: "address_per_user",
+    limit: ADDRESS_CALLS_PER_MINUTE,
+    windowMs: 60_000,
+  });
+
 /** Counts in this process only. */
 export function createMemoryRateLimits(options: { now?: () => number } = {}): RateLimits {
   const { now = Date.now } = options;

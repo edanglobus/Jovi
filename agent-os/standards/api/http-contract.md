@@ -30,6 +30,7 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
 | ------ | ----------------------------- | ------------------------------ |
 | GET    | read one or a list, no change | 200                            |
 | POST   | create, or an action          | 201 with the new thing, or 200 |
+| POST   | queue slow work (B173)        | 202 with the queued thing's id |
 | PATCH  | change some fields            | 200 with the whole thing       |
 | PUT    | replace a whole settings doc  | 200                            |
 | DELETE | soft delete                   | 204, no body                   |

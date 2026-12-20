@@ -37,7 +37,7 @@ agent-os/              Product, standards, specs, decisions, learnings
 | dispatch  | offers to techs, accept, fallback                | OffersSent, JobAccepted, OfferExpired                                                              |
 | ledger    | split, balances, settlements (append-only)       | SettlementClosed                                                                                   |
 | messaging | notification center, settings, push, email       | MessageDelivered; queue items review_request, stuck_job_alert (B201), evening_summary (B294)       |
-| analytics | monthly totals, insights, export                 | nothing (listens only)                                                                             |
+| analytics | monthly totals, insights, export                 | nothing (listens only); queue item export_jobs (B173)                                              |
 | files     | job files (photos, receipts): rows, signed links | nothing yet                                                                                        |
 
 Later modules, added when their feature starts: `import` (F12, `ImportCompleted`), `billing`
@@ -107,3 +107,9 @@ queue handlers leave through `messagingQueueHandlers` in its `index.ts`.
 The evening summary (B294): hourly pg_cron plans a `messaging.evening_summary` item {day} for
 19:00 business time; the handler runs `messaging.evening_summary` (owners by `analytics.view_all`)
 and pushes the words itself (facts never go through the outbox).
+Large exports (B173): `analytics.start_jobs_export` saves an `analytics.exports` row and an
+`analytics.export_jobs` queue item {exportId} (action `export.run`, so the requester is checked
+again at claim); the handler (`analyticsQueueHandlers`) builds the same workbook as `exportJobs`
+as the requester, saves it with the secret-key `StorageWriter` and runs
+`analytics.finish_export`, which writes the requester's `export_ready` notice
+(`NotificationSaved` for the push, fixed words, no link).

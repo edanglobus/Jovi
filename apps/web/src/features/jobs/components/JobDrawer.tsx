@@ -31,6 +31,7 @@ import { CorrectionCards, CorrectionFooter } from "./CorrectionCards";
 import { card, cardTitle, line } from "./cards";
 import { UrgentMark } from "./JobsTable";
 import { PartsConfirmDialog } from "./PartsConfirmDialog";
+import { ResendDrawer } from "./ResendTechs";
 import { ShareChangeCard, ShareFooter, ShareMoneyCard } from "./ShareCards";
 
 function Part({ name, children }: { name: string; children: ReactNode }) {
@@ -117,7 +118,7 @@ function TimelineCard({ job, timeZone }: { job: JobDetail; timeZone: string }) {
   );
 }
 
-/** "No tech has accepted yet" while the job is offered (B255), with Resend or Try again. */
+/** "No tech has accepted yet" while the job is offered (B255), with Resend (B297). */
 function OfferBannerCard({
   job,
   canAssign,
@@ -131,13 +132,10 @@ function OfferBannerCard({
   const banner = offerBanner(job, now, canAssign && resend !== undefined);
   if (!banner) return null;
   const outcome = resend?.outcome ?? null;
+  // B297: Resend opens the Resend to list; nothing is sent from the banner.
   const action =
     banner.resend && resend
-      ? {
-          label: outcome?.tryAgain ? t("calendar.assign.tryAgain") : t("jobs.offers.resend"),
-          onPress: resend.onResend,
-          disabled: resend.sending,
-        }
+      ? { label: t("jobs.offers.resend"), onPress: resend.onOpen }
       : undefined;
   return (
     <Banner
@@ -218,7 +216,8 @@ function MoneyPart({
     return <CorrectionCards job={job} correction={correction} timeZone={timeZone} />;
   }
   if (!share?.row) return <Payment job={job} timeZone={timeZone} />;
-  const price = detail.state === "ready" ? priceText(detail.job.quotedPriceCents) : null;
+  const price =
+    detail.state === "ready" ? priceText(detail.job.quotedPriceCents, detail.job.jobType) : null;
   return (
     <>
       <ShareMoneyCard
@@ -332,6 +331,18 @@ export function JobDrawer({
         </Drawer>
         <TechBusyCheck choose={choose} />
       </>
+    );
+  }
+  if (resend?.open) {
+    return (
+      <ResendDrawer
+        title={jobTitle(job)}
+        resend={resend}
+        openOffers={detail.state === "ready" ? detail.job.openOffers : []}
+        declinedTechIds={detail.state === "ready" ? detail.job.declinedTechIds : []}
+        userId={userId}
+        onClose={onClose}
+      />
     );
   }
   const footer = drawerFooter(correction, share, onClose, {

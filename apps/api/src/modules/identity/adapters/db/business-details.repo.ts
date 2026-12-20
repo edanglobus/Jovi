@@ -1,5 +1,6 @@
 // Postgres side of BusinessDetailsRepo: identity.business_details and identity.update_business
-// (migration 20261215003000), and of BusinessTimeZoneRepo: identity.member_time_zone (B164).
+// (migrations 20261215003000, B295 google place), of BusinessTimeZoneRepo: identity.member_time_zone (B164),
+// and of BusinessManageCheck: identity.check_business_manage (B295).
 import type { BusinessAddress, BusinessDetails } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
@@ -7,6 +8,7 @@ import type {
   BusinessAddressChange,
   BusinessDetailsOutcome,
   BusinessDetailsRepo,
+  BusinessManageCheck,
   BusinessTimeZoneRepo,
   UpdateBusinessOutcome,
 } from "../../application/ports";
@@ -22,6 +24,11 @@ const addressRow = z
   })
   .transform(({ postal_code, ...rest }): BusinessAddress => ({ ...rest, postalCode: postal_code }));
 
+// B295: the review link's place; name and address are display text only.
+const googlePlaceRow = z
+  .object({ place_id: z.string(), name: z.string(), address: z.string().nullable() })
+  .transform(({ place_id, name, address }) => ({ placeId: place_id, name, address }));
+
 const detailsRow = z
   .object({
     id: z.string(),
@@ -29,6 +36,7 @@ const detailsRow = z
     phone: z.string().nullable(),
     address: addressRow.nullable(),
     time_zone: z.string(),
+    google_place: googlePlaceRow.nullable(),
   })
   .transform(
     (b): BusinessDetails => ({
@@ -37,6 +45,7 @@ const detailsRow = z
       phone: b.phone,
       address: b.address,
       timeZone: b.time_zone,
+      googlePlace: b.google_place,
     }),
   );
 
@@ -48,7 +57,13 @@ const detailsAnswer: z.ZodType<BusinessDetailsOutcome> = z.discriminatedUnion("o
 const updateAnswer: z.ZodType<UpdateBusinessOutcome> = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("updated"), business: detailsRow }),
   z.object({
-    outcome: z.enum(["not_found", "unknown_time_zone", "invalid_name", "invalid_address"]),
+    outcome: z.enum([
+      "not_found",
+      "unknown_time_zone",
+      "invalid_name",
+      "invalid_address",
+      "invalid_google_place",
+    ]),
   }),
 ]);
 
@@ -89,7 +104,7 @@ export function createBusinessDetailsRepo(db: Db): BusinessDetailsRepo & Busines
         // null keeps a field; the flags tell "clear the phone or address" from "keep it". The
         // address goes as text: a string bound to a jsonb param is read as one JSON string.
         const [row] = await query<{ answer: unknown }>(
-          "select identity.update_business($1, $2, $3, $4, $5, $6::text::jsonb, $7) as answer",
+          "select identity.update_business($1, $2, $3, $4, $5, $6::text::jsonb, $7, $8::text::jsonb, $9) as answer",
           [
             businessId,
             change.name ?? null,
@@ -98,9 +113,26 @@ export function createBusinessDetailsRepo(db: Db): BusinessDetailsRepo & Busines
             change.timeZone ?? null,
             change.address ? addressParam(change.address) : null,
             change.address === null,
+            change.googlePlace
+              ? JSON.stringify({
+                  place_id: change.googlePlace.placeId,
+                  name: change.googlePlace.name,
+                  address: change.googlePlace.address,
+                })
+              : null,
+            change.googlePlace === null,
           ],
         );
         return updateAnswer.parse(row?.answer);
+      }),
+  };
+}
+
+export function createBusinessManageCheck(db: Db): BusinessManageCheck {
+  return {
+    check: (userId, businessId) =>
+      db.asCaller(userId, async (query) => {
+        await query("select identity.check_business_manage($1)", [businessId]);
       }),
   };
 }

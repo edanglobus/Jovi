@@ -323,3 +323,67 @@ describe("google maps adapter city and ZIP (fake fetch)", () => {
     expect(c).toMatchObject({ city: null, postalCode: null });
   });
 });
+
+// Spec: agent-os/specs/2026-12-20-2025-google-review-link (B295): `kind: "business"` finds
+// businesses (establishments), not street addresses; no kind stays the B82 address search.
+describe("maps search for a business (B295)", () => {
+  it('Given the Google adapter, when it searches for a business, then it calls Places Autocomplete (New) with includedPrimaryTypes ["establishment"], region US and the session token', async () => {
+    const net = fetchAnswering(answer(200, { suggestions: [] }));
+    const maps = createMapsProvider(withKey, { fetch: net.fetch });
+
+    await maps.suggest({ text: "Bright Home", sessionToken: TOKEN, kind: "business" });
+
+    const [url, init] = net.fn.mock.calls[0] ?? [];
+    expect(String(url)).toBe("https://places.googleapis.com/v1/places:autocomplete");
+    expect(init?.method).toBe("POST");
+    expect(JSON.parse(String(init?.body))).toEqual({
+      input: "Bright Home",
+      sessionToken: TOKEN,
+      includedRegionCodes: ["us"],
+      includedPrimaryTypes: ["establishment"],
+    });
+  });
+
+  it("Given the Google adapter, when it searches for an address (no kind), then the request is the same as before (no includedPrimaryTypes)", async () => {
+    const plain = fetchAnswering(answer(200, { suggestions: [] }));
+    const named = fetchAnswering(answer(200, { suggestions: [] }));
+
+    await createMapsProvider(withKey, { fetch: plain.fetch }).suggest({
+      text: "412 7th",
+      sessionToken: TOKEN,
+    });
+    await createMapsProvider(withKey, { fetch: named.fetch }).suggest({
+      text: "412 7th",
+      sessionToken: TOKEN,
+      kind: "address",
+    });
+
+    for (const net of [plain, named]) {
+      expect(JSON.parse(String(net.fn.mock.calls[0]?.[1]?.body))).toEqual({
+        input: "412 7th",
+        sessionToken: TOKEN,
+        includedRegionCodes: ["us"],
+      });
+    }
+  });
+
+  it('Given the fake adapter, when it searches for the business "Bright Home", then it answers fixed businesses (name and address), not street addresses, and records the kind', async () => {
+    const maps = createFakeMapsProvider();
+
+    const businesses = await maps.suggest({
+      text: "Bright Home",
+      sessionToken: TOKEN,
+      kind: "business",
+    });
+    const addresses = await maps.suggest({ text: "Bright Home", sessionToken: TOKEN });
+
+    expect(businesses.length).toBeGreaterThan(0);
+    expect(businesses.length).toBeLessThanOrEqual(5);
+    for (const place of businesses) {
+      expect(place.mainText).toContain("Bright Home");
+      expect(place.placeId).toMatch(/^[A-Za-z0-9_-]{1,255}$/);
+    }
+    expect(addresses).toEqual([]);
+    expect(maps.calls[0]).toMatchObject({ text: "Bright Home", kind: "business" });
+  });
+});

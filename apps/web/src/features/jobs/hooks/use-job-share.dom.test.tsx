@@ -3,6 +3,8 @@
 // No network: getApi is a fake; the signed in person is a fake. Assumed markup: Change is a
 // button or link; the choices are radio inputs inside labels (as the member drawer); the stepper
 // is the features/ui PercentStepper; the footer is the drawer's footer element.
+// Spec: agent-os/specs/2026-12-20-2130-web-price-range-row (B310): the Price row shows the job
+// type's range when the job has no quote.
 import type { JobListItem } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
@@ -37,6 +39,9 @@ const api = vi.hoisted(() => ({
   jobPercent: null as number | null,
   followPercent: 35,
   quotedPriceCents: 18000 as number | null,
+  /** The job type's range in the detail (B310). */
+  priceMinCents: null as number | null,
+  priceMaxCents: null as number | null,
 }));
 
 function detailCall(input: Input) {
@@ -55,7 +60,12 @@ function detailCall(input: Input) {
         scheduledAt: "2026-12-16T16:00:00.000Z",
         createdAt: "2026-12-12T15:00:00.000Z",
         leadSource: null,
-        jobType: { name: "Car lockout", icon: "wrench" },
+        jobType: {
+          name: "Car lockout",
+          icon: "wrench",
+          priceMinCents: api.priceMinCents,
+          priceMaxCents: api.priceMaxCents,
+        },
         techId: DANI,
         techName: "Dani",
         quotedPriceCents: api.quotedPriceCents,
@@ -268,6 +278,8 @@ beforeEach(() => {
   api.jobPercent = null;
   api.followPercent = 35;
   api.quotedPriceCents = 18000;
+  api.priceMinCents = null;
+  api.priceMaxCents = null;
   api.save = () => {
     const body = api.saves.at(-1)?.body as { jobPercent: number | null };
     api.jobPercent = body.jobPercent;
@@ -665,5 +677,78 @@ describe("tech share permissions", () => {
       act(() => root.unmount());
       root = createRoot(host);
     }
+  });
+});
+
+describe("price range row (B310)", () => {
+  const range = (min: number | null, max: number | null) => {
+    api.priceMinCents = min;
+    api.priceMaxCents = max;
+  };
+  /** The Price row's words, from "Price" up to the next row. */
+  const priceRow = () => shown().match(/Price\s*(\$[\d.,]+(?: to \$[\d.,]+)?)/)?.[1] ?? null;
+
+  it("Given an open job quoted $180 whose job type is $180 to $420, when the Money card shows, then the Price row reads `$180`", async () => {
+    range(18000, 42000);
+
+    await openJob();
+
+    expect(shown()).toContain(MONEY_SUB);
+    expect(priceRow()).toBe("$180");
+  });
+
+  it("Given an open job with no quote whose job type is $180 to $420, when the Money card shows, then the Price row reads `$180 to $420`", async () => {
+    api.quotedPriceCents = null;
+    range(18000, 42000);
+
+    await openJob();
+
+    expect(shown()).toContain(MONEY_SUB);
+    expect(priceRow()).toBe("$180 to $420");
+  });
+
+  it("Given a range with cents (min 9550, max 18500), when the row shows, then it reads `$95.50 to $185`", async () => {
+    api.quotedPriceCents = null;
+    range(9550, 18500);
+
+    await openJob();
+
+    expect(priceRow()).toBe("$95.50 to $185");
+  });
+
+  it("Given an open job with no quote whose job type has no range or only one end, when the Money card shows, then there is no Price row", async () => {
+    api.quotedPriceCents = null;
+    const views: string[] = [];
+    for (const [min, max] of [
+      [null, null],
+      [18000, null],
+      [null, 42000],
+    ] as const) {
+      range(min, max);
+      act(() => root.unmount());
+      root = createRoot(host);
+
+      await openJob();
+
+      views.push(shown());
+    }
+
+    for (const view of views) {
+      expect(view).toContain(MONEY_SUB);
+      expect(view).not.toContain("Price");
+    }
+  });
+
+  it("Given a page business without `team.manage`, when an open job's drawer shows, then there is no Money card and no Price row (B296, unchanged)", async () => {
+    auth.businesses = { [A]: ["job.view_all"] };
+    api.quotedPriceCents = null;
+    range(18000, 42000);
+
+    await openJob();
+
+    expect(api.routes).toContain("getJobDetail");
+    expect(shown()).not.toContain(MONEY_SUB);
+    expect(shown()).not.toContain("Price");
+    expect(shown()).not.toContain("$180 to $420");
   });
 });

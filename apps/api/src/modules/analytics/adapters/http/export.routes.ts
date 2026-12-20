@@ -17,10 +17,14 @@ export function mountExportRoutes(app: Hono<AppEnv>, deps: ExportRouteDeps) {
     const result = await deps.exportJobs(caller.userId, body);
     if (result.ok) return result.value;
     if (result.error === "not_found") throw notFound("not_found", "Not found");
-    throw new AppError({
-      kind: "unprocessable",
-      code: "export_too_large",
-      message: "Too many jobs for one file. Narrow the filters",
-    });
+    throw tooLarge();
   });
 }
+
+/** Also answered by the queue route (export-queue.routes.ts). */
+export const tooLarge = () =>
+  new AppError({
+    kind: "unprocessable",
+    code: "export_too_large",
+    message: "Too many jobs for one file. Narrow the filters",
+  });

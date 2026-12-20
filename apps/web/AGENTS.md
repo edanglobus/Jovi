@@ -42,6 +42,11 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   with the step's action (else home, never another business); no id: the only such business
 - `src/features/shell/`: `AppShell` (sidebar + content), `NAV_SECTIONS` (one line per section),
   `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
+- `src/features/settings/`: `/settings` (B295): header and a "Business details" button that opens
+  the drawer: name and main phone (editable), address (read only, one line), the Google review
+  link (search `suggestBusinessPlaces` 300 ms after typing from 3 characters, one session token
+  per opening, up to 5 radio cards, Remove). Save sends one `updateBusinessDetails` with only the
+  changed fields. Logic in `business-details.ts`, state in `hooks/`
 - `src/features/dashboard/`: `/`, the owner's today board (B100): stat cards, Needs attention,
   Team jobs today from `/v1/board` (+ `/v1/balances` with `balance.view_all`), asked again on
   each job change through Supabase Realtime (B122, `live.ts`, `use-live-board.ts`), else every
@@ -74,13 +79,15 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   opens "Are you sure?" (B267, `parts-confirm.ts`, `PartsConfirmDialog`, mounted beside the
   drawer so Escape closes only it; no preview means no numbers line, never a silent Save): Save
   anyway resends the same key with `confirmPartsAboveAmount: true`, kept for Try again. An
-  offered job shows the "No tech has accepted yet" banner with Resend (`sendOffers`, no
-  `techIds`, `hooks/use-resend.ts`) and names its `openOffers` in the Timeline; the Customer card
+  offered job shows the "No tech has accepted yet" banner with Resend: it opens the Resend to
+  list (B297, `resend.ts`, `hooks/use-resend.ts`, `components/ResendTechs.tsx`; open offers
+  first, never the caller), and `sendOffers` gets the picked `techIds` (a 400 marks refused
+  rows) and names its `openOffers` in the Timeline; the Customer card
   links Open to `/customers?customer=<id>`; a new or offered job has Choose a tech (`job.assign`
   only): the free techs list in the drawer, `assignJob`, Tech busy `Dialog` (B255,
   `hooks/use-choose-tech.ts`; nothing from `features/calendar`, the assign helpers come from
-  `features/ui`, B263). An open job, with `team.manage`, shows a Money card (Price, Tech share
-  `{percent}%` and Change, B296, `hooks/use-job-share.ts`, logic in `share.ts`): one
+  `features/ui`, B263). An open job, with `team.manage`, shows a Money card (Price: the quote, else the job type's range from `priceRangeText`, B310;
+  Tech share `{percent}%` and Change, B296, `hooks/use-job-share.ts`, logic in `share.ts`): one
   `previewJobPercent` read keyed under `["jobs"]`; Change opens "Tech share for this job"
   (`ShareChoice` from `features/ui`, `PercentStepper`), the footer becomes Cancel + Save share
   (`setJobPercent`, null = Business default); a 409 or 404 closes it with a banner and reads
@@ -151,7 +158,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   or a custom whole percent with − and +;
   Save sends `setMemberPercent`), turn off with a confirm listing the tech's open jobs
   (`searchJobs` + `useBusinessDay` for the zone; accepted jobs go back to Unassigned, started
-  ones stay, B256), turn back on. Rows of
+  ones stay, B256), turn back on, and for a turned off tech when the shown business's actions
+  hold `team.erase` an Erase card with a confirm (B282, `eraseData`, `EraseDialog`; 200 closes
+  the drawer as the person leaves the list). Rows of
   those who manage and invite rows stay read only (`Table` `canSelect`). Invite a tech (`Dialog`
   `role="dialog"`, `TextField`s) sends `POST /v1/invites`, then shows the join link once
   (`inviteLink` from `@jovi/shared`, Copy link); no SMS in V0. A 403/404, of a read or the invite,
@@ -160,7 +169,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `StatusPill`, `Pill`, `StatCard`, states, banners,
   `SearchBox`, `PagingFooter`, `InviteLink`), the invite form (`invite.ts`: `checkInvite`,
   `canSendInvite`, `inviteErrorText`, `sendInvite`, B290), `pageState`, `phoneText`, `useOnline`, `useVisible`, `useNow`,
-  `ShareChoice` / `percentBody` (B296; team keeps its own copy until PR #516), `useDebouncedSearch`, `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286), `centsOfText` (typed money to cents), `useBusinessDay` (time zone from one calendar day) and
+  `ShareChoice` / `percentBody` (B296; team uses it too, B308), `useDebouncedSearch`, `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286), `centsOfText` (typed money to cents), `priceRangeText` ("$95 to $185", B310), `useBusinessDay` (time zone from one calendar day) and
   `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows; an optional action,
   default `job.view_all`), and the assign helpers the calendar and job drawer share (`assign.ts`:
   `rangeText`, `techRow(s)`, `mainButton`, `busyText`, `failureView`, B263), and the correction
@@ -169,6 +178,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `ApiFailure` / `valueOrThrow` / `codeOf` come from `@jovi/shared` (`contract/api-failure.ts`),
   so a failed call throws its code for TanStack Query. No web copy (B279)
 - `src/styles/tokens.css`: CSS variables from the shared tokens. Written, never edited
+- Never write `#` plus 3 to 8 hex digits anywhere in `src/` (comments and test names too): the
+  raw color test fails on "PR #516" or "issue #282". Write "PR 516", "issue 282", "job number 1043"
 - `src/i18n/`: every word on screen, `t("key")`; `personName(name)` for a row with a person id
   and a null name ("Removed person", B283)
 - `test/`: test helpers that use vitest (`auth.fake.ts`, `board.fake.ts`, `react-tree.ts` for pages in node). Outside `src/`, since shipped code may

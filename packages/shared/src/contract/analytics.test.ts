@@ -105,3 +105,70 @@ describe("remove monthly goal: contract", () => {
     expect(withKey.data).toEqual(base);
   });
 });
+
+// B173 acceptance "Contract": large job-list exports on the queue.
+// Spec: agent-os/specs/2026-12-20-1910-large-export-queue
+describe("analytics contract: large exports on the queue", () => {
+  const EXPORT = "0193b6a0-7c00-7000-8000-0000000000e1";
+
+  it("LE1. Given the queue export body, when it has an id, filters and a businessId, then it passes as `POST /v1/exports/jobs/queue` with `export.run` access and a 202 answer", () => {
+    const body = { id: EXPORT, businessId: BUSINESS, statuses: ["done"], q: "lopez" };
+
+    const parsed = shared.queueJobsExport.body.safeParse(body);
+
+    expect(parsed.success).toBe(true);
+    expect(apiRoutes).toContain(shared.queueJobsExport);
+    expect([
+      shared.queueJobsExport.method,
+      shared.queueJobsExport.path,
+      shared.queueJobsExport.access,
+      shared.queueJobsExport.response.status,
+    ]).toEqual(["post", "/v1/exports/jobs/queue", "export.run", 202]);
+    expect(apiRoutes).toContain(shared.getExport);
+    expect([shared.getExport.method, shared.getExport.path, shared.getExport.access]).toEqual([
+      "get",
+      "/v1/exports/{exportId}",
+      "export.run",
+    ]);
+  });
+
+  it.each([
+    ["businessId is missing", { id: EXPORT }],
+    [
+      "minAmountCents is above maxAmountCents",
+      { id: EXPORT, businessId: BUSINESS, minAmountCents: 5000, maxAmountCents: 4000 },
+    ],
+  ])("LE2. Given the queue export body, when %s, then it fails", (_, body) => {
+    const parsed = shared.queueJobsExport.body.safeParse(body);
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it("LE3. Given the two routes, when their errors are read, then queue lists 400, 403, 404, 409 `export_id_taken`, 422 `export_too_large`, 429 `too_many_exports`, and get lists 400, 403, 404, 503 `storage_unavailable`", () => {
+    const queue = shared.queueJobsExport.errors.map((error) => [error.status, error.code]);
+
+    const get = shared.getExport.errors.map((error) => [error.status, error.code]);
+
+    expect(queue).toEqual([
+      [400, "validation_failed"],
+      [403, "permission_denied"],
+      [404, "not_found"],
+      [409, "export_id_taken"],
+      [422, "export_too_large"],
+      [429, "too_many_exports"],
+    ]);
+    expect(get).toEqual([
+      [400, "validation_failed"],
+      [403, "permission_denied"],
+      [404, "not_found"],
+      [503, "storage_unavailable"],
+    ]);
+  });
+
+  it("LE4. Given `EXPORT_INSTANT_MAX_JOBS`, when read, then it is 2,000 and below `EXPORT_MAX_JOBS`", () => {
+    const instant = shared.EXPORT_INSTANT_MAX_JOBS;
+
+    expect(instant).toBe(2_000);
+    expect(instant).toBeLessThan(shared.EXPORT_MAX_JOBS);
+  });
+});

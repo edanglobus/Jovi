@@ -177,6 +177,7 @@ describe("GET /v1/businesses/{businessId}", () => {
         phone: "+12145550100",
         address: null,
         timeZone: "America/New_York",
+        googlePlace: null,
       },
     });
   });
@@ -217,6 +218,7 @@ describe("PATCH /v1/businesses/{businessId}", () => {
         phone: "+12145550100",
         address: null,
         timeZone: "America/New_York",
+        googlePlace: null,
       },
     };
     expect(response.status).toBe(200);
@@ -535,6 +537,234 @@ describe("business details permissions", () => {
     expect([read.status, change.status]).toEqual([403, 403]);
     expect([await codeOf(read), await codeOf(change)]).toEqual(["no_business", "no_business"]);
     expect((await saved(s.businessId))?.name).toBe("Key Pro");
+  });
+});
+
+// B295: the Google review link. Spec: agent-os/specs/2026-12-20-2025-google-review-link
+// (Search, Save and read, Permissions). The app's maps is the fake (no key in tests).
+
+const bright = {
+  placeId: "ChIJbright-Home_1",
+  name: "Bright Home Services",
+  address: "1910 Greenville Ave, Dallas, TX",
+};
+const plumbing = {
+  placeId: "ChIJbright-Plumbing_2",
+  name: "Bright Home Services Plumbing",
+  address: null,
+};
+
+async function savedPlace(businessId: string) {
+  const [row] = await db.admin`
+    select google_place_id, google_place_name, google_place_address
+      from identity.businesses where id = ${businessId}`;
+  return row;
+}
+
+const placeAudits = (businessId: string) => db.admin`
+  select before ->> 'google_place_id' as before_id, after ->> 'google_place_id' as after_id,
+         changed_columns
+    from audit.log
+   where business_id = ${businessId} and action = 'identity.businesses.update'
+     and 'google_place_id' = any (changed_columns)`;
+
+const allUpdates = async (businessId: string) =>
+  (
+    await db.admin`
+      select count(*)::int as n from audit.log
+       where business_id = ${businessId} and action = 'identity.businesses.update'`
+  )[0]?.n as number;
+
+const suggestOf = (s: Shop, bearer: string | null, businessId = s.businessId) =>
+  s.app.request(`/v1/businesses/${businessId}/google-places/suggest`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      ...(bearer ? { authorization: `Bearer ${bearer}` } : {}),
+    },
+    body: JSON.stringify({ text: "Bright Home", sessionToken: randomUUID() }),
+  });
+
+const googlePlaceOf = async (response: Response) =>
+  ((await response.clone().json()) as { business: { googlePlace: unknown } }).business.googlePlace;
+
+describe("Google review link on a real database (B295)", () => {
+  it('Given an owner, when they search "Bright Home" for their business, then they get at most 5 suggestions, each with placeId, name and address', async () => {
+    const s = await shop();
+
+    const response = await suggestOf(s, s.owner);
+
+    expect(response.status).toBe(200);
+    const { suggestions } = (await response.json()) as { suggestions: Record<string, unknown>[] };
+    expect(suggestions.length).toBeGreaterThan(0);
+    expect(suggestions.length).toBeLessThanOrEqual(5);
+    for (const one of suggestions) {
+      expect(Object.keys(one).sort()).toEqual(["address", "name", "placeId"]);
+    }
+  });
+
+  it("Given an owner, when they save googlePlace {placeId, name, address}, then the answer and a new read show it, and identity.businesses.google_place_id holds the placeId", async () => {
+    const s = await shop();
+
+    const response = await s.patch({ googlePlace: bright });
+    const read = await s.get();
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await googlePlaceOf(response)).toEqual(bright);
+    expect(await googlePlaceOf(read)).toEqual(bright);
+    expect(await savedPlace(s.businessId)).toEqual({
+      google_place_id: bright.placeId,
+      google_place_name: bright.name,
+      google_place_address: bright.address,
+    });
+  });
+
+  it("Given a saved Google place, when the owner saves googlePlace null, then the answer shows googlePlace null and the Place ID, name and address are null", async () => {
+    const s = await shop();
+    expect((await s.patch({ googlePlace: bright })).status).toBe(200);
+
+    const response = await s.patch({ googlePlace: null });
+
+    expect(response.status).toBe(200);
+    expect(await googlePlaceOf(response)).toBeNull();
+    expect(await savedPlace(s.businessId)).toEqual({
+      google_place_id: null,
+      google_place_name: null,
+      google_place_address: null,
+    });
+  });
+
+  it("Given a saved Google place, when the owner changes only the phone, then the Google place is kept", async () => {
+    const s = await shop();
+    expect((await s.patch({ googlePlace: bright })).status).toBe(200);
+
+    const response = await s.patch({ phone: "+12145550106" });
+
+    expect(response.status).toBe(200);
+    expect(await googlePlaceOf(response)).toEqual(bright);
+    expect((await savedPlace(s.businessId))?.google_place_id).toBe(bright.placeId);
+  });
+
+  it("Given a business with no Google place, when the owner reads business details, then googlePlace is null", async () => {
+    const s = await shop();
+
+    const response = await s.get();
+
+    expect(response.status).toBe(200);
+    const { business } = (await response.json()) as { business: Record<string, unknown> };
+    expect(business).toHaveProperty("googlePlace", null);
+  });
+
+  it("Given a placeId with a character outside A-Z, a-z, 0-9, _ and -, or longer than 255, when the owner saves it, then they get 400 validation_failed and nothing is saved", async () => {
+    const s = await shop();
+
+    const answers = [];
+    for (const placeId of ["ChIJ bright/1", "ChIJ.bright", "a".repeat(256)]) {
+      answers.push(await s.patch({ name: "Key Pro Locks", googlePlace: { ...bright, placeId } }));
+    }
+
+    expect(answers.map((one) => one.status)).toEqual([400, 400, 400]);
+    for (const one of answers) expect(await codeOf(one)).toBe("validation_failed");
+    expect((await saved(s.businessId))?.name).toBe("Key Pro");
+    expect((await savedPlace(s.businessId))?.google_place_id).toBeNull();
+  });
+
+  it("Given a name that is blank or longer than 200, or an address longer than 300, when the owner saves it, then they get 400 validation_failed", async () => {
+    const s = await shop();
+
+    const answers = [];
+    for (const part of [{ name: "  " }, { name: "n".repeat(201) }, { address: "a".repeat(301) }]) {
+      answers.push(await s.patch({ googlePlace: { ...bright, ...part } }));
+    }
+
+    expect(answers.map((one) => one.status)).toEqual([400, 400, 400]);
+    for (const one of answers) expect(await codeOf(one)).toBe("validation_failed");
+    expect((await savedPlace(s.businessId))?.google_place_id).toBeNull();
+  });
+
+  it("Given a body with only googlePlace, when the owner saves it, then it is accepted as a field to change", async () => {
+    const s = await shop();
+
+    const response = await s.patch({ googlePlace: plumbing });
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await googlePlaceOf(response)).toEqual(plumbing);
+  });
+
+  it("Given the same Google place saved again, when the owner saves it, then nothing changes and no audit row is written", async () => {
+    const s = await shop();
+    expect((await s.patch({ googlePlace: bright })).status).toBe(200);
+    const before = await allUpdates(s.businessId);
+
+    const response = await s.patch({ googlePlace: bright });
+
+    expect(response.status).toBe(200);
+    expect(await googlePlaceOf(response)).toEqual(bright);
+    expect(await allUpdates(s.businessId)).toBe(before);
+  });
+
+  it("Given a Google place change, when it is saved, then one audit row records the old and new Place ID", async () => {
+    const s = await shop();
+    expect((await s.patch({ googlePlace: bright })).status).toBe(200);
+
+    const response = await s.patch({ googlePlace: plumbing });
+    const rows = await placeAudits(s.businessId);
+
+    expect(response.status).toBe(200);
+    expect(rows).toHaveLength(2);
+    expect(rows.map((row) => [row.before_id, row.after_id])).toContainEqual([
+      bright.placeId,
+      plumbing.placeId,
+    ]);
+  });
+});
+
+describe("Google review link permissions on a real database (B295)", () => {
+  it("Given a tech (no business.manage), when they search business places, then they get 403 permission_denied and Places is not called", async () => {
+    const s = await shop();
+    const tech = await techOf(s);
+
+    const response = await suggestOf(s, tech);
+
+    expect(response.status).toBe(403);
+    expect(await codeOf(response)).toBe("permission_denied");
+  });
+
+  it("Given a tech, when they save googlePlace, then they get 403 permission_denied", async () => {
+    const s = await shop();
+    const tech = await techOf(s);
+
+    const response = await send(s.app, tech, "PATCH", `/v1/businesses/${s.businessId}`, {
+      googlePlace: bright,
+    });
+
+    expect(response.status).toBe(403);
+    expect(await codeOf(response)).toBe("permission_denied");
+    expect((await savedPlace(s.businessId))?.google_place_id).toBeNull();
+  });
+
+  it("Given the owner of business A, when they search or save for business B, then they get 404 not_found, Places is not called and B is unchanged", async () => {
+    const a = await shop();
+    const b = await shop();
+
+    const searched = await suggestOf(a, a.owner, b.businessId);
+    const changed = await send(a.app, a.owner, "PATCH", `/v1/businesses/${b.businessId}`, {
+      googlePlace: bright,
+    });
+    const own = await suggestOf(a, a.owner);
+
+    expect(own.status).toBe(200);
+    expect([searched.status, changed.status]).toEqual([404, 404]);
+    expect([await codeOf(searched), await codeOf(changed)]).toEqual(["not_found", "not_found"]);
+    expect((await savedPlace(b.businessId))?.google_place_id).toBeNull();
+  });
+
+  it("Given a signed-out caller, when they search business places, then they get 401", async () => {
+    const s = await shop();
+
+    const response = await suggestOf(s, null);
+
+    expect(response.status).toBe(401);
   });
 });
 

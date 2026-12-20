@@ -83,7 +83,7 @@ export function TeamPanel(props: PanelProps) {
 export function TeamPage() {
   const team = useTeam();
   const invite = useInvite(team.businessId, team.onLost);
-  const member = useMember(team.businessId, team.members, team.onLost);
+  const member = useMember(team.businessId, team.members, team.actions, team.onLost);
   return (
     <TeamPanel
       state={team.state}

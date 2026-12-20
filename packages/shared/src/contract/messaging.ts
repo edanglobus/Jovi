@@ -22,6 +22,9 @@ export const notificationAudience = {
   evening_summary: "owner",
   // B262: a login from a device the person has not used before. For whoever logged in.
   new_device_login: "everyone",
+  // B173: the large Excel export the person queued is saved. Anyone holding export.run may
+  // queue one (a manager too), so it is for whoever queued it, like new_device_login.
+  export_ready: "everyone",
 } as const;
 
 export type NotificationCategory = keyof typeof notificationAudience;
@@ -41,9 +44,13 @@ export const notificationSwitchOf = { offer_canceled: "job_changed" } as const s
   Record<NotificationCategory, NotificationCategory>
 >;
 
-/** B262: security notices have no switch at all: always on, never in the settings list. */
+/**
+ * No switch at all: always on, never in the settings list. B262: security notices. B173: the
+ * export the person asked for.
+ */
 export const noSwitchNotificationCategories = [
   "new_device_login",
+  "export_ready",
 ] as const satisfies readonly NotificationCategory[];
 
 type NoSwitch = (typeof noSwitchNotificationCategories)[number];
@@ -89,6 +96,7 @@ export const listedNotificationSchema = notificationSchema.extend({
     .describe(
       "The closed job's amount on a job_closed row, only for a caller with balance.view_all; null otherwise (B218)",
     ),
+  exportId: z.uuid().nullable().describe("The export a tap opens; null when it is not about one"),
 });
 export type ListedNotification = z.infer<typeof listedNotificationSchema>;
 

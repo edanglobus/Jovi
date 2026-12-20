@@ -84,3 +84,18 @@ describe("listUnavailableTechs contract", () => {
     );
   });
 });
+
+// Spec: agent-os/specs/2026-12-20-2033-resend-pick-techs (acceptance "API").
+describe("sendOffers contract (B297)", () => {
+  it("Given the contract, when `sendOffers` is read, then its `techIds` description says a listed tech with an open offer gets it again, and no route is added", () => {
+    const description = sendOffers.body.shape.techIds.description ?? "";
+
+    const sameRoutes = apiRoutes.filter(
+      (route) => route.method === sendOffers.method && route.path === sendOffers.path,
+    );
+
+    expect(description).toMatch(/open offer gets it again/);
+    expect(description).toMatch(/new push/);
+    expect(sameRoutes).toEqual([sendOffers]);
+  });
+});
