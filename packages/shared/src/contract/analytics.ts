@@ -356,6 +356,119 @@ export const exportJobs = defineRoute({
 
 export type JobsExport = z.infer<typeof exportJobs.response.schema>;
 
+// Large job-list exports on the queue (B173): built in the background, saved to the `exports`
+// bucket, the requester gets an export_ready notification and reads a short link.
+// Spec: agent-os/specs/2026-12-20-1910-large-export-queue
+
+/** Above this many jobs the screens send the export to the queue; at or below, exportJobs. */
+export const EXPORT_INSTANT_MAX_JOBS = 2_000;
+
+/** Exports one person may have building in one business at once. */
+export const EXPORT_MAX_BUILDING = 3;
+
+/** Days a saved export can be read (product spec 8: the `exports` bucket keeps 7 days). */
+export const EXPORT_KEEP_DAYS = 7;
+
+/** A saved export still building this long after it was queued counts as failed. */
+export const EXPORT_GIVE_UP_MINUTES = 60;
+
+/** Seconds a saved export's read link works. */
+export const EXPORT_LINK_SECONDS = 300;
+
+export const savedExportStates = ["building", "ready", "failed", "expired"] as const;
+
+export const savedExportSchema = z.object({
+  id: z.uuid(),
+  businessId: z.uuid(),
+  state: z.enum(savedExportStates),
+  /** Jobs counted when it was queued. */
+  jobs: z.int().min(0),
+  createdAt: z.iso.datetime(),
+  readyAt: z.iso.datetime().nullable(),
+  /** readyAt + EXPORT_KEEP_DAYS; null until ready. */
+  expiresAt: z.iso.datetime().nullable(),
+});
+export type SavedExport = z.infer<typeof savedExportSchema>;
+
+const queueJobsExportBody = checkJobFilters(
+  jobFiltersSchema.extend({
+    id: z.uuid().describe("Made on the device, so a retry reuses it"),
+    businessId: z.uuid().describe("A queued export is for one business"),
+  }),
+);
+export type QueueJobsExportBody = z.infer<typeof queueJobsExportBody>;
+
+// POST, not GET: the filters can hold a phone or a name, which must stay out of URLs and logs.
+export const queueJobsExport = defineRoute({
+  id: "queueJobsExport",
+  method: "post",
+  path: "/v1/exports/jobs/queue",
+  tag: "analytics",
+  summary:
+    "Queue an Excel file of the jobs these filters list in one business; you get an export_ready notification when it is saved. For lists above EXPORT_INSTANT_MAX_JOBS. The same id again answers the same",
+  access: "export.run",
+  body: queueJobsExportBody,
+  response: { status: 202, schema: z.object({ export: savedExportSchema }) },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "A filter is wrong, businessId is missing, minAmountCents is above maxAmountCents, or from is not before to",
+    },
+    { status: 404, code: "not_found", when: "The caller is not in the business" },
+    {
+      status: 409,
+      code: "export_id_taken",
+      when: "The id is already used for another body, business or person",
+    },
+    {
+      status: 422,
+      code: "export_too_large",
+      when: "More than EXPORT_MAX_JOBS jobs match; narrow the filters",
+    },
+    {
+      status: 429,
+      code: "too_many_exports",
+      when: "The caller already has EXPORT_MAX_BUILDING exports building in the business",
+    },
+  ],
+});
+
+export const getExport = defineRoute({
+  id: "getExport",
+  method: "get",
+  path: "/v1/exports/{exportId}",
+  tag: "analytics",
+  summary:
+    "One of your saved exports and, when it is ready and not expired, a short-lived link to read the file",
+  access: "export.run",
+  params: z.object({ exportId: z.uuid() }),
+  query: z.object({ businessId: z.uuid() }),
+  response: {
+    status: 200,
+    schema: z.object({
+      export: savedExportSchema,
+      /** Only when state is ready; works EXPORT_LINK_SECONDS. */
+      link: z.object({ url: z.url(), expiresAt: z.iso.datetime() }).nullable(),
+    }),
+  },
+  errors: [
+    { status: 400, code: "validation_failed", when: "exportId or businessId is wrong" },
+    {
+      status: 404,
+      code: "not_found",
+      when: "No such export of yours in the business (only the person who queued it reads it), or Storage refused the link",
+    },
+    {
+      status: 503,
+      code: "storage_unavailable",
+      when: "Storage could not be reached, or is not set up here (staging, prod). Nothing was signed; retry",
+    },
+  ],
+});
+
+export type ExportWithLink = z.infer<typeof getExport.response.schema>;
+
 // Monthly archive and Excel export per settlement (F12, B71).
 // Spec: agent-os/specs/2026-12-15-0800-monthly-archive
 
