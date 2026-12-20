@@ -335,6 +335,17 @@ begin
   end if;
 end
 $$;
+-- messaging.evening_summaries (B294): one sent day per business; no role reads it, only
+-- definer functions. Dynamic so a missing table fails its named check below.
+do $$
+begin
+  if to_regclass('messaging.evening_summaries') is not null then
+    execute $q$insert into messaging.evening_summaries (business_id, day) values
+               ('00000000-0000-0000-0000-00000000000a', '2026-12-20'),
+               ('00000000-0000-0000-0000-00000000000b', '2026-12-20')$q$;
+  end if;
+end
+$$;
 -- files.attachments (B170): one finished photo per job, uploaded by the business's tech. No role
 -- reads it; the API uses definer functions.
 insert into files.attachments (id, business_id, job_id, kind, bucket, storage_path, mime_type,
@@ -588,7 +599,8 @@ select is(
         'ledger.settlements_page(uuid,uuid,timestamp with time zone,uuid,integer)',
         'messaging.alert_stuck_job(uuid,uuid)',
         'messaging.alert_unanswered_offers(integer,integer)',
-        'messaging.email_context(uuid,text)', 'messaging.mark_read(uuid)',
+        'messaging.email_context(uuid,text)', 'messaging.evening_summary(uuid,date)',
+        'messaging.mark_read(uuid)',
         'messaging.notifications_page(uuid,timestamp with time zone,uuid,integer)',
         'messaging.notify_offers(uuid,uuid)', 'messaging.on_the_way_email(uuid,uuid,uuid)',
         'messaging.quiet_hours_of(uuid)',

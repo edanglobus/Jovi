@@ -187,6 +187,30 @@ export interface StuckJobRepo {
   alert(businessId: string, jobId: string): Promise<StuckJobAnswer>;
 }
 
+/** The day's facts in the business time zone, counted up to the send (B294). */
+export interface DaySummary {
+  day: string;
+  jobsDone: number;
+  moneyIn: { method: PaymentMethod; cents: Cents }[];
+  open: number;
+  stuck: number;
+}
+
+export type EveningSummaryAnswer =
+  | {
+      outcome: "ok";
+      businessName: string;
+      summary: DaySummary;
+      notifications: SavedNotification[];
+    }
+  | { outcome: "skipped"; reason: "already_sent" | "too_late" | "not_found" };
+
+/** The evening summary's write (B294), with no caller. */
+export interface EveningSummaryRepo {
+  /** Marks the day sent and writes a center row to each owner with the category on. */
+  send(businessId: string, day: string): Promise<EveningSummaryAnswer>;
+}
+
 export interface EmailRepo {
   /** As the caller: refused unless they are an active member of the business. */
   context(userId: string, businessId: string, email: string): Promise<EmailContext>;

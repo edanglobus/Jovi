@@ -14,6 +14,7 @@ import {
   readUnsubscribeToken,
 } from "./adapters/crypto/unsubscribe-token";
 import { createEmailRepo } from "./adapters/db/email.repo";
+import { createEveningSummaryRepo } from "./adapters/db/evening-summary.repo";
 import { createNotificationsRepo } from "./adapters/db/notifications.repo";
 import { createReceiptRepo } from "./adapters/db/receipt.repo";
 import { createReviewRequestRepo } from "./adapters/db/review-request.repo";
@@ -30,9 +31,14 @@ import {
   setQuietHours,
 } from "./application/center";
 import { prepareCustomerEmail } from "./application/customer-email";
+import { eveningSummary } from "./application/evening-summary";
 import { type JobMovedOnTheWay, sendOnTheWay } from "./application/on-the-way";
 import type { EmailPort } from "./application/ports";
-import { reviewRequestKind, stuckJobAlertKind } from "./application/queue-kinds";
+import {
+  eveningSummaryKind,
+  reviewRequestKind,
+  stuckJobAlertKind,
+} from "./application/queue-kinds";
 import { type JobDone, receiptPage, sendReceipt } from "./application/receipt";
 import { sendReviewRequest } from "./application/review-request";
 import { notifyOffers, pushSaved } from "./application/send";
@@ -80,6 +86,7 @@ export function createMessagingModule(deps: {
   const receipts = createReceiptRepo(deps.db);
   const reviewRequests = createReviewRequestRepo(deps.db);
   const stuckJobs = createStuckJobRepo(deps.db);
+  const summaries = createEveningSummaryRepo(deps.db);
   const { secret, publicApiUrl } = deps.emailLinks;
   const readToken = (token: string) => readUnsubscribeToken(secret, token);
   const unsubscribeUrl = (businessId: string, email: string) =>
@@ -111,6 +118,7 @@ export function createMessagingModule(deps: {
       ...deps,
     }),
     alertStuckJob: alertStuckJob({ stuckJobs, logger: deps.logger }),
+    eveningSummary: eveningSummary({ summaries, ...deps }),
     receiptPage: receiptPage({
       receipts,
       readToken: (token) => readReceiptToken(secret, token),
@@ -143,5 +151,7 @@ export function messagingQueueHandlers(
     queueHandler(reviewRequestKind, messaging.sendReviewRequest),
     // Planned by the move on the way (messaging.plan_stuck_alert), 60 minutes after it.
     queueHandler(stuckJobAlertKind, messaging.alertStuckJob),
+    // Planned hourly by pg_cron (messaging.plan_evening_summaries) for 19:00 business time.
+    queueHandler(eveningSummaryKind, messaging.eveningSummary),
   ];
 }
