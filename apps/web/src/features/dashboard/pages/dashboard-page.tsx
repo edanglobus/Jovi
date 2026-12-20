@@ -10,6 +10,7 @@ import {
   PageHeader,
   StatCard,
   useNow,
+  useOpenNewJob,
 } from "../../ui";
 import { NeedsAttention } from "../components/NeedsAttention";
 import { TeamJobsTable } from "../components/TeamJobsTable";
@@ -79,6 +80,8 @@ export function DashboardPanel({
   state,
   now,
   onRetry,
+  newOwner = false,
+  onCreateJob,
 }: {
   board: Board | undefined;
   balances: Balance[] | null;
@@ -87,6 +90,10 @@ export function DashboardPanel({
   state: DashboardState;
   now: Date;
   onRetry: () => void;
+  /** Empty board and no job at all (B286): one action, the first job. */
+  newOwner?: boolean;
+  /** Opens the New job drawer; none outside the shell, so no new owner card. */
+  onCreateJob?: () => void;
 }) {
   const header = (
     <PageHeader
@@ -122,6 +129,18 @@ export function DashboardPanel({
       </>
     );
   }
+  if (state === "empty" && newOwner && onCreateJob) {
+    return (
+      <>
+        {header}
+        <EmptyState
+          title={t("dashboard.newOwner")}
+          body={t("dashboard.newOwnerBody")}
+          action={{ label: t("dashboard.createFirstJob"), onPress: onCreateJob }}
+        />
+      </>
+    );
+  }
   if (state === "empty") {
     return (
       <>
@@ -151,8 +170,9 @@ export function DashboardPanel({
 
 /** `/`: today's board for the owner (F7, design web 01). */
 export function DashboardPage() {
-  const { board, balances, cashFailed, state, retry } = useDashboard();
+  const { board, balances, cashFailed, state, newOwner, retry } = useDashboard();
   const now = useNow();
+  const openNewJob = useOpenNewJob();
   return (
     <DashboardPanel
       board={board}
@@ -161,6 +181,8 @@ export function DashboardPage() {
       state={state}
       now={now}
       onRetry={retry}
+      newOwner={newOwner}
+      onCreateJob={openNewJob ?? undefined}
     />
   );
 }

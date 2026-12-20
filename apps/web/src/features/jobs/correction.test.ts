@@ -2,6 +2,8 @@
 // correction words and rules in node; the split itself comes from the API's preview.
 import type { CorrectionPreview, JobListItem } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
+import * as shared from "../ui";
+import { readCorrectionPreview, saveCorrection } from "./api";
 import {
   canSaveCorrection,
   changeLines,
@@ -121,5 +123,25 @@ describe("job drawer correction", () => {
     expect(correctionErrorText("not_found")).toBe("This job can't be corrected now.");
     expect(correctionErrorText("permission_denied")).toBe("This job can't be corrected now.");
     expect(correctionErrorText("internal_error")).toBe("The correction didn't save. Try again.");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-20-1926-web-fix-request-accept-pay (B241, Jobs drawer unchanged).
+describe("job drawer correction pieces moved down", () => {
+  it('Given the jobs feature, when its correction amount, "before → after" words, preview and save calls are compared with `features/ui`, then they are the same functions (B240 tests stay green)', () => {
+    const ours = { correctionCents, correctionErrorText, readCorrectionPreview, saveCorrection };
+
+    const theirs = {
+      correctionCents: shared.correctionCents,
+      correctionErrorText: shared.correctionErrorText,
+      readCorrectionPreview: shared.readCorrectionPreview,
+      saveCorrection: shared.saveCorrection,
+    };
+
+    for (const name of Object.keys(ours) as (keyof typeof ours)[]) {
+      expect(theirs[name], name).toBeTypeOf("function");
+      expect(ours[name], name).toBe(theirs[name]);
+    }
+    expect(shared.changeText(12600, 11200)).toBe(changeLines(job(), preview(AFTER))[0]?.change);
   });
 });
