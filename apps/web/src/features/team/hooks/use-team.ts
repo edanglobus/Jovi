@@ -10,6 +10,8 @@ import { isGone, type TeamPageState, teamBusiness, teamState } from "../team";
 
 export type TeamView = {
   businessId: string | null;
+  /** The token's actions in the shown business (the drawer's Erase card, B282). */
+  actions: readonly string[];
   state: TeamPageState;
   /** Undefined while loading or after any failure: nothing old shows. Held while offline. */
   members: TeamMember[] | undefined;
@@ -23,7 +25,8 @@ const errorOf = (error: unknown): string | null =>
   error ? (codeOf(error) ?? "internal_error") : null;
 
 export function useTeam(): TeamView {
-  const businessId = teamBusiness(useBusinesses());
+  const businesses = useBusinesses();
+  const businessId = teamBusiness(businesses);
   const online = useOnline();
   const [lost, setLost] = useState(false);
   // A new business starts clean, set during render so nothing of A shows on B.
@@ -58,6 +61,7 @@ export function useTeam(): TeamView {
 
   return {
     businessId,
+    actions: businessId === null ? [] : (businesses[businessId] ?? []),
     state,
     members: shows ? members.data?.members : undefined,
     invites: shows ? invites.data?.invites : undefined,

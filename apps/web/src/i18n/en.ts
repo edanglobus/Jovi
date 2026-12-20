@@ -880,6 +880,22 @@ export const en = {
   "team.member.protected": "This person can't be turned off.",
   "team.member.network": "Check your connection and try again.",
   "team.member.failed": "That didn't save. Try again.",
+  "team.erase.title": "Erase personal data",
+  "team.erase.sub": "For a removed tech who asked to be deleted",
+  "team.erase.body":
+    "Erases {name}'s name, phone, email and GPS points. Jobs and money stay and show “Removed person”.",
+  "team.erase.button": "Erase {name}'s data",
+  "team.erase.confirmTitle": "Erase {name}'s data?",
+  "team.erase.confirmBody":
+    "This can't be undone. Money lines and past jobs stay, shown as “Removed person”.",
+  "team.erase.what": "What is erased",
+  "team.erase.whatPerson": "Name, phone, email and username",
+  "team.erase.whatGps": "GPS points on every job",
+  "team.erase.keep": "Keep data",
+  "team.erase.confirm": "Erase for good",
+  "team.erase.started": "{name} has a job on the way or arrived. Take it back first, then erase.",
+  "team.erase.protected": "This person's data can't be erased.",
+  "team.erase.failed": "The data wasn't erased. Try again.",
 
   // Shown when config.json is missing or wrong. The detail goes to the console only.
   "start.error.title": "Jovi can't start",

@@ -134,7 +134,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   or a custom whole percent with − and +;
   Save sends `setMemberPercent`), turn off with a confirm listing the tech's open jobs
   (`searchJobs` + `useBusinessDay` for the zone; accepted jobs go back to Unassigned, started
-  ones stay, B256), turn back on. Rows of
+  ones stay, B256), turn back on, and for a turned off tech when the shown business's actions
+  hold `team.erase` an Erase card with a confirm (B282, `eraseData`, `EraseDialog`; 200 closes
+  the drawer as the person leaves the list). Rows of
   those who manage and invite rows stay read only (`Table` `canSelect`). Invite a tech (`Dialog`
   `role="dialog"`, `TextField`s) sends `POST /v1/invites`, then shows the join link once
   (`inviteLink` from `@jovi/shared`, Copy link); no SMS in V0. A 403/404, of a read or the invite,

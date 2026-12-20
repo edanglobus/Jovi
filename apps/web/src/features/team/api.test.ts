@@ -4,6 +4,7 @@
 import {
   disableMember,
   enableMember,
+  eraseMember,
   getBusinessSplit,
   listInvites,
   listMembers,
@@ -128,5 +129,21 @@ describe("team members read", () => {
 
     expect(membersQuery(A).staleTime ?? 0).toBe(0);
     expect(calls.filter((call) => call.route === listMembers)).toHaveLength(2);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-20-1946-web-erase-removed-tech (Confirm). Assumed shape of
+// `api.ts`: eraseData(businessId, userId) on `eraseMember`, no Idempotency-Key.
+describe("erase api", () => {
+  const DANI = "0193b6a0-7c00-7000-8000-0000000000d1";
+
+  it("Given the confirm, when the owner presses Erase for good, then one POST /v1/members/erase is sent with Key Pro's id and Dani's user id", async () => {
+    const { eraseData } = await import("./api");
+
+    await eraseData(A, DANI);
+
+    expect(calls).toEqual([
+      { route: eraseMember, input: { body: { businessId: A, userId: DANI } } },
+    ]);
   });
 });

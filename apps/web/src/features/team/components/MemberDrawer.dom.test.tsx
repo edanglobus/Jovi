@@ -138,7 +138,7 @@ const world = {
 
 let invites: PendingInvite[] = [];
 
-const ACTIONS = new Set(["setMemberPercent", "disableMember", "enableMember"]);
+const ACTIONS = new Set(["setMemberPercent", "disableMember", "enableMember", "eraseMember"]);
 
 function answer(route: string, input: unknown): Result | Promise<Result> {
   if (route === "listMembers") return world.members();
@@ -661,5 +661,237 @@ describe("member drawer business default", () => {
     const reads = callsOf("getBusinessSplit");
     expect(reads.length).toBeGreaterThan(0);
     for (const read of reads) expect(read).toEqual({ params: { businessId: A } });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-20-1946-web-erase-removed-tech (B282). Design:
+// design/web/new-job-edit-money-fixes-erase-and-setup-web (team-member-drawer-erase.png,
+// team-erase-confirm.png). Key Pro is A (the business the Team page shows); Lock Co is B.
+// Assumed markup: an "Erase personal data" card under Access in the drawer with an
+// "Erase Dani's data" button; the confirm is the shared Dialog with `role="alertdialog"`, titled
+// "Erase Dani's data?" with "Keep data" and "Erase for good" buttons.
+describe("erase card", () => {
+  const ERASER = [...OWNER, "team.erase"] as const;
+  const erased = (): Result => ({
+    ok: true,
+    value: { member: { businessId: A, userId: DANI, erasedAt: "2026-12-20T18:00:00.000Z" } },
+  });
+
+  beforeEach(() => {
+    auth.businesses = { [A]: ERASER };
+    world.dani = member({ active: false });
+    world.action = () => erased();
+  });
+
+  async function openConfirm() {
+    await openDani();
+    await press(inDrawer("Erase Dani's data"));
+  }
+
+  it('Given Dani is turned off and the owner\'s actions for Key Pro hold team.erase, when the owner opens Dani\'s drawer, then an Erase personal data card shows under Access with "For a removed tech who asked to be deleted", the erase words naming Dani and an "Erase Dani\'s data" button', async () => {
+    await openDani();
+
+    const all = words(drawer());
+    const card = all.indexOf("Erase personal data");
+    expect(card).toBeGreaterThan(all.indexOf("Access"));
+    expect(all).toContain("For a removed tech who asked to be deleted");
+    expect(all).toContain("Erases Dani's name, phone, email and GPS points.");
+    expect(inDrawer("Erase Dani's data")).toBeDefined();
+  });
+
+  it("Given Dani is turned on, when the owner opens her drawer, then no Erase card shows", async () => {
+    world.dani = member({ active: true });
+
+    await openDani();
+
+    expect(words(drawer())).toContain("Dani Levi");
+    expect(words(drawer())).not.toContain("Erase personal data");
+    expect(inDrawer("Erase Dani's data")).toBeUndefined();
+  });
+
+  it("Given a member with no name, when the drawer shows the Erase card, then the words and button name the phone", async () => {
+    world.dani = member({ active: false, name: null });
+    await open();
+
+    await press(rowOf("(214) 555-0142"));
+
+    expect(words(drawer())).toContain("Erases (214) 555-0142's name, phone, email and GPS points.");
+    expect(inDrawer("Erase (214) 555-0142's data")).toBeDefined();
+  });
+
+  it("Given the Erase card, when the owner presses Erase Dani's data, then the \"Erase Dani's data?\" confirm shows the can't be undone words, the What is erased list, Keep data and Erase for good, and nothing is sent", async () => {
+    await openConfirm();
+
+    const box = words(confirm());
+    expect(box).toContain("Erase Dani's data?");
+    expect(box).toContain("This can't be undone. Money lines and past jobs stay");
+    expect(box).toContain("What is erased");
+    expect(box).toContain("Name, phone, email and username");
+    expect(box).toContain("GPS points on every job");
+    expect(inConfirm("Keep data")).toBeDefined();
+    expect(inConfirm("Erase for good")).toBeDefined();
+    expect(callsOf("eraseMember")).toHaveLength(0);
+  });
+
+  it("Given the confirm, when the owner presses Keep data, then it closes and nothing is sent", async () => {
+    await openConfirm();
+
+    await press(inConfirm("Keep data"));
+
+    expect(confirm()).toBeNull();
+    expect(callsOf("eraseMember")).toHaveLength(0);
+  });
+
+  it("Given the confirm, when the owner presses Erase for good, then one POST /v1/members/erase is sent with Key Pro's id and Dani's user id", async () => {
+    await openConfirm();
+
+    await press(inConfirm("Erase for good"));
+
+    expect(callsOf("eraseMember")).toEqual([{ body: { businessId: A, userId: DANI } }]);
+  });
+
+  it("Given Erase for good was pressed, when it is pressed again before the answer, then no second call is sent", async () => {
+    const wait = later();
+    world.action = () => wait.promise;
+    await openConfirm();
+    const erase = inConfirm("Erase for good");
+
+    act(() => erase?.click());
+    act(() => erase?.click());
+    await settle();
+
+    expect(callsOf("eraseMember")).toHaveLength(1);
+  });
+
+  it("Given the erase answers 200, when the team reads again without Dani, then the confirm and drawer close and Dani's row is gone", async () => {
+    await openConfirm();
+    const readsBefore = callsOf("listMembers").length;
+    world.action = () => {
+      world.members = () => ({ ok: true, value: { members: [owner(), mike()] } });
+      return erased();
+    };
+
+    await press(inConfirm("Erase for good"));
+
+    expect(callsOf("listMembers").length).toBeGreaterThan(readsBefore);
+    expect(confirm()).toBeNull();
+    expect(drawer()).toBeNull();
+    expect(rowOf("Dani Levi")).toBeUndefined();
+    expect(rowOf("Mike Ortiz")).toBeDefined();
+  });
+});
+
+describe("erase errors", () => {
+  const ERASER = [...OWNER, "team.erase"] as const;
+
+  beforeEach(() => {
+    auth.businesses = { [A]: ERASER };
+    world.dani = member({ active: false });
+  });
+
+  async function eraseFails(result: Result) {
+    world.action = () => result;
+    await openDani();
+    await press(inDrawer("Erase Dani's data"));
+    await press(inConfirm("Erase for good"));
+  }
+
+  it('Given the erase answers 409 member_has_started_job, when the confirm shows it, then it stays open with "Dani has a job on the way or arrived. Take it back first, then erase."', async () => {
+    await eraseFails(failed("member_has_started_job", 409));
+
+    expect(words(confirm())).toContain(
+      "Dani has a job on the way or arrived. Take it back first, then erase.",
+    );
+  });
+
+  it("Given the erase answers 409 protected_member, when the confirm shows it, then it says \"This person's data can't be erased.\"", async () => {
+    await eraseFails(failed("protected_member", 409));
+
+    expect(words(confirm())).toContain("This person's data can't be erased.");
+  });
+
+  it('Given the erase answers service_unavailable, when the confirm shows it, then it says "Check your connection and try again."', async () => {
+    await eraseFails(failed("service_unavailable"));
+
+    expect(words(confirm())).toContain("Check your connection and try again.");
+  });
+
+  it('Given the erase answers any other error, when the confirm shows it, then it says "The data wasn\'t erased. Try again."', async () => {
+    await eraseFails(failed("internal_error", 500));
+
+    expect(words(confirm())).toContain("The data wasn't erased. Try again.");
+  });
+
+  it("Given the erase answers 403 or 404, when it lands, then the drawer closes and the team is hidden until Try again", async () => {
+    await eraseFails(failed("forbidden", 403));
+    const after403 = { drawer: drawer(), confirm: confirm(), shown: shown() };
+    act(() => root.unmount());
+    root = createRoot(host);
+
+    await eraseFails(failed("not_found", 404));
+
+    for (const seen of [after403, { drawer: drawer(), confirm: confirm(), shown: shown() }]) {
+      expect(seen.drawer).toBeNull();
+      expect(seen.confirm).toBeNull();
+      for (const old of ["Avi Cohen", "Dani Levi", "(214) 555-0142", "Mike Ortiz"]) {
+        expect(seen.shown).not.toContain(old);
+      }
+    }
+    await press(named(host, "Try again"));
+    expect(rowOf("Dani Levi")).toBeDefined();
+  });
+
+  it("Given the owner closed the drawer before the erase answered, when it answers with an error, then no error shows", async () => {
+    const wait = later();
+    world.action = () => wait.promise;
+    await openDani();
+    await press(inDrawer("Erase Dani's data"));
+    await press(inConfirm("Erase for good"));
+    await press(inDrawer("Close"));
+    await press(rowOf("Mike Ortiz"));
+
+    act(() => wait.settleWith(failed("member_has_started_job", 409)));
+    await settle();
+
+    expect(words(drawer()?.querySelector("h2"))).toBe("Mike Ortiz");
+    expect(confirm()).toBeNull();
+    expect(shown()).not.toContain("Take it back first, then erase.");
+  });
+});
+
+describe("erase permissions", () => {
+  beforeEach(() => {
+    world.dani = member({ active: false });
+  });
+
+  it("Given Dani is turned off and the owner's actions for Key Pro hold team.manage but not team.erase, when the drawer opens, then no Erase card shows", async () => {
+    auth.businesses = { [A]: OWNER };
+
+    await openDani();
+
+    expect(words(drawer())).toContain("Turned off");
+    expect(words(drawer())).not.toContain("Erase personal data");
+    expect(inDrawer("Erase Dani's data")).toBeUndefined();
+  });
+
+  it("Given the caller holds team.erase in Lock Co but not in Key Pro, the business the Team page shows, when Dani's drawer opens, then no Erase card shows", async () => {
+    auth.businesses = { [A]: OWNER, [B]: [...OWNER, "team.erase"] };
+
+    await openDani();
+
+    expect(words(drawer())).toContain("Turned off");
+    expect(words(drawer())).not.toContain("Erase personal data");
+    expect(inDrawer("Erase Dani's data")).toBeUndefined();
+    expect(callsOf("listMembers").every((call) => call.query?.businessId === A)).toBe(true);
+  });
+
+  it("Given rows of those who manage the business, when the owner clicks them, then no drawer and no Erase card open (unchanged from B245)", async () => {
+    auth.businesses = { [A]: [...OWNER, "team.erase"] };
+    await open();
+
+    await press(rowOf("Avi Cohen"));
+
+    expect(drawer()).toBeNull();
+    expect(shown()).not.toContain("Erase personal data");
   });
 });

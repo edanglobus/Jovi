@@ -13,6 +13,8 @@ import type { JobListItem, TeamMember } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { stepPercent } from "../ui";
 import {
+  canErase,
+  eraseErrorText,
   memberErrorText,
   OPEN_JOB_STATUSES,
   openJobLine,
@@ -125,5 +127,63 @@ describe("member action errors", () => {
 
   it("Given any other failure, when it lands, then it reads that it didn't save", () => {
     expect(memberErrorText("internal_error")).toBe("That didn't save. Try again.");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-20-1946-web-erase-removed-tech (Erase card, Errors, Permissions).
+// Assumed shape of `member.ts`:
+// - canErase(member, actions) -> true when the member is turned off and actions hold team.erase
+// - eraseErrorText(code, name) -> the confirm's short reason for a failed erase
+describe("erase rules", () => {
+  const ERASER = ["team.manage", "team.erase"] as const;
+
+  it("Given Dani is turned off and the owner's actions for Key Pro hold team.erase, when the owner opens Dani's drawer, then an Erase personal data card shows", () => {
+    const dani = member({ active: false });
+
+    const shows = canErase(dani, ERASER);
+
+    expect(shows).toBe(true);
+  });
+
+  it("Given Dani is turned on, when the owner opens her drawer, then no Erase card shows", () => {
+    const dani = member({ active: true });
+
+    const shows = canErase(dani, ERASER);
+
+    expect(shows).toBe(false);
+  });
+
+  it("Given Dani is turned off and the owner's actions for Key Pro hold team.manage but not team.erase, when the drawer opens, then no Erase card shows", () => {
+    const dani = member({ active: false });
+
+    const shows = canErase(dani, ["team.manage"]);
+
+    expect(shows).toBe(false);
+  });
+});
+
+describe("erase errors", () => {
+  it('Given the erase answers 409 member_has_started_job, when the confirm shows it, then it says "Dani has a job on the way or arrived. Take it back first, then erase."', () => {
+    const words = eraseErrorText("member_has_started_job", "Dani");
+
+    expect(words).toBe("Dani has a job on the way or arrived. Take it back first, then erase.");
+  });
+
+  it("Given the erase answers 409 protected_member, when the confirm shows it, then it says \"This person's data can't be erased.\"", () => {
+    const words = eraseErrorText("protected_member", "Dani");
+
+    expect(words).toBe("This person's data can't be erased.");
+  });
+
+  it('Given the erase answers service_unavailable, when the confirm shows it, then it says "Check your connection and try again."', () => {
+    const words = eraseErrorText("service_unavailable", "Dani");
+
+    expect(words).toBe("Check your connection and try again.");
+  });
+
+  it('Given the erase answers any other error, when the confirm shows it, then it says "The data wasn\'t erased. Try again."', () => {
+    const words = eraseErrorText("internal_error", "Dani");
+
+    expect(words).toBe("The data wasn't erased. Try again.");
   });
 });

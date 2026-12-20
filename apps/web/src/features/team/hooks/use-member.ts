@@ -1,12 +1,15 @@
 // The member drawer (B245): which tech is open, the share choice, Save, turn off with its
-// confirm (and the tech's open jobs), turn back on. Each action reads the team again; a 403 or
+// confirm (and the tech's open jobs), turn back on, erase a turned off tech's data (B282). Each action reads the team again; a 403 or
 // 404 hides the team, as a read's does. The words and rules live in ../member.ts.
 import { codeOf, type JobListItem, type TeamMember } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { stepPercent, useBusinessDay, type ZoneState } from "../../ui";
-import { readOpenJobs, readSplit, setPercent, teamKey, turnOff, turnOn } from "../api";
+import { eraseData, readOpenJobs, readSplit, setPercent, teamKey, turnOff, turnOn } from "../api";
 import {
+  canErase,
+  eraseErrorText,
+  firstName,
   memberErrorText,
   percentBody,
   pickCustom,
@@ -32,6 +35,9 @@ export type MemberView = {
   /** The drawer's failed save or turn on. */
   failed: string | null;
   confirm: { open: boolean; failed: string | null; openJobs: OpenJobs };
+  /** The Erase card shows: turned off, and the shown business's actions hold team.erase. */
+  canErase: boolean;
+  erase: { open: boolean; failed: string | null };
   onOpen: (userId: string) => void;
   onClose: () => void;
   onPickDefault: () => void;
@@ -42,17 +48,22 @@ export type MemberView = {
   onKeepOn: () => void;
   onConfirmOff: () => void;
   onTurnOn: () => void;
+  onErase: () => void;
+  onKeepData: () => void;
+  onConfirmErase: () => void;
 };
 
 type Action =
   | { kind: "save"; userId: string; techPercent: number | null }
   | { kind: "off"; userId: string }
-  | { kind: "on"; userId: string };
+  | { kind: "on"; userId: string }
+  | { kind: "erase"; userId: string; name: string };
 
 /** The answer is not read: every action reads the team again. */
 function send(businessId: string, action: Action): Promise<unknown> {
   if (action.kind === "save") return setPercent(businessId, action.userId, action.techPercent);
   if (action.kind === "off") return turnOff(businessId, action.userId);
+  if (action.kind === "erase") return eraseData(businessId, action.userId);
   return turnOn(businessId, action.userId);
 }
 
@@ -73,6 +84,7 @@ function openJobsOf(
 export function useMember(
   businessId: string | null,
   members: TeamMember[] | undefined,
+  actions: readonly string[],
   onLost: () => void,
 ): MemberView {
   const queryClient = useQueryClient();
@@ -82,6 +94,8 @@ export function useMember(
   const [failed, setFailed] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmFailed, setConfirmFailed] = useState<string | null>(null);
+  const [eraseOpen, setEraseOpen] = useState(false);
+  const [eraseFailed, setEraseFailed] = useState<string | null>(null);
   // A second press before the answer sends nothing, even before the button re-renders off.
   const busy = useRef(false);
   // The open tech as the answer lands: the owner may close or open another row meanwhile (B258).
@@ -115,6 +129,8 @@ export function useMember(
     setFailed(null);
     setConfirmOpen(false);
     setConfirmFailed(null);
+    setEraseOpen(false);
+    setEraseFailed(null);
   }
 
   const mutation = useMutation({
@@ -122,7 +138,8 @@ export function useMember(
     onSuccess: (_answer, action) => {
       void queryClient.invalidateQueries({ queryKey: teamKey(businessId) });
       if (action.userId !== openNow.current) return;
-      if (action.kind === "save") close();
+      // Erased: the person leaves the list, so the drawer goes too.
+      if (action.kind === "save" || action.kind === "erase") close();
       if (action.kind === "off") setConfirmOpen(false);
     },
     onError: (error, action) => {
@@ -134,7 +151,8 @@ export function useMember(
         return;
       }
       if (action.userId !== openNow.current) return;
-      if (action.kind === "off") setConfirmFailed(memberErrorText(code));
+      if (action.kind === "erase") setEraseFailed(eraseErrorText(code, action.name));
+      else if (action.kind === "off") setConfirmFailed(memberErrorText(code));
       else setFailed(memberErrorText(code));
     },
     onSettled: () => {
@@ -147,6 +165,7 @@ export function useMember(
     busy.current = true;
     setFailed(null);
     setConfirmFailed(null);
+    setEraseFailed(null);
     mutation.mutate(action);
   }
 
@@ -166,6 +185,8 @@ export function useMember(
     busy: mutation.isPending,
     failed,
     confirm: { open: confirmOpen && member !== null, failed: confirmFailed, openJobs },
+    canErase: member !== null && canErase(member, actions),
+    erase: { open: eraseOpen && member !== null, failed: eraseFailed },
     onOpen: (userId) => {
       close();
       open(userId);
@@ -198,6 +219,19 @@ export function useMember(
     },
     onTurnOn: () => {
       if (member) run({ kind: "on", userId: member.userId });
+    },
+    onErase: () => {
+      setEraseFailed(null);
+      setEraseOpen(true);
+    },
+    onKeepData: () => {
+      setEraseOpen(false);
+      setEraseFailed(null);
+    },
+    onConfirmErase: () => {
+      if (member && canErase(member, actions)) {
+        run({ kind: "erase", userId: member.userId, name: firstName(member) });
+      }
     },
   };
 }
