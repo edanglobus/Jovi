@@ -29,7 +29,7 @@ const job = (parts: Partial<JobDetail> = {}): JobDetail => ({
   scheduledAt: "2026-12-17T20:00:00.000Z",
   createdAt: "2026-12-17T14:00:00.000Z",
   leadSource: null,
-  jobType: { name: "AC service call", icon: "fan" },
+  jobType: { name: "AC service call", icon: "fan", priceMinCents: null, priceMaxCents: null },
   techId: DANI,
   techName: "Dani",
   quotedPriceCents: 18000,

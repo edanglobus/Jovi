@@ -8005,9 +8005,23 @@ paths:
                             type: string
                           icon:
                             type: string
+                          priceMinCents:
+                            anyOf:
+                              - type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              - type: "null"
+                          priceMaxCents:
+                            anyOf:
+                              - type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              - type: "null"
                         required:
                           - name
                           - icon
+                          - priceMinCents
+                          - priceMaxCents
                         additionalProperties: false
                       techId:
                         anyOf:

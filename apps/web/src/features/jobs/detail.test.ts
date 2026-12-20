@@ -15,7 +15,12 @@ const detail = (parts: Partial<JobDetail> = {}): JobDetail => ({
   scheduledAt: null,
   createdAt: "2026-12-18T20:36:00.000Z",
   leadSource: null,
-  jobType: { name: "Water heater repair", icon: "wrench" },
+  jobType: {
+    name: "Water heater repair",
+    icon: "wrench",
+    priceMinCents: null,
+    priceMaxCents: null,
+  },
   techId: null,
   techName: null,
   quotedPriceCents: null,
