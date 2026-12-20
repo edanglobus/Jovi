@@ -43,6 +43,7 @@ const job = (parts: Partial<JobDetail> = {}): JobDetail => ({
   },
   timeline: [],
   openOffers: [],
+  declinedTechIds: [],
   givenBack: null,
   ...parts,
 });
@@ -84,11 +85,11 @@ describe("Owner job", () => {
     expect(techShareLine(40, 35)).toBe("40% · this job only");
   });
 
-  it("Given a job with no percent and a follow percent of 35, when Owner job shows, then the Tech share row reads `35% · business default`", () => {
+  it("Given a job with no percent and a follow percent of 35, when Owner job shows, then the Tech share row reads `35% · default`", () => {
     const view = ownerJobView(job({ jobPercent: null }), 35, ctx);
 
-    expect(rowOf(view, "techShare")?.value).toBe("35% · business default");
-    expect(techShareLine(null, 35)).toBe("35% · business default");
+    expect(rowOf(view, "techShare")?.value).toBe("35% · default");
+    expect(techShareLine(null, 35)).toBe("35% · default");
   });
 
   it("Given a job with no quoted price, when Owner job shows, then the Price row is not shown", () => {

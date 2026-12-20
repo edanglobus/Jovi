@@ -23,6 +23,14 @@ export { type Action, Button, type ButtonVariant, buttonStyle, offStyle } from "
 export { firstBusinessWith, viewAllBusiness } from "./business";
 // Moved down from jobs for every owner table (B105 customers).
 export { readBusinessDay, useBusinessDay, type ZoneState } from "./business-day";
+// Correction pieces the job and questions drawers share (B241): moved down from jobs.
+export {
+  changeText,
+  correctionCents,
+  correctionErrorText,
+  readCorrectionPreview,
+  saveCorrection,
+} from "./correction";
 // Calendar assign (B147): the Tech busy check.
 export { Dialog } from "./Dialog";
 export { Drawer } from "./Drawer";
@@ -60,6 +68,8 @@ export * from "./layout";
 export { AppLink, type LinkComponent, type LinkProps, LinkProvider } from "./link";
 // Job drawer correction (B240): moved down from the New job price.
 export { centsOfText } from "./money-text";
+// New owner home (B286): a page opens the shell's New job drawer.
+export { NewJobOpener, useOpenNewJob } from "./new-job-opener";
 export { listenOnline, useOnline } from "./online";
 export { PageHeader } from "./PageHeader";
 export { PagingFooter } from "./PagingFooter";
@@ -74,10 +84,14 @@ export { SearchBox } from "./SearchBox";
 export { cardStyle, StatCard, type StatChange } from "./StatCard";
 export { PILL_TONES, Pill, type PillTone, StatusPill, statusColor } from "./StatusPill";
 export { SEARCH_DEBOUNCE_MS, SEARCH_MIN_LENGTH, searchText } from "./search";
+// Job drawer tech share (B296): the choice and its save body.
+export { percentBody, type ShareChoice } from "./share-choice";
 export { CELL_MAX_WIDTH, muted, oneLine, tableCard, text } from "./styles";
 export { type Column, Table, TableRow, type TableRowState } from "./Table";
 // Team invite (B103): the web's first form field.
 export { TextField } from "./TextField";
 export { useDebouncedSearch } from "./use-debounced-search";
 export { msToNextMinute, useNow } from "./use-now";
+// The correction preview's debounce, moved down from jobs (B241).
+export { useSettled } from "./use-settled";
 export { useVisible } from "./use-visible";

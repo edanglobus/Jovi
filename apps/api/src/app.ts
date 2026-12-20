@@ -72,7 +72,11 @@ import type { ErrorReporter } from "./platform/monitoring";
 import { createOutboxDeliverer } from "./platform/outbox";
 import { outsideTransaction } from "./platform/outside-transaction";
 import { createQueueWorker } from "./platform/queue";
-import { createMemoryRateLimits, type RateLimits } from "./platform/rate-limit";
+import {
+  createAddressLimiter,
+  createMemoryRateLimits,
+  type RateLimits,
+} from "./platform/rate-limit";
 
 export interface AppDeps {
   logger: Logger;
@@ -227,6 +231,9 @@ export function createApp(deps: AppDeps) {
     reservedNamesHmacSecret: deps.reservedNamesHmacSecret ?? randomBytes(32).toString("hex"),
     verifyToken: deps.verifyToken,
     rateLimits,
+    maps,
+    // B295: the business search counts against the same per-caller Places limit as addresses.
+    placesLimit: createAddressLimiter(rateLimits),
   });
   mountIdentityRoutes(app, identity);
   mountCustomerRoutes(app, createCustomersModule({ db }));

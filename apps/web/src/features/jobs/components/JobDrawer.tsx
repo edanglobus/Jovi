@@ -20,14 +20,19 @@ import type { CancelView } from "../hooks/use-cancel";
 import type { ChooseTechView } from "../hooks/use-choose-tech";
 import type { CorrectionView } from "../hooks/use-correction";
 import type { JobDetailView } from "../hooks/use-job-detail";
+import type { ShareView } from "../hooks/use-job-share";
 import type { ResendView } from "../hooks/use-resend";
 import { jobTechName, jobTitle, shortDateTime, totalText } from "../jobs";
 import { offerBanner } from "../offers";
+import { priceText } from "../share";
 import { CancelDialog } from "./CancelDialog";
 import { ChooseTechBody, ChooseTechFooter, TechBusyCheck } from "./ChooseTech";
 import { CorrectionCards, CorrectionFooter } from "./CorrectionCards";
 import { card, cardTitle, line } from "./cards";
 import { UrgentMark } from "./JobsTable";
+import { PartsConfirmDialog } from "./PartsConfirmDialog";
+import { ResendDrawer } from "./ResendTechs";
+import { ShareChangeCard, ShareFooter, ShareMoneyCard } from "./ShareCards";
 
 function Part({ name, children }: { name: string; children: ReactNode }) {
   return (
@@ -113,7 +118,7 @@ function TimelineCard({ job, timeZone }: { job: JobDetail; timeZone: string }) {
   );
 }
 
-/** "No tech has accepted yet" while the job is offered (B255), with Resend or Try again. */
+/** "No tech has accepted yet" while the job is offered (B255), with Resend (B297). */
 function OfferBannerCard({
   job,
   canAssign,
@@ -127,13 +132,10 @@ function OfferBannerCard({
   const banner = offerBanner(job, now, canAssign && resend !== undefined);
   if (!banner) return null;
   const outcome = resend?.outcome ?? null;
+  // B297: Resend opens the Resend to list; nothing is sent from the banner.
   const action =
     banner.resend && resend
-      ? {
-          label: outcome?.tryAgain ? t("calendar.assign.tryAgain") : t("jobs.offers.resend"),
-          onPress: resend.onResend,
-          disabled: resend.sending,
-        }
+      ? { label: t("jobs.offers.resend"), onPress: resend.onOpen }
       : undefined;
   return (
     <Banner
@@ -189,6 +191,56 @@ function CancelBanner({ cancel }: { cancel: CancelView | undefined }) {
   return <Banner type={banner.done ? "success" : "warning"} title={banner.text} body="" />;
 }
 
+/** After Save share found the job closed or gone (B296). */
+function ShareBanner({ share }: { share: ShareView | undefined }) {
+  if (!share?.outcome) return null;
+  return <Banner type="warning" title={share.outcome} body="" />;
+}
+
+/** A done job's Money card and correction (B240), an open job's Money card and tech share
+ * change (B296), else the payment. */
+function MoneyPart({
+  job,
+  detail,
+  correction,
+  share,
+  timeZone,
+}: {
+  job: JobListItem;
+  detail: JobDetailView;
+  correction: CorrectionView;
+  share: ShareView | undefined;
+  timeZone: string;
+}) {
+  if (correction.shown) {
+    return <CorrectionCards job={job} correction={correction} timeZone={timeZone} />;
+  }
+  if (!share?.row) return <Payment job={job} timeZone={timeZone} />;
+  const price = detail.state === "ready" ? priceText(detail.job.quotedPriceCents) : null;
+  return (
+    <>
+      <ShareMoneyCard
+        row={share.row}
+        price={price}
+        onChange={share.change ? null : share.onChange}
+      />
+      {share.change ? <ShareChangeCard change={share.change} /> : null}
+    </>
+  );
+}
+
+/** The footer: the correction's, the share change's, else the job's actions. */
+function drawerFooter(
+  correction: CorrectionView,
+  share: ShareView | undefined,
+  onClose: () => void,
+  actions: Parameters<typeof actionsFooter>[0],
+): ReactNode {
+  if (correction.shown) return <CorrectionFooter correction={correction} onCancel={onClose} />;
+  if (share?.change) return <ShareFooter change={share.change} />;
+  return actionsFooter(actions);
+}
+
 /** The footer's actions (design): Cancel job, then Choose a tech; none when neither shows. */
 function actionsFooter({
   status,
@@ -235,6 +287,7 @@ export function JobDrawer({
   job,
   detail,
   correction,
+  share,
   canAssign = false,
   resend,
   choose,
@@ -248,6 +301,8 @@ export function JobDrawer({
   detail: JobDetailView;
   /** The owner's amount correction of a done job (B240). */
   correction: CorrectionView;
+  /** An open job's Money card and tech share change (B296); none without `team.manage`. */
+  share?: ShareView;
   /** B255: Resend and Choose a tech show only with `job.assign` (display only). */
   canAssign?: boolean;
   resend?: ResendView;
@@ -277,16 +332,31 @@ export function JobDrawer({
       </>
     );
   }
-  const footer = correction.shown ? (
-    <CorrectionFooter correction={correction} onCancel={onClose} />
-  ) : (
-    actionsFooter({ status, canAssign, choose, canCancel, cancel })
-  );
+  if (resend?.open) {
+    return (
+      <ResendDrawer
+        title={jobTitle(job)}
+        resend={resend}
+        openOffers={detail.state === "ready" ? detail.job.openOffers : []}
+        declinedTechIds={detail.state === "ready" ? detail.job.declinedTechIds : []}
+        userId={userId}
+        onClose={onClose}
+      />
+    );
+  }
+  const footer = drawerFooter(correction, share, onClose, {
+    status,
+    canAssign,
+    choose,
+    canCancel,
+    cancel,
+  });
   return (
     <>
       <Drawer open title={jobTitle(job)} onClose={onClose} footer={footer}>
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
           <CancelBanner cancel={cancel} />
+          <ShareBanner share={share} />
           {detail.state === "ready" ? (
             <OfferBannerCard job={detail.job} canAssign={canAssign} resend={resend} />
           ) : null}
@@ -296,14 +366,17 @@ export function JobDrawer({
           </div>
           <Part name={t("jobs.drawer.when")}>{shortDateTime(job.start, timeZone)}</Part>
           <Part name={t("jobs.drawer.tech")}>{jobTechName(job) ?? t("jobs.noTech")}</Part>
-          {correction.shown ? (
-            <CorrectionCards job={job} correction={correction} timeZone={timeZone} />
-          ) : (
-            <Payment job={job} timeZone={timeZone} />
-          )}
+          <MoneyPart
+            job={job}
+            detail={detail}
+            correction={correction}
+            share={share}
+            timeZone={timeZone}
+          />
           <Detail job={job} detail={detail} timeZone={timeZone} />
         </div>
       </Drawer>
+      <PartsConfirmDialog correction={correction} />
       {cancel ? (
         <CancelDialog
           cancel={cancel}

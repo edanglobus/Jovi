@@ -11,7 +11,14 @@ import {
   formatDate,
 } from "@jovi/shared";
 import { t } from "../../i18n";
-import { msToNextMinute, type PageState, pageState, type QueryView, viewAllBusiness } from "../ui";
+import {
+  firstBusinessWith,
+  msToNextMinute,
+  type PageState,
+  pageState,
+  type QueryView,
+  viewAllBusiness,
+} from "../ui";
 
 const notTaken = new Set<BoardJob["status"]>(["new", "offered"]);
 const isNotTaken = (job: BoardJob) => notTaken.has(job.status);
@@ -89,6 +96,24 @@ export const businessDayText = (board: Board): string =>
 
 /** The board's business (now shared with the calendar in features/ui). */
 export const dashboardBusiness = viewAllBusiness;
+
+/**
+ * The new owner home (B286): the Empty frame, no job at all (a search that answered, never a
+ * pending or failed one) and the New job drawer works in this same business.
+ */
+export const isNewOwnerHome = (input: {
+  state: DashboardState;
+  businesses: BusinessActions;
+  businessId: string | null;
+  anyJob: boolean | undefined;
+}): boolean =>
+  input.state === "empty" &&
+  input.anyJob === false &&
+  canCreateHere(input.businesses, input.businessId);
+
+/** The dashboard's business is the one the New job drawer uses (first with `job.create`). */
+export const canCreateHere = (businesses: BusinessActions, businessId: string | null): boolean =>
+  businessId !== null && firstBusinessWith(businesses, ["job.create"]) === businessId;
 
 /** Cash techs hold shows only to those who see every balance in this business. */
 export const seesAllBalances = (businesses: BusinessActions, businessId: string): boolean =>

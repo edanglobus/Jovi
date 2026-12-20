@@ -11,6 +11,7 @@ const saved = {
   phone: null,
   address: null,
   time_zone: "America/New_York",
+  google_place: null,
 };
 const details = {
   id: BUSINESS,
@@ -18,6 +19,7 @@ const details = {
   phone: null,
   address: null,
   timeZone: "America/New_York",
+  googlePlace: null,
 };
 const dallas = {
   street: "100 Main St",
@@ -34,6 +36,17 @@ const dallasRow = {
   region: "TX",
   postal_code: "75201",
   country: "US",
+};
+
+const bright = {
+  placeId: "ChIJbright-1",
+  name: "Bright Home Services",
+  address: "1910 Greenville Ave, Dallas, TX",
+};
+const brightRow = {
+  place_id: "ChIJbright-1",
+  name: "Bright Home Services",
+  address: "1910 Greenville Ave, Dallas, TX",
 };
 
 describe("business details repo", () => {
@@ -61,8 +74,8 @@ describe("business details repo", () => {
     expect(db.calls).toEqual([
       {
         userId: OLIVE,
-        text: "select identity.update_business($1, $2, $3, $4, $5, $6::text::jsonb, $7) as answer",
-        params: [BUSINESS, null, null, true, null, null, false],
+        text: "select identity.update_business($1, $2, $3, $4, $5, $6::text::jsonb, $7, $8::text::jsonb, $9) as answer",
+        params: [BUSINESS, null, null, true, null, null, false, null, false],
       },
     ]);
   });
@@ -79,6 +92,8 @@ describe("business details repo", () => {
       "+12145550106",
       false,
       null,
+      null,
+      false,
       null,
       false,
     ]);
@@ -99,13 +114,25 @@ describe("business details repo", () => {
       null,
       JSON.stringify(dallasRow),
       false,
+      null,
+      false,
     ]);
   });
 
   it("given address null, when the change is saved, then the address is cleared", async () => {
     const db = createFakeDb(() => [{ answer: { outcome: "updated", business: saved } }]);
     await createBusinessDetailsRepo(db).update(OLIVE, BUSINESS, { address: null });
-    expect(db.calls[0]?.params).toEqual([BUSINESS, null, null, false, null, null, true]);
+    expect(db.calls[0]?.params).toEqual([
+      BUSINESS,
+      null,
+      null,
+      false,
+      null,
+      null,
+      true,
+      null,
+      false,
+    ]);
   });
 
   it("given the database refuses the name or the address, when the change is saved, then the outcome is kept", async () => {
@@ -120,5 +147,70 @@ describe("business details repo", () => {
     await expect(
       createBusinessDetailsRepo(db).update(OLIVE, BUSINESS, { name: "X" }),
     ).rejects.toThrow();
+  });
+
+  // B295. Spec: agent-os/specs/2026-12-20-2025-google-review-link (Save and read)
+  it("Given an owner, when they save googlePlace {placeId, name, address}, then it is sent whole with database names and the saved place is mapped back", async () => {
+    const db = createFakeDb(() => [
+      { answer: { outcome: "updated", business: { ...saved, google_place: brightRow } } },
+    ]);
+
+    const answer = await createBusinessDetailsRepo(db).update(OLIVE, BUSINESS, {
+      googlePlace: bright,
+    });
+
+    expect(answer).toEqual({ outcome: "updated", business: { ...details, googlePlace: bright } });
+    expect(db.calls[0]?.params).toEqual([
+      BUSINESS,
+      null,
+      null,
+      false,
+      null,
+      null,
+      false,
+      JSON.stringify(brightRow),
+      false,
+    ]);
+  });
+
+  it("Given a saved Google place, when the owner saves googlePlace null, then the place is cleared", async () => {
+    const db = createFakeDb(() => [{ answer: { outcome: "updated", business: saved } }]);
+
+    const answer = await createBusinessDetailsRepo(db).update(OLIVE, BUSINESS, {
+      googlePlace: null,
+    });
+
+    expect(answer).toEqual({ outcome: "updated", business: details });
+    expect(db.calls[0]?.params).toEqual([
+      BUSINESS,
+      null,
+      null,
+      false,
+      null,
+      null,
+      false,
+      null,
+      true,
+    ]);
+  });
+
+  it("Given a saved Google place, when the owner changes only the phone, then the Google place is kept (not sent, not cleared)", async () => {
+    const db = createFakeDb(() => [
+      { answer: { outcome: "updated", business: { ...saved, google_place: brightRow } } },
+    ]);
+
+    await createBusinessDetailsRepo(db).update(OLIVE, BUSINESS, { phone: "+12145550106" });
+
+    expect(db.calls[0]?.params?.slice(7)).toEqual([null, false]);
+  });
+
+  it("Given a business with a saved Google place, when its details are read, then googlePlace holds its Place ID, name and address", async () => {
+    const db = createFakeDb(() => [
+      { answer: { outcome: "found", business: { ...saved, google_place: brightRow } } },
+    ]);
+
+    const answer = await createBusinessDetailsRepo(db).details(OLIVE, BUSINESS);
+
+    expect(answer).toEqual({ outcome: "found", business: { ...details, googlePlace: bright } });
   });
 });

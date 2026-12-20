@@ -330,12 +330,40 @@ paths:
                       timeZone:
                         type: string
                         description: IANA name
+                      googlePlace:
+                        anyOf:
+                          - type: object
+                            properties:
+                              placeId:
+                                type: string
+                                pattern: ^[A-Za-z0-9_-]{1,255}$
+                                description: Google Place ID; the review email links to it
+                              name:
+                                type: string
+                                minLength: 1
+                                maxLength: 200
+                                description: The suggestion's name, shown only
+                              address:
+                                anyOf:
+                                  - type: string
+                                    minLength: 1
+                                    maxLength: 300
+                                  - type: "null"
+                                description: Shown only; null when none
+                            required:
+                              - placeId
+                              - name
+                              - address
+                            additionalProperties: false
+                          - type: "null"
+                        description: "The Google review link's place (B295); null: not set, no review email"
                     required:
                       - id
                       - name
                       - phone
                       - address
                       - timeZone
+                      - googlePlace
                     additionalProperties: false
                 required:
                   - business
@@ -469,6 +497,32 @@ paths:
                 timeZone:
                   description: IANA name
                   type: string
+                googlePlace:
+                  description: "Saved whole (B295); null clears it (no review email); left out: kept"
+                  anyOf:
+                    - type: object
+                      properties:
+                        placeId:
+                          type: string
+                          pattern: ^[A-Za-z0-9_-]{1,255}$
+                          description: Google Place ID; the review email links to it
+                        name:
+                          type: string
+                          minLength: 1
+                          maxLength: 200
+                          description: The suggestion's name, shown only
+                        address:
+                          anyOf:
+                            - type: string
+                              minLength: 1
+                              maxLength: 300
+                            - type: "null"
+                          description: Shown only; null when none
+                      required:
+                        - placeId
+                        - name
+                        - address
+                    - type: "null"
       responses:
         "200":
           description: Done
@@ -526,12 +580,40 @@ paths:
                       timeZone:
                         type: string
                         description: IANA name
+                      googlePlace:
+                        anyOf:
+                          - type: object
+                            properties:
+                              placeId:
+                                type: string
+                                pattern: ^[A-Za-z0-9_-]{1,255}$
+                                description: Google Place ID; the review email links to it
+                              name:
+                                type: string
+                                minLength: 1
+                                maxLength: 200
+                                description: The suggestion's name, shown only
+                              address:
+                                anyOf:
+                                  - type: string
+                                    minLength: 1
+                                    maxLength: 300
+                                  - type: "null"
+                                description: Shown only; null when none
+                            required:
+                              - placeId
+                              - name
+                              - address
+                            additionalProperties: false
+                          - type: "null"
+                        description: "The Google review link's place (B295); null: not set, no review email"
                     required:
                       - id
                       - name
                       - phone
                       - address
                       - timeZone
+                      - googlePlace
                     additionalProperties: false
                 required:
                   - business
@@ -669,6 +751,147 @@ paths:
             auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
 
             database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/businesses/{businessId}/google-places/suggest:
+    post:
+      operationId: suggestBusinessPlaces
+      summary:
+        "Google places (businesses, not street addresses) for the typed text, at most 5, to pick
+        the business's Google review link. POST: the typed text stays out of URLs"
+      tags:
+        - identity
+      security:
+        - bearer: []
+      x-permission: business.manage
+      parameters:
+        - name: businessId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                text:
+                  type: string
+                  minLength: 3
+                  maxLength: 200
+                sessionToken:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                  description: Made on the device for one search
+              required:
+                - text
+                - sessionToken
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  suggestions:
+                    maxItems: 5
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        placeId:
+                          type: string
+                          pattern: ^[A-Za-z0-9_-]{1,255}$
+                          description: Google Place ID; the review email links to it
+                        name:
+                          type: string
+                          minLength: 1
+                          maxLength: 200
+                          description: The suggestion's name, shown only
+                        address:
+                          anyOf:
+                            - type: string
+                              minLength: 1
+                              maxLength: 300
+                            - type: "null"
+                          description: Shown only; null when none
+                      required:
+                        - placeId
+                        - name
+                        - address
+                      additionalProperties: false
+                required:
+                  - suggestions
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            validation_failed: The text is shorter than 3 characters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks business.manage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business, or it was removed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many Places searches by this caller"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: >-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            maps_unavailable: Google Places is down or refused us. Try again later; the rest of the
+            form still saves
           content:
             application/json:
               schema:
@@ -7910,6 +8133,15 @@ paths:
                         description:
                           Offers still waiting for an answer, of techs who can still accept, oldest first; []
                           unless offered
+                      declinedTechIds:
+                        type: array
+                        items:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        description:
+                          Techs who declined this job's offer; a resend leaves them declined. [] unless new or
+                          offered
                       givenBack:
                         anyOf:
                           - type: object
@@ -7950,6 +8182,7 @@ paths:
                       - customer
                       - timeline
                       - openOffers
+                      - declinedTechIds
                       - givenBack
                     additionalProperties: false
                 required:
@@ -10298,7 +10531,10 @@ paths:
                   format: uuid
                   pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                 techIds:
-                  description: Leave out to send to everyone in the business who can accept, except you
+                  description:
+                    "Leave out to send to everyone in the business who can accept, except you. Listed: only
+                    these techs; one who already holds an open offer gets it again (new sentAt and a
+                    new push)"
                   minItems: 1
                   maxItems: 50
                   type: array

@@ -19,6 +19,7 @@ import { useCancel } from "./use-cancel";
 import { useChooseTech } from "./use-choose-tech";
 import { useCorrection } from "./use-correction";
 import { useJobDetail } from "./use-job-detail";
+import { useJobShare } from "./use-job-share";
 import { useResend } from "./use-resend";
 
 /** The chip of a This month drill (B266): its words, from the page's techs and job types. */
@@ -143,6 +144,13 @@ export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void 
   // The open business's actions, for display only; the API checks each call.
   const actions = businessId === null ? [] : (businesses[businessId] ?? []);
   const correction = useCorrection(businessId, selected, actions);
+  // B296: an open job's tech share; `team.manage` is for display only, the API decides.
+  const share = useJobShare(
+    businessId,
+    selectedId,
+    detail.state === "ready" ? detail.job.status : selected?.status,
+    actions,
+  );
 
   // B255: Resend and Choose a tech; `job.assign` is for display only, the API checks each call.
   const canAssign = actions.includes("job.assign");
@@ -170,6 +178,7 @@ export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void 
     selectedId,
     detail,
     correction,
+    share,
     canAssign,
     resend,
     choose,

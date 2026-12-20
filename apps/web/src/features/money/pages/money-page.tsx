@@ -68,6 +68,7 @@ function Drawers({ view }: { view: MoneyView }) {
     return (
       <QuestionsDrawer
         questions={view.questions}
+        accept={view.accept}
         timeZone={view.timeZone}
         onClose={view.onCloseDrawer}
       />

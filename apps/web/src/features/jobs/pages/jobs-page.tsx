@@ -23,6 +23,7 @@ import type { CancelView } from "../hooks/use-cancel";
 import type { ChooseTechView } from "../hooks/use-choose-tech";
 import type { CorrectionView } from "../hooks/use-correction";
 import type { JobDetailView } from "../hooks/use-job-detail";
+import type { ShareView } from "../hooks/use-job-share";
 import { useJobs } from "../hooks/use-jobs";
 import type { ResendView } from "../hooks/use-resend";
 import {
@@ -51,6 +52,8 @@ type PanelProps = {
   detail: JobDetailView;
   /** The open done job's Money card and correction (B240). */
   correction: CorrectionView;
+  /** An open job's Money card and tech share change (B296). */
+  share?: ShareView;
   /** B255: Resend and Choose a tech show only with `job.assign` (display only). */
   canAssign?: boolean;
   resend?: ResendView;
@@ -184,6 +187,7 @@ export function JobsPanel(props: PanelProps) {
         job={shown?.items.find((job) => job.id === props.selectedId)}
         detail={props.detail}
         correction={props.correction}
+        share={props.share}
         canAssign={props.canAssign ?? false}
         resend={props.resend}
         choose={props.choose}

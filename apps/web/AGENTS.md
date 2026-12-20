@@ -42,10 +42,18 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   with the step's action (else home, never another business); no id: the only such business
 - `src/features/shell/`: `AppShell` (sidebar + content), `NAV_SECTIONS` (one line per section),
   `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
+- `src/features/settings/`: `/settings` (B295): header and a "Business details" button that opens
+  the drawer: name and main phone (editable), address (read only, one line), the Google review
+  link (search `suggestBusinessPlaces` 300 ms after typing from 3 characters, one session token
+  per opening, up to 5 radio cards, Remove). Save sends one `updateBusinessDetails` with only the
+  changed fields. Logic in `business-details.ts`, state in `hooks/`
 - `src/features/dashboard/`: `/`, the owner's today board (B100): stat cards, Needs attention,
   Team jobs today from `/v1/board` (+ `/v1/balances` with `balance.view_all`), asked again on
   each job change through Supabase Realtime (B122, `live.ts`, `use-live-board.ts`), else every
-  4 s (60 s while live) while the tab is visible. Logic in `dashboard.ts`; `DashboardPanel` is the page without hooks
+  4 s (60 s while live) while the tab is visible. Logic in `dashboard.ts`; `DashboardPanel` is the page without hooks.
+  New owner home (B286): an empty board in the drawer's business (first with `job.create`) asks
+  `searchJobs` (`businessId`, `limit` 1) on the same poll; no job shows "No jobs yet" and one
+  "Create your first job" button that opens the shell's New job drawer (`useOpenNewJob`)
 - `src/features/calendar/`: `/calendar`, one business day by technician (B104): Unassigned plus a
   column per tech from `/v1/calendar` (`days` 1), or the week Monday to Sunday (B146, `days` 7,
   a column per day, "All techs" filter), asked every 15 s while the tab is visible. View, day and
@@ -67,14 +75,25 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   amount" instead of Payment (B240, `hooks/use-correction.ts`): `/v1/jobs/{id}/correction-preview`
   gives the saved money and the API's split for the typed amount (250 ms debounce), a Reason
   box (B259, must, 300 max), Save sends `correctJobAmount` with one Idempotency-Key per amount
-  and reason, then every `["jobs"]` query reads
-  again. An offered job shows the "No tech has accepted yet" banner with Resend (`sendOffers`, no
-  `techIds`, `hooks/use-resend.ts`) and names its `openOffers` in the Timeline; the Customer card
+  and reason, then every `["jobs"]` query reads again. A 409 `parts_above_amount_not_confirmed`
+  opens "Are you sure?" (B267, `parts-confirm.ts`, `PartsConfirmDialog`, mounted beside the
+  drawer so Escape closes only it; no preview means no numbers line, never a silent Save): Save
+  anyway resends the same key with `confirmPartsAboveAmount: true`, kept for Try again. An
+  offered job shows the "No tech has accepted yet" banner with Resend: it opens the Resend to
+  list (B297, `resend.ts`, `hooks/use-resend.ts`, `components/ResendTechs.tsx`; open offers
+  first, never the caller), and `sendOffers` gets the picked `techIds` (a 400 marks refused
+  rows) and names its `openOffers` in the Timeline; the Customer card
   links Open to `/customers?customer=<id>`; a new or offered job has Choose a tech (`job.assign`
   only): the free techs list in the drawer, `assignJob`, Tech busy `Dialog` (B255,
   `hooks/use-choose-tech.ts`; nothing from `features/calendar`, the assign helpers come from
-  `features/ui`, B263). Logic in `jobs.ts`, `detail.ts`,
-  `correction.ts`, `offers.ts` and `assign.ts`; `JobsPanel` is the page without hooks.
+  `features/ui`, B263). An open job, with `team.manage`, shows a Money card (Price, Tech share
+  `{percent}%` and Change, B296, `hooks/use-job-share.ts`, logic in `share.ts`): one
+  `previewJobPercent` read keyed under `["jobs"]`; Change opens "Tech share for this job"
+  (`ShareChoice` from `features/ui`, `PercentStepper`), the footer becomes Cancel + Save share
+  (`setJobPercent`, null = Business default); a 409 or 404 closes it with a banner and reads
+  `["jobs"]` again. Logic in `jobs.ts`, `detail.ts`,
+  `correction.ts` (amount, "before → after", errors and calls from `features/ui/correction.ts`,
+  B241), `offers.ts` and `assign.ts`; `JobsPanel` is the page without hooks.
   A This month drill (B266) comes in the URL search (`/jobs?month=2026-11&payment=cash`, route
   `validateSearch` `jobsSearch`; outside a router there is none): `drill.ts` adds its value and
   the month's `doneFrom`/`doneTo` (business zone) to the body, the drill's value winning over a
@@ -116,7 +135,12 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `moneyKey(businessId)`, so a settle-up reads all again. Open fix requests (B196,
   `/v1/fix-requests` `state` open, 20 a page): a questions line under the header opens a read-only
   questions drawer, a tech with an ask reads "(disputed)"; logic in `questions.ts`. The open drawer
-  is never empty (B214, `questionsDrawerState`): asks, loading, error with Try again, or none open. Word-free balance logic
+  is never empty (B214, `questionsDrawerState`): asks, loading, error with Try again, or none open.
+  Accept and pay (B241, `job.change_amount_after_close` in the page's business, else read only):
+  one ask opens its answer view at once, several show a button each (Cancel goes back); New
+  amount, the API's split (`previewJobCorrection`), then `correctJobAmount` with the tech's note
+  as reason (cut to 300, no note: the chip words), one key per ask and amount; success reads
+  `moneyKey` and `["jobs"]` again. Logic in `accept.ts`, state in `hooks/use-accept.ts`. Word-free balance logic
   (`balanceTotals`, `compareBalances`, `settleSide`) is in `@jovi/shared`, shared with the phone
 - `src/features/new-job/`: the New job drawer (B156, Edan #183: a drawer, not a page; design
   `212:10536`), opened by the sidebar's New job button (`AppShell` mounts it only while open) in
@@ -145,10 +169,12 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `StatusPill`, `Pill`, `StatCard`, states, banners,
   `SearchBox`, `PagingFooter`, `InviteLink`), the invite form (`invite.ts`: `checkInvite`,
   `canSendInvite`, `inviteErrorText`, `sendInvite`, B290), `pageState`, `phoneText`, `useOnline`, `useVisible`, `useNow`,
-  `useDebouncedSearch`, `centsOfText` (typed money to cents), `useBusinessDay` (time zone from one calendar day) and
+  `ShareChoice` / `percentBody` (B296; team keeps its own copy until PR #516), `useDebouncedSearch`, `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286), `centsOfText` (typed money to cents), `useBusinessDay` (time zone from one calendar day) and
   `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows; an optional action,
   default `job.view_all`), and the assign helpers the calendar and job drawer share (`assign.ts`:
-  `rangeText`, `techRow(s)`, `mainButton`, `busyText`, `failureView`, B263). Look here before writing a component or a page hook
+  `rangeText`, `techRow(s)`, `mainButton`, `busyText`, `failureView`, B263), and the correction
+  pieces the job and questions drawers share (`correction.ts`: `correctionCents`, `changeText`,
+  `correctionErrorText`, `readCorrectionPreview`, `saveCorrection`; `useSettled`, B241). Look here before writing a component or a page hook
 - `ApiFailure` / `valueOrThrow` / `codeOf` come from `@jovi/shared` (`contract/api-failure.ts`),
   so a failed call throws its code for TanStack Query. No web copy (B279)
 - `src/styles/tokens.css`: CSS variables from the shared tokens. Written, never edited

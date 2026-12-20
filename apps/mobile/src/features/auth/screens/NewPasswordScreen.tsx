@@ -1,9 +1,8 @@
-import { Button, colors, space, TextField, textStyles } from "@jovi/ui";
+import { Button, CodeBoxes, colors, space, TextField, textStyles } from "@jovi/ui";
 import { Redirect } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { AuthScreen } from "../components/AuthScreen";
-import { CodeBoxes } from "../components/CodeBoxes";
 import { emailLoginDraft } from "../email-login-draft";
 import { useNewPassword } from "../hooks/use-new-password";
 

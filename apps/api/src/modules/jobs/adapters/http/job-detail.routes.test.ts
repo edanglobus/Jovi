@@ -2,6 +2,7 @@
 // Spec: agent-os/specs/2026-12-18-1932-web-job-drawer-extras (B255)
 // Spec: agent-os/specs/2026-12-19-0335-job-percent-screens (B187): quotedPriceCents and jobPercent
 // Spec: agent-os/specs/2026-12-19-0410-give-back-reason (B198): givenBack
+// Spec: agent-os/specs/2026-12-20-2033-resend-pick-techs (B297): declinedTechIds
 import type { ApiError } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
@@ -22,6 +23,7 @@ const MIKE = "0193b6a0-7c00-7000-8000-0000000000a2";
 const CUSTOMER = "0193b6a0-7c00-7000-8000-0000000000d1";
 const GIVEN_BACK_JOB = "0193b6a0-7c00-7000-8000-0000000000c4";
 const LEFT_TECH_JOB = "0193b6a0-7c00-7000-8000-0000000000c5";
+const CARL = "0193b6a0-7c00-7000-8000-0000000000a4";
 const REASON = "Customer asked to move it to next week.";
 
 const callers: Record<string, Caller> = {
@@ -56,6 +58,7 @@ const savedDetail = {
     notes: "Has a dog",
   },
   open_offers: [],
+  declined_tech_ids: [],
   given_back: null,
   timeline: [
     { from_status: null, to_status: "new", by_name: "Olive", at: "2026-12-18T14:36:00+00:00" },
@@ -84,6 +87,7 @@ const offeredDetail = {
     { tech_id: DANI, tech_name: "Dani", sent_at: "2026-12-18T14:36:30.123456+00:00" },
     { tech_id: MIKE, tech_name: "Mike", sent_at: "2026-12-18T14:38:00+00:00" },
   ],
+  declined_tech_ids: [CARL],
   timeline: savedDetail.timeline.slice(0, 2),
 };
 
@@ -169,6 +173,7 @@ describe("GET /v1/jobs/{jobId}", () => {
           notes: "Has a dog",
         },
         openOffers: [],
+        declinedTechIds: [],
         givenBack: null,
         timeline: [
           { fromStatus: null, toStatus: "new", byName: "Olive", at: "2026-12-18T14:36:00.000Z" },
@@ -201,6 +206,16 @@ describe("GET /v1/jobs/{jobId}", () => {
       { techId: DANI, techName: "Dani", sentAt: "2026-12-18T14:36:30.123Z" },
       { techId: MIKE, techName: "Mike", sentAt: "2026-12-18T14:38:00.000Z" },
     ]);
+  });
+
+  it("Given an offered job where Carl declined, when the owner reads it, then declinedTechIds is [Carl]", async () => {
+    const { get } = setup();
+
+    const response = await get(OFFERED_JOB);
+
+    expect(response.status).toBe(200);
+    const { job } = (await response.json()) as { job: { declinedTechIds: unknown } };
+    expect(job.declinedTechIds).toEqual([CARL]);
   });
 
   it("given an owner with customer.view, when they read a job, then customer.id is the job's customer id", async () => {

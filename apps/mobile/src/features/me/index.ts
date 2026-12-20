@@ -1,3 +1,7 @@
-// Door of the me feature (B44): the Me tab's own rows and Login & security.
+// Door of the me feature (B44, B278): the Me tab's own rows, Login & security and its edits.
 export { MeLinks } from "./components/MeLinks";
+export { ChangeEmailScreen } from "./screens/ChangeEmailScreen";
+export { ChangePasswordScreen } from "./screens/ChangePasswordScreen";
+export { ChangeUsernameScreen } from "./screens/ChangeUsernameScreen";
+export { EmailChangeCodeScreen } from "./screens/EmailChangeCodeScreen";
 export { LoginSecurityScreen } from "./screens/LoginSecurityScreen";

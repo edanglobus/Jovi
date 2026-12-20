@@ -2,15 +2,15 @@
 import {
   assignJob,
   cancelJob,
-  correctJobAmount,
   getFreeTechs,
   getJobDetail,
   HELD_READ_MS,
   type JobSearch,
   listJobTypes,
-  previewJobCorrection,
+  previewJobPercent,
   searchJobs,
   sendOffers,
+  setJobPercent,
   valueOrThrow,
 } from "@jovi/shared";
 import { getApi } from "../../api";
@@ -35,47 +35,13 @@ export const jobTypesQuery = (businessId: string) => ({
 export const readJobDetail = async (businessId: string, jobId: string) =>
   valueOrThrow(await getApi().call(getJobDetail, { params: { jobId }, query: { businessId } })).job;
 
-/** A done job's saved money and the split for a new amount (B240). Writes nothing. */
-export const readCorrectionPreview = async (
-  businessId: string,
-  jobId: string,
-  amountCents: number | null,
-  techPercent: number | null = null,
-) =>
-  valueOrThrow(
-    await getApi().call(previewJobCorrection, {
-      params: { jobId },
-      query: {
-        businessId,
-        ...(amountCents === null ? {} : { amountCents }),
-        ...(techPercent === null ? {} : { techPercent }),
-      },
-    }),
-  ).preview;
+// Moved down to features/ui (B241); kept here so the job drawer's imports stay.
+export { readCorrectionPreview, saveCorrection } from "../ui";
 
-/**
- * The owner's correction (B240) with its reason (B259) and new tech percent (B260, null keeps
- * the saved one): one Idempotency-Key per amount, percent and reason, so Try again is safe.
- */
-export const saveCorrection = async (
-  businessId: string,
-  jobId: string,
-  amountCents: number,
-  reason: string,
-  idempotencyKey: string,
-  techPercent: number | null = null,
-) =>
-  valueOrThrow(
-    await getApi().call(correctJobAmount, {
-      params: { jobId },
-      body: { businessId, amountCents, reason, ...(techPercent === null ? {} : { techPercent }) },
-      idempotencyKey,
-    }),
-  );
-
-/** Resend (B255): offers the job to every free tech who can accept; open offers stay. */
-export const resendOffers = async (businessId: string, jobId: string) =>
-  valueOrThrow(await getApi().call(sendOffers, { params: { jobId }, body: { businessId } }));
+/** Resend to (B297): offers the job to the picked techs; one holding an open offer gets it
+ * again. The answer as is, so a 400 keeps its `techIds.<n>` details. */
+export const resendTo = (businessId: string, jobId: string, techIds: string[]) =>
+  getApi().call(sendOffers, { params: { jobId }, body: { businessId, techIds } });
 
 /** Who is free for the job's time (Choose a tech, B255). */
 export const readFreeTechs = async (businessId: string, jobId: string) =>
@@ -98,3 +64,14 @@ export const assignTech = async (
 /** Cancels a job with its reason (B227); the API decides if it may and who is told. */
 export const cancelTheJob = async (businessId: string, jobId: string, reason: string) =>
   valueOrThrow(await getApi().call(cancelJob, cancelInput(businessId, jobId, reason)));
+
+/** An open job's tech share (B296): the saved job percent and what it follows. Writes nothing. */
+export const readJobShare = async (businessId: string, jobId: string) =>
+  valueOrThrow(await getApi().call(previewJobPercent, { params: { jobId }, query: { businessId } }))
+    .preview;
+
+/** Saves the job's percent, or null to follow the default (B65). A PUT sent again answers the same. */
+export const saveJobShare = async (businessId: string, jobId: string, jobPercent: number | null) =>
+  valueOrThrow(
+    await getApi().call(setJobPercent, { params: { jobId }, body: { businessId, jobPercent } }),
+  );
