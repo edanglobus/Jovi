@@ -10,6 +10,7 @@ F4 and `product-spec.md` ("Are you sure? The parts cost more than the job."), ap
 ## Behavior
 
 - [ ] Given a Save answered 409 `parts_above_amount_not_confirmed`, when shown, then an "Are you sure?" popup opens with "The parts cost more than the job." and "Parts <parts>, new amount <amount>." (e.g. "Parts $60.00, new amount $50.00."), Cancel and Save anyway, and no error line shows under the drawer
+- [ ] Given a Save answered 409 `parts_above_amount_not_confirmed` while the preview has no parts (loading or failed), when shown, then the popup still opens, without the numbers line, and Save anyway works (Save never does nothing)
 - [ ] Given the popup, when the owner presses Save anyway, then `correctJobAmount` is sent once more with the same amount, percent, reason, the same `Idempotency-Key` and `confirmPartsAboveAmount: true`
 - [ ] Given Save anyway succeeded, when shown, then the popup closes, the amount and reason clear and every jobs query reads again (as B240)
 - [ ] Given the popup, when the owner presses Cancel or Escape, then it closes, nothing more is sent, and the typed amount and reason stay

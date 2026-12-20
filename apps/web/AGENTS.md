@@ -70,10 +70,11 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   amount" instead of Payment (B240, `hooks/use-correction.ts`): `/v1/jobs/{id}/correction-preview`
   gives the saved money and the API's split for the typed amount (250 ms debounce), a Reason
   box (B259, must, 300 max), Save sends `correctJobAmount` with one Idempotency-Key per amount
-  and reason, then every `["jobs"]` query reads
-  again. A 409 `parts_above_amount_not_confirmed` opens "Are you sure?" (B267,
-  `parts-confirm.ts`, `PartsConfirmDialog`, mounted beside the drawer so Escape closes only it):
-  Save anyway resends the same key with `confirmPartsAboveAmount: true`, kept for Try again. An offered job shows the "No tech has accepted yet" banner with Resend (`sendOffers`, no
+  and reason, then every `["jobs"]` query reads again. A 409 `parts_above_amount_not_confirmed`
+  opens "Are you sure?" (B267, `parts-confirm.ts`, `PartsConfirmDialog`, mounted beside the
+  drawer so Escape closes only it; no preview means no numbers line, never a silent Save): Save
+  anyway resends the same key with `confirmPartsAboveAmount: true`, kept for Try again. An
+  offered job shows the "No tech has accepted yet" banner with Resend (`sendOffers`, no
   `techIds`, `hooks/use-resend.ts`) and names its `openOffers` in the Timeline; the Customer card
   links Open to `/customers?customer=<id>`; a new or offered job has Choose a tech (`job.assign`
   only): the free techs list in the drawer, `assignJob`, Tech busy `Dialog` (B255,

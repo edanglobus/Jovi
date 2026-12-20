@@ -659,6 +659,29 @@ describe("job drawer amount below the parts cost", () => {
     expect(shown()).not.toContain("This job can't be corrected now.");
   });
 
+  it("Given a Save answered 409 `parts_above_amount_not_confirmed` while the preview has no parts (loading or failed), when shown, then the popup still opens, without the numbers line, and Save anyway works (Save never does nothing)", async () => {
+    answers(PARTS, { ok: true, value: {} });
+    // The typed amount's preview fails after the save is refused, so no parts are known.
+    let failPreview: (answer: Answer) => void = () => undefined;
+    api.preview = (query) =>
+      query.amountCents === undefined
+        ? previewAnswer(query)
+        : new Promise((resolve) => {
+            failPreview = resolve;
+          });
+    await saveBelowParts();
+    failPreview({ ok: false, error: { code: "internal_error" } });
+    await settle();
+
+    expect(popup()).not.toBeNull();
+    expect(words(popup() as Element)).toContain("The parts cost more than the job.");
+    expect(words(popup() as Element)).not.toContain("Parts $");
+    await press(popupButton("Save anyway"));
+    expect(api.saves).toHaveLength(2);
+    expect(flags()).toEqual([undefined, true]);
+    expect(popup()).toBeNull();
+  });
+
   it("Given the popup, when the owner presses Save anyway, then `correctJobAmount` is sent once more with the same amount, percent, reason, the same `Idempotency-Key` and `confirmPartsAboveAmount: true`", async () => {
     answers(PARTS, { ok: true, value: {} });
     await saveBelowParts();
@@ -711,6 +734,7 @@ describe("job drawer amount below the parts cost", () => {
     expect(afterCancel).toBeNull();
     expect(openedAgain).toBe(true);
     expect(popup()).toBeNull();
+    expect(button("Save correction")).toBeDefined();
     expect(api.saves).toHaveLength(2);
     expect(flags()).not.toContain(true);
     expect(amountBox()?.value).toBe("50");

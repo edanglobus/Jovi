@@ -39,7 +39,8 @@ export type CorrectionView =
       onChangePercent: () => void;
       onStepPercent: (delta: number) => void;
       onSave: () => void;
-      /** The "Are you sure?" numbers line after a save below the parts cost, else null (B267). */
+      /** The "Are you sure?" numbers line after a save below the parts cost ("" with no
+       * preview), else null: the popup is closed (B267). */
       partsConfirm: string | null;
       onConfirmParts: () => void;
       onCancelParts: () => void;
@@ -52,6 +53,16 @@ type Save = {
   reason: string;
   key: string;
   confirmed: boolean;
+};
+
+/** Closed (null), or the numbers line; no preview (loading or failed) still asks, without the
+ * numbers (""), so Save never does nothing. */
+const partsConfirmLine = (
+  cents: number | null,
+  preview: CorrectionPreview | undefined,
+): string | null => {
+  if (cents === null) return null;
+  return preview ? partsConfirmText(preview.partsCents, cents) : "";
 };
 
 export function useCorrection(
@@ -179,10 +190,7 @@ export function useCorrection(
       }
       mutation.mutate(sent.current as Save);
     },
-    partsConfirm:
-      confirmCents === null || !query.data
-        ? null
-        : partsConfirmText(query.data.partsCents, confirmCents),
+    partsConfirm: partsConfirmLine(confirmCents, query.data),
     onConfirmParts: () => {
       const last = sent.current;
       if (last === null || mutation.isPending) return;
