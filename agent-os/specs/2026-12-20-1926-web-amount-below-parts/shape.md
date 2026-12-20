@@ -8,7 +8,7 @@ already added `confirmPartsAboveAmount` (default `false`) and the 409 to `correc
 - `parts-confirm.ts`: the popup's words (`partsConfirmText(partsCents, amountCents)`), and
   `needsPartsConfirm(code)` (`parts_above_amount_not_confirmed`)
 - `components/PartsConfirmDialog.tsx`: `Dialog` (`alertdialog`) "Are you sure?", the body, Cancel
-  (ghost) and Save anyway (accent, off while sending). Mounted by `CorrectionCards`
+  (ghost) and Save anyway (accent, off while sending). Mounted by `JobDrawer` beside the drawer (inside it, Escape would close the drawer too)
 - `hooks/use-correction.ts`: the saved `Save` record gains `confirmed`; a 409 for parts opens the
   popup (`partsConfirm: { parts, amount } | null`) instead of `failed`; `onConfirmParts` sends the
   same record with `confirmed: true`; `onCancelParts` closes it. A changed amount, percent or

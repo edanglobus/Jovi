@@ -54,6 +54,7 @@ export const readCorrectionPreview = async (
 /**
  * The owner's correction (B240) with its reason (B259) and new tech percent (B260, null keeps
  * the saved one): one Idempotency-Key per amount, percent and reason, so Try again is safe.
+ * `confirmPartsAboveAmount` (B267) is sent only when true, so the money drawer's body is unchanged.
  */
 export const saveCorrection = async (
   businessId: string,
@@ -62,11 +63,18 @@ export const saveCorrection = async (
   reason: string,
   idempotencyKey: string,
   techPercent: number | null = null,
+  confirmPartsAboveAmount = false,
 ) =>
   valueOrThrow(
     await getApi().call(correctJobAmount, {
       params: { jobId },
-      body: { businessId, amountCents, reason, ...(techPercent === null ? {} : { techPercent }) },
+      body: {
+        businessId,
+        amountCents,
+        reason,
+        ...(techPercent === null ? {} : { techPercent }),
+        ...(confirmPartsAboveAmount ? { confirmPartsAboveAmount } : {}),
+      },
       idempotencyKey,
     }),
   );
