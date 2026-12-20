@@ -11,6 +11,7 @@ const business = {
   phone: null,
   address: null,
   timeZone: "America/New_York",
+  googlePlace: null,
 };
 
 function repo(update: UpdateBusinessOutcome = { outcome: "updated", business }) {
@@ -65,5 +66,19 @@ describe("business details use cases", () => {
       { ok: false, error: "invalid_name" },
       { ok: false, error: "invalid_address" },
     ]);
+  });
+
+  // B295. Spec: agent-os/specs/2026-12-20-2025-google-review-link (Save and read)
+  it("Given an owner, when they save googlePlace {placeId, name, address}, then the repo gets the place as sent", async () => {
+    const { businesses, calls } = repo();
+    const googlePlace = {
+      placeId: "ChIJbright-1",
+      name: "Bright Home Services",
+      address: "1910 Greenville Ave, Dallas, TX",
+    };
+
+    await updateBusinessDetails({ businesses })(OLIVE, BUSINESS, { googlePlace });
+
+    expect(calls).toEqual([["update", OLIVE, BUSINESS, { googlePlace }]]);
   });
 });

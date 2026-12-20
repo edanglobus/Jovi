@@ -1,4 +1,4 @@
-import type { AddressSuggestionResult, MapsProvider, PlaceAddress } from "./port";
+import type { AddressSuggestionResult, MapsProvider, PlaceAddress, SuggestInput } from "./port";
 
 const places: (AddressSuggestionResult & PlaceAddress)[] = [
   {
@@ -43,20 +43,44 @@ const places: (AddressSuggestionResult & PlaceAddress)[] = [
   },
 ];
 
+/** A few fixed businesses for `kind: "business"` (B295). */
+const businesses: AddressSuggestionResult[] = [
+  {
+    placeId: "fake-bright-home-services",
+    mainText: "Bright Home Services",
+    secondaryText: "1910 Greenville Ave, Dallas, TX, USA",
+  },
+  {
+    placeId: "fake-bright-home-locksmith",
+    mainText: "Bright Home Locksmith",
+    secondaryText: "88 Elm St, Dallas, TX, USA",
+  },
+  {
+    placeId: "fake-oak-lock-and-key",
+    mainText: "Oak Lock and Key",
+    secondaryText: "9 Oak Ave, Austin, TX, USA",
+  },
+];
+
 /** A few fixed US addresses, in memory; suggests those holding every typed word. Used in tests, local dev and when no key is set. */
-export function createFakeMapsProvider(): MapsProvider & {
-  calls: { text: string; sessionToken: string }[];
-} {
-  const calls: { text: string; sessionToken: string }[] = [];
+export function createFakeMapsProvider(): MapsProvider & { calls: SuggestInput[] } {
+  const calls: SuggestInput[] = [];
   return {
     calls,
-    async suggest({ text, sessionToken }) {
-      calls.push({ text, sessionToken });
+    async suggest({ text, sessionToken, kind }) {
+      calls.push(kind === undefined ? { text, sessionToken } : { text, sessionToken, kind });
       // House numbers are left out: any number on a known street finds that street.
       const words = text
         .toLowerCase()
         .split(/\s+/)
         .filter((word) => word !== "" && !/^\d+$/.test(word));
+      if (kind === "business") {
+        return businesses.filter((place) =>
+          words.every((word) =>
+            `${place.mainText} ${place.secondaryText}`.toLowerCase().includes(word),
+          ),
+        );
+      }
       return places
         .filter((place) => words.every((word) => place.text.toLowerCase().includes(word)))
         .slice(0, 5)

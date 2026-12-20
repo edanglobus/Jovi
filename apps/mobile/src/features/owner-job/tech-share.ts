@@ -17,7 +17,7 @@ const LOCALE = "en-US";
 const MIN_PERCENT = 0;
 const MAX_PERCENT = 100;
 
-/** default: no job percent, the close follows the tech's percent or the business default. */
+/** default: no job percent, the close follows the job type, the tech or the business default. */
 export type SharePick = { kind: "default" } | { kind: "custom"; percent: number };
 
 /** The saved value as a pick: the sheet opens on it. */

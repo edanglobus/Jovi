@@ -1,0 +1,29 @@
+// The maps integration as the identity BusinessPlaceSearch port (B295): a business search, and
+// MapsUnavailable becomes a result, so the application never sees a vendor error.
+import type { GooglePlace } from "@jovi/shared";
+import { type MapsProvider, MapsUnavailable } from "../../../../integrations/maps";
+import type { BusinessPlaceSearch } from "../../application/ports";
+
+// The B127 column check: a Place ID the database would refuse is never offered.
+const placeIdPattern = /^[A-Za-z0-9_-]{1,255}$/;
+
+export function createBusinessPlaceSearch(maps: MapsProvider): BusinessPlaceSearch {
+  return {
+    async suggest({ text, sessionToken }) {
+      try {
+        const found = await maps.suggest({ text, sessionToken, kind: "business" });
+        const value: GooglePlace[] = found
+          .filter((place) => placeIdPattern.test(place.placeId) && place.mainText.trim() !== "")
+          .map((place) => ({
+            placeId: place.placeId,
+            name: place.mainText.trim().slice(0, 200),
+            address: place.secondaryText?.trim().slice(0, 300) || null,
+          }));
+        return { ok: true, value };
+      } catch (error) {
+        if (error instanceof MapsUnavailable) return { ok: false, error: error.reason };
+        throw error;
+      }
+    },
+  };
+}

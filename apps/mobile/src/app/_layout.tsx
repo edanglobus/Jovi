@@ -40,6 +40,10 @@ export default function RootLayout() {
           <Stack.Screen name="customers/index" />
           <Stack.Screen name="customers/[customerId]" />
           <Stack.Screen name="login-security" />
+          <Stack.Screen name="change-password" />
+          <Stack.Screen name="change-username" />
+          <Stack.Screen name="change-email" />
+          <Stack.Screen name="change-email-code" />
         </Stack.Protected>
       </Stack>
     </QueryProvider>

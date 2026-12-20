@@ -9,6 +9,8 @@ export type {
   MapsFailReason,
   MapsProvider,
   PlaceAddress,
+  PlaceKind,
+  SuggestInput,
 } from "./port";
 export { MapsUnavailable } from "./port";
 export { createFakeMapsProvider };

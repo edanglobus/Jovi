@@ -42,6 +42,11 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   with the step's action (else home, never another business); no id: the only such business
 - `src/features/shell/`: `AppShell` (sidebar + content), `NAV_SECTIONS` (one line per section),
   `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
+- `src/features/settings/`: `/settings` (B295): header and a "Business details" button that opens
+  the drawer: name and main phone (editable), address (read only, one line), the Google review
+  link (search `suggestBusinessPlaces` 300 ms after typing from 3 characters, one session token
+  per opening, up to 5 radio cards, Remove). Save sends one `updateBusinessDetails` with only the
+  changed fields. Logic in `business-details.ts`, state in `hooks/`
 - `src/features/dashboard/`: `/`, the owner's today board (B100): stat cards, Needs attention,
   Team jobs today from `/v1/board` (+ `/v1/balances` with `balance.view_all`), asked again on
   each job change through Supabase Realtime (B122, `live.ts`, `use-live-board.ts`), else every
@@ -70,13 +75,21 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   amount" instead of Payment (B240, `hooks/use-correction.ts`): `/v1/jobs/{id}/correction-preview`
   gives the saved money and the API's split for the typed amount (250 ms debounce), a Reason
   box (B259, must, 300 max), Save sends `correctJobAmount` with one Idempotency-Key per amount
-  and reason, then every `["jobs"]` query reads
-  again. An offered job shows the "No tech has accepted yet" banner with Resend (`sendOffers`, no
+  and reason, then every `["jobs"]` query reads again. A 409 `parts_above_amount_not_confirmed`
+  opens "Are you sure?" (B267, `parts-confirm.ts`, `PartsConfirmDialog`, mounted beside the
+  drawer so Escape closes only it; no preview means no numbers line, never a silent Save): Save
+  anyway resends the same key with `confirmPartsAboveAmount: true`, kept for Try again. An
+  offered job shows the "No tech has accepted yet" banner with Resend (`sendOffers`, no
   `techIds`, `hooks/use-resend.ts`) and names its `openOffers` in the Timeline; the Customer card
   links Open to `/customers?customer=<id>`; a new or offered job has Choose a tech (`job.assign`
   only): the free techs list in the drawer, `assignJob`, Tech busy `Dialog` (B255,
   `hooks/use-choose-tech.ts`; nothing from `features/calendar`, the assign helpers come from
-  `features/ui`, B263). Logic in `jobs.ts`, `detail.ts`,
+  `features/ui`, B263). An open job, with `team.manage`, shows a Money card (Price, Tech share
+  `{percent}%` and Change, B296, `hooks/use-job-share.ts`, logic in `share.ts`): one
+  `previewJobPercent` read keyed under `["jobs"]`; Change opens "Tech share for this job"
+  (`ShareChoice` from `features/ui`, `PercentStepper`), the footer becomes Cancel + Save share
+  (`setJobPercent`, null = Business default); a 409 or 404 closes it with a banner and reads
+  `["jobs"]` again. Logic in `jobs.ts`, `detail.ts`,
   `correction.ts` (amount, "before → after", errors and calls from `features/ui/correction.ts`,
   B241), `offers.ts` and `assign.ts`; `JobsPanel` is the page without hooks.
   A This month drill (B266) comes in the URL search (`/jobs?month=2026-11&payment=cash`, route
@@ -152,7 +165,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `StatusPill`, `Pill`, `StatCard`, states, banners,
   `SearchBox`, `PagingFooter`, `InviteLink`), the invite form (`invite.ts`: `checkInvite`,
   `canSendInvite`, `inviteErrorText`, `sendInvite`, B290), `pageState`, `phoneText`, `useOnline`, `useVisible`, `useNow`,
-  `useDebouncedSearch`, `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286), `centsOfText` (typed money to cents), `useBusinessDay` (time zone from one calendar day) and
+  `ShareChoice` / `percentBody` (B296; team keeps its own copy until PR #516), `useDebouncedSearch`, `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286), `centsOfText` (typed money to cents), `useBusinessDay` (time zone from one calendar day) and
   `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows; an optional action,
   default `job.view_all`), and the assign helpers the calendar and job drawer share (`assign.ts`:
   `rangeText`, `techRow(s)`, `mainButton`, `busyText`, `failureView`, B263), and the correction

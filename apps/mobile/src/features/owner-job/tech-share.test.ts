@@ -45,7 +45,7 @@ const failure = (code: string, status?: number): Answer => ({
 });
 
 /** Stands in for api.call and the Owner job read: one answer, and keeps what was sent. */
-function setup(answer: Answer) {
+function setup(answer: Answer, followPercent = 35) {
   const sent: { routeId: string; input: CallInput<typeof setJobPercent> }[] = [];
   let reloads = 0;
   const save = (pick: Parameters<typeof saveShare>[0]["pick"]) =>
@@ -57,7 +57,7 @@ function setup(answer: Answer) {
       businessId: BUSINESS,
       jobId: JOB,
       pick,
-      followPercent: 35,
+      followPercent,
       reload: async () => {
         reloads += 1;
       },
@@ -178,7 +178,15 @@ describe("Tech share sheet", () => {
     const outcome = await save({ kind: "default" });
 
     expect(sent.map((one) => one.input.body)).toEqual([{ businessId: BUSINESS, jobPercent: null }]);
-    expect(outcome).toMatchObject({ kind: "saved", closes: true, row: "35% · business default" });
+    expect(outcome).toMatchObject({ kind: "saved", closes: true, row: "35% · default" });
+  });
+
+  it("Given the owner saves Default in the Tech share sheet with a follow percent of 30, when the save answers, then the new row reads `30% · default`", async () => {
+    const { save } = setup(saved(null), 30);
+
+    const outcome = await save({ kind: "default" });
+
+    expect(outcome).toMatchObject({ kind: "saved", closes: true, row: "30% · default" });
   });
 
   it("Given the job closed meanwhile, when Save share answers 409, then it says the job is closed, the reads reload and the owner goes back to the Jobs list", async () => {
