@@ -114,7 +114,11 @@
   (kind has no `queue_kinds` row); the API handler reads `files.stale_files` and removes through
   the Storage API with the secret key (never by deleting `storage.objects`), then
   `files.mark_files_removed`. Receipt photos go only 30 days after the receipt was deleted; kept
-  receipts' photos stay. One-off timed sends are queue items, not cron
+  receipts' photos stay. `plan-evening-summaries` (`47 * * * *`, B294) runs
+  `messaging.plan_evening_summaries()`: one system `messaging.evening_summary` item per live
+  business for its next 19:00 local (`run_at` exact, DST safe); the handler runs
+  `messaging.evening_summary` (`jovi_api`, door `jobs.day_summary` granted to no one, day marked
+  in `messaging.evening_summaries`) and pushes the words. One-off timed sends are queue items, not cron
   jobs (B201): SQL inserts into `platform.queue` directly (no requester, no `queue_kinds` row) with
   `run_at` as the schedule. Remove a job with `cron.unschedule(name)` (stubbed). Jobs are made in
   migrations with `cron.schedule(name, ...)` (replaces by name, safe to repeat). Plain Postgres

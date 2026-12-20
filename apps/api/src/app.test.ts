@@ -418,4 +418,40 @@ describe("queue worker handlers", () => {
       [true, ["0193b6a0-7c00-7000-8000-0000000000f2"]],
     ]);
   });
+
+  // B294 acceptance "Wiring". Spec: agent-os/specs/2026-12-20-1800-evening-summary
+  it("Given the app is built, when the queue worker's handlers are listed, then 'messaging.evening_summary' has one handler", async () => {
+    const due = [
+      {
+        id: "0193b6a0-7c00-7000-8000-0000000000f3",
+        business_id: "0193b6a0-7c00-7000-8000-00000000000a",
+        kind: "messaging.evening_summary",
+        payload: { day: "2026-12-20" },
+        tries: 1,
+        state: "waiting",
+        requested_by: null,
+        run_at: "2026-12-21T00:00:00.000Z",
+      },
+    ];
+    const db = createFakeDb((text) => {
+      if (text.includes("claim_queue")) return due.splice(0, 1);
+      if (text.includes("queue_failed")) return [{ state: "waiting" }];
+      if (text.includes("messaging.evening_summary("))
+        return [{ answer: { outcome: "skipped", reason: "already_sent" } }];
+      return [];
+    });
+    const built = createApp({
+      logger: createLogger("fatal"),
+      errorReporter: createFakeErrorReporter(),
+      verifyToken: rejectAllTokens,
+      db,
+    });
+
+    await built.queue.runDue();
+
+    const marks = db.calls.filter((call) => /queue_done|queue_failed/.test(call.text));
+    expect(marks.map((call) => [call.text.includes("queue_done"), call.params])).toEqual([
+      [true, ["0193b6a0-7c00-7000-8000-0000000000f3"]],
+    ]);
+  });
 });

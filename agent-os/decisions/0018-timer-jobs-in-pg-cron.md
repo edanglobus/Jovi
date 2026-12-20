@@ -36,3 +36,6 @@ API route, which needs the cloud environment, a service account and Terraform fi
   `run_at` as the schedule, instead of a sweep: the review request (its `queue-review-requests`
   job and `messaging.sweep_review_requests` are gone) and the stuck job alert. Same rule: the SQL
   writes rows, the API makes the outside call
+- B294 (2026-12-20): the evening summary is planned ahead by one hourly pg_cron job that adds a
+  queue item per business at its next 19:00 local (one cron line for every time zone, queue
+  retries), not a sweep at 19:00
