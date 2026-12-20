@@ -68,6 +68,8 @@ export * from "./layout";
 export { AppLink, type LinkComponent, type LinkProps, LinkProvider } from "./link";
 // Job drawer correction (B240): moved down from the New job price.
 export { centsOfText } from "./money-text";
+// New owner home (B286): a page opens the shell's New job drawer.
+export { NewJobOpener, useOpenNewJob } from "./new-job-opener";
 export { listenOnline, useOnline } from "./online";
 export { PageHeader } from "./PageHeader";
 export { PagingFooter } from "./PagingFooter";
