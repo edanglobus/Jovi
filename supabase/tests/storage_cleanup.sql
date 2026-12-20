@@ -4,7 +4,7 @@
 -- The handler lines are in apps/api/src/modules/files (fake Storage, real Postgres).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(15);
+select plan(17);
 
 create function pg_temp.id(tag text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-000000174' || tag)::uuid
@@ -36,8 +36,8 @@ insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, creat
   (pg_temp.id('c0b'), pg_temp.id('00b'), pg_temp.id('d0b'), pg_temp.id('e0b'), '2 Main St', pg_temp.id('b00'));
 
 -- Attachment rows. d31/d29: photos deleted 31 and 29 days ago. d40: deleted 40 days ago, file
--- already removed. f02: pending row. f01: a live photo. ec1: receipt deleted 31 days ago. bd1:
--- Bob Locks' photo deleted 31 days ago.
+-- already removed. f02: pending row. f01: a live photo. ec1/ec2: receipts deleted 31 and 29
+-- days ago. eb1: a kept receipt 400 days old. bd1: Bob Locks' photo deleted 31 days ago.
 insert into files.attachments (id, business_id, job_id, kind, bucket, storage_path, mime_type,
                                size_bytes, sha256, uploaded_by, state, finished_at, created_at,
                                deleted_at) values
@@ -59,6 +59,12 @@ insert into files.attachments (id, business_id, job_id, kind, bucket, storage_pa
   (pg_temp.id('ec1'), pg_temp.id('00a'), pg_temp.id('c0a'), 'receipt', 'receipts', pg_temp.path('00a', 'ec1'),
    'application/pdf', 4000, repeat('a', 64), pg_temp.id('a00'), 'ready', now() - interval '60 days',
    now() - interval '60 days', now() - interval '31 days'),
+  (pg_temp.id('ec2'), pg_temp.id('00a'), pg_temp.id('c0a'), 'receipt', 'receipts', pg_temp.path('00a', 'ec2'),
+   'image/jpeg', 4000, repeat('a', 64), pg_temp.id('a00'), 'ready', now() - interval '60 days',
+   now() - interval '60 days', now() - interval '29 days'),
+  (pg_temp.id('eb1'), pg_temp.id('00a'), pg_temp.id('c0a'), 'receipt', 'receipts', pg_temp.path('00a', 'eb1'),
+   'image/jpeg', 4000, repeat('a', 64), pg_temp.id('a00'), 'ready', now() - interval '400 days',
+   now() - interval '400 days', null),
   (pg_temp.id('bd1'), pg_temp.id('00b'), pg_temp.id('c0b'), 'photo', 'job-media', pg_temp.path('00b', 'bd1'),
    'image/jpeg', 4000, repeat('a', 64), pg_temp.id('b00'), 'ready', now() - interval '60 days',
    now() - interval '60 days', now() - interval '31 days');
@@ -89,6 +95,8 @@ insert into storage.objects (bucket_id, name, created_at) values
   ('job-media', pg_temp.path('00a', 'f02'), now() - interval '2 days'),
   ('receipts', pg_temp.path('00a', 'ec0'), now() - interval '40 days'),
   ('receipts', pg_temp.path('00a', 'ec1'), now() - interval '60 days'),
+  ('receipts', pg_temp.path('00a', 'ec2'), now() - interval '60 days'),
+  ('receipts', pg_temp.path('00a', 'eb1'), now() - interval '400 days'),
   ('exports', pg_temp.id('00b') || '/report-be8', now() - interval '8 days'),
   ('exports', pg_temp.id('00c') || '/report-c10', now() - interval '10 days'),
   ('exports', pg_temp.id('00c') || '/report-c09', now() - interval '9 days'),
@@ -221,11 +229,18 @@ select is(
   'Given a `job-media` object with no attachment row created 2 days ago, one created 1 hour ago, and one whose row is pending, when `files.stale_files` runs, then only the 2-day-old one is answered'
 );
 
--- Whole answer of Key Pro: no receipts, no live photo.
+-- Receipts of Key Pro (Edan, #406): only ec1, deleted past the 30-day undo window.
+select is(
+  pg_temp.stale_set(pg_temp.id('00a'), 'receipts'),
+  'receipts:ec1:ec1',
+  'Given a `receipts` attachment deleted 31 days ago, one deleted 29 days ago, and a kept receipt created 400 days ago, when `files.stale_files` runs, then only the 31-day one is answered, with its attachment id'
+);
+
+-- Whole answer of Key Pro: no receipt object without a row, no kept receipt, no live photo.
 select is(
   pg_temp.stale_set(pg_temp.id('00a')),
-  'exports:e08:-,imports:i31:-,job-media:0d2:-,job-media:d31:d31',
-  'Given a `receipts` object with no row and a `receipts` attachment deleted 31 days ago, when `files.stale_files` runs, then neither is answered'
+  'exports:e08:-,imports:i31:-,job-media:0d2:-,job-media:d31:d31,receipts:ec1:ec1',
+  'Given a `receipts` object with no row, when `files.stale_files` runs, then it is not answered'
 );
 
 select ok(
@@ -297,6 +312,15 @@ select is(
         pg_temp.removed_at(pg_temp.id('d29'))],
   array['1', 'true', 'null'],
   'Given a row deleted 31 days ago and one deleted 29 days ago, when `files.mark_files_removed` runs, then only the 31-day row is marked and it answers 1'
+);
+
+select is(
+  array[pg_temp.mark(pg_temp.id('00a'), array[pg_temp.id('ec1'), pg_temp.id('ec2'), pg_temp.id('eb1')])::text,
+        (pg_temp.removed_at(pg_temp.id('ec1')) <> 'null')::text,
+        pg_temp.removed_at(pg_temp.id('ec2')), pg_temp.removed_at(pg_temp.id('eb1')),
+        (select count(*)::text from files.attachments where id = pg_temp.id('ec1') and deleted_at is not null)],
+  array['1', 'true', 'null', 'null', '1'],
+  'Given a receipt deleted 31 days ago, one deleted 29 days ago and a kept one, when `files.mark_files_removed` runs, then only the 31-day receipt is marked and its row stays'
 );
 
 select * from finish();

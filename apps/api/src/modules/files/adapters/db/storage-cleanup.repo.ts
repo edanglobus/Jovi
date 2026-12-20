@@ -1,5 +1,5 @@
 // Postgres side of StaleFiles: files.stale_files and files.mark_files_removed (migration
-// 20261219050200, B174). No caller: the queue handler runs them as the system.
+// 20261220174200, B174). No caller: the queue handler runs them as the system.
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import type { StaleFiles } from "../../application/ports";

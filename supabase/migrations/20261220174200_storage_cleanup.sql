@@ -4,9 +4,9 @@
 -- Spec: agent-os/specs/2026-12-18-2311-storage-nightly-cleanup
 
 -- Up to `max` stale files of one business, oldest first: exports past 7 days, imports past 30,
--- job-media rows deleted past 30 days and not yet removed, and job-media objects with no row past
--- a 1 day grace. receipts are never answered (7-year tax rule). No caller: the queue handler
--- runs it as the system; granted to jovi_api only.
+-- job-media and receipts rows deleted past 30 days (undo window) and not yet removed, and
+-- job-media objects with no row past a 1 day grace. A kept receipt's photo is never answered
+-- (Edan on #406). No caller: the queue handler runs it as the system; granted to jovi_api only.
 create function files.stale_files(business uuid, max integer)
 returns table (bucket text, path text, attachment_id uuid)
 language sql stable security definer set search_path = '' as $$
@@ -27,7 +27,7 @@ language sql stable security definer set search_path = '' as $$
       select a.bucket, a.storage_path, a.id, a.created_at
         from files.attachments a
        where a.business_id = stale_files.business
-         and a.bucket = 'job-media'
+         and a.bucket in ('job-media', 'receipts')
          and a.deleted_at is not null
          and a.deleted_at < now() - interval '30 days'
          and a.file_removed_at is null

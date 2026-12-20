@@ -1,5 +1,5 @@
 -- Index for B174, in its own migration because files.attachments already exists (migrations
--- standard). The column is in 20261219050000, the functions in 20261219050200.
+-- standard). The column is in 20261220174000, the functions in 20261220174200.
 -- Spec: agent-os/specs/2026-12-18-2311-storage-nightly-cleanup
 
 -- files.stale_files reads deleted rows not yet removed, per business.

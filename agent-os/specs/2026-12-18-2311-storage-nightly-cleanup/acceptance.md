@@ -2,7 +2,9 @@
 
 Each line becomes one test with the same words. Tests are written before code.
 Sources: scale-1000.md (B174 row, "Rules the rows share"), product-spec 8 (bucket table),
-product-spec 8.5 (soft delete with 30-day restore).
+product-spec 8.5 (soft delete with 30-day restore), Edan's answer on #406 (2026-12-20): "When an
+owner deletes a receipt, its photo is removed by the nightly clean-up 30 days later (undo window),
+like other deleted files. Photos of kept receipts stay as long as the receipt.".
 
 ## Nightly queue items
 
@@ -18,7 +20,8 @@ product-spec 8.5 (soft delete with 30-day restore).
 - [ ] Given a `job-media` attachment deleted 31 days ago and one deleted 29 days ago, when `files.stale_files` runs, then only the 31-day one is answered, with its attachment id
 - [ ] Given a deleted attachment already marked `file_removed_at`, when `files.stale_files` runs, then it is not answered
 - [ ] Given a `job-media` object with no attachment row created 2 days ago, one created 1 hour ago, and one whose row is pending, when `files.stale_files` runs, then only the 2-day-old one is answered
-- [ ] Given a `receipts` object with no row and a `receipts` attachment deleted 31 days ago, when `files.stale_files` runs, then neither is answered
+- [ ] Given a `receipts` attachment deleted 31 days ago, one deleted 29 days ago, and a kept receipt created 400 days ago, when `files.stale_files` runs, then only the 31-day one is answered, with its attachment id
+- [ ] Given a `receipts` object with no row, when `files.stale_files` runs, then it is not answered
 - [ ] Given stale files of business B, when `files.stale_files` runs for business A, then none of B's are answered
 - [ ] Given more stale files than `max`, when `files.stale_files` runs, then it answers `max` rows, oldest first
 
@@ -32,7 +35,8 @@ product-spec 8.5 (soft delete with 30-day restore).
 - [ ] Given a business with nothing stale, when the item runs, then `remove` is not called and the item is done
 - [ ] Given the item runs, when it logs, then the log holds counts per bucket and no path
 - [ ] Given the `signal` aborts after the first batch, when the item runs, then it throws so the queue retries and no further `remove` is called
-- [ ] Given a stale file outside `<businessId>/` or in a bucket other than `exports`, `imports` and `job-media`, when the item runs, then it is never passed to `remove`, not marked, and logged as skipped with no path
+- [ ] Given a stale file outside `<businessId>/`, a `receipts` file with no deleted row, or a file in another bucket than `exports`, `imports`, `job-media` and `receipts`, when the item runs, then it is never passed to `remove`, not marked, and logged as skipped with no path
+- [ ] Given a receipt deleted more than 30 days ago with a photo, when the item runs, then its file is removed from `receipts` and its row is marked
 
 ## Storage port
 
@@ -46,12 +50,14 @@ product-spec 8.5 (soft delete with 30-day restore).
 
 - [ ] Given the `authenticated` or `service_role` role, when it calls `files.stale_files`, `files.mark_files_removed` or `files.enqueue_storage_cleanup`, then it is refused
 - [ ] Given attachment ids of business B, when `files.mark_files_removed` runs for business A, then no row of B changes
+- [ ] Given a receipt deleted 31 days ago, one deleted 29 days ago and a kept one, when `files.mark_files_removed` runs, then only the 31-day receipt is marked and its row stays
 
 ## Out of scope
 
-- `receipts` files: the bucket keeps 7 years (tax). Whether a deleted receipt's file goes after
-  30 days or 7 years is a product decision (asked of Edan); until then this job never removes a
-  `receipts` file
+- Kept receipts' photos: they stay as long as the receipt (Edan on #406). A receipt with no
+  photo has no `files.attachments` row, so there is nothing to do for it
+- The receipt row itself: never deleted, only `file_removed_at` is set (ledger and audit stay
+  append-only)
 - Files of soft-deleted jobs whose attachment rows are not deleted, and pending rows never
   finished: a later row
 - Files of soft-deleted businesses: `files.enqueue_storage_cleanup` queues live businesses only,

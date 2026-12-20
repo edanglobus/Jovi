@@ -5,7 +5,8 @@
 Storage must stay inside the plan quota (scale-1000.md, B174 row): `exports` are kept 7 days,
 `imports` 30 days (product spec 8, bucket table), a deleted file is restorable 30 days (product
 spec 8.5, "soft delete with 30-day restore"), and a file with no `files.attachments` row can
-never be read. Files are deleted through the Storage API, never by deleting `storage.objects`
+never be read. A deleted receipt's photo goes after the same 30-day undo window; a kept
+receipt's photo stays as long as the receipt (Edan's answer on #406, 2026-12-20). Files are deleted through the Storage API, never by deleting `storage.objects`
 rows (scale-1000.md rules). Work runs on the B172 queue; no new service, no API route.
 
 ## Flow
@@ -22,19 +23,21 @@ rows (scale-1000.md rules). Work runs on the B172 queue; no new service, no API 
    port in batches of 100 paths, then marks removed attachment rows. Idempotent: a second run
    finds nothing (gone objects leave `storage.objects`; marked rows are skipped)
 
-## Database (2026121905xxxx)
+## Database (20261220174xxx)
 
-- `20261219050000_storage_cleanup_column.sql`: `files.attachments.file_removed_at timestamptz`
+- `20261220174000_storage_cleanup_column.sql`: `files.attachments.file_removed_at timestamptz`
   (null until the cleanup removed the file), `audit.columns` row (not personal)
-- `20261219050100_storage_cleanup_indexes.sql`: partial index
+- `20261220174100_storage_cleanup_indexes.sql`: partial index
   `(business_id, deleted_at) where deleted_at is not null and file_removed_at is null`
-- `20261219050200_storage_cleanup.sql`:
+- `20261220174200_storage_cleanup.sql`:
   - `files.stale_files(business uuid, max integer)` definer, granted to `jovi_api` only: answers
     up to `max` rows `{bucket, path, attachment_id|null}`, oldest first, of
     - `exports` objects under `business_id/` created more than 7 days ago
     - `imports` objects under `business_id/` created more than 30 days ago
-    - `job-media` attachment rows of the business with `deleted_at` more than 30 days ago and
-      `file_removed_at` null (the row's `storage_path`, whether or not the object exists)
+    - `job-media` and `receipts` attachment rows of the business with `deleted_at` more than 30
+      days ago and `file_removed_at` null (the row's `storage_path`, whether or not the object
+      exists). A kept (not deleted) receipt is never answered; a `receipts` object with no row is
+      never answered either
     - `job-media` objects under `business_id/` with no `files.attachments` row of that path
       (any state, deleted or not), created more than 1 day ago (grace: technical safety only;
       the row is always written before the upload link, so none is mid-upload)
@@ -68,7 +71,8 @@ rows (scale-1000.md rules). Work runs on the B172 queue; no new service, no API 
 `files.clean_storage` (`application/clean-storage.ts`, port `StaleFiles` in `ports.ts`, repo in
 `adapters/db`): loop: read up to 100 stale rows; none: done; group by bucket, `remove`, then
 `mark_files_removed` for the attachment ids. Before `remove`, drop (count as `skipped`, log no
-path) any file not under `<businessId>/` or not in `exports`, `imports`, `job-media`. When
+path) any file not under `<businessId>/`, and any file not in `exports`, `imports`, `job-media`
+unless it is a `receipts` file with its deleted row's attachment id. When
 `signal` aborts, throw (`signal.throwIfAborted()`) so the queue retries the item instead of
 marking it done. Logs counts per bucket only, never a path. A storage error throws (queue retries, parks
 after 5 tries and reports).
@@ -77,4 +81,6 @@ after 5 tries and reports).
 
 - `storage.objects` has no index we own on `created_at`; the reads use its unique
   `(bucket_id, name)` with a `business_id/` prefix. Fine at pilot size; revisit with B173 load
-- `receipts` files are never removed here (7-year tax rule; see Out of scope)
+- Receipt photos: removed only for receipts deleted more than 30 days ago (Edan on #406); the
+  row stays, marked `file_removed_at`. A kept receipt's photo is never answered by the database
+  and never passes the handler's guard without a deleted row

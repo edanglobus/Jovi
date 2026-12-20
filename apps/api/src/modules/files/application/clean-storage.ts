@@ -1,8 +1,9 @@
 // The files.clean_storage queue item (B174): removes a business's stale files through the
 // Storage port, a batch at a time, then marks the removed attachment rows. Idempotent: removed
 // objects and marked rows are not answered again. Logs counts per bucket, never a path. Defense
-// in depth: only paths under the business's own folder in the three cleaned buckets ever reach
-// `remove`, whatever the database answers; anything else is skipped and counted.
+// in depth: only paths under the business's own folder in the cleaned buckets ever reach
+// `remove`, and a `receipts` file only with its deleted row (a deleted receipt's photo, Edan on
+// #406), whatever the database answers; anything else is skipped and counted.
 // Spec: agent-os/specs/2026-12-18-2311-storage-nightly-cleanup
 import type { Logger } from "../../../platform/logger";
 import type { QueueRun } from "../../../platform/queue";
@@ -11,8 +12,10 @@ import type { FileRemover, StaleFile, StaleFiles } from "./ports";
 /** Files one batch reads and one `remove` call takes (the Storage API's own cap per call). */
 const BATCH = 100;
 
-/** The only buckets this job removes from. Never `receipts` (7-year tax rule). */
+/** Buckets this job removes any stale file from. */
 const CLEANED = new Set(["exports", "imports", "job-media"]);
+/** Buckets this job removes from only a deleted row's file: kept receipts' photos stay. */
+const ROW_ONLY = new Set(["receipts"]);
 
 const key = (file: StaleFile) => `${file.bucket}/${file.path}`;
 
@@ -53,7 +56,8 @@ export function cleanStorage(deps: {
     // keeps answering never spins the item until its time limit.
     const done = new Set<string>();
     const own = (file: StaleFile) =>
-      CLEANED.has(file.bucket) && file.path.startsWith(`${item.businessId}/`);
+      (CLEANED.has(file.bucket) || (ROW_ONLY.has(file.bucket) && file.attachmentId !== null)) &&
+      file.path.startsWith(`${item.businessId}/`);
     let skipped = 0;
     for (;;) {
       // Aborted (time limit or shutdown): throw, so the queue retries instead of marking done.

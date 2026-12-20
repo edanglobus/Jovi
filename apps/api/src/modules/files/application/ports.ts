@@ -94,9 +94,9 @@ export interface FileRemover {
   remove(input: { bucket: string; paths: string[]; signal?: AbortSignal }): Promise<void>;
 }
 
-/** files.stale_files and files.mark_files_removed (migration 20261219050200), run as the system. */
+/** files.stale_files and files.mark_files_removed (migration 20261220174200), run as the system. */
 export interface StaleFiles {
-  /** Up to `max` stale files of the business, oldest first. Never a receipt. */
+  /** Up to `max` stale files of the business, oldest first. A receipt only once deleted. */
   list(businessId: string, max: number): Promise<StaleFile[]>;
   /** Marks deleted rows whose file is gone; answers how many it marked. */
   markRemoved(businessId: string, ids: string[]): Promise<number>;

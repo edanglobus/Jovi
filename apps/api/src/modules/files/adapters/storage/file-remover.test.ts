@@ -218,7 +218,7 @@ describe("files.clean_storage item", () => {
     expect(removes()).toHaveLength(1);
   });
 
-  it("given a stale file outside `<businessId>/` or in a bucket other than `exports`, `imports` and `job-media`, when the item runs, then it is never passed to `remove`, not marked, and logged as skipped with no path", async () => {
+  it("given a stale file outside `<businessId>/`, a `receipts` file with no deleted row, or a file in another bucket than `exports`, `imports`, `job-media` and `receipts`, when the item runs, then it is never passed to `remove`, not marked, and logged as skipped with no path", async () => {
     const otherBusiness = "0193b6a0-7c00-7000-8000-00000000000b";
     const foreign: StaleFile = {
       bucket: "job-media",
@@ -244,5 +244,20 @@ describe("files.clean_storage item", () => {
     const text = JSON.stringify(lines);
     expect(text).toContain('"skipped":3');
     for (const file of [foreign, receipt, unknownBucket]) expect(text).not.toContain(file.path);
+  });
+
+  it("given a receipt deleted more than 30 days ago with a photo, when the item runs, then its file is removed from `receipts` and its row is marked", async () => {
+    const receiptId = "0193b6a0-7c00-7000-8000-0000000000e1";
+    const deletedReceipt: StaleFile = {
+      bucket: "receipts",
+      path: `${BUSINESS}/${JOB}/${receiptId}`,
+      attachmentId: receiptId,
+    };
+    const { run, removes, stale } = setup([deletedReceipt]);
+
+    await run(item, context());
+
+    expect(removes()).toEqual([{ op: "remove", bucket: "receipts", paths: [deletedReceipt.path] }]);
+    expect(stale.marks).toEqual([{ businessId: BUSINESS, ids: [receiptId] }]);
   });
 });
