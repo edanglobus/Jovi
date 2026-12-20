@@ -748,3 +748,10 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-20 [web] (#522) a job drawer card shown by status should take the detail's status when ready (else the row's), so a 409 reload hides it as soon as the detail says closed -> pass `detail.job.status ?? row.status` to the hook
 - 2026-12-20 [web] (#524) a DOM test fixture that builds its row inside `api.search` gets a new id each read, so the drawer closes after any `["jobs"]` invalidation -> build the row once outside the search fake
 - 2026-12-20 [api] (#524) `pnpm test:db` as root needs a root superuser role (`createuser -s root` as postgres); a `user=` url param is refused by peer auth -> run `createuser -s $USER` once
+- 2026-12-20 [api] (#510) an `application/*.test.ts` may not import `integrations/*` fakes (boundaries `hex-application-does-not-touch-adapters`) -> use small same-shaped fakes in the test, or put the test under `adapters/`
+- 2026-12-20 [test] (#510) a fake that builds its stored row inside the call (`created_at: ago(5)`) gives a new timestamp each call and "same answer again" tests flake -> build the fake's stored row once per setup
+- 2026-12-20 [db] (#510) adding a key to `messaging.notifications_page` rows breaks older pgTAP tests that compare whole rows -> add the key only on the rows it is about, or update those tests in the same PR
+- 2026-12-20 [db] (#510) a queue handler that writes an audit row before a retryable step duplicates rows on retry -> key the audit row on the item's own id under an advisory lock (`audit.record_queued_jobs_export`)
+- 2026-12-20 [db] (#510) a finish function the API shows as given up after N minutes must refuse a late finish too -> same give-up time in the finishing SQL, with a test and a comment naming the shared constant
+- 2026-12-20 [db] (#510) `business_isolation.sql` test 9 compares a sorted array of jovi_api definer functions -> insert a new one alphabetically
+- 2026-12-20 [db] (#510) queue items have no park hook, so a parked item leaves its module row unfinished with whatever personal data it holds -> add a give-up sweep (pg_cron) for such rows
